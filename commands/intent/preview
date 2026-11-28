@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Turn the assistant's preview on or off: while you type three words or more in the Palette, the words go to the model so it can show what it would run
+usage: [on|off]
+example: takumi intent preview off
+risk: 0
+title: Assistant preview while you type
+words: assistant intent preview plan typing privacy send model ai will run
+glyph: quote
+ABOUT
+set -euo pipefail
+# The shell reads intent_preview from ~/.config/takumi/shell.toml, watched, so the Palette follows at once
+# (shell/Look/Style.qml). The preview sends a search of three words or more to the assistant's model after a
+# pause, only once an engine is chosen (docs/intent.md). Without a word it switches over. Exit status: 0 done ·
+# 2 usage.
+shell_toml="$HOME/.config/takumi/shell.toml"
+now=on
+grep -qE '^intent_preview[[:space:]]*=[[:space:]]*false' "$shell_toml" 2>/dev/null && now=off
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi intent preview [on|off]" >&2; exit 2 ;;
+esac
+mkdir -p "${shell_toml%/*}"
+# Only the intent_preview line changes; the rest of the file is yours. false is written, not left out: the shell
+# keeps the last value it read when the line goes.
+tmp=$(mktemp "$shell_toml.XXXXXX")
+grep -v '^intent_preview[[:space:]]*=' "$shell_toml" > "$tmp" 2>/dev/null || true
+printf 'intent_preview = %s\n' "$([[ $want == on ]] && echo true || echo false)" >> "$tmp"
+mv "$tmp" "$shell_toml"
+if [[ $want == off ]]; then
+  takumi notice quote "Assistant preview off" "nothing you type goes to the assistant until you ask it" >/dev/null 2>&1 || true
+  echo "Assistant preview off: nothing you type goes to the assistant until you ask it"
+else
+  takumi notice quote "Assistant preview on" "three words or more show what it would run" >/dev/null 2>&1 || true
+  echo "Assistant preview on: three words or more go to the assistant to show what it would run"
+fi

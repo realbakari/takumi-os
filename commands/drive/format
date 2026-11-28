@@ -60,7 +60,7 @@ ask_twice() {
     IFS= read -r -p "Type erase to erase it: " a || return 1
     [[ "$a" == erase ]]; return
   fi
-  core_confirm "$1" || return 1
+  core_decide "$1" || return 1
   local rc=0; core_confirm_within 5 "$2" || rc=$?
   return $rc
 }

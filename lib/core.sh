@@ -48,7 +48,8 @@ core_confirm() {
 
 # core_decide <prompt>: true for yes, for a big change (a drive formatted, settings erased). It has no default: in the
 # Core, Enter alone does nothing (Shift+Enter goes ahead, Esc keeps things as they are); at a terminal an
-# empty answer is no. The Core asks every confirm of a risk 2 row this way, whichever call the command used.
+# empty answer is no. Big commands ask only the question that
+# destroys or replaces something this way ("Erase …?", "Go back to …?"); their other questions use core_confirm.
 core_decide() {
   local __answer
   if core_in_core; then printf 'decide %s\n' "$1"; IFS= read -r __answer || return 1

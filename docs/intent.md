@@ -14,8 +14,11 @@ key. Nothing is sent anywhere until you choose one.
 A sentence with a space in it adds a row at the bottom of the Palette: the
 sentence itself, "Ask Intent". After three words and a pause, a "Will run"
 line above the field shows the exact lines Intent would run first
-(`takumi intent --plan`). Each preview asks the model, so
-`intent_preview = false` in `~/.config/takumi/shell.toml` turns it off.
+(`takumi intent --plan`). Each preview sends the search to the model, any
+search of three words or more and not only one meant for Intent, so the
+Palette row "Assistant preview while you type" (`takumi intent preview
+off`) turns it off; it writes `intent_preview = false` in
+`~/.config/takumi/shell.toml`, which the shell watches.
 
 Enter on "Ask Intent", or Enter when nothing matches, asks it as a
 conversation in the Core:

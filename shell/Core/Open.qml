@@ -218,6 +218,8 @@ Item {
             appsReader.running = true;
             if (!talker.running) { talk = null; answer.text = ""; }
             list.currentIndex = 0;
+            const asked = pane.core.converseRow;
+            if (asked) { pane.core.converseRow = null; beginTalk(asked); }
             Qt.callLater(() => (pane.talk ? answer : field).forceActiveFocus());
         } else {
             card = null;
@@ -304,9 +306,10 @@ Item {
             let deadline = 0;
             const timed = word === "confirm" ? rest.match(/^(\d+) (.*)$/) : null;   // "confirm 10 Keep this?"
             if (timed) { deadline = Date.now() + Number(timed[1]) * 1000; rest = timed[2]; secondsLeft = Number(timed[1]); }
-            // A question about a big change (formatting a drive, erasing settings, replacing the system) has
-            // no default: the command said so (decide), or its row is risk 2. Enter alone does nothing; Shift+Enter goes ahead.
-            const careful = word === "decide" || (word === "confirm" && !timed && (t.row.risk ?? 0) >= 2);
+            // A question about a big change (formatting a drive, erasing settings, going back to an older system)
+            // has no default: the command asks it with decide (core_decide). Enter alone does nothing; Shift+Enter
+            // goes ahead. The rest of a big command's questions ("Restart now?") take Enter as any question does.
+            const careful = word === "decide";
             t.step = { kind: word === "decide" ? "confirm" : word, careful: careful, prompt: rest, deadline: deadline, shown: Date.now() };
             if (t.tone !== "error") { t.note = ""; t.tone = ""; }
             if (!active) pane.core.openOn = pane.output;   // a question deserves the screen back

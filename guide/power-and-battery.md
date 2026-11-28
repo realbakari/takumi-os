@@ -96,9 +96,8 @@ Hibernation keeps your work on the disk and turns the computer off. At the
 next start everything comes back as it was, behind the lock screen. To use
 it, type `hibernate` in the Palette and choose "Turn on hibernation". The row
 says how much of the disk it uses, as much as the computer's memory, such as
-16 GB. Turning it on is a big change, so its question has no default answer:
-Enter alone does nothing, `Shift+Enter` goes ahead, and Esc leaves it off.
-It asks for your password. Once it is
+16 GB. Enter on the row starts it, and it asks for your password before it
+changes anything; Esc there leaves it off. Once it is
 on:
 
 - **Hibernate** does it now.

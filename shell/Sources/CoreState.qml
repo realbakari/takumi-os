@@ -18,6 +18,10 @@ QtObject {
     function show() { view = ""; openOn = target(); }
     function close() { openOn = ""; }
     function search(text) { query = text || ""; view = ""; openOn = target(); }
+    // A panel starts a conversation in the Core (a command that asks, such as "Keep this?" after a screen
+    // changes): the Palette on the screen in use takes the row and runs it (Open.qml).
+    property var converseRow: null
+    function converse(row) { converseRow = row; query = ""; view = ""; openOn = target(); }
     // Quick settings, Today, Keys, Sound, Display, Network and Cockpit: pressing the same door closes the Core.
     function open_(shape) { if (openOn && view === shape) { openOn = ""; return; } view = shape; openOn = target(); }
     function quick() { open_("quick"); }

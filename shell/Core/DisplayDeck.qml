@@ -150,10 +150,13 @@ FocusScope {
                         width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: Style.rowRadius; raised: activeScale
                         accessibleName: "Scale " + modelData + "%"
                         color: activeScale ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                        // Through takumi display scale, in the Core: the screen changes, then "Keep this?" with a
+                        // countdown, and it goes back by itself unless kept, as every size change does.
                         onClicked: {
                             if (!studio.selectedOut) return;
-                            Quickshell.execDetached(["niri", "msg", "output", studio.selectedOut.name, "scale", String(modelData / 100)]);
-                            settle.restart();
+                            studio.core.converse({ id: "display:scale:" + modelData, title: "Make everything " + modelData + "%",
+                                                   subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
+                                                   run: ["takumi", "display", "scale", String(modelData), studio.selectedOut.name] });
                         }
                         Label { anchors.centerIn: parent; text: modelData + "%"; font.pixelSize: Style.caption; color: activeScale ? Theme.accent : Theme.foreground }
                     }

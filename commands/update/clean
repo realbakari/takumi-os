@@ -100,7 +100,9 @@ while IFS= read -r line; do if [[ -n "$line" ]]; then core_note "$line"; fi; don
 trash="${XDG_DATA_HOME:-$HOME/.local/share}/Trash"
 if [[ -n "$(ls -A "$trash/files" 2>/dev/null || true)" ]]; then
   size=$(du -sk "$trash" 2>/dev/null | awk '{ print $1 }')
-  if yes_or_no "Empty the Trash too? $(update_human "${size:-0}") in it cannot be brought back afterwards."; then
+  # What is in the Trash cannot come back: in the Core this question has no default (core_decide).
+  trash_q="Empty the Trash too? $(update_human "${size:-0}") in it cannot be brought back afterwards."
+  if { core_in_core && core_decide "$trash_q"; } || { ! core_in_core && yes_or_no "$trash_q"; }; then
     # gio empties the Trash of other drives too; the home Trash is emptied here as well, since gio can leave its
     # files behind when nothing in the session serves trash:// (it then removes only the index).
     gio trash --empty 2>/dev/null || true

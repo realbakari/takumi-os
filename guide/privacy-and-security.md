@@ -38,10 +38,8 @@ login screen, the lock screen, the login keyring, and the approvals the system
 asks for.
 
 To change it, type `password` and choose "Change your password". The Core asks
-for your password, then the new one twice. It is a big change, so a question
-it asks has no default answer: Enter alone does nothing and `Shift+Enter`
-goes ahead. The new one
-needs six characters or more. It changes for your account, the disk and the
+for your password, then the new one twice. The new one needs six characters
+or more. It changes for your account, the disk and the
 login keyring at once, and your recovery code keeps working.
 
 ## The login keyring
@@ -79,8 +77,8 @@ type `recovery code` and choose "New recovery code". See
 
 On a computer with a security chip (TPM 2.0) and Secure Boot on, "Open the
 disk by itself" lets the chip open the disk at the start, and the login
-screen asks for your password instead. It is a big change: its question takes
-`Shift+Enter`, and Enter alone does nothing. Your password and the recovery code still work. A password at
+screen asks for your password instead. It asks for your password before it
+changes anything. Your password and the recovery code still work. A password at
 every start is still the stronger choice.
 
 ## When the computer asks for your password
@@ -119,8 +117,9 @@ signed. Type `secure boot`:
   computer's own keys and signs itself with them. With Windows on the
   computer, it says first that BitLocker may ask for its recovery key once.
 
-Both are big changes: their questions take `Shift+Enter`, and Enter alone
-does nothing. The keys are made
+Making the keys is a big change, so its question, "Make this computer's own
+keys and sign Takumi with them?", has no default answer: Enter alone does
+nothing, `Shift+Enter` goes ahead, and Esc changes nothing. The keys are made
 on this computer and never leave it.
 
 ## The microphone and camera

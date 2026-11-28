@@ -11,6 +11,7 @@ and each ends with the Core saying what it did and offering to open it.
 | picture an area | `Super+Shift+4` or `Super+Shift+S` | "Take a screenshot" | Screenshot |
 | picture the screen | `Super+Shift+3`, `Print` | `takumi screen shot screen` | |
 | picture a window | `Super+Shift+5` | `takumi screen shot window` | |
+| picture an area, then mark it up | `Super+Shift+7` | `takumi screen shot area --markup` | |
 | mark up the last picture | Mark up, on the screenshot's notice | "Mark up the last screenshot" | |
 | record, or stop | `Super+Shift+6` | "Record the screen" | Record, then Stop |
 | copy a colour | | "Pick a colour" | Colour |

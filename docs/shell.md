@@ -160,9 +160,10 @@ Open details:
   the only accent. It never changes the text colour.
 - For a sentence of three or more words, Intent's plan appears above the
   field after a 600 ms pause: the exact `takumi` lines it would run
-  (`takumi intent --plan`). `intent_preview = false` in
-  `~/.config/takumi/shell.toml` turns that off, for example when you would
-  rather not spend a request on every pause.
+  (`takumi intent --plan`). "Assistant preview while you type"
+  (`takumi intent preview off`, which writes `intent_preview = false` in
+  `~/.config/takumi/shell.toml`) turns that off, for example when you would
+  rather nothing you type leaves the computer until you ask.
 - Rows read in plain words. A command can carry `title=`, `words=` (search
   words: "shutdown turn off"), `glyph=` (its stroke icon) and
   `interactive=yes` in its metadata (see [commands.md](commands.md)).
@@ -184,8 +185,9 @@ Open details:
   command inside the Core with `TAKUMI_CORE=1`. The command speaks one line
   at a time (`lib/core.sh`): `ask`, `secret` and `confirm` put a question in
   a second field (a lock in place of the emblem for a secret, Show at the
-  right end, "Enter for yes, Esc for no" for a confirm); `decide`, and every
-  confirm of a risk 2 row, is a question with no default: Enter alone shakes
+  right end, "Enter for yes, Esc for no" for a confirm); `decide`, which a command asks
+  for the one question that destroys or replaces something ("Erase …?",
+  "Go back to …?"), is a question with no default: Enter alone shakes
   the field and nothing else, Shift+Enter goes ahead, Esc keeps things as
   they are; `note` is shown
   under the row while it works; `wrong` shakes the field, outlines it red and

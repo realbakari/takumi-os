@@ -187,7 +187,7 @@ check "an unlocked card: closed, locked again, powered off ($res)" '[[ "$res" ==
 # Erase.
 reset
 said=$(talk 'yes\nno\n' commands/drive/format sandisk exfat)
-want=$(printf '%s\n' "confirm Erase SanDisk 64 GB? Everything on it goes: DCIM, Notes.txt and Taxes 2025.pdf. It becomes exFAT, for Mac, Windows and Linux." "confirm 5 Press Enter again to erase SanDisk 64 GB" "Nothing was erased" "rc=3")
+want=$(printf '%s\n' "decide Erase SanDisk 64 GB? Everything on it goes: DCIM, Notes.txt and Taxes 2025.pdf. It becomes exFAT, for Mac, Windows and Linux." "confirm 5 Press Enter again to erase SanDisk 64 GB" "Nothing was erased" "rc=3")
 check "erase names the drive, its size and what is on it, then asks again; no is no" '[[ "$said" == "$want" ]] && ! grep -q "^busctl" "$FAKE/calls"'
 said=$(talk 'yes\nyes\n' commands/drive/format sandisk exfat)
 check "erase as exFAT ($said)" '[[ "$said" == *"note Erasing SanDisk 64 GB…"*"done SanDisk 64 GB is erased and ready, for Mac, Windows and Linux"*"rc=0" ]]'

@@ -109,7 +109,8 @@ Claude choices, OpenAI for OpenAI):
 - **While you type.** When a Palette search has three words or more and you
   pause, that text is sent to the model to fill the Will run line. This
   happens for any search of three words, not only ones meant for Intent. To
-  stop it, add `intent_preview = false` to `~/.config/takumi/shell.toml`.
+  stop it, type `preview` in the Palette and press Enter on **Assistant
+  preview while you type**; the same row turns it back on.
 - **When you ask.** Your sentence, the list of Takumi's commands with a line
   about each, and what each small command it ran printed back, up to 4 KB
   each. Nothing else: not your files, your clipboard or your history, unless

@@ -192,13 +192,6 @@ Both settings files are written whole by the commands, like `power.toml`.
 
 ## Not yet
 
-- **The resting Core and the Lock** still show `HH:mm`: they do not read the
-  format yet. Today does.
-- **Shell rows**: the Palette runs `commands/palette/time` only once it is
-  registered in `shell/Core/Providers.qml`.
-- **At login**, nothing runs `takumi remind restore` yet, so reminders outlive
-  a restart in the list but ring only once restored.
-- **The dispatcher script** is not installed by an install step yet.
 - A city name only finds the places in tzdata's table or Open-Meteo's search;
   a street address does not.
 - A VPN that sends everything through another country turns the lookup off

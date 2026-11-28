@@ -65,7 +65,9 @@ fi
 
 if ! takumi room enabled; then
   core_note "This computer is not using rooms, so the update happens in place and cannot be undone."
-  yes_or_no "Update in place?" || core_fail 1 "Nothing changed."
+  # In place changes the system you are using, with no room to go back to: no default in the Core.
+  if core_in_core; then core_decide "Update in place?" || core_fail 1 "Nothing changed."
+  else yes_or_no "Update in place?" || core_fail 1 "Nothing changed."; fi
   tries=0
   while true; do
     start=$(lines)

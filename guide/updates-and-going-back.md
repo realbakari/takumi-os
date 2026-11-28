@@ -26,8 +26,7 @@ is waiting it says "Takumi is up to date", and Enter looks again.
 
 Enter on the row starts it. The Core asks "Prepare it?", then for your
 password, then shows each step under the row. At the end it asks whether to
-restart now. Updating is a big change, so these questions have no default
-answer: Enter alone does nothing, `Shift+Enter` says yes, and Esc says no. Esc means later: the new system starts the next time you
+restart now. Enter says yes to each; Esc means later: the new system starts the next time you
 restart, and the Palette shows "Restart to use the update" until then.
 
 Nothing restarts your computer by itself. While an update is prepared, the
@@ -59,7 +58,9 @@ If an update changed something you do not like, type `go back` in the Palette
 and choose "Go back to the previous system". Enter on the row starts it,
 and the Core names the system it will start, such as
 "Go back to the system from Mon 9 Nov 10:00?", asks for your password, then
-offers to restart. Its questions take `Shift+Enter`, as an update's do. Your files stay as they are, and the system you leave is
+offers to restart. Going back is a big change, so that first question has no
+default answer: Enter alone does nothing, `Shift+Enter` goes ahead, and Esc
+changes nothing. Your files stay as they are, and the system you leave is
 kept, so you can come forward again.
 
 "Show systems you can go back to" lists every one kept, with "in use" and
