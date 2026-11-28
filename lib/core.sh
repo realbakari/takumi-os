@@ -6,6 +6,7 @@
 #   ask <prompt>       the Core asks for a line and writes the answer to our stdin
 #   secret <prompt>    the same, typed as dots
 #   confirm <prompt>   Enter writes "yes", Esc writes "no"
+#   decide <prompt>    the same for a big change: Shift+Enter writes "yes", Enter alone does nothing
 #   note <text>        shown under the row while we work
 #   wrong <text>       the last answer was wrong: the field shakes and turns red, and we ask again
 #   done <text>        we are finished: the Core closes and says the text (then we exit 0)
@@ -41,6 +42,17 @@ core_confirm() {
   local __answer
   if core_in_core; then printf 'confirm %s\n' "$1"; IFS= read -r __answer || return 1
   elif core_at_tty; then IFS= read -r -p "$1 [Y/n] " __answer || return 1; [[ -z "$__answer" ]] && __answer=yes
+  else IFS= read -r __answer || return 1; fi
+  case "$__answer" in y|Y|yes|Yes|YES) return 0 ;; *) return 1 ;; esac
+}
+
+# core_decide <prompt>: true for yes, for a big change (a drive formatted, settings erased). It has no default: in the
+# Core, Enter alone does nothing (Shift+Enter goes ahead, Esc keeps things as they are); at a terminal an
+# empty answer is no. The Core asks every confirm of a risk 2 row this way, whichever call the command used.
+core_decide() {
+  local __answer
+  if core_in_core; then printf 'decide %s\n' "$1"; IFS= read -r __answer || return 1
+  elif core_at_tty; then IFS= read -r -p "$1 [y/N] " __answer || return 1
   else IFS= read -r __answer || return 1; fi
   case "$__answer" in y|Y|yes|Yes|YES) return 0 ;; *) return 1 ;; esac
 }

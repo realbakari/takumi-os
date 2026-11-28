@@ -151,6 +151,7 @@ Item {
         if (t.ended) return "That did not work";
         if (!t.step) return "Working…";
         if (t.step.kind !== "confirm") return "Type it, then press Enter";
+        if (t.step.careful) return t.step.prompt + " · A big change";
         return t.step.deadline ? t.step.prompt + " · Goes back in " + secondsLeft + " s" : t.step.prompt;
     }
     Timer {
@@ -250,8 +251,10 @@ Item {
         for (let i = 0, seen = 0; i < shownRows.length; i++) if (!shownRows[i].header && seen++ === n) return i;
         return -1;
     }
-    function run(i, keepOpen) {
-        if (talk) { talkEnter(); return; }
+    // deliberate: Shift+Enter, or a press on the row itself. A row that makes a big change (risk 2) is armed
+    // by Enter like any other that asks first, but only a deliberate act runs it: Enter twice is a reflex.
+    function run(i, keepOpen, deliberate) {
+        if (talk) { talkEnter(deliberate); return; }
         const row = shownRows[i];
         if (row && row.header) return;
         if (!row) { if (field.text.trim()) runIntent(field.text.trim()); return; }
@@ -263,6 +266,7 @@ Item {
             providers.remember(row.id); inTerminal(row.run); pane.core.close(); return;
         }
         if ((row.risk ?? 0) > 0 && armed !== row.id) { armed = row.id; return; }
+        if ((row.risk ?? 0) >= 2 && !deliberate) { shake.restart(); return; }
         armed = "";
         providers.remember(row.id);
         if (String(row.id).startsWith("theme:")) keepPreview = true;   // the new theme takes over from the preview
@@ -296,11 +300,14 @@ Item {
         if (["ask", "secret", "confirm", "note", "done"].includes(word) && t.note && t.tone === "busy" && t.note !== rest)
             t.trail = (t.trail ?? []).concat([t.note]).slice(-Style.threadSteps);
         switch (word) {
-        case "ask": case "secret": case "confirm": {
+        case "ask": case "secret": case "confirm": case "decide": {
             let deadline = 0;
             const timed = word === "confirm" ? rest.match(/^(\d+) (.*)$/) : null;   // "confirm 10 Keep this?"
             if (timed) { deadline = Date.now() + Number(timed[1]) * 1000; rest = timed[2]; secondsLeft = Number(timed[1]); }
-            t.step = { kind: word, prompt: rest, deadline: deadline, shown: Date.now() };
+            // A question about a big change (formatting a drive, erasing settings, replacing the system) has
+            // no default: the command said so (decide), or its row is risk 2. Enter alone does nothing; Shift+Enter goes ahead.
+            const careful = word === "decide" || (word === "confirm" && !timed && (t.row.risk ?? 0) >= 2);
+            t.step = { kind: word === "decide" ? "confirm" : word, careful: careful, prompt: rest, deadline: deadline, shown: Date.now() };
             if (t.tone !== "error") { t.note = ""; t.tone = ""; }
             if (!active) pane.core.openOn = pane.output;   // a question deserves the screen back
             Qt.callLater(() => answer.forceActiveFocus());
@@ -324,10 +331,11 @@ Item {
         // A "no" is a choice, not a failure: if the command then stops, it ends calmly, not in red.
         talk = Object.assign({}, talk, { step: null, note: "", tone: "busy", declined: talk.step.kind === "confirm" && text === "no" });
     }
-    function talkEnter() {
+    function talkEnter(deliberate) {
         const t = talk;
         if (t.ended) { beginTalk(t.row); return; }
         if (!t.step) return;
+        if (t.step.careful && !deliberate) { shake.restart(); return; }
         // A question that just appeared ignores Enter for a moment: the Enter that started the command,
         // pressed twice, must not also answer it.
         if (Date.now() - (t.step.shown ?? 0) < Style.answerGuard) return;
@@ -445,7 +453,9 @@ Item {
             armed: modelData.id === pane.armed
             showKey: pane.altHeld
             query: pane.talk ? "" : field.text
-            onActivated: pane.talk ? pane.talkEnter() : pane.run(index, false)
+            // A press on a conversation's row answers it like Enter, never like Shift+Enter: the row holds the
+            // question's own words, and a stray press there must not go ahead with a big change.
+            onActivated: pane.talk ? pane.talkEnter(false) : pane.run(index, false, true)
         }
     }
 
@@ -709,7 +719,7 @@ Item {
                     else if (pane.browsingThemes) themeGrid.chosen(pane.galleryThemes[themeGrid.currentIndex]);
                     else if (pane.browsingEmoji) emojiGrid.chosen(pane.emojiItems[emojiGrid.currentIndex]);
                     else if (pane.stripIndex >= 0) pane.openApp(pane.stripApps[pane.stripIndex]);
-                    else pane.run(list.currentIndex, ctrl);
+                    else pane.run(list.currentIndex, ctrl, !!(event.modifiers & Qt.ShiftModifier));
                     break;
                 case Qt.Key_U: if (!ctrl) return; field.text = ""; break;
                 default:
@@ -745,13 +755,14 @@ Item {
                     if (!t) return "";
                     if (t.ended) return t.declined ? "Press Enter to start again" : "Press Enter to try again";
                     if (!t.step) return t.note || "Working…";
+                    if (t.step.kind === "confirm" && t.step.careful) return "Shift+Enter to go ahead · Esc to keep things as they are";
                     return t.step.kind === "confirm" ? "Enter for yes · Esc for no" : t.step.prompt;
                 }
             }
             Keys.onPressed: event => {
                 switch (event.key) {
                 case Qt.Key_Escape: pane.talkEscape(); break;
-                case Qt.Key_Return: case Qt.Key_Enter: pane.talkEnter(); break;
+                case Qt.Key_Return: case Qt.Key_Enter: pane.talkEnter(!!(event.modifiers & Qt.ShiftModifier)); break;
                 default: return;
                 }
                 event.accepted = true;

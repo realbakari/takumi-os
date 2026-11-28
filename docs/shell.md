@@ -170,7 +170,11 @@ Open details:
   row, not "takumi theme set"), and internal ones never show.
 - **Nothing asks in a terminal unless it must.** A row above risk tier 0 asks
   in place: the first Enter arms it ("Press Enter again to shut down", in the
-  accent), the second runs it, and moving away disarms it. Only commands
+  accent), the second runs it, and moving away disarms it. A row that makes a
+  big change (risk 2: formatting a drive, erasing settings, replacing the
+  system) is armed the same way, but Enter a second time does nothing: only
+  Shift+Enter, or a press on the row itself, runs it, because Enter twice is
+  a reflex and the default key must never be the one that destroys. Only commands
   marked `interactive=yes` (an update, installing software) open a terminal,
   because they ask questions or need your password.
 - Enter runs the selected row. Enter with no rows asks Intent. Ctrl+Enter
@@ -180,7 +184,10 @@ Open details:
   command inside the Core with `TAKUMI_CORE=1`. The command speaks one line
   at a time (`lib/core.sh`): `ask`, `secret` and `confirm` put a question in
   a second field (a lock in place of the emblem for a secret, Show at the
-  right end, "Enter for yes, Esc for no" for a confirm); `note` is shown
+  right end, "Enter for yes, Esc for no" for a confirm); `decide`, and every
+  confirm of a risk 2 row, is a question with no default: Enter alone shakes
+  the field and nothing else, Shift+Enter goes ahead, Esc keeps things as
+  they are; `note` is shown
   under the row while it works; `wrong` shakes the field, outlines it red and
   empties it; `done` closes the Core and says the text as a notice. The answer
   leaves the field the moment Enter sends it, so a secret is never on screen

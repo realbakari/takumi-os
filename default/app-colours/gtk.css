@@ -317,3 +317,222 @@ floating-sheet > sheet, dialog.alert sheet, window.dialog.message {
   color: alpha(@window_fg_color, 0.72);
   border-top: 1px solid alpha(@window_fg_color, 0.07);
 }
+
+/* Every control in every state. What is switched on fills with the accent and also changes shape (a tick,
+   a dot, a dash, where the knob sits), so on and off never differ by colour alone. What cannot be used is
+   faint. What is wrong is outlined in red and says so. test/sheet/controls.ui shows them all at once. */
+
+/* Buttons: resting, under the pointer, pressed, switched on, unavailable; the one that confirms, the one that destroys. */
+button:active {
+  background-color: alpha(@window_fg_color, 0.16);
+}
+button:checked {
+  background-image: none;
+  background-color: alpha(@accent_color, 0.18);
+  box-shadow: inset 0 0 0 1px alpha(@accent_color, 0.38);
+}
+/* Unavailable: faded once, on the control itself. A fade on the control and again on its words multiplied to
+   a fifth and the words could not be read; the guidelines want it plainly different, not gone. */
+button:disabled {
+  opacity: 0.5;
+}
+/* background-image: none, here and below: a toolkit theme may paint its own fill as an image over the colour. */
+button.suggested-action, button.suggested-action label {
+  color: @accent_fg_color;
+}
+button.suggested-action {
+  background-image: none;
+  background-color: @accent_color;
+  font-weight: 600;
+}
+button.suggested-action:hover {
+  background-color: mix(@accent_color, @window_fg_color, 0.12);
+}
+button.suggested-action:active {
+  background-color: mix(@accent_color, @window_bg_color, 0.18);
+}
+/* Destroying is never dressed as the thing to do: a tint of red, not a filled button. */
+button.destructive-action, button.destructive-action label {
+  color: @destructive_color;
+}
+button.destructive-action {
+  background-image: none;
+  background-color: alpha(@destructive_color, 0.14);
+  box-shadow: inset 0 0 0 1px alpha(@destructive_color, 0.32);
+  font-weight: 600;
+}
+button.destructive-action:hover {
+  background-color: alpha(@destructive_color, 0.22);
+}
+button.destructive-action:active {
+  background-color: alpha(@destructive_color, 0.30);
+}
+/* Choices side by side (a segmented control): one capsule, the chosen part in the accent's tint. */
+.linked:not(.vertical) > button {
+  border-radius: 0;
+}
+.linked:not(.vertical) > button:first-child {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+  padding-left: 14px;
+}
+.linked:not(.vertical) > button:last-child {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+  padding-right: 14px;
+}
+
+/* A tick box: off, on (a tick), mixed (a dash), each also unavailable. A round one for one choice of several. */
+checkbutton > check, checkbutton > radio {
+  min-width: 18px;
+  min-height: 18px;
+  border: 1.5px solid alpha(@window_fg_color, 0.38);
+  background-color: transparent;
+  color: transparent;
+  transition: background-color 83ms ease-out, border-color 83ms ease-out;
+}
+checkbutton > check {
+  border-radius: 6px;
+}
+checkbutton > radio {
+  border-radius: 999px;
+}
+checkbutton:hover > check, checkbutton:hover > radio {
+  border-color: alpha(@window_fg_color, 0.6);
+}
+checkbutton > check:checked, checkbutton > check:indeterminate, checkbutton > radio:checked {
+  background-image: none;
+  background-color: @accent_color;
+  border-color: @accent_color;
+  color: @accent_fg_color;
+}
+checkbutton:disabled {
+  opacity: 0.5;
+}
+
+/* A switch: the knob sits at the far end when on, and the track fills. */
+switch, switch > slider {
+  background-image: none;
+  border: none;
+}
+switch {
+  border-radius: 999px;
+  min-width: 46px;
+  min-height: 26px;
+  background-color: alpha(@window_fg_color, 0.16);
+  transition: background-color 167ms ease-out;
+}
+switch:checked {
+  background-color: @accent_color;
+}
+switch > slider {
+  border-radius: 999px;
+  min-width: 20px;
+  min-height: 20px;
+  margin: 3px;
+  background-color: @window_fg_color;
+  box-shadow: 0 1px 3px alpha(#000000, 0.3);
+}
+switch:checked > slider {
+  background-color: @accent_fg_color;
+}
+switch:disabled {
+  opacity: 0.5;
+}
+
+/* Fields: a quiet well; the accent while you type in it; red with the reason when what is in it is wrong. */
+entry, spinbutton, dropdown > button, combobox > button {
+  background-color: alpha(@window_fg_color, 0.06);
+  box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.09);
+  min-height: 34px;
+}
+entry:focus-within, spinbutton:focus-within {
+  box-shadow: inset 0 0 0 1px alpha(@accent_color, 0.65);
+  outline: none;
+}
+entry.error, spinbutton.error {
+  box-shadow: inset 0 0 0 1.5px @destructive_color;
+  color: @destructive_color;
+}
+entry.warning {
+  box-shadow: inset 0 0 0 1.5px @warning_color;
+}
+entry.success {
+  box-shadow: inset 0 0 0 1.5px @success_color;
+}
+entry:disabled, spinbutton:disabled, dropdown:disabled, combobox:disabled, scale:disabled, progressbar:disabled {
+  opacity: 0.5;
+}
+spinbutton > button {
+  border-radius: 8px;
+  margin: 3px 2px;
+  min-height: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+spinbutton > button:hover {
+  background-color: alpha(@window_fg_color, 0.08);
+}
+dropdown > button, combobox > button {
+  border-radius: 10px;
+}
+/* A level with steps, and one that only reports: the same capsule as a slider. */
+scale > trough > fill, levelbar > trough > block.filled {
+  border-radius: 999px;
+  background-color: @accent_color;
+}
+levelbar > trough {
+  border-radius: 999px;
+  min-height: 8px;
+  padding: 0;
+  background-color: alpha(@window_fg_color, 0.10);
+}
+levelbar > trough > block {
+  border-radius: 999px;
+  min-height: 8px;
+  border: none;
+}
+levelbar > trough > block.empty {
+  background-color: transparent;
+}
+/* A month: today is ringed, the day you chose is a disc of the accent, as in the Core's Today. */
+calendar {
+  border-radius: 14px;
+  border: 1px solid alpha(@window_fg_color, 0.09);
+  background-color: transparent;
+  padding: 6px;
+}
+calendar > grid > label.day-number {
+  border-radius: 999px;
+  min-width: 30px;
+  min-height: 30px;
+}
+calendar > grid > label.day-number:hover {
+  background-color: alpha(@window_fg_color, 0.07);
+}
+calendar > grid > label.day-number.today {
+  box-shadow: inset 0 0 0 1.5px alpha(@accent_color, 0.7);
+}
+calendar > grid > label.day-number:selected {
+  background-color: @accent_color;
+  color: @accent_fg_color;
+  font-weight: 600;
+}
+calendar > grid > label.other-month {
+  color: alpha(@window_fg_color, 0.3);
+}
+link, button.link > label {
+  color: @accent_color;
+}
+/* Inside a control that already fades (a list to pick from, a number field), its own button does not fade
+   again. */
+dropdown:disabled > button, combobox:disabled > button, spinbutton:disabled > button {
+  opacity: 1;
+}
+/* Buttons that carry a word are one shape wherever they sit, so the one that matters is told apart by its
+   fill, never by its outline or size. */
+button.text-button, button.image-text-button {
+  border-radius: 999px;
+  padding-left: 14px;
+  padding-right: 14px;
+}

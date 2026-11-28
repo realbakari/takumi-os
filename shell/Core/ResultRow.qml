@@ -166,7 +166,7 @@ Pressable {
             width: parent.width
             // Only the first letter goes lower case: "shut down", "get LocalSend".
             readonly property string what: String(row.modelData.title ?? "")
-            text: row.armed ? "Press Enter again to " + what.charAt(0).toLowerCase() + what.slice(1) : (row.modelData.subtitle ?? "")
+            text: row.armed ? ((row.modelData.risk ?? 0) >= 2 ? "A big change. Press Shift+Enter to " : "Press Enter again to ") + what.charAt(0).toLowerCase() + what.slice(1) : (row.modelData.subtitle ?? "")
             color: row.armed || row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.red : Theme.withAlpha(Theme.foreground, 0.55)
             font.pixelSize: row.wrap ? Style.body : Style.caption; visible: text !== "" && (row.detailed || row.wrap)
             font.family: row.modelData.font ?? Style.uiFamily

@@ -82,7 +82,7 @@ fi
 [[ "$(id -u)" != 0 ]] || core_fail 1 "Run this as yourself, not as root."
 [[ -f "$unit" ]] || core_fail 1 "This computer's Takumi cannot erase itself yet: update it first."
 command -v unix_chkpwd >/dev/null || core_fail 1 "This computer cannot check passwords (unix_chkpwd is missing)."
-core_confirm "Every account and its files, saved Wi-Fi, pairings and fingerprints go; apps stay. Erase this computer?" \
+core_decide "Every account and its files, saved Wi-Fi, pairings and fingerprints go; apps stay. Erase this computer?" \
   || core_fail 3 "Nothing was erased."
 word=""
 core_ask word "Type erase to erase everything" || core_fail 3 "Nothing was erased."

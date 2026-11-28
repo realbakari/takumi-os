@@ -31,7 +31,9 @@ conversation in the Core:
    model never sees.
 3. When the model is done and wants something riskier, one question names
    every line: "Run takumi install docker, then takumi power restart?"
-   Enter runs them in that order; Esc runs none. A command that talks, like
+   Enter runs them in that order; Esc runs none. When one of the lines is
+   risk 2 the question has no default: Shift+Enter runs them, Enter alone
+   does nothing. A command that talks, like
    `takumi install`, talks in the same place: its questions in the field, its
    password through the approval ([approvals.md](approvals.md)). One that
    needs a terminal opens in one.

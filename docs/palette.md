@@ -144,6 +144,7 @@ entry of the same name, and `Hidden=true` there removes it.
 | Keys | Does |
 |---|---|
 | `Enter` | Run the selected row (a row that asks: the first Enter arms it, the second runs it) |
+| `Shift+Enter` | Run an armed row that makes a big change (risk 2); Enter alone does not |
 | `Ctrl+Enter` | Run and keep the Palette open |
 | `Up` / `Down` | Move away from / towards the field; results stack upward. From the nearest row, `Down` reaches the app row |
 | `Left` / `Right` | Move along the app row, or through the grid of every app |

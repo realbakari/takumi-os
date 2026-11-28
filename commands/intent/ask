@@ -99,7 +99,9 @@ said=$(intent_say "$said")
 if (( ${#queued[@]} )); then
   lines=$(printf '%s\n' "${queued[@]}" | jq -sr 'map(.line) | if length == 1 then .[0] else (.[:-1] | join(", ")) + ", then " + .[-1] end')
   [[ -z "$said" ]] || core_in_core || core_note "$said"
-  if core_confirm "Run $lines?"; then
+  # One risk 2 line among them and the question has no default (core_decide).
+  ask=core_confirm; printf '%s\n' "${queued[@]}" | jq -se 'any(.[]; (.risk // 0) >= 2)' >/dev/null && ask=core_decide
+  if $ask "Run $lines?"; then
     intent_log "$(printf '%s\n' "${queued[@]}" | jq -sc '{asked: map(.line), approved: true}')"
     for c in "${queued[@]}"; do
       line=$(jq -r .line <<< "$c")

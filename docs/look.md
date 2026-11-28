@@ -141,6 +141,27 @@ picture or a film are one glass capsule; toasts and tooltips are capsules;
 cards and lists of settings have a 14 px corner and a hairline. Image Viewer
 paints the space around a picture itself, so that stays its own grey.
 
+**Every control, every state.** The skin styles each control at rest, under
+the pointer, pressed, switched on, unavailable and wrong, in light and dark:
+buttons (the one that confirms is filled with the accent; the one that
+destroys is a tint of red, never a filled button), buttons that stay down,
+choices side by side as one capsule, tick boxes (off, a tick, a dash for
+mixed), round ones for one choice of several, switches (the knob moves and the
+track fills), fields (red with the reason when wrong), number fields, lists
+to pick from, sliders, progress, and a month. What is on changes shape as
+well as colour, so on and off never differ by colour alone, and a button that
+carries a word is one shape wherever it sits.
+
+`test/sheet/controls.ui` holds all of them on one page. See it as an app
+built the way the bundled ones are, on the theme you are using:
+
+```bash
+python3 test/sheet/show.py
+```
+
+Change the theme (`takumi theme set washi`) to judge light and dark; a new
+control or state goes on the sheet first, then in the skin.
+
 **Files.** The rendered `gtk.css` ends with a skin for Files (Nautilus), in the
 Core's shapes and under Files' own class names: the path is a capsule, a file
 in the grid is a tile with a 14 px corner, a row in the list is a pill 40 px

@@ -375,10 +375,10 @@ check "on: the row says so and asks nothing" '[[ "$(rows "secure boot" | jq -c "
 efivar SecureBoot 0; efivar SetupMode 1
 check "ready for keys: the row offers it, and asks first" '[[ "$(rows secure | jq -c "[.title, .subtitle, .risk, .converse]")" == "[\"Turn on Secure Boot\",\"The firmware is ready for this computer'"'"'s own keys\",2,true]" ]]'
 said=$(talk 'no\n' commands/security/secure-boot)
-check "ready for keys, and you say no: nothing changed" '[[ "$said" == *"confirm Make this computer'"'"'s own keys and sign Takumi with them?"*"Nothing changed."*"rc=1" ]] && ! grep -q "^sbctl" "$CALLS"'
+check "ready for keys, and you say no: nothing changed" '[[ "$said" == *"decide Make this computer'"'"'s own keys and sign Takumi with them?"*"Nothing changed."*"rc=1" ]] && ! grep -q "^sbctl" "$CALLS"'
 said=$(talk 'yes\nno\n' commands/security/secure-boot)
 check "ready for keys: the conversation ($(said_lines "$said"))" \
-  '[[ "$(said_lines "$said")" == "note The firmware is ready for this computer'"'"'s own keys. Microsoft'"'"'s stay, so graphics cards that need them keep working|confirm Make this computer'"'"'s own keys and sign Takumi with them?|note Making the keys and signing Takumi…|confirm The keys are in place. Restart now?|done The keys are in place. Secure Boot is on from the next start; if the firmware still says it is off, turn it on there.|rc=0|" ]]'
+  '[[ "$(said_lines "$said")" == "note The firmware is ready for this computer'"'"'s own keys. Microsoft'"'"'s stay, so graphics cards that need them keep working|decide Make this computer'"'"'s own keys and sign Takumi with them?|note Making the keys and signing Takumi…|confirm The keys are in place. Restart now?|done The keys are in place. Secure Boot is on from the next start; if the firmware still says it is off, turn it on there.|rc=0|" ]]'
 check "the password is asked in the Core with a reason" 'grep -q "^why Setting up Secure Boot needs your password$" "$CALLS"'
 check "keys made, then systemd-boot and fwupd signed beside themselves and kept in sbctl's list" \
   'grep -q "^sbctl create-keys$" "$CALLS" && grep -q "^sbctl sign -s -o $T/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed $T/usr/lib/systemd/boot/efi/systemd-bootx64.efi$" "$CALLS" && grep -q "^sbctl sign -s -o $T/usr/lib/fwupd/efi/fwupdx64.efi.signed $T/usr/lib/fwupd/efi/fwupdx64.efi$" "$CALLS"'
