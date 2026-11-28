@@ -370,7 +370,7 @@ printf '[default_session]\ncommand = "takumi greeter"\n\n[initial_session]\ncomm
 rm -f "$o/first-start" "$o/erase"; : > "$CALLS"; : > "$SECRETS"
 talk=$(printf 'yes\nErase\nright\ntempo1\ntempo1\n' | FAKE_ROOM=20261101-090000 TAKUMI_CORE=1 takumi settings erase) && rc=0 || rc=$?
 [[ $rc == 0 ]] && ok || bad "erase failed ($rc): $talk"
-[[ "$(echo "$talk" | cut -d' ' -f1 | tr '\n' ' ')" == "confirm ask secret secret secret note done " ]] && ok || bad "the erase conversation: $talk"
+[[ "$(echo "$talk" | cut -d' ' -f1 | tr '\n' ' ')" == "decide ask secret secret secret note done " ]] && ok || bad "the erase conversation: $talk"
 grep -qxF 'luksChangeKey:right>tempo1' "$SECRETS" && ok || bad "the disk does not open with the password for the next start: $(cat "$SECRETS")"
 [[ "$(cat "$o/first-start")" == tempo1 && -e "$o/erase" ]] && ok || bad "the marks for the next start"
 grep -qxF 'luksKillSlot:tempo1 1' "$SECRETS" && grep -qxF 'luksKillSlot:tempo1 2' "$SECRETS" && grep -qxF 'luksKillSlot:tempo1 3' "$SECRETS" && ok || bad "the recovery code or the chip still opens the disk: $(grep Kill "$SECRETS")"

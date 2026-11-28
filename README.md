@@ -26,11 +26,11 @@ login screen from this repository, running on Arch Linux ARM in the QEMU VM
 | | |
 |---|---|
 | ![The login screen](docs/screens/login.jpg) | ![Two apps on the Strip](docs/screens/desktop.jpg) |
-| The login screen: the Sky at night, the time, one field | Two apps on the Strip; the Core names the one you are in and maps the strip |
+| The login screen: the Sky at night, the time, one field, and Restart or Shut down | Two apps on the Strip; the Core names the one you are in and maps the strip |
 | ![Quick settings](docs/screens/quick.jpg) | ![Today](docs/screens/today.jpg) |
-| Quick settings from the status marks (`Super+I`): switches, the sound, capture | Today from the clock: the month and what apps said earlier |
+| Quick settings from the status marks (`Super+I`): switches, the sound, capture | Today from the clock: the day's light, the month and what apps said earlier |
 | ![The Palette](docs/screens/palette.jpg) | ![A theme shown before choosing it](docs/screens/themes.jpg) |
-| The Palette rising out of the Core | Moving through themes shows each one on the shell; Esc puts yours back |
+| The Palette rising out of the Core: the way in, and the apps you open most | Moving through themes shows each one on the shell and the Sky; Esc puts yours back |
 | ![Emoji](docs/screens/emoji.jpg) | ![Clipboard history](docs/screens/clipboard.jpg) |
 | Emoji by name (`Super+.`): Enter types it where you were | What you copied (`Super+P`): Enter pastes it |
 | ![A screenshot in the Core](docs/screens/capture.jpg) | ![Recording](docs/screens/recording.jpg) |
