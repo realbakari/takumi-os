@@ -123,7 +123,7 @@ update you do not like.
 
 ## What feels different for a week
 
-Windows do not float, there is no menu bar, dock or taskbar (the capsule shows
+Windows do not float on their own (`Super+Ctrl+↑` lifts one off the strip when you want it to), there is no menu bar, dock or taskbar (the capsule shows
 where you are and what is on), and an app comes from a row in the Palette, not
 a downloaded installer. What feels better on day one: nothing phones home,
 nothing restarts your computer while you work, and the fans stay quiet.

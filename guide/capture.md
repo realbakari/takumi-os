@@ -1,0 +1,118 @@
+# Screenshots and recording
+
+This page is about taking things off the screen: a picture of it, a
+recording of it, a colour, some words or a QR code. There is no separate app
+for any of it. Each one is a key, a row in the Palette, or a button in Quick
+settings (`Super+I`), and each ends with a notice saying what it did.
+
+| | Mac | Windows | Takumi |
+|---|---|---|---|
+| The whole screen | `Cmd+Shift+3` | `PrtScn` | `Super+Shift+3`, or `Print` |
+| A part of the screen | `Cmd+Shift+4` | `Win+Shift+S` | `Super+Shift+4`, or `Super+Shift+S` |
+| One window | `Cmd+Shift+4`, then Space | `Alt+PrtScn` | `Super+Shift+5` |
+| Record the screen | `Cmd+Shift+5` | Snipping Tool | `Super+Shift+6`, again to stop |
+
+## Take a screenshot
+
+- `Super+Shift+4` or `Super+Shift+S`: drag over the part you want.
+- `Super+Shift+3` or `Print`: the whole screen.
+- `Super+Shift+5`: the window you are in.
+
+You can also type "Take a screenshot" in the Palette, or press
+**Screenshot** in Quick settings.
+
+The picture is copied, ready to paste, and saved in the `Screenshots` folder
+inside Pictures. The notice shows it small, with "Screenshot copied · Saved in
+Pictures". A press on it opens the picture.
+
+![A screenshot in the notice](../docs/screens/capture.jpg)
+
+## Mark up a screenshot
+
+Press **Mark up** beside the screenshot's notice, or type "Mark up the last
+screenshot" in the Palette. `Super+Shift+7` takes a picture of a part of the
+screen and goes straight to marking it up.
+
+The picture opens on the arrow tool, with boxes, circles, lines, words,
+numbered markers, a highlighter, blur and crop beside it. Blur hides a
+password or a name before you send the picture to someone.
+
+- Enter keeps your work. So does Esc, once no tool is in the middle of
+  something.
+- The marked-up copy is saved beside the picture, with "marked" in its name,
+  and copied, ready to paste into a message.
+- Closing the window keeps nothing. The screenshot itself is never changed.
+
+## Record the screen
+
+Type "Record the screen" in the Palette. It asks what to take in, one step at
+a time:
+
+1. "Record the computer's sound?"
+2. "And your microphone?"
+3. "And your camera?"
+
+The first no ends the questions, so you get no sound, the computer's sound,
+the computer's sound and your microphone, or all three. Next time, the first
+question offers what you chose last, and one Enter starts.
+
+Then the Palette closes and says "Drag over what to record, or click a
+screen". Drag over an area, or click to record a whole screen. Esc gives up.
+
+`Super+Shift+6` and **Record** in Quick settings ask nothing: they record
+with what you chose last. Until you choose, that is no sound.
+
+![A recording in progress](../docs/screens/recording.jpg)
+
+### While it records
+
+The capsule at the bottom of the screen shows a red mark and how long the
+recording has run, and the microphone's mark when the microphone is on.
+
+With the camera, a round bubble of you sits in the bottom right corner of
+what is recorded. Drag it anywhere inside the recorded area. The mouse wheel
+over it, or `+` and `-` after you click it, makes it bigger or smaller. Esc
+hides it and lets the camera go.
+
+If the computer has no microphone or no camera, the recording starts without
+it and the notice says so.
+
+### Stop recording
+
+Press the red mark, press `Super+Shift+6` again, press **Stop** in Quick
+settings, or choose the row again. The notice says "Saving the recording"
+while the sound is evened out, then how long it was. A press opens the file,
+which is in the `Recordings` folder inside Videos. One recording runs at a
+time.
+
+### What recording cannot do yet
+
+- Record one window as it moves: it records an area or a screen.
+- Trim the ends of a recording.
+- Set how loud the microphone is against the computer's sound.
+- A scrolling screenshot of a long page.
+
+## Pick a colour
+
+Press **Colour** in Quick settings, or type "Pick a colour" in the Palette,
+then click anywhere on the screen. The colour's hex code is copied, and the
+notice shows the colour beside it.
+
+## Copy text off the screen
+
+Press **Text** in Quick settings, or type "Copy text from the screen", then
+drag over the words. They are copied, ready to paste. It reads English text.
+
+## Read a QR code
+
+Type "Read a QR code on the screen" in the Palette and drag over the code.
+What it says is copied, and a link is offered to open.
+
+## Codes in messages
+
+When a message carries a one-time code, such as "Your verification code is
+482913", its notice has a **Copy 482913** button, so you have the code
+without opening the app.
+
+From a terminal, `takumi screen shot`, `takumi screen record` and `takumi
+screen colour` do the same as the keys above.

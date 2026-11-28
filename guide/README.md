@@ -4,16 +4,64 @@ For people arriving from a Mac or a Windows PC. Every page is something you
 can do without a terminal; where a `takumi` command is shown, the same thing
 is a row in the Palette (`Super+Space`).
 
+The empty Palette has two rows for finding your way: **Settings**, which
+lists the topics (Wi-Fi, Sound, Displays…) when you do not know the word to
+type, and **Help**, which opens this guide.
+
+## Start here
+
 - [Installing Takumi](installing.md): the USB stick, the five questions,
   the recovery code, setting a computer up for someone else, and erasing
   one to start again.
 - [Your first hour](your-first-hour.md): getting online, finding things and
   getting your apps, the keys your hands already know, windows on the strip,
   screenshots, making it yours, and the undo button for updates.
+- [When something is wrong](when-something-is-wrong.md): start from what you
+  see, from no sound to a forgotten password.
+- [Questions people ask](faq.md): short answers, from "where are my files"
+  to "can I run a Windows app".
 
-The empty Palette has two rows for finding your way: **Settings**, which
-lists the topics (Wi-Fi, Sound, Displays…) when you do not know the word to
-type, and **Help**, which opens this guide.
+## Using Takumi
+
+- [Windows](windows.md): the strip, desktops, the overview, and floating a
+  window when you want to.
+- [Finding things](finding-things.md): the Palette, what you copied, emoji,
+  timers and reminders, Today and notices.
+- [Keys](keys.md): every shortcut in one place.
+- [The assistant](the-assistant.md): asking in a sentence, what it does on
+  its own, what it asks first, and what is sent.
+- [Apps](apps.md): getting an app by name, web apps, default apps, Windows
+  apps and games.
+- [Capture](capture.md): screenshots, recording the screen, picking a
+  colour, copying text off the screen.
+
+## Your computer
+
+- [Wi-Fi and networks](wifi-and-networks.md): joining, sharing your network,
+  sign-in pages, VPN and the firewall.
+- [Bluetooth and phones](bluetooth-and-phones.md): headphones, a mouse,
+  your phone, and sending files nearby.
+- [Sound](sound.md): where sound goes, each app's volume, the microphone.
+- [Screens](screens.md): bigger or smaller, a second screen, a projector,
+  brightness and night light.
+- [Power and battery](power-and-battery.md): what is left, power modes,
+  sleep, and shutting down.
+- [Files and drives](files-and-drives.md): USB sticks, cloud drives as
+  folders, and freeing up space.
+- [Printing and scanning](printing-and-scanning.md).
+- [Updates and going back](updates-and-going-back.md): updates that never
+  surprise you, going back to yesterday's system, and backups.
+- [Privacy and security](privacy-and-security.md): the lock screen, your
+  password, fingerprint, encryption, and what asks for your password.
+
+## Making it yours
+
+- [Making it yours](making-it-yours.md): themes through the day, fonts and
+  text size, and going further.
+- [Accessibility](accessibility.md): the screen reader, zoom, bigger text,
+  contrast, and less motion.
+- [Languages and typing](languages-and-typing.md): your language, keyboard
+  layouts, typing other scripts, and dictation.
 
 How Takumi works inside, for people changing it, is in the `docs/` folder of
 Takumi's source.

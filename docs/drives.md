@@ -51,8 +51,9 @@ closed in Files first, or ejected, gets none.
 `takumi drive format` is a conversation that names the drive, its size and
 what is on it, then asks twice, the way the setup disc erases a disk:
 "Erase SanDisk 64 GB? Everything on it goes: DCIM, Notes.txt and Taxes
-2025.pdf. It becomes exFAT, for Mac, Windows and Linux." Enter, then "Press
-Enter again to erase SanDisk 64 GB", with five seconds to do it. At a terminal
+2025.pdf. It becomes exFAT, for Mac, Windows and Linux." The row is risk 2, so that
+question has no default: Shift+Enter, not Enter ([shell.md](shell.md)). Then
+"Press Enter again to erase SanDisk 64 GB", with five seconds to do it. At a terminal
 it wants `erase` typed. Only a USB drive or a memory card, never a disk this
 computer runs from. The new drive keeps its old name when it suits the new
 filesystem, else takes the brand's ("KINGSTON" for FAT32).

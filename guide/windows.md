@@ -1,0 +1,122 @@
+# Windows
+
+This page is about the Strip: how windows sit side by side, how you move
+along them, and how to make one wider, fill the screen or float above the
+rest. Everything here is a key or a swipe; nothing needs a terminal.
+
+## How windows sit
+
+Each screen shows a strip: an endless row of windows, side by side. A new
+window opens to the right of the one you are in, half the screen wide.
+Nothing else moves and nothing overlaps, so a window is never lost behind
+another. When the row is wider than the screen, it runs off the edge and you
+slide along it.
+
+The window you are in is always fully on screen. The capsule at the bottom
+shows the strip as a small map when there are two or more windows, and
+workspace numbers when there is more than one workspace.
+
+| | Mac | Windows | Takumi |
+|---|---|---|---|
+| Windows side by side | drag to tile, or Split View | `Win+←` `→` | every window, always |
+| Go to another window | `Cmd+Tab` | `Alt+Tab` | `Super+←` `→` along the strip, `Super+Tab` for the last one |
+| See everything | Mission Control | Task View | `Super+O` |
+
+## Slide along the strip
+
+- `Super+←` and `Super+→` go to the window on that side.
+- `Super+Home` goes to the first window, `Super+End` to the last.
+- On a touchpad, swipe sideways with three fingers.
+- With a mouse, hold `Super` and turn the wheel.
+
+## Go back to the last window
+
+`Super+Tab` goes back to the window you were in before, on any workspace.
+Keep holding `Super` and press `Tab` again to choose among the recent ones;
+add `Shift` to go the other way. `Super` with the key above `Tab` does the
+same among one app's windows, such as your two browser windows. `Alt+Tab` works too, for hands
+that know it from Windows.
+
+## Use workspaces
+
+Workspaces are strips stacked one above the other, like floors of a
+building. Use one for work and another for the evening, or one per project.
+
+- `Super+↑` and `Super+↓` move up and down. When the window you are in has
+  others stacked in its column (see below), they go through those first.
+- `Super+1` to `Super+9` go straight to a workspace.
+- With a mouse, `Super` and the wheel up or down.
+- `Super+Ctrl+1` to `Super+Ctrl+5` send the window you are in to that
+  workspace.
+
+## See everything at once
+
+`Super+O` opens the overview: every workspace and every window, zoomed out,
+against the sky. Press `Super+O` again to close it.
+
+## Make a window wider or narrower
+
+- `Super+R` steps the width: a third of the screen, a half, two thirds. In a
+  browser, `Super+R` reloads the page instead, as `Cmd+R` does on a Mac.
+- `Super+=` makes it a little wider, `Super+-` a little narrower.
+- `Super+Ctrl+C` puts the window in the middle of the screen, with a little
+  of its neighbours showing on each side.
+
+Some apps open wider by themselves: Firefox and btop at two thirds.
+
+## Fill the screen
+
+`Super+M` makes the window as wide as the strip. The capsule slides away
+while it does. `Super+M` again puts it back.
+
+`Super+Shift+M` makes it truly full screen, over everything, as a video
+player does. Press it again to come back.
+
+## Float a window
+
+Sometimes you want one window above the rest, such as a calculator or a
+video call. `Super+Ctrl+↑` lifts the window off the strip so it floats
+above it; the same key puts it back. `Super+Ctrl+↓` moves the keyboard
+between the floating windows and the strip.
+
+A video you pop out of Firefox or a Chromium browser (picture in picture)
+floats by itself, small, in the bottom-right corner, without taking the
+keyboard.
+
+## Move windows around
+
+- `Super+Shift+←` and `Super+Shift+→` move the window along the strip.
+- `Super+Shift+↑` and `Super+Shift+↓` move it up within its column, or to
+  the workspace above or below.
+- `Super+[` stacks the window into the column on its left, so two windows
+  share one column, one above the other. `Super+]` takes it out again.
+
+## Close a window
+
+`Super+Q` closes the window. `Super+W` closes a tab in apps that have tabs.
+For an app that has stopped answering, see [Keys](keys.md) for force quit.
+
+## Use two or more screens
+
+Each screen has its own strip and its own workspaces.
+
+- `Super+Ctrl+←` and `Super+Ctrl+→` go to the screen on that side.
+- `Super+Shift+Ctrl+←` and `Super+Shift+Ctrl+→` take the window you are in
+  with you.
+
+When more than one screen is attached, Quick settings (`Super+I`) has a
+**Mirror** switch that shows the same picture on both, for a projector.
+Arranging screens, their size and their brightness are in
+[Screens](screens.md).
+
+## The pointer follows the keyboard
+
+When you move to a window with the keys, the pointer goes with it. Moving
+the pointer over a window that is already on screen puts the keyboard there,
+but the strip never slides because of the pointer alone.
+
+## What it never asks of you
+
+You never choose where a window splits, never resize a neighbour by
+accident, and never dig for a window hidden behind another. The full list of
+keys is on [Keys](keys.md), and `Super+K` shows the main ones on screen.

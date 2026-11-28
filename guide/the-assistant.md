@@ -1,0 +1,136 @@
+# The assistant
+
+This page is about Intent, Takumi's assistant: what it is, how to set it
+up with Claude or OpenAI, what it can and cannot do, what it asks before
+doing anything, and exactly what leaves your computer and when.
+
+## What it is
+
+You type a sentence in the Palette, such as "turn off bluetooth and dim the
+screen to 30", and Intent does it with Takumi's own commands, the same ones
+the Palette's rows run. It has no terminal of its own, cannot open your
+files and cannot browse the web.
+
+Intent needs a model to understand you, and the model runs on a service you
+sign in to or pay for: Claude, from Anthropic, or GPT, from OpenAI. Nothing
+runs on your own computer, and nothing is sent anywhere until you choose
+one.
+
+| | Mac | Windows | Takumi |
+|---|---|---|---|
+| Ask the computer to do something | Siri | Copilot | a sentence in the Palette, then Enter on "Ask Intent" |
+| Choose who answers | Apple | Microsoft | you: Claude or OpenAI, or none |
+
+## Set it up
+
+Type `assistant` in the Palette. Three rows offer a choice; the one in use
+says "In use". In the first week, the empty Palette also has a "Set up the
+assistant" row.
+
+- **Use Claude for the assistant** uses your Claude account through Claude
+  Code, so a Claude subscription works without a key. When Claude Code is
+  missing, it asks "Install it from Anthropic?" and runs Anthropic's own
+  installer, in your home folder, with no password. When Claude Code is not
+  signed in, it offers to sign in, and your browser does the rest.
+- **Use an Anthropic API key for the assistant** asks for a key from your
+  Anthropic account. Claude is then paid for by that key.
+- **Use OpenAI for the assistant** asks for an OpenAI API key and picks the
+  newest general GPT model the key can use.
+
+A key is checked by asking the service which models it can use, which costs
+nothing. A key that does not work makes the field shake, and Intent asks
+again.
+
+Second route: `takumi intent setup claude`, `anthropic` or `openai`.
+`takumi intent model` shows the model in use, and `takumi intent model
+<name>` chooses another.
+
+## Ask it something
+
+Type a sentence with a space in it. A row with your sentence and "Ask
+Intent" appears at the bottom of the Palette when nothing else matches
+what you typed, or when a Will run line is showing (below). Press Enter on
+it, or Enter when no row matches.
+
+After three words and a short pause, a **Will run** line above the field
+shows the exact commands Intent would run first, before you press anything.
+
+While it works, the row says what is happening: "Thinking…", then each
+command as it starts. The steps join a short thread above the row. You can
+close the Palette and it carries on: the capsule shows a turning ring and
+the step it is on, and a press brings the thread back. When it is done, the
+capsule says what happened in a sentence or two.
+
+When something goes wrong, the row says so in words: the assistant is not
+set up, the key was refused, there is no internet, or the model declined.
+
+## What it does without asking
+
+Commands that are small, local and easy to undo run at once: switching
+Bluetooth off, the volume, the brightness, a theme. If one of them needs an
+answer, it asks you right there, as the Palette would. "Keep this?" after
+the screen changes is one; a Wi-Fi password is another. Your answer goes to
+the command, never to the model.
+
+## What it asks before doing
+
+Anything bigger waits: installing an app, changing a system service,
+updates, going back to an older system, anything that touches disks or how
+the computer starts. These never run while the model is working. When it is
+done, one question names every line it wants to run, in order: "Run takumi
+install docker, then takumi power restart?"
+
+- Enter runs them, in that order. The first one that fails stops the rest.
+- Esc runs none of them.
+- When one of them is a big change, such as an update, there is no default
+  answer: `Shift+Enter` runs them, and Enter alone does nothing.
+
+A command that needs your password asks for it in the capsule, as it always
+does. The model never sees it.
+
+## What it cannot do
+
+- It cannot use anything but Takumi's commands: no terminal, no files, no
+  web.
+- It never sees a command that shows a secret: sharing a Wi-Fi network's
+  password and showing the disk's recovery code are not open to it.
+- It remembers nothing: every request starts fresh.
+- It works for eight rounds at most on one request.
+- It needs the internet and the service you chose. Nothing runs on this
+  computer alone.
+
+## What leaves your computer, and when
+
+Before you set it up: nothing.
+
+Once it is set up, these go to the service you chose (Anthropic for both
+Claude choices, OpenAI for OpenAI):
+
+- **While you type.** When a Palette search has three words or more and you
+  pause, that text is sent to the model to fill the Will run line. This
+  happens for any search of three words, not only ones meant for Intent. To
+  stop it, add `intent_preview = false` to `~/.config/takumi/shell.toml`.
+- **When you ask.** Your sentence, the list of Takumi's commands with a line
+  about each, and what each small command it ran printed back, up to 4 KB
+  each. Nothing else: not your files, your clipboard or your history, unless
+  one of those commands prints them.
+- **When you set it up.** One request to check the key, or Anthropic's
+  installer and sign-in for Claude Code.
+
+With Claude Code, your other Claude Code settings still apply, but its tools
+are only Takumi's.
+
+## Keys stay in the keyring
+
+An Anthropic or OpenAI key is kept in your keyring, the computer's own
+store for passwords. With no keyring, it is kept in a file in
+your home folder that only you can read. A key is never written on a
+command line, in a log or in Intent's notes.
+
+## What Intent writes down
+
+On your own computer, Intent keeps notes of each request in
+`~/.local/state/takumi/intent/transcript.jsonl`: what you asked, which
+service and model, each command it ran and how it ended, what you were
+asked and your answer, and its last words. Never a key, and never what a
+command printed. A Will run preview writes nothing.

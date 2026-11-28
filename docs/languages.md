@@ -149,7 +149,6 @@ without changing how any command or screen is built:
 - Spelling dictionaries for LibreOffice and Firefox (`hunspell-*`).
 - Apps from Flathub keep the languages they were installed with until
   Flatpak's own list of languages includes the new one.
-- The setup disc asks for no language: a new computer starts in US English.
 
 ## Testing
 

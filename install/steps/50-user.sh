@@ -6,8 +6,9 @@ takumi migrate
 
 # The guide (guide/*.md), for the Palette's Help row: each page as HTML the browser opens with nothing more
 # installed, at /usr/share/takumi/guide (README.md is index.html). Only what the guide uses is understood:
-# headings, paragraphs, lists, tables, fenced code, `code`, **bold** and links; a link to another page of the
-# guide goes to its HTML, one outside it (docs/) stays as words.
+# headings, paragraphs, lists, tables, fenced code, `code`, **bold**, links and pictures; a link to another page
+# of the guide goes to its HTML, one outside it (docs/) stays as words. A picture is a line of its own,
+# ![words](../docs/screens/<name>.jpg): it is copied in beside the pages and the words are its alt text.
 guide_html() {   # <page.md>: the page as HTML on stdout
   awk '
     function esc(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); return s }
@@ -59,6 +60,9 @@ guide_html() {   # <page.md>: the page as HTML on stdout
     /^#+ / { close_all(); n = index($0, " ") - 1; h = substr($0, n + 2); if (title == "") title = h
              id = tolower(h); gsub(/[^a-z0-9 -]/, "", id); gsub(/ /, "-", id)   # what a link to #the-heading finds
              print "<h" n " id=\"" id "\">" inline(h) "</h" n ">"; next }
+    /^!\[[^]]*\]\(\.\.\/docs\/screens\/[a-z0-9-]+\.jpg\)[ \t]*$/ {
+      close_all(); alt = $0; sub(/^!\[/, "", alt); sub(/\].*/, "", alt); src = $0; sub(/.*\/screens\//, "", src); sub(/\).*/, "", src)
+      print "<figure><img src=\"screens/" src "\" alt=\"" esc(alt) "\" loading=\"lazy\"></figure>"; next }
     /^\|/ { if (!table) { close_all(); print "<div class=\"table-card\"><table><thead>" cells($0, "th") "</thead><tbody>"; table = 1; next }
             if ($0 ~ /^\|[ \t:|-]+$/) next
             print cells($0, "td"); next }
@@ -155,6 +159,11 @@ guide_html() {   # <page.md>: the page as HTML on stdout
     border: 1px solid var(--line); overflow-x: auto; box-shadow: 0 8px 24px var(--shadow);
   }
   pre code { display: block; padding: 1rem 1.2rem; background: none; border-radius: 0; font-size: 0.86rem; line-height: 1.65; }
+  figure { margin: 1.5rem 0; }
+  figure img {
+    display: block; width: 100%; height: auto; border-radius: 14px;
+    border: 1px solid var(--line); box-shadow: 0 8px 24px var(--shadow);
+  }
   .table-card {
     margin: 1.35rem 0 1.6rem; border-radius: 14px; overflow: hidden;
     background: var(--card); border: 1px solid var(--line);
@@ -186,6 +195,7 @@ guide_html() {   # <page.md>: the page as HTML on stdout
       <a href="index.html"$( [[ "$slug" == index ]] && printf ' class="on"' )>Overview</a>
       <a href="your-first-hour.html"$( [[ "$slug" == your-first-hour ]] && printf ' class="on"' )>Your first hour</a>
       <a href="installing.html"$( [[ "$slug" == installing ]] && printf ' class="on"' )>Installing</a>
+      <a href="when-something-is-wrong.html"$( [[ "$slug" == when-something-is-wrong ]] && printf ' class="on"' )>Something wrong</a>
     </nav>
   </div>
 </header>
@@ -202,7 +212,12 @@ for md in "$TAKUMI_PATH"/guide/*.md; do
   guide_html "$out/$name.md" > "$out/$name.html"
   rm -f "$out/$name.md"
 done
-chmod 755 "$out"; chmod 644 "$out"/*.html   # mktemp's folder is the user's alone; the guide is everyone's
+# The pictures the pages show, from docs/screens.
+mkdir -p "$out/screens"
+for img in $(grep -hoE '^!\[[^]]*\]\(\.\./docs/screens/[a-z0-9-]+\.jpg\)' "$TAKUMI_PATH"/guide/*.md | sed -E 's|.*/screens/||; s|\)$||' | sort -u); do
+  [[ -f "$TAKUMI_PATH/docs/screens/$img" ]] && cp "$TAKUMI_PATH/docs/screens/$img" "$out/screens/"
+done
+chmod 755 "$out" "$out/screens"; find "$out" -type f -exec chmod 644 {} +   # mktemp's folder is the user's alone; the guide is everyone's
 sudo install -d /usr/share/takumi/guide
 sudo rsync -a --delete "$out/" /usr/share/takumi/guide/   # /usr/share/takumi/guide/*.html
 rm -rf "$out"

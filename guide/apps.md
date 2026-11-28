@@ -1,0 +1,152 @@
+# Apps
+
+This page is about the apps on your computer: getting one, opening it,
+choosing which one opens your links and files, and removing it again. There
+is no app store window and no uninstaller. You type what you want in the
+Palette (`Super+Space`), and the row does the rest.
+
+## Open an app
+
+Type part of its name in the Palette and press Enter. The empty Palette also
+shows a row of the apps you open most, then **All apps**. Typing `apps` shows
+every app as a grid of icons, A to Z; the arrow keys move through it and
+Enter opens one.
+
+## Get an app
+
+Type the app's name. When you do not have it yet, the row says "Get Spotify"
+(or Zoom, Slack, Discord and many more). Enter installs it from Flathub, just
+for you, without a password. Its row then leaves the list of apps to get, and
+the app opens like any other.
+
+![Getting an app from the Palette](../docs/screens/shelf.jpg)
+
+| | Mac | Windows | Takumi |
+|---|---|---|---|
+| Get an app | App Store | Microsoft Store | `Super+Space`, its name, Enter on "Get …" |
+| Remove an app | drag it to the Trash | Settings, Apps | `Super+Space`, `remove` and its name |
+| Force a stuck app to quit | `Cmd+Option+Esc` | Task Manager | `Super+Alt+Escape` |
+
+## Web apps in their own window
+
+Some services work best as a website in a window of its own, with its own
+icon. Type one of these:
+
+| Type | You get |
+|---|---|
+| `office` or `microsoft` | Get Outlook, Get Word, Get Excel, Get PowerPoint, Get Teams |
+| `whatsapp` | Get WhatsApp |
+| `gmail`, `calendar` | Get Gmail, Get Google Calendar |
+| `notion`, `figma` | Get Notion, Get Figma |
+| `discord` | Get Discord (web), beside the Discord app |
+| `chatgpt`, `claude` | Get ChatGPT, Get Claude |
+
+Enter makes the web app in a second or two. It opens in a browser that has an
+app mode (Chromium, Google Chrome, Brave, Microsoft Edge or Vivaldi) and
+shares that browser's sign-ins, so signing in to Outlook signs Word in too.
+Firefox has no app mode: when it is your only browser, Takumi offers to get
+Chromium from Flathub, just for you. From a terminal, `takumi app web` and an
+address makes a web app from any other site.
+
+## Remove an app
+
+Type `remove`, `uninstall` or `delete` with the app's name: "remove spotify".
+Enter asks first and says what stays: a web app's sign-ins stay in the
+browser, and an app from Flathub leaves its settings in your home folder. The
+apps that come with Takumi stay, because every update would bring them back.
+
+## Choose the default apps
+
+Type `default` and the Palette lists each kind of app and the one that opens
+it: Browser, Mail, Terminal, Editor, PDFs, Images, Video, Music and Files. A
+row reads like "Browser: Firefox", or "Mail: none chosen". Enter on one lists
+the apps that can do it, the one in use first. Enter on another app makes it
+the default, and the Palette says so.
+
+You can also start from the kind or the app: `browser`, `pdf`, `photos`, or
+"make chrome default". `Super+B`, `Super+E` and `Super+Return` open the
+browser, files and terminal you chose.
+
+A web app cannot be the mail app yet. Other file types, such as documents and
+archives, are chosen in Files, with Open With.
+
+## Apps that open when you log in
+
+Type `login` or `startup` to see the apps that open when you log in; Enter on
+one stops it. To add one, type `login` and its name: "login Spotify" offers
+"Open Spotify at login".
+
+## When an app is stuck
+
+`Super+Alt+Escape` opens the Palette on the apps that have windows. Each has
+**Force quit** and **Restart** rows, for example "Force quit Spotify" and
+"Restart Spotify". Typing `stuck`, `frozen` or `not responding` finds the same
+rows. Enter asks first, because unsaved work in that app is lost.
+
+## Close everything
+
+Type `close all` and choose **Close all windows**. It says how many windows
+are open, then asks each one to close, as its own close button would. An app
+with unsaved work asks about it in its own window and stays open, and the
+Palette names what is still open.
+
+## Windows programs
+
+For programs that only run on Windows, type `windows` and choose **Set up
+Windows**. Takumi checks that this computer can run Windows in a window: it
+needs a processor that supports virtual machines, 8 GB of memory and 40 GB
+free in your home folder. If something is missing, it says which.
+
+It then asks one question, with the memory, cores and disk it will use, and
+downloads about 7 GB from Microsoft. Windows installs itself in 20 to 40
+minutes; you can close the Palette and it tells you when Windows is ready.
+
+After that, a **Windows** app is in the Palette. Opening it starts Windows,
+full screen, with sound and the clipboard. Closing the window shuts Windows
+down, so save your work in Windows first. The `Windows` folder in your home
+folder is the Shared folder on Windows' desktop. Windows needs a licence of
+your own; without one it runs unactivated.
+
+This has not yet been tried on a real computer, only written against the
+documented settings. For a single older program, **Get Bottles** may be
+enough.
+
+## Games
+
+Type `steam` and choose **Get Steam**. It looks at your graphics chip and asks
+once, naming the drivers it adds, game mode and the performance overlay. It
+needs your password and brings the system up to date in the same step. Steam
+runs on Intel and AMD computers only; on an Arm computer the row says so.
+
+To turn on game mode and the overlay for a game, put this in the game's
+Properties in Steam, as its launch options:
+
+```
+gamemoderun mangohud %command%
+```
+
+Other ways to play, all on the same list when you type `games`:
+
+| Row | For |
+|---|---|
+| Get Heroic | Epic, GOG and Amazon games |
+| Get Lutris | games from every other store |
+| Get RetroArch | classic games and consoles |
+| Get Moonlight | games streamed from another computer |
+| Get GeForce NOW, Get Xbox Cloud Gaming | games streamed from the cloud |
+| Get Prism Launcher | Minecraft (type `minecraft`) |
+
+## Tools for programmers
+
+A few rows set up a computer for writing code. Each asks its questions in the
+Palette, and none needs a terminal.
+
+- **Set up a language for coding**: Node.js, Python, Ruby, Go, Rust, Java or
+  PHP, kept in your home folder.
+- **Set up containers**: Podman, with the `docker` command working through
+  it.
+- **Set up Git and GitHub**: your name and email, then signing in to GitHub
+  in the browser.
+- **Open Claude Code**, **Open Codex** and **Open OpenCode**: a coding agent
+  in a terminal, in the `Work` folder. The first time, Takumi asks before
+  installing it.

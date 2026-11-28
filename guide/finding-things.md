@@ -1,0 +1,150 @@
+# Finding things
+
+This page is about the Palette and Today: where you open apps, find
+settings, work out sums, get back something you copied, type an emoji, set
+a timer or a reminder, see the time in other cities and the weather, and
+read what your apps said while you were away.
+
+## Open the Palette
+
+`Super+Space` grows the capsule at the bottom of the screen into the
+Palette. Type a few letters and press Enter. `Esc` clears what you typed,
+and a second `Esc` closes it.
+
+![The Palette](../docs/screens/palette.jpg)
+
+Every word you type must be in the row somewhere, in any order: "wifi off"
+and "turn off wifi" both find "Turn Wi-Fi off". Rows you pick often rise to
+the top.
+
+| | Mac | Windows | Takumi |
+|---|---|---|---|
+| Find an app, a file, a setting | Spotlight, `Cmd+Space` | Start, `Win` | the Palette, `Super+Space` |
+| Settings | System Settings | Settings | type the setting's name, or **Settings** in the empty Palette |
+| Calculator | Spotlight | Calculator | type the sum in the Palette |
+
+## Open an app or a window
+
+Type part of an app's name: `fire` finds Firefox. Open windows show too,
+by their title and their app, and Enter goes to the window.
+
+With nothing typed, a row of your most-used apps sits above the field;
+`Down` reaches it and `Left` and `Right` move along it. **All apps** at its
+end, or typing `apps`, shows every app as a grid, A to Z.
+
+An app you do not have yet shows as a "Get …" row: see [Apps](apps.md).
+
+## Find a setting
+
+Type what you want to change: `bluetooth`, `sound`, `night light`, `dark`.
+When you do not know the word, Enter on **Settings** in the empty Palette.
+It lists the topics: Wi-Fi, Bluetooth, Sound, Displays, Keyboard & mouse,
+Power & battery, Look, Apps, Privacy & security, Backups, and Help. Enter on
+a topic shows everything in it. Typing "preferences", "control panel" or
+"options" lists them too.
+
+**Help**, also in the empty Palette, opens this guide in the browser.
+"help", "guide" or "manual" find it.
+
+Some rows change something big. Those ask in place first: the first Enter
+arms the row, the second runs it.
+
+## Work out a sum
+
+Type it with numbers and `+ - * / ^ ( )`: `3 * 7.5`, `(120 + 80) / 4`. The
+answer is the top row, and Enter copies it.
+
+## Paste something you copied earlier
+
+`Super+P` shows what you copied, newest nearest the field: text and
+pictures, the last 200. Type more words to narrow it, and Enter pastes the
+one you pick into the app you were in. Typing "clipboard", "paste", "copied"
+or "history" in the Palette shows the same.
+
+![Clipboard history](../docs/screens/clipboard.jpg)
+
+The history only shows when you ask for it, so a copy never turns up under
+another search. A password manager marks its copies as private, and those
+are never kept. "Clear the clipboard history" forgets everything, after
+asking.
+
+## Type an emoji
+
+`Super+.` opens a grid of emoji and symbols. Type a name ("heart", "party",
+"thanks"), move with the arrow keys, and Enter types it where you were and
+copies it. `Super+;` opens the same grid. Any search of three letters or more
+also shows the three best emoji at the bottom: "fire" finds the flame under
+Firefox.
+
+![Emoji by name](../docs/screens/emoji.jpg)
+
+## Open Today
+
+Click the time in the capsule. Today shows the day, the sun's path through
+it, the month, what is coming up and what your apps said earlier. Click a
+date to see what is set for it; **+ Remind** sets a reminder.
+
+![Today](../docs/screens/today.jpg)
+
+## Set a timer
+
+Type `timer 10 tea` or `25 min timer` and press Enter on "Start a 10 min
+timer: tea". A number on its own is minutes. The timer counts down in
+Today and in the capsule, and rings when it is done. Typing `timer` shows
+the running ones; Enter on one stops it.
+
+Second route: `takumi timer 10 tea`.
+
+## Set a reminder
+
+Type a sentence: "remind me in 10 min to stretch", "remind me at 15:00 to
+call Ana", "remind me tomorrow 9:00 dentist". Takumi understands "in 10
+min", "at 3pm", "tonight", "tomorrow" and the days of the week. When the
+time or the words are missing, it asks for them.
+
+The reminder rings in the capsule, even when do not disturb is on, because
+you asked for it. Pressing it within a minute sets it again ten minutes on.
+Typing `reminders` lists the ones waiting; Enter on one cancels it, after
+asking. Reminders last through a restart; one missed while the computer
+was off rings when you log in, if it is less than twelve hours old.
+
+Second route: `takumi remind in 10 min stretch`.
+
+## See the time in other cities
+
+Type `clock tokyo` and press Enter on "Tokyo 23:05" to add it to Today.
+Today shows three cities at most, each with how far ahead or behind it is.
+Typing `clock` lists them; Enter on one takes it out.
+
+The same rows let you change your own time zone ("Time zone: Lisbon"),
+switch to the 12-hour clock, or let the time zone follow you when you
+travel. That last one is off until you turn it on: it then asks ipinfo.io
+on each new network which time zone your internet address is in.
+
+## See the weather
+
+The weather is off until you turn it on. Type `weather` and press Enter on
+"Show the weather in Today". Today then shows a line such as "Lisbon 19° ·
+light rain · 24° later". It asks Open-Meteo, with no account, at most every
+30 minutes and only while Today or the Palette is open. "Hide the weather
+in Today" turns it off. `weather tokyo` asks about another place once and
+keeps nothing.
+
+## Read what apps said earlier
+
+A message from an app widens the capsule for a few seconds and settles
+back. Click it to go to the app, or right-click it to put it away. The
+pointer resting on it keeps it on show.
+`Super+Shift+Space` does what the message offers, or copies a one-time code;
+`Super+Escape` puts every message away.
+
+The last three are in Today. Typing `earlier`, `notifications` or `missed`
+lists the rest, newest first; Enter copies one.
+
+## Turn on do not disturb
+
+Press the **Do not disturb** switch in Quick settings (`Super+I`), or type
+`do not disturb` in the Palette. Messages are then counted instead of shown;
+urgent ones, like a nearly empty battery, still show. When you turn it off,
+the capsule says how many came in and from which apps, and a press lists
+them.
