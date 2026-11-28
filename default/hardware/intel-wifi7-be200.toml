@@ -1,12 +1,14 @@
-# Intel Wi-Fi 7 BE200 / BE202 adapters (iwlwifi / iwlmlme).
-title = "Intel Wi-Fi 7 (BE200)"
+# Intel Wi-Fi 7 BE200 (8086:272b) and the card listed beside it (8086:272c, unverified here): the kernel's own
+# iwlwifi driver runs them; all they need is Intel's firmware, which Arch ships in linux-firmware-intel. Nothing
+# else is set up. Not tried on this card here.
+# Kernel: https://wireless.docs.kernel.org/en/latest/en/users/drivers/iwlwifi.html
+title = "Intel Wi-Fi 7"
 part = "wifi"
-works = "yes"
-says = "uses Intel Wi-Fi 7 firmware"
+status = "firmware"
 
 [match]
 pci = ["8086:272b", "8086:272c"]
 
 [apply]
-packages = ["linux-firmware"]
-note = "Intel Wi-Fi 7 (BE200 / BE202) runs on the in-kernel iwlwifi driver with current linux-firmware."
+packages = ["linux-firmware-intel"]
+note = "This Intel Wi-Fi 7 card runs on the driver that comes with Linux and needs only Intel's firmware, which this keeps on the computer."

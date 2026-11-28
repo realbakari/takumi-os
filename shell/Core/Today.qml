@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import "../Look"
+import "../Look/Arc.js" as Arc
 import "../Parts"
 
 FocusScope {
@@ -226,14 +227,8 @@ FocusScope {
             readonly property int up: today.phaseStarts[0]        // dawn starts: the sun leaves the horizon
             readonly property int down: today.phaseStarts[3]      // night starts: it meets it again
             readonly property bool above: minute >= up && minute < down
-            // Where a minute of the day is on the arc, in the arc's own coordinates.
-            function at(m, w, h) {
-                const horizon = h * 0.6, rise = horizon - Style.space(5), sink = h - horizon - Style.space(5);
-                const day = Math.max(1, down - up), night = 1440 - day;
-                const y = m >= up && m < down ? horizon - rise * Math.sin(Math.PI * (m - up) / day)
-                                              : horizon + sink * Math.sin(Math.PI * (((m - down) + 1440) % 1440) / night);
-                return Qt.point(w * m / 1440, y);
-            }
+            // Where a minute of the day is on the arc, in the arc's own coordinates (Look/Arc.js).
+            function at(m, w, h) { const p = Arc.at(m, up, down, w, h, Style.space(5)); return Qt.point(p.x, p.y); }
             function clockWords(m) { return Style.formatTime(new Date(2000, 0, 1, Math.floor(m / 60), m % 60)); }
             Item {
                 id: solarHead

@@ -4,6 +4,7 @@
 # its own).
 title = "NVIDIA graphics in a laptop"
 part = "graphics"
+status = "fixed"
 says = "rests when no app uses it"
 
 [match]

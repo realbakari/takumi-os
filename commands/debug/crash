@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Show why an app quit unexpectedly: what stopped, when, and where in its code
+summary: Show why an app quit unexpectedly or was closed to free memory: what stopped, when, and where in its code
 usage: [pid|latest] [--copy]
 example: takumi debug crash
 example: takumi debug crash 4242 --copy
 risk: 0
 title: Why an app quit
-words: crash crashed quit unexpectedly closed stopped froze report backtrace bug
+words: crash crashed quit unexpectedly closed stopped froze report backtrace bug memory oom
 glyph: warn
 converse: yes
 ABOUT
@@ -15,6 +15,11 @@ set -euo pipefail
 # record of your latest crash, or the one with that pid: in the Core it ends on a card, at a terminal it prints
 # the whole report, and --copy puts the report on the clipboard. --follow is takumi-crash.service: it watches
 # for new records and says in the Core when one of your apps quits (docs/notifications.md).
+#
+# An app the computer closed because the memory ran out is not a crash: systemd-oomd or the kernel ended it and
+# no crash record is made. --follow sees those in the journal too and says "Spotify was closed to free memory";
+# what it saw is kept in ~/.local/state/takumi/memory.tsv, and when that is newer than the latest crash, this
+# command shows it instead.
 for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
 declare -F core_card >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
@@ -47,6 +52,19 @@ app_entry() {  # <exe> <unit>: prints the .desktop file, or nothing
   return 0
 }
 desktop_key() { awk -v k="$1" 'index($0, k "=") == 1 { print substr($0, length(k) + 2); exit }' "$2"; }
+
+# Closed to free memory. One line per time it happened, newest last: epoch, the words the notice said, and the
+# apps and units it named.
+memory_log="$HOME/.local/state/takumi/memory.tsv"
+memory_words="The computer ran out of memory. Closing a few apps or browser tabs helps."
+# An epoch as coredumpctl writes a time ("Mon 2026-11-09 14:02:11 CET"), for when_words.
+stamp_of() { date -d "@$1" '+%a %F %T %Z' 2>/dev/null || date -r "$1" '+%a %F %T %Z'; }
+# A coredumpctl time as an epoch, or 0.
+epoch_of() {
+  local d t
+  read -r _ d t _ <<< "$1"
+  date -d "$d $t" +%s 2>/dev/null || date -j -f '%Y-%m-%d %H:%M:%S' "$d $t" +%s 2>/dev/null || echo 0
+}
 
 # Plain words for the signal that stopped it.
 signal_words() {
@@ -106,6 +124,23 @@ read_record() {  # <pid|latest>
   return 0
 }
 
+# The latest closing to free memory, into $mem_* . Returns 1 when there is none.
+read_memory() {
+  local line
+  [[ -r "$memory_log" ]] || return 1
+  line=$(tail -n 1 "$memory_log"); [[ -n "$line" ]] || return 1
+  IFS=$'\t' read -r mem_at mem_title mem_names mem_units <<< "$line"
+  [[ "$mem_at" =~ ^[0-9]+$ ]] || return 1
+  mem_when=$(when_words "$(stamp_of "$mem_at")")
+}
+memory_report() {
+  printf '%s %s.\n%s\n\n' "$mem_title" "$mem_when" "$memory_words"
+  printf 'Closed: %s\n' "${mem_names:-an app}"
+  [[ -n "$mem_units" ]] && printf 'Units: %s\n' "$mem_units"
+  printf 'Time: %s\nSystem: Takumi %s, %s (%s)\n\n' "$(stamp_of "$mem_at")" "$(takumi --version 2>/dev/null || echo dev)" "$(uname -sr)" "$(uname -m)"
+  printf 'What the system said: journalctl -b -u systemd-oomd, and journalctl -k -g "Out of memory"\n'
+}
+
 # The whole report, for a bug report or someone helping.
 report() {
   local package="" kernel all
@@ -131,9 +166,12 @@ detail() {
 
 # takumi-crash.service: one notice for each crash of yours, at most one a minute for the same program. The
 # notice's buttons come back from notify-send: "See why" opens the Core on this command's row, "Copy details"
-# copies the report.
+# copies the report. An app the memory closed has its own notice (closed_together, below), and no crash notice
+# as well: a crash waits a moment first, in case the journal is about to say the memory ran out.
 tell() {  # <pid> <exe> <comm> <unit>
   local pid=$1 exe=$2 comm=$3 unit=$4 entry name icon="" chosen args
+  sleep "$oom_wait"
+  if closed_lately "$unit" "$comm"; then return 0; fi
   entry=$(app_entry "$exe" "$unit")
   name=""; [[ -n "$entry" ]] && { name=$(desktop_key Name "$entry"); icon=$(desktop_key Icon "$entry"); }
   [[ -n "$name" ]] || name=${comm:-${exe##*/}}
@@ -145,21 +183,122 @@ tell() {  # <pid> <exe> <comm> <unit>
     copy) takumi debug crash "$pid" --copy >/dev/null 2>&1 || true ;;
   esac
 }
+
+# Seconds the follower gathers apps closed to free memory into one notice: oomd and the kernel often end several
+# at once, and each says so in the journal more than once.
+oom_wait=${TAKUMI_OOM_WAIT:-3}
+
+# One journal entry, in a line of tabs: kind, uid, pid, program, process name, unit; "-" for what it does not
+# say, nothing for an entry about something else. The kinds:
+#   crash  a systemd-coredump record
+#   oom    your service manager says a unit ended with the result "oom-kill"; systemd-oomd says
+#          "Killed /user.slice/…/user@1000.service/app.slice/app-niri-spotify-4242.scope due to …"; or the
+#          kernel's "oom-kill:…,task_memcg=…,task=spotify,pid=4242,uid=1000"
+#   oomk   the kernel's "Out of memory: Killed process 4242 (spotify) … UID:1000", which repeats the line
+#          above without the unit
+read -r -d '' classify <<'JQ' || true
+def text: if type == "string" then . else "" end;
+(.MESSAGE | text) as $m
+| if .MESSAGE_ID == "fc2e22bc6ee647b6b90729ab34a250b1" then
+    ["crash", .COREDUMP_UID, .COREDUMP_PID, .COREDUMP_EXE, .COREDUMP_COMM, (.COREDUMP_USER_UNIT // .COREDUMP_UNIT)]
+  elif .UNIT_RESULT == "oom-kill" then
+    ["oom", ._UID, null, null, null, (.USER_UNIT // .UNIT)]
+  elif ._SYSTEMD_UNIT == "systemd-oomd.service" then
+    ($m | capture("^Killed (?<cg>/[^ ]+) due to")) as $c
+    | ["oom", (($c.cg | capture("/user@(?<u>[0-9]+)\\.service/") | .u) // null), null, null, null, ($c.cg | split("/") | last)]
+  elif ($m | startswith("oom-kill:")) then
+    ($m | capture("task_memcg=(?<cg>[^,]*),task=(?<task>[^,]*),pid=(?<pid>[0-9]+),uid=(?<uid>[0-9]+)"))
+    | ["oom", .uid, .pid, null, .task, (.cg | split("/") | last)]
+  elif ($m | test("Killed process [0-9]+ ")) then
+    ($m | capture("Killed process (?<pid>[0-9]+) \\((?<comm>[^)]*)\\).* UID:(?<uid>[0-9]+)"))
+    | ["oomk", .uid, .pid, null, .comm, null]
+  else empty end
+| map(if . == null or . == "" then "-" elif type == "string" then . else tostring end) | join("\t")
+JQ
+
+# An app the memory closed: its name and icon, from its .desktop file by its unit or its process name; else the
+# process name; else the unit's own name. A Palette launch (run-u42.scope) the kernel did not name stays nameless.
+memory_name() {  # <unit> <comm>: prints "name<TAB>icon"
+  local unit=$1 comm=$2 entry name="" icon=""
+  entry=$(app_entry "$comm" "$unit")
+  [[ -n "$entry" ]] && { name=$(desktop_key Name "$entry"); icon=$(desktop_key Icon "$entry"); }
+  [[ -n "$name" ]] || name=$comm
+  if [[ -z "$name" && -n "$unit" && "$unit" != run-* ]]; then name=${unit%.service}; name=${name%.scope}; name=${name#app-}; fi
+  printf '%s\t%s\n' "$name" "$icon"
+}
+# True when an app with that unit or process name was closed to free memory in the last minute.
+closed_lately() {  # <unit> <comm>
+  [[ -r "$work/recent" ]] || return 1
+  awk -F'\t' -v now="$(date +%s)" -v u="$1" -v c="$2" \
+    'now - $1 <= 60 && ((u != "" && $2 == u) || (c != "" && $3 == c)) { f = 1 } END { exit !f }' "$work/recent"
+}
+# The apps the memory closed in the last few seconds, as one notice: "Spotify was closed to free memory",
+# "Spotify and Firefox were …", "Spotify and 2 more were …". See why opens the same card as for a crash.
+closed_together() {
+  local batch u c p got name icon first="" firsticon="" names="" units="" n=0 others=0 seen=" " title chosen args
+  sleep "$oom_wait"
+  batch=$(mktemp "$work/batch.XXXXXX")
+  mv "$work/pending" "$batch" 2>/dev/null || { rm -f "$batch"; return 0; }
+  while IFS=$'\t' read -r u c p; do
+    [[ "$u" == - ]] && u=""; [[ "$c" == - ]] && c=""
+    [[ -n "$u" ]] && units+="${units:+ }$u"
+    got=$(memory_name "$u" "$c"); name=${got%%$'\t'*}; icon=${got#*$'\t'}
+    if [[ -n "$name" ]]; then
+      [[ "$seen" == *" $name "* ]] && continue
+      seen+="$name "; n=$((n + 1)); names+="${names:+, }$name"
+      [[ -z "$first" ]] && { first=$name; firsticon=$icon; }
+    else
+      [[ "$seen" == *" ?$u$p "* ]] && continue
+      seen+="?$u$p "; others=$((others + 1))
+    fi
+  done < "$batch"
+  rm -f "$batch"
+  if (( n == 0 && others == 0 )); then return 0
+  elif (( n == 0 && others == 1 )); then title="An app was closed to free memory"
+  elif (( n == 0 )); then title="$others apps were closed to free memory"
+  elif (( n + others == 1 )); then title="$first was closed to free memory"
+  elif (( n == 2 && others == 0 )); then title="$first and ${names#*, } were closed to free memory"
+  else title="$first and $((n + others - 1)) more were closed to free memory"; fi
+  mkdir -p "${memory_log%/*}"
+  printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$title" "$names" "$units" >> "$memory_log"
+  if (( $(wc -l < "$memory_log") > 20 )); then tail -n 20 "$memory_log" > "$memory_log.new" && mv "$memory_log.new" "$memory_log"; fi
+  args=(--app-name="${first:-Takumi}" --action=default="See why" --action=why="See why")
+  [[ -n "$firsticon" ]] && args+=(--icon="$firsticon")
+  chosen=$(notify-send "${args[@]}" "$title" "$memory_words" 2>/dev/null) || true
+  case "$chosen" in
+    default|why) qs -c takumi ipc --any-display call core search crash >/dev/null 2>&1 || true ;;
+  esac
+}
+
 follow() {
-  local line cuid cpid cexe ccomm cunit last="" lastat=0 now
+  local line kind cuid cpid cexe ccomm cunit last="" lastat=0 now due=0 run
   command -v journalctl >/dev/null || { echo "takumi: journalctl is missing" >&2; exit 4; }
   command -v notify-send >/dev/null || { echo "takumi: notify-send is missing (libnotify)" >&2; exit 4; }
+  run=${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}; mkdir -p "$run"
+  work=$(mktemp -d "$run/takumi-crash.XXXXXX"); trap 'rm -rf "$work"' EXIT
   while IFS= read -r line; do
-    IFS=$'\t' read -r cuid cpid cexe ccomm cunit < <(jq -r '[.COREDUMP_UID, .COREDUMP_PID, .COREDUMP_EXE, .COREDUMP_COMM, (.COREDUMP_USER_UNIT // .COREDUMP_UNIT)]
-      | map(if . == null or . == "" then "-" elif type == "string" then . else tostring end) | join("\t")' <<< "$line" 2>/dev/null) || continue
-    [[ "$cuid" == "$uid" && "$cpid" =~ ^[0-9]+$ ]] || continue
-    [[ "$cunit" == - ]] && cunit=""; [[ "$ccomm" == - ]] && ccomm=""; [[ "$cexe" == - ]] && cexe=""
+    # Most of what the kernel says is about something else: only these words are worth a look.
+    case "$line" in *fc2e22bc6ee647b6b90729ab34a250b1*|*oom-kill*|*"Killed process"*|*"Killed /"*) ;; *) continue ;; esac
+    IFS=$'\t' read -r kind cuid cpid cexe ccomm cunit < <(jq -r "$classify" <<< "$line" 2>/dev/null) || continue
+    [[ "$cuid" == "$uid" ]] || continue
+    [[ "$cunit" == - ]] && cunit=""; [[ "$ccomm" == - ]] && ccomm=""; [[ "$cexe" == - ]] && cexe=""; [[ "$cpid" == - ]] && cpid=""
     now=$(date +%s)
-    if [[ "$cexe" == "$last" ]] && (( now - lastat < 60 )); then continue; fi
-    last=$cexe; lastat=$now
-    tell "$cpid" "$cexe" "$ccomm" "$cunit" &
-  done < <(journalctl -f -n 0 -o json --output-fields=COREDUMP_UID,COREDUMP_PID,COREDUMP_EXE,COREDUMP_COMM,COREDUMP_USER_UNIT,COREDUMP_UNIT \
-             MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1)
+    case "$kind" in
+      crash)
+        [[ "$cpid" =~ ^[0-9]+$ ]] || continue
+        if [[ "$cexe" == "$last" ]] && (( now - lastat < 60 )); then continue; fi
+        last=$cexe; lastat=$now
+        tell "$cpid" "$cexe" "$ccomm" "$cunit" & ;;
+      oom|oomk)
+        if [[ "$kind" == oomk && -n "$cpid" && -r "$work/recent" ]] && awk -F'\t' -v p="$cpid" '$4 == p { f = 1 } END { exit !f }' "$work/recent"; then continue; fi
+        printf '%s\t%s\t%s\n' "${cunit:--}" "${ccomm:--}" "${cpid:--}" >> "$work/pending"
+        printf '%s\t%s\t%s\t%s\n' "$now" "$cunit" "$ccomm" "$cpid" >> "$work/recent"
+        # One gatherer at a time: it starts with the first app and takes every one that comes before it wakes.
+        if (( now >= due )); then due=$((now + oom_wait - 1)); closed_together & fi ;;
+    esac
+  done < <(journalctl -f -n 0 -o json \
+             --output-fields=MESSAGE,MESSAGE_ID,COREDUMP_UID,COREDUMP_PID,COREDUMP_EXE,COREDUMP_COMM,COREDUMP_USER_UNIT,COREDUMP_UNIT,UNIT_RESULT,USER_UNIT,UNIT,_UID,_SYSTEMD_UNIT \
+             MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1 + UNIT_RESULT=oom-kill + _SYSTEMD_UNIT=systemd-oomd.service + _TRANSPORT=kernel)
   wait
 }
 
@@ -174,15 +313,35 @@ for a in "$@"; do
   esac
 done
 
-if ! command -v coredumpctl >/dev/null; then core_fail 4 "This computer keeps no crash records (coredumpctl is missing)"; fi
+# The memory running out, when that is the latest thing to have ended one of your apps: no crash record says it.
+show_memory() {
+  if [[ $copy == yes ]]; then
+    command -v wl-copy >/dev/null || core_fail 1 "Copying needs wl-copy (wl-clipboard)"
+    memory_report | wl-copy
+    core_done "Details copied"
+  elif core_in_core; then
+    core_card "$(T="$mem_title" D="The computer ran out of memory $mem_when. Closing a few apps or browser tabs helps." R=$(memory_report) \
+      jq -cn '{kicker: "Why it closed", title: env.T, detail: env.D, secretLabel: "", secret: "", qr: [], copyLabel: "Copy details", copy: env.R}')"
+  else memory_report; fi
+  exit 0
+}
+have_memory=no
+if [[ "$which" == latest ]] && read_memory; then have_memory=yes; fi
+
+if ! command -v coredumpctl >/dev/null; then
+  [[ $have_memory == yes ]] && show_memory
+  core_fail 4 "This computer keeps no crash records (coredumpctl is missing)"
+fi
 core_in_core && core_note "Reading the crash record…"
 if ! read_record "$which"; then
   if [[ "$which" != latest ]]; then core_fail 3 "No crash record for $which"; fi
+  [[ $have_memory == yes ]] && show_memory
   if core_in_core; then
     core_card "$(jq -cn '{kicker: "Why an app quit", title: "Nothing has quit unexpectedly", detail: "When an app quits by itself, the Core says so, and this shows why.", secretLabel: "", secret: "", qr: []}')"
   else echo "Nothing has quit unexpectedly"; fi
   exit 0
 fi
+if [[ $have_memory == yes ]] && (( mem_at >= $(epoch_of "$stamp") )); then show_memory; fi
 
 if [[ $copy == yes ]]; then
   command -v wl-copy >/dev/null || core_fail 1 "Copying needs wl-copy (wl-clipboard)"

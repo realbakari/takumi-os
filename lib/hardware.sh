@@ -14,6 +14,9 @@
 #   TAKUMI_HW_KERNEL_LOG  a file of this start's kernel messages (default: journalctl -k, then dmesg)
 #   TAKUMI_HW_FIRMWARE    /usr/lib/firmware        TAKUMI_HW_RECORD    /var/lib/takumi/hardware.json
 #   TAKUMI_HW_ROOM        the room this system is (default: read from findmnt)
+#   TAKUMI_HW_KERNEL      the running kernel's version (default: uname -r on Linux)
+#   TAKUMI_HW_FIRMWARE_VERSION  linux-firmware's version (default: what pacman says is installed)
+#   TAKUMI_HW_CHROOT      yes or no: whether this runs in a chroot (default: hw_in_chroot looks)
 
 hw_lib_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 hw_tab=$(printf '\t')
@@ -63,7 +66,7 @@ def toml:
 JQ
 
 # hw_fixes <dir>: every fix, one JSON object per line, by name: {id, file, title, part, works, says, driver, keep,
-# match, apply, extra (top-level keys Takumi does not know)}, or {id, file, error} for a file it cannot read. All
+# kind (the file's status: fixed, firmware or note), match, apply, extra (top-level keys Takumi does not know)}, or {id, file, error} for a file it cannot read. All
 # the files go through one jq, each behind an ASCII record separator.
 hw_fixes() {
   local f
@@ -76,8 +79,11 @@ hw_fixes() {
     | (try ($text | toml) catch {"_error": .}) as $t
     | if ($t | has("_error")) then {id: $id, file: $file, error: $t._error}
       else {id: $id, file: $file, title: ($t.title // $id), part: ($t.part // "other"), works: ($t.works // "yes"),
-            says: ($t.says // ""), driver: ($t.driver // ""), keep: ($t.keep // false), match: ($t.match // {}),
-            apply: ($t.apply // {}), extra: ($t | del(.title, .part, .works, .says, .driver, .keep, .match, .apply) | keys)} end]
+            says: ($t.says // ""), driver: ($t.driver // ""), keep: ($t.keep // false),
+            kind: ($t.status // (if ($t.apply // {} | [.packages, .cmdline, .modprobe, .initramfs_modules, .udev, .services] | map(. // []) | add | length) > 0
+                                 then "fixed" else "note" end)),
+            match: ($t.match // {}), apply: ($t.apply // {}),
+            extra: ($t | del(.title, .part, .works, .says, .driver, .keep, .status, .match, .apply) | keys)} end]
     | sort_by(.id)[]'
 }
 
@@ -134,10 +140,11 @@ hw_kernel_log() {
   printf '%s\n' "$out"
 }
 
-# hw_facts [log]: what this computer is, as one JSON object: arch, laptop, virtual, dmi, cpu, memory_kb, pci,
-# usb, dt (device-tree names), bluetooth, cameras, codecs; and with "log", the kernel's messages.
+# hw_facts [log] [firmware]: what this computer is, as one JSON object: arch, laptop, virtual, dmi, cpu, memory_kb,
+# pci, usb, dt (device-tree names), bluetooth, cameras, codecs, kernels (the running one's version); with "log",
+# the kernel's messages, and with "firmware", linux-firmware's version.
 hw_facts() {
-  local sys=${TAKUMI_HW_SYS:-/sys} k p dmi cpu mem dt bt cams codecs pci usb arch name card
+  local sys=${TAKUMI_HW_SYS:-/sys} k p dmi cpu mem dt bt cams codecs pci usb arch name card a log="" fwv="" kern
   dmi=$(for k in sys_vendor product_name product_family product_version board_vendor board_name chassis_type bios_vendor bios_version; do
           printf '%s\t%s\n' "$k" "$(head -n 1 "$sys/class/dmi/id/$k" 2>/dev/null || true)"; done |
         jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] // "" | sub(" +$"; ""))}) | add // {}')
@@ -175,16 +182,44 @@ hw_facts() {
            done 2>/dev/null | { grep -viE 'hdmi|display' || true; } | jq -Rsc 'split("\n") | map(select(length > 0))')
   pci=$(hw_pci | jq -sc .); usb=$(hw_usb | jq -sc .)
   arch=${TAKUMI_HW_ARCH:-$(uname -m)}
-  { if [[ "${1:-}" == log ]]; then hw_kernel_log; fi; } | jq -Rsc --argjson dmi "$dmi" --argjson cpu "$cpu" --arg mem "${mem:-0}" --argjson dt "$dt" \
-    --argjson bt "$bt" --argjson cams "$cams" --argjson codecs "$codecs" --argjson pci "$pci" --argjson usb "$usb" --arg arch "$arch" --arg log "${1:-}" '
+  for a in "$@"; do case "$a" in log) log=log ;; firmware) fwv=$(hw_firmware_version /) ;; esac; done
+  kern=${TAKUMI_HW_KERNEL-$( [[ "$(uname -s)" == Linux ]] && uname -r || true)}
+  { if [[ -n "$log" ]]; then hw_kernel_log; fi; } | jq -Rsc --argjson dmi "$dmi" --argjson cpu "$cpu" --arg mem "${mem:-0}" --argjson dt "$dt" \
+    --argjson bt "$bt" --argjson cams "$cams" --argjson codecs "$codecs" --argjson pci "$pci" --argjson usb "$usb" --arg arch "$arch" --arg log "$log" \
+    --arg kern "$kern" --arg fwv "$fwv" '
     {arch: $arch, dmi: $dmi, cpu: $cpu, memory_kb: ($mem | tonumber? // 0), pci: $pci, usb: $usb, dt: $dt, bluetooth: $bt, cameras: $cams, codecs: $codecs,
+     kernels: ($kern | split(" ") | map(select(length > 0))), firmware: $fwv,
      laptop: (($dmi.chassis_type // "") | IN("8", "9", "10", "11", "14", "30", "31", "32")),
      virtual: (($cpu.hypervisor // false) or ((($dmi.sys_vendor // "") + " " + ($dmi.product_name // "")) | test("QEMU|VMware|VirtualBox|innotek|Xen|Parallels|Bochs|KVM|Virtual Machine"; "i")))}
     + (if $log == "log" then {log: (split("\n") | map(select(length > 0)))} else {} end)'
 }
 
+# The version keys of [match]: kernel_below and kernel_at_least against the kernel's version (any one of the
+# kernels a system has is enough), firmware_below against linux-firmware's. Versions compare by their leading
+# numbers ("6.14.2-arch1-1" is 6.14.2, "20250613.12fe085f-1" is 20250613). A version that cannot be read holds.
+# hw_bounds is null when they hold, else the key that does not.
+read -r -d '' hw_jq_version <<'JQ' || true
+def hw_vnum: tostring | sub("^[0-9]+:"; "") | split("-")[0] | split(".")
+  | reduce .[] as $x ({o: [], stop: false}; if .stop then . elif ($x | test("^[0-9]+$")) then .o += [$x | tonumber] else .stop = true end) | .o;
+def hw_vcmp($a; $b): ($a | hw_vnum) as $x | ($b | hw_vnum) as $y
+  | first(range(0; ([($x | length), ($y | length)] | max)) as $i | (($x[$i] // 0) - ($y[$i] // 0)) | select(. != 0)) // 0;
+def hw_version_key: IN("kernel_below", "kernel_at_least", "firmware_below");
+def hw_bounds($F):
+  (.match // {}) as $m | ($F.kernels // []) as $ks
+  | if ($m.kernel_below != null or $m.kernel_at_least != null) and ($ks | length) > 0
+       and (any($ks[]; . as $k | ($m.kernel_below == null or hw_vcmp($k; $m.kernel_below) < 0)
+                            and ($m.kernel_at_least == null or hw_vcmp($k; $m.kernel_at_least) >= 0)) | not)
+    then (if $m.kernel_below != null and all($ks[]; hw_vcmp(.; $m.kernel_below) >= 0) then "kernel_below" else "kernel_at_least" end)
+    elif $m.firmware_below != null and ($F.firmware // "") != "" and hw_vcmp($F.firmware; $m.firmware_below) >= 0 then "firmware_below"
+    else null end;
+def hw_retire($F): hw_bounds($F) as $b | if $b == null then . else . + {retired: $b} end;
+def hw_retired_words: {kernel_below: "no longer needed with this kernel", kernel_at_least: "its fix needs a newer kernel",
+  firmware_below: "no longer needed with this firmware"}[.] // "not set up";
+JQ
+
 # Which fixes apply to a computer: every key of a fix's [match] must hold (pci and pci_class together, about one
-# device), and within a key any one value is enough.
+# device), and within a key any one value is enough. A fix whose version keys no longer hold still matches, marked
+# retired: it is shown, and never set up.
 read -r -d '' hw_jq_match <<'JQ' || true
 def hw_glob: "^" + (ascii_downcase | gsub("[*]"; ".*") | gsub("[?]"; ".")) + "$";
 def hw_list: if type == "array" then . elif . == null then [] else [.] end;
@@ -214,6 +249,7 @@ def hw_cond($F; $m; $k):
   elif $k == "dt_compatible" then
     [$F.dt[] | . as $c | select(any($m.dt_compatible | hw_list | .[]; . as $g | $c | ascii_downcase | test($g | hw_glob)))] as $hits
     | {ok: ($hits | length > 0), why: [$hits[] | "device tree \(.)"], devices: []}
+  elif ($k | hw_version_key) then empty
   elif $k == "kernel_log" then
     [$m.kernel_log | hw_list | .[] | . as $re | select(any($F.log[]?; test($re)))] as $hits
     | {ok: ($hits | length > 0), why: ["a kernel message"], devices: []}
@@ -221,26 +257,78 @@ def hw_cond($F; $m; $k):
 def hw_match($F):
   (.match // {}) as $m
   | [($m | keys[]) as $k | hw_cond($F; $m; $k)] as $c
-  | if ($c | length) > 0 and all($c[]; .ok) then del(.match) + {why: [$c[].why[]], devices: ([$c[].devices[]] | unique)} else empty end;
+  | if ($c | length) > 0 and all($c[]; .ok) then hw_retire($F) | del(.match) + {why: [$c[].why[]], devices: ([$c[].devices[]] | unique)} else empty end;
 JQ
 
 # What apply and the rows share: whether a fix sets anything up, and the fixes that apply to a system: those
-# that match it, and those marked keep that were set up in it before (what they matched goes away once they work).
+# that match it, and those marked keep that were set up in it before (what they matched goes away once they work),
+# each marked retired when its version keys no longer hold.
 read -r -d '' hw_jq_common <<'JQ' || true
 def hw_acts: (.apply // {}) | [(.packages // []), (.cmdline // []), (.modprobe // []), (.initramfs_modules // []), (.udev // []), (.services // [])] | add | length > 0;
-def hw_with_kept($M; $X; $R):
+def hw_with_kept($F; $M; $X; $R):
   $M + [$X[] | select(.error == null and .keep == true) | . as $f
         | select(any($M[]; .id == $f.id) | not)
         | select(any(($R.fixes // [])[]; .id == $f.id and .status == "applied"))
-        | del(.match) + {why: ["kept"], devices: []}];
+        | hw_retire($F) | del(.match) + {why: ["kept"], devices: []}];
 JQ
+hw_jq_common=$hw_jq_version$hw_jq_common
 
 # hw_needs_log <fixes>: true when a fix reads the kernel's messages (so the log is read only then).
 hw_needs_log() { [[ "$1" == *'"kernel_log"'* ]]; }
+# hw_needs_firmware <fixes>: true when a fix names firmware_below (so pacman is asked only then).
+hw_needs_firmware() { [[ "$1" == *'"firmware_below"'* ]]; }
+# hw_fact_words <fixes>: what hw_facts needs to read for these fixes.
+hw_fact_words() { if hw_needs_log "$1"; then printf 'log\n'; fi; if hw_needs_firmware "$1"; then printf 'firmware\n'; fi; }
+
+# hw_kernels_of <root>: the versions of the kernels installed in a root, one per line, from its /usr/lib/modules
+# (a folder there that holds a kernel image or pkgbase is an installed kernel). Nothing when none is found.
+hw_kernels_of() {
+  local r=${1%/} d
+  for d in "$r"/usr/lib/modules/*/; do
+    [[ -f "${d}vmlinuz" || -f "${d}pkgbase" ]] || continue
+    d=${d%/}; printf '%s\n' "${d##*/}"
+  done
+}
+# hw_firmware_version [root]: linux-firmware's version as pacman reports it in a root's package database (/ by
+# default), or nothing when it is not installed or pacman is missing.
+hw_firmware_version() {
+  if [[ -n "${TAKUMI_HW_FIRMWARE_VERSION+set}" ]]; then printf '%s' "$TAKUMI_HW_FIRMWARE_VERSION"; return 0; fi
+  command -v pacman >/dev/null || return 0
+  local r=${1:-/}; r=${r%/}
+  pacman --dbpath "$r/var/lib/pacman" -Q linux-firmware 2>/dev/null | awk 'NR == 1 { print $2 }' || true
+}
+
+# hw_in_chroot: true when this runs in a chroot (a room an update builds, the setup disc's target), where udev
+# and systemd belong to the computer outside, not to the system being changed. The root directory differs from
+# the first process's; reading /proc/1/root needs root, so a refusal counts as not a chroot. TAKUMI_IN_CHROOT=1
+# (set by the setup disc) says so too.
+hw_in_chroot() {
+  case "${TAKUMI_HW_CHROOT:-}" in yes) return 0 ;; no) return 1 ;; esac
+  [[ "${TAKUMI_IN_CHROOT:-}" == 1 ]] && return 0
+  local a b
+  a=$(stat -c %d:%i / 2>/dev/null) || return 1
+  b=$(stat -c %d:%i /proc/1/root/. 2>/dev/null) || return 1
+  [[ -n "$a" && -n "$b" && "$a" != "$b" ]]
+}
+
+# hw_udev_reload <root> <rules file>: after Takumi's udev rules changed on the system in use, udev reads them
+# again and replays the add events of the subsystems they name, so they hold now. Inside a chroot, or for any
+# other root, nothing is reloaded: the rules take effect at that system's first start.
+hw_udev_reload() {
+  [[ -z "${1%/}" ]] || return 0
+  hw_in_chroot && return 0
+  command -v udevadm >/dev/null || return 0
+  local s
+  udevadm control --reload || return 1
+  [[ -f "$2" ]] || return 0
+  while IFS= read -r s; do
+    [[ -n "$s" ]] && { udevadm trigger --action=add --subsystem-match="$s" || true; }
+  done < <(sed -n 's/.*SUBSYSTEMS\{0,1\}=="\([a-z0-9_]*\)".*/\1/p' "$2" | sort -u)
+}
 
 # hw_match <facts> <fixes>: the fixes that apply, one JSON object per line, each with why and devices.
 hw_match() {
-  { printf '%s\n' "$1"; printf '%s\n' "$2"; } | jq -nc "$hw_jq_match"' input as $F | inputs | select(.error == null) | hw_match($F)'
+  { printf '%s\n' "$1"; printf '%s\n' "$2"; } | jq -nc "$hw_jq_version$hw_jq_match"' input as $F | inputs | select(.error == null) | hw_match($F)'
 }
 
 # hw_room_of <root>: the room a system root is, or nothing. A room being built is named by its folder, the
@@ -320,7 +408,16 @@ def hw_cpuname: (. // "") | gsub("\\((R|TM|r|tm)\\)"; "") | sub(" @ .*$"; "") | 
   | gsub(" CPU"; "") | gsub("  +"; " ") | gsub("^ +| +$"; "");
 def hw_memory($kb): ($kb / 1048576) as $g | if $kb <= 0 then "" else
   "\(first([2, 4, 6, 8, 12, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024][] | select(. >= $g)) // ($g | round)) GB" end;
-def hw_status($R): if hw_acts then (.id as $id | first(($R.fixes // [])[] | select(.id == $id) | .status) // "pending") else "info" end;
+def hw_status($R): if .retired != null then "retired" elif hw_acts then (.id as $id | first(($R.fixes // [])[] | select(.id == $id) | .status) // "pending") else "info" end;
+# What a fix says in a row: its own words, else its file's status in plain words.
+def hw_kind_says: if .says != "" then .says
+  elif .kind == "firmware" then "works with its firmware"
+  elif .kind == "note" then ({no: "a known problem with no fix here yet", partly: "works in part; no fix here yet"}[.works] // "")
+  else "" end;
+def hw_state_words: if .status == "retired" then (.retired | hw_retired_words)
+  elif .kind == "note" then ({no: "a known problem with no fix here yet", partly: "works in part; no fix here yet"}[.works] // "described; nothing to set up")
+  elif .kind == "firmware" then "works with its firmware"
+  else "set up by Takumi" end;
 def hw_pending: . == "pending" or . == "waiting" or . == "failed";
 def hw_driver_words($part):
   if .driver == "" then "no driver"
@@ -329,27 +426,37 @@ def hw_driver_words($part):
   elif .driver == "vfio-pci" then "lent to a virtual machine"
   else "works" end;
 # What a row says, from its fixes ($fx) and its device ($d, or null).
-def hw_state($fx; $d; $part; $FP):
-  ([$fx[] | select(.works == "no")] | .[0]) as $no
-  | if $no != null then ($no.says | if . == "" then "not supported yet" else . end)
+def hw_state($rowfx; $d; $part; $FP):
+  [$rowfx[] | select(.status == "retired")] as $old | [$rowfx[] | select(.status != "retired")] as $fx
+  | ([$fx[] | select(.works == "no")] | .[0]) as $no
+  | if ($fx | length) == 0 and ($old | length) > 0 then
+      ($old[0].retired | hw_retired_words | if startswith("no longer") then "its fix is " + . else . end) as $w
+      | if $d != null then ($d | hw_driver_words($part)) + " · " + $w else $w end
+    elif $no != null then ($no | hw_kind_says | if . == "" then "not supported yet" else . end)
     elif any($fx[]; .status | hw_pending) then "set up at the next update"
     elif $part == "fingerprint" then ({works: "works", none: "not supported yet", missing: "found; fprintd is not installed"}[$FP] // "found")
     elif any($fx[]; .status == "unavailable") then "what it needs is not in this computer's repositories"
     elif $d != null and any($fx[]; .driver != "" and .status == "applied" and .driver != $d.driver) then "set up; in use after a restart"
-    else ([$fx[] | .says | select(. != "")] | hw_uniq | join(" · ")) as $s
-      | if $s != "" then $s elif $d != null then ($d | hw_driver_words($part)) elif ($fx | length) > 0 then "in use" else "works" end end;
-def hw_detail($fx; $d; $part):
-  ([$fx[] | .apply.note // empty | select(. != "")] | hw_uniq | join(" ")) as $notes
+    else ([$fx[] | hw_kind_says | select(. != "")] | hw_uniq | join(" · ")) as $s
+      | if $s == "works with its firmware" and $d != null and $d.driver == "" then "no driver"
+        elif $s != "" then $s elif $d != null then ($d | hw_driver_words($part)) elif ($fx | length) > 0 then "in use" else "works" end end;
+def hw_detail($rowfx; $d; $part; $F):
+  [$rowfx[] | select(.status == "retired")] as $old | [$rowfx[] | select(.status != "retired")] as $fx
+  | ([$fx[] | .apply.note // empty | select(. != "")] | hw_uniq | join(" ")) as $notes
   | ([$fx[] | .apply.aur // [] | .[]] | hw_uniq) as $aur
   | [ (if $notes != "" then $notes else empty end),
+      ($old[] | "Takumi's fix \"\(.title)\" is \({kernel_below: "no longer needed with this kernel", kernel_at_least: "for a newer kernel than this one",
+                  firmware_below: "no longer needed with this firmware"}[.retired] // "not for this system") ("
+                + (if .retired == "firmware_below" then "linux-firmware \($F.firmware)" else "Linux \($F.kernels | join(", "))" end)
+                + "), so it is not set up."),
       (if any($fx[]; .status | hw_pending) then "Takumi sets this up at the next update, in a new system you can go back from." else empty end),
       (if any($fx[]; .status == "unavailable") then "What it needs is not in this computer's package repositories." else empty end),
       (if ($aur | length) > 0 and (($aur | map(. as $a | $notes | contains($a)) | all) | not) then "From the AUR, which Takumi never installs by itself: \($aur | join(", "))." else empty end),
-      (if ($fx | length) == 0 and $d != null then
+      (if ($rowfx | length) == 0 and $d != null then
          (if $d.driver == "" then "No driver is in use for it, and Takumi knows no fix for it yet." else "It works with the driver that comes with Linux (\($d.driver))." end)
        else empty end) ] | join(" ");
 def hw_rows($F; $M; $X; $R; $FP):
-  hw_with_kept($M; $X; $R) as $all
+  hw_with_kept($F; $M; $X; $R) as $all
   | [$all[] | . + {status: hw_status($R)}] | sort_by([(.driver == ""), .id]) | . as $fx
   | [$F.pci[] | . + {part: hw_part} | select(.part != null)] as $devs
   | ($devs | map(select(.part != "sound")) + ([$devs[] | select(.part == "sound")] | .[0:1])) as $devs
@@ -380,9 +487,10 @@ def hw_rows($F; $M; $X; $R; $FP):
   | ([$rows | to_entries[] | .key as $i | .value
       | (.part | hw_label) as $label
       | {id, part, glyph: (.part | hw_glyph), fixes: [.fixes[].id],
+         states: [.fixes[] | {id, title, kind, works, status, retired, words: hw_state_words}],
          title: (if $label != null then "\($label): \(.name)" else .name end),
          subtitle: hw_state(.fixes; .device; .part; $FP),
-         detail: hw_detail(.fixes; .device; .part),
+         detail: hw_detail(.fixes; .device; .part; $F),
          pending: any(.fixes[]; .status | hw_pending),
          keywords: ((.part | hw_words) + " hardware this computer parts drivers"),
          score: (({graphics: 0.9, wifi: 0.89, bluetooth: 0.885, camera: 0.88, sound: 0.875, fingerprint: 0.87, touchpad: 0.865,
@@ -409,7 +517,8 @@ hw_rows() {
   local dir fixes facts matches entry fp=missing
   dir=$(hw_data_dir "${1:-}") || dir=""
   fixes=""; [[ -n "$dir" ]] && fixes=$(hw_fixes "$dir")
-  if hw_needs_log "$fixes"; then facts=$(hw_facts log); else facts=$(hw_facts); fi
+  # shellcheck disable=SC2046 # one word each
+  facts=$(hw_facts $(hw_fact_words "$fixes"))
   matches=""; [[ -n "$fixes" ]] && matches=$(hw_match "$facts" "$fixes")
   entry=$(hw_entry)
   [[ "$matches" == *'"part":"fingerprint"'* ]] && fp=$(hw_fprint_state)
@@ -486,5 +595,9 @@ hw_doctor() {
     esac
     said=yes
   done < <(hw_firmware_missing)
+  # Each fix's status in words: a known problem with no fix, a part that needs only its firmware, a fix this
+  # kernel or firmware no longer needs.
+  jq -r '.states[]? | select(.status == "retired" or (.kind == "note" and .works != "yes") or (.kind == "firmware" and .status == "applied"))
+    | "ok\t\(.title): \(.words)"' <<< "$rows" 2>/dev/null | awk '!seen[$0]++' || true
   [[ $said == yes ]] || printf 'ok\t%s\n' "Takumi's fixes for this computer are in place, and no firmware is missing"
 }

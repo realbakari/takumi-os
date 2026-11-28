@@ -2,6 +2,7 @@
 # up; the note says so.
 title = "Older NVIDIA graphics"
 part = "graphics"
+status = "note"
 works = "partly"
 says = "open nouveau driver, slow for games"
 

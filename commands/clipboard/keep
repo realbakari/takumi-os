@@ -5,10 +5,28 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+# The largest single copy the history keeps, in bytes. A bigger one (a whole video, a huge picture) would sit in
+# cliphist's database and slow every look at the history; it is still on the clipboard and pastes as usual.
+max_bytes=$((32 * 1024 * 1024))
 # wl-clipboard tells a watcher what kind of copy it is: a password manager's copy is "sensitive" and is
 # never written down (docs/palette.md).
 case "${CLIPBOARD_STATE:-data}" in
   sensitive) cat >/dev/null; exit 0 ;;
 esac
 command -v cliphist >/dev/null || { cat >/dev/null; exit 0; }
-exec cliphist -max-items 200 store
+# The copy is read once into a file in $XDG_RUNTIME_DIR (memory, only yours), at most one byte past the limit, so
+# a copy too large is known without holding all of it.
+run=${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}; mkdir -p "$run"
+tmp=$(mktemp "$run/takumi-clip.XXXXXX"); trap 'rm -f "$tmp"' EXIT
+head -c $((max_bytes + 1)) > "$tmp"
+if (( $(wc -c < "$tmp") > max_bytes )); then
+  cat >/dev/null
+  # Said once a login, quietly: the marker is in $XDG_RUNTIME_DIR, which goes at logout.
+  said="$run/takumi-clip-large"
+  if [[ ! -e "$said" ]]; then
+    : > "$said"
+    takumi notice info "A large copy was not kept in the clipboard history (over 32 MB)" >/dev/null 2>&1 || true
+  fi
+  exit 0
+fi
+cliphist -max-items 200 store < "$tmp"

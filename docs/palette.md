@@ -83,7 +83,11 @@ opens `guide/README.md`.
 
 `takumi-clipboard.service` keeps what you copy, text and pictures, the last
 200, in `cliphist`. A password manager marks its copies sensitive and those are
-never written down (`commands/clipboard/keep`). The history shows only when
+never written down (`commands/clipboard/keep`). One copy larger than 32 MB
+(a long video, a huge picture) is not kept either, so the history stays quick
+to open; it still pastes as usual, and the first time in a login the Core
+says "A large copy was not kept in the clipboard history (over 32 MB)". The
+history shows only when
 you ask for it, `Super+P` or typing "clipboard", "paste", "copied" or
 "history" (more words narrow it), so a copy never turns up under another
 search. Enter puts the copy back and pastes it into the app you were in, with

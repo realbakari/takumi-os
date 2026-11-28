@@ -3,6 +3,7 @@
 # t2linux: https://wiki.t2linux.org/
 title = "Mac with Apple's T2 chip"
 part = "computer"
+status = "note"
 works = "no"
 says = "needs a kernel Takumi does not ship"
 

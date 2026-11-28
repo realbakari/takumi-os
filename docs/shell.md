@@ -23,6 +23,8 @@ Look/Style.qml        every size, alpha and duration; nothing else holds a numbe
 Look/Theme.qml        the colour roles, read from the rendered theme
 Look/Icons.js         one stroke icon set, 24 grid, paths only: Hugeicons' free Stroke Rounded shapes (MIT, Look/Icons.LICENSE.md)
 Look/Sky.js           the sky painter (the preview paints the same scene)
+Look/Rank.js          the Palette's ranking, plain JavaScript that test/logic checks with node
+Look/Arc.js           where a minute of the day sits on Today's arc, checked the same way
 Sources/Niri.qml      one `niri msg --json event-stream`: workspaces, windows, layouts, focus
 Sources/Poll.qml      battery, volume, network (link, signal, sign-in pages), the modes and what is running (dictation, a timer, remote help) every 10 s, never overlapping
 Sources/CoreState.qml where the Core is open, its starting query, and its notices: Takumi's own and the queue of apps' messages
@@ -108,9 +110,12 @@ a message open in the browser. Takumi's own
 notices show over messages, which come back after them, and nothing counts
 down while the Core is open or the pointer rests on it. While do not
 disturb is on (`takumi switch dnd`) messages are counted instead of shown,
-urgent ones aside, and turning it off says how many came in. When one of
-your apps crashes, the Core says so, with See why and Copy details. See
-[notifications.md](notifications.md).
+urgent ones aside, and turning it off says how many came in. While the
+focused window is full screen, messages wait instead and come in when it
+leaves full screen; urgent ones and Takumi's own notices still show. When
+one of your apps crashes, the Core says so, with See why and Copy details;
+when the memory ran out and the system closed it, the Core says that
+instead. See [notifications.md](notifications.md).
 
 **The status marks are one door.** The modes, the network, the battery and
 the speaker together open Quick settings, and the wheel over them turns the

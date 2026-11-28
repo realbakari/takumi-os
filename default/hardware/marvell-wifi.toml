@@ -4,6 +4,7 @@
 # Firmware: https://gitlab.com/kernel-firmware/linux-firmware (mrvl/)
 title = "Marvell Wi-Fi"
 part = "wifi"
+status = "firmware"
 
 [match]
 pci = ["11ab:2b30", "11ab:2b38", "11ab:2b42"]

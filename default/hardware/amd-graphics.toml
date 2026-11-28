@@ -3,6 +3,7 @@
 # Mesa: https://docs.mesa3d.org/drivers/radv.html
 title = "AMD graphics"
 part = "graphics"
+status = "fixed"
 says = "works, with video decoding"
 
 [match]

@@ -1,8 +1,11 @@
 # Any Wi-Fi: the kernel reads the radio rules for each country from wireless-regdb; without it, Wi-Fi keeps to
 # the most cautious channels and strength everywhere.
+# Which country's rules apply comes from what nearby access points announce; Takumi does not set the country
+# from the time zone (a static file cannot follow it), so that stays a known gap.
 # Kernel: https://wireless.docs.kernel.org/en/latest/en/developers/regulatory/wireless-regdb.html
 title = "Wi-Fi channels for your country"
 part = "wifi"
+status = "fixed"
 
 [match]
 pci_class = ["0280"]

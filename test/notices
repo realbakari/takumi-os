@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Contract checks for notices (shell/Sources/CoreState.qml, Notices.qml, Core/Notice.qml), crash notices
-# (commands/debug/crash, takumi-crash.service) and the niri keys and rules that go with them
-# (config/niri/takumi/defaults.kdl and its migration). Crash records, the journal, notify-send and the
+# Contract checks for notices (shell/Sources/CoreState.qml, Notices.qml, Core/Notice.qml), crash notices and apps
+# closed to free memory (commands/debug/crash, takumi-crash.service), the debug report (commands/debug/main), the
+# clipboard history's size limit (commands/clipboard/keep) and the niri keys and rules that go with them
+# (config/niri/takumi/defaults.kdl and its migration). Crash records, the journal, notify-send, cliphist and the
 # clipboard are fakes that record their arguments. The queue's own logic runs under node when node is here.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; notice checks skipped)"; exit 0; }
 repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-notices.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
-export FAKE=$t/state HOME=$t/home TAKUMI_APPLICATIONS=$t/apps
-mkdir -p "$t/bin" "$FAKE/records" "$HOME" "$t/apps"
+export FAKE=$t/state HOME=$t/home TAKUMI_APPLICATIONS=$t/apps XDG_RUNTIME_DIR=$t/run TAKUMI_OOM_WAIT=1
+mkdir -p "$t/bin" "$FAKE/records" "$HOME" "$t/apps" "$XDG_RUNTIME_DIR"
 export PATH="$t/bin:$repo/bin:$PATH"
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice"   # fake takumi commands go in front of the real ones
 uid=$(id -u); today=$(date +%F)
@@ -46,6 +47,8 @@ chmod +x "$t/bin/"* "$t/commands/notice/main"
 
 printf '%s\n' "[Desktop Entry]" "Name=Files" "Icon=org.gnome.Nautilus" "Exec=nautilus --new-window %U" "" "[Desktop Action new-window]" "Name=New Window" "Exec=nautilus --new-window" > "$t/apps/org.gnome.Nautilus.desktop"
 printf '%s\n' "[Desktop Entry]" "Name=Text Editor" "Icon=org.gnome.TextEditor" "TryExec=gnome-text-editor" "Exec=gnome-text-editor %U" > "$t/apps/org.gnome.TextEditor.desktop"
+printf '%s\n' "[Desktop Entry]" "Name=Spotify" "Icon=spotify-client" "Exec=spotify %U" > "$t/apps/spotify.desktop"
+printf '%s\n' "[Desktop Entry]" "Name=Firefox" "Icon=firefox" "Exec=/usr/lib/firefox/firefox %u" > "$t/apps/firefox.desktop"
 
 record() {  # <pid> <comm> <exe> <signal number> <signal name> <date> <user unit> <frames…>
   local pid=$1 comm=$2 exe=$3 num=$4 name=$5 day=$6 unit=$7; shift 7
@@ -116,23 +119,98 @@ check "a word that is not a pid: 2" '[[ "$(head -n 1 <<< "$res")" == 2 ]]'
 reset
 record 4242 nautilus /usr/bin/nautilus 11 SEGV "$today" app-gnome-org.gnome.Nautilus-4242.scope "g_type_check_instance_cast (libgobject-2.0.so.0 + 0x3d4e)"
 record 5150 gnome-text-edit /usr/bin/gnome-text-editor 6 ABRT "$today" "" "g_assertion_message_expr (libglib-2.0.so.0 + 0x7b2a1)"
+dump=fc2e22bc6ee647b6b90729ab34a250b1
+cg="/user.slice/user-$uid.slice/user@$uid.service/app.slice"
 {
-  jq -cn --arg u "$uid" '{COREDUMP_UID: $u, COREDUMP_PID: "4242", COREDUMP_EXE: "/usr/bin/nautilus", COREDUMP_COMM: "nautilus", COREDUMP_USER_UNIT: "app-gnome-org.gnome.Nautilus-4242.scope"}'
-  jq -cn '{COREDUMP_UID: "4321", COREDUMP_PID: "77", COREDUMP_EXE: "/usr/bin/someone-else", COREDUMP_COMM: "someone-else"}'
-  jq -cn --arg u "$uid" '{COREDUMP_UID: $u, COREDUMP_PID: "4243", COREDUMP_EXE: "/usr/bin/nautilus", COREDUMP_COMM: "nautilus"}'
+  jq -cn --arg u "$uid" --arg m "$dump" '{MESSAGE_ID: $m, COREDUMP_UID: $u, COREDUMP_PID: "4242", COREDUMP_EXE: "/usr/bin/nautilus", COREDUMP_COMM: "nautilus", COREDUMP_USER_UNIT: "app-gnome-org.gnome.Nautilus-4242.scope"}'
+  jq -cn --arg m "$dump" '{MESSAGE_ID: $m, COREDUMP_UID: "4321", COREDUMP_PID: "77", COREDUMP_EXE: "/usr/bin/someone-else", COREDUMP_COMM: "someone-else"}'
+  jq -cn --arg u "$uid" --arg m "$dump" '{MESSAGE_ID: $m, COREDUMP_UID: $u, COREDUMP_PID: "4243", COREDUMP_EXE: "/usr/bin/nautilus", COREDUMP_COMM: "nautilus"}'
   echo "not a record"
-  jq -cn --arg u "$uid" '{COREDUMP_UID: $u, COREDUMP_PID: "5150", COREDUMP_EXE: "/usr/bin/gnome-text-editor", COREDUMP_COMM: "gnome-text-edit", COREDUMP_USER_UNIT: ""}'
+  jq -cn --arg u "$uid" --arg m "$dump" '{MESSAGE_ID: $m, COREDUMP_UID: $u, COREDUMP_PID: "5150", COREDUMP_EXE: "/usr/bin/gnome-text-editor", COREDUMP_COMM: "gnome-text-edit", COREDUMP_USER_UNIT: ""}'
+  # The memory runs out: the kernel ends Spotify and says so twice, its scope fails with oom-kill, oomd ends
+  # Firefox's scope and someone else's, the kernel ends a program with no app of its own, and Spotify leaves a
+  # crash record as well. Kernel words that are about something else come in between.
+  jq -cn '{_TRANSPORT: "kernel", MESSAGE: "usb 1-2: new high-speed USB device number 3 using xhci_hcd"}'
+  jq -cn --arg u "$uid" --arg cg "$cg" '{_TRANSPORT: "kernel", MESSAGE: ("oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=" + $cg + "/app-niri-spotify-6100.scope,task=spotify,pid=6100,uid=" + $u)}'
+  jq -cn --arg u "$uid" '{_TRANSPORT: "kernel", MESSAGE: ("Out of memory: Killed process 6100 (spotify) total-vm:9123456kB, anon-rss:4123456kB, file-rss:0kB, shmem-rss:0kB, UID:" + $u + " pgtables:9000kB oom_score_adj:200")}'
+  jq -cn --arg u "$uid" '{_UID: $u, USER_UNIT: "app-niri-spotify-6100.scope", UNIT_RESULT: "oom-kill", MESSAGE: "app-niri-spotify-6100.scope: Failed with result '"'"'oom-kill'"'"'."}'
+  jq -cn --arg cg "$cg" '{_SYSTEMD_UNIT: "systemd-oomd.service", MESSAGE: ("Killed " + $cg + "/app-niri-firefox-6200.scope due to memory pressure for /user.slice being 68.43% > 60.00% for > 20s with reclaim activity")}'
+  jq -cn '{_SYSTEMD_UNIT: "systemd-oomd.service", MESSAGE: "Killed /user.slice/user-4321.slice/user@4321.service/app.slice/app-niri-steam-9.scope due to memory pressure for /user.slice being 70.00% > 60.00% for > 20s with reclaim activity"}'
+  jq -cn --arg u "$uid" '{_TRANSPORT: "kernel", MESSAGE: ("Out of memory: Killed process 6300 (gimp-2.10) total-vm:1kB, anon-rss:1kB, file-rss:0kB, shmem-rss:0kB, UID:" + $u + " pgtables:1kB oom_score_adj:200")}'
+  jq -cn --arg u "$uid" --arg m "$dump" '{MESSAGE_ID: $m, COREDUMP_UID: $u, COREDUMP_PID: "6100", COREDUMP_EXE: "/usr/bin/spotify", COREDUMP_COMM: "spotify", COREDUMP_USER_UNIT: "app-niri-spotify-6100.scope"}'
 } > "$FAKE/journal"
 echo default > "$FAKE/action.Files_quit_unexpectedly"
 echo copy > "$FAKE/action.Text_Editor_quit_unexpectedly"
 commands/debug/crash --follow >/dev/null 2>&1
-check "the journal is followed for coredump records only" 'grep -q -- "-f -n 0 -o json .* MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1$" "$FAKE/journalctl"'
-check "one notice per crash of yours, the same app at most once a minute ($(wc -l < "$FAKE/notify" | tr -d " "))" '[[ $(wc -l < "$FAKE/notify") -eq 2 ]] && ! grep -q someone-else "$FAKE/notify"'
+check "the journal is followed for coredump records and memory running out" 'grep -q -- "-f -n 0 -o json .* MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1 + UNIT_RESULT=oom-kill + _SYSTEMD_UNIT=systemd-oomd.service + _TRANSPORT=kernel$" "$FAKE/journalctl"'
+check "one notice per crash of yours, the same app at most once a minute ($(grep -c "quit unexpectedly" "$FAKE/notify"))" '[[ $(grep -c "quit unexpectedly" "$FAKE/notify") -eq 2 ]] && ! grep -q someone-else "$FAKE/notify"'
+check "apps closed together to free memory: one notice, in words ($(grep "free memory" "$FAKE/notify"))" '[[ $(grep -c "free memory" "$FAKE/notify") -eq 1 ]] && grep -qx -- "--app-name=Spotify|--action=default=See why|--action=why=See why|--icon=spotify-client|Spotify and 2 more were closed to free memory|The computer ran out of memory. Closing a few apps or browser tabs helps.|" "$FAKE/notify"'
+check "an app the memory closed gets no crash notice as well, and nobody else counts" '! grep -q "Spotify quit unexpectedly" "$FAKE/notify" && ! grep -qi steam "$FAKE/notify"'
+printf '%s\t%s\t%s\n' "Spotify and 2 more were closed to free memory" "Spotify, Firefox, gimp-2.10" \
+  "app-niri-spotify-6100.scope app-niri-spotify-6100.scope app-niri-firefox-6200.scope" > "$FAKE/memory.want"
+check "what was closed is kept for See why" '[[ "$(cut -f 2,3,4 "$HOME/.local/state/takumi/memory.tsv")" == "$(cat "$FAKE/memory.want")" ]]'
 check "the notice: the app's name and icon, See why and Copy details" 'grep -qx -- "--app-name=Files|--action=default=See why|--action=why=See why|--action=copy=Copy details|--icon=org.gnome.Nautilus|Files quit unexpectedly|" "$FAKE/notify"'
 check "See why opens the Core on the crash" 'grep -qx -- "-c takumi ipc --any-display call core search crash" "$FAKE/qs"'
 check "Copy details copies that crash's report" 'grep -q "^Text Editor quit unexpectedly today at 14:02.$" "$FAKE/clipboard"'
 check "the service runs the follower" 'grep -qx "ExecStart=/usr/bin/takumi debug crash --follow" default/systemd/user/takumi-crash.service'
 check "the Palette finds the command by crash, as a conversation" '[[ "$(takumi --manifest | jq -r ".[] | select(.group == \"debug\" and .name == \"crash\") | [.title, (.words | contains(\"crash\")), .converse] | map(tostring) | join(\"|\")")" == "Why an app quit|true|true" ]]'
+
+# See why, after the memory ran out: the same words as the notice, unless an app crashed since.
+record 5151 gnome-text-edit /usr/bin/gnome-text-editor 6 ABRT "$yday" "" "g_assertion_message_expr (libglib-2.0.so.0 + 0x7b2a1)"
+echo 5151 > "$FAKE/latest"   # yesterday's crash: older than the closing
+c=$(card)
+check "See why: the apps the memory closed, in the notice's words ($(jq -r .title <<< "$c"))" '[[ "$(jq -r .title <<< "$c")" == "Spotify and 2 more were closed to free memory" && "$(jq -r .kicker <<< "$c")" == "Why it closed" && "$(jq -r .detail <<< "$c")" == "The computer ran out of memory today at "*". Closing a few apps or browser tabs helps." ]]'
+res=$(crash)
+check "at a terminal: what was closed and where the system said so" '[[ "$res" == "0"*"Spotify and 2 more were closed to free memory today at "*"Closed: Spotify, Firefox, gimp-2.10"*"journalctl -b -u systemd-oomd"* ]]'
+check "a crash asked for by its pid is still the crash" '[[ "$(card 5151 | jq -r .title)" == "Text Editor quit yesterday at 14:02" ]]'
+printf '%s\t%s\t%s\t%s\n' 1700000000 "Spotify was closed to free memory" Spotify app-niri-spotify-1.scope > "$HOME/.local/state/takumi/memory.tsv"
+check "a crash newer than the closing is what See why shows" '[[ "$(card | jq -r .title)" == "Text Editor quit yesterday at 14:02" ]]'
+rm -f "$HOME/.local/state/takumi/memory.tsv"
+
+# The clipboard history keeps a copy up to 32 MB; a larger one is left out, said once a login, and still pastes.
+printf '#!/bin/sh\nprintf "store %%s %%s\\n" "$*" "$(wc -c | tr -d " ")" >> "$FAKE/cliphist"\n' > "$t/bin/cliphist"; chmod +x "$t/bin/cliphist"
+: > "$FAKE/cliphist"; : > "$FAKE/notices"
+printf 'hello' | commands/clipboard/keep
+check "a copy is stored" 'grep -qx "store -max-items 200 store 5" "$FAKE/cliphist"'
+: > "$FAKE/cliphist"
+head -c 41943040 /dev/zero | commands/clipboard/keep
+check "a 40 MB copy is not stored" '[[ ! -s "$FAKE/cliphist" ]]'
+check "and a quiet notice says so" 'grep -qx "info|A large copy was not kept in the clipboard history (over 32 MB)|" "$FAKE/notices"'
+head -c 41943040 /dev/zero | commands/clipboard/keep
+check "once a login" '[[ $(wc -l < "$FAKE/notices") -eq 1 && ! -s "$FAKE/cliphist" ]]'
+head -c 33554432 /dev/zero | commands/clipboard/keep
+check "exactly 32 MB is kept" 'grep -qx "store -max-items 200 store 33554432" "$FAKE/cliphist"'
+: > "$FAKE/cliphist"; printf 'pw' | CLIPBOARD_STATE=sensitive commands/clipboard/keep
+check "a password manager's copy is never stored" '[[ ! -s "$FAKE/cliphist" ]]'
+check "nothing is left behind in the runtime folder" '[[ -z "$(find "$XDG_RUNTIME_DIR" -name "takumi-clip.*")" ]]'
+
+# The debug report: the computer, how it started, the room and the last update, warnings, the last crash or
+# closing, memory, a recent doctor report; secrets left out; where it is, and Enter copies its path.
+dbg=$t/root; mkdir -p "$dbg/sys/class/dmi/id" "$dbg/proc" "$t/rooms" "$HOME/.local/state/takumi"
+for f in sys_vendor:LENOVO product_name:21CB product_version:"ThinkPad X1 Carbon Gen 10" bios_vendor:LENOVO bios_version:N3AET75W bios_date:03/15/2025; do
+  echo "${f#*:}" > "$dbg/sys/class/dmi/id/${f%%:*}"
+done
+echo "initrd=\\takumi\\initramfs.img root=/dev/mapper/takumi rw quiet zswap.enabled=0" > "$dbg/proc/cmdline"
+printf '%s\n' "MemTotal: 16303424 kB" "MemFree: 1000000 kB" "MemAvailable: 4194304 kB" "SwapTotal: 16777216 kB" "SwapFree: 15728640 kB" > "$dbg/proc/meminfo"
+printf '%s\n' "status=failed" "reason=the desktop did not start" > "$t/rooms/20261128-093000"
+echo "All good: 14 checks passed" > "$HOME/.local/state/takumi/doctor.txt"
+printf '%s\n' "kernel: ACPI Warning: something odd" "NetworkManager: wifi psk=hunter22 set" "curl: Authorization: Bearer abc.def" \
+  "app: login password=hunter2" "iwd: Passphrase=correcthorse" "app: token=xyz" > "$FAKE/journal"
+: > "$FAKE/clipboard"
+res=$(TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main < /dev/null)
+f=$(tail -n 1 <<< "$res")
+check "it says where the file is and offers to copy its path ($res)" '[[ "$res" == "The report is in ~/.local/state/takumi/debug-"*".txt. Nothing was sent anywhere."*"$HOME/.local/state/takumi/debug-"*.txt && -f "$f" ]]'
+r=$(cat "$f" 2>/dev/null || true)
+check "the computer and its firmware" '[[ "$r" == *"Model: LENOVO 21CB ThinkPad X1 Carbon Gen 10"* && "$r" == *"Firmware: LENOVO N3AET75W, 03/15/2025"* ]]'
+check "the kernel command line" '[[ "$r" == *"## kernel command line"*"root=/dev/mapper/takumi rw quiet zswap.enabled=0"* ]]'
+check "the room and the last update" '[[ "$r" == *"## room"* && "$r" == *"## last update"*"Room 20261128-093000:"*"status=failed"*"reason=the desktop did not start"* ]]'
+check "warnings this boot, asked of the journal" '[[ "$r" == *"## journal, warnings and worse, this boot (200)"*"ACPI Warning: something odd"* ]] && grep -qx -- "-b -p warning -n 200 --no-pager" "$FAKE/journalctl"'
+check "the last crash" '[[ "$r" == *"## last crash or closed to free memory"*"Text Editor quit unexpectedly"* ]]'
+check "memory and swap" '[[ "$r" == *"Memory: 4.0 GiB free of 15.5 GiB"*"Swap: 1.0 GiB used of 16.0 GiB"* ]]'
+check "a doctor report from today" '[[ "$r" == *"## doctor"*"All good: 14 checks passed"* ]]'
+check "no password, token, key, Authorization or Wi-Fi passphrase" '[[ -n "$r" && "$r" != *password=* && "$r" != *hunter2* && "$r" != *correcthorse* && "$r" != *"Bearer abc"* && "$r" != *token=xyz* && "$r" == *"(a line with a password, token or key was left out)"* ]]'
+res=$(echo yes | TAKUMI_DEBUG_ROOT=$dbg TAKUMI_STATE=$t/rooms commands/debug/main)
+check "Enter copies its path" '[[ "$(tail -n 1 <<< "$res")" == "Path copied" && "$(cat "$FAKE/clipboard")" == "$HOME/.local/state/takumi/debug-"*.txt ]]'
 
 # The niri keys: the shipped file, then a migrated home from before them.
 binds_of() {  # <file>: the top-level binds' keys, as niri compares them, one per line
@@ -386,6 +464,40 @@ ok("a press opens it", log.includes("run gio open /home/ana/Pictures/Screenshots
 state.offer("video", "Recording saved", "Videos", "/tmp/r.mp4", 5);
 state.announce("restart", "Update undone", "Back to yesterday", 10);
 ok("announce replaces offer; flash fields reset", state.noticeTitle === "Update undone" && state.noticeOpen === "" && state.flashTimer.interval === 10000);
+
+// Over a full-screen window (Super+Shift+M, a video, a game): an app's message waits and comes in when the window
+// leaves full screen; a critical one and Takumi's own notices still show; do not disturb is left as it was.
+state.endFlash(); state.clearNotices();
+Quickshell.screens.push({ name: "DP-1", width: 1920, height: 1080 });
+let focused = { id: 5, workspace_id: 1, is_floating: false, layout: { tile_size: [1920, 1080] } };
+state.niri = { focusedOutput: "DP-1", focusedWindow: () => focused, workspaces: [{ id: 1, output: "DP-1" }] };
+ok("a window that fills its screen is full screen", state.fullScreen);
+const f1 = note("Slack", "During the film", "x"), f2 = note("Mail", "Also", "y"), f3 = note("Spotify", "Now playing", "", { transient: true });
+[f1, f2, f3].forEach(n => state.message(n));
+ok("full screen: an app's message does not widen the Core, and waits", !state.noticeActive && state.waiting.length === 2 && f1.closedWith === "" && f3.closedWith === "expired" && state.noticesHeld === 0);
+const fc = note("Phone", "Incoming call", "", { urgent: true });
+state.message(fc);
+ok("full screen: a critical one still shows", state.noticeActive && state.noticeTitle === "Incoming call");
+state.dismissNotice();
+state.notice("vol", "Volume", "", 40);
+ok("full screen: Takumi's own notices still show", state.noticeTitle === "Volume");
+state.endFlash();
+ok("do not disturb is left as it was", state.quiet === false);
+f2.close("closed by the app");
+ok("a message its app takes back stops waiting", state.waiting.length === 1 && state.waiting[0] === f1);
+focused = Object.assign({}, focused, { layout: { tile_size: [1904, 1010] } });
+ok("a maximized column is not full screen", !state.fullScreen);
+state.releaseWaiting();   // QML runs it when fullScreen turns false (onFullScreenChanged)
+ok("leaving full screen: what waited comes in", state.noticeActive && state.noticeTitle === "During the film" && state.waiting.length === 0);
+focused = Object.assign({}, focused, { layout: { tile_size: [1920, 1080] } });
+tick(20000);
+ok("nothing counts down while a window is full screen", state.noticeActive);
+focused = Object.assign({}, focused, { is_fullscreen: true, layout: { tile_size: [800, 600] } });
+ok("a niri that reports full screen itself is believed", state.fullScreen);
+const f4 = note("Chat", "Later", "z");
+state.message(f4); state.clearNotices();
+ok("the clear key puts away what waits too", state.waiting.length === 0 && f4.closedWith === "dismissed" && !state.noticeActive);
+state.niri = { focusedOutput: "DP-1" };
 if (fails.length) { console.log(fails.join("\n")); process.exit(1); }
 console.log("ok " + (log.length > 0));
 JS

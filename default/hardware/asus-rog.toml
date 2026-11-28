@@ -5,6 +5,7 @@
 # asus-linux: https://asus-linux.org/guides/arch-guide/
 title = "ASUS ROG laptop"
 part = "computer"
+status = "fixed"
 says = "asusctl for its lights, fans and battery"
 
 [match]

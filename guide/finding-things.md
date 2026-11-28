@@ -65,8 +65,9 @@ or "history" in the Palette shows the same.
 
 The history only shows when you ask for it, so a copy never turns up under
 another search. A password manager marks its copies as private, and those
-are never kept. "Clear the clipboard history" forgets everything, after
-asking.
+are never kept, and neither is one copy larger than 32 MB, such as a long
+video; it still pastes. "Clear the clipboard history" forgets everything,
+after asking.
 
 ## Type an emoji
 
@@ -148,3 +149,6 @@ Press the **Do not disturb** switch in Quick settings (`Super+I`), or type
 urgent ones, like a nearly empty battery, still show. When you turn it off,
 the capsule says how many came in and from which apps, and a press lists
 them.
+
+While a window is full screen, such as a film or a game, messages wait
+without your turning anything on, and show when you leave full screen.

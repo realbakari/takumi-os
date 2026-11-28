@@ -105,11 +105,16 @@ boot.
 
 ## The battery
 
-Below 15% the Core says "Battery low · 14% left". Below 5% it says "Plug in
-now · the computer sleeps at 3%", and at 3% it sleeps, so nothing is lost.
-With hibernation on it hibernates instead, which keeps your work even if the
-battery runs out completely. Each warning shows once each time the battery
-falls below its level.
+At 20% the Core says "Battery at 20% · 1 h 5 min left". At 10% it says
+"Battery at 10% · plug in soon", and that one is urgent: do not disturb and a
+full-screen window do not hold it, and it stays until you put it away or
+plug in. Below 5% it says "Plug in now · 4% left; the computer sleeps at
+3%", and at 3% it sleeps, so nothing is lost. With hibernation on it
+hibernates instead, which keeps your work even if the battery runs out
+completely. Each warning shows once per discharge: a battery that reads 19%,
+then 21%, then 19% again warns once, and only plugging in starts the
+warnings over. A battery that is already below 20% when it is unplugged
+warns at the level it is at, not at every level above it.
 
 "Keep the battery at 80%" stops charging at 80% and, where the laptop can
 say so, starts again only below 75%. A battery that sits full on a charger
@@ -161,7 +166,12 @@ source; it is restarted whenever the source or the minutes change. It also
 puts the keyboard light back after waking ([laptop-keys.md](laptop-keys.md))
 and locks the screen when logind asks. `takumi-battery.timer` runs
 `takumi power battery` every two minutes for the warnings and the switch
-between sets. Staying awake is one background job: it stops the idle watcher
+between sets. It keeps the lowest level it has warned about in
+`$XDG_RUNTIME_DIR/takumi-battery`, with the power source and the id of the
+10% notice, and sets it back when the charger goes in. The 10% warning goes
+through the notification server (`notify-send --urgency=critical`), so it is
+an urgent message; plugging in closes it (`CloseNotification` over D-Bus).
+The others are Takumi's own notices. Staying awake is one background job: it stops the idle watcher
 and holds a sleep inhibitor (`systemd-inhibit`) for the time, then puts the
 watcher back.
 
@@ -219,7 +229,10 @@ the service on, and without the file it does nothing.
 a fake systemd and a fake computer's `/etc`, `/proc` and `/sys` under one
 folder, with fake disk tools and a fake sudo: the battery line, a mode kept
 per power source, minutes as a conversation, the `swayidle` command for each
-source, each warning once, the switch when plugged in or out, staying
+source, the 20% and 10% warnings once each per discharge (a reading that
+climbs and falls again included) and again after a charge, the 10% one
+urgent and closed when plugged in, the 5% warning and sleep at 3%, the
+switch when plugged in or out, staying
 awake, the lid on battery and plugged in, hibernation turned on and off with
 every file it touches, refused with each reason and put back when a step
 fails, sleep then hibernate, the charge limit set, kept and undone, and

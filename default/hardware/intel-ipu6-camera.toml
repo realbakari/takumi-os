@@ -5,6 +5,7 @@
 # Kernel: https://docs.kernel.org/admin-guide/media/ipu6-isys.html  libcamera: https://libcamera.org/
 title = "Intel IPU6 camera"
 part = "camera"
+status = "fixed"
 works = "partly"
 says = "works on some models"
 

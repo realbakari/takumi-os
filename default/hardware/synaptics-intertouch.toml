@@ -3,6 +3,7 @@
 # Kernel: drivers/input/mouse/synaptics.c ("Your touchpad ... says it can support a different bus").
 title = "Synaptics touchpad"
 part = "touchpad"
+status = "fixed"
 says = "on its precise connection"
 keep = true
 

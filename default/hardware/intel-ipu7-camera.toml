@@ -3,6 +3,7 @@
 # Kernel: drivers/staging/media/ipu7  libcamera: https://libcamera.org/
 title = "Intel IPU7 camera"
 part = "camera"
+status = "fixed"
 works = "partly"
 says = "works on few models yet"
 

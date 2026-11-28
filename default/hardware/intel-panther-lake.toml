@@ -4,6 +4,7 @@
 # Kernel: https://github.com/torvalds/linux/blob/master/include/drm/intel/pciids.h  https://docs.kernel.org/gpu/xe/index.html
 title = "Intel Panther Lake graphics"
 part = "graphics"
+status = "firmware"
 says = "Intel's xe driver"
 driver = "xe"
 

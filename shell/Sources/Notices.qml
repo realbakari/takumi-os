@@ -1,6 +1,6 @@
 // The notification server: messages from apps become notices in the Core. Sources/CoreState.qml queues them,
-// shows their buttons, groups several from one app and counts them while do not disturb is on (urgent ones
-// still show). Every message is also written to ~/.local/state/takumi/notices.jsonl, one JSON object per line,
+// shows their buttons, groups several from one app, counts them while do not disturb is on and holds them while
+// the focused window is full screen (urgent ones still show). Every message is also written to ~/.local/state/takumi/notices.jsonl, one JSON object per line,
 // which Today and the Palette's "earlier" rows read. See docs/notifications.md.
 import QtQuick
 import Quickshell

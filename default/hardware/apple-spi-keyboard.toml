@@ -3,6 +3,7 @@
 # Kernel: drivers/input/keyboard/applespi.c
 title = "MacBook keyboard at the disk password"
 part = "computer"
+status = "fixed"
 
 [match]
 dmi_vendor = "^Apple"

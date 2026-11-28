@@ -33,22 +33,88 @@ new room never inherits it. The states are `building`, `staged`, `good`,
 ## What `takumi update` does
 
 ```
-takumi update                 one at a time (a lock), needs 8 GiB free
+takumi update                 one at a time (a lock), needs 8 GiB free, and bootctl must find the ESP
   ├─ takumi room snapshot <new>     copy the running room
   ├─ takumi room upgrade <new>      keyrings first, then pacman -Syu inside the new room (chroot),
   │                                 sharing the package cache, then any package Takumi's lists
   │                                 (/usr/share/takumi/packages) name and the room lacks, then the
   │                                 packages nothing needs any more (below); the running room is
-  │                                 not touched
+  │                                 not touched. Every pacman runs in its own scope (below)
   │                                 → keys out of date: renewed (pacman-key --populate, the keyring
   │                                   packages again) and tried once more
+  │                                 → a server without a package (404): the package lists fetched
+  │                                   afresh (pacman -Syyu) and tried once more
+  │                                 → files no package owns in the way: moved aside and tried once
+  │                                   more (below)
   │                                 → on failure the half-built room is deleted, nothing changed, and
   │                                   the Core says why in one sentence (docs/updates.md)
   ├─ takumi room stage <new>        carry over what changed since (Wi-Fi, Bluetooth pairings, passwords,
   │                                 hostname, time zone, printers), copy the room's kernel to the ESP,
-  │                                 write its entry, and make it the one to try at the next start, once
+  │                                 write its entry, prove the room can start (below), and make it the
+  │                                 one to try at the next start, once
+  │                                 → it cannot start: not chosen, the room is deleted, and the Core
+  │                                   says why
   └─ takumi migrate --stage    per-user migrations run at your first login into it
 ```
+
+## Updates that cannot be broken halfway
+
+**pacman in its own scope.** An upgrade of systemd itself makes systemd
+re-execute, and the unit pacman was started from (your session, or
+`takumi-update-build.service`) can be taken down with it, leaving pacman
+stopped halfway. So every pacman that installs or removes during an update,
+inside a room or in place, runs in a transient scope of its own:
+`systemd-run --scope --quiet --collect --unit=takumi-pacman-<pid>-<n>`
+([systemd-run](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html)).
+Where systemd is not PID 1 (`/run/systemd/system` is missing) or this is a
+chroot (the setup disc's installer), pacman runs as it is. The helper is
+`update_scoped`, used through `update_pacman` in `lib/update.sh`. A scope is
+not part of the unit that started it, so a build that is stopped (unplugged,
+turned off) stops the `takumi-pacman-*.scope` units too
+(`update_stop_scopes`).
+
+**Files in the way, moved aside once.** When pacman stops because files no
+package owns are where a package wants to put its own
+(`<package>: <path> exists in filesystem`), `update_pacman` moves those files
+into `/var/lib/takumi/conflicts/<YYYYMMDD-HHMMSS>/`, keeping their paths
+(`/usr/lib/foo.so` becomes `/var/lib/takumi/conflicts/20261109-100000/usr/lib/foo.so`),
+and runs pacman once more. Afterwards each moved file that no package then
+owns, and whose place is still free, goes back. `<folder>.moved` beside the
+folder lists what is still aside. The Core says "Some files were in the way;
+they were moved to /var/lib/takumi/conflicts/… and the update went on". A file
+a package owns (`exists in filesystem (owned by …)`), or a folder, is never
+moved: then nothing is, pacman is not tried again, and the Core says which
+file could not be moved and why. For a room the files come from inside the
+room; `/var/lib/takumi` is the shared one, so they survive the room.
+
+**A room proved before it is chosen.** Before `bootctl set-oneshot`
+(`takumi room stage`) or `bootctl set-default` (`takumi room use`, and so
+`takumi rollback`), `rooms_bootable` in `lib/rooms.sh` checks that the room's
+entry `takumi-<room>.conf` (or `takumi-<room>+<tries>.conf`) is in
+`loader/entries` on the ESP, and that every `linux`, `initrd`, `efi` or `uki`
+file it names is there, readable and not empty. If not, the room is not
+chosen, the system in use stays the one that starts, and the command says why
+in one sentence ("takumi: room 20261109-100000 cannot start:
+/takumi/20261109-100000/linux, which its boot entry names, is missing or
+empty."). `takumi update` then deletes the room.
+
+**No build without working boot tooling.** Before anything is built,
+`takumi update` and `takumi update prepare build` check `rooms_boot_ready`:
+`bootctl` is installed and `bootctl --print-esp-path` finds the ESP (this
+needs no root), and the ESP is mounted at `/efi` or `/boot`. If not, the
+update ends at once: "Updates cannot be prepared here: bootctl cannot find the
+boot partition. Nothing changed."
+([bootctl](https://www.freedesktop.org/software/systemd/man/latest/bootctl.html))
+
+**Nothing reloaded in a chroot.** A room being built and the installer's
+target are not the running system, so reloading udev (`udevadm control
+--reload`, `udevadm trigger`) or systemd (`systemctl daemon-reload`, restarts)
+from there would act on the wrong system. The rooms and update code calls
+none of them. Code that may run in either place wraps such calls in
+`update_live` (`lib/update.sh`), which leaves them out in a chroot:
+`TAKUMI_IN_CHROOT=1`/`0` says so outright; otherwise, as root,
+`systemd-detect-virt --chroot` (which needs root to read `/proc/1/root`;
+as a user the answer is no).
 
 At the next start:
 
@@ -158,5 +224,6 @@ so at the end.
 | One-shot tries, health, accept, report | written; tested in the VM, see `docs/vm.md` |
 | Carry-over | written; not yet exercised with real Wi-Fi or Bluetooth |
 | Restore points, unneeded packages removed in the new room | written; tested with fakes (`test/recovery`), not yet in the VM |
+| pacman in its own scope, files moved aside once, rooms proved before they are chosen, no build without bootctl | written; tested with fakes (`test/recovery`), not yet in the VM or with a real systemd upgrade |
 | Converting an existing Arch install | written; untested |
 | Encryption with a recovery code | roadmap |

@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Look/Rank.js" as Rank
 
 QtObject {
     id: providers
@@ -21,7 +22,7 @@ QtObject {
     property bool cacheReady: false
     readonly property var cachedThemes: (cache.themes ?? []).filter(r => String(r.id ?? "").startsWith("theme:"))
 
-    function fold(s) { return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    function fold(s) { return Rank.fold(s); }
     function matchesQuery(row, q) {
         if (!q) return true;
         const hay = fold((row.title ?? "") + " " + (row.subtitle ?? "") + " " + (row.keywords ?? "")).replace(/-/g, "");
@@ -224,32 +225,8 @@ QtObject {
         Process { property var buf: []; stdout: SplitParser { onRead: line => { try { buf.push(JSON.parse(line)); } catch (e) {} } } }
     }
 
-    // Boosts: the query starts the title or a word of it (0.5), is one of the search words (0.5) or starts
-    // one (0.25 to 0.45, by how much of the word it is: "power" is half of "powerpoint"), or every word of a
-    // longer query is in the title, hyphens ignored (0.4: "wifi off"), or the title holds it (0.3). A query
-    // that names a row's kind ("power", "bluetooth", "wifi") lifts that kind's rows by 0.35 more, so the
-    // word for a subject finds the subject before an app that mentions it.
-    // Intent's row is the query itself, so it never takes a boost: it stays the fallback.
-    function rank(list) {
-        const l = fold(query.trim()), ln = l.replace(/-/g, ""), qw = ln.split(/\s+/).filter(w => w);
-        const scored = list.map(r => {
-            const t = fold(r.title ?? ""), tn = t.replace(/-/g, ""), words = fold(r.keywords ?? "").split(/\s+/);
-            const part = words.reduce((best, w) => w && w.startsWith(l) ? Math.max(best, l.length / w.length) : best, 0);
-            const kind = fold(r.kind ?? "").replace(/-/g, "");
-            const match = !l || r.kind === "Intent" ? 0
-                        : (t.startsWith(l) || t.split(/[\s·]+/).some(w => w.startsWith(l))) ? 0.5
-                        : part === 1 ? 0.5
-                        : part > 0 ? 0.25 + 0.2 * part
-                        : qw.length > 1 && qw.every(w => tn.includes(w)) ? 0.4
-                        : t.includes(l) ? 0.3 : 0;
-            const boost = match + (ln.length >= 2 && r.kind !== "Intent" && (kind === ln || kind + "s" === ln) ? 0.35 : 0);
-            // A steady row keeps its provider's order: the network you are on stays first, however often
-            // you picked another.
-            return Object.assign({}, r, { score: r.score + boost + (r.steady ? 0 : (history[r.id] ?? 0) * 0.05) });
-        });
-        scored.sort((a, b) => b.score - a.score);
-        return scored.slice(0, 40);
-    }
+    // The boosts, the kind's lift and the picks are in Look/Rank.js, where test/logic checks them.
+    function rank(list) { return Rank.rank(list, query, history); }
 
     function fetchPlan() {
         planProc.running = false;

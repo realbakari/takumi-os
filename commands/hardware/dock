@@ -20,7 +20,8 @@ ABOUT
 #                                   polkit asks for your password in the Core (etc/polkit-1/rules.d/50-takumi-bolt.rules).
 #   takumi hardware dock --waiting  the waiting devices, one per line: uid <tab> name; exit 1 when none.
 #   takumi hardware dock --watch    run by takumi-docks.service: when a device that waits is plugged in, the Core
-#                                   says so and opens on this row. Each device once per login.
+#                                   says so and opens on this row. Each device once per login. Does nothing in a
+#                                   chroot (hw_in_chroot in lib/hardware.sh).
 # Devices are read from boltd over D-Bus (busctl --json=short): org.freedesktop.bolt1.Manager.ListDevices, then each
 # device's Uid, Name, Vendor, Type, Status and Stored. A peripheral whose status is "connected" is plugged in and
 # not allowed. Exit: 0 done or nothing waits, 1 not possible here, 3 you said no or the approval was refused.
@@ -54,6 +55,9 @@ case "${1:-}" in
     exit 0 ;;
   --watch)
     [[ -d "$tb" ]] || exit 0
+    # In a chroot udev belongs to the computer outside: nothing to follow here.
+    for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
+    if declare -F hw_in_chroot >/dev/null && hw_in_chroot; then exit 0; fi
     command -v udevadm >/dev/null && command -v busctl >/dev/null || exit 0
     asked=${XDG_RUNTIME_DIR:-/tmp}/takumi/docks-asked
     mkdir -p "$(dirname "$asked")"; touch "$asked"

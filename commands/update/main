@@ -68,12 +68,18 @@ if ! takumi room enabled; then
   # In place changes the system you are using, with no room to go back to: no default in the Core.
   if core_in_core; then core_decide "Update in place?" || core_fail 1 "Nothing changed."
   else yes_or_no "Update in place?" || core_fail 1 "Nothing changed."; fi
-  tries=0
+  # pacman as root on the running system: in English, so its words can be read back, in its own scope, and with
+  # files no package owns moved aside once when they are in its way (update_pacman in lib/update.sh).
+  # sudo: pacman changes /usr, /etc and /var/lib/pacman; files in its way go to /var/lib/takumi/conflicts
+  root_pacman() {
+    if core_in_core; then quiet admin bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"
+    else sudo bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"; fi
+  }
+  tries=0; sync=-Syu
   while true; do
     start=$(lines)
-    # pacman in English, so its words can be read back (lib/update.sh). The running system.
-    if core_in_core; then quiet admin env LC_ALL=C pacman -Syu --noconfirm && break
-    else sudo env LC_ALL=C pacman -Syu && break; fi
+    if core_in_core; then root_pacman "$sync" --noconfirm && break
+    else root_pacman "$sync" && break; fi
     explain "$start"; tries=$((tries + 1))
     [[ -n "$why_kind" ]] || core_fail 1 "The update did not finish: $(said)"
     case "$why_kind" in
@@ -89,13 +95,16 @@ if ! takumi room enabled; then
           if [[ "$why_kind" == keyring ]]; then
             keyrings=$(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null || true)
             # shellcheck disable=SC2086 # one word per keyring
-            [[ -z "$keyrings" ]] || quiet admin env LC_ALL=C pacman -Sy --noconfirm $keyrings || true
+            [[ -z "$keyrings" ]] || root_pacman -Sy --noconfirm $keyrings || true
           fi
+          # A server without a package the lists name: the lists are fetched afresh.
+          [[ "$why_kind" == mirror ]] && sync=-Syyu
           continue
         fi ;;
     esac
     core_fail 1 "The update did not finish. $why_said"
   done
+  if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
   quiet takumi migrate
   core_done "Updated in place."
   exit 0
@@ -110,6 +119,13 @@ if declare -F updates_ready >/dev/null && updates_ready >/dev/null 2>&1; then
   exit 0
 fi
 
+# What chooses the next start has to work here, or a new system could be built and never started: checked
+# before anything is built (rooms_boot_ready in lib/rooms.sh).
+# As yourself the boot partition may not be readable (bootctl wants root on some firmware), so a check that
+# fails only for that waits for the build, which runs as root and checks again before building anything.
+if ! boot=$(rooms_boot_ready 2>/dev/null) && [[ "$boot" != *ermission* ]] && [[ "$(id -u)" == 0 || -r "$(rooms_esp 2>/dev/null || echo /efi)" ]]; then
+  core_fail 1 "Updates cannot be prepared here: $boot. Nothing changed."
+fi
 room=$(date -u +%Y%m%d-%H%M%S)
 core_note "Preparing a new system. The one you are using is not touched."
 yes_or_no "Prepare it?" || core_fail 1 "Nothing changed."
@@ -133,10 +149,17 @@ while true; do
   [[ "$why_kind" == space ]] && free_up_space "$why_text"
   core_fail 1 "The update could not be prepared.${why_said:+ $why_said} Nothing changed; your system is as it was."
 done
+if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
 core_note "Getting the new system ready to start…"
-quiet admin takumi room stage "$room"
+start=$(lines)
+# A room whose kernel did not reach the boot partition is not chosen (takumi room stage proves it first).
+if ! quiet admin takumi room stage "$room"; then
+  explain "$start"
+  quiet admin takumi room discard "$room" || true
+  core_fail 1 "The update could not be prepared.${why_said:+ $why_said} Nothing changed; your system is as it was."
+fi
 quiet takumi migrate --stage
-[[ -x "$HOME/.config/takumi/on/update-ready" ]] && quiet "$HOME/.config/takumi/on/update-ready" "$room"
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; quiet hooks_run update-ready "$room"; break; }; done
 takumi notice restart "Update ready" "restart to use it" -1 6
 takumi update check --local >/dev/null 2>&1 || true   # the waiting count clears: they are in the new system
 if (( unattended )); then core_done "Ready. Restart to use the new system."; exit 0; fi

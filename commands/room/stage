@@ -15,6 +15,12 @@ rooms_mount_top
 [[ -d "$(rooms_path "$name")" ]] || { echo "no room $name" >&2; exit 1; }
 rooms_carry "$name"
 rooms_write_entry "$name" 3
+# Proved before it is chosen: an entry whose kernel is missing would fail at the start, and the next start too
+# until the default came back. Not chosen, the system in use stays the one that starts.
+if ! why=$(rooms_bootable "$name"); then
+  echo "takumi: room $name cannot start: $why. The system in use stays the one that starts." >&2
+  exit 1
+fi
 state_set "$name" status staged
 state_set "$name" staged "$(date -u +%FT%TZ)"
 # Once: if the new room does not start, the very next start is the default (the last good room) again.

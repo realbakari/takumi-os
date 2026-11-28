@@ -3,6 +3,7 @@
 # Kernel: https://docs.kernel.org/power/pci.html
 title = "Apple SSD and sleep"
 part = "computer"
+status = "fixed"
 
 [match]
 pci = ["106b:2001", "106b:2003"]

@@ -7,6 +7,7 @@
 # Arch: https://archlinux.org/news/nvidia-590-driver-drops-pascal-support-main-packages-switch-to-open-kernel-modules/
 title = "NVIDIA graphics"
 part = "graphics"
+status = "fixed"
 says = "NVIDIA's own driver"
 driver = "nvidia"
 

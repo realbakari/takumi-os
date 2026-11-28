@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Run pending per-user migrations
-usage: [--pending|--stage]
+summary: Run pending per-user migrations in order, stopping at the first that fails
+usage: [--pending|--stage|--check]
+example: takumi migrate
+example: takumi migrate --check
 risk: 0
 ABOUT
 set -euo pipefail
@@ -9,9 +11,63 @@ here=$(dirname "$(readlink -f "$0")")
 src=""; for d in /usr/share/takumi/migrations "$here/../../migrations"; do [[ -d "$d" ]] && { src=$d; break; }; done
 [[ -n "$src" ]] || exit 0
 state="$HOME/.local/state/takumi/migrations"; mkdir -p "$state"
+# A migration is done when its marker is there. One that failed is named in $state/failed (said once), one
+# waiting for something (exit 75) in $state/waiting; either is the first in the queue, and the ones after it wait.
 pending=(); for m in "$src"/*.sh; do [[ -f "$m" && ! -f "$state/$(basename "$m")" ]] && pending+=("$m"); done
+failed=$(cat "$state/failed" 2>/dev/null || true)
+waiting=$(cat "$state/waiting" 2>/dev/null || true)
+names() { (( ${#pending[@]} )) && printf '%s\n' "${pending[@]##*/}"; return 0; }
+# Said with the timestamp and .sh left off: 20261108100000-niri-overrides-file.sh is "niri overrides file".
+plain() { local n=${1%.sh}; n=${n#*-}; printf '%s\n' "${n//-/ }"; }
+
 case "${1:-}" in
-  --pending) printf '%s\n' "${pending[@]##*/}"; (( ${#pending[@]} )) ;;
-  --stage) printf '%s\n' "${pending[@]##*/}" > "$state/pending"; exit 0 ;;
-  *) for m in "${pending[@]}"; do echo ":: migration $(basename "$m")"; bash "$m" && touch "$state/$(basename "$m")"; done; rm -f "$state/pending" ;;
+  --pending) names; (( ${#pending[@]} )); exit ;;
+  --stage) names > "$state/pending"; exit 0 ;;
+  --check)
+    for m in "$src"/*.sh; do
+      [[ -f "$m" ]] || continue; b=${m##*/}
+      if [[ -f "$state/$b" ]]; then s=done
+      elif [[ "$b" == "$failed" ]]; then s=failed
+      elif [[ "$b" == "$waiting" ]]; then s=waiting
+      else s=pending; fi
+      printf '%-8s %s\n' "$s" "$b"
+    done
+    exit 0 ;;
+  "") ;;
+  *) echo "usage: takumi migrate [--pending|--stage|--check]" >&2; exit 2 ;;
 esac
+(( ${#pending[@]} )) || { rm -f "$state/pending" "$state/failed" "$state/waiting"; exit 0; }
+
+# An update holding pacman's lock: a migration that asks for a package would fail on it, so wait up to a
+# minute for it to go, then go on either way.
+for (( i = 0; i < 60; i++ )); do [[ -e /var/lib/pacman/db.lck ]] || break; sleep 1; done
+
+# Strictly in order, each under -euo pipefail whatever its own first lines say. Exit 0 writes the marker;
+# exit 75 means "not yet" (a package not installed yet): the queue stops quietly and tries again next time;
+# anything else stops the queue, is written here (the session sends this to migrate.log) and said once.
+# The command itself exits 0 either way, so a failed migration never stops a login, an update or the installer.
+for m in "${pending[@]}"; do
+  b=${m##*/}; echo ":: migration $b"
+  rc=0; bash -euo pipefail "$m" || rc=$?
+  if (( rc == 0 )); then
+    touch "$state/$b"
+    [[ "$failed" == "$b" ]] && rm -f "$state/failed"
+    [[ "$waiting" == "$b" ]] && rm -f "$state/waiting"
+    continue
+  fi
+  if (( rc == 75 )); then
+    echo ":: $b is waiting for something; it runs again next time, and the ones after it wait"
+    printf '%s\n' "$b" > "$state/waiting"
+    exit 0
+  fi
+  echo ":: $b failed (exit $rc); it runs again at the next login, and the ones after it wait" >&2
+  rm -f "$state/waiting"
+  if [[ "$failed" != "$b" ]]; then
+    printf '%s\n' "$b" > "$state/failed"
+    # At login this runs before the desktop is up, so the notice waits for the Core in the background.
+    ( sleep "${TAKUMI_MIGRATE_SAY_AFTER:-15}"
+      takumi notice warn "A settings update could not finish: $(plain "$b")." "Takumi tries again at your next login." -1 10 ) >/dev/null 2>&1 &
+  fi
+  exit 0
+done
+rm -f "$state/pending" "$state/failed" "$state/waiting"

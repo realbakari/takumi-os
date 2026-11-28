@@ -57,6 +57,11 @@ The capsule says the app "quit unexpectedly" with two buttons. **See why**
 shows what stopped and when. **Copy details** copies the report, to send to
 whoever makes the app.
 
+If the capsule says instead that an app "was closed to free memory", the
+computer ran out of memory and closed it so the rest could keep going.
+Closing a few apps or browser tabs helps. Several apps closed at once are
+one notice, such as "Spotify and 2 more were closed to free memory".
+
 ## The capsule or the background is gone or frozen
 
 Type `restart` and press Enter on **Restart the desktop**. The capsule, the
@@ -118,9 +123,12 @@ settings") puts back just that one.
 
 ## Asking for help
 
-Type `debug` and press Enter on **Collect a debug report**. It puts
-versions, the system in use, the theme and recent logs into one file. Send
-that file to whoever is helping you.
+Type `debug` and press Enter on **Collect a debug report**. It puts the
+computer's model, versions, the system in use, how the last update went,
+the last app that quit, the memory, warnings and recent logs into one file,
+says where the file is, and Enter copies its path. Passwords, keys and
+Wi-Fi passphrases are left out, and nothing is sent anywhere: send that
+file to whoever is helping you.
 
 If someone you trust is helping from far away, type `remote help`. They see
 your screen and can use it with a one-time password until you stop it, and

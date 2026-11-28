@@ -121,5 +121,5 @@ if [[ -d "$g" && -w "$g" ]]; then
   fi
   cp "$HOME/.config/takumi/phase.toml" "$g/phase.toml" 2>/dev/null || true
 fi
-hook="$HOME/.config/takumi/on/theme-change"; [[ -x "$hook" ]] && "$hook" "$(cat "$HOME/.config/takumi/theme")"
+. "$theme_lib_dir/hooks.sh"; hooks_run theme-change "$(cat "$HOME/.config/takumi/theme" 2>/dev/null || echo "$name")"
 exit 0

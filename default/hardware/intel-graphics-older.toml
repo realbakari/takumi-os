@@ -3,6 +3,7 @@
 # Intel: https://github.com/intel/intel-vaapi-driver
 title = "Older Intel graphics"
 part = "graphics"
+status = "fixed"
 
 [match]
 pci = ["8086:2a4?", "8086:2e??", "8086:004?", "8086:01[0-6]?", "8086:0f3?", "8086:04??", "8086:0a??", "8086:0c??", "8086:0d??", "8086:22b?"]

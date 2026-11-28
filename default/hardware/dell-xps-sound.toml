@@ -5,6 +5,8 @@
 # Kernel: https://docs.kernel.org/sound/hd-audio/index.html (sound/hda/codecs/side-codecs, cs35l41 and tas2781)
 title = "Dell XPS speakers"
 part = "sound"
+status = "firmware"
+says = "the speakers' firmware is in place"
 
 [match]
 dmi_vendor = "^Dell"

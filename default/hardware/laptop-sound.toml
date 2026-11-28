@@ -3,6 +3,7 @@
 # SOF: https://thesofproject.github.io/latest/  ALSA UCM: https://github.com/alsa-project/alsa-ucm-conf
 title = "Laptop sound"
 part = "sound"
+status = "fixed"
 
 [match]
 pci = ["8086:*"]

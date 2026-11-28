@@ -115,7 +115,33 @@ After rendering, `takumi theme apply` reloads foot (`SIGUSR1`), niri
 Takumi's icon theme at the Papirus folder colour nearest the theme's day
 accent, keeps the browsers wired when you asked for that ([look.md](look.md)),
 copies palettes and the optional sky picture to `/var/lib/takumi/greeter/`
-for the login screen, and runs `~/.config/takumi/on/theme-change` if it exists.
+for the login screen, and runs your `theme-change` hooks with the theme's name
+(below).
+
+## Your own hooks
+
+A hook is a program of yours that Takumi runs when something happens. Two
+events have hooks:
+
+| Event | When | Argument |
+|---|---|---|
+| `theme-change` | `takumi theme apply` has finished | the theme's name |
+| `update-ready` | an update is prepared in a new room ([updates.md](updates.md)) | the room |
+
+For an event, `lib/hooks.sh` runs `~/.config/takumi/on/<event>` if it is
+executable, then every executable file in `~/.config/takumi/on/<event>.d/` in
+name order (`10-wallpaper`, then `20-editor`). A file that is not executable is
+skipped. Each hook gets 30 seconds and no input; what it prints goes to
+`~/.local/state/takumi/hooks.log`, with its exit code when it fails and a line
+when it was stopped for taking too long. A hook that fails never stops what
+Takumi was doing, and the next hook still runs. An event's name is lowercase
+letters, digits and hyphens, so a hook is always a file inside `on/`.
+
+```bash
+mkdir -p ~/.config/takumi/on/theme-change.d
+printf '#!/bin/sh\nnotify-send "Theme" "$1"\n' > ~/.config/takumi/on/theme-change.d/10-say
+chmod +x ~/.config/takumi/on/theme-change.d/10-say
+```
 
 ## The Sky and theme previews
 

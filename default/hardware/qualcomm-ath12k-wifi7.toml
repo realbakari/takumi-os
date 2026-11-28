@@ -1,12 +1,14 @@
-# Qualcomm FastConnect 7800 (WCN7850 / QCNCM865) Wi-Fi 7 adapter (ath12k).
+# Qualcomm FastConnect 7800 Wi-Fi 7 (WCN7850, 17cb:1107): the kernel's ath12k driver runs it; all it needs is
+# Qualcomm's firmware (ath12k/WCN7850), which Arch ships in linux-firmware-atheros. Nothing else is set up.
+# Not tried on this card here.
+# Kernel: https://wireless.docs.kernel.org/en/latest/en/users/drivers/ath12k.html
 title = "Qualcomm FastConnect 7800 Wi-Fi 7"
 part = "wifi"
-works = "yes"
-says = "uses Qualcomm ath12k Wi-Fi 7 firmware"
+status = "firmware"
 
 [match]
 pci = ["17cb:1107"]
 
 [apply]
-packages = ["linux-firmware"]
-note = "Qualcomm FastConnect 7800 (WCN7850) runs on the in-kernel ath12k driver with current linux-firmware."
+packages = ["linux-firmware-atheros"]
+note = "This Qualcomm Wi-Fi 7 card runs on the ath12k driver that comes with Linux and needs only Qualcomm's firmware, which this keeps on the computer."

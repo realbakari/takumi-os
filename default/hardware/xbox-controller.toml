@@ -6,6 +6,7 @@
 # Kernel: drivers/input/joystick/xpad.c, drivers/hid/hid-microsoft.c
 title = "Xbox controller"
 part = "computer"
+status = "note"
 says = "works by cable and over Bluetooth"
 
 [match]

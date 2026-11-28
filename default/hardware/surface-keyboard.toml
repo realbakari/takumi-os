@@ -4,6 +4,7 @@
 # Kernel: https://docs.kernel.org/driver-api/surface_aggregator/index.html
 title = "Surface keyboard at the disk password"
 part = "computer"
+status = "fixed"
 
 [match]
 dmi_vendor = "^Microsoft"

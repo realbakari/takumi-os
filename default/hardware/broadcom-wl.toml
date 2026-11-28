@@ -4,6 +4,7 @@
 # so it needs the kernel's headers; its own modprobe file keeps the open drivers away from these chips.
 title = "Broadcom Wi-Fi"
 part = "wifi"
+status = "fixed"
 says = "Broadcom's own driver"
 driver = "wl"
 

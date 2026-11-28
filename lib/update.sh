@@ -6,22 +6,29 @@ TAKUMI_UPDATE_LIB=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # update_why [file...]: why an update failed, read from pacman's own words in its output (the files, or stdin).
 # Prints one line, kind<TAB>sentence<TAB>next step, or nothing and returns 1 when the cause is not one Takumi
-# knows. The kinds: lock, space, keyring, damaged, files, deps, network. The strings are pacman's (libalpm's
-# error strings and pacman's callbacks, as printed in English: commands that call this run pacman with
-# LC_ALL=C or read a log that did) and libcurl's.
+# knows. The kinds: boot, lock, space, keyring, damaged, stuck, files, deps, mirror, network. The strings are
+# pacman's (libalpm's error strings and pacman's callbacks, as printed in English: commands that call this run
+# pacman with LC_ALL=C or read a log that did), libcurl's, and Takumi's own lines starting "takumi:" from
+# update_pacman below and takumi room stage.
 update_why() {
   local text line detail
   text=$(cat "$@" 2>/dev/null) || true
   [[ -n "$text" ]] || return 1
-  if grep -qE 'unable to lock database|could not lock database' <<< "$text"; then
+  if line=$(grep -m 1 -E '^takumi: (room [0-9-]+ cannot start|updates cannot be prepared here): ' <<< "$text"); then
+    detail=$(sed -E -e 's/^takumi: [^:]*: //' -e 's/\. .*$//' -e 's/\.$//' <<< "$line")
+    printf 'boot\t%s\t%s\n' "The new system could not be made ready to start: $detail." "Try again later"
+  elif grep -qE 'unable to lock database|could not lock database' <<< "$text"; then
     printf 'lock\t%s\t%s\n' "Another program is installing software right now." "Wait for it to finish, then update again"
-  elif grep -qE 'not enough free disk space|too full: [0-9]+ blocks needed|No space left on device|GiB free on /, need' <<< "$text"; then
+  elif grep -qE 'not enough free disk space|too full: [0-9]+ blocks needed|No space left on device|Disk quota exceeded|GiB free on /, need' <<< "$text"; then
     printf 'space\t%s\t%s\n' "There is not enough space on the disk for the update." "Free up space, then update again"
-  elif grep -qE 'is unknown trust|is marginal trust|signature from .* is invalid|\(PGP signature\)|required key missing from keyring|could not be looked up remotely|key ".*" is unknown|key ".*" is disabled' <<< "$text" \
+  elif grep -qE 'is unknown trust|is marginal trust|signature from .* is invalid|\(PGP signature\)|required key missing from keyring|could not be looked up remotely|key ".*" is unknown|key ".*" is disabled|unknown public key|public key not found' <<< "$text" \
        && ! grep -qE 'invalid or corrupted database \(PGP signature\)' <<< "$text"; then
     printf 'keyring\t%s\t%s\n' "The keys that check the downloads are out of date." "Try again: the keys are renewed first"
   elif grep -qE 'invalid or corrupted (package|database)' <<< "$text"; then
     printf 'damaged\t%s\t%s\n' "A download arrived damaged and was thrown away." "Try again"
+  elif line=$(grep -m 1 -E '^takumi: could not move .* aside: ' <<< "$text"); then
+    detail=$(sed -E 's/^takumi: could not move (.*) aside: (.*)$/\1, and it could not be moved aside: \2/' <<< "$line")
+    printf 'stuck\t%s\t%s\n' "The update would overwrite $detail." "Try again in a day or two, when the packages are fixed"
   elif grep -qE 'exists in filesystem|exists in both' <<< "$text"; then
     line=$(grep -m 1 -E 'exists in filesystem|exists in both' <<< "$text")
     detail=$(sed -E -e 's/^[^:]*: //' -e 's/ exists in (filesystem|both).*//' <<< "$line")
@@ -30,6 +37,8 @@ update_why() {
     line=$(grep -m 1 -E 'breaks dependency|unable to satisfy dependency|are in conflict' <<< "$text" || true)
     detail=$(sed -E -e 's/^:: //' -e 's/^error: //' <<< "$line")
     printf 'deps\t%s\t%s\n' "Some packages in the update do not fit together yet${detail:+ ($detail)}." "Try again in a day or two: Arch usually fixes this quickly"
+  elif grep -qE 'The requested URL returned error: 404' <<< "$text"; then
+    printf 'mirror\t%s\t%s\n' "A download server does not have part of the update yet." "Try again: the package lists are fetched afresh"
   elif grep -qE 'failed retrieving file|Could not resolve host|failed to retrieve some files|failed to synchronize all databases|Failed to connect to|Connection timed out|Operation too slow|Resolving timed out' <<< "$text"; then
     printf 'network\t%s\t%s\n' "The download servers did not answer." "Check the internet connection, then try again"
   else
@@ -38,7 +47,120 @@ update_why() {
 }
 
 # update_retryable <kind>: a failure that trying again can get past.
-update_retryable() { case "$1" in keyring|damaged|network) return 0 ;; *) return 1 ;; esac; }
+update_retryable() { case "$1" in keyring|damaged|mirror|network) return 0 ;; *) return 1 ;; esac; }
+
+# update_aside [file...]: when files were in pacman's way and update_pacman moved them aside and the update went
+# on, that in one sentence; else nothing and 1.
+update_aside() {
+  local dir
+  dir=$(cat "$@" 2>/dev/null | sed -n 's/^takumi: some files were in the way; they were moved to \(.*\) and the update went on$/\1/p' | tail -n 1) || true
+  [[ -n "$dir" ]] || return 1
+  printf 'Some files were in the way; they were moved to %s and the update went on.\n' "$dir"
+}
+
+# ---- Running pacman during an update
+
+# update_in_chroot: this runs inside a chroot (the setup disc's installer, a room being built), where nothing that
+# acts on a running system may run: the system it would reach is not the one in the chroot. TAKUMI_IN_CHROOT=1
+# or 0 says so outright (the installer's steps set it). systemd-detect-virt reads /proc/1/root, which needs
+# root; a user is never answered yes.
+update_in_chroot() {
+  case "${TAKUMI_IN_CHROOT:-}" in 1) return 0 ;; 0) return 1 ;; esac
+  [[ $EUID -eq 0 ]] || return 1
+  if command -v systemd-detect-virt >/dev/null 2>&1; then systemd-detect-virt --chroot --quiet; return; fi
+  [[ "$(stat -Lc %d:%i /proc/1/root/ 2>/dev/null)" != "$(stat -Lc %d:%i / 2>/dev/null)" ]]
+}
+
+# update_live <command...>: a command that acts on the running system (udevadm control --reload, udevadm
+# trigger, systemctl daemon-reload or restart). In a chroot it is left out, and said on stderr.
+update_live() {
+  if update_in_chroot; then echo "in a chroot, not run: $*" >&2; return 0; fi
+  "$@"
+}
+
+# update_systemd: systemd runs this computer and can start a scope here: systemd-run is installed, systemd is
+# PID 1 (only then does /run/systemd/system exist), and this is not a chroot.
+TAKUMI_SYSTEMD_RUNTIME=${TAKUMI_SYSTEMD_RUNTIME:-/run/systemd/system}
+update_systemd() { command -v systemd-run >/dev/null 2>&1 && [[ -d "$TAKUMI_SYSTEMD_RUNTIME" ]] && ! update_in_chroot; }
+
+# update_scoped <command...>: as root, the command in a transient scope of its own (takumi-pacman-<pid>-<n>.scope).
+# An upgrade of systemd itself makes it re-execute, and the unit pacman was started from (a session, the build
+# service) can go with it, taking pacman down halfway; a scope is pacman's own. Without systemd as PID 1 (the
+# setup disc's installer, a container) the command runs as it is.
+# https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html
+update_scoped() {
+  if update_systemd; then systemd-run --scope --quiet --collect --unit="takumi-pacman-$$-$RANDOM" -- "$@"
+  else "$@"; fi
+}
+# update_stop_scopes: pacman's scopes stopped, for a build that is being stopped (unplugged, cancelled): a scope
+# is not part of the unit that started it, so stopping that unit alone would leave pacman running.
+update_stop_scopes() { if update_systemd; then systemctl stop 'takumi-pacman-*.scope' >/dev/null 2>&1 || true; fi; }
+
+# update_pacman <root> <pacman arguments...>: as root, pacman on / or inside a room (arch-chroot <root>), in its
+# own scope, in English, everything it says on stdout. When it stops because files no package owns are in the
+# way ("<package>: <path> exists in filesystem"), they are moved into $TAKUMI_CONFLICTS/<when>/ under their own
+# paths and pacman runs once more; afterwards each one no package then owns goes back where it was. A file a
+# package owns, or a folder, is never moved: then nothing is, and a line says which ("takumi: could not move
+# <path> aside: <why>"). What stays aside is said: "takumi: some files were in the way; they were moved to
+# <folder> and the update went on".
+TAKUMI_CONFLICTS=${TAKUMI_CONFLICTS:-/var/lib/takumi/conflicts}
+update_pacman() {
+  local root=$1 out rc=0 paths p stuck="" dir left=0; shift
+  out=$(mktemp)
+  { update_pm "$root" "$@" 2>&1 | tee "$out"; rc=${PIPESTATUS[0]}; } || true   # pacman's status, pipefail or not
+  if (( rc == 0 )) || ! grep -q ' exists in filesystem' "$out"; then rm -f "$out"; return "$rc"; fi
+  paths=$(awk '/ exists in filesystem$/ { sub(/^[^:]*: /, ""); sub(/ exists in filesystem$/, ""); print }' "$out" | sort -u)
+  stuck=$(awk '/ exists in filesystem \(owned by / { sub(/^[^:]*: /, ""); sub(/ exists in filesystem.*/, ""); print; exit }' "$out")
+  rm -f "$out"
+  if [[ -n "$stuck" ]]; then echo "takumi: could not move $stuck aside: a package owns it"; return "$rc"; fi
+  [[ -n "$paths" ]] || return "$rc"
+  while IFS= read -r p; do
+    if [[ -d "$(update_at "$root" "$p")" && ! -L "$(update_at "$root" "$p")" ]]; then echo "takumi: could not move $p aside: it is a folder"; return "$rc"; fi
+    if update_owner "$root" "$p" >/dev/null; then echo "takumi: could not move $p aside: a package owns it"; return "$rc"; fi
+  done <<< "$paths"
+  dir="$TAKUMI_CONFLICTS/$(date -u +%Y%m%d-%H%M%S)"
+  while IFS= read -r p; do
+    [[ -e "$(update_at "$root" "$p")" || -L "$(update_at "$root" "$p")" ]] || continue
+    if mkdir -p "$dir$(dirname "$p")" && mv "$(update_at "$root" "$p")" "$dir$p"; then
+      printf '%s\n' "$p" >> "$dir.moved"
+    else
+      echo "takumi: could not move $p aside: it could not be moved"
+      update_put_back "$root" "$dir"
+      return "$rc"
+    fi
+  done <<< "$paths"
+  echo "in the way, moved to $dir: $(printf '%s\n' "$paths" | tr '\n' ' ')"
+  rc=0
+  update_pm "$root" "$@" 2>&1 || rc=$?
+  update_put_back "$root" "$dir"
+  [[ -f "$dir.moved" ]] && left=$(grep -c . "$dir.moved" || true)
+  if (( rc == 0 && left > 0 )); then echo "takumi: some files were in the way; they were moved to $dir and the update went on"; fi
+  return "$rc"
+}
+update_at() { if [[ "$1" == / ]]; then printf '%s' "$2"; else printf '%s%s' "$1" "$2"; fi; }
+update_pm() {
+  local root=$1; shift
+  if [[ "$root" == / ]]; then update_scoped env LC_ALL=C pacman "$@"; else update_scoped env LC_ALL=C arch-chroot "$root" pacman "$@"; fi
+}
+# update_owner <root> <path>: the package that owns a path, and 0; 1 when none does.
+update_owner() { if [[ "$1" == / ]]; then pacman -Qqo "$2" 2>/dev/null; else arch-chroot "$1" pacman -Qqo "$2" 2>/dev/null; fi; }
+# update_put_back <root> <folder>: each file moved aside into the folder that no package owns and whose place is
+# free goes back; the folder keeps the rest, and goes when nothing is left in it.
+update_put_back() {
+  local root=$1 dir=$2 p kept=""
+  [[ -f "$dir.moved" ]] || return 0
+  while IFS= read -r p; do
+    [[ -n "$p" ]] || continue
+    if [[ ! -e "$(update_at "$root" "$p")" && ! -L "$(update_at "$root" "$p")" ]] && ! update_owner "$root" "$p" >/dev/null \
+       && mkdir -p "$(dirname "$(update_at "$root" "$p")")" && mv "$dir$p" "$(update_at "$root" "$p")"; then
+      echo "put back $p: no package took its place"
+    else
+      kept+="$p"$'\n'
+    fi
+  done < "$dir.moved"
+  if [[ -n "$kept" ]]; then printf '%s' "$kept" > "$dir.moved"; find "$dir" -depth -mindepth 1 -type d -empty -delete 2>/dev/null || true
+  else rm -rf "${dir:?}" "$dir.moved"; fi
+}
 
 # update_listed: every package Takumi's lists name, one a line. The installer puts the lists in
 # /usr/share/takumi/packages; a checkout keeps them in install/packages.

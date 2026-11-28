@@ -3,6 +3,7 @@
 # Framework: https://knowledgebase.frame.work/ (the Linux guides for the 11th Gen Intel Core model)
 title = "Framework Laptop 13, 11th Gen Intel"
 part = "computer"
+status = "fixed"
 
 [match]
 dmi_vendor = "^Framework$"

@@ -1,13 +1,17 @@
-# MediaTek MT7925 Wi-Fi 7 & Bluetooth 5.4 combo card (common in 2024–2026 AMD laptops).
-# Kernel driver: mt7925e / btusb; requires current linux-firmware.
-title = "MediaTek MT7925 Wi-Fi 7 & Bluetooth"
+# MediaTek MT7925 Wi-Fi 7 and Bluetooth (14c3:7925, 14c3:0717), common in AMD laptops from 2024 on: the kernel's
+# mt7925e driver (Wi-Fi) and btusb/btmtk (Bluetooth) run it; all it needs is MediaTek's firmware, which Arch
+# ships in linux-firmware-mediatek. Nothing else is set up.
+# Known, with no fix here: people report the Bluetooth half stops answering after a restart until the computer
+# is turned fully off. No kernel option or udev setting is documented for it upstream, so none is set; this
+# file only says so. Not tried on this card here.
+# Kernel: https://github.com/torvalds/linux/tree/master/drivers/net/wireless/mediatek/mt76/mt7925
+title = "MediaTek MT7925 Wi-Fi and Bluetooth"
 part = "wifi"
-works = "yes"
-says = "uses MediaTek Wi-Fi 7 & BT firmware"
+status = "firmware"
 
 [match]
 pci = ["14c3:7925", "14c3:0717"]
 
 [apply]
-packages = ["linux-firmware"]
-note = "MediaTek MT7925 Wi-Fi 7 and Bluetooth 5.4 use the in-kernel mt7925e driver and current linux-firmware."
+packages = ["linux-firmware-mediatek"]
+note = "This MediaTek card runs on the drivers that come with Linux and needs only MediaTek's firmware, which this keeps on the computer. If its Bluetooth stops answering after a restart, turning the computer fully off and on again brings it back; Takumi has no fix for that yet."

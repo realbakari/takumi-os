@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Put Takumi's settings back under ~/.config, keeping what you chose (screens, overrides, phases, text size); or one app's
-usage: [app]
+usage: [--diff] [app]
 example: takumi settings reset
 example: takumi settings reset foot
+example: takumi settings reset --diff foot
 risk: 1
 interactive: yes
 title: Reset settings to Takumi defaults
@@ -22,21 +23,62 @@ yes_or_no() {
   if core_in_core; then core_confirm "$1"; return; fi
   local a; read -r -p "$1 [y/N] " a; [[ "$a" == [yY] ]]
 }
+# shipped <folder> [sub]: Takumi's files in config/<folder>, one relative path a line, without the ones a reset
+# leaves alone. A walk in bash rather than find, so it reads the same with any find.
+shipped() {
+  local f rel
+  for f in "$src/$1/${2:+$2/}"* "$src/$1/${2:+$2/}".[!.]*; do
+    [[ -e "$f" || -L "$f" ]] || continue
+    rel=${2:+$2/}${f##*/}
+    if [[ -d "$f" && ! -L "$f" ]]; then shipped "$1" "$rel"; continue; fi
+    keep "$rel" || printf '%s\n' "$rel"
+  done
+}
+# keep <relative path>: what a person chose stays: niri overrides, the screens kept from the Core, the sky's
+# clock, text size and night light. The same list is rsync's --exclude below.
+keep() { case "/$1" in */takumi/overrides.kdl|*/takumi/outputs.kdl|*/phase.toml|*/display.toml) return 0 ;; esac; return 1; }
+# differing <folder>: Takumi's files in it that yours do not match, or that you do not have.
+differing() {
+  local rel
+  while IFS= read -r rel; do cmp -s "$src/$1/$rel" "$HOME/.config/$1/$rel" 2>/dev/null || printf '%s\n' "$rel"; done < <(shipped "$1")
+}
+put_back=0; kept_aside=0
 reset_app() {  # <folder>: yours aside as <folder>.bak-<stamp>, then Takumi's over it, keeping what you chose
   [[ -d "$src/$1" ]] || return 0
-  [[ -d "$HOME/.config/$1" ]] && cp -r "$HOME/.config/$1" "$HOME/.config/$1.bak-$stamp"
-  # What a person chose stays: niri overrides, the screens kept from the Core, the sky's clock, text size and night light.
+  local n; n=$(differing "$1" | grep -c . || true)
+  (( n )) || return 0   # already Takumi's: nothing to put back and nothing to keep aside
+  put_back=$(( put_back + n ))
+  if [[ -d "$HOME/.config/$1" ]]; then cp -r "$HOME/.config/$1" "$HOME/.config/$1.bak-$stamp"; kept_aside=$(( kept_aside + 1 )); fi
   mkdir -p "$HOME/.config/$1"
   rsync -a --exclude 'takumi/overrides.kdl' --exclude 'takumi/outputs.kdl' --exclude 'phase.toml' --exclude 'display.toml' "$src/$1/" "$HOME/.config/$1/"
 }
+# show_diff <folder>: yours against Takumi's, as a unified diff, changing nothing. Files you added are not
+# shown: a reset leaves them where they are.
+show_diff() {
+  local rel mine home='~'   # the labels say ~/.config, as a person writes it
+  [[ -d "$src/$1" ]] || return 0
+  while IFS= read -r rel; do
+    mine="$HOME/.config/$1/$rel"; [[ -e "$mine" ]] || mine=/dev/null
+    diff -u --label "$home/.config/$1/$rel (yours)" --label "$home/.config/$1/$rel (Takumi's)" "$mine" "$src/$1/$rel" || true
+  done < <(differing "$1")
+}
+files() { if (( $1 == 1 )); then echo "1 file"; else echo "$1 files"; fi; }
 
+diff_only=0; [[ "${1:-}" == --diff ]] && { diff_only=1; shift; }
 app=${1:-}
 if [[ -z "$app" ]]; then
+  if (( diff_only )); then
+    for a in niri takumi foot quickshell; do show_diff "$a"; done
+    exit 0
+  fi
   yes_or_no "Put Takumi's settings back under ~/.config? Your current ones are kept aside." || exit 1
   stamp=$(date +%s)
   for a in niri takumi foot quickshell; do reset_app "$a"; done
   takumi phase tick --force
-  core_done "settings reset; your earlier ones end in .bak-$stamp"
+  if (( put_back == 0 )); then core_done "Your settings already were Takumi's; nothing changed."
+  elif (( kept_aside )); then core_done "Put back $(files $put_back) of Takumi's settings; your earlier ones are in ~/.config, in the folders ending .bak-$stamp."
+  else core_done "Put back $(files $put_back) of Takumi's settings; there were none of yours to keep aside."
+  fi
   exit 0
 fi
 
@@ -47,9 +89,17 @@ case "$app" in foot) said="the Terminal" ;; niri) said="windows and keys" ;; bto
 for f in $folders; do
   [[ "$f" =~ ^[a-z0-9][a-z0-9.-]*$ && -d "$src/$f" ]] || core_fail 2 "Takumi has no settings for $app. These can be reset: $(cd "$src" && find . -mindepth 1 -maxdepth 1 -type d | sed 's|^\./||' | sort | paste -sd ' ' -)"
 done
+if (( diff_only )); then
+  for f in $folders; do show_diff "$f"; done
+  exit 0
+fi
 yes_or_no "Put Takumi's settings for $said back? Yours are kept aside." || core_fail 1 "Nothing changed."
 stamp=$(date +%s)
 for f in $folders; do reset_app "$f"; done
 takumi phase tick --force
-core_done "Takumi's settings for $said are back; yours are in ~/.config/${folders%% *}.bak-$stamp"
+backups=""; for f in $folders; do [[ -d "$HOME/.config/$f.bak-$stamp" ]] && backups+="${backups:+ and }~/.config/$f.bak-$stamp"; done
+if (( put_back == 0 )); then core_done "Your settings for $said already were Takumi's; nothing changed."
+elif [[ -n "$backups" ]]; then core_done "Takumi's settings for $said are back, $(files $put_back) put back; yours are in $backups."
+else core_done "Takumi's settings for $said are back, $(files $put_back) put back; there were none of yours to keep aside."
+fi
 exit 0

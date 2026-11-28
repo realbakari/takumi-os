@@ -3,6 +3,7 @@
 # Kernel: https://github.com/torvalds/linux/tree/master/drivers/net/wireless/realtek/rtw88 (main.c, pci.c)
 title = "Realtek Wi-Fi"
 part = "wifi"
+status = "fixed"
 
 [match]
 pci = ["10ec:c821", "10ec:c822", "10ec:b822", "10ec:d723"]

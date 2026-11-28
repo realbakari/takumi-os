@@ -3,6 +3,7 @@
 # facetimehd: https://github.com/patjak/facetimehd
 title = "FaceTime HD camera"
 part = "camera"
+status = "note"
 works = "no"
 says = "not supported yet"
 

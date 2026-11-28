@@ -1,41 +1,73 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Follow the battery: warn when low, sleep or hibernate before empty, change mode when plugged in or out
+summary: Follow the battery: warn at 20% and 10%, sleep or hibernate before empty, change mode when plugged in or out
 risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-# Run every two minutes by takumi-battery.timer. Each warning shows once per fall below its level.
+# Run every two minutes by takumi-battery.timer. Each warning shows once per discharge: the lowest level
+# already warned about is kept in $XDG_RUNTIME_DIR/takumi-battery and only goes back up when the charger is
+# plugged in, so a battery that reads 19%, 21%, 19% warns once.
 for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
 declare -F power_battery >/dev/null || exit 0
 state="$power_run/takumi-battery"
-last_src="" last_level=100
-[[ -r "$state" ]] && read -r last_src last_level < "$state" || true
+last_src="" last_level=100 last_id=""
+[[ -r "$state" ]] && read -r last_src last_level last_id < "$state" || true
+[[ "$last_level" =~ ^[0-9]+$ ]] || last_level=100
 src=$(power_source)
 if [[ "$src" != "$last_src" ]]; then
   want=$(power_profile_for "$src")
   [[ "$(power_profile_now)" == "$want" ]] || powerprofilesctl set "$want" >/dev/null 2>&1 || true
   [[ -z "$last_src" ]] || systemctl --user restart takumi-idle.service >/dev/null 2>&1 || true
 fi
-level=100
-if line=$(power_battery) && [[ -n "$line" ]]; then
-  read -r cap status _ <<< "$line"
-  if [[ "$status" == discharging ]]; then
-    if (( cap <= 3 )); then
-      level=3; printf '%s %s\n' "$src" "$level" > "$state"
-      # With hibernation on, nothing is lost even when the battery runs out completely.
-      if power_hibernate_ready; then
-        takumi notice bolt "Hibernating" "the battery is empty; everything is kept" -1 5 >/dev/null 2>&1 || true
-        systemctl hibernate || systemctl suspend || true; exit 0
-      fi
-      takumi notice bolt "Going to sleep" "the battery is empty" -1 5 >/dev/null 2>&1 || true
-      systemctl suspend || true; exit 0
-    elif (( cap <= 5 )); then level=5
-      (( last_level > 5 )) && takumi notice bolt "Plug in now" "$cap% left; the computer sleeps at 3%" -1 10 >/dev/null 2>&1 || true
-    elif (( cap <= 15 )); then level=15
-      (( last_level > 15 )) && takumi notice bolt "Battery low" "$cap% left" -1 8 >/dev/null 2>&1 || true
-    fi
+save() { mkdir -p "$power_run"; printf '%s %s %s\n' "$src" "$level" "$id" > "$state"; }
+# The 10% warning is urgent: it goes through the notification server marked critical, so do not disturb and a
+# full-screen window let it through, and it stays until it is put away or the charger goes in. Without
+# notify-send it is a notice in the Core like the others.
+urgent() {  # <title> <detail>
+  if command -v notify-send >/dev/null; then
+    id=$(notify-send --print-id --urgency=critical --app-name=Takumi --icon=battery-caution "$1" "$2" 2>/dev/null) || id=""
+    [[ "$id" =~ ^[0-9]+$ ]] || id=""
+  else
+    takumi notice battery "$1" "$2" -1 10 >/dev/null 2>&1 || true
   fi
+}
+level=$last_level id=$last_id
+cap="" status=unknown
+if line=$(power_battery) && [[ -n "$line" ]]; then read -r cap status _ <<< "$line"; fi
+if [[ "$src" == power || "$status" == charging || "$status" == full ]]; then
+  # Plugged in: the warnings start over, and an urgent one still on show goes.
+  level=100
+  if [[ -n "$id" ]]; then
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+      --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1 || true
+    id=""
+  fi
+elif [[ "$status" == discharging && "$cap" =~ ^[0-9]+$ ]]; then
+  if (( cap <= 3 )); then
+    level=3; save
+    # With hibernation on, nothing is lost even when the battery runs out completely.
+    if power_hibernate_ready; then
+      takumi notice bolt "Hibernating" "the battery is empty; everything is kept" -1 5 >/dev/null 2>&1 || true
+      systemctl hibernate || systemctl suspend || true; exit 0
+    fi
+    takumi notice bolt "Going to sleep" "the battery is empty" -1 5 >/dev/null 2>&1 || true
+    systemctl suspend || true; exit 0
+  elif (( cap <= 5 )); then
+    if (( last_level > 5 )); then takumi notice bolt "Plug in now" "$cap% left; the computer sleeps at 3%" -1 10 >/dev/null 2>&1 || true; fi
+    level=5
+  elif (( cap <= 10 )); then
+    if (( last_level > 10 )); then urgent "Battery at $cap%" "plug in soon"; fi
+    level=10
+  elif (( cap <= 20 )); then
+    if (( last_level > 20 )); then
+      left=""; m=$(awk '{ print $3 }' <<< "$line")
+      if [[ "$m" =~ ^[0-9]+$ ]] && (( m > 0 )); then left="$(power_duration "$m") left"; fi
+      takumi notice battery "Battery at $cap%" "$left" -1 8 >/dev/null 2>&1 || true
+    fi
+    level=20
+  fi
+  # Never back up while it is still on battery: a reading that climbs a little does not warn again.
+  if (( level > last_level )); then level=$last_level; fi
 fi
-mkdir -p "$power_run"
-printf '%s %s\n' "$src" "$level" > "$state"
+save

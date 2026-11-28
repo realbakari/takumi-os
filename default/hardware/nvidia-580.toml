@@ -5,6 +5,7 @@
 # Mesa's nouveau Vulkan driver (NVK): https://docs.mesa3d.org/drivers/nvk.html
 title = "NVIDIA graphics, Maxwell to Volta"
 part = "graphics"
+status = "fixed"
 works = "partly"
 says = "open nouveau driver, slow for games"
 

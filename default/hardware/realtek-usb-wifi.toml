@@ -3,6 +3,7 @@
 # usb_modeswitch: https://www.draisberghof.de/usb_modeswitch/
 title = "Realtek USB Wi-Fi"
 part = "wifi"
+status = "fixed"
 
 [match]
 usb = ["0bda:1a2b"]

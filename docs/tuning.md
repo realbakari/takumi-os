@@ -26,8 +26,12 @@ your own service manager) asks it to watch them
 When the memory pressure inside that slice stays above 60% for 20 seconds,
 or swap is 90% full, oomd stops the one cgroup inside it that is pressing
 hardest, and the desktop stays. oomd writes what it stopped to the journal
-(`journalctl -u systemd-oomd`); the Core does not say it yet, since a stopped
-app leaves no crash report for the crash watcher.
+(`journalctl -u systemd-oomd`), and the Core says it: "Spotify was closed to
+free memory · The computer ran out of memory. Closing a few apps or browser
+tabs helps." Several apps closed within a few seconds are one notice
+("Spotify and 2 more were closed to free memory"), whether oomd or the
+kernel's own killer ended them, and they get no crash notice as well
+([notifications.md](notifications.md)).
 
 What is covered depends on where an app runs:
 

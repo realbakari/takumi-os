@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Contract checks for freeing up space, restore points, update failures said in words, and putting one app's
-# settings back (commands/update/{clean,main}, commands/room/{snapshot,list}, lib/update.sh, lib/rooms.sh,
-# commands/settings/reset, commands/palette/settings), against fake pacman, sudo, df, gio and rooms. The
+# Contract checks for freeing up space, restore points, update failures said in words, putting one app's
+# settings back, the migration queue and your own hooks (commands/update/{clean,main}, commands/room/{snapshot,list},
+# lib/update.sh, lib/rooms.sh, commands/settings/reset, commands/palette/settings, commands/migrate/main,
+# lib/hooks.sh), against fake pacman, sudo, df, gio and rooms. The
 # root parts (deleting rooms, paccache, the btrfs snapshot) need a real system: test/vm and the B5 notes.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -9,6 +10,7 @@ command -v jq >/dev/null || { echo "   (jq not installed; recovery checks skippe
 repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-recovery.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_TOP=$t/top TAKUMI_STATE=$t/rooms LC_ALL=C
+export TAKUMI_ESP=$t/esp TAKUMI_CONFLICTS=$t/conflicts TAKUMI_SYSTEMD_RUNTIME=$t/systemd   # made only where systemd is to run the computer
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$TAKUMI_STATE" "$t/commands/notice" "$t/commands/migrate" \
          "$t/commands/phase" "$t/upd/room" "$t/upd/update"
 export PATH="$t/bin:$repo/bin:$PATH"
@@ -26,13 +28,23 @@ case "$*" in
   "takumi room snapshot "*" --point"*) [ -f "$FAKE/snapshot-fails" ] && exit 1; exit 0 ;;
 esac
 exec "$@"'
+# -Syu says what $FAKE/pacman-says-<n> holds and fails, or installs what $FAKE/installs names (under the root
+# arch-chroot was given) and owns it from then on. -Qqo answers from $FAKE/owned.
 fake pacman 'case "$1" in
   -Qdtq) [ -s "$FAKE/orphans" ] || exit 1; cat "$FAKE/orphans" ;;
   -Qq) echo archlinux-keyring ;;
+  -Qqo) grep -qxF -- "$2" "$FAKE/owned" 2>/dev/null && echo somepackage ;;
   -Syu) printf "pacman -Syu\n" >> "$FAKE/calls"; n=$(( $(cat "$FAKE/syu" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE/syu"
-        [ -f "$FAKE/pacman-says-$n" ] || exit 0; cat "$FAKE/pacman-says-$n"; exit 1 ;;
+        if [ -f "$FAKE/pacman-says-$n" ]; then cat "$FAKE/pacman-says-$n"; exit 1; fi
+        [ -f "$FAKE/installs" ] || exit 0
+        while read -r p; do mkdir -p "$(dirname "${FAKE_ROOT:-}$p")"; echo new > "${FAKE_ROOT:-}$p"; echo "$p" >> "$FAKE/owned"; done < "$FAKE/installs" ;;
   -Sy) printf "pacman %s\n" "$*" >> "$FAKE/calls" ;;
 esac'
+fake arch-chroot 'printf "arch-chroot %s\n" "$*" >> "$FAKE/calls"; export FAKE_ROOT=$1; shift; exec "$@"'
+fake systemd-run 'printf "systemd-run %s\n" "$*" >> "$FAKE/calls"; while [ "$1" != -- ]; do shift; done; shift; exec "$@"'
+fake udevadm 'printf "udevadm %s\n" "$*" >> "$FAKE/calls"'
+fake bootctl '[ -f "$FAKE/no-esp" ] && { echo "Could not find the EFI system partition." >&2; exit 1; }
+printf "bootctl %s\n" "$*" >> "$FAKE/calls"; [ "$1" = --print-esp-path ] && echo "$TAKUMI_ESP"; exit 0'
 fake pgrep 'exit 1'
 fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/mapper/takumi 999999999 1 %s 1%% /\n" "$(cat "$FAKE/free")"'
 fake gio 'printf "gio %s\n" "$*" >> "$FAKE/calls"; echo $(( $(cat "$FAKE/free") + 1258291 )) > "$FAKE/free"'
@@ -80,11 +92,11 @@ cmd "$t/upd/update/check-space" '[ ! -f "$FAKE/space-low" ] || { echo "takumi up
 cmd "$t/upd/update/check" 'exit 0'
 cmd "$t/upd/update/clean" 'echo "clean held=$TAKUMI_UPDATE_LOCK_HELD" >> "$FAKE/calls"; echo "done 4.2 GB freed"'
 cmd "$t/upd/room/enabled" '[ ! -f "$FAKE/no-rooms" ]'
-cmd "$t/upd/room/snapshot" 'echo "room $1 copied from 20261101-000000"'
+cmd "$t/upd/room/snapshot" 'echo "snapshot $1" >> "$FAKE/calls"; echo "room $1 copied from 20261101-000000"'
 cmd "$t/upd/room/upgrade" 'n=$(( $(cat "$FAKE/up" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE/up"; echo "upgrade $n" >> "$FAKE/calls"
 [ -f "$FAKE/upgrade-says-$n" ] || exit 0; cat "$FAKE/upgrade-says-$n"; exit 1'
 cmd "$t/upd/room/discard" 'echo "discard $1" >> "$FAKE/calls"'
-cmd "$t/upd/room/stage" 'echo "stage $1" >> "$FAKE/calls"'
+cmd "$t/upd/room/stage" 'echo "stage $1" >> "$FAKE/calls"; [ ! -f "$FAKE/stage-says" ] || { cat "$FAKE/stage-says"; exit 1; }'
 update() { TAKUMI_CORE=1 TAKUMI_COMMANDS="$t/upd:$TAKUMI_COMMANDS" takumi update; }
 echo 20261101-000000 > "$FAKE/current"
 printf '%s\n' "error: Partition / too full: 63128 blocks needed, 21009 blocks free" "error: failed to commit transaction (not enough free disk space)" > "$FAKE/upgrade-says-1"
@@ -114,6 +126,69 @@ reset; touch "$FAKE/no-rooms"
 printf '%s\n' "error: linux: signature from \"someone\" is unknown trust" > "$FAKE/pacman-says-1"
 out=$(printf 'yes\nyes\n' | update)
 check "in place, the keys: renewed, then tried again" 'grep -qx "confirm The keys that check the downloads are out of date. Try again?" <<< "$out" && grep -q "^pacman -Sy --noconfirm archlinux-keyring" "$FAKE/calls" && [[ "$(tail -n 1 <<< "$out")" == "done Updated in place." ]]'
+reset; echo 20261101-000000 > "$FAKE/current"
+printf '%s\n' "error: failed retrieving file 'linux-6.11.6.arch1-1-x86_64.pkg.tar.zst' from mirror.example.org : The requested URL returned error: 404" "warning: failed to retrieve some files" > "$FAKE/upgrade-says-1"
+out=$(printf 'yes\nyes\nno\n' | update)
+check "a server without a package (404): Try again, and it is ready" 'grep -qx "confirm A download server does not have part of the update yet. Try again?" <<< "$out" && [[ "$(tail -n 1 <<< "$out")" == "done Ready. The new system starts the next time you restart." && $(calls upgrade) -eq 2 ]]'
+
+# ---- Updates that cannot be broken halfway
+check "more causes in words: a full disk, a key nobody knows, a server without the package, a file that could not be moved, a room that cannot start" '[[ "$(why "rsync: [receiver] write failed on \"/var/lib/x\": Disk quota exceeded (122)" | cut -f1)" == space && "$(why "error: unknown public key 6D42BDD116E0068F" | cut -f1)" == keyring ]] && [[ "$(why "error: failed retrieving file '"'"'a.pkg.tar.zst'"'"' from m.example.org : The requested URL returned error: 404" "error: failed to commit transaction (failed to retrieve some files)")" == "mirror	A download server does not have part of the update yet.	Try again: the package lists are fetched afresh" ]] && update_retryable mirror && ! update_retryable stuck && ! update_retryable boot && [[ "$(why "takumi: could not move /usr/bin/foo aside: a package owns it" "foo: /usr/bin/foo exists in filesystem (owned by bar)" | cut -f1,2)" == "stuck	The update would overwrite /usr/bin/foo, and it could not be moved aside: a package owns it." ]] && [[ "$(why "takumi: room 20261109-100000 cannot start: /takumi/20261109-100000/linux, which its boot entry names, is missing or empty. The system in use stays the one that starts." | cut -f1,2)" == "boot	The new system could not be made ready to start: /takumi/20261109-100000/linux, which its boot entry names, is missing or empty." ]]'
+
+# pacman in a scope of its own, only where systemd runs the computer; files no package owns moved aside once.
+r=$t/room
+reset; rm -rf "$r"; mkdir -p "$r/usr/bin" "$t/systemd"
+update_pacman "$r" -Syu --noconfirm >/dev/null
+check "pacman runs in its own scope, inside the room" 'grep -qE "^systemd-run --scope --quiet --collect --unit=takumi-pacman-[0-9]+-[0-9]+ -- env LC_ALL=C arch-chroot $r pacman -Syu --noconfirm$" "$FAKE/calls"'
+: > "$FAKE/calls"; TAKUMI_IN_CHROOT=1 update_pacman "$r" -Syu >/dev/null
+check "in a chroot (the installer): no scope, pacman as it is" '[[ $(calls systemd-run) -eq 0 && $(calls "pacman -Syu") -eq 1 ]]'
+rmdir "$t/systemd"; : > "$FAKE/calls"; update_pacman / -Sy --noconfirm archlinux-keyring >/dev/null
+check "without systemd: pacman as it is, on the system in use" '[[ $(calls systemd-run) -eq 0 ]] && grep -qx "pacman -Sy --noconfirm archlinux-keyring" "$FAKE/calls"'
+check "every pacman that installs during an update goes through the helper" '! { grep -E "arch-chroot \"\\\$r\" pacman -(S[^i]|R)" commands/room/upgrade || true; } | grep -qv update_scoped && grep -q "pm() { update_pacman" commands/room/upgrade && ! grep -nE "(admin|sudo) env LC_ALL=C pacman" commands/update/main'
+conflict() { printf '%s\n' "error: failed to commit transaction (conflicting files)" "$@" "Errors occurred, no packages were upgraded." > "$FAKE/pacman-says-1"; }
+reset; rm -rf "$r" "$t/conflicts"; mkdir -p "$r/usr/lib/foo" "$r/usr/share/doc"
+echo mine > "$r/usr/lib/foo/a.so"; echo mine > "$r/usr/share/doc/b.txt"; echo /usr/lib/foo/a.so > "$FAKE/installs"
+conflict "foo: /usr/lib/foo/a.so exists in filesystem" "foo: /usr/share/doc/b.txt exists in filesystem"
+rc=0; out=$(update_pacman "$r" -Syu --noconfirm) || rc=$?
+check "files no package owns in the way: moved aside keeping their paths, tried once more, and it went on" '[[ $rc -eq 0 && $(calls "pacman -Syu") -eq 2 && "$(cat "$r/usr/lib/foo/a.so")" == new ]] && [[ "$(cat "$t"/conflicts/*/usr/lib/foo/a.so)" == mine ]]'
+check "the one no package then owns goes back" '[[ "$(cat "$r/usr/share/doc/b.txt")" == mine ]] && ! ls "$t"/conflicts/*/usr/share/doc/b.txt >/dev/null 2>&1'
+check "said in one sentence" '[[ "$(update_aside <<< "$out")" == "Some files were in the way; they were moved to $t/conflicts/"*" and the update went on." ]]'
+reset; rm -rf "$r" "$t/conflicts"; mkdir -p "$r/usr/share/doc"; echo mine > "$r/usr/share/doc/b.txt"
+conflict "foo: /usr/share/doc/b.txt exists in filesystem"; echo "error: something new" > "$FAKE/pacman-says-2"
+rc=0; out=$(update_pacman "$r" -Syu --noconfirm) || rc=$?
+check "tried once more and failed all the same: every file back, nothing said about them" '[[ $rc -eq 1 && $(calls "pacman -Syu") -eq 2 && "$(cat "$r/usr/share/doc/b.txt")" == mine && -z "$(ls -A "$t/conflicts")" ]] && ! update_aside <<< "$out" >/dev/null'
+reset; rm -rf "$r" "$t/conflicts"; mkdir -p "$r/usr/bin"; echo mine > "$r/usr/bin/foo"; echo mine > "$r/usr/bin/bar"; echo /usr/bin/foo > "$FAKE/owned"
+conflict "foo: /usr/bin/bar exists in filesystem" "foo: /usr/bin/foo exists in filesystem"
+rc=0; out=$(update_pacman "$r" -Syu --noconfirm) || rc=$?
+check "a file a package owns is never moved: nothing is, pacman is not tried again, and why is said" '[[ $rc -eq 1 && $(calls "pacman -Syu") -eq 1 && "$(cat "$r/usr/bin/foo")" == mine && "$(cat "$r/usr/bin/bar")" == mine && ! -e "$t/conflicts" ]] && [[ "$(update_why <<< "$out" | cut -f2)" == "The update would overwrite /usr/bin/foo, and it could not be moved aside: a package owns it." ]]'
+
+# A room is proved before it is chosen; nothing is built when bootctl cannot work.
+rooms() { (. lib/rooms.sh; "$@"); }
+e=$t/esp; k=$e/takumi/20261109-100000
+rm -rf "$e"; mkdir -p "$e/loader/entries" "$k"; echo kernel > "$k/linux"; : > "$k/initramfs.img"
+printf 'title      Takumi\nlinux      /takumi/20261109-100000/linux\ninitrd     /takumi/20261109-100000/initramfs.img\noptions    rw\n' > "$e/loader/entries/takumi-20261109-100000+3.conf"
+rc=0; out=$(rooms rooms_bootable 20261109-100000) || rc=$?
+check "an empty initramfs: not chosen, and why ($out)" '[[ $rc -eq 1 && "$out" == "/takumi/20261109-100000/initramfs.img, which its boot entry names, is missing or empty" ]]'
+echo image > "$k/initramfs.img"; rm "$k/linux"; rc=0; out=$(rooms rooms_bootable 20261109-100000) || rc=$?
+check "a missing kernel: not chosen ($out)" '[[ $rc -eq 1 && "$out" == "/takumi/20261109-100000/linux, which its boot entry names, is missing or empty" ]]'
+echo kernel > "$k/linux"
+check "kernel and initramfs there: it can start" 'rooms rooms_bootable 20261109-100000 >/dev/null'
+rm "$e/loader/entries/takumi-20261109-100000+3.conf"; rc=0; out=$(rooms rooms_bootable 20261109-100000) || rc=$?
+check "no boot entry: not chosen ($out)" '[[ $rc -eq 1 && "$out" == "its boot entry is not on the boot partition" ]]'
+check "takumi room stage and use prove it before bootctl chooses it" '[[ $(grep -n rooms_bootable commands/room/stage | cut -d: -f1) -lt $(grep -n "bootctl set-oneshot" commands/room/stage | cut -d: -f1) && $(grep -n rooms_bootable commands/room/use | cut -d: -f1) -lt $(grep -n "bootctl set-default" commands/room/use | cut -d: -f1) ]]'
+reset; echo 20261101-000000 > "$FAKE/current"
+echo "takumi: room 20261109-100000 cannot start: /takumi/20261109-100000/linux, which its boot entry names, is missing or empty. The system in use stays the one that starts." > "$FAKE/stage-says"
+rc=0; out=$(printf 'yes\n' | update) || rc=$?
+check "a room that cannot start: thrown away, the system in use kept, said in one sentence" '[[ $rc -eq 1 && $(calls discard) -eq 1 && "$(tail -n 1 <<< "$out")" == "The update could not be prepared. The new system could not be made ready to start: /takumi/20261109-100000/linux, which its boot entry names, is missing or empty. Try again later. Nothing changed; your system is as it was." ]]'
+reset; echo 20261101-000000 > "$FAKE/current"; touch "$FAKE/no-esp"
+rc=0; out=$(printf 'yes\n' | update) || rc=$?
+check "bootctl cannot find the boot partition: it ends at once, nothing built, nothing asked" '[[ $rc -eq 1 && "$(tail -n 1 <<< "$out")" == "Updates cannot be prepared here: bootctl cannot find the boot partition. Nothing changed." && $(calls snapshot) -eq 0 ]] && ! grep -q "^confirm" <<< "$out"'
+
+# Nothing that acts on a running system runs in a chroot.
+reset; TAKUMI_IN_CHROOT=1 update_live udevadm control --reload 2>/dev/null; TAKUMI_IN_CHROOT=1 update_live udevadm trigger 2>/dev/null
+check "in a chroot: udev is not reloaded or triggered" '[[ $(calls udevadm) -eq 0 ]]'
+TAKUMI_IN_CHROOT=0 update_live udevadm control --reload
+check "on the system in use: it is" 'grep -qx "udevadm control --reload" "$FAKE/calls"'
+check "the rooms and updates code reloads nothing itself" '! grep -nE "udevadm (control|trigger)|daemon-reload|systemctl restart" lib/rooms.sh commands/room/* commands/update/main commands/update/prepare'
 
 # ---- Free up space
 reset; echo 20261101-000000 > "$FAKE/current"; printf 'libfoo\njq\n' > "$FAKE/orphans"
@@ -122,7 +197,7 @@ mkdir -p "$HOME/.local/share/Trash/files"; head -c 300000 /dev/zero > "$HOME/.lo
 check "a row by itself: Free up space, a conversation, asked first" '[[ "$(row "Free up space")" == "true|takumi update clean|2" ]]'
 out=$(printf 'yes\nyes\n' | TAKUMI_CORE=1 takumi update clean)
 check "with rooms: one password for the system part, unneeded packages left to the next update ($out)" 'grep -qx "sudo takumi update clean --system" "$FAKE/calls" && grep -qx "note Also 1 package nothing uses: they leave with the next update, where going back undoes it." <<< "$out" && grep -qx "note Deleted 2 older systems" <<< "$out"'
-check "the Trash asked for, then emptied" 'grep -q "^confirm Empty the Trash too? .* cannot be brought back afterwards.$" <<< "$out" && grep -qx "gio trash --empty" "$FAKE/calls"'
+check "the Trash asked for, then emptied" 'grep -q "^decide Empty the Trash too? .* cannot be brought back afterwards.$" <<< "$out" && grep -qx "gio trash --empty" "$FAKE/calls"'
 check "the Trash's files go even when gio leaves them behind" '[[ -z "$(ls -A "$HOME/.local/share/Trash/files")" ]]'
 check "how much came back, in one sentence" '[[ "$(tail -n 1 <<< "$out")" == "done 4.2 GB freed" ]]'
 reset; printf 'libfoo\nlibbar\njq\n' > "$FAKE/orphans"
@@ -171,7 +246,7 @@ check "the list names restore points" 'grep -qE "^20261105-120000 .* good .*Befo
 reset; mkdir -p "$HOME/.config/foot" "$HOME/.config/niri/takumi"
 echo "font=Comic Sans:size=20" > "$HOME/.config/foot/foot.ini"; echo "// mine" > "$HOME/.config/niri/takumi/overrides.kdl"
 out=$(printf 'yes\n' | TAKUMI_CORE=1 takumi settings reset foot)
-check "one app: Takumi's file back, yours kept aside, said in the Core" 'cmp -s config/foot/foot.ini "$HOME/.config/foot/foot.ini" && grep -qx "font=Comic Sans:size=20" "$HOME"/.config/foot.bak-*/foot.ini && [[ "$(tail -n 1 <<< "$out")" == "done Takumi'"'"'s settings for the Terminal are back; yours are in ~/.config/foot.bak-"* ]] && [[ ! -e "$HOME/.config/niri/takumi/defaults.kdl" ]]'
+check "one app: Takumi's file back, yours kept aside, said in the Core" 'cmp -s config/foot/foot.ini "$HOME/.config/foot/foot.ini" && grep -qx "font=Comic Sans:size=20" "$HOME"/.config/foot.bak-*/foot.ini && [[ "$(tail -n 1 <<< "$out")" == "done Takumi'"'"'s settings for the Terminal are back, 1 file put back; yours are in ~/.config/foot.bak-"* ]] && [[ ! -e "$HOME/.config/niri/takumi/defaults.kdl" ]]'
 out=$(printf 'yes\n' | TAKUMI_CORE=1 takumi settings reset gtk)
 check "gtk: both of its folders" '[[ -d "$HOME/.config/gtk-3.0" && -d "$HOME/.config/gtk-4.0" ]]'
 rc=0; out=$(last takumi settings reset firefox </dev/null) || rc=$?
@@ -180,11 +255,74 @@ echo "font=Mine" > "$HOME/.config/foot/foot.ini"; rc=0; printf 'no\n' | TAKUMI_C
 check "declined: nothing changed" '[[ $rc -eq 1 ]] && grep -qx "font=Mine" "$HOME/.config/foot/foot.ini"'
 rm -rf "$HOME/.config"; mkdir -p "$HOME/.config/niri/takumi"; echo "// mine" > "$HOME/.config/niri/takumi/overrides.kdl"
 out=$(printf 'y\n' | takumi settings reset 2>&1)
-check "all of them, as before: niri, Takumi, the terminal, the shell; overrides kept" '[[ "$(tail -n 1 <<< "$out")" == "settings reset; your earlier ones end in .bak-"* ]] && [[ -f "$HOME/.config/niri/takumi/defaults.kdl" && -f "$HOME/.config/foot/foot.ini" && -f "$HOME/.config/takumi/theme" ]] && grep -qx "// mine" "$HOME/.config/niri/takumi/overrides.kdl" && [[ ! -e "$HOME/.config/btop" ]] && grep -qx "phase tick --force" "$FAKE/calls"'
+check "all of them, as before: niri, Takumi, the terminal, the shell; overrides kept" '[[ "$(tail -n 1 <<< "$out")" == "Put back "*" files of Takumi'"'"'s settings; your earlier ones are in ~/.config, in the folders ending .bak-"* ]] && [[ -f "$HOME/.config/niri/takumi/defaults.kdl" && -f "$HOME/.config/foot/foot.ini" && -f "$HOME/.config/takumi/theme" ]] && grep -qx "// mine" "$HOME/.config/niri/takumi/overrides.kdl" && [[ ! -e "$HOME/.config/btop" ]] && grep -qx "phase tick --force" "$FAKE/calls"'
+baks=$(ls -d "$HOME"/.config/*.bak-* | wc -l); out=$(printf 'y\n' | takumi settings reset 2>&1)
+check "again at once: nothing to put back, said, and no new copies aside" '[[ "$(tail -n 1 <<< "$out")" == "Your settings already were Takumi'"'"'s; nothing changed." && $(ls -d "$HOME"/.config/*.bak-* | wc -l) -eq $baks ]]'
 rows=$(takumi palette settings "reset terminal")
 check "the Palette: a row for each app, a conversation" '[[ "$(jq -r "select(.title == \"Reset Terminal settings\") | [(.converse | tostring), (.run | join(\" \"))] | join(\"|\")" <<< "$rows")" == "true|takumi settings reset foot" && $(grep -c . <<< "$rows") -ge 5 ]]'
 check "the Palette: nothing for other words" '[[ -z "$(takumi palette settings wifi)" && -z "$(takumi palette settings re)" ]]'
 check "reset all keeps its own row" '[[ "$(row "Reset settings to Takumi defaults" | cut -d"|" -f2)" == "takumi settings reset" ]]'
+
+# ---- What a reset would change, changing nothing
+reset; mkdir -p "$HOME/.config/foot"; echo "font=Mine" > "$HOME/.config/foot/foot.ini"
+out=$(takumi settings reset --diff foot </dev/null)
+check "--diff: yours against Takumi's, as a unified diff ($out)" 'grep -qx -- "--- ~/.config/foot/foot.ini (yours)" <<< "$out" && grep -qx -- "-font=Mine" <<< "$out" && grep -q "^+" <<< "$out"'
+check "--diff changes nothing: no copy aside, no re-render" 'grep -qx "font=Mine" "$HOME/.config/foot/foot.ini" && [[ -z "$(ls -d "$HOME"/.config/foot.bak-* 2>/dev/null)" ]] && ! grep -q "phase tick" "$FAKE/calls"'
+out=$(takumi settings reset --diff </dev/null)
+check "--diff of all of them: files you lack show as new, and still nothing is written" 'grep -q "^+++ ~/.config/niri/" <<< "$out" && [[ ! -e "$HOME/.config/niri" ]] && ! grep -q "^+++ .*overrides.kdl" <<< "$out"'
+rc=0; takumi settings reset --diff firefox >/dev/null </dev/null || rc=$?
+check "--diff of an app Takumi has no settings for: 2" '[[ $rc -eq 2 ]]'
+
+# ---- Migrations: in order, the first that fails stops the queue, exit 75 waits quietly
+reset; mig=$t/mig; rm -rf "$mig"; mkdir -p "$mig/commands/migrate" "$mig/migrations"
+cp commands/migrate/main "$mig/commands/migrate/main"   # beside its own migrations/, as in a checkout
+migration() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$mig/migrations/$1.sh"; }
+migrate() { TAKUMI_MIGRATE_SAY_AFTER=0 bash "$mig/commands/migrate/main" "$@"; }
+said() { local i; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do grep -q "could not finish" "$FAKE/notices" && break; sleep 0.1; done; grep -c "could not finish" "$FAKE/notices" || true; }
+mstate=$HOME/.local/state/takumi/migrations
+migration 20260101000000-first 'echo first >> "$FAKE/ran"'
+# No set -e of its own: the queue adds it, so the false stops it before it says it ran.
+migration 20260102000000-new-keys '[ -f "$FAKE/fixed" ] || false; echo new-keys >> "$FAKE/ran"'
+migration 20260103000000-later 'echo later >> "$FAKE/ran"'
+rc=0; out=$(migrate 2>&1) || rc=$?
+check "a failure stops the queue: the ones before ran, its marker and the later ones wait ($out)" '[[ $rc -eq 0 && "$(cat "$FAKE/ran")" == first && -f "$mstate/20260101000000-first.sh" && ! -f "$mstate/20260102000000-new-keys.sh" && ! -f "$mstate/20260103000000-later.sh" ]]'
+check "the failure is in the log, in words" 'grep -q "20260102000000-new-keys.sh failed (exit 1)" <<< "$out"'
+check "and said once as a notice" '[[ "$(said)" == 1 ]] && grep -q "^warn|A settings update could not finish: new keys.|Takumi tries again at your next login.|" "$FAKE/notices"'
+migrate >/dev/null 2>&1; sleep 0.5
+check "failing again at the next login is not said again" '[[ "$(said)" == 1 && "$(cat "$FAKE/ran")" == first ]]'
+out=$(migrate --check)
+check "--check: done, failed and pending ($out)" '[[ "$out" == "$(printf "%-8s %s\n" done 20260101000000-first.sh failed 20260102000000-new-keys.sh pending 20260103000000-later.sh)" ]]'
+touch "$FAKE/fixed"; migrate >/dev/null 2>&1
+check "a later run picks up where it stopped" '[[ "$(cat "$FAKE/ran")" == "$(printf "first\nnew-keys\nlater")" && -f "$mstate/20260103000000-later.sh" && ! -e "$mstate/failed" ]]'
+migration 20260104000000-needs-package '[ -f "$FAKE/installed" ] || exit 75; echo needs-package >> "$FAKE/ran"'
+migration 20260105000000-after-it 'echo after-it >> "$FAKE/ran"'
+: > "$FAKE/notices"; : > "$FAKE/ran"; rc=0; out=$(migrate 2>&1) || rc=$?; sleep 0.5
+check "exit 75 waits quietly: no marker, nothing after it, no notice, not a failure" '[[ $rc -eq 0 && ! -s "$FAKE/ran" && ! -s "$FAKE/notices" && ! -f "$mstate/20260104000000-needs-package.sh" && ! -e "$mstate/failed" ]] && ! grep -q failed <<< "$out"'
+check "--check says it is waiting" 'grep -qx "waiting  20260104000000-needs-package.sh" <<< "$(migrate --check)"'
+check "--pending still names both" '[[ "$(migrate --pending)" == "$(printf "20260104000000-needs-package.sh\n20260105000000-after-it.sh")" ]]'
+touch "$FAKE/installed"; migrate >/dev/null 2>&1
+check "once it is ready, both run next time" '[[ "$(cat "$FAKE/ran")" == "$(printf "needs-package\nafter-it")" ]] && ! migrate --pending >/dev/null'
+rc=0; migrate --sideways >/dev/null 2>&1 || rc=$?
+check "an unknown option: 2, nothing run" '[[ $rc -eq 2 ]]'
+
+# ---- Your own hooks
+reset; on=$HOME/.config/takumi/on; mkdir -p "$on/theme-change.d"
+hook() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$1"; chmod +x "$1"; }
+hook "$on/theme-change" 'echo "main $1" >> "$FAKE/hooks"'
+hook "$on/theme-change.d/20-second" 'echo "second $1" >> "$FAKE/hooks"'
+hook "$on/theme-change.d/10-first" 'echo "first $1" >> "$FAKE/hooks"; echo "first says hello"; exit 4'
+printf 'echo "not executable" >> "$FAKE/hooks"\n' > "$on/theme-change.d/30-not-executable"
+hook "$on/theme-change.d/40-hangs" 'sleep 5; echo woke >> "$FAKE/hooks"'
+hook "$HOME/.config/takumi/escaped" 'echo escaped >> "$FAKE/hooks"'
+rc=0; (. lib/hooks.sh; TAKUMI_HOOK_SECONDS=1 hooks_run theme-change ember) || rc=$?
+hlog=$HOME/.local/state/takumi/hooks.log
+check "hooks: the file, then the folder in name order, only executables, each with the args" '[[ $rc -eq 0 && "$(cat "$FAKE/hooks")" == "$(printf "main ember\nfirst ember\nsecond ember")" ]]'
+check "hooks: a failing one and a hanging one are written down, and the caller carries on" 'grep -q "first says hello" "$hlog" && grep -qx "  exit 4" "$hlog" && grep -qx "  stopped after 1 seconds" "$hlog"'
+for bad in ../escaped "theme-change/../../escaped" Theme-change theme.change "" "-x"; do
+  rc=0; (. lib/hooks.sh; hooks_run "$bad") 2>/dev/null || rc=$?
+  check "hooks: an event called \"$bad\" is refused" '[[ $rc -eq 2 ]] && ! grep -q escaped "$FAKE/hooks"'
+done
+check "hooks: no hooks for an event is fine" '(. lib/hooks.sh; hooks_run update-ready 20261129-000000)'
 
 echo "   $n recovery checks against fake pacman, sudo, df and rooms"
 exit $status

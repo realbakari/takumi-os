@@ -55,7 +55,9 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/polkit-1/rules.d/50-takumi-bolt.rules" /et
 sudo install -Dm755 "$TAKUMI_PATH/default/networkmanager/dispatcher.d/80-takumi-wifi-power" /usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power   # /usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power
 # The microphone key's light (docs/laptop-keys.md), and the Wi-Fi's power saving following the charger (docs/wifi.md).
 for r in "$TAKUMI_PATH"/default/udev/*.rules; do sudo install -Dm644 "$r" "/usr/lib/udev/rules.d/$(basename "$r")"; done   # /usr/lib/udev/rules.d/70-takumi-micmute.rules, 80-takumi-wifi-power.rules
-if [[ -d /run/systemd/system ]]; then
+# Not inside the installer's chroot, where /run is the live disc's: udev and systemd there are not this system's.
+live=yes; [[ "${TAKUMI_IN_CHROOT:-}" == 1 || ! -d /run/systemd/system ]] && live=no
+if [[ $live == yes ]]; then
   sudo udevadm control --reload || true
   sudo udevadm trigger --subsystem-match=leds --action=add || true
   sudo udevadm trigger --subsystem-match=power_supply --action=change || true
@@ -81,4 +83,4 @@ for u in cups.socket avahi-daemon.service power-profiles-daemon.service rtkit-da
 done
 [[ -d /run/systemd/system ]] && sudo systemctl start keyd NetworkManager bluetooth systemd-timesyncd || true   # not in a chroot
 [[ -d /run/systemd/system && -f /usr/lib/systemd/system/systemd-oomd.service ]] && sudo systemctl start systemd-oomd.service || true
-sudo systemctl daemon-reload
+[[ $live == yes ]] && sudo systemctl daemon-reload || true

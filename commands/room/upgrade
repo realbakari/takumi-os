@@ -30,7 +30,11 @@ finish() {
   exit "$rc"
 }
 trap finish EXIT
-pm() { LC_ALL=C arch-chroot "$r" pacman "$@" 2>&1 | tee -a "$said"; }   # pacman's status, through pipefail
+# Stopped (the build unplugged or cancelled): pacman's scope is not part of this unit, so it is stopped too.
+trap 'update_stop_scopes; exit 143' TERM INT HUP
+# pacman in the room, in its own scope, with files no package owns moved aside once when they are in its way
+# (update_pacman in lib/update.sh). Its status comes through pipefail.
+pm() { update_pacman "$r" "$@" 2>&1 | tee -a "$said"; }
 # A lock copied with the room is nobody's: nothing else runs pacman inside a room that is being built.
 rm -f "$r/var/lib/pacman/db.lck"
 # Keys first, so a key rotation never fails the upgrade's signature checks.
@@ -39,14 +43,23 @@ keyrings=$(arch-chroot "$r" pacman -Qq archlinux-keyring archlinuxarm-keyring 2>
 [[ -n "$keyrings" ]] && pm -Sy --noconfirm --needed $keyrings
 if ! pm -Syu --noconfirm; then
   # Keys out of date all the same (a room left long unupdated, keys that expired): renew them from the keyring
-  # packages and try once more. Anything else stops here.
-  [[ "$(update_why "$said" | cut -f 1)" == keyring && -n "$keyrings" ]] || exit 1
-  echo "the keys that check downloads were out of date: renewing them and trying again"
-  arch-chroot "$r" pacman-key --populate || true
-  # shellcheck disable=SC2086
-  pm -Sy --noconfirm $keyrings || true
-  : > "$said"
-  pm -Syu --noconfirm
+  # packages and try once more. A server without a package the lists name (404): fetch the lists afresh and try
+  # once more. Anything else stops here.
+  kind=$(update_why "$said" | cut -f 1 || true)
+  if [[ "$kind" == keyring && -n "$keyrings" ]]; then
+    echo "the keys that check downloads were out of date: renewing them and trying again"
+    arch-chroot "$r" pacman-key --populate || true
+    # shellcheck disable=SC2086
+    pm -Sy --noconfirm $keyrings || true
+    : > "$said"
+    pm -Syu --noconfirm
+  elif [[ "$kind" == mirror ]]; then
+    echo "a download server lacked a package: fetching the package lists afresh and trying again"
+    : > "$said"
+    pm -Syyu --noconfirm
+  else
+    exit 1
+  fi
 fi
 # What Takumi ships now and the room still lacks (a package added to a list since the install, like the
 # recorder behind takumi screen record): installed in the room too, never removed. The installer puts the
@@ -67,7 +80,7 @@ fi
 orphans=$(arch-chroot "$r" pacman -Qdtq 2>/dev/null | update_unlisted || true)
 if [[ -n "$orphans" ]]; then
   # shellcheck disable=SC2086 # one word per package
-  if arch-chroot "$r" pacman -Rns --noconfirm $orphans >/dev/null; then echo "removed $(wc -w <<< "$orphans" | tr -d ' ') packages nothing needed"
+  if update_scoped env LC_ALL=C arch-chroot "$r" pacman -Rns --noconfirm $orphans >/dev/null; then echo "removed $(wc -w <<< "$orphans" | tr -d ' ') packages nothing needed"
   else echo "the packages nothing needs could not be removed; they stay" >&2; fi
 fi
 takumi hardware apply --root "$r" || echo "hardware: not every fix this computer needs was set up in room $name; takumi doctor says which (docs/hardware.md)" >&2

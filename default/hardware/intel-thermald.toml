@@ -3,6 +3,7 @@
 # Intel: https://github.com/intel/thermal_daemon
 title = "Intel processor cooling"
 part = "processor"
+status = "fixed"
 says = "kept cool by thermald"
 
 [match]

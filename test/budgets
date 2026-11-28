@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# Performance budgets and an idle check, measured in a running VM with someone logged in (test/vm run).
+# Not part of test/run: it needs the VM. See docs/testing.md.
+#
+#   test/budgets          the times, then the idle check
+#   test/budgets times    the Palette opening, a theme switch, the lock appearing
+#   test/budgets idle     what the shell starts while nobody touches it
+#
+# Every time is measured inside the VM (ssh's own delay is not counted), the Palette and the theme as the
+# median of three tries, the lock once, and judged against its budget times the VM's slowness:
+#
+#   factor  = max(1, calibration / TAKUMI_BUDGET_REF_MS)
+#   allowed = budget * factor
+#
+# where calibration is the fastest of three runs of a fixed bash loop in the VM (300 000 additions) and
+# TAKUMI_BUDGET_REF_MS (500 by default) is about what that loop takes on a recent Apple Silicon Mac. A slow host
+# widens the budget; a fast one never narrows it.
+#
+# The VM is reached as test/vm reaches it: TAKUMI_VM_DIR, TAKUMI_VM_SSH_PORT and TAKUMI_VM_MONITOR_PORT.
+# TAKUMI_BUDGET_THEME names the theme to switch to (ember, or ion when ember is in use); the theme in use
+# is put back. TAKUMI_IDLE_SECONDS sets the idle check's length (60).
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "$(readlink -f "$0")")/.." && pwd)
+vm="$repo/test/vm"
+what=${1:-all}
+case "$what" in all | times | idle) ;; *) sed -n '5,7p' "$0"; exit 2 ;; esac
+
+# Budgets in milliseconds, on the reference machine.
+budget_palette=300
+budget_theme=1500
+budget_lock=500
+ref=${TAKUMI_BUDGET_REF_MS:-500}
+idle_secs=${TAKUMI_IDLE_SECONDS:-60}
+theme=${TAKUMI_BUDGET_THEME:-ember}
+
+# The idle budget is what Poll.qml's timer implies: one `sh` every interval, the long interval while its
+# PipeWire and NetworkManager watchers run (30 s: 2 a minute), the short one when neither does (10 s: 6 a
+# minute). Nothing else in the shell starts a process on a timer while the Core is closed. Read from the
+# file itself, so a new interval moves the budget with it.
+poll_line=$(grep -E 'interval: \(poll\.reactiveAudio \|\| poll\.reactiveNet\) \? [0-9]+ : [0-9]+' "$repo/shell/Sources/Poll.qml" || true)
+[[ -n "$poll_line" ]] || { echo "could not read Poll.qml's timer: change test/budgets with it" >&2; exit 1; }
+poll_slow=$(sed -E 's/.*\? ([0-9]+) : ([0-9]+).*/\1/' <<< "$poll_line")
+poll_fast=$(sed -E 's/.*\? ([0-9]+) : ([0-9]+).*/\2/' <<< "$poll_line")
+
+# What runs in the VM, as the takumi user, with one argument: which measurement. It prints
+# `result <name> <ms> <how>` lines and anything worth saying.
+IFS= read -r -d '' remote <<'SH' || true   # read, not $(cat): bash 3.2 misreads a case inside $( )
+set -euo pipefail
+# One block, read whole before it runs, with nothing on its input: the script itself comes over stdin, and
+# a command that read it would eat the rest.
+{
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+if [[ -z "${NIRI_SOCKET:-}" ]]; then
+  for s in "$XDG_RUNTIME_DIR"/niri.*.sock; do [[ -S "$s" ]] && { export NIRI_SOCKET=$s; break; }; done
+fi
+now() { local t=${EPOCHREALTIME/./}; echo $(( 10#$t / 1000 )); }      # milliseconds, without a fork
+ipc() { qs -c takumi ipc --any-display call "$@" >/dev/null; }
+median() { printf '%s\n' "$@" | sort -n | sed -n "$(( ($# + 1) / 2 ))p"; }
+shell=$(systemctl --user show -p MainPID --value takumi-shell.service 2>/dev/null || true)
+[[ "$shell" =~ ^[1-9][0-9]*$ ]] || { echo "the shell (takumi-shell.service) is not running: log in first" >&2; exit 1; }
+
+# True while niri says the Core's layer takes the keyboard: Quickshell commits that with the first frame
+# of the open Core, so it is the moment the Palette is on the screen.
+core_open() { niri msg -j layers 2>/dev/null | jq -e 'any(.[]; .namespace == "takumi-core" and .keyboard_interactivity == "Exclusive")' >/dev/null; }
+# Waits for a test to pass, up to 5 s; prints the milliseconds since $1, or nothing when it timed out.
+until_ms() {
+  local t0=$1 end; shift; end=$(( t0 + 5000 ))
+  while (( $(now) < end )); do if "$@"; then echo $(( $(now) - t0 )); return 0; fi; done
+  return 1
+}
+
+case "$1" in
+  calibrate)
+    runs=()
+    for _ in 1 2 3; do t0=$(now); i=0; while (( i < 300000 )); do i=$((i + 1)); done; runs+=( $(( $(now) - t0 )) ); done
+    printf '%s\n' "${runs[@]}" | sort -n | head -n 1 | sed 's/^/result calibration /; s/$/ loop/' ;;
+  palette)
+    if ! niri msg -j layers >/dev/null 2>&1; then
+      # No layer list from niri: only the call itself can be timed.
+      runs=(); for _ in 1 2 3; do ipc core close; sleep 1; t0=$(now); ipc core toggle; runs+=( $(( $(now) - t0 )) ); done
+      ipc core close; echo "result palette $(median "${runs[@]}") ipc"; exit 0
+    fi
+    runs=()
+    for _ in 1 2 3; do
+      ipc core close; until_ms "$(now)" eval '! core_open' >/dev/null || { echo "the Core did not close" >&2; exit 1; }
+      sleep 1
+      t0=$(now); ipc core toggle
+      ms=$(until_ms "$t0" core_open) || { echo "the Core did not open within 5 s" >&2; ipc core close; exit 1; }
+      runs+=( "$ms" )
+    done
+    ipc core close; echo "result palette $(median "${runs[@]}") drawn" ;;
+  theme)
+    pal=$HOME/.local/state/takumi/look/palette.toml
+    was=$(cat "$HOME/.config/takumi/theme" 2>/dev/null || echo ion)
+    want=$2; [[ "$want" != "$was" ]] || want=ion; [[ "$want" != "$was" ]] || want=ember
+    changed() { [[ "$(cksum < "$pal")" != "$before" ]]; }
+    runs=()
+    for to in "$want" "$was" "$want"; do
+      before=$(cksum < "$pal" 2>/dev/null || true)
+      t0=$(now); takumi theme set "$to" >/dev/null
+      ms=$(until_ms "$t0" changed) || { echo "palette.toml did not change for $to" >&2; exit 1; }
+      runs+=( "$ms" ); sleep 1
+    done
+    takumi theme set "$was" >/dev/null
+    echo "result theme $(median "${runs[@]}") file" ;;
+  lock)
+    sid=$(loginctl list-sessions --no-legend | awk '$4 == "seat0" && $3 != "greeter" { print $1; exit }')
+    [[ -n "$sid" ]] || { echo "nobody is logged in on the VM's screen" >&2; exit 1; }
+    locked() { [[ "$(loginctl show-session "$sid" -p LockedHint --value 2>/dev/null)" == yes ]]; }
+    if locked; then echo "the session is locked already: unlock it first" >&2; exit 1; fi
+    t0=$(now); ipc lock lock; called=$(( $(now) - t0 ))
+    if ms=$(until_ms "$t0" locked); then echo "result lock $ms locked"
+    else echo "result lock $called ipc"; fi ;;
+  idle)
+    secs=$2
+    ipc core close; sleep 5
+    # The processes already there (the watchers, niri's event stream) are not counted; every new child
+    # of qs seen in a 200 ms sample is one spawn. Something that starts and ends between two samples is
+    # missed, so the count is a floor.
+    declare -A seen=()
+    watched=no
+    while read -r pid comm; do
+      seen[$pid]=1
+      if [[ "$comm" == pactl || "$comm" == nmcli ]]; then watched=yes; fi
+    done < <(ps -o pid=,comm= --ppid "$shell")
+    spawns=0; names=""; t0=$(now); end=$(( t0 + secs * 1000 ))
+    while (( $(now) < end )); do
+      while read -r pid comm; do
+        [[ -n "${seen[$pid]:-}" ]] && continue
+        seen[$pid]=1; spawns=$((spawns + 1)); names+=" $comm"
+      done < <(ps -o pid=,comm= --ppid "$shell")
+      sleep 0.2
+    done
+    echo "result idle $spawns $watched"
+    [[ -z "$names" ]] || echo "   started:$names" ;;
+esac
+} </dev/null
+SH
+run() { printf '%s\n' "$remote" | "$vm" ssh "bash -s -- $*"; }
+
+"$vm" ssh true 2>/dev/null || { echo "no VM answers: start one with test/vm run and log in" >&2; exit 1; }
+status=0
+# result <name> from run's output: the number, then how it was measured.
+field() { awk -v n="$1" -v f="$2" '$1 == "result" && $2 == n { print $f }' <<< "$3"; }
+judge() {  # name ms budget how
+  local allowed=$(( $3 * factor / 100 ))
+  case "$4" in
+    ipc) echo "   ($1: nothing shows when it is on the screen, so this is the call's own round trip)" ;;
+    file) echo "   ($1: until takumi theme set returns and palette.toml has changed; set calls the shell's reload, whose redraw cannot be seen from outside)" ;;
+  esac
+  if (( $2 <= allowed )); then printf '   %-8s %5d ms  (budget %d ms, %d ms on this host)\n' "$1" "$2" "$3" "$allowed"
+  else printf '   FAIL: %s took %d ms, over its budget of %d ms (%d ms on this host)\n' "$1" "$2" "$3" "$allowed"; status=1; fi
+}
+
+if [[ "$what" == all || "$what" == times ]]; then
+  out=$(run calibrate)
+  cal=$(field calibration 3 "$out")
+  factor=$(( cal * 100 / ref )); (( factor >= 100 )) || factor=100     # in hundredths
+  printf '   calibration %d ms (reference %d ms): budgets times %d.%02d\n' "$cal" "$ref" $(( factor / 100 )) $(( factor % 100 ))
+  out=$(run palette); judge palette "$(field palette 3 "$out")" "$budget_palette" "$(field palette 4 "$out")"
+  out=$(run theme "$theme"); judge theme "$(field theme 3 "$out")" "$budget_theme" "$(field theme 4 "$out")"
+fi
+
+if [[ "$what" == all || "$what" == idle ]]; then
+  echo "   idle for $idle_secs s..."
+  out=$(run idle "$idle_secs")
+  spawns=$(field idle 3 "$out"); watched=$(field idle 4 "$out")
+  if [[ "$watched" == yes ]]; then interval=$poll_slow; else interval=$poll_fast; fi
+  per_min=$(( 60000 / interval ))
+  # The budget for the window, rounded up, and one more for a refresh that lands on both of its edges.
+  allowed=$(( (idle_secs * 1000 + interval - 1) / interval + 1 ))
+  rate=$(( spawns * 60 / idle_secs ))
+  grep -v '^result ' <<< "$out" || true
+  if (( spawns <= allowed )); then
+    printf '   idle     %d started in %d s, %d a minute (at most %d: Poll.qml every %d s is %d a minute)\n' "$spawns" "$idle_secs" "$rate" "$allowed" $(( interval / 1000 )) "$per_min"
+  else
+    printf '   FAIL: the idle shell started %d processes in %d s, %d a minute; at most %d (Poll.qml every %d s is %d a minute)\n' "$spawns" "$idle_secs" "$rate" "$allowed" $(( interval / 1000 )) "$per_min"
+    status=1
+  fi
+fi
+
+# The lock comes last: the VM's password (install/vm/provision.sh) is typed on its screen to undo it.
+if [[ "$what" == all || "$what" == times ]]; then
+  out=$(run lock); judge lock "$(field lock 3 "$out")" "$budget_lock" "$(field lock 4 "$out")"
+  sleep 1; "$vm" type takumi; "$vm" key ret
+fi
+exit $status

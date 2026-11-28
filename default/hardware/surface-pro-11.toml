@@ -4,6 +4,7 @@
 # Kernel: https://lore.kernel.org/all/?q=Microsoft+Surface+Pro+11+support (arm64: dts: qcom: x1e80100-microsoft-denali)
 title = "Surface Pro 11"
 part = "computer"
+status = "note"
 works = "partly"
 says = "no touchscreen, pen or cameras yet"
 

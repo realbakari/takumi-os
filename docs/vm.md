@@ -69,6 +69,12 @@ forwarded to `localhost:2222`. Everything below works against a running VM:
 | `test/vm rescue <cmd>...` | boot the installer with the disk attached, run commands, power off |
 | `test/vm stop` | power off |
 
+`test/budgets` runs against the same VM once you are logged in: how long the
+Palette, a theme switch and the lock take, against budgets scaled by how fast
+the VM runs, and how many processes the shell starts in a minute of nobody
+touching it. It types the VM's password to unlock at the end. See
+[testing.md](testing.md#budgets-in-the-vm).
+
 Use `test/vm stop` rather than closing the window: closing it, or quitting
 QEMU, is pulling the plug, and files written in the last half minute can
 come back empty. The one that bit was an SSH host key, which stopped `sshd`

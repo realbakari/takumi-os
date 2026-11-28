@@ -5,6 +5,7 @@
 # Framework: https://github.com/FrameworkComputer/framework-system  Kernel: sound/hda/codecs/realtek (Framework quirks)
 title = "Framework Laptop 13, AMD Ryzen"
 part = "computer"
+status = "fixed"
 
 [match]
 dmi_vendor = "^Framework$"

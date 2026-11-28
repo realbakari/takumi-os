@@ -39,7 +39,14 @@ A part says one of:
 | set up at the next update | Takumi has a fix for it that this system lacks |
 | set up; in use after a restart | the fix is in this system; the part still runs on the old driver until the computer restarts |
 | works on some models, not supported yet | the plain truth for parts Linux does not fully drive (cameras, a Mac's T2) |
+| works with its firmware | the part needs only its firmware package, and it is in this system |
+| a known problem with no fix here yet, works in part; no fix here yet | Takumi knows of the problem and sets nothing up for it |
+| its fix is no longer needed with this kernel (or firmware) | the fix's version bounds no longer hold, so it is not set up |
 | no driver | no driver is in use, and Takumi knows no fix for it yet |
+
+Which of these a fix can say follows from its file's `status` (below): a
+`note` never says "works" for a part it does not fix, and a `firmware` file
+never claims more than its firmware.
 
 When anything waits, one more row sits nearest the field: "Set up what this
 computer needs · NVIDIA graphics, Laptop sound · Enter updates Takumi, in a new
@@ -60,7 +67,13 @@ system root, and records what it did:
 | By hand: `sudo takumi hardware apply` | the system in use, changed as pacman changes it | its repositories |
 
 Neither hook stops what it is part of: a fix that fails is said in the log, and
-`takumi doctor` names it. In order, for each root:
+`takumi doctor` names it. First, a fix whose `kernel_below`,
+`kernel_at_least` or `firmware_below` no longer holds for the root is left
+out, said in the log, and what it set up before is taken back like any fix
+that no longer applies. The root's own versions count: its kernels are the
+folders of `<root>/usr/lib/modules` that hold a `vmlinuz` or `pkgbase`, and
+its linux-firmware is what pacman's database in `<root>/var/lib/pacman`
+says. Then, in order, for each root:
 
 1. **Packages.** A fix is set up whole or not at all: if one of its packages is
    not in the root's repositories, none of it is set up, and it says which.
@@ -87,6 +100,17 @@ Neither hook stops what it is part of: a fix that fails is said in the log, and
    gives its boot entry the change.
 6. **The record**, `/var/lib/takumi/hardware.json`.
 
+Never inside a chroot: nothing in `commands/hardware/` or `lib/hardware.sh`
+reloads udev or systemd there, since both belong to the computer outside. A
+room being built and the setup disc's target get their rules and services at
+their first start. On the system in use, after Takumi's udev rules changed,
+`hw_udev_reload` runs `udevadm control --reload` and replays the add events
+of the subsystems the rules name. `hw_in_chroot` decides: it compares
+`stat -c %d:%i /` with `stat -c %d:%i /proc/1/root/.` (a refusal, as when
+not root, counts as no chroot), and `TAKUMI_IN_CHROOT=1`, which the setup
+disc sets for its installer, says yes too. `takumi hardware dock --watch`
+does nothing in a chroot.
+
 A room being built is a copy of the one in use, so it starts from that room's
 record: what an older fix added is still known, and is taken back when the fix
 no longer applies.
@@ -101,6 +125,7 @@ the tree. One fix per file:
 # What it is and why, and the vendor's documentation it follows.
 title = "NVIDIA graphics"            # how rows, the record and the doctor name it
 part = "graphics"                    # the row it belongs to
+status = "fixed"                     # fixed, firmware or note
 says = "NVIDIA's own driver"         # what the row says once it is in place
 driver = "nvidia"                    # the driver the device should then use
 
@@ -132,15 +157,41 @@ makes it match nothing.
 | `dt_compatible` | an entry of `/proc/device-tree/compatible` matches a glob |
 | `kernel_log` | a regular expression finds a line in this start's kernel messages |
 | `arch`, `laptop`, `virtual` | the machine (`uname -m`), a portable chassis type, a hypervisor |
+| `kernel_below` | the kernel is older than this version: `kernel_below = "6.14"` |
+| `kernel_at_least` | the kernel is this version or newer: `kernel_at_least = "6.12"` |
+| `firmware_below` | linux-firmware, as pacman reports it, is older: `firmware_below = "20250701"` |
+
+The three version keys compare leading numbers (`6.14.2-arch1-1` is 6.14.2,
+`20250613.12fe085f-1` is 20250613). The kernel is `uname -r` for This
+computer and the doctor, and the root's own kernels for `apply` (any one of
+them is enough). A version that cannot be read holds. They never make a
+file match alone: a device or model key must hold too. When the device is
+there but a version key does not hold, the fix is retired: never set up,
+and its row says "its fix is no longer needed with this kernel" (or "with
+this firmware", or "its fix needs a newer kernel"); its card says which
+version. A fix for a bug the kernel fixes in 6.14 carries
+`kernel_below = "6.14"`, and leaves by itself on the first update to 6.14.
 
 Top-level keys: `title`, `part` (graphics, wifi, wired, bluetooth, camera,
-sound, fingerprint, touchpad, processor, computer), `works` (yes, partly or
-no), `says`, `driver`, and `keep = true` for a fix whose evidence goes away once
+sound, fingerprint, touchpad, processor, computer), `status`, `works` (yes,
+partly or no), `says`, `driver`, and `keep = true` for a fix whose evidence goes away once
 it works (a kernel message): once set up in a room it stays while its file
 exists. `[apply]` holds `packages` (Arch's own repositories, multilib
 included), `aur` (named, never installed), `cmdline`, `modprobe`,
 `initramfs_modules`, `udev`, `services` and `note`, one plain sentence or
 three for the card.
+
+`status` says honestly what a file does, and every file names it:
+
+| Status | The file | Its row, with no `says` |
+|---|---|---|
+| `fixed` | Takumi applies a change: packages beyond firmware, kernel options, module options, udev rules, services | what the driver shows, "works" |
+| `firmware` | only installs the part's firmware package; the kernel's own driver does the rest | "works with its firmware" |
+| `note` | sets nothing up; it describes what is known (`[apply]` holds only `note` and `aur`) | "a known problem with no fix here yet" (`works = "no"`), "works in part; no fix here yet" (`partly`) |
+
+A fix that changes a setting cites its public source in a comment: the
+kernel's documentation or bug tracker, freedesktop, the vendor, or the Arch
+Wiki, and says whether it has been tried on that hardware.
 
 The first fixes:
 
@@ -176,6 +227,30 @@ The first fixes:
 | `intel-panther-lake` | Intel Panther Lake graphics (`INTEL_PTL_IDS`) | linux-firmware-intel for the xe driver; the row says when xe takes over after a restart |
 | `xbox-controller` | Xbox One, One S, Elite and Series controllers by cable | a note: they pair over Bluetooth too ([gaming.md](gaming.md)) |
 | `xbox-wireless-adapter` | Microsoft's Xbox Wireless Adapter | a note: its driver, xone, is only in the AUR |
+| `intel-wifi7-be200` | Intel Wi-Fi 7 BE200 | firmware: linux-firmware-intel |
+| `mediatek-mt7925-wifi7` | MediaTek MT7925 Wi-Fi and Bluetooth | firmware: linux-firmware-mediatek; says that Bluetooth can stop answering after a restart, with no fix here |
+| `qualcomm-ath12k-wifi7` | Qualcomm FastConnect 7800 (WCN7850) | firmware: linux-firmware-atheros |
+| `nvidia-gb10` | NVIDIA GB10 ARM computers | NVIDIA's open modules, when the repositories carry them for ARM |
+| `qualcomm-snapdragon-x` | Snapdragon X laptops, by their device trees | a note: how much works differs by model |
+
+Problems looked into for a fix and left as notes, because no specific,
+public kernel option, kernel parameter, udev or NetworkManager setting was
+found for them:
+
+- **Intel AX2xx and BE2xx Wi-Fi dropping the connection.** Turning off
+  power saving (`iwlwifi power_save`, `iwlmvm power_scheme`) is a common
+  suggestion in forums, not a documented fix for these chips, and costs
+  battery on every Intel card; nothing is set.
+- **MediaTek MT7925 Bluetooth that stops answering after a restart.**
+  Reported by users; unloading btusb and btmtk at shutdown is a service, not
+  a setting, and no upstream fix names it. `mediatek-mt7925-wifi7` says what
+  is known: turning the computer fully off brings it back.
+- **The Wi-Fi country following the time zone.** A static file cannot follow
+  the time zone; the country comes from what access points announce.
+  `wifi-regulatory` says so.
+- **The internal microphone's boost on ASUS laptops with Realtek ALC285.**
+  No quirk or option for it was found upstream, and a match key for the
+  sound chip does not exist, so there is no file.
 
 What these do not fix, said plainly:
 
@@ -256,13 +331,17 @@ computer without rooms keeps one entry, `system`.
   newer firmware a driver tried before an older one it then loaded, and a
   board's own variant beside a general one, are not missing. Firmware only in
   the AUR is named as such;
+- each fix's status in words, as an `ok` line: "FaceTime HD camera: a known
+  problem with no fix here yet", "Marvell Wi-Fi: works with its firmware"
+  (once set up), and for a fix whose `kernel_below` no longer holds, "<its
+  title>: no longer needed with this kernel";
 - else one line: Takumi's fixes are in place and no firmware is missing.
 
 ## Commands
 
 ```
 takumi hardware [--json | --card <row>]                   the parts, as lines, as the Palette's rows, or one row's card
-takumi hardware detect [--all] [--data <dir>]             hidden: the matching fixes and what they set up, as JSON
+takumi hardware detect [--all] [--data <dir>]             hidden: the matching fixes and what they set up, and the retired ones, as JSON
 sudo takumi hardware apply [--root <dir>] [--data <dir>]  hidden: set them up in a root, and record it
 ```
 
@@ -276,7 +355,9 @@ and `TAKUMI_HW_LSUSB` (files of `lspci -vmm -nn -k` and `lsusb` output),
 `TAKUMI_HW_SYS` (sysfs; also PCI and USB when `lspci` or `lsusb` is missing),
 `TAKUMI_HW_CPUINFO`, `TAKUMI_HW_MEMINFO`, `TAKUMI_HW_DT`, `TAKUMI_HW_ASOUND`,
 `TAKUMI_HW_KERNEL_LOG`, `TAKUMI_HW_ARCH`, `TAKUMI_HW_FIRMWARE`,
-`TAKUMI_HW_DATA`, `TAKUMI_HW_RECORD` and `TAKUMI_HW_ROOM`.
+`TAKUMI_HW_DATA`, `TAKUMI_HW_RECORD`, `TAKUMI_HW_ROOM`, `TAKUMI_HW_KERNEL`
+(the running kernel's version), `TAKUMI_HW_FIRMWARE_VERSION` (linux-firmware's)
+and `TAKUMI_HW_CHROOT` (`yes` or `no`).
 
 ## Not done yet
 
@@ -294,6 +375,9 @@ and `TAKUMI_HW_LSUSB` (files of `lspci -vmm -nn -k` and `lsusb` output),
 - The Core does not say when a Thunderbolt device is refused or unplugged,
   and has no row to forget an allowed one (`boltctl forget` does).
 - Signing kernel modules built by DKMS for Secure Boot.
+- Setting the Wi-Fi country from the time zone, a fix for Intel Wi-Fi
+  dropping the connection, the MT7925's Bluetooth after a restart, and the
+  ALC285 microphone on ASUS laptops (see the notes above).
 - Saving a fingerprint: fprintd is set up here; enrolling is its own feature.
 - Applying to the system in use reuses its package lists as they are; `takumi
   update` is the way that syncs them first.
@@ -311,9 +395,13 @@ rows, cards and Palette words; `takumi hardware apply` into fake rooms with a
 fake pacman, arch-chroot, systemctl and mkinitcpio (packages whole or not at
 all, kernel options added once and taken back, files written and removed,
 services on and off, the initramfs, the record, the setup disc's offline
-packages, pacman failing, multilib); what the doctor hears (speaker amplifiers' firmware too); and that both
-hooks are in place. `test/system` checks `takumi hardware dock` against a
+packages, pacman failing, multilib); what the doctor hears (speaker amplifiers' firmware too); every
+file's status and that it matches what the file does; status in words in the rows and the doctor;
+`kernel_below` leaving a fix out on a newer kernel, `kernel_at_least` taking one in, `firmware_below`, and
+`apply` reading a room's own kernel and linux-firmware; no udevadm call when the chroot helper says yes (a
+fake `stat` and `udevadm`); and that both hooks are in place. `test/system` checks `takumi hardware dock` against a
 fake boltd, boltctl and udevadm.
 
-None of it has run on real hardware yet. In the virtual machine
+None of it has run on real hardware yet: not the fixes, not the firmware
+files, not the version keys against a real kernel or linux-firmware. In the virtual machine
 ([vm.md](vm.md)) This computer shows a QEMU machine that needs no fix.

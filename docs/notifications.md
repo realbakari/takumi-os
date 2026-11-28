@@ -66,6 +66,18 @@ messages came in · From Slack and Mail · press to see them". A press lists
 them in the Palette. Every message, shown or not, is also in Today and in the
 Palette's earlier rows (`~/.local/state/takumi/notices.jsonl`).
 
+## Over a full-screen window
+
+While the focused window is full screen (a video, a game, a presentation,
+`Super+Shift+M`), messages from apps do not widen the Core. They wait, and
+come in when the window leaves full screen, the newest on show and the rest
+behind it; one already on show stops counting down. A message its app takes
+back in the meantime is gone, and a passing one (a song that started) is not
+kept. Urgent messages (a battery at 10%, a call) and Takumi's own notices
+(the volume, a screenshot) are not held. Do not disturb is not touched: when
+it is on as well, messages are counted as usual. The Core, which slides away
+over a full-screen window, comes back up for as long as such a notice shows.
+
 ## When an app quits unexpectedly
 
 When one of your apps crashes, the Core says "Files quit unexpectedly" with
@@ -84,6 +96,15 @@ for someone helping: what quit, the package it came from, the signal, the
 time, Takumi's and Linux's versions, the first sixteen frames of the crashing
 thread, and the command that shows the full record.
 
+When the computer ran out of memory and the system closed an app to free
+it, that is not a crash, and the Core says so: "Spotify was closed to free
+memory · The computer ran out of memory. Closing a few apps or browser tabs
+helps." Apps closed together are one notice: "Spotify and Firefox were
+closed to free memory", "Spotify and 2 more were closed to free memory".
+They get no "quit unexpectedly" notice as well. See why shows the same
+words, with the time, and its report names every app and unit closed and
+where the journal says more.
+
 The words for each signal:
 
 | Signal | The card says |
@@ -100,13 +121,35 @@ The words for each signal:
 ```
 takumi debug crash [pid|latest]    why an app quit: a card in the Core, the whole report at a terminal
 takumi debug crash [pid] --copy    the report on the clipboard
-takumi debug crash --follow        what takumi-crash.service runs: a notice for each crash of yours
+takumi debug crash --follow        what takumi-crash.service runs: a notice for each crash of yours,
+                                   and one for the apps the memory closed
+takumi debug                       a debug report in one file, for whoever is helping
 takumi switch dnd                  hold messages, or show them again
 ```
+
+Without a pid, `takumi debug crash` shows the latest of the last crash and the
+last time apps were closed to free memory.
 
 `takumi debug crash` exits 0 when it showed a crash or found none to show, 2
 for a word that is not a pid, 3 when there is no record for that pid, 4 when
 this computer keeps no crash records (no `coredumpctl`), and 1 otherwise.
+
+## A debug report
+
+Type "debug" and press Enter on **Collect a debug report**: `takumi debug`
+writes one file, `~/.local/state/takumi/debug-<date>-<time>.txt`, says where
+it is, and Enter copies its path. It holds Takumi's version and Linux's, the
+computer's model and firmware version (`/sys/class/dmi/id`), the kernel
+command line, the room in use, how the last update went (its room's record in
+`/var/lib/takumi/state` and the end of `update.log`), the theme and phase,
+the versions of niri, Quickshell, keyd and foot, free memory and swap, the
+last crash or the last apps closed to free memory (what `takumi debug crash`
+prints), `takumi doctor`'s report if it ran in the last day, the last 200
+journal lines at warning level or worse for this boot, and the last 200 of
+your own journal. A line that holds `password=`, `passphrase=`, `token=`,
+`key=`, `secret=`, `psk=` or `Authorization:` is replaced whole by a line
+saying it was left out. Nothing is uploaded: the file stays until you send
+it.
 
 ## How it works
 
@@ -148,6 +191,27 @@ happened, so no debugger is needed. Its sentence skips the C library's own
 way of stopping a program (`raise`, `abort`) to name the code that asked for
 it.
 
+The same follower reads three more kinds of journal entry, each about one of
+your apps ending for want of memory: your service manager's "Failed with
+result 'oom-kill'" for a unit (`UNIT_RESULT=oom-kill`), systemd-oomd's
+"Killed /…/user@1000.service/app.slice/app-niri-spotify-4242.scope due to
+memory pressure…", and the kernel's own killer, which says
+`oom-kill:…,task_memcg=…,task=spotify,pid=4242,uid=1000` and then "Out of
+memory: Killed process 4242 (spotify)". The first app starts a three-second
+wait; every app closed before it ends is in the same notice, each named once
+(by its `.desktop` file through its unit or its process name). A crash
+notice waits the same three seconds and is dropped for an app closed in the
+last minute. What the notice said is kept, with the apps and units, in
+`~/.local/state/takumi/memory.tsv` (the last twenty), which `takumi debug
+crash` reads. systemd-oomd's place in all this is in [tuning.md](tuning.md).
+
+`CoreState.qml` decides what shows. It reads full screen from niri's event
+stream (`Sources/Niri.qml`): the focused window is full screen when niri says
+so (`is_fullscreen`, where niri reports it) or when its tile is as large as
+its screen, which a maximized column, keeping its gaps, never is. Messages
+that come in then wait in `waiting` (the newest fifty) and go through the
+usual path, do not disturb included, when it changes back.
+
 ## Not yet
 
 - The card has no Copy button: it carries the report (`copyLabel`, `copy`),
@@ -160,15 +224,23 @@ it.
   Palette's earlier rows the rest.
 - A one-time code copied from a notice goes into the clipboard history like
   any other copy.
+- An app the Palette started (`run-u42.scope`) that systemd-oomd closed is
+  "an app": oomd names only the scope, and the scope is gone by then.
 
 ## Testing
 
 `test/notices` runs anywhere: the crash command against fake crash records,
 journal, `notify-send` and clipboard (the card's words, the report, the
-follower's notices and buttons, every exit code), the niri keys in
+follower's notices and buttons, every exit code, apps closed to free memory
+as one notice with no crash notice beside it, See why after them and after a
+newer crash), the debug report against a fake `/sys` and `/proc` (each
+section, no secrets, Enter copying its path), the clipboard history's 32 MB
+limit, the niri keys in
 `config/niri/takumi/defaults.kdl` (each bound once, none of Harmony's, actions
 niri 26.04 has, the picture-in-picture title rule) and their migration on a
 home from before them, the names the shell uses, and, where node is
 installed, the queue itself: CoreState's own functions run against fake
-notifications, going back and forth through the queue, and the links found in
-a message's body and drawn on its line.
+notifications, going back and forth through the queue, messages held over a
+full-screen window and let in after it, and the links found in a message's
+body and drawn on its line. What the queue does is checked; whether the Core
+is drawn over a real full-screen window needs a real session.

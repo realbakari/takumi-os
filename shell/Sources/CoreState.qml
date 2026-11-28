@@ -39,16 +39,23 @@ QtObject {
     // five seconds, eight when it has buttons, and an urgent one stays until it is put away. A flash shows over
     // the queue, which comes back after it. Nothing counts down while the Core is open or the pointer rests on
     // the notice. While do not disturb is on (quiet), messages are only counted, urgent ones aside, and turning
-    // it off says how many came in.
+    // it off says how many came in. While the focused window is full screen (a video, a game, a presentation),
+    // messages wait instead (held) and come in when it leaves full screen; urgent ones still show, and Takumi's
+    // own flashes are never held. Do not disturb itself is left as it is.
     property var flash: null               // { icon, title, detail, value, image, thumb, open, code, actions: [{ id, text, run }], act }
     property var queue: []                 // [{ key, image, urgent, left, items: [{ n, summary, body, code, actions: [{ id, text }], at }] }]
     property bool quiet: false             // do not disturb (Notices.qml keeps it)
     property int noticesHeld: 0            // messages that came in while it was quiet
     property var heldFrom: []              // the apps they came from, newest first
+    property var waiting: []               // messages that came in over a full-screen window, oldest first
     property bool noticeHovered: false     // the pointer rests on the notice
     property int noticeSerial: 0           // counts each different notice that shows: a screen reader speaks it
     property double ticked: 0
 
+    // The focused window fills its screen edge to edge: full screen. niri reports the window's tile size; a
+    // maximized column keeps the gaps and the Core's band, so only full screen matches the screen's own size.
+    readonly property bool fullScreen: fullScreenWindow() !== null
+    onFullScreenChanged: if (!fullScreen) releaseWaiting()
     readonly property var head: queue.length ? queue[0] : null
     readonly property var headItem: head ? head.items[0] : null
     readonly property bool noticeActive: flash !== null || head !== null
@@ -94,11 +101,24 @@ QtObject {
     // in Today and in the Palette's earlier rows.
     function message(n) {
         if (!n) return;
+        n.closed.connect(() => state.forget(n));
+        place(n);
+    }
+    function place(n) {
         const urgent = n.urgency === NotificationUrgency.Critical;
         const app = appOf(n);
         if (quiet && !urgent) {
             if (!n.transient) { noticesHeld += 1; heldFrom = [app].concat(heldFrom.filter(a => a !== app)).slice(0, 6); }
             closeMessage(n, "expire");
+            return;
+        }
+        // Over a full-screen window it waits; a passing one (now playing) is not worth keeping. A long film's
+        // worth of messages keeps its newest fifty.
+        if (fullScreen && !urgent) {
+            if (n.transient) { closeMessage(n, "expire"); return; }
+            const keep = waiting.concat([n]);
+            waiting = keep.slice(-50);
+            for (const old of keep.slice(0, -50)) closeMessage(old, "expire");
             return;
         }
         const actions = listOf(n.actions).map(a => ({ id: String(a.identifier ?? ""), text: plain(a.text) }));
@@ -107,7 +127,6 @@ QtObject {
         const old = queue.find(e => e.key === app) ?? null;
         const entry = old ? { key: app, image: iconOf(n) || old.image, urgent: old.urgent || urgent, left: Math.max(old.left, left), items: [item].concat(old.items).slice(0, 20) }
                           : { key: app, image: iconOf(n), urgent: urgent, left: left, items: [item] };
-        n.closed.connect(() => state.forget(n));
         let next = [entry].concat(queue.filter(e => e !== old));
         // A dozen apps at once: the oldest ordinary ones make room.
         const spill = next.filter((e, k) => k >= 12 && !e.urgent);
@@ -116,8 +135,26 @@ QtObject {
         noticeSerial += 1;
         for (const e of spill) for (const i of e.items) closeMessage(i.n, "expire");
     }
-    // The app took its message back, or it was answered or put away: it leaves the queue.
+    // The window left full screen: what waited comes in, oldest first, so the newest is on show.
+    function releaseWaiting() {
+        const all = waiting;
+        waiting = [];
+        for (const n of all) place(n);
+    }
+    // The focused window when it is full screen on its screen, else null. A niri that says so itself is believed.
+    function fullScreenWindow() {
+        const w = niri && niri.focusedWindow ? niri.focusedWindow() : null;
+        if (!w) return null;
+        if (w.is_fullscreen === true) return w;
+        if (w.is_floating) return null;
+        const ws = listOf(niri.workspaces).find(x => x.id === w.workspace_id);
+        const screen = ws ? listOf(Quickshell.screens).find(x => x.name === ws.output) : null;
+        const size = w.layout?.tile_size;
+        return screen && size && size[0] >= screen.width - 1 && size[1] >= screen.height - 1 ? w : null;
+    }
+    // The app took its message back, or it was answered or put away: it leaves the queue, or stops waiting.
     function forget(n) {
+        if (waiting.indexOf(n) >= 0) waiting = waiting.filter(x => x !== n);
         let changed = false;
         const next = [];
         for (const e of queue) {
@@ -204,12 +241,14 @@ QtObject {
     function dismissNotice() { if (flash) endFlash(); else if (head) drop(head, null); }
     // The key that puts every notice away (Super+Escape), the ones do not disturb is counting included.
     function clearNotices() {
-        const all = queue;
+        const all = queue, held = waiting;
         endFlash();
         setQueue([], false);
+        waiting = [];
         noticesHeld = 0;
         heldFrom = [];
         for (const e of all) for (const i of e.items) closeMessage(i.n, "dismiss");
+        for (const n of held) closeMessage(n, "dismiss");
     }
     // The pointer resting on a notice keeps it; leaving lets it go a moment later.
     function holdNotice(on) {
@@ -279,7 +318,7 @@ QtObject {
     property Timer ticker: Timer {
         interval: 250
         repeat: true
-        running: state.queue.length > 0 && state.flash === null && state.openOn === "" && !state.noticeHovered
+        running: state.queue.length > 0 && state.flash === null && state.openOn === "" && !state.noticeHovered && !state.fullScreen
         onRunningChanged: state.ticked = Date.now()
         onTriggered: state.tick()
     }

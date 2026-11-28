@@ -1,16 +1,63 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Collect versions, room, theme, phase and recent logs into one file
+summary: Collect the computer, versions, room, last update, warnings, the last crash and memory into one file
 risk: 0
 interactive: yes
 title: Collect a debug report
 words: debug logs problem report help
 ABOUT
 set -euo pipefail
-out="$HOME/.local/state/takumi/debug-$(date +%Y%m%d-%H%M%S).txt"
-{ echo "takumi $(takumi --version)"; uname -a; echo; echo "## room"; takumi room list 2>&1 || true
-  echo; echo "## theme/phase"; cat "$HOME/.config/takumi/theme" 2>/dev/null; takumi phase current
-  echo; echo "## versions"; for b in niri qs keyd foot; do printf '%s: ' "$b"; "$b" --version 2>&1 | head -1 || echo missing; done
-  echo; echo "## journal (user, 200)"; journalctl --user -n 200 --no-pager 2>/dev/null
-} > "$out" 2>&1
+# One file in ~/.local/state/takumi that answers what someone helping asks next: which computer and firmware,
+# how it started, which room and how the last update went, what went wrong this boot, the last app that quit or
+# was closed to free memory, and the memory itself. Nothing is sent anywhere. Lines that look like a password,
+# a token, a key or a Wi-Fi passphrase are left out of the file (docs/notifications.md).
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+declare -F core_confirm >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
+root=${TAKUMI_DEBUG_ROOT:-}                       # tests read a fake /sys and /proc
+dmi="$root/sys/class/dmi/id"
+rooms_state=${TAKUMI_STATE:-/var/lib/takumi/state}
+state="$HOME/.local/state/takumi"; mkdir -p "$state"
+out="$state/debug-$(date +%Y%m%d-%H%M%S).txt"
+
+dmi_get() { local v; v=$(cat "$dmi/$1" 2>/dev/null || true); printf '%s' "${v:-unknown}"; }
+# Memory and swap from /proc/meminfo, in GiB: what free(1) says, without needing it.
+memory() {
+  awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/ { v[substr($1, 1, length($1) - 1)] = $2 / 1048576 }
+       END { printf "Memory: %.1f GiB free of %.1f GiB\nSwap: %.1f GiB used of %.1f GiB\n",
+             v["MemAvailable"], v["MemTotal"], v["SwapTotal"] - v["SwapFree"], v["SwapTotal"] }' "$root/proc/meminfo" 2>/dev/null || echo "unknown"
+}
+# Lines with a password, a token, a key, an Authorization header or a Wi-Fi passphrase are replaced whole.
+scrub() {
+  awk '{ l = tolower($0)
+         if (l ~ /(password|passwd|passphrase|secret|token|key|psk)[ \t]*=/ || l ~ /authorization:/) print "(a line with a password, token or key was left out)"
+         else print }'
+}
+
+{
+  echo "takumi $(takumi --version 2>/dev/null || echo unknown)"; uname -a
+  echo; echo "## computer"
+  echo "Model: $(dmi_get sys_vendor) $(dmi_get product_name) $(dmi_get product_version)"
+  echo "Firmware: $(dmi_get bios_vendor) $(dmi_get bios_version), $(dmi_get bios_date)"
+  echo; echo "## kernel command line"; cat "$root/proc/cmdline" 2>/dev/null || echo unknown
+  echo; echo "## room"; takumi room list 2>&1 || true
+  echo; echo "## last update"
+  newest=$(ls -1 "$rooms_state" 2>/dev/null | sort | tail -n 1 || true)
+  if [[ -n "$newest" ]]; then echo "Room $newest:"; cat "$rooms_state/$newest" 2>/dev/null || true; else echo "No update recorded"; fi
+  if [[ -s "$state/update.log" ]]; then echo; echo "The end of update.log:"; tail -n 20 "$state/update.log"; fi
+  echo; echo "## theme/phase"; cat "$HOME/.config/takumi/theme" 2>/dev/null || true; takumi phase current 2>&1 || true
+  echo; echo "## versions"; for b in niri qs keyd foot; do printf '%s: ' "$b"; if command -v "$b" >/dev/null; then { "$b" --version 2>&1 || true; } | head -n 1; else echo missing; fi; done
+  echo; echo "## memory"; memory
+  echo; echo "## last crash or closed to free memory"; takumi debug crash 2>&1 || true
+  echo; echo "## doctor"
+  if [[ -n "$(find "$state/doctor.txt" -mmin -1440 2>/dev/null)" ]]; then cat "$state/doctor.txt"; else echo "takumi doctor has not run in the last day"; fi
+  echo; echo "## journal, warnings and worse, this boot (200)"; journalctl -b -p warning -n 200 --no-pager 2>&1 || true
+  echo; echo "## journal (user, 200)"; journalctl --user -n 200 --no-pager 2>&1 || true
+} 2>&1 | scrub > "$out"
+
+shown=${out/#$HOME/\~}
+core_note "The report is in $shown. Nothing was sent anywhere."
+if core_confirm "Enter copies its path"; then
+  if command -v wl-copy >/dev/null && printf '%s' "$out" | wl-copy; then core_done "Path copied"; exit 0; fi
+  core_done "$out"; exit 0
+fi
 echo "$out"

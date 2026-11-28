@@ -1,13 +1,15 @@
-# Qualcomm Snapdragon X Elite & X Plus ARM64 laptops (device tree match).
-title = "Qualcomm Snapdragon X Laptop"
+# Laptops with Qualcomm Snapdragon X Elite and X Plus, found by their device trees. Linux starts on the models
+# whose device tree is in the kernel; how much works (sleep, sound, cameras, the firmware some of them need from
+# Windows) differs by model and kernel. Takumi sets nothing up for them; this only says so.
+# Kernel: https://github.com/torvalds/linux/tree/master/arch/arm64/boot/dts/qcom (x1e80100-*, x1p42100-*)
+title = "Snapdragon X laptop"
 part = "computer"
+status = "note"
 works = "partly"
-says = "mainline ARM64; camera varies"
 
 [match]
 dt_compatible = ["lenovo,thinkpad-t14s-gen6*", "lenovo,yoga-slim7x*", "dell,xps13-9345*", "asus,vivobook-s15*", "hp,omnibook-x14*", "qcom,x1p42100*"]
 arch = ["aarch64"]
 
 [apply]
-packages = ["linux-firmware"]
-note = "Snapdragon X laptops run mainline ARM64 Linux with display, Wi-Fi and audio working on supported device trees; camera and S3/s2idle support vary by model."
+note = "Linux supports this Snapdragon laptop only in part, and how much works differs by model: on many, sleep, the speakers or the cameras do not work yet. Takumi has no fix for these; a newer kernel brings more."

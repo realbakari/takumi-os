@@ -92,11 +92,14 @@ It says why in one sentence, and offers the fix where there is one.
 | pacman said | The Core says | Then |
 |---|---|---|
 | `unable to lock database` | Another program is installing software right now. | in place, when no pacman runs: "Unlock it and try again?" removes `/var/lib/pacman/db.lck` |
-| `not enough free disk space`, `Partition / too full`, `No space left on device`, or the 8 GiB check | There is not enough space on the disk for the update. | "Free up space now?" runs `takumi update clean` in the same conversation |
-| `is unknown trust`, `signature from … is invalid`, `invalid or corrupted package (PGP signature)`, `required key missing from keyring` | The keys that check the downloads are out of date. | "Try again?"; the keys are renewed first |
+| `takumi: room … cannot start: …` (`takumi room stage`), `takumi: updates cannot be prepared here: …` | The new system could not be made ready to start: /takumi/…/linux, which its boot entry names, is missing or empty. | try again later; the room is deleted |
+| `not enough free disk space`, `Partition / too full`, `No space left on device`, `Disk quota exceeded`, or the 8 GiB check | There is not enough space on the disk for the update. | "Free up space now?" runs `takumi update clean` in the same conversation |
+| `is unknown trust`, `signature from … is invalid`, `invalid or corrupted package (PGP signature)`, `required key missing from keyring`, `unknown public key` | The keys that check the downloads are out of date. | "Try again?"; the keys are renewed first |
 | `invalid or corrupted package`, `invalid or corrupted database` | A download arrived damaged and was thrown away. | "Try again?" |
+| `takumi: could not move … aside: …` (below) | The update would overwrite /usr/bin/foo, and it could not be moved aside: a package owns it. | try again in a day or two |
 | `… exists in filesystem` | The update would overwrite /usr/…, which is already on the disk. | try again in a day or two |
 | `breaks dependency`, `unable to satisfy dependency`, `are in conflict` | Some packages in the update do not fit together yet (…). | try again in a day or two |
+| `The requested URL returned error: 404` | A download server does not have part of the update yet. | "Try again?"; the package lists are fetched afresh (`pacman -Syyu`) |
 | `failed retrieving file`, `Could not resolve host`, `failed to synchronize all databases` | The download servers did not answer. | "Try again?" |
 
 A cause Takumi does not know keeps the old sentence: "The update could not be
@@ -105,6 +108,21 @@ new room: what fails there (a download, the keys) stops before anything is
 installed. Keys are renewed by `takumi room upgrade` by itself, once
 (`pacman-key --populate`, then the keyring packages again), before it gives up.
 A room being built never keeps a pacman lock: the copy of one is removed.
+A server without a package (404) is retried the same way, once, by
+`takumi room upgrade` itself, with the package lists fetched afresh.
+
+Files no package owns that are in pacman's way do not fail an update: they
+are moved into `/var/lib/takumi/conflicts/<when>/` under their own paths,
+pacman runs once more, and each one no package then owns goes back. When some
+stay aside the Core says "Some files were in the way; they were moved to
+/var/lib/takumi/conflicts/… and the update went on" (`update_aside`), and
+preparing on the charger keeps the same sentence in `update-prepare.log`. A
+file a package owns is never moved; that is the "could not be moved aside"
+row above. Every pacman that installs during an update runs in a scope of its
+own, so an upgrade of systemd cannot stop it halfway, and an update does not
+start at all where `bootctl` cannot find the boot partition; a new system
+whose kernel did not reach the boot partition is never chosen
+([atomic-rooms.md](atomic-rooms.md), "Updates that cannot be broken halfway").
 
 Preparing on the charger keeps what the build did in
 `/var/lib/takumi/update-build.log`; a build that fails is said in
@@ -174,8 +192,13 @@ not metered, with room on the disk, not twice, a failed build, stopped when
 unplugged, on and off, and building refused to anyone but root.
 
 `test/recovery` covers failures said in words (each cause from pacman's own
-words, the fix offered, trying again in the same room, a lock nobody holds),
-"Free up space" (one password, unneeded packages left to the next update with
+words, the fix offered, trying again in the same room, a lock nobody holds, a
+server without a package), updates that cannot be broken halfway (pacman in
+its own scope only where systemd runs the computer; files no package owns
+moved aside, tried once more and put back; a file a package owns never moved;
+a room with a missing kernel, an empty initramfs or no entry not chosen; no
+`bootctl` that finds the boot partition means nothing is built; no udev
+reload in a chroot), "Free up space" (one password, unneeded packages left to the next update with
 rooms, the Trash asked about, how much came back) and restore points.
 
 The code: `commands/update/check`, `commands/update/prepare`,

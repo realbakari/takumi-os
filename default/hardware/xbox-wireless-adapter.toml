@@ -3,6 +3,7 @@
 # xone: https://github.com/dlundqvist/xone
 title = "Xbox Wireless Adapter"
 part = "computer"
+status = "note"
 works = "no"
 says = "its driver is only in the AUR"
 

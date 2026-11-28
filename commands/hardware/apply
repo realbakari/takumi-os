@@ -16,6 +16,9 @@ declare -F hw_facts >/dev/null || { echo "takumi: the hardware library is missin
 # libraries may be left out, when the root has no multilib repository. Packages come from the repositories
 # the root uses (TAKUMI_PACMAN_CONF names another pacman.conf inside it, TAKUMI_OFFLINE=1 says they are the
 # setup disc's, so a missing one waits for the first update). AUR packages are only ever named.
+# A fix whose kernel_below, kernel_at_least or firmware_below no longer holds for the root (its own kernels in
+# /usr/lib/modules, its own linux-firmware) is not set up, and what it set up before is taken back.
+# Inside a chroot nothing reloads udev or systemd: the changes take effect at the root's first start.
 # What it did goes to /var/lib/takumi/hardware.json under the root's room. The kernel options and services it
 # added there are what the next apply takes away when their fix no longer applies. Exit: 0 done, 1 a step
 # failed or there is no data, 2 usage. See docs/hardware.md.
@@ -35,6 +38,13 @@ root=${root%/}; [[ -n "$root" ]] || root=/
 dir=$(hw_data_dir "$data") || { say "no hardware data${data:+ in $data}; nothing set up"; exit 1; }
 at() { if [[ "$root" == / ]]; then printf '%s' "$1"; else printf '%s%s' "$root" "$1"; fi; }
 inroot() { if [[ "$root" == / ]]; then "$@"; else arch-chroot "$root" "$@"; fi; }
+# Installing on the system in use: pacman in a scope of its own, so systemd re-executing itself during the
+# install cannot end it (docs/updates.md). In a room, the room's systemd is not the one running.
+pkg_install() {
+  if [[ "$root" == / && -d /run/systemd/system ]] && command -v systemd-run >/dev/null && ! hw_in_chroot; then
+    systemd-run --scope --quiet --collect --unit="takumi-pacman-hw-$$" -- "$@"
+  else inroot "$@"; fi
+}
 pc=(); [[ -n "${TAKUMI_PACMAN_CONF:-}" ]] && pc=(--config "$TAKUMI_PACMAN_CONF")
 sysroot=(); [[ "$root" == / ]] || sysroot=(--root="$root")
 offline=no; [[ "${TAKUMI_OFFLINE:-}" == 1 ]] && offline=yes
@@ -45,15 +55,25 @@ failed=no
 # running one.
 fixes=$(hw_fixes "$dir")
 jq -r 'select(.error) | "skipped \(.file): \(.error)"' <<< "$fixes" | while IFS= read -r line; do say "$line"; done
-if hw_needs_log "$fixes"; then facts=$(hw_facts log); else facts=$(hw_facts); fi
+# shellcheck disable=SC2046 # one word each
+facts=$(hw_facts $(hw_fact_words "$fixes"))
+# The versions that count are the root's own: the kernels it has and the linux-firmware it has.
+kernels=$(hw_kernels_of "$root" | tr '\n' ' ')
+fwv=""; if hw_needs_firmware "$fixes"; then fwv=$(hw_firmware_version "$root"); fi
+facts=$(jq -c --arg k "$kernels" --arg fw "$fwv" '(if ($k | test("[^ ]")) then .kernels = ($k | split(" ") | map(select(length > 0))) else . end)
+  | (if $fw != "" then .firmware = $fw else . end)' <<< "$facts")
 matches=$(hw_match "$facts" "$fixes")
 room=$(hw_room_of "$root"); room=${room:-system}
 record=$(hw_record_for "$root")
 case "$root" in */@rooms/*) parent=$(hw_room_of /) ;; *) parent="" ;; esac
 prev='{}'
 [[ -f "$record" ]] && prev=$(jq -c --arg r "$room" --arg p "$parent" '.rooms[$r] // (if $p != "" then .rooms[$p] else null end) // {}' "$record" 2>/dev/null || echo '{}')
-wanted=$( { printf '%s\n' "$prev"; printf '%s\n' "${matches:-}" | jq -sc .; printf '%s\n' "$fixes" | jq -sc .; } |
-  jq -nc "$hw_jq_common"' input as $P | input as $M | input as $X | hw_with_kept($M; $X; $P)[] | select(hw_acts)')
+all=$( { printf '%s\n' "$facts"; printf '%s\n' "$prev"; printf '%s\n' "${matches:-}" | jq -sc .; printf '%s\n' "$fixes" | jq -sc .; } |
+  jq -nc "$hw_jq_common"' input as $F | input as $P | input as $M | input as $X | hw_with_kept($F; $M; $X; $P)[] | select(hw_acts)')
+jq -r --argjson f "$facts" 'select(.retired != null) | "\(.title): \(.retired | if . == "firmware_below" then "no longer needed with linux-firmware \($f.firmware)"
+  elif . == "kernel_below" then "no longer needed with Linux \($f.kernels | join(", "))" else "for a newer kernel than Linux \($f.kernels | join(", "))" end); not set up"' \
+  <<< "$all" | while IFS= read -r line; do say "$line"; done
+wanted=$(jq -c 'select(.retired == null)' <<< "$all")
 
 # Packages: every fix's own ones must be in the root's repositories; its 32-bit libraries need multilib in the
 # root's own pacman.conf too, or an update would find them in no repository.
@@ -83,7 +103,7 @@ plan=$( { printf '%s\n' "$avail" | jq -Rsc 'split("\n") | map(select(length > 0)
 inst=$(jq -r 'select(.status == "applied") | .new[]' <<< "$plan" | awk '!seen[$0]++')
 if [[ -n "$inst" ]]; then
   # shellcheck disable=SC2086 # one word per package
-  if inroot pacman ${pc[@]+"${pc[@]}"} -S --needed --noconfirm $inst; then say "installed $(printf '%s' "$inst" | tr '\n' ' ')"
+  if pkg_install pacman ${pc[@]+"${pc[@]}"} -S --needed --noconfirm $inst; then say "installed $(printf '%s' "$inst" | tr '\n' ' ')"
   else
     say "pacman could not install $(printf '%s' "$inst" | tr '\n' ' '); the fixes that need them wait for the next update"
     plan=$(jq -c 'if .status == "applied" and (.new | length) > 0 then .status = "failed" else . end' <<< "$plan"); failed=yes
@@ -160,6 +180,11 @@ while IFS= read -r u; do
   say "turned off $u: no fix needs it now"
 done <<< "$before"
 [[ -n "$enabled" ]] && say "on at every start: $(printf '%s' "$enabled" | tr '\n' ' ')"
+# The system in use, outside a chroot: udev reads the changed rules now. A room or the setup disc's target, or a
+# chroot, gets them at its first start (hw_udev_reload looks).
+case "$changed" in
+  *90-takumi-hardware.rules*) hw_udev_reload "$root" "$(at /etc/udev/rules.d/90-takumi-hardware.rules)" || say "udev could not read its rules again; they hold after a restart" ;;
+esac
 
 # The initramfs carries the module options and the early drivers, so it is made again when they changed, and
 # whenever there are early drivers at all: an update may just have brought new versions of them.

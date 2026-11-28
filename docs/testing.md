@@ -1,8 +1,8 @@
 # Testing
 
-`./test/run` runs every suite and is what CI will run; `./test/run router themes`
-runs only the suites named. It needs bash, and optionally `shellcheck` and
-`kdl` tooling; missing optional tools are reported, not failed.
+`./test/run` runs every suite; `./test/run router themes` runs only the
+suites named. It needs bash, and optionally `shellcheck`, `jq`, `node`,
+`qmllint` and `kdl` tooling; missing optional tools are reported, not failed.
 
 | Script | Checks |
 |---|---|
@@ -11,6 +11,7 @@ runs only the suites named. It needs bash, and optionally `shellcheck` and
 | `test/themes` | every `themes/*/theme.toml` has the full palette, every colour is `#rrggbb`, phases only override known keys |
 | `test/templates` | every `{{token}}` (and `{{token:bare}}`) in `default/app-colours/` is a palette key, and every theme renders a foot file that foot reads (`[colors-dark]`, `RRGGBB`) |
 | `test/qml` | every style token, theme role, icon and component the QML uses exists, and every glyph a row or a command names; `qmllint` (found in PATH or where Qt keeps it) fails it on any QML syntax error |
+| `test/logic` | the shell's pure logic under node, the same files the QML imports: the Palette's ranking (`shell/Look/Rank.js`: a title the query starts beats a keyword it only starts, "power" puts Power rows above an app whose keywords hold "powerpoint", a picked row gains 0.05, Intent's row takes no boost) and the day's arc (`shell/Look/Arc.js`: dawn and night start on the horizon, halfway between them is the top); skipped without node |
 | `test/boot` | the splash's files are all there, and the login screen's copy of the splash (its colours, the tile's and the line's size and place) and the console's night match the theme and the images it was drawn from |
 | `test/wifi` | Wi-Fi against a fake `nmcli`: odd network names, the rows the Core shows, every exit code of `takumi wifi join`, that no password reaches any command's arguments, and the Palette's word matching ([wifi.md](wifi.md)) |
 | `test/approvals` | `takumi approve askpass` against a fake shell: the answer comes back for sudo, Esc refuses, the why reaches the Core, the FIFO is private and removed ([approvals.md](approvals.md)) |
@@ -46,9 +47,69 @@ runs only the suites named. It needs bash, and optionally `shellcheck` and
 | `test/drives` | USB drives against a fake udisks: open, eject, erase asked twice, writing a disk image only after its name is typed, disk health in words, clouds as folders ([drives.md](drives.md)) |
 | `test/look` | a theme from a picture readable in every phase, fonts, the browsers and the prompt ([look.md](look.md)) |
 | `test/vm` | not a check: boots the real desktop in QEMU, see [vm.md](vm.md) |
+| `test/budgets` | not in `test/run`: times and an idle check against a running VM, see below |
 
 Tests run on any machine, including this one, because none of them need
 Arch, niri or Quickshell: they check the contract between files, not the
 runtime. Runtime behaviour is checked by hand in the VM ([vm.md](vm.md)):
 boot, log in, the Palette, rooms, and Wi-Fi on simulated radios
 (`test/vm wifi`).
+
+## Continuous integration
+
+`.github/workflows/test.yml` runs `./test/run` on every push and pull
+request, twice: on Linux with bash 5, shellcheck and jq, and on macOS with
+the bash 3.2 macOS ships and jq from Homebrew, so a script that only works
+in one bash fails there. Both runners have node, so `test/logic` and the
+shell's script checks in `test/qml` run. A second job installs Qt 6's
+`qmllint` (`qt6-declarative-dev-tools`) and runs `./test/run qml`, which
+fails on QML syntax errors only. CI needs no secrets and no VM.
+
+## Budgets in the VM
+
+`test/budgets` measures the real desktop, so it needs a VM booted with
+`test/vm run` and someone logged in ([vm.md](vm.md)). It reaches the VM as
+`test/vm` does (`TAKUMI_VM_DIR`, `TAKUMI_VM_SSH_PORT`,
+`TAKUMI_VM_MONITOR_PORT`) and times everything inside it, so ssh's own delay
+is not counted.
+
+```bash
+test/budgets          # the times, then the idle check
+test/budgets times    # only the times
+test/budgets idle     # only the idle check
+```
+
+| Measures | From | Until | Budget |
+|---|---|---|---|
+| the Palette | `qs -c takumi ipc call core toggle` | niri lists the `takumi-core` layer taking the keyboard, which Quickshell commits with the open Core's first frame | 300 ms |
+| a theme switch | `takumi theme set <name>` | it returns and `palette.toml` has changed (it calls the shell's reload; the redraw itself cannot be seen from outside) | 1500 ms |
+| the lock | `qs -c takumi ipc call lock lock` | `loginctl` reports the session locked | 500 ms |
+
+The Palette and the theme are the median of three tries, the lock one try.
+When there is no signal to wait for (an older niri without `niri msg
+layers`, or a session that never reports itself locked), the line says so
+and the time is the call's own round trip. The theme switches to
+`TAKUMI_BUDGET_THEME` (ember, or ion when ember is in use) and back. After
+the lock, the VM's password is typed on its screen to unlock it.
+
+Budgets are for a recent Apple Silicon Mac. A slower host gets more time:
+
+    factor  = max(1, calibration / TAKUMI_BUDGET_REF_MS)
+    allowed = budget × factor
+
+where calibration is the fastest of three runs of a fixed bash loop in the
+VM (300 000 additions) and `TAKUMI_BUDGET_REF_MS`, 500 by default, is about
+what that loop takes on that Mac. A fast host never narrows a budget.
+
+The idle check closes the Core, waits five seconds, then for 60 seconds
+(`TAKUMI_IDLE_SECONDS`) lists the shell's child processes every 200 ms and
+counts each new one. The budget is what `shell/Sources/Poll.qml` implies:
+its one `sh` every 30 seconds while its PipeWire and NetworkManager watchers
+run, 2 a minute, or every 10 seconds when neither runs, 6 a minute; nothing
+else in the shell starts a process on a timer while the Core is closed. The
+check reads the interval from `Poll.qml`, so changing it moves the budget,
+and allows the window's share rounded up plus one for a refresh that lands
+on both of its edges: 3 in 60 seconds with the watchers. A new timer that
+starts processes shows up as a failure. The count is a floor: a process
+that starts and ends between two samples is missed, and one started with
+`execDetached` is not the shell's child.

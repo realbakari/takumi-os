@@ -4,6 +4,8 @@
 # Kernel: https://docs.kernel.org/sound/hd-audio/index.html (sound/hda/codecs/side-codecs, tas2781 and cs35l41)
 title = "Lenovo Yoga speakers"
 part = "sound"
+status = "firmware"
+says = "the speakers' firmware is in place"
 
 [match]
 dmi_vendor = "^LENOVO$"

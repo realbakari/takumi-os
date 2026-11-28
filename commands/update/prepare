@@ -32,7 +32,7 @@ enabled() { [[ -e "$wants" ]]; }
 can_build() { systemctl cat "$build_unit" >/dev/null 2>&1; }
 
 auto() {
-  local count checked now room job i=0
+  local count checked now room job aside i=0
   enabled || exit 0
   takumi room enabled >/dev/null 2>&1 || exit 0
   can_build || exit 0
@@ -61,8 +61,9 @@ auto() {
   done
   if ! wait "$job"; then failed; exit 1; fi
   room=$(updates_ready) || { note "the build ended with nothing staged"; exit 1; }
+  if aside=$(update_aside "$build_log"); then note "$aside"; fi
   takumi migrate --stage >/dev/null 2>&1 || true
-  if [[ -x "$HOME/.config/takumi/on/update-ready" ]]; then "$HOME/.config/takumi/on/update-ready" "$room" >/dev/null 2>&1 || true; fi
+  for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; hooks_run update-ready "$room" >/dev/null 2>&1; break; }; done
   takumi update check --local >/dev/null 2>&1 || true
   note "ready: $room starts at the next restart"
   takumi notice restart "Update ready" "restart to use it" -1 6 >/dev/null 2>&1 || true
@@ -86,7 +87,7 @@ failed() {
 # shutdown or a power cut) go first; then a new room is copied from the running one, upgraded and staged, and
 # thrown away if any step fails or the build is stopped.
 build() {
-  local f r created boot
+  local f r created boot ready
   room="" finished=no   # read by the EXIT trap, after build has returned: not local
   [[ $EUID -eq 0 ]] || { echo "takumi update prepare build runs as root, from $build_unit" >&2; exit 1; }
   takumi room enabled || { echo "this computer is not using rooms" >&2; exit 1; }
@@ -103,8 +104,11 @@ build() {
   echo "building room $room; what it does is kept in $build_log"
   mkdir -p "${build_log%/*}"; exec > "$build_log" 2>&1; chmod 644 "$build_log"
   power_hold_awake "Preparing an update"   # not asleep halfway (lib/power.sh)
+  # What chooses the next start has to work here before anything is built (rooms_boot_ready in lib/rooms.sh).
+  if ! ready=$(rooms_boot_ready); then echo "takumi: updates cannot be prepared here: $ready."; exit 1; fi
   trap '[[ $finished == yes ]] || takumi room discard "$room" >/dev/null 2>&1 || true' EXIT
-  trap 'exit 1' TERM INT HUP
+  # Stopped (unplugged, turned off): pacman's scope is not part of this unit, so it is stopped too (lib/update.sh).
+  trap 'update_stop_scopes; exit 1' TERM INT HUP
   takumi room snapshot "$room"
   takumi room upgrade "$room"
   takumi room stage "$room"

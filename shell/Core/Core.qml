@@ -31,7 +31,9 @@ PanelWindow {
     Connections { target: Theme; function onNameChanged() { trace.play(); } }
     // Slide away when the focused column on this output fills the strip (maximized or fullscreen).
     readonly property bool hidden: {
-        if (open || approving) return false;
+        // Something to say (an urgent message, Takumi's own notice) brings the Core back over a full-screen
+        // window for as long as it is said; ordinary app messages wait (Sources/CoreState.qml).
+        if (open || approving || noticing) return false;
         const w = niri.focusedWindow();
         if (!w) return false;
         const ws = niri.workspaces.find(x => x.id === w.workspace_id);

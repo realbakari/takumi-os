@@ -1,8 +1,13 @@
-# NVIDIA GB10 / Grace Blackwell ARM64 desktop workstation.
-title = "NVIDIA GB10 Workstation"
+# NVIDIA GB10 (Grace Blackwell) ARM computers: graphics that only NVIDIA's open kernel modules drive. This
+# installs them (nvidia-open-dkms, built for the kernel in use) and NVIDIA's libraries, when the repositories this
+# computer uses carry them for ARM; when they do not, This computer says so and nothing is set up. The device id
+# is the one this file was written with and has not been checked against a GB10 here; none of it has run on one.
+# NVIDIA: https://github.com/NVIDIA/open-gpu-kernel-modules
+title = "NVIDIA GB10 graphics"
 part = "graphics"
-works = "yes"
-says = "uses NVIDIA open ARM64 modules"
+status = "fixed"
+says = "NVIDIA's open driver"
+driver = "nvidia"
 
 [match]
 pci = ["10de:2e12"]
@@ -10,4 +15,4 @@ arch = ["aarch64"]
 
 [apply]
 packages = ["nvidia-open-dkms", "nvidia-utils"]
-note = "NVIDIA GB10 workstations use the open-source NVIDIA kernel modules (nvidia-open-dkms) and Wayland DRM KMS."
+note = "These graphics run only on NVIDIA's open kernel modules, which this installs and builds again for each new kernel, when this computer's repositories carry them."

@@ -3,6 +3,7 @@
 # Intel: https://github.com/intel/intel-lpmd
 title = "Intel low power mode"
 part = "processor"
+status = "fixed"
 says = "light work stays on the efficient cores"
 
 [match]

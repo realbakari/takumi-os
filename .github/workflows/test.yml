@@ -1,0 +1,38 @@
+# Every push and pull request runs ./test/run (docs/testing.md). The suites check the contract between
+# files, so they run on any machine: Linux with bash 5, and macOS with the bash 3.2 it ships, because
+# people change Takumi on both. Node comes with both runners, so test/logic and the shell's script checks
+# run too. Nothing here needs a secret.
+name: test
+
+on: [push, pull_request]
+
+jobs:
+  suites:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools on Linux (shellcheck, jq)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y shellcheck jq
+      - name: Tools on macOS (jq; bash stays the shipped 3.2)
+        if: runner.os == 'macOS'
+        run: brew install jq
+      - name: Versions
+        run: bash --version | head -n 1; jq --version; node --version; command -v shellcheck || true
+      # test/lint, the first suite, runs bash -n on every script and shellcheck where it is installed.
+      - name: ./test/run
+        run: ./test/run
+
+  # test/qml compiles every QML file with Qt's qmllint when it can find it, failing only on syntax errors.
+  qml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qt 6's qmllint (/usr/lib/qt6/bin/qmllint)
+        run: sudo apt-get update && sudo apt-get install -y qt6-declarative-dev-tools
+      - name: ./test/run qml
+        run: ./test/run qml

@@ -6,6 +6,7 @@
 #            https://github.com/FrameworkComputer/framework-system  VIA: https://www.caniusevia.com/docs/manual_setup
 title = "Framework Laptop 16"
 part = "computer"
+status = "fixed"
 
 [match]
 dmi_vendor = "^Framework$"

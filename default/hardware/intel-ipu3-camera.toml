@@ -3,6 +3,7 @@
 # libcamera: https://libcamera.org/  Kernel: https://docs.kernel.org/admin-guide/media/ipu3.html
 title = "Intel IPU3 camera"
 part = "camera"
+status = "fixed"
 works = "partly"
 says = "works in apps that use PipeWire"
 

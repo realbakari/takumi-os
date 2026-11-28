@@ -2,9 +2,9 @@
 # Contract checks for power and the laptop's own keys (lib/power.sh, commands/power/*, the Palette's power rows,
 # commands/keys/backlight, commands/switch/touchpad) against a fake battery, fake power profiles, a fake systemd, a
 # fake computer's /etc, /proc and /sys under one folder, fake disk tools, a fake sudo, and fake keyboard lights: the
-# battery line, profiles kept per power source, idle minutes as a conversation, the swayidle command, low-battery
-# warnings once each, staying awake, the lid, hibernation set up and undone, the charge limit, the keyboard light,
-# the touchpad and the microphone light.
+# battery line, profiles kept per power source, idle minutes as a conversation, the swayidle command, battery
+# warnings at 20% and 10% once each per discharge, staying awake, the lid, hibernation set up and undone, the
+# charge limit, the keyboard light, the touchpad and the microphone light.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; power checks skipped)"; exit 0; }
@@ -61,6 +61,9 @@ fake brightnessctl 'printf "brightnessctl %s\n" "$*" >> "$FAKE/calls"; d=""; whi
 fake wpctl 'if [ -e "$FAKE/mic-muted" ]; then echo "Volume: 1.00 [MUTED]"; else echo "Volume: 1.00"; fi'
 fake pactl 'case "$1" in info) exit 0 ;; subscribe) [ -f "$FAKE/events" ] && . "$FAKE/events" ;; esac'
 fake niri 'printf "niri %s\n" "$*" >> "$FAKE/calls"'
+# The urgent battery warning goes through the notification server; its id comes back, and closing it is a D-Bus call.
+fake notify-send 'printf "%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"; echo 7'
+fake gdbus 'printf "gdbus %s\n" "$*" >> "$FAKE/calls"'
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
 printf '#!/bin/sh\necho kernel-sync >> "$FAKE/calls"; [ ! -e "$FAKE/kernel-sync-fails" ]\n' > "$t/commands/room/kernel-sync"
 printf '#!/bin/sh\n[ -e "$FAKE/rooms" ]\n' > "$t/commands/room/enabled"
@@ -141,19 +144,32 @@ check "once Takumi says what sleep means, logind's sleep ($idle)" '[[ "$idle" ==
 commands/power/sleep >/dev/null 2>&1 || true
 check "the Sleep row locks, then asks for the same sleep" 'grep -qx lock "$FAKE/calls" && grep -qx "systemctl sleep" "$FAKE/calls"'
 
-reset; battery 14 Discharging 0
+reset; battery 25 Discharging 0
 commands/power/battery
-check "below 15%: a warning" 'grep -q "^bolt|Battery low|14% left|" "$FAKE/notices"'
+check "above 20%: nothing said" '[[ ! -s "$FAKE/notices" ]]'
+battery 20 Discharging 0; commands/power/battery
+check "at 20%: a warning, with the time left" 'grep -qx "battery|Battery at 20%|2 h 10 min left|-1|8|" "$FAKE/notices"'
 : > "$FAKE/notices"; commands/power/battery
-check "once per fall below the level" '[[ ! -s "$FAKE/notices" ]]'
+check "once per discharge" '[[ ! -s "$FAKE/notices" ]]'
+battery 21 Discharging 0; commands/power/battery; battery 19 Discharging 0; commands/power/battery
+check "a reading that climbs a little and falls again does not warn again" '[[ ! -s "$FAKE/notices" ]]'
+battery 10 Discharging 0; commands/power/battery
+check "at 10%: urgent, through the notification server, so do not disturb lets it through" 'grep -qx -- "--print-id|--urgency=critical|--app-name=Takumi|--icon=battery-caution|Battery at 10%|plug in soon|" "$FAKE/notices" && [[ $(wc -l < "$FAKE/notices") -eq 1 ]]'
+: > "$FAKE/notices"; battery 9 Discharging 0; commands/power/battery; battery 11 Discharging 0; commands/power/battery; battery 10 Discharging 0; commands/power/battery
+check "and once only" '[[ ! -s "$FAKE/notices" ]]'
 battery 4 Discharging 0; commands/power/battery
 check "below 5%: plug in now" 'grep -q "^bolt|Plug in now|4% left; the computer sleeps at 3%|" "$FAKE/notices"'
 battery 3 Discharging 0; commands/power/battery
 check "at 3%: sleep" 'grep -qx "systemctl suspend" "$FAKE/calls"'
 battery 50 Charging 1; : > "$FAKE/calls"; commands/power/battery
 check "plugged in: the mode for power, the watcher restarted" 'grep -qx "systemctl --user restart takumi-idle.service" "$FAKE/calls" && [[ "$(cat "$FAKE/profile")" == balanced ]]'
-battery 14 Discharging 0; : > "$FAKE/notices"; commands/power/battery
-check "unplugged: the mode for battery, and the warning again" '[[ "$(cat "$FAKE/profile")" == power-saver ]] && grep -q "Battery low" "$FAKE/notices"'
+check "plugged in: the urgent warning still on show goes" 'grep -q "^gdbus call --session --dest org.freedesktop.Notifications .*CloseNotification 7$" "$FAKE/calls"'
+battery 20 Discharging 0; : > "$FAKE/notices"; commands/power/battery
+check "unplugged: the mode for battery, and the warnings start over" '[[ "$(cat "$FAKE/profile")" == power-saver ]] && grep -q "^battery|Battery at 20%|" "$FAKE/notices"'
+battery 10 Discharging 0; commands/power/battery
+check "and 10% warns again in the new discharge" 'grep -q "|Battery at 10%|plug in soon|" "$FAKE/notices"'
+reset; battery 8 Discharging 0; commands/power/battery
+check "unplugged at 8%: only the 10% warning, not 20% as well" '[[ $(wc -l < "$FAKE/notices") -eq 1 ]] && grep -q "|Battery at 8%|plug in soon|" "$FAKE/notices"'
 reset; battery 3 Discharging 0
 echo "$root/swap/swapfile file 16777212 0 -2" >> "$root/proc/swaps"; echo "$cmdline0 resume=UUID=x resume_offset=1" > "$root/etc/kernel/cmdline"
 commands/power/battery

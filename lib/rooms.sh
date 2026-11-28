@@ -17,8 +17,10 @@ rooms_encrypted() { [[ "$(lsblk -ndo TYPE "$(rooms_rootdev)" 2>/dev/null)" == cr
 rooms_in_chroot() { if [[ $EUID -eq 0 ]]; then systemd-detect-virt --chroot --quiet; else sudo systemd-detect-virt --chroot --quiet; fi; }
 
 # Where the boot partition is mounted. /efi on Takumi installs; /boot on a system converted before the move.
+# TAKUMI_ESP names it outright (the tests).
 rooms_esp() {
   local m
+  [[ -n "${TAKUMI_ESP:-}" ]] && { echo "$TAKUMI_ESP"; return 0; }
   for m in /efi /boot /boot/efi; do
     [[ "$(findmnt -no FSTYPE "$m" 2>/dev/null)" == vfat ]] && { echo "$m"; return 0; }
   done
@@ -133,6 +135,33 @@ rooms_write_entry() {
     printf 'initrd     /takumi/%s/initramfs.img\n' "$name"
     printf 'options    %s\n' "$(rooms_cmdline "$r" "$name")"
   } > "$file"
+}
+
+# rooms_boot_ready: what chooses the next start works here: bootctl is installed, runs, and finds the boot
+# partition, and that partition is mounted where Takumi writes the rooms' kernels. Otherwise why not, in words,
+# and 1. Checked before an update builds anything; bootctl --print-esp-path needs no root.
+# https://www.freedesktop.org/software/systemd/man/latest/bootctl.html
+rooms_boot_ready() {
+  command -v bootctl >/dev/null 2>&1 || { echo "bootctl, which chooses the system that starts, is not installed"; return 1; }
+  bootctl --print-esp-path >/dev/null 2>&1 || { echo "bootctl cannot find the boot partition"; return 1; }
+  rooms_esp >/dev/null || { echo "the boot partition is not mounted at /efi or /boot"; return 1; }
+}
+
+# rooms_bootable <room>: the room can start: its boot entry is on the boot partition, and every kernel,
+# initramfs or unified image the entry names is there, readable and not empty. Otherwise why not, in words,
+# and 1. Checked before a room is chosen for the next start.
+rooms_bootable() {
+  local name=$1 esp entry="" f key path _rest kernel=no
+  esp=$(rooms_esp) || { echo "the boot partition was not found"; return 1; }
+  for f in "$esp/loader/entries/takumi-$name.conf" "$esp/loader/entries/takumi-$name+"*.conf; do
+    [[ -f "$f" ]] && { entry=$f; break; }
+  done
+  [[ -n "$entry" ]] || { echo "its boot entry is not on the boot partition"; return 1; }
+  while read -r key path _rest; do
+    case "$key" in linux|efi|uki) kernel=yes ;; initrd) ;; *) continue ;; esac
+    [[ -f "$esp$path" && -r "$esp$path" && -s "$esp$path" ]] || { echo "$path, which its boot entry names, is missing or empty"; return 1; }
+  done < "$entry"
+  [[ $kernel == yes ]] || { echo "its boot entry names no kernel"; return 1; }
 }
 
 # Delete a room: nested subvolumes first (deepest first), then the room, its kernel copy, entry and state.

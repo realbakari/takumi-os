@@ -4,6 +4,7 @@
 # fprint: https://fprint.freedesktop.org/supported-devices.html
 title = "Fingerprint reader"
 part = "fingerprint"
+status = "fixed"
 
 [match]
 usb = ["06cb:00??", "06cb:01??", "27c6:*", "04f3:0c??", "04f3:090?", "138a:*", "1c7a:*", "10a5:*", "2808:*", "08ff:*", "147e:*", "298d:*"]

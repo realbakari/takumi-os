@@ -21,9 +21,12 @@ the battery too, at the bottom right.
 In the Palette, `battery` shows a row such as "Battery 83%" with "On battery ·
 2 h 10 min left", "Charging" or "Full, plugged in" under it.
 
-When the battery runs low, the Core says "Battery low · 14% left" below 15%,
-and "Plug in now · the computer sleeps at 3%" below 5%. At 3% the computer
-goes to sleep by itself, so nothing is lost. With hibernation on it
+When the battery runs low, the Core says "Battery at 20%" with the time
+left, then "Battery at 10% · plug in soon", which shows even with do not
+disturb on and stays until you put it away or plug in. Each says it once;
+plugging in starts them over. Below 5% it says "Plug in now · the computer
+sleeps at 3%". At 3% the computer goes to sleep by itself, so nothing is
+lost. With hibernation on it
 hibernates instead, which keeps your work even if the battery runs out
 completely.
 

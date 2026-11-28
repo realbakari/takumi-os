@@ -3,6 +3,7 @@
 # Asahi Linux: https://asahilinux.org/
 title = "Apple Silicon Mac"
 part = "computer"
+status = "note"
 works = "partly"
 says = "runs on Asahi Linux's drivers"
 
