@@ -76,8 +76,15 @@ fi
 
 core_note "Starting remote help…"
 rm -rf "$dir"; (umask 077; mkdir -p "$dir")
-# A password for this time alone: ten letters and digits, none that read alike.
-pass=$(LC_ALL=C tr -dc 'abcdefghjkmnpqrstuvwxyz23456789' < /dev/urandom 2>/dev/null | head -c 10 || true)
+# A password for this time alone: ten letters and digits, none that read alike. tr reads a few random bytes at a
+# time, never the endless /dev/urandom: stopping that would rest on SIGPIPE, which a parent can have ignored (a CI
+# runner does), and then tr reads forever.
+pass=""
+for _ in 1 2 3 4 5 6 7 8; do
+  pass+=$(head -c 96 /dev/urandom | LC_ALL=C tr -dc 'abcdefghjkmnpqrstuvwxyz23456789')
+  (( ${#pass} >= 10 )) && break
+done
+pass=${pass:0:10}
 [[ ${#pass} -eq 10 ]] || core_fail 1 "Remote help could not make a password"
 ssh-keygen -q -m pem -t rsa -N "" -f "$dir/rsa_key.pem" >/dev/null 2>&1 || core_fail 1 "Remote help could not make its key"
 (umask 077; printf '%s\n' "# Remote help (takumi screen remote, docs/capture.md): made for this time, removed when it stops." \
