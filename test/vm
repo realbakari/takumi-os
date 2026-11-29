@@ -208,6 +208,7 @@ case "$cmd" in
   *)     sed -n '2,21p' "$0"; exit 2 ;;
 esac
 
+# shellcheck disable=SC2054
 args=(
   -M virt,highmem=on -accel "$accel" -cpu host -smp "$cpus" -m "$mem"
   -drive if=pflash,format=raw,readonly=on,file="$code"
@@ -216,13 +217,14 @@ args=(
   -device virtio-blk-pci,drive=hd0,bootindex=1
   -device virtio-gpu-pci,xres="$xres",yres="$yres" -device virtio-keyboard-pci -device virtio-tablet-pci
   -device virtio-rng-pci
-  -netdev user,id=n0,hostfwd=tcp:127.0.0.1:$sport-:22 -device virtio-net-pci,netdev=n0
+  -netdev user,id=n0,hostfwd=tcp:127.0.0.1:"$sport"-:22 -device virtio-net-pci,netdev=n0
   -virtfs local,path="$repo",mount_tag=takumi,security_model=mapped-xattr,id=takumi
   -device qemu-xhci -device usb-kbd
   -audiodev none,id=snd0 -device intel-hda -device hda-output,audiodev=snd0
   -monitor "tcp:127.0.0.1:$mport,server,nowait"
 )
 # Explicit boot indexes: the firmware otherwise tries network boot first and can forget the CD.
+# shellcheck disable=SC2054
 [[ "$cmd" == iso ]] && args+=(-device virtio-scsi-pci -device scsi-cd,drive=cd0,bootindex=0 -drive if=none,id=cd0,file="$iso",format=raw,readonly=on)
 if (( headless )); then
   args+=(-display none -serial "${serial_dev:-file:$dir/serial.log}")

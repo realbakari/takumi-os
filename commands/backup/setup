@@ -105,7 +105,7 @@ if [[ $kind == disk ]]; then
   [[ -n "$d" ]] || core_fail 5 "That disk is not plugged in."
   name=$(jq -r .name <<< "$d")
   [[ "$(jq -r .ok <<< "$d")" == true ]] || core_fail 5 "$name cannot hold backups. $(jq -r .why <<< "$d")."
-  core_note "Opening $name…"
+  core_note "Opening ${name}…"
   backup_mount "$uuid" ask || core_fail 5 "$name could not be opened."
   base="$backup_mountpoint/$backup_dir_name"
 else
@@ -132,7 +132,7 @@ existing() {  # the computers whose backups are already here, one folder name pe
   fi
   return 0
 }
-core_note "Looking for backups on $name…"
+core_note "Looking for backups on ${name}…"
 me=$(backup_host)
 folders=$(existing)
 folder="" adopted=no newkey=no

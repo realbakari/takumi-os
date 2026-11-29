@@ -94,8 +94,8 @@ reset() {
 ready() { mkdir -p "$models"; cp "$t/model" "$models/ggml-small.bin"; }
 check() { if eval "$2"; then :; else echo "voice: $1"; status=1; fi; }
 lib() { bash -c '. lib/voice.sh; "$@"' _ "$@"; }
-run() { local out rc=0; out=$(commands/voice/"$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
-talk() { local answers=$1; shift; printf '%b' "$answers" | TAKUMI_CORE=1 commands/voice/"$@" 2>&1; echo "rc=$?"; }
+run() { local out rc=0 c=$1; shift; out=$(commands/voice/"$c" "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+talk() { local answers=$1; shift; printf '%b' "$answers" | TAKUMI_CORE=1 commands/voice/"$1" "${@:2}" 2>&1; echo "rc=$?"; }
 listening() { [[ -s "$XDG_RUNTIME_DIR/takumi-voice" ]]; }
 waitfor() { local n=40; until eval "$1"; do n=$((n - 1)); (( n > 0 )) || return 1; sleep 0.1; done; }
 wav() {  # <samples> <value>: a 16 kHz WAV as pw-record writes it

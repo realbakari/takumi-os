@@ -30,8 +30,8 @@ if [[ "${1:-}" == --root ]]; then
     b=$(power_lid_choice battery); c=""; if power_lid_own_charger; then c=$(power_lid_choice power); fi
     h=$(power_hibernate_after)
     if [[ $1 == no ]]; then
-      [[ $b != hibernate ]] || b=sleep
-      [[ $c != hibernate ]] || c=sleep
+      [[ $b != hibernate ]] || b="sleep"
+      [[ $c != hibernate ]] || c="sleep"
       h=""
     fi
     mkdir -p "${power_lid_conf%/*}"

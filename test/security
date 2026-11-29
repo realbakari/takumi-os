@@ -163,7 +163,7 @@ sudo_pam=$(printf '%s\n' '#%PAM-1.0' 'auth		include		system-auth' 'account		incl
 polkit_pam=$(printf '%s\n' '#%PAM-1.0' '' 'auth       include      system-auth' 'account    include      system-auth' 'password   include      system-auth' 'session    include      system-auth')
 greetd=$(printf '%s\n' '[terminal]' 'vt = 1' '' '[default_session]' 'command = "takumi greeter"' 'user = "greeter"' '' '[initial_session]' 'command = "takumi session start"' 'user = "ana"')
 reset() {
-  rm -rf "${T:?}"/slots "$T"/pam.d "$T"/vendor-pam "$T"/fprint "$T"/lid "$T"/efivars "$T"/sbctl "$T"/usr "$T"/tpm "$T"/esp
+  rm -rf "${T:?}"/slots "${T:?}"/pam.d "${T:?}"/vendor-pam "${T:?}"/fprint "${T:?}"/lid "${T:?}"/efivars "${T:?}"/sbctl "${T:?}"/usr "${T:?}"/tpm "${T:?}"/esp
   rm -f "$T"/unencrypted "$T"/nopasswd "$T"/no-sudo "$T"/chpasswd-fails "$T"/no-reader "$T"/busy "$T"/tpm-fails "$T"/no-tpm-libs "$T"/enroll-refused
   mkdir -p "$T/slots" "$T/pam.d" "$T/vendor-pam" "$T/fprint" "$T/lid/LID0" "$T/efivars" "$T/tpm/tpm0" "$T/esp/loader" "$T/esp/EFI/systemd" "$T/esp/EFI/BOOT" \
     "$T/esp/takumi/20261108-093000" "$T/esp/takumi/20261101-201512" "$T/usr/lib/systemd/boot/efi" "$T/usr/lib/fwupd/efi"

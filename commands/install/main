@@ -38,7 +38,7 @@ case "$name" in
     done
     core_done "Claude Code, Codex and OpenCode are installed. Type claude, codex or opencode in the Core to open one." ;;
   *)
-    core_note "Installing $name…"
+    core_note "Installing ${name}…"
     # pacman: the package's files under /usr and its entry in /var/lib/pacman
     if core_in_core; then run admin pacman -S --needed --noconfirm "$name" || core_fail 1 "$name did not install; is that its package name? $log"
     else sudo pacman -S --needed "$name"; fi

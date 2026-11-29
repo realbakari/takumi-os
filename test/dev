@@ -10,7 +10,7 @@ repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-dev.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 t=$(cd "$t" && pwd)   # without the doubled slash TMPDIR may end with, as the working folder reads
 unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_DATA_DIRS TAKUMI_CORE
-export FAKE=$t/state BIN=$t/bin HOME=$t/home XDG_RUNTIME_DIR=$t/run SHELL=/bin/bash
+export FAKE=$t/state BIN=$t/bin HOME=$t/home XDG_RUNTIME_DIR=$t/run SHELL=/bin/bash TAKUMI_SUBUID=$t/subuid
 mkdir -p "$BIN" "$FAKE/avail" "$HOME" "$XDG_RUNTIME_DIR" "$t/tools"
 # Only the fakes and these basic tools: a real mise, gh, podman or curl on this machine is never reached.
 for x in bash sh cat awk sed grep tr cut sort paste head tail mktemp readlink dirname basename id cp mv rm mkdir chmod touch ls seq jq tee wc date env sleep; do
@@ -169,9 +169,10 @@ check "it opens in a terminal, in ~/Work" 'grep -qx "foot $HOME/.local/bin/claud
 check "no: 3, nothing installed ($said)" '[[ "$said" == "confirm Codex is not on this computer. Install it from Arch'"'"'s packages? It needs your password."*"Nothing changed"*"rc=3" ]] && ! grep -q "^sudo" "$FAKE/calls"'
 said=$(talk 'yes\n' commands/agent/codex)
 check "Codex from Arch's packages" 'grep -qx "sudo -A pacman -S --needed --noconfirm openai-codex" "$FAKE/calls" && [[ "$said" == *"done Codex is open in ~/Work"* ]]'
+waitfor "/codex in " "$FAKE/calls" || true   # its launch is detached: let it land before the log is cleared
 mkdir -p "$HOME/.config"; echo kitty.desktop > "$HOME/.config/xdg-terminals.list"; : > "$FAKE/calls"
 said=$(talk '' commands/agent/claude)
-waitfor "^xdg-terminal-exec" "$FAKE/calls" || true
+waitfor "^xdg-terminal-exec $HOME/.local/bin/claude" "$FAKE/calls" || true
 check "installed: no question; your own terminal" '[[ "$said" == "done Claude Code is open in ~/Work"$'"'"'\n'"'"'"rc=0" ]] && grep -qx "xdg-terminal-exec $HOME/.local/bin/claude in $HOME/Work" "$FAKE/calls"'
 reset
 said=$(talk '' commands/install/main agents)

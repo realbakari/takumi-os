@@ -83,7 +83,7 @@ case "$want" in
   *) echo "usage: takumi switch sticky [on|off]" >&2; exit 2 ;;
 esac
 
-core_note "Turning sticky keys $want…"
+core_note "Turning sticky keys ${want}…"
 # A sudoers rule for this command's --system part spares the password; without one, sudo asks in the Core.
 if ! sudo -n "$self" --system "$want" >/dev/null 2>&1; then                                     # /etc/keyd/default.conf
   core_sudo "Sticky keys need your password" "$self" --system "$want" >/dev/null || core_fail 3 "Sticky keys need your password"   # /etc/keyd/default.conf

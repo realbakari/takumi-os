@@ -59,7 +59,8 @@ usb() { printf 'Bus 003 Device 004: ID %s %s\n' "$2" "$3" >> "$t/m/$1/lsusb"; }
 machine() {
   local d=$t/m/$1
   export TAKUMI_HW_LSPCI=$d/lspci TAKUMI_HW_LSUSB=$d/lsusb TAKUMI_HW_SYS=$d/sys TAKUMI_HW_CPUINFO=$d/cpuinfo TAKUMI_HW_MEMINFO=$d/meminfo
-  export TAKUMI_HW_DT=$d/dt TAKUMI_HW_ASOUND=$d/asound TAKUMI_HW_KERNEL_LOG=$d/klog TAKUMI_HW_FIRMWARE=$d/firmware TAKUMI_HW_ARCH=$(cat "$d/arch")
+  export TAKUMI_HW_DT=$d/dt TAKUMI_HW_ASOUND=$d/asound TAKUMI_HW_KERNEL_LOG=$d/klog TAKUMI_HW_FIRMWARE=$d/firmware TAKUMI_HW_ARCH
+  TAKUMI_HW_ARCH=$(cat "$d/arch")
 }
 matched() { machine "$1"; takumi hardware detect | jq -r '[.matches[].id] | join(" ")'; }
 

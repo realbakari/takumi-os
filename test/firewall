@@ -73,6 +73,8 @@ reset() {
   : > "$FAKE/calls"; : > "$FAKE/rules"
 }
 check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+# A process that ended may linger as a zombie where nothing reaps it (a container, a CI runner): that is gone too.
+gone() { ! kill -0 "$1" 2>/dev/null || [[ "$(ps -o stat= -p "$1" 2>/dev/null)" == Z* ]]; }
 lib() { bash -c '. lib/firewall.sh; "$@"' _ "$@"; }
 rows() { commands/palette/vpn "$1"; }
 talk() { local answers=$1; shift; printf '%b' "$answers" | TAKUMI_CORE=1 "$@" 2>&1; echo "rc=$?"; }
@@ -237,7 +239,7 @@ said=$(talk 'yes\n' commands/screen/remote on)
 check "on again: the same card, nothing started twice" '[[ "$(sed -n "s/^card //p" <<< "$said")" == "$card" && $(grep -c "^systemd-run" "$FAKE/calls") -eq 1 ]]'
 pid=$(cat "$FAKE/wayvnc-pid")
 said=$(talk '' commands/screen/remote off)
-check "off: wayvnc stops, the password is gone, the firewall is closed again" '[[ "$said" == *"done Remote help stopped: no one can see or use this screen"*"rc=0" ]] && ! kill -0 $pid 2>/dev/null && [[ ! -e "$XDG_RUNTIME_DIR/takumi-remote.d" && ! -e "$XDG_RUNTIME_DIR/takumi-remote" && "$(note)" == "" ]]'
+check "off: wayvnc stops, the password is gone, the firewall is closed again" '[[ "$said" == *"done Remote help stopped: no one can see or use this screen"*"rc=0" ]] && gone "$pid" && [[ ! -e "$XDG_RUNTIME_DIR/takumi-remote.d" && ! -e "$XDG_RUNTIME_DIR/takumi-remote" && "$(note)" == "" ]]'
 rm -f "$FAKE/clients"
 r=$(commands/palette/remote "let someone help me remotely" | jq -r .title); r2=$(rows firewall | jq -r 'select(.title | test("Remote")) | .title')
 check "then the row offers it again, and the firewall row is gone ($r)" '[[ "$r" == "Let someone help remotely" && -z "$r2" ]]'

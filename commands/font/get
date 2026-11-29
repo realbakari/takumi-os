@@ -34,7 +34,7 @@ if [[ $role == symbols ]]; then next="prompts and tools that draw Nerd Fonts' sy
 elif core_in_core; then next="type “fonts” to choose $use"
 else next="choose it with: takumi font set $role \"$use\""; fi
 font_have_package "$pkg" && { core_done "$name is already here: $next"; exit 0; }
-core_note "Getting $name…"
+core_note "Getting ${name}…"
 log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
 # sudo: pacman installs the package $pkg from Arch's $repo repository; its fonts go under /usr/share/fonts/.
 if core_in_core; then core_sudo "Getting $name needs your password" pacman -S --needed --noconfirm "$pkg" >> "$log" 2>&1 || core_fail 1 "$name did not install: $log"

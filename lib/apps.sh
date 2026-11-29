@@ -546,7 +546,7 @@ apps_agent_install() {
 apps_subids_have() {
   local u; u=$(id -un)
   if getsubids "$u" >/dev/null 2>&1; then return 0; fi
-  grep -q "^$u:" /etc/subuid 2>/dev/null
+  grep -q "^$u:" "${TAKUMI_SUBUID:-/etc/subuid}" 2>/dev/null   # TAKUMI_SUBUID for the tests
 }
 # The range to add when you have none: 65536 IDs from 100000, one block per user ID, so no two people overlap.
 apps_subids_range() {

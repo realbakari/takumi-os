@@ -29,6 +29,7 @@ greeter_keyboard() {
     case "$k" in XKBLAYOUT) layout=$v ;; XKBVARIANT) variant=$v ;; XKBOPTIONS) options=$v ;; esac
   done < /etc/vconsole.conf
   [[ -n "$layout" ]] || return 0
+  # shellcheck disable=SC2194
   case " am ara bd bg by et ge gr il in iq ir kg kh kz la lk mk mm mn mv np rs ru sy th tj ua " in
     *" ${layout%%,*} "*)
       # US English to the front (moved there when the list has it, with its variant), the rest in order.

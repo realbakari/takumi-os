@@ -74,6 +74,7 @@ case "$verb" in
     fi
     # Mounting over files would hide them: the folder must be empty, or be the cloud already.
     if [[ -d "$folder" ]] && ! drive_mounted "$folder" && [[ -n "$(ls -A "$folder" 2>/dev/null)" ]]; then
+      # shellcheck disable=SC2088
       core_fail 4 "~/$name already holds files. Move them somewhere else, then add $name again"
     fi
     need=()
@@ -92,7 +93,7 @@ case "$verb" in
     if ! signed_in || ! rclone lsd "$remote:" --max-depth 1 >/dev/null 2>> "$log"; then
       backup_signin "$remote" "$ctype" "$name" "$settings" "$log"
     fi
-    core_note "Connecting $name…"
+    core_note "Connecting ${name}…"
     mkdir -p "$folder"
     systemctl --user daemon-reload >/dev/null 2>&1 || true
     systemctl --user enable --now "$unit" >> "$log" 2>&1 || core_fail 1 "$name did not connect. What happened is in $log"
@@ -109,7 +110,7 @@ case "$verb" in
     known=no
     { running || drive_mounted "$folder" || signed_in || systemctl --user is-enabled --quiet "$unit" 2>/dev/null; } && known=yes
     [[ $known == yes ]] || { drive_bookmark_remove "$folder"; core_done "$name is not added"; exit 0; }
-    core_note "Disconnecting $name…"
+    core_note "Disconnecting ${name}…"
     systemctl --user disable --now "$unit" >> "$log" 2>&1 || true
     if drive_mounted "$folder"; then fusermount3 -u "$folder" 2>> "$log" || fusermount3 -uz "$folder" 2>> "$log" || true; fi
     drive_mounted "$folder" && core_fail 1 "Something is still using ~/$name. Close what is open from it, then disconnect again"

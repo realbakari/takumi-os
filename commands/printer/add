@@ -58,7 +58,7 @@ failed() {  # <the tool's words>
   core_fail 1 "Could not set up $name: $(printer_said "$1")"
 }
 
-core_note "Setting up $name…"
+core_note "Setting up ${name}…"
 case "$uri" in usb://*|socket://*|lpd://*) driverless=no ;; *) driverless=yes ;; esac
 if [[ $driverless == yes ]]; then
   if out=$(printer_admin "$why" lpadmin -p "$queue" -D "$name" -E -v "$uri" -m everywhere "${opts[@]}"); then added; fi
@@ -77,8 +77,8 @@ drivers=$(printer_drivers "${mm:-$name}" "$devid")
 [[ -n "$drivers" ]] || core_fail 4 "$name needs a driver this computer does not have"
 while IFS="$printer_sep" read -r -u 3 ppd desc; do
   [[ -n "$ppd" ]] || continue
-  core_confirm "$name needs a driver. Use “$desc”?" || continue
-  core_note "Setting up $name…"
+  core_confirm "$name needs a driver. Use “${desc}”?" || continue
+  core_note "Setting up ${name}…"
   if out=$(printer_admin "$why" lpadmin -p "$queue" -D "$name" -E -v "$uri" -m "$ppd" "${opts[@]}"); then added; fi
   failed "$out"
 done 3<<< "$drivers"

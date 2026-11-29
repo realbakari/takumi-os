@@ -130,7 +130,7 @@ reset
 v=$(lib drive_volumes)
 check "every volume, the internal disk's marked not removable" '[[ "$(field 1,6,12 <<< "$v" | tr "$sep\n" ",|")" == "/dev/dm-0,open,no|/dev/nvme0n1p2,unlocked,no|/dev/sdb1,open,yes|/dev/sdc1,locked,yes|/dev/sdd1,closed,yes|/dev/sdd2,closed,yes|/dev/sde,blank,yes|" ]]'
 check "names: the brand and the size on the box; a card by its kind; parts by their label" '[[ "$(grep -v nvme <<< "$v" | grep -v dm-0 | field 7 | tr "\n" "|")" == "SanDisk 64 GB|SD card 32 GB|Photos on WD 2 TB|Backup on WD 2 TB|Kingston 16 GB|" ]]'
-check "short names for sentences" '[[ "$(grep -v nvme <<< "$v" | grep -v dm-0 | field 8 | sort -u | tr "\n" "|")" == "Kingston|SanDisk|WD|the SD card|" ]]'
+check "short names for sentences" '[[ "$(grep -v nvme <<< "$v" | grep -v dm-0 | field 8 | LC_ALL=C sort -u | tr "\n" "|")" == "Kingston|SanDisk|WD|the SD card|" ]]'
 check "a card reader with no card shows nothing" '! grep -q "/dev/sdf" <<< "$v"'
 check "the whole drive and whether it powers off" '[[ "$(grep "^/dev/sdb1" <<< "$v" | field 10,13)" == "/dev/sdb${sep}yes" ]]'
 check "found by device, brand, label or name, any case" '[[ "$(lib drive_find sandisk | field 1) $(lib drive_find SDB1 | field 1) $(lib drive_find photos | field 1) $(lib drive_find "kingston 16 gb" | field 1)" == "/dev/sdb1 /dev/sdb1 /dev/sdd1 /dev/sde" ]]'

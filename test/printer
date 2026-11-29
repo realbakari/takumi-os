@@ -253,6 +253,7 @@ out=$(commands/printer/default office)
 check "default: yours, by lpoptions ($out)" '[[ "$out" == "Apps print to Office Color" && "$(cat "$FAKE/user-default")" == Office ]] && grep -q "^printer|Apps print to Office Color|" "$FAKE/notices"'
 out=$(commands/printer/test "HP LaserJet M110w")
 check "test page sent ($out)" '[[ "$out" == "Test page sent to HP LaserJet M110w" ]] && grep -q "^lp -d HP_LaserJet_M110w -t Test page" "$FAKE/calls" && grep -q "|Test page sent to HP LaserJet M110w|the Core says when it has printed|" "$FAKE/notices"'
+# shellcheck disable=SC2065
 commands/printer/test office >/dev/null
 check "test page on a printer with a problem says it" 'grep -q "|Test page sent to Office Color|Office Color says: out of paper|" "$FAKE/notices"'
 echo forbidden > "$FAKE/lpadmin-mode"

@@ -10,7 +10,7 @@ command -v jq >/dev/null || { echo "   (jq not installed; app checks skipped)"; 
 repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-apps.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_DATA_DIRS TAKUMI_CORE
-export FAKE=$t/state BIN=$t/bin HOME=$t/home XDG_RUNTIME_DIR=$t/run SHELL=/bin/bash
+export FAKE=$t/state BIN=$t/bin HOME=$t/home XDG_RUNTIME_DIR=$t/run SHELL=/bin/bash TAKUMI_SUBUID=$t/subuid
 export SYS=$t/sys FLAT=$t/flatpak/exports/share/applications
 mkdir -p "$BIN" "$FAKE/web" "$FAKE/avail" "$FAKE/flathub" "$HOME" "$XDG_RUNTIME_DIR" "$SYS" "$FLAT"
 export TAKUMI_APPS_DIRS="$HOME/.local/share/applications:$FLAT:$SYS"

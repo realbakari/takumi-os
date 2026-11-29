@@ -52,7 +52,7 @@ bid=${browser%%$'\t'*}; prefix=${browser#*$'\t'}
 
 # A name: the one given, else the site's own short name, else one made from its address.
 if [[ -z "$name" ]]; then
-  core_note "Looking at $host…"
+  core_note "Looking at ${host}…"
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/takumi-web.XXXXXX")
   final=$(apps_fetch "$url" "$tmp/page" || true)
   if [[ -s "$tmp/page" ]] && apps_same_site "$host" "$(apps_url_host "${final:-$url}")"; then name=$(apps_page_name "$tmp/page"); fi
@@ -61,7 +61,7 @@ if [[ -z "$name" ]]; then
 fi
 slug=$(apps_slug "$name"); [[ -n "$slug" ]] || slug=$(apps_slug "$host")
 
-core_note "Making $name…"
+core_note "Making ${name}…"
 icon=$(apps_web_icon "$url" "$slug" "$name")
 apps_web_write "$slug" "$name" "$url" "$bid" "$prefix" "$icon" "$name on the web, in its own window" ||
   core_fail 1 "$name could not be made: $(apps_name "$bid") cannot be started from here"

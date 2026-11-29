@@ -129,7 +129,7 @@ enterprise_retry() {  # <uuid> <since, epoch seconds> <saved yes|no>
         fi
         wifi_store_secret "$uuid" 802-1x.password "$secret" || core_fail 4 "That password cannot be right for $name" ;;
     esac
-    core_note "Joining $name…"
+    core_note "Joining ${name}…"
     since=$(date +%s); rc=0; up "$uuid" || rc=$?
     (( rc == 0 )) && joined "$uuid"
     (( rc == 4 )) || core_fail 1 "Could not join $name${reason:+: $reason}"
@@ -154,7 +154,7 @@ uuid=$(wifi_saved_uuids "$name" | head -n 1)
 if [[ -n "$uuid" ]]; then
   [[ -n "$kind" || $hidden == yes ]] || core_fail 5 "$name is not nearby"
   key=$(wifi_secret_key "$kind")
-  core_note "Joining $name…"
+  core_note "Joining ${name}…"
   since=$(date +%s); rc=0; up "$uuid" || rc=$?
   (( rc == 0 )) && joined "$uuid"
   (( rc == 4 )) || core_fail 1 "Could not join $name${reason:+: $reason}"
@@ -166,7 +166,7 @@ if [[ -n "$uuid" ]]; then
   core_wrong "The saved password for $name did not work"
   ask_password "The saved password for $name did not work"
   wifi_store_secret "$uuid" "$key" "$secret" || core_fail 4 "That password cannot be right for $name"
-  core_note "Joining $name…"
+  core_note "Joining ${name}…"
   join_with_password "$uuid" "$key"
 fi
 
@@ -184,7 +184,7 @@ if [[ "$kind" == enterprise ]]; then
   ask_domain "$name needs the domain of its server" "$(wifi_realm "$identity")"
 fi
 case "$kind" in psk|sae|wep) [[ -n "$secret" ]] || ask_password "$name needs a password" ;; esac
-core_note "Joining $name…"
+core_note "Joining ${name}…"
 
 # Saved for everyone when this user may (an administrator at this computer), else just for this user.
 args=(type wifi con-name "$name" ssid "$name" connection.autoconnect no)
@@ -197,7 +197,7 @@ case "$kind" in
   owe) args+=(wifi-sec.key-mgmt owe) ;;
   wep) args+=(wifi-sec.key-mgmt none wifi-sec.auth-alg open wifi-sec.wep-key-type 1) ;;
   # PEAP or TTLS, whichever the server offers, with MSCHAPv2 inside; the username and the domain are no secrets.
-  enterprise) args+=(wifi-sec.key-mgmt wpa-eap 802-1x.eap peap,ttls 802-1x.phase2-auth mschapv2 802-1x.identity "$identity"
+  enterprise) args+=(wifi-sec.key-mgmt wpa-eap 802-1x.eap "peap,ttls" 802-1x.phase2-auth mschapv2 802-1x.identity "$identity"
                      802-1x.ca-cert "$wifi_ca_bundle" 802-1x.domain-suffix-match "$domain") ;;
 esac
 out=$(LC_ALL=C nmcli connection add "${args[@]}" 2>&1) || core_fail 1 "Could not save $name: $(sed -n 's/^Error: //p' <<< "$out" | head -n 1)"

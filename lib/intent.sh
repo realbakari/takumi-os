@@ -458,7 +458,7 @@ intent_follow() {
   while IFS= read -r ev; do
     line=$(jq -r '.run // empty' <<< "$ev" 2>/dev/null || true)
     [[ -n "$line" ]] || continue
-    core_note "$line…"
+    core_note "${line}…"
     reply=$(jq -r '.reply // empty' <<< "$ev")
     [[ -n "$reply" ]] || continue
     rc=0; intent_run_now "$(jq -c .call <<< "$ev")" <&3 || rc=$?

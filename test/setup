@@ -177,7 +177,7 @@ prog=$(echo "$out" | sed -n 's/^progress //p' | tr '\n' ' ')
 echo "$prog" | awk '{ for (i = 2; i <= NF; i++) if ($i < $(i - 1)) exit 1; if ($NF != 100) exit 1 }' && ok || bad "progress goes back or ends short: $prog"
 code=$(echo "$out" | sed -n 's/^recovery //p')
 [[ "$code" =~ ^[0-9]{6}(-[0-9]{6}){5}$ ]] && ok || bad "the recovery code: $code"
-[[ "$(echo "$out" | tail -n 1)" == done ]] && ok || bad "the install did not say done"
+[[ "$(echo "$out" | tail -n 1)" == "done" ]] && ok || bad "the install did not say done"
 grep -qF "$pw" "$CALLS" && bad "the password was on a command line" || ok
 grep -qF "$pw" "$TAKUMI_SETUP_LOG" && bad "the password is in the log" || ok
 grep -qF "${code:-none}" "$TAKUMI_SETUP_LOG" "$CALLS" && bad "the recovery code is in the log or on a command line" || ok
@@ -222,7 +222,7 @@ rm -rf "$t/target" "$t/slots"; : > "$CALLS"; : > "$SECRETS"
 mkdir -p "$t/target/usr/share/takumi/greetd"
 printf '[default_session]\ncommand = "takumi greeter"\n\n[initial_session]\ncommand = "takumi session start"\nuser = "takumi-setup"\n' > "$t/target/usr/share/takumi/greetd/config.toml"
 out=$(printf '%s\n%s\n' "${answers/\"disk\"/\"owner\":\"later\",\"disk\"}" 'temp pass9' | takumi setup install) && rc=0 || rc=$?
-[[ $rc == 0 && "$(echo "$out" | tail -n 1)" == done ]] && ok || { bad "the install for someone else failed ($rc): $(echo "$out" | tail -n 2)"; tail -n 12 "$TAKUMI_SETUP_LOG"; }
+[[ $rc == 0 && "$(echo "$out" | tail -n 1)" == "done" ]] && ok || { bad "the install for someone else failed ($rc): $(echo "$out" | tail -n 2)"; tail -n 12 "$TAKUMI_SETUP_LOG"; }
 echo "$out" | grep -q '^recovery' && bad "a recovery code was shown to whoever installed it for someone else" || ok
 grep -q '^luksAddKey' "$SECRETS" && bad "the disk got a recovery code before its owner" || ok
 grep -qxF 'luksFormat:temp pass9' "$SECRETS" && ok || bad "the disk is not locked with the password for now"
@@ -336,7 +336,7 @@ oans='{"name":"Ana López","user":"ana","host":"ana-takumi","layout":"fr","varia
 echo 'for now' > "$o/first-start"; : > "$o/sudoers-first"; : > "$CALLS"; : > "$SECRETS"
 export TAKUMI_SETUP_LOG=$t/owner.log
 out=$(printf '%s\n%s\n' "$oans" 'owner pass' | takumi setup owner apply) && rc=0 || rc=$?
-[[ $rc == 0 && "$(echo "$out" | tail -n 1)" == done ]] && ok || { bad "apply failed ($rc): $out"; tail -n 8 "$TAKUMI_SETUP_LOG"; }
+[[ $rc == 0 && "$(echo "$out" | tail -n 1)" == "done" ]] && ok || { bad "apply failed ($rc): $out"; tail -n 8 "$TAKUMI_SETUP_LOG"; }
 [[ "$(echo "$out" | sed -n 's/^step //p' | tr '\n' '|')" == "Making your account|Setting up the computer|Teaching the disk's password prompt your keyboard|Locking the disk with your password|Finishing|" ]] && ok || bad "apply's steps: $(echo "$out" | sed -n 's/^step //p' | tr '\n' '|')"
 ocode=$(echo "$out" | sed -n 's/^recovery //p')
 [[ "$ocode" =~ ^[0-9]{6}(-[0-9]{6}){5}$ ]] && ok || bad "the owner's recovery code: $ocode"
@@ -360,7 +360,7 @@ grep -q 'userdel -r ana' "$CALLS" && [[ -e "$o/first-start" ]] && ok || bad "a f
 o2=$(printf '%s\n%s\n' "${oans/fr_FR.UTF-8/xx_XX.UTF-8}" 'owner pass' | takumi setup owner apply) && bad "an unknown language" || { [[ "$o2" == *"fail That language is unknown"* ]] && ok || bad "an unknown language: $o2"; }
 
 # --- takumi settings erase: a conversation, then the disk and the marks; the rest at the next start
-for c in visudo; do rm -f "$t/bin/$c"; done
+rm -f "$t/bin/visudo"
 fake unix_chkpwd 'IFS= read -r -d "" p; [[ "$p" == right ]]'
 fake sudo 'IFS= read -r p; [[ "$p" == right ]] || exit 1; while [[ "$1" == -* ]]; do [[ "$1" == -p ]] && shift; shift; done; FAKE_ROOT=1 exec "$@"'
 fake id 'if [[ "$1" == -u ]]; then if [[ -n "${FAKE_ROOT:-}" ]]; then echo 0; else echo 1000; fi; else exec /usr/bin/id "$@"; fi'

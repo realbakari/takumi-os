@@ -66,7 +66,7 @@ ask_twice() {
 }
 ask_twice "Erase $dname? $lost $becomes." "Press Enter again to erase $dname" || core_fail 3 "Nothing was erased"
 
-core_note "Erasing $dname…"
+core_note "Erasing ${dname}…"
 while IFS= read -r -u 3 v; do
   [[ -n "$v" ]] || continue
   drive_read "$v"

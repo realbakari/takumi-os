@@ -184,6 +184,7 @@ KEYS
       jq -cn --arg id "$id" --arg t "$t" --arg s "$s" --arg g "$g" --argjson run "$run" --argjson n "$order" '{id:$id,title:$t,subtitle:$s,glyph:$g,kind:"Start",run:$run,score:(1 - $n * 0.01)}'
     }
     search() { echo qs -c takumi ipc --any-display call core search "$1"; }
+    # shellcheck disable=SC2046
     if (( $(date +%s) - first < 7 * 86400 )); then
       [[ "$(nmcli -t -f STATE general 2>/dev/null)" == connected* ]] || \
         row start:wifi "Connect to Wi-Fi" "Pick a network and type its password" wifi $(search wifi)

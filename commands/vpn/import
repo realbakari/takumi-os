@@ -41,7 +41,7 @@ case "$(printf '%s' "${base##*.}" | tr '[:upper:]' '[:lower:]')" in
     elif grep -qE '^[[:space:]]*(client|remote)([[:space:]]|$)' "$file"; then type=openvpn
     else core_fail 1 "Takumi adds WireGuard (.conf) and OpenVPN (.ovpn) files; $base is neither"; fi ;;
 esac
-core_note "Adding VPN $name…"
+core_note "Adding VPN ${name}…"
 
 # NetworkManager names a WireGuard connection's interface after its file, which must then be a valid interface
 # name (at most 15 letters, digits and ._=+-). Any other name goes through a private copy with a short one, and the

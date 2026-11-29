@@ -7,8 +7,11 @@ for s in $scripts; do
   bash -n "$s" || { echo "syntax: $s"; status=1; }
 done
 if command -v shellcheck >/dev/null; then
+  # Commands source lib/ from one of two places, so shellcheck cannot follow them (SC1090, SC1091) and the
+  # libraries' variables look unassigned (SC2154) or unused (SC2034). Their functions are called from other files and
+  # from check strings, out of sight (SC2120). Curly quotes are words people read (SC1111).
   # shellcheck disable=SC2086
-  shellcheck -S warning -e SC1091,SC2034 $scripts || status=1
+  shellcheck -S warning -e SC1090,SC1091,SC1111,SC2034,SC2120,SC2154 $scripts || status=1
 else
   echo "   (shellcheck not installed; skipped)"
 fi

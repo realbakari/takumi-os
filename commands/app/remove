@@ -51,7 +51,7 @@ line=$(apps_flatpak_apps | W="$wl" I="$want" awk -F '\t' '!f && ($1 == ENVIRON["
 if [[ -n "$line" ]]; then
   IFS=$'\t' read -r id name where <<< "$line"
   core_confirm "Remove $name? Its settings stay in ~/.var/app/$id, for if you get it again." || core_fail 3 "Nothing changed"
-  core_note "Removing $name…"
+  core_note "Removing ${name}…"
   if [[ $where == system ]]; then
     # Installed for everyone: Flatpak asks polkit, and the Core asks for your password.
     flatpak uninstall --system --noninteractive -y "$id" >> "$log" 2>&1 || core_fail 1 "$name was not removed. What happened is in $log"
@@ -69,7 +69,7 @@ if command -v pacman >/dev/null; then
   if [[ -n "$line" ]]; then
     IFS=$'\t' read -r pkg id name <<< "$line"
     core_confirm "Remove $name? It needs your password." || core_fail 3 "Nothing changed"
-    core_note "Removing $name…"
+    core_note "Removing ${name}…"
     # pacman: removes the package's files under /usr, the packages only it needed, and its entry in /var/lib/pacman
     if out=$(core_sudo "Removing $name needs your password" pacman -Rs --noconfirm "$pkg" 2>&1); then
       printf '%s\n' "$out" >> "$log"; core_done "Removed $name"; exit 0

@@ -48,7 +48,7 @@ fmt=png; [[ $want == pdf ]] && fmt=jpeg
 rc=0; err=""
 scan_with() { rc=0; err=$(${limit[@]+"${limit[@]}"} scanimage -d "$dev" --format="$fmt" "$@" 2>&1 >"$page") || rc=$?; }
 scan() {
-  core_note "Scanning on $sname…"
+  core_note "Scanning on ${sname}…"
   scan_with --resolution 300 --mode Color
   if (( rc != 0 )) && [[ "$err" == *"--mode"* || "$err" == *"nvalid argument"* || "$err" == *"nrecognized option"* ]]; then scan_with --resolution 300; fi
   if (( rc != 0 )) && [[ "$err" == *"--resolution"* || "$err" == *"nvalid argument"* || "$err" == *"nrecognized option"* ]]; then scan_with; fi

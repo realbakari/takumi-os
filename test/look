@@ -58,7 +58,7 @@ picture "$t/pics/IMG_2041.HEIC" "3000 #203040" "1000 #d08040"
 echo "not a picture" > "$t/pics/notes.txt"
 
 reset() {
-  rm -rf "${FAKE:?}"/* "${HOME:?}"/.[a-z]* "$HOME"/* "${TAKUMI_ETC:?}" "$BIN/starship" "$BIN/chromium" "$BIN/firefox"
+  rm -rf "${FAKE:?}"/* "${HOME:?}"/.[a-z]* "${HOME:?}"/* "${TAKUMI_ETC:?}" "$BIN/starship" "$BIN/chromium" "$BIN/firefox"
   mkdir -p "$HOME/.config/takumi"; echo ion > "$HOME/.config/takumi/theme"
   : > "$FAKE/calls"; : > "$FAKE/notices"
   printf '%s\n' inter-font ttf-jetbrains-mono noto-fonts > "$FAKE/pkgs"

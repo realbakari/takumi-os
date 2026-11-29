@@ -92,7 +92,7 @@ if ! core_confirm "$question"; then
   core_fail 1 "Not paired: the codes did not match, or you said no."
 fi
 [[ $asked == 1 ]] && { call acceptPairing || true; }
-core_note "Waiting for $name…"
+core_note "Waiting for ${name}…"
 for _ in $(seq 1 30); do
   [[ "$(phone_prop "$id" isPaired)" == true ]] && break
   sleep 1

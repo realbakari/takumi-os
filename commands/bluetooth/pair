@@ -14,7 +14,7 @@ for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do 
 declare -F bt_valid >/dev/null || { echo "takumi: the Bluetooth library is missing" >&2; exit 1; }
 mac=${1:-}; bt_valid "$mac" || core_fail 2 "usage: takumi bluetooth pair <address>"
 name=$(bt_field "$mac" Name); name=${name:-$mac}
-core_note "Pairing with $name…"
+core_note "Pairing with ${name}…"
 
 dir=$(mktemp -d "${TMPDIR:-/tmp}/takumi-bt.XXXXXX"); mkfifo "$dir/in" "$dir/out"
 LC_ALL=C bluetoothctl < "$dir/in" > "$dir/out" 2>&1 &

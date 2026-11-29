@@ -64,7 +64,7 @@ if ! command -v podman >/dev/null; then need+=(podman); names+=(Podman); fi
 if ! apps_freerdp >/dev/null; then need+=(freerdp); names+=(FreeRDP); fi
 if (( ${#need[@]} )); then
   said=$(printf '%s\n' "${names[@]}" | paste -sd '/' - | sed 's#/# and #g')
-  core_note "Installing $said…"
+  core_note "Installing ${said}…"
   # pacman: the packages' files under /usr and their entries in /var/lib/pacman
   run admin pacman -S --needed --noconfirm "${need[@]}" || core_fail 1 "$said did not install. What happened is in $log"
 fi

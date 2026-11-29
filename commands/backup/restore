@@ -46,7 +46,7 @@ if backup_restore_open && opened; then
 fi
 shut   # nothing left over from a folder that did not close cleanly
 
-core_note "Opening the backups on $place_name…"
+core_note "Opening the backups on ${place_name}…"
 rc=0; backup_locate ask || rc=$?
 (( rc != 3 )) || core_fail 3 "Plug in $place_name to see your backups."
 (( rc == 0 )) || core_fail 1 "$place_name could not be opened."

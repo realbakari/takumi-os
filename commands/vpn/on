@@ -24,7 +24,7 @@ if [[ "$needs" == *username* ]] || { [[ -n "$needs" ]] && ! vpn_keeps_password "
 fi
 tries=0
 while :; do
-  core_note "Connecting to VPN $name…"
+  core_note "Connecting to VPN ${name}…"
   rc=0; vpn_up "$uuid" || rc=$?
   (( rc == 0 )) && { core_done "Connected to VPN $name"; exit 0; }
   (( rc == 4 )) || core_fail 1 "Could not connect to VPN $name${vpn_reason:+: $vpn_reason}"

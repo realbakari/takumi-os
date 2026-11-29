@@ -27,7 +27,7 @@ if ! bin=$(apps_agent_bin "$a"); then
   if [[ $a == claude ]]; then ask="$label is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed."
   else ask="$label is not on this computer. Install it from Arch's packages? It needs your password."; fi
   core_confirm "$ask" || core_fail 3 "Nothing changed"
-  core_note "Installing $label…"
+  core_note "Installing ${label}…"
   run apps_agent_install "$a" || core_fail 1 "$label did not install. What happened is in $log"
   bin=$(apps_agent_bin "$a") || core_fail 1 "$label did not install. What happened is in $log"
 fi

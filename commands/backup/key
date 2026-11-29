@@ -18,7 +18,7 @@ command -v jq >/dev/null || core_fail 1 "Backups need jq."
 backup_load
 [[ -n "$place_kind" ]] || core_fail 2 "Backups are not set up yet. Type backup in the Core to set them up."
 backup_key_have || core_fail 1 "This computer does not have the backup key. Set up backups again and type the key from your card."
-core_note "Opening the backups on $place_name…"
+core_note "Opening the backups on ${place_name}…"
 rc=0; backup_locate ask || rc=$?
 (( rc != 3 )) || core_fail 3 "Plug in $place_name first."
 (( rc == 0 )) || core_fail 1 "$place_name could not be opened."

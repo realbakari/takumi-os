@@ -116,7 +116,7 @@ while :; do
     *enroll-swipe-too-short) progress "Swipe more slowly, all the way across" ;;
     *enroll-finger-not-centered) progress "Center your finger on the sensor" ;;
     *enroll-remove-and-retry) progress "Lift your finger, then try again" ;;
-    *enroll-completed) result=done; break ;;
+    *enroll-completed) result="done"; break ;;
     *enroll-duplicate) result=duplicate; break ;;
     *enroll-data-full) result=full; break ;;
     "Enroll result: "*) result=failed; break ;;

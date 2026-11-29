@@ -240,6 +240,7 @@ for k in $mine; do
   [[ "$k" =~ \+(A|C|V|X|Z|S|F|W|T|N|R|Comma)$ ]] && bad+=" $k(Harmony)"
   [[ "$k" == *Alt* ]] && bad+=" $k(Alt is the VM's modifier)"
   act=$(sed -E 's/.*\{ *([a-z-]+).*/\1/' <<< "$line")
+  # shellcheck disable=SC2194
   case " spawn toggle-window-floating switch-focus-between-floating-and-tiling focus-monitor-left focus-monitor-right move-column-to-monitor-left move-column-to-monitor-right " in *" $act "*) ;; *) bad+=" $k($act)" ;; esac
 done
 check "each new key is bound once, leaves Harmony's keys alone and runs a niri 26.04 action:$bad" '[[ -z "$bad" ]]'

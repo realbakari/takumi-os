@@ -65,7 +65,10 @@ case "$url" in
   https://ipinfo.io/json) cat "$FAKE/ipinfo" ;;
   https://geocoding-api.open-meteo.com/v1/search?name=*)
     n=${url#*name=}; n=${n%%&*}
-    if [[ -f "$FAKE/search-$n" ]]; then cat "$FAKE/search-$n"; else echo '{"generationtime_ms":0.2}'; fi ;;
+    # Open-Meteo ignores case, as a Mac disk does and a Linux one does not.
+    lower() { printf "%s" "$1" | tr "[:upper:]" "[:lower:]"; }
+    for f in "$FAKE"/search-*; do [[ -f "$f" && "$(lower "${f##*/search-}")" == "$(lower "$n")" ]] && { cat "$f"; exit 0; }; done
+    echo '{"generationtime_ms":0.2}' ;;
   https://api.open-meteo.com/v1/forecast?*) cat "$FAKE/forecast" ;;
   *) exit 22 ;;
 esac

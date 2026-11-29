@@ -73,7 +73,7 @@ if [[ $lang == ruby ]] && command -v pacman >/dev/null && ! pacman -Q libyaml >/
   # pacman: libyaml's files under /usr, which Ruby, built here from source, needs for YAML
   run admin pacman -S --needed --noconfirm libyaml || core_fail 1 "Ruby's libraries did not install. What happened is in $log"
 fi
-if [[ $lang == ruby ]]; then core_note "Building Ruby, which takes a few minutes…"; else core_note "Installing $label…"; fi
+if [[ $lang == ruby ]]; then core_note "Building Ruby, which takes a few minutes…"; else core_note "Installing ${label}…"; fi
 run "$mise" use --global --yes "$spec" || core_fail 1 "$label did not install. What happened is in $log"
 
 # Terminals find it through mise's hook in your shell's settings, which switches versions as you enter a

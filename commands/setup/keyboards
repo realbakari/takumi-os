@@ -13,5 +13,5 @@ awk '
   /^! / { sect = $2; next }
   sect == "layout"  && NF >= 2 { code = $1; $1 = ""; sub(/^ +/, ""); printf "%s\t\t%s\n", code, $0 }
   sect == "variant" && NF >= 3 { v = $1; l = $2; sub(/:$/, "", l); $1 = ""; $2 = ""; sub(/^ +/, ""); printf "%s\t%s\t%s\n", l, v, $0 }
-' "$TAKUMI_XKB_RULES" | sort -t "$(printf '\t')" -k3,3 -f \
+' "$TAKUMI_XKB_RULES" | LC_ALL=C sort -t "$(printf '\t')" -k3,3 -f \
   | jq -cR 'split("\t") | {layout: .[0], variant: .[1], name: .[2]}'

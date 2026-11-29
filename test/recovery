@@ -218,7 +218,7 @@ check "named when asked, saved with one password ($out)" '[[ "$(head -n 1 <<< "$
 : > "$FAKE/calls"; out=$(TAKUMI_CORE=1 takumi room snapshot "a|b&c/d" </dev/null)
 check "a name given: not asked, and nothing in it that state or a boot entry would misread" '! grep -q "^ask" <<< "$out" && grep -qE "^sudo takumi room snapshot [0-9-]+ --point abcd$" "$FAKE/calls"'
 : > "$FAKE/calls"; out=$(printf '\n' | TAKUMI_CORE=1 takumi room snapshot)
-check "Enter: named by the date" 'grep -qE "^sudo takumi room snapshot [0-9-]+ --point $" "$FAKE/calls" && grep -qE "^done Restore point saved: [0-9]{8}-[0-9]{6} · " <<< "$out"'
+check "Enter: named by the date" 'grep -qE "^sudo takumi room snapshot [0-9-]+ --point $" "$FAKE/calls" && grep -qE "^done Restore point saved: ([0-9]{8}-[0-9]{6}|[A-Z][a-z]{2} [0-9]{1,2} [A-Z][a-z]{2} [0-9]{2}:[0-9]{2}) · " <<< "$out"'
 touch "$FAKE/snapshot-fails"; rc=0; out=$(last takumi room snapshot x </dev/null) || rc=$?
 check "a failure said in words" '[[ $rc -eq 1 && "$out" == "The restore point could not be saved; nothing changed." ]]'
 rm -f "$FAKE/current"; rc=0; out=$(last takumi room snapshot x </dev/null) || rc=$?

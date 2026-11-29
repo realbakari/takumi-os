@@ -27,7 +27,7 @@ declare -F drive_removables >/dev/null && declare -F core_ask >/dev/null && decl
 log="$HOME/.local/state/takumi/drive-write.log"; mkdir -p "$(dirname "$log")"
 picked="$drive_run/takumi/write-image"   # the image picked in Files, for the Palette's row
 img=${1:-}; target=${2:-}
-case "$img" in "~/"*) img="$HOME/${img#\~/}" ;; esac
+case "$img" in \~/*) img="$HOME/${img#\~/}" ;; esac
 [[ -z "$img" || "$img" == /* ]] || img="$PWD/$img"
 
 if [[ -n "$img" ]] && ! core_in_core && ! core_at_tty; then
@@ -55,7 +55,7 @@ if [[ -z "$img" ]]; then
 fi
 while [[ -z "$img" ]]; do
   core_ask answer "Which image? Copy it in Files first, or type where it is" || core_fail 3 "Nothing was written"
-  case "$answer" in "~/"*) answer="$HOME/${answer#\~/}" ;; esac
+  case "$answer" in \~/*) answer="$HOME/${answer#\~/}" ;; esac
   if [[ -f "$answer" ]] && drive_is_image "$answer"; then img=$answer
   else core_wrong "That is not a disk image (.img or .iso, also .xz, .zst or .gz)"; core_in_core || core_fail 2 "That is not a disk image"; fi
 done
@@ -118,7 +118,7 @@ why=$(drive_release "$whole") || core_fail 1 "$why; nothing was written"
 
 prog="$drive_run/takumi/drive-write.progress"; mkdir -p "$(dirname "$prog")"; : > "$prog"
 { printf '%s: %s to %s (%s)\n' "$(date '+%F %T')" "$img" "$whole" "$dname"; } >> "$log"
-core_note "Writing $base to $dname…"
+core_note "Writing $base to ${dname}…"
 writer=""
 cleanup() { if [[ -n "$writer" ]]; then kill "$writer" 2>/dev/null || true; fi; rm -f "$prog"; }
 trap cleanup EXIT

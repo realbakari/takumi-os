@@ -23,7 +23,7 @@ log="$HOME/.local/state/takumi/install.log"
 
 # The keyboard under the engines: the one a password is typed with ("us" when the settings do not answer).
 base() {
-  local pairs="us$(printf '\t')"
+  local pairs; pairs="us$(printf '\t')"
   keys_load && pairs=$(keys_pairs "$KEYS_LAYOUTS" "$KEYS_VARIANTS")
   keys_input_base "$pairs"
 }

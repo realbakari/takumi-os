@@ -157,7 +157,7 @@ case "${1:-}" in
       core_done "Your internet goes straight out again"
     else
       name=$(label "$node")
-      core_note "Sending your internet through $name…"
+      core_note "Sending your internet through ${name}…"
       # Printers, speakers and the rest of the network here keep answering while the internet goes the long way.
       ts set --exit-node="$node" --exit-node-allow-lan-access=true || core_fail 1 "Tailscale did not change: $(said "$ts_out")"
       core_done "Your internet goes through $name now"

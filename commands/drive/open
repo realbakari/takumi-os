@@ -32,7 +32,7 @@ vname=$d_name
 if [[ $d_state == locked ]]; then
   while :; do
     core_secret pw "Password for $vname" || core_fail 3 "$vname needs its password"
-    core_note "Unlocking $vname…"
+    core_note "Unlocking ${vname}…"
     rc=0; out=$(LC_ALL=C udisksctl unlock -b "$d_dev" --key-file <(printf '%s' "$pw") 2>&1) || rc=$?
     pw=""
     (( rc == 0 )) && break
@@ -54,7 +54,7 @@ fi
 
 mp=$d_mount
 if [[ -z "$mp" ]]; then
-  core_note "Opening $vname…"
+  core_note "Opening ${vname}…"
   mp=$(drive_mount "$d_dev") || core_fail 1 "$vname could not be opened: $(drive_why "$mp" "$d_type")"
   [[ -n "$mp" ]] || core_fail 1 "$vname could not be opened"
 fi

@@ -110,7 +110,7 @@ reset() {
 camera() { : > "$TAKUMI_DEV/video0"; echo 'ID_V4L_CAPABILITIES=:capture:' > "$FAKE/video0.props"; }
 check() { if eval "$2"; then :; else echo "capture: $1"; status=1; fi; }
 lib() { bash -c '. lib/capture.sh; "$@"' _ "$@"; }
-run() { local out rc=0; out=$(commands/screen/"$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+run() { local out rc=0 c=$1; shift; out=$(commands/screen/"$c" "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
 recorder() { grep '^wf-recorder ' "$FAKE/calls" | grep -v stopped | tail -n 1; }
 marked() { [[ -s "$XDG_RUNTIME_DIR/takumi-recording" ]]; }
 waitfor() { local n=60; until eval "$1"; do n=$((n - 1)); (( n > 0 )) || return 1; sleep 0.1; done; }

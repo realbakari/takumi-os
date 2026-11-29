@@ -9,7 +9,6 @@ repo=$PWD; status=0; n=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-fw.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export HOME=$t FAKE=$t/state XDG_RUNTIME_DIR=$t/run TAKUMI_POWER_SUPPLY=$t/ps PATH="$t/bin:$repo/bin:$PATH"
 mkdir -p "$t/bin" "$FAKE" "$t/run" "$t/ps/AC"; echo 1 > "$t/ps/AC/online"
-printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"; chmod +x "$t/commands/notice/main"
 cat > "$t/bin/fwupdmgr" <<'FAKE'
 #!/usr/bin/env bash
 case "$1" in

@@ -26,7 +26,7 @@ case "${1:-}" in
   --check)
     for m in "$src"/*.sh; do
       [[ -f "$m" ]] || continue; b=${m##*/}
-      if [[ -f "$state/$b" ]]; then s=done
+      if [[ -f "$state/$b" ]]; then s="done"
       elif [[ "$b" == "$failed" ]]; then s=failed
       elif [[ "$b" == "$waiting" ]]; then s=waiting
       else s=pending; fi

@@ -83,7 +83,7 @@ else
         printf "needs the person's approval: %s" "$line" | intent_result "$id" false
         continue
       fi
-      core_note "$line…"
+      core_note "${line}…"
       rc=0; intent_run_now "$call" <&3 || rc=$?; ran=yes
       intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s}')"
       intent_result_text "$rc" "$(cat "$intent_tmp/out")" | intent_result "$id" "$([[ $rc == 0 ]] && echo false || echo true)"
@@ -105,7 +105,7 @@ if (( ${#queued[@]} )); then
     intent_log "$(printf '%s\n' "${queued[@]}" | jq -sc '{asked: map(.line), approved: true}')"
     for c in "${queued[@]}"; do
       line=$(jq -r .line <<< "$c")
-      core_note "$line…"
+      core_note "${line}…"
       rc=0; intent_run_for_person "$c" || rc=$?
       intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s, approved: true}')"
       words=$(intent_say "$intent_said")

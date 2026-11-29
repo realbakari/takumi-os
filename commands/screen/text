@@ -14,5 +14,5 @@ text=$(grim -g "$geo" - | tesseract - - -l "${TAKUMI_OCR_LANGS:-eng}" 2>/dev/nul
 [[ -n "${text//[[:space:]]/}" ]] || { takumi notice quote "No words found there" "" -1; exit 0; }
 printf '%s' "$text" | wl-copy
 first=$(tr '\n' ' ' <<< "$text" | cut -c1-60)
-takumi notice quote "Copied the text" "$first…" -1
+takumi notice quote "Copied the text" "${first}…" -1
 printf '%s\n' "$text"

@@ -82,8 +82,8 @@ check=$(theme_check "$tmp/theme.toml") || fail 1 "Could not make readable colour
 # photo carries where it was taken). PNG and WebP stay as they are; everything else becomes JPEG, which the
 # Sky and the login screen read.
 case "$file" in *.[Pp][Nn][Gg]) ext=png ;; *.[Ww][Ee][Bb][Pp]) ext=webp ;; *) ext=jpg ;; esac
-magick "$pic[0]" -auto-orient -resize '3840x2160>' -strip "$tmp/skies/default.$ext" 2>/dev/null || fail 3 "Not a picture ImageMagick can read" "$file"
-magick -define jpeg:size=960x540 "$pic[0]" -auto-orient -resize '480x270^' -gravity center -extent 480x270 -strip "$tmp/sample.png" 2>/dev/null || true
+magick "${pic}[0]" -auto-orient -resize '3840x2160>' -strip "$tmp/skies/default.$ext" 2>/dev/null || fail 3 "Not a picture ImageMagick can read" "$file"
+magick -define jpeg:size=960x540 "${pic}[0]" -auto-orient -resize '480x270^' -gravity center -extent 480x270 -strip "$tmp/sample.png" 2>/dev/null || true
 if [[ $replace == yes ]]; then rm -rf "${theme_user_dir:?}/$slug"; fi
 mv "$tmp" "$theme_user_dir/$slug"
 trap - EXIT

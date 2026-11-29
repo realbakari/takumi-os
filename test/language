@@ -88,7 +88,7 @@ reset() {
 }
 check() { if eval "$2"; then :; else echo "language: $1"; status=1; fi; }
 lib() { bash -c '. lib/language.sh; "$@"' _ "$@"; }
-run() { local out rc=0; out=$(commands/language/"$@" 2>&1 </dev/null) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+run() { local out rc=0 c=$1; shift; out=$(commands/language/"$c" "$@" 2>&1 </dev/null) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
 talk() { local answers=$1; shift; printf '%b' "$answers" | TAKUMI_CORE=1 "$@" 2>&1; echo "rc=$?"; }
 rows() { commands/palette/language "$1"; }
 calls() { grep "^$1" "$FAKE/calls" || true; }

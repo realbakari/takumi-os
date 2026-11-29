@@ -22,7 +22,7 @@ found=$(drive_find "$name")
 drive_read "$(head -n 1 <<< "$found")"
 whole=$d_whole dname=$d_dname short=$d_short poweroff=$d_poweroff
 all=$(drive_volumes | awk -F "$drive_sep" -v w="$whole" '$10 == w')
-core_note "Ejecting $dname…"
+core_note "Ejecting ${dname}…"
 # Open contents first, then the encrypted parts that hold them.
 while IFS= read -r -u 3 v; do
   [[ -n "$v" ]] || continue
