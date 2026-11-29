@@ -22,18 +22,25 @@ PanelWindow {
     required property string output
     readonly property bool approving: approvals.active && core.target() === output
     readonly property bool open: !approving && core.openOn !== "" && core.openOn === output
-    readonly property bool noticing: !approving && core.noticeActive && !open && core.target() === output
+    // Talking with you (Core/Voice.qml, Sources/Companion.qml): over the capsule and its notices, under the Palette.
+    readonly property var companion: core.companion ?? null
+    readonly property bool voicing: !approving && !open && !!companion && companion.active && core.target() === output
+    readonly property bool noticing: !approving && core.noticeActive && !open && !voicing && core.target() === output
     readonly property string view: open ? core.view : ""
     onApprovingChanged: if (approving) { Qt.callLater(() => approval.focusField()); trace.play(); }
     onViewChanged: if (open || view !== "") trace.play()
     onOpenChanged: if (open) trace.play()
+    // Listening, and writing down what it heard: the keyboard is the Core's, so Esc reaches it (and a key let go,
+    // when niri hands that over). Super+Esc stays niri's, so Esc puts it away once the key is let go.
+    readonly property bool hearingKey: voicing && (companion.hearing || companion.mode === "writing")
+    onHearingKeyChanged: if (hearingKey) Qt.callLater(() => voiceView.focusKeys())
     // A theme chosen: the Core's light runs in the new accent as the Sky opens (Sky/SkyCanvas.qml).
     Connections { target: Theme; function onNameChanged() { trace.play(); } }
     // Slide away when the focused column on this output fills the strip (maximized or fullscreen).
     readonly property bool hidden: {
         // Something to say (an urgent message, Takumi's own notice) brings the Core back over a full-screen
         // window for as long as it is said; ordinary app messages wait (Sources/CoreState.qml).
-        if (open || approving || noticing) return false;
+        if (open || approving || noticing || voicing) return false;
         const w = niri.focusedWindow();
         if (!w) return false;
         const ws = niri.workspaces.find(x => x.id === w.workspace_id);
@@ -51,7 +58,7 @@ PanelWindow {
     // The keyboard is the Core's for as long as it is open. niri gives an on-demand layer the keyboard only
     // after a click on it, so handing over to on-demand a moment after opening left the Palette deaf to
     // typing. A click anywhere else closes the Core (Scrim.qml), which gives the keyboard back.
-    WlrLayershell.keyboardFocus: approving || open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: approving || open || hearingKey ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region { item: capsule }
     // Frosted glass: niri blurs exactly the capsule's shape behind it. Without a GPU nothing is blurred and
     // the body stays nearly opaque (Style.coreFill).
@@ -70,7 +77,8 @@ PanelWindow {
                         : win.view === "today" ? today.implicitWidth : win.view === "keys" ? keysSheet.implicitWidth
                         : win.view === "sound" ? soundDeck.implicitWidth : win.view === "display" ? displayDeck.implicitWidth
                         : win.view === "network" ? netDeck.implicitWidth : win.view === "cockpit" ? cockpitView.implicitWidth
-                        : win.open ? Style.coreOpenWidth : win.noticing ? notice.implicitWidth : rest.implicitWidth)
+                        : win.open ? Style.coreOpenWidth : win.voicing ? voiceView.implicitWidth
+                        : win.noticing ? notice.implicitWidth : rest.implicitWidth)
         height: win.approving ? approval.implicitHeight : win.view === "quick" ? quick.implicitHeight
               : win.view === "today" ? today.implicitHeight : win.view === "keys" ? keysSheet.implicitHeight
               : win.view === "sound" ? soundDeck.implicitHeight : win.view === "display" ? displayDeck.implicitHeight
@@ -82,7 +90,7 @@ PanelWindow {
         // Light: an accent glow around the capsule while it is open, asking or saying something, breathing
         // while a command works; under it, the shadow that lifts it off the windows.
         // A conversation still working with the Core closed keeps it lit: something is being done for you.
-        readonly property bool lit: win.open || win.approving || win.noticing || pane.working
+        readonly property bool lit: win.open || win.approving || win.noticing || win.voicing || pane.working
         RectangularShadow {
             id: aura
             visible: Style.glow
@@ -153,13 +161,23 @@ PanelWindow {
                 working: pane.workingLine; workingTitle: pane.workingTitle; workingIcon: pane.workingIcon
                 anchors.bottom: parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
-                opacity: !win.open && !win.noticing && !win.approving ? 1 : 0
+                opacity: !win.open && !win.noticing && !win.approving && !win.voicing ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: rest.opacity > 0.5 ? 70 : Style.enter } }
                 onOpenRequested: win.core.show()
                 onSearchRequested: text => win.core.search(text)
                 onQuickRequested: win.core.quick()
                 onTodayRequested: win.core.today()
+            }
+            Voice {
+                id: voiceView
+                companion: win.companion
+                screenWidth: win.width
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                opacity: win.voicing ? 1 : 0
+                visible: opacity > 0 && !!win.companion
+                Behavior on opacity { NumberAnimation { duration: win.voicing ? Style.enter : Style.exit } }
             }
             Notice {
                 id: notice
@@ -316,6 +334,12 @@ PanelWindow {
                     GradientStop { position: 1.0; color: "transparent" }
                 }
             }
+        }
+        // Intent thinking: a light runs along the capsule's edge, over the top and back under the bottom.
+        Shimmer {
+            anchors.fill: body
+            radius: body.radius
+            running: pane.thinking || (win.voicing && win.companion.mode === "asking")
         }
         // Opening: the horizon's light runs out along the top edge (Parts/Trace.qml).
         Trace {

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Spoken replies on or off: when you talk to Takumi, it says its answer aloud in a voice made on this computer
+usage: [on|off]
+example: takumi voice replies on
+example: takumi voice replies off
+risk: 1
+sudo: yes
+title: Spoken replies
+words: spoken replies voice speak aloud answer read out talk back tts text to speech rhvoice assistant
+glyph: vol
+converse: yes
+ABOUT
+set -euo pipefail
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; . "$l/core.sh"; break; }; done
+declare -F voice_put >/dev/null && declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# A conversation (lib/core.sh, docs/voice.md). On: when the computer lacks the voice, one question with its size,
+# then the password in the Core, and pacman installs RHVoice and its English voice from Arch's repositories; then
+# replies = "on" in ~/.config/takumi/voice.toml and the voice says so. Off: replies = "off", nothing removed.
+# Without a word it switches over. Exit status: 0 done · 1 the voice could not be installed · 2 usage · 3 an
+# answer was needed and none came, or it was no. The last line says it in words.
+now=$(voice_replies)
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) core_fail 2 "usage: takumi voice replies [on|off]" ;;
+esac
+trap 'exit 143' TERM INT
+if [[ $want == off ]]; then
+  voice_put replies off
+  core_done "Spoken replies are off: Takumi's answers show in the Core"
+  exit 0
+fi
+
+if ! voice_can_speak; then
+  # shellcheck disable=SC2046 # one package name per word
+  pacman -Si $(voice_speak_packages) >/dev/null 2>&1 || core_fail 1 "Spoken replies need RHVoice, which this computer's software sources do not carry"
+  core_confirm "Spoken replies need RHVoice, a voice that runs on this computer: about 6 MB to download, 14 MB on disk. Install it?" || core_fail 3 "Nothing changed"
+  core_note "Installing RHVoice…"
+  log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
+  # sudo: pacman installs RHVoice and its voice: /usr/bin/RHVoice-test, /usr/share/RHVoice and /etc/RHVoice
+  # shellcheck disable=SC2046 # one package name per word
+  core_sudo "Installing RHVoice needs your password" pacman -S --needed --noconfirm $(voice_speak_packages) >> "$log" 2>&1 ||
+    core_fail 1 "RHVoice did not install. What happened is in $log"
+  voice_can_speak || core_fail 1 "RHVoice did not install. What happened is in $log"
+fi
+voice_put replies on
+takumi voice say "Spoken replies are on." >/dev/null 2>&1 &
+core_done "Spoken replies are on: Takumi says its answers aloud"

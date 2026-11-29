@@ -1,0 +1,283 @@
+#!/usr/bin/env bash
+# Contract checks for talking to Takumi (docs/voice.md): the Core's ear (takumi voice listen), Talk to Takumi
+# (takumi voice talk), the voice (takumi voice say) and the spoken replies switch (takumi voice replies), against
+# fake tools: the recorder (pw-record), the speech model (whisper-cli), RHVoice, the player, the shell, pacman and
+# sudo. Also how a held Super+Space is told from a tap (shell/Look/Hold.js, under node), its niri bind and the
+# migration that brings it to existing homes. Nothing here reaches a network or a real microphone.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v perl >/dev/null || { echo "   (perl not installed; companion checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-companion.XXXXXX")
+trap 'pkill -f "$t/bin/pw-record" 2>/dev/null || true; rm -rf "${t:?}"' EXIT
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run T_BIN=$t/bin TAKUMI_VOICE_PATIENCE=15
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice" "$t/commands/intent"
+unset TAKUMI_CORE
+
+# The recorder: a growing 16 kHz WAV, a tenth of a second at a time, as $FAKE/pattern says ("8 loud", then "30
+# quiet"...), then quiet until SIGINT. Perl: a background shell script cannot catch the SIGINT its shell ignored.
+cat > "$t/bin/pw-record" <<'FAKE'
+#!/usr/bin/env perl
+use strict; use warnings;
+$| = 1;
+my $fake = $ENV{FAKE};
+sub say_ { open(my $c, '>>', "$fake/calls") or die; print $c "@_\n"; close $c; }
+say_("pw-record @ARGV");
+exit 1 if -e "$fake/pw-fail";
+my @plan;
+if (open(my $p, '<', "$fake/pattern")) { while (<$p>) { my ($k, $w) = split; push @plan, ($w eq 'loud' ? 8000 : 20) for 1 .. $k; } }
+my $file = $ARGV[-1];
+open(my $o, '>', $file) or die; binmode $o; select((select($o), $| = 1)[0]);
+print $o "RIFF" . pack('V', 0) . "WAVEfmt " . pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16) . "data" . pack('V', 0);
+$SIG{INT} = sub { say_("pw-record stopped"); close $o; exit 0 };
+$SIG{TERM} = sub { say_("pw-record ended"); close $o; exit 0 };
+while (1) {
+  my $v = @plan ? shift @plan : 20;
+  print $o pack('s<*', map { $_ % 2 ? $v : -$v } 1 .. 1600);
+  select(undef, undef, undef, 0.1);
+}
+FAKE
+cat > "$t/bin/whisper-cli" <<'FAKE'
+#!/bin/sh
+printf 'whisper-cli %s\n' "$*" >> "$FAKE/calls"
+[ -e "$FAKE/whisper-fail" ] && exit 1
+cat "$FAKE/said"
+FAKE
+# RHVoice: the words on stdin, a WAV at 24 kHz out, loud for each word.
+cat > "$t/bin/RHVoice-test" <<'FAKE'
+#!/usr/bin/env perl
+use strict; use warnings;
+my $fake = $ENV{FAKE};
+my $words = do { local $/; <STDIN> };
+open(my $c, '>>', "$fake/calls") or die; print $c "RHVoice-test @ARGV\n"; close $c;
+open(my $w, '>', "$fake/spoken") or die; print $w $words; close $w;
+exit 1 if -e "$fake/voice-fail";
+my %a = @ARGV; my $n = 24000 * 0.4;
+open(my $o, '>', $a{'-o'}) or die; binmode $o;
+print $o "RIFF" . pack('V', 36 + 2 * $n) . "WAVEfmt " . pack('VvvVVvv', 16, 1, 1, 24000, 48000, 2, 16) . "data" . pack('V', 2 * $n);
+print $o pack('s<*', map { $_ % 2 ? 9000 : -9000 } 1 .. $n);
+FAKE
+cat > "$t/bin/pw-play" <<'FAKE'
+#!/bin/sh
+printf 'pw-play %s\n' "$*" >> "$FAKE/calls"
+sleep 0.3
+[ ! -e "$FAKE/play-fail" ]
+FAKE
+cat > "$t/bin/sudo" <<'FAKE'
+#!/bin/sh
+printf 'sudo %s why=%s\n' "$*" "$TAKUMI_SUDO_WHY" >> "$FAKE/calls"
+[ -e "$FAKE/install-fails" ] && exit 1
+cp "$FAKE/../RHVoice-test" "$T_BIN/RHVoice-test"
+FAKE
+printf '#!/bin/sh\nprintf "pacman %%s\\n" "$*" >> "$FAKE/calls"; [ -e "$FAKE/repo-has-rhvoice" ]\n' > "$t/bin/pacman"
+printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"; [ ! -e "$FAKE/no-shell" ]\n' > "$t/bin/qs"
+printf '#!/bin/sh\ncase "$1" in get-default-source) cat "$FAKE/source" ;; esac\n' > "$t/bin/pactl"
+printf '#!/bin/sh\nprintf "curl %%s\\n" "$*" >> "$FAKE/calls"; exit 7\n' > "$t/bin/curl"
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
+printf '#!/bin/sh\nprintf "intent %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/commands/intent/ask"
+chmod +x "$t/bin/"* "$t/commands/notice/main" "$t/commands/intent/ask"
+mv "$t/bin/RHVoice-test" "$t/RHVoice-test"
+
+models="$HOME/.local/share/takumi/voice"
+reset() {
+  pkill -f "$t/bin/pw-record" 2>/dev/null || true
+  rm -rf "${FAKE:?}"/* "${XDG_RUNTIME_DIR:?}"/* "$HOME/.config" "$HOME/.local" "$t/bin/RHVoice-test"
+  mkdir -p "$models"; printf 'a speech model' > "$models/ggml-small.bin"
+  echo alsa_input.pci.analog-stereo > "$FAKE/source"
+  printf ' Turn on the night light.\n' > "$FAKE/said"
+  printf '8 loud\n' > "$FAKE/pattern"
+  : > "$FAKE/calls"; : > "$FAKE/notices"
+}
+speaks() { cp "$t/RHVoice-test" "$t/bin/RHVoice-test"; }
+check() { n=$((n + 1)); if eval "$2"; then :; else echo "companion: $1"; status=1; fi; }
+lib() { bash -c '. lib/voice.sh; "$@"' _ "$@"; }
+called() { grep -q -- "$1" "$FAKE/calls"; }
+# listen [args]: the ear, stopped by a line on stdin after <seconds> (none: never), its whole output in $out.
+listen() {
+  local after=$1; shift
+  rc=0
+  if [[ -n "$after" ]]; then out=$( { sleep "$after"; echo stop; } | commands/voice/listen "$@" 2>&1) || rc=$?
+  else out=$(commands/voice/listen "$@" 2>&1 </dev/null) || rc=$?; fi
+}
+lastline() { tail -n 1 <<< "$out"; }
+
+# --- How a held key is told from a tap (shell/Look/Hold.js) ---
+if command -v node >/dev/null; then
+  out=$(node - "$repo/shell/Look/Hold.js" <<'JS'
+const fs = require("fs"), vm = require("vm");
+const src = fs.readFileSync(process.argv[2], "utf8").replace(/^\.pragma .*$/m, "");
+const box = { module: { exports: {} } }; vm.runInNewContext(src, box);
+const H = box.module.exports;
+// Feeds presses at the times given (ms); the Palette opens on "open" and closes on "close", as the Core does.
+function run(times, opts) {
+  let s = H.fresh(), open = !!(opts && opts.open), listening = false; const acts = [];
+  times.forEach((at, i) => {
+    if (opts && opts.letGoAfter === i) s = Object.assign({}, s, { letGo: true });
+    const r = H.press(s, 100000 + at, open, listening); s = r.state; acts.push(r.action);
+    if (r.action === "open") open = true; else if (r.action === "close") open = false; else if (r.action === "listen") { listening = true; open = false; }
+  });
+  return acts.join(" ");
+}
+const held = [0, 280]; for (let at = 305; at < 2000; at += 25) held.push(at);
+const fails = [];
+const want = (what, got, exp) => { if (got !== exp) fails.push(what + ": " + got + " (want " + exp + ")"); };
+want("a tap opens the Palette", run([0]), "open");
+want("a second tap a second later closes it", run([0, 1000]), "open close");
+want("a second tap soon after a key was seen let go closes it", run([0, 300], { letGoAfter: 1 }), "open close");
+want("a held key opens, waits one repeat, then listens and keeps listening", run(held.slice(0, 5)), "open wait listen keep keep");
+want("a busy computer handing repeats over 300 ms apart still listens", run([0, 300, 600, 900]), "open wait listen keep");
+want("repeats 650 ms apart, a computer far behind, still count", run([0, 650, 1300, 1950]), "open wait listen keep");
+want("one press 350 ms after a tap whose let-go was lost waits (the timer then closes)", run([0, 350]), "open wait");
+want("a second tap 800 ms later closes at once", run([0, 800]), "open close");
+want("repeats still coming after the Palette was closed are the held key: listen", run([0, 300, 330], { open: false }), "open wait listen");
+want("a press long after the first is new", run([0, 4500]), "open close");
+console.log(fails.length ? fails.join("\n") : "ok");
+JS
+)
+  check "the held key: $out" '[[ "$out" == ok ]]'
+else
+  echo "   (node not installed; the held key's logic is not checked here)"
+fi
+
+# --- Settings ---
+reset
+lib voice_save small
+lib voice_put replies on
+lib voice_save base
+check "voice.toml keeps spoken replies when the model changes, and the model when replies change" \
+  'grep -qx "model = \"base\"" "$HOME/.config/takumi/voice.toml" && grep -qx "replies = \"on\"" "$HOME/.config/takumi/voice.toml" && grep -qx "language = \"auto\"" "$HOME/.config/takumi/voice.toml"'
+check "replies are off until turned on, and the voice is slt" 'rm -f "$HOME/.config/takumi/voice.toml"; [[ "$(lib voice_replies) $(lib voice_speaker)" == "off slt" ]]'
+perl -e 'my $n = 24000; binmode STDOUT; print "RIFF" . pack("V", 36 + 2 * $n) . "WAVEfmt " . pack("VvvVVvv", 16, 1, 1, 24000, 48000, 2, 16) . "data" . pack("V", 2 * $n) . pack("s<*", (map { $_ % 2 ? 9000 : -9000 } 1 .. 12000), (0) x 12000)' > "$t/half.wav"
+env=$(lib voice_envelope "$t/half.wav" | tr '\n' ' ')
+check "the envelope is twenty levels a second at the WAV's own rate: loud, then silent ($env)" \
+  '[[ $(wc -w <<< "$env") -eq 20 ]] && (( $(cut -d " " -f 1 <<< "$env") >= 90 )) && [[ "$(cut -d " " -f 20 <<< "$env")" == 0 ]]'
+
+# --- The ear: takumi voice listen ---
+reset; rm -f "$models/ggml-small.bin"
+listen 0.5
+check "not set up: exit 3, and it says how" '[[ $rc == 3 ]] && [[ "$(lastline)" == *"takumi voice setup"* ]] && ! called pw-record'
+reset; : > "$FAKE/source"
+listen 0.5
+check "no microphone: exit 1, nothing recorded" '[[ $rc == 1 && "$(lastline)" == "No microphone found" ]] && ! called pw-record'
+reset; touch "$FAKE/pw-fail"
+listen 0.5
+check "a microphone that does not start: exit 1" '[[ $rc == 1 && "$(lastline)" == "The microphone did not start" ]]'
+
+reset
+listen 1.6
+check "the key let go: what was said, as the last line, exit 0" '[[ $rc == 0 && "$(lastline)" == "heard Turn on the night light." ]]'
+check "levels while it listens, loud while you speak, then 0" \
+  'grep -q "^level [0-9]" <<< "$out" && (( $(grep "^level" <<< "$out" | cut -d " " -f 2 | sort -n | tail -n 1) >= 90 )) && [[ "$(grep "^level" <<< "$out" | tail -n 1)" == "level 0" ]]'
+check "it says it is writing it down" 'grep -qx "note Writing it down…" <<< "$out"'
+check "16 kHz, one channel, named for the sound rows" 'grep -q "pw-record --rate 16000 --channels 1 --format s16 -P {\"application.name\":\"Takumi\",\"media.name\":\"Talking to Takumi\"}" "$FAKE/calls"'
+check "the recorder was asked to finish its file" 'called "pw-record stopped"'
+check "the model writes it down on this computer, with dictation's model" 'grep -q "whisper-cli -m $models/ggml-small.bin -f $XDG_RUNTIME_DIR/takumi-talk-.*\.wav -l auto" "$FAKE/calls"'
+check "the recording is gone, and nothing is left in memory" '[[ -z "$(ls "$XDG_RUNTIME_DIR")" ]]'
+check "nothing reaches a network" '! called curl'
+check "the words never reach a command line: the assistant is not the ear's to call" '! called intent'
+
+reset; printf '30 quiet\n' > "$FAKE/pattern"
+listen 1.2
+check "a quiet room: nothing heard, exit 4, the model never runs" '[[ $rc == 4 && "$(lastline)" == "Nothing heard" ]] && ! called whisper-cli'
+reset; printf ' [BLANK_AUDIO]\n' > "$FAKE/said"
+listen 1.6
+check "the model hears no words: nothing heard, exit 4" '[[ $rc == 4 && "$(lastline)" == "Nothing heard" ]]'
+reset; touch "$FAKE/whisper-fail"
+listen 1.6
+check "the model fails: exit 1, said in words, the recording gone" '[[ $rc == 1 && "$(lastline)" == "That could not be written down" && -z "$(ls "$XDG_RUNTIME_DIR")" ]]'
+
+reset; printf '6 loud\n' > "$FAKE/pattern"
+SECONDS=0; listen "" --until-quiet; took=$SECONDS
+check "until quiet: speech, then a second of quiet, stops by itself ($took s)" '[[ $rc == 0 && "$(lastline)" == "heard Turn on the night light." ]] && (( took <= 6 ))'
+reset; printf '40 quiet\n' > "$FAKE/pattern"
+listen "" --until-quiet
+check "until quiet: nothing said for a while, nothing heard" '[[ $rc == 4 ]] && ! called whisper-cli'
+
+reset
+( commands/voice/listen > "$FAKE/out" 2>&1 < <(sleep 30) ) &
+ear=$!
+sleep 1; kill -TERM "$ear" 2>/dev/null || true; pkill -TERM -f "commands/voice/listen" 2>/dev/null || true
+wait "$ear" 2>/dev/null || true; sleep 0.3
+check "cancelled: nothing written down, the recording gone" '! called whisper-cli && ! grep -q "^heard" "$FAKE/out" && [[ -z "$(ls "$XDG_RUNTIME_DIR" 2>/dev/null)" ]]'
+reset
+listen 0.5 --loud
+check "a word it does not know: usage, exit 2" '[[ $rc == 2 ]]'
+
+# --- Talk to Takumi ---
+reset
+out=$(commands/voice/talk 2>&1 </dev/null); rc=$?
+check "Talk to Takumi asks the Core to listen (hear: qs reads listen as its own word)" '[[ $rc == 0 && "$out" == Listening ]] && called "qs -c takumi ipc --any-display call companion hear"'
+reset; touch "$FAKE/no-shell"
+rc=0; out=$(commands/voice/talk 2>&1 </dev/null) || rc=$?
+check "no desktop and no terminal: exit 1, said in words" '[[ $rc == 1 && "$out" == *"needs the desktop"* ]]'
+rc=0; commands/voice/talk extra >/dev/null 2>&1 || rc=$?
+check "talk takes no words" '[[ $rc == 2 ]]'
+
+# --- The voice: takumi voice say ---
+reset
+rc=0; out=$(commands/voice/say "Hello there" 2>&1) || rc=$?
+check "no voice installed: exit 3, and how to get one" '[[ $rc == 3 && "$out" == *"takumi voice replies on"* ]]'
+speaks
+rc=0; out=$(commands/voice/say --levels 'The **night light** is on; `$(touch /tmp/x)`' 2>&1) || rc=$?
+check "said aloud: RHVoice with the voice in use, then played" '[[ $rc == 0 ]] && grep -q "RHVoice-test -p slt -o $XDG_RUNTIME_DIR/takumi-say-.*\.wav" "$FAKE/calls" && called "pw-play -P"'
+check "the words reach RHVoice on stdin, never its command line, without markdown marks" \
+  '[[ "$(cat "$FAKE/spoken")" == "The night light is on; \$(touch /tmp/x)" ]] && ! grep "RHVoice-test" "$FAKE/calls" | grep -q night'
+check "levels while it plays, ending at 0" 'grep -q "^level [1-9]" <<< "$out" && [[ "$(tail -n 1 <<< "$out")" == "level 0" ]]'
+check "the WAV and the words are gone afterwards" '[[ -z "$(ls "$XDG_RUNTIME_DIR")" ]]'
+: > "$FAKE/calls"
+rc=0; out=$(commands/voice/say --reply "The night light is on." 2>&1) || rc=$?
+check "a reply with spoken replies off says nothing: exit 5, no voice made" '[[ $rc == 5 && "$out" == "Spoken replies are off" ]] && ! called RHVoice'
+lib voice_put replies on
+rc=0; commands/voice/say --reply "The night light is on." >/dev/null 2>&1 || rc=$?
+check "a reply with spoken replies on is said" '[[ $rc == 0 ]] && called RHVoice-test && called pw-play'
+touch "$FAKE/voice-fail"
+rc=0; out=$(commands/voice/say "Hello" 2>&1) || rc=$?
+check "the voice fails: exit 1, said in words" '[[ $rc == 1 && "$out" == *"could not be said"* ]]'
+rc=0; commands/voice/say >/dev/null 2>&1 || rc=$?
+check "nothing to say: usage" '[[ $rc == 2 ]]'
+
+# --- Spoken replies: takumi voice replies ---
+talk() { printf '%b' "$1" | TAKUMI_CORE=1 commands/voice/replies "${@:2}" 2>&1; echo "rc=$?"; }
+reset; touch "$FAKE/repo-has-rhvoice"
+out=$(talk 'no\n' on)
+check "turning on without a voice asks first, with the size, and a no changes nothing" \
+  'grep -q "^confirm Spoken replies need RHVoice, a voice that runs on this computer: about 6 MB to download, 14 MB on disk. Install it?" <<< "$out" && [[ "$(tail -n 1 <<< "$out")" == rc=3 ]] && ! called sudo && [[ "$(lib voice_replies)" == off ]]'
+reset; touch "$FAKE/repo-has-rhvoice"
+out=$(talk 'yes\n' on)
+check "a yes installs RHVoice and its English voice with the password asked in the Core" \
+  'grep -q "^sudo -A pacman -S --needed --noconfirm rhvoice rhvoice-voice-slt why=Installing RHVoice needs your password" "$FAKE/calls" && grep -q "^done Spoken replies are on" <<< "$out"'
+check "then replies are on in voice.toml" '[[ "$(lib voice_replies)" == on ]]'
+reset; touch "$FAKE/repo-has-rhvoice" "$FAKE/install-fails"
+out=$(talk 'yes\n' on)
+check "an install that fails says where to look, and replies stay off" '[[ "$(tail -n 1 <<< "$out")" == rc=1 ]] && grep -q "install.log" <<< "$out" && [[ "$(lib voice_replies)" == off ]]'
+reset
+out=$(talk '' on)
+check "software sources without RHVoice: exit 1, said plainly, nothing asked" '[[ "$(tail -n 1 <<< "$out")" == rc=1 ]] && grep -q "do not carry" <<< "$out" && ! grep -q "^confirm" <<< "$out"'
+reset; speaks
+out=$(talk '' on)
+check "a voice already here: on at once, no question, no password" '[[ "$(tail -n 1 <<< "$out")" == rc=0 ]] && ! grep -q "^confirm" <<< "$out" && ! called sudo && [[ "$(lib voice_replies)" == on ]]'
+out=$(talk '')
+check "without a word it switches over: off, nothing removed" '[[ "$(lib voice_replies)" == off ]] && grep -q "^done Spoken replies are off" <<< "$out" && [[ -x "$t/bin/RHVoice-test" ]]'
+out=$(talk '' loud)
+check "a word it does not know: usage" '[[ "$(tail -n 1 <<< "$out")" == rc=2 ]]'
+
+# --- The key and existing homes ---
+bind='    Mod+Space hotkey-overlay-title="The Core (hold to talk)" { spawn-sh "date +%s%3N >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }'
+check "Super+Space adds the time of each press to a file the shell watches, and repeats while held (no repeat=false)" 'grep -qxF "$bind" config/niri/takumi/defaults.kdl'
+check "the shell watches the same file" 'grep -q "/takumi-core-key\"" shell/Sources/Companion.qml'
+mig=$(ls migrations/*-hold-to-talk.sh)
+mkdir -p "$HOME/.config/niri/takumi"; echo "old binds" > "$HOME/.config/niri/takumi/defaults.kdl"
+bash "$mig"
+check "the migration brings the new defaults.kdl to an existing home, keeping the old one beside it" \
+  'cmp -s config/niri/takumi/defaults.kdl "$HOME/.config/niri/takumi/defaults.kdl" && grep -qx "old binds" "$HOME"/.config/niri/takumi/defaults.kdl.bak-*'
+bash "$mig"
+check "run again, it changes nothing" '[[ $(ls "$HOME"/.config/niri/takumi/defaults.kdl.bak-* | wc -l) -eq 1 ]]'
+
+# --- What the docs promise ---
+check "docs/intent.md and the guide say exactly what is sent when you talk" \
+  'grep -qi "only the words" docs/intent.md && grep -qi "only the words" guide/the-assistant.md && grep -q "never leaves" guide/the-assistant.md'
+
+echo "   $n checks of talking to Takumi against a fake recorder, model, voice and shell"
+exit $status

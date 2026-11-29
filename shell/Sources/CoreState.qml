@@ -22,6 +22,11 @@ QtObject {
     // changes): the Palette on the screen in use takes the row and runs it (Open.qml).
     property var converseRow: null
     function converse(row) { converseRow = row; query = ""; view = ""; openOn = target(); }
+    // Something you said to Takumi (Sources/Companion.qml): the Palette on the screen in use runs it as a
+    // conversation without opening (Open.qml); a question it asks opens the Core, as any conversation's does.
+    property var companion: null
+    property var askRow: null
+    function ask(row) { askRow = row; }
     // Quick settings, Today, Keys, Sound, Display, Network and Cockpit: pressing the same door closes the Core.
     function open_(shape) { if (openOn && view === shape) { openOn = ""; return; } view = shape; openOn = target(); }
     function quick() { open_("quick"); }

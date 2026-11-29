@@ -26,6 +26,20 @@ Item {
     property var talk: null
     property var queued: null              // a row chosen while the last command is still ending
     readonly property bool working: !!talk && !talk.step && !talk.ended
+    // Intent at work: the Core's edge shimmers (Core.qml).
+    readonly property bool thinking: working && talk.row.kind === "Intent"
+    // Something you said to Takumi (Sources/Companion.qml): it runs here, on the screen in use, without opening
+    // the Palette; its steps go to the companion, and its last words come back to it to say.
+    readonly property var companion: core.companion ?? null
+    Connections {
+        target: pane.core
+        function onAskRowChanged() {
+            const r = pane.core.askRow;
+            if (!r || pane.output !== pane.core.target()) return;
+            pane.core.askRow = null;
+            pane.beginTalk(r);
+        }
+    }
     property bool reveal: false            // show the secret as it is typed
     // A card in place of the rows: { kicker, title, detail, secretLabel, secret, qr }.
     property var card: null
@@ -324,6 +338,8 @@ Item {
         }
         t.lastLine = line;
         talk = Object.assign({}, t);
+        if (t.row.voice && companion && (word === "note" || !["ask", "secret", "confirm", "decide", "done", "card", "wrong"].includes(word)))
+            companion.step(t.note);
     }
     // The answer leaves the field the moment it is sent, so a secret is never on screen while the
     // command works, and a wrong one is typed again from an empty field.
@@ -371,6 +387,15 @@ Item {
             if (!active) pane.core.openOn = pane.output;
             card = t.card;
             Qt.callLater(() => field.forceActiveFocus());
+            return;
+        }
+        // Spoken to: the companion answers, in the capsule and aloud when spoken replies are on.
+        if (t.row.voice && companion) {
+            const spoke = /^(ask|secret|confirm|note|wrong|done) /.test(t.lastLine);
+            const said = ok ? (t.done || "Done.") : (t.lastLine && !spoke ? t.lastLine : (t.note || "That did not work"));
+            talk = null; answer.text = "";
+            if (active) pane.core.close();
+            companion.answer(said, "", ok ? "happy" : t.declined ? "" : "sad", true);
             return;
         }
         if (ok) {
@@ -679,10 +704,13 @@ Item {
             clip: true
             onTextChanged: { pane.armed = ""; pane.pinnedId = ""; pane.card = null; pane.stripIndex = -1; }
             Label { anchors.fill: parent; text: "Search, or ask anything"; dim: Style.textFaint; visible: !field.text; font.pixelSize: Style.title }
-            Keys.onReleased: event => { if (event.key === Qt.Key_Alt) pane.altHeld = false; }
+            // A key let go or typed: the press of Super+Space that opened the Palette is over, so the next one is
+            // new, not the key held to talk (Sources/Companion.qml).
+            Keys.onReleased: event => { if (event.key === Qt.Key_Alt) pane.altHeld = false; if (pane.companion) pane.companion.keySeen(); }
             onActiveFocusChanged: if (!activeFocus) pane.altHeld = false
             Keys.onPressed: event => {
                 const alt = event.modifiers & Qt.AltModifier, ctrl = event.modifiers & Qt.ControlModifier;
+                if (pane.companion && !event.isAutoRepeat) pane.companion.keySeen();
                 if (event.key === Qt.Key_Alt) { pane.altHeld = true; return; }
                 switch (event.key) {
                 case Qt.Key_Escape: if (pane.card) pane.card = null; else if (field.text) field.text = ""; else pane.core.close(); break;

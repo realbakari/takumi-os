@@ -33,7 +33,7 @@ vm	The virtual machine's screen
 wifi	Nearby networks: list, join, forget, share, sign in
 password	Your password, for logging in and the disk
 security	Fingerprints and Secure Boot
-voice	Dictation: speak, and it is typed where you were
+voice	Dictation, and talking to Takumi: speak, and it is typed where you were, or done for you
 language	The language your apps speak, and how dates and numbers are written
 hardware	This computer: what is in it, what works, and the fixes it needs
 clock	The time zone, the clock's format and clocks for other cities

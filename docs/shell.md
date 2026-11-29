@@ -25,13 +25,16 @@ Look/Icons.js         one stroke icon set, 24 grid, paths only: Hugeicons' free 
 Look/Sky.js           the sky painter (the preview paints the same scene)
 Look/Rank.js          the Palette's ranking, plain JavaScript that test/logic checks with node
 Look/Arc.js           where a minute of the day sits on Today's arc, checked the same way
+Look/Hold.js          whether a press of Super+Space is a tap or the key held to talk, checked by test/companion
 Sources/Niri.qml      one `niri msg --json event-stream`: workspaces, windows, layouts, focus, screen shares, a config niri could not read
 Sources/Poll.qml      battery, volume, network (link, signal, sign-in pages), the modes and what is running (dictation, a timer, remote help) every 10 s, never overlapping
 Sources/CoreState.qml where the Core is open, its starting query, and its notices: Takumi's own and the queue of apps' messages
 Sources/Notices.qml   the notification server: apps' messages, written to notices.jsonl; do not disturb
-Parts/                Label, Icon, SignalIcon, Emblem, Pressable, Arrival, Trace (the light along the Core's top edge as it opens)
+Sources/Companion.qml talking to Takumi: the held key, the Core's ear, the words handed to Intent, the answer said aloud (docs/voice.md)
+Parts/                Label, Icon, SignalIcon, Emblem, Pressable, Arrival, Trace (the light along the Core's top edge as it opens),
+                      Face (the emblem as the companion's face: its breath, its wave, its moods), Shimmer (the light along the edge while Intent thinks)
 Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting)
-Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
+Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
                       AppGrid.qml (the app row and the grid of every app), ThemeGrid.qml (visual theme gallery with live phase preview),
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
                       PipeWire output/input switcher and per-app stream mixer), DisplayDeck.qml (spatial monitor layout studio),
@@ -60,6 +63,7 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 | State | Shows | Size |
 |---|---|---|
 | **Rest** | emblem · the app you are in and its window's title ("Search" with nothing open) · the strip's columns when there are two or more · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", red; a press opens the Palette on what it shows and stopping it) · a recording in progress (red, with its time; a press stops it) · remote help (a person; red while someone is connected; a press offers to stop it) · dictation listening (the microphone, breathing; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · network (in words when something is in the way) · battery · volume; each part shows only with something to say, lights under the pointer and has a word above it | as wide as its content, 46 tall |
+| **Talking** | the face opened into a wave that follows a voice, and beside it what it heard (quoted) and then its answer, with a line under them: "Let go to send", "Writing it down…", the step Intent is on; a light runs along the edge while Intent thinks ([voice.md](voice.md)). Over the capsule and its notices, under the Palette | as wide as its words, 560 at most, 46 tall |
 | **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait | as wide as the notice, 46 tall; 1.8 s for Takumi's own, 5 s for a message (8 with buttons) |
 | **Palette** | results stacked upward (with a soft top fade when scrolling), visual Theme Gallery, Emoji Grid, App Grid, Intent's plan, the field | 640 wide, as tall as its content (200 to 500) |
 | **Quick settings** | two rows of four disc switches (Wi-Fi, or Network on a computer with no Wi-Fi card that is on a cable, Bluetooth, do not disturb, night light, stay awake, microphone, power mode, Look): a disc fills with the accent while on and a ring leaves it when it changes; a press on the disc switches it, a press on its words opens its topic, a ninth switch, Mirror, when more than one screen is attached, sound and brightness levels (faint ticks at a quarter, a half and three quarters, as on an instrument), what is playing (click to focus player), capture tools, lock, and the four ways to stop | 420 wide, as tall as its content |
@@ -405,7 +409,10 @@ via `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`). The Core's
 morph is 333 ms on a slight spring. Retints are 1.5 s.
 Press scale is 0.975, and the hit area counter-scales so a press near an edge
 still lands. Something in progress breathes (a row's rail, 760 ms each way)
-or sweeps (the field's line, 1.1 s a pass).
+or sweeps (the field's line, 1.1 s a pass). The emblem in the Core at rest
+breathes too, 4.5% over six seconds, the companion's only motion while
+nothing happens; it is a scale of one small tile, so it breathes the same
+drawn without a GPU, and not at all with reduced motion.
 
 A few moments are allowed to be a show, each short and played once: the
 Core's light running along its top edge as it opens (0.8 s), rows and Quick

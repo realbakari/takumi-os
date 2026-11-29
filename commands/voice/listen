@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The Core's ear: listens until told to stop or until you stop speaking, then writes down what was said on this computer
+usage: [--until-quiet]
+example: takumi voice listen --until-quiet
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; break; }; done
+declare -F voice_record >/dev/null || { echo "takumi: the dictation library is missing" >&2; exit 1; }
+
+# Run by the shell (shell/Sources/Companion.qml) while you hold Super+Space, or after "Talk to Takumi". It speaks
+# in lines on stdout: `level <0-100>` ten times a second while it listens, `note <words>` while it writes down,
+# and last `heard <words>`. A line on stdin (the key let go) stops it; with --until-quiet it also stops by itself
+# after speech and a second of quiet, or after eight seconds with no speech at all. TERM cancels: nothing is
+# written down. The recording stays in memory ($XDG_RUNTIME_DIR) and is deleted once written down: no sound
+# leaves the computer. Exit status: 0 heard · 1 it could not listen or write it down · 2 usage · 3 dictation is
+# not set up · 4 nothing heard. The last line says it in words.
+until_quiet=no
+case "$*" in "") ;; --until-quiet) until_quiet=yes ;; *) echo "usage: takumi voice listen [--until-quiet]" >&2; exit 2 ;; esac
+
+if ! command -v whisper-cli >/dev/null || [[ -z "$(voice_model)" ]]; then echo "Dictation is not set up yet: takumi voice setup"; exit 3; fi
+command -v pw-record >/dev/null || { echo "Talking needs pw-record, which comes with PipeWire's audio tools"; exit 1; }
+[[ -n "$(voice_mic)" ]] || { echo "No microphone found"; exit 1; }
+mkdir -p "$voice_run"
+wav="$voice_run/takumi-talk-$$.wav"
+stop="$voice_run/takumi-talk-$$.stop"
+rec="" reader=""
+finish() {
+  [[ -z "$rec" ]] || kill -TERM "$rec" 2>/dev/null || true
+  [[ -z "$reader" ]] || kill "$reader" 2>/dev/null || true
+  rm -f "$wav" "$stop"
+}
+trap finish EXIT
+trap 'exit 143' TERM INT
+rm -f "$stop"
+voice_record "$wav"
+rec=$voice_pid
+# Started when its file appears (pw-record writes the header at once); gone, or nothing after two seconds, it did
+# not start. Judged by the file, not the pid: an exited child is still there to kill -0 until it is reaped.
+for _ in $(seq 1 20); do [[ -s "$wav" ]] && break; sleep 0.1; done
+[[ -s "$wav" ]] && kill -0 "$rec" 2>/dev/null || { echo "The microphone did not start"; exit 1; }
+# A line on stdin stops it. A job in the background reads /dev/null unless told otherwise: fd 3 is our stdin.
+exec 3<&0
+( IFS= read -r _ <&3 && : > "$stop" ) &
+reader=$!
+
+ticks=0 spoke=0 quiet=0 loudest=0
+while kill -0 "$rec" 2>/dev/null && [[ ! -e "$stop" ]]; do
+  sleep 0.1
+  ticks=$((ticks + 1))
+  lvl=$(voice_level "$wav")
+  printf 'level %s\n' "$lvl"
+  (( lvl <= loudest )) || loudest=$lvl
+  if [[ $until_quiet == yes ]]; then
+    if (( lvl >= voice_quiet )); then spoke=$((spoke + 1)); quiet=0; else quiet=$((quiet + 1)); fi
+    (( spoke < 2 || quiet < 10 )) || break      # spoke, then a second of quiet
+    (( spoke >= 2 || ticks < voice_patience )) || break     # eight seconds and nothing said
+  fi
+  (( ticks < voice_talk_limit * 10 )) || break
+done
+voice_end "$rec"; rec=""
+printf 'level 0\n'
+voice_heard "$wav" "$loudest" || { echo "Nothing heard"; exit 4; }
+echo "note Writing it down…"
+text=$(voice_transcribe "$wav") || { echo "That could not be written down"; exit 1; }
+rm -f "$wav"
+[[ -n "$text" ]] || { echo "Nothing heard"; exit 4; }
+printf 'heard %s\n' "$text"

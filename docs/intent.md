@@ -46,6 +46,18 @@ conversation in the Core:
 When something goes wrong the row says it in words: the assistant is not set
 up, the key was refused, there is no internet, the model declined.
 
+## Talking
+
+Hold `Super+Space`, or press "Talk to Takumi", and say it
+([voice.md](voice.md)). What you said is written down on this computer by
+dictation's speech model, and only the words go to Intent: the same request a
+typed sentence makes, `takumi intent ask <words>`, sent to the service you
+chose in the same way, with the same tools and the same questions before
+anything risky. The sound of your voice is never sent: it stays in memory on
+this computer and is deleted once written down. The answer comes back as
+words, which the Core shows and, with spoken replies on, reads aloud with a
+voice made on this computer.
+
 ## Setting it up
 
 Type "assistant" in the Palette. Each row is a conversation in the Core, and
@@ -222,7 +234,9 @@ Anthropic's installer said.
 
 The model sees the request, the tools, and what the risk 0 commands it ran
 printed: never your files, clipboard or shell history unless one of those
-commands returns them.
+commands returns them. A spoken request is its written-down words and
+nothing more: the transcript notes them as the request, as it does a typed
+one.
 
 ## Not done
 

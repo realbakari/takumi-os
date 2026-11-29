@@ -215,7 +215,10 @@ layer-rule {
 }
 
 binds {
-    Mod+Space hotkey-overlay-title="The Core" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "toggle"; }
+    // A tap opens the Core; held, the Core listens until you let go (docs/voice.md). niri runs a key's action
+    // only when it goes down, and repeats it while it is held, so the key adds the time of each press to a
+    // file the shell watches (a qs call is too slow to repeat): presses 25 ms apart are a held key.
+    Mod+Space hotkey-overlay-title="The Core (hold to talk)" { spawn-sh "date +%s%3N >> \"$XDG_RUNTIME_DIR/takumi-core-key\""; }
     // Super+I, the key Windows opens Settings with (Super+A is select all: docs/harmony-keys.md).
     Mod+I hotkey-overlay-title="Quick settings" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "quick"; }
     // Emoji where Windows (Win+. and Win+;) and macOS (Ctrl+Cmd+Space) keep them; clipboard history on Super+P

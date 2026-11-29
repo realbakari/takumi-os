@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Talk to Takumi: say what you want done; your words are written down on this computer and the assistant does it
+example: takumi voice talk
+risk: 0
+title: Talk to Takumi
+words: talk speak say voice assistant intent ask listen hold super space spoken command hey takumi
+glyph: mic
+ABOUT
+set -euo pipefail
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; break; }; done
+declare -F voice_record >/dev/null || { echo "takumi: the dictation library is missing" >&2; exit 1; }
+
+# The Core listens (shell/Sources/Companion.qml): it opens into a wave that follows your voice and stops when you
+# stop speaking. What you said is written down on this computer (takumi voice listen) and only those words go to
+# the assistant, as if you had typed them into the Palette (takumi intent ask). Holding Super+Space does the same
+# while you hold it. At a terminal with no desktop it listens there until Enter. Exit status: 0 listening (or, at
+# a terminal, the assistant's own) · 1 it could not listen · 2 usage · 3 not set up · 4 nothing heard.
+(( $# == 0 )) || { echo "usage: takumi voice talk" >&2; exit 2; }
+if qs -c takumi ipc --any-display call companion hear >/dev/null 2>&1; then echo "Listening"; exit 0; fi
+[[ -t 0 ]] || { echo "Talking to Takumi needs the desktop, or a terminal" >&2; exit 1; }
+echo "Listening… press Enter when you have said it" >&2
+rc=0; out=$(takumi voice listen) || rc=$?
+(( rc == 0 )) || { tail -n 1 <<< "$out" >&2; exit "$rc"; }
+heard=$(sed -n 's/^heard //p' <<< "$out" | tail -n 1)
+echo "You said: $heard" >&2
+exec takumi intent ask "$heard"

@@ -35,6 +35,7 @@ nothing it writes reaches yours.
 | `test/system` | the system's defaults against a fake iw, boltd and sysfs: oomd and the apps' slice, open files, Wi-Fi power saving on the charger, Thunderbolt docks allowed in the Core, the polkit rule ([tuning.md](tuning.md), [wifi.md](wifi.md), [hardware.md](hardware.md)) |
 | `test/capture` | capture against fake recorders, sound, camera, niri and satty: what a recording asks, the sound mixed for both, the camera bubble, marking up ([capture.md](capture.md)) |
 | `test/voice` | dictation against a fake recorder, model and keyboard: setting it up, listening, typing what was said ([dictation.md](dictation.md)) |
+| `test/companion` | talking to Takumi against a fake recorder, model, voice and shell: a held key told from a tap, the Core's ear, spoken replies and their install ([voice.md](voice.md)) |
 | `test/keys` | keyboards against a fake localed, sudo, niri and fcitx5: adding and removing layouts, the password's keyboard everywhere, input methods, the pointer, touchpad and key repeat, the top row, Alt and Super swapped, force quit and closing every window ([harmony-keys.md](harmony-keys.md)) |
 | `test/language` | the language against fake glibc, localed, sudo and pacman: names in their own words, formats apart, the apps' language packs ([languages.md](languages.md)) |
 | `test/hardware` | hardware as data against fake computers: what each finds, the fixes a room gets and loses, missing firmware ([hardware.md](hardware.md)) |

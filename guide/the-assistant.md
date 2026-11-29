@@ -1,8 +1,9 @@
 # The assistant
 
 This page is about Intent, Takumi's assistant: what it is, how to set it
-up with Claude or OpenAI, what it can and cannot do, what it asks before
-doing anything, and exactly what leaves your computer and when.
+up with Claude or OpenAI, how to type or talk to it, what it can and cannot
+do, what it asks before doing anything, and exactly what leaves your
+computer and when.
 
 ## What it is
 
@@ -18,7 +19,7 @@ one.
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|
-| Ask the computer to do something | Siri | Copilot | a sentence in the Palette, then Enter on "Ask Intent" |
+| Ask the computer to do something | Siri | Copilot | a sentence in the Palette, then Enter on "Ask Intent"; or hold `Super+Space` and say it |
 | Choose who answers | Apple | Microsoft | you: Claude or OpenAI, or none |
 
 ## Set it up
@@ -63,6 +64,27 @@ capsule says what happened in a sentence or two.
 
 When something goes wrong, the row says so in words: the assistant is not
 set up, the key was refused, there is no internet, or the model declined.
+
+## Talk to it
+
+Hold `Super+Space`, say what you want, and let go. A tap still opens the
+Palette; held, the capsule listens: the 匠 at its left opens into a little
+wave that moves with your voice. When you let go it writes down what you
+said, shows your words, and Intent does it, asking first before anything
+big, just as when you type. "Talk to Takumi" in the Palette listens the same
+way and stops when you stop speaking.
+
+The first time, the Core offers to set up dictation, which downloads the
+speech model that writes down what you say on your own computer.
+
+To hear the answers as well as read them, type `spoken replies` in the
+Palette. The first time, it asks to install a voice that runs on your
+computer (about 6 MB), and asks for your password. The same row turns them
+off.
+
+There is no "Hey Takumi" yet: no free wake-word listener that works only on
+your computer is available for Takumi's software sources, so you hold the
+key instead.
 
 ## What it does without asking
 
@@ -115,6 +137,10 @@ Claude choices, OpenAI for OpenAI):
   about each, and what each small command it ran printed back, up to 4 KB
   each. Nothing else: not your files, your clipboard or your history, unless
   one of those commands prints them.
+- **When you talk.** Only the words, once they are written down: the same
+  sentence a typed request sends, and nothing more. The sound of your voice
+  never leaves your computer: it is written down there and deleted at once.
+  A spoken answer is made on your computer too.
 - **When you set it up.** One request to check the key, or Anthropic's
   installer and sign-in for Claude Code.
 

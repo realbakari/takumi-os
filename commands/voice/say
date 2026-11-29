@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Say something aloud in Takumi's voice, made on this computer
+usage: [--levels] [--reply] <words>
+example: takumi voice say 'The kettle should be ready'
+risk: 0
+words: speak aloud read out voice tts text to speech
+glyph: vol
+ABOUT
+set -euo pipefail
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; break; }; done
+declare -F voice_synth >/dev/null || { echo "takumi: the dictation library is missing" >&2; exit 1; }
+
+# RHVoice (from Arch's repositories) reads the words into a WAV in memory, on this computer, and pw-play plays it;
+# nothing is sent anywhere. --levels prints `level <0-100>` twenty times a second while it plays, for the Core's
+# wave (shell/Sources/Companion.qml). --reply is the Core answering you: it says nothing when spoken replies are
+# off (takumi voice replies). Exit status: 0 said · 1 it could not be said · 2 usage · 3 no voice installed
+# (takumi voice replies on installs it) · 5 spoken replies are off.
+levels=no reply=no
+while (( $# )); do
+  case "$1" in --levels) levels=yes ;; --reply) reply=yes ;; --) shift; break ;; -*) echo "usage: takumi voice say [--levels] [--reply] <words>" >&2; exit 2 ;; *) break ;; esac
+  shift
+done
+words=$*
+[[ -n "${words//[[:space:]]/}" ]] || { echo "usage: takumi voice say [--levels] [--reply] <words>" >&2; exit 2; }
+if [[ $reply == yes && "$(voice_replies)" != on ]]; then echo "Spoken replies are off"; exit 5; fi
+voice_can_speak || { echo "No voice is installed: takumi voice replies on"; exit 3; }
+mkdir -p "$voice_run"
+txt="$voice_run/takumi-say-$$.txt" wav="$voice_run/takumi-say-$$.wav" player=""
+trap '[[ -z "$player" ]] || kill "$player" 2>/dev/null || true; rm -f "$txt" "$wav"' EXIT
+trap 'exit 143' TERM INT
+# The words reach RHVoice on stdin, never its command line. Markdown marks are not read aloud.
+printf '%s\n' "$words" | tr -d '*`#_' > "$txt"
+voice_synth "$txt" "$wav" || { echo "That could not be said: the voice did not run"; exit 1; }
+if [[ $levels == no ]]; then voice_play "$wav" >/dev/null 2>&1 || { echo "That could not be played"; exit 1; }; exit 0; fi
+voice_play "$wav" >/dev/null 2>&1 &
+player=$!
+while IFS= read -r lvl; do
+  kill -0 "$player" 2>/dev/null || break
+  printf 'level %s\n' "$lvl"
+  sleep 0.05
+done < <(voice_envelope "$wav")
+rc=0; wait "$player" || rc=$?
+player=""
+printf 'level 0\n'
+(( rc == 0 )) || { echo "That could not be played"; exit 1; }
