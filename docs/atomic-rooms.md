@@ -20,7 +20,8 @@ One Btrfs filesystem (encrypted on a Takumi install, see the roadmap) with:
 
 `/` is whichever room was started. The boot partition (ESP) is mounted at
 `/efi`, and each room keeps its own kernel in its own `/boot`. Staging a room
-copies that room's kernel and initramfs to `/efi/takumi/<room>/` and writes a
+copies that room's kernel and initramfs to `/efi/takumi/<room>/a/` (or `b/`,
+below) and writes a
 systemd-boot entry for it with that room's own kernel options
 (`/etc/kernel/cmdline` inside the room). Going back to a room brings back
 that room's kernel too.
@@ -95,8 +96,32 @@ entry `takumi-<room>.conf` (or `takumi-<room>+<tries>.conf`) is in
 file it names is there, readable and not empty. If not, the room is not
 chosen, the system in use stays the one that starts, and the command says why
 in one sentence ("takumi: room 20261109-100000 cannot start:
-/takumi/20261109-100000/linux, which its boot entry names, is missing or
+/takumi/20261109-100000/a/linux, which its boot entry names, is missing or
 empty."). `takumi update` then deletes the room.
+
+**A kernel never copied over the one that starts.** Writing a room's entry
+(`rooms_write_entry` in `lib/rooms.sh`, for `takumi room stage`,
+`takumi room use` and the kernel hook's `takumi room kernel-sync`) never
+writes over a file the room's entry names now. The kernel, initramfs and
+microcode go into whichever of two slots, `/efi/takumi/<room>/a/` or `b/`,
+the entry does not name. The new entry is written as
+`takumi-<room>.conf.new` (systemd-boot reads only names ending in `.conf`),
+then renamed over the old one. Only then do the other slot and any entry under
+another number of tries go. Each step is synced to the boot partition before
+the next. A power cut at any moment leaves an entry naming a whole kernel
+and its own initramfs, and a copy that fails (a full boot partition) leaves the
+old entry as it was. Deleting a room removes its entry before its files.
+
+**A try that never came is not left waiting.** At every start,
+`takumi room health` first marks failed ("it did not start") any other room
+still staged since before this start. systemd-boot clears the one-shot when
+it reads it, so that room has had its try: it hung before it could be judged,
+or the power went between `status=staged` and `bootctl set-oneshot`. Without
+this, the room would stay staged: every update would offer a restart that
+starts the old system, and nothing new would be built.
+
+The order of all of this, with the power cut between any two steps, is
+checked by a model ([models/README.md](models/README.md)).
 
 **No build without working boot tooling.** Before anything is built,
 `takumi update` and `takumi update prepare build` check `rooms_boot_ready`:
@@ -119,7 +144,8 @@ as a user the answer is no).
 At the next start:
 
 1. systemd-boot tries the new room once (`bootctl set-oneshot`).
-2. `takumi-room-health.service` waits for the desktop: the shell (or the
+2. `takumi-room-health.service` (which runs at every start, and first marks
+   failed any older room whose try is over, above) waits for the desktop: the shell (or the
    login screen) writes `/run/takumi/desktop-ready` once it has loaded. If
    nobody logs in, there is nothing to judge and the room is accepted.
 3. If the desktop came up, `boot-complete.target` is reached and
@@ -227,3 +253,5 @@ so at the end.
 | pacman in its own scope, files moved aside once, rooms proved before they are chosen, no build without bootctl | written; tested with fakes (`test/recovery`), not yet in the VM or with a real systemd upgrade |
 | Converting an existing Arch install | written; untested |
 | Encryption with a recovery code | roadmap |
+| The order of stage, start, accept, fall back, prune and migrate, with a power cut at any step | checked in a TLA+ model ([models/README.md](models/README.md)) |
+| Kernels in slots and entries renamed into place; a staged room whose try is over marked failed | written; tested with fakes (`test/recovery`), not yet in the VM |
