@@ -185,7 +185,7 @@ security_sign_all() {
     [[ -f "$f" ]] || continue
     sbctl sign -s -o "$f.signed" "$f" >/dev/null || return 1
   done
-  for f in "$esp"/EFI/systemd/systemd-boot*.efi "$esp"/EFI/BOOT/BOOT*.EFI "$boot"/takumi/*/linux; do
+  for f in "$esp"/EFI/systemd/systemd-boot*.efi "$esp"/EFI/BOOT/BOOT*.EFI "$boot"/takumi/*/linux "$boot"/takumi/*/[ab]/linux; do
     [[ -f "$f" ]] || continue
     sbctl sign "$f" >/dev/null || return 1
   done

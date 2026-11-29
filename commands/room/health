@@ -10,6 +10,21 @@ declare -F rooms_current >/dev/null || { echo "takumi: the rooms library is miss
 # Runs once per boot before boot-complete.target (takumi-room-health.service). Only a room on its first
 # start is judged. The shell writes /run/takumi/desktop-ready when it has loaded.
 cur=$(rooms_current); [[ -n "$cur" ]] || exit 0
+# Any other room staged before this start has had its one try: systemd-boot clears the one-shot when it reads
+# it, and this start is not that room. It hung before it could be judged, or the power went before its try was
+# set. Marked failed, so takumi room report says so, the next update is built, and prune can let it go
+# (docs/models/README.md).
+since=$(rooms_boot_time)
+if [[ -n "$since" ]]; then
+  for f in "$TAKUMI_STATE"/*; do
+    r=${f##*/}
+    [[ -f "$f" && "$r" != "$cur" && "$(state_get "$r" status)" == staged ]] || continue
+    [[ "$(state_get "$r" staged)" < "$since" ]] || continue
+    state_set "$r" status failed
+    state_set "$r" reason "it did not start"
+    echo "takumi: room $r did not start at its try; marked failed" >&2
+  done
+fi
 [[ "$(state_get "$cur" status)" == staged ]] || exit 0
 timeout=${TAKUMI_ROOM_HEALTH_TIMEOUT:-240}
 for ((t = 0; t < timeout; t += 2)); do

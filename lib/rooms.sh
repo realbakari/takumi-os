@@ -49,6 +49,15 @@ rooms_default() {
   awk 'match($0, /^takumi-[0-9]{8}-[0-9]{6}/) { print substr($0, 8, 15); exit }' <<< "$ids"
 }
 
+# When this start began, as state keeps times (2026-11-08T09:30:00Z), from the kernel's btime. Nothing if unknown.
+# TAKUMI_PROC names another /proc (the tests).
+rooms_boot_time() {
+  local b
+  b=$(awk '$1 == "btime" { print $2 }' "${TAKUMI_PROC:-/proc}/stat" 2>/dev/null || true)
+  [[ "$b" =~ ^[0-9]+$ ]] || return 0
+  date -u -d "@$b" +%FT%TZ 2>/dev/null || date -u -r "$b" +%FT%TZ
+}
+
 # "20261108-093000" → "Sun 8 Nov 09:30"; a restore point says so, by its name when it has one:
 # "Mon 9 Nov 10:00 (Before trying Docker)", "Mon 9 Nov 10:00 (restore point)".
 rooms_label() {
@@ -106,35 +115,69 @@ rooms_cmdline() {
   } END { printf "rootflags=subvol=/@rooms/%s\n", room }' <<< "$src"
 }
 
+# rooms_entry <room>: the room's boot entry on the ESP ($1 the ESP), with or without boot tries; nothing if none.
+rooms_entry() {
+  local esp=$1 name=$2 f
+  for f in "$esp/loader/entries/takumi-$name.conf" "$esp/loader/entries/takumi-$name+"*.conf; do
+    [[ -f "$f" ]] && { echo "$f"; return 0; }
+  done
+  return 0
+}
+# What is written so far reaches the boot partition before the next step counts on it. FAT keeps no journal.
+rooms_esp_sync() { sync -f "$1" 2>/dev/null || sync; }
+
 # Copy a room's kernel to the ESP and write its entry. $2: boot tries for a new room ("" for none).
+# Nothing the entry names now is ever written over, so a power cut at any moment leaves an entry that starts
+# (docs/atomic-rooms.md, "Updates that cannot be broken halfway"; docs/models/README.md). The kernel and
+# initramfs go into whichever of two slots, /takumi/<room>/a or /takumi/<room>/b, the entry does not name; the
+# new entry is written beside the old one and renamed over it; then the other slot and older entries go.
 rooms_write_entry() {
-  local name=$1 tries=${2:-} esp r k i dir u file
+  local name=$1 tries=${2:-} esp r k i base slot=a old dir u file f
   esp=$(rooms_esp) || { echo "rooms: no boot partition found" >&2; return 1; }
   r=$(rooms_path "$name")
   [[ "$name" == "$(rooms_current)" ]] && r=/      # the room this runs in (an install's chroot included)
   k=$(rooms_kernel "$r") || { echo "rooms: room $name has no kernel in /boot" >&2; return 1; }
   i=$(rooms_initramfs "$r") || { echo "rooms: room $name has no initramfs in /boot" >&2; return 1; }
-  dir="$esp/takumi/$name"; mkdir -p "$dir" "$esp/loader/entries"
-  install -m644 "$k" "$dir/linux"
+  base="$esp/takumi/$name"
+  old=$(rooms_entry "$esp" "$name")
+  [[ -n "$old" ]] && [[ "$(awk '$1 == "linux" { print $2; exit }' "$old")" == "/takumi/$name/a/linux" ]] && slot=b
+  dir="$base/$slot"
+  # Every step returns on failure by itself: a caller without set -e must never reach the rename.
+  rm -rf "$dir" && mkdir -p "$dir" "$esp/loader/entries" || return 1
+  install -m644 "$k" "$dir/linux" || { echo "rooms: room $name's kernel could not be copied to the boot partition" >&2; return 1; }
   # Secure Boot with this computer's own keys (docs/security.md): the firmware starts only a signed kernel.
   if [[ -f /var/lib/sbctl/keys/db/db.key ]] && command -v sbctl >/dev/null; then
     sbctl sign "$dir/linux" >/dev/null || { echo "rooms: room $name's kernel could not be signed for Secure Boot" >&2; return 1; }
   fi
-  install -m644 "$i" "$dir/initramfs.img"
+  install -m644 "$i" "$dir/initramfs.img" || { echo "rooms: room $name's initramfs could not be copied to the boot partition" >&2; return 1; }
   local initrds=""
   for u in intel-ucode.img amd-ucode.img; do
-    [[ -f "$r/boot/$u" ]] && { install -m644 "$r/boot/$u" "$dir/$u"; initrds+="initrd     /takumi/$name/$u"$'\n'; }
+    [[ -f "$r/boot/$u" ]] || continue
+    install -m644 "$r/boot/$u" "$dir/$u" || { echo "rooms: $u could not be copied to the boot partition" >&2; return 1; }
+    initrds+="initrd     /takumi/$name/$slot/$u"$'\n'
   done
-  rm -f "$esp/loader/entries/takumi-$name.conf" "$esp/loader/entries/takumi-$name+"*.conf
+  rooms_esp_sync "$esp"
   file="$esp/loader/entries/takumi-$name${tries:++$tries}.conf"
+  # systemd-boot reads only names that end in .conf, so the .new file is not an entry until it is renamed.
   {
     printf 'title      Takumi \xc2\xb7 %s\n' "$(rooms_label "$name")"
     printf 'sort-key   takumi\nversion    %s\n' "$name"
-    printf 'linux      /takumi/%s/linux\n' "$name"
+    printf 'linux      /takumi/%s/%s/linux\n' "$name" "$slot"
     printf '%s' "$initrds"
-    printf 'initrd     /takumi/%s/initramfs.img\n' "$name"
+    printf 'initrd     /takumi/%s/%s/initramfs.img\n' "$name" "$slot"
     printf 'options    %s\n' "$(rooms_cmdline "$r" "$name")"
-  } > "$file"
+  } > "$file.new" || { rm -f "$file.new"; echo "rooms: room $name's boot entry could not be written" >&2; return 1; }
+  rooms_esp_sync "$esp"
+  mv -f "$file.new" "$file" || return 1
+  rooms_esp_sync "$esp"
+  # Now the old entry (under another number of tries) and the files only it named can go.
+  for f in "$esp/loader/entries/takumi-$name.conf" "$esp/loader/entries/takumi-$name+"*.conf; do
+    [[ -f "$f" && "$f" != "$file" ]] && rm -f "$f"
+  done
+  for f in "$base"/* "$base"/.[!.]*; do
+    [[ -e "$f" && "$f" != "$dir" ]] && rm -rf "$f"
+  done
+  return 0
 }
 
 # rooms_boot_ready: what chooses the next start works here: bootctl is installed, runs, and finds the boot
@@ -151,11 +194,9 @@ rooms_boot_ready() {
 # initramfs or unified image the entry names is there, readable and not empty. Otherwise why not, in words,
 # and 1. Checked before a room is chosen for the next start.
 rooms_bootable() {
-  local name=$1 esp entry="" f key path _rest kernel=no
+  local name=$1 esp entry key path _rest kernel=no
   esp=$(rooms_esp) || { echo "the boot partition was not found"; return 1; }
-  for f in "$esp/loader/entries/takumi-$name.conf" "$esp/loader/entries/takumi-$name+"*.conf; do
-    [[ -f "$f" ]] && { entry=$f; break; }
-  done
+  entry=$(rooms_entry "$esp" "$name")
   [[ -n "$entry" ]] || { echo "its boot entry is not on the boot partition"; return 1; }
   while read -r key path _rest; do
     case "$key" in linux|efi|uki) kernel=yes ;; initrd) ;; *) continue ;; esac
@@ -174,7 +215,11 @@ rooms_delete() {
     done < <(btrfs subvolume list -o "$r" 2>/dev/null | awk '{print $NF}' | sort -r)
     btrfs subvolume delete "$r" >/dev/null
   fi
-  if esp=$(rooms_esp); then rm -rf "${esp:?}/takumi/$name"; rm -f "$esp/loader/entries/takumi-$name.conf" "$esp/loader/entries/takumi-$name+"*.conf; fi
+  if esp=$(rooms_esp); then
+    # The entry first, so no entry is ever left naming files that are gone.
+    rm -f "$esp/loader/entries/takumi-$name.conf" "$esp/loader/entries/takumi-$name+"*.conf "$esp/loader/entries/takumi-$name"*.conf.new
+    rm -rf "${esp:?}/takumi/$name"
+  fi
   rm -f "$TAKUMI_STATE/$name"
 }
 

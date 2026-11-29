@@ -13,14 +13,14 @@ Each step in the model is one line in a command, named in the spec's comments,
 so when the checker finds a broken order, the bash it points to is easy to find.
 
 ```
-everystate docs/models/Rooms.tla                        Rooms.cfg: the properties that hold
-everystate -config docs/models/findings/kernel-sync.cfg docs/models/Rooms.tla
-./test/run models                                       both, as test/models runs them
+everystate -workers auto docs/models/Rooms.tla     every property in Rooms.cfg
+./test/run models                                  the same, as test/models runs it
 ```
 
 Install it with `npm i -g everystate` or `brew install mattzcarey/tap/everystate`.
 Without it, `test/models` says so and passes, the way `test/qml` treats
-`qmllint`. `Rooms.cfg` takes about ten seconds on eight cores (about 4 million states).
+`qmllint`. `Rooms.cfg` takes about half a minute on eight cores (about 9 million
+states).
 
 ## What it models
 
@@ -30,10 +30,10 @@ Each of these is an action, and the power can go between any two of its steps:
 |---|---|
 | Start: the one-shot entry if there is one, else the default, else the newest entry | systemd-boot |
 | A power cut or a reboot: memory gone, the disk and EFI variables kept | |
-| Judge a staged room: desktop up, or failed and restart | `commands/room/health` |
+| At every start, mark failed any other room still staged from before it; then judge a staged room: desktop up, or failed and restart | `commands/room/health` |
 | Accept: `status=good`, then `bootctl set-default`, then prune | `commands/room/accept` |
 | Prune: what it keeps, then each room deleted in three steps | `commands/room/prune`, `rooms_delete` |
-| Write an entry: copy the kernel and initramfs, remove the old entry, write the new one; a copy may fail | `rooms_write_entry` |
+| Write an entry: copy the kernel and initramfs into the free slot (a copy may fail), write `<entry>.new`, rename it over the old entry | `rooms_write_entry` |
 | Update: snapshot, `status=building`, upgrade (may fail or break the desktop), write the entry, `rooms_bootable`, `status=staged`, `bootctl set-oneshot` | `commands/update/main`, `commands/update/prepare`, `commands/room/{snapshot,upgrade,stage,discard}` |
 | Go back by hand to a room that worked | `commands/room/use`, `commands/rollback/main` |
 | A restore point | `commands/room/snapshot` |
@@ -43,16 +43,16 @@ Each of these is an action, and the power can go between any two of its steps:
 
 ## The properties
 
-| Property | Says | In `Rooms.cfg` |
+| Property | Says | |
 |---|---|---|
 | `KnownGoodBootable` | a room marked good or left starts a desktop, and its subvolume is there | holds |
+| `DefaultBoots` | whenever the power goes, the next start without a one-shot is a room that works | holds |
 | `InUseNeverPruned` | the running room and the default are never deleted | holds |
+| `FailedTryLandsOnLastGood` | after a failed try, the next start is the last room that worked, and it comes up | holds |
+| `StagedWillBeTried` | once a start has swept, a staged room that is not running is the one to try at the next start | holds |
 | `WakesWhereItSlept` | waking from hibernation resumes the room that hibernated | holds |
 | `MigrationsInOrder` | a migration runs only when every one before it is done | holds |
 | `MigrationsNotRepeated` | a migration that is done never runs again, after a failure or otherwise | holds |
-| `DefaultBoots` | whenever the power goes, the next start without a one-shot is a room that works | breaks, below |
-| `FailedTryLandsOnLastGood` | after a failed try, the next start is the last room that worked, and it comes up | breaks, below |
-| `StagedWillBeTried` | a staged room that is not running is the one to try at the next start | breaks, below |
 
 A migration cut short between finishing and writing its marker runs again.
 That is the rule ([migrations.md](../migrations.md): a migration may be
@@ -60,49 +60,35 @@ interrupted and re-run), so "done" in the model means "marker written".
 
 ## What the checker found
 
-Each finding has a `findings/*.cfg` that reproduces it. `test/models` expects
-each one to still break; once the bash is fixed, the test says to move the
-property into `Rooms.cfg` and to update this page.
+The first version of the model found two orders that broke, and the bash was
+changed for both. Taking either change back out of the model makes the checker
+find its counterexample again.
 
-**The default room's kernel copied over in place** (`findings/kernel-sync.cfg`,
-`findings/use-rewrites-default.cfg`, `findings/use-rewrites-default-after-try.cfg`).
-`rooms_write_entry` in `lib/rooms.sh` copies a kernel with
-`install -m644 "$k" "$dir/linux"`, over the file the room's entry already
-names, then the initramfs, then removes the entry and writes it again. When
-that room is the default, a power cut during the copy leaves the default
-entry pointing at a half-copied kernel, or at a new kernel with the old
-initramfs. A power cut between `rm -f` and writing the entry leaves no default
-entry, and systemd-boot starts the newest entry instead, which may be a failed
-room. Two ways in:
+**The default room's kernel copied over in place** (broke `DefaultBoots` and
+`FailedTryLandsOnLastGood`). `rooms_write_entry` used to copy a kernel over the
+file the room's entry named, then remove the entry and write it again. When
+that room was the default, a power cut during the copy left the default naming
+a half-copied kernel, or a new kernel with the old initramfs. It happened in
+four steps through pacman's kernel hook (`takumi room kernel-sync` rewrites
+the running room's entry), or by running `takumi room use` twice on the same
+room before restarting. Now the files go into the slot the entry does not
+name, and the new entry is renamed over the old one
+([atomic-rooms.md](../atomic-rooms.md), "A kernel never copied over the one
+that starts").
 
-- pacman in the running room: `95-takumi-room-kernel.hook` runs
-  `takumi room kernel-sync`, which rewrites the running room's entry. The
-  running room is usually the default. Four steps: start, pacman upgrades the
-  kernel, the hook starts copying, the power goes.
-- `takumi room use X` when X is already the default: run it twice before
-  restarting, or "Go back" twice. The second run copies X's kernel over itself.
+**A room left staged with no try coming** (broke `StagedWillBeTried`). A power
+cut between `status=staged` and `bootctl set-oneshot` in `takumi room stage`,
+or a try that hung before login, left a room staged forever: `updates_ready`
+kept naming it, so no update was prepared again and prune kept it. Now
+`takumi room health` marks such a room failed at the next start
+([atomic-rooms.md](../atomic-rooms.md), "A try that never came is not left
+waiting").
 
-If a staged try then fails, the start after it falls back to that default and
-does not come up (`FailedTryLandsOnLastGood`). Other rooms keep their own
-kernels and still start from the boot menu.
-
-With the entry written so that a power cut leaves either the old one or the new
-one, never a mix (a copy of the spec where the two steps that change a
-written entry leave it as it was), `DefaultBoots` and
-`FailedTryLandsOnLastGood` hold, with `KernelSync` on too: 8.9 million states.
-
-**A room left staged with no try coming** (`findings/staged-without-try.cfg`).
-`commands/room/stage` writes `status=staged`, then runs
-`bootctl set-oneshot`. A power cut between the two leaves the room staged with
-no one-shot. A try that hangs before login ends the same way: systemd-boot has
-already cleared the one-shot, and `takumi room health` never ran to mark the
-room failed. Nothing moves a room out of `staged` except health and accept,
-which run only inside that room. From then on `updates_ready` in `lib/clock.sh`
-names it, so `takumi update` offers "Restart now to use it" and the restart
-starts the default again. `takumi update prepare --auto` never builds, and
-`takumi room prune` keeps the room. `takumi room report` says "Update did not
-start" once. Nothing is lost, but no update is prepared again until the room
-is discarded by hand.
+When the checker finds a counterexample that is not fixed yet, keep it as
+`findings/<name>.cfg`: the same constants as `Rooms.cfg`, with `INVARIANT`
+naming the one property it breaks. `test/models` checks that each one still
+breaks, and fails once it stops breaking, so the property moves into
+`Rooms.cfg` along with the fix.
 
 ## What it leaves out
 

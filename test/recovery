@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Contract checks for freeing up space, restore points, update failures said in words, putting one app's
-# settings back, the migration queue and your own hooks (commands/update/{clean,main}, commands/room/{snapshot,list},
+# settings back, the migration queue and your own hooks (commands/update/{clean,main}, commands/room/{snapshot,list,health},
 # lib/update.sh, lib/rooms.sh, commands/settings/reset, commands/palette/settings, commands/migrate/main,
 # lib/hooks.sh), against fake pacman, sudo, df, gio and rooms. The
 # root parts (deleting rooms, paccache, the btrfs snapshot) need a real system: test/vm and the B5 notes.
@@ -174,6 +174,36 @@ echo kernel > "$k/linux"
 check "kernel and initramfs there: it can start" 'rooms rooms_bootable 20261109-100000 >/dev/null'
 rm "$e/loader/entries/takumi-20261109-100000+3.conf"; rc=0; out=$(rooms rooms_bootable 20261109-100000) || rc=$?
 check "no boot entry: not chosen ($out)" '[[ $rc -eq 1 && "$out" == "its boot entry is not on the boot partition" ]]'
+# Writing an entry never writes over what the entry names now: a slot of its own, then a rename (docs/models).
+w=20261110-120000; wr=$TAKUMI_TOP/@rooms/$w
+rm -rf "$e" "$wr"; mkdir -p "$e/loader/entries" "$e/takumi/$w" "$wr/boot" "$wr/etc/kernel"
+echo kernel-2 > "$wr/boot/vmlinuz-linux"; echo image-2 > "$wr/boot/initramfs-linux.img"; echo "rw quiet" > "$wr/etc/kernel/cmdline"
+echo kernel-1 > "$e/takumi/$w/linux"; echo image-1 > "$e/takumi/$w/initramfs.img"
+printf 'title      Takumi\nlinux      /takumi/%s/linux\ninitrd     /takumi/%s/initramfs.img\noptions    rw\n' "$w" "$w" > "$e/loader/entries/takumi-$w+3.conf"
+fake install 'for d; do :; done; printf "install %s\n" "$d" >> "$FAKE/calls"; [ -f "$FAKE/install-fails" ] && exit 1; exec /usr/bin/install "$@"'
+: > "$FAKE/calls"; rc=0; rooms rooms_write_entry "$w" "" >/dev/null 2>&1 || rc=$?
+check "an entry from before the slots: written in slot a, the old entry and its files gone, it can start" '[[ $rc -eq 0 && -f "$e/loader/entries/takumi-$w.conf" && ! -e "$e/loader/entries/takumi-$w+3.conf" && "$(cat "$e/takumi/$w/a/linux")" == kernel-2 && ! -e "$e/takumi/$w/linux" && ! -e "$e/takumi/$w/initramfs.img" ]] && grep -qx "linux      /takumi/$w/a/linux" "$e/loader/entries/takumi-$w.conf" && grep -qx "options    rw quiet rootflags=subvol=/@rooms/$w" "$e/loader/entries/takumi-$w.conf" && rooms rooms_bootable "$w" >/dev/null'
+: > "$FAKE/calls"; rc=0; rooms rooms_write_entry "$w" 3 >/dev/null 2>&1 || rc=$?
+check "written again: slot b, nothing in slot a written over while the entry named it, then a gone" '[[ $rc -eq 0 && -f "$e/loader/entries/takumi-$w+3.conf" && ! -e "$e/loader/entries/takumi-$w.conf" && ! -e "$e/takumi/$w/a" && "$(cat "$e/takumi/$w/b/initramfs.img")" == image-2 ]] && ! grep -q "/a/" "$FAKE/calls" && grep -qx "linux      /takumi/$w/b/linux" "$e/loader/entries/takumi-$w+3.conf" && ! ls "$e/loader/entries/"*.new >/dev/null 2>&1'
+touch "$FAKE/install-fails"; rc=0; rooms rooms_write_entry "$w" "" >/dev/null 2>&1 || rc=$?
+check "a copy that fails (a full boot partition): the entry and the files it names are as they were" '[[ $rc -ne 0 && -f "$e/loader/entries/takumi-$w+3.conf" && "$(cat "$e/takumi/$w/b/linux")" == kernel-2 ]] && grep -qx "linux      /takumi/$w/b/linux" "$e/loader/entries/takumi-$w+3.conf" && rooms rooms_bootable "$w" >/dev/null'
+rm -f "$t/bin/install" "$FAKE/install-fails"
+rooms rooms_delete "$w" >/dev/null 2>&1 || true
+check "a deleted room leaves no entry and no files" '[[ ! -e "$e/takumi/$w" ]] && ! ls "$e/loader/entries/takumi-$w"* >/dev/null 2>&1'
+
+# At every start, a room still staged from before it had its one try: marked failed, so updates go on.
+mkdir -p "$t/proc"; echo "btime $(( $(date +%s) - 60 ))" > "$t/proc/stat"
+rm -rf "$TAKUMI_STATE"; mkdir -p "$TAKUMI_STATE"; echo 20261101-000000 > "$FAKE/current"
+printf 'status=good\n' > "$TAKUMI_STATE/20261101-000000"
+printf 'status=staged\nstaged=2020-01-01T00:00:00Z\n' > "$TAKUMI_STATE/20261109-100000"
+printf 'status=staged\nstaged=%s\n' "$(date -u +%FT%TZ)" > "$TAKUMI_STATE/20261110-120000"
+# state_set uses GNU sed -i; macOS's sed wants a suffix after -i (as test/setup does).
+fake sed 'if [[ "$1" == -i ]] && ! /usr/bin/sed --version >/dev/null 2>&1; then shift; exec /usr/bin/sed -i "" "$@"; fi; exec /usr/bin/sed "$@"'
+rc=0; TAKUMI_PROC=$t/proc bash commands/room/health >/dev/null 2>&1 || rc=$?
+rm -f "$t/bin/sed"
+check "a room staged before this start: failed, with why; one staged since: still waiting for its try" '[[ $rc -eq 0 && "$(rooms state_get 20261109-100000 status)" == failed && "$(rooms state_get 20261109-100000 reason)" == "it did not start" && "$(rooms state_get 20261110-120000 status)" == staged && "$(rooms state_get 20261101-000000 status)" == good ]]'
+rm -rf "$TAKUMI_STATE"; mkdir -p "$TAKUMI_STATE"; rm -f "$FAKE/current"
+
 check "takumi room stage and use prove it before bootctl chooses it" '[[ $(grep -n rooms_bootable commands/room/stage | cut -d: -f1) -lt $(grep -n "bootctl set-oneshot" commands/room/stage | cut -d: -f1) && $(grep -n rooms_bootable commands/room/use | cut -d: -f1) -lt $(grep -n "bootctl set-default" commands/room/use | cut -d: -f1) ]]'
 reset; echo 20261101-000000 > "$FAKE/current"
 echo "takumi: room 20261109-100000 cannot start: /takumi/20261109-100000/linux, which its boot entry names, is missing or empty. The system in use stays the one that starts." > "$FAKE/stage-says"

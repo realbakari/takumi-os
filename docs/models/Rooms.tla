@@ -113,13 +113,14 @@ Starts(t) == t # None /\ entry[t] = "ok" /\ t \in rooms
 Fresh(t, try) ==
   /\ IF Starts(t)
        THEN /\ power' = "on" /\ running' = t
-            \* takumi-room-health.service judges only a room on its first start.
-            /\ cmd' = IF status[t] = "staged" THEN "health" ELSE "idle"
+            \* takumi-room-health.service runs at every start.
+            /\ cmd' = "health"
             /\ wasTry' = try /\ tryFailed' = FALSE
        ELSE /\ power' = "off" /\ running' = None /\ cmd' = "idle"
             /\ wasTry' = FALSE /\ tryFailed' = (tryFailed \/ try)
   /\ landed' = IF tryFailed /\ ~try THEN (IF Starts(t) THEN t ELSE Fail) ELSE None
-  /\ desktop' = FALSE /\ step' = "begin" /\ arg' = None /\ ret' = "-" /\ fail' = "-"
+  /\ desktop' = FALSE /\ step' = IF Starts(t) THEN "sweep" ELSE "begin"
+  /\ arg' = None /\ ret' = "-" /\ fail' = "-"
   /\ doomed' = {} /\ hibMark' = NoMark /\ stagedNow' = None
   /\ mig' = 0 /\ migStep' = "run" /\ loggedIn' = FALSE
 
@@ -151,7 +152,16 @@ DesktopUp ==
   /\ desktop' = TRUE
   /\ UNCHANGED <<disk, efi, power, running, proc, login, ghost>>
 
-(* takumi room health *)
+(* takumi room health. First, any other room still staged had its try before this start: failed. *)
+(* Then only a room on its first start is judged.                                                *)
+HealthSweep ==
+  /\ Busy("health", "sweep")
+  /\ status' = [r \in Rooms |-> IF r # running /\ status[r] = "staged" THEN "failed" ELSE status[r]]
+  /\ IF status[running] = "staged"
+       THEN /\ step' = "begin" /\ UNCHANGED <<cmd, arg, ret, fail, doomed>>
+       ELSE ToIdle
+  /\ UNCHANGED <<rooms, entry, works, point, ships, lock, nextId, done, efi, power, running, desktop,
+                 hibMark, stagedNow, login, ghost>>
 HealthUp ==
   /\ Busy("health", "begin") /\ works[running]
   /\ desktop' = TRUE /\ cmd' = "accept" /\ step' = "good"
@@ -203,7 +213,7 @@ PruneNext ==
             /\ UNCHANGED <<cmd, ret, fail>>
   /\ UNCHANGED <<disk, efi, power, running, desktop, hibMark, stagedNow, login, ghost>>
 
-(* rooms_delete: the subvolume, then the kernel and entry on the ESP, then the state file *)
+(* rooms_delete: the subvolume, then the entry and the kernel on the ESP, then the state file *)
 Del1 ==
   /\ At("d1")
   /\ rooms' = rooms \ {arg}
@@ -220,23 +230,25 @@ Del3 ==
   /\ Goto(ret)
   /\ UNCHANGED <<rooms, entry, works, ships, lock, nextId, done, efi, power, running, desktop, login, ghost>>
 
-(* rooms_write_entry: the kernel and initramfs copied over the old ones, the old entry removed, *)
-(* the new one written. A copy can fail (the ESP is full, sbctl cannot sign): set -e ends it.   *)
+(* rooms_write_entry: the kernel and initramfs copied into the slot (a or b) the entry does not *)
+(* name, so the entry is not touched; the new entry written as <entry>.new, which systemd-boot  *)
+(* does not read, then renamed over the old one. A copy can fail (the ESP is full, sbctl cannot *)
+(* sign): set -e ends it. "broken" is what a copy over the entry's own files would leave; with  *)
+(* the slots nothing makes it, and the properties below say so.                                 *)
 Write1 ==
   /\ At("w1")
-  /\ entry' = [entry EXCEPT ![arg] = IF entry[arg] = "none" THEN "none" ELSE "broken"]
+  /\ UNCHANGED entry
   /\ Goto("w2")
   /\ UNCHANGED <<rooms, status, works, point, ships, lock, nextId, done, efi, power, running, desktop, login, ghost>>
 Write2 ==
   /\ At("w2")
-  /\ \/ /\ entry' = [entry EXCEPT ![arg] = IF entry[arg] = "none" THEN "none" ELSE "ok"]
-        /\ Goto("w3")
+  /\ \/ Goto("w3")
      \/ /\ step' = fail
-        /\ UNCHANGED <<entry, cmd, arg, ret, fail, doomed, hibMark, stagedNow>>
-  /\ UNCHANGED <<rooms, status, works, point, ships, lock, nextId, done, efi, power, running, desktop, login, ghost>>
+        /\ UNCHANGED <<cmd, arg, ret, fail, doomed, hibMark, stagedNow>>
+  /\ UNCHANGED <<rooms, status, entry, works, point, ships, lock, nextId, done, efi, power, running, desktop, login, ghost>>
 Write3 ==
   /\ At("w3")
-  /\ entry' = [entry EXCEPT ![arg] = "none"]
+  /\ UNCHANGED entry
   /\ Goto("w4")
   /\ UNCHANGED <<rooms, status, works, point, ships, lock, nextId, done, efi, power, running, desktop, login, ghost>>
 Write4 ==
@@ -427,7 +439,7 @@ MigMark ==
 
 Next ==
   \/ PowerOn \/ Down \/ DesktopUp
-  \/ HealthUp \/ HealthTimeout \/ HealthReboot
+  \/ HealthSweep \/ HealthUp \/ HealthTimeout \/ HealthReboot
   \/ AcceptGood \/ AcceptDefault
   \/ PruneStart \/ PrunePlan \/ PruneNext
   \/ Del1 \/ Del2 \/ Del3
@@ -473,12 +485,14 @@ MigrationsNotRepeated ==
   /\ (mig # 0 /\ migStep = "run") => mig \notin done
   /\ \A i \in done : \A j \in 1..i : j \in done
 
-\* A room staged and not running is the one to try at the next start. When this fails the room
-\* stays "staged" with no try coming: updates_ready keeps saying an update is ready, takumi update
-\* and takumi update prepare refuse to build another, and takumi room prune keeps it.
+\* Once a start has swept, a room staged and not running is the one to try at the next start.
+\* Otherwise it would stay "staged" with no try coming: updates_ready would keep saying an update is
+\* ready, takumi update and takumi update prepare would refuse to build another, and takumi room
+\* prune would keep it.
 StagedWillBeTried ==
-  \A r \in rooms : (status[r] = "staged" /\ r # running) =>
-    (oneshot = r \/ hibMark = r \/ (cmd = "update" /\ arg = r))
+  (power = "on" /\ ~(cmd = "health" /\ step = "sweep")) =>
+    \A r \in rooms : (status[r] = "staged" /\ r # running) =>
+      (oneshot = r \/ hibMark = r \/ (cmd \in {"update", "hib"} /\ arg = r))
 
 TypeOK ==
   /\ rooms \subseteq Rooms
