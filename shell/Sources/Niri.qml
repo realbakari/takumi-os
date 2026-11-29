@@ -12,7 +12,24 @@ QtObject {
     property bool connected: false
     property var layouts: []           // keyboard layout names, as niri knows them
     property int layoutIdx: 0
+    property var casts: []             // niri Cast objects: who captures the screen now (niri 26.04)
+    property bool configFailed: false  // niri could not read its config at the last load and kept the one before
+    property int recorderPid: 0        // Takumi's own recording (Poll.qml), which is a capture but not a share
     signal screenshot(string path)     // niri saved (or only copied: "") a screenshot
+
+    // A share: an app capturing the screen through the portal (a call, a stream) or a screen tool (remote help),
+    // Takumi's own recording aside. While one runs the Core holds messages back and hides codes (docs/sharing.md).
+    readonly property var shares: casts.filter(c => !(recorderPid > 0 && c.pid === recorderPid))
+    readonly property bool sharing: shares.length > 0
+    // A share whose picture you change as you go (niri's Dynamic Cast Target): takumi screen share window, screen
+    // or nothing works on it.
+    readonly property bool dynamicShare: shares.some(c => c.is_dynamic_target)
+    readonly property string shareWords: {
+        if (!shares.length) return "";
+        const c = shares.find(x => x.is_dynamic_target) ?? shares[0];
+        const t = c.target ?? {};
+        return t.Window ? "Sharing one window" : t.Output ? "Sharing the screen" : "Sharing nothing yet";
+    }
 
     readonly property string focusedOutput: workspaces.find(w => w.is_focused)?.output ?? ""
     function focusedWindow() { return windows.find(w => w.id === focusedWindowId) ?? null; }
@@ -96,6 +113,14 @@ QtObject {
                     niri.layoutIdx = ev.KeyboardLayoutsChanged.keyboard_layouts?.current_idx ?? 0;
                 }
                 else if (ev.KeyboardLayoutSwitched) niri.layoutIdx = ev.KeyboardLayoutSwitched.idx ?? 0;
+                // Screen shares: the whole list when the stream starts, then one at a time.
+                else if (ev.CastsChanged) niri.casts = ev.CastsChanged.casts ?? [];
+                else if (ev.CastStartedOrChanged) {
+                    const c = ev.CastStartedOrChanged.cast;
+                    niri.casts = niri.casts.filter(x => x.stream_id !== c.stream_id).concat([c]);
+                }
+                else if (ev.CastStopped) niri.casts = niri.casts.filter(x => x.stream_id !== ev.CastStopped.stream_id);
+                else if (ev.ConfigLoaded) niri.configFailed = ev.ConfigLoaded.failed === true;
             }
         }
         onExited: { niri.connected = false; restart.restart(); }

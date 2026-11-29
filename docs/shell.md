@@ -25,7 +25,7 @@ Look/Icons.js         one stroke icon set, 24 grid, paths only: Hugeicons' free 
 Look/Sky.js           the sky painter (the preview paints the same scene)
 Look/Rank.js          the Palette's ranking, plain JavaScript that test/logic checks with node
 Look/Arc.js           where a minute of the day sits on Today's arc, checked the same way
-Sources/Niri.qml      one `niri msg --json event-stream`: workspaces, windows, layouts, focus
+Sources/Niri.qml      one `niri msg --json event-stream`: workspaces, windows, layouts, focus, screen shares, a config niri could not read
 Sources/Poll.qml      battery, volume, network (link, signal, sign-in pages), the modes and what is running (dictation, a timer, remote help) every 10 s, never overlapping
 Sources/CoreState.qml where the Core is open, its starting query, and its notices: Takumi's own and the queue of apps' messages
 Sources/Notices.qml   the notification server: apps' messages, written to notices.jsonl; do not disturb
@@ -59,7 +59,7 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 
 | State | Shows | Size |
 |---|---|---|
-| **Rest** | emblem · the app you are in and its window's title ("Search" with nothing open) · the strip's columns when there are two or more · workspace numbers when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · a recording in progress (red, with its time; a press stops it) · remote help (a person; red while someone is connected; a press offers to stop it) · dictation listening (the microphone, breathing; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · network (in words when something is in the way) · battery · volume; each part shows only with something to say, lights under the pointer and has a word above it | as wide as its content, 46 tall |
+| **Rest** | emblem · the app you are in and its window's title ("Search" with nothing open) · the strip's columns when there are two or more · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", red; a press opens the Palette on what it shows and stopping it) · a recording in progress (red, with its time; a press stops it) · remote help (a person; red while someone is connected; a press offers to stop it) · dictation listening (the microphone, breathing; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · network (in words when something is in the way) · battery · volume; each part shows only with something to say, lights under the pointer and has a word above it | as wide as its content, 46 tall |
 | **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait | as wide as the notice, 46 tall; 1.8 s for Takumi's own, 5 s for a message (8 with buttons) |
 | **Palette** | results stacked upward (with a soft top fade when scrolling), visual Theme Gallery, Emoji Grid, App Grid, Intent's plan, the field | 640 wide, as tall as its content (200 to 500) |
 | **Quick settings** | two rows of four disc switches (Wi-Fi, or Network on a computer with no Wi-Fi card that is on a cable, Bluetooth, do not disturb, night light, stay awake, microphone, power mode, Look): a disc fills with the accent while on and a ring leaves it when it changes; a press on the disc switches it, a press on its words opens its topic, a ninth switch, Mirror, when more than one screen is attached, sound and brightness levels, what is playing (click to focus player), capture tools, lock, and the four ways to stop | 420 wide, as tall as its content |
@@ -73,8 +73,10 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 Rest details:
 
 - **Workspaces** are numbered pills, the one you are on in the accent; only
-  the one you are on and those with windows get a number. Click one to go, or
-  turn the wheel over them to go up and down.
+  the one you are on, those with windows and those you named show. A named one
+  shows its name in a capsule as wide as the word (`takumi window name`,
+  [the-strip.md](the-strip.md)). Click one to go, or turn the wheel over them
+  to go up and down.
 - **The strip minimap** draws one block per column of the active workspace,
   as wide as the column is on screen (a full-width column is 56 px), when
   there are two or more. The focused column is lit. Click a block to focus
@@ -111,8 +113,11 @@ notices show over messages, which come back after them, and nothing counts
 down while the Core is open or the pointer rests on it. While do not
 disturb is on (`takumi switch dnd`) messages are counted instead of shown,
 urgent ones aside, and turning it off says how many came in. While the
-focused window is full screen, messages wait instead and come in when it
-leaves full screen; urgent ones and Takumi's own notices still show. When
+focused window is full screen, or while you share the screen in a call,
+messages wait instead and come in after; urgent ones and Takumi's own notices
+still show. When niri cannot read its settings (a mistake in a file of yours)
+and keeps the ones before, the Core says so once, with `niri validate` to find
+the mistake (niri's own banner for it is off: `config-notification`). When
 one of your apps crashes, the Core says so, with See why and Copy details;
 when the memory ran out and the system closed it, the Core says that
 instead. See [notifications.md](notifications.md).

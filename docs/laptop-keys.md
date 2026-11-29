@@ -42,6 +42,7 @@ names (`XF86KbdBrightnessUp`, `XF86KbdBrightnessDown`, `XF86KbdLightOnOff`,
 ```
 takumi keys backlight <up|down|cycle|restore>   the keyboard light; restore puts back the level chosen here
 takumi switch touchpad [on|off]                 the touchpad; without a word, off when on and on when off
+takumi keys tablet [all|focused|<screen>]       the screen a drawing tablet draws on; without a word, which
 ```
 
 `takumi keys backlight` exits 3 on a keyboard without a light, and `takumi
@@ -73,12 +74,26 @@ The choices live in `~/.config/niri/takumi/input.kdl`, which Takumi's
 `defaults.kdl` includes (optionally: a home without it is fine) after its own
 `input` block, and only `takumi keys pointer` writes it, whole. niri does not
 merge a pointing device's block from two files: the later one replaces it
-([niri: include](https://github.com/YaLTeR/niri/wiki/Configuration:-Include)),
+([niri: include](https://github.com/niri-wm/niri/wiki/Configuration:-Include)),
 so the file restates every touchpad and mouse setting `defaults.kdl` makes,
-with your choices in place ([niri: input](https://github.com/YaLTeR/niri/wiki/Configuration:-Input)).
+with your choices in place ([niri: input](https://github.com/niri-wm/niri/wiki/Configuration:-Input)).
 niri reads it again when it changes, and is asked to at once. The touchpad
 key's `touchpad { off }`, in `touchpad.kdl`, comes later still, so off is off
 whatever these say; on again, they apply. `overrides.kdl` still wins.
+
+## A drawing tablet
+
+niri spreads a drawing tablet over every screen together, so with two screens
+a stroke across the tablet crosses both. While a tablet is plugged in (udev
+says `ID_INPUT_TABLET`), typing "tablet" offers **Draw on the screen you are
+using**, **Draw on** each screen by name ("Draw on DELL U2720Q"), and **Draw
+on every screen together**: `takumi keys tablet focused`, `<screen>` or `all`.
+The choice is written whole to `~/.config/niri/takumi/tablet.kdl`
+(`map-to-focused-output`, niri 26.04, or `map-to-output`), which
+`defaults.kdl` includes after `input.kdl`; a tablet's block is replaced whole
+like the touchpad's, and only this file has one. `all` removes the file.
+`takumi keys tablet` alone says where it draws. Exit status: 0 done · 1 niri
+did not answer · 2 usage · 4 no such screen.
 
 ## The top row
 
@@ -117,7 +132,7 @@ there, so restore leaves it alone. Between starts, systemd keeps the level
 **The touchpad** is niri's: `~/.config/niri/takumi/touchpad.kdl`, which
 `config.kdl` includes after `defaults.kdl`, holds `touchpad { off }` inside
 `input` when it is off and nothing when it is on
-([niri: input](https://github.com/YaLTeR/niri/wiki/Configuration:-Input)).
+([niri: input](https://github.com/niri-wm/niri/wiki/Configuration:-Input)).
 Only `takumi switch touchpad` writes it, and asks niri to read its config
 again at once (`niri msg action load-config-file`). Your own touchpad
 settings go in `overrides.kdl`, which is read last.

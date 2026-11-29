@@ -29,7 +29,7 @@ plus two answered inside the shell:
 | `emoji` | emoji and symbols by name: all of them after ":" or "emoji", the three best under any other search | 0.9 |
 | `calc` | arithmetic through `qalc`; Enter copies the answer | 1.1 |
 | `start` | the empty Palette: the first week's "Start here" rows, then always Settings and Help | 1.0 |
-| `bluetooth`, `sound`, `display`, `power`, `earlier`, `doctor`, `firmware`, `security`, `keyboards`, `language`, `time`, `hardware`, `defaults`, `backup`, `phone`, `vpn` (and the firewall), `printer` (and scanners), `drives`, `fonts`, `login` (apps that open at login), `quit` (force quit or restart an app), `remote` (remote help), `settings` (one app's settings back) | everyday settings, each its own `commands/palette/<name>` | 0.8 to 0.9 |
+| `bluetooth`, `sound`, `display`, `power`, `earlier`, `doctor`, `firmware`, `security`, `keyboards`, `language`, `time`, `hardware`, `defaults`, `backup`, `phone`, `vpn` (and the firewall), `printer` (and scanners), `drives`, `fonts`, `login` (apps that open at login), `quit` (force quit or restart an app), `remote` (remote help), `settings` (one app's settings back), `windows` (tabs, workspace names, where an app opens, hot corners, glass, what a screen share shows, a drawing tablet) | everyday settings, each its own `commands/palette/<name>` | 0.8 to 0.9 |
 | intent | the typed sentence, for a query with a space (in the shell) | 0.3 |
 
 Your own providers go in `~/.config/takumi/palette/<name>` (any executable).

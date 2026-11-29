@@ -42,6 +42,12 @@ that know it from Windows.
 Workspaces are strips stacked one above the other, like floors of a
 building. Use one for work and another for the evening, or one per project.
 
+To give the workspace you are on a name, type `name workspace` and press
+Enter on **Name this workspace**, then type a name such as `Work`. The capsule
+shows the name instead of its number, and the workspace is there after a
+restart, even with nothing on it. `Super+1` to `Super+9` still go to it by
+its place.
+
 - `Super+↑` and `Super+↓` move up and down. When the window you are in has
   others stacked in its column (see below), they go through those first.
 - `Super+1` to `Super+9` go straight to a workspace.
@@ -53,6 +59,13 @@ building. Use one for work and another for the evening, or one per project.
 
 `Super+O` opens the overview: every workspace and every window, zoomed out,
 against the sky. Press `Super+O` again to close it.
+
+The pointer pushed into the top-left corner of the screen opens it too, like
+a hot corner on a Mac. Type `hot corner` to choose another corner, or none.
+
+| | Mac | Windows | Takumi |
+|---|---|---|---|
+| A corner that shows every window | Hot Corners, off at first | none | the top-left corner, on at first |
 
 ## Make a window wider or narrower
 
@@ -71,6 +84,21 @@ while it does. `Super+M` again puts it back.
 
 `Super+Shift+M` makes it truly full screen, over everything, as a video
 player does. Press it again to come back.
+
+## Tabs, one window at a time
+
+When two or more windows share a column (`Super+[`, below), `Super+G` shows
+them as tabs: each takes the whole height, one shows at a time, and a strip
+of tabs runs along the top. `Super+↑` and `Super+↓` go from tab to tab, or
+click a tab. `Super+G` again stacks them. Good for several terminals or
+documents side by side with something else.
+
+## Open an app on its own workspace
+
+Once a workspace has a name, an app can always open there: Slack on `Chat`,
+your editor on `Work`. In the app, type `always open` and press Enter on
+**Always open Slack on Chat**. Its new windows open on that workspace from
+then on; **Stop opening Slack on Chat** puts it back.
 
 ## Float a window
 

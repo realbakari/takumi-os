@@ -98,6 +98,8 @@ QtObject {
           accept: (q, l) => q.length >= 3 && hasAny(l, ["drive", "usb", "eject", "disk", "mount", "unmount", "card", "sd", "format", "stick"]) },
         { kind: "Font",      weight: 0.8,  icon: "type",   cmd: q => ["takumi", "palette", "fonts", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["font", "typeface", "mono", "inter", "jetbrains", "fira", "plex", "nerd", "iosevka", "roboto", "hack", "cascadia", "ubuntu"]) },
+        { kind: "Windows",   weight: 0.88, icon: "apps",   cmd: q => ["takumi", "palette", "windows", q],
+          accept: (q, l) => q.length >= 3 && hasAny(l, ["tab", "tabs", "workspace", "corner", "overview", "glass", "blur", "transparen", "translucent", "frosted", "share", "sharing", "present", "meeting", "zoom meeting", "stream", "cast", "tablet", "stylus", "wacom", "always open", "name this"]) },
         { kind: "Yours",     weight: 0.9,  icon: "cmd",    cmd: q => ["sh", "-c", 'for p in "$HOME"/.config/takumi/palette/*; do [ -x "$p" ] && "$p" "$1"; done', "_", q],
           accept: (q, l) => q.length >= 2 }
     ]

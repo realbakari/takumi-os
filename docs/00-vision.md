@@ -22,7 +22,7 @@ expect: it just is not what `takumi update` does. See [atomic-rooms.md](atomic-r
 ## 2. The Strip
 
 Windows live on an endless horizontal strip, one column after another, on
-[niri](https://github.com/YaLTeR/niri). Nothing overlaps. Opening a window
+[niri](https://github.com/niri-wm/niri). Nothing overlaps. Opening a window
 does not shrink the one you were reading. You scroll the strip like a page,
 and a workspace is just a strip of its own stacked vertically.
 

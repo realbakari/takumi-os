@@ -77,6 +77,8 @@ libadwaita take their own high-contrast look
 (`org.gnome.desktop.a11y.interface high-contrast`). The theme you had waits in
 `~/.local/state/takumi/contrast` and comes back when you turn it off, or Ion
 when that theme is gone. Choosing another theme while it is on ends it.
+Windows stay solid under high contrast even with glass on
+([look.md](look.md)): words over a blurred picture are harder to read.
 
 ## Zoom
 
@@ -97,7 +99,7 @@ a little off, and the arrows below move it. The keys:
 | `Super+Alt+arrows` | moves what it shows, a quarter at a time |
 
 niri has no zoom of its own (its
-[accessibility notes](https://github.com/YaLTeR/niri/wiki/Accessibility)
+[accessibility notes](https://github.com/niri-wm/niri/wiki/Accessibility)
 point to separate tools), so the shell draws one, `shell/Core/Zoom.qml`: a
 layer surface showing the screen's own picture live through Quickshell's
 `ScreencopyView` (niri's wlr-screencopy), the pointer drawn in it. It is docked
@@ -115,8 +117,8 @@ each with "on <level>" or "off".
 ## Animations
 
 `takumi switch motion`, or **Animations** in the Palette, turns motion off
-in both places it lives: niri's (windows opening and closing, workspaces and
-columns sliding), through `~/.config/niri/takumi/motion.kdl` holding
+in both places it lives: niri's (windows opening and closing, Takumi's own
+rise and sink included, workspaces and columns sliding), through `~/.config/niri/takumi/motion.kdl` holding
 `animations { off; }`, which `defaults.kdl` includes after its own animations,
 and the shell's, through `reduce_motion = true` in `~/.config/takumi/shell.toml`
 ([shell.md](shell.md), "Motion"). On again removes the file and writes

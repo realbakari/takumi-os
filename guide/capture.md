@@ -11,6 +11,7 @@ settings (`Super+I`), and each ends with a notice saying what it did.
 | A part of the screen | `Cmd+Shift+4` | `Win+Shift+S` | `Super+Shift+4`, or `Super+Shift+S` |
 | One window | `Cmd+Shift+4`, then Space | `Alt+PrtScn` | `Super+Shift+5` |
 | Record the screen | `Cmd+Shift+5` | Snipping Tool | `Super+Shift+6`, again to stop |
+| Share one window in a call, then switch | stop and share again | stop and share again | share "niri Dynamic Cast Target" once, then choose as you go |
 
 ## Take a screenshot
 
@@ -91,6 +92,23 @@ time.
 - Trim the ends of a recording.
 - Set how loud the microphone is against the computer's sound.
 - A scrolling screenshot of a long page.
+
+## Share your screen in a call
+
+When a call (Zoom, Meet, Teams, Discord) or OBS asks what to share, you can
+pick a screen or a window as usual, or **niri Dynamic Cast Target**. That one
+starts as an empty picture, so nothing shows by mistake. Then type `share`
+in the Palette:
+
+- **Share only the window I am in**: the call sees that window, nothing else.
+- **Share the whole screen**.
+- **Share nothing for now**: an empty picture while you look something up.
+- **Stop sharing the screen**.
+
+You can switch as often as you like without the call noticing. While you
+share, the capsule shows a red **Sharing** mark, and a window shared on its
+own has a red edge. Messages from your apps wait until you stop, and
+password managers show as black to the people watching.
 
 ## Pick a colour
 

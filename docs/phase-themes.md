@@ -96,7 +96,7 @@ schedule, so one file controls both.
   `starship.toml`); `{{accent:bare}}` is the colour without its `#`, for
   apps that take `RRGGBB`, like foot. Besides the palette, `{{mode}}`,
   `{{name}}`, `{{phase}}` and `{{glass}}`, a template can use `{{opacity}}`
-  (0.92 when the theme asks for glass, else 1.0) and your fonts from
+  (0.86 with glass on, else 1.0) and your fonts from
   `~/.config/takumi/shell.toml` ([look.md](look.md)): `{{font_ui}}`,
   `{{font_mono}}`, `{{font_size}}` (the Core's, 13 as drawn) and `{{font_pt}}`
   (the point size apps take for it, 11 at 13). A file is replaced only when

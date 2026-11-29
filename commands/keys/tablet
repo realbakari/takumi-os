@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Which screen a drawing tablet draws on: one screen, the one you are using, or all of them together
+usage: [show] | all | focused | <screen>
+example: takumi keys tablet eDP-1
+example: takumi keys tablet focused
+risk: 0
+title: Drawing tablet screen
+words: tablet pen stylus wacom huion xp-pen drawing draw graphics map screen monitor area
+glyph: edit
+ABOUT
+set -euo pipefail
+# niri maps a tablet to every screen together until told otherwise, which stretches a drawing across two screens
+# (its wiki, Input: map-to-output, and map-to-focused-output since niri 26.04). Your choice goes in
+# ~/.config/niri/takumi/tablet.kdl, which defaults.kdl includes and only this command writes (lib/window.sh): a
+# screen by its name (niri msg outputs), "focused" for the one in use, "all" to go back. Exit status: 0 done ·
+# 1 niri did not answer · 2 usage · 4 no such screen.
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/display.sh"; break; }; done
+usage() { echo "usage: takumi keys tablet [show] | all | focused | <screen>" >&2; exit 2; }
+(( $# <= 1 )) || usage
+label_of() {  # <screen name>: its words, "the built-in screen" or the monitor's model
+  display_screens 2>/dev/null | awk -F '\t' -v n="$1" '$1 == n { print $2; exit }'
+}
+case "${1:-show}" in
+  show)
+    case "$(window_tablet_now)" in
+      all) echo "A tablet draws on every screen together" ;;
+      focused) echo "A tablet draws on the screen you are using" ;;
+      *) n=$(window_tablet_now); echo "A tablet draws on $(label_of "$n" | grep . || echo "$n")" ;;
+    esac
+    exit 0 ;;
+  all)
+    rm -f "$window_tablet"; said="A tablet draws on every screen together" ;;
+  focused)
+    printf 'input {\n    tablet {\n        map-to-focused-output\n    }\n}\n' |
+      window_write "$window_tablet" "The screen a drawing tablet draws on (takumi keys tablet, docs/laptop-keys.md). Written whole by that command."
+    said="A tablet draws on the screen you are using" ;;
+  -*) usage ;;
+  *)
+    command -v jq >/dev/null || { echo "jq is needed to read niri's screens"; exit 1; }
+    outs=$(niri msg --json outputs 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+    N=$1 jq -e 'any(.[]; .name == env.N)' <<< "$outs" >/dev/null || { echo "No screen is called $1"; exit 4; }
+    printf 'input {\n    tablet {\n        map-to-output %s\n    }\n}\n' "$(window_kdl_string "$1")" |
+      window_write "$window_tablet" "The screen a drawing tablet draws on (takumi keys tablet, docs/laptop-keys.md). Written whole by that command."
+    said="A tablet draws on $(label_of "$1" | grep . || echo "$1")" ;;
+esac
+niri msg action load-config-file >/dev/null 2>&1 || true
+takumi notice edit "$said" >/dev/null 2>&1 || true
+echo "$said"

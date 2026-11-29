@@ -83,8 +83,11 @@ boundary between floating controls and work content:
 
 Things move only to show where they came from: the Palette grows out of the
 capsule you were already looking at, results arrive from the field, the
-capsule slides away when a window takes the whole strip. Exits are faster
-than entrances. Every duration goes to zero with `reduce_motion`.
+capsule slides away when a window takes the whole strip. Windows rise a few
+points into place as they come up from clear, and sink a little as they go
+(niri custom shaders, [the-strip.md](the-strip.md)): the same small lift the
+Palette's rows make. Exits are faster than entrances. Every duration goes to
+zero with `reduce_motion`, and `takumi switch motion off` stills niri's too.
 
 ## What we avoid
 

@@ -14,7 +14,7 @@ ShellRoot {
     id: root
 
     // Ids differ from the property names they feed: `niri: niri` would bind a property to itself.
-    Niri { id: niriService }
+    Niri { id: niriService; recorderPid: pollService.recorderPid }
     Poll { id: pollService }
     CoreState { id: coreState; niri: niriService }
     Notices { id: noticesService; core: coreState }
@@ -37,6 +37,16 @@ ShellRoot {
 
     // niri saved a screenshot: the Core shows it (Sources/CoreState.qml shot).
     Connections { target: niriService; function onScreenshot(path) { coreState.shot(path); } }
+    // niri could not read its settings (a mistake in a file of yours, overrides.kdl most likely) and kept the
+    // ones before: said once, so a change that seems to do nothing has a reason. niri's own banner for it is off
+    // (config-notification in defaults.kdl).
+    Connections {
+        target: niriService
+        function onConfigFailedChanged() {
+            if (niriService.configFailed)
+                coreState.announce("warn", "Window settings not read", "niri kept the ones before · niri validate, in a terminal, shows the mistake", 10);
+        }
+    }
 
     // You reached your desktop. A room on its first start is judged by this (see commands/room/health).
     Component.onCompleted: Quickshell.execDetached(["sh", "-c", ": > /run/takumi/desktop-ready 2>/dev/null || true"])

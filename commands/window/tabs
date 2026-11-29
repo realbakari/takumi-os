@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Show the column you are in as tabs, one window at a time, or as windows stacked again
+usage: [on|off]
+example: takumi window tabs on
+risk: 0
+title: Tabs
+words: tabs tab tabbed group grouped stack stacked column windows one at a time like a browser
+glyph: apps
+ABOUT
+set -euo pipefail
+# niri's tabbed columns (its wiki, Tabs): the windows of a column share its whole height and one shows at a
+# time, with a strip of tabs along its top in the theme's colours (default/app-colours/niri-theme.kdl). Super+[
+# brings the window on the left into the column, Super+] takes one out, Super+Up and Down go through the tabs.
+# Without a word it switches over (Super+G). Exit status: 0 done · 1 niri did not answer · 2 usage.
+case "${1:-}" in
+  on)  args=(set-column-display tabbed); said="This column shows its windows as tabs. Super+[ brings in the window on its left" ;;
+  off) args=(set-column-display normal); said="This column shows its windows stacked again" ;;
+  "")  args=(toggle-column-tabbed-display); said="" ;;
+  *) echo "usage: takumi window tabs [on|off]" >&2; exit 2 ;;
+esac
+niri msg action "${args[@]}" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+[[ -n "$said" ]] && echo "$said"
+exit 0

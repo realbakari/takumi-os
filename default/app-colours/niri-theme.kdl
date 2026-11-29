@@ -1,11 +1,18 @@
 // rendered by takumi theme render
 layout {
-    // Directional optical light catch on the focused column rather than a flat neon outline.
+    // The window you are in catches the light from its top-left: the theme's accent turning toward its blue,
+    // mixed in Oklch so the colours between stay as bright as the ends (no grey middle, as sRGB gives).
     focus-ring {
-        active-gradient from="{{accent}}d0" to="{{accent}}44" angle=135
+        active-gradient from="{{accent}}d8" to="{{blue}}50" angle=135 in="oklch shorter hue"
         inactive-color "{{muted}}38"
     }
     shadow { color "#00000078"; }
+    // Tabs (Super+G): the one on show in the accent, the others quiet.
+    tab-indicator {
+        active-color "{{accent}}"
+        inactive-color "{{muted}}66"
+        urgent-color "{{red}}"
+    }
 }
 // The focus ring is drawn as a ring, never as a plate behind the window, so a window that lets the sky
 // through (a theme with glass = true) shows the sky, not the ring's colour. Opaque windows look the same.
@@ -19,5 +26,21 @@ window-rule {
         width 1
         active-color "{{foreground}}30"
         inactive-color "{{foreground}}2a"
+    }
+}
+// A window shown in a call (shared on its own) has a red edge, so you always know which one they see. Last, so
+// it wins over the edge every window has above.
+window-rule {
+    match is-window-cast-target=true
+    focus-ring {
+        active-color "{{red}}"
+        inactive-color "{{red}}99"
+    }
+    border {
+        active-color "{{red}}"
+        inactive-color "{{red}}99"
+    }
+    tab-indicator {
+        active-color "{{red}}"
     }
 }

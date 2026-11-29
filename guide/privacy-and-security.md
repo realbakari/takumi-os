@@ -133,6 +133,22 @@ directly, without asking, is not seen; most browsers ask.
 The Microphone disc in Quick settings mutes the microphone and says "Muted",
 "In use" or "On".
 
+## When you share your screen
+
+While a call or a stream shows your screen, Takumi keeps what is yours out
+of it:
+
+- messages from your apps wait until you stop sharing, so nobody reads them
+  over your shoulder; urgent ones still show;
+- a QR code on a card (sharing your Wi-Fi, remote help) stays hidden until
+  you press Enter;
+- password managers (KeePassXC, Secrets, Bitwarden, 1Password) show as a
+  black rectangle to the people watching, and normally to you;
+- a red **Sharing** mark in the capsule says it is on; a click on it stops
+  it or changes what is shared.
+
+More in [Screenshots and recording](capture.md).
+
 ## What Takumi sends over the internet
 
 Nothing phones home. What does use the network:

@@ -66,11 +66,13 @@ messages came in · From Slack and Mail · press to see them". A press lists
 them in the Palette. Every message, shown or not, is also in Today and in the
 Palette's earlier rows (`~/.local/state/takumi/notices.jsonl`).
 
-## Over a full-screen window
+## Over a full-screen window, and while sharing
 
 While the focused window is full screen (a video, a game, a presentation,
-`Super+Shift+M`), messages from apps do not widen the Core. They wait, and
-come in when the window leaves full screen, the newest on show and the rest
+`Super+Shift+M`), or while you share the screen (a call, a stream, remote help;
+[sharing.md](sharing.md)), messages from apps do not widen the Core, so none
+shows to the people watching. They wait, and
+come in when the window leaves full screen and nothing is shared, the newest on show and the rest
 behind it; one already on show stops counting down. A message its app takes
 back in the meantime is gone, and a passing one (a song that started) is not
 kept. Urgent messages (a battery at 10%, a call) and Takumi's own notices
@@ -205,8 +207,10 @@ last minute. What the notice said is kept, with the apps and units, in
 `~/.local/state/takumi/memory.tsv` (the last twenty), which `takumi debug
 crash` reads. systemd-oomd's place in all this is in [tuning.md](tuning.md).
 
-`CoreState.qml` decides what shows. It reads full screen from niri's event
-stream (`Sources/Niri.qml`): the focused window is full screen when niri says
+`CoreState.qml` decides what shows. It holds messages while `holding`, full
+screen or sharing: a share is any capture niri reports (`Casts*` events, niri
+26.04) except Takumi's own recording, which Poll names by its pid. It reads
+full screen from niri's event stream (`Sources/Niri.qml`): the focused window is full screen when niri says
 so (`is_fullscreen`, where niri reports it) or when its tile is as large as
 its screen, which a maximized column, keeping its gaps, never is. Messages
 that come in then wait in `waiting` (the newest fifty) and go through the

@@ -136,6 +136,7 @@ Super+1 … 9|Go to a workspace|workspaces spaces desktops
 Super+Ctrl+1 … 5|Move the window to a workspace|move workspace
 Super+R|Change the window's width|resize width size
 Super+M|Fill the strip with this window|maximize fullscreen zoom
+Super+G|Show the column as tabs, one window at a time, and back|tabs tabbed group stack column
 Super+O|See everything|overview mission control expose task view
 Super+Tab|Switch windows: tap for the last one, hold Super to choose|switch alt tab cmd tab windows recent
 Super+`|The same app's other windows|switch windows app

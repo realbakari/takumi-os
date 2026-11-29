@@ -76,7 +76,7 @@ starts the same way next time. Nothing else writes that file, and
 
 A monitor is kept under its make, model and serial (`output "Dell Inc. DELL
 U2720Q 7XK2P93"`), which niri matches as well as a port
-([niri: outputs](https://github.com/YaLTeR/niri/wiki/Configuration:-Outputs)),
+([niri: outputs](https://github.com/niri-wm/niri/wiki/Configuration:-Outputs)),
 so its scale and place follow it to any port or dock, and the next monitor
 on that port does not inherit them. The built-in screen, a monitor that does
 not say what it is, and two monitors that say the same are kept under their

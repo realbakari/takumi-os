@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Always open an app on one of your named workspaces, such as Slack on Chat, or stop
+usage: [app-id] [workspace|--off]
+example: takumi window place com.slack.Slack Chat
+risk: 0
+title: Always open an app on a workspace
+words: workspace always open app start on place put rule launch chat work named
+glyph: pin
+converse: yes
+ABOUT
+set -euo pipefail
+# niri's open-on-workspace rule (its wiki, Window Rules), written into places.kdl (lib/window.sh): the app's
+# new windows open on that workspace when it is there, and on the one in use when it is not. Only a named
+# workspace can be named in a rule, so a workspace needs a name first (takumi window name). Without an app it
+# is the app of the window you are in; without a workspace it asks. Exit status: 0 done · 1 niri did not
+# answer · 2 usage · 3 no answer, or no named workspace · 4 no such workspace, or not an app id.
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/window.sh" ]] && { . "$l/core.sh"; . "$l/window.sh"; break; }; done
+command -v jq >/dev/null || { echo "jq is needed to read niri's windows"; exit 1; }
+app=${1:-}; where=${2:-}
+if [[ -z "$app" ]]; then
+  win=$(niri msg --json focused-window 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+  app=$(jq -r '.app_id // ""' <<< "$win" 2>/dev/null || true)
+  [[ -n "$app" ]] || core_fail 3 "No window is in use; open the app first"
+fi
+window_app_ok "$app" || core_fail 4 "$app is not an app id a rule can name"
+
+if [[ "$where" == --off ]]; then
+  had=$(window_place_of "$app")
+  [[ -n "$had" ]] || { core_done "$app opens where you are already"; exit 0; }
+  window_places | awk -F '\t' -v a="$app" '$1 != a' | window_render_places
+  window_reload
+  core_done "$app opens where you are now, not on $had"
+  exit 0
+fi
+[[ "$where" == -* ]] && { echo "usage: takumi window place [app-id] [workspace|--off]" >&2; exit 2; }
+
+names=$(window_names)
+[[ -n "$names" ]] || core_fail 3 "Name a workspace first: go to it and type name workspace"
+while :; do
+  if [[ -z "$where" ]]; then
+    core_ask where "Open $app on which workspace? $(printf '%s' "$names" | paste -sd, - | sed 's/,/, /g')" || core_fail 3 "Nothing changed"
+    where=$(window_trim "$where")
+  fi
+  if window_has_name "$where"; then
+    # Written as you named it, whatever the letters' case you typed now.
+    lw=$(printf '%s' "$where" | tr '[:upper:]' '[:lower:]')
+    where=$(while IFS= read -r n; do [[ "$(printf '%s' "$n" | tr '[:upper:]' '[:lower:]')" == "$lw" ]] && { printf '%s' "$n"; break; }; done <<< "$names")
+    break
+  fi
+  core_in_core || core_fail 4 "No workspace is called $where"
+  core_wrong "No workspace is called $where"
+  where=""
+done
+{ window_places | awk -F '\t' -v a="$app" '$1 != a'; printf '%s\t%s\n' "$app" "$where"; } | window_render_places
+window_reload
+core_done "$app opens on $where from now on"

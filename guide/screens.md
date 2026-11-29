@@ -110,6 +110,13 @@ on** keeps it warm all day, **Night light off** turns it off, and a row such
 as "Night light from 17:30 to 05:30" follows the same clock as the sky. Your
 choice comes back at the next login.
 
+## A drawing tablet
+
+With two screens, a drawing tablet first covers both, so a stroke across it
+crosses them. With the tablet plugged in, type `tablet` and choose **Draw on**
+one screen, **Draw on the screen you are using** (it follows you), or **Draw
+on every screen together**.
+
 ## At a terminal
 
 ```

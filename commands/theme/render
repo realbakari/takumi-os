@@ -31,7 +31,24 @@ write_palette() {
 # (glass = true in [meta]) and your fonts (takumi font): both families, the Core's text size and the point
 # size apps take for it. {{name}} is the value as written; {{name:bare}} is a colour without its #, for
 # apps that take RRGGBB (foot).
-opacity=1.0; [[ "$(sed -n 's/^glass=//p' <<< "$merged")" == true ]] && opacity=0.92
+# Glass is yours to choose (takumi switch glass writes ~/.config/takumi/glass: on or off); until you do, the
+# theme's [meta] glass decides. High contrast (Kuro, Shiro) is always solid: words over a picture are harder
+# to read.
+glass=$(sed -n 's/^glass=//p' <<< "$merged")
+case "$(head -n 1 "$HOME/.config/takumi/glass" 2>/dev/null || true)" in on) glass=true ;; off) glass=false ;; esac
+case "$name" in kuro|shiro) glass=false ;; esac
+opacity=1.0; [[ "$glass" == true ]] && opacity=0.86
+# With glass, niri blurs what is behind every window (its wiki, Window Effects; niri 26.04): a see-through
+# window shows the sky softly, never the window behind it sharply. xray, niri's own choice once blur is on,
+# blurs the sky once and reuses it, so it costs little; an opaque window hides it. defaults.kdl includes this
+# file (optional=true), written whole here.
+{
+  printf '// Glass (takumi switch glass, docs/look.md). Written whole by takumi theme render.\n'
+  if [[ "$glass" == true ]]; then
+    printf 'window-rule {\n    background-effect {\n        blur true\n    }\n}\n'
+  fi
+} > "$out/niri-glass.kdl.tmp"
+if cmp -s "$out/niri-glass.kdl.tmp" "$out/niri-glass.kdl"; then rm -f "$out/niri-glass.kdl.tmp"; else mv -f "$out/niri-glass.kdl.tmp" "$out/niri-glass.kdl"; fi
 size=$(font_size)
 tokens="$merged
 opacity=$opacity

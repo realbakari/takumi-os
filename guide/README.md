@@ -23,8 +23,9 @@ type, and **Help**, which opens this guide.
 
 ## Using Takumi
 
-- [Windows](windows.md): the strip, desktops, the overview, and floating a
-  window when you want to.
+- [Windows](windows.md): the strip, desktops and their names, tabs, the
+  overview and its hot corner, apps that open on their own workspace, and
+  floating a window when you want to.
 - [Finding things](finding-things.md): the Palette, what you copied, emoji,
   timers and reminders, Today and notices.
 - [Keys](keys.md): every shortcut in one place.
@@ -32,8 +33,8 @@ type, and **Help**, which opens this guide.
   its own, what it asks first, and what is sent.
 - [Apps](apps.md): getting an app by name, web apps, default apps, Windows
   apps and games.
-- [Capture](capture.md): screenshots, recording the screen, picking a
-  colour, copying text off the screen.
+- [Capture](capture.md): screenshots, recording the screen, sharing it in a
+  call, picking a colour, copying text off the screen.
 
 ## Your computer
 
@@ -52,12 +53,13 @@ type, and **Help**, which opens this guide.
 - [Updates and going back](updates-and-going-back.md): updates that never
   surprise you, going back to yesterday's system, and backups.
 - [Privacy and security](privacy-and-security.md): the lock screen, your
-  password, fingerprint, encryption, and what asks for your password.
+  password, fingerprint, encryption, what asks for your password, and what
+  stays private when you share your screen.
 
 ## Making it yours
 
 - [Making it yours](making-it-yours.md): themes through the day, fonts and
-  text size, and going further.
+  text size, glass windows, and going further.
 - [Accessibility](accessibility.md): the screen reader, zoom, bigger text,
   contrast, and less motion.
 - [Languages and typing](languages-and-typing.md): your language, keyboard

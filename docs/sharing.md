@@ -3,7 +3,45 @@
 Files go to phones and computers nearby through LocalSend, and your own phone
 joins the Core through KDE Connect: its notifications show here, files and the
 clipboard go across, and the Core can make it ring. Both work on your own
-network, with nothing in between.
+network, with nothing in between. Sharing your screen in a call is the first
+section: what the call sees, and what it never does.
+
+## Your screen in a call
+
+An app that shares the screen (a video call, a stream, OBS) asks through the
+portal (`xdg-desktop-portal-gnome`) what to share: a screen, a window, or
+**niri Dynamic Cast Target**. That last one starts as an empty picture, so
+nothing shows by mistake, and you choose what it shows as you go, from the
+Palette ("share", "present", "meeting") or with `takumi screen share`:
+
+- **Share only the window I am in** (`window`): the call sees that window and
+  nothing else, wherever it is and whatever covers it.
+- **Share the whole screen** (`screen`): the screen you are on.
+- **Share nothing for now** (`nothing`): an empty picture until you choose
+  again, while you read a message or find a file.
+- **Stop sharing the screen** (`stop`): every share an app started through
+  the portal ends.
+
+While anything is shared, Takumi keeps what is yours out of it:
+
+- **A red mark in the capsule**, "Sharing", says it is on and what is shared;
+  a press opens the Palette on these rows. Remote help has its own mark.
+- **A window shared on its own has a red edge**, so you always know which one
+  they see (`is-window-cast-target` in `niri-theme.kdl`).
+- **Messages from apps wait**, as over a full-screen window, and come in when
+  the share stops; urgent ones still show. Takumi's own notices (the volume, a
+  screenshot) are not held.
+- **A code to scan waits behind Enter.** A card with a QR code (sharing Wi-Fi,
+  remote help) shows "Your screen is shared · Enter shows the code" instead of
+  the code; passwords on cards were already hidden until Enter.
+- **Password managers show as black** in any share: KeePassXC, Secrets,
+  Passwords and Keys, Bitwarden and 1Password (`block-out-from "screencast"` in
+  `defaults.kdl`). On your own screen and in your own screenshots they look as
+  always.
+
+niri says who captures the screen (`niri msg casts`, and the `Casts*` events
+the shell reads, niri 26.04). Takumi's own recording is a capture too and is
+left out: it has its own red mark.
 
 ## Send to…
 
@@ -96,6 +134,7 @@ these. A phone asking to pair comes first of all.
 ## Commands
 
 ```
+takumi screen share [window|screen|nothing|stop]   what a call sees, or stop sharing
 takumi share [file...]            LocalSend with these files, or the ones you copied
 takumi share --receive            LocalSend ready in the background for what others send
 takumi share shrink [file...]     smaller copies to send, of these or the copied ones
@@ -106,6 +145,10 @@ takumi phone clipboard            the clipboard to the phone
 takumi phone status [--json]      paired phones, connected or not, battery
 takumi phone forget               forget the phone
 ```
+
+`takumi screen share` without a word says what is shared; it exits 0 done ·
+1 niri did not answer · 2 usage · 3 no share it can change (window, screen and
+nothing need the Dynamic Cast Target) or none to stop.
 
 `ring`, `send`, `clipboard` and `forget` take `--to <phone>` when more than one
 is paired; otherwise they use the one that is connected. `takumi share` exits 0
@@ -154,6 +197,12 @@ line.
 
 ## Not done
 
+- **Blocking out one browser tab** in a share. niri can match a window's title,
+  but a title changes a moment after the tab does, so the old tab can flash on
+  the share (niri's wiki says the same); Takumi blocks whole apps only.
+- **Holding Takumi's own notices** while sharing: they say what you just did
+  (the volume, a screenshot), so they still show.
+
 - **Choosing who gets the files in the Core.** LocalSend's own window does
   that.
 - **Receiving from login on.** LocalSend runs from the first "Send to…" or
@@ -168,6 +217,12 @@ line.
   update changes that file, the notices stop and sending still works.
 
 ## Testing
+
+`test/window` checks screen sharing against a fake niri reporting shares: a
+fixed share that cannot change says how to share one that can, the window,
+the screen and nothing, Takumi's own recording left out, stopping each portal
+share by its session; and that the shell holds messages and hides codes while
+sharing. In the VM, a real call (or OBS) through the portal is the other side.
 
 `test/share` runs on any machine with a fake LocalSend (`flatpak`, `pgrep`,
 its list of what arrived), a fake clipboard (`wl-paste`) and a fake KDE Connect

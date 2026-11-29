@@ -119,9 +119,24 @@ headerbars) unless you chose another icon or cursor theme yourself. Papirus's
 own files are never touched, so this needs no password; `papirus-folders`,
 which changes them, is not in Arch's repositories.
 
-**Glass.** A theme that says `glass = true` in its `[meta]` makes foot and
-GTK windows slightly see-through (0.92), so the sky shows behind them; every
-other theme stays solid.
+**Glass.** With glass on, foot and GTK windows go a little see-through (0.86)
+and niri blurs the sky behind every window, so a window shows the sky softly,
+never the window behind it sharply. It is yours to choose: `takumi switch
+glass` (the Palette's **Turn glass on**, "glass", "blur", "transparent")
+writes `~/.config/takumi/glass`, and `takumi theme render` writes
+`look/niri-glass.kdl`, a `background-effect { blur true }` window rule that
+`defaults.kdl` includes (niri 26.04, its wiki, Window Effects). niri's xray,
+on by default once blur is, blurs the sky once and reuses it, so it costs
+little, and an opaque window simply hides it. Until you choose, a theme that
+says `glass = true` in its `[meta]` turns it on (none does now). High
+contrast (Kuro, Shiro) is always solid.
+
+**The window you are in.** Its focus ring turns from the theme's accent
+toward its blue, mixed in Oklch (`in="oklch shorter hue"`), so the colours
+between stay as bright as the ends; every window has a hairline edge of the
+foreground. A column shown as tabs has a strip of tabs in the accent, and a
+window shared in a call has a red edge ([sharing.md](sharing.md)). All of it
+is in `default/app-colours/niri-theme.kdl`.
 
 **The icons inside apps.** Home, back, search, trash, the star and about
 a hundred others are Takumi's, under the names every GTK app asks for
@@ -256,6 +271,7 @@ takumi font size <10-20|bigger|smaller>               the text size everywhere
 takumi font get <family>                              a family from Arch's repositories; none: the list
 takumi font list [ui|mono]                            the fonts in use and the families here
 takumi about [--json|--card]                          About this computer
+takumi switch glass [on|off]                          glass windows, or solid
 ```
 
 For scripts, each says how it ended in its exit status and its last line:
@@ -270,9 +286,13 @@ For scripts, each says how it ended in its exit status and its last line:
 | `font size` | 0 set · 2 usage |
 | `font get` | 0 here now, or already · 1 it did not install · 3 a family Takumi does not know, or several match |
 | `about` | 0 · 2 usage |
+| `switch glass` | 0 done · 2 usage |
 
 ## Not yet
 
+- Glass reaches an open terminal or app when it starts again: foot and GTK
+  read how see-through to be when they start (niri's blur behind them is at
+  once).
 - Running foot terminals and Qt apps keep their font until they start again;
   Firefox reads its stylesheet only at start.
 - Chromium's colour is set when you choose the row, not at each theme change,

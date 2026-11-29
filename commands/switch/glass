@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Glass: the terminal and apps let the sky show through, softly blurred, or stay solid
+usage: [on|off]
+example: takumi switch glass on
+risk: 0
+title: Glass windows
+words: glass blur blurred transparent transparency translucent see through frosted acrylic vibrancy opacity solid look
+glyph: drop
+ABOUT
+set -euo pipefail
+# Your choice is kept in ~/.config/takumi/glass and wins over the theme's own (docs/look.md). The theme is drawn
+# again with it: foot and GTK apps go a little see-through (0.86), and niri blurs the sky behind every window
+# (look/niri-glass.kdl, which defaults.kdl includes). High contrast stays solid whatever you choose. Without a
+# word it switches over. Exit status: 0 done · 2 usage.
+file="$HOME/.config/takumi/glass"
+look="$HOME/.local/state/takumi/look/niri-glass.kdl"
+now=off; grep -q 'blur true' "$look" 2>/dev/null && now=on
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi switch glass [on|off]" >&2; exit 2 ;;
+esac
+mkdir -p "${file%/*}"
+echo "$want" > "$file.new" && mv -f "$file.new" "$file"
+theme=$(head -n 1 "$HOME/.config/takumi/theme" 2>/dev/null || echo ion)
+takumi theme render "$theme" "$(takumi phase current 2>/dev/null || echo day)" >/dev/null
+takumi theme apply >/dev/null 2>&1 || true
+niri msg action load-config-file >/dev/null 2>&1 || true
+case "$theme" in kuro | shiro) high=yes ;; *) high=no ;; esac
+if [[ $want == on && $high == yes ]]; then
+  echo "Glass is on for your other themes; high contrast stays solid"
+elif [[ $want == on ]]; then
+  takumi notice drop "Glass on" "new terminals and apps let the sky show through" >/dev/null 2>&1 || true
+  echo "Glass on"
+else
+  takumi notice drop "Glass off" >/dev/null 2>&1 || true
+  echo "Glass off"
+fi

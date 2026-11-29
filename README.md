@@ -10,7 +10,7 @@ bet at every layer of the stack.
 | Layer | Takumi OS | Why |
 |---|---|---|
 | Root filesystem | **Atomic rooms**: every update boots a new Btrfs root, old one kept, the new one is tried once and the computer goes back to the last good one if it does not reach its login screen | Updates should never be scary, and yesterday should always be one reboot away. |
-| Desktop | **The Strip**: a scrolling desktop on [niri](https://github.com/YaLTeR/niri). Windows sit side by side on an endless horizontal strip, never overlap, never need tiling knowledge | Tiling WMs ask you to learn a layout language. A strip is a thing you scroll. |
+| Desktop | **The Strip**: a scrolling desktop on [niri](https://github.com/niri-wm/niri). Windows sit side by side on an endless horizontal strip, never overlap, never need tiling knowledge | Tiling WMs ask you to learn a layout language. A strip is a thing you scroll. |
 | Shell | **The Core**: the only object over your windows. A capsule of status that widens for notices, grows into the Palette on `Super+Space` (apps, windows, settings, every `takumi` command, emoji, what you copied, sentences), into Quick settings from its status marks and into Today from its clock | One object instead of a menu bar, dock, launcher, popups and settings app. |
 | Keys | **Harmony**: `Super` is the universal Command key via keyd. `Super+C/V/X/Z/A/S/F/W/T/N` do the same thing in every app, terminal included | Mac muscle memory should just work on day one. |
 | Look | **Phase themes and the Sky**: a theme is a palette plus four phases; the shell paints the background from it, a disc that crosses the sky over a shore of monoliths and sets at dusk. Fifty-five themes, each shown live as you move through them | A screen at 11pm should not look like a screen at 11am. |
@@ -85,6 +85,10 @@ login screen from this repository, running on Arch Linux ARM in the QEMU VM
   said in words, OneDrive, Google Drive and Dropbox as folders, writing a disk
   image to a USB stick, settings by topic and Help in the Palette, erasing the
   computer and setting one up for someone else
+- for work: tabs in a column, named workspaces and apps that always open on
+  one, a hot corner for the overview, glass windows, a drawing tablet kept to
+  one screen, and screen sharing that changes what the call sees as you go,
+  holds your messages and hides passwords and codes while it runs
 
 Not yet: real hardware (so no real Wi-Fi card or Bluetooth adapter yet), and
 an x86_64 setup disc (the disc is built and tested for the ARM VM).

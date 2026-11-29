@@ -92,6 +92,13 @@ turns it on by the same clock as the phases.
 - **Terminal prompt in the theme's colours** gives the terminal a prompt in
   the theme's colours. Choose it again to turn it off.
 
+## Glass windows
+
+Type `glass` and press Enter on **Turn glass on**: the terminal and your apps
+let the sky show through, softly blurred, as frosted glass does. New windows
+take it at once; open ones the next time they start. **Turn glass off** makes
+them solid again. High contrast always stays solid, for reading.
+
 ## Going further
 
 A few settings live in files in your home folder. You can open them in Text

@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for tabs, workspace names, where apps open, hot corners, glass, screen sharing and a tablet as JSON lines
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window and workspace settings (docs/the-strip.md), glass (docs/look.md), what a screen share shows
+# (docs/sharing.md) and a drawing tablet's screen (docs/laptop-keys.md). Rows change with what is true now:
+# the workspace you are on and its name, the app you are in, the corners that are on, who shares the screen,
+# the tablets plugged in.
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/palette.sh"; . "$l/apps.sh"; . "$l/display.sh"; break; }; done
+declare -F window_names >/dev/null || exit 0
+q=${1:-}
+palette_short "$q" && exit 0
+command -v jq >/dev/null || exit 0
+# Only the rows the words typed are about: every word of two letters or more starts a word of the row's title or
+# keywords. "windows", the provider's own name, lists them all.
+qwords=$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' ' ')
+about() {  # <title and keywords>
+  local w hay
+  case " $qwords " in *" window "* | *" windows "*) return 0 ;; esac
+  hay=" $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' ' ') "
+  for w in $qwords; do (( ${#w} >= 2 )) || continue; [[ "$hay" == *" $w"* ]] || return 1; done
+  return 0
+}
+row() {  # <id> <title> <subtitle> <glyph> <keywords> <converse yes|no> <run...>
+  local id=$1 title=$2 sub=$3 glyph=$4 kw=$5 conv=$6 run; shift 6
+  about "$title $kw" || return 0
+  # The command goes in as JSON: a word of it such as --off would be read by jq as one of its own options.
+  run=$(printf '%s\n' "$@" | jq -R . | jq -sc .)
+  I=$id T=$title S=$sub G=$glyph K=$kw C=$conv jq -cn --argjson run "$run" '{id: env.I, title: env.T, subtitle: env.S, glyph: env.G,
+    kind: "Windows", keywords: env.K, steady: true, score: 0.8, run: $run} + (if env.C == "yes" then {converse: true} else {} end)'
+}
+
+# Tabs.
+row windows:tabs:on "Show this column as tabs" "One window at a time, with tabs along its top · Super+G" apps \
+  "tabs tab tabbed group column stack windows browser" no takumi window tabs on
+row windows:tabs:off "Show this column's windows stacked" "Every window in the column at once · Super+G" apps \
+  "tabs untab stack stacked column windows" no takumi window tabs off
+
+# The workspace you are on: its name.
+ws=$(niri msg --json workspaces 2>/dev/null || echo '[]')
+cur=$(jq -r 'map(select(.is_focused)) | .[0].name // ""' <<< "$ws" 2>/dev/null || true)
+if [[ -n "$cur" ]]; then
+  row windows:name "Rename this workspace" "Now $cur" edit "workspace name rename label desktop space" yes takumi window name
+  row windows:unname "Take the name off this workspace" "$cur goes back to a number" edit "workspace name remove unname number" no takumi window name --off
+else
+  row windows:name "Name this workspace" "Such as Work or Evening: shown in the capsule, and kept after a restart" edit \
+    "workspace name rename label desktop space work evening project" yes takumi window name
+fi
+
+# The app you are in: the workspace it always opens on.
+app=$(niri msg --json focused-window 2>/dev/null | jq -r '.app_id // empty' 2>/dev/null || true)
+if [[ -n "$app" ]] && window_app_ok "$app"; then
+  label=$(apps_name "$app" 2>/dev/null || echo "$app")
+  had=$(window_place_of "$app")
+  names=$(window_names)
+  if [[ -n "$had" ]]; then
+    row "windows:unplace:$app" "Stop opening $label on $had" "It opens where you are" pin "workspace always open app place rule stop" no takumi window place "$app" --off
+  fi
+  if [[ -n "$names" ]]; then
+    while IFS= read -r n; do
+      [[ -n "$n" && "$n" != "$had" ]] || continue
+      row "windows:place:$app:$n" "Always open $label on $n" "Its new windows open there" pin "workspace always open app place rule start launch $n" no takumi window place "$app" "$n"
+    done <<< "$names"
+  else
+    row "windows:place:$app" "Always open $label on a workspace" "Name a workspace first, then it opens there" pin "workspace always open app place rule start launch" yes takumi window place "$app"
+  fi
+fi
+
+# Hot corners.
+corners=$(window_corners_now)
+if [[ $corners != off ]]; then
+  row windows:corner:off "Turn the hot corners off" "Now the overview opens from the ${corners// /, } corner" pointer \
+    "hot corner corners off overview mission control" no takumi window corner off
+fi
+for c in $window_corner_names; do
+  [[ " $corners " == *" $c "* ]] && continue
+  row "windows:corner:$c" "Open the overview from the $c corner" "The pointer at the very corner opens it" pointer \
+    "hot corner corners overview mission control pointer $c ${c//-/ }" no takumi window corner "$c"
+done
+
+# Glass.
+if grep -q 'blur true' "$HOME/.local/state/takumi/look/niri-glass.kdl" 2>/dev/null; then
+  row windows:glass:off "Turn glass off" "Windows stay solid" drop "glass blur transparent translucent see through frosted solid opacity" no takumi switch glass off
+else
+  row windows:glass:on "Turn glass on" "The terminal and apps let the sky show through, softly blurred" drop \
+    "glass blur transparent translucent see through frosted acrylic vibrancy opacity" no takumi switch glass on
+fi
+
+# What a screen share shows.
+casts=$(niri msg --json casts 2>/dev/null || echo '[]')
+dynamic=$(jq '[.[] | select(.is_dynamic_target)] | length' <<< "$casts" 2>/dev/null || echo 0)
+portal=$(jq '[.[] | select(.kind == "PipeWire")] | length' <<< "$casts" 2>/dev/null || echo 0)
+share_kw="share screen sharing present presenting call meeting zoom meet teams discord stream cast"
+if (( dynamic > 0 )); then
+  row windows:share:window "Share only the window I am in" "The call sees this window, and nothing else" display "$share_kw window only" no takumi screen share window
+  row windows:share:screen "Share the whole screen" "The call sees everything on this screen" display "$share_kw whole full screen everything" no takumi screen share screen
+  row windows:share:nothing "Share nothing for now" "The call sees an empty picture until you choose again" display "$share_kw nothing pause hide blank" no takumi screen share nothing
+fi
+if (( portal > 0 )); then
+  row windows:share:stop "Stop sharing the screen" "Every share an app started ends now" display "$share_kw stop end" no takumi screen share stop
+elif (( dynamic == 0 )); then
+  row windows:share:how "Share a screen you can change as you go" "In the call, share \"niri Dynamic Cast Target\": it starts empty, then you choose here" display \
+    "$share_kw dynamic choose window how" no takumi screen share
+fi
+
+# A drawing tablet, only while one is plugged in.
+if [[ -n "$(window_tablets)" ]]; then
+  now=$(window_tablet_now)
+  [[ $now == focused ]] || row windows:tablet:focused "Draw on the screen you are using" "The tablet follows you from screen to screen" edit \
+    "tablet pen stylus wacom drawing screen monitor follow" no takumi keys tablet focused
+  [[ $now == all ]] || row windows:tablet:all "Draw on every screen together" "The tablet spans all of them" edit "tablet pen stylus wacom drawing all screens" no takumi keys tablet all
+  while IFS=$'\t' read -r name label _; do
+    [[ -n "$name" && "$name" != "$now" ]] || continue
+    row "windows:tablet:$name" "Draw on $label" "The tablet covers only that screen" edit "tablet pen stylus wacom drawing screen monitor $name" no takumi keys tablet "$name"
+  done <<< "$(display_screens 2>/dev/null || true)"
+fi
+exit 0

@@ -41,7 +41,9 @@ QtObject {
     // the notice. While do not disturb is on (quiet), messages are only counted, urgent ones aside, and turning
     // it off says how many came in. While the focused window is full screen (a video, a game, a presentation),
     // messages wait instead (held) and come in when it leaves full screen; urgent ones still show, and Takumi's
-    // own flashes are never held. Do not disturb itself is left as it is.
+    // own flashes are never held. The same while you share your screen (a call, a stream, remote help: niri
+    // says so, Niri.qml), so an app's message never shows to the people watching (docs/sharing.md). Do not
+    // disturb itself is left as it is.
     property var flash: null               // { icon, title, detail, value, image, thumb, open, code, actions: [{ id, text, run }], act }
     property var queue: []                 // [{ key, image, urgent, left, items: [{ n, summary, body, code, actions: [{ id, text }], at }] }]
     property bool quiet: false             // do not disturb (Notices.qml keeps it)
@@ -55,7 +57,9 @@ QtObject {
     // The focused window fills its screen edge to edge: full screen. niri reports the window's tile size; a
     // maximized column keeps the gaps and the Core's band, so only full screen matches the screen's own size.
     readonly property bool fullScreen: fullScreenWindow() !== null
-    onFullScreenChanged: if (!fullScreen) releaseWaiting()
+    readonly property bool sharing: niri ? niri.sharing === true : false
+    readonly property bool holding: fullScreen || sharing
+    onHoldingChanged: if (!holding) releaseWaiting()
     readonly property var head: queue.length ? queue[0] : null
     readonly property var headItem: head ? head.items[0] : null
     readonly property bool noticeActive: flash !== null || head !== null
@@ -112,9 +116,9 @@ QtObject {
             closeMessage(n, "expire");
             return;
         }
-        // Over a full-screen window it waits; a passing one (now playing) is not worth keeping. A long film's
-        // worth of messages keeps its newest fifty.
-        if (fullScreen && !urgent) {
+        // Over a full-screen window, or while you share the screen, it waits; a passing one (now playing) is not
+        // worth keeping. A long film's worth of messages keeps its newest fifty.
+        if (holding && !urgent) {
             if (n.transient) { closeMessage(n, "expire"); return; }
             const keep = waiting.concat([n]);
             waiting = keep.slice(-50);
@@ -135,7 +139,8 @@ QtObject {
         noticeSerial += 1;
         for (const e of spill) for (const i of e.items) closeMessage(i.n, "expire");
     }
-    // The window left full screen: what waited comes in, oldest first, so the newest is on show.
+    // The window left full screen, or the share stopped: what waited comes in, oldest first, so the newest is
+    // on show.
     function releaseWaiting() {
         const all = waiting;
         waiting = [];
@@ -318,7 +323,7 @@ QtObject {
     property Timer ticker: Timer {
         interval: 250
         repeat: true
-        running: state.queue.length > 0 && state.flash === null && state.openOn === "" && !state.noticeHovered && !state.fullScreen
+        running: state.queue.length > 0 && state.flash === null && state.openOn === "" && !state.noticeHovered && !state.holding
         onRunningChanged: state.ticked = Date.now()
         onTriggered: state.tick()
     }

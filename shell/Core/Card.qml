@@ -1,6 +1,7 @@
 // A card in the open Core, in place of the rows: a code to scan beside what it is about, and a secret
 // that shows only when asked. The first card shares a Wi-Fi network (takumi wifi share --card): point a
-// phone's camera at it and the phone joins. Enter shows or hides the password; Esc goes back.
+// phone's camera at it and the phone joins. Enter shows or hides the password; Esc goes back. While the screen
+// is shared (a call, remote help), the code waits behind Enter too: a phone in the call could read it.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -10,7 +11,9 @@ Item {
     property var info: null        // { kicker, title, detail, secretLabel, secret, qr: ["0101…", …], facts: [[name, value], …], copyLabel, copy }
     property bool reveal: false
     property bool copied: false    // Enter copied `copy` to the clipboard (a crash's report)
+    property bool sharing: false   // the screen is shared now (Niri.qml): the code to scan waits for Enter
     readonly property var rows: info?.qr ?? []
+    readonly property bool codeHidden: sharing && !reveal && rows.length > 0
     readonly property string secret: info?.secret ?? ""
     readonly property var facts: info?.facts ?? []
     onInfoChanged: copied = false
@@ -19,7 +22,7 @@ Item {
     // Dark on light whatever the theme, so every phone camera reads it.
     Rectangle {
         id: tile
-        visible: card.rows.length > 0
+        visible: card.rows.length > 0 && !card.codeHidden
         x: Style.space(14)
         anchors.verticalCenter: parent.verticalCenter
         width: visible ? Style.qrTile : 0; height: Style.qrTile
@@ -52,6 +55,7 @@ Item {
         }
         spacing: Style.space(6)
         Label { micro: true; text: card.info?.kicker ?? ""; color: Theme.accent; visible: text !== "" }
+        Label { micro: true; text: "Your screen is shared · Enter shows the code"; color: Theme.red; visible: card.codeHidden }
         Label { width: parent.width; text: card.info?.title ?? ""; font.pixelSize: Style.title; font.weight: Font.DemiBold }
         Label {
             width: parent.width; text: card.info?.detail ?? ""; dim: Style.textDim
@@ -68,7 +72,7 @@ Item {
         }
         Label {
             visible: card.secret !== ""
-            text: card.reveal ? "Enter hides it" : "Enter shows it"
+            text: card.reveal ? "Enter hides it" : card.sharing ? "Your screen is shared · Enter shows it" : "Enter shows it"
             dim: Style.textFaint; font.pixelSize: Style.caption
         }
         // Facts, name and value in two columns (About this computer).

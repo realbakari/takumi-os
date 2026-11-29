@@ -62,6 +62,7 @@ On a Mac keyboard, Page Up and Page Down are `Fn+↑` and `Fn+↓`.
 | `Super+Shift+←` `→` | Move the window along the strip |
 | `Super+Shift+↑` `↓` | Move the window up or down, or to another workspace |
 | `Super+[` `]` | Stack the window into the column on its left, or take it out |
+| `Super+G` | Show the stacked windows as tabs, one at a time, and back |
 | `Super+Ctrl+↑` | Float the window above the strip, and back |
 | `Super+Ctrl+↓` | Move between floating windows and the strip |
 | `Super+Ctrl+←` `→` | Go to the screen on that side |

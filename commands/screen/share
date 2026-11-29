@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: While you share your screen in a call: show the window you are in, the whole screen, nothing for now, or stop
+usage: [window|screen|nothing|stop]
+example: takumi screen share window
+risk: 0
+title: Screen sharing
+words: share screen sharing present presenting call meeting zoom meet teams discord obs stream cast window whole nothing pause stop privacy
+glyph: display
+ABOUT
+set -euo pipefail
+# niri tells who is capturing the screen (niri msg casts) and offers a share that can change what it shows
+# while it runs: choose "niri Dynamic Cast Target" when the call asks what to share, and it starts empty, so
+# nothing shows by mistake (its wiki, Screencasting). Then:
+#   window   the window you are in (set-dynamic-cast-window)
+#   screen   the screen you are on (set-dynamic-cast-monitor)
+#   nothing  an empty picture until you choose again (clear-dynamic-cast-target)
+#   stop     ends every share an app started through the portal (stop-cast); a recording or remote help has
+#            its own stop (takumi screen record, takumi screen remote off)
+# Without a word it says what is shared. While anything is shared the Core holds app messages back and hides a
+# code until you ask for it (docs/sharing.md). Exit status: 0 done · 1 niri did not answer · 2 usage · 3 no
+# share that can change (window, screen, nothing) or none to stop.
+command -v jq >/dev/null || { echo "jq is needed to read niri's screen shares"; exit 1; }
+casts=$(niri msg --json casts 2>/dev/null) || { echo "niri did not answer"; exit 1; }
+# Takumi's own recording (wf-recorder) is a capture too, said by its own red mark: it is not a share.
+mine=""; { read -r mine _ < "${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}/takumi-recording"; } 2>/dev/null || true
+shares=$(M=${mine:-0} jq -c '[.[] | select((.pid // -1) != (env.M | tonumber))]' <<< "$casts")
+dynamic=$(jq '[.[] | select(.is_dynamic_target)] | length' <<< "$shares")
+pipewire=$(jq -r '[.[] | select(.kind == "PipeWire") | .session_id] | unique | .[]' <<< "$shares")
+
+needs_dynamic() {
+  (( dynamic > 0 )) && return 0
+  if [[ "$(jq length <<< "$shares")" -gt 0 ]]; then
+    echo "This share always shows what you chose in the call. To change it as you go, share \"niri Dynamic Cast Target\" instead"
+  else
+    echo "Nothing is shared. In the call, share \"niri Dynamic Cast Target\"; then choose what it shows here"
+  fi
+  exit 3
+}
+
+case "${1:-}" in
+  window)
+    needs_dynamic
+    niri msg action set-dynamic-cast-window >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+    title=$(niri msg --json focused-window 2>/dev/null | jq -r '.title // .app_id // empty' 2>/dev/null || true)
+    if [[ -n "$title" ]]; then echo "Sharing only “${title}”"; else echo "Sharing only this window"; fi ;;
+  screen)
+    needs_dynamic
+    niri msg action set-dynamic-cast-monitor >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+    echo "Sharing the whole screen" ;;
+  nothing)
+    needs_dynamic
+    niri msg action clear-dynamic-cast-target >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+    echo "Sharing nothing for now: the call sees an empty picture" ;;
+  stop)
+    [[ -n "$pipewire" ]] || { echo "No share to stop"; exit 3; }
+    while IFS= read -r s; do niri msg action stop-cast --session-id "$s" >/dev/null 2>&1 || true; done <<< "$pipewire"
+    takumi notice display "Sharing stopped" >/dev/null 2>&1 || true
+    echo "Sharing stopped" ;;
+  "")
+    n=$(jq length <<< "$shares")
+    if (( n == 0 )); then echo "Nothing is shared"; exit 0; fi
+    jq -r '.[] | (if .kind == "PipeWire" then "An app" else "A screen tool" end) + " is "
+      + (if .is_active then "" else "paused, " end)
+      + (if .target.Window then "sharing one window"
+         elif .target.Output then "sharing the screen " + .target.Output.name
+         else "sharing nothing yet" end)
+      + (if .is_dynamic_target then " · you choose what it shows" else "" end)' <<< "$shares" ;;
+  *) echo "usage: takumi screen share [window|screen|nothing|stop]" >&2; exit 2 ;;
+esac

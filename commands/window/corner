@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Choose the screen corners that open the overview when the pointer reaches them, or none
+usage: [off|top-left|top-right|bottom-left|bottom-right]...
+example: takumi window corner top-right
+risk: 0
+title: Hot corners
+words: hot corner corners overview mission control expose pointer mouse edge top left right bottom off
+glyph: pointer
+ABOUT
+set -euo pipefail
+# niri's hot corners (its wiki, Gestures): the pointer at the very corner opens the overview, during a drag
+# too. niri's own choice is the top-left corner, which is what a home has until you choose; corners.kdl
+# (lib/window.sh) holds yours. Without a word it says which corners are on. Exit status: 0 done · 2 usage.
+for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; break; }; done
+if (( $# == 0 )); then
+  now=$(window_corners_now)
+  if [[ $now == off ]]; then echo "No hot corner"; else echo "Hot corners: $now"; fi
+  exit 0
+fi
+want=""
+for c in "$@"; do
+  case " off $window_corner_names " in *" $c "*) ;; *) echo "usage: takumi window corner [off|top-left|top-right|bottom-left|bottom-right]..." >&2; exit 2 ;; esac
+  [[ $c == off ]] && { want=off; break; }
+  case " $want " in *" $c "*) ;; *) want+="${want:+ }$c" ;; esac
+done
+{
+  printf 'gestures {\n    hot-corners {\n'
+  for c in $want; do printf '        %s\n' "$c"; done
+  printf '    }\n}\n'
+} | window_write "$window_corners" "The corners that open the overview (takumi window corner, docs/the-strip.md). Written whole by that command."
+window_reload
+if [[ $want == off ]]; then
+  takumi notice pointer "No hot corner" "type hot corner in the Core to choose one" >/dev/null 2>&1 || true
+  echo "No hot corner"
+else
+  said=$(for c in $want; do window_corner_words "$c"; echo; done | paste -sd, - | sed 's/,/, /g')
+  takumi notice pointer "The overview opens from $said" >/dev/null 2>&1 || true
+  echo "The overview opens from $said"
+fi

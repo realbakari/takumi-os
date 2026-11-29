@@ -32,6 +32,18 @@ include optional=true "accessibility.kdl"
 // by that command. Its touchpad and mouse blocks replace the ones above: niri does not merge a pointing device's
 // block, so the file restates every setting. Missing until you change one.
 include optional=true "input.kdl"
+// The screen a drawing tablet draws on (takumi keys tablet, docs/laptop-keys.md). Missing until you choose one:
+// then niri spreads it over every screen together.
+include optional=true "tablet.kdl"
+
+// The pointer at the top-left corner opens the overview, niri's own choice, said here so the guide can say it
+// too. takumi window corner writes corners.kdl, which replaces this whole (docs/the-strip.md).
+gestures {
+    hot-corners {
+        top-left
+    }
+}
+include optional=true "corners.kdl"
 
 layout {
     gaps 10
@@ -48,6 +60,18 @@ layout {
     focus-ring { width 2; }
     border { off; }
     shadow { on; softness 30; spread 2; offset x=0 y=8; }
+    // A column shown as tabs (Super+G, takumi window tabs) has a strip of tabs along its top, inside the column
+    // so it never covers the next one; its colours are the theme's (niri-theme.kdl). One window, no strip.
+    tab-indicator {
+        position "top"
+        place-within-column
+        hide-when-single-tab
+        gap 6
+        width 4
+        length total-proportion=1.0
+        gaps-between-tabs 6
+        corner-radius 2
+    }
 }
 
 prefer-no-csd
@@ -58,6 +82,8 @@ overview {
 }
 screenshot-path "~/Pictures/Screenshots/%Y-%m-%d %H-%M-%S.png"
 hotkey-overlay { skip-at-startup; }
+// When niri cannot read its settings, the Core says so in Takumi's words (shell.qml), so niri's own banner is off.
+config-notification { disable-failed; }
 
 // Super+Tab (or Alt+Tab) goes back to the last window; keep holding Super (or Alt) and press Tab again to
 // choose among the recent ones, with Shift to go back. Super+` does the same among one app's windows.
@@ -74,11 +100,43 @@ recent-windows {
     }
 }
 
+// Takumi's own motion (docs/design-language.md): a window rises a few points into place as it comes up from
+// clear, and sinks a little as it goes. niri draws them with these shaders (its wiki, Configuration:
+// Animations, custom-shader; niri adds the uniforms named niri_*). A shader niri cannot compile is reported in
+// its log and niri falls back to its own animation. Pixels outside the window's picture stay clear.
 animations {
     slowdown 0.9
     workspace-switch { spring damping-ratio=1.0 stiffness=1000 epsilon=0.0001; }
-    window-open { duration-ms 180; curve "ease-out-expo"; }
-    window-close { duration-ms 140; curve "ease-out-quad"; }
+    window-open {
+        duration-ms 220
+        curve "ease-out-expo"
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                float grow = 0.96 + 0.04 * p;
+                vec2 xy = (coords_geo.xy - vec2(0.5)) / grow + vec2(0.5);
+                xy.y -= (1.0 - p) * 14.0 / size_geo.y;
+                vec3 tex = niri_geo_to_tex * vec3(xy, 1.0);
+                if (tex.x < 0.0 || tex.x > 1.0 || tex.y < 0.0 || tex.y > 1.0) return vec4(0.0);
+                return texture2D(niri_tex, tex.st) * p;
+            }
+        "
+    }
+    window-close {
+        duration-ms 160
+        curve "ease-out-quad"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                float shrink = 1.0 - 0.03 * p;
+                vec2 xy = (coords_geo.xy - vec2(0.5)) / shrink + vec2(0.5);
+                xy.y -= p * 10.0 / size_geo.y;
+                vec3 tex = niri_geo_to_tex * vec3(xy, 1.0);
+                if (tex.x < 0.0 || tex.x > 1.0 || tex.y < 0.0 || tex.y > 1.0) return vec4(0.0);
+                return texture2D(niri_tex, tex.st) * (1.0 - p);
+            }
+        "
+    }
     horizontal-view-movement { spring damping-ratio=1.0 stiffness=800 epsilon=0.0001; }
 }
 // Animations off, when you turn them off (takumi switch motion, docs/accessibility.md). Missing until then.
@@ -133,6 +191,18 @@ window-rule {
     default-column-width { fixed 480; }
     default-window-height { fixed 270; }
 }
+// Password managers show as black in a screen share (a call, a stream), never their passwords; on your own
+// screen, and in your own screenshots, they look as always (its wiki, Window Rules, block-out-from). The Core
+// keeps its own secrets out of a share itself (docs/sharing.md).
+window-rule {
+    match app-id=r#"^(?i)(org\.keepassxc\.KeePassXC|org\.gnome\.World\.Secrets|org\.gnome\.seahorse\.Application|bitwarden|com\.bitwarden\.desktop|1password)$"#
+    block-out-from "screencast"
+}
+// Glass (takumi switch glass, docs/look.md): rendered with the theme, empty when glass is off.
+include optional=true "../../../.local/state/takumi/look/niri-glass.kdl"
+// Your named workspaces, and apps that always open on one (takumi window name and place, docs/the-strip.md).
+include optional=true "workspaces.kdl"
+include optional=true "places.kdl"
 // The shell draws its own shadows (the Core's surface is larger than the capsule it shows).
 layer-rule {
     match namespace="^takumi-"
@@ -217,6 +287,8 @@ binds {
     // Super+, is Harmony's Preferences key, so stacking uses the brackets.
     Mod+BracketLeft { consume-window-into-column; }
     Mod+BracketRight { expel-window-from-column; }
+    // Super+G shows the column as tabs, one window at a time, and back (takumi window tabs).
+    Mod+G hotkey-overlay-title="Show the column as tabs, or not" { toggle-column-tabbed-display; }
     Mod+Minus { set-column-width "-10%"; }
     Mod+Equal { set-column-width "+10%"; }
 

@@ -31,6 +31,11 @@ for g in commands/*/; do
   g=${g%/}; g=${g#commands/}
   grep -q "^$g"$'\t' commands/groups.tsv || { echo "no line for the group $g in commands/groups.tsv"; status=1; }
 done
+# bash 3.2 (macOS's) in a UTF-8 locale reads a variable written right before a letter outside ASCII (an ellipsis,
+# a curly quote) as a longer name, and stops on it as unset: such a variable is written in braces.
+# shellcheck disable=SC2086
+bad=$(perl -ne 'print "$ARGV:$.: $_" if /\$[A-Za-z_][A-Za-z0-9_]*(?=[^\x00-\x7F])/; close ARGV if eof' $scripts)
+[[ -z "$bad" ]] || { printf '%s\n' "$bad"; echo "write a variable before a letter outside ASCII in braces, as \${name}"; status=1; }
 # Under `set -o pipefail`, `cmd | grep -q` fails when grep exits early and cmd gets SIGPIPE. Capture, then test.
 if grep -rnE '\|\s*grep -q' bin commands install default etc lib 2>/dev/null; then echo "use [[ \"\$(cmd)\" == *x* ]] or grep -q <<< \"\$(cmd)\" instead of cmd | grep -q"; status=1; fi
 

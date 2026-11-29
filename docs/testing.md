@@ -4,8 +4,11 @@
 suites named. It needs bash, and optionally `shellcheck`, `jq`, `node`,
 `qmllint` and `kdl` tooling; missing optional tools are reported, not failed.
 Where `timeout` is installed, a suite still running after ten minutes fails
-by name and the rest go on. Each suite makes a home of its own and clears
-the `XDG_*` folder variables, so nothing it writes reaches yours.
+by name and the rest go on. `TAKUMI_TEST_TRACE="firewall"` traces the suites it
+names (`bash -x`, into a file), and one that runs out of time prints the last
+forty lines it ran; CI traces the firewall suite on macOS that way. Each
+suite makes a home of its own and clears the `XDG_*` folder variables, so
+nothing it writes reaches yours.
 
 | Script | Checks |
 |---|---|
@@ -49,6 +52,7 @@ the `XDG_*` folder variables, so nothing it writes reaches yours.
 | `test/printer` | printers and scanners against fake CUPS and SANE: setting up without a driver, the states in words ([printing.md](printing.md)) |
 | `test/drives` | USB drives against a fake udisks: open, eject, erase asked twice, writing a disk image only after its name is typed, disk health in words, clouds as folders ([drives.md](drives.md)) |
 | `test/look` | a theme from a picture readable in every phase, fonts, the browsers and the prompt ([look.md](look.md)) |
+| `test/window` | tabs, workspace names, apps that open on one, hot corners, a tablet's screen, what a screen share shows, glass, the Windows rows, and the niri settings they rely on, read against niri 26.04's rules; where niri is installed (the VM), `niri validate` reads the whole home config ([the-strip.md](the-strip.md), [sharing.md](sharing.md)) |
 | `test/vm` | not a check: boots the real desktop in QEMU, see [vm.md](vm.md) |
 | `test/budgets` | not in `test/run`: times and an idle check against a running VM, see below |
 

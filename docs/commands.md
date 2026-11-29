@@ -103,19 +103,20 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 | `printer`, `scan`, `drive` | printers, scanning into Documents, USB drives and cards, writing disk images, disk health, OneDrive, Google Drive and Dropbox as folders: [printing.md](printing.md), [drives.md](drives.md) |
 | `backup`, `phone`, `share` | hourly encrypted backups, your phone through KDE Connect, sending nearby through LocalSend, making photos and videos smaller to send: [backup.md](backup.md), [sharing.md](sharing.md) |
 | `dev`, `agent` | languages, containers, Git and GitHub; coding agents in a terminal: [development.md](development.md) |
-| `switch` | Bluetooth, Wi-Fi, night light, do not disturb, the touchpad, the screen reader, pointer size, sticky keys, high contrast, zoom, animations ([accessibility.md](accessibility.md)); `state` (hidden) is what Quick settings shows |
+| `switch` | Bluetooth, Wi-Fi, night light, do not disturb, the touchpad, the screen reader, pointer size, sticky keys, high contrast, zoom, animations ([accessibility.md](accessibility.md)), glass ([look.md](look.md)); `state` (hidden) is what Quick settings shows |
 | `wifi` | list, join, forget, share, sign in: [wifi.md](wifi.md) |
 | `bluetooth` | connect, disconnect, pair, forget (hidden: reached through the Palette's rows): [bluetooth.md](bluetooth.md) |
 | `audio` | output, input, volume, an app's volume, the microphone, which player the media keys control, quality, speaker tuning: [sound.md](sound.md) |
 | `display` | brightness, size, turn, arrange (beside, above, below), the laptop screen off, mode, night light, text size: [display.md](display.md) |
 | `power` | shut down, restart, sleep, hibernate, the lid, the battery's charge limit, log out, profiles, idle times, staying awake: [power.md](power.md), [laptop-keys.md](laptop-keys.md) |
-| `screen` | screenshot, mark up, recording with sound, microphone and camera, colour, text, codes, remote help: [capture.md](capture.md) |
+| `screen` | screenshot, mark up, recording with sound, microphone and camera, colour, text, codes, remote help: [capture.md](capture.md); what a screen share in a call shows: [sharing.md](sharing.md) |
+| `window` | tabs, workspace names, apps that always open on one, the hot corners: [the-strip.md](the-strip.md) |
 | `voice` | dictation on this computer: [dictation.md](dictation.md) |
 | `clipboard` | the history's keep, paste, type and clear: [palette.md](palette.md) |
 | `palette` | the Palette's providers: [palette.md](palette.md) |
 | `app` | apps: get from Flathub (the Shelf), remove, the default for each kind, web apps, Windows programs, apps that open at login, force quit or restart an app, close all windows: [apps.md](apps.md), [harmony-keys.md](harmony-keys.md) |
 | `install` | optional software: Windows in a box, Steam and games ([gaming.md](gaming.md)), coding agents |
-| `keys` | Harmony on or off, keyboard layouts and input methods, the keyboard light, the pointer, touchpad and key repeat, the top row, Alt and Super swapped: [harmony-keys.md](harmony-keys.md), [laptop-keys.md](laptop-keys.md) |
+| `keys` | Harmony on or off, keyboard layouts and input methods, the keyboard light, the pointer, touchpad and key repeat, the top row, Alt and Super swapped, a drawing tablet's screen: [harmony-keys.md](harmony-keys.md), [laptop-keys.md](laptop-keys.md) |
 | `language` | the language apps speak, and how dates and numbers are written: [languages.md](languages.md) |
 | `password` | your password, for logging in, the Lock and the encrypted disk at once: [security.md](security.md) |
 | `security` | unlocking with your finger, Secure Boot with this computer's own keys; `finger-ready` (hidden) guards the finger for sudo: [security.md](security.md) |

@@ -58,6 +58,13 @@ Windows sit side by side on a strip and never cover one another. When you
 want one to float, `Super+Ctrl+↑` lifts it off the strip, and the same keys
 put it back. See [Windows](windows.md).
 
+## Can I share just one window in a call, and switch?
+
+Yes. When the call asks what to share, choose **niri Dynamic Cast Target**,
+then type `share` and choose **Share only the window I am in**, **Share the
+whole screen** or **Share nothing for now**, as often as you like. Your
+messages wait until you stop. See [Screenshots and recording](capture.md).
+
 ## How do I change the clock to 12 or 24 hours, or the time zone?
 
 Type `clock` in the Palette. The rows choose the 12-hour or the 24-hour

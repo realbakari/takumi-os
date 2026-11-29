@@ -607,6 +607,7 @@ Item {
         visible: !!pane.card
         info: pane.card
         reveal: pane.cardReveal
+        sharing: pane.niri.sharing === true
         anchors { left: parent.left; right: parent.right; bottom: fieldBox.top; margins: Style.space(10) }
         height: implicitHeight
     }

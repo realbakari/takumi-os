@@ -35,6 +35,7 @@ FocusScope {
                 { k: "Super 1…9", d: "Go to workspace" },
                 { k: "Super R", d: "Cycle column width" },
                 { k: "Super M", d: "Maximize column" },
+                { k: "Super G", d: "Column as tabs" },
                 { k: "Super O", d: "Overview" },
                 { k: "Super Tab", d: "Recent windows" },
                 { k: "Super Ctrl ↑", d: "Float window" }

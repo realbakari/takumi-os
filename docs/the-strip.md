@@ -1,7 +1,9 @@
 # The Strip
 
-Takumi's desktop runs on [niri](https://github.com/YaLTeR/niri), a scrolling
-Wayland compositor written in Rust. We call its layout the Strip.
+Takumi's desktop runs on [niri](https://github.com/niri-wm/niri) 26.04, a
+scrolling Wayland compositor written in Rust. We call its layout the Strip.
+Every niri setting named here is in niri's own wiki
+(<https://github.com/niri-wm/niri/wiki>), and Takumi uses only what 26.04 has.
 
 ## The model
 
@@ -14,6 +16,8 @@ Wayland compositor written in Rust. We call its layout the Strip.
 - Workspaces are strips stacked vertically. `Super+Up/Down` on the edge of a
   column moves between them. `Super+1..9` jumps.
 - `Super+O` opens the Overview: every workspace, every column, zoomed out.
+  So does the pointer at the very top-left corner of a screen (a hot corner,
+  below).
 - The Core, the status capsule, floats at the bottom centre, shows the strip
   as a minimap, and slides away when a column fills the strip. See
   [shell.md](shell.md).
@@ -27,15 +31,77 @@ or lose a window behind another.
 maximizes it to the full strip width. `Super+Shift+M` goes truly fullscreen.
 `Super+Ctrl+C` centres the column and shows its neighbours as peeks.
 
+## Tabs
+
+`Super+G` (`takumi window tabs`) shows the column you are in as tabs: its
+windows share the whole height and one shows at a time, with a strip of tabs
+along its top in the theme's colours. `Super+[` brings the window on the left
+into the column and `Super+]` takes one out, as for stacked windows;
+`Super+Up` and `Down` go through the tabs. A column with one window shows no
+strip. `Super+G` again stacks them. niri draws the strip (`tab-indicator` in
+`defaults.kdl`: on top, inside the column so it never covers the next one;
+its colours in `niri-theme.kdl`). G is free of Harmony's keys.
+
+## Names, and where an app opens
+
+`takumi window name Work` names the workspace you are on (in the Palette,
+**Name this workspace**, which asks). The capsule shows the name in place of
+its number, as a capsule as wide as the word, and a named workspace shows
+there even when it is empty. `Super+number` still goes to it by place. niri
+renames the workspace first (`set-workspace-name`), then the name is written
+to `takumi/workspaces.kdl` (`workspace "Work"`), so after a restart it is
+there again; because niri already has it, it does not add another at the top.
+A name is never only a number, since niri reads a number as a place, and two
+workspaces never share one, letters in any case. `--off` takes it away.
+
+`takumi window place com.slack.Slack Chat` (**Always open Slack on Chat**,
+offered for the app you are in, once for each named workspace) writes an
+`open-on-workspace` rule to `takumi/places.kdl`. Only a named workspace can be
+named in a rule; when it is not there, the app opens where you are. Renaming a
+workspace takes its apps along; taking the name away lets them go. What you
+chose is kept in two lists of your own, `~/.config/takumi/workspaces` and
+`~/.config/takumi/places`, and both files are written whole from them
+(`lib/window.sh`).
+
+## Hot corners
+
+The pointer at the very top-left corner opens the overview, during a drag
+too: niri's own choice, said in `defaults.kdl`. `takumi window corner
+top-right` (or `bottom-left`, `bottom-right`, several at once, or `off`)
+writes `takumi/corners.kdl`, which replaces that whole (niri replaces
+`hot-corners` whole, it does not add to it). The Palette offers each corner
+and turning them off.
+
+## Motion
+
+Windows open and close with Takumi's own motion: a window rises a few points
+into place as it comes up from clear (220 ms, ease-out), and sinks a little as
+it fades (160 ms). niri draws both with the custom shaders in `defaults.kdl`,
+which define only `open_color` and `close_color`, use only the uniforms niri
+documents, and draw nothing outside the window's picture. A shader niri cannot
+compile is reported in its log and niri falls back to its own animation.
+Turning animations off (`takumi switch motion off`) stills these too. See
+[design-language.md](design-language.md).
+
 ## Configuration
 
-niri reads `~/.config/niri/config.kdl`. Takumi ships it as three includes:
+niri reads `~/.config/niri/config.kdl`. Takumi ships it as four includes:
 
 ```
-config.kdl                 the seed; includes the two below and nothing else
+config.kdl                 the seed; includes the four below and nothing else
 takumi/defaults.kdl        Takumi's input, layout, animations, rules and binds
+takumi/touchpad.kdl        the touchpad on or off, as you switched it
+takumi/outputs.kdl         the screens you kept from the Core
 takumi/overrides.kdl       yours. Empty on a fresh install. Never overwritten.
 ```
+
+`defaults.kdl` includes, where each belongs and with `optional=true` (missing
+until you choose), the small files the commands write whole: `accessibility.kdl`,
+`input.kdl`, `tablet.kdl` ([laptop-keys.md](laptop-keys.md)), `corners.kdl`,
+`motion.kdl`, `workspaces.kdl` and `places.kdl`, and the theme's
+`niri-theme.kdl` and `niri-glass.kdl` ([look.md](look.md)). Includes are
+positional in niri: a later one overrides an earlier setting, and its window
+rules land where the include line is.
 
 `takumi settings reset` replaces `config.kdl` and `takumi/defaults.kdl` and
 leaves `overrides.kdl` alone. A later block in KDL wins, and `overrides.kdl`
@@ -81,6 +147,8 @@ Full list in `config/niri/takumi/defaults.kdl`; this is the shape.
 | `Super+Up/Down` | Focus window in column, then workspace |
 | `Super+Shift+Arrows` | Move column / window |
 | `Super+R` | Cycle column width |
+| `Super+G` | Show the column as tabs, or stacked |
+| `Super+[` / `]` | Bring a window into the column, or take it out |
 | `Super+M` | Maximize column |
 | `Super+O` | Overview |
 | `Super+1..9` | Workspace |

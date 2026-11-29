@@ -71,8 +71,9 @@ Item {
         return t.toLowerCase() === appName.toLowerCase() ? "" : t;
     }
     readonly property var cols: niri.columnsOn(output)
-    // Workspaces worth a number: the one you are on and every one with a window.
-    readonly property var spaces: niri.workspacesOn(output).filter(w => w.is_active || w.active_window_id != null)
+    // Workspaces worth showing: the one you are on, every one with a window, and every one you named (a named
+    // workspace stays when it is empty: takumi window name).
+    readonly property var spaces: niri.workspacesOn(output).filter(w => w.is_active || w.active_window_id != null || !!w.name)
     // What is playing, or paused with a song still in it.
     readonly property var player: {
         const ps = Mpris.players.values;
@@ -92,6 +93,7 @@ Item {
         if (poll.awake) parts.push("Staying awake");
         if (poll.nightLight) parts.push("Night light");
         if (poll.remote > 0) parts.push(poll.remote > 1 ? "Someone is using this screen" : "Remote help on");
+        else if (niri.sharing) parts.push(niri.shareWords);
         if (poll.link === "wifi") parts.push("Wi-Fi " + (netWords ? "· " + netWords.toLowerCase() : ["weak", "good", "strong"][Math.max(0, poll.bars - 1)]));
         else if (poll.link === "wired") parts.push("Wired" + (netWords ? " · " + netWords.toLowerCase() : ""));
         else parts.push("Offline");
@@ -201,7 +203,8 @@ Item {
             Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: "Search"; dim: Style.textDim }
         }
 
-        // Workspaces by number, when there is more than one to go to. The wheel over them goes up and down.
+        // Workspaces by number, or by the name you gave one, when there is more than one to go to. The wheel over
+        // them goes up and down.
         Row {
             visible: rest.spaces.length > 1
             anchors.verticalCenter: parent.verticalCenter
@@ -219,12 +222,14 @@ Item {
                 delegate: Rectangle {
                     required property var modelData
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Style.restSlot; height: Style.restSlot; radius: height / 2
+                    // A number is a round slot; a name is a capsule as wide as its word.
+                    width: Math.max(Style.restSlot, slotWord.implicitWidth + (modelData.name ? Style.space(14) : 0)); height: Style.restSlot; radius: height / 2
                     color: modelData.is_active ? Theme.accent : Theme.tint(slotArea.containsMouse ? Style.fillHover * 3 : 0.07)
                     scale: slotArea.pressed ? Style.press : 1
                     Behavior on color { ColorAnimation { duration: Style.quick } }
                     Behavior on scale { NumberAnimation { duration: Style.quick } }
                     Label {
+                        id: slotWord
                         anchors.centerIn: parent
                         text: modelData.name || String(modelData.idx)
                         font.pixelSize: Style.restSmall; font.weight: Font.DemiBold
@@ -312,6 +317,18 @@ Item {
                 onRightClicked: if (modelData.hasMenu) { const p = tray.mapToItem(null, 0, 0); modelData.display(QsWindow.window, p.x, p.y); }
                 IconImage { anchors.verticalCenter: parent.verticalCenter; implicitSize: Style.restIcon; source: tray.modelData.icon }
             }
+        }
+        // The screen is shared (a call, a stream; niri says so): a red screen mark and what is shared. A press opens
+        // the Core on what it shows and stopping it (takumi screen share). Remote help has its own mark below.
+        Segment {
+            id: shareSeg
+            visible: rest.niri.sharing && rest.poll.remote === 0
+            pad: Style.space(9)
+            hint: rest.niri.shareWords + " · press to choose what it shows, or stop"
+            onHoveredChanged: rest.hover(shareSeg, hovered)
+            onClicked: rest.searchRequested("screen sharing")
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.red }
+            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; color: Theme.red; text: "Sharing" }
         }
         // A recording in progress: a red mark and how long it has run. A press stops it.
         Segment {

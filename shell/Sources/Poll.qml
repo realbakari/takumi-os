@@ -31,6 +31,7 @@ QtObject {
     property bool dictating: false    // takumi voice is listening ($XDG_RUNTIME_DIR/takumi-voice)
     property real timerAt: 0          // the next running timer rings then (epoch seconds), 0 when none (reminders.tsv)
     property int remote: 0            // takumi screen remote: 0 off, 1 on, 2 someone is connected
+    property int recorderPid: 0       // the recorder's pid, which niri names as a capture (Niri.qml leaves it out of shares)
     readonly property bool recording: recordingSince > 0
     readonly property int bars: signal >= 67 ? 3 : signal >= 34 ? 2 : 1
     // Connected, but a sign-in page or a broken network stands in the way: the mark takes the accent.
@@ -50,14 +51,14 @@ QtObject {
             "r=${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}; m=no; [ -e \"$HOME/.local/state/takumi/dnd\" ] && m=yes; " +
             "a=no; read -r ap _ 2>/dev/null < \"$r/takumi-awake\" && kill -0 \"$ap\" 2>/dev/null && a=yes; " +
             "t=no; tp=$(cat \"$r/nightlight.pid\" 2>/dev/null) && kill -0 \"$tp\" 2>/dev/null && t=yes; " +
-            "k=0; read -r kp ks _ 2>/dev/null < \"$r/takumi-recording\" && kill -0 \"$kp\" 2>/dev/null && k=$ks; " +
+            "k=0; kq=0; read -r kp ks _ 2>/dev/null < \"$r/takumi-recording\" && kill -0 \"$kp\" 2>/dev/null && { k=$ks; kq=$kp; }; " +
             "w=$(takumi vpn state 2>/dev/null | head -n 1); " +
             "u=$(jq -r '\"\\(.count // 0) \\(.ready // false)\"' \"$HOME/.local/state/takumi/updates.json\" 2>/dev/null); " +
             "o=$(head -n 1 \"$r/takumi-drives-open\" 2>/dev/null | tr -d '|'); " +
             "vo=no; read -r vp _ 2>/dev/null < \"$r/takumi-voice\" && kill -0 \"$vp\" 2>/dev/null && vo=yes; " +
             "ti=$(awk -F '\\t' -v now=\"$(date +%s)\" '$2 == \"timer\" && $3 > now && (m == \"\" || $3 < m) { m = $3 } END { print m + 0 }' \"$HOME/.local/state/takumi/reminders.tsv\" 2>/dev/null); " +
             "re=0; read -r rp _ 2>/dev/null < \"$r/takumi-remote\" && kill -0 \"$rp\" 2>/dev/null && { re=1; c=$(wayvncctl -S \"$r/takumi-remote.d/ctl\" -j client-list 2>/dev/null | jq 'if type == \"array\" then length else (.clients // [] | length) end' 2>/dev/null); [ \"${c:-0}\" -gt 0 ] 2>/dev/null && re=2; }; " +
-            "printf '%s|%s|%s|%s|%s|%s|%s|%s %s %s %s|%s|%s|%s|%s %s %s\\n' \"${b:--1}\" \"${s:-}\" \"${v:-}\" \"${n:-connected:unknown}\" \"$l\" \"${g:-0}\" \"${p:-no no no}\" \"$m\" \"$a\" \"$t\" \"$k\" \"$w\" \"${u:-0 false}\" \"$o\" \"$vo\" \"${ti:-0}\" \"$re\""]
+            "printf '%s|%s|%s|%s|%s|%s|%s|%s %s %s %s %s|%s|%s|%s|%s %s %s\\n' \"${b:--1}\" \"${s:-}\" \"${v:-}\" \"${n:-connected:unknown}\" \"$l\" \"${g:-0}\" \"${p:-no no no}\" \"$m\" \"$a\" \"$t\" \"$k\" \"$kq\" \"$w\" \"${u:-0 false}\" \"$o\" \"$vo\" \"${ti:-0}\" \"$re\""]
         stdout: SplitParser {
             onRead: line => {
                 const [b, s, v, n, l, g, p, modes, w, u, o, x] = line.split("|");
@@ -72,7 +73,7 @@ QtObject {
                 poll.driveOpen = (o ?? "").trim();
                 const on = (modes ?? "no no no 0").split(" ");
                 poll.dnd = on[0] === "yes"; poll.awake = on[1] === "yes"; poll.nightLight = on[2] === "yes";
-                poll.recordingSince = Number(on[3]) || 0;
+                poll.recordingSince = Number(on[3]) || 0; poll.recorderPid = Number(on[4]) || 0;
                 poll.micInUse = marks[0] === "yes"; poll.cameraInUse = marks[1] === "yes";
                 poll.battery = Number(b); poll.charging = s === "Charging";
                 const m = (v ?? "").match(/Volume:\s*([\d.]+)(.*MUTED)?/);

@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# Contract checks for windows and workspaces (lib/window.sh, commands/window/*, takumi keys tablet, takumi screen
+# share, takumi switch glass, the Palette's windows rows) against a fake niri that keeps workspaces, the window
+# in use and screen shares; and the niri settings they rely on (defaults.kdl, niri-theme.kdl), read against niri
+# 26.04's own rules. Where niri is installed (the VM), the whole home config is also read by `niri validate`.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; window checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-window.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice" "$t/commands/phase"
+
+cat > "$t/bin/niri" <<'FAKE'
+#!/usr/bin/env bash
+# Workspaces in $FAKE/workspaces.json (the focused one is named by set-workspace-name), the window in use in
+# $FAKE/focused.json, screen shares in $FAKE/casts.json, screens in $FAKE/outputs.json.
+printf 'niri %s\n' "$*" >> "$FAKE/calls"
+case "$*" in
+  "msg --json workspaces") cat "$FAKE/workspaces.json" ;;
+  "msg --json focused-window") cat "$FAKE/focused.json" 2>/dev/null || echo null ;;
+  "msg --json casts") cat "$FAKE/casts.json" 2>/dev/null || echo '[]' ;;
+  "msg --json outputs") cat "$FAKE/outputs.json" ;;
+  "msg action set-workspace-name "*)
+    shift 3; N="$*" jq 'map(if .is_focused then .name = env.N else . end)' "$FAKE/workspaces.json" > "$FAKE/w" && mv "$FAKE/w" "$FAKE/workspaces.json" ;;
+  "msg action unset-workspace-name") jq 'map(if .is_focused then .name = null else . end)' "$FAKE/workspaces.json" > "$FAKE/w" && mv "$FAKE/w" "$FAKE/workspaces.json" ;;
+  "msg action "*) : ;;
+  *) echo "fake niri: unexpected: $*" >&2; exit 99 ;;
+esac
+FAKE
+cat > "$t/bin/udevadm" <<'FAKE'
+#!/usr/bin/env bash
+[[ "$*" == "info --export-db" ]] && cat "$FAKE/udev" 2>/dev/null
+exit 0
+FAKE
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
+printf '#!/bin/sh\necho day\n' > "$t/commands/phase/current"
+chmod +x "$t/bin/"* "$t/commands/notice/main" "$t/commands/phase/current"
+
+reset() {
+  rm -rf "${FAKE:?}"/* "${HOME:?}"/.config "${HOME:?}"/.local
+  echo '[{"id":1,"idx":1,"name":null,"output":"eDP-1","is_active":true,"is_focused":true},{"id":2,"idx":2,"name":"Chat","output":"eDP-1","is_active":false,"is_focused":false}]' > "$FAKE/workspaces.json"
+  echo '{"id":7,"app_id":"org.gnome.Nautilus","title":"Home"}' > "$FAKE/focused.json"
+  echo '{"eDP-1":{"name":"eDP-1","make":"BOE","model":"0x0BCA","logical":{"x":0,"y":0,"width":1536,"height":960,"scale":1.25,"transform":"Normal"}},"DP-1":{"name":"DP-1","make":"Dell Inc.","model":"DELL U2720Q","logical":{"x":1536,"y":0,"width":2560,"height":1440,"scale":1.0,"transform":"Normal"}}}' > "$FAKE/outputs.json"
+  : > "$FAKE/calls"; : > "$FAKE/notices"
+}
+check() { n=$((n + 1)); if eval "$2"; then :; else echo "window: $1"; status=1; fi; }
+run() { local c=$1 rc=0 out; shift; out=$(takumi "$c" "$@" 2>&1 </dev/null) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+talk() { local answers=$1; shift; printf '%b' "$answers" | TAKUMI_CORE=1 takumi "$@" 2>&1; echo "rc=$?"; }
+k=$HOME/.config/niri/takumi
+
+# --- Tabs: Super+G toggles; the rows set one way or the other.
+reset
+check "tabs: no word switches over" '[[ "$(run window tabs)" == "0|" ]] && grep -qx "niri msg action toggle-column-tabbed-display" "$FAKE/calls"'
+check "tabs on: the column shows tabs" '[[ "$(run window tabs on)" == "0|This column shows its windows as tabs."* ]] && grep -qx "niri msg action set-column-display tabbed" "$FAKE/calls"'
+check "tabs off: stacked again" '[[ "$(run window tabs off)" == "0|This column shows its windows stacked again" ]] && grep -qx "niri msg action set-column-display normal" "$FAKE/calls"'
+check "tabs: anything else is usage" '[[ "$(run window tabs sideways)" == 2* ]]'
+
+# --- Names: niri first, then the file; never a number; never one another workspace has.
+reset
+check "a name: niri renames the workspace, the file keeps it" '[[ "$(run window name Work)" == "0|This workspace is called Work" ]] && grep -qx "niri msg action set-workspace-name Work" "$FAKE/calls" && grep -qx "workspace \"Work\"" "$k/workspaces.kdl" && [[ "$(cat "$HOME/.config/takumi/workspaces")" == Work ]]'
+check "niri hears the name before the file changes (no new workspace at the top)" '[[ "$(grep -n "set-workspace-name\|load-config-file" "$FAKE/calls" | head -n 1)" == *set-workspace-name* ]]'
+check "a number is a place, never a name" '[[ "$(run window name 2)" == 4* && "$(run window name +5)" == 4* && "$(run window name -- -3)" == 2* ]]'
+check "at a terminal, why is said once" '[[ "$(takumi window name 2 2>&1 | grep -c "more than a number")" == 1 ]]'
+check "another workspace has it, in any case" '[[ "$(run window name chat)" == "4|Another workspace is called chat" ]]'
+check "a long name is refused" '[[ "$(run window name abcdefghijklmnopqrstuvwxyz)" == "4|Up to 24 letters" ]]'
+check "a quote in a name stays a string" 'run window name "Dad\"s" >/dev/null; grep -qx "workspace \"Dad\\\\\"s\"" "$k/workspaces.kdl"'
+reset
+said=$(talk '42\nDeep work\n' window name)
+check "in the Core: asked, a number refused, asked again ($said)" '[[ "$said" == "ask Name this workspace, such as Work"*"wrong A name is more than a number"*"done This workspace is called Deep work"*"rc=0" ]]'
+printf 'com.slack.Slack\tDeep work\n' > "$HOME/.config/takumi/places"
+check "a rename takes the apps that open there along" '[[ "$(run window name Focus)" == "0|This workspace is called Focus" ]] && [[ "$(cat "$HOME/.config/takumi/workspaces")" == Focus ]] && grep -q "open-on-workspace \"Focus\"" "$k/places.kdl"'
+check "--off: the name and its apps go" '[[ "$(run window name --off)" == "0|This workspace has no name now" ]] && grep -qx "niri msg action unset-workspace-name" "$FAKE/calls" && ! grep -v "^//" "$k/workspaces.kdl" | grep -q workspace && ! grep -q "Focus" "$k/places.kdl"'
+
+# --- Where an app opens: only on a named workspace; the rule names the app exactly.
+reset
+check "no named workspace: said what to do" '[[ "$(run window place)" == "3|Name a workspace first"* ]]'
+run window name Work >/dev/null
+check "the app in use opens on a workspace of yours" '[[ "$(run window place "" Work)" == "0|org.gnome.Nautilus opens on Work from now on" ]] && grep -qF "match app-id=r#\"^org\\.gnome\\.Nautilus\$\"#" "$k/places.kdl" && grep -q "open-on-workspace \"Work\"" "$k/places.kdl"'
+check "a workspace in other letters is written as you named it" '[[ "$(run window place com.slack.Slack work)" == "0|com.slack.Slack opens on Work from now on" ]] && grep -qx "com.slack.Slack${tab:-	}Work" "$HOME/.config/takumi/places"'
+check "no such workspace: 4" '[[ "$(run window place com.slack.Slack Moon)" == "4|No workspace is called Moon" ]]'
+check "not an app id: 4, and nothing written" '[[ "$(run window place "a\"b" Work)" == 4* ]] && ! grep -q "a\"b" "$k/places.kdl"'
+check "--off: back to opening where you are" '[[ "$(run window place com.slack.Slack --off)" == "0|com.slack.Slack opens where you are now, not on Work" ]] && ! grep -q Slack "$k/places.kdl"'
+said=$(talk 'Moon\nWork\n' window place com.slack.Slack)
+check "in the Core: asked which, a wrong one said, asked again" '[[ "$said" == "ask Open com.slack.Slack on which workspace? Work"*"wrong No workspace is called Moon"*"done com.slack.Slack opens on Work from now on"*"rc=0" ]]'
+
+# --- Hot corners: niri's top-left until you choose; one file, written whole.
+reset
+check "never chosen: the top-left, as niri does" '[[ "$(run window corner)" == "0|Hot corners: top-left" ]]'
+check "another corner replaces it" '[[ "$(run window corner top-right)" == "0|The overview opens from the top-right corner" ]] && [[ "$(sed -n "/hot-corners/,/}/p" "$k/corners.kdl" | grep -c top-)" == 1 ]] && grep -qx "        top-right" "$k/corners.kdl" && [[ "$(run window corner)" == "0|Hot corners: top-right" ]]'
+check "two at once" 'run window corner bottom-left bottom-right >/dev/null; [[ "$(run window corner)" == "0|Hot corners: bottom-left bottom-right" ]]'
+check "off" '[[ "$(run window corner off)" == "0|No hot corner" ]] && grep -qx "        off" "$k/corners.kdl" && [[ "$(run window corner)" == "0|No hot corner" ]]'
+check "a corner that is not one: usage" '[[ "$(run window corner middle)" == 2* ]]'
+
+# --- A drawing tablet: one screen, the one in use, or all together.
+reset
+check "never chosen: every screen" '[[ "$(run keys tablet)" == "0|A tablet draws on every screen together" ]]'
+check "one screen, by its name" '[[ "$(run keys tablet DP-1)" == "0|A tablet draws on DELL U2720Q" ]] && grep -q "map-to-output \"DP-1\"" "$k/tablet.kdl" && [[ "$(run keys tablet)" == "0|A tablet draws on DELL U2720Q" ]]'
+check "the screen in use" '[[ "$(run keys tablet focused)" == "0|A tablet draws on the screen you are using" ]] && grep -q "map-to-focused-output" "$k/tablet.kdl" && ! grep -q "map-to-output " "$k/tablet.kdl"'
+check "no such screen: 4" '[[ "$(run keys tablet HDMI-A-9)" == "4|No screen is called HDMI-A-9" ]]'
+check "all: the file goes" '[[ "$(run keys tablet all)" == "0|A tablet draws on every screen together" && ! -e "$k/tablet.kdl" ]]'
+
+# --- Screen sharing, as niri reports it (niri msg casts).
+reset
+check "nothing shared, and nothing else said" '[[ "$(run screen share)" == "0|Nothing is shared" && "$(takumi screen share 2>&1)" == "Nothing is shared" ]]'
+check "nothing to change: what to share in the call" '[[ "$(run screen share window)" == "3|Nothing is shared. In the call, share \"niri Dynamic Cast Target\""* ]]'
+echo '[{"stream_id":1,"session_id":5,"kind":"PipeWire","target":{"Output":{"name":"eDP-1"}},"is_dynamic_target":false,"is_active":true,"pid":null,"pw_node_id":40}]' > "$FAKE/casts.json"
+check "a fixed share cannot change, and says how" '[[ "$(run screen share window)" == "3|This share always shows what you chose in the call."* ]] && ! grep -q "set-dynamic-cast" "$FAKE/calls"'
+check "said in words" '[[ "$(run screen share)" == "0|An app is sharing the screen eDP-1" ]]'
+echo '[{"stream_id":1,"session_id":5,"kind":"PipeWire","target":{"Nothing":{}},"is_dynamic_target":true,"is_active":true,"pid":null,"pw_node_id":40},{"stream_id":2,"session_id":9,"kind":"WlrScreencopy","target":{"Output":{"name":"eDP-1"}},"is_dynamic_target":false,"is_active":true,"pid":4242,"pw_node_id":null}]' > "$FAKE/casts.json"
+echo "4242 1700000000 $HOME/Videos/r.mp4" > "$XDG_RUNTIME_DIR/takumi-recording"
+check "the window in use" '[[ "$(run screen share window)" == "0|Sharing only “Home”" ]] && grep -qx "niri msg action set-dynamic-cast-window" "$FAKE/calls"'
+check "the whole screen" '[[ "$(run screen share screen)" == "0|Sharing the whole screen" ]] && grep -qx "niri msg action set-dynamic-cast-monitor" "$FAKE/calls"'
+check "nothing for now" '[[ "$(run screen share nothing)" == "0|Sharing nothing for now: the call sees an empty picture" ]] && grep -qx "niri msg action clear-dynamic-cast-target" "$FAKE/calls"'
+check "Takumi's own recording is not a share" '[[ "$(takumi screen share 2>&1)" == "An app is sharing nothing yet · you choose what it shows" ]]'
+check "stop: each portal share by its session, never the recording" '[[ "$(run screen share stop)" == "0|Sharing stopped" ]] && grep -qx "niri msg action stop-cast --session-id 5" "$FAKE/calls" && ! grep -q "session-id 9" "$FAKE/calls"'
+
+# --- Glass: yours wins over the theme's; high contrast stays solid; niri blurs behind windows.
+reset
+mkdir -p "$HOME/.config/takumi"; echo ion > "$HOME/.config/takumi/theme"
+look=$HOME/.local/state/takumi/look
+takumi theme render ion day >/dev/null 2>&1 || true
+check "off by default: no blur, solid apps" '[[ -f "$look/niri-glass.kdl" ]] && ! grep -q "blur true" "$look/niri-glass.kdl" && grep -qx "alpha=1.0" "$look/foot-theme.ini"'
+check "on: blur behind windows, apps see-through" '[[ "$(run switch glass on)" == "0|Glass on" ]] && grep -q "blur true" "$look/niri-glass.kdl" && grep -qx "alpha=0.86" "$look/foot-theme.ini" && [[ "$(cat "$HOME/.config/takumi/glass")" == on ]]'
+check "no word switches over" '[[ "$(run switch glass)" == "0|Glass off" ]] && ! grep -q "blur true" "$look/niri-glass.kdl"'
+echo kuro > "$HOME/.config/takumi/theme"
+check "high contrast stays solid, and says so" '[[ "$(run switch glass on)" == "0|Glass is on for your other themes; high contrast stays solid" ]] && ! grep -q "blur true" "$look/niri-glass.kdl"'
+
+# --- The Palette's rows.
+reset
+rows=$(takumi palette windows "windows" 2>/dev/null)
+check "every row is JSON with a command" '[[ -n "$rows" ]] && jq -se "all(.[]; (.run | length) > 0 and .kind == \"Windows\")" <<< "$rows" >/dev/null'
+check "a row whose command has a word with a dash is there too" 'run window name Work >/dev/null; jq -e "select(.id == \"windows:unname\") | .run == [\"takumi\",\"window\",\"name\",\"--off\"]" <<< "$(takumi palette windows windows 2>/dev/null)" >/dev/null'
+check "tabs, a name, hot corners, glass and how to share" 'for id in windows:tabs:on windows:name windows:corner:off windows:corner:top-right windows:glass:on windows:share:how; do jq -e --arg i "$id" "select(.id == \$i)" <<< "$rows" >/dev/null || exit 1; done'
+check "no tablet plugged in: no tablet rows" '! grep -q "windows:tablet" <<< "$rows"'
+corner_rows=$(takumi palette windows "hot corner" 2>/dev/null)
+check "a search keeps only the rows it is about" '[[ -n "$corner_rows" ]] && jq -se "all(.[]; .id | startswith(\"windows:corner\"))" <<< "$corner_rows" >/dev/null'
+printf 'P: /devices/x\nE: ID_INPUT=1\nE: ID_INPUT_TABLET=1\nE: NAME="Wacom Intuos S Pen"\n\n' > "$FAKE/udev"
+rows=$(takumi palette windows "tablet" 2>/dev/null)
+check "a tablet: one row a screen, the one in use, and all" 'for id in windows:tablet:focused windows:tablet:eDP-1 windows:tablet:DP-1; do jq -e --arg i "$id" "select(.id == \$i)" <<< "$rows" >/dev/null || exit 1; done && ! grep -q "windows:tablet:all" <<< "$rows"'
+echo '[{"stream_id":1,"session_id":5,"kind":"PipeWire","target":{"Nothing":{}},"is_dynamic_target":true,"is_active":true,"pid":null,"pw_node_id":40}]' > "$FAKE/casts.json"
+rows=$(takumi palette windows "share" 2>/dev/null)
+check "a share you can change: the window, the screen, nothing, stop" 'for id in windows:share:window windows:share:screen windows:share:nothing windows:share:stop; do jq -e --arg i "$id" "select(.id == \$i)" <<< "$rows" >/dev/null || exit 1; done && ! grep -q windows:share:how <<< "$rows"'
+
+# --- The niri settings, read against niri 26.04's own rules.
+d=config/niri/takumi/defaults.kdl; th=default/app-colours/niri-theme.kdl
+check "every file a command writes is included, and may be missing" 'for f in tablet.kdl corners.kdl workspaces.kdl places.kdl niri-glass.kdl; do grep -qE "^include optional=true \".*$f\"" "$d" || exit 1; done'
+check "hot corners said once, then corners.kdl replaces them (niri replaces hot-corners whole)" '[[ "$(grep -n "hot-corners" "$d" | head -n 1 | cut -d: -f1)" -lt "$(grep -n "\"corners.kdl\"" "$d" | cut -d: -f1)" ]]'
+check "the tablet file comes after input.kdl" '[[ "$(grep -n "\"input.kdl\"" "$d" | cut -d: -f1)" -lt "$(grep -n "\"tablet.kdl\"" "$d" | cut -d: -f1)" ]]'
+check "Super+G shows tabs; G is free of Harmony" 'grep -q "Mod+G .*{ toggle-column-tabbed-display; }" "$d" && ! grep -qE "^g = " etc/keyd/default.conf'
+check "tabs along the top, inside the column, none for one window" 'sed -n "/tab-indicator {/,/}/p" "$d" | grep -q "position \"top\"" && sed -n "/tab-indicator {/,/}/p" "$d" | grep -qx "        place-within-column" && sed -n "/tab-indicator {/,/}/p" "$d" | grep -qx "        hide-when-single-tab"'
+check "password managers are black in a share, not in your screenshots" 'grep -q "block-out-from \"screencast\"" "$d" && ! grep -q "screen-capture" "$d"'
+check "the shaders define only niri's function and declare no uniform" 'grep -q "vec4 open_color(vec3 coords_geo, vec3 size_geo)" "$d" && grep -q "vec4 close_color(vec3 coords_geo, vec3 size_geo)" "$d" && ! grep -qE "^[[:space:]]*uniform " "$d" && ! grep -qE "(float|vec[234]) niri_" "$d"'
+check "the shaders draw nothing outside the window's picture" '[[ "$(grep -c "tex.x < 0.0 || tex.x > 1.0 || tex.y < 0.0 || tex.y > 1.0" "$d")" == 2 ]]'
+check "a shared window's red edge comes after the edge every window has (later rules win)" '[[ "$(grep -n "draw-border-with-background false" "$th" | cut -d: -f1)" -lt "$(grep -n "is-window-cast-target=true" "$th" | cut -d: -f1)" ]]'
+check "the focus ring mixes in Oklch" 'grep -q "in=\"oklch shorter hue\"" "$th"'
+check "the migration refreshes defaults.kdl and draws the theme again" 'm=migrations/20261129080000-niri-tabs-sharing-glass-corners.sh; [[ -x "$m" ]] && grep -q "defaults.kdl" "$m" && grep -q "takumi theme render" "$m"'
+
+# --- The shell: shares from niri's event stream; messages wait; codes hide; the capsule says so.
+check "niri's casts reach the shell, the recording left out" 'grep -q "ev.CastsChanged" shell/Sources/Niri.qml && grep -q "ev.CastStartedOrChanged" shell/Sources/Niri.qml && grep -q "ev.CastStopped" shell/Sources/Niri.qml && grep -q "c.pid === recorderPid" shell/Sources/Niri.qml && grep -q "recorderPid: pollService.recorderPid" shell/shell.qml'
+check "messages wait while sharing, as over full screen" 'grep -q "readonly property bool holding: fullScreen || sharing" shell/Sources/CoreState.qml && grep -q "if (holding && !urgent)" shell/Sources/CoreState.qml && grep -q "!state.holding" shell/Sources/CoreState.qml'
+check "a code to scan waits for Enter while sharing" 'grep -q "codeHidden: sharing && !reveal" shell/Core/Card.qml && grep -q "sharing: pane.niri.sharing === true" shell/Core/Open.qml'
+check "the capsule: a red mark while sharing, names as wide as their word" 'grep -q "visible: rest.niri.sharing && rest.poll.remote === 0" shell/Core/Rest.qml && grep -q "slotWord.implicitWidth" shell/Core/Rest.qml && grep -q "|| !!w.name" shell/Core/Rest.qml'
+check "the Windows provider is in the Palette" 'grep -q "\"takumi\", \"palette\", \"windows\", q" shell/Core/Providers.qml'
+check "a config niri could not read is said once, by the Core, not twice" 'grep -q "ev.ConfigLoaded" shell/Sources/Niri.qml && grep -q "onConfigFailedChanged" shell/shell.qml && grep -q "config-notification { disable-failed; }" config/niri/takumi/defaults.kdl'
+
+# --- Where niri is installed (the VM), the whole home config is read by niri itself.
+if [[ -x /usr/bin/niri ]]; then
+  h=$t/vhome; mkdir -p "$h/.config/niri/takumi" "$h/.local/state/takumi/look"
+  cp config/niri/config.kdl "$h/.config/niri/"; cp config/niri/takumi/*.kdl "$h/.config/niri/takumi/"
+  HOME=$h TAKUMI_RENDER_OUT=$h/.local/state/takumi/look takumi theme render ion day >/dev/null 2>&1 || true
+  HOME=$h bash -c 'mkdir -p "$HOME/.config/takumi"; echo on > "$HOME/.config/takumi/glass"'
+  HOME=$h TAKUMI_RENDER_OUT=$h/.local/state/takumi/look takumi theme render ion day >/dev/null 2>&1 || true
+  printf 'Work\n' | HOME=$h bash -c '. lib/window.sh; window_render_names; printf "org.gnome.Nautilus\tWork\n" | window_render_places'
+  HOME=$h bash -c '. lib/window.sh; printf "gestures {\n    hot-corners {\n        top-right\n    }\n}\n" | window_write "$window_corners" x; printf "input {\n    tablet {\n        map-to-focused-output\n    }\n}\n" | window_write "$window_tablet" x'
+  v=$(HOME=$h /usr/bin/niri validate -c "$h/.config/niri/config.kdl" 2>&1) && vrc=0 || vrc=$?
+  check "niri reads the whole home config, every new file in it ($v)" '[[ $vrc == 0 ]]'
+fi
+
+echo "   $n window checks against a fake niri, udev and screen shares"
+exit $status
