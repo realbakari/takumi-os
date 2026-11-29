@@ -10,7 +10,10 @@ repo=$PWD; status=0; n=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-firewall.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export FAKE=$t/state HOME=$t/home TAKUMI_FIREWALL_ETC=$t/etc TAKUMI_FIREWALL_UNITS=$t/units TAKUMI_PATH=$repo
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$t/commands/notice"
-export PATH="$t/bin:$repo/bin:$PATH"
+# A real ufw (CI images ship one) would answer when the fake is taken away: keep its folders out of reach.
+keep=""; IFS=: read -r -a dirs <<< "$PATH"
+for d in "${dirs[@]}"; do [[ -x "$d/ufw" ]] || keep+="${keep:+:}$d"; done
+export PATH="$t/bin:$repo/bin:$keep"
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"   # fake takumi commands go in front of the real ones
 printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"
 

@@ -3,6 +3,9 @@
 `./test/run` runs every suite; `./test/run router themes` runs only the
 suites named. It needs bash, and optionally `shellcheck`, `jq`, `node`,
 `qmllint` and `kdl` tooling; missing optional tools are reported, not failed.
+Where `timeout` is installed, a suite still running after ten minutes fails
+by name and the rest go on. Each suite makes a home of its own and clears
+the `XDG_*` folder variables, so nothing it writes reaches yours.
 
 | Script | Checks |
 |---|---|
@@ -59,8 +62,10 @@ boot, log in, the Palette, rooms, and Wi-Fi on simulated radios
 
 `.github/workflows/test.yml` runs `./test/run` on every push and pull
 request, twice: on Linux with bash 5, shellcheck and jq, and on macOS with
-the bash 3.2 macOS ships and jq from Homebrew, so a script that only works
-in one bash fails there. Both runners have node, so `test/logic` and the
+the bash 3.2 macOS ships, jq from Homebrew and `timeout` (a link to
+coreutils' `gtimeout`, which Takumi's commands need and every Arch system
+has), so a script that only works in one bash fails there. A job that hangs
+stops after 30 minutes. Both runners have node, so `test/logic` and the
 shell's script checks in `test/qml` run. A second job installs Qt 6's
 `qmllint` (`qt6-declarative-dev-tools`) and runs `./test/run qml`, which
 fails on QML syntax errors only. CI needs no secrets and no VM.

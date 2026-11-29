@@ -20,9 +20,14 @@ jobs:
       - name: Tools on Linux (shellcheck, jq)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y shellcheck jq
-      - name: Tools on macOS (jq; bash stays the shipped 3.2)
+      # Takumi's commands call timeout, which every Arch system has (coreutils) and this macOS does not. Only
+      # timeout is added, as a link to coreutils' gtimeout; sed, date and the rest stay the BSD ones.
+      - name: Tools on macOS (jq, timeout; bash stays the shipped 3.2)
         if: runner.os == 'macOS'
-        run: brew install jq
+        run: |
+          brew install jq coreutils
+          mkdir -p "$HOME/.local/timeout-only" && ln -sf "$(brew --prefix)/bin/gtimeout" "$HOME/.local/timeout-only/timeout"
+          echo "$HOME/.local/timeout-only" >> "$GITHUB_PATH"
       - name: Versions
         run: bash --version | head -n 1; jq --version; node --version; command -v shellcheck || true
       # test/lint, the first suite, runs bash -n on every script and shellcheck where it is installed.

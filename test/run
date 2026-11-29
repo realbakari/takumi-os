@@ -3,6 +3,8 @@
 # non-zero if any failed. See docs/testing.md.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
+# Every suite makes a home of its own; folders named by XDG variables (a CI runner sets them) would point outside it.
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 every="lint router themes templates qml logic boot wifi intent approvals bluetooth sound display power earlier doctor firmware iso setup palette security system capture voice keys language hardware time updates recovery notices a11y apps dev backup share firewall vpn printer drives look"
 if (( $# )); then suites="$*"; else suites=$every; fi
 fail=0
@@ -10,6 +12,10 @@ for s in $suites; do
   s=${s#test/}
   [[ " $every " == *" $s "* ]] || { printf 'no suite named %s; the suites: %s\n' "$s" "$every" >&2; exit 2; }
   printf '\n== test/%s\n' "$s"
-  if bash "test/$s"; then printf '   ok\n'; else printf '   FAILED\n'; fail=1; fi
+  # A suite that waits forever fails by name after ten minutes, and the rest still run.
+  limit=(); command -v timeout >/dev/null && limit=(timeout -k 10 600)
+  rc=0; ${limit[@]+"${limit[@]}"} bash "test/$s" || rc=$?
+  if (( rc == 0 )); then printf '   ok\n'; elif (( rc == 124 )); then printf '   FAILED: still running after ten minutes\n'; fail=1
+  else printf '   FAILED\n'; fail=1; fi
 done
 exit $fail

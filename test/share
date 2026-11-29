@@ -14,7 +14,10 @@ export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_SHARE_POLL=0.2
 mkdir -p "$t/bin" "$t/stubs" "$FAKE/kc" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands/notice" "$t/commands/app"
 finish() {   # followers of LocalSend stop when it does
   rm -f "$FAKE/localsend-running"
-  for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -f "$XDG_RUNTIME_DIR/takumi/share-receive.pid" ]] || break; sleep 0.3; done
+  # A follower a send started stops with LocalSend, but only at its next look: under load that is after this
+  # reset, and it would go on watching beside the next one. Stop it, and wait until it is gone.
+  local p; p=$(cat "$XDG_RUNTIME_DIR/takumi/share-receive.pid" 2>/dev/null || true)
+  if [[ -n "$p" ]]; then kill "$p" 2>/dev/null || true; for _ in $(seq 1 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; fi
   rm -rf "${t:?}"
 }
 trap finish EXIT
@@ -114,7 +117,10 @@ phone() {  # <id> <name> <reachable> <asks> [paired]
 }
 reset() {
   rm -f "$FAKE/localsend-running"
-  for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -f "$XDG_RUNTIME_DIR/takumi/share-receive.pid" ]] || break; sleep 0.3; done
+  # A follower a send started stops with LocalSend, but only at its next look: under load that is after this
+  # reset, and it would go on watching beside the next one. Stop it, and wait until it is gone.
+  local p; p=$(cat "$XDG_RUNTIME_DIR/takumi/share-receive.pid" 2>/dev/null || true)
+  if [[ -n "$p" ]]; then kill "$p" 2>/dev/null || true; for _ in $(seq 1 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; fi
   rm -rf "${FAKE:?}"/* "${HOME:?}"/.config "${HOME:?}"/.local "${HOME:?}"/.var "${XDG_RUNTIME_DIR:?}"/*
   cp "$t/stubs/"* "$t/bin/"   # KDE Connect is installed, unless a check takes it away
   mkdir -p "$FAKE/kc" "$HOME/Pictures"

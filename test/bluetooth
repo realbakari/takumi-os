@@ -11,6 +11,8 @@ export FAKE=$t/state XDG_RUNTIME_DIR=$t/run TMPDIR=$t; mkdir -p "$t/bin" "$FAKE"
 export PATH="$t/bin:$repo/bin:$PATH"
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice"   # fake takumi commands go in front of the real ones
 printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"; chmod +x "$t/commands/notice/main"
+# Where systemd runs (a CI runner), the Bluetooth service is asked first: here it is running.
+printf '#!/bin/sh\nexit 0\n' > "$t/bin/systemctl"; chmod +x "$t/bin/systemctl"
 
 # Headphones connected at 80%, a keyboard paired, a speaker nearby, and a nameless thing nearby.
 printf '%s\n' "Device AA:BB:CC:00:00:01 WH-1000XM4" "Device AA:BB:CC:00:00:02 Keyboard K380" \
