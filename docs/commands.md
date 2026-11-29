@@ -117,7 +117,7 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 | `power` | shut down, restart, sleep, hibernate, the lid, the battery's charge limit, log out, profiles, idle times, staying awake: [power.md](power.md), [laptop-keys.md](laptop-keys.md) |
 | `screen` | screenshot, mark up, recording with sound, microphone and camera, colour, text, codes, remote help: [capture.md](capture.md); what a screen share in a call shows: [sharing.md](sharing.md) |
 | `window` | tabs, workspace names, apps that always open on one, the hot corners: [the-strip.md](the-strip.md) |
-| `voice` | dictation on this computer: [dictation.md](dictation.md) |
+| `voice` | dictation on this computer, talking to Takumi, spoken replies: [dictation.md](dictation.md), [voice.md](voice.md) |
 | `clipboard` | the history's keep, paste, type and clear: [palette.md](palette.md) |
 | `palette` | the Palette's providers: [palette.md](palette.md) |
 | `app` | apps: get from Flathub (the Shelf), remove, the default for each kind, web apps, Windows programs, apps that open at login, force quit or restart an app, close all windows: [apps.md](apps.md), [harmony-keys.md](harmony-keys.md) |

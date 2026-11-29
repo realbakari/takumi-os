@@ -46,6 +46,9 @@ model = "small"
 language = "auto"   # or a code such as en, de, es, fr, ja
 ```
 
+The same model writes down what you say when you talk to Takumi
+([voice.md](voice.md)), and the same file holds spoken replies.
+
 The language spoken is found by the model from the first words. A language
 code there makes short dictation more reliable when you always speak the same
 one.
@@ -96,8 +99,10 @@ meter, the start and the recording. The models live in
 
 ## Not yet
 
-- Holding the key down to talk: niri runs a key's action when it goes down,
-  not when it comes up, so the key is pressed twice.
+- Holding the key down to dictate: niri runs a key's action when it goes
+  down, not when it comes up, so the key is pressed twice. Talking to Takumi
+  holds `Super+Space` by watching niri repeat it ([voice.md](voice.md));
+  dictation keeps two presses, which let you pause and think.
 - Words appearing while you speak: they come when you stop.
 - Spoken punctuation and commands ("new line", "delete that").
 - Choosing the language in the Core: it is set in `voice.toml`.

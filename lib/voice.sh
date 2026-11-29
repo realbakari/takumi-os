@@ -14,6 +14,8 @@ voice_config="$HOME/.config/takumi/voice.toml"
 voice_url="${TAKUMI_VOICE_URL:-https://huggingface.co/ggerganov/whisper.cpp/resolve/main}"
 voice_hint="Super+H again to stop"
 voice_limit=300   # seconds: a dictation left running stops by itself and is typed
+voice_talk_limit=60   # seconds: talking to Takumi stops by itself and is sent
+voice_patience=${TAKUMI_VOICE_PATIENCE:-80}   # tenths of a second with nothing said before "Talk to Takumi" gives up
 voice_quiet=20    # the loudest moment under this level (about -46 dB) was no speech
 voice_pid=""
 
@@ -47,17 +49,20 @@ voice_get() {
   [[ -f "$voice_config" ]] && v=$(sed -n "s/^$1 *= *\"\([A-Za-z0-9._-]*\)\".*/\1/p" "$voice_config" | head -n 1)
   printf '%s\n' "${v:-$2}"
 }
-# voice_save <model>: voice.toml written whole, keeping the language.
-voice_save() {
-  local lang
-  lang=$(voice_get language auto)
+# voice_put <key> <value>: that line of voice.toml written, the others kept as they are.
+voice_put() {
+  local tmp="$voice_config.$$"
   mkdir -p "${voice_config%/*}"
   {
-    printf '# Dictation: the speech model in ~/.local/share/takumi/voice, and the language you speak. See docs/dictation.md.\n'
-    printf 'model = "%s"\n' "$1"
-    printf 'language = "%s"   # auto, or a code such as en, de, es, fr, ja\n' "$lang"
-  } > "$voice_config.tmp"
-  mv "$voice_config.tmp" "$voice_config"
+    if [[ -f "$voice_config" ]]; then grep -v "^$1 *=" "$voice_config" || true
+    else printf '# Voice: the speech model, the language you speak, and spoken replies. See docs/dictation.md and docs/voice.md.\n'; fi
+    printf '%s = "%s"\n' "$1" "$2"
+  } > "$tmp" && mv "$tmp" "$voice_config"
+}
+# voice_save <model>: the model in use, keeping the language (auto until you choose one).
+voice_save() {
+  voice_put model "$1"
+  [[ -n "$(voice_get language "")" ]] || voice_put language auto
 }
 
 # The model file in use: the one voice.toml names, else the largest here; nothing before setup.
@@ -165,3 +170,49 @@ voice_focus() {
 
 # voice_short <text>: its first words, for a notice.
 voice_short() { if (( ${#1} > 60 )); then printf '%s…\n' "${1:0:60}"; else printf '%s\n' "$1"; fi; }
+
+# --- Talking to Takumi (docs/voice.md): the Core listens, Intent acts, and the answer can be spoken ---
+
+# voice_record <recording>: pw-record started on the microphone in use, at the rate the speech model listens
+# at; its pid in voice_pid. The name is what the Core's sound rows show while it listens.
+voice_record() {
+  voice_spawn pw-record --rate 16000 --channels 1 --format s16 -P '{"application.name":"Takumi","media.name":"Talking to Takumi"}' "$1"
+}
+# voice_end <pid>: the recorder finishes its file.
+voice_end() {
+  kill -INT "$1" 2>/dev/null || true
+  for _ in $(seq 1 30); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.1; done
+  kill -TERM "$1" 2>/dev/null || true
+}
+# voice_heard <recording> <loudest>: true when the recording holds speech: half a second at least, louder than
+# a quiet room at its loudest.
+voice_heard() {
+  [[ -s "$1" ]] && (( $(wc -c < "$1" | tr -d ' ') >= 44 + 16000 && ${2:-0} >= voice_quiet ))
+}
+
+# Spoken replies: RHVoice, from Arch's repositories, makes the voice on this computer; pw-play plays it.
+# voice.toml: replies = "on" or "off" (off until you turn them on), speaker = the RHVoice voice (slt).
+voice_speaker() { voice_get speaker slt; }
+voice_replies() { voice_get replies off; }
+voice_can_speak() { command -v RHVoice-test >/dev/null; }
+voice_speak_packages() { printf 'rhvoice rhvoice-voice-%s\n' "$(voice_speaker)"; }
+# voice_synth <text file> <wav>: the words read in Takumi's voice, into a WAV.
+voice_synth() { RHVoice-test -p "$(voice_speaker)" -o "$2" < "$1" >/dev/null 2>&1 && [[ -s "$2" ]]; }
+# voice_play <wav>: played on the speakers in use.
+voice_play() {
+  if command -v pw-play >/dev/null; then pw-play -P '{"application.name":"Takumi","media.name":"Takumi speaking"}' "$1"
+  elif command -v paplay >/dev/null; then paplay "$1"
+  else aplay -q "$1"; fi
+}
+# voice_envelope <wav>: how loud each twentieth of a second is, 0 to 100, one per line, from the WAV's own rate
+# (bytes 24 to 27 of its header), as the Core's wave follows it while it plays.
+voice_envelope() {
+  local rate
+  rate=$(od -An -v -t u4 -j 24 -N 4 "$1" 2>/dev/null | tr -d ' ')
+  [[ "${rate:-0}" -gt 0 ]] 2>/dev/null || rate=16000
+  od -An -v -t d2 -j 44 "$1" 2>/dev/null | awk -v w=$(( rate / 20 )) '
+    function out() { if (n == 0) return; v = 0; if (s > 0) { db = 20 * log(sqrt(s / n) / 32768) / log(10); v = (db + 50) * 100 / 42 }
+                     if (v < 0) v = 0; if (v > 100) v = 100; printf "%d\n", v; s = 0; n = 0 }
+    { for (i = 1; i <= NF; i++) { s += $i * $i; n++; if (n >= w) out() } }
+    END { out() }'
+}

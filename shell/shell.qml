@@ -16,7 +16,8 @@ ShellRoot {
     // Ids differ from the property names they feed: `niri: niri` would bind a property to itself.
     Niri { id: niriService; recorderPid: pollService.recorderPid }
     Poll { id: pollService }
-    CoreState { id: coreState; niri: niriService }
+    CoreState { id: coreState; niri: niriService; companion: companionService }
+    Companion { id: companionService; core: coreState }
     Notices { id: noticesService; core: coreState }
     Approvals { id: approvalsService }
 
@@ -116,4 +117,12 @@ ShellRoot {
         function hide(): void { if (cameraBubble.item) cameraBubble.item.hide(); }
     }
     IpcHandler { target: "poll";  function refresh(): void { pollService.refresh(); } }
+    // Talking to Takumi (docs/voice.md): takumi voice talk calls hear; key is Super+Space, through its file.
+    IpcHandler {
+        target: "companion"
+        function hear(): void { companionService.listen(false); }   // not "listen": qs ipc reads that word as its own
+        function key(): void { companionService.key(); }
+        function cancel(): void { companionService.cancel(); }
+        function state(): string { return companionService.mode; }
+    }
 }

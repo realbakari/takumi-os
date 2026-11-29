@@ -17,6 +17,7 @@ Palette.
 | Keys | Does |
 |---|---|
 | `Super+Space` | Open the Palette: find anything |
+| `Super+Space`, held | Talk to Takumi: say what you want done, then let go |
 | `Super+I` | Quick settings: Wi-Fi, Bluetooth, sound, night light |
 | `Super+K` | The Keys sheet |
 | `Super+P` | Clipboard history: paste something copied earlier |

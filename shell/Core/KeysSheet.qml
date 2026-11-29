@@ -19,6 +19,7 @@ FocusScope {
             name: "The Core",
             items: [
                 { k: "Super Space", d: "Open Palette" },
+                { k: "Hold Super Space", d: "Talk to Takumi" },
                 { k: "Super I", d: "Quick settings" },
                 { k: "Super K", d: "Shortcut sheet" },
                 { k: "Super P", d: "Clipboard history" },

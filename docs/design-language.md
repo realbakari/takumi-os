@@ -38,7 +38,9 @@ The emblem is 匠 (takumi, the artisan) in the surface colour on a tile of the
 accent, one shape at every size (`shell/Parts/Emblem.qml`). It appears at the
 moments that matter: in the Core, in the field, on the lock screen, on the
 login screen as the boot splash's tile rises onto it, and at the end of an
-install.
+install. In the Core it is also a face: it breathes at rest, opens into a
+wave that follows a voice when you talk to Takumi, and answers with small
+moods ([voice.md](voice.md)). It never leaves the capsule.
 
 ## Hierarchy through type
 

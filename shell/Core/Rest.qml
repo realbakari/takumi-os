@@ -126,12 +126,14 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(4)
 
-        // The emblem opens the Core; it lifts a little under the pointer.
+        // The emblem opens the Core; it lifts a little under the pointer. It is the companion's face, and it
+        // breathes, very slowly (Parts/Face.qml, docs/voice.md).
         Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Style.emblemCore; height: Style.emblemCore
-            Emblem {
+            Face {
                 anchors.centerIn: parent
+                breathing: true
                 size: Style.emblemCore
                 scale: emblemArea.pressed ? Style.press : emblemArea.containsMouse ? 1.06 : 1
                 Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }

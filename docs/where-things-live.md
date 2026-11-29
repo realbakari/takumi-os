@@ -89,7 +89,7 @@ such folder, an install step you can read sets it and says so.
   takumi/sound.toml             the speaker tuning you chose
   takumi/tunings/               your own speaker tunings
   takumi/capture.toml           what a recording records, as you last chose
-  takumi/voice.toml             dictation's model
+  takumi/voice.toml             dictation's model, and spoken replies (docs/voice.md)
   takumi/clock.toml             the clock's format and your other cities
   takumi/weather.toml           the weather's place, when it shows in Today
   takumi/backup.toml            where backups go and what they leave out
