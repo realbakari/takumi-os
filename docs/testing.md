@@ -2,7 +2,8 @@
 
 `./test/run` runs every suite; `./test/run router themes` runs only the
 suites named. It needs bash, and optionally `shellcheck`, `jq`, `node`,
-`qmllint` and `kdl` tooling; missing optional tools are reported, not failed.
+`qmllint`, `kdl` tooling and `everystate`; missing optional tools are reported,
+not failed.
 
 | Script | Checks |
 |---|---|
@@ -11,6 +12,7 @@ suites named. It needs bash, and optionally `shellcheck`, `jq`, `node`,
 | `test/themes` | every `themes/*/theme.toml` has the full palette, every colour is `#rrggbb`, phases only override known keys |
 | `test/templates` | every `{{token}}` (and `{{token:bare}}`) in `default/app-colours/` is a palette key, and every theme renders a foot file that foot reads (`[colors-dark]`, `RRGGBB`) |
 | `test/qml` | every style token, theme role, icon and component the QML uses exists, and every glyph a row or a command names; `qmllint` (found in PATH or where Qt keeps it) fails it on any QML syntax error |
+| `test/models` | the rooms model (`docs/models/Rooms.tla`) checked with `everystate`, a TLA+ checker: every property in `Rooms.cfg` holds, and each counterexample in `docs/models/findings/` still turns up; skipped without everystate ([models/README.md](models/README.md)) |
 | `test/logic` | the shell's pure logic under node, the same files the QML imports: the Palette's ranking (`shell/Look/Rank.js`: a title the query starts beats a keyword it only starts, "power" puts Power rows above an app whose keywords hold "powerpoint", a picked row gains 0.05, Intent's row takes no boost) and the day's arc (`shell/Look/Arc.js`: dawn and night start on the horizon, halfway between them is the top); skipped without node |
 | `test/boot` | the splash's files are all there, and the login screen's copy of the splash (its colours, the tile's and the line's size and place) and the console's night match the theme and the images it was drawn from |
 | `test/wifi` | Wi-Fi against a fake `nmcli`: odd network names, the rows the Core shows, every exit code of `takumi wifi join`, that no password reaches any command's arguments, and the Palette's word matching ([wifi.md](wifi.md)) |

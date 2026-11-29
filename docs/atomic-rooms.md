@@ -227,3 +227,4 @@ so at the end.
 | pacman in its own scope, files moved aside once, rooms proved before they are chosen, no build without bootctl | written; tested with fakes (`test/recovery`), not yet in the VM or with a real systemd upgrade |
 | Converting an existing Arch install | written; untested |
 | Encryption with a recovery code | roadmap |
+| The order of stage, start, accept, fall back, prune and migrate, with a power cut at any step | modelled in TLA+ ([models/README.md](models/README.md)); two open findings: rewriting the default room's kernel in place (kernel-sync, or `takumi room use` on the default) can leave the default unable to start, and a room left staged with no try coming stops new updates being prepared |
