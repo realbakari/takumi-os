@@ -255,6 +255,13 @@ FocusScope {
                     // The horizon.
                     ctx.strokeStyle = ink(Theme.foreground, 0.16); ctx.lineWidth = 1;
                     ctx.beginPath(); ctx.moveTo(0, Math.round(h * 0.6) + 0.5); ctx.lineTo(w, Math.round(h * 0.6) + 0.5); ctx.stroke();
+                    // An hour scale under the horizon, as on an instrument: a short tick every three hours, a
+                    // longer one at midnight, 6, noon and 18; the hours already past in the accent.
+                    for (let hr = 0; hr <= 24; hr += 3) {
+                        const x = Math.floor(Math.min(w - 0.5, Math.max(0.5, w * hr / 24))) + 0.5, major = hr % 6 === 0;
+                        ctx.strokeStyle = hr * 60 <= solarArc.minute ? ink(Theme.accent, major ? 0.6 : 0.4) : ink(Theme.foreground, major ? 0.28 : 0.16);
+                        ctx.beginPath(); ctx.moveTo(x, Math.round(h * 0.6) + 2); ctx.lineTo(x, Math.round(h * 0.6) + (major ? 7 : 4)); ctx.stroke();
+                    }
                     // The whole path, quietly; then the part of today already travelled.
                     const trace = (from, to, style, width) => {
                         ctx.strokeStyle = style; ctx.lineWidth = width; ctx.beginPath();

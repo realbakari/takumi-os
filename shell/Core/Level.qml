@@ -56,6 +56,19 @@ Rectangle {
         visible: level.activeFocus
     }
 
+    // A quarter, a half and three quarters: faint ticks on the track, as on an instrument's scale, so a level
+    // reads at a glance. The fill covers them; its own copy below is in the fill's ink.
+    Repeater {
+        model: [25, 50, 75]
+        delegate: Rectangle {
+            required property int modelData
+            x: Math.round(level.width * modelData / 100)
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.hairline; height: Math.round(level.height * 0.28)
+            color: Theme.withAlpha(Theme.foreground, 0.16)
+        }
+    }
+
     Rectangle {
         id: fill
         width: Math.max(height, level.width * level.shown / 100)
@@ -63,6 +76,18 @@ Rectangle {
         // The level in the accent, as the notice's segments are: a bright grey slab outshone the panel.
         color: Theme.withAlpha(Theme.accent, 0.9)
         Behavior on width { enabled: !level.dragging; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+        // The same ticks in the fill's ink, where the fill has covered them.
+        clip: true
+        Repeater {
+            model: [25, 50, 75]
+            delegate: Rectangle {
+                required property int modelData
+                x: Math.round(level.width * modelData / 100)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.hairline; height: Math.round(level.height * 0.28)
+                color: Theme.withAlpha(Theme.background, 0.22)
+            }
+        }
     }
     Icon {
         x: (level.height - size) / 2
