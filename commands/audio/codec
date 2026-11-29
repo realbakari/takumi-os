@@ -10,7 +10,7 @@ set -euo pipefail
 # One line per Bluetooth headset or speaker that is connected, and the same in the Core, so the Palette's
 # row says it too. Headset mode (the microphone in use) is call quality and says so. Exit 1 when sound is
 # not running, 3 when no Bluetooth sound device is connected.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
 declare -F audio_devices >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 dump=$(audio_dump) || audio_fail 1 "Sound is not running"
 lines=$(audio_devices <<< "$dump" | jq -sr '[.[] | select(.bluetooth and .codec != "")] | unique_by(if .address != "" then .address else .short end)

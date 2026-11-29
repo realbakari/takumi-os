@@ -7,7 +7,7 @@ example: takumi font size bigger
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; . "$l/display.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; . "$l/display.sh"; break; }; done
 declare -F font_apply >/dev/null && declare -F display_set_text >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # The same size takumi display text sets (lib/display.sh: the Core's font_size and GTK's text scale, 13 being
 # as drawn), carried on to foot's font size. bigger and smaller walk the Core's steps: 11 13 15 17 20.

@@ -9,7 +9,7 @@ set -euo pipefail
 # "security", "fingerprint", "secure boot", "tpm" (docs/security.md). Each row shows only where it can work: a
 # finger with a reader, Secure Boot on a UEFI computer, the chip with an encrypted disk and a TPM. Changing your
 # password is a command row of its own (takumi password).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/security.sh" ]] && { . "$l/security.sh"; . "$l/palette.sh"; . "$l/rooms.sh"; . "$l/disk.sh"; break; }
 done
 declare -F security_fingers >/dev/null && declare -F palette_filter >/dev/null || exit 0

@@ -15,7 +15,7 @@ takumi migrate > "$HOME/.local/state/takumi/migrate.log" 2>&1 || true
 # override is niri's alone; what niri starts gets Mesa's own choice. The shell drops what moves for long
 # or glows (Style.softwareDrawing) and niri runs without animations, with Alt as its modifier, through a
 # config that includes yours. See docs/vm.md.
-if [[ -f /etc/takumi/vm ]]; then
+if [[ -f "${TAKUMI_VM_MARK:-/etc/takumi/vm}" ]]; then   # TAKUMI_VM_MARK for the tests
   export TAKUMI_DRAWING=software
   run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}/takumi"; mkdir -p "$run"
   printf '%s\n' "// Written by takumi session start for a VM without 3D: your config, without animations." \

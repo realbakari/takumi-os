@@ -6,7 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
 if ! declare -F audio_state >/dev/null; then
   if [[ "${1:-}" == --marks ]]; then echo "no no no"
   elif [[ "${1:-}" == --json ]]; then echo '{"outputs":[],"inputs":[],"streams":[]}'

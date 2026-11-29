@@ -76,6 +76,12 @@ to `bin/takumi` (a checkout), then in `/usr/lib/takumi/commands`. The tests put
 a folder of fakes first (`TAKUMI_COMMANDS="$t/commands:$repo/commands"`), so a
 command that calls `takumi notice` reaches the fake.
 
+A command reads its libraries, migrations, config and themes from its own tree
+first (`../../lib` beside it, in a checkout), then from `/usr/share/takumi`.
+Installed, a command lives in `/usr/lib/takumi/commands`, where its own tree
+has no `lib`, so it reads `/usr/share/takumi/lib`; a checkout run on an
+installed Takumi uses its own files, never the installed ones.
+
 ## Installed
 
 ```

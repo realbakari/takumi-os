@@ -6,7 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
 declare -F apps_windows_rdp >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
 
 # The "Windows" app in the Core runs this; takumi install windows sets it up (docs/apps.md). Windows starts,

@@ -45,7 +45,7 @@ check "the login screen keeps its caches and its messages off the console" 'grep
 # screens, then one that has them, then a remembered failure, then one remembered for an older kernel.
 if command -v python3 >/dev/null; then
   t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-boot.XXXXXX")
-  export FAKE=$t/state XDG_RUNTIME_DIR=$t/run TAKUMI_DRAWING_CHECK=1
+  export FAKE=$t/state XDG_RUNTIME_DIR=$t/run TAKUMI_DRAWING_CHECK=1 TAKUMI_VM_MARK=$t/no-vm   # a computer, not the VM
   mkdir -p "$t/bin" "$FAKE" "$XDG_RUNTIME_DIR" "$t/home/.config/niri" "$t/commands/notice" "$t/commands/migrate"
   printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
   printf '#!/bin/sh\nexit 0\n' > "$t/commands/migrate/main"

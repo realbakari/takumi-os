@@ -9,7 +9,7 @@ set -euo pipefail
 # "default" lists each kind of app and the one that opens it: "Browser: Firefox · Enter to choose". A
 # kind's own word ("browser", "pdf", "terminal", "default editor") lists the apps installed that can be it,
 # the one in use first; Enter on another makes it the default (takumi app default). docs/apps.md.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/palette.sh"; break; }; done
 declare -F apps_defaults_all >/dev/null && declare -F palette_filter >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 q=${1:-}

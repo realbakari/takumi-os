@@ -10,7 +10,7 @@ set -euo pipefail
 # The hourly timer and the plug-in start go, and so does the place in backup.toml; the list of skipped folders and the
 # key in the keyring stay, so setting up the same place again goes on with the same backups. See docs/backup.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/backup.sh" ]] && { . "$l/backup.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/backup.sh" ]] && { . "$l/backup.sh"; break; }; done
 declare -F backup_load >/dev/null || { echo "takumi: the backup library is missing" >&2; exit 1; }
 backup_load
 [[ -n "$place_kind" ]] || { echo "Backups are already off"; exit 0; }

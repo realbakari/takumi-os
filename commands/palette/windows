@@ -10,7 +10,7 @@ set -euo pipefail
 # (docs/sharing.md) and a drawing tablet's screen (docs/laptop-keys.md). Rows change with what is true now:
 # the workspace you are on and its name, the app you are in, the corners that are on, who shares the screen,
 # the tablets plugged in.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/palette.sh"; . "$l/apps.sh"; . "$l/display.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/palette.sh"; . "$l/apps.sh"; . "$l/display.sh"; break; }; done
 declare -F window_names >/dev/null || exit 0
 q=${1:-}
 palette_short "$q" && exit 0

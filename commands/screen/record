@@ -12,7 +12,7 @@ glyph: video
 converse: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; . "$l/core.sh"; break; }; done
 declare -F capture_running >/dev/null && declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # One recording at a time (lib/capture.sh, docs/capture.md). Started from its row in the Core it is a

@@ -7,7 +7,7 @@ hidden: yes
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; . "$l/font.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; . "$l/font.sh"; break; }; done
 declare -F theme_merged >/dev/null && declare -F font_ui >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 name=${1:?theme}; phase=${2:-day}
 theme_dir=$(theme_find "$name") || { echo "no theme $name" >&2; exit 1; }

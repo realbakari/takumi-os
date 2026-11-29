@@ -22,7 +22,7 @@ ABOUT
 # overwritten; only installing again from the setup disc gives the disk a new key. See docs/setup.md.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do
+for l in "$here/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/setup.sh" ]] && { . "$l/core.sh"; . "$l/setup.sh"; . "$l/rooms.sh"; . "$l/disk.sh"; . "$l/security.sh"; break; }
 done
 declare -F core_ask >/dev/null && declare -F disk_change_password >/dev/null && declare -F security_sudo_stdin >/dev/null \

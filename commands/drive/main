@@ -6,7 +6,7 @@ example: takumi drive
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/drive.sh" ]] && { . "$l/drive.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drive.sh" ]] && { . "$l/drive.sh"; break; }; done
 declare -F drive_volumes >/dev/null || { echo "takumi: the drive library is missing" >&2; exit 1; }
 
 # --json prints one object per volume: name, short, device, drive (the whole drive's device), label, type,

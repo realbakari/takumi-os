@@ -8,7 +8,7 @@ set -euo pipefail
 # Run every two minutes by takumi-battery.timer. Each warning shows once per discharge: the lowest level
 # already warned about is kept in $XDG_RUNTIME_DIR/takumi-battery and only goes back up when the charger is
 # plugged in, so a battery that reads 19%, 21%, 19% warns once.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
 declare -F power_battery >/dev/null || exit 0
 state="$power_run/takumi-battery"
 last_src="" last_level=100 last_id=""

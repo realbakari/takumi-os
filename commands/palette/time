@@ -11,7 +11,7 @@ set -euo pipefail
 # "timer 10 tea" become rows that set them), the weather in Today ("weather") and updates ("update"). See
 # docs/time.md and docs/updates.md. Nothing here waits on the network: the weather is the kept one, asked again
 # in the background when it is old.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; . "$l/rooms.sh"; . "$l/palette.sh"; break; }
 done
 declare -F clock_zone >/dev/null && declare -F weather_cached >/dev/null && declare -F palette_filter >/dev/null || exit 0

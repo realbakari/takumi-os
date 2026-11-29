@@ -5,7 +5,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
 declare -F remind_lines >/dev/null || exit 0
 # Their timers live in the person's systemd, which stops when they log out or the computer turns off; the list
 # in ~/.local/state/takumi/reminders.tsv does not. Older misses are dropped without a word.

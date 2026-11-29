@@ -23,6 +23,7 @@ finish() {   # followers of LocalSend stop when it does
 trap finish EXIT
 jqdir=$(dirname "$(command -v jq)")
 export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir"
+. test/hide.sh; hide_tools "$t" kdeconnect-cli magick convert ffmpeg ffprobe   # faked where a check needs them
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"
 unset TAKUMI_CORE
 

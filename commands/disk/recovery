@@ -15,7 +15,7 @@ ABOUT
 # times. See docs/encryption.md.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/disk.sh" ]] && { . "$l/core.sh"; . "$l/rooms.sh"; . "$l/disk.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/disk.sh" ]] && { . "$l/core.sh"; . "$l/rooms.sh"; . "$l/disk.sh"; break; }; done
 
 # As root (sudo, below): the rest of stdin is the disk's passphrase. Prints the new code; exit 3 when the
 # disk refuses the passphrase.

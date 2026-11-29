@@ -6,7 +6,7 @@ example: takumi remind cancel 3
 risk: 1
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
 declare -F remind_get >/dev/null || { echo "takumi: the clock library is missing" >&2; exit 1; }
 id=${1:-}
 [[ "$id" =~ ^[0-9]+$ ]] || { echo "usage: takumi remind cancel <number>" >&2; exit 2; }

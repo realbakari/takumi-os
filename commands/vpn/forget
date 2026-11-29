@@ -7,7 +7,7 @@ risk: 1
 words: vpn forget remove delete
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/vpn.sh" ]] && { . "$l/vpn.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vpn.sh" ]] && { . "$l/vpn.sh"; break; }; done
 declare -F vpn_uuids >/dev/null || { echo "takumi: the VPN library is missing" >&2; exit 1; }
 # Exit status: 0 forgotten · 5 no VPN by that name · 1 it could not be removed.
 name=${1:-}; [[ -n "$name" ]] || { echo "usage: takumi vpn forget <name>" >&2; exit 2; }

@@ -12,7 +12,7 @@ words: upgrade updates new version
 glyph: restart
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; . "$l/power.sh"; . "$l/update.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; . "$l/power.sh"; . "$l/update.sh"; break; }; done
 declare -F rooms_current >/dev/null && declare -F update_why >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
 # See docs/atomic-rooms.md. Every step is its own command so it can be run and re-run alone. In the Core
 # (TAKUMI_CORE=1, from the Palette) this is a conversation: one question, a note for each step, the
@@ -111,7 +111,7 @@ if ! takumi room enabled; then
 fi
 
 # An update already prepared, by you or on the charger, is waiting for a restart: offer that, not a second one.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
 if declare -F updates_ready >/dev/null && updates_ready >/dev/null 2>&1; then
   if (( unattended )); then core_done "An update is ready. Restart to use it."; exit 0; fi
   if yes_or_no "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one."; then systemctl reboot; fi
@@ -159,7 +159,7 @@ if ! quiet admin takumi room stage "$room"; then
   core_fail 1 "The update could not be prepared.${why_said:+ $why_said} Nothing changed; your system is as it was."
 fi
 quiet takumi migrate --stage
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; quiet hooks_run update-ready "$room"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; quiet hooks_run update-ready "$room"; break; }; done
 takumi notice restart "Update ready" "restart to use it" -1 6
 takumi update check --local >/dev/null 2>&1 || true   # the waiting count clears: they are in the new system
 if (( unattended )); then core_done "Ready. Restart to use the new system."; exit 0; fi

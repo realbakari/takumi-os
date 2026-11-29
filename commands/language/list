@@ -6,7 +6,7 @@ example: takumi language list portuguese
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/language.sh" ]] && { . "$l/language.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/language.sh" ]] && { . "$l/language.sh"; break; }; done
 declare -F language_table >/dev/null || { echo "takumi: the language library is missing" >&2; exit 1; }
 # From glibc's own list (/usr/share/i18n/SUPPORTED) and its sources' names (docs/languages.md). Words narrow it.
 json=no; words=""

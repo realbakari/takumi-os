@@ -13,7 +13,7 @@ set -euo pipefail
 # stick" are conversations. "onedrive", "google drive", "dropbox" or "cloud": add each as a folder in your home,
 # open the ones added, disconnect them. "shrink", "smaller" or "email" with photos or videos copied in Files (or
 # picked there): "Shrink 3 photos for email" (docs/sharing.md).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/drive.sh" ]] && { . "$l/drive.sh"; . "$l/palette.sh"; . "$l/share.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drive.sh" ]] && { . "$l/drive.sh"; . "$l/palette.sh"; . "$l/share.sh"; break; }; done
 declare -F drive_volumes >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 q=${1:-}; ql=$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')

@@ -16,7 +16,7 @@ ABOUT
 # 1 not possible here or cancelled. See docs/security.md.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do
+for l in "$here/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/security.sh" ]] && { . "$l/core.sh"; . "$l/rooms.sh"; . "$l/disk.sh"; . "$l/security.sh"; break; }
 done
 declare -F security_boot_state >/dev/null && declare -F core_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }

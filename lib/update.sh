@@ -166,7 +166,7 @@ update_put_back() {
 # /usr/share/takumi/packages; a checkout keeps them in install/packages.
 update_listed() {
   local d
-  for d in /usr/share/takumi/packages "$TAKUMI_UPDATE_LIB/../install/packages"; do
+  for d in "$TAKUMI_UPDATE_LIB/../install/packages" /usr/share/takumi/packages; do
     [[ -f "$d/base.txt" ]] || continue
     sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$d"/base.txt "$d"/desktop.txt 2>/dev/null | awk '{print $1}' | sort -u
     return 0

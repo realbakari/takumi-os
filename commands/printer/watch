@@ -6,7 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/printer.sh" ]] && { . "$l/printer.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/printer.sh" ]] && { . "$l/printer.sh"; break; }; done
 declare -F printer_queues >/dev/null || exit 0
 
 # Run by takumi-printer.service; --once looks one time (the tests). Kept light: while the print service is

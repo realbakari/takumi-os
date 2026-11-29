@@ -19,7 +19,7 @@ ABOUT
 set -Eeuo pipefail
 export LC_ALL=C.UTF-8
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/setup.sh" ]] && { . "$l/setup.sh"; . "$l/disk.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/setup.sh" ]] && { . "$l/setup.sh"; . "$l/disk.sh"; break; }; done
 log=${TAKUMI_SETUP_LOG:-/run/takumi-setup/install.log}
 target=${TAKUMI_SETUP_TARGET:-/run/takumi/target}
 media=${TAKUMI_SETUP_MEDIA:-/run/takumi/media}

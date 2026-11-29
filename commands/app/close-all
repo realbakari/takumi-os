@@ -12,7 +12,7 @@ set -euo pipefail
 # its own close button does, so an app with unsaved work asks about it in its own window and stays. A
 # conversation (lib/core.sh): it says how many first. Exit status: 0 closed, or nothing was open · 1 you said no
 # · 3 niri is not running · 5 some stayed open (an app asking about unsaved work), named in the last line.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
 declare -F core_confirm >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
 command -v jq >/dev/null || core_fail 1 "takumi: jq is missing"
 wait_secs=${TAKUMI_CLOSE_WAIT:-5}

@@ -11,7 +11,7 @@ set -euo pipefail
 # Takumi has a fix this system lacks, one row offers the update that sets it up. A Wi-Fi network, a sound output
 # or a Bluetooth device stays with its own provider ("wifi" alone lists networks, "wifi card" the chip), and the
 # computer's facts (version, disk, kernel) are takumi about's.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; . "$l/palette.sh"; break; }; done
 declare -F hw_rows >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 q=${1:-}

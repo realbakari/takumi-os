@@ -15,7 +15,7 @@ set -euo pipefail
 # this one. Exit status: 0 backed up, or nothing to do yet · 1 the backup failed · 2 backups are not set up · 3 the
 # disk is not plugged in. The last line says it in words. See docs/backup.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/backup.sh" ]] && { . "$l/backup.sh"; . "$l/power.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/backup.sh" ]] && { . "$l/backup.sh"; . "$l/power.sh"; break; }; done
 declare -F backup_load >/dev/null && declare -F power_source >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "Backups need jq" >&2; exit 1; }
 

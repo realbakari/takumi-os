@@ -8,7 +8,7 @@ risk: 0
 words: default apps browser mail terminal editor pdf images video music files open with
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
 declare -F apps_set_default >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
 
 # Without a word: every kind and its app. With a kind: the apps that can be it, the one in use marked "*".

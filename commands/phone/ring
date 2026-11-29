@@ -11,7 +11,7 @@ ABOUT
 set -euo pipefail
 # Through KDE Connect's find-my-phone (docs/sharing.md). Exit status: 0 ringing · 1 not possible · 2 no phone is paired.
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
 declare -F phone_pick >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
 to=""; if [[ "${1:-}" == --to ]]; then to=${2:-}; fi
 say() { takumi notice "$1" "$2" "$3" -1 6 >/dev/null 2>&1 || true; echo "$2${3:+: $3}"; }

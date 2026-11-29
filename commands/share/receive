@@ -11,7 +11,7 @@ set -euo pipefail
 # long as LocalSend runs: "Received beach.jpg · from Mira's iPhone", pressed to open it. One follower at a time;
 # a second run only hands over its files. See docs/sharing.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
 declare -F share_launch >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "Sharing needs jq" >&2; exit 1; }
 share_localsend >/dev/null || { echo "LocalSend is not installed. Get it with: takumi share" >&2; exit 1; }

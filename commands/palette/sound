@@ -10,7 +10,7 @@ set -euo pipefail
 # keys control, the sound quality and the speaker tuning (docs/sound.md). Every row carries the topic
 # words, so "sound" or "volume" lists them all. A device's own name is never a search word on another row:
 # "headphones" must rank the Headphones row first, not the output in use.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; . "$l/palette.sh"; break; }; done
 declare -F audio_devices >/dev/null || exit 0
 q=${1:-}
 palette_short "$q" && exit 0

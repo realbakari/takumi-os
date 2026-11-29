@@ -7,7 +7,7 @@ example: takumi app open terminal btop
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
 declare -F apps_default >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
 
 # Super+B, Super+E and Super+Return run this, so they open the apps you chose (takumi app default). The

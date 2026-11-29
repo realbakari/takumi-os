@@ -6,7 +6,7 @@ example: takumi power when lock 15
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/core.sh"; break; }; done
 declare -F power_save >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 what=${1:-}; mins=${2:-}; src=${3:-$(power_source)}
 case "$what" in lock|sleep) ;; *) echo "usage: takumi power when <lock|sleep> [minutes] [battery|power]" >&2; exit 2 ;; esac

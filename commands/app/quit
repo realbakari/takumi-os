@@ -16,7 +16,7 @@ set -euo pipefail
 # With no app: one line per app with windows, app id <tab> name <tab> windows <tab> pid.
 # Exit status: 0 done · 1 it would not stop · 2 usage · 3 niri is not running · 4 no window of that app.
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
 declare -F apps_path >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
 wait_secs=${TAKUMI_QUIT_WAIT:-3}

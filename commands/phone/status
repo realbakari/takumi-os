@@ -9,7 +9,7 @@ set -euo pipefail
 # One line per paired phone: "Pixel 8 · connected · battery 82%". --json: one object per phone, {id, name, connected,
 # charge, charging, type}, as the Palette's phone rows read them. See docs/sharing.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
 declare -F phone_devices >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "Your phone needs jq" >&2; exit 1; }
 json=no

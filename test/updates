@@ -14,6 +14,7 @@ export TZ=Europe/Lisbon TAKUMI_NOW=1794218400 LC_ALL=C   # Monday 9 November 202
 mkdir -p "$t/bin" "$t/fast" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/top/@rooms" "$TAKUMI_STATE" "$t/supply/AC" \
          "$t/commands/notice" "$t/commands/migrate" "$t/commands/update"
 export PATH="$t/bin:$repo/bin:$PATH"
+. test/hide.sh; hide_tools "$t" checkupdates   # pacman-contrib is faked where a check needs it
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"   # fake takumi commands go in front of the real ones
 now=$TAKUMI_NOW; state=$HOME/.local/state/takumi
 

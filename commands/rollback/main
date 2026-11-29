@@ -9,7 +9,7 @@ words: undo rollback restore previous yesterday
 glyph: clock
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; break; }; done
 declare -F rooms_current >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
 # A conversation in the Core from the Palette (lib/core.sh), plain questions at a terminal.
 # yes_or_no <question>: the Core asks with Enter for yes; a terminal keeps the old default of no.

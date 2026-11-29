@@ -20,7 +20,7 @@ set -euo pipefail
 # person's hands; niri has all three.
 # Exit status: 0 done · 1 it would not start · 2 usage · 3 no password · 4 you said no.
 self=$(readlink -f "$0")
-for l in /usr/share/takumi/lib "$(dirname "$self")/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/firewall.sh"; break; }; done
+for l in "$(dirname "$self")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/firewall.sh"; break; }; done
 declare -F core_card >/dev/null && declare -F firewall_state >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 run=${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}
 marker="$run/takumi-remote"        # <wayvnc pid> <started, epoch seconds>

@@ -6,7 +6,7 @@ example: takumi clock remove Tokyo
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
 declare -F clock_city_remove >/dev/null || { echo "takumi: the clock library is missing" >&2; exit 1; }
 place="$*"
 [[ -n "$place" ]] || { echo "usage: takumi clock remove <city>" >&2; exit 2; }

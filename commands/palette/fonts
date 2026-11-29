@@ -10,7 +10,7 @@ set -euo pipefail
 # can get from Arch's repositories (docs/look.md). "font" or "fonts" lists them; three letters of a
 # family's name find it. Enter on a family uses it: a proportional one for the interface, a monospaced one
 # for code and the terminal. Every family row carries "font", its family, so the Core can draw its line in it.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; . "$l/palette.sh"; break; }; done
 declare -F font_families >/dev/null || exit 0
 q=${1:-}
 palette_short "$q" && exit 0

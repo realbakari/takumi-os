@@ -10,7 +10,7 @@ set -euo pipefail
 # find it. Enter connects or disconnects, in the Core, asking for a password when one is needed. "tailscale" or
 # "exit" adds Tailscale's exit nodes, "forget" the VPNs to forget. "firewall" says whether the firewall is on and
 # lists the apps it can let in; an app's name finds its row (docs/vpn.md, docs/firewall.md).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/vpn.sh" ]] && { . "$l/vpn.sh"; . "$l/firewall.sh"; . "$l/palette.sh"; break; }
 done
 declare -F vpn_list >/dev/null && declare -F firewall_rows >/dev/null || exit 0

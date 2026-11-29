@@ -19,7 +19,7 @@ ABOUT
 # possible here or cancelled, 3 the password did not work. See docs/encryption.md.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do
+for l in "$here/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/disk.sh" ]] && { . "$l/core.sh"; . "$l/rooms.sh"; . "$l/disk.sh"; . "$l/security.sh"; break; }
 done
 declare -F disk_tpm_enroll >/dev/null && declare -F security_boot_state >/dev/null && declare -F core_secret >/dev/null \

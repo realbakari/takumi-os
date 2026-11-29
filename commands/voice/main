@@ -10,7 +10,7 @@ words: dictation dictate voice typing speech text speak talk transcribe micropho
 glyph: mic
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; break; }; done
 declare -F voice_listening >/dev/null || { echo "takumi: the dictation library is missing" >&2; exit 1; }
 
 # Run once, it listens; run again, it stops, writes down what you said with the speech model on this computer, and

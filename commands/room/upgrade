@@ -7,7 +7,7 @@ sudo: yes
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/update.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/update.sh"; break; }; done
 declare -F rooms_current >/dev/null && declare -F update_why >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || { echo "run via sudo" >&2; exit 1; }
 name=${1:?room name}

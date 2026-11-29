@@ -10,7 +10,7 @@ set -euo pipefail
 # languages most people pick; a language's name, in English or in its own words, finds it ("german", "deutsch",
 # "日本語"); "formats" with a country finds that country's formats. Enter on the language or the formats asks for
 # a name, in the Core. Takumi's own words stay English, and the language row says so.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/language.sh" ]] && { . "$l/language.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/language.sh" ]] && { . "$l/language.sh"; . "$l/palette.sh"; break; }; done
 declare -F language_table >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 q=${1:-}

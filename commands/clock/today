@@ -5,7 +5,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; break; }; done
 declare -F clock_zone >/dev/null && declare -F weather_cached >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 # Read by shell/Core/Today.qml when it opens and every half minute while it is open. Offsets are seconds east

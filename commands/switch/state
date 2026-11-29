@@ -9,7 +9,7 @@ set -euo pipefail
 # A missing tool (no Bluetooth service, no backlight, no power profiles) leaves its field empty or -1,
 # and the tile says it is not available. Brightness here is the built-in screen's; external monitors
 # answer too slowly over DDC/CI to be read while a panel is open (docs/display.md).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/display.sh"; break; }
 done
 command -v jq >/dev/null || exit 0

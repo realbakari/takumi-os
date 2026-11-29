@@ -10,6 +10,7 @@ t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-a11y.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export FAKE=$t/state HOME=$t/home TAKUMI_KEYD_CONF=$t/keyd/default.conf
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$t/keyd"
 export PATH="$t/bin:$repo/bin:$PATH"
+. test/hide.sh; hide_tools "$t" orca keyd   # the checks take their fakes away to test "not installed"
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice" "$t/commands/theme"   # fakes in front of the real ones
 check() { if eval "$2"; then :; else echo "a11y: $1"; status=1; fi; }
 

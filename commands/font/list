@@ -6,7 +6,7 @@ example: takumi font list mono
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; break; }; done
 declare -F font_families >/dev/null || { echo "takumi: the font library is missing" >&2; exit 1; }
 only=${1:-}
 case "$only" in ''|ui|mono) ;; *) echo "usage: takumi font list [ui|mono]" >&2; exit 2 ;; esac

@@ -12,9 +12,9 @@ words: reset defaults factory settings
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
 declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-src=""; for d in /usr/share/takumi/config "$here/../../config"; do [[ -d "$d" ]] && { src=$d; break; }; done
+src=""; for d in "$here/../../config" /usr/share/takumi/config; do [[ -d "$d" ]] && { src=$d; break; }; done
 # With no app: niri, Takumi's own settings, the terminal and the shell, as always. With one: the folder of that
 # name Takumi ships in config/ (`gtk` is gtk-3.0 and gtk-4.0 together). The Palette's "Reset Terminal settings"
 # rows come from commands/palette/settings and run this in the Core.

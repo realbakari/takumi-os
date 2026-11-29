@@ -5,7 +5,7 @@ risk: 0
 words: version about
 ABOUT
 set -euo pipefail
-for f in /usr/share/takumi/version "$(dirname "$(readlink -f "$0")")/../../version"; do
+for f in "$(dirname "$(readlink -f "$0")")/../../version" /usr/share/takumi/version; do
   [[ -f "$f" ]] && { cat "$f"; exit 0; }
 done
 echo dev

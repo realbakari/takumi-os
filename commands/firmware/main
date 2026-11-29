@@ -13,7 +13,7 @@ set -euo pipefail
 # prepared (the same lock as takumi update), one question with every device named, and the password
 # asked by fwupd through the Core's approval. A device that needs a restart to finish is said so
 # (docs/firmware.md).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/power.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/power.sh"; break; }; done
 declare -F core_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v fwupdmgr >/dev/null || core_fail 1 "Firmware updates need fwupd, which comes with Takumi's desktop packages."
 command -v jq >/dev/null || core_fail 1 "Firmware updates need jq."

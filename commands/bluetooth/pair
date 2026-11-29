@@ -10,7 +10,7 @@ set -euo pipefail
 # computer shows six digits and the Core asks "Does <name> show 482913?"; a keyboard needs digits typed on
 # it and the Core says which; an old device that wants a PIN gets a field. Then the device is trusted and
 # connected (docs/bluetooth.md).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/bluetooth.sh" ]] && { . "$l/bluetooth.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/bluetooth.sh" ]] && { . "$l/bluetooth.sh"; . "$l/core.sh"; break; }; done
 declare -F bt_valid >/dev/null || { echo "takumi: the Bluetooth library is missing" >&2; exit 1; }
 mac=${1:-}; bt_valid "$mac" || core_fail 2 "usage: takumi bluetooth pair <address>"
 name=$(bt_field "$mac" Name); name=${name:-$mac}

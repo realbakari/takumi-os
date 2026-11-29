@@ -19,7 +19,7 @@ for w in $q; do
 done
 [[ $match == yes ]] || exit 0
 here=$(dirname "$(readlink -f "$0")")
-src=""; for d in /usr/share/takumi/config "$here/../../config"; do [[ -d "$d" ]] && { src=$d; break; }; done
+src=""; for d in "$here/../../config" /usr/share/takumi/config; do [[ -d "$d" ]] && { src=$d; break; }; done
 [[ -n "$src" ]] || exit 0
 n=0
 while IFS='|' read -r app folder title words; do

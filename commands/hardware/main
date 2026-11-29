@@ -6,7 +6,7 @@ example: takumi hardware
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
 declare -F hw_rows >/dev/null || { echo "takumi: the hardware library is missing" >&2; exit 1; }
 # One line per part: "Graphics: NVIDIA GeForce RTX 4070 · NVIDIA's own driver". --json prints the rows the
 # Palette shows (commands/palette/hardware); --card <row> prints the card Enter opens on one of them: the

@@ -18,7 +18,7 @@ set -euo pipefail
 #                              speakers, on while their route is in use, until it is stopped
 # Exit 2 usage, 3 no such tuning, 4 nothing to tune, 5 a part it needs is not installed, 6 only an
 # administrator can set the computer's tuning, 1 it did not start or sound is not running.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
 declare -F audio_tuning_file >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 usage() { echo "usage: takumi audio tuning <on|off|list|default|run> [<tuning>] [--for <output>]" >&2; exit 2; }
 what=${1:-}; [[ $# -eq 0 ]] || shift

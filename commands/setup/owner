@@ -26,7 +26,7 @@ ABOUT
 set -Eeuo pipefail
 export LC_ALL=C.UTF-8
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do
+for l in "$here/../../lib" /usr/share/takumi/lib; do
   [[ -f "$l/setup.sh" ]] && { . "$l/setup.sh"; . "$l/disk.sh"; . "$l/rooms.sh"; . "$l/security.sh"; break; }
 done
 declare -F setup_people >/dev/null && declare -F disk_change_password >/dev/null && declare -F rooms_delete >/dev/null \
@@ -37,6 +37,7 @@ nm=${TAKUMI_NM_CONNECTIONS:-/etc/NetworkManager/system-connections}
 bt=${TAKUMI_BLUETOOTH_DIR:-/var/lib/bluetooth}
 look=${TAKUMI_GREETER_LOOK:-/var/lib/takumi/greeter}
 homes=${TAKUMI_HOMES:-/home}
+var=${TAKUMI_SETUP_VAR:-/var}
 
 # --- prepare ---
 
@@ -46,7 +47,7 @@ erase_now() {
   for u in $(setup_people "$etc/passwd"); do
     userdel -r "$u" >/dev/null 2>&1 || true                    # /etc/passwd, /etc/shadow, /etc/group, /etc/gshadow, /home/<user>, /var/spool/mail/<user>
     grep -q "^$u:" "$etc/passwd" && userdel -f "$u"            # the same, when userdel -r stopped at the home
-    rm -rf "${homes:?}/$u" "/var/spool/cron/$u" "/var/lib/AccountsService/users/$u" "/var/lib/AccountsService/icons/$u"
+    rm -rf "${homes:?}/$u" "$var/spool/cron/$u" "$var/lib/AccountsService/users/$u" "$var/lib/AccountsService/icons/$u"   # /var/spool/cron/<user>, /var/lib/AccountsService/users/<user>, /var/lib/AccountsService/icons/<user>
     echo "erase: the account $u and its home are gone"
   done
   rm -rf "${nm:?}"/*                                           # /etc/NetworkManager/system-connections: saved networks
@@ -59,7 +60,7 @@ erase_now() {
   security_finger_pam off || true                              # /etc/pam.d/sudo, /etc/pam.d/polkit-1: the finger's lines
   rm -rf "${look:?}"/*                                         # /var/lib/takumi/greeter: the login screen's copy of a look
   disk_write "$etc/hostname" takumi                            # /etc/hostname: the owner names it
-  rm -f /var/log/takumi-setup.log                              # /var/log/takumi-setup.log: names the first account
+  rm -f "$var/log/takumi-setup.log"                           # /var/log/takumi-setup.log: names the first account
   # Older rooms hold the old accounts in their own /etc: only the running one stays, and it is the default.
   cur=$(rooms_current 2>/dev/null || true)
   if [[ -n "$cur" ]] && rooms_mount_top 2>/dev/null; then

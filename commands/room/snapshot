@@ -12,7 +12,7 @@ words: restore point snapshot save system backup system checkpoint before changi
 glyph: history
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; break; }; done
 declare -F rooms_current >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
 # Two ways in (docs/atomic-rooms.md):
 #   takumi room snapshot [name]            a person: a restore point, a conversation in the Core. It asks for the

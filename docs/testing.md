@@ -8,7 +8,12 @@ by name and the rest go on. `TAKUMI_TEST_TRACE="firewall"` traces the suites it
 names (`bash -x`, into a file), and one that runs out of time prints the last
 forty lines it ran; CI traces the firewall suite on macOS that way. Each
 suite makes a home of its own and clears the `XDG_*` folder variables, so
-nothing it writes reaches yours.
+nothing it writes reaches yours. The suites also pass inside an installed Takumi
+(the VM): a check that takes a fake away to test "not installed" first hides
+the real tool with `hide_tools` (`test/hide.sh`, which replaces each folder on
+`PATH` that holds the tool with links to everything else in it), and paths
+outside the home that a command touches can be pointed elsewhere
+(`TAKUMI_SETUP_VAR`, `TAKUMI_VM_MARK` and the like).
 
 | Script | Checks |
 |---|---|

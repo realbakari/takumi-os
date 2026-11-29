@@ -11,7 +11,7 @@ converse: yes
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/rooms.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/rooms.sh"; break; }; done
 declare -F core_card >/dev/null && declare -F rooms_current >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # Read from the kernel's own files (/sys, /proc), df, lsblk and lspci; nothing needs a password. In the Core
@@ -25,7 +25,7 @@ read1() { local v=""; [[ -r "$1" ]] && v=$(tr -d '\000' < "$1" 2>/dev/null | hea
 real() { case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in ''|*"to be filled"*|*"system product name"*|*"system manufacturer"*|"default string"|"not applicable"|none|"not specified"|invalid|"o.e.m."|0123456789|"type1productconfigid") return 1 ;; esac; }
 
 version=""
-for f in /usr/share/takumi/version "$here/../../version"; do [[ -f "$f" ]] && { version=$(read1 "$f"); break; }; done
+for f in "$here/../../version" /usr/share/takumi/version; do [[ -f "$f" ]] && { version=$(read1 "$f"); break; }; done
 
 # The room in use: the system an update made, named for when (atomic rooms, docs/atomic-rooms.md).
 room=$(rooms_current 2>/dev/null || true); room_when=""

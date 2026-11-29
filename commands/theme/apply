@@ -6,7 +6,7 @@ hidden: yes
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
 look="$HOME/.local/state/takumi/look"
 name=$(cat "$HOME/.config/takumi/theme" 2>/dev/null || echo ion)
 # foot reads its config once, when it starts (its signals only switch between the two themes it read then:

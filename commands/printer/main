@@ -6,7 +6,7 @@ example: takumi printer
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/printer.sh" ]] && { . "$l/printer.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/printer.sh" ]] && { . "$l/printer.sh"; break; }; done
 declare -F printer_queues >/dev/null || { echo "takumi: the printer library is missing" >&2; exit 1; }
 
 # --json prints one object per printer: queue, name, status (in words), problem (jam, paper, empty, cover,

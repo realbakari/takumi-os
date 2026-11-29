@@ -27,7 +27,7 @@ ABOUT
 # not allowed. Exit: 0 done or nothing waits, 1 not possible here, 3 you said no or the approval was refused.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
 declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 tb=${TAKUMI_THUNDERBOLT:-/sys/bus/thunderbolt/devices}
 
@@ -56,7 +56,7 @@ case "${1:-}" in
   --watch)
     [[ -d "$tb" ]] || exit 0
     # In a chroot udev belongs to the computer outside: nothing to follow here.
-    for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
+    for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
     if declare -F hw_in_chroot >/dev/null && hw_in_chroot; then exit 0; fi
     command -v udevadm >/dev/null && command -v busctl >/dev/null || exit 0
     asked=${XDG_RUNTIME_DIR:-/tmp}/takumi/docks-asked

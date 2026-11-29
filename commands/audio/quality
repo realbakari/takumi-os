@@ -8,7 +8,7 @@ ABOUT
 set -euo pipefail
 # Studio quality is for hi-res music, recording and instruments; Balanced, the first choice, uses less
 # battery and never crackles. It takes effect at once and stays (docs/sound.md). Exit 2 for other words.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
 declare -F audio_quality_set >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 case "${1:-}" in
   '') echo "Sound: $(audio_quality_name "$(audio_quality_now)")"; exit 0 ;;

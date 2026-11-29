@@ -7,7 +7,7 @@ risk: 0
 glyph: play
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
 declare -F apps_login_set >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # No arguments: the apps that open at login, one per line (id, then name). With an app and on or off: change
 # it, and say so in the Core. Exit status: 0 done · 2 usage · 4 no app by that name (docs/apps.md).

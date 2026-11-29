@@ -11,6 +11,7 @@ bad() { echo "   FAIL: $*"; status=1; }
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/bin" "$t/run" "$t/zoneinfo/Europe" "$t/efivars" "$t/power/BAT0" "$t/power/AC"
 export PATH="$t/bin:$repo/bin:$PATH" XDG_RUNTIME_DIR=$t/run CALLS=$t/calls SECRETS=$t/secrets T=$t
+. test/hide.sh; hide_tools "$t" curl visudo   # the checks take their fakes away to test "not installed"
 : > "$CALLS"; : > "$SECRETS"
 fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
 rec='printf "%s %s\n" "$(basename "$0")" "$*" >> "$CALLS"'
@@ -288,7 +289,7 @@ printf 'root:x:0:0::/root:/bin/bash\ngreeter:x:964:964::/:/usr/bin/nologin\nana:
 echo takumi-old > "$o/etc/hostname"; printf 'KEYMAP=us\nXKBLAYOUT=us\n' > "$o/etc/vconsole.conf"; printf '#en_US.UTF-8 UTF-8\n#fr_FR.UTF-8 UTF-8\n' > "$o/etc/locale.gen"
 printf '[default_session]\ncommand = "takumi greeter"\nuser = "greeter"\n' > "$o/greetd.toml"
 printf '#!/usr/bin/env bash\n: <<'"'"'ABOUT'"'"'\nsummary: fake\nrisk: 0\nABOUT\nprintf "kernel-sync\\n" >> "$CALLS"\n' > "$o/commands/room/kernel-sync"; chmod +x "$o/commands/room/kernel-sync"
-export TAKUMI_SETUP_ETC=$o/etc TAKUMI_HOMES=$o/home TAKUMI_NM_CONNECTIONS=$o/nm TAKUMI_BLUETOOTH_DIR=$o/bt TAKUMI_FPRINT_DIR=$o/fprint \
+export TAKUMI_SETUP_ETC=$o/etc TAKUMI_HOMES=$o/home TAKUMI_SETUP_VAR=$o/var TAKUMI_NM_CONNECTIONS=$o/nm TAKUMI_BLUETOOTH_DIR=$o/bt TAKUMI_FPRINT_DIR=$o/fprint \
   TAKUMI_GREETER_LOOK=$o/look TAKUMI_PAM_DIR=$o/pam TAKUMI_GREETD_CONFIG=$o/greetd.toml TAKUMI_FIRST_START=$o/first-start \
   TAKUMI_ERASE_MARK=$o/erase TAKUMI_FIRST_SUDOERS=$o/sudoers-first TAKUMI_KERNEL_CMDLINE=$o/cmdline TAKUMI_COMMANDS="$o/commands:$repo/commands" ETC=$o/etc
 for c in journalctl bootctl visudo locale-gen mkinitcpio systemctl systemd-run; do fake "$c" "$rec"; done

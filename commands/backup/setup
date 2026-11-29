@@ -19,7 +19,7 @@ set -euo pipefail
 # a place Takumi knows · 3 an answer was needed and none came · 4 the key did not open the backups · 5 the disk is
 # not here or cannot hold backups · 6 signing in to the cloud did not finish · 1 anything else. See docs/backup.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/backup.sh" ]] && { . "$l/core.sh"; . "$l/backup.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/backup.sh" ]] && { . "$l/core.sh"; . "$l/backup.sh"; break; }; done
 declare -F backup_load >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || core_fail 1 "Backups need jq."
 usage="usage: takumi backup setup [disk:UUID | google-drive | dropbox | onedrive | pcloud | box | remote:NAME]"

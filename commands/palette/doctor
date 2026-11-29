@@ -9,7 +9,7 @@ set -euo pipefail
 # "something is wrong", "fix", "doctor", "broken", "slow": the row that checks everything, in the Core, and
 # what the last check found. "restart wifi", "no sound", "bluetooth not working", "fix": the rows that
 # restart one thing. "speed", "internet slow": the speed test and its last result (docs/doctor.md).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/palette.sh" ]] && { . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/palette.sh" ]] && { . "$l/palette.sh"; break; }; done
 command -v jq >/dev/null || exit 0
 q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
 

@@ -6,7 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
 declare -F remind_get >/dev/null || exit 1
 # Run by takumi-<kind>-<id>.timer, or by takumi remind restore for one missed while the computer was off.
 # The message goes to the shell's notification server, so the Core says it (through do not disturb: it was

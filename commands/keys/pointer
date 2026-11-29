@@ -12,7 +12,7 @@ set -euo pipefail
 # the config at once makes the change feel instant. natural and tap without on or off switch over. Speed is
 # the touchpad's and the mouse's together, in eight steps; key repeat is how long a held key waits and how fast it
 # then repeats, in six. Exit status: 0 done · 2 usage · 4 already as fast or as slow as it goes.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/keys.sh" ]] && { . "$l/keys.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/keys.sh" ]] && { . "$l/keys.sh"; break; }; done
 declare -F keys_pointer_load >/dev/null || { echo "takumi: the keyboard library is missing" >&2; exit 1; }
 usage() { echo "usage: takumi keys pointer [show] | natural [on|off] | tap [on|off] | speed <faster|slower> | repeat <faster|slower>" >&2; exit 2; }
 (( $# <= 2 )) || usage

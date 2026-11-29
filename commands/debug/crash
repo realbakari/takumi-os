@@ -20,7 +20,7 @@ set -euo pipefail
 # no crash record is made. --follow sees those in the journal too and says "Spotify was closed to free memory";
 # what it saw is kept in ~/.local/state/takumi/memory.tsv, and when that is newer than the latest crash, this
 # command shows it instead.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
 declare -F core_card >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
 uid=$(id -u)

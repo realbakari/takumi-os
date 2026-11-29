@@ -15,7 +15,7 @@ set -euo pipefail
 # workspaces.kdl (lib/window.sh). niri renames the workspace first, so the file then finds it already there
 # and adds none at the top. Apps that open on the old name follow the new one. --off takes the name away.
 # Without a name it asks. Exit status: 0 done · 1 niri did not answer · 2 usage · 3 no answer · 4 not a name.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/window.sh" ]] && { . "$l/core.sh"; . "$l/window.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/core.sh"; . "$l/window.sh"; break; }; done
 command -v jq >/dev/null || { echo "jq is needed to read niri's workspaces"; exit 1; }
 ws=$(niri msg --json workspaces 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
 old=$(jq -r 'map(select(.is_focused)) | .[0].name // ""' <<< "$ws")

@@ -7,7 +7,7 @@ risk: 0
 words: vpn wireguard openvpn tailscale
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/vpn.sh" ]] && { . "$l/vpn.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vpn.sh" ]] && { . "$l/vpn.sh"; break; }; done
 declare -F vpn_list >/dev/null || { echo "takumi: the VPN library is missing" >&2; exit 1; }
 
 # One JSON object per VPN with --json: name, kind (WireGuard, OpenVPN, Tailscale…), state (connected, connecting,

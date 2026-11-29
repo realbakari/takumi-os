@@ -11,7 +11,7 @@ set -euo pipefail
 # Sleep is logind's sleep once Takumi has said what it means (it may hibernate after some hours, docs/power.md).
 # After waking, the keyboard's light comes back as it was (docs/laptop-keys.md); logind's lock (the lid set to
 # keep running, loginctl lock-session) locks the screen.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
 declare -F power_lock_after >/dev/null || { echo "takumi: the power library is missing" >&2; exit 1; }
 src=$(power_source); lock=$(power_lock_after "$src"); sleep_=$(power_sleep_after "$src")
 cmd=(swayidle -w)

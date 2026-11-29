@@ -381,7 +381,7 @@ theme_folders() {
   # The icons inside apps (home, back, search, trash, the star): Takumi's own under the names every GTK app
   # asks for, the same strokes as the shell's (default/app-icons, Hugeicons shapes). They are drawn as
   # strokes in the classes GTK recolours ("foreground-stroke transparent-fill"); a plain stroke is filled in.
-  for d in /usr/share/takumi/app-icons "$theme_lib_dir/../default/app-icons"; do
+  for d in "$theme_lib_dir/../default/app-icons" /usr/share/takumi/app-icons; do
     [[ -d "$d" ]] || continue
     mkdir -p "$new/symbolic"; ln -sfn "$(cd "$d" && pwd)" "$new/symbolic/actions"
     dirs="symbolic/actions,$dirs"

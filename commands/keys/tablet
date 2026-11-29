@@ -15,7 +15,7 @@ set -euo pipefail
 # ~/.config/niri/takumi/tablet.kdl, which defaults.kdl includes and only this command writes (lib/window.sh): a
 # screen by its name (niri msg outputs), "focused" for the one in use, "all" to go back. Exit status: 0 done ·
 # 1 niri did not answer · 2 usage · 4 no such screen.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/display.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; . "$l/display.sh"; break; }; done
 usage() { echo "usage: takumi keys tablet [show] | all | focused | <screen>" >&2; exit 2; }
 (( $# <= 1 )) || usage
 label_of() {  # <screen name>: its words, "the built-in screen" or the monitor's model

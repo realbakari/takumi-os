@@ -9,7 +9,7 @@ converse: yes
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/language.sh" ]] && { . "$l/core.sh"; . "$l/language.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/language.sh" ]] && { . "$l/core.sh"; . "$l/language.sh"; break; }; done
 declare -F language_apply >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # LC_TIME, LC_NUMERIC, LC_MONETARY, LC_PAPER and LC_MEASUREMENT, together, through systemd-localed

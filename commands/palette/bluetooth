@@ -10,7 +10,7 @@ set -euo pipefail
 # nearby, and looks for devices while the rows are on show. A device's name finds it. Enter connects,
 # disconnects or pairs; pairing checks the code in the Core. "forget" lists the paired ones to forget
 # (docs/bluetooth.md).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/bluetooth.sh" ]] && { . "$l/bluetooth.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/bluetooth.sh" ]] && { . "$l/bluetooth.sh"; . "$l/palette.sh"; break; }; done
 declare -F bt_present >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 q=${1:-}; ql=$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')

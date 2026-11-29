@@ -7,7 +7,7 @@ risk: 1
 converse: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/rooms.sh"; . "$l/power.sh"; . "$l/core.sh"; . "$l/update.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/rooms.sh"; . "$l/power.sh"; . "$l/core.sh"; . "$l/update.sh"; break; }; done
 declare -F updates_ready >/dev/null && declare -F power_source >/dev/null && declare -F core_done >/dev/null && declare -F update_why >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # Opt-in. While it is on, takumi-update-prepare.timer runs `takumi update prepare --auto` every half hour, as
@@ -63,7 +63,7 @@ auto() {
   room=$(updates_ready) || { note "the build ended with nothing staged"; exit 1; }
   if aside=$(update_aside "$build_log"); then note "$aside"; fi
   takumi migrate --stage >/dev/null 2>&1 || true
-  for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; hooks_run update-ready "$room" >/dev/null 2>&1; break; }; done
+  for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; hooks_run update-ready "$room" >/dev/null 2>&1; break; }; done
   takumi update check --local >/dev/null 2>&1 || true
   note "ready: $room starts at the next restart"
   takumi notice restart "Update ready" "restart to use it" -1 6 >/dev/null 2>&1 || true

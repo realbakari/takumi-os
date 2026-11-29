@@ -4,7 +4,7 @@
 # made before Takumi was installed starts the same way as a new one. See docs/migrations.md.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-src=""; for d in /usr/share/takumi/config "$here/../config"; do [[ -d "$d" ]] && { src=$d; break; }; done
+src=""; for d in "$here/../config" /usr/share/takumi/config; do [[ -d "$d" ]] && { src=$d; break; }; done
 [[ -n "$src" ]] && rsync -a --ignore-existing "$src/" "$HOME/.config/"
 mkdir -p "$HOME/.local/state/takumi"
 takumi phase tick --force >/dev/null

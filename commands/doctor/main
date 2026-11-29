@@ -11,7 +11,7 @@ set -euo pipefail
 # fixes happen by themselves (Wi-Fi switched back on, the sound service restarted, the clock set to
 # follow the network, the package cache trimmed when space is short); anything else is said in words,
 # with where to go next. The report is kept in ~/.local/state/takumi/doctor.txt (docs/doctor.md).
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/power.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/power.sh"; break; }; done
 declare -F core_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 report="$HOME/.local/state/takumi/doctor.txt"; mkdir -p "${report%/*}"
 fixed=() needs=() lines=()

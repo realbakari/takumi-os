@@ -10,7 +10,7 @@ set -euo pipefail
 # row whose Enter asks which to add, the next one to switch to, and removing one. A language's or a country's
 # name finds its keyboards to add: "keyboard french", "swiss keyboard", or "french" alone. "japanese", "korean",
 # "chinese", "pinyin" or "input" offer typing through an input method, and switching it on and off.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/keys.sh" ]] && { . "$l/setup.sh"; . "$l/keys.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/keys.sh" ]] && { . "$l/setup.sh"; . "$l/keys.sh"; . "$l/palette.sh"; break; }; done
 declare -F keys_load >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 q=${1:-}

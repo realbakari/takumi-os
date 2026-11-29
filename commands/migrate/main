@@ -8,7 +8,7 @@ risk: 0
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-src=""; for d in /usr/share/takumi/migrations "$here/../../migrations"; do [[ -d "$d" ]] && { src=$d; break; }; done
+src=""; for d in "$here/../../migrations" /usr/share/takumi/migrations; do [[ -d "$d" ]] && { src=$d; break; }; done
 [[ -n "$src" ]] || exit 0
 state="$HOME/.local/state/takumi/migrations"; mkdir -p "$state"
 # A migration is done when its marker is there. One that failed is named in $state/failed (said once), one

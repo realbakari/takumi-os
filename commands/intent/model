@@ -7,7 +7,7 @@ example: takumi intent model claude-sonnet-5-5
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; break; }; done
 declare -F intent_set >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # See docs/intent.md. Without a word: the engine and its model. With one: that model from now on; `default`

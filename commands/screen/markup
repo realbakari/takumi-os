@@ -10,7 +10,7 @@ words: markup mark up annotate draw arrow highlight blur redact crop edit screen
 glyph: edit
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; break; }; done
 declare -F capture_markup >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
 
 # The newest screenshot, or the picture named, opens in satty (lib/capture.sh, capture_markup). Enter or Esc keeps

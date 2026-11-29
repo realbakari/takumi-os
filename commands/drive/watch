@@ -5,7 +5,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/drive.sh" ]] && { . "$l/drive.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drive.sh" ]] && { . "$l/drive.sh"; break; }; done
 declare -F drive_volumes >/dev/null || exit 0
 
 # Run by takumi-drives.service. udisksctl monitor says when a disk appears or goes. A USB drive or memory

@@ -6,7 +6,7 @@ example: takumi printer default "HP LaserJet M110w"
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/printer.sh" ]] && { . "$l/printer.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/printer.sh" ]] && { . "$l/printer.sh"; break; }; done
 declare -F printer_queues >/dev/null || { echo "takumi: the printer library is missing" >&2; exit 1; }
 
 # Yours alone: lpoptions keeps it in ~/.cups/lpoptions, which every app's print dialog reads, so it needs

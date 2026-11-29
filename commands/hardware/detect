@@ -7,7 +7,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
 declare -F hw_facts >/dev/null || { echo "takumi: the hardware library is missing" >&2; exit 1; }
 # One JSON object: computer (what it is), devices (its PCI and USB devices), matches (each fix that applies, why,
 # which devices, its status as kind, and its [apply] table), retired (fixes whose device is here but whose

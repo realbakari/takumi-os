@@ -9,7 +9,7 @@ set -euo pipefail
 # The power mode, the battery and its charge limit, staying awake, when the screen locks and the computer sleeps,
 # what closing the lid does, and hibernation (docs/power.md). Shut down, restart, sleep and log out are command
 # rows of their own. Every row carries "power", so that word lists them all.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/palette.sh"; break; }; done
 declare -F power_profiles >/dev/null || exit 0
 q=${1:-}
 palette_short "$q" && exit 0

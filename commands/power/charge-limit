@@ -9,7 +9,7 @@ converse: yes
 ABOUT
 set -euo pipefail
 self=$(readlink -f "$0")
-for l in /usr/share/takumi/lib "$(dirname "$self")/../../lib"; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$self")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/core.sh"; break; }; done
 declare -F power_charge_batteries >/dev/null && declare -F core_sudo >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # Through the kernel's charge_control_end_threshold, where the laptop offers one (docs/power.md). A conversation for
 # the password. Exit status: 0 done · 2 usage · 3 the password was not given · 5 this computer cannot hold its

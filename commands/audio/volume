@@ -10,7 +10,7 @@ set -euo pipefail
 # The volume keys run this (Alt for --fine, Shift for --max and --min), so it asks wpctl and never reads the
 # whole graph. Any change of level also unmutes: a person who turns it up wants to hear it. Exit 1 when sound
 # is not running, 2 for words it does not know.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
 declare -F audio_level >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 usage() { echo "usage: takumi audio volume <0-100|up|down|mute|unmute> [--fine|--max|--min]" >&2; exit 2; }
 what=${1:-}; how=${2:-}

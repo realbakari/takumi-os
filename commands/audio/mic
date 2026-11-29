@@ -8,7 +8,7 @@ ABOUT
 set -euo pipefail
 # The microphone key runs this. The Core says which it is now. Where a laptop links the key's light to the
 # sound chip's capture switch, the light follows. Exit 1 when sound is not running, 3 with no microphone.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
 declare -F audio_level >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 case "${1:-toggle}" in
   mute) v=1 ;; unmute) v=0 ;; toggle) v=toggle ;;

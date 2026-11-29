@@ -9,7 +9,7 @@ sudo: yes
 converse: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; . "$l/core.sh"; break; }; done
 declare -F font_catalog >/dev/null && declare -F core_sudo >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # A conversation (lib/core.sh): pacman installs the family's package, asking for your password in the Core,
 # and fontconfig's own pacman hook makes it known to every app. Without a family, the families Takumi can

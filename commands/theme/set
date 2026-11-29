@@ -7,7 +7,7 @@ risk: 0
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
 declare -F theme_find >/dev/null || { echo "takumi: the theme library is missing" >&2; exit 1; }
 name=${1:?theme name}
 dir=$(theme_find "$name") || { echo "no theme named $name" >&2; exit 1; }

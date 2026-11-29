@@ -8,7 +8,7 @@ ABOUT
 set -euo pipefail
 # Screens, text size, the night light and brightness (docs/display.md). A change to a screen is a
 # conversation that goes back by itself unless you keep it; text and the night light apply at once.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/palette.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/palette.sh"; break; }; done
 declare -F display_screens >/dev/null || exit 0
 q=${1:-}
 palette_short "$q" && exit 0

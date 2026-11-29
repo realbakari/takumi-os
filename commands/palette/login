@@ -8,7 +8,7 @@ ABOUT
 set -euo pipefail
 # "login", "startup" or "open at login" lists the apps that open when you log in; Enter on one stops it.
 # More words after it ("login spotify") offer those apps to add. docs/apps.md.
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
 declare -F apps_login_list >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')

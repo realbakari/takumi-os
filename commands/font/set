@@ -7,7 +7,7 @@ example: takumi font set mono "Fira Code"
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/font.sh" ]] && { . "$l/font.sh"; break; }; done
 declare -F font_apply >/dev/null || { echo "takumi: the font library is missing" >&2; exit 1; }
 # The family is kept in ~/.config/takumi/shell.toml and reaches the Core, GTK (GNOME's settings), foot and
 # every app that asks fontconfig (lib/font.sh). Exit status: 0 chosen · 2 usage · 3 not on this computer.

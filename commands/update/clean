@@ -9,7 +9,7 @@ words: clean cleanup disk space storage full tidy cache trash junk purge orphans
 glyph: drive
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/update.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; . "$l/update.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/update.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; . "$l/update.sh"; break; }; done
 declare -F update_why >/dev/null && declare -F rooms_current >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # A conversation in the Core (docs/updates.md, "Free up space"). One question for the system's part, which runs
 # as root in one go (`takumi update clean --system`, below), one more for the Trash, then one sentence: how much

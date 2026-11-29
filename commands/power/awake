@@ -6,7 +6,7 @@ example: takumi power awake 60
 risk: 0
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib "$(dirname "$(readlink -f "$0")")/../../lib"; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
 declare -F power_awake_until >/dev/null || { echo "takumi: the power library is missing" >&2; exit 1; }
 stop() {
   local pid until
