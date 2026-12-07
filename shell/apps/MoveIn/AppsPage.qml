@@ -2,8 +2,8 @@
 // from default/movein/apps.tsv. Get gets one from the Shelf (takumi app get, just for you, no password); the
 // action gets every one still to get, one after another. Apps nothing here does are named at the end, not hidden.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

@@ -1,8 +1,8 @@
 // The three parts of a move, over every page: Where, What, Bring. The one you are on in the foreground, the ones
 // done dimmer, the one to come fainter. Grey only: the accent is kept for the page's action.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Row {
     id: steps

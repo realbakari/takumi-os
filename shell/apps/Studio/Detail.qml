@@ -2,8 +2,8 @@
 // verbs for it. Moving it to the Trash asks first, in place. What a verb said shows at the foot: grey when it
 // went well, red only when it failed.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Item {
     id: pane

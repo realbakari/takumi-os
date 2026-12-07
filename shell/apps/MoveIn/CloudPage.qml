@@ -2,8 +2,8 @@
 // Drive or Dropbox is in it already, streamed as it is opened. Moving it in copies it into the home, so it is
 // here offline too. With none set up, the Palette's cloud rows set one up.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

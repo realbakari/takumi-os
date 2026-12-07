@@ -1,8 +1,8 @@
 // The first question: where the old computer's files can be read from. Three ways, and above them, when a move
 // stopped before its end, the way to carry it on.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

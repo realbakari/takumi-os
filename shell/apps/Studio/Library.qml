@@ -4,7 +4,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../../Look"
+import "../Look"
 
 Item {
     id: lib

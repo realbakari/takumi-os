@@ -3,8 +3,8 @@
 // each joins by itself when it is in reach. A network that came without its password, or a work one, is said
 // as such: it is joined from Quick settings when you are near it.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

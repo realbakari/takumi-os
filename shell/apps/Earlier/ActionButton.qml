@@ -1,8 +1,8 @@
 // A button that says what it does ("Restore this version", "Copy again"): a capsule with a control's outline, as
 // the Core's message buttons are. picked is the one Enter presses, outlined in the accent's light.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Pressable {
     id: button

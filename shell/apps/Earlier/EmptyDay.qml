@@ -1,8 +1,8 @@
 // A day with nothing in it says why, and what Earlier will show once it has history: each source, where it stands,
 // and the one thing that turns it on. A search or a filter that leaves nothing says so and offers the way back.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Item {
     id: empty

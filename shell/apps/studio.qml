@@ -5,8 +5,8 @@
 // commands/studio do the work. See docs/capture.md, "Capture Studio".
 import QtQuick
 import Quickshell
-import "../Look"
-import "../Parts"
+import "Look"
+import "Parts"
 import "Studio"
 
 ShellRoot {

@@ -2,8 +2,8 @@
 // and Takumi opens it through gvfs. Three steps on the old computer, then its name, the user name and the
 // password here. Macs say they share files, so they are listed; Windows does not, so its name is typed.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

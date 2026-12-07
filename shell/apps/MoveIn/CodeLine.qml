@@ -2,8 +2,8 @@
 // retype it). Copied, it says so in place of the word.
 import QtQuick
 import Quickshell
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Rectangle {
     id: box

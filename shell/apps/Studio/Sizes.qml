@@ -3,7 +3,7 @@ pragma Singleton
 // own sizes file stays the shell's alone. Everything else comes from Style and Theme. See docs/capture.md.
 import QtQuick
 import Quickshell
-import "../../Look"
+import "../Look"
 
 Singleton {
     readonly property int windowWidth:  Style.space(1120)

@@ -2,8 +2,8 @@
 // Selected, an outline of the accent sits around it; the outline changes at once (the arrow keys move it many
 // times in a row, and nothing moves for a key pressed often). A press gives, as every press in Takumi does.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Item {
     id: tile

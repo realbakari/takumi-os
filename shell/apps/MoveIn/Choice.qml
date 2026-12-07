@@ -1,8 +1,8 @@
 // A row to choose or to open: an icon, its name, a quieter line under it, and at its end a word, a size, a
 // chevron (it opens a page) or a check (the one chosen). A row that cannot be chosen says why in its line.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Pressable {
     id: row

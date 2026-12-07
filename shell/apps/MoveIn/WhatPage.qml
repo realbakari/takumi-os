@@ -2,8 +2,8 @@
 // not a folder (bookmarks and passwords, Wi-Fi, apps), each a page of its own, and the wallpaper as a theme.
 // The action says how much it brings; beside it, the space here, in amber when it does not fit.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

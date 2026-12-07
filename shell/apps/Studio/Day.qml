@@ -1,7 +1,7 @@
 // One day of captures: its name ("Today", "Yesterday", "Monday", "7 December"), then its captures in rows.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Column {
     id: day

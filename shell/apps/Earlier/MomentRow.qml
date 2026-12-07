@@ -5,8 +5,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Item {
     id: row

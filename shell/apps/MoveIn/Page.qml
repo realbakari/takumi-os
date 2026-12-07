@@ -2,8 +2,8 @@
 // ways on: Back on the left, and on the right one prominent action with, beside it, why it cannot be pressed
 // yet. Enter is the prominent action and Esc is Back, from anywhere on the page.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 FocusScope {
     id: page

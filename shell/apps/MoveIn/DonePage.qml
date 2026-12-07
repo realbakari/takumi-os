@@ -1,8 +1,8 @@
 // The end: what came, where it is, what was here already, the files that came under a new name, and, in red,
 // any that could not be read on the old computer, with the list of them. Open Files is the way on.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

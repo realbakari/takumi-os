@@ -2,7 +2,7 @@
 // takumi studio blur preview) inside an outline of the accent; off, a quiet outline and the picture as it is.
 // A press turns it on or off.
 import QtQuick
-import "../../Look"
+import "../Look"
 
 Item {
     id: box

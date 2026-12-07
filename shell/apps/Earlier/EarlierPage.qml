@@ -6,8 +6,8 @@
 // it is done many times a minute. See docs/earlier.md.
 import QtQuick
 import Quickshell
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 FocusScope {
     id: page

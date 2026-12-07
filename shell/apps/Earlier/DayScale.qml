@@ -5,8 +5,8 @@
 // line jumps and never glides: scrubbing is done often, and the pointer is already where it goes. Today's hours to
 // come stay fainter, with nothing in them.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Item {
     id: scale

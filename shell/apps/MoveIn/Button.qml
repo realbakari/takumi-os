@@ -1,8 +1,8 @@
 // A button in Move in: the accent's capsule for the page's one prominent action, a quiet word for the rest.
 // Every one is a verb ("Connect", "Bring 41 GB", "Open Files").
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Pressable {
     id: button

@@ -3,8 +3,8 @@
 // on the old computer), opens Firefox, and says the two steps there. The passwords file holds every password in
 // plain text: it is kept in memory only, and deleted, here and on the old computer, once Firefox has them.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

@@ -1,8 +1,8 @@
 // A field in Move in: the accent's rim while you type in it, red when what was typed was wrong, its name while
 // it is empty. A password shows dots unless Show is pressed.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Rectangle {
     id: field

@@ -1,7 +1,7 @@
 // A whole disk holds one folder per account: whose files to bring.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

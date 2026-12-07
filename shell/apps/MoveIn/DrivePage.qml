@@ -2,8 +2,8 @@
 // computer's disk. The list follows what is plugged in. A locked one (BitLocker, LUKS) asks for its password
 // here; a Mac's own disk (APFS) cannot be read, and its row says so.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

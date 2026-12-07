@@ -1,8 +1,8 @@
 // A verb for the selected capture: its mark, what it does in words, and its key when it has one. Red only for
 // the one that destroys work; a verb that cannot run says why in its place of the key.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Pressable {
     id: verb

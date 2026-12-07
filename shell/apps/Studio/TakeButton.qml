@@ -1,8 +1,8 @@
 // A button that starts a new capture: a raised capsule with its mark and its verb. Quiet at rest, so the
 // library under it stays the subject.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Pressable {
     id: take

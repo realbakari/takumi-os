@@ -4,8 +4,8 @@
 // computer goes away or the space runs out, the page says so in amber, since it waits on you, and offers to
 // carry on.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Page {
     id: page

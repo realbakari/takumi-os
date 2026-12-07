@@ -3,8 +3,8 @@
 // by takumi movein open; the takumi movein commands do the work, this shows and asks.
 import QtQuick
 import Quickshell
-import "../Look"
-import "../Parts"
+import "Look"
+import "Parts"
 import "MoveIn"
 
 ShellRoot {

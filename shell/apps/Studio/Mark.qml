@@ -2,8 +2,8 @@
 // name, else from the shell's set (Look/Icons.js). `glyph`, not `name`, so the shell's icon check reads only its own.
 import QtQuick
 import QtQuick.Shapes
-import "../../Look"
-import "../../Look/Icons.js" as Icons
+import "../Look"
+import "../Look/Icons.js" as Icons
 import "Shapes.js" as Shapes
 
 Item {

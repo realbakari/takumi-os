@@ -1,8 +1,8 @@
 // A row to take or leave: a box, its name, where it goes, and its size at the end, the number in tabular
 // figures and its unit dimmer, measured against its widest value so the column never shifts as sizes arrive.
 import QtQuick
-import "../../Look"
-import "../../Parts"
+import "../Look"
+import "../Parts"
 
 Pressable {
     id: row
