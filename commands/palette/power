@@ -112,11 +112,17 @@ limit=$(power_charge_limit_now)
     fi
   fi
   # Battery care, where the laptop can hold its battery below full.
+  # Lifted to charge to full once, the row says when the limit comes back and offers it now.
   if [[ -n "$limit" ]]; then
-    L=$limit jq -cn '
-      if env.L != "100" then
-        {id: "power:charge", title: ("Battery kept at " + env.L + "%"), subtitle: "So it lasts more years · Enter to charge to 100%", glyph: "battery", kind: "Power",
-         keywords: "power battery charge charging limit health care full 100 percent", converse: true, run: ["takumi", "power", "charge-limit", "100"], score: 0.68}
+    L=$limit K=$(power_charge_kept) O=$(power_charge_once) jq -cn '
+      if env.O != "" and env.K != "" then
+        {id: "power:charge", title: "Charging to 100% this once", subtitle: ("Back to " + env.K + "% when you unplug · Enter keeps it at " + env.K + "% now"), glyph: "battery", kind: "Power",
+         keywords: "power battery charge charging limit health care full once 100 80 percent", converse: true, run: ["takumi", "power", "charge-limit", env.K], score: 0.68}
+      elif env.L != "100" then
+        {id: "power:charge", title: ("Battery kept at " + env.L + "%"), subtitle: "So it lasts more years · Enter charges it to full once", glyph: "battery", kind: "Power",
+         keywords: "power battery charge charging limit health care full once trip 100 percent", converse: true, run: ["takumi", "power", "charge-limit", "once"], score: 0.68},
+        {id: "power:charge:always", title: "Let the battery charge to 100%", subtitle: ("From now on, not only once · it stops at " + env.L + "% now"), glyph: "battery", kind: "Power",
+         keywords: "power battery charge charging limit full always 100 percent", converse: true, run: ["takumi", "power", "charge-limit", "100"], score: 0.6}
       else
         {id: "power:charge", title: "Keep the battery at 80%", subtitle: "It lasts more years; for a laptop that is mostly plugged in", glyph: "battery", kind: "Power",
          keywords: "power battery charge charging limit health care 80 percent", converse: true, run: ["takumi", "power", "charge-limit", "80"], score: 0.68}

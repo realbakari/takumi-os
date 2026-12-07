@@ -1,0 +1,4 @@
+# Takumi: when the charger comes or goes, a charge limit lifted to charge to full once follows it, and comes back the
+# first time the charger is unplugged (takumi-charge-once.service, takumi power charge-limit --apply-once, docs/power.md).
+# The service does the work, so udev's own time limit never cuts it short.
+SUBSYSTEM=="power_supply", ACTION=="add|change", ATTR{type}=="Mains|USB", RUN+="/usr/bin/systemctl --no-block start takumi-charge-once.service"

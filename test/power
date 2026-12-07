@@ -317,9 +317,42 @@ check "80: stops at 80, starts again under 75, asked for with the password ($(ta
 check "the choice kept for every start, with the old start threshold, and the service on" 'grep -qx "limit=80" "$root/var/lib/takumi/charge-limit" && grep -qx "start BAT0 96" "$root/var/lib/takumi/charge-limit" && grep -qx "systemctl enable takumi-charge-limit.service" "$FAKE/calls"'
 echo 80 > "$bat/capacity"; echo "Not charging" > "$bat/status"; echo 1 > "$TAKUMI_POWER_SUPPLY/AC/online"
 r=$(commands/palette/power battery)
-check "held: the battery row says so instead of full, and the row offers 100%" '[[ "$(jq -r "select(.id == \"power:battery\") | .subtitle" <<< "$r")" == "Plugged in · kept at 80% so it lasts" && "$(jq -c "select(.id == \"power:charge\") | [.title, .run[3]]" <<< "$r")" == "[\"Battery kept at 80%\",\"100\"]" ]]'
+check "held: the battery row says so instead of full; the row charges to full once, another to 100% always" '[[ "$(jq -r "select(.id == \"power:battery\") | .subtitle" <<< "$r")" == "Plugged in · kept at 80% so it lasts" && "$(jq -c "select(.id == \"power:charge\") | [.title, .subtitle, .run[3]]" <<< "$r")" == "[\"Battery kept at 80%\",\"So it lasts more years · Enter charges it to full once\",\"once\"]" && "$(jq -c "select(.id == \"power:charge:always\") | .run[3]" <<< "$r")" == "\"100\"" ]]'
 echo 100 > "$bat/charge_control_end_threshold"; commands/power/charge-limit --apply
 check "a laptop that forgot it gets it back from the service" '[[ "$(cat "$bat/charge_control_end_threshold")" == 80 ]]'
+
+# Charge to full once: the limit lifted now, and put back by the charger's own event (takumi-charge-once.service,
+# run by 80-takumi-charge-once.rules) the first time it is unplugged.
+kept=$root/var/lib/takumi/charge-limit; ac=$TAKUMI_POWER_SUPPLY/AC/online
+check "the charger's event before any once changes nothing (only the service at start holds the limit)" \
+  'echo 100 > "$bat/charge_control_end_threshold"; commands/power/charge-limit --apply-once; [[ "$(cat "$bat/charge_control_end_threshold")" == 100 ]] && commands/power/charge-limit --apply && [[ "$(cat "$bat/charge_control_end_threshold")" == 80 ]]'
+: > "$FAKE/calls"
+said=$(talk '' commands/power/charge-limit once)
+check "once, plugged in: to 100% now, the old start threshold back, asked for with a reason ($(tail -n 2 <<< "$said" | head -n 1))" \
+  '[[ "$said" == *"done Charging to 100% this once · back to 80% when you unplug"*"rc=0" && "$(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold")" == "100 96" ]] && grep -qF "|Charging to full once needs your password" "$FAKE/calls"'
+check "the limit stays kept, marked lifted once; the battery panel reads it" \
+  'grep -qx "limit=80" "$kept" && grep -qx "start BAT0 96" "$kept" && grep -qx "once=plugged" "$kept" && [[ "$(lib power_cell_json | jq -c "[.limit, .kept, .once]")" == "[100,80,true]" ]]'
+r=$(commands/palette/power battery)
+check "the row says when it comes back, and Enter keeps it at 80% now" '[[ "$(jq -c "select(.id == \"power:charge\") | [.title, .subtitle, .run[3]]" <<< "$r")" == "[\"Charging to 100% this once\",\"Back to 80% when you unplug · Enter keeps it at 80% now\",\"80\"]" ]]'
+said=$(talk '' commands/power/charge-limit once)
+check "once again: already so, and no password asked" '[[ "$said" == *"done The battery is already charging to 100% this once"*"rc=0" ]] && [[ $(grep -c "^sudo" "$FAKE/calls") == 1 ]]'
+commands/power/charge-limit --apply-once; commands/power/charge-limit --apply
+check "still plugged in: a charger event and a wake leave it charging to full" '[[ "$(cat "$bat/charge_control_end_threshold")" == 100 ]] && grep -qx "once=plugged" "$kept"'
+echo 0 > "$ac"; commands/power/charge-limit --apply-once
+check "unplugged: the limit comes back by itself, the once mark goes, the rest is kept" \
+  '[[ "$(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold")" == "80 75" ]] && ! grep -q "^once=" "$kept" && grep -qx "limit=80" "$kept" && grep -qx "start BAT0 96" "$kept"'
+said=$(talk '' commands/power/charge-limit once)
+check "once on battery: lifted now, back after the next unplug" '[[ "$said" == *"done The battery charges to 100% this once · back to 80% after you next unplug"*"rc=0" ]] && grep -qx "once=waiting" "$kept" && [[ "$(cat "$bat/charge_control_end_threshold")" == 100 ]]'
+commands/power/charge-limit --apply-once; commands/power/charge-limit --apply
+check "on battery still: it waits for the charger, even after a restart" '[[ "$(cat "$bat/charge_control_end_threshold")" == 100 ]] && grep -qx "once=waiting" "$kept"'
+echo 1 > "$ac"; commands/power/charge-limit --apply-once
+check "the charger comes: it charges to full" '[[ "$(cat "$bat/charge_control_end_threshold")" == 100 ]] && grep -qx "once=plugged" "$kept"'
+echo 0 > "$ac"; commands/power/charge-limit --apply-once
+check "and goes: back at 80%" '[[ "$(cat "$bat/charge_control_end_threshold")" == 80 ]] && ! grep -q "^once=" "$kept"'
+echo 1 > "$ac"; talk '' commands/power/charge-limit once >/dev/null; said=$(talk '' commands/power/charge-limit 80)
+check "Keep it at 80% while lifted: back at once, the mark gone" '[[ "$said" == *"done The battery stops charging at 80%"*"rc=0" && "$(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold")" == "80 75" ]] && ! grep -q "^once=" "$kept" && grep -qx "start BAT0 96" "$kept"'
+check "the hook's unit runs the command only with a kept limit, and the rule starts it for a charger" \
+  'grep -qx "ExecStart=/usr/bin/takumi power charge-limit --apply-once" default/systemd/system/takumi-charge-once.service && grep -qx "ConditionPathExists=/var/lib/takumi/charge-limit" default/systemd/system/takumi-charge-once.service && grep -q "^SUBSYSTEM==\"power_supply\", ACTION==\"add|change\", ATTR{type}==\"Mains|USB\", RUN+=\"/usr/bin/systemctl --no-block start takumi-charge-once.service\"$" default/udev/80-takumi-charge-once.rules'
 said=$(talk '' commands/power/charge-limit 100)
 check "100: charges to full, the old start threshold back, the choice gone (the service then does nothing)" '[[ "$said" == *"done The battery charges to 100% again"* && "$(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold")" == "100 96" && ! -e "$root/var/lib/takumi/charge-limit" ]]'
 rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"; said=$(talk '' commands/power/charge-limit 80)
@@ -505,11 +538,11 @@ check "no history yet: empty, not an error" '[[ "$(HOME=$t/nobody TAKUMI_NOW=5 l
 # The battery itself: 52.1 Wh of 57.0 new, 214 cycles, kept at 80%.
 b0=$TAKUMI_POWER_SUPPLY/BAT0
 echo 52100000 > "$b0/energy_full"; echo 57000000 > "$b0/energy_full_design"; echo 214 > "$b0/cycle_count"; echo 80 > "$b0/charge_control_end_threshold"
-check "the battery: health, what it holds now and new, cycles, the charge limit" '[[ "$(lib power_cell_json)" == "{\"health\":91,\"wh\":52.1,\"design\":57.0,\"cycles\":214,\"limit\":80}" ]]'
+check "the battery: health, what it holds now and new, cycles, the charge limit" '[[ "$(lib power_cell_json)" == "{\"health\":91,\"wh\":52.1,\"design\":57.0,\"cycles\":214,\"limit\":80,\"kept\":100,\"once\":false}" ]]'
 check "and in the history the Core reads" '[[ "$(TAKUMI_NOW=5 lib power_history_json | jq -c .cell.health)" == 91 ]]'
 rm "$b0/energy_full" "$b0/energy_full_design" "$b0/charge_control_end_threshold"; echo 0 > "$b0/cycle_count"
 echo 4200000 > "$b0/charge_full"; echo 5000000 > "$b0/charge_full_design"; echo 11400000 > "$b0/voltage_min_design"
-check "a battery that counts in charge: watt-hours from its voltage; no limit; 0 cycles is not said" '[[ "$(lib power_cell_json)" == "{\"health\":84,\"wh\":47.9,\"design\":57.0,\"cycles\":-1,\"limit\":-1}" ]]'
+check "a battery that counts in charge: watt-hours from its voltage; no limit; 0 cycles is not said" '[[ "$(lib power_cell_json)" == "{\"health\":84,\"wh\":47.9,\"design\":57.0,\"cycles\":-1,\"limit\":-1,\"kept\":100,\"once\":false}" ]]'
 rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"
 check "no battery: no cell" '[[ "$(lib power_cell_json)" == null ]]'
 check "no battery: said so" '[[ "$(commands/power/history)" == "This computer has no battery" ]]'

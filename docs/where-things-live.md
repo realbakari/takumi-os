@@ -34,12 +34,12 @@ default/app-faces/              /usr/share/takumi/app-faces/                Taku
 default/palette/emoji.tsv       /usr/share/takumi/default/palette/          the Palette's emoji
 default/coding-agents/takumi/   /usr/share/takumi/coding-agents/takumi/     the skill Claude Code reads (linked into ~/.claude/skills)
 default/keyd/default.conf       /usr/share/takumi/default/keyd/             Harmony's layer, for turning it back on
-default/systemd/system/*        /usr/lib/systemd/system/                    a new room's health check and acceptance, the first start of a computer nobody owns yet, Wi-Fi following the time zone's country (takumi-wifi-country.path)
+default/systemd/system/*        /usr/lib/systemd/system/                    a new room's health check and acceptance, the first start of a computer nobody owns yet, Wi-Fi following the time zone's country (takumi-wifi-country.path), the charge limit at each start (takumi-charge-limit) and back after charging to full once (takumi-charge-once)
 default/systemd/user/*          /usr/lib/systemd/user/                      the shell, the phase clock, idle, battery, clipboard, speaker tuning, the microphone light, Thunderbolt docks, cloud folders (takumi-cloud@)
 default/wireplumber/            /usr/share/wireplumber/wireplumber.conf.d/  Bluetooth headsets connect and keep their settings
 default/pipewire/               /usr/share/pipewire/pipewire-pulse.conf.d/, /usr/share/takumi/default/pipewire/   new devices take the sound; the two qualities
 default/audio/tunings/          /usr/share/takumi/default/audio/tunings/    speaker tunings
-default/udev/*.rules            /usr/lib/udev/rules.d/                      the microphone key's light, Wi-Fi power saving following the charger, a Wi-Fi card that appears given the time zone's country
+default/udev/*.rules            /usr/lib/udev/rules.d/                      the microphone key's light, Wi-Fi power saving following the charger, a Wi-Fi card that appears given the time zone's country, the charge limit lifted once following the charger
 default/hardware/*.toml         /usr/share/takumi/default/hardware/         this computer's fixes, as data (takumi hardware)
 default/networkmanager/dispatcher.d/90-takumi-clock   /usr/lib/NetworkManager/dispatcher.d/   the clock is set again when a network comes up; the time zone follows it, when asked
 default/networkmanager/dispatcher.d/80-takumi-wifi-power   /usr/lib/NetworkManager/dispatcher.d/   Wi-Fi power saving off on the charger

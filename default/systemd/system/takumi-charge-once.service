@@ -1,0 +1,11 @@
+# After "Charge to full once" (takumi power charge-limit once), puts the battery's charge limit back the first time
+# the charger is unplugged. Started by default/udev/80-takumi-charge-once.rules when the charger comes or goes; while
+# the limit is not lifted it does nothing (docs/power.md).
+[Unit]
+Description=Takumi: put the charge limit back after charging to full once
+RequiresMountsFor=/var/lib/takumi
+ConditionPathExists=/var/lib/takumi/charge-limit
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/takumi power charge-limit --apply-once

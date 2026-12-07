@@ -55,9 +55,10 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/polkit-1/rules.d/50-takumi-bolt.rules" /et
 # Steady Wi-Fi: its power saving off on the charger, on on battery (docs/wifi.md); udev runs it when the charger
 # comes or goes (default/udev/80-takumi-wifi-power.rules, below).
 sudo install -Dm755 "$TAKUMI_PATH/default/networkmanager/dispatcher.d/80-takumi-wifi-power" /usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power   # /usr/lib/NetworkManager/dispatcher.d/80-takumi-wifi-power
-# The microphone key's light (docs/laptop-keys.md), the Wi-Fi's power saving following the charger, and a Wi-Fi card
+# The microphone key's light (docs/laptop-keys.md), the Wi-Fi's power saving following the charger, a charge limit
+# lifted once coming back when the charger goes (docs/power.md), and a Wi-Fi card
 # that appears given the time zone's country (docs/wifi.md).
-for r in "$TAKUMI_PATH"/default/udev/*.rules; do sudo install -Dm644 "$r" "/usr/lib/udev/rules.d/$(basename "$r")"; done   # /usr/lib/udev/rules.d/70-takumi-micmute.rules, 80-takumi-wifi-power.rules, 80-takumi-wifi-country.rules
+for r in "$TAKUMI_PATH"/default/udev/*.rules; do sudo install -Dm644 "$r" "/usr/lib/udev/rules.d/$(basename "$r")"; done   # /usr/lib/udev/rules.d/70-takumi-micmute.rules, 80-takumi-wifi-power.rules, 80-takumi-wifi-country.rules, 80-takumi-charge-once.rules
 # Not inside the installer's chroot, where /run is the live disc's: udev and systemd there are not this system's.
 live=yes; [[ "${TAKUMI_IN_CHROOT:-}" == 1 || ! -d /run/systemd/system ]] && live=no
 if [[ $live == yes ]]; then

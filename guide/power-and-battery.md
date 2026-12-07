@@ -139,9 +139,18 @@ Some computers cannot hibernate. Asked about it, they say why.
 A battery that sits full on a charger wears out sooner. On a laptop that can
 hold its battery below full, type `battery` and choose "Keep the battery at
 80%". It stops charging at 80%. The battery row then says "Charging to 80%",
-then "Plugged in · kept at 80% so it lasts". Enter on "Battery kept at 80%"
-charges to 100% again. It asks for your password. Other limits than 80% are
-not there yet.
+then "Plugged in · kept at 80% so it lasts". It asks for your password.
+Other limits than 80% are not there yet.
+
+### Charge to full once
+
+Before a long day away from a socket, press **Charge to full once** in the
+battery's panel in Quick settings, or Enter on "Battery kept at 80%" in the
+Palette. The battery charges to 100%, and the 80% limit comes back by itself
+the first time you unplug the charger. You do not have to remember to set it
+again. Changed your mind? **Keep at 80% now** puts it back at once.
+
+To let it charge to 100% for good, choose "Let the battery charge to 100%".
 
 ## Shut down, restart or log out
 

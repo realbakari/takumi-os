@@ -173,19 +173,29 @@ Item {
         }
 
         // Where charging stops, on a laptop that can hold its battery below full. Changing it is the computer's,
-        // so it asks for the password in the Core (takumi power charge-limit, a conversation).
+        // so it asks for the password in the Core (takumi power charge-limit, a conversation). Held, the one verb is
+        // "Charge to full once" for a long day away: the limit comes back by itself the first time the charger is
+        // unplugged (takumi-charge-once.service). While it is lifted, the verb puts it back now. Charging to 100%
+        // for good is the Palette's "Let the battery charge to 100%".
         Item {
             id: limit
             visible: hist.cell !== null && hist.cell.limit > 0
-            readonly property bool held: hist.cell !== null && hist.cell.limit > 0 && hist.cell.limit < 100
+            readonly property bool once: hist.cell !== null && hist.cell.once === true
+            readonly property bool held: hist.cell !== null && !once && hist.cell.limit > 0 && hist.cell.limit < 100
+            readonly property int kept: hist.cell !== null && hist.cell.kept > 0 ? hist.cell.kept : 80
+            readonly property string want: once ? String(kept) : held ? "once" : "80"
             width: parent.width; height: Math.max(limitWords.implicitHeight, limitButton.height)
             Column {
                 id: limitWords
                 anchors { left: parent.left; right: limitButton.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                Label { width: parent.width; text: limit.held ? "Charging stops at " + hist.cell.limit + "%" : "Charges to 100%"; font.pixelSize: Style.caption }
+                Label {
+                    width: parent.width; font.pixelSize: Style.caption
+                    text: limit.once ? "Charging to 100% this once" : limit.held ? "Charging stops at " + hist.cell.limit + "%" : "Charges to 100%"
+                }
                 Label {
                     width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: Style.caption; dim: Style.textMicro
-                    text: limit.held ? "So the battery lasts more years" : "Stopping at 80% makes the battery last more years"
+                    text: limit.once ? "Back to " + limit.kept + "% when you unplug"
+                        : limit.held ? "So the battery lasts more years" : "Stopping at 80% makes the battery last more years"
                 }
             }
             Pressable {
@@ -196,12 +206,16 @@ Item {
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                 onClicked: {
                     if (!hist.core) return;
-                    const want = limit.held ? "100" : "80";
-                    hist.core.converse({ id: "power:charge:" + want, title: limit.held ? "Charge the battery to 100%" : "Keep the battery at 80%",
-                                         subtitle: limit.held ? "For a long day away from a socket" : "So it lasts more years",
-                                         icon: "battery", kind: "Power", converse: true, run: ["takumi", "power", "charge-limit", want] });
+                    const w = limit.want;
+                    hist.core.converse({ id: "power:charge:" + w,
+                                         title: w === "once" ? "Charge the battery to full once" : "Keep the battery at " + w + "%",
+                                         subtitle: w === "once" ? "For a long day away · back to " + limit.kept + "% when you unplug" : "So it lasts more years",
+                                         icon: "battery", kind: "Power", converse: true, run: ["takumi", "power", "charge-limit", w] });
                 }
-                Label { id: limitLabel; anchors.centerIn: parent; text: limit.held ? "Charge to 100%" : "Stop at 80%"; font.pixelSize: Style.caption; elide: Text.ElideNone }
+                Label {
+                    id: limitLabel; anchors.centerIn: parent; font.pixelSize: Style.caption; elide: Text.ElideNone
+                    text: limit.once ? "Keep at " + limit.kept + "% now" : limit.held ? "Charge to full once" : "Stop at 80%"
+                }
             }
         }
     }

@@ -25,7 +25,7 @@ failing), and nothing else is red. Choosing a row shows the part:
 
 | Part | Fine | Waits on you | Failed | What can be done |
 |---|---|---|---|---|
-| Battery | "The battery holds 80% of what it did when new", the charge, what it holds full against new in Wh, its cycles, and a line of its health over the months | under 70%, as `takumi doctor` says | | **Stop charging at 80%** or **Charge to 100% today** ([power.md](power.md)) |
+| Battery | "The battery holds 80% of what it did when new", the charge, what it holds full against new in Wh, its cycles, and a line of its health over the months | under 70%, as `takumi doctor` says | | **Stop charging at 80%**, **Charge to full once**, or while it is lifted once **Keep it at 80% now** ([power.md](power.md)) |
 | Storage | free of the whole disk, a bar of used against free, and what fills it: your folders, the Trash, apps' caches, Flatpak apps, downloaded updates, the six biggest | under 8 GB (updates cannot be prepared), under 5 GB | | **Free up space** (`takumi update clean`), **See what fills it** (Disk Usage Analyzer), **Open** on each folder |
 | Updates | how many wait and the ones people know by name, when it last updated, the system you are on, and what going back would start | a new system ready to restart into, more than 30 days without an update | | **Update**, **Restart now**, **Look for updates**, **Go back** (`takumi rollback`, explained first) |
 | Backups | when, where and how much ([backup.md](backup.md)) | off, not yet, more than a week ago, the disk not plugged in | the last backup did not finish | **Back up now**, **Get files back**, **Set up backups** |

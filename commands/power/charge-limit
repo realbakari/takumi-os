@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Keep the battery at 80% so it lasts more years, or let it charge to 100% again
-usage: <80|100>
+summary: Keep the battery at 80% so it lasts more years, let it charge to 100% again, or charge it to full once
+usage: <80|100|once>
 example: takumi power charge-limit 80
+example: takumi power charge-limit once
 risk: 1
 sudo: yes
 converse: yes
@@ -12,8 +13,9 @@ self=$(readlink -f "$0")
 for l in "$(dirname "$self")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/core.sh"; break; }; done
 declare -F power_charge_batteries >/dev/null && declare -F core_sudo >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # Through the kernel's charge_control_end_threshold, where the laptop offers one (docs/power.md). A conversation for
-# the password. Exit status: 0 done · 2 usage · 3 the password was not given · 5 this computer cannot hold its
-# battery below full · 1 anything else.
+# the password. once lifts a kept limit until the charger is next unplugged; then the limit comes back by itself.
+# Exit status: 0 done · 2 usage · 3 the password was not given · 5 this computer cannot hold its battery below full
+# · 1 anything else.
 
 # hold <percent>: every battery stops charging there. Where a battery also has a start threshold, charging starts
 # again below 5 points under it rather than at every percent lost.
@@ -29,19 +31,66 @@ hold() {
   done <<< "$(power_charge_batteries)"
 }
 
-# --- As root. --root <80|100>: hold the batteries there now and keep the choice in /var/lib/takumi/charge-limit,
-# with each start threshold as it was, to put back at 100. --apply: hold them at the kept choice again; run by
-# takumi-charge-limit.service at each start and after waking. Exit 6 with the reason as the last line.
+# unhold: each battery's start threshold as it was before the limit, from the kept file.
+unhold() {
+  local name value
+  [[ -r "$power_charge_file" ]] || return 0
+  while read -r _ name value; do
+    if [[ -n "$name" && -w "$power_supply/$name/charge_control_start_threshold" ]]; then
+      printf '%s\n' "$value" > "$power_supply/$name/charge_control_start_threshold" 2>/dev/null || true
+    fi
+  done <<< "$(grep '^start ' "$power_charge_file" || true)"
+}
+
+# once_mark <plugged|waiting|"">: the kept file rewritten whole with that once line, or without one.
+once_mark() {
+  local rest
+  rest=$(grep -v '^once=' "$power_charge_file" || true)
+  { printf '%s\n' "$rest"; [[ -z "$1" ]] || printf 'once=%s\n' "$1"; } > "$power_charge_file"   # /var/lib/takumi/charge-limit
+}
+
+# once_follow <limit>: a limit lifted once follows the charger. "waiting" (lifted on battery) becomes "plugged" when
+# the charger comes; "plugged" puts the limit back the first time the charger goes. Until then it charges to full.
+once_follow() {
+  local want=$1 state
+  state=$(power_charge_once)
+  if [[ "$(power_source)" == power ]]; then
+    [[ "$state" == plugged ]] || once_mark plugged
+    hold 100 || { echo "The battery could not be let charge to 100%"; return 1; }
+  elif [[ "$state" == plugged ]]; then
+    once_mark ""
+    hold "$want" || { echo "The battery could not be held at $want%"; return 1; }
+  else
+    hold 100 || { echo "The battery could not be let charge to 100%"; return 1; }
+  fi
+}
+
+# --- As root. --root <80|100|once>: hold the batteries there now and keep the choice in /var/lib/takumi/charge-limit,
+# with each start threshold as it was, to put back at 100; once keeps the limit in the file and marks it lifted.
+# --apply: hold them at the kept choice again; run by takumi-charge-limit.service at each start and after waking.
+# --apply-once: run by takumi-charge-once.service when the charger comes or goes (80-takumi-charge-once.rules):
+# while the limit is lifted once it follows the charger (once_follow); otherwise it does nothing. Exit 6 with the
+# reason as the last line.
 case "${1:-}" in
-  --apply)
+  --apply | --apply-once)
     [[ -r "$power_charge_file" ]] || exit 0
-    want=$(sed -n 's/^limit=\([0-9][0-9]*\)$/\1/p' "$power_charge_file" | tail -n 1)
+    want=$(power_charge_kept)
     [[ -n "$want" ]] && (( want >= 50 && want <= 100 )) || exit 0
+    if [[ -n "$(power_charge_once)" ]]; then once_follow "$want" || exit 1; exit 0; fi
+    [[ "$1" == --apply ]] || exit 0
     hold "$want" || { echo "The battery could not be held at $want%"; exit 1; }
     exit 0 ;;
   --root)
     want=${2:-}
-    case "$want" in 80 | 100) ;; *) exit 2 ;; esac
+    case "$want" in 80 | 100 | once) ;; *) exit 2 ;; esac
+    if [[ "$want" == once ]]; then
+      kept=$(power_charge_kept)
+      [[ -n "$kept" ]] && (( kept < 100 )) || { echo "The battery already charges to 100%"; exit 6; }
+      hold 100 || { echo "The battery could not be let charge to 100%"; exit 6; }
+      unhold
+      if [[ "$(power_source)" == power ]]; then once_mark plugged; else once_mark waiting; fi
+      exit 0
+    fi
     if (( want < 100 )); then
       kept=""
       if [[ -r "$power_charge_file" ]]; then kept=$(grep '^start ' "$power_charge_file" || true)
@@ -57,13 +106,7 @@ case "${1:-}" in
       systemctl enable takumi-charge-limit.service >/dev/null 2>&1 || true   # its links in /etc/systemd/system
     else
       hold 100 || { echo "The battery could not be let charge to 100%"; exit 6; }
-      if [[ -r "$power_charge_file" ]]; then
-        while read -r _ name value; do
-          if [[ -n "$name" && -w "$power_supply/$name/charge_control_start_threshold" ]]; then
-            printf '%s\n' "$value" > "$power_supply/$name/charge_control_start_threshold" 2>/dev/null || true
-          fi
-        done <<< "$(grep '^start ' "$power_charge_file" || true)"
-      fi
+      unhold
       # The service stays on: without the file it does nothing, and every system made from this one agrees.
       rm -f "$power_charge_file"                                              # /var/lib/takumi/charge-limit
     fi
@@ -71,12 +114,26 @@ case "${1:-}" in
 esac
 
 want=${1:-}
-case "$want" in 80 | 100) ;; *) echo "usage: takumi power charge-limit <80|100>" >&2; exit 2 ;; esac
+case "$want" in 80 | 100 | once) ;; *) echo "usage: takumi power charge-limit <80|100|once>" >&2; exit 2 ;; esac
 if [[ -z "$(power_charge_batteries)" ]]; then
   if [[ -n "$(power_battery)" ]]; then core_fail 5 "This laptop does not let the system hold its battery below full"; fi
   core_fail 5 "This computer has no battery"
 fi
-if [[ "$(power_charge_limit_now)" == "$want" ]] && { (( want == 100 )) || [[ -f "$power_charge_file" ]]; }; then
+if [[ "$want" == once ]]; then
+  kept=$(power_charge_kept)
+  if [[ -z "$kept" ]] || (( kept >= 100 )); then core_done "The battery already charges to 100%"; exit 0; fi
+  if [[ -n "$(power_charge_once)" ]]; then core_done "The battery is already charging to 100% this once"; exit 0; fi
+  rc=0
+  # The root part writes each battery's charge_control_*_threshold and the once line in /var/lib/takumi/charge-limit.
+  out=$(core_sudo "Charging to full once needs your password" "$self" --root once 2>&1) || rc=$?   # charge_control_*_threshold, /var/lib/takumi/charge-limit
+  if (( rc == 6 )); then core_fail 1 "$(tail -n 1 <<< "$out")"; fi
+  if (( rc != 0 )); then core_fail 3 "Nothing changed: the password was not given"; fi
+  if [[ "$(power_source)" == power ]]; then core_done "Charging to 100% this once · back to $kept% when you unplug"
+  else core_done "The battery charges to 100% this once · back to $kept% after you next unplug"; fi
+  exit 0
+fi
+# Already so: 100 with no limit kept; a limit kept and held, not lifted for once.
+if [[ "$(power_charge_limit_now)" == "$want" ]] && { { (( want == 100 )) && [[ ! -f "$power_charge_file" ]]; } || { (( want < 100 )) && [[ -f "$power_charge_file" && -z "$(power_charge_once)" ]]; }; }; then
   if (( want == 100 )); then core_done "The battery already charges to 100%"; else core_done "The battery already stops at $want%"; fi
   exit 0
 fi

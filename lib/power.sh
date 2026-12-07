@@ -172,8 +172,10 @@ power_history_add() {
 #            batteries count in charge and give no voltage to turn it into energy
 #   cycles   charge cycles (the first battery's cycle_count), or -1 when not reported (many report 0: also -1)
 #   limit    where charging stops now (80 for a battery kept at 80%, 100 for full), or -1 when it cannot be held
+#   kept     the limit kept for every start (80), or 100 when none is; once, true while it is lifted to charge to
+#            full once (limit is then 100 until the charger is unplugged)
 power_cell_json() {
-  local b n=0 full=0 design=0 kind="" f d v cycles=-1 c limit=-1 health=-1 wh=-1 new=-1 uv=0
+  local b n=0 full=0 design=0 kind="" f d v cycles=-1 c limit=-1 health=-1 wh=-1 new=-1 uv=0 once
   for b in "$power_supply"/BAT*; do
     [[ -r "$b/capacity" ]] || continue
     [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
@@ -193,7 +195,9 @@ power_cell_json() {
     elif (( uv > 0 )); then wh=$(awk -v u="$full" -v v="$uv" 'BEGIN { printf "%.1f", u / 1000000 * v / 1000000 }'); new=$(awk -v u="$design" -v v="$uv" 'BEGIN { printf "%.1f", u / 1000000 * v / 1000000 }'); fi
   fi
   c=$(power_charge_limit_now); [[ "$c" =~ ^[0-9]+$ ]] && limit=$c
-  printf '{"health":%s,"wh":%s,"design":%s,"cycles":%s,"limit":%s}\n' "$health" "$wh" "$new" "$cycles" "$limit"
+  c=$(power_charge_kept); [[ "$c" =~ ^[0-9]+$ ]] || c=100
+  once=false; [[ -z "$(power_charge_once)" ]] || once=true
+  printf '{"health":%s,"wh":%s,"design":%s,"cycles":%s,"limit":%s,"kept":%s,"once":%s}\n' "$health" "$wh" "$new" "$cycles" "$limit" "$c" "$once"
 }
 
 # power_capacity_sample: once a day, what the batteries hold full, for the line of months in Computer Health
@@ -435,6 +439,17 @@ power_charge_batteries() {
 power_charge_limit_now() {
   local b; b=$(power_charge_batteries); b=${b%%$'\n'*}
   [[ -z "$b" ]] || cat "$b/charge_control_end_threshold"
+}
+# power_charge_kept: the limit kept in the file (80), or nothing when none is kept.
+power_charge_kept() {
+  [[ -r "$power_charge_file" ]] || return 0
+  sed -n 's/^limit=\([0-9][0-9]*\)$/\1/p' "$power_charge_file" | tail -n 1
+}
+# power_charge_once: while the kept limit is lifted to charge to full once (takumi power charge-limit once), how far
+# along: "waiting" for the charger (it was lifted on battery) or "plugged" (the next unplug puts it back); else nothing.
+power_charge_once() {
+  [[ -r "$power_charge_file" ]] || return 0
+  sed -nE 's/^once=(waiting|plugged)$/\1/p' "$power_charge_file" | tail -n 1
 }
 
 # power_close_apps: before shutting down, restarting or logging out, ask every open window to close, as its own

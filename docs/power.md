@@ -27,7 +27,10 @@ their own.
   hibernation". Asked about hibernation, a computer that cannot hibernate
   says why.
 - "Keep the battery at 80%", on a laptop that can hold its battery below
-  full. Then the row reads "Battery kept at 80% · Enter to charge to 100%".
+  full. Then the row reads "Battery kept at 80% · Enter charges it to full
+  once", and "Let the battery charge to 100%" lifts the limit for good.
+  Charging to full once, the row reads "Charging to 100% this once · Back to
+  80% when you unplug · Enter keeps it at 80% now".
 
 Changing the lid, sleep, hibernation or the charge limit changes the
 computer for everyone who uses it, so the Core asks for your password first.
@@ -133,6 +136,12 @@ battery that is taken out does not count.
 say so, starts again only below 75%. A battery that sits full on a charger
 wears out sooner, so this is for a laptop that is mostly plugged in.
 
+"Charge to full once" is for a long day away from a socket: the battery
+charges to 100% now, and the limit comes back by itself the first time the
+charger is unplugged. Asked for on battery, it charges to full on the next
+charger and comes back when that one is unplugged. A restart or a sleep in
+between changes nothing.
+
 ## What used the battery
 
 In Quick settings, the battery's words under the title ("83% · about 2 h 10
@@ -159,8 +168,10 @@ words again, close it. It shows:
   design voltage), and its charge cycles where the battery counts them (a
   battery that says 0 does not count them, so nothing is shown).
 - On a laptop that can hold its battery below full, where charging stops:
-  "Charges to 100%" with **Stop at 80%**, or "Charging stops at 80%" with
-  **Charge to 100%** for a long day away from a socket. Either asks for the
+  "Charges to 100%" with **Stop at 80%**, "Charging stops at 80%" with
+  **Charge to full once** for a long day away from a socket, or "Charging
+  to 100% this once · Back to 80% when you unplug" with **Keep at 80% now**.
+  Each asks for the
   password in the Core (`takumi power charge-limit`) and says what it did.
 
 Which apps used the most is not shown. The battery reports what the whole
@@ -201,7 +212,7 @@ takumi power when <lock|sleep> [minutes] [battery|power]
 takumi power lid <sleep|hibernate|nothing> [on-charger]
 takumi power hibernate <on|off|now>
 takumi power hibernate-after <hours|never>
-takumi power charge-limit <80|100>
+takumi power charge-limit <80|100|once>
 takumi power history [--json]
 takumi power off | restart | sleep | logout
 ```
@@ -292,12 +303,26 @@ shares, with each start threshold as it was so 100% puts it back.
 waking, because some laptops forget it; `takumi power charge-limit` turns
 the service on, and without the file it does nothing.
 
+Charging to full once keeps the limit in the file and adds `once=plugged`
+(asked for on the charger) or `once=waiting` (asked for on battery), with
+the limit lifted to 100 and each start threshold put back.
+`default/udev/80-takumi-charge-once.rules` starts
+`takumi-charge-once.service` whenever a charger (a power supply of type
+`Mains` or `USB`) is added or changes, and the service runs
+`takumi power charge-limit --apply-once` as root: on the charger, `waiting`
+becomes `plugged` and the battery charges to full; off it, `plugged` puts
+the limit back and removes the line. Without the line it does nothing.
+udev only starts the service, since a program udev runs itself must be
+quick ([udev](https://www.freedesktop.org/software/systemd/man/latest/udev.html), `RUN`).
+`takumi-charge-limit.service`, at each start and after waking, follows the
+same line, so a restart while lifted keeps it lifted.
+
 ## Not yet
 
 - Systems kept from before hibernation was turned on start without it, and
   turning it off in one system leaves the others' start options as they
   were; they start normally either way.
-- A charge limit other than 80%, and showing it in Quick settings.
+- A charge limit other than 80%.
 - Hiding sleep on a computer whose sleep is broken.
 
 ## Testing
@@ -314,7 +339,9 @@ the screen lit or dark from a fake `/sys/class/drm`, the watts, the time on
 battery and with the screen on, the day's points, seven days kept), staying
 awake, the lid on battery and plugged in, hibernation turned on and off with
 every file it touches, refused with each reason and put back when a step
-fails, sleep then hibernate, the charge limit set, kept and undone, and
+fails, sleep then hibernate, the charge limit set, kept and undone, charging
+to full once on the charger and on battery with the limit coming back when
+the fake charger is unplugged (and not before), and
 the sleep hook: the next start pointed at the system in use before
 hibernating with an update waiting, the update put back after waking, and
 an update that already had its try left alone. The VM has no battery:

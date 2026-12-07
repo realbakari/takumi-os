@@ -85,9 +85,12 @@ health_battery() {
   (( health >= 0 )) && figs+="$(health_fig "Health" "$health" "%")"$'\n'
   [[ "$wh" != -1 ]] && figs+="$(health_fig "Holds when full" "$wh" "of $design Wh")"$'\n'
   (( cycles > 0 )) && figs+="$(health_fig "Charge cycles" "$cycles" "")"$'\n'
-  if (( limit == 100 )); then verbs+="$(health_verb "Stop charging at 80%" leaf true takumi power charge-limit 80)"$'\n'
+  # Lifted to charge to full once, the limit comes back when the charger goes: the verb puts it back now.
+  if [[ "$(jq -r .once <<< "$cell")" == true ]]; then
+    verbs+="$(health_verb "Keep it at $(jq -r .kept <<< "$cell")% now" leaf true takumi power charge-limit "$(jq -r .kept <<< "$cell")")"$'\n'
+  elif (( limit == 100 )); then verbs+="$(health_verb "Stop charging at 80%" leaf true takumi power charge-limit 80)"$'\n'
   elif (( limit > 0 )); then figs+="$(health_fig "Charging stops at" "$limit" "%")"$'\n'
-    verbs+="$(health_verb "Charge to 100% today" bolt true takumi power charge-limit 100)"$'\n'; fi
+    verbs+="$(health_verb "Charge to full once" bolt true takumi power charge-limit once)"$'\n'; fi
   jq -cn --arg st "$st" --arg w "$word" --arg l "$line" --argjson f "$(health_list "$figs")" --argjson v "$(health_list "$verbs")" \
     --argjson t "$trend" --argjson c "$cell" --arg s "${status:-unknown}" \
     '{id: "battery", title: "Battery", glyph: "battery", status: $st, word: $w, line: $l, figures: $f, verbs: $v,
