@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Bookmarks and saved passwords from an old computer's browser, made ready for Firefox, and the passwords file deleted after
+usage: <old home folder> [--prepare|--forget]
+example: takumi movein browser /run/media/mira/Windows/Users/mira --prepare
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; break; }; done
+declare -F movein_browsers >/dev/null || { echo "takumi: the Move in library is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
+
+# Firefox imports bookmarks from an HTML file and passwords from a CSV file, from its own windows (the
+# Library's Import and Backup, and the Passwords page's Import from a File); nothing outside Firefox can do it
+# for it. So this gets the files ready and Move in shows the two steps:
+#   (nothing)  what there is, one JSON line each: {"what": "bookmarks" or "passwords", "from", "path", "count"}
+#   --prepare  the bookmarks as HTML in Downloads ("Bookmarks from Chrome.html": Chrome's, Edge's and Brave's own
+#              bookmarks file is turned into it), and each passwords file copied to memory only
+#              ($XDG_RUNTIME_DIR, which only you can read and which is gone at the next start), its path
+#              copied for Firefox's file window. Prints {"bookmarks": [...], "passwords": [...]}.
+#   --forget   the passwords files gone: the copy in memory, and the export on the old computer's drive or
+#              share, written over first (takumi's movein_forget). Prints {"forgot": N}.
+home=${1:-}; mode=${2:-}
+[[ -n "$home" ]] || { echo "usage: takumi movein browser <old home folder> [--prepare|--forget]" >&2; exit 2; }
+home=${home%/}
+found=$(movein_browsers "$home")
+
+case "$mode" in
+  "")
+    while IFS=$'\t' read -r what from path; do
+      [[ -n "$path" ]] || continue
+      jq -cn --arg w "$what" --arg f "$from" --arg p "$path" --arg c "$(movein_count "$what" "$path")" '{what: $w, from: $f, path: $p, count: ($c | tonumber? // 0)}'
+    done <<< "$found" ;;
+  --prepare)
+    dl="$HOME/Downloads"; mkdir -p "$dl"
+    marks=(); words=()
+    while IFS=$'\t' read -r what from path; do
+      [[ -n "$path" ]] || continue
+      if [[ "$what" == bookmarks ]]; then
+        tmp=$(mktemp "$dl/.takumi-bookmarks.XXXXXX")
+        case "$path" in *.html|*.htm) cat "$path" > "$tmp" ;; *) movein_bookmarks_html "$path" > "$tmp" ;; esac
+        # Never over another file: a second run finds its own copy, the same, and keeps it.
+        out="$dl/Bookmarks from $from.html"; n=2
+        while [[ -e "$out" ]] && ! cmp -s "$out" "$tmp"; do out="$dl/Bookmarks from $from $n.html"; n=$((n + 1)); done
+        mv -f "$tmp" "$out"
+        marks+=("$out")
+      else
+        mkdir -p "$movein_ram"; chmod 700 "$movein_ram"
+        out="$movein_ram/Passwords from $from.csv"; n=2
+        while [[ -e "$out" ]] && ! cmp -s "$out" "$path"; do out="$movein_ram/Passwords from $from $n.csv"; n=$((n + 1)); done
+        (umask 077; cat "$path" > "$out")
+        words+=("$out")
+      fi
+    done <<< "$found"
+    jq -cn --argjson b "$(jq -cn '$ARGS.positional' --args ${marks[@]+"${marks[@]}"})" --argjson p "$(jq -cn '$ARGS.positional' --args ${words[@]+"${words[@]}"})" \
+      '{bookmarks: $b, passwords: $p}'
+    ;;
+  --forget)
+    n=0
+    for f in "$movein_ram"/*.csv; do [[ -f "$f" ]] && { movein_forget "$f"; n=$((n + 1)); }; done
+    while IFS=$'\t' read -r what _ path; do
+      [[ "$what" == passwords && -f "$path" ]] || continue
+      movein_forget "$path"; n=$((n + 1))
+    done <<< "$found"
+    jq -cn --arg n "$n" '{forgot: ($n | tonumber)}' ;;
+  *) echo "usage: takumi movein browser <old home folder> [--prepare|--forget]" >&2; exit 2 ;;
+esac

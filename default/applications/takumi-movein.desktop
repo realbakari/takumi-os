@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Move in
+Comment=Bring your files, bookmarks, Wi-Fi networks and apps from an old Mac or Windows computer
+Exec=takumi movein open
+Icon=takumi-movein
+Terminal=false
+Categories=Utility;
+Keywords=move in;old computer;copy from windows;copy from mac;migrate;transfer;files;bring;new computer;

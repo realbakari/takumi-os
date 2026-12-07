@@ -78,3 +78,8 @@ morning, a message, the app you had open.
 - [Ask and routines](the-assistant.md#ask-the-assistant-in-a-window): the
   assistant in a window, approving each step, and keeping what worked to run
   again every morning, at login or when you plug in.
+
+## Moving in
+
+- [Moving in from your old computer](moving-in.md): your files, bookmarks
+  and passwords, Wi-Fi networks and apps, from a Mac or a Windows PC.

@@ -1,0 +1,114 @@
+// Over the network: the old computer shares its user folder (SMB, which Windows and macOS both have built in),
+// and Takumi opens it through gvfs. Three steps on the old computer, then its name, the user name and the
+// password here. Macs say they share files, so they are listed; Windows does not, so its name is typed.
+import QtQuick
+import "../../Look"
+import "../../Parts"
+
+Page {
+    id: page
+    key: "network"
+    title: "Share your folder on the old computer"
+    detail: ""
+    property string from: "windows"       // or "mac": which steps are shown
+    readonly property bool busy: move.reaching !== "" || move.looking
+    next: busy ? "Connecting" : "Connect"
+    canGo: !busy && computer.text.trim() !== "" && user.text.trim() !== "" && password.text !== ""
+    reason: move.reachError !== "" ? move.reachError : (canGo || busy ? "" : "Type the computer's name, your user name and password")
+    reasonWaits: move.reachError !== "" && !move.reachFailed
+    reasonFails: move.reachError !== "" && move.reachFailed
+    onGoBack: { move.reachError = ""; move.page = "where"; }
+    onGo: move.reach({ kind: "computer", id: computer.text.trim(), host: computer.text.trim(), label: computer.text.trim() }, user.text.trim(), password.text)
+    onShown: { move.reachError = ""; computer.input.forceActiveFocus(); }
+    Connections {
+        target: page.move
+        function onReachWrongChanged() { if (page.move.reachWrong) { password.wrong = true; password.clear(); password.input.forceActiveFocus(); } }
+        function onPageChanged() { if (page.move.page !== "network") password.clear(); }
+    }
+
+    Column {
+        width: parent.width
+        spacing: Style.stepGroup
+        // Which old computer: its steps differ.
+        Row {
+            spacing: Style.stepTight
+            Repeater {
+                model: [{ key: "windows", name: "From Windows" }, { key: "mac", name: "From a Mac" }]
+                delegate: Pressable {
+                    required property var modelData
+                    width: tabLabel.implicitWidth + Style.space(24)
+                    height: Style.space(30)
+                    radius: height / 2
+                    selected: page.from === modelData.key
+                    accessibleName: modelData.name
+                    onClicked: page.from = modelData.key
+                    Label {
+                        id: tabLabel
+                        anchors.centerIn: parent
+                        text: modelData.name
+                        font.pixelSize: Style.body
+                        dim: page.from === modelData.key ? 1 : Style.textDim
+                    }
+                }
+            }
+        }
+        Repeater {
+            model: page.from === "windows" ? [
+                "On the PC, open File Explorer and go to C:\\Users. Right-click your folder, choose Properties, then the Sharing tab, Share…, and Share. If Windows asks, turn on file sharing for private networks.",
+                "Its name is in Settings › System › About, as Device name.",
+                "Below, sign in as you do on the PC: your user name, or the email of your Microsoft account with its password (not the PIN)."
+            ] : [
+                "On the Mac, open System Settings › General › Sharing and turn on File Sharing.",
+                "Press ⓘ beside it, then Options…, and turn on your account under Windows File Sharing.",
+                "Its name is shown there under File Sharing, and Macs that share are listed below. Sign in with the Mac's user name and password."
+            ]
+            delegate: Row {
+                required property string modelData
+                required property int index
+                width: parent.width
+                spacing: Style.stepGroup
+                Label {
+                    width: Style.stepBlock
+                    text: String(parent.index + 1)
+                    font.family: Style.monoFamily
+                    font.pixelSize: Style.body
+                    dim: Style.textFaint
+                    verticalAlignment: Text.AlignTop
+                }
+                Label {
+                    width: parent.width - Style.stepBlock - Style.stepGroup
+                    text: parent.modelData
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                    font.pixelSize: Style.body
+                    font.weight: Font.Normal
+                    dim: Style.textDim
+                    verticalAlignment: Text.AlignTop
+                }
+            }
+        }
+        // Found on the network, or open already: a press fills in the name, or goes on with the open one.
+        Column {
+            width: parent.width
+            visible: move.nearby.length + move.shares.length > 0
+            Repeater {
+                model: move.shares.concat(move.nearby).slice(0, 3)
+                delegate: Choice {
+                    required property var modelData
+                    compact: true
+                    icon: "laptop"
+                    title: modelData.label
+                    tag: modelData.state === "open" ? "Open" : "Use this"
+                    chosen: modelData.state !== "open" && computer.text === modelData.host
+                    onClicked: {
+                        if (modelData.state === "open") move.reach(modelData, "", "");
+                        else { computer.text = modelData.host; user.input.forceActiveFocus(); }
+                    }
+                }
+            }
+        }
+        Field { id: computer; hint: "The computer's name, like DESKTOP-4KQ2 or Miras-MacBook.local" }
+        Field { id: user; hint: "Your user name on it" }
+        Field { id: password; hint: "Its password"; secret: true }
+    }
+}

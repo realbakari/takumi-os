@@ -167,3 +167,9 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | Group | For |
 |---|---|
 | `ask`, `routine` | Ask, the assistant as a window (`open`, hidden); routines kept from it: keep, run, schedule, pause, resume, a step's asking, remove, and the Palette's Routines row: [routines.md](routines.md). Never tools for a model |
+
+## Move in
+
+| Group | For |
+|---|---|
+| `movein` | moving in from an old Mac or Windows computer: where its files are, what to bring, a copy that never replaces a file and carries on after a stop, bookmarks and passwords for Firefox, Wi-Fi networks, apps matched to the Shelf: [movein.md](movein.md) |

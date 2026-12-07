@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The Wi-Fi networks an old computer saved, with their passwords, added to this one
+usage: <old home folder> [--add]
+example: takumi movein wifi /run/media/mira/Windows/Users/mira --add
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; . "$l/wifi.sh"; break; }; done
+declare -F movein_wifi_list >/dev/null && declare -F wifi_store_secret >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
+
+# Neither Windows nor a Mac lets another computer read its saved networks. The person saves them on the old
+# computer with the line Move in shows (Windows: netsh wlan export profile key=clear, into a folder on the
+# Desktop; a Mac: the keychain, asked once per network), and this reads what that wrote. One JSON line per
+# network: {"name", "security", "key": true when its password came with it, "saved": true when this computer
+# has it already}. With --add each one not saved yet is added to NetworkManager, to join by itself when it is
+# in reach, and the line says "result": added, saved (it was here), password (it came without one: join it
+# from Quick settings when you are near it), work (a work or school network: its sign-in is asked then), or
+# failed. Passwords reach NetworkManager on nmcli's input, never its command line (wifi_store_secret).
+# With nothing saved yet: {"none": true, "windows": the PowerShell line, "mac": the Terminal line}.
+home=${1:-}; add=no; [[ "${2:-}" == --add ]] && add=yes
+[[ -n "$home" ]] || { echo "usage: takumi movein wifi <old home folder> [--add]" >&2; exit 2; }
+nets=$(movein_wifi_list "${home%/}")
+if [[ -z "$nets" ]]; then
+  jq -cn --arg w "$movein_windows_wifi_line" --arg m "$movein_mac_wifi_line" '{none: true, windows: $w, mac: $m}'
+  exit 0
+fi
+command -v nmcli >/dev/null || { echo "Wi-Fi needs NetworkManager" >&2; exit 1; }
+saved=$(wifi_saved | cut -f2)
+perm=$(LC_ALL=C nmcli -t -f PERMISSION,VALUE general permissions 2>/dev/null | sed -n 's/^org\.freedesktop\.NetworkManager\.settings\.modify\.system://p')
+seen=$'\n'
+while IFS=$'\t' read -r name sec key; do
+  [[ -n "$name" && "$seen" != *$'\n'"$name"$'\n'* ]] || continue
+  seen="$seen$name"$'\n'
+  here=false; grep -qxF -- "$name" <<< "$saved" && here=true
+  haskey=false; [[ -n "$key" || "$sec" == open ]] && haskey=true
+  if [[ $add == no ]]; then
+    jq -cn --arg n "$name" --arg s "$sec" --argjson k "$haskey" --argjson h "$here" '{name: $n, security: $s, key: $k, saved: $h}'
+    continue
+  fi
+  result=added
+  if [[ $here == true ]]; then result=saved
+  elif [[ "$sec" == enterprise ]]; then result=work
+  elif [[ $haskey == false ]]; then result=password
+  else
+    args=(type wifi con-name "$name" ssid "$name" connection.autoconnect yes)
+    [[ "$perm" == yes ]] || args+=(connection.permissions "user:$(id -un)")
+    case "$sec" in
+      psk) args+=(wifi-sec.key-mgmt wpa-psk) ;;
+      sae) args+=(wifi-sec.key-mgmt sae) ;;
+      wep) args+=(wifi-sec.key-mgmt none wifi-sec.auth-alg open wifi-sec.wep-key-type 1) ;;
+    esac
+    if out=$(LC_ALL=C nmcli connection add "${args[@]}" 2>&1); then
+      uuid=$(sed -n 's/.*(\([0-9a-f-]\{36\}\)).*/\1/p' <<< "$out" | head -n 1)
+      if [[ "$sec" != open ]] && { [[ -z "$uuid" ]] || ! wifi_store_secret "$uuid" "$(wifi_secret_key "$sec")" "$key"; }; then
+        [[ -z "$uuid" ]] || nmcli connection delete uuid "$uuid" >/dev/null 2>&1 || true
+        result=failed
+      fi
+    else result=failed; fi
+  fi
+  key=""
+  jq -cn --arg n "$name" --arg s "$sec" --arg r "$result" '{name: $n, security: $s, result: $r}'
+done <<< "$nets"

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Move in: bring files, bookmarks, Wi-Fi networks and apps from an old Mac or Windows computer
+example: takumi movein open
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+
+# The window is its own Quickshell instance (shell/apps/movein.qml), the checkout's own first, then the one
+# installed. The Palette's row for it is the app's entry (default/applications/takumi-movein.desktop, found
+# by "move in", "old computer", "copy from windows" or "mac"), so this stays out of the command rows and the
+# Palette shows one row, not two. A Move in already open comes forward instead of a second one.
+if command -v niri >/dev/null && command -v jq >/dev/null; then
+  id=$(niri msg --json windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Move in") | .id) // empty' 2>/dev/null || true)
+  [[ -z "$id" ]] || exec niri msg action focus-window --id "$id"
+fi
+qml=""
+for c in "$here/../../shell/apps/movein.qml" /usr/share/takumi/shell/apps/movein.qml; do [[ -f "$c" ]] && { qml=$c; break; }; done
+[[ -n "$qml" ]] || { echo "Move in is not installed: shell/apps/movein.qml is missing" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Move in needs Quickshell (qs)" >&2; exit 1; }
+exec qs -p "$qml"

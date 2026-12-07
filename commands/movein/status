@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The last move from an old computer: what it brought, or where it stopped; --stop stops one under way
+usage: [--stop]
+example: takumi movein status
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; break; }; done
+declare -F movein_plan >/dev/null || { echo "takumi: the Move in library is missing" >&2; exit 1; }
+
+# bring.json as takumi movein bring left it, with "reachable": whether the old computer's folder is here now,
+# so Move in can offer to carry on. "bringing" with no bring running means it was cut off (the window
+# closed, the computer slept): carrying on is the same as stopped. {} when nothing was brought yet.
+state="$movein_state/bring.json"; pidfile="$movein_state/bring.pid"
+running() { [[ -f "$pidfile" ]] && kill -0 "$(cut -d' ' -f1 < "$pidfile")" 2>/dev/null; }
+if [[ "${1:-}" == --stop ]]; then
+  # The bring first, so it hears why; then its rsync, so the copy stops now and not after the file it is on.
+  if [[ -f "$pidfile" ]]; then
+    read -r bash_pid rsync_pid _ < "$pidfile" || true
+    [[ -z "${bash_pid:-}" ]] || kill -TERM "$bash_pid" 2>/dev/null || true
+    [[ -z "${rsync_pid:-}" ]] || kill -TERM "$rsync_pid" 2>/dev/null || true
+  fi
+  exit 0
+fi
+[[ -f "$state" ]] || { echo '{}'; exit 0; }
+home=$(jq -r '.home // ""' "$state")
+reach=false; [[ -n "$home" && -d "$home" ]] && ls "$home" >/dev/null 2>&1 && reach=true
+run=false; running && run=true
+jq -c --argjson r "$reach" --argjson u "$run" '. + {reachable: $r, running: $u} | if .status == "bringing" and ($u | not) then .status = "stopped" else . end' "$state"

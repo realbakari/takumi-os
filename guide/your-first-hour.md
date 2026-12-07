@@ -130,3 +130,9 @@ Windows do not float on their own (`Super+Ctrl+↑` lifts one off the strip when
 where you are and what is on), and an app comes from a row in the Palette, not
 a downloaded installer. What feels better on day one: nothing phones home,
 nothing restarts your computer while you work, and the fans stay quiet.
+
+## Bring your things over
+
+`Super+Space`, type `move in`: your files, bookmarks, Wi-Fi networks and apps
+come over from your old Mac or PC, and nothing here is replaced
+([Moving in](moving-in.md)).

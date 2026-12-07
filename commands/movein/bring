@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy an old computer's folders into this home, never over a file already here; run again to carry on
+usage: <old home folder> <documents|desktop|pictures|music|videos|downloads|everything>... [--wallpaper]
+example: takumi movein bring /run/media/mira/Windows/Users/mira documents pictures
+example: takumi movein bring "/run/user/1000/gvfs/smb-share:server=old-pc,share=mira" desktop --wallpaper
+risk: 1
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; break; }; done
+declare -F movein_plan >/dev/null || { echo "takumi: the Move in library is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
+
+# Each folder goes to its own in this home (Documents to ~/Documents, a Mac's Movies to ~/Videos), file by file
+# (movein_plan): a file not here is copied; one here already, the same size and time, is left (it came
+# before); a different file with its name stays, and the old one comes beside it as "<name> (from old
+# computer)". rsync copies (-t keeps each file's time, which is how a second run knows what came), and a file
+# cut short waits in .takumi-movein-partial until the next run finishes it. So stopping is safe at any moment,
+# and running the same line again carries on.
+#
+# What it says, one line at a time (Move in reads them; shell/apps/MoveIn/MoveInState.qml):
+#   step <words>                                          what it is doing
+#   progress <bytes> <of bytes> <files> <of files> <name>  after each file
+#   full <bytes needed> <bytes free>                      before anything is copied, when it cannot fit (exit 7)
+#   gone <words>                                          the old computer went away (exit 6): run again later
+#   done <summary JSON>                                   finished
+# Exit status: 0 · 2 usage · 6 the old computer is not reachable · 7 not enough space here · 143 stopped
+# (takumi movein status --stop). What happened is in ~/.local/state/takumi/movein/: bring.json, the last
+# bring; bring.log, rsync's words; not-copied.txt, the files that could not be read.
+usage() { echo "usage: takumi movein bring <old home folder> <documents|desktop|pictures|music|videos|downloads|everything>... [--wallpaper]" >&2; exit 2; }
+home=${1:-}; [[ -n "$home" ]] || usage; shift
+home=${home%/}
+kinds=(); wallpaper=no
+for a; do
+  case "$a" in
+    --wallpaper) wallpaper=yes ;;
+    *) movein_kind_ok "$a" || usage; kinds+=("$a") ;;
+  esac
+done
+[[ ${#kinds[@]} -gt 0 || $wallpaper == yes ]] || usage
+reachable() { [[ -d "$1" ]] && ls "$1" >/dev/null 2>&1; }
+reachable "$home" || { echo "gone The old computer's folder is not here. Connect it again, then carry on"; exit 6; }
+command -v rsync >/dev/null || { echo "Copying needs rsync" >&2; exit 1; }
+
+mkdir -p "$movein_state"
+log="$movein_state/bring.log"; state="$movein_state/bring.json"; pidfile="$movein_state/bring.pid"
+missing="$movein_state/not-copied.txt"
+place=$(movein_name "$home")
+printf '\n== %s %s\n' "$(date '+%F %T')" "$home" >> "$log"
+save() {  # <status> [bytes done] [of bytes]
+  jq -cn --arg h "$home" --arg p "$place" --arg s "$1" --arg d "${2:-0}" --arg t "${3:-0}" --arg w "$wallpaper" \
+    '{home: $h, place: $p, status: $s, done: ($d | tonumber), total: ($t | tonumber), wallpaper: ($w == "yes"), kinds: $ARGS.positional}' \
+    --args ${kinds[@]+"${kinds[@]}"} > "$state.tmp" && mv -f "$state.tmp" "$state"
+}
+work=$(mktemp -d "${TMPDIR:-/tmp}/takumi-movein.XXXXXX")
+rpid=""; done_b=0; total_b=0; done_f=0; total_f=0
+finish() { rm -rf "${work:?}"; rm -f "$pidfile"; }
+stop() {
+  [[ -z "$rpid" ]] || kill "$rpid" 2>/dev/null || true
+  save stopped "$done_b" "$total_b"; finish
+  echo "stopped"; exit 143
+}
+trap stop TERM INT
+trap finish EXIT
+printf '%s\n' "$$" > "$pidfile"
+save bringing
+
+# What each folder brings.
+echo "step Looking at what is there"
+movein_pairs "$home" "$place" ${kinds[@]+"${kinds[@]}"} > "$work/pairs"
+i=0
+while IFS=$'\t' read -r kind from to; do
+  [[ -n "$from" ]] || continue
+  i=$((i + 1))
+  movein_plan "$from" "$to" > "$work/plan.$i"
+  reachable "$from" || { save stopped; echo "gone The old computer went away while it was being read. Connect it again, then carry on"; exit 6; }
+done < "$work/pairs"
+read -r total_b done_b total_f done_f need < <(cat /dev/null "$work"/plan.* 2>/dev/null | awk -F '\t' '
+  { t += $3; f++ } $1 == "same" { d += $3; s++ } $1 != "same" { n += $3 }
+  END { printf "%.0f %.0f %d %d %.0f\n", t, d, f, s, n }')
+free=$(movein_free)
+if [[ -n "$free" ]] && (( need > free )); then
+  save full "$done_b" "$total_b"
+  echo "full $need $free"; exit 7
+fi
+save bringing "$done_b" "$total_b"
+echo "progress $done_b $total_b $done_f $total_f "
+
+# rsync, its lines read as they come: "<bytes moved> <size> <name>", printed once a file is whole.
+copy() {  # <rsync arguments...>; returns rsync's status
+  local fifo="$work/out" b l n rc=0
+  rm -f "$fifo"; mkfifo "$fifo"
+  rsync -t -8 --partial-dir="$movein_partial" --out-format='%b %l %n' "$@" > "$fifo" 2>> "$log" &
+  rpid=$!
+  printf '%s %s\n' "$$" "$rpid" > "$pidfile"
+  while read -r b l n; do
+    [[ "$l" =~ ^[0-9]+$ ]] || continue
+    done_b=$((done_b + l)); done_f=$((done_f + 1))
+    echo "progress $done_b $total_b $done_f $total_f ${n##*/}"
+  done < "$fifo"
+  wait "$rpid" || rc=$?
+  rpid=""
+  return "$rc"
+}
+gone() { save stopped "$done_b" "$total_b"; echo "gone The old computer went away during the copy. Connect it again, then carry on: nothing copied is lost"; exit 6; }
+
+echo "step Copying"
+i=0
+while IFS=$'\t' read -r kind from to; do
+  [[ -n "$from" ]] || continue
+  i=$((i + 1))
+  awk -F '\t' '$1 == "copy" { print $2 }' "$work/plan.$i" > "$work/list.$i"
+  if [[ -s "$work/list.$i" ]]; then
+    mkdir -p "$to"
+    rc=0; copy --files-from="$work/list.$i" "$from/" "$to/" || rc=$?
+    (( rc == 0 )) || reachable "$from" || gone
+  fi
+  # The ones whose name is taken here, one at a time, under their new name.
+  while IFS=$'\t' read -r what rel _ new; do
+    [[ "$what" == clash ]] || continue
+    mkdir -p "$(dirname "$to/$new")"
+    rc=0; copy "$from/$rel" "$to/$new" || rc=$?
+    (( rc == 0 )) || reachable "$from" || gone
+  done < "$work/plan.$i"
+done < "$work/pairs"
+
+# What arrived, checked against what was planned: anything missing could not be read on the old computer.
+echo "step Checking"
+: > "$missing"
+i=0; summary=""
+while IFS=$'\t' read -r kind from to; do
+  [[ -n "$from" ]] || continue
+  i=$((i + 1))
+  movein_list "$to" > "$work/here.$i"
+  awk -F '\t' -v OFS='\t' -v from="$from" -v k="$kind" -v to="$to" '
+    FILENAME == ARGV[1] { size[$3] = $1; next }
+    { want = ($1 == "clash") ? $4 : $2
+      if ($1 == "same") { already++; next }
+      if ((want in size) && size[want] == $3) { files++; bytes += $3; if ($1 == "clash") clashes++ }
+      else { failed++; print from "/" $2 > "/dev/stderr" } }
+    END { printf "%s\t%s\t%d\t%.0f\t%d\t%d\t%d\n", k, to, files, bytes, already, clashes, failed }' \
+    "$work/here.$i" "$work/plan.$i" 2>> "$missing" >> "$work/summary"
+done < "$work/pairs"
+[[ -f "$work/summary" ]] || : > "$work/summary"
+
+# The wallpaper: into Pictures beside the rest, then a theme in its colours (takumi theme from), which the
+# Core shows on the sky for a yes.
+wp=""
+if [[ $wallpaper == yes ]] && src=$(movein_wallpaper "$home") && [[ -n "$src" ]]; then
+  echo "step Making a theme from your wallpaper"
+  mkdir -p "$HOME/Pictures"
+  wp="$HOME/Pictures/Wallpaper from old computer.jpg"; n=2
+  while [[ -e "$wp" ]] && ! cmp -s "$wp" "$src"; do wp="$HOME/Pictures/Wallpaper from old computer $n.jpg"; n=$((n + 1)); done
+  cp "$src" "$wp" 2>> "$log" || wp=""
+  [[ -z "$wp" ]] || takumi theme from "$wp" >> "$log" 2>&1 || true
+fi
+
+result=$(jq -Rsc --arg m "$missing" --arg w "$wp" '
+  split("\n") | map(select(length > 0) | split("\t")) as $rows
+  | [ $rows[] | {kind: .[0], dest: .[1], files: (.[2] | tonumber), bytes: (.[3] | tonumber), already: (.[4] | tonumber), clashes: (.[5] | tonumber), failed: (.[6] | tonumber)} ] as $parts
+  | { kinds: [ $parts | group_by(.kind)[] | {kind: .[0].kind, dest: .[0].dest, files: (map(.files) | add), bytes: (map(.bytes) | add), already: (map(.already) | add)} ],
+      clashes: ($parts | map(.clashes) | add // 0), failed: ($parts | map(.failed) | add // 0), failedList: $m, wallpaper: $w }' < "$work/summary")
+save "done" "$done_b" "$total_b"
+jq -c --argjson r "$result" '. + {summary: $r}' "$state" > "$state.tmp" && mv -f "$state.tmp" "$state"
+echo "done $result"

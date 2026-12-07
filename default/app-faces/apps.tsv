@@ -77,3 +77,4 @@ desktop	qt6ct,qt5ct	hidden	qt6ct,qt5ct	Qt settings Takumi writes itself (lib/qt.
 takumi	Earlier	takumi-earlier	takumi-earlier	Takumi's own Earlier: a clock turning back, the shell's history mark
 takumi	Capture Studio	takumi-studio	takumi-studio	Capture Studio, Takumi's own: an area's corners round a lens
 takumi	Ask	takumi-ask	takumi-ask	the assistant as a window (shell/apps/ask.qml): a bubble holding a check, something said become done
+takumi	Move in	takumi-movein	takumi-movein	Move in from an old computer: a moving box, filling

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Where an old computer's files can be read from: drives, network shares, cloud folders, Macs nearby
+example: takumi movein find
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; . "$l/drive.sh"; break; }; done
+declare -F movein_homes >/dev/null && declare -F drive_volumes >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# One JSON line per place, for Move in's first page (shell/apps/movein.qml):
+#   drive    a USB drive, a disk in a case, or Windows beside Takumi on this computer: open, closed or locked
+#   network  a folder the old computer shares that gvfs has open (Files opened it, or Move in did)
+#   nearby   a Mac sharing files on this network, found by its own announcement (Bonjour, through Avahi)
+#   cloud    OneDrive, Google Drive or Dropbox, already a folder in this home (takumi drive cloud)
+#   free     the space left in this home
+# Windows computers do not announce their shares in a way Linux can list, so for them the person types the
+# computer's name, which Windows shows in Settings › System › About.
+command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
+
+# Drives: what can be plugged in, and Windows itself when it lives on this computer's own disk (NTFS, or
+# BitLocker, which asks for its password or recovery key).
+if command -v udisksctl >/dev/null; then
+  while IFS= read -r v; do
+    [[ -n "$v" ]] || continue
+    drive_read "$v"
+    [[ $d_state == unlocked || $d_state == blank ]] && continue
+    if [[ $d_removable != yes ]]; then
+      case "$d_type" in ntfs|BitLocker) ;; *) continue ;; esac
+      [[ -n "$d_label" ]] && d_name="$d_label on this computer" || d_name="Windows on this computer"
+    fi
+    why=""
+    case "$d_type" in apfs|hfsplus) why=$(drive_why "" "$d_type") ;; esac
+    kind=$d_type; case "$d_type" in ntfs) kind="Windows (NTFS)" ;; exfat) kind=exFAT ;; vfat) kind=FAT ;; apfs) kind="Mac (APFS)" ;; hfsplus) kind="Mac (HFS+)" ;; esac
+    [[ $d_state == locked ]] && kind="Locked"
+    jq -cn --arg id "$d_dev" --arg l "$d_name" --arg k "$kind" --arg s "$d_state" --arg p "$d_mount" --arg w "$why" --arg z "$(movein_human "${d_size:-0}")" \
+      '{kind: "drive", id: $id, label: $l, detail: ($k + " · " + $z), state: $s, path: $p, why: $w}'
+  done < <(drive_volumes)
+fi
+
+# Network folders gvfs has open: $XDG_RUNTIME_DIR/gvfs/smb-share:server=<computer>,share=<folder>.
+for d in "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/gvfs/smb-share:*; do
+  [[ -d "$d" ]] || continue
+  spec=${d##*/smb-share:}
+  server=$(printf '%s\n' "$spec" | tr ',' '\n' | sed -n 's/^server=//p')
+  share=$(printf '%s\n' "$spec" | tr ',' '\n' | sed -n 's/^share=//p')
+  jq -cn --arg id "smb://$server/$share" --arg l "$server" --arg s "$share" --arg p "$d" \
+    '{kind: "network", id: $id, label: $l, detail: ("The folder " + $s), state: "open", path: $p}'
+done
+
+# Macs that share files say so on the network (_smb._tcp). avahi-browse -p prints
+# "=;eth0;IPv4;Mira’s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;192.168.1.20;445;...", its names
+# escaped as \DDD. This computer's own name is left out.
+if command -v avahi-browse >/dev/null; then
+  me=$(hostname 2>/dev/null || echo "")
+  limit=(); command -v timeout >/dev/null && limit=(timeout 4)
+  { ${limit[@]+"${limit[@]}"} avahi-browse -rpt _smb._tcp 2>/dev/null || true; } | awk -F ';' -v me="$me" '
+    function un(s,   out, i, c) {
+      out = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\" && substr(s, i + 1, 3) ~ /^[0-9][0-9][0-9]$/) { out = out sprintf("%c", substr(s, i + 1, 3) + 0); i += 3 }
+        else out = out c
+      }
+      return out
+    }
+    $1 == "=" && $3 == "IPv4" { h = $7; s = h; sub(/\.local$/, "", s); if (tolower(s) == tolower(me) || seen[h]++) next; print un($4) "\t" h }' |
+  while IFS=$'\t' read -r name host; do
+    jq -cn --arg l "$name" --arg h "$host" '{kind: "nearby", id: ("smb://" + $h), label: $l, detail: $h, host: $h, state: "closed", path: ""}'
+  done
+fi
+
+# Cloud folders in this home.
+while IFS='|' read -r id _ name _; do
+  f=$(drive_cloud_folder "$name")
+  [[ -d "$f" && -n "$(ls -A "$f" 2>/dev/null)" ]] || continue
+  jq -cn --arg id "$id" --arg l "$name" --arg p "$f" '{kind: "cloud", id: $id, label: $l, detail: "A folder in your home", state: "open", path: $p}'
+done < <(drive_clouds)
+
+jq -cn --arg b "$(movein_free)" '{kind: "free", bytes: ($b | tonumber? // 0)}'

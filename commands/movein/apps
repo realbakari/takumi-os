@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The apps an old computer had, each beside what Takumi has for it: on the Shelf, a web app, or here already
+usage: <old home folder>
+example: takumi movein apps /run/media/mira/Windows/Users/mira
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; break; }; done
+declare -F movein_apps_match >/dev/null || { echo "takumi: the Move in library is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
+
+# The names come from the list the person made on the old computer (the line Move in shows them writes
+# apps-for-takumi.txt to its Desktop), and from the disk itself when it is all here: Program Files on
+# Windows, /Applications on a Mac. Each is matched against default/movein/apps.tsv. One JSON line each:
+#   {"used": "Adobe Photoshop", "here": "GIMP", "how": "flathub", "what": "org.gimp.GIMP", "why": "…", "have": false}
+# how: flathub or web (takumi app get gets it), ships (here already), palette (the Palette has a row for it:
+# what is the words to type), none (nothing here does it; why says what to do instead). Then one line
+# {"others": [...]} for the apps nothing here matches. With no list and no disk: {"none": true, "windows": the
+# PowerShell line, "mac": the Terminal line}.
+home=${1:-}
+[[ -n "$home" ]] || { echo "usage: takumi movein apps <old home folder>" >&2; exit 2; }
+names=$(movein_app_names "${home%/}")
+if [[ -z "$names" ]]; then
+  jq -cn --arg w "$movein_windows_apps_line" --arg m "$movein_mac_apps_line" '{none: true, windows: $w, mac: $m}'
+  exit 0
+fi
+others=()
+while IFS=$'\t' read -r used here how what why; do
+  [[ -n "$used" ]] || continue
+  if [[ "$used" == other ]]; then others+=("$here"); continue; fi
+  [[ "$what" != - ]] || what=""
+  have=false; movein_have "$how" "$what" "$here" && have=true
+  jq -cn --arg u "$used" --arg h "$here" --arg o "$how" --arg w "$what" --arg y "$why" --argjson v "$have" \
+    '{used: $u, here: $h, how: $o, what: $w, why: $y, have: $v}'
+done < <(movein_apps_match <<< "$names")
+printf '%s\n' ${others[@]+"${others[@]}"} | jq -Rsc '{others: (split("\n") | map(select(length > 0)))}'

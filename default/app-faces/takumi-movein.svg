@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{{ink}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Move in: a moving box, open, with what comes from the old computer going into it; Takumi's drawing -->
+  <path d="M5.5 11h13a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-6A1.5 1.5 0 0 1 5.5 11zM4 11L2.5 8.5M20 11l1.5-2.5M12 3v9.5M9 9.5l3 3 3-3M9.5 16.5h5"/>
+</svg>
