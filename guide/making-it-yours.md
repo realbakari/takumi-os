@@ -14,6 +14,9 @@ each one shows itself on the whole desktop before you choose.
 - Enter keeps the theme, and every app takes its colours.
 - Esc puts yours back.
 
+Apps such as VLC, KeePassXC, OBS and qBittorrent follow too, a few seconds
+after the rest, with the theme's icons and your fonts.
+
 ![Themes shown before choosing](../docs/screens/themes.jpg)
 
 Fifty-five themes come with Takumi, light and dark. A theme's name finds it

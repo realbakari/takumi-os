@@ -5,8 +5,9 @@
 # What you chose lives in ~/.config/takumi/shell.toml, which the shell watches: font_ui, font_mono and
 # font_size (the size the Core's text is drawn at, 13 to begin with; takumi display text writes it too).
 # GTK takes the families from GNOME's settings and the size from its text scale; foot and every app that
-# asks fontconfig for "sans-serif" or "monospace" (Qt apps, browsers, Electron apps) get them from the
-# rendered look: look/foot-theme.ini and look/fontconfig.conf, linked into fontconfig's own folder.
+# asks fontconfig for "sans-serif" or "monospace" (browsers, Electron apps) get them from the rendered look:
+# look/foot-theme.ini and look/fontconfig.conf, linked into fontconfig's own folder. Qt apps get them, at
+# the point size for font_size, from qt6ct's and qt5ct's settings (lib/qt.sh).
 
 font_shell="$HOME/.config/takumi/shell.toml"
 font_look="$HOME/.local/state/takumi/look"
@@ -120,6 +121,9 @@ font_apply() {
   takumi theme render "${theme:-ion}" "$(takumi phase current)" >/dev/null
   mkdir -p "${font_conf%/*}"
   ln -sfn "$font_look/fontconfig.conf" "$font_conf"
+  # Qt apps take the families and the size from qt6ct's and qt5ct's settings (lib/qt.sh).
+  declare -F qt_apply >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/qt.sh"
+  qt_apply || true
   if command -v gsettings >/dev/null; then
     gsettings set org.gnome.desktop.interface font-name "$ui 11" 2>/dev/null || true
     gsettings set org.gnome.desktop.interface document-font-name "$ui 11" 2>/dev/null || true

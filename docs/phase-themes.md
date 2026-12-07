@@ -99,7 +99,11 @@ schedule, so one file controls both.
   (0.86 with glass on, else 1.0) and your fonts from
   `~/.config/takumi/shell.toml` ([look.md](look.md)): `{{font_ui}}`,
   `{{font_mono}}`, `{{font_size}}` (the Core's, 13 as drawn) and `{{font_pt}}`
-  (the point size apps take for it, 11 at 13). A file is replaced only when
+  (the point size apps take for it, 11 at 13). Two colours are made from the
+  palette for apps that cannot mix their own (Qt, KDE): `{{on_accent}}`, text
+  on the accent at 4.5:1 or better (the background or the text, whichever
+  reads better, moved lighter or darker in its own hue until it does), and
+  `{{hairline}}`, the text at 14% over the background. A file is replaced only when
   its text changes, so apps that watch one are not woken at every phase
 - the `sky` symlink: `skies/<phase>.*` (image extensions only) if the theme has one,
   else `skies/default.*`; if the theme has no pictures, any stale `sky` link is removed

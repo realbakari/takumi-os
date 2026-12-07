@@ -47,6 +47,38 @@ for t in themes/*/; do
     look=$tmp/.local/state/takumi/look
     [[ ! -e "$look/palette.toml.tmp" ]] || { echo "a half-written palette was left for $n/$p"; status=1; }
     grep -qx "name = \"$n\"" "$look/palette.toml" || { echo "the palette does not name $n after rendering it ($p)"; status=1; }
+    # Qt's colours: the three lists qt6ct and qt5ct read, 22 opaque colours each, in QPalette's order; a
+    # selection's text on the accent and body text on the window, the views, buttons and tooltips at 4.5:1.
+    r=$(awk "$theme_awk"'
+      /^;/ || /^$/ { next }
+      /^\[ColorScheme\]$/ { sect = 1; next }
+      !sect { print "a line before [ColorScheme]: " $0; next }
+      {
+        k = substr($0, 1, index($0, "=") - 1); v = substr($0, index($0, "=") + 1)
+        if (k != "active_colors" && k != "inactive_colors" && k != "disabled_colors") { print "unknown key " k; next }
+        seen[k]++
+        n = split(v, col, /, /)
+        if (n != 22) { printf "%s has %d colours, not 22\n", k, n; next }
+        for (i = 1; i <= n; i++) if (col[i] !~ /^#ff[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]$/) { printf "%s: %s is not #ffrrggbb\n", k, col[i]; next }
+        for (i = 1; i <= n; i++) col[i] = "#" substr(col[i], 4)
+        if (k == "disabled_colors") next
+        # Roles, counted from 1: WindowText 1, Button 2, Text 7, ButtonText 9, Base 10, Window 11, Highlight 13,
+        # HighlightedText 14, ToolTipBase 19, ToolTipText 20.
+        if (ratio(col[14], col[13]) < 4.5) printf "%s: selected text %.2f:1 on the accent\n", k, ratio(col[14], col[13])
+        if (ratio(col[1], col[11]) < 4.5) printf "%s: window text %.2f:1\n", k, ratio(col[1], col[11])
+        if (ratio(col[7], col[10]) < 4.5) printf "%s: view text %.2f:1\n", k, ratio(col[7], col[10])
+        if (ratio(col[9], col[2]) < 4.5) printf "%s: button text %.2f:1\n", k, ratio(col[9], col[2])
+        if (ratio(col[20], col[19]) < 4.5) printf "%s: tooltip text %.2f:1\n", k, ratio(col[20], col[19])
+      }
+      END { if (seen["active_colors"] != 1 || seen["inactive_colors"] != 1 || seen["disabled_colors"] != 1) print "not one of each list" }' "$look/qt6ct.conf")
+    [[ -z "$r" ]] || { echo "$n/$p qt6ct.conf: $r"; status=1; }
+    # KDE's colours: every group's values are colours, and a selection's text reads on it.
+    r=$(awk "$theme_awk"'
+      /^#/ || /^$/ || /^\[/ { if ($0 ~ /^\[/) g = $0; next }
+      $0 !~ /^[A-Za-z]+=#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]$/ { print "not a colour: " $0; next }
+      g == "[Colors:Selection]" { split($0, kv, "="); s[kv[1]] = kv[2] }
+      END { if (ratio(s["ForegroundNormal"], s["BackgroundNormal"]) < 4.5) printf "selected text %.2f:1\n", ratio(s["ForegroundNormal"], s["BackgroundNormal"]) }' "$look/kdeglobals")
+    [[ -z "$r" ]] || { echo "$n/$p kdeglobals: $r"; status=1; }
   done
 done
 echo "   $(ls -d themes/*/ | wc -l | tr -d ' ') themes rendered in 4 phases"

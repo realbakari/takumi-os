@@ -72,11 +72,13 @@ setting by number.
 | The Core | `font_ui` in `~/.config/takumi/shell.toml` | `font_mono` | `font_size`, 13 as drawn |
 | GTK apps | GNOME's `font-name` and `document-font-name` | `monospace-font-name` | 11 points, scaled by `text-scaling-factor` |
 | foot | | `font=` in `look/foot-theme.ini` | 11 points at 13, in step |
-| Qt apps, browsers, Electron apps | fontconfig's `sans-serif` and `system-ui` | fontconfig's `monospace` | their own |
+| Qt apps | `general` in qt6ct's and qt5ct's settings | `fixed` | 11 points at 13, in step |
+| Browsers, Electron apps | fontconfig's `sans-serif` and `system-ui` | fontconfig's `monospace` | their own |
 
 The fontconfig aliases are `look/fontconfig.conf`, linked as
-`~/.config/fontconfig/conf.d/60-takumi-fonts.conf`. GTK apps change at once;
-the others as they next start. Takumi starts with Inter and JetBrains Mono.
+`~/.config/fontconfig/conf.d/60-takumi-fonts.conf`. GTK apps change at once,
+Qt apps within three seconds ("Qt and KDE apps", below); the others as they
+next start. Takumi starts with Inter and JetBrains Mono.
 
 ### Getting more families
 
@@ -217,11 +219,37 @@ zsh's and fish's start files when you use them. A `starship.toml` of your own
 is kept as `starship.toml.before-takumi` and comes back when it is turned
 off. The prompt follows every theme and phase.
 
+**Qt and KDE apps.** VLC, qBittorrent, KeePassXC, OBS, KDE's apps and every
+other app built on Qt widgets wear the theme and its phase as GTK apps do:
+the window, fields and lists in the background, buttons and tooltips on the
+surface, the text, a selection filled with the accent, links in the accent,
+and what is unavailable in quiet text. niri starts apps with
+`QT_QPA_PLATFORMTHEME=qt6ct`, so a Qt 6 app loads the platform theme of
+[qt6ct](https://www.opencode.net/trialuser/qt6ct) and a Qt 5 app that of
+[qt5ct](https://qt5ct.sourceforge.io/) (both from Arch's `extra`; neither
+needs KDE). Each reads its settings,
+`~/.config/qt6ct/qt6ct.conf` and `~/.config/qt5ct/qt5ct.conf`, which
+`takumi theme apply` writes at every theme and phase change: the colour
+scheme is the look's `qt6ct.conf` (one colour per
+[QPalette role](https://doc.qt.io/qt-6/qpalette.html#ColorRole-enum), linked
+as `colors/takumi.conf`), the icon theme is the one GTK uses (Takumi's,
+unless you chose another), the fonts are yours at the size the Core's text is,
+the style is Fusion and the file chooser is the portal's, the same one GTK
+apps open. A running Qt app watches that folder and takes the new colours,
+fonts and icons about three seconds after a change. Selected text on the
+accent is `{{on_accent}}`, which reads at 4.5:1 in every theme and phase
+([phase-themes.md](phase-themes.md)). Change a setting in the qt6ct app and
+the file is yours: Takumi leaves it as you made it and the colours still
+follow the theme. KDE apps also read colours a Qt palette does not hold
+(quiet, positive, neutral and negative text, focus and hover) from
+`~/.config/kdeglobals`; `takumi theme apply` puts the look's `kdeglobals`
+groups ([KColorScheme](https://api.kde.org/frameworks/kcolorscheme/html/classKColorScheme.html))
+and the icon theme there and keeps every other group of yours.
+
 **Editors, terminals, IME and TUIs.** Alongside GTK, foot, btop, Neovim and
 starship, `takumi theme render` renders matching theme files in
 `~/.local/state/takumi/look/` for **GtkSourceView 5** (`gtksourceview.xml`,
-linked automatically for GNOME Text Editor), **Qt6/Qt5** (`qt6ct.conf`, linked
-for `qt6ct`), **Ghostty** (`ghostty.conf`), **Kitty** (`kitty.conf`),
+linked automatically for GNOME Text Editor), **Ghostty** (`ghostty.conf`), **Kitty** (`kitty.conf`),
 **Alacritty** (`alacritty.toml`), **Zed** (`zed-theme.json`, linked when Zed
 is present), **Helix** (`helix.toml`, linked when Helix is present), **VS Code**
 (`vscode-theme.json`), **fcitx5** (`fcitx5-theme.conf`, linked when fcitx5 is
@@ -293,8 +321,11 @@ For scripts, each says how it ended in its exit status and its last line:
 - Glass reaches an open terminal or app when it starts again: foot and GTK
   read how see-through to be when they start (niri's blur behind them is at
   once).
-- Running foot terminals and Qt apps keep their font until they start again;
-  Firefox reads its stylesheet only at start.
+- Running foot terminals keep their font until they start again; Firefox
+  reads its stylesheet only at start.
+- Qt Quick apps that draw their own controls, and KDE apps' own colours,
+  take a new theme when they start again; the palette of Qt widgets changes
+  at once.
 - Chromium's colour is set when you choose the row, not at each theme change,
   because its policy needs your password.
 - Video backgrounds, several pictures per theme, and themes shared between
@@ -311,6 +342,8 @@ on it, the chooser, fonts chosen and fetched as a conversation, the Palette's
 font rows, the browsers coloured and given back, the prompt, the folder
 icons for a dark and a light theme, and About this computer for a Framework,
 a Lenovo and a computer whose firmware says nothing. `test/templates` checks
-that glass and your fonts reach foot, GTK and fontconfig; `test/themes`
+that glass and your fonts reach foot, GTK and fontconfig, and that qt6ct's
+and qt5ct's settings and kdeglobals are written and yours kept; `test/themes`
 checks that every shipped theme's text reads at 4.5:1 or better in every
-phase.
+phase, and that its Qt and KDE colours are well formed with selected text
+and body text at 4.5:1.
