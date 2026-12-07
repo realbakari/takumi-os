@@ -242,7 +242,7 @@ takumi earlier open --files
 check "an open window goes there instead" 'grep -q "^qs -p $repo/shell/apps/earlier.qml ipc --any-display call earlier go 0 files$" "$FAKE/calls" && ! grep -q systemd-run "$FAKE/calls"'
 check "words that are not a time are refused" '! takumi earlier open "the party" >/dev/null 2>&1'
 check "the window answers go, not show or listen, and is not part of the shell" 'grep -q "function go(at: string, filter: string): void" shell/apps/earlier.qml && ! grep -qE "import \"\.\./(Core|Sky)\"" shell/apps/earlier.qml && ! grep -q "apps/" shell/shell.qml'
-check "the window's parts that draw import the look and the parts" '( for f in shell/apps/Earlier/*.qml; do grep -qE "^ *(Label|Icon|Pressable) \{" "$f" || continue; grep -q "^import \"../../Look\"" "$f" && grep -q "^import \"../../Parts\"" "$f" || exit 1; done )'
+check "the window's parts that draw import the look and the parts" '( for f in shell/apps/Earlier/*.qml; do grep -qE "^ *(Label|Icon|Pressable) \{" "$f" || continue; grep -q "^import \"../Look\"" "$f" && grep -q "^import \"../Parts\"" "$f" || exit 1; done )'
 check "the app has an entry, a face and a row in the faces table" '[[ -f default/applications/takumi-earlier.desktop && -f default/app-faces/takumi-earlier.svg ]] && grep -q "^Icon=takumi-earlier$" default/applications/takumi-earlier.desktop && awk -F"\t" "\$3 == \"takumi-earlier\"" default/app-faces/apps.tsv | grep -q .'
 check "the installer puts Takumi's apps where menus find them" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
 check "a backup reads its changes for Earlier while the disk is open" 'grep -q "takumi earlier index --quiet" commands/backup/now'
