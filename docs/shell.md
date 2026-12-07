@@ -54,6 +54,7 @@ Lock/Lock.qml         session lock and PAM
 lock.qml              isolated standalone session Lock process (launched by `takumi lock`)
 greeter.qml           the login screen (greetd, through commands/greeter/main in cage)
 setup.qml, Setup/     the setup disc's screens ([setup.md](setup.md))
+apps/studio.qml, apps/Studio/   Capture Studio, a window of its own run by `qs -p` ([capture.md](capture.md#capture-studio))
 ```
 
 ## The Core

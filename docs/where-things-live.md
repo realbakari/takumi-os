@@ -152,3 +152,18 @@ settings in `config/` that the home lacks. They run at every login before niri
 starts, so a new account, an old one and one made by the setup disc all end
 up the same. `takumi settings reset` puts Takumi's settings back over yours,
 keeping what you chose. See [migrations.md](migrations.md).
+
+<!-- Capture Studio -->
+## Capture Studio
+
+```
+shell/apps/studio.qml, shell/apps/Studio/   /usr/share/takumi/shell/apps/      the window, run by takumi studio open (qs -p)
+default/applications/takumi-studio.desktop  /usr/share/applications/           its app entry: the Palette row "Capture Studio"
+default/app-faces/takumi-studio.svg         /usr/share/takumi/app-faces/       its face
+~/.cache/takumi/capture/                    small pictures and measures of each capture, by its path, time and size
+$XDG_RUNTIME_DIR/takumi-studio.select       a capture for the open window to select (takumi studio open <file>)
+~/Pictures/Screenshots/<name> (blurred).png a screenshot with faces and numbers hidden, beside it
+~/.local/state/takumi/studio-faces.log      installing the face finder (python-opencv)
+```
+
+See [capture.md](capture.md#capture-studio).

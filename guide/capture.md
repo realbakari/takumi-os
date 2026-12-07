@@ -1,9 +1,10 @@
 # Screenshots and recording
 
 This page is about taking things off the screen: a picture of it, a
-recording of it, a colour, some words or a QR code. There is no separate app
-for any of it. Each one is a key, a row in the Palette, or a button in Quick
-settings (`Super+I`), and each ends with a notice saying what it did.
+recording of it, a colour, some words or a QR code. Each one is a key, a row
+in the Palette, or a button in Quick settings (`Super+I`), and each ends with
+a notice saying what it did. Everything you capture is also in one place
+afterwards: [Capture Studio](#capture-studio).
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|
@@ -27,6 +28,55 @@ inside Pictures. The notice shows it small, with "Screenshot copied · Saved in
 Pictures". A press on it opens the picture.
 
 ![A screenshot in the notice](../docs/screens/capture.jpg)
+
+## Capture Studio
+
+Type "capture", "screenshots" or "my recordings" in the Palette and choose
+**Capture Studio**. It shows your screenshots, your screen recordings and the
+recordings of you, newest first and grouped by day: Today, Yesterday, then
+the days before. A video shows how long it runs.
+
+Click one to choose it. Its picture, when you took it, how big it is, and what
+you can do with it show on the right:
+
+- **Mark up**: arrows, boxes and words, as above.
+- **Copy**: a picture is copied as a picture, to paste in a message; a
+  recording as a file, to paste in Files or a chat. `Super+C` does the same.
+- **Copy text**: the words in a screenshot, copied.
+- **Blur faces and numbers**: below.
+- **Trim**: for a recording. The Palette opens on "Trim" with it, and asks
+  what to keep, as in [Trim a video](#trim-a-video).
+- **Make smaller**: a copy small enough to send, beside it.
+- **Share nearby**: to a phone or computer near you, through LocalSend.
+- **Show in Files**: its folder, with it selected.
+- **Move to Trash**: it asks first. Files can put it back from the Trash.
+
+Enter, or a double click, opens it in Image Viewer or plays it. The arrow keys
+move from one to the next.
+
+Along the top, the buttons take something new: **Take the screen**, **Take
+an area**, **Take a window** (the one you were in before), **Record the
+screen**, **Record me** and **Copy text on screen**. Capture Studio steps out
+of the way while you take it, then comes back with it chosen. While a
+recording runs it stays away; it comes back when you stop.
+
+### Blur faces and numbers
+
+Before you send a screenshot to someone, choose it and press **Blur faces
+and numbers** (or `B`). Takumi looks for phone and account numbers, card
+numbers, email addresses and, when the face finder is installed, faces. Each
+part it finds is shown hidden, exactly as it will be saved.
+
+- Press a part, on the picture or in the list, to leave it showing. Press it
+  again to hide it.
+- Drag over the picture to hide anything else, such as a name.
+- **Save a blurred copy** saves it beside the screenshot, with "(blurred)" in
+  its name. The screenshot itself is never changed.
+
+Finding faces needs a part of Takumi that is not installed at first, because
+it is large. **Get the face finder** asks for your password once, in the
+Palette, and then faces are found too. Everything is found on this computer;
+nothing is sent anywhere.
 
 ## Mark up a screenshot
 

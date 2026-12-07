@@ -1,0 +1,177 @@
+// Capture Studio: one calm place for everything you capture. The screenshots and recordings Takumi saves, newest
+// first and by day, with what to do with each (mark up, copy, copy its words, blur faces and numbers, trim, make
+// smaller, share, show in Files, move to the Trash), and a row that takes something new. A window of its own,
+// started by takumi studio open (its app entry: default/applications/takumi-studio.desktop); the commands under
+// commands/studio do the work. See docs/capture.md, "Capture Studio".
+import QtQuick
+import Quickshell
+import "../Look"
+import "../Parts"
+import "Studio"
+
+ShellRoot {
+    id: root
+    property string mode: "library"      // library, or blur: the selected screenshot, its parts to hide
+
+    Library { id: store }
+
+    function blur() {
+        if (!store.isPicture(store.current)) return;
+        store.asking = "";
+        sheet.start(store.current.path);
+        root.mode = "blur";
+    }
+
+    FloatingWindow {
+        id: win
+        title: "Capture Studio"
+        // Out of the way while a capture is taken, then back on what was taken (Studio/Library.qml, take()).
+        visible: !store.away
+        implicitWidth: Sizes.windowWidth
+        implicitHeight: Sizes.windowHeight
+        color: Theme.background
+        // Closed by its owner (Super+W, niri's close): the app ends, as an app does.
+        onVisibleChanged: if (!visible && !store.away) Qt.quit()
+
+        FocusScope {
+            id: keys
+            anchors.fill: parent
+            focus: true
+            Keys.onPressed: event => {
+                const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+                if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; return; }
+                if (root.mode === "blur") {
+                    if (event.key === Qt.Key_Escape) root.mode = "library";
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || (ctrl && event.key === Qt.Key_S)) sheet.save();
+                    else return;
+                    event.accepted = true;
+                    return;
+                }
+                if (store.asking === "delete") {
+                    if (event.key === Qt.Key_Escape) store.asking = "";
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) store.act("delete");
+                    else return;
+                    event.accepted = true;
+                    return;
+                }
+                switch (event.key) {
+                case Qt.Key_Left: store.step(-1); break;
+                case Qt.Key_Right: store.step(1); break;
+                case Qt.Key_Up: store.step(-store.columns); break;
+                case Qt.Key_Down: store.step(store.columns); break;
+                case Qt.Key_Home: store.step(-store.captures.length); break;
+                case Qt.Key_End: store.step(store.captures.length); break;
+                case Qt.Key_Return: case Qt.Key_Enter: store.act("open"); break;
+                case Qt.Key_Delete: if (store.current) store.asking = "delete"; break;
+                case Qt.Key_B: if (!ctrl) root.blur(); else return; break;
+                case Qt.Key_C: if (ctrl) store.act("copy"); else return; break;
+                default: return;
+                }
+                event.accepted = true;
+            }
+
+            // --- The library ---
+
+            Item {
+                id: main
+                anchors.fill: parent
+                anchors.margins: Sizes.pad
+                visible: opacity > 0
+                opacity: root.mode === "library" ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
+
+                Item {
+                    id: header
+                    anchors { left: parent.left; right: parent.right; top: parent.top }
+                    height: Sizes.header
+                    Label {
+                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                        text: "Capture Studio"
+                        font.pixelSize: Style.heading; font.weight: Font.DemiBold
+                    }
+                    Label {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        visible: store.captures.length > 0
+                        text: store.captures.length + (store.captures.length === 1 ? " capture" : " captures") + "  ·  " + store.bytesWord(store.totalBytes)
+                        dim: Style.textFaint; font.pixelSize: Style.caption
+                    }
+                }
+
+                // What to take next. The window steps aside while it is taken.
+                Flow {
+                    id: takes
+                    anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Style.stepTight }
+                    spacing: Style.stepItem
+                    TakeButton { glyph: "display"; text: "Take the screen"; onClicked: store.take("screen") }
+                    TakeButton { glyph: "area"; text: "Take an area"; onClicked: store.take("area") }
+                    TakeButton { glyph: "window"; text: "Take a window"; onClicked: store.take("window") }
+                    TakeButton { glyph: "record"; text: "Record the screen"; onClicked: store.take("record") }
+                    TakeButton { glyph: "person"; text: "Record me"; onClicked: store.take("camera") }
+                    TakeButton { glyph: "quote"; text: "Copy text on screen"; onClicked: store.take("text") }
+                }
+
+                ListView {
+                    id: shelf
+                    // Room for the selected tile's outline at the list's edges, without moving the tiles off the
+                    // title's line.
+                    readonly property int edge: Sizes.ring + Style.stepHair
+                    anchors { left: parent.left; leftMargin: -edge; right: pane.left; rightMargin: Style.stepRegionWide - edge; top: takes.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+                    leftMargin: edge
+                    rightMargin: edge
+                    clip: true
+                    model: store.days
+                    boundsBehavior: Flickable.StopAtBounds
+                    readonly property real inner: width - edge * 2
+                    readonly property int columns: Math.max(1, Math.floor((inner + Style.stepGroup) / (Sizes.tileMin + Style.stepGroup)))
+                    readonly property real tileWidth: Math.floor((inner - Style.stepGroup * (columns - 1)) / columns)
+                    onColumnsChanged: store.columns = columns
+                    Component.onCompleted: store.columns = columns
+                    // A tile chosen by the keys comes into view at once: nothing glides for a key pressed often.
+                    function reveal(item) {
+                        if (height <= 0 || item.height <= 0) return;
+                        const p = item.mapToItem(shelf.contentItem, 0, 0);
+                        if (p.y < contentY) contentY = Math.max(0, p.y - Sizes.dayHeight);
+                        else if (p.y + item.height > contentY + height) contentY = p.y + item.height - height + Style.stepGroup;
+                    }
+                    delegate: Day {
+                        width: shelf.inner
+                        library: store
+                        tileWidth: shelf.tileWidth
+                        onRevealed: item => shelf.reveal(item)
+                    }
+                }
+                // A soft fade where the list runs under the take row.
+                Rectangle {
+                    anchors { left: shelf.left; right: shelf.right; top: shelf.top }
+                    height: Style.fadeEdge
+                    visible: shelf.contentY > 0
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Theme.background }
+                        GradientStop { position: 1.0; color: Theme.withAlpha(Theme.background, 0) }
+                    }
+                }
+
+                Detail {
+                    id: pane
+                    width: Sizes.pane
+                    anchors { right: parent.right; top: takes.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+                    library: store
+                    onBlur: root.blur()
+                }
+            }
+
+            // --- Blurring a screenshot ---
+
+            BlurSheet {
+                id: sheet
+                anchors.fill: parent
+                anchors.margins: Sizes.pad
+                library: store
+                visible: opacity > 0
+                opacity: root.mode === "blur" ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
+                onDone: root.mode = "library"
+            }
+        }
+    }
+}

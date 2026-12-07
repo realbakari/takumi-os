@@ -149,3 +149,8 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
    Call other commands as `takumi <group> <name>`; find Takumi's files under
    `/usr/share/takumi`, then beside the checkout (`"$here/../../themes"`).
 3. `chmod +x` it and run `./test/run lint router`.
+
+<!-- Capture Studio -->
+`studio` is Capture Studio: `open` the window, `list` the library, `blur` faces
+and numbers in a copy, `copy`, `text`, `show`, `trim`, `delete` (to the Trash)
+and `faces` (the face finder): [capture.md](capture.md#capture-studio).

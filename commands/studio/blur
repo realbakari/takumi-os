@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Hide faces, numbers, email addresses and card numbers in a screenshot, in a copy beside it; without a file, the newest screenshot
+usage: [file] | find <file> | preview <file> | save <file> <x,y,w,h>...
+example: takumi studio blur
+example: takumi studio blur ~/Pictures/Screenshots/receipt.png
+risk: 0
+title: Blur faces and numbers in the last screenshot
+words: blur redact hide pixelate faces numbers email card private privacy screenshot
+glyph: picture
+ABOUT
+set -euo pipefail
+# Faces are found by OpenCV's face model when Arch's python-opencv is installed (takumi studio faces gets it);
+# numbers, email addresses and card numbers by the words tesseract reads (lib/studio.sh, studio_find_text). Each
+# part found is hidden under squares mixed with their neighbours, in "<name> (blurred).png" beside the picture;
+# the picture itself is never changed. Capture Studio asks first: it shows every part found, hidden as it will be,
+# lets you turn each off or drag over more, and saves through `save`.
+#   find <file>       the parts, one per line: kind (face, number, email, card), x, y, width, height, the words;
+#                     first "#<TAB>faces<TAB>yes|no" and "#<TAB>words<TAB>yes|no": whether each was looked for
+#   preview <file>    the picture as it looks where it is hidden, in ~/.cache/takumi/capture; prints its path
+#   save <file> <x,y,w,h>...   the copy with those parts hidden; prints its path
+# Without a word, everything found is hidden and the copy saved. Exit status: 0 saved (or found) · 1 it could not
+# be made (ImageMagick missing) · 2 usage · 3 not a screenshot in the library, or nothing found to hide.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/capture.sh"; . "$l/studio.sh"; break; }; done
+declare -F studio_files >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
+usage() { echo "usage: takumi studio blur [file] | find <file> | preview <file> | save <file> <x,y,w,h>..." >&2; exit 2; }
+say() { [[ "${TAKUMI_STUDIO:-}" == 1 ]] || capture_notice "$@"; }
+
+verb=all
+case "${1:-}" in find | preview | save) verb=$1; shift; [[ -n "${1:-}" ]] || usage ;; -*) usage ;; esac
+file=${1:-}
+if [[ -z "$file" ]]; then
+  file=$(studio_newest_shot)
+  [[ -n "$file" ]] || { echo "No screenshot to blur yet" >&2; exit 3; }
+fi
+case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
+[[ -f "$file" && "$(studio_kind_of "$file")" == picture ]] || { echo "$(basename "$file") is not a picture" >&2; exit 3; }
+[[ -n "$(studio_im)" ]] || { echo "Blurring needs ImageMagick" >&2; exit 1; }
+
+case "$verb" in
+  find)
+    if faces=$(studio_find_faces "$file"); then printf '#\tfaces\tyes\n'; else faces=""; printf '#\tfaces\tno\n'; fi
+    if words=$(studio_find_text "$file"); then printf '#\twords\tyes\n'; else words=""; printf '#\twords\tno\n'; fi
+    [[ -z "$faces" ]] || printf '%s\n' "$faces"
+    [[ -z "$words" ]] || printf '%s\n' "$words"
+    exit 0 ;;
+  preview)
+    mkdir -p "$studio_cache"
+    line=$(studio_stat "$file"); epoch=${line%% *}; line=${line#* }; bytes=${line%% *}
+    out="$studio_cache/$(studio_key "$file" "$epoch" "$bytes")-hidden.png"
+    [[ -s "$out" ]] || studio_hidden "$file" "$out" || { echo "The hidden look could not be made" >&2; exit 1; }
+    printf '%s\n' "$out"
+    exit 0 ;;
+  save)
+    shift
+    (( $# )) || usage
+    for b in "$@"; do studio_box "$b" || usage; done
+    boxes=("$@") ;;
+  all)
+    boxes=()
+    while IFS=$'\t' read -r kind x y w h _; do
+      [[ -n "$kind" && "$kind" != \#* ]] || continue
+      boxes+=("$x,$y,$w,$h")
+    done <<< "$( { studio_find_faces "$file" || true; studio_find_text "$file" || true; } )"
+    if (( ! ${#boxes[@]} )); then
+      say picture "Nothing to blur found" "mark it up to hide it by hand" -1
+      echo "Nothing to blur found in $(basename "$file")"; exit 3
+    fi ;;
+esac
+
+out=$(studio_blurred_name "$file")
+studio_blur_save "$file" "$out" "${boxes[@]}" || { echo "The blurred copy could not be saved" >&2; exit 1; }
+n=${#boxes[@]}
+say --open "$out" picture "Blurred $n $( ((n == 1)) && echo part || echo parts)" "saved beside the screenshot · press to open" -1 5
+printf '%s\n' "$out"

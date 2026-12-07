@@ -1,8 +1,9 @@
 # Capture
 
-Pictures, recordings, colours and words from the screen, without a separate
-app. Every one of them is a key, a Palette row and a button in Quick settings,
+Pictures, recordings, colours and words from the screen. Taking one needs no
+app: every one of them is a key, a Palette row and a button in Quick settings,
 and each ends with the Core saying what it did and offering to open it.
+Afterwards, everything captured is in one window, [Capture Studio](#capture-studio).
 
 ![A screenshot in the Core](screens/capture.jpg)
 
@@ -269,16 +270,126 @@ the Core reads it and asks wayvnc (`wayvncctl client-list`) whether someone is
 connected. `takumi screen remote status` prints `on <started> <connected>` or
 `off`.
 
+## Capture Studio
+
+One window for what was captured: "capture", "screenshots", "blur" or "my
+recordings" in the Palette finds **Capture Studio**, its app entry
+(`default/applications/takumi-studio.desktop`, installed to
+`/usr/share/applications`, wearing the face `takumi-studio`). It runs
+`takumi studio open`, which starts `shell/apps/studio.qml` with `qs -p`, the
+checkout's own tree first, then `/usr/share/takumi/shell`. A window of its own,
+a `FloatingWindow` titled "Capture Studio"; open already, it comes to the
+front (niri finds it by that title). `takumi studio open <file>` writes the
+file to `$XDG_RUNTIME_DIR/takumi-studio.select`, which the window watches and
+selects.
+
+**The library** is every picture in `~/Pictures/Screenshots`, every video in
+`~/Videos/Recordings`, and the recordings of you in `~/Videos`
+(`Recording <date>.mp4`, and what was made from them), newest first, the
+newest 500. Other videos in Videos are yours, not captures, and stay out. The
+file a recording is writing is left out until it is saved (the marker names
+it). The window groups them by day (Today, Yesterday, the weekday within a
+week, then the date) and reads the library again every three seconds, so a
+capture taken any other way appears without asking.
+
+`takumi studio list` prints one line per capture: path, kind (`shot`,
+`screen`, `camera`), when it was changed, its size, its small picture, width,
+height and length. Without `--make` it gives only what is cached, so the
+window fills at once; then `--make` makes what is missing, a line at a time
+as each is ready, and the window puts each picture in its tile. A small
+picture is a JPEG at most 480 pixels on its longest side, ImageMagick's for a
+picture and ffmpeg's frame a second in for a video; its size and length come
+from ImageMagick and ffprobe. Both are kept in `~/.cache/takumi/capture`,
+named by the file, when it changed and its size, so a file that changes gets
+new ones.
+
+**Choosing one** shows it in the pane on the right: the picture itself (a
+video's frame, with a play button), its kind ("Screenshot, blurred copy",
+"Recording of you"), when, its length, its size in pixels and in bytes, in
+tabular figures, and its verbs:
+
+| Verb | What runs |
+|---|---|
+| Mark up (pictures) | `takumi screen markup <file>`; the marked-up copy is selected when it lands |
+| Play, or Enter, or a double click | `xdg-open`: Image Viewer, or the video player |
+| Copy, `Super+C` | `takumi studio copy`: a picture as `image/png` (or its own type), a video as a `text/uri-list` file to paste in Files or a chat |
+| Copy text (pictures) | `takumi studio text`: tesseract, as Copy text from the screen |
+| Blur faces and numbers (pictures), `B` | below |
+| Trim (videos) | `takumi studio trim`: the Core opens on "Trim <name>" from `commands/palette/files`, one Enter from the conversation above |
+| Make smaller | `takumi share shrink <file>` ([sharing.md](sharing.md)), in the background; the Core says when the copy is ready |
+| Share nearby | `takumi share <file>`: LocalSend opens with it |
+| Show in Files | `takumi studio show`: Files with it selected |
+| Move to Trash, Delete | asks in place ("Files can put it back"), then `takumi studio delete`: `gio trash`, only for a file the library shows |
+
+What a verb says shows at the foot of the pane, red only when it failed; the
+verbs that run a command run one at a time. The commands are told
+`TAKUMI_STUDIO=1`, so they leave notices in the Core to commands run from
+elsewhere.
+
+**Taking something new**: the row along the top runs **Take the screen**,
+**Take an area**, **Take a window** (`takumi screen shot <how> --wait`, which
+prints the picture's path once niri has saved it), **Record the screen**
+(`takumi screen record`, what was chosen last), **Record me** (`takumi video
+camera`) and **Copy text on screen** (`takumi screen text`). The window steps
+aside first, so niri does not take it (a window taken is the one niri focuses
+next, the one you were in before), and comes back on what was taken, or
+after 25 seconds when nothing was. While a recording runs it stays away, and
+comes back with the recording selected when it is saved.
+
+### Blurring faces and numbers
+
+`takumi studio blur find <file>` names the parts to hide, one per line:
+kind, x, y, width, height and the words, in the picture's pixels.
+
+- **Numbers** come from the words tesseract reads (`tesseract <file> stdout
+  tsv`, each word with its box). Words on one line made of digits and the
+  marks between them (`+ ( ) . / -`) are taken together, so "+44 20 7946
+  0958" is one part, and a run is kept with five digits or more: a year or a
+  time alone is not hidden, and neither is a date written 2026-12-07. A word
+  with six digits or more among letters (an IBAN, an order number) counts too.
+- **Card numbers** are runs of 13 to 19 digits that pass the
+  [Luhn check](https://en.wikipedia.org/wiki/Luhn_algorithm).
+- **Email addresses**: a word with an `@` and a domain after it.
+- **Faces** come from OpenCV's frontal face model
+  ([Cascade Classifier](https://docs.opencv.org/4.x/db/d28/tutorial_cascade_classifier.html)),
+  in Arch's `python-opencv`, made a little larger than the face so hair and
+  the jaw's edge go too. It is about 100 MB, so it is not installed with
+  Takumi: `takumi studio faces` ("Find faces when blurring screenshots" in the
+  Palette) asks, then installs it with your password. Without it, the window
+  says faces are not looked for, and a face can be dragged over by hand.
+
+Everything is found on the computer; nothing is sent anywhere.
+
+The window shows every part hidden as it will be: `takumi studio blur preview`
+makes the picture's **hidden look** once (squares of a ninetieth of its
+shorter side, at least 8 pixels, each mixed with its neighbours before it is
+drawn large, then softened, so the squares cannot be worked back to the words
+under them), and each part shows that look inside an outline of the accent. A
+press on a part, or its row, leaves it showing; dragging over the picture adds
+a part of your own. **Save a blurred copy** runs `takumi studio blur save
+<file> <x,y,w,h>...`, which copies exactly those pixels of the hidden look
+into each part, into `<name> (blurred).png` beside the picture (then
+`(blurred 2)`), and selects it. The picture is never changed.
+
+`takumi studio blur [file]` without a word hides everything found in the
+picture, or in the newest screenshot that is not itself a marked or blurred
+copy, and the Core offers the copy: what Intent runs for "blur the numbers in
+my last screenshot".
+
 ## Commands
 
 ```
-takumi screen shot [area|window|screen] [--markup]           a picture; --markup opens it to mark up
+takumi screen shot [area|window|screen] [--markup|--wait]    a picture; --markup opens it to mark up, --wait prints its path
 takumi screen markup [file]                                   mark up the newest screenshot, or a picture
 takumi screen record [area|screen|stop] [--sound none|computer|mic|both] [--camera]
 takumi screen colour | text | code
 takumi screen remote <on|off|status>                          remote help: someone sees and uses this screen
 takumi video camera [stop]                                    record yourself; again, or stop, to stop
 takumi video trim [file] [start | "first 30 seconds" | "0:12 to 1:05"] [end]
+takumi studio open [file]                                     Capture Studio, on that file
+takumi studio blur [file] | find <file> | preview <file> | save <file> <x,y,w,h>...
+takumi studio list [--make] | copy | text | show | trim | delete <file>
+takumi studio faces                                           install the face finder, asked in the Core
 ```
 
 `takumi screen record` without `--sound` or `--camera` takes in what was
@@ -290,10 +401,15 @@ stops.
 |---|---|
 | `record` | 0 recording, or stopped and saved · 1 it could not record, or the recording did not save · 2 usage |
 | `markup` | 0 marked up, or closed keeping nothing · 1 satty is missing · 2 usage · 3 no picture |
-| `shot` | 0 taken, or nothing chosen · 1 niri did not take it · 2 usage |
+| `shot` | 0 taken, or nothing chosen · 1 niri did not take it · 2 usage · 3 with `--wait`, nothing was taken |
 | `remote` | 0 on (the card), or stopped · 1 it would not start · 2 usage · 3 no password · 4 you said no |
 | `video camera` | 0 recording, or stopped and saved · 1 it could not record · 2 usage · 3 no camera |
 | `video trim` | 0 trimmed · 1 ffmpeg could not trim it · 2 usage, not a video, or times that do not fit it · 3 nothing chosen, no answer, or ffmpeg is not installed |
+| `studio blur` | 0 saved (or found, or the look made) · 1 ImageMagick missing or failing · 2 usage · 3 not a picture, no screenshot, or nothing found to hide |
+| `studio copy`, `text` | 0 copied · 1 wl-copy or tesseract missing · 2 usage · 3 no such picture, or no words in it |
+| `studio delete` | 0 in the Trash · 1 it could not be moved · 2 usage · 3 not a capture the library shows |
+| `studio trim` | as `video trim`, or 0 when the Core was asked · 1 the Core is not running · 3 no such video |
+| `studio faces` | 0 ready, or the Core asked · 1 it did not install · 3 you said no |
 
 ## Not yet
 
@@ -314,6 +430,9 @@ stops.
   apps) cannot connect, since that scheme sends the screen unencrypted.
 - Asking before each connection: whoever has the password while it is on is
   let in, and the amber mark says so.
+- In Capture Studio: playing a recording inside the window (it opens in the
+  video player), choosing several at once, and finding faces seen from the
+  side (the face model looks for faces turned to the camera).
 
 ## Testing
 
@@ -336,10 +455,24 @@ WebM, which video is offered, and the Palette's rows. Remote help is checked in
 card and its password (never on a command line, in a folder only you can
 read), wayvnc started for the session on the screen in use, the firewall let in
 and closed again, someone connected, the rows, and wayvnc that would not
-start.
+start. `test/studio` checks Capture Studio with fake ImageMagick, ffmpeg,
+ffprobe, tesseract, OpenCV (python3), gio, wl-copy, Files, niri and the shell:
+which files are the library and in what order, the small pictures made once and
+cached, a recording left out until it is saved, the parts found to blur (a
+phone number, a card number, an email address, an order number; not a date, a
+time or a year) and faces, the hidden look, the blurred copy beside the picture
+and never over anything, copying a picture and a video, copying words, moving
+to the Trash only what the library shows, trimming through the Core, the face
+finder asked for in the Core, `shot --wait`, the window's start and its app
+entry.
 
 The code: `lib/capture.sh`, `lib/files.sh`, `commands/screen/*`, `commands/video/*`,
 `commands/palette/files` and `recording`, `shell/Core/CameraBubble.qml`,
 and in the shell `Core/Notice.qml` and `Sources/CoreState.qml` (the
 screenshot's notice), `Core/Rest.qml` (the amber mark) and `Core/Quick.qml`
-(the capture buttons).
+(the capture buttons). Capture Studio: `lib/studio.sh`, `commands/studio/*`,
+`shell/apps/studio.qml` and `shell/apps/Studio/` (`Library.qml` reads and
+acts, `Detail.qml` the pane, `BlurSheet.qml` and `BlurBox.qml` the parts to
+hide, `Sizes.qml` its own sizes on the shell's scale, `Shapes.js` the marks
+the shell's set lacks), `default/applications/takumi-studio.desktop` and
+`default/app-faces/takumi-studio.svg`.

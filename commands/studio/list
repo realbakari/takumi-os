@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print the screenshots and recordings Capture Studio shows, newest first, one line each
+usage: [--make]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The first line is "#<TAB>recording<TAB>1" while a recording runs (its file is left out until it is saved),
+# else 0. Then one line per capture: path, kind (shot, screen, camera), modified (epoch seconds), bytes, small
+# picture, width, height, seconds (lib/studio.sh). Without --make, only what is cached already, so the window shows
+# at once; with --make, each small picture and measure missing is made first, line by line as they are ready.
+# Exit status: 0 · 1 the library is missing · 2 usage.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/capture.sh"; . "$l/studio.sh"; break; }; done
+declare -F studio_files >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
+make=no
+case "${1:-}" in "") ;; --make) make=yes ;; *) echo "usage: takumi studio list [--make]" >&2; exit 2 ;; esac
+if capture_running; then printf '#\trecording\t1\n'; else printf '#\trecording\t0\n'; fi
+# One awk over the library (lib/studio.sh, studio_index): the window reads this every few seconds.
+if [[ $make == no ]]; then studio_files | studio_index | cut -f 3-; exit 0; fi
+studio_files | studio_index | while IFS= read -r line; do
+  known=${line%%$'\t'*}; line=${line#*$'\t'}; key=${line%%$'\t'*}; rest=${line#*$'\t'}   # read would drop an empty last field
+  if [[ $known == 1 ]]; then printf '%s\n' "$rest"; continue; fi
+  IFS=$'\t' read -r f kind epoch bytes _ <<< "$rest"
+  studio_make "$f" "$kind" "$key"
+  printf '%s %s %s %s\n' "$epoch" "$bytes" "$kind" "$f" | studio_index | cut -f 3-
+done

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Let Capture Studio find faces to blur: installs OpenCV's face finder (python-opencv) from Arch
+risk: 1
+title: Find faces when blurring screenshots
+words: faces face blur find opencv redact privacy capture studio
+glyph: person
+converse: yes
+ABOUT
+set -euo pipefail
+# Blurring finds numbers with tesseract, which comes with Takumi; faces need OpenCV's frontal face model, which is
+# large (python-opencv and opencv, about 100 MB), so it is installed only when asked, with your password. Nothing is
+# sent anywhere: the faces are found on this computer. Exit status: 0 ready · 1 it did not install · 3 you said no.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/core.sh"; . "$l/capture.sh"; . "$l/studio.sh"; break; }; done
+declare -F studio_can_find_faces >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+if studio_can_find_faces; then core_done "Faces are found already: choose Blur faces and numbers in Capture Studio."; exit 0; fi
+# From Capture Studio, nobody can answer here: the Core asks instead, on this row.
+if ! core_in_core && ! core_at_tty; then
+  qs -c takumi ipc --any-display call core search "find faces when blurring" >/dev/null 2>&1 || { echo "The Core is not running"; exit 1; }
+  echo "The Core asks to install the face finder"; exit 0
+fi
+log="$HOME/.local/state/takumi/studio-faces.log"; mkdir -p "${log%/*}"
+core_confirm "Finding faces needs python-opencv from Arch's packages, about 100 MB. Faces are found on this computer; nothing is sent anywhere. Install now? It asks for your password." ||
+  core_fail 3 "Nothing changed. Numbers are still found; draw over faces by hand."
+core_note "Installing python-opencv…"
+# installs /usr/lib/python3*/site-packages/cv2 and /usr/share/opencv4/haarcascades
+core_sudo "Installing the face finder needs your password" pacman -S --needed --noconfirm python-opencv >> "$log" 2>&1 ||
+  core_fail 1 "python-opencv did not install. What happened is in $log"
+studio_can_find_faces || core_fail 1 "python-opencv installed, but its face model is missing. What happened is in $log"
+core_done "Faces are found now: choose Look again in Capture Studio."

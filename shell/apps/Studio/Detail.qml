@@ -1,0 +1,162 @@
+// The selected capture: its picture, what it is in words (kind, when, length, size in tabular figures), and the
+// verbs for it. Moving it to the Trash asks first, in place. What a verb said shows at the foot: grey when it
+// went well, red only when it failed.
+import QtQuick
+import "../../Look"
+import "../../Parts"
+
+Item {
+    id: pane
+    property var library
+    readonly property var capture: library ? library.current : null
+    readonly property bool picture: library ? library.isPicture(capture) : false
+    signal blur()
+
+    // Nothing yet: say how captures get here.
+    Column {
+        visible: !pane.capture && pane.library && pane.library.loaded
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+        spacing: Style.stepItem
+        Mark { anchors.horizontalCenter: parent.horizontalCenter; glyph: "shot"; size: Style.space(28); color: Theme.tint(Style.textFaint) }
+        Label {
+            width: parent.width; horizontalAlignment: Text.AlignHCenter
+            text: "Nothing captured yet"
+            font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
+        }
+        Label {
+            width: parent.width; horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap; elide: Text.ElideNone
+            text: "Take an area with Super+Shift+4, or press a button above. Screenshots and recordings land here, newest first."
+            dim: Style.textDim; font.pixelSize: Style.caption
+        }
+    }
+
+    Column {
+        id: body
+        visible: !!pane.capture
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        spacing: Style.stepItem
+
+        Item {
+            id: preview
+            width: parent.width
+            height: Sizes.preview
+            Rectangle { anchors.fill: parent; color: Theme.tint(Style.fillField) }
+            Image {
+                id: big
+                anchors.fill: parent
+                // A picture as itself (sharp at the pane's size); a video by its frame.
+                source: !pane.capture ? "" : pane.picture ? "file://" + pane.capture.path : pane.capture.thumb ? "file://" + pane.capture.thumb : ""
+                sourceSize.width: Math.round(preview.width * 2)
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: false
+                smooth: true
+                mipmap: true
+            }
+            Pressable {
+                visible: !pane.picture
+                anchors.centerIn: parent
+                width: Style.space(48); height: width; radius: width / 2
+                color: pressed ? Qt.rgba(0, 0, 0, 0.7) : Qt.rgba(0, 0, 0, Sizes.scrimChip)
+                accessibleName: "Play"
+                onClicked: pane.library.act("open")
+                Mark { anchors.centerIn: parent; glyph: "play"; size: Style.icon; color: "white" }
+            }
+            MouseArea {
+                anchors.fill: parent
+                z: -1
+                cursorShape: Qt.PointingHandCursor
+                onDoubleClicked: pane.library.act("open")
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -Sizes.previewRadius
+                radius: Sizes.previewRadius * 2
+                color: "transparent"
+                border.width: Sizes.previewRadius
+                border.color: Theme.background
+            }
+        }
+
+        Column {
+            width: parent.width
+            spacing: Style.stepHair
+            topPadding: Style.stepTight
+            Label {
+                width: parent.width
+                text: pane.library ? pane.library.kindWord(pane.capture) : ""
+                font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
+            }
+            Label {
+                width: parent.width
+                text: pane.library ? pane.library.facts(pane.capture) : ""
+                dim: Style.textDim; font.pixelSize: Style.caption
+            }
+            Label {
+                width: parent.width
+                text: pane.capture ? pane.library.name(pane.capture.path) : ""
+                elide: Text.ElideMiddle
+                dim: Style.textFaint; font.pixelSize: Style.caption
+            }
+        }
+
+        Item { width: 1; height: Style.stepTight }
+
+        Column {
+            id: verbs
+            width: parent.width
+            spacing: Style.rowGap
+            visible: pane.library && pane.library.asking === ""
+            Verb { visible: pane.picture; glyph: "edit"; text: "Mark up"; onClicked: pane.library.act("markup") }
+            Verb { visible: !pane.picture; glyph: "play"; text: "Play"; keys: "Enter"; onClicked: pane.library.act("open") }
+            Verb { glyph: "copy"; text: "Copy"; keys: "Super C"; onClicked: pane.library.act("copy") }
+            Verb { visible: pane.picture; glyph: "quote"; text: "Copy text"; onClicked: pane.library.act("text") }
+            Verb { visible: pane.picture; glyph: "blur"; text: "Blur faces and numbers"; keys: "B"; onClicked: pane.blur() }
+            Verb { visible: !pane.picture; glyph: "trim"; text: "Trim"; onClicked: pane.library.act("trim") }
+            Verb { glyph: "smaller"; text: "Make smaller"; onClicked: pane.library.act("smaller") }
+            Verb { glyph: "send"; text: "Share nearby"; onClicked: pane.library.act("share") }
+            Verb { glyph: "folder"; text: "Show in Files"; onClicked: pane.library.act("show") }
+            Verb { glyph: "trash"; text: "Move to Trash"; keys: "Delete"; onClicked: pane.library.asking = "delete" }
+        }
+
+        // Moving to the Trash, asked in place of the verbs. The red is for the verb that takes it away.
+        Column {
+            width: parent.width
+            spacing: Style.stepItem
+            visible: pane.library && pane.library.asking === "delete"
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap; elide: Text.ElideNone
+                text: pane.capture ? "Move “" + pane.library.name(pane.capture.path) + "” to the Trash? Files can put it back." : ""
+                font.pixelSize: Style.body
+            }
+            Verb { glyph: "trash"; text: "Move to Trash"; keys: "Enter"; danger: true; onClicked: pane.library.act("delete") }
+            Verb { glyph: "cross"; text: "Keep it"; keys: "Esc"; onClicked: pane.library.asking = "" }
+        }
+
+        // What the last verb said, under the verbs, so it never covers one.
+        Label {
+            width: parent.width
+            leftPadding: Style.stepGroup
+            wrapMode: Text.WordWrap; elide: Text.ElideNone
+            maximumLineCount: 3
+            text: pane.library ? pane.library.said : ""
+            color: pane.library && pane.library.saidBad ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+            font.pixelSize: Style.caption
+            opacity: text ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Style.fade } }
+        }
+    }
+
+    // Said with nothing selected (text copied from the screen into an empty library).
+    Label {
+        visible: !pane.capture
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        wrapMode: Text.WordWrap; elide: Text.ElideNone
+        horizontalAlignment: Text.AlignHCenter
+        text: pane.library ? pane.library.said : ""
+        color: pane.library && pane.library.saidBad ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+        font.pixelSize: Style.caption
+    }
+}

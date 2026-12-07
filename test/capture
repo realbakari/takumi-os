@@ -299,6 +299,9 @@ check "shot --markup: saved where niri saves them, then opened to mark up ($res)
 reset; : > "$FAKE/old-niri"; mkdir -p "$HOME/Pictures/Screenshots"
 run shot window --markup >/dev/null
 check "a niri without --path: it names the picture, and the newest one opens" '[[ "$(grep -c "^niri msg action screenshot-window" "$FAKE/calls")" -eq 2 ]] && grep -q "^satty \[--filename\] \[$HOME/Pictures/Screenshots/2031-01-01 00-00-00.png\]" "$FAKE/calls"'
+reset; : > "$FAKE/old-niri"; mkdir -p "$HOME/Pictures/Screenshots"
+res=$(run shot screen --wait)
+check "shot --wait: the path once niri saved it, nothing opened (Capture Studio comes back on it) ($res)" '[[ "$res" == "0|$HOME/Pictures/Screenshots/2031-01-01 00-00-00.png" ]] && ! grep -q "^satty" "$FAKE/calls"'
 reset
 check "shot without --markup is niri's own" '[[ "$(run shot screen)" == "0|" ]] && grep -qx "niri msg action screenshot-screen" "$FAKE/calls" && [[ "$(run shot --big)" == 2\|usage:* ]]'
 # qs ipc swallows "show" and "listen": no function the shell answers may carry either name, and the fake qs above

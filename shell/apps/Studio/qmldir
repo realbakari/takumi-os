@@ -1,0 +1,10 @@
+singleton Sizes 1.0 Sizes.qml
+Library 1.0 Library.qml
+Day 1.0 Day.qml
+Thumb 1.0 Thumb.qml
+Detail 1.0 Detail.qml
+Verb 1.0 Verb.qml
+TakeButton 1.0 TakeButton.qml
+BlurSheet 1.0 BlurSheet.qml
+BlurBox 1.0 BlurBox.qml
+Mark 1.0 Mark.qml

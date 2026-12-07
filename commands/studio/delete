@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Move a screenshot or a recording to the Trash, where Files can put it back
+usage: <file>
+example: takumi studio delete ~/Pictures/Screenshots/old.png
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+# Only what Capture Studio shows: a picture in Screenshots, a video in Recordings, a recording of you in Videos;
+# anything else is left alone. gio moves it to the Trash, never past it; its small picture goes from the cache.
+# Exit status: 0 in the Trash · 1 it could not be moved · 2 usage · 3 not a capture.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/capture.sh"; . "$l/studio.sh"; break; }; done
+declare -F studio_files >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi studio delete <file>" >&2; exit 2; }
+f=$1; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+studio_known "$f" || { echo "$(basename "$f") is not a screenshot or recording; nothing was moved" >&2; exit 3; }
+command -v gio >/dev/null || { echo "Moving to the Trash needs gio (glib2)" >&2; exit 1; }
+studio_forget "$f"
+gio trash -- "$f" 2>/dev/null || { echo "$(basename "$f") could not be moved to the Trash" >&2; exit 1; }
+echo "Moved $(basename "$f") to the Trash"
