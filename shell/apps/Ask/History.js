@@ -1,0 +1,97 @@
+.pragma library
+// Ask's reading of Intent's transcript (~/.local/state/takumi/intent/transcript.jsonl, docs/intent.md): one JSON
+// line per event, grouped by the run's id into conversations. Plain JavaScript, checked by test/routines under
+// node. A conversation: {id, at, request, kind (ask or routine), routine, steps: [{n, line, state, status}],
+// said, stopped, kept: the lines that ran and worked, in order (what takumi routine keep numbers from 1)}.
+
+// The manifest by line: "takumi group name", and "takumi group" for a group's own command.
+function index(manifest) {
+    var out = {};
+    for (var i = 0; i < manifest.length; i++) {
+        var c = manifest[i];
+        var line = "takumi " + c.group + (c.name === "main" ? "" : " " + c.name);
+        out[line] = { summary: String(c.summary || "").replace(/\.$/, ""), title: c.title || "", risk: c.risk || 0 };
+    }
+    return out;
+}
+
+function find(map, line) {
+    var w = String(line).split(" ");
+    if (w.length >= 3 && map[w.slice(0, 3).join(" ")]) return map[w.slice(0, 3).join(" ")];
+    if (w.length >= 2 && map[w.slice(0, 2).join(" ")]) return map[w.slice(0, 2).join(" ")];
+    return null;
+}
+// A line in plain words: the command's summary. Its arguments stay in the line shown under it.
+function words(map, line) { var c = find(map, line); return c ? c.summary : ""; }
+function risk(map, line) { var c = find(map, line); return c ? c.risk : 0; }
+
+function runs(text, keep, map) {
+    var byId = {}, order = [];
+    var lines = String(text).split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        var e;
+        try { e = JSON.parse(lines[i]); } catch (err) { continue; }
+        if (!e || typeof e !== "object" || !e.id || e.via === "mcp") continue;
+        var r = byId[e.id];
+        if (!r) {
+            r = byId[e.id] = { id: e.id, at: e.at || "", request: "", kind: "ask", routine: "", steps: [], said: "", stopped: "", kept: [] };
+            order.push(e.id);
+        }
+        if (typeof e.request === "string") r.request = e.request;
+        if (e.via === "routine") { r.kind = "routine"; r.routine = e.routine || ""; r.request = r.request || e.routine || ""; }
+        if (typeof e.ran === "string") {
+            var ok = e.status === 0;
+            // A step asked about before it ran is the same step: its card turns from asked to done.
+            var at = -1;
+            for (var j = r.steps.length - 1; j >= 0; j--) if (r.steps[j].line === e.ran && r.steps[j].state === "approved") { at = j; break; }
+            var step = { n: 0, line: e.ran, state: ok ? "done" : "failed", status: e.status };
+            if (at >= 0) r.steps[at] = step; else r.steps.push(step);
+            if (ok) r.kept.push(e.ran);
+        } else if (e.asked !== undefined) {
+            var asked = Array.isArray(e.asked) ? e.asked : [e.asked];
+            for (var k = 0; k < asked.length; k++) {
+                var state = e.waiting ? "waiting" : e.approved === false ? "skipped" : "approved";
+                r.steps.push({ n: 0, line: String(asked[k]), state: state, status: null });
+            }
+        }
+        if (typeof e.said === "string") r.said = e.said;
+        if (typeof e.stopped === "string") r.stopped = e.stopped;
+    }
+    var out = [];
+    for (var m = Math.max(0, order.length - keep); m < order.length; m++) {
+        var run = byId[order[m]];
+        for (var s = 0; s < run.steps.length; s++) {
+            var st = run.steps[s], c = map ? find(map, st.line) : null;
+            st.n = s + 1;
+            if (c) { st.summary = c.summary; st.risk = c.risk; }
+        }
+        if (!run.request && run.steps.length === 0) continue;
+        out.push(run);
+    }
+    return out;
+}
+
+// A day in words, for a time in a conversation or a routine: Today, Yesterday, or the weekday and date.
+function day(d, now) {
+    var a = new Date(d.getFullYear(), d.getMonth(), d.getDate()), b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var diff = Math.round((b - a) / 86400000);
+    if (diff === 0) return "Today";
+    if (diff === 1) return "Yesterday";
+    if (diff === -1) return "Tomorrow";
+    var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return days[d.getDay()] + " " + d.getDate() + " " + months[d.getMonth()];
+}
+// "2026-12-08 07:30", as takumi routine list writes a time, as a Date in local time.
+function local(s) {
+    var m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) : null;
+}
+
+// A name for a routine from what was asked: its first few words, capitalised.
+function name(request) {
+    var w = String(request || "").replace(/[^A-Za-z0-9À-ɏ' -]/g, " ").split(/\s+/).filter(function (x) { return x; }).slice(0, 4).join(" ");
+    return w ? w.charAt(0).toUpperCase() + w.slice(1) : "";
+}
+
+if (typeof module !== "undefined") module.exports = { index: index, words: words, risk: risk, runs: runs, day: day, local: local, name: name };

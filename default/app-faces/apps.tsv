@@ -76,3 +76,4 @@ shelf	GeForce NOW,Xbox Cloud Gaming	plated	takumi-web-geforce-now,takumi-web-xbo
 desktop	qt6ct,qt5ct	hidden	qt6ct,qt5ct	Qt settings Takumi writes itself (lib/qt.sh); the theme sets them
 takumi	Earlier	takumi-earlier	takumi-earlier	Takumi's own Earlier: a clock turning back, the shell's history mark
 takumi	Capture Studio	takumi-studio	takumi-studio	Capture Studio, Takumi's own: an area's corners round a lens
+takumi	Ask	takumi-ask	takumi-ask	the assistant as a window (shell/apps/ask.qml): a bubble holding a check, something said become done

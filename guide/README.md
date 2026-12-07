@@ -72,3 +72,9 @@ Takumi's source.
 Lost something? [Earlier](finding-things.md#go-back-through-your-day) goes back
 through your day: a file as it was at two o'clock, something you copied this
 morning, a message, the app you had open.
+
+## Ask and routines
+
+- [Ask and routines](the-assistant.md#ask-the-assistant-in-a-window): the
+  assistant in a window, approving each step, and keeping what worked to run
+  again every morning, at login or when you plug in.

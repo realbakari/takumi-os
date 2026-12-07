@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: When a routine runs: on demand, every day or every week at a time, at login, when plugged in, or when a drive is connected
+usage: <name> <on demand|daily HH:MM|weekly <day> HH:MM|login|plugged in|drive>
+example: takumi routine schedule morning daily 07:30
+example: takumi routine schedule backup-desk plugged in
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
+declare -F routine_write >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# See docs/routines.md. The schedule goes in the routine's file and becomes its systemd user unit
+# (~/.config/systemd/user/takumi-routine-<name>.*): a timer, a service started with the session, or a path unit.
+# A paused routine keeps its new schedule and stays paused. Exit status: 0 · 1 systemd refused it · 2 usage or
+# not a schedule · 3 no routine by that name.
+usage="usage: takumi routine schedule <name> <on demand|daily HH:MM|weekly <day> HH:MM|login|plugged in|drive>"
+(( $# >= 2 )) || core_fail 2 "$usage"
+command -v jq >/dev/null || core_fail 1 "Routines need jq."
+file=$(routine_file "$1") || core_fail 3 "$routine_why"
+shift
+schedule=$(routine_schedule "$*") || core_fail 2 "Not a schedule: $*. Try on demand, daily 07:30, weekly mon 07:30, login, plugged in or drive."
+slug=$(basename "$file" .toml)
+r=$(routine_read "$file")
+routine_write "$file" "$(jq -c --arg s "$schedule" '.schedule = $s' <<< "$r")"
+routine_units_write "$slug" "$schedule" "$(jq -r .paused <<< "$r")" || core_fail 1 "$routine_why"
+title=$(jq -r --arg s "$slug" 'if .name == "" then $s else .name end' <<< "$r")
+if [[ "$(jq -r .paused <<< "$r")" == true ]]; then core_done "$title: $(routine_schedule_words "$schedule"), once you resume it."
+else core_done "$title: $(routine_schedule_words "$schedule")."; fi

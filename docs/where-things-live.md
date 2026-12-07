@@ -180,3 +180,13 @@ $XDG_RUNTIME_DIR/takumi-studio.select       a capture for the open window to sel
 ```
 
 See [capture.md](capture.md#capture-studio).
+
+### Ask and routines
+
+```
+shell/apps/ask.qml, shell/apps/Ask/   /usr/share/takumi/shell/apps/      Ask, Intent as a window (docs/routines.md); shell/apps/Look and Parts link to the shell's own
+default/applications/*.desktop        /usr/share/applications/           Takumi's own apps, as the Palette finds them (Ask)
+~/.config/takumi/routines/<name>.toml                                    your routines: the steps as takumi lines, the schedule, which steps ask
+~/.config/systemd/user/takumi-routine-<name>.*                           a routine's timer, login service or path unit
+~/.local/state/takumi/routines/<name>.json                               how its last run went
+```

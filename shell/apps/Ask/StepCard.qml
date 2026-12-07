@@ -1,0 +1,158 @@
+// One step Intent proposed, or a routine holds: what it does in plain words, the exact takumi line under it,
+// its risk, and how it went. A step that waits on you has the amber line at its left and two buttons, Approve
+// and Skip; a big change (risk 2) is approved only by a press or Shift+Enter, never by Enter alone. What it
+// printed comes in under it when it is done. Red is only for a step that did not work. See docs/routines.md.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Rectangle {
+    id: card
+    property var step: ({})
+    property string words: ""
+    property bool answerable: false     // its question is the one open now: Approve and Skip work
+    signal approve()
+    signal skip()
+    readonly property string st: step.state ?? ""
+    readonly property int risk: step.risk ?? 0
+    readonly property bool waiting: st === "waiting"
+    readonly property bool failed: st === "failed"
+    readonly property string out: String(step.out ?? "").split("\n").filter(l => l.trim() !== "").slice(-AskStyle.outLines).join("\n")
+
+    width: parent ? parent.width : 0
+    implicitHeight: body.implicitHeight + Style.stepGroup * 2
+    height: implicitHeight
+    radius: Style.fieldRadius
+    color: Theme.withAlpha(Theme.surface, 1)
+    border.width: Style.hairline
+    border.color: Theme.tint(Style.lineHair)
+    Accessible.role: Accessible.Grouping
+    Accessible.name: (words || step.line || "") + ". " + stateWords.text
+
+    // A step arrives as it is proposed: it fades in where it will stay and, with motion, rises a few points. Steps
+    // read back from the transcript are simply there.
+    property bool arriving: false
+    opacity: arriving ? 0 : 1
+    transform: Translate { id: rise; y: card.arriving && !Style.reduceMotion ? Style.stepSnug : 0 }
+    Component.onCompleted: if (arriving) arrive.start()
+    ParallelAnimation {
+        id: arrive
+        NumberAnimation { target: card; property: "opacity"; to: 1; duration: Style.calmFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter }
+        NumberAnimation { target: rise; property: "y"; to: 0; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter }
+    }
+
+    // Waits on you: one amber line, the length of the card's straight edge.
+    Rectangle {
+        visible: card.waiting
+        x: 0; y: card.radius
+        width: AskStyle.rail; height: card.height - card.radius * 2
+        color: Theme.waiting
+    }
+
+    Column {
+        id: body
+        x: Style.stepGroup; y: Style.stepGroup
+        width: card.width - Style.stepGroup * 2
+        spacing: Style.stepItem
+
+        Item {
+            width: parent.width
+            height: Math.max(AskStyle.slot, text.implicitHeight)
+            // The state, at the left: a ring while it runs, a check when done, a cross in red when it failed.
+            Item {
+                id: slot
+                width: AskStyle.slot; height: AskStyle.slot
+                anchors.verticalCenter: parent.verticalCenter
+                Ring { anchors.centerIn: parent; visible: card.st === "running" }
+                Icon {
+                    anchors.centerIn: parent
+                    visible: card.st !== "running" && card.st !== "skipped"
+                    name: card.st === "done" ? "check" : card.failed ? "cross" : card.waiting ? "bell" : "clock"
+                    size: Style.icon
+                    color: card.failed ? Theme.danger : card.waiting ? Theme.waiting
+                        : card.st === "done" ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textFaint)
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    visible: card.st === "skipped"
+                    width: Style.threadNode; height: width; radius: width / 2
+                    color: "transparent"
+                    border.width: Style.hairline
+                    border.color: Theme.tint(Style.textFaint)
+                }
+            }
+            Column {
+                id: text
+                anchors { left: slot.right; leftMargin: Style.stepItem; right: stateWords.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                spacing: Style.stepHair
+                Label {
+                    width: parent.width
+                    text: card.words || card.step.line || ""
+                    font.pixelSize: Style.subtitle
+                    opacity: card.st === "skipped" ? Style.textFaint : 1
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                    maximumLineCount: 3
+                }
+                Label {
+                    width: parent.width
+                    visible: !!card.step.line && card.words !== ""
+                    text: card.step.line ?? ""
+                    font.family: Style.monoFamily
+                    font.pixelSize: Style.caption
+                    dim: Style.textMicro
+                    wrapMode: Text.WrapAnywhere
+                    elide: Text.ElideNone
+                    maximumLineCount: 2
+                }
+            }
+            Label {
+                id: stateWords
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                micro: true
+                text: card.waiting ? "Waits for you"
+                    : card.failed ? "Did not work"
+                    : card.st === "skipped" ? "Skipped"
+                    : card.st === "queued" ? (card.risk > 0 ? "Asks before it runs" : "Next")
+                    : card.st === "approved" ? "Approved"
+                    : card.st === "running" ? "Running"
+                    : card.risk === 2 ? "Big change" : card.risk === 1 ? "Asked first" : "Ran at once"
+                color: card.waiting ? Theme.waiting : card.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
+            }
+        }
+
+        // What it printed, the last lines of it, as it was.
+        Label {
+            x: AskStyle.slot + Style.stepItem
+            width: parent.width - x
+            visible: card.out !== "" && (card.st === "done" || card.failed)
+            text: card.out
+            font.family: Style.monoFamily
+            font.pixelSize: Style.caption
+            dim: Style.textDim
+            wrapMode: Text.WrapAnywhere
+            elide: Text.ElideNone
+            verticalAlignment: Text.AlignTop
+        }
+
+        // Approve or skip, when this is the question open now.
+        Item {
+            width: parent.width
+            height: AskStyle.button
+            visible: card.waiting && card.answerable
+            Label {
+                anchors { left: parent.left; leftMargin: AskStyle.slot + Style.stepItem; right: buttons.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                text: card.risk >= 2 ? "A big change: Approve with a press, or Shift+Enter" : card.risk === 1 ? "Changes the system; it may ask for your password" : "Enter approves, Esc skips"
+                font.pixelSize: Style.caption
+                dim: Style.textMicro
+            }
+            Row {
+                id: buttons
+                anchors.right: parent.right
+                spacing: Style.stepSnug
+                AskButton { text: "Skip"; onClicked: card.skip() }
+                AskButton { text: "Approve"; primary: true; onClicked: card.approve() }
+            }
+        }
+    }
+}

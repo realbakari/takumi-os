@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ask
+GenericName=Assistant
+Comment=Talk or type to your computer, approve each step, keep what worked as a routine
+Keywords=ask;assistant;intent;question;talk;routine;routines;automate;
+Exec=takumi ask open
+Icon=takumi-ask
+Terminal=false
+Categories=Utility;
+StartupNotify=false

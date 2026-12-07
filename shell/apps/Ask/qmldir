@@ -1,0 +1,18 @@
+singleton AskStyle 1.0 AskStyle.qml
+AskState 1.0 AskState.qml
+Talk 1.0 Talk.qml
+Ear 1.0 Ear.qml
+Header 1.0 Header.qml
+AskPage 1.0 AskPage.qml
+RunView 1.0 RunView.qml
+StepCard 1.0 StepCard.qml
+Ring 1.0 Ring.qml
+Composer 1.0 Composer.qml
+SetupPanel 1.0 SetupPanel.qml
+KeepSheet 1.0 KeepSheet.qml
+SchedulePicker 1.0 SchedulePicker.qml
+Chip 1.0 Chip.qml
+Check 1.0 Check.qml
+AskButton 1.0 AskButton.qml
+RoutinesPage 1.0 RoutinesPage.qml
+RoutineRow 1.0 RoutineRow.qml

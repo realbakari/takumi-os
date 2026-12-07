@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Delete a routine and its schedule, after asking
+usage: <name>
+example: takumi routine remove morning
+risk: 0
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
+declare -F routine_write >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# See docs/routines.md. Asks first (core_confirm), then removes its file, its units and what its last run left.
+# What it did stays in Intent's transcript. Exit status: 0 deleted, or kept when the answer was no · 2 usage ·
+# 3 no routine by that name.
+(( $# )) || core_fail 2 "usage: takumi routine remove <name>"
+command -v jq >/dev/null || core_fail 1 "Routines need jq."
+file=$(routine_file "$*") || core_fail 3 "$routine_why"
+slug=$(basename "$file" .toml)
+title=$(jq -r --arg s "$slug" 'if .name == "" then $s else .name end' <<< "$(routine_read "$file")")
+if ! core_confirm "Delete the routine $title? Its schedule stops too."; then core_done "Nothing changed: $title is kept."; exit 0; fi
+routine_units_remove "$slug"
+rm -f "$file" "$routine_state/$slug.json"
+core_done "Deleted $title."

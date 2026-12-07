@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Your routines: when each runs, its last run and its next, and its steps
+usage: [--json]
+example: takumi routine list
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
+declare -F routine_list_json >/dev/null && declare -F intent_call >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# See docs/routines.md. With --json, what Ask's Routines page reads: one array, each routine {id, name, request,
+# schedule, when, paused, next, last: {at, result, said, step} or null, steps: [{run, words, risk, ask, locked,
+# broken}]}. Hidden from the Palette, which opens the page itself (takumi routine open).
+command -v jq >/dev/null || { echo "Routines need jq." >&2; exit 1; }
+list=$(routine_list_json "$(intent_manifest)")
+if [[ "${1:-}" == --json ]]; then printf '%s\n' "$list"; exit 0; fi
+[[ "$(jq length <<< "$list")" != 0 ]] || { echo "No routines yet. Keep one from Ask: takumi ask open"; exit 0; }
+jq -r '.[] | "\(.name)  ·  \(if .paused then "paused" else .when end)"
+  + (if .last then "  ·  last \(.last.at), \(.last.result)" else "" end) + (if .next != "" then "  ·  next \(.next)" else "" end),
+  (.steps | to_entries[] | "  \(.key + 1). \(.value.run)\(if .value.ask then "  (asks)" else "" end)")' <<< "$list"

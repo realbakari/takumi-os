@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Ask, the assistant's window: talk or type, approve each step, keep what worked as a routine
+usage: [--routines] [request]
+example: takumi ask open
+example: takumi ask open 'dim the screen and turn on do not disturb'
+example: takumi ask open --routines
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# See docs/routines.md. Ask is a Quickshell window of its own, shell/apps/ask.qml: this checkout's, else the
+# installed one. One window: when it is open already it is brought forward on the page asked for (over its IPC,
+# `qs -p <file> ipc call ask ...`), and a request is asked there. Hidden: the Palette finds Ask as an app
+# (default/applications/takumi-ask.desktop) and Routines as a row (takumi routine open).
+here=$(dirname "$(readlink -f "$0")")
+page=ask request=""
+while (( $# )); do
+  case "$1" in --routines) page=routines ;; *) request="${request:+$request }$1" ;; esac
+  shift
+done
+qml=""
+for cand in "$here/../../shell/apps/ask.qml" /usr/share/takumi/shell/apps/ask.qml; do
+  [[ -f "$cand" ]] && { qml=$(cd "$(dirname "$cand")" && pwd -P)/ask.qml; break; }
+done
+[[ -n "$qml" ]] || { echo "Ask's window is not installed" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Ask needs Quickshell (qs)" >&2; exit 1; }
+
+if qs -p "$qml" ipc call ask page "$page" >/dev/null 2>&1; then
+  [[ -z "$request" ]] || qs -p "$qml" ipc call ask request "$request" >/dev/null 2>&1 || true
+  # niri brings the window forward: Ask's window is the one titled Ask that Quickshell draws.
+  if command -v niri >/dev/null; then
+    id=$(niri msg --json windows 2>/dev/null | jq -r 'map(select(.title == "Ask" and ((.app_id // "") | test("quickshell"; "i")))) | first | .id // empty' 2>/dev/null || true)
+    [[ -z "$id" ]] || niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+  fi
+  exit 0
+fi
+export TAKUMI_ASK_PAGE=$page TAKUMI_ASK_REQUEST=$request
+if command -v setsid >/dev/null; then setsid -f qs -p "$qml" >/dev/null 2>&1 < /dev/null
+else nohup qs -p "$qml" >/dev/null 2>&1 < /dev/null & fi

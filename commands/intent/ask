@@ -23,6 +23,7 @@ command -v jq >/dev/null || core_fail 1 "The assistant needs jq."
 engine=$(intent_engine)
 intent_ready "$engine" || core_fail $? "$intent_why"
 intent_begin; trap intent_end EXIT; trap 'exit 143' TERM INT
+intent_step_run
 printf '%s' "$request" > "$intent_tmp/request"
 model=$(intent_model)
 intent_log "$(jq -cn --rawfile r "$intent_tmp/request" --arg e "$engine" --arg m "$model" '{engine: $e, model: $m, request: $r}')"
@@ -34,7 +35,9 @@ queue() {
   local c line
   line=$(jq -r .line <<< "$1")
   for c in ${queued[@]+"${queued[@]}"}; do [[ "$(jq -r .line <<< "$c")" == "$line" ]] && return 0; done
-  queued+=("$1")
+  intent_number "$1"
+  queued+=("$intent_numbered")
+  intent_step "$intent_numbered" queued
 }
 
 said=""
@@ -84,7 +87,10 @@ else
         continue
       fi
       core_note "${line}…"
+      intent_number "$call"; call=$intent_numbered
+      intent_step "$call" running
       rc=0; intent_run_now "$call" <&3 || rc=$?; ran=yes
+      intent_step "$call" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
       intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s}')"
       intent_result_text "$rc" "$(cat "$intent_tmp/out")" | intent_result "$id" "$([[ $rc == 0 ]] && echo false || echo true)"
     done < <(jq -c '.calls[]' "$intent_tmp/turn.json")
@@ -96,7 +102,36 @@ said=$(intent_say "$said")
 
 # Everything risky at once: one question that names each exact line, then each runs where the person can
 # answer it, in the order the model asked, stopping at the first that fails.
-if (( ${#queued[@]} )); then
+if (( ${#queued[@]} )) && intent_steps; then
+  # Ask's window shows each step as a card with Approve and Skip, so each is asked on its own, in order: a
+  # skipped one leaves the rest to their own answers, and the first that fails stops the rest.
+  [[ -z "$said" ]] || core_note "$said"
+  skipped=0 failed=""
+  for c in "${queued[@]}"; do
+    line=$(jq -r .line <<< "$c")
+    if [[ -n "$failed" ]]; then intent_step "$c" skipped; continue; fi
+    intent_step "$c" waiting
+    ask=core_confirm; [[ "$(jq -r '.risk // 0' <<< "$c")" -lt 2 ]] || ask=core_decide
+    if ! $ask "Run $line?"; then
+      intent_log "$(jq -cn --arg l "$line" '{asked: [$l], approved: false}')"
+      intent_step "$c" skipped; skipped=$((skipped + 1)); continue
+    fi
+    intent_log "$(jq -cn --arg l "$line" '{asked: [$l], approved: true}')"
+    intent_step "$c" running
+    : > "$intent_tmp/out"; : > "$intent_tmp/said"
+    rc=0; intent_run_for_person "$c" || rc=$?
+    intent_clean < "$intent_tmp/said" | head -c 4000 > "$intent_tmp/out"
+    [[ -s "$intent_tmp/out" || -z "$intent_said" ]] || printf '%s\n' "$intent_said" > "$intent_tmp/out"
+    intent_step "$c" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
+    intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s, approved: true}')"
+    words=$(intent_say "$intent_said")
+    if (( rc != 0 )); then failed="$line did not work${words:+: $words}"; continue; fi
+    [[ -z "$words" || "$(jq -r '.converse or .interactive' <<< "$c")" != true ]] || said="${said:+$said }$words"
+  done
+  [[ -z "$failed" ]] || stop 1 "${said:+$said }$failed"
+  if (( skipped == ${#queued[@]} )); then said="${said:+$said }Nothing else changed."
+  elif (( skipped )); then said="${said:+$said }Skipped $skipped of the ${#queued[@]} steps that needed your yes."; fi
+elif (( ${#queued[@]} )); then
   lines=$(printf '%s\n' "${queued[@]}" | jq -sr 'map(.line) | if length == 1 then .[0] else (.[:-1] | join(", ")) + ", then " + .[-1] end')
   [[ -z "$said" ]] || core_in_core || core_note "$said"
   # One risk 2 line among them and the question has no default (core_decide).

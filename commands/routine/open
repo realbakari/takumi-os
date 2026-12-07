@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Your routines in Ask: what runs every morning, at login, when plugged in or when a drive is connected
+risk: 0
+title: Routines
+words: routine routines automate automation schedule every morning evening night daily weekly at login plugged charger drive repeat
+glyph: history
+ABOUT
+set -euo pipefail
+# See docs/routines.md: Ask's window, on its Routines page.
+exec takumi ask open --routines

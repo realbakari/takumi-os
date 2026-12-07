@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Pause a routine's schedule; it still runs when you run it yourself
+usage: <name>
+example: takumi routine pause morning
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
+declare -F routine_write >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# See docs/routines.md. Writes paused = true and stops its unit; takumi routine resume starts it again.
+# Exit status: 0 · 2 usage · 3 no routine by that name.
+(( $# )) || core_fail 2 "usage: takumi routine pause <name>"
+command -v jq >/dev/null || core_fail 1 "Routines need jq."
+file=$(routine_file "$*") || core_fail 3 "$routine_why"
+r=$(routine_read "$file")
+routine_write "$file" "$(jq -c '.paused = true' <<< "$r")"
+routine_units_pause "$(basename "$file" .toml)" true
+core_done "$(jq -r .name <<< "$r") is paused. It runs only when you run it."
