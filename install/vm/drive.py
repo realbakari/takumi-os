@@ -17,6 +17,7 @@ def connect():
 
 s = connect()
 log = open(log_path, "ab", buffering=0)
+start = log.tell()   # this run's output starts here: the log keeps earlier installs, and their success is not this one's
 # The live system decorates its console with CSI colours, OSC and DCS sequences; match on plain text.
 ANSI = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[PX^_][^\x1b]*\x1b\\|\x1b[@-Z\\-_]|\r")
 raw = b""
@@ -59,7 +60,9 @@ if m.group(1) != "OK": sys.exit("the repo did not reach the VM: no 9p in the liv
 print("drive: share mounted, provisioning (this takes a while)")
 send("TAKUMI_VM_SHARE=/share bash /share/install/vm/provision.sh 2>&1 | tee /tmp/provision.log; echo PROVISION_EXIT=${PIPESTATUS[0]}\n")
 wait_for(r"PROVISION_EXIT=\d+", deadline - time.time() - 5)
-done = b"TAKUMI PROVISION DONE" in open(log_path, "rb").read()
+with open(log_path, "rb") as f:
+    f.seek(start); this_run = f.read()
+done = b"TAKUMI PROVISION DONE" in this_run and b"PROVISION_EXIT=0" in this_run
 print("drive: provision", "succeeded" if done else "FAILED")
 send("systemctl poweroff\n"); time.sleep(5)
 sys.exit(0 if done else 1)

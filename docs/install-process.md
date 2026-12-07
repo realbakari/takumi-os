@@ -22,7 +22,7 @@ step is idempotent: running the installer twice is safe.
 | Step | Does |
 |---|---|
 | `00-preflight.sh` | Arch check, network check (not from the setup disc: `TAKUMI_OFFLINE=1`), free space, `sudo` prompt once |
-| `10-packages.sh` | a full `pacman -Syu`, then `--needed` from `install/packages/base.txt` and `install/packages/desktop.txt`; a package a repository lacks is skipped with a warning. `TAKUMI_PACMAN_CONF` names another pacman.conf: the setup disc's own packages |
+| `10-packages.sh` | a full `pacman -Syu`, then `--needed` from `install/packages/base.txt` and `install/packages/desktop.txt`; a package a repository lacks is skipped with a warning. Each pacman is tried up to three times, ten seconds apart (`pkg_pacman` in `lib/install.sh`), since a mirror that stalls fails the whole transaction and pacman keeps what it already downloaded. `TAKUMI_PACMAN_CONF` names another pacman.conf: the setup disc's own packages |
 | `20-system.sh` | copies `etc/` drop-ins (shutting down waits at most 10 s on a service), enables keyd, NetworkManager, bluetooth, timesyncd, zram, and printing and power profiles when their packages are present; turns on systemd-oomd, Wi-Fi power saving following the charger and the Thunderbolt approval rule |
 | `25-firewall.sh` | the firewall on: nothing comes in unless you let an app; SSH stays open where sshd is enabled, so a remote computer is not cut off ([firewall.md](firewall.md)) |
 | `27-security.sh` | the Lock's finger file beside its password one, and sudo and polkit asking for the password until you turn fingerprints on, the login keyring at the login screen (greetd's PAM file), ten tries before a two-minute wait (faillock.conf) ([security.md](security.md)) |
