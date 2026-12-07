@@ -166,6 +166,23 @@ check "the capsule: an amber mark while sharing, names as wide as their word" 'g
 check "the Windows provider is in the Palette" 'grep -q "\"takumi\", \"palette\", \"windows\", q" shell/Core/Providers.qml'
 check "a config niri could not read is said once, by the Core, not twice" 'grep -q "ev.ConfigLoaded" shell/Sources/Niri.qml && grep -q "onConfigFailedChanged" shell/shell.qml && grep -q "config-notification { disable-failed; }" config/niri/takumi/defaults.kdl'
 
+# --- A window's menu in the Core at rest (takumi window act): niri asked by the window's id.
+reset
+check "close asks that window to close" '[[ "$(run window act close 42)" == "0|" ]] && grep -qx "niri msg action close-window --id 42" "$FAKE/calls"'
+check "float, and back to the strip" '[[ "$(run window act float 42)" == "0|" && "$(run window act tile 42)" == "0|" ]] && grep -qx "niri msg action move-window-to-floating --id 42" "$FAKE/calls" && grep -qx "niri msg action move-window-to-tiling --id 42" "$FAKE/calls"'
+: > "$FAKE/calls"
+check "a move brings the window forward, then sends it on and leaves you where you are" '[[ "$(run window act move 42 Chat)" == "0|" ]] && [[ "$(cat "$FAKE/calls")" == "niri msg action focus-window --id 42"$'"'"'\n'"'"'"niri msg action move-window-to-workspace --window-id 42 --focus false Chat" ]]'
+check "a move by number" '[[ "$(run window act move 42 3)" == "0|" ]] && grep -qx "niri msg action move-window-to-workspace --window-id 42 --focus false 3" "$FAKE/calls"'
+: > "$FAKE/calls"
+check "no id, a word for an id, no workspace, a workspace where none belongs, a flag: usage, and niri is not asked" '[[ "$(run window act close)" == 2* && "$(run window act close abc)" == 2* && "$(run window act move 42)" == 2* && "$(run window act close 42 Chat)" == 2* && "$(run window act move 42 --focus)" == 2* && "$(run window act shrink 42)" == 2* && ! -s "$FAKE/calls" ]]'
+check "it is kept out of the Palette and the manifest" '! takumi --manifest | jq -e ".[] | select(.group == \"window\" and .name == \"act\")" >/dev/null'
+# The marks the menu belongs to: each niri action the shell sends is one niri 26.04 has, with the flags it takes.
+sent=$(grep -ohE '"(focus-column-left|focus-column-right|focus-window|close-window|move-window-to-floating|move-window-to-tiling|move-window-to-workspace)"' shell/Core/Rest.qml shell/Sources/Niri.qml | sort -u | tr -d '"' | tr '\n' ' ')
+check "the marks scroll the strip and focus a window by niri's own actions ($sent)" '[[ "$sent" == "focus-column-left focus-column-right focus-window " ]]'
+check "a mark: a press focuses, the middle button closes, the right button opens the menu" 'grep -q "acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton" shell/Core/Rest.qml && grep -q "rest.act(\"close\", m, null)" shell/Core/Rest.qml && grep -q "rest.openMenu(m, mark)" shell/Core/Rest.qml'
+check "the menu acts only through takumi window act" 'grep -q "\"takumi\", \"window\", \"act\", verb" shell/Core/Rest.qml && ! grep -q "execDetached" shell/Core/WindowMenu.qml'
+check "the menu is inside the input mask of the Core, and never bound to itself" 'grep -q "Region { item: windowMenu.visible ? windowMenu : null }" shell/Core/Core.qml && grep -q "owner: rest" shell/Core/Core.qml'
+
 # --- Where niri is installed (the VM), the whole home config is read by niri itself.
 if [[ -x /usr/bin/niri ]]; then
   h=$t/vhome; mkdir -p "$h/.config/niri/takumi" "$h/.local/state/takumi/look"

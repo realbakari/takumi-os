@@ -63,8 +63,35 @@ anything on a Mac or in Windows that a hand would reach for by habit.
 Palette. While it is on, messages are counted instead of shown; urgent ones
 still show. Turning it off says how many came in and from which apps: "3
 messages came in · From Slack and Mail · press to see them". A press lists
-them in the Palette. Every message, shown or not, is also in Today and in the
-Palette's earlier rows (`~/.local/state/takumi/notices.jsonl`).
+them in the Palette. Every message, shown or not, is also in Today, in
+Everything today and in the Palette's earlier rows
+(`~/.local/state/takumi/notices.jsonl`).
+
+## Everything today
+
+Today shows the last three messages; **Everything today** beside them (or
+Enter in Today, or **Everything today** among the Palette's `earlier` rows)
+grows the Core into every message since midnight, grouped by app, the app
+that spoke last first, each app's messages newest first.
+
+A message the app still holds keeps its buttons there, so "Mark as read" or
+"Accept" still works an hour later. A chat app that takes an answer typed in
+place gets **Reply**: a line opens under the message, Enter sends the answer
+to the app, and the app never comes forward. On the notice itself, such an
+app's message shows **Reply** first, which opens Everything today on it with
+the line open. A one-time code gets **Copy code** for ten minutes; the code is
+never drawn in the list (it reads as dots, as in the history file), only
+copied. What you did shows under the message: "Replied", "Mark as read",
+"Code copied". A press on a message does what a press on its notice did: the
+app comes forward at it; for one the app no longer holds, the app opens.
+
+| Keys | Does |
+|---|---|
+| `↑` `↓` | the message before or after; Home and End, the first and last |
+| `←` `→`, Tab | its buttons |
+| Enter | the button chosen, or what a press on the message does |
+| `Ctrl+C` | copies its code |
+| Esc | closes the reply line, then goes back to Today |
 
 ## Over a full-screen window, and while sharing
 
@@ -90,8 +117,9 @@ See why opens the Core on "Why an app quit", and Enter shows a card: what
 quit and when ("Files quit today at 14:02"), what happened in words ("It
 tried to use memory it does not have"), and where it stopped ("It stopped in
 g_type_check_instance_cast in libgobject-2.0.so.0, called from
-nautilus_files_view_update in nautilus"). Typing "crash" finds the same row
-any time.
+nautilus_files_view_update in nautilus"), with a **Copy details** button
+under it (a press, or Enter, copies the report; it says "Copied" without
+changing width). Typing "crash" finds the same row any time.
 
 Copy details puts the whole report on the clipboard, ready for a bug report or
 for someone helping: what quit, the package it came from, the signal, the
@@ -162,7 +190,18 @@ actions and pictures, writes each message to `notices.jsonl` and hands it to
 Takumi's own: the newest replaces the last and it leaves on a timer. Messages
 wait in a queue of at most twelve entries, newest first, one entry per app;
 an entry's time runs only while it is on show. The app hears how each message
-ended: it ran out, it was put away, or the button you chose. `Core/Notice.qml`
+ended: it was put away, or the button you chose; one that ran out on show (or
+was only counted while do not disturb was on) stays open, as the
+notification spec's persistence allows (`persistenceSupported`), so its
+buttons work from Everything today: the newest thirty of today's
+(`Style.keptAlive`, `Notices.retain`, which `CoreState.closeMessage` asks
+first), and the app hears an older one ran out when it is let go. A passing
+message (`transient`) runs out as before. An app that sends a new message in
+place of one still open (`replaces_id`) changes it where it is, and Quickshell
+says nothing new about it, so `Notices.qml` watches what a kept message says
+and brings one that changed back to the Core as a new message. Answers typed
+in place are the spec's `inline-reply` action, which Quickshell gives as
+`hasInlineReply` and `sendInlineReply` (`inlineReplySupported`). `Core/Notice.qml`
 draws whichever is on show, and a screen reader hears each new one (Qt's
 accessibility announcements, Qt 6.8 and later).
 
@@ -218,14 +257,12 @@ usual path, do not disturb included, when it changes back.
 
 ## Not yet
 
-- The card has no Copy button: it carries the report (`copyLabel`, `copy`),
-  but `Core/Card.qml` does not draw them yet. The notice's Copy details and
-  `takumi debug crash --copy` copy it today.
 - See why shows your latest crash, which is the one the notice was about
   unless another app crashed since.
-- Answering inside a notice (an inline reply).
-- Every message at once in one list: Today shows the last three, the
-  Palette's earlier rows the rest.
+- Typing an answer in the notice itself: the capsule at rest never takes the
+  keyboard from your window, so Reply opens Everything today to type it.
+- Everything today shows today: older messages are in the Palette's earlier
+  rows, without their buttons.
 - A one-time code copied from a notice goes into the clipboard history like
   any other copy.
 - An app the Palette started (`run-u42.scope`) that systemd-oomd closed is
@@ -245,6 +282,12 @@ niri 26.04 has, the picture-in-picture title rule) and their migration on a
 home from before them, the names the shell uses, and, where node is
 installed, the queue itself: CoreState's own functions run against fake
 notifications, going back and forth through the queue, messages held over a
-full-screen window and let in after it, and the links found in a message's
-body and drawn on its line. What the queue does is checked; whether the Core
-is drawn over a real full-screen window needs a real session.
+full-screen window and let in after it, messages that ran out kept open for
+Everything today (a passing one and one put away are not), Reply first on a
+message that takes an answer, and the links found in a message's
+body and drawn on its line. `test/logic` checks Everything today's list
+(`Look/Messages.js`: today's from the session and the file without
+repeats, by app, the keys passing headings over, a code offered for its ten
+minutes), and `test/earlier` its row in the Palette. What the queue does is
+checked; whether the Core is drawn over a real full-screen window, and
+whether an app answers an inline reply, needs a real session.

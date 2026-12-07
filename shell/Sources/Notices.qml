@@ -6,13 +6,21 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import "../Look"
+import "../Look/Messages.js" as Messages
 
 QtObject {
     id: notices
     required property var core          // CoreState
     property bool dnd: false
     onDndChanged: notices.core.quiet = dnd
-    property var recent: []             // newest first: { app, icon, summary, body, at }
+    // Newest first, this session's: { key, app, icon, summary, body, at, n, code, did }. n is the app's message
+    // while it is still open (its buttons still work), else null; code is a one-time code, kept in memory only
+    // and never drawn (summary and body have it as dots); did is what was last done to it ("Replied").
+    property var recent: []
+    readonly property int recentCap: 50
+    readonly property double started: Date.now()       // what the history file holds from before this is not in recent
+    property int serial: 0
 
     // Redact detected one-time verification codes before persisting to notices.jsonl or keeping in Today.
     function scrubCode(text, code) {
@@ -25,18 +33,29 @@ QtObject {
         actionsSupported: true
         imageSupported: true
         keepOnReload: false
+        // A message stays open after its notice leaves, so its buttons still work from Everything today
+        // (Core/Messages.qml), and an app may ask for an answer typed in place (its "inline-reply" action).
+        persistenceSupported: true
+        inlineReplySupported: true
         onNotification: n => {
             n.tracked = true;
-            const code = notices.core.codeIn(n);
-            const safeSummary = notices.scrubCode(n.summary ?? "", code);
-            const safeBody = notices.scrubCode(String(n.body ?? "").replace(/<[^>]*>/g, ""), code);
-            notices.recent = [{ app: n.appName, icon: n.appIcon, summary: safeSummary, body: safeBody, at: Date.now() }]
-                .concat(notices.recent).slice(0, 50);
-            const urgent = n.urgency === NotificationUrgency.Critical;
-            if (!n.transient) notices.keep({ ts: Math.floor(Date.now() / 1000), app: n.appName ?? "", icon: notices.iconName(n), summary: safeSummary,
-                                             body: safeBody, urgency: urgent ? "critical" : n.urgency === NotificationUrgency.Low ? "low" : "normal" });
+            n.closed.connect(() => notices.ended(n));
+            notices.heard(n);
             notices.core.message(n);
         }
+    }
+    // A message, written down: in recent (this session) and in the history file (unless it is only passing).
+    function heard(n) {
+        const code = notices.core.codeIn(n);
+        const safeSummary = notices.scrubCode(n.summary ?? "", code);
+        const safeBody = notices.scrubCode(String(n.body ?? "").replace(/<[^>]*>/g, ""), code);
+        notices.serial += 1;
+        notices.recent = [{ key: "n" + notices.serial, app: n.appName, icon: notices.iconName(n), summary: safeSummary, body: safeBody,
+                            at: Date.now(), n: n, code: code, did: "" }]
+            .concat(notices.recent.map(e => e.n === n ? Object.assign({}, e, { n: null }) : e)).slice(0, notices.recentCap);
+        const urgent = n.urgency === NotificationUrgency.Critical;
+        if (!n.transient) notices.keep({ ts: Math.floor(Date.now() / 1000), app: n.appName ?? "", icon: notices.iconName(n), summary: safeSummary,
+                                         body: safeBody, urgency: urgent ? "critical" : n.urgency === NotificationUrgency.Low ? "low" : "normal" });
     }
 
     // notify-send -i gives its icon as a picture ("image://icon/<name>"), not as the app's icon: keep the name.
@@ -44,6 +63,82 @@ QtObject {
         const img = String(n.image ?? "");
         return String(n.appIcon || (img.startsWith("image://icon/") ? decodeURIComponent(img.slice(13)) : ""));
     }
+
+    // A message whose notice ran out (or was counted while do not disturb was on) stays open for Everything
+    // today, the newest Style.keptAlive of today's; older ones are let go, and the app hears they ran out.
+    // CoreState asks here before it lets a message run out (closeMessage). One put away, answered, or that the
+    // app took back is gone at once.
+    property var kept: []
+    Component.onCompleted: notices.core.keeper = notices
+    function retain(n) {
+        if (!n || n.transient || !recent.some(e => e.n === n)) return false;
+        const from = Messages.dayStart(Date.now());
+        const keep = [n].concat(kept.filter(x => x !== n && recent.some(e => e.n === x && e.at >= from)));
+        const drop = kept.filter(x => keep.indexOf(x) < 0 || keep.indexOf(x) >= Style.keptAlive);
+        kept = keep.slice(0, Style.keptAlive);
+        for (const old of drop) { try { old.expire(); } catch (err) {} }
+        if (watched.indexOf(n) < 0) {
+            watched = watched.concat([n]);
+            n.summaryChanged.connect(() => notices.rewritten(n));
+            n.bodyChanged.connect(() => notices.rewritten(n));
+        }
+        return true;
+    }
+    // An app that sends a new message in place of one still open (the notification spec's replaces_id) rewrites
+    // it: the server changes it where it is and says nothing new. A kept message rewritten is a new message, and
+    // comes to the Core as one; one still on show already reads what it says now (CoreState.live).
+    property var watched: []
+    property var rewrites: []
+    function rewritten(n) {
+        if (rewrites.indexOf(n) < 0) rewrites = rewrites.concat([n]);
+        Qt.callLater(notices.comeBack);
+    }
+    function comeBack() {
+        const all = rewrites;
+        rewrites = [];
+        for (const n of all) {
+            if (kept.indexOf(n) < 0) continue;
+            kept = kept.filter(x => x !== n);
+            heard(n);
+            notices.core.place(n);
+        }
+    }
+    // The app's message closed: its buttons are gone, what it said stays.
+    function ended(n) {
+        kept = kept.filter(x => x !== n);
+        watched = watched.filter(x => x !== n);
+        rewrites = rewrites.filter(x => x !== n);
+        if (recent.some(e => e.n === n)) recent = recent.map(e => e.n === n ? Object.assign({}, e, { n: null }) : e);
+    }
+    function noted(entry, words) { recent = recent.map(e => e.key === entry.key ? Object.assign({}, e, { did: words }) : e); }
+    // Everything today's buttons: one of the app's own, an answer typed in place, a code to copy.
+    function invoke(entry, id) {
+        const e = recent.find(x => x.key === entry.key), n = e ? e.n : null;
+        if (!n) return false;
+        const a = notices.core.listOf(n.actions).find(x => String(x.identifier) === id) ?? null;
+        if (!a) return false;
+        if (id !== "default") noted(e, notices.core.plain(a.text));
+        a.invoke();
+        return true;
+    }
+    function reply(entry, text) {
+        const e = recent.find(x => x.key === entry.key), n = e ? e.n : null, words = String(text ?? "").trim();
+        if (!n || !n.hasInlineReply || !words) return false;
+        noted(e, "Replied");
+        n.sendInlineReply(words);
+        return true;
+    }
+    function copyCode(entry) {
+        const e = recent.find(x => x.key === entry.key);
+        if (!e || !e.code) return false;
+        copier.running = false;
+        copier.environment = { TAKUMI_COPY: e.code };
+        copier.running = true;
+        noted(e, "Code copied");
+        return true;
+    }
+    // Through wl-copy's input, never a command line.
+    property Process copier: Process { command: ["sh", "-c", "printf %s \"$TAKUMI_COPY\" | wl-copy"] }
 
     // Super+Alt+Page Down and Page Up (IPC: notices next | previous) go through the messages waiting behind the
     // one on show: next sends it to the back and brings the one behind it; previous brings the last one back.

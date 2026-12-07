@@ -97,10 +97,16 @@ Singleton {
     readonly property int restSlot:       space(22)   // a workspace's number
     readonly property int restTitle:      space(300)
     readonly property int restMedia:      space(240)
+    readonly property int restMark:       space(26)   // a window's mark on the strip: its slot
+    readonly property int restMarkIcon:   space(16)   // and the app's icon in it, smaller than the app you are in
+    readonly property int restMarks:      7           // marks the capsule holds before the rest are counted at its ends
+    readonly property int menuWidth:      space(232)  // a window's menu above its mark
+    readonly property int menuRow:        space(32)
+    readonly property int messagesWidth:  space(460)  // Everything today: what apps said, by app
+    readonly property int messageRow:     space(52)   // a message: its title and first line
     readonly property int emblemLock:     space(34)
     readonly property real emblemRadius:  0.28   // of its size
     readonly property real emblemGlyph:   0.74   // the glyph's height as a share of the tile
-    readonly property int mapUnit:        space(56)   // a full-width column on the strip minimap
     readonly property int lockAvatar:     space(68)   // circular profile picture on the Lock and login screen
     readonly property int lockField:      space(280)
     readonly property int lockDots:       12          // as many dots as the field holds beside its arrow; a longer password shows no more
@@ -170,6 +176,7 @@ Singleton {
     readonly property real fillCurrent:   0.09    // the Palette's current row, of the foreground (its rail is the accent)
     readonly property real fillSlotCurrent: 0.10  // the selected row's icon slot, of the accent
     readonly property real fillPressed:   0.10    // the press also scales, so it needs no stronger wash
+    readonly property real markRest:      0.72    // the icon of a window you are not in, on the strip's marks
     readonly property real lineHair:      0.11
     readonly property real lineHighlight: 0.07
     // Text over the surface: secondary, the small labels, hints. High enough to pass 4.5:1 on the surface.
@@ -235,6 +242,12 @@ Singleton {
     readonly property int stagger:    0            // rows arrive with the surface: the Palette opens many times a day
     readonly property int noticeHold: 1800
     readonly property int peekDwell:  450          // resting on a mark this long brings its word
+    // A fade that reduced motion keeps: it explains a change and moves nothing (a menu, a reply field).
+    readonly property int calmFade:   gentle(140)
+    readonly property real popFrom:   0.96         // a menu grows from its trigger from this scale (never from 0)
+    readonly property int menuLinger: 700          // a window's menu stays this long after the pointer leaves it
+    readonly property int codeKeep:   600000       // a one-time code is offered for copying ten minutes, then it has done its work
+    readonly property int keptAlive:  30           // messages kept answerable after their notice left (Sources/Notices.qml)
     readonly property real press:     reduceMotion ? 1 : 0.975
     readonly property var easeEnter:  [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]
     readonly property var easeMove:   [0.55, 0.55, 0.0, 1.0, 1.0, 1.0]

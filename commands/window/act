@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Close one window, float it, put it back on the strip or move it to another workspace, by its id
+usage: <close|float|tile|move> <window-id> [workspace]
+example: takumi window act move 42 Work
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+# What a window's menu in the Core at rest does (shell/Core/WindowMenu.qml), each a niri action naming the
+# window by its id (niri msg --json windows), so it works on a window you are not in. Close asks the window to
+# close, as its own button would: an app with unsaved work asks first. A workspace is its name, or its number on
+# the window's screen; a move leaves you where you are. niri reads a workspace's number on the screen in use,
+# so the window is brought forward first and the number is read on its own screen.
+# Exit status: 0 done · 1 niri did not answer · 2 usage.
+usage() { echo "usage: takumi window act <close|float|tile|move> <window-id> [workspace]" >&2; exit 2; }
+verb=${1:-}; id=${2:-}; ref=${3:-}
+[[ "$id" =~ ^[0-9]+$ ]] || usage
+case "$verb" in
+  close) args=(close-window --id "$id") ;;
+  float) args=(move-window-to-floating --id "$id") ;;
+  tile)  args=(move-window-to-tiling --id "$id") ;;
+  move)
+    [[ -n "$ref" && "$ref" != -* ]] || usage
+    niri msg action focus-window --id "$id" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+    args=(move-window-to-workspace --window-id "$id" --focus false "$ref") ;;
+  *) usage ;;
+esac
+[[ "$verb" == move || -z "$ref" ]] || usage
+niri msg action "${args[@]}" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+exit 0

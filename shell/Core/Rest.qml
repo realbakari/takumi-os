@@ -8,6 +8,7 @@ import Quickshell.Widgets
 import Quickshell.Services.Mpris
 import Quickshell.Services.SystemTray
 import "../Look"
+import "../Look/Strip.js" as Strip
 import "../Parts"
 import "../Setup" as Setup
 
@@ -56,22 +57,71 @@ Item {
         }
     }
     Connections { target: Theme; function onRevisionChanged() { if (!ownIconList.running) ownIconList.running = true; } }
-    readonly property string appIconSource: {
-        const names = [app?.icon ?? "", window?.app_id ?? ""];
+    // An app's icon, found as the Palette's app grid finds it: Takumi's own drawing, else the icon its .desktop
+    // file names, else one named like the app; "" when the icon theme has none (a name it lacks draws a
+    // checkerboard, so iconPath is asked to check).
+    function entryOf(appId) { return appId ? (DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId)) : null; }
+    function iconFor(appId, entry) {
+        const e = entry === undefined ? entryOf(appId) : entry;
         // The theme's revision rides along so a redrawn icon is read again, not taken from the picture cache.
-        for (const n of names) if (n && ownIcons[n]) return "file://" + ownIconDir + "/" + n + ".svg#" + Theme.revision;
-        return app?.icon ? Quickshell.iconPath(app.icon, true) : "";
+        for (const n of [e?.icon ?? "", appId ?? ""]) if (n && ownIcons[n]) return "file://" + ownIconDir + "/" + n + ".svg#" + Theme.revision;
+        if (e?.icon) return Quickshell.iconPath(e.icon, true);
+        return appId ? Quickshell.iconPath(appId, true) : "";
     }
+    readonly property string appIconSource: iconFor(window?.app_id ?? "", app)
     // Takumi's own word for an app it ships whose name means nothing to a newcomer.
     readonly property var ownNames: ({ "foot": "Terminal", "footclient": "Terminal" })
-    readonly property string appName: ownNames[window?.app_id ?? ""] ?? app?.name ?? window?.app_id ?? ""
+    function nameFor(appId, entry) {
+        const e = entry === undefined ? entryOf(appId) : entry;
+        return ownNames[appId ?? ""] ?? e?.name ?? appId ?? "";
+    }
+    readonly property string appName: nameFor(window?.app_id ?? "", app)
     readonly property string title: {
         let t = (window?.title ?? "").trim();
         const cut = Math.max(t.lastIndexOf(" — "), t.lastIndexOf(" - "));
         if (cut > 0 && appName && t.slice(cut + 3).toLowerCase().includes(appName.toLowerCase())) t = t.slice(0, cut);
         return t.toLowerCase() === appName.toLowerCase() ? "" : t;
     }
-    readonly property var cols: niri.columnsOn(output)
+    // The strip's marks (Look/Strip.js): one per column, left to right, then the windows floating over it;
+    // as many as there is room for, the current one always among them.
+    readonly property var marks: Strip.marks(niri.windows, workspace)
+    readonly property var markSpan: Strip.span(marks, Style.restMarks)
+    readonly property var shownMarks: marks.slice(markSpan.first, markSpan.last)
+
+    // A mark's menu (Core/WindowMenu.qml draws it above the capsule, where the word under the pointer goes).
+    // It holds the window it was opened on; it closes when that window does, when a choice is made, when the
+    // mark is pressed again, and a moment after the pointer leaves it and its mark.
+    property var menuMark: null
+    property real menuX: 0                 // the middle of its mark, in the capsule's coordinates, when it opened
+    readonly property var menuDestinations: menuMark ? Strip.destinations(niri.workspaces, output, workspace?.id ?? -1) : []
+    // The window changes under its menu: closed, the menu goes; floated or put back, the menu says so.
+    onMarksChanged: {
+        if (!menuMark) return;
+        const w = niri.windows.find(x => x.id === menuMark.windowId);
+        if (!w || w.workspace_id !== workspace?.id) { closeMenu(); return; }
+        if (!!w.is_floating !== menuMark.floating || (w.title ?? "") !== menuMark.title)
+            menuMark = Object.assign({}, menuMark, { floating: !!w.is_floating, title: w.title ?? "" });
+    }
+    function openMenu(mark, item) {
+        if (menuMark && menuMark.windowId === mark.windowId) { closeMenu(); return; }
+        peekFrom = null;
+        menuX = item.mapToItem(rest, item.width / 2, 0).x;
+        menuMark = mark;
+    }
+    function closeMenu() { menuLinger.stop(); menuMark = null; }
+    // The pointer on the menu or its mark keeps it; away from both a moment, it goes (it has no keyboard: the
+    // Core at rest never takes the keys from your window).
+    function menuHover(on) { if (on) menuLinger.stop(); else if (menuMark) menuLinger.restart(); }
+    Timer { id: menuLinger; interval: Style.menuLinger; onTriggered: rest.closeMenu() }
+    // What a mark's menu does, through takumi window act (commands/window/act): niri asked by the window's id.
+    // A move says where the window went, since it leaves the strip you are looking at.
+    function act(verb, mark, dest) {
+        closeMenu();
+        if (!mark) return;
+        Quickshell.execDetached(["takumi", "window", "act", verb, String(mark.windowId)].concat(dest ? [dest.ref] : []));
+        if (verb === "move" && dest && core)
+            core.notice("apps", nameFor(mark.appId) + " moved to " + (dest.label === "New" ? "a new workspace" : /^\d+$/.test(dest.label) ? "workspace " + dest.label : dest.label), "", -1);
+    }
     // Workspaces worth showing: the one you are on, every one with a window, and every one you named (a named
     // workspace stays when it is empty: takumi window name).
     readonly property var spaces: niri.workspacesOn(output).filter(w => w.is_active || w.active_window_id != null || !!w.name)
@@ -129,6 +179,26 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 1; height: Style.space(16); color: Theme.tint(Style.lineHair)
     }
+    // "+3" at an end of the strip's marks: windows left out that way; a press goes to the nearest of them.
+    component Overflow: Rectangle {
+        id: more
+        property int count: 0
+        property var target: null          // the nearest mark left out on this side
+        anchors.verticalCenter: parent.verticalCenter
+        visible: count > 0
+        width: moreWord.implicitWidth + Style.space(10); height: Style.restMark; radius: Style.slotRadius
+        color: moreArea.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
+        readonly property string hint: count + (count === 1 ? " more window" : " more windows") + " this way"
+        Accessible.role: Accessible.Button
+        Accessible.name: hint
+        Label { id: moreWord; anchors.centerIn: parent; text: "+" + more.count; font.pixelSize: Style.restSmall; dim: Style.textMicro }
+        MouseArea {
+            id: moreArea
+            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            onContainsMouseChanged: rest.hover(more, containsMouse)
+            onClicked: if (more.target) rest.niri.focusWindow(more.target.windowId)
+        }
+    }
 
     Row {
         id: row
@@ -182,27 +252,99 @@ Item {
                 width: Math.min(implicitWidth, Math.min(Style.restTitle, rest.screenWidth * 0.2))
             }
         }
-        // The strip, when it holds more than one column: a block per column, as wide as the column is,
-        // the one you are in lit. A press goes to that window.
+        // The strip, when it holds more than one window: a mark per column, the app's own icon, small, then the
+        // windows floating over it after a hairline. The one you are in sits on a faint wash, never in a colour:
+        // the accent stays for what asks to be looked at. A press goes to the window, the middle button closes
+        // it, the right button opens its menu. Focus moves here many times an hour, so nothing animates when it
+        // does. More than Style.restMarks: the run around the current one, and a count at each end that goes to
+        // the nearest window left out. The wheel goes along the strip.
         Row {
-            visible: rest.window !== null && rest.cols.length > 1
+            id: strip
+            visible: rest.window !== null && rest.marks.length > 1
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(3)
-            Repeater {
-                model: rest.cols
-                delegate: Rectangle {
-                    required property var modelData
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(Style.space(6), Math.round(modelData.width / Math.max(1, rest.screenWidth) * Style.mapUnit))
-                    height: blockArea.containsMouse && !modelData.focused ? Style.space(16) : Style.space(14)
-                    radius: Style.space(3)
-                    color: modelData.focused ? Theme.accent : Theme.tint(blockArea.containsMouse ? 0.4 : 0.22)
-                    Behavior on width { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-                    Behavior on height { NumberAnimation { duration: Style.quick } }
-                    Behavior on color { ColorAnimation { duration: Style.quick } }
-                    MouseArea { id: blockArea; anchors.fill: parent; anchors.margins: -Style.space(2); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rest.niri.focusWindow(modelData.windowId) }
+            leftPadding: Style.space(2)
+            spacing: Style.space(2)
+            WheelHandler {
+                property real acc: 0
+                onWheel: event => {
+                    acc += event.angleDelta.y;
+                    if (Math.abs(acc) >= 120) { rest.niri.action([acc > 0 ? "focus-column-left" : "focus-column-right"]); acc = 0; }
                 }
             }
+            Overflow { count: rest.markSpan.before; target: rest.marks[rest.markSpan.first - 1] ?? null }
+            Repeater {
+                // By count, each mark read by its place: a window's title changing (a terminal does it every
+                // second) rewrites the list, and must not remake the marks under the pointer.
+                model: rest.shownMarks.length
+                delegate: Row {
+                    id: markCell
+                    required property int index
+                    readonly property var mk: rest.shownMarks[index] ?? ({ windowId: -1, appId: "", title: "", focused: false, floating: false, count: 1 })
+                    readonly property var prev: index > 0 ? rest.shownMarks[index - 1] : null
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Style.space(2)
+                    // Floating windows come after the columns, a hairline between.
+                    Rectangle {
+                        visible: markCell.mk.floating && !!markCell.prev && !markCell.prev.floating
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 1; height: Style.space(14); color: Theme.tint(Style.lineHair)
+                    }
+                    Rectangle {
+                        id: mark
+                        readonly property var entry: rest.entryOf(markCell.mk.appId)
+                        readonly property string name: rest.nameFor(markCell.mk.appId, entry)
+                        readonly property string source: rest.iconFor(markCell.mk.appId, entry)
+                        readonly property bool menuOn: rest.menuMark !== null && rest.menuMark.windowId === markCell.mk.windowId
+                        readonly property string hint: {
+                            const m = markCell.mk, t = (m.title || "").trim();
+                            return [name || "A window", t && t.toLowerCase() !== name.toLowerCase() ? t : "",
+                                    m.floating ? "floating" : m.count > 1 ? m.count + " in this column" : ""].filter(s => s).join(" · ");
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: hint + (markCell.mk.focused ? ", current" : "")
+                        Accessible.onPressAction: rest.niri.focusWindow(markCell.mk.windowId)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Style.restMark; height: Style.restMark; radius: Style.slotRadius
+                        color: markArea.pressed ? Theme.tint(Style.fillPressed)
+                             : markCell.mk.focused || mark.menuOn ? Theme.tint(Style.fillCurrent)
+                             : markArea.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
+                        scale: markArea.pressed ? Style.press : 1
+                        Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+                        IconImage {
+                            id: markIcon
+                            anchors.centerIn: parent
+                            implicitSize: Style.restMarkIcon
+                            source: mark.source
+                            visible: mark.source !== ""
+                            // The windows you are not in step back a little; the one you are in is whole.
+                            opacity: markCell.mk.focused || markArea.containsMouse ? 1 : Style.markRest
+                        }
+                        // No icon anywhere: the app's first letter, as quiet as an icon would be.
+                        Label {
+                            anchors.centerIn: parent
+                            visible: !markIcon.visible
+                            text: (mark.name || "?").charAt(0).toUpperCase()
+                            font.pixelSize: Style.restSmall; font.weight: Font.DemiBold
+                            dim: markCell.mk.focused ? 0.92 : Style.textMicro
+                        }
+                        MouseArea {
+                            id: markArea
+                            anchors.fill: parent
+                            scale: 1 / mark.scale
+                            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                            onContainsMouseChanged: { if (mark.menuOn) rest.menuHover(containsMouse); else rest.hover(mark, containsMouse); }
+                            onClicked: mouse => {
+                                const m = markCell.mk;
+                                if (mouse.button === Qt.RightButton) rest.openMenu(m, mark);
+                                else if (mouse.button === Qt.MiddleButton) rest.act("close", m, null);
+                                else { rest.closeMenu(); rest.niri.focusWindow(m.windowId); }
+                            }
+                        }
+                    }
+                }
+            }
+            Overflow { count: rest.markSpan.after; target: rest.marks[rest.markSpan.last] ?? null }
         }
         // Nothing open: the way in, in words.
         Segment {

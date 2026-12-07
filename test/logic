@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The shell's pure logic under node: the Palette's ranking (shell/Look/Rank.js) and where a minute sits on
-# the day's arc (shell/Look/Arc.js). The QML calls the same files, so what passes here is what the Core does.
+# the day's arc (shell/Look/Arc.js), the strip's marks in the Core at rest (Strip.js) and Everything today's list
+# (Messages.js). The QML calls the same files, so what passes here is what the Core does.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v node >/dev/null || { echo "   (node not installed; logic checks skipped)"; exit 0; }

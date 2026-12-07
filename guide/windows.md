@@ -13,8 +13,26 @@ another. When the row is wider than the screen, it runs off the edge and you
 slide along it.
 
 The window you are in is always fully on screen. The capsule at the bottom
-shows the strip as a small map when there are two or more windows, and
-workspace numbers when there is more than one workspace.
+shows workspace numbers when there is more than one workspace, and, when
+there are two or more windows, one small app icon for each column of the
+strip, left to right, with windows floating above it after a thin line. The
+one you are in sits on a faint shade.
+
+## The icons in the capsule
+
+| Do this on an icon | It does |
+|---|---|
+| Click | Goes to that window |
+| Middle-click | Closes it, as its own close button would (an app with unsaved work asks first) |
+| Right-click | A small menu: **Close window**, **Float** (or **Back to the strip**), and **Move to** another workspace on this screen, by its number or name, or **New** for an empty one |
+| Rest the pointer | Says which app and window it is |
+| Turn the wheel over the icons | Slides along the strip |
+
+A window moved to another workspace leaves you where you are, and the
+capsule says where it went. With more windows than fit, the capsule shows the
+seven around the one you are in and a count at each end, such as "+3"; click
+the count to go that way. The menu goes away when you choose, click the icon
+again, or move the pointer off it.
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|

@@ -19,7 +19,9 @@ Every niri setting named here is in niri's own wiki
   So does the pointer at the very top-left corner of a screen (a hot corner,
   below).
 - The Core, the status capsule, floats at the bottom centre, shows the strip
-  as a minimap, and slides away when a column fills the strip. See
+  as a row of app icons, one per column (a click goes there, the middle
+  button closes the window, the right button floats it or moves it to
+  another workspace), and slides away when a column fills the strip. See
   [shell.md](shell.md).
 
 What you never do: choose a split direction, resize a neighbour by accident,

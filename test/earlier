@@ -25,6 +25,8 @@ check "a body that repeats the app's name says it once" '[[ "$(jq -r "select(.ti
 check "older days read as a date" 'jq -r "select(.title==\"Standup\") | .subtitle" <<< "$rows" | grep -qE "^Calendar · [0-9]{1,2} [A-Z][a-z]{2} · In 10 minutes$"'
 check "an icon given as a path is not passed as an app icon" '[[ "$(jq -r "select(.title==\"Sign in\") | .icon" <<< "$rows")" == "" ]]'
 check "Enter copies the message" '[[ "$(jq -r "select(.title==\"Sign in\") | .run[-1]" <<< "$rows")" == "Sign in"$'"'"'\n'"'"'"Your code is 482913" ]]'
+check "Everything today leads the list and opens the Core on it" '[[ "$(jq -r "select(.id==\"earlier:all\") | [.title, (.run | join(\" \")), (.score > 0.95)] | map(tostring) | join(\"|\")" <<< "$rows")" == "Everything today|qs -c takumi ipc --any-display call core messages|true" ]] && grep -q "function messages(): void { coreState.messages(); }" shell/shell.qml'
+check "narrowed by words, it steps aside" '! takumi palette earlier "earlier invoice" | grep -q earlier:all'
 check "clearing asks first" '[[ "$(jq -r "select(.id==\"earlier:clear\") | .risk" <<< "$rows")" == 1 ]]'
 check "more words narrow it" '[[ "$(takumi palette earlier "earlier invoice" | jq -r .title | head -n 1)" == "Invoice from Ada" && $(takumi palette earlier "earlier invoice" | grep -vc earlier:clear) -eq 1 ]]'
 check "other searches leave it quiet" '[[ -z "$(takumi palette earlier firefox)" ]]'
