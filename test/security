@@ -463,5 +463,10 @@ check "the Lock's password also opens the login keyring, after the login checks"
 check "the install step adds the keyring to greetd's file and sets faillock" 'grep -q "security_keyring_pam on" install/steps/27-security.sh && grep -q "security_faillock" install/steps/27-security.sh'
 check "the Lock says how long it waits after ten wrong passwords" 'grep -q "minutes\\? left to unlock" shell/Lock/Lock.qml && grep -q "failText: root.lockout" shell/Lock/Lock.qml && grep -q "face.failText || \"Try again\"" shell/Parts/LockFace.qml'
 
+check "the eye shows the password only when asked, and dots come back after each try and on Esc" 'grep -q "property bool shown: false" shell/Parts/LockFace.qml && grep -q "typed = \"\"; shown = false; submitted(s)" shell/Parts/LockFace.qml && grep -q "face.typed = \"\"; face.shown = false;" shell/Parts/LockFace.qml && grep -q "visible: face.typed.length > 0 && !face.shown" shell/Parts/LockFace.qml'
+check "the eye has a screen-reader name and does not move as typing starts" 'grep -q "\"Hide password\" : \"Show password\"" shell/Parts/LockFace.qml && grep -q "rightMargin: Style.space(5) + go.width" shell/Parts/LockFace.qml'
+check "the Lock and the login screen keep their face off the sky's horizon" 'grep -q "horizon: lockSky.horizonY" shell/Lock/Lock.qml && grep -q "horizon: sky.horizonY" shell/greeter.qml && grep -q "readonly property real horizonY" shell/Sky/SkyCanvas.qml'
+check "the Lock's PAM answers stay as they were" 'grep -q "if (this.responseRequired) this.respond(root.secret);" shell/Lock/Lock.qml && grep -q "if (this.responseRequired) this.respond(\"\");" shell/Lock/Lock.qml'
+
 echo "   $(grep -c '^check ' "$0") security checks against fake sudo, cryptsetup, fprintd and sbctl"
 exit $status

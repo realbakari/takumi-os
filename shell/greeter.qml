@@ -20,6 +20,15 @@ ShellRoot {
     // What the field says after a failure: pam_faillock's lockout when it spoke, else what went wrong.
     property string lockout: ""
     property string failText: ""
+    // Restart or Shut down: the screen goes back to the splash's picture first (Parts/Arrival.qml, leave()),
+    // then logind is asked. If it says no, the login screen comes back and says so in the field.
+    property string stopping: ""            // "restart" or "off" while leaving
+    property string stopNote: ""
+    function stop(how) {
+        if (stopping !== "" || busy) return;
+        stopping = how; stopNote = "";
+        arrival.leave();
+    }
 
     // Whose computer this is: the first account with a home under /home.
     Process {
@@ -30,7 +39,8 @@ ShellRoot {
 
     function begin() { if (user) { prompted = false; Greetd.createSession(user); } }
     function submit(s) {
-        if (busy || !s) return;
+        if (busy || !s || stopping !== "") return;
+        stopNote = "";
         secret = s; busy = true; failed = false;
         if (prompted) { prompted = false; Greetd.respond(secret); }
     }
@@ -64,6 +74,16 @@ ShellRoot {
         // The sky is painted behind the splash picture once that is on screen, so the first picture
         // comes as soon as the window does.
         SkyCanvas { id: sky; anchors.fill: parent; visible: arrival.ready }
+        Process {
+            id: stopper
+            command: ["systemctl", root.stopping === "restart" ? "reboot" : "poweroff"]
+            onExited: code => {
+                if (code === 0) return;
+                root.stopNote = root.stopping === "restart" ? "This computer could not restart" : "This computer could not shut down";
+                root.stopping = "";
+                arrival.stay();
+            }
+        }
         LockFace {
             id: face
             anchors.fill: parent
@@ -71,13 +91,15 @@ ShellRoot {
             busy: root.busy
             failed: root.failed
             failText: root.failText
-            hint: "Password"
+            hint: root.stopNote || "Password"
+            horizon: sky.horizonY
+            ridgeTop: sky.ridgeTop
             emblemShown: arrival.landed
             reveal: arrival.reveal
             onSubmitted: s => root.submit(s)
             // logind lets the person at the screen stop the computer without a password.
             canStop: true
-            onStopRequested: how => Quickshell.execDetached(["systemctl", how === "restart" ? "reboot" : "poweroff"])
+            onStopRequested: how => root.stop(how)
         }
         Arrival {
             id: arrival
@@ -86,6 +108,7 @@ ShellRoot {
             fromBoot: Quickshell.env("TAKUMI_GREETER_FROM_BOOT") === "1"
             ready: win.backingWindowVisible
             backdropReady: sky.drawn
+            onDeparted: stopper.running = true
         }
     }
 

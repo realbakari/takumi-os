@@ -95,9 +95,11 @@ Scope {
         locked: root.locked
         WlSessionLockSurface {
             color: Theme.background
-            SkyCanvas { anchors.fill: parent }
+            SkyCanvas { id: lockSky; anchors.fill: parent; poll: root.poll }
             LockFace {
                 anchors.fill: parent
+                horizon: lockSky.horizonY
+                ridgeTop: lockSky.ridgeTop
                 user: Quickshell.env("USER") ?? ""
                 poll: root.poll; niri: root.niri
                 busy: root.busy

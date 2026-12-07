@@ -3,6 +3,8 @@
 // top, and faded out once the new sky or wallpaper is ready. Choosing a theme is the one exception: the
 // captured scene parts along its horizon, its halves drawing away up and down with the new accent's light
 // on their edges, and the new sky is underneath (the opening). Previews and new phases only crossfade.
+// The sky holds still with reduced motion and when drawing on the CPU (no twinkling stars, no drift as the
+// strip moves), and its stars stop twinkling while the computer runs on its battery (`poll`).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -18,6 +20,19 @@ Item {
     // Strip-coupled subtle depth parallax: shifts midground smoothly as you glide along niri's columns.
     // Pure GPU transform (zero Canvas repaints, zero GPU cost when idle).
     readonly property bool parallaxActive: !!niri && output !== "" && Style.continuousMotion
+    // On battery, as Poll reads it (Sources/Poll.qml, handed in by Sky.qml and the Lock): a battery that is not
+    // charging. A battery held at its charge limit on power counts too, which only means the stars rest.
+    property var poll: null
+    readonly property bool unplugged: !!poll && poll.battery >= 0 && !poll.charging
+    readonly property bool still: !Style.continuousMotion || unplugged
+    // Where the painted horizon falls on this item, and the highest the painting rises above it in the
+    // middle of the screen (its ridges reach 175 of the painting's 1000 units): the Lock and the login screen
+    // keep their face off both (Parts/LockFace.qml). A picture's horizon is not known, so then it is -1 (the
+    // face sits centred), and so it is until the probe has said whether there is a picture.
+    property bool probed: false
+    readonly property real horizonY: width <= 0 || height <= 0 || !probed || targetWallpaper !== "" ? -1
+        : SkyPaint.horizon(width, height, effectiveTheme)
+    readonly property real ridgeTop: horizonY < 0 ? -1 : horizonY - 180 * Math.max(width / 1600, height / 1000)
     readonly property real parallaxOffset: {
         if (!parallaxActive) return 0;
         const cols = niri.columnsOn(output);
@@ -71,6 +86,7 @@ Item {
         onExited: code => {
             const p = probe.out.trim();
             sky.committedWallpaper = p ? ("file://" + p + (p === sky.wallpaperPath ? ("?r=" + Theme.revision) : "")) : "";
+            sky.probed = true;
             if (sky.probeQueued) { probe.running = true; return; }
             if (Theme.previewing === "") sky.beginTransition();
         }
@@ -132,7 +148,7 @@ Item {
 
         // At night, on non-wallpaper dark skies, stars twinkle over the painting.
         Repeater {
-            model: canvas.visible && Theme.mode === "dark" && Theme.phase === "night" && Style.continuousMotion
+            model: canvas.visible && Theme.mode === "dark" && Theme.phase === "night" && !sky.still
                 ? SkyPaint.twinkles(sky.width, sky.height, sky.effectiveTheme) : []
             delegate: Rectangle {
                 required property var modelData

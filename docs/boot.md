@@ -14,10 +14,14 @@ From the power button to the login screen, and from Shut Down to off.
    computer restarts shows "Putting the update in place" and how far it is.
 4. The login screen arrives. The first one since the computer started opens
    on the splash's picture; the line goes out, the tile rises onto its place
-   above the clock as the sky comes up behind it, and the time, the date and
-   the field follow. After a logout the login screen only fades in.
+   above the clock as the sky comes up behind it, settling into the login
+   screen's quiet glass emblem, and the time, the date and the field follow.
+   After a logout the login screen only fades in.
 5. Shutting down and restarting show the splash, and never wait long on a
-   service that will not stop.
+   service that will not stop. From the login screen, Restart and Shut down
+   first bring the splash's picture back over it (the night, the tile and the
+   line, faded in and held a moment), so the splash that follows is the same
+   picture; with reduced motion that is a fade too.
 
 Press Esc during the splash to see the messages behind it.
 
@@ -31,7 +35,7 @@ Press Esc during the splash to see the messages behind it.
 | Initramfs | `etc/mkinitcpio.conf.d/takumi-plymouth.conf` puts plymouth right after `systemd` (or `udev`) |
 | No menu | `timeout 0` in `<esp>/loader/loader.conf` |
 | Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry |
-| The arrival | `commands/greeter/main` and `shell/Parts/Arrival.qml` |
+| The arrival, and leaving from the login screen | `commands/greeter/main`, `shell/Parts/Arrival.qml` (`leave()`, `stay()`) and `shell/greeter.qml` |
 | Shutting down | `etc/systemd/system.conf.d/10-takumi.conf`, `etc/systemd/user.conf.d/10-takumi.conf`, `etc/systemd/system/user@.service.d/10-takumi.conf` |
 | No graphics driver | `commands/session/start` (below) |
 

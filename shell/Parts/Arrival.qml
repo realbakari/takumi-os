@@ -2,6 +2,9 @@
 // picture (docs/boot.md), the tile and the line on the night; then the line goes out, the tile rises onto
 // the emblem above the clock as the sky comes up behind it, and the time, the date and the field follow.
 // After a logout the night only fades.
+// Leaving (leave(), for Restart and Shut down on the login screen) is the same picture coming back: the night
+// fades over the screen with the tile and the line where the splash draws them, holds a beat, and says departed();
+// the splash that shutting down shows is then the same picture. stay() lifts the night again.
 import QtQuick
 import "../Look"
 
@@ -14,6 +17,8 @@ Item {
     property bool landed: !fromBoot         // the target may show
     property real reveal: fromBoot ? 0 : 1  // the rest of the login screen
     property bool done: false
+    property bool leaving: false
+    signal departed()
     visible: !done
 
     // Where plymouth draws the splash: the 112-pixel watermark (a 96-pixel tile in it) centred across and
@@ -26,7 +31,7 @@ Item {
     Rectangle { id: night; anchors.fill: parent; color: Style.bootNight }
     Rectangle {
         id: line
-        visible: arrival.fromBoot
+        visible: arrival.fromBoot || arrival.leaving
         width: 176 * arrival.u; height: 4 * arrival.u; radius: height / 2
         x: (arrival.width - width) / 2
         y: (arrival.height - height) * 0.56
@@ -34,7 +39,7 @@ Item {
     }
     Emblem {
         id: flyer
-        visible: arrival.fromBoot
+        visible: arrival.fromBoot || arrival.leaving
         size: Math.round(96 * arrival.u)
         x: (arrival.width - 112 * arrival.u) / 2 + 8 * arrival.u
         y: (arrival.height - 112 * arrival.u) * 0.45 + 8 * arrival.u
@@ -62,7 +67,8 @@ Item {
         onTriggered: {
             const p = arrival.target.mapToItem(arrival, 0, 0);
             arrival.toX = p.x; arrival.toY = p.y; arrival.toScale = arrival.target.width / flyer.width;
-            flyer.tile = Theme.accent; flyer.ink = Theme.background;
+            // The tile takes the colours of the emblem it lands on (the login screen's is quiet glass).
+            flyer.tile = arrival.target.tile ?? Theme.accent; flyer.ink = arrival.target.ink ?? Theme.background;
             rise.start();
         }
     }
@@ -93,5 +99,48 @@ Item {
         PauseAnimation { duration: Style.duration(80) }
         NumberAnimation { target: night; property: "opacity"; to: 0; duration: Style.gentle(420); easing.type: Easing.OutCubic }
         ScriptAction { script: arrival.done = true }
+    }
+
+    function leave() {
+        if (leaving) return;
+        rise.stop(); fade.stop(); beat.stop(); patience.stop(); lift.stop();
+        flyer.x = (arrival.width - 112 * arrival.u) / 2 + 8 * arrival.u;
+        flyer.y = (arrival.height - 112 * arrival.u) * 0.45 + 8 * arrival.u;
+        flyer.scale = 1;
+        flyer.retint = 0; flyer.tile = Style.bootAccent; flyer.ink = Style.bootNight;
+        night.opacity = 0; line.opacity = 0; flyer.opacity = 0;
+        leaving = true; done = false;
+        goodbye.restart();
+    }
+    function stay() {
+        if (!leaving) return;
+        goodbye.stop();
+        landed = true; reveal = 1;
+        lift.restart();
+    }
+    // Only opacity changes, so Reduce Motion keeps all of it.
+    SequentialAnimation {
+        id: goodbye
+        ParallelAnimation {
+            NumberAnimation { target: night; property: "opacity"; to: 1; duration: Style.gentle(420); easing.type: Easing.OutCubic }
+            SequentialAnimation {
+                PauseAnimation { duration: Style.gentle(160) }
+                ParallelAnimation {
+                    NumberAnimation { target: flyer; property: "opacity"; to: 1; duration: Style.gentle(260); easing.type: Easing.OutCubic }
+                    NumberAnimation { target: line; property: "opacity"; to: 1; duration: Style.gentle(260); easing.type: Easing.OutCubic }
+                }
+            }
+        }
+        PauseAnimation { duration: 600 }       // the beat the emblem holds: not motion, so kept with Reduce Motion
+        ScriptAction { script: arrival.departed() }
+    }
+    SequentialAnimation {
+        id: lift
+        ParallelAnimation {
+            NumberAnimation { target: night; property: "opacity"; to: 0; duration: Style.gentle(333); easing.type: Easing.OutCubic }
+            NumberAnimation { target: flyer; property: "opacity"; to: 0; duration: Style.gentle(200) }
+            NumberAnimation { target: line; property: "opacity"; to: 0; duration: Style.gentle(200) }
+        }
+        ScriptAction { script: { arrival.leaving = false; arrival.done = true; } }
     }
 }

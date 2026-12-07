@@ -370,7 +370,10 @@ line of the new accent and its glow on each edge, the new sky underneath, and
 the Core's light runs in the new colour at the same moment. Choosing the theme
 you were previewing ends the preview at once and plays the same opening over
 it. With reduced motion every change is instant. The disc moves on its own
-every five minutes.
+every five minutes. At night on a dark theme a few stars twinkle; they hold
+still with reduced motion, when drawing on the CPU, and while the computer
+runs on its battery (as `Sources/Poll.qml` reads it, so the Sky starts no
+process of its own).
 
 ## The login screen
 
@@ -388,8 +391,13 @@ manager is enabled.
 
 The first login screen since the computer started opens on the boot splash's
 picture, drawn where plymouth draws it, and the tile rises onto the emblem as
-the sky comes up; the time, the date and the field follow (`Parts/Arrival.qml`,
-[boot.md](boot.md)). After a logout it only fades in. The sky is painted
+the sky comes up, taking the quiet colours of the emblem it lands on; the
+time, the date and the field follow (`Parts/Arrival.qml`, [boot.md](boot.md)).
+After a logout it only fades in. Restart and Shut down go the other way: the
+splash's night fades over the screen with its tile and line, holds a moment,
+and then logind is asked, so the splash that shutting down shows is the same
+picture. If logind says no, the night lifts and the field says "This computer
+could not restart" (or shut down). The sky is painted
 behind that first picture, so it comes as soon as the window does, and the
 login screen's compiled QML and shaders are kept in `/var/cache/takumi/greeter`.
 Its messages go to the journal (`journalctl -t takumi-greeter`).
@@ -402,19 +410,29 @@ first start (see [atomic-rooms.md](atomic-rooms.md)).
 `takumi lock` (Super+L) launches the isolated standalone session lock process
 (`shell/lock.qml`, decoupled from the Sky/Core shell so a shell restart or crash
 can never strand `ext-session-lock`), falling back to the running shell's IPC
-lock and then `swaylock`. The Lock face (`Parts/LockFace.qml`) shows the emblem, the time at up to 150 px,
+lock and then `swaylock`. The Lock face (`Parts/LockFace.qml`) shows the emblem (quiet here: a glass tile,
+the glyph in dim ink and a hairline, so the time is the one thing that speaks), the time at up to 150 px,
 the date, a 68 px circular profile picture (from `~/.config/takumi/avatar`,
 `~/.face`, `/var/lib/AccountsService/icons/<user>`, or `/var/lib/takumi/greeter/avatar`,
 falling back to a frosted-glass initial monogram when none is set via
 `takumi settings avatar`), the user name, and one password field, in front of 匠
-as a faint shade most of the screen tall. Once something is typed the field
-shows an arrow at its end, which does what Enter does. As it appears, a thin mark
+as a faint shade most of the screen tall. The face keeps off the painted sky's
+lines: the emblem, time and date sit centred in the sky above the ridges, and
+the picture, the name and the field stand on the ground just under the horizon
+(`SkyCanvas.horizonY` and `ridgeTop`), never across it. A theme's picture has
+no known horizon, so over a picture, and on a screen too short for the split,
+they sit as one centred column. Once something is typed the field
+shows an arrow at its end, which does what Enter does. Left of where the arrow
+comes, an eye shows the password in letters, and hides it again (a press, or
+"Show password" to a screen reader); it never moves, and the letters go back to
+dots after each try and on Esc. As it appears, a thin mark
 draws out from each corner of the screen; inside the top left one, how the
-computer is connected (Wi-Fi, Wired or Offline, "no internet", the VPN). Typing
+computer is connected (Wi-Fi, Wired or Offline, "no internet", the VPN; the dot is grey, amber when
+something waits on you). Typing
 goes straight to the field.
 When what you type comes out in capitals without Shift, "Caps Lock is on" takes the user name's place, in amber: it waits on you. Along
 the bottom: what is playing, with play and pause, and at the right the keyboard layout (when there is more
-than one; a press goes to the next, so the password goes in the layout it was made in) and the battery.
+than one; a press goes to the next, so the password goes in the layout it was made in) and the battery ("82% · charging").
 PAM checks it through `/etc/pam.d/takumi-lock` (the `login` stack). A wrong
 password shakes the field and outlines it in red, the one red on the screen (the
 picture's ring and the light under the field stay quiet), and the reason ("Wrong

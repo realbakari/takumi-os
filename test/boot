@@ -34,6 +34,11 @@ check "the line is 176 by 4 in both" 'grep -q "width: 176; height: 4" "$render" 
 r=$(sed -n 's/.*readonly property real emblemRadius: *\([0-9.]*\).*/\1/p' "$style"); g=$(sed -n 's/.*readonly property real emblemGlyph: *\([0-9.]*\).*/\1/p' "$style")
 check "the drawn tile's corner and glyph are the emblem's at 96 ($r, $g)" 'grep -q "radius: $(awk -v r="$r" "BEGIN { printf \"%d\", r * 96 + 0.5 }")" "$render" && grep -q "font.pixelSize: $(awk -v g="$g" "BEGIN { printf \"%d\", g * 96 }")" "$render"'
 
+# Leaving from the login screen: the same picture comes back, only by opacity, before logind is asked.
+check "Restart and Shut down bring the splash's picture back before logind is asked" 'grep -q "onStopRequested: how => root.stop(how)" shell/greeter.qml && grep -q "onDeparted: stopper.running = true" shell/greeter.qml && grep -q "flyer.tile = Style.bootAccent; flyer.ink = Style.bootNight" "$arrival"'
+check "leaving changes only opacity, so Reduce Motion keeps it" '[[ -z "$(sed -n "/id: goodbye/,/^    }/p" "$arrival" | grep "property: \"[^o]")" ]]'
+check "a refused stop lifts the night and says so" 'grep -q "arrival.stay()" shell/greeter.qml && grep -q "could not shut down" shell/greeter.qml'
+
 # The console between the splash and the login screen is the same night.
 red=$((16#${night:1:2})); green=$((16#${night:3:2})); blue=$((16#${night:5:2}))
 check "the console's black is the night ($red $green $blue)" 'grep -q "vt.default_red=$red vt.default_grn=$green vt.default_blu=$blue" install/steps/30-boot.sh'

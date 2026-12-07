@@ -26,7 +26,7 @@ ShellRoot {
         delegate: Scope {
             id: perScreen
             required property var modelData
-            Sky   { screen: perScreen.modelData; niri: niriService; output: perScreen.modelData.name }
+            Sky   { screen: perScreen.modelData; niri: niriService; poll: pollService; output: perScreen.modelData.name }
             // The output name comes from the screen list, not the window: a window's screen can be unset
             // while it is unmapped, which would feed back into whether it is mapped.
             Scrim { screen: perScreen.modelData; output: perScreen.modelData.name; core: coreState }
