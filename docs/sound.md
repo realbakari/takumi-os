@@ -62,7 +62,10 @@ Core shows, and every side goes up or down with it. `wpctl` can only set all
 sides to one level, so when they differ `takumi audio volume` sets each one
 through pipewire-pulse (`pactl set-sink-volume`). At silence the balance is
 kept in `$XDG_RUNTIME_DIR/takumi-balance` for that output, so turning it up
-again brings the same balance back. Alt+Mute is there for keyboards without a microphone key. Where a
+again brings the same balance back, as long as the output still has as many
+channels (a headset switched from stereo to mono does not; it is then set
+evenly). The file is written or removed only after `pactl` took the new
+levels. Alt+Mute is there for keyboards without a microphone key. Where a
 laptop links the microphone key's light to the sound chip, the light
 follows.
 
