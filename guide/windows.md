@@ -32,7 +32,15 @@ A window moved to another workspace leaves you where you are, and the
 capsule says where it went. With more windows than fit, the capsule shows the
 seven around the one you are in and a count at each end, such as "+3"; click
 the count to go that way. The menu goes away when you choose, click the icon
-again, or move the pointer off it.
+again, or move the pointer off it. Right-click the name of the app you are
+in, at the left of the capsule, for the same menu on that window, even when
+it is the only one open. Beside **Close window** and **Float**, the menu
+shows the keys that do the same for the window you are in.
+
+With nothing open, the capsule shows "Search" and the apps you open most,
+five small icons; click one to open it. Until you have opened a few from
+the Palette, they are everyday ones such as the browser and Files. They step
+aside as soon as a window opens.
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|
@@ -70,6 +78,8 @@ its place.
   others stacked in its column (see below), they go through those first.
 - `Super+1` to `Super+9` go straight to a workspace.
 - With a mouse, `Super` and the wheel up or down.
+- In the capsule, click a workspace's number or name to go there. Rest the
+  pointer on it to see what it holds, such as "Work · 3 windows".
 - `Super+Ctrl+1` to `Super+Ctrl+5` send the window you are in to that
   workspace.
 
@@ -124,6 +134,11 @@ Sometimes you want one window above the rest, such as a calculator or a
 video call. `Super+Ctrl+↑` lifts the window off the strip so it floats
 above it; the same key puts it back. `Super+Ctrl+↓` moves the keyboard
 between the floating windows and the strip.
+
+With the pointer: hold `Super` and drag anywhere in a floating window to
+move it, or drag with the right button to change its size. Floating
+windows have their own icons in the capsule, after the thin line;
+right-click one to close it or put it back on the strip.
 
 A video you pop out of Firefox or a Chromium browser (picture in picture)
 floats by itself, small, in the bottom-right corner, without taking the

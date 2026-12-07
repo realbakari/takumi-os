@@ -53,4 +53,32 @@ function destinations(workspaces, output, currentId) {
     }));
 }
 
-if (typeof module !== "undefined") module.exports = { marks: marks, span: span, destinations: destinations };
+// With nothing open, the apps the Core at rest offers: the ones you open most from the Palette (counts by the
+// Palette's ids, "app:firefox"), then the everyday ones in their order, only apps this computer has
+// (known(id) says), at most `room`.
+function favourites(counts, everyday, known, room) {
+    const seen = {}, out = [];
+    const used = Object.keys(counts || {}).filter(k => /^app:/.test(k) && counts[k] > 0)
+        .sort((a, b) => (counts[b] - counts[a]) || (a < b ? -1 : a > b ? 1 : 0)).map(k => k.slice(4));
+    for (const id of used.concat(everyday || [])) {
+        if (out.length >= room) break;
+        if (!id || seen[id] || !known(id)) continue;
+        seen[id] = true;
+        out.push(id);
+    }
+    return out;
+}
+
+// How many windows a workspace holds, floating ones too.
+function held(windows, wsId) {
+    return (windows || []).filter(w => w && w.workspace_id === wsId).length;
+}
+
+// The word above a workspace's slot: "Work · 3 windows", "Workspace 2 · 1 window", "Workspace 4 · nothing open".
+function spaceWords(ws, count) {
+    if (!ws) return "";
+    const name = ws.name ? String(ws.name) : "Workspace " + ws.idx;
+    return name + " · " + (count > 0 ? count + (count === 1 ? " window" : " windows") : "nothing open");
+}
+
+if (typeof module !== "undefined") module.exports = { marks: marks, span: span, destinations: destinations, held: held, spaceWords: spaceWords, favourites: favourites };

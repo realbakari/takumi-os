@@ -86,9 +86,12 @@ Rectangle {
         }
         Rectangle { width: body.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
 
-        Choice { word: "Close window"; aside: "Middle click"; onClicked: menu.owner.act("close", menu.m, null) }
+        // Beside each choice, the quicker way to it: a key when this is the window you are in (the keys act on
+        // that one, defaults.kdl), else what the pointer can do on its mark.
+        Choice { word: "Close window"; aside: menu.m?.focused ? "Super+Q" : "Middle click"; onClicked: menu.owner.act("close", menu.m, null) }
         Choice {
             word: menu.m?.floating ? "Back to the strip" : "Float"
+            aside: menu.m?.focused ? "Super+Ctrl+↑" : ""
             onClicked: menu.owner.act(menu.m?.floating ? "tile" : "float", menu.m, null)
         }
 

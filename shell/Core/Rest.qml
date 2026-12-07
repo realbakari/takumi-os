@@ -125,6 +125,40 @@ Item {
     // Workspaces worth showing: the one you are on, every one with a window, and every one you named (a named
     // workspace stays when it is empty: takumi window name).
     readonly property var spaces: niri.workspacesOn(output).filter(w => w.is_active || w.active_window_id != null || !!w.name)
+    // Nothing open on this workspace: beside "Search", the apps you open most, so there is a place to start
+    // without typing. Counted from the Palette's own record of what you opened (Core/Providers.qml), the
+    // everyday apps first until you have one (as Open.qml's row of apps); read again whenever the workspace
+    // empties. They give way to the window's name and the strip's marks as soon as a window opens.
+    readonly property int faceRoom: 5
+    readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/palette/history"
+    readonly property var everyday: ["firefox", "org.gnome.Nautilus", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
+    property var opened: ({})
+    Process {
+        id: openedReader
+        running: true
+        command: ["sh", "-c", 'cat "$1" 2>/dev/null | sort | uniq -c', "_", rest.historyPath]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const counts = {};
+                for (const line of this.text.split("\n")) { const m = line.trim().match(/^(\d+) (.*)$/); if (m) counts[m[2]] = Number(m[1]); }
+                rest.opened = counts;
+            }
+        }
+    }
+    onWindowChanged: if (window === null && !openedReader.running) openedReader.running = true
+    // (Reading the list of apps makes it listen for apps installed or removed; byId alone does not.)
+    readonly property var faces: window !== null || DesktopEntries.applications.values.length === 0 ? []
+        : Strip.favourites(opened, everyday, id => DesktopEntries.byId(id) !== null, faceRoom)
+    // Opening one counts, as it would from the Palette, so the row keeps following what you use.
+    function launch(appId) {
+        const e = DesktopEntries.byId(appId);
+        if (!e) return;
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >> "$1"', "_", historyPath, "app:" + appId]);
+        e.execute();
+    }
+    // The word above a workspace's slot (Look/Strip.js): its name or number, and how many windows it holds.
+    function windowsOn(id) { return Strip.held(niri.windows, id); }
+    function spaceWords(ws, held) { return Strip.spaceWords(ws, held); }
     // What is playing, or paused with a song still in it.
     readonly property var player: {
         const ps = Mpris.players.values;
@@ -211,13 +245,17 @@ Item {
         Item { width: Style.space(4); height: 1 }
 
         // What you are in: the app and its window's title. A press opens the Core on that app: its windows,
-        // and everything else about it.
+        // and everything else about it. The right button opens that window's menu, as on its mark, so the window
+        // you are in can be closed, floated or moved with the pointer even when it is the only one.
         Segment {
             id: appSeg
+            readonly property var mark: rest.window ? (rest.marks.find(m => m.windowId === rest.window.id) ?? null) : null
+            readonly property bool menuOn: rest.menuMark !== null && mark !== null && rest.menuMark.windowId === mark.windowId
             visible: rest.window !== null
-            hint: "Search " + rest.appName
-            onHoveredChanged: rest.hover(appSeg, hovered)
-            onClicked: rest.searchRequested(rest.appName)
+            hint: "Search " + rest.appName + " · right-click for this window"
+            onHoveredChanged: { if (menuOn) rest.menuHover(hovered); else rest.hover(appSeg, hovered); }
+            onClicked: { rest.closeMenu(); rest.searchRequested(rest.appName); }
+            onRightClicked: if (mark) rest.openMenu(mark, appSeg)
             IconImage {
                 anchors.verticalCenter: parent.verticalCenter
                 implicitSize: Style.restAppIcon
@@ -336,6 +374,16 @@ Item {
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "search"; size: Style.restIcon }
             Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: "Search"; dim: Style.textDim }
         }
+        // Nothing open: the apps you open most, a mark each, as quiet as the strip's marks. A press opens one.
+        Row {
+            visible: rest.faces.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.space(2)
+            Repeater {
+                model: rest.faces
+                delegate: RestApp { owner: rest }
+            }
+        }
 
         // Workspaces by number, or by the name you gave one, when there is more than one to go to. The wheel over
         // them goes up and down.
@@ -354,14 +402,22 @@ Item {
             Repeater {
                 model: rest.spaces
                 delegate: Rectangle {
+                    id: slot
                     required property var modelData
+                    // Its word above the capsule: which workspace, and what is on it.
+                    readonly property int held: rest.windowsOn(modelData.id)
+                    readonly property string hint: rest.spaceWords(modelData, held)
+                    Accessible.role: Accessible.Button
+                    Accessible.name: hint + (modelData.is_active ? ", current" : "")
+                    Accessible.onPressAction: rest.niri.focusWorkspace(modelData.idx)
                     anchors.verticalCenter: parent.verticalCenter
                     // A number is a round slot; a name is a capsule as wide as its word.
                     width: Math.max(Style.restSlot, slotWord.implicitWidth + (modelData.name ? Style.space(14) : 0)); height: Style.restSlot; radius: height / 2
+                    // Super+number moves here many times an hour, so the accent jumps to the workspace you are on;
+                    // only the press gives.
                     color: modelData.is_active ? Theme.accent : Theme.tint(slotArea.containsMouse ? Style.fillHover * 3 : 0.07)
                     scale: slotArea.pressed ? Style.press : 1
-                    Behavior on color { ColorAnimation { duration: Style.quick } }
-                    Behavior on scale { NumberAnimation { duration: Style.quick } }
+                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
                     Label {
                         id: slotWord
                         anchors.centerIn: parent
@@ -369,7 +425,13 @@ Item {
                         font.pixelSize: Style.restSmall; font.weight: Font.DemiBold
                         color: modelData.is_active ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textDim)
                     }
-                    MouseArea { id: slotArea; anchors.fill: parent; anchors.margins: -Style.space(2); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rest.niri.focusWorkspace(modelData.idx) }
+                    MouseArea {
+                        id: slotArea
+                        anchors.fill: parent; anchors.margins: -Style.space(2)
+                        hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onContainsMouseChanged: rest.hover(slot, containsMouse)
+                        onClicked: rest.niri.focusWorkspace(slot.modelData.idx)
+                    }
                 }
             }
         }
@@ -620,9 +682,9 @@ Item {
         }
         // Looking around on the setup disc: a quiet way back to setup (Setup/InstallMark.qml, docs/iso.md).
         Setup.InstallMark { id: installMark; onHoveredChanged: rest.hover(installMark, hovered); onClicked: rest.searchRequested("Install Takumi") }
-        // How the computer is: the network (in words when something is in the way, in the accent when a
-        // sign-in page or a broken network stands in the way), the battery and the sound, together one door
-        // to Quick settings. The wheel over them turns the sound up or down.
+        // How the computer is: the network (in words when something is in the way, amber when a sign-in page
+        // waits on you), the battery and the sound, together one door to Quick settings. The wheel over them
+        // turns the sound up or down.
         Segment {
             id: status
             pad: Style.space(10)
@@ -630,7 +692,10 @@ Item {
             onHoveredChanged: rest.hover(status, hovered)
             onClicked: rest.quickRequested()
             onRightClicked: rest.quickRequested()
-            readonly property color tone: rest.poll.attention ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
+            // A sign-in page waits on you: amber. A network with no way out is said in words at full ink; the
+            // accent stays for what is selected, red for what failed.
+            readonly property color tone: rest.poll.connectivity === "portal" && rest.poll.link !== "none" ? Theme.waiting
+                : rest.poll.attention ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
             // Updates are waiting, or one is ready: a small dot in the accent at the door's corner.
             Rectangle {
                 parent: status
@@ -648,9 +713,9 @@ Item {
                 text: rest.core ? rest.core.noticesHeld : ""
                 font.pixelSize: Style.restSmall; font.weight: Font.DemiBold; dim: Style.textDim
             }
-            Icon {    // the microphone is muted: in the accent while an app is trying to listen
+            Icon {    // the microphone is muted: amber while an app is trying to listen, since unmuting waits on you
                 visible: rest.poll.micMuted; anchors.verticalCenter: parent.verticalCenter; name: "micOff"; size: Style.restIcon
-                color: rest.poll.micInUse ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
+                color: rest.poll.micInUse ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
             Icon {    // the internet goes through a VPN; it breathes while it connects
                 id: vpnMark
@@ -690,10 +755,18 @@ Item {
                     x: 2; y: 2; height: parent.height - 4
                     width: Math.max(1, (parent.width - 6) * Math.min(1, rest.poll.battery / 100))
                     radius: 2
-                    // Low and not charging waits on you (plug in): amber. Red is kept for what failed.
-                    color: rest.poll.charging ? Theme.accent : rest.poll.battery <= 15 ? Theme.waiting : Theme.tint(0.7)
-                    Behavior on width { NumberAnimation { duration: Style.enter } }
+                    // Low and not charging waits on you (plug in): amber. Charging is said by the bolt beside it,
+                    // not by a colour: the accent stays for what is selected, red for what failed.
+                    color: !rest.poll.charging && rest.poll.battery <= 15 ? Theme.waiting : Theme.tint(0.7)
+                    Behavior on width { NumberAnimation { duration: Style.duration(Style.enter) } }
                 }
+            }
+            // Plugged in: a bolt, steady from the moment it is plugged in until it is unplugged.
+            Icon {
+                visible: rest.poll.battery >= 0 && rest.poll.charging
+                anchors.verticalCenter: parent.verticalCenter
+                name: "bolt"; size: Style.restSmall
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
             }
             // The number in tabular figures, the unit dimmer than it. Measured against the widest value so the
             // capsule never shifts as it changes.

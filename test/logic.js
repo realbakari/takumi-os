@@ -139,6 +139,18 @@ const scoreOf = (rows, query, id, history) => Rank.rank(rows, query, history || 
   const d = Strip.destinations(spaces, "eDP-1", 1);
   check("where it can go: the other workspaces on its screen, a name by its name, the last empty one is New",
         d.map(x => x.label + "=" + x.ref).join(" ") === "Work=Work New=3");
+  check("a workspace holds its windows, floating ones too, and no other's", Strip.held(ws2, 1) === 5 && Strip.held(ws2, 2) === 1 && Strip.held(null, 1) === 0);
+  check("a workspace's word: its name or number, and what it holds",
+        Strip.spaceWords(spaces[1], 3) === "Work · 3 windows" && Strip.spaceWords(spaces[0], 1) === "Workspace 1 · 1 window"
+        && Strip.spaceWords(spaces[2], 0) === "Workspace 3 · nothing open" && Strip.spaceWords(null, 2) === "");
+  const has = id => ["firefox", "foot", "org.gnome.Nautilus", "com.slack.Slack", "gimp", "obsidian", "zed"].includes(id);
+  const everyday = ["firefox", "org.gnome.Nautilus", "foot", "org.gnome.TextEditor"];
+  check("nothing opened yet: the everyday apps this computer has, in their order",
+        Strip.favourites({}, everyday, has, 5).join(" ") === "firefox org.gnome.Nautilus foot");
+  check("what you open most leads, then the everyday ones, never twice, at most five, only apps that are here, and not the Palette's other rows",
+        Strip.favourites({ "app:gimp": 9, "app:com.slack.Slack": 4, "app:firefox": 4, "app:gone": 20, "theme:ion": 50, "app:zed": 0 }, everyday, has, 5).join(" ")
+          === "gimp com.slack.Slack firefox org.gnome.Nautilus foot");
+  check("room for two: two", Strip.favourites({ "app:obsidian": 2 }, everyday, has, 2).join(" ") === "obsidian firefox");
 }
 
 // Everything today (shell/Look/Messages.js).
