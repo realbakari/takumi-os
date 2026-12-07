@@ -25,6 +25,8 @@ Look/Icons.js         one stroke icon set, 24 grid, paths only: Hugeicons' free 
 Look/Sky.js           the sky painter (the preview paints the same scene)
 Look/Rank.js          the Palette's ranking, plain JavaScript that test/logic checks with node
 Look/Arc.js           where a minute of the day sits on Today's arc, checked the same way
+Look/Strip.js         the strip's marks in the Core at rest, which ones fit, and where a window can move; checked the same way
+Look/Messages.js      Everything today's list: today's messages from this session and the history file, by app; checked the same way
 Look/Hold.js          whether a press of Super+Space is a tap or the key held to talk, checked by test/companion
 Sources/Niri.qml      one `niri msg --json event-stream`: workspaces, windows, layouts, focus, screen shares, a config niri could not read
 Sources/Poll.qml      battery, volume, network (link, signal, sign-in pages), the modes and what is running (dictation, a timer, remote help) every 10 s, never overlapping
@@ -40,6 +42,7 @@ Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (th
                       PipeWire output/input switcher and per-app stream mixer), DisplayDeck.qml (spatial monitor layout studio),
                       NetDeck.qml (in-Core Wi-Fi, VPN and Bluetooth deck), Cockpit.qml (Intent & Agent Cockpit),
                       Thread.qml (the steps a conversation has taken, above its row),
+                      WindowMenu.qml (a window's menu, from its mark at rest), Messages.qml (Everything today),
                       Quick.qml with Tile.qml (a disc switch), Level.qml (and LevelReading.qml, its words) and NowPlaying.qml (Quick settings), Today.qml (with Phase Solar Arc),
                       Zoom.qml (the magnifier docked at the top, docs/accessibility.md)
 Parts/LockFace.qml    the emblem, time, date and field the Lock and the login screen share
@@ -62,12 +65,13 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 
 | State | Shows | Size |
 |---|---|---|
-| **Rest** | emblem · the app you are in and its window's title ("Search" with nothing open) · the strip's columns when there are two or more · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", red; a press opens the Palette on what it shows and stopping it) · a recording in progress (red, with its time; a press stops it) · remote help (a person; red while someone is connected; a press offers to stop it) · dictation listening (the microphone, breathing; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · network (in words when something is in the way) · battery · volume; each part shows only with something to say, lights under the pointer and has a word above it | as wide as its content, 46 tall |
+| **Rest** | emblem · the app you are in and its window's title ("Search" with nothing open) · an app icon for each of the strip's columns and floating windows when there are two or more (a press goes there, the middle button closes it, the right button opens its menu) · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", red; a press opens the Palette on what it shows and stopping it) · a recording in progress (red, with its time; a press stops it) · remote help (a person; red while someone is connected; a press offers to stop it) · dictation listening (the microphone, breathing; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · network (in words when something is in the way) · battery · volume; each part shows only with something to say, lights under the pointer and has a word above it | as wide as its content, 46 tall |
 | **Talking** | the face opened into a wave that follows a voice, and beside it what it heard (quoted) and then its answer, with a line under them: "Let go to send", "Writing it down…", the step Intent is on; a light runs along the edge while Intent thinks ([voice.md](voice.md)). Over the capsule and its notices, under the Palette | as wide as its words, 560 at most, 46 tall |
 | **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait | as wide as the notice, 46 tall; 1.8 s for Takumi's own, 5 s for a message (8 with buttons) |
 | **Palette** | results stacked upward (with a soft top fade when scrolling), visual Theme Gallery, Emoji Grid, App Grid, Intent's plan, the field | 640 wide, as tall as its content (200 to 500) |
 | **Quick settings** | two rows of four disc switches (Wi-Fi, or Network on a computer with no Wi-Fi card that is on a cable, Bluetooth, do not disturb, night light, stay awake, microphone, power mode, Look): a disc fills with the accent while on and a ring leaves it when it changes; a press on the disc switches it, a press on its words opens its topic, a ninth switch, Mirror, when more than one screen is attached, sound and brightness levels (faint ticks at a quarter, a half and three quarters, as on an instrument), what is playing (click to focus player), capture tools, lock, and the four ways to stop | 420 wide, as tall as its content |
-| **Today** | the day, the day's arc (the sun's path over the horizon from when dawn starts to when night does, and under it through the night, by the hours in `phase.toml`; the part already travelled in the accent; an orb where the clock is, a disc by day and a ring by night; an hour scale under the horizon, a tick every three hours and a longer one every six, lit up to now), interactive month grid of whole weeks (clickable dates with reminder dots and quick "+ Remind"), coming up, what apps said earlier | 372 wide, as tall as its content |
+| **Today** | the day, the day's arc (the sun's path over the horizon from when dawn starts to when night does, and under it through the night, by the hours in `phase.toml`; the part already travelled in the accent; an orb where the clock is, a disc by day and a ring by night; an hour scale under the horizon, a tick every three hours and a longer one every six, lit up to now), interactive month grid of whole weeks (clickable dates with reminder dots and quick "+ Remind"), coming up, what apps said earlier and the way to Everything today | 372 wide, as tall as its content |
+| **Everything today** | every message apps sent since midnight, by app, newest first, with the buttons the app still offers, Reply typed in place, and Copy code | 460 wide, as tall as its content |
 | **Keys** | native themed shortcut cheat sheet (`Super+K` or `Super+Shift+/`) grouped by Core, Strip, Harmony, Apps/Capture and Sound | 680 wide, as tall as its content |
 | **Sound** | in-Core PipeWire output/input switcher (with Bluetooth codecs), live per-app volume sliders, and media controls | 440 wide, as tall as its content |
 | **Displays** | spatial scaled monitor canvas with inline scale presets and multi-monitor arrangement controls | 460 wide, as tall as its content |
@@ -81,10 +85,32 @@ Rest details:
   shows its name in a capsule as wide as the word (`takumi window name`,
   [the-strip.md](the-strip.md)). Click one to go, or turn the wheel over them
   to go up and down.
-- **The strip minimap** draws one block per column of the active workspace,
-  as wide as the column is on screen (a full-width column is 56 px), when
-  there are two or more. The focused column is lit. Click a block to focus
-  that column.
+- **The strip's marks** (`Look/Strip.js`): when the workspace holds two or
+  more windows, a 26 px slot per column, left to right, holding its app's
+  icon at 16 px, found as the Palette's app grid finds it (Takumi's own
+  drawing, the icon the app's `.desktop` file names, an icon named like the
+  app; else the app's first letter). A column is named by the window niri
+  shows for it. Windows floating over the strip follow, after a hairline. The
+  window you are in sits on the current-row wash (`fillCurrent`), never in
+  the accent; the others' icons step back to 0.72. Focus moves many times an
+  hour, so the wash jumps and nothing animates. A window niri still names as
+  current after it closed (its `WorkspaceActiveWindowChanged` can come on its
+  own) is never marked or named. More than seven: the seven around the
+  current one, and "+3" at each end for the windows left out that way (a
+  press goes to the nearest). Click a mark to go to its window, middle-click
+  to close it, turn the wheel over the marks to slide along the strip. The
+  right button opens the window's menu (`Core/WindowMenu.qml`) above its
+  mark: what it is, **Close window**, **Float** or **Back to the strip**, and
+  **Move to** each other workspace on this screen (its name or number;
+  **New** for the empty one niri keeps last). It grows from its mark (0.96 to
+  1, 167 ms) and fades; it closes on a choice, a second right press, a press
+  on another mark, the window closing, anything else taking the capsule, or
+  0.7 s after the pointer leaves it and its mark: the Core at rest never takes
+  the keyboard from your window, so it has no Esc. Every choice runs
+  `takumi window act` (hidden; niri's `close-window --id`,
+  `move-window-to-floating`/`-tiling --id`, and `move-window-to-workspace
+  --window-id … --focus false` after `focus-window`, since niri reads a
+  workspace's number on the screen in use). A move says where the window went.
 - **Numbers** are measured against their widest value ("100%") so the
   capsule never shifts as they change.
 - When the focused column fills the strip (maximized or fullscreen), the
@@ -144,6 +170,7 @@ qs -c takumi ipc --any-display call core sound
 qs -c takumi ipc --any-display call core display
 qs -c takumi ipc --any-display call core network
 qs -c takumi ipc --any-display call core cockpit
+qs -c takumi ipc --any-display call core messages
 qs -c takumi ipc --any-display call core search power
 ```
 
@@ -258,7 +285,32 @@ Today details:
   through months; Home or the Today button comes back.
 - Under it, the last three messages apps sent this session, newest first
   (`Sources/Notices.qml` keeps fifty; every one is also in
-  `~/.local/state/takumi/notices.jsonl`).
+  `~/.local/state/takumi/notices.jsonl`). **Everything today** beside them,
+  Enter or Down opens the Core's Everything today shape on all of them.
+
+Everything today details (`Core/Messages.qml`, `Look/Messages.js`):
+
+- Every message since midnight: this session's from `Notices.qml`, and what
+  `notices.jsonl` holds from before it. Grouped by app, the app that spoke
+  last first, each app's messages newest first, under a heading with the
+  app's icon, its name and how many.
+- A row is the message's title, its body (two lines), and its time. The
+  chosen row has the Palette's wash and 2 px accent rail; it jumps, it does
+  not travel, since moving through a list is done often.
+- A message the app still holds keeps its buttons: **Reply** when the app
+  takes an answer typed in place (an `inline-reply` action), up to three of
+  its own, and **Copy code** for a one-time code, for ten minutes
+  (`Style.codeKeep`). The code itself lives only in memory and is never
+  drawn: the list shows it as dots. What was done shows under the message
+  ("Replied", "Mark as read", "Code copied").
+- Up and Down choose a message, Left and Right (or Tab) a button, Enter
+  presses it, or with none chosen does what a click does: the app's default
+  action, else the app itself (by its `.desktop` file). Ctrl+C copies the
+  code. Reply opens a line under the message; Enter sends (not within
+  `Style.answerGuard` of opening it, so a doubled Enter sends nothing), Esc
+  closes the line. Esc goes back to Today. Typing anything else opens the
+  Palette.
+- 460 wide, as tall as its content up to the Core's surface; it scrolls.
 
 Surfaces: the Core's surface sits on the overlay layer, is as tall as its
 tallest open shape (`coreSurface`), is transparent, and is masked to the
@@ -422,7 +474,8 @@ its segments, and the Sky opening along its horizon when you choose a theme
 (1.15 s).
 
 `reduce_motion = true` in `shell.toml` zeroes every duration and stills all
-of it. **Animations** in the Palette (`takumi switch motion`) sets it together
+of it, except a fade that explains without moving (`Style.calmFade`, 140 ms:
+a window's menu coming and going). **Animations** in the Palette (`takumi switch motion`) sets it together
 with niri's own `animations { off; }`, so windows and the Core stop moving at
 once ([accessibility.md](accessibility.md)). Drawn without a GPU (a VM without 3D), nothing moves continuously and
 no glow is drawn; the moments above still play, as they move only lines and

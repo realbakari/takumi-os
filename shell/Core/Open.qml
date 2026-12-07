@@ -633,6 +633,7 @@ Item {
         info: pane.card
         reveal: pane.cardReveal
         sharing: pane.niri.sharing === true
+        onCopyRequested: if (pane.card && pane.card.copy && !pane.card.secret) pane.copyCard()
         anchors { left: parent.left; right: parent.right; bottom: fieldBox.top; margins: Style.space(10) }
         height: implicitHeight
     }

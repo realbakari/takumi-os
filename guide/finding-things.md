@@ -142,6 +142,26 @@ pointer resting on it keeps it on show.
 The last three are in Today. Typing `earlier`, `notifications` or `missed`
 lists the rest, newest first; Enter copies one.
 
+## Everything apps said today
+
+Open Today and press Enter, or click **Everything today** beside "Earlier".
+Every message since midnight is there, grouped by app, the app that spoke
+last at the top and each app's messages newest first.
+
+- `↑` and `↓` go through the messages. Enter does what a click on the
+  message does: the app comes forward at it.
+- A message the app still holds keeps its buttons, such as "Mark as read".
+  `←` and `→` choose one, Enter presses it.
+- A chat app that lets you answer in place has **Reply**: type and press
+  Enter, and the answer goes without opening the app. **Reply** on a message
+  as it arrives brings you here with the line open.
+- A verification code has **Copy code** for ten minutes, or `Ctrl+C`
+  (`Super+C`). The code itself is never shown on the list, so nobody watching
+  your screen reads it.
+- Esc goes back to Today.
+
+You can also type `earlier` in the Palette and choose **Everything today**.
+
 ## Turn on do not disturb
 
 Press the **Do not disturb** switch in Quick settings (`Super+I`), or type

@@ -17,6 +17,7 @@ Item {
     readonly property string secret: info?.secret ?? ""
     readonly property var facts: info?.facts ?? []
     onInfoChanged: copied = false
+    signal copyRequested()         // its Copy button was pressed (Open.qml copies `copy`, as Enter does)
     implicitHeight: Math.max(Style.cardHeight, words.implicitHeight + Style.space(36))
 
     // Dark on light whatever the theme, so every phone camera reads it.
@@ -92,13 +93,32 @@ Item {
                 }
             }
         }
-        // A report to copy (why an app quit): Enter copies it.
-        Rectangle {
+        // A report to copy (why an app quit): its button, named by the card ("Copy details"); Enter or a press
+        // copies it. The button keeps its width when it says "Copied", so nothing beside it moves.
+        Item { width: 1; height: Style.space(4); visible: copyButton.visible }
+        Pressable {
+            id: copyButton
             visible: (card.info?.copy ?? "") !== "" && card.secret === ""
-            width: copyLabel.implicitWidth + Style.space(22); height: Style.space(28); radius: height / 2
-            color: Theme.accentTint(card.copied ? 0.26 : 0.15)
-            Label { id: copyLabel; anchors.centerIn: parent; font.weight: Font.DemiBold; font.pixelSize: Style.caption; color: Theme.accent
-                text: card.copied ? "Copied" : (card.info?.copyLabel || "Copy") + " · Enter" }
+            raised: true
+            readonly property string word: card.info?.copyLabel || "Copy"
+            width: Style.iconSmall + Style.space(6) + Math.max(wordWidth.width, copiedWidth.width) + Style.space(28)
+            height: Style.space(30); radius: height / 2
+            accessibleName: card.copied ? "Copied" : word
+            color: pressed ? Theme.accentTint(0.3) : Theme.accentTint(card.copied ? 0.26 : hovered ? 0.2 : 0.15)
+            onClicked: card.copyRequested()
+            TextMetrics { id: wordWidth; font: copyLabel.font; text: copyButton.word }
+            TextMetrics { id: copiedWidth; font: copyLabel.font; text: "Copied" }
+            Row {
+                anchors.centerIn: parent
+                spacing: Style.space(6)
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: card.copied ? "check" : "doc"; size: Style.iconSmall; color: Theme.accent }
+                Label { id: copyLabel; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; font.pixelSize: Style.caption; color: Theme.accent
+                    text: card.copied ? "Copied" : copyButton.word }
+            }
+            Label {
+                anchors { left: parent.right; leftMargin: Style.space(10); verticalCenter: parent.verticalCenter }
+                text: "Enter"; font.pixelSize: Style.caption; dim: Style.textFaint; visible: !card.copied
+            }
         }
     }
 }

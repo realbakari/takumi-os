@@ -59,7 +59,8 @@ PanelWindow {
     // after a click on it, so handing over to on-demand a moment after opening left the Palette deaf to
     // typing. A click anywhere else closes the Core (Scrim.qml), which gives the keyboard back.
     WlrLayershell.keyboardFocus: approving || open || hearingKey ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    mask: Region { item: capsule }
+    // A window's menu (WindowMenu.qml) sits above the capsule and takes clicks while it shows.
+    mask: Region { item: capsule; Region { item: windowMenu.visible ? windowMenu : null } }
     // Frosted glass: niri blurs exactly the capsule's shape behind it. Without a GPU nothing is blurred and
     // the body stays nearly opaque (Style.coreFill).
     BackgroundEffect.blurRegion: Style.glow ? glass : null
@@ -77,12 +78,14 @@ PanelWindow {
                         : win.view === "today" ? today.implicitWidth : win.view === "keys" ? keysSheet.implicitWidth
                         : win.view === "sound" ? soundDeck.implicitWidth : win.view === "display" ? displayDeck.implicitWidth
                         : win.view === "network" ? netDeck.implicitWidth : win.view === "cockpit" ? cockpitView.implicitWidth
+                        : win.view === "messages" ? messagesView.implicitWidth
                         : win.open ? Style.coreOpenWidth : win.voicing ? voiceView.implicitWidth
                         : win.noticing ? notice.implicitWidth : rest.implicitWidth)
         height: win.approving ? approval.implicitHeight : win.view === "quick" ? quick.implicitHeight
               : win.view === "today" ? today.implicitHeight : win.view === "keys" ? keysSheet.implicitHeight
               : win.view === "sound" ? soundDeck.implicitHeight : win.view === "display" ? displayDeck.implicitHeight
               : win.view === "network" ? netDeck.implicitHeight : win.view === "cockpit" ? cockpitView.implicitHeight
+              : win.view === "messages" ? messagesView.implicitHeight
               : win.open ? pane.wantedHeight : Style.coreHeight
         Behavior on width  { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
         Behavior on height { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
@@ -282,6 +285,17 @@ PanelWindow {
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: cockpitView.active ? Style.enter : Style.exit } }
             }
+            Messages {
+                id: messagesView
+                core: win.core; notices: win.notices
+                active: win.view === "messages"
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: implicitWidth; height: implicitHeight
+                opacity: active ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: messagesView.active ? Style.enter : Style.exit } }
+            }
         }
 
         // GPU Scene Graph solar-coupled optical rim: zero CPU Canvas repaints on 120 Hz morphs.
@@ -353,7 +367,7 @@ PanelWindow {
     // a mark means. It sits above the capsule, outside its input mask, so it never takes a click.
     Rectangle {
         id: peek
-        readonly property bool want: rest.peekText !== "" && !win.open && !win.noticing && !win.approving && !win.hidden
+        readonly property bool want: rest.peekText !== "" && !win.open && !win.noticing && !win.approving && !win.hidden && !windowMenu.shown
         property bool shown: false
         onWantChanged: if (want) dwell.restart(); else { dwell.stop(); shown = false; }
         Timer { id: dwell; interval: Style.peekDwell; onTriggered: peek.shown = true }
@@ -370,5 +384,19 @@ PanelWindow {
         y: capsule.y - height - Style.space(8)
         Behavior on x { enabled: peek.shown; NumberAnimation { duration: Style.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
         Label { id: peekLabel; anchors.centerIn: parent; text: rest.peekText; font.pixelSize: Style.caption }
+    }
+
+    // The right button on one of the strip's marks: that window's menu, above its mark. Anything else taking
+    // the capsule (the Core opening, a notice, a question) puts it away.
+    readonly property bool resting: !win.open && !win.noticing && !win.approving && !win.voicing && !win.hidden
+    onRestingChanged: if (!resting) rest.closeMenu()
+    WindowMenu {
+        id: windowMenu
+        owner: rest
+        allowed: win.resting
+        readonly property real markX: capsule.x + rest.x + rest.menuX
+        x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, markX - width / 2))
+        y: capsule.y - height - Style.space(8)
+        originX: markX - x
     }
 }

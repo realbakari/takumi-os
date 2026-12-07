@@ -74,6 +74,7 @@ ShellRoot {
         function display(): void { coreState.display(); }
         function network(): void { coreState.network(); }
         function cockpit(): void { coreState.cockpit(); }
+        function messages(): void { coreState.messages(); }
         function notice(icon: string, title: string, detail: string, value: int): void { coreState.notice(icon, title, detail, value); pollService.refresh(); }
         function announce(icon: string, title: string, detail: string, seconds: int): void { coreState.announce(icon, title, detail, seconds); }
         function offer(icon: string, title: string, detail: string, open: string, seconds: int): void { coreState.offer(icon, title, detail, open, seconds); pollService.refresh(); }

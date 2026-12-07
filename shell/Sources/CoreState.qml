@@ -36,6 +36,9 @@ QtObject {
     function display() { open_("display"); }
     function network() { open_("network"); }
     function cockpit() { open_("cockpit"); }
+    // Everything today (Core/Messages.qml), reached from Today; replyTo is a message to answer there at once.
+    property var replyTo: null
+    function messages() { open_("messages"); }
 
     // Notices (docs/notifications.md). Two kinds share the capsule. Takumi's own is a flash (volume, a theme,
     // a command that ran, a screenshot): the newest replaces the last and it leaves after a moment. Messages
@@ -130,7 +133,9 @@ QtObject {
             for (const old of keep.slice(0, -50)) closeMessage(old, "expire");
             return;
         }
-        const actions = listOf(n.actions).map(a => ({ id: String(a.identifier ?? ""), text: plain(a.text) }));
+        let actions = listOf(n.actions).map(a => ({ id: String(a.identifier ?? ""), text: plain(a.text) }));
+        // An app that takes an answer typed in place gets Reply, which opens Everything today on it.
+        if (n.hasInlineReply === true) actions = [{ id: "inline-reply", text: "Reply" }].concat(actions.filter(a => a.id !== "inline-reply"));
         const item = { n: n, summary: String(n.summary ?? ""), body: String(n.body ?? ""), code: codeIn(n), actions: actions, at: Date.now() };
         const left = urgent ? Infinity : actions.some(a => a.id !== "default" && a.text !== "") ? 8000 : 5000;
         const old = queue.find(e => e.key === app) ?? null;
@@ -186,7 +191,12 @@ QtObject {
         setQueue(queue.filter(x => x !== e), true);
         for (const i of e.items) if (i.n !== keep) closeMessage(i.n, "dismiss");
     }
-    function closeMessage(n, how) { try { if (how === "expire") n.expire(); else n.dismiss(); } catch (err) {} }
+    // A message that runs out stays open while Notices.qml keeps it for Everything today (keeper.retain).
+    property var keeper: null
+    function closeMessage(n, how) {
+        if (how === "expire" && keeper && keeper.retain(n)) return;
+        try { if (how === "expire") n.expire(); else n.dismiss(); } catch (err) {}
+    }
     function action(item, id) {
         try { return listOf(item.n.actions).find(x => x.identifier === id) ?? null; } catch (err) { return null; }
     }
@@ -236,6 +246,7 @@ QtObject {
         }
         const e = head;
         if (!e) return;
+        if (id === "inline-reply") { replyTo = e.items[0].n; open_("messages"); return; }
         const a = action(e.items[0], id);
         drop(e, a ? e.items[0].n : null);
         if (a) a.invoke();

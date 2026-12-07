@@ -499,6 +499,27 @@ const f4 = note("Chat", "Later", "z");
 state.message(f4); state.clearNotices();
 ok("the clear key puts away what waits too", state.waiting.length === 0 && f4.closedWith === "dismissed" && !state.noticeActive);
 state.niri = { focusedOutput: "DP-1" };
+// Everything today keeps a message open after its notice runs out (Notices.qml retain), so its buttons work later;
+// put away is put away.
+const keptHere = [];
+state.keeper = { retain: n => { if (n.transient) return false; keptHere.push(n); return true; } };
+const k1 = note("Mail", "Invoice", "Ready", { actions: [["open", "Open"]] });
+state.message(k1); tick(8100);
+ok("a message that ran out is kept open, not expired", !state.noticeActive && keptHere.indexOf(k1) >= 0 && k1.closedWith === "");
+const k2 = note("Player", "Now playing", "Song", { transient: true });
+state.message(k2); tick(5100);
+ok("a passing one still runs out", k2.closedWith === "expired");
+const k3 = note("Chat", "Bo", "hi");
+state.message(k3); state.dismissNotice();
+ok("one put away is closed, not kept", k3.closedWith === "dismissed" && keptHere.indexOf(k3) < 0);
+// An app that takes an answer typed in place: Reply first, opening Everything today on that message.
+const r1 = note("Chat", "Cy", "lunch?", { actions: [["inline-reply", "Reply"], ["read", "Mark as read"]] });
+r1.hasInlineReply = true;
+state.message(r1);
+ok("Reply leads the buttons, once", JSON.stringify(state.noticeActions.map(a => a.id)) === JSON.stringify(["inline-reply", "read"]));
+state.invokeNoticeAction("inline-reply");
+ok("Reply opens Everything today on it and leaves it open", state.view === "messages" && state.openOn === "DP-1" && state.replyTo === r1 && r1.closedWith === "");
+state.keeper = null; state.openOn = ""; state.view = ""; state.replyTo = null; state.clearNotices();
 if (fails.length) { console.log(fails.join("\n")); process.exit(1); }
 console.log("ok " + (log.length > 0));
 JS

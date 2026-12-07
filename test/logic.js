@@ -1,4 +1,4 @@
-// Run by test/logic. Loads shell/Look/Rank.js and shell/Look/Arc.js as the shell does (their .pragma line
+// Run by test/logic. Loads shell/Look/Rank.js, Arc.js, Strip.js and Messages.js as the shell does (their .pragma line
 // is QML's, so it is dropped here) and checks the rules docs/palette.md and Today's arc describe.
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -82,6 +82,67 @@ const scoreOf = (rows, query, id, history) => Rank.rank(rows, query, history || 
   check("a short day still starts and ends on the horizon",
         near(Arc.at(600, 600, 900, w, h, gap).y, horizon) && near(Arc.at(900, 600, 900, w, h, gap).y, horizon));
   check("dawn and night at the same minute do not divide by nothing", Number.isFinite(Arc.at(500, 500, 500, w, h, gap).y));
+}
+
+// The strip's marks in the Core at rest (shell/Look/Strip.js).
+{
+  const Strip = load("shell/Look/Strip.js");
+  const ws = { id: 1, output: "eDP-1", idx: 1, active_window_id: 12 };
+  const win = (id, col, row, o) => Object.assign({ id: id, workspace_id: 1, app_id: "app" + id, title: "T" + id, is_floating: false,
+                                                    layout: { pos_in_scrolling_layout: col ? [col, row || 1] : null } }, o || {});
+  const ws2 = [win(11, 1), win(12, 2, 1), win(13, 2, 2), win(14, 3), win(15, 0, 0, { is_floating: true }), win(16, 1, 1, { workspace_id: 2 })];
+  const m = Strip.marks(ws2, ws);
+  check("a mark per column, left to right, then the floating ones, other workspaces left out",
+        m.map(x => x.key).join(" ") === "c1 c2 c3 f15");
+  check("a column with two windows is named by the one you are in, and counts both",
+        m[1].windowId === 12 && m[1].count === 2 && m[1].focused && m.filter(x => x.focused).length === 1);
+  check("a floating window says so", m[3].floating && !m[0].floating);
+  const gone = Strip.marks(ws2.filter(w => w.id !== 12), ws);
+  check("a closed window niri still names as current is neither marked nor named",
+        gone.every(x => x.windowId !== 12 && !x.focused) && gone[1].windowId === 13 && gone[1].count === 1);
+  const other = Strip.marks(ws2, Object.assign({}, ws, { active_window_id: 13 }));
+  check("the other window of the column, when it is the current one", other[1].windowId === 13 && other[1].focused);
+  check("no workspace: no marks", Strip.marks(ws2, null).length === 0);
+  const many = Array.from({ length: 12 }, (_, i) => ({ focused: i === 9 }));
+  const s = Strip.span(many, 7);
+  check("more than room: seven, the current among them, as near the middle as the end allows",
+        s.last - s.first === 7 && s.first <= 9 && 9 < s.last && s.before === 5 && s.after === 0);
+  const s2 = Strip.span(many.map((x, i) => ({ focused: i === 6 })), 7);
+  check("in the middle: three each side, counted at each end", s2.first === 3 && s2.before === 3 && s2.after === 2);
+  check("room enough: all, nothing counted", JSON.stringify(Strip.span(many.slice(0, 4), 7)) === JSON.stringify({ first: 0, last: 4, before: 0, after: 0 }));
+  const spaces = [{ id: 1, idx: 1, output: "eDP-1", active_window_id: 3 }, { id: 2, idx: 2, output: "eDP-1", name: "Work", active_window_id: 4 },
+                  { id: 3, idx: 3, output: "eDP-1", active_window_id: null }, { id: 4, idx: 1, output: "DP-1", active_window_id: 9 }];
+  const d = Strip.destinations(spaces, "eDP-1", 1);
+  check("where it can go: the other workspaces on its screen, a name by its name, the last empty one is New",
+        d.map(x => x.label + "=" + x.ref).join(" ") === "Work=Work New=3");
+}
+
+// Everything today (shell/Look/Messages.js).
+{
+  const M = load("shell/Look/Messages.js");
+  const now = new Date(2026, 11, 7, 15, 0, 0).getTime(), started = now - 3600 * 1000, midnight = new Date(2026, 11, 7).getTime();
+  const recent = [{ key: "n2", app: "Slack", summary: "Ana", at: now - 60000, n: {} }, { key: "n1", app: "Mail", summary: "Invoice", at: now - 120000, n: null }];
+  const lines = [{ ts: (midnight - 3600000) / 1000, app: "Slack", summary: "Yesterday" }, { ts: (now - 7200000) / 1000, app: "Slack", summary: "Before" },
+                 { ts: (now - 120000) / 1000, app: "Mail", summary: "Invoice" }, "not an object"];
+  const all = M.today(recent, lines, started, now, 50);
+  check("today: this session's, then what the file holds from before it; yesterday and duplicates left out",
+        all.map(e => e.summary).join(",") === "Ana,Invoice,Before");
+  check("from the file: no buttons, no code", all[2].n === null && all[2].code === "");
+  const full = M.today([{ key: "a", app: "X", summary: "new", at: now - 1000 }, { key: "b", app: "X", summary: "old", at: now - 5000 }],
+                       [{ ts: (now - 9000) / 1000, app: "X", summary: "older" }, { ts: (now - 5000) / 1000, app: "X", summary: "old" }], started, now, 2);
+  check("a full session list: the file adds what came before its oldest, not what it already holds",
+        full.map(e => e.summary).join(",") === "new,old,older");
+  const gs = M.groups([{ app: "Mail", at: 5 }, { app: "Slack", at: 9 }, { app: "Mail", at: 7 }, { app: "", at: 1 }]);
+  check("grouped by app, the app that spoke last first, each newest first",
+        gs.map(g => g.app + ":" + g.items.map(e => e.at).join("/")).join(" ") === "Slack:9 Mail:7/5 An app:1");
+  const rs = M.rows(gs);
+  check("a heading for each app, then its messages", rs.map(r => r.head ? "#" + r.app : r.at).join(" ") === "#Slack 9 #Mail 7 5 #An app 1");
+  check("down and up pass the headings over and stop at the ends",
+        M.first(rs) === 1 && M.step(rs, 1, 1) === 3 && M.step(rs, 3, 1) === 4 && M.step(rs, 4, 1) === 6 && M.step(rs, 6, 1) === 6 &&
+        M.step(rs, 3, -1) === 1 && M.step(rs, 1, -1) === 1 && M.last(rs) === 6);
+  check("nothing today: nothing to choose", M.first([]) === -1 && M.step([], -1, 1) === -1);
+  check("a code is offered to copy for its ten minutes, then not",
+        M.copyable({ code: "482913", at: now - 60000 }, now, 600000) && !M.copyable({ code: "482913", at: now - 700000 }, now, 600000) && !M.copyable({ code: "", at: now }, now, 600000));
 }
 
 console.log("   " + n + " checks, " + failed + " failed");

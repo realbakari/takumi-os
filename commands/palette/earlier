@@ -42,6 +42,11 @@ tail -n 200 "$f" | jq -c --arg rest "$rest" --arg mode "$mode" --argjson now "$(
      keywords: "earlier notifications messages missed",
      run: ["sh", "-c", "printf \"%s\" \"$1\" | wl-copy && takumi notice edit \"Copied the message\" \"\" -1", "_", (((.summary // "") + "\n" + (.body // "")) | ltrimstr("\n"))],
      score: (0.95 - $i * 0.001)}' | head -n "$limit"
+if [[ $mode == topic && -z "$rest" ]]; then
+  # Everything apps said today, by app, with their buttons (shell/Core/Messages.qml).
+  jq -cn --arg shell takumi '{id:"earlier:all", title:"Everything today", subtitle:"What your apps said today, by app, with their buttons", glyph:"bell", kind:"Earlier",
+    keywords:"earlier notifications messages everything today all", run:["qs","-c",$shell,"ipc","--any-display","call","core","messages"], score:0.97}'
+fi
 if [[ $mode == topic ]]; then
   jq -cn '{id:"earlier:clear", title:"Clear earlier messages", subtitle:"Forget what apps said so far", glyph:"cross", kind:"Earlier",
     keywords:"earlier notifications messages clear", risk:1, run:["sh","-c",": > \"$HOME/.local/state/takumi/notices.jsonl\" && takumi notice check \"Earlier messages cleared\" \"\" -1"], score:0.2}'

@@ -168,6 +168,7 @@ FocusScope {
         case Qt.Key_Left: case Qt.Key_PageUp: offset--; break;
         case Qt.Key_Right: case Qt.Key_PageDown: offset++; break;
         case Qt.Key_Home: offset = 0; selectedDayKey = ""; break;
+        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Down: core.messages(); break;
         default:
             if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) { core.search(event.text); break; }
             return;
@@ -527,7 +528,26 @@ FocusScope {
             visible: today.earlierRows > 0
             width: parent.width
             spacing: today.earlierGap
-            Label { id: earlierLabel; micro: true; text: "Earlier" }
+            // The way to everything apps said today (Core/Messages.qml); Enter anywhere in Today goes there too.
+            Item {
+                id: earlierLabel
+                width: parent.width; implicitHeight: Math.max(earlierWord.implicitHeight, Style.space(22)); height: implicitHeight
+                Label { id: earlierWord; anchors { left: parent.left; verticalCenter: parent.verticalCenter } micro: true; text: "Earlier" }
+                Pressable {
+                    visible: !earlierCol.none
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    width: allRow.implicitWidth + Style.space(14); height: Style.space(22); radius: height / 2
+                    accessibleName: "Everything today"
+                    onClicked: today.core.messages()
+                    Row {
+                        id: allRow
+                        anchors.centerIn: parent
+                        spacing: Style.space(2)
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: "Everything today"; font.pixelSize: Style.caption; dim: Style.textDim }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "chevron"; size: Style.iconSmall }
+                    }
+                }
+            }
             Label { visible: earlierCol.none; text: "Nothing from your apps yet"; font.pixelSize: Style.caption; dim: Style.textFaint }
             Repeater {
                 model: today.earlier
