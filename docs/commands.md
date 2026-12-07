@@ -70,6 +70,11 @@ Help, the listings, aliases and the manifest read every block. A group or
 a name is only ever lowercase letters, digits and hyphens, so a word never
 reaches outside `commands/`.
 
+On the setup disc (where `/etc/takumi/live` is) the router first asks
+`setup_live_refuse` (`lib/setup.sh`) whether the command needs an installed
+Takumi (updates, rooms, backups, firmware, hibernating, the lock, …); such a
+command says why and exits 0 without running ([iso.md](iso.md)).
+
 The router looks for commands in `TAKUMI_COMMANDS`, a list of folders joined
 by `:` where the first that has a command wins, then in the `commands/` next
 to `bin/takumi` (a checkout), then in `/usr/lib/takumi/commands`. The tests put

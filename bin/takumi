@@ -208,6 +208,13 @@ main() {
   fi
   if [[ -n "$file" ]]; then
     case "${1:-}" in -h | --help) help_for "$file" "$group" "$name"; exit 0 ;; esac
+    # The setup disc, looking around before installing: what needs an installed Takumi says so instead of
+    # failing (setup_live_refuse in lib/setup.sh, docs/iso.md).
+    if [[ -f "${TAKUMI_LIVE_MARK:-/etc/takumi/live}" ]]; then
+      local lib=/usr/share/takumi/lib/setup.sh
+      [[ -d "$TAKUMI_BIN_DIR/../commands" && -f "$TAKUMI_BIN_DIR/../lib/setup.sh" ]] && lib=$TAKUMI_BIN_DIR/../lib/setup.sh
+      if [[ -f "$lib" ]]; then . "$lib"; if setup_live_refuse "$group" "$name" "$@"; then exit 0; fi; fi
+    fi
     exec "$file" "$@"
   fi
 

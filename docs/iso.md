@@ -19,7 +19,9 @@ sudo install/iso/build.sh out/
 It takes about 15 GB of scratch space (`TAKUMI_ISO_WORK`, default
 `/var/tmp/takumi-iso`) and writes `out/takumi-<version>-<arch>.iso` with a
 `.sha256` beside it. `install/iso/build.sh --packages x86_64` lists what the
-disc runs and what it installs, without building.
+disc runs and what it installs, without building. `TAKUMI_ISO_LOOK=0` builds
+a smaller disc with the setup screen alone, without the desktop to look
+around in.
 
 ## What is on it
 
@@ -32,7 +34,7 @@ EFI boot partition       systemd-boot, the kernel, the setup system's initramfs
 
 | List | Is |
 |---|---|
-| `install/iso/live.txt` | what the setup system runs: the kernel, niri, Quickshell, the fonts, the tools that install |
+| `install/iso/live.txt` | what the setup system runs: the kernel, niri, Quickshell, the fonts, the tools that install; with the two package lists below, for looking around |
 | `install/iso/target.txt` | what the new disk gets before the Takumi installer runs: base, the kernel, firmware, microcode, the keyring |
 | `install/packages/base.txt`, `install/packages/desktop.txt` | the rest of Takumi, as on any install |
 
@@ -61,9 +63,67 @@ carry is left out and named in the build's output.
    machine without 3D) makes niri stop at once; it starts again with Mesa's
    software driver.
 
-The `live` user may run three things as root without a password, and nothing
-else: `takumi setup install`, `systemctl reboot` and `systemctl poweroff`
-(`install/iso/root/etc/sudoers.d/takumi-live`). Root has no password.
+The `live` user may run four things as root without a password, and nothing
+else: `takumi setup install`, `takumi setup look --system`, `systemctl reboot`
+and `systemctl poweroff` (`install/iso/root/etc/sudoers.d/takumi-live`). Root
+has no password. Its home, `/home/live`, is a tmpfs of its own (`/etc/fstab`),
+empty at every start.
+
+## Looking around first
+
+The setup system is also the whole Takumi desktop: `build.sh` pacstraps
+`install/packages/base.txt` and `desktop.txt` into it beside `live.txt`, runs
+the installer's system step (`install/steps/20-system.sh`) inside it, installs
+the session (`takumi-session`, the user units, `takumi.desktop`) but not the
+installer's login screen, and draws the guide. A package the repositories lack
+is left out, as from the disc's own packages. So the disc carries the desktop
+twice: installed, in `root.sfs`, and as packages, in `takumi/repo`.
+
+On the first setup page, **Look around first** sits beside **Continue**:
+
+1. The setup screen runs `takumi setup look` with its answers so far on one
+   line of its input. It keeps them in the live home
+   (`~/.local/state/takumi/setup/answers.json`); then, through sudo,
+   `takumi setup look --system` gives the disc the chosen time zone, keyboard
+   (`/etc/vconsole.conf`, which niri reads through systemd-localed) and
+   language (`locale-gen`, `/etc/locale.conf`), and writes
+   `/etc/sudoers.d/takumi-live-look`: the live user may use sudo without a
+   password until the computer turns off, since the disc has no password to
+   ask for. Then niri quits.
+2. `takumi setup start` sees the mark (`$XDG_RUNTIME_DIR/takumi-setup/look`)
+   and runs `takumi session start` for the live user, without the setup
+   screen's own settings in its environment. Its migrations build the home,
+   as for any new account ([migrations.md](migrations.md)). Before that it
+   links the Palette's "Install Takumi" row into the home
+   (`~/.config/takumi/palette/install-takumi`, `takumi setup rows`), keeps the
+   screen from locking itself (`lock = 0` in `power.toml`: there is no
+   password to unlock with), and, when the setup screen was drawn on the CPU,
+   starts the desktop there at once.
+3. Wi-Fi, sound, Bluetooth, themes and the Palette work as on an installed
+   computer. `install/iso/root/etc/polkit-1/rules.d/50-takumi-live.rules` lets
+   the live user, at the computer, use NetworkManager, logind (restart, turn
+   off), the clock and the keyboard without a password; nothing that reaches a
+   disk. Nothing is written to a disk: the whole system is memory, over the
+   disc's read-only image.
+4. **Install Takumi**, a row in the Palette (type "install") and a small mark
+   in the Core at rest (`shell/Setup/InstallMark.qml`, shown only where
+   `/etc/takumi/live` is), runs `takumi setup resume`: it asks once, since
+   open apps close, then quits niri. Logging out does the same. The setup
+   screen comes back on the page, language, keyboard and place the person
+   left (`takumi setup facts` gives them as `resume`).
+
+What makes no sense before installing says so instead of failing: on the disc
+the router asks `setup_live_refuse` (`lib/setup.sh`) before it runs updates
+(`takumi update`), rooms (`takumi rollback`, `takumi room use`, `stage`, …),
+backups (`takumi backup setup`, `now`, `restore`, `key`, `off`), firmware,
+hibernation, the lock, the password, the disk's recovery code and chip, Secure
+Boot and erasing. In the Core the sentence is the conversation's last word, at
+a terminal a line, from a press in the shell a notice; a timer (`--auto`) and
+root's services stay quiet. Each exits 0.
+
+Looking around is offered when the disc carries the desktop
+(`/usr/bin/takumi-session`) and the computer has about 4 GB of memory (3500 MB
+seen by the kernel); with less, the page says so.
 
 ## Installing from it
 
@@ -93,9 +153,23 @@ while it runs; never for a disc anyone else uses.
   `test/iso`, not by a build.
 - A real USB stick on real firmware.
 - Secure Boot: the disc's systemd-boot is not signed.
+- Looking around, on a built disc. Not yet built or booted: that the desktop
+  packages and the installer's system step go into the live root without a
+  conflict; the disc's size with the desktop in it twice, and whether a 4 GB
+  stick still holds it; that the tmpfs home mounts before greetd; that niri
+  takes the chosen keyboard from systemd-localed in the session; that
+  NetworkManager joins a network for the live user under the polkit rule;
+  that niri-session starts and ends cleanly inside the setup's greetd session
+  and the setup screen comes back after it; the memory the desktop leaves free
+  on a 4 GB computer. `test/vm iso` with a disc built on aarch64 is the way to
+  prove each ([vm.md](vm.md)).
 
 ## Testing
 
 `test/iso` checks, without building: what each architecture runs and
 carries, the live hook's mounts, the live system's own files, the kernel
-options, and the boot partition's place on the disc.
+options, the boot partition's place on the disc, and what looking around
+needs from the build (the desktop's packages, the system step, the session,
+the tmpfs home, the polkit rule). `test/setup` runs `takumi setup look`,
+`rows`, `resume` and `start` against fake tools, and the router's answers on
+the disc.

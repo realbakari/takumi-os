@@ -9,6 +9,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.SystemTray
 import "../Look"
 import "../Parts"
+import "../Setup" as Setup
 
 Item {
     id: rest
@@ -495,6 +496,8 @@ Item {
             onClicked: rest.niri.nextLayout()
             Label { anchors.verticalCenter: parent.verticalCenter; text: rest.niri.layoutShort(rest.niri.layout); font.pixelSize: Style.restSmall; font.weight: Font.DemiBold; dim: Style.textDim }
         }
+        // Looking around on the setup disc: a quiet way back to setup (Setup/InstallMark.qml, docs/iso.md).
+        Setup.InstallMark { id: installMark; onHoveredChanged: rest.hover(installMark, hovered); onClicked: rest.searchRequested("Install Takumi") }
         // How the computer is: the network (in words when something is in the way, in the accent when a
         // sign-in page or a broken network stands in the way), the battery and the sound, together one door
         // to Quick settings. The wheel over them turns the sound up or down.

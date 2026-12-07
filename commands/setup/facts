@@ -9,7 +9,8 @@ ABOUT
 # UEFI, the battery and the charger, a network, and whether the screen is drawn in software. At a first start
 # (TAKUMI_SETUP_MODE=owner) the guesses are what the computer was set up with: its keyboard, time zone and
 # language. --for <country>: only the keyboard and the place most people there have ({"layout","variant",
-# "zone"}), for when a language is chosen.
+# "zone"}), for when a language is chosen. On the setup disc: whether it can look around first ("look"), and the
+# answers kept when it did ("resume", or null), so setup opens where the person left off.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 for l in /usr/share/takumi/lib/setup.sh "$here/../../lib/setup.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
@@ -43,10 +44,17 @@ online=false; [[ -n "$(ip route show default 2>/dev/null)" ]] && online=true
 uefi=false; [[ -d /sys/firmware/efi ]] && uefi=true
 software=false; [[ -f "$run/drawing" ]] && software=true
 mem=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null || echo 0)
+# Look around first: the disc carries the whole desktop (install/iso/build.sh without TAKUMI_ISO_LOOK=0), and
+# where the person left off when they did (takumi setup look).
+look=false resume=null
+if [[ $mode == live ]] && setup_is_live && [[ -x "${TAKUMI_SETUP_SESSION:-/usr/bin/takumi-session}" ]]; then look=true; fi
+if [[ $mode == live && -f "$(setup_answers)" ]]; then resume=$(jq -c 'select(type == "object")' "$(setup_answers)" 2>/dev/null || true); fi
+[[ -n "$resume" ]] || resume=null
 jq -cn --arg layout "$layout" --arg variant "$variant" --arg zone "$zone" --arg country "$cc" --arg locale "$locale" --arg mode "$mode" \
   --arg language "$lang" --arg arch "$(uname -m)" --arg version "$(cat "${TAKUMI_SETUP_SHARE:-/usr/share/takumi}/version" 2>/dev/null || echo "")" \
   --argjson battery "${battery:--1}" --argjson plugged "$plugged" --argjson online "$online" --argjson uefi "$uefi" \
-  --argjson software "$software" --argjson memory "${mem:-0}" \
+  --argjson software "$software" --argjson memory "${mem:-0}" --argjson look "$look" --argjson resume "$resume" \
   '{layout: $layout, variant: $variant, zone: $zone, country: $country, language: $language, locale: $locale, mode: $mode,
     arch: $arch, version: $version,
-    battery: $battery, plugged: $plugged, online: $online, uefi: $uefi, software: $software, memory: $memory}'
+    battery: $battery, plugged: $plugged, online: $online, uefi: $uefi, software: $software, memory: $memory,
+    look: $look, resume: $resume}'

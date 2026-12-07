@@ -74,10 +74,14 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 try { setup.facts = JSON.parse(this.text); } catch (e) { return; }
-                setup.layout = setup.facts.layout || "us";
-                setup.variant = setup.facts.variant || "";
-                setup.locale = setup.facts.locale || "en_US.UTF-8";
-                setup.pickZone(setup.facts.zone || "UTC", true);
+                // Back from looking around: the answers as the person left them, and the page they were on.
+                const r = setup.facts.resume ?? null;
+                setup.layout = (r && r.layout) || setup.facts.layout || "us";
+                setup.variant = r ? (r.variant || "") : (setup.facts.variant || "");
+                setup.locale = (r && r.locale) || setup.facts.locale || "en_US.UTF-8";
+                setup.keyboardChosen = !!(r && r.keyboardChosen);
+                setup.pickZone((r && r.zone) || setup.facts.zone || "UTC", !(r && r.zoneChosen));
+                if (r && setup.questions.indexOf(r.page) >= 0) setup.page = r.page;
                 setup.nameLayout();
                 setup.nameLocale();
             }
@@ -253,4 +257,33 @@ Item {
     // A first start ends by ending niri: the login screen follows (takumi-first-start.service).
     function finish() { Quickshell.execDetached(["niri", "msg", "action", "quit", "--skip-confirmation"]); }
     function turnOff() { Quickshell.execDetached(["sudo", "-n", "systemctl", "poweroff"]); }
+
+    // Look around first (takumi setup look, docs/iso.md): the whole desktop from the disc, in memory, before
+    // anything is installed; setup opens again where the person left off. The disc must carry the desktop,
+    // and the computer needs the memory to hold it and what is opened in it.
+    readonly property int lookMemory: 3500  // MB: a computer sold with 4 GB reports about 3800
+    readonly property bool lookOffered: !firstStart && facts.look === true
+    readonly property bool lookFits: (facts.memory ?? 0) === 0 || facts.memory >= lookMemory
+    property string looking: ""             // "", "starting", or why it did not start
+    function lookAround() {
+        if (!lookOffered || !lookFits || looking === "starting") return;
+        looking = "starting";
+        lookProc.running = true;
+    }
+    Process {
+        id: lookProc
+        command: ["takumi", "setup", "look"]
+        stdinEnabled: true
+        onStarted: {
+            lookProc.write(JSON.stringify({ page: setup.page, locale: setup.locale, layout: setup.layout, variant: setup.variant,
+                zone: setup.zone, keyboardChosen: setup.keyboardChosen, zoneChosen: setup.zoneChosen }) + "\n");
+        }
+        property string why: ""
+        stderr: SplitParser { onRead: line => { if (line.trim() !== "") lookProc.why = line.trim(); } }
+        // On success niri quits and the desktop follows (takumi setup start); this screen ends with it.
+        onExited: (code, status) => {
+            if (code !== 0) setup.looking = lookProc.why || "Takumi could not start from the disc";
+            lookProc.why = "";
+        }
+    }
 }

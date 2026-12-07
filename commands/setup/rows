@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print the Palette's "Install Takumi" row as a JSON line, while looking around on the setup disc
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+# The Palette runs every program in ~/.config/takumi/palette with what was typed (docs/palette.md); while
+# looking around, takumi setup start links this one there. "install", "setup", "takumi", "disk" or "usb"
+# find the row that goes back to setup (takumi setup resume). Nothing on an installed computer. See docs/iso.md.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in /usr/share/takumi/lib/setup.sh "$here/../../lib/setup.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
+declare -F setup_is_live >/dev/null || exit 0
+setup_is_live || exit 0
+command -v jq >/dev/null || exit 0
+words="install installer setup takumi disk drive usb stick keep permanent"
+q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+match=no
+for w in $q; do
+  (( ${#w} >= 2 )) || continue
+  for k in $words; do [[ "$k" == "$w"* ]] && match=yes; done
+done
+[[ $match == yes ]] || exit 0
+jq -cn --arg w "$words" '{id: "setup:install", title: "Install Takumi", subtitle: "Back to setup, where you left off",
+  glyph: "down", kind: "Setup", keywords: $w, steady: true, converse: true, run: ["takumi", "setup", "resume"], score: 0.97}'

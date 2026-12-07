@@ -1,3 +1,4 @@
 # Takumi's setup disc only: the setup screen runs as "live"; installing, restarting and turning off need
-# root, and there is nobody to ask for a password yet.
-live ALL=(root) NOPASSWD: /usr/lib/takumi/commands/setup/install, /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff
+# root, and there is nobody to ask for a password yet. Looking around first, the disc takes the language,
+# keyboard and place chosen so far (takumi setup look --system, docs/iso.md).
+live ALL=(root) NOPASSWD: /usr/lib/takumi/commands/setup/install, /usr/lib/takumi/commands/setup/look --system, /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff

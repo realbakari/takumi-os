@@ -10,6 +10,7 @@
 #
 #   TAKUMI_ISO_WORK=<dir>   scratch space, about 15 GB (default /var/tmp/takumi-iso)
 #   TAKUMI_ISO_DEBUG=1      a root shell on the serial console while it runs, for testing in a VM only
+#   TAKUMI_ISO_LOOK=0       the setup screen alone, without the desktop to look around in first (a smaller disc)
 set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 src=$(cd -- "$here/../.." && pwd)
@@ -53,14 +54,31 @@ stamp=$(date -u +%Y%m%d%H%M%S)00
 uuid=${stamp:0:4}-${stamp:4:2}-${stamp:6:2}-${stamp:8:2}-${stamp:10:2}-${stamp:12:2}-${stamp:14:2}
 label=TAKUMI_$(printf '%s' "$version" | tr -c 'A-Za-z0-9' _ | tr a-z A-Z)
 
+look=${TAKUMI_ISO_LOOK:-1}
+# What this architecture's repositories carry, asked of a package database of the build's own.
+pacman --dbpath "$work/db" -Sy >/dev/null
+carries() { pacman --dbpath "$work/db" -Si "$1" >/dev/null 2>&1; }
+
 say "the setup system ($arch)"
+# Look around first (docs/iso.md): the setup system is the whole Takumi desktop too, as the package lists name
+# it, so a person can use it from the disc before installing. A package the repositories lack is left out, as
+# from the packages an install needs, below.
+desk=() runs=" $(packages "$arch" "$here/live.txt" | tr '\n' ' ') "
+if [[ $look == 1 ]]; then
+  for p in $(packages "$arch" "$src/install/packages/base.txt" "$src/install/packages/desktop.txt" | sort -u); do
+    [[ "$runs" == *" $p "* ]] && continue
+    if carries "$p"; then desk+=("$p"); fi
+  done
+fi
 # shellcheck disable=SC2046
-pacstrap -c -G "$root" $(packages "$arch" "$here/live.txt") >"$work/pacstrap.log" 2>&1 \
+pacstrap -c -G "$root" $(packages "$arch" "$here/live.txt") ${desk[@]+"${desk[@]}"} >"$work/pacstrap.log" 2>&1 \
   || { tail -n 20 "$work/pacstrap.log" >&2; die "pacstrap failed; see $work/pacstrap.log"; }
 # Owned by root, whoever the build's checkout belongs to: sudo refuses a sudoers.d that is not root's, and
 # /etc must never be the live user's.
 rsync -a --no-owner --no-group "$here/root/" "$root/"
 chmod 440 "$root/etc/sudoers.d/takumi-live"
+# The live user's home is memory of its own, empty at every start: looking around, its migrations build it.
+printf 'tmpfs /home/live tmpfs rw,nosuid,nodev,mode=0700,uid=1000,gid=1000 0 0\n' >> "$root/etc/fstab"
 mkdir -p "$root/etc/takumi"
 echo "$uuid" > "$root/etc/takumi/live-media"
 printf 'version=%s\narch=%s\nbuilt=%s\n' "$version" "$arch" "$uuid" > "$root/etc/takumi/live"
@@ -100,11 +118,27 @@ printf '[Daemon]\nTheme=takumi\nShowDelay=0\nDeviceTimeout=8\n' > "$root/etc/ply
 
 arch-chroot "$root" /bin/bash -e >"$work/chroot.log" 2>&1 <<'CH' || { tail -n 20 "$work/chroot.log" >&2; die "setting up the setup system failed"; }
 locale-gen
-useradd -m -G video,input -s /bin/bash -c "Takumi setup" live
+groupadd -g 1000 live
+useradd -M -u 1000 -g live -G video,input -s /bin/bash -c "Takumi setup" live
 passwd -l live
 passwd -l root
 systemctl enable greetd NetworkManager systemd-timesyncd
 CH
+# Looking around: Takumi's own system files, as the installer's system step puts them on any computer
+# (install/steps/20-system.sh: the shell, the settings a home starts with, the migrations, the services), and
+# the session, as install/steps/40-session.sh installs it but without its login screen: the disc keeps its own
+# greetd. The guide is drawn as install/steps/50-user.sh draws it; the migrations that step runs go into a
+# home that is thrown away.
+if [[ $look == 1 ]]; then
+  arch-chroot "$root" /bin/bash -e >>"$work/chroot.log" 2>&1 <<'CH' || { tail -n 20 "$work/chroot.log" >&2; die "putting Takumi's desktop on the disc failed"; }
+export TAKUMI_PATH=/usr/share/takumi/source TAKUMI_IN_CHROOT=1
+bash "$TAKUMI_PATH/install/steps/20-system.sh"
+install -Dm644 "$TAKUMI_PATH/default/wayland-sessions/takumi.desktop" /usr/share/wayland-sessions/takumi.desktop
+install -Dm755 "$TAKUMI_PATH/default/takumi-session" /usr/bin/takumi-session
+for u in "$TAKUMI_PATH"/default/systemd/user/*; do install -Dm644 "$u" "/usr/lib/systemd/user/$(basename "$u")"; done
+home=$(mktemp -d); HOME=$home bash "$TAKUMI_PATH/install/steps/50-user.sh"; rm -rf "$home"
+CH
+fi
 kver=""
 for d in "$root"/usr/lib/modules/*/; do [[ -f "$d/modules.dep" ]] && kver=$(basename "$d"); done
 [[ -n "$kver" ]] || die "the setup system has no kernel"
@@ -117,10 +151,9 @@ say "the packages an install needs"
 hw=$("$src/commands/hardware/detect" --all --data "$src/default/hardware" 2>/dev/null \
   | jq -r --arg a "$arch" '.matches[] | select((.match.arch // [$a]) | index($a)) | .apply.packages // [] | .[] | select(startswith("lib32-") | not)' 2>/dev/null || true)
 want=$( { packages "$arch" "$here/target.txt"; packages "$arch" "$src/install/packages/base.txt" "$src/install/packages/desktop.txt"; printf '%s\n' $hw; } | sed '/^$/d' | sort -u)
-pacman --dbpath "$work/db" -Sy >/dev/null
 carried=() skipped=()
 for p in $want; do
-  if pacman --dbpath "$work/db" -Si "$p" >/dev/null 2>&1; then carried+=("$p"); else skipped+=("$p"); fi
+  if carries "$p"; then carried+=("$p"); else skipped+=("$p"); fi
 done
 (( ${#skipped[@]} == 0 )) || echo "   not in the $arch repositories, left out: ${skipped[*]}"
 # What this computer's own cache already holds is copied rather than fetched again.

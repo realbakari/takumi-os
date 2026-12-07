@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Install Takumi: from looking around on the setup disc, back to setup where you left off
+risk: 1
+converse: yes
+hidden: yes
+ABOUT
+# The "Install Takumi" row (takumi setup rows) and the Core's mark at rest run this. It asks once, since the
+# open apps close, then ends the desktop: takumi setup start opens the setup screen again on the answers kept
+# when the person chose Look around first. Only on the setup disc. See docs/iso.md.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in /usr/share/takumi/lib "$here/../../lib"; do [[ -f "$l/setup.sh" ]] && { . "$l/setup.sh"; . "$l/core.sh"; break; }; done
+declare -F setup_is_live >/dev/null && declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+setup_is_live || core_fail 1 "Takumi is installed already: this goes back to setup only on the setup disc"
+core_confirm "Go back to setup? Open apps close, and files made here are not installed" || { core_done "Staying here"; exit 0; }
+core_done "Opening setup"
+# A moment for the Core to say so, then niri ends and the setup screen follows.
+( sleep "${TAKUMI_RESUME_WAIT:-1}"; niri msg action quit --skip-confirmation ) >/dev/null 2>&1 &

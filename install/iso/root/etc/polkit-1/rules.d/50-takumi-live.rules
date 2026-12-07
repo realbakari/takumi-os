@@ -1,0 +1,12 @@
+// Takumi's setup disc only, looking around first (docs/iso.md): the live user has no password to give, so
+// what a person at the computer does from the Core without one on an installed Takumi (join a Wi-Fi network,
+// restart, set the clock or the keyboard) is not asked for here. Nothing else is granted, and nothing that
+// reaches a disk. See polkit(8): https://www.freedesktop.org/software/polkit/docs/latest/polkit.8.html
+polkit.addRule(function (action, subject) {
+    if (subject.user !== "live" || !subject.local || !subject.active) return polkit.Result.NOT_HANDLED;
+    var mine = ["org.freedesktop.NetworkManager.", "org.freedesktop.login1.", "org.freedesktop.timedate1.", "org.freedesktop.locale1."];
+    for (var i = 0; i < mine.length; i++) {
+        if (action.id.indexOf(mine[i]) === 0) return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

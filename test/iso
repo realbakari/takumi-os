@@ -54,7 +54,25 @@ grep -q '^HOOKS=.*autodetect' install/iso/root/etc/mkinitcpio.conf.d/takumi-live
 grep -q '^command = "takumi setup start"$' install/iso/root/etc/greetd/config.toml && ok || bad "greetd does not start the setup"
 grep -q '^user = "live"$' install/iso/root/etc/greetd/config.toml && ok || bad "the setup does not run as the live user"
 sudoers=$(grep -v '^#' install/iso/root/etc/sudoers.d/takumi-live)
-[[ "$sudoers" == "live ALL=(root) NOPASSWD: /usr/lib/takumi/commands/setup/install, /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff" ]] && ok || bad "the live user may do more than install, restart and turn off: $sudoers"
+[[ "$sudoers" == "live ALL=(root) NOPASSWD: /usr/lib/takumi/commands/setup/install, /usr/lib/takumi/commands/setup/look --system, /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff" ]] && ok || bad "the live user may do more than install, look around, restart and turn off: $sudoers"
+
+# Look around first: the disc runs the whole desktop, from memory, with a home of its own (docs/iso.md).
+b=install/iso/build.sh
+grep -q 'look=${TAKUMI_ISO_LOOK:-1}' "$b" && ok || bad "the disc does not carry the desktop by default"
+grep -q 'packages "$arch" "$src/install/packages/base.txt" "$src/install/packages/desktop.txt"' "$b" \
+  && grep -qF 'pacstrap -c -G "$root" $(packages "$arch" "$here/live.txt") ${desk[@]+"${desk[@]}"}' "$b" && ok || bad "the setup system is not the desktop too"
+grep -q 'if carries "$p"; then desk+=("$p"); fi' "$b" && ok || bad "a package the repositories lack would stop the live pacstrap"
+grep -q 'bash "$TAKUMI_PATH/install/steps/20-system.sh"' "$b" && grep -q 'export TAKUMI_PATH=/usr/share/takumi/source TAKUMI_IN_CHROOT=1' "$b" \
+  && ok || bad "the disc lacks Takumi's system files (the installer's system step)"
+grep -q 'install -Dm755 "$TAKUMI_PATH/default/takumi-session" /usr/bin/takumi-session' "$b" && grep -q 'default/systemd/user/\*' "$b" \
+  && ok || bad "the disc lacks the session"
+grep -q '40-session.sh"$' "$b" && bad "the installer's login screen would replace the disc's greetd" || ok
+grep -qF "printf 'tmpfs /home/live tmpfs rw,nosuid,nodev,mode=0700,uid=1000,gid=1000 0 0\n' >> \"\$root/etc/fstab\"" "$b" && ok || bad "the live home is not a tmpfs of its own"
+grep -q '^useradd -M -u 1000 -g live ' "$b" && grep -q '^groupadd -g 1000 live$' "$b" && ok || bad "the live user's home would be the image's, or its numbers not the tmpfs's"
+p=install/iso/root/etc/polkit-1/rules.d/50-takumi-live.rules
+grep -q 'subject.user !== "live" || !subject.local || !subject.active' "$p" && ok || bad "polkit grants more than the live user at the computer"
+grep -qiE 'udisks|fwupd|org\.freedesktop\.systemd1' "$p" && bad "polkit lets the live user reach the disks or the firmware" || ok
+for a in NetworkManager login1 timedate1 locale1; do grep -q "org.freedesktop.$a." "$p" && ok || bad "polkit would ask the live user, who has no password, for $a"; done
 for o in systemd.volatile=overlay systemd.gpt_auto=0 rd.systemd.gpt_auto=0 quiet splash; do
   grep -q "$o" install/iso/build.sh && ok || bad "the disc's kernel options lack $o"
 done
