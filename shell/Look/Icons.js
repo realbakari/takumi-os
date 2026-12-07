@@ -82,10 +82,8 @@ var paths = {
 };
 function path(name) { return paths[name] || paths.cmd; }
 
-// The apps whose icons Takumi draws itself, squircle and all (lib/theme.sh, theme_folders). Any other app
-// keeps its maker's icon and is set on the same squircle by the shell (Core/AppGrid.qml).
-var ownApps = ["foot", "utilities-terminal", "btop", "utilities-system-monitor", "org.gnome.Nautilus", "system-file-manager",
-               "org.gnome.TextEditor", "accessories-text-editor", "org.gnome.Loupe", "loupe", "org.gnome.Evince", "org.gnome.Papers",
-               "org.gnome.baobab", "io.github.celluloid_player.Celluloid", "celluloid"];
-// The Palette's index hands Takumi's own icons over as files under icons/Takumi (commands/palette/index).
-function isOwnApp(icon) { return icon.indexOf("/icons/Takumi/") >= 0 || ownApps.indexOf(icon) >= 0; }
+// Takumi's app faces (default/app-faces, docs/look.md) come with their tile drawn in. The Palette's index hands
+// every face over as its file under icons/Takumi (commands/palette/index), so a face is known by where it
+// lives, never by a list here: with "Show apps' own icons" on (takumi switch icons) the folder holds no faces,
+// and the same app's maker's icon is set on the tile by the shell (Core/AppGrid.qml).
+function isOwnApp(icon) { return String(icon).indexOf("/icons/Takumi/") >= 0; }

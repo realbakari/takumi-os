@@ -82,4 +82,69 @@ for t in themes/*/; do
   done
 done
 echo "   $(ls -d themes/*/ | wc -l | tr -d ' ') themes rendered in 4 phases"
+
+# Takumi's app faces (default/app-faces, docs/look.md). Every app Takumi ships or offers is in apps.tsv,
+# with a face or a reason it has none; a face is a glyph on the 24 grid and nothing else (data, never code);
+# and every face renders to well-formed SVG in every theme and phase, its ink at 3:1 on every part of its tile.
+faces=default/app-faces
+table=$(grep -v '^#' "$faces/apps.tsv")
+listed() {  # <from> <name>: the name is in a row from there
+  awk -F'\t' -v from="$1" -v name="$2" '$1 == from { n = split($2, a, ","); for (i = 1; i <= n; i++) if (a[i] == name) found = 1 } END { exit !found }' <<< "$table"
+}
+for p in $(sed 's/#.*//' install/packages/desktop.txt | awk 'NF { print $1 }'); do
+  listed desktop "$p" || { echo "$faces/apps.tsv: $p (install/packages/desktop.txt) has no row: a face, plated, hidden or none"; status=1; }
+done
+while IFS=$'\t' read -r name _; do
+  [[ -z "$name" || "$name" == \#* ]] && continue
+  listed shelf "$name" || { echo "$faces/apps.tsv: $name (install/shelf.tsv) has no row"; status=1; }
+done < install/shelf.tsv
+listed base btop || { echo "$faces/apps.tsv: btop has no row"; status=1; }
+listed gaming Steam || { echo "$faces/apps.tsv: Steam (takumi install gaming) has no row"; status=1; }
+r=$(awk -F'\t' -v dir="$faces" '
+  NF != 5 { printf "a row without five columns: %s\n", $0; next }
+  $3 == "plated" || $3 == "hidden" || $3 == "none" { n = split($4, a, ","); for (i = 1; i <= n; i++) if (a[i] != "-") plain[a[i]] = $2; next }
+  { face[$3] = 1; if ((getline l < (dir "/" $3 ".svg")) <= 0) printf "%s: no face %s.svg\n", $2, $3; close(dir "/" $3 ".svg")
+    n = split($4, a, ","); for (i = 1; i <= n; i++) { if ((a[i] in to) && to[a[i]] != $3) printf "%s leads to two faces\n", a[i]; to[a[i]] = $3 } }
+  END { for (i in plain) if ((i in to) || (i in face)) printf "%s (%s) is plated on purpose, yet has a face\n", i, plain[i] }' <<< "$table")
+[[ -z "$r" ]] || { echo "$r"; status=1; }
+root='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{{ink}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+n=0
+for f in "$faces"/*.svg; do
+  b=$(basename "$f" .svg); [[ "$b" == tile ]] && continue
+  n=$((n + 1))
+  awk -F'\t' -v b="$b" '$3 == b { found = 1 } END { exit !found }' <<< "$table" || { echo "$f: no app in apps.tsv wears it"; status=1; }
+  [[ "$(head -n 1 "$f")" == "$root" && "$(tail -n 1 "$f")" == "</svg>" ]] || { echo "$f: not a face: the 24-grid root line first, </svg> last"; status=1; }
+  grep -Eqi '<script|<style|<image|<foreignObject|href|[[:space:]]on[a-z]+=' "$f" && { echo "$f: a face is shapes only"; status=1; }
+  grep -o '{{[^}]*}}' "$f" | grep -vqx '{{ink}}' && { echo "$f: a token other than {{ink}}"; status=1; }
+done
+grep -o '{{[^}]*}}' "$faces/tile.svg" | sort -u | grep -Evqx '\{\{(surface|background|accent|foreground|ink|glyph)\}\}' && { echo "$faces/tile.svg: a token it is not given"; status=1; }
+mkdir -p "$tmp/faces"
+for t in themes/*/theme.toml; do
+  for p in dawn day dusk night; do
+    out="$tmp/faces/$(basename "$(dirname "$t")")-$p"; pal=$(theme_merged "$t" "$p")
+    theme_faces "$out" "$pal" || { echo "$t $p: the faces did not render"; status=1; continue; }
+    # The ink as drawn (the tile's glyph group), against every part of the tile under it.
+    ink=$(sed -n 's/.*<g transform=.* stroke="\(#[0-9a-fA-F]\{6\}\)".*/\1/p' "$out/foot.svg")
+    r=$(printf '%s\nink=%s\n' "$pal" "$ink" | awk "$theme_awk"'
+      { i = index($0, "="); c[substr($0, 1, i - 1)] = substr($0, i + 1) }
+      END {
+        if (c["ink"] == "") { print "no ink in the drawn face"; exit }
+        w = mixhex(c["accent"], c["surface"], 0.1)
+        s = ratio(c["ink"], c["surface"]); u = ratio(c["ink"], w); b = ratio(c["ink"], c["background"])
+        if (s < 3 || u < 3 || b < 3) printf "the faces'"'"' ink %s reads %.2f, %.2f, %.2f on the tile (surface, wash, background), under 3:1", c["ink"], s, u, b
+      }')
+    [[ -z "$r" ]] || { echo "$t $p: $r"; status=1; }
+  done
+done
+r=$(find "$tmp/faces" -type f -name '*.svg' | awk -v n="$n" '{ d = $0; sub(/\/[^\/]*$/, "", d); c[d]++ } END { for (d in c) if (c[d] != n) printf "%s: %d faces of %d\n", d, c[d], n }')
+[[ -z "$r" ]] || { echo "not every face rendered: $r"; status=1; }
+grep -rl '{{' "$tmp/faces" 2>/dev/null | sed 's|^|unrendered token in |' | grep . && status=1
+if command -v xmllint >/dev/null; then
+  find "$tmp/faces" -type f -name '*.svg' -exec xmllint --noout {} + >/dev/null 2>&1 || { echo "a face is not well-formed SVG"; status=1; }
+elif command -v python3 >/dev/null; then
+  find "$tmp/faces" -type f -name '*.svg' -exec python3 -c 'import sys, xml.dom.minidom as m; [m.parse(f) for f in sys.argv[1:]]' {} + || { echo "a face is not well-formed SVG"; status=1; }
+else
+  echo "   (neither xmllint nor python3: the faces are rendered, not parsed)"
+fi
+echo "   $n app faces, every one rendered in every theme and phase"
 exit $status

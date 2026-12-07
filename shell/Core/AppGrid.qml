@@ -63,8 +63,9 @@ GridView {
             // It gives when pressed, and only then: the selection's wash says which tile is current.
             scale: tile.pressed ? Style.press : 1
             Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-            // Takumi's own apps come with their squircle drawn in (lib/theme.sh). Everyone else's app keeps
-            // its maker's icon, untouched, set on the same squircle: same plate, same rim, same size.
+            // Takumi's app faces come with their tile drawn in (default/app-faces/tile.svg). Any other app, and
+            // every app with "Show apps' own icons" on, keeps its maker's icon, untouched, set on the same tile:
+            // same plate, same wash, same rim, same size.
             readonly property bool plated: tile.iconPath !== "" && !Icons.isOwnApp(String(tile.modelData.icon ?? ""))
             Rectangle {
                 visible: face.plated && picture.status === Image.Ready
@@ -78,7 +79,7 @@ GridView {
                 Rectangle {
                     anchors.fill: parent; radius: parent.radius
                     gradient: Gradient {
-                        GradientStop { position: 0; color: Theme.accentTint(0.14) }
+                        GradientStop { position: 0; color: Theme.accentTint(0.1) }
                         GradientStop { position: 0.6; color: Theme.accentTint(0) }
                     }
                 }

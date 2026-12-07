@@ -69,11 +69,7 @@ font_ui=$(font_ui)
 font_mono=$(font_mono)
 font_size=$size
 font_pt=$(font_points "$size")"
-expr=""
-while IFS='=' read -r k v; do
-  v=$(printf '%s' "$v" | sed 's/[\\&|]/\\&/g')
-  expr+="s|{{$k}}|$v|g;s|{{$k:bare}}|${v#\#}|g;"
-done <<< "$tokens"
+expr=$(theme_sed_tokens <<< "$tokens")
 
 # A file is replaced only when it changes, so apps that watch one (fontconfig, starship) are not woken
 # for nothing at every phase.

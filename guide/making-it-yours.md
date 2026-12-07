@@ -102,6 +102,23 @@ let the sky show through, softly blurred, as frosted glass does. New windows
 take it at once; open ones the next time they start. **Turn glass off** makes
 them solid again. High contrast always stays solid, for reading.
 
+## App icons
+
+The apps that come with Takumi, and the ones it offers when you type an app's
+name, wear icons drawn for Takumi: one simple mark on a rounded tile, in your
+theme's colours. A globe is the browser, a folder is Files, a waveform is
+Audacity. Change the theme and they change with it.
+
+A few apps keep their own icon on the same tile, on purpose: the other
+browsers next to Firefox, Gmail and Outlook next to Thunderbird, Microsoft
+365 next to LibreOffice, and game stores next to Steam. Two look-alike marks
+would leave you guessing which is which. Apps Takumi does not know keep their
+own icon on the tile too.
+
+If you would rather see every app's own icon, type `icons` and choose **Show
+apps' own icons**. Choose it again to bring Takumi's back. From a terminal,
+`takumi switch icons on` and `takumi switch icons off`.
+
 ## Going further
 
 A few settings live in files in your home folder. You can open them in Text
@@ -147,3 +164,19 @@ what you chose, `overrides.kdl` included.
 
 The themes you make live in `~/.config/takumi/themes`, one folder each. A
 theme is only colours and pictures, never a program.
+
+### An app icon of your own
+
+To draw one app's icon yourself, put a file in `~/.config/takumi/app-faces`
+named after the icon its app asks for (Firefox's is `firefox.svg`; the list
+is `/usr/share/takumi/app-faces/apps.tsv`). Draw it on a 24 by 24 grid as
+lines, the way Takumi's are, and write `{{ink}}` where a colour goes:
+
+```
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{{ink}}">
+  <path d="M4 12h16M12 4v16"/>
+</svg>
+```
+
+Takumi sets it on the same tile, in your theme's colours, the next time the
+theme changes (or type `theme` and choose the one you have).
