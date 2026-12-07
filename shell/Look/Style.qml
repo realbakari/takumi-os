@@ -115,7 +115,8 @@ Singleton {
     readonly property int displayWidth:   space(460)  // in-Core Spatial Display Studio
     readonly property int netWidth:       space(440)  // in-Core Network & Bluetooth Deck
     readonly property int cockpitWidth:   space(540)  // Intent & Agent Cockpit
-    readonly property int canvasHeight:   space(128)  // spatial monitor layout stage
+    readonly property int canvasHeight:   space(168)  // the screens' map in the Display deck: room to drag one round another
+    readonly property int historyHeight:  space(64)   // the battery's last day in Quick settings
     readonly property int solarHeight:    space(132)  // the day's arc in Today: its heading, the arc, the two times under it
     readonly property int solarPath:      space(74)   // the arc alone: the sun's path over and under the horizon
     readonly property int solarOrb:       space(11)

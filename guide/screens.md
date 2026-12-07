@@ -63,11 +63,19 @@ row with its name and a side: "DELL U2720Q on the right", "on the left",
 
 With two screens, each row says which screen it is about, and Quick settings
 gets a ninth switch, **Mirror**. Its arrow opens the **Displays** panel,
-which draws your screens as they stand; its Left, Right, Above and Below
-buttons find the same rows.
+which draws your screens as they stand, each in proportion and named.
 
-Placing a screen by dragging it to any spot is not there yet; the rows put it
-beside, above or below the first.
+Drag a screen on that map to where it stands on your desk. An outline shows
+where it will go: against the nearest side of another screen, lined up with
+its edges or its middle when you are close. Let go, and the screen moves and
+the capsule asks "Keep this?", as for every screen change. A screen can sit
+anywhere along another's side, a little higher or lower, the way monitors on
+a desk rarely line up exactly. From the keyboard, the **Left**, **Right**,
+**Above** and **Below** buttons under the map place the chosen screen beside
+the first.
+
+**Extend** and **Mirror** above the map choose between each screen showing
+its own windows and the other screens showing the laptop screen.
 
 ## Show your screen on a projector
 
@@ -123,6 +131,7 @@ on every screen together**.
 takumi display scale bigger
 takumi display text bigger
 takumi display arrange left
+takumi display arrange at 1536 -400 DP-1
 takumi display mirror on
 takumi display brightness 30
 takumi display nightlight schedule

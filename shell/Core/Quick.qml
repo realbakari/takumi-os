@@ -25,9 +25,11 @@ FocusScope {
     property real readAt: 0
     property bool stopping: false          // the four ways to stop, in place of the tiles
     property string armed: ""              // a way to stop waiting for its second press
+    property bool history: false           // what used the battery, in place of the tiles
+    readonly property bool aside: stopping || history
 
     onActiveChanged: {
-        stopping = false; armed = "";
+        stopping = false; armed = ""; history = false;
         if (active) {
             read(); Qt.callLater(() => quick.forceActiveFocus());
             for (let i = 0; i < tiles.children.length; i++) {
@@ -98,7 +100,7 @@ FocusScope {
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
-            if (stopping) { stopping = false; armed = ""; } else core.close();
+            if (stopping || history) { stopping = false; history = false; armed = ""; } else core.close();
             event.accepted = true;
         } else if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             core.search(event.text);
@@ -118,8 +120,24 @@ FocusScope {
             Column {
                 anchors { left: parent.left; right: headActions.left; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
                 spacing: Style.space(2)
-                Label { width: parent.width; text: quick.stopping ? "Stop for now" : "Quick settings"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+                Label { width: parent.width; text: quick.stopping ? "Stop for now" : quick.history ? "Battery" : "Quick settings"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
                 Label { width: parent.width; text: quick.stopping ? "Open apps are asked to close first" : quick.powerWords; visible: text !== ""; font.pixelSize: Style.caption; dim: Style.textDim }
+            }
+            // The battery's words open what used it; a chevron says they can.
+            MouseArea {
+                visible: !quick.stopping && quick.poll.battery >= 0
+                x: 0; y: parent.height / 2; width: headActions.x - Style.space(10); height: parent.height / 2
+                hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                Accessible.role: Accessible.Button
+                Accessible.name: quick.history ? "Back to Quick settings" : "What used the battery"
+                Accessible.onPressAction: quick.history = !quick.history
+                onClicked: quick.history = !quick.history
+                Icon {
+                    x: Math.min(powerMetrics.advanceWidth + Style.stepTight, parent.width - width); anchors.verticalCenter: parent.verticalCenter
+                    name: "chevron"; size: Style.iconSmall; rotation: quick.history ? 270 : 90
+                    color: Theme.withAlpha(Theme.foreground, parent.containsMouse ? Style.textDim : Style.textFaint)
+                }
+                TextMetrics { id: powerMetrics; font.family: Style.uiFamily; font.pixelSize: Style.caption; font.weight: Font.Medium; text: quick.powerWords }
             }
             Row {
                 id: headActions
@@ -143,7 +161,7 @@ FocusScope {
                     width: Style.space(36); height: width; radius: width / 2
                     accessibleName: quick.stopping ? "Back to Quick settings" : "Sleep, restart, shut down or log out"; raised: true
                     color: quick.stopping ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
-                    onClicked: { quick.stopping = !quick.stopping; quick.armed = ""; }
+                    onClicked: { quick.stopping = !quick.stopping; quick.history = false; quick.armed = ""; }
                     Icon { anchors.centerIn: parent; name: quick.stopping ? "cross" : "power"; size: Style.iconSmall; color: quick.stopping ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.85) }
                 }
             }
@@ -151,7 +169,7 @@ FocusScope {
 
         Grid {
             id: tiles
-            visible: !quick.stopping
+            visible: !quick.aside
             columns: Style.switchColumns
             columnSpacing: Style.space(4); rowSpacing: Style.space(12)
             readonly property real cell: (width - columnSpacing * (columns - 1)) / columns
@@ -248,7 +266,7 @@ FocusScope {
         }
 
         Column {
-            visible: !quick.stopping
+            visible: !quick.aside
             width: parent.width
             spacing: Style.tileGap
             Row {
@@ -286,11 +304,18 @@ FocusScope {
 
         // What is playing, while something has a song in it.
         NowPlaying {
-            visible: !quick.stopping && player !== null
+            visible: !quick.aside && player !== null
             width: parent.width
             active: quick.active
             niri: quick.niri
             core: quick.core
+        }
+
+        // What used the battery: the last day and the time on battery, in place of the switches.
+        BatteryHistory {
+            visible: quick.history
+            active: quick.active && quick.history
+            width: parent.width
         }
 
         // The four ways to stop. The three that close your apps ask for a second press.
@@ -344,7 +369,7 @@ FocusScope {
 
         // Capture: a screenshot, a recording (Stop while one runs), a colour, the words in an area.
         Row {
-            visible: !quick.stopping
+            visible: !quick.aside
             width: parent.width
             spacing: Style.tileGap
             Repeater {

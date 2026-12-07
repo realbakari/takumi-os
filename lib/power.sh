@@ -115,6 +115,96 @@ power_awake_until() {
 }
 power_clock() { date -d "@$1" +%H:%M 2>/dev/null || date -r "$1" +%H:%M; }
 
+# --- What used the battery ------------------------------------------------------------------------------------
+# takumi power battery, every two minutes while the computer is awake, writes one line to the history:
+#   <epoch seconds> <percent> <charging|discharging|full|unknown> <screen on|off|-> <watts drawn or ->
+# tab-separated, in ~/.local/state/takumi/battery-history.tsv, kept for seven days. A gap longer than five
+# minutes between two lines is the computer asleep or off. Which apps drew the power is not written: the
+# battery measures the whole computer, and nothing in the kernel measures one app's share of it.
+power_history_file="$HOME/.local/state/takumi/battery-history.tsv"
+power_history_keep=$(( 7 * 86400 ))
+power_history_gap=300
+
+# power_watts: what the batteries draw (or take in) now, in watts with one decimal: power_now (µW), else
+# current_now (µA) times voltage_now (µV). Nothing when they do not say.
+power_watts() {
+  local b uw=0 seen=0 p c v
+  for b in "$power_supply"/BAT*; do
+    [[ -r "$b/capacity" ]] || continue
+    [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
+    p=$(cat "$b/power_now" 2>/dev/null || echo "")
+    if [[ "$p" =~ ^[0-9]+$ ]]; then uw=$(( uw + p )); seen=1; continue; fi
+    c=$(cat "$b/current_now" 2>/dev/null || echo ""); v=$(cat "$b/voltage_now" 2>/dev/null || echo "")
+    if [[ "$c" =~ ^[0-9]+$ && "$v" =~ ^[0-9]+$ ]]; then uw=$(( uw + c / 1000 * (v / 1000) )); seen=1; fi
+  done
+  if (( seen )); then awk -v u="$uw" 'BEGIN { printf "%.1f", u / 1000000 }'; fi
+}
+
+# power_screen: on when any connected screen is lit, off when every one is dark (turned off a minute after the
+# lock, or the lid closed), - when the kernel does not say: the connectors' enabled and dpms in /sys/class/drm.
+power_screen() {
+  local c said=-
+  for c in "${TAKUMI_DRM:-/sys/class/drm}"/card*-*; do
+    [[ -r "$c/status" && "$(cat "$c/status")" == connected ]] || continue
+    said=off
+    if [[ "$(cat "$c/enabled" 2>/dev/null || true)" == enabled && "$(cat "$c/dpms" 2>/dev/null || true)" == On ]]; then said=on; break; fi
+  done
+  printf '%s' "$said"
+}
+
+# power_history_add <percent> <state> <screen> <watts>: one line. Once the oldest line is an hour past seven
+# days, the file is cut back to seven days: rewritten about once an hour, not every two minutes.
+power_history_add() {
+  local now first f=$power_history_file
+  now=${TAKUMI_NOW:-$(date +%s)}
+  mkdir -p "$(dirname "$f")"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$now" "$1" "$2" "${3:--}" "${4:--}" >> "$f"
+  first=$(head -n 1 "$f" | cut -f1)
+  if [[ "$first" =~ ^[0-9]+$ ]] && (( now - first > power_history_keep + 3600 )); then
+    awk -F '\t' -v from=$(( now - power_history_keep )) '$1 >= from' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  fi
+}
+
+# power_history_json: the history read for the Core, one JSON object:
+#   points   the last 24 hours, oldest first: [minutes ago, percent, 1 when charging or full, 1 after a gap]
+#   stretch  the time on battery now (current true), else the last one if it ended within the day, else null:
+#            since and until (epoch seconds), battery (minutes since unplugged, asleep included), awake and
+#            screen (minutes awake, and with a screen lit), used (percent), watts (average drawn, or -1)
+# The time between two lines counts as the first line says; a gap longer than five minutes counts as asleep.
+power_history_json() {
+  local now; now=${TAKUMI_NOW:-$(date +%s)}
+  if [[ ! -r "$power_history_file" ]]; then printf '{"now":%s,"points":[],"stretch":null}\n' "$now"; return 0; fi
+  awk -F '\t' -v now="$now" -v gap="$power_history_gap" '
+    function count(t,   dt) {
+      if (!n || pst != "discharging") return
+      dt = t - pt; if (dt <= 0 || dt > gap) return
+      awake += dt; if (psc == "on") screen += dt
+    }
+    $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $1 > now { next }
+    {
+      t = $1; pct = $2 + 0; st = $3
+      count(t)
+      if (st == "discharging") {
+        if (!on) { on = 1; since = t; from = pct; awake = 0; screen = 0; wsum = 0; wn = 0 }
+        till = t; left = pct
+        if ($5 ~ /^[0-9.]+$/ && $5 + 0 > 0) { wsum += $5; wn++ }
+      } else on = 0
+      if (t >= now - 86400)
+        pts = pts (pts == "" ? "" : ",") sprintf("[%d,%d,%d,%d]", int((now - t) / 60), pct,
+                                                 (st == "charging" || st == "full") ? 1 : 0, (n && t - pt > gap) ? 1 : 0)
+      pt = t; pst = st; psc = $4; n++
+    }
+    END {
+      if (on) { count(now); till = now }
+      out = "null"
+      if (since && (on || till >= now - 86400))
+        out = sprintf("{\"current\":%s,\"since\":%d,\"until\":%d,\"battery\":%d,\"awake\":%d,\"screen\":%d,\"used\":%d,\"watts\":%s}",
+                      on ? "true" : "false", since, till, int((till - since) / 60), int(awake / 60), int(screen / 60),
+                      from > left ? from - left : 0, wn ? sprintf("%.1f", wsum / wn) : "-1")
+      printf "{\"now\":%d,\"points\":[%s],\"stretch\":%s}\n", now, pts, out
+    }' "$power_history_file"
+}
+
 # --- The lid and what sleep means ----------------------------------------------------------------------------
 # These belong to the computer, not to one person, so they are system files changed with the password. Where the
 # system's files are: / on a computer, a folder that pretends to be one in the tests.

@@ -126,6 +126,47 @@ battery that is taken out does not count.
 say so, starts again only below 75%. A battery that sits full on a charger
 wears out sooner, so this is for a laptop that is mostly plugged in.
 
+## What used the battery
+
+In Quick settings, the battery's words under the title ("83% · about 2 h 10
+min left") open the battery's last day in place of the switches; Esc, or the
+words again, close it. It shows:
+
+- The percent over the last 24 hours as one line, from "24 h ago" to "Now".
+  Stretches on the charger are in the accent, the rest is grey, and the line
+  breaks where the computer slept or was off. The last reading is a dot.
+- The time on battery since it was unplugged ("On battery since 09:40 · 3 h
+  10 min"), asleep included; how long a screen was on in that time ("Screen
+  on · 2 h"); the percent used; and the average the computer drew ("Average
+  draw · 7.4 W") where the battery reports it. Plugged in again, the same
+  figures are for the last time on battery, when it ended within the day
+  ("On battery 09:40 to 13:10").
+
+Which apps used the most is not shown. The battery reports what the whole
+computer draws; the kernel has no figure for one app's share, and a guess
+from processor time leaves out the screen, the radios and the graphics
+chip, which use most of it. Takumi shows only what it can measure.
+
+`takumi power battery` writes the history, a line every time it runs (every
+two minutes while the computer is awake), to
+`~/.local/state/takumi/battery-history.tsv`:
+
+```
+<epoch seconds>	<percent>	<charging|discharging|full|unknown>	<on|off|->	<watts or ->
+```
+
+The screen is `on` when any connected screen is lit, `off` when every one is
+dark (a minute after the lock, or the lid closed), from each connector's
+`enabled` and `dpms` in `/sys/class/drm`, and `-` when the kernel does not
+say. The watts are `power_now`, or `current_now` times `voltage_now`, summed
+over the batteries. Seven days are kept: once the oldest line is an hour past
+that, the file is cut back, so it is rewritten about once an hour. Between
+two lines the time counts as the first says; a gap longer than five minutes
+is the computer asleep or off. A computer without a battery writes nothing.
+
+`takumi power history` says the figures in words; `--json` is what Quick
+settings draws (`power_history_json` in `lib/power.sh`).
+
 ## Commands
 
 ```
@@ -136,6 +177,7 @@ takumi power lid <sleep|hibernate|nothing> [on-charger]
 takumi power hibernate <on|off|now>
 takumi power hibernate-after <hours|never>
 takumi power charge-limit <80|100>
+takumi power history [--json]
 takumi power off | restart | sleep | logout
 ```
 
@@ -242,7 +284,9 @@ per power source, minutes as a conversation, the `swayidle` command for each
 source, the 20% and 10% warnings once each per discharge (a reading that
 climbs and falls again included) and again after a charge, the 10% one
 urgent and closed when plugged in, the 5% warning and sleep at 3%, the
-switch when plugged in or out, staying
+switch when plugged in or out, the battery's history (a line each run,
+the screen lit or dark from a fake `/sys/class/drm`, the watts, the time on
+battery and with the screen on, the day's points, seven days kept), staying
 awake, the lid on battery and plugged in, hibernation turned on and off with
 every file it touches, refused with each reason and put back when a step
 fails, sleep then hibernate, the charge limit set, kept and undone, and
