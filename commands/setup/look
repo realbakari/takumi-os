@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Look around first: leave the setup screen for the whole desktop, run from the setup disc in memory
+usage: (answers on stdin) | --system (as root, answers on stdin)
+risk: 0
+hidden: yes
+ABOUT
+# The setup screen runs this as the live user with its answers so far on one line of its input:
+#   {"page":"language","locale":"fr_FR.UTF-8","layout":"fr","variant":"","zone":"Europe/Paris",
+#    "keyboardChosen":true,"zoneChosen":false}
+# They are kept in the live home (memory) so setup opens where the person left off. As root (--system, the
+# one thing it may do through sudo) the disc then speaks the language, types with the keyboard and keeps the
+# time of the place, and the live user may use sudo without a password until the computer turns off: there
+# is no password on the disc to ask for. Then the setup screen's niri quits and takumi setup start opens the
+# desktop (takumi session start). Nothing here touches a disk: the disc's whole system is memory. Only on
+# the setup disc. See docs/iso.md.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in /usr/share/takumi/lib/setup.sh "$here/../../lib/setup.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
+declare -F setup_is_live >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+setup_is_live || { echo "takumi setup look: only on the setup disc" >&2; exit 1; }
+system=no
+case "${1:-}" in --system) system=yes ;; "") ;; *) echo "usage: takumi setup look [--system]" >&2; exit 2 ;; esac
+IFS= read -r answers || { echo "takumi setup look: no answers on its input" >&2; exit 2; }
+get() { jq -r --arg k "$1" '.[$k] // "" | tostring' <<< "$answers" 2>/dev/null; }
+layout=$(get layout) variant=$(get variant) zone=$(get zone) locale=$(get locale)
+[[ "$layout" =~ ^[a-z]{2,8}$ && "$variant" =~ ^[A-Za-z0-9_-]*$ ]] || { echo "That keyboard is unknown" >&2; exit 2; }
+[[ "$zone" != *..* && -f "$TAKUMI_ZONEINFO/$zone" ]] || { echo "That time zone is unknown" >&2; exit 2; }
+setup_locale_ok "$locale" || { echo "That language is unknown" >&2; exit 2; }
+
+if [[ $system == yes ]]; then
+  [[ "$(id -u)" == 0 ]] || { echo "takumi setup look --system: as root" >&2; exit 1; }
+  etc=${TAKUMI_SETUP_ETC:-/etc}
+  put() { printf '%s\n' "$2" > "$1.new" && chmod 644 "$1.new" && mv -f "$1.new" "$1"; }
+  ln -sf "$TAKUMI_ZONEINFO/$zone" "$etc/localtime"                                  # /etc/localtime
+  # The keyboard as an install writes it: niri reads XKB* through systemd-localed (commands/setup/install).
+  put "$etc/vconsole.conf" "$(printf 'KEYMAP=%s\nXKBLAYOUT=%s\nXKBMODEL=pc105\nXKBVARIANT=%s' \
+    "$(setup_console_keymap "$layout" "$variant")" "$layout" "$variant")"           # /etc/vconsole.conf
+  if [[ "$locale" != en_US.UTF-8 ]]; then
+    gen=$etc/locale.gen
+    grep -q "^#\{0,1\}[[:space:]]*$locale UTF-8" "$gen" 2>/dev/null || echo "#$locale UTF-8" >> "$gen"
+    sed -i.bak "s/^#[[:space:]]*\($locale UTF-8\)/\1/" "$gen" && rm -f "$gen.bak"   # /etc/locale.gen
+    locale-gen >/dev/null                                                          # /usr/lib/locale/locale-archive
+  fi
+  put "$etc/locale.conf" "LANG=$locale"                                     # /etc/locale.conf
+  # No password exists on the disc, so the desktop's own sudo (a font, the firewall, a keyboard) cannot ask
+  # for one: the live user may use sudo without it until the computer turns off. The setup disc's root has
+  # no password either; nothing here is a door that was not already open.
+  sudoers=${TAKUMI_LIVE_SUDOERS:-$etc/sudoers.d/takumi-live-look}
+  printf '# Takumi setup disc, looking around first (takumi setup look): nothing to ask a password of.\nlive ALL=(ALL) NOPASSWD: ALL\n' > "$sudoers.new"
+  chmod 440 "$sudoers.new"
+  visudo -cqf "$sudoers.new" || { rm -f "$sudoers.new"; echo "takumi setup look: sudo's rule did not read" >&2; exit 1; }
+  mv "$sudoers.new" "$sudoers"                                                     # /etc/sudoers.d/takumi-live-look
+  exit 0
+fi
+
+# Where the person left off, for when they come back (takumi setup facts gives it to the screen).
+saved=$(jq -c '{page: (if (.page // "") | IN("language", "keyboard", "place", "you", "disk") then .page else "language" end),
+                locale, layout, variant: (.variant // ""), zone, keyboardChosen: (.keyboardChosen == true), zoneChosen: (.zoneChosen == true)}' <<< "$answers")
+mkdir -p "$(dirname "$(setup_answers)")"
+printf '%s\n' "$saved" > "$(setup_answers)"
+# sudo writes /etc/localtime, /etc/vconsole.conf, /etc/locale.gen, /etc/locale.conf and
+# /etc/sudoers.d/takumi-live-look (the --system part above).
+printf '%s\n' "$answers" | sudo -n /usr/lib/takumi/commands/setup/look --system \
+  || { echo "The disc could not take the language, keyboard and place" >&2; exit 1; }
+run=$(setup_run); mkdir -p "$run"
+: > "$run/look"
+niri msg action quit --skip-confirmation >/dev/null 2>&1 || true

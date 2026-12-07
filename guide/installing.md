@@ -22,6 +22,23 @@ tile appears on a dark screen, then setup.
 
 Nothing needs a network. Every package Takumi installs is on the stick.
 
+## Look around first
+
+On the first question, **Look around first** opens Takumi itself, running
+from the stick, before anything is installed. It is the whole desktop: join
+Wi-Fi, play some music, try the themes, open the Palette with `Super+Space`.
+It runs in the computer's memory, so nothing on the computer changes, and
+nothing you make there is kept after it turns off. It needs a computer with
+4 GB of memory or more.
+
+When you are ready, type "install" in the Palette and choose **Install
+Takumi**, or press the small **Install** mark in the Core. Your open apps
+close and setup comes back where you left it.
+
+A few things wait until Takumi is installed, and say so when you ask:
+updates, going back to an earlier system, backups, firmware updates,
+hibernating, and the screen lock (there is no password yet).
+
 ## Five questions
 
 1. **Which language?** The language your apps and desktop will speak. Setup

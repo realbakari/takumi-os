@@ -13,6 +13,9 @@ Page {
     title: "Which language?"
     detail: "For the apps and the desktop. Type a language or a country to find yours."
     back: ""
+    // Beside the way on, a quiet one: Takumi itself, from the disc, before anything is installed (docs/iso.md).
+    other: page.setup.lookOffered && page.setup.lookFits ? (page.setup.looking === "starting" ? "Starting Takumi…" : "Look around first") : ""
+    onGoOther: page.setup.lookAround()
     // Best first: a whole word of the name, then the language's code or a word that starts one, then anywhere
     // ("portuguese brazil" finds Portuguese (Brazil) before Portuguese (Portugal)).
     function score(words, name, code) {
@@ -63,7 +66,7 @@ Page {
         id: list
         width: parent.width
         // Six rows, fewer on a short screen, so the glass always fits.
-        height: Math.min(Style.setupList, Math.max(Style.rowHeight * 3, Window.height - Style.space(580)))
+        height: Math.min(Style.setupList, Math.max(Style.rowHeight * 3, Window.height - Style.space(page.setup.lookOffered ? 630 : 580)))
         clip: true
         model: page.found
         boundsBehavior: Flickable.StopAtBounds
@@ -89,6 +92,18 @@ Page {
         wrapMode: Text.WordWrap; elide: Text.ElideNone
         text: "This setup is in English. Takumi starts in " + page.setup.localeName + "."
         dim: Style.textMicro
+        font.pixelSize: Style.caption
+    }
+    // What looking around is, or why it cannot start, in the same quiet words.
+    Label {
+        width: parent.width
+        visible: text !== ""
+        wrapMode: Text.WordWrap; elide: Text.ElideNone
+        text: !page.setup.lookOffered ? ""
+            : !page.setup.lookFits ? "Looking around first needs 4 GB of memory; this computer has " + (page.setup.facts.memory / 1024).toFixed(1) + " GB."
+            : page.setup.looking !== "" && page.setup.looking !== "starting" ? page.setup.looking + "."
+            : "Look around first runs Takumi from the USB stick, in memory. Nothing on this computer changes, and Install Takumi brings you back here."
+        color: page.setup.looking !== "" && page.setup.looking !== "starting" ? Theme.red : Theme.withAlpha(Theme.foreground, Style.textMicro)
         font.pixelSize: Style.caption
     }
 }

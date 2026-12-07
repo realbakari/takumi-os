@@ -394,5 +394,81 @@ erase_says 'yes\nerase\nx\ny\nz\n' "Nothing was erased: that password did not wo
 FAKE_DISK_PW=other erase_says 'yes\nerase\nright\ntempo1\ntempo1\n' "Nothing was erased: that password does not open the disk."
 rm -f "$o/unit"; erase_says 'yes\n' "update it first"
 
+# --- Look around first (docs/iso.md): the desktop from the disc, in memory; setup again where it was left
+L=$t/live; mkdir -p "$L/etc/sudoers.d" "$L/home" "$L/commands/session" "$t/share/config/takumi"
+cp config/takumi/power.toml "$t/share/config/takumi/power.toml"
+printf '#en_US.UTF-8 UTF-8\n#fr_FR.UTF-8 UTF-8\n' > "$L/etc/locale.gen"
+echo 'version=0.1.0' > "$L/live"
+export TAKUMI_LIVE_MARK=$L/live REPO=$repo
+fake sudo "$rec"'; [[ "$1" == -n ]] && shift; c=${1/\/usr\/lib\/takumi\/commands/$REPO/commands}; shift; FAKE_ROOT=1 exec "$c" "$@"'
+for c in locale-gen visudo; do fake "$c" "$rec"; done
+fake niri "$rec"
+: > "$CALLS"
+lans='{"page":"place","locale":"fr_FR.UTF-8","layout":"fr","variant":"azerty","zone":"Europe/Paris","keyboardChosen":true,"zoneChosen":false}'
+HOME=$L/home TAKUMI_SETUP_ETC=$L/etc TAKUMI_SETUP_SESSION=$t/bin/niri takumi setup facts | jq -e '.look == true and .resume == null' >/dev/null && ok || bad "the disc does not offer looking around"
+TAKUMI_LIVE_MARK=$L/none HOME=$L/home TAKUMI_SETUP_SESSION=$t/bin/niri takumi setup facts | jq -e '.look == false' >/dev/null && ok || bad "looking around offered off the disc"
+HOME=$L/home TAKUMI_SETUP_SESSION=$L/none takumi setup facts | jq -e '.look == false' >/dev/null && ok || bad "looking around offered by a disc without the desktop"
+printf '%s\n' "$lans" | HOME=$L/home TAKUMI_SETUP_ETC=$L/etc takumi setup look && ok || bad "takumi setup look failed"
+[[ "$(jq -c . "$L/home/.local/state/takumi/setup/answers.json")" == '{"page":"place","locale":"fr_FR.UTF-8","layout":"fr","variant":"azerty","zone":"Europe/Paris","keyboardChosen":true,"zoneChosen":false}' ]] \
+  && ok || bad "the answers so far are not kept: $(cat "$L/home/.local/state/takumi/setup/answers.json" 2>&1)"
+[[ "$(readlink "$L/etc/localtime")" == "$t/zoneinfo/Europe/Paris" && "$(cat "$L/etc/locale.conf")" == LANG=fr_FR.UTF-8 ]] && ok || bad "the disc does not keep the place's time or speak the language"
+[[ "$(cat "$L/etc/vconsole.conf")" == $'KEYMAP=fr\nXKBLAYOUT=fr\nXKBMODEL=pc105\nXKBVARIANT=azerty' ]] && ok || bad "the desktop would not type with the keyboard: $(cat "$L/etc/vconsole.conf")"
+grep -qx 'fr_FR.UTF-8 UTF-8' "$L/etc/locale.gen" && grep -q '^locale-gen' "$CALLS" && ok || bad "the language is not made"
+[[ "$(grep -v '^#' "$L/etc/sudoers.d/takumi-live-look")" == 'live ALL=(ALL) NOPASSWD: ALL' && "$(ls -l "$L/etc/sudoers.d/takumi-live-look" | cut -c1-10)" == '-r--r-----' ]] \
+  && grep -q '^visudo -cqf ' "$CALLS" && ok || bad "the desktop's sudo would ask for a password nobody has"
+grep -q '^sudo -n /usr/lib/takumi/commands/setup/look --system$' "$CALLS" && ok || bad "look --system is not what the disc's sudo rule allows: $(grep sudo "$CALLS")"
+[[ -e "$t/run/takumi-setup/look" ]] && grep -q '^niri msg action quit --skip-confirmation' "$CALLS" && ok || bad "the setup screen does not give way to the desktop"
+grep -qE 'cryptsetup|sgdisk|mkfs|mount|lsblk|wipefs' "$CALLS" && bad "looking around touched a disk: $(cat "$CALLS")" || ok
+f=$(HOME=$L/home TAKUMI_SETUP_SESSION=$t/bin/niri takumi setup facts)
+[[ "$(echo "$f" | jq -r '.resume.page + " " + .resume.layout + " " + .resume.zone')" == "place fr Europe/Paris" ]] && ok || bad "setup would not open where it was left: $f"
+rm -f "$t/run/takumi-setup/look" "$L/etc/locale.conf"; : > "$CALLS"
+printf '%s\n' "${lans/\"fr\"/\"fr; x\"}" | HOME=$L/home TAKUMI_SETUP_ETC=$L/etc takumi setup look 2>/dev/null && bad "a keyboard that is not one" || ok
+printf '%s\n' "${lans/Europe\/Paris/..\/..\/etc\/passwd}" | HOME=$L/home TAKUMI_SETUP_ETC=$L/etc takumi setup look 2>/dev/null && bad "a path as a time zone" || ok
+printf '%s\n' "$lans" | TAKUMI_LIVE_MARK=$L/none HOME=$L/home TAKUMI_SETUP_ETC=$L/etc takumi setup look 2>/dev/null && bad "looked around on an installed computer" || ok
+[[ ! -e "$L/etc/locale.conf" && ! -e "$t/run/takumi-setup/look" && ! -s "$CALLS" ]] && ok || bad "a refused look changed something: $(cat "$CALLS")"
+printf '%s\n' "$lans" | HOME=$L/home TAKUMI_SETUP_ETC=$L/etc "$repo/commands/setup/look" --system 2>/dev/null && bad "--system ran without root" || ok
+
+# The way back: the Palette's row, and the conversation that ends the desktop.
+[[ "$(takumi setup rows install | jq -r '.title + " " + (.run | join(" ")) + " \(.converse)"')" == "Install Takumi takumi setup resume true" ]] && ok || bad "no Install Takumi row: $(takumi setup rows install)"
+[[ -n "$(takumi setup rows 'Install Takumi')" && -n "$(takumi setup rows set)" && -z "$(takumi setup rows wifi)" && -z "$(takumi setup rows)" ]] && ok || bad "the row's words"
+[[ -z "$(TAKUMI_LIVE_MARK=$L/none takumi setup rows install)" ]] && ok || bad "an Install Takumi row on an installed computer"
+: > "$CALLS"
+out=$(printf 'no\n' | TAKUMI_CORE=1 TAKUMI_RESUME_WAIT=0 takumi setup resume)
+[[ "$out" == $'confirm Go back to setup? Open apps close, and files made here are not installed\ndone Staying here' ]] && ok || bad "resume, no: $out"
+out=$(printf 'yes\n' | TAKUMI_CORE=1 TAKUMI_RESUME_WAIT=0 takumi setup resume); sleep 1
+[[ "$(echo "$out" | tail -n 1)" == "done Opening setup" ]] && grep -q '^niri msg action quit --skip-confirmation' "$CALLS" && ok || bad "resume, yes: $out / $(cat "$CALLS")"
+out=$(printf 'yes\n' | TAKUMI_LIVE_MARK=$L/none TAKUMI_CORE=1 takumi setup resume) && bad "resume off the disc" || { [[ "$out" == *"only on the setup disc"* ]] && ok || bad "resume off the disc: $out"; }
+
+# What needs an installed Takumi says so, through the router, instead of failing.
+for c in "update main" "update check" "rollback main" "room use" "backup setup" "firmware main" "power hibernate" "power hibernate-after" "lock main" "settings erase" "disk recovery"; do
+  [[ -n "$(setup_live_words $c)" ]] && ok || bad "takumi $c would fail on the disc instead of saying why"
+done
+for c in "room enabled" "room report" "backup status" "theme set" "wifi join" "audio volume" "setup resume"; do
+  [[ -z "$(setup_live_words $c)" ]] && ok || bad "takumi $c is refused on the disc"
+done
+out=$(TAKUMI_CORE=1 takumi update) && [[ "$out" == "done Updates come once Takumi is installed."* ]] && ok || bad "takumi update on the disc: $out"
+out=$(TAKUMI_CORE=1 takumi firmware) && [[ "$out" == "done Firmware updates wait until Takumi is installed"* ]] && ok || bad "takumi firmware on the disc: $out"
+out=$(takumi update check --auto) && [[ -z "$out" ]] && ok || bad "the update timer says something on the disc: $out"
+fake qs "$rec"; : > "$CALLS"
+takumi power hibernate now </dev/null >/dev/null && grep -q '^qs -c takumi ipc --any-display call core announce info Once Takumi is installed Hibernating needs Takumi installed' "$CALLS" && ok || bad "hibernating from a press says nothing: $(cat "$CALLS")"
+rm -f "$t/bin/qs"
+(TAKUMI_LIVE_MARK=$L/none; setup_live_refuse update main) && bad "an installed computer refuses its updates" || ok
+
+# takumi setup start: the screen, then the desktop once looking around was chosen, then the screen again.
+mkdir -p "$L/commands/session"
+printf '#!/usr/bin/env bash\n: <<'"'"'ABOUT'"'"'\nsummary: fake\nrisk: 0\nABOUT\nenv > "$T/session-env"\n' > "$L/commands/session/start"; chmod +x "$L/commands/session/start"
+fake niri "$rec"'; [[ "$1" == --config ]] || exit 0; n=$(cat "$T/niri-n" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$T/niri-n"; [[ $n == 2 ]] && : > "$XDG_RUNTIME_DIR/takumi-setup/look"; exit 0'
+fake systemctl "$rec"; : > "$CALLS"
+rm -f "$t/run/takumi-setup/drawing" "$t/niri-n" "$t/session-env"
+rm -rf "$L/home/.config" "$L/home/.local/state/takumi/drawing-failed"
+HOME=$L/home TAKUMI_COMMANDS="$L/commands:$repo/commands" takumi setup start && ok || bad "setup start failed: $(tail -n 5 "$t/run/takumi-setup/session.log")"
+[[ "$(cat "$t/niri-n" 2>/dev/null)" == 3 && -f "$t/session-env" ]] && ok || bad "setup start did not go screen, desktop, screen: niri ran $(cat "$t/niri-n" 2>/dev/null) times"
+grep -qE '^(TAKUMI_SETUP_RUN|TAKUMI_THEME_FILE|TAKUMI_WALLPAPER|TAKUMI_DRAWING)=' "$t/session-env" && bad "the setup screen's settings leak into the desktop: $(grep ^TAKUMI_ "$t/session-env")" || ok
+[[ "$(readlink "$L/home/.config/takumi/palette/install-takumi")" == /usr/lib/takumi/commands/setup/rows ]] && ok || bad "the Palette has no Install Takumi row"
+[[ "$(grep -c '^lock = 0$' "$L/home/.config/takumi/power.toml")" == 2 ]] && ok || bad "the screen would lock with a password nobody has"
+[[ -f "$L/home/.local/state/takumi/drawing-failed" ]] && ok || bad "a screen drawn on the CPU is tried on the GPU again"
+grep -q "^systemctl --user stop takumi-\*.service takumi-\*.timer" "$CALLS" && ok || bad "the desktop's services outlive it, into the setup screen's niri"
+unset TAKUMI_LIVE_MARK
+
 echo "   $checks checks"
 exit $status

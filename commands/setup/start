@@ -41,7 +41,10 @@ if [[ $owner == yes ]]; then
   layout=${layout%%,*}; variant=${variant%%,*}
   if [[ -n "$layout" ]] && takumi setup keyboard "$layout" ${variant:+"$variant"}; then :; else takumi setup keyboard --guess; fi
 else
-  takumi setup keyboard --guess
+  # Back from looking around: the keyboard the person chose; else the firmware's guess.
+  layout=$(jq -r '.layout // ""' "$(setup_answers)" 2>/dev/null || true)
+  variant=$(jq -r '.variant // ""' "$(setup_answers)" 2>/dev/null || true)
+  if [[ -n "$layout" ]] && takumi setup keyboard "$layout" ${variant:+"$variant"}; then :; else takumi setup keyboard --guess; fi
 fi
 cp "$(setup_skies)/night/palette.toml" "$run/palette.toml" 2>/dev/null || true
 export TAKUMI_SETUP_RUN=$run TAKUMI_THEME_FILE=$run/palette.toml TAKUMI_WALLPAPER=$run/sky
@@ -84,7 +87,37 @@ session() {
   [[ -n "$sock" ]] && screen "$sock"
   wait "$pid"
 }
-if [[ $owner == no ]]; then session; exit $?; fi
+# Look around first (takumi setup look, docs/iso.md): the whole desktop for the live user, its home made by
+# its migrations as any new account's is (in memory: /home/live is a tmpfs). What the setup screen exported
+# is its own, and niri-session hands the session's environment to every service. The Palette's "Install
+# Takumi" row (takumi setup rows, linked into the home) and the Core's mark end it, and setup opens again.
+look_around() {
+  local share=${TAKUMI_SETUP_SHARE:-/usr/share/takumi} state=$HOME/.local/state/takumi
+  mkdir -p "$state" "$HOME/.config/takumi/palette"
+  ln -sfn /usr/lib/takumi/commands/setup/rows "$HOME/.config/takumi/palette/install-takumi"
+  # There is no password to unlock with: the screen never locks by itself (the first migration keeps a file
+  # the home already has).
+  if [[ ! -f "$HOME/.config/takumi/power.toml" && -f "$share/config/takumi/power.toml" ]]; then
+    sed 's/^lock = [0-9]*/lock = 0/' "$share/config/takumi/power.toml" > "$HOME/.config/takumi/power.toml"
+  fi
+  # A screen the setup drew on the CPU: the session starts there at once, remembered as commands/session/start
+  # remembers a driver that failed (the kernel and Mesa it failed with).
+  if [[ -f "$run/drawing" ]]; then printf '%s\n' "$(uname -r) $(pacman -Q mesa 2>/dev/null || true)" > "$state/drawing-failed"; fi
+  env -u TAKUMI_SETUP_RUN -u TAKUMI_THEME_FILE -u TAKUMI_WALLPAPER -u TAKUMI_DRAWING -u TAKUMI_SETUP_MODE \
+    takumi session start || true
+  # The desktop's services end with it, even where niri ran without niri.service (drawing on the CPU), so
+  # none of them starts again inside the setup screen's niri.
+  systemctl --user stop 'takumi-*.service' 'takumi-*.timer' >/dev/null 2>&1 || true
+  systemctl --user unset-environment WAYLAND_DISPLAY NIRI_SOCKET DISPLAY >/dev/null 2>&1 || true
+}
+if [[ $owner == no ]]; then
+  while :; do
+    rm -f "$run/look"
+    rc=0; session || rc=$?
+    [[ -f "$run/look" ]] || exit "$rc"
+    look_around
+  done
+fi
 # The first start: the screen quits niri once the owner is set up. Until then, a screen that stopped comes
 # back, three times at most: then the login screen follows, and the computer starts here again next time.
 for _ in 1 2 3; do

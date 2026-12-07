@@ -19,7 +19,12 @@ goes back from anywhere; five dots under the glass say how far you are.
    (France)); typing finds a language or a country. A pick turns the next
    two questions to where its people mostly are (`takumi setup facts --for
    FR`: the French keyboard, Paris), unless the person chose them already.
-   The setup screen itself stays in English, and says so.
+   The setup screen itself stays in English, and says so. On the setup
+   disc, **Look around first** sits quietly beside **Continue**: Takumi's
+   whole desktop runs from the disc, in memory, in the language, keyboard and
+   place chosen so far, and changes nothing on the computer. **Install
+   Takumi**, in the Palette and as a small mark in the Core at rest, brings
+   the person back to this screen where they left it ([iso.md](iso.md)).
 2. **Which keyboard is this?** Before anything is typed that matters. The
    list starts on the language's guess, or the firmware's. Typing finds a
    language or a country; a pick changes the keyboard at once, so the field
@@ -168,6 +173,8 @@ disc, which makes a new key.
 | `takumi setup zones [--at <zone> \| --guess]` | every time zone by city and country; or the time in one, and the sky's phase there; or where this network is, from ipinfo.io |
 | `takumi setup disks` | the disks, their sizes, what is on them, which can be used |
 | `takumi setup install` | the install, as root ([encryption.md](encryption.md) for the disk) |
+| `takumi setup look [--system]` | Look around first: keeps the answers so far, and as root gives the disc their language, keyboard and place; then the desktop opens ([iso.md](iso.md)) |
+| `takumi setup rows`, `takumi setup resume` | while looking around: the Palette's "Install Takumi" row, and going back to setup |
 | `takumi setup owner prepare \| apply` | the first start, as root: an erase's leftovers; the owner's account and password |
 | `takumi settings erase` | erasing, as a conversation in the Core |
 | `takumi-first-start.service` | the first start, before the login screen, while `/var/lib/takumi/first-start` exists |
@@ -214,8 +221,9 @@ changed, and the page says so before anything happens.
 
 - Installing beside macOS, or into space Windows still uses (Takumi never
   shrinks a partition: Windows does that itself, safely).
-- Wi-Fi during setup: nothing needs it. The new computer joins from the
-  Core.
+- Wi-Fi on the setup screen: nothing needs it. Looking around first, the
+  Core joins networks as on any Takumi; the new computer joins again from its
+  own Core.
 - A screen reader during setup: the pages carry accessible names, but the
   disc starts no screen reader.
 - Languages other than English for the words on the screen.
@@ -231,4 +239,8 @@ disks (a Windows laptop's, a USB disk, a stick too small, a virtual one), a
 whole install that checks the password and the code never reach a command
 line or the log, an install for someone else, the answers it must refuse
 before it erases anything, the first start's `prepare` after an erase and its
-`apply`, and the erase conversation with what it refuses.
+`apply`, the erase conversation with what it refuses, and looking around
+first: what `look` keeps and writes and what it refuses, the "Install Takumi"
+row and conversation, `setup start` going from the screen to the desktop and
+back, and what the router says instead of updating, hibernating or locking on
+the disc.

@@ -113,3 +113,54 @@ setup_skies() { printf '%s' "${TAKUMI_SETUP_SKIES:-${TAKUMI_SETUP_SHARE:-/usr/sh
 # The people's accounts on this computer: what useradd makes for a person (UID 1000 to 59999), never one a
 # package or systemd made for itself.
 setup_people() { awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' "${1:-/etc/passwd}"; }
+
+# --- Looking around first (docs/iso.md): the setup disc runs the whole desktop from memory before anything is
+# installed. /etc/takumi/live is on the disc alone (install/iso/build.sh writes it).
+TAKUMI_LIVE_MARK=${TAKUMI_LIVE_MARK:-/etc/takumi/live}
+setup_is_live() { [[ -f "$TAKUMI_LIVE_MARK" ]]; }
+# Where the answers so far wait while the person looks around: the live home, which is memory.
+setup_answers() { printf '%s/.local/state/takumi/setup/answers.json' "$HOME"; }
+
+# setup_live_words <group> <name>: why a command waits for an installed Takumi, in a sentence; nothing when it
+# makes sense from the USB stick.
+setup_live_words() {
+  case "$1/$2" in
+    update/*)
+      echo "Updates come once Takumi is installed. Running from the USB stick, there is nothing here to update." ;;
+    rollback/main|room/use|room/discard|room/pin|room/prune|room/snapshot|room/stage|room/upgrade|room/carry|room/kernel-sync|room/accept)
+      echo "Earlier systems to go back to are kept once Takumi is installed. From the USB stick there is nothing to go back to." ;;
+    backup/setup|backup/now|backup/restore|backup/key|backup/off)
+      echo "Backups start once Takumi is installed. What you make on the USB stick is gone when the computer turns off." ;;
+    firmware/main)
+      echo "Firmware updates wait until Takumi is installed: running from the USB stick changes nothing on this computer." ;;
+    power/hibernate|power/hibernate-after)
+      echo "Hibernating needs Takumi installed: it keeps what is open on the disk, and the USB stick never writes to the disk." ;;
+    lock/main)
+      echo "The screen does not lock on the USB stick: there is no password yet. You choose one when you install." ;;
+    password/main)
+      echo "There is no password on the USB stick. You choose yours when you install." ;;
+    disk/tpm|disk/recovery)
+      echo "The disk is locked when Takumi is installed, and your recovery code comes then." ;;
+    security/secure-boot)
+      echo "Secure Boot is set up once Takumi is installed: from the USB stick there is nothing of this computer's to sign." ;;
+    settings/erase)
+      echo "There is nothing to erase: Takumi is running from the USB stick and has changed nothing on this computer." ;;
+  esac
+}
+
+# setup_live_refuse <group> <name> [args...]: on the setup disc, say why a command waits for an installed Takumi
+# and return 0 (the router then stops, with success); return 1 when the command runs as usual. In the Core the
+# sentence is the conversation's last word; at a terminal, a line; from a timer (--auto) or as root (a service
+# at shutdown), nothing; otherwise (a press in the shell) a notice in the Core.
+setup_live_refuse() {
+  setup_is_live || return 1
+  local words a
+  words=$(setup_live_words "$1" "$2"); [[ -n "$words" ]] || return 1
+  shift 2
+  for a in "$@"; do [[ "$a" == --auto ]] && return 0; done
+  if [[ "${TAKUMI_CORE:-}" == 1 ]]; then printf 'done %s\n' "$words"
+  elif [[ -t 0 || -t 1 ]]; then printf '%s\n' "$words"
+  elif [[ "$(id -u)" != 0 ]]; then takumi notice info "Once Takumi is installed" "$words" -1 8 >/dev/null 2>&1 || true
+  fi
+  return 0
+}
