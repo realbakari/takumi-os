@@ -523,7 +523,18 @@ clipped pictures. Shadows are pre-rendered pictures (`Look/shadow-near.png`,
   markup, as the result title does for its highlight.
 - Icons are strokes from `Icons.js` or the app's own icon. No glyph fonts.
 - Any process a surface runs has a running check so two never overlap, and a
-  generation counter so a late result for an old query is dropped.
+  generation counter so a late result for an old query is dropped. A
+  refresh asked for while a reading runs is not dropped: one more run
+  follows it (`Poll.qml`, `Notices.qml`'s do not disturb flag).
+- A number read from a file in a shell line (a battery's capacity) is checked
+  to be digits before it goes into `$((...))`: an empty read there would end
+  the whole line and leave every value it carries standing still.
+- Lines a process still sends after it was cancelled or stopped (the ear,
+  the voice) are dropped, and a closed window is never the focused one
+  (`Niri.qml`).
 - Parsing errors (JSON, the theme file) keep the previous value.
 - `test/qml` checks that every token, theme role, icon and component the
-  shell uses exists.
+  shell uses exists, and runs parts of `shell/Sources/` under node
+  (`test/sources.js`): the battery sum with odd reads, a refresh mid-run, do
+  not disturb toggled mid-read, focus after a window closes, and stale lines
+  from the ear and the voice.

@@ -142,15 +142,27 @@ and why.
 How it works: `takumi wifi country --apply` (as root) finds the time zone's
 country in `/usr/share/zoneinfo/zone.tab`, or for an old spelling some lists
 still offer (Japan, Canada/Eastern, US/Pacific, EST5EDT) in a short list in
-`lib/wifi.sh`, writes it to `/etc/conf.d/wireless-regdom` under a line that
-marks it as Takumi's, and gives it to the card now with
-[`iw reg set`](https://wireless.docs.kernel.org/en/latest/en/developers/regulatory.html).
-Arch's `wireless-regdb` (in the base packages) reads that file whenever the
-Wi-Fi driver loads. `takumi-wifi-country.service` runs it at each start, and
-`takumi-wifi-country.path` whenever `/etc/localtime` changes, so it follows
-`takumi clock zone` and the time zone by location. A country set by hand in
-that file (a line without Takumi's mark) is never replaced, and a zone of no
-one country (UTC) leaves the file as it is.
+`lib/wifi.sh`, gives it to the card with
+[`iw reg set`](https://wireless.docs.kernel.org/en/latest/en/developers/regulatory.html),
+and keeps it in `/var/lib/takumi/wifi-country`, which `takumi wifi country`
+reads back. Without a Wi-Fi card nothing is kept, and it is given when one
+appears. It runs from `takumi-wifi-country.service`: at each start, from
+`takumi-wifi-country.path` whenever `/etc/localtime` changes (so it follows
+`takumi clock zone` and the time zone by location), and from
+`80-takumi-wifi-country.rules` whenever a Wi-Fi card appears, since a driver
+that loads starts from the world rules again. A zone of no one country (UTC)
+changes nothing.
+
+`/etc/conf.d/wireless-regdom` belongs to Arch's `wireless-regdb` (in the base
+packages), which applies a country set there whenever the Wi-Fi driver loads.
+Takumi never edits it. A country set there by hand wins: `--apply` then gives
+nothing to the card and forgets the one it kept. Takumi versions before this
+one wrote that file under a first line marking it as Takumi's. `--apply`
+puts the package's own copy back from pacman's cache (the installed version's
+package, read with `bsdtar`), so pacman finds its file unchanged again. When
+the cache no longer has that package, Takumi's lines are turned into comments
+instead: the file then sets no country, as the package's own does, and the
+package's next update replaces it (`wifi_regdom_restore` in `lib/wifi.sh`).
 
 ## The resting mark
 
@@ -245,9 +257,12 @@ on a local session). Anyone else saves them just for themselves
 - `test/system` runs the power-saving script against a fake `iw` and a fake
   `/sys`: off on the charger (a USB-C one too), on on battery, off on a
   desktop, only Wi-Fi cards, only the events it is for.
-- `test/wifi` also runs `takumi wifi country` against a fake `/etc` and a
-  fake `iw`: the country of a current zone and of an old spelling, no country
-  for UTC, a country set by hand kept, and `--apply` refused when not root.
+- `test/wifi` also runs `takumi wifi country` against a fake `/etc`, a fake
+  `iw` and a fake pacman cache: the country of a current zone and of an old
+  spelling, no country for UTC, no card yet, a country set by hand kept and
+  wireless-regdb's file never written, an older Takumi's file put back from
+  the cache or turned into comments, the udev rule, and `--apply` refused
+  when not root.
 - `test/vm wifi` gives the VM five real networks on simulated radios
   (`mac80211_hwsim`), in a namespace of their own with internet through the
   VM's cable: Takumi Home (WPA2), Corner Café (open), Attic: 5G (WPA3),

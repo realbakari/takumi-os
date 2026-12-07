@@ -211,27 +211,49 @@ check "the password reaches neither nmcli nor qrencode as an argument" '! grep -
 commands/wifi/forget "Old: Office" >/dev/null
 check "forget removes the saved profile" 'grep -q "connection delete uuid dddd" "$FAKE/calls" && grep -q "Forgot Old: Office" "$FAKE/notices"'
 
-# The country Wi-Fi follows, from the time zone, against a fake /etc, zone.tab and iw.
-w=$t/root; mkdir -p "$w/etc" "$t/zoneinfo"
+# The country Wi-Fi follows, from the time zone, against a fake /etc, zone.tab, iw and pacman cache. wireless-regdb's
+# own file is all comments; Takumi keeps its country in /var/lib/takumi/wifi-country and never writes that file.
+w=$t/root; mkdir -p "$w/etc/conf.d" "$t/zoneinfo" "$w/var/cache/pacman/pkg"
 printf '#comment\nPT\t+3843-00908\tEurope/Lisbon\nJP\t+353916+1394441\tAsia/Tokyo\n' > "$t/zoneinfo/zone.tab"
-printf '#!/bin/sh\necho "iw $*" >> "$FAKE/calls"\n' > "$t/bin/iw"; chmod +x "$t/bin/iw"
+printf '#!/bin/sh\necho "iw $*" >> "$FAKE/calls"\n[ ! -f "$FAKE/no-card" ]\n' > "$t/bin/iw"; chmod +x "$t/bin/iw"
+printf '#!/bin/sh\n[ "$*" = "-Q wireless-regdb" ] && echo "wireless-regdb 2025.10.07-1"\n' > "$t/bin/pacman"; chmod +x "$t/bin/pacman"
+printf '#!/bin/sh\n[ "$*" = CacheDir ] && echo /var/cache/pacman/pkg/\n' > "$t/bin/pacman-conf"; chmod +x "$t/bin/pacman-conf"
+printf '#!/bin/sh\nexec tar "$@"\n' > "$t/bin/bsdtar"; chmod +x "$t/bin/bsdtar"   # Arch's tar is bsdtar; GNU tar reads the same flags
 country() { TAKUMI_WIFI_ROOT=$w TAKUMI_ZONEINFO=$t/zoneinfo commands/wifi/country "$@"; }
 zone() { rm -f "$w/etc/localtime"; ln -s "/usr/share/zoneinfo/$1" "$w/etc/localtime"; }
-regdom=$w/etc/conf.d/wireless-regdom
+regdom=$w/etc/conf.d/wireless-regdom; kept=$w/var/lib/takumi/wifi-country
+package_regdom='# Wireless regulatory domain configuration
+#WIRELESS_REGDOM="DE"
+#WIRELESS_REGDOM="PT"'
+printf '%s\n' "$package_regdom" > "$regdom"; cp -p "$regdom" "$t/regdom.package"
 : > "$FAKE/calls"; zone Europe/Lisbon; out=$(country --apply)
-check "a current zone: its country written under Takumi's mark, and given to the card now ($out)" '[[ "$(grep -v "^#" "$regdom")" == "WIRELESS_REGDOM=\"PT\"" ]] && grep -q "^# Takumi:" "$regdom" && grep -qx "iw reg set PT" "$FAKE/calls" && [[ "$out" == "Wi-Fi follows the rules of PT, from the time zone Europe/Lisbon" ]]'
+check "a current zone: its country given to the card and kept in /var/lib/takumi ($out)" '[[ "$(cat "$kept")" == PT ]] && grep -qx "iw reg set PT" "$FAKE/calls" && [[ "$out" == "Wi-Fi follows the rules of PT, from the time zone Europe/Lisbon" && "$(country)" == "$out" ]]'
+check "wireless-regdb's file is never written" 'cmp -s "$regdom" "$t/regdom.package" && [[ ! -e "$regdom.takumi" ]]'
 zone Japan; country --apply >/dev/null
-check "an old spelling of a zone: its country" 'grep -qx "WIRELESS_REGDOM=\"JP\"" "$regdom"'
+check "an old spelling of a zone: its country" '[[ "$(cat "$kept")" == JP ]] && grep -qx "iw reg set JP" "$FAKE/calls"'
 zone Canada/Eastern; country --apply >/dev/null
-check "Canada/Eastern: Canada" 'grep -qx "WIRELESS_REGDOM=\"CA\"" "$regdom"'
-zone UTC; out=$(country --apply)
-check "a zone of no one country leaves the rules as they were ($out)" 'grep -qx "WIRELESS_REGDOM=\"CA\"" "$regdom" && [[ "$out" == *"names no country"* ]]'
-printf '#WIRELESS_REGDOM="DE"\nWIRELESS_REGDOM="DE"\n' > "$regdom"; zone Europe/Lisbon; out=$(country --apply)
-check "a country set by hand stays ($out)" 'grep -qx "WIRELESS_REGDOM=\"DE\"" "$regdom" && [[ "$out" == *"set by hand"* ]] && [[ "$(country)" == *"rules of DE, set by hand"* ]]'
-printf '#WIRELESS_REGDOM="DE"\n#WIRELESS_REGDOM="US"\n' > "$regdom"
-check "the package's file, all comments: the world rules, said" '[[ "$(country)" == "Wi-Fi follows the world rules"* ]]'
+check "Canada/Eastern: Canada" '[[ "$(cat "$kept")" == CA ]]'
+: > "$FAKE/calls"; zone UTC; out=$(country --apply)
+check "a zone of no one country leaves the rules as they were ($out)" '[[ "$(cat "$kept")" == CA && ! -s "$FAKE/calls" && "$out" == *"names no country"* ]]'
+touch "$FAKE/no-card"; zone Europe/Lisbon; out=$(country --apply); rm -f "$FAKE/no-card"
+check "no Wi-Fi card yet: nothing kept, and said ($out)" '[[ ! -e "$kept" && "$out" == *"when one appears"* && "$(country)" == "Wi-Fi follows the world rules"* ]]'
+check "and the cards that appear later are given it, by udev through the service" 'grep -q "SUBSYSTEM==\"net\", ACTION==\"add\", ENV{DEVTYPE}==\"wlan\", RUN+=\"/usr/bin/systemctl --no-block start takumi-wifi-country.service\"" default/udev/80-takumi-wifi-country.rules && grep -q "takumi wifi country --apply" default/systemd/system/takumi-wifi-country.service && grep -qx "PathChanged=/etc/localtime" default/systemd/system/takumi-wifi-country.path'
+country --apply >/dev/null
+printf '#WIRELESS_REGDOM="DE"\nWIRELESS_REGDOM="DE"\n' > "$regdom"; cp -p "$regdom" "$t/regdom.hand"; : > "$FAKE/calls"; out=$(country --apply)
+check "a country set by hand stays, untouched, and Takumi's is forgotten ($out)" 'cmp -s "$regdom" "$t/regdom.hand" && [[ ! -e "$kept" && ! -s "$FAKE/calls" && "$out" == *"set by hand"* ]] && [[ "$(country)" == *"rules of DE, set by hand"* ]]'
+printf '%s\n' "$package_regdom" > "$regdom"
+check "the package's file, all comments, before Takumi gave one: the world rules, said" '[[ "$(country)" == "Wi-Fi follows the world rules"* ]]'
 country --apply >/dev/null
 check "and then the time zone's country" '[[ "$(country)" == "Wi-Fi follows the rules of PT, from the time zone Europe/Lisbon" ]]'
+# An older Takumi wrote its country into wireless-regdb's file under its mark: the package's copy goes back.
+older() { printf '%s\n%s\n' "# Takumi: the country Wi-Fi follows, from the time zone (takumi wifi country, docs/wifi.md)." 'WIRELESS_REGDOM="CA"' > "$regdom"; }
+mkdir -p "$t/pkg/etc/conf.d"; cp "$t/regdom.package" "$t/pkg/etc/conf.d/wireless-regdom"
+(cd "$t/pkg" && tar -czf "$w/var/cache/pacman/pkg/wireless-regdb-2025.10.07-1-any.pkg.tar.gz" etc)
+: > "$w/var/cache/pacman/pkg/wireless-regdb-2025.10.07-1-any.pkg.tar.gz.sig"
+older; out=$(country --apply)
+check "an older Takumi's file: the package's own copy back from the cache, and the time zone's country given ($out)" 'cmp -s "$regdom" "$t/regdom.package" && [[ "$out" == *"wireless-regdb'"'"'s own again"* && "$(cat "$kept")" == PT ]]'
+rm -f "$w"/var/cache/pacman/pkg/*; older; out=$(country --apply)
+check "the cache cleaned: Takumi's lines become comments, so the file sets no country ($out)" '[[ "$(cat "$regdom")" == "#WIRELESS_REGDOM=\"CA\"" && "$out" == *"no longer sets a country"* && "$(cat "$kept")" == PT ]]'
 rc=0; [[ "$(id -u)" == 0 ]] || { commands/wifi/country --apply >/dev/null 2>&1 || rc=$?; }
 check "--apply as a person, not root: refused, nothing written" '[[ "$(id -u)" == 0 || $rc -eq 1 ]]'
 

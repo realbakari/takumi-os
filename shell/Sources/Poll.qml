@@ -1,5 +1,5 @@
 // Battery, volume, network and the modes you turned on (do not disturb, staying awake, the night light),
-// read on an interval. One process, never overlapping. When the network
+// read on an interval. One process, never overlapping; a refresh asked for mid-run runs once after it. When the network
 // starts asking for a sign-in page (a hotel, a café), the page opens once (takumi wifi signin --auto).
 import QtQuick
 import Quickshell
@@ -40,13 +40,16 @@ QtObject {
 
     property Process proc: Process {
         command: ["sh", "-c",
-            // Every battery together, as takumi power battery reads them (lib/power.sh, power_battery).
+            // Every battery together, as takumi power battery reads them (lib/power.sh, power_battery). Each
+            // number read is checked to be one first: an empty or odd read (a battery going away mid-read) in
+            // $((...)) is a syntax error that would end the whole line, and every field would stand still.
+            "num() { case \"$1\" in '' | *[!0-9]*) return 1 ;; esac; }; " +
             "b=; s=; bn=0; bc=0; be=0; bf=0; ball=1; for x in /sys/class/power_supply/BAT*; do " +
-            "[ -r \"$x/capacity\" ] || continue; [ \"$(cat \"$x/present\" 2>/dev/null)\" = 0 ] && continue; " +
-            "bn=$((bn + 1)); bc=$((bc + $(cat \"$x/capacity\"))); " +
+            "bcap=$(cat \"$x/capacity\" 2>/dev/null) && num \"$bcap\" || continue; [ \"$(cat \"$x/present\" 2>/dev/null)\" = 0 ] && continue; " +
+            "bn=$((bn + 1)); bc=$((bc + bcap)); " +
             "case \"$(cat \"$x/status\" 2>/dev/null)\" in Discharging) s=Discharging ;; Charging) [ \"$s\" = Discharging ] || s=Charging ;; esac; " +
             "e=$(cat \"$x/energy_now\" 2>/dev/null || cat \"$x/charge_now\" 2>/dev/null); f=$(cat \"$x/energy_full\" 2>/dev/null || cat \"$x/charge_full\" 2>/dev/null); " +
-            "if [ -n \"$e\" ] && [ \"${f:-0}\" -gt 0 ] 2>/dev/null; then be=$((be + e)); bf=$((bf + f)); else ball=0; fi; done; " +
+            "if num \"$e\" && num \"$f\" && [ \"$f\" -gt 0 ]; then be=$((be + e)); bf=$((bf + f)); else ball=0; fi; done; " +
             "if [ \"$bn\" -gt 1 ] && [ \"$ball\" = 1 ] && [ \"$bf\" -gt 0 ]; then b=$(((be * 100 + bf / 2) / bf)); elif [ \"$bn\" -gt 0 ]; then b=$(((bc + bn / 2) / bn)); fi; " +
             "[ -n \"$b\" ] && [ \"$b\" -gt 100 ] && b=100; " +
             "v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); " +
@@ -94,6 +97,7 @@ QtObject {
                 if (poll.connectivity === "portal" && was !== "portal") Quickshell.execDetached(["takumi", "wifi", "signin", "--auto"]);
             }
         }
+        onExited: poll.ran()
     }
     // Event-driven watchers for PipeWire/PulseAudio and NetworkManager: triggers an immediate debounced
     // refresh on volume, mute, sink, microphone or link changes, allowing the fallback poll to relax to 30 s.
@@ -123,5 +127,9 @@ QtObject {
         running: poll.active; repeat: true; triggeredOnStart: true
         onTriggered: poll.refresh()
     }
-    function refresh() { if (!proc.running) proc.running = true; }
+    // One run at a time. A refresh asked for while one runs (a volume key, a link coming up) is not dropped: the
+    // running one may have read before the change, so one more run follows it, however many were asked for.
+    property bool again: false
+    function refresh() { if (proc.running) again = true; else proc.running = true; }
+    function ran() { if (again) { again = false; Qt.callLater(refresh); } }
 }

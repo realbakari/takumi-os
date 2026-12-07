@@ -239,8 +239,9 @@ cat > "$t/bin/pactl" <<'EOF'
 printf 'pactl %s\n' "$*" >> "$FAKE/calls"
 case "$1" in
   get-default-sink) echo alsa_output.speakers ;;
-  get-sink-volume) set -- $(cat "$FAKE/channels"); printf 'Volume: front-left: %s /  x%% / 0 dB,   front-right: %s /  y%% / 0 dB\n        balance 0.00\n' "$1" "$2" ;;
-  set-sink-volume) shift; shift; echo "$*" > "$FAKE/channels" ;;
+  get-sink-volume) line=Volume:; i=0; for v in $(cat "$FAKE/channels"); do i=$((i + 1)); line="$line ch$i: $v /  x% / 0 dB,"; done
+                   printf '%s\n        balance 0.00\n' "$line" ;;
+  set-sink-volume) [ -f "$FAKE/pactl-fails" ] && exit 1; shift; shift; echo "$*" > "$FAKE/channels" ;;
 esac
 EOF
 chmod +x "$t/bin/pactl"
@@ -257,7 +258,18 @@ reset; echo "45875 45875" > "$FAKE/channels"; commands/audio/volume up >/dev/nul
 check "even channels: wpctl, as before" 'called "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" && ! grep -q "pactl set-sink-volume" "$FAKE/calls"'
 reset; echo "65536 39322" > "$FAKE/channels"; commands/audio/volume up >/dev/null
 check "uneven at the top: stays at 100%, the balance as it was" '[[ "$(cat "$FAKE/channels")" == "65536 39322" ]]'
-rm -f "$t/bin/pactl"
+# A kept balance is used only for the same output with as many channels as it has now, and is written or let go
+# only once pactl took the new levels.
+b=$XDG_RUNTIME_DIR/takumi-balance
+reset; printf 'alsa_output.speakers\n52429 32768\n' > "$b"; echo "0 0 0" > "$FAKE/channels"; commands/audio/volume up >/dev/null
+check "a kept balance of two channels, the output now three: not used, the level set evenly" 'called "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" && ! grep -q "pactl set-sink-volume" "$FAKE/calls" && [[ "$(cat "$FAKE/channels")" == "0 0 0" ]]'
+reset; printf 'alsa_output.speakers\n52429 32768 13107\n' > "$b"; echo "0 0 0" > "$FAKE/channels"; commands/audio/volume up >/dev/null
+check "a kept balance of three, the output three: that balance back" '[[ "$(cat "$FAKE/channels")" == "3276 2047 819" && ! -e "$b" ]]'
+reset; rm -f "$b"; echo "52429 32768" > "$FAKE/channels"; touch "$FAKE/pactl-fails"; commands/audio/volume down --min >/dev/null 2>&1 || true
+check "pactl refuses silence: no balance kept" '[[ ! -e "$b" ]]'
+reset; printf 'alsa_output.speakers\n52429 32768\n' > "$b"; echo "0 0" > "$FAKE/channels"; touch "$FAKE/pactl-fails"; commands/audio/volume up >/dev/null 2>&1 || true
+check "pactl refuses the way back from silence: the balance still kept" '[[ "$(sed -n 2p "$b")" == "52429 32768" ]]'
+rm -f "$b" "$t/bin/pactl"
 
 # The microphone key.
 reset; echo "Volume: 1.00 [MUTED]" > "$FAKE/source"

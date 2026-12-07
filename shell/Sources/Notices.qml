@@ -152,13 +152,19 @@ QtObject {
         c.setQueue([last].concat(q.slice(0, -1)), true);
     }
 
-    // `takumi switch dnd` keeps a flag file; read it at start and whenever it is toggled (IPC).
+    // `takumi switch dnd` keeps a flag file; read it at start and whenever it is toggled (IPC). Nothing else reads
+    // it again, so a toggle that comes while the last read still runs (two presses close together) reads it once
+    // more afterwards: dropped, do not disturb would stay as it was until the next toggle.
+    property bool probeAgain: false
     property Process probe: Process {
         running: true
         command: ["test", "-e", Quickshell.env("HOME") + "/.local/state/takumi/dnd"]
-        onExited: code => notices.dnd = code === 0
+        onExited: code => {
+            notices.dnd = code === 0;
+            if (notices.probeAgain) { notices.probeAgain = false; Qt.callLater(notices.refreshDnd); }
+        }
     }
-    function refreshDnd() { if (!probe.running) probe.running = true; }
+    function refreshDnd() { if (probe.running) probeAgain = true; else probe.running = true; }
 
     // One line per message, appended; the file is trimmed to its last 200 lines once it passes 400.
     readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/notices.jsonl"

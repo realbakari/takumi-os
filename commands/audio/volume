@@ -30,7 +30,7 @@ shown=""
 channels() { LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | head -n 1 | grep -oE ': [0-9]+ /' | tr -dc '0-9\n' || true; }
 # balanced <up|down|max|min|<percent>>: true when the channels differ (or a kept balance waits) and were set.
 balanced() {
-  local ch=() c top=0 low=-1 target out=() name="" kept cur
+  local ch=() was=() c top=0 low=-1 target out=() name="" kept cur
   command -v pactl >/dev/null || return 1
   while IFS= read -r c; do [[ -n "$c" ]] && ch+=("$c"); done <<< "$(channels)"
   (( ${#ch[@]} > 1 )) || return 1
@@ -38,11 +38,12 @@ balanced() {
   name=$(LC_ALL=C pactl get-default-sink 2>/dev/null || true)
   cur=$top   # the loudest now: a step starts from it, also when a kept balance comes back from silence
   if (( top == 0 )) && [[ -n "$name" && -r "$balance_file" ]]; then
-    # Silence: the balance it had, when it is this output's and has as many channels.
+    # Silence: the balance it had, when it is this output's and has as many channels as it has now (the same
+    # output can come back with another profile: a headset's stereo and mono, a card's 2.0 and 5.1).
     read -r kept c <<< "$(head -n 1 "$balance_file")"
-    if [[ "$kept" == "$name" ]]; then
-      ch=(); for c in $(sed -n 2p "$balance_file"); do ch+=("$c"); done
-      top=0; low=-1
+    for c in $(sed -n 2p "$balance_file"); do [[ "$c" =~ ^[0-9]+$ ]] && was+=("$c"); done
+    if [[ "$kept" == "$name" ]] && (( ${#was[@]} == ${#ch[@]} )); then
+      ch=("${was[@]}"); top=0; low=-1
       for c in "${ch[@]}"; do (( c > top )) && top=$c; if (( low < 0 || c < low )); then low=$c; fi; done
     fi
   fi
@@ -54,11 +55,12 @@ balanced() {
     down) target=$(( cur - step * 65536 / 100 )); (( target > 0 )) || target=0 ;;
     *) target=$(( $1 * 65536 / 100 )) ;;
   esac
+  for c in "${ch[@]}"; do out+=("$(( (c * target + top / 2) / top ))"); done
+  LC_ALL=C pactl set-sink-volume @DEFAULT_SINK@ "${out[@]}" >/dev/null 2>&1 || return 1
+  # Kept or let go only once the output took the new levels: a failed set changes nothing.
   if (( target == 0 )) && [[ -n "$name" ]]; then
     mkdir -p "$(dirname "$balance_file")"; printf '%s\n%s\n' "$name" "${ch[*]}" > "$balance_file"
   else rm -f "$balance_file"; fi
-  for c in "${ch[@]}"; do out+=("$(( (c * target + top / 2) / top ))"); done
-  LC_ALL=C pactl set-sink-volume @DEFAULT_SINK@ "${out[@]}" >/dev/null 2>&1 || return 1
   wpctl set-mute "$sink" 0 >/dev/null 2>&1 || true
   shown=$(( (target * 100 + 32768) / 65536 ))
 }

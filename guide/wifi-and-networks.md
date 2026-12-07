@@ -54,6 +54,10 @@ allows them. There is nothing to set. If you move to another time zone,
 Wi-Fi follows that one. To see which country's rules are in use, type
 `takumi wifi country` in a terminal.
 
+To choose the country yourself, set it in `/etc/conf.d/wireless-regdom`:
+remove the `#` in front of your country's line (for example
+`WIRELESS_REGDOM="DE"`) and restart. Takumi then leaves the country to you.
+
 ## Join a hidden network
 
 Type `hidden` and choose **Join a hidden network**. It asks for the
