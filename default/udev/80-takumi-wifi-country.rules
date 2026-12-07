@@ -1,0 +1,3 @@
+# Takumi: a Wi-Fi card that appears (its driver loading, a USB adapter plugged in) is given the country of the time
+# zone, unless a person set one in /etc/conf.d/wireless-regdom (takumi wifi country --apply, docs/wifi.md).
+SUBSYSTEM=="net", ACTION=="add", ENV{DEVTYPE}=="wlan", RUN+="/usr/bin/systemctl --no-block start takumi-wifi-country.service"

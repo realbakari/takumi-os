@@ -38,7 +38,7 @@ default/systemd/user/*          /usr/lib/systemd/user/                      the 
 default/wireplumber/            /usr/share/wireplumber/wireplumber.conf.d/  Bluetooth headsets connect and keep their settings
 default/pipewire/               /usr/share/pipewire/pipewire-pulse.conf.d/, /usr/share/takumi/default/pipewire/   new devices take the sound; the two qualities
 default/audio/tunings/          /usr/share/takumi/default/audio/tunings/    speaker tunings
-default/udev/*.rules            /usr/lib/udev/rules.d/                      the microphone key's light, Wi-Fi power saving following the charger
+default/udev/*.rules            /usr/lib/udev/rules.d/                      the microphone key's light, Wi-Fi power saving following the charger, a Wi-Fi card that appears given the time zone's country
 default/hardware/*.toml         /usr/share/takumi/default/hardware/         this computer's fixes, as data (takumi hardware)
 default/networkmanager/dispatcher.d/90-takumi-clock   /usr/lib/NetworkManager/dispatcher.d/   the clock is set again when a network comes up; the time zone follows it, when asked
 default/networkmanager/dispatcher.d/80-takumi-wifi-power   /usr/lib/NetworkManager/dispatcher.d/   Wi-Fi power saving off on the charger
@@ -131,6 +131,7 @@ such folder, an install step you can read sets it and says so.
   rooms/                        the systems you can start ([atomic-rooms.md](atomic-rooms.md))
   greeter/                      the login screen's copy of your look
   charge-limit                  the battery's charge limit, for every room
+  wifi-country                  the country Takumi last gave the Wi-Fi card, from the time zone
   update-build.log              what the last update prepared on the charger did
   first-start                   a computer nobody owns yet: the setup screen asks its owner at the next start (root's alone)
   erase                         an erase to finish at the next start

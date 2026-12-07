@@ -1,5 +1,7 @@
-# Wi-Fi follows the rules of the country of the time zone (docs/wifi.md): at each start, and whenever the time zone
-# changes (takumi-wifi-country.path).
+# Wi-Fi follows the rules of the country of the time zone (docs/wifi.md): at each start, whenever the time zone
+# changes (takumi-wifi-country.path), and whenever a Wi-Fi card appears (80-takumi-wifi-country.rules). It tells the
+# card with iw reg set and keeps the country in /var/lib/takumi/wifi-country. /etc/conf.d/wireless-regdom is
+# wireless-regdb's: it is never edited, and a country set there by hand wins.
 [Unit]
 Description=Takumi: Wi-Fi follows the country of the time zone
 Documentation=file:///usr/share/doc/takumi/wifi.md

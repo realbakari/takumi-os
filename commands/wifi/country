@@ -9,29 +9,37 @@ ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib/wifi.sh" /usr/share/takumi/lib/wifi.sh; do [[ -f "$l" ]] && { . "$l"; break; }; done
 declare -F wifi_country_of_zone >/dev/null || { echo "takumi: the Wi-Fi library is missing" >&2; exit 1; }
-# Without arguments it says what is in use and why. --apply, as root, writes the country of the time zone into
-# /etc/conf.d/wireless-regdom and gives it to the Wi-Fi card now (iw reg set); takumi-wifi-country.service runs it at
-# each start and takumi-wifi-country.path whenever the time zone changes. A country a person set in that file
-# themselves is never replaced. A zone of no one country (UTC) leaves the file as it is. See docs/wifi.md.
-# Exit status: 0 done · 2 usage · 1 --apply not as root, or the file could not be written.
+# Without arguments it says what is in use and why. --apply, as root, gives the country of the time zone to the
+# Wi-Fi card now (iw reg set) and keeps it in /var/lib/takumi/wifi-country; takumi-wifi-country.service runs it at
+# each start, takumi-wifi-country.path whenever the time zone changes, and 80-takumi-wifi-country.rules whenever a
+# Wi-Fi card appears (its driver loading starts from the world rules). A country a person set in
+# /etc/conf.d/wireless-regdom is never overridden, and that file, wireless-regdb's, is never edited; one an older
+# Takumi wrote is put back first (wifi_regdom_restore). A zone of no one country (UTC) changes nothing.
+# See docs/wifi.md.
+# Exit status: 0 done · 2 usage · 1 --apply not as root, or a file could not be written.
 zone=$(wifi_zone); want=$(wifi_country_of_zone "$zone")
 case "${1:-}" in
   "")
-    now=$(wifi_regdom_set)
-    if [[ -z "$now" ]]; then echo "Wi-Fi follows the world rules, the narrowest: the time zone (${zone:-none}) names no country"
-    elif wifi_regdom_by_hand; then echo "Wi-Fi follows the rules of $now, set by hand in /etc/conf.d/wireless-regdom"
-    else echo "Wi-Fi follows the rules of $now, from the time zone $zone"; fi ;;
+    if wifi_regdom_by_hand; then echo "Wi-Fi follows the rules of $(wifi_regdom_set), set by hand in /etc/conf.d/wireless-regdom"
+    elif [[ -n "$(wifi_country_kept)" ]]; then echo "Wi-Fi follows the rules of $(wifi_country_kept), from the time zone ${zone:-none}"
+    else echo "Wi-Fi follows the world rules, the narrowest: the time zone (${zone:-none}) names no country"; fi ;;
   --apply)
     [[ -n "$wifi_root" || "$(id -u)" == 0 ]] || { echo "takumi wifi country --apply runs as root, from takumi-wifi-country.service" >&2; exit 1; }
-    if wifi_regdom_by_hand; then echo "the country was set by hand ($(wifi_regdom_set)); it stays"; exit 0; fi
-    [[ -n "$want" ]] || { echo "the time zone (${zone:-none}) names no country; the Wi-Fi rules stay as they are"; exit 0; }
-    if [[ "$(wifi_regdom_set)" != "$want" ]]; then
-      mkdir -p "$(dirname "$wifi_regdom_file")"
-      printf '%s\n%s\n' "$wifi_regdom_mark" "WIRELESS_REGDOM=\"$want\"" > "$wifi_regdom_file.takumi" \
-        && mv "$wifi_regdom_file.takumi" "$wifi_regdom_file" || { echo "takumi: $wifi_regdom_file could not be written" >&2; exit 1; }
+    wifi_regdom_restore || { echo "takumi: $wifi_regdom_file could not be put back" >&2; exit 1; }
+    if wifi_regdom_by_hand; then
+      rm -f "$wifi_country_file"
+      echo "the country was set by hand ($(wifi_regdom_set)); it stays"; exit 0
     fi
-    # The card takes it now; without one (or without iw) it is read when the driver loads.
-    if command -v iw >/dev/null; then iw reg set "$want" >/dev/null 2>&1 || true; fi
-    echo "Wi-Fi follows the rules of $want, from the time zone $zone" ;;
+    [[ -n "$want" ]] || { echo "the time zone (${zone:-none}) names no country; the Wi-Fi rules stay as they are"; exit 0; }
+    # Without a Wi-Fi card (or iw) there is nothing to tell yet: the udev rule runs this again when one appears.
+    if command -v iw >/dev/null && iw reg set "$want" >/dev/null 2>&1; then
+      mkdir -p "$(dirname "$wifi_country_file")"
+      printf '%s\n' "$want" > "$wifi_country_file.new" && mv "$wifi_country_file.new" "$wifi_country_file" \
+        || { echo "takumi: $wifi_country_file could not be written" >&2; exit 1; }
+      echo "Wi-Fi follows the rules of $want, from the time zone $zone"
+    else
+      rm -f "$wifi_country_file"
+      echo "no Wi-Fi card took the rules of $want yet; they are given when one appears"
+    fi ;;
   *) echo "usage: takumi wifi country [--apply]" >&2; exit 2 ;;
 esac

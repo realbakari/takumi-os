@@ -110,13 +110,17 @@ wifi_qr_escape() { printf '%s' "$1" | sed 's/[\;,:"]/\\&/g'; }
 
 # ---- The country Wi-Fi follows
 # Which channels and how much power a Wi-Fi card may use depends on the country. Until it is told, Linux keeps the
-# "world" rules (country 00), the narrowest, which can leave 5 and 6 GHz networks out of sight or slow. Arch reads
-# the country from /etc/conf.d/wireless-regdom whenever the Wi-Fi driver loads (wireless-regdb's set-wireless-regdom);
-# Takumi writes it there from the time zone (takumi wifi country, takumi-wifi-country.path). See docs/wifi.md.
+# "world" rules (country 00), the narrowest, which can leave 5 and 6 GHz networks out of sight or slow. A country a
+# person sets in /etc/conf.d/wireless-regdom (wireless-regdb's file; the package applies it when the Wi-Fi driver
+# loads) always wins, and Takumi never edits that file. Otherwise Takumi gives the time zone's country to the card
+# with iw reg set and keeps it in /var/lib/takumi/wifi-country (takumi wifi country, takumi-wifi-country.service).
+# See docs/wifi.md.
 # https://wireless.docs.kernel.org/en/latest/en/developers/regulatory.html
 wifi_root=${TAKUMI_WIFI_ROOT:-}
 wifi_zoneinfo=${TAKUMI_ZONEINFO:-/usr/share/zoneinfo}
 wifi_regdom_file="$wifi_root/etc/conf.d/wireless-regdom"
+wifi_country_file="$wifi_root/var/lib/takumi/wifi-country"
+# The first line older Takumi versions wrote into wireless-regdb's file; wifi_regdom_restore takes it out again.
 wifi_regdom_mark="# Takumi: the country Wi-Fi follows, from the time zone (takumi wifi country, docs/wifi.md)."
 
 # wifi_zone: the computer's time zone (Europe/Lisbon), from /etc/localtime; nothing when it has none.
@@ -147,5 +151,38 @@ wifi_country_of_zone() {
 # wifi_regdom_set: the country in /etc/conf.d/wireless-regdom (PT), or nothing when none is set.
 wifi_regdom_set() { sed -n 's/^[[:space:]]*WIRELESS_REGDOM="\{0,1\}\([A-Z0-9][A-Z0-9]\)"\{0,1\}.*/\1/p' "$wifi_regdom_file" 2>/dev/null | tail -n 1; }
 
-# wifi_regdom_by_hand: true when a person set the country in that file themselves (a line without Takumi's mark).
-wifi_regdom_by_hand() { [[ -n "$(wifi_regdom_set)" ]] && ! grep -qxF "$wifi_regdom_mark" "$wifi_regdom_file" 2>/dev/null; }
+# wifi_regdom_by_hand: true when a person set the country in that file themselves. A file still carrying the line
+# an older Takumi wrote is not theirs.
+wifi_regdom_by_hand() { [[ -n "$(wifi_regdom_set)" ]] && ! wifi_regdom_takumis; }
+wifi_regdom_takumis() { grep -qxF "$wifi_regdom_mark" "$wifi_regdom_file" 2>/dev/null; }
+
+# wifi_regdom_restore: as root, wireless-regdb's own /etc/conf.d/wireless-regdom put back where an older Takumi
+# wrote it (its mark line is there), so the package owns its file again and pacman finds it unchanged. The copy
+# comes from the installed version's package in pacman's cache. When that is gone (the cache was cleaned), the
+# file keeps its place with Takumi's lines turned into comments: it then sets no country, as the package's does,
+# and the package's next update replaces it. Says what it did; nothing when there was nothing to do.
+wifi_regdom_restore() {
+  local ver dir pkg tmp="$wifi_regdom_file.takumi"
+  wifi_regdom_takumis || return 0
+  ver=$(pacman -Q wireless-regdb 2>/dev/null | awk '{ print $2 }') || true
+  if [[ -n "$ver" ]]; then
+    for dir in $(pacman-conf CacheDir 2>/dev/null || echo /var/cache/pacman/pkg/); do
+      for pkg in "$wifi_root${dir%/}"/wireless-regdb-"$ver"-*.pkg.tar.*; do
+        [[ -f "$pkg" && "$pkg" != *.sig ]] || continue
+        if bsdtar -xOf "$pkg" etc/conf.d/wireless-regdom > "$tmp" 2>/dev/null && [[ -s "$tmp" ]] && mv "$tmp" "$wifi_regdom_file"; then
+          echo "$wifi_regdom_file is wireless-regdb's own again"
+          return 0
+        fi
+        rm -f "$tmp"
+      done
+    done
+  fi
+  if { grep -vxF "$wifi_regdom_mark" "$wifi_regdom_file" || true; } | sed 's/^\([[:space:]]*WIRELESS_REGDOM=\)/#\1/' > "$tmp" && mv "$tmp" "$wifi_regdom_file"; then
+    echo "$wifi_regdom_file no longer sets a country; wireless-regdb's next update replaces it"
+  else
+    rm -f "$tmp"; return 1
+  fi
+}
+
+# wifi_country_kept: the country Takumi last gave the card (PT), from /var/lib/takumi/wifi-country; nothing if none.
+wifi_country_kept() { sed -n '1{/^[A-Z][A-Z]$/p;}' "$wifi_country_file" 2>/dev/null || true; }
