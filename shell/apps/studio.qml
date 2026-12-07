@@ -153,7 +153,9 @@ ShellRoot {
 
                 Detail {
                     id: pane
-                    width: Sizes.pane
+                    // With nothing captured yet the library is empty, so the pane, and its words on how captures
+                    // get here, take the whole width and sit in the window's middle, not off to the right.
+                    width: store.loaded && store.days.count === 0 ? parent.width : Sizes.pane
                     anchors { right: parent.right; top: takes.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
                     library: store
                     onBlur: root.blur()

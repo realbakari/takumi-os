@@ -15,7 +15,9 @@ Item {
     // Nothing yet: say how captures get here.
     Column {
         visible: !pane.capture && pane.library && pane.library.loaded
-        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+        // A comfortable line, centred, however wide the window is.
+        width: Math.min(parent.width, Style.space(420))
+        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
         spacing: Style.stepItem
         Mark { anchors.horizontalCenter: parent.horizontalCenter; glyph: "shot"; size: Style.space(28); color: Theme.tint(Style.textFaint) }
         Label {
