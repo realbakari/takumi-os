@@ -82,8 +82,8 @@ After pairing, typing `phone` shows its rows:
 
 | Row | Does |
 |---|---|
-| Pixel 8 · Connected · battery 82%, charging | how it is |
-| Find my phone | rings it loudly, even on silent |
+| Pixel 8 · Connected · battery 82%, charging | how it is; Enter opens Phone |
+| Find my phone | rings it loudly, even on silent, and opens Phone |
 | Send to Pixel 8 | sends the files you copied in Files |
 | Send the clipboard to Pixel 8 | what you copied, ready to paste there |
 | Pixel 8 is not connected | open KDE Connect on it, on the same Wi-Fi |
@@ -97,9 +97,44 @@ iPhone they stay on the phone, because iOS does not let an app read other
 apps' notifications. An iPhone also answers **Find my phone** only while
 KDE Connect is open on it.
 
-Texts and calls from the phone do not show here yet.
+Texts are in the Phone app, below. Calls show only as the phone's
+notifications.
 
 To unpair, type `forget phone` and choose **Forget** with the phone's name.
+
+## The Phone app
+
+**Phone** is your phone in a window. Press `Super+Space` and type `phone`
+(or `my phone`, or `texts`). Before a phone is paired, it shows the three
+steps and one **Pair a phone** button; the code both screens must show is
+big on the page, and you choose **The codes match** once they do.
+
+After pairing, the phone is on the left: connected or not, its battery
+(yellow when low), its mobile signal, **Ring my phone**, and **Share
+clipboard both ways**. On the right, one section at a time (`Ctrl+1` to
+`Ctrl+4`):
+
+- **Messages**: your texts, newest first, with names from the phone's
+  contacts. Open one, type in the field at the bottom and press Enter; the
+  phone sends it as its own text.
+- **Notifications**: what the phone shows now. **Dismiss** takes one off the
+  phone too.
+- **Photos**: the phone's camera, newest first. Click the ones you want, then
+  **Copy to Pictures**: they go into a folder named after the phone in
+  Pictures. A photo with the same name already there is never replaced; the
+  copy gets "(2)" in its name. The first time, Photos may offer to install
+  sshfs, which it needs; your password is asked in the capsule.
+- **Send**: drop files on it, choose them, or send the files you copied in
+  Files; **Send the clipboard** sends copied text.
+
+When the phone cannot do something, Phone says why where it would be. An
+iPhone does not share its texts, notifications or photos with any computer;
+on Android, KDE Connect asks the phone for permission to read texts and
+notifications, and to reach files, and each needs a yes there.
+
+**Share clipboard both ways** on: what you copy here reaches the phone as you
+copy it, and what the phone sends lands here. Off: copies stay where they are
+until you send one.
 
 ## Send files to nearby computers and phones
 

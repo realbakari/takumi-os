@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Your paired phones: connected or not, and their battery
+summary: Your paired phones: connected or not, their battery, and what each one shares here
 usage: [--json]
 risk: 0
 words: phone status battery connected iphone android mobile
 ABOUT
 set -euo pipefail
 # One line per paired phone: "Pixel 8 · connected · battery 82%". --json: one object per phone, {id, name, connected,
-# charge, charging, type}, as the Palette's phone rows read them. See docs/sharing.md.
+# charge, charging, type, network, signal, features, clipboardBoth}, as the Palette's phone rows and the Phone window
+# read them: network is the phone's mobile network ("LTE", "5G") and signal its bars (0 to 4), when it says;
+# features says, for texts, notifications, photos, ring, send and clipboard: ok, off (turned off here), no (the phone
+# does not offer it) or unknown (not connected); clipboardBoth is whether each copy goes across as you copy.
+# See docs/sharing.md and docs/phone.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
-declare -F phone_devices >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; break; }; done
+declare -F phone_features_json >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "Your phone needs jq" >&2; exit 1; }
 json=no
 case "${1:-}" in --json) json=yes ;; "") ;; *) echo "usage: takumi phone status [--json]" >&2; exit 2 ;; esac
@@ -18,10 +22,20 @@ rows=""
 if phone_have && phone_up; then
   while IFS=$'\t' read -r id name paired near _ type; do
     [[ -n "$id" && $paired == 1 ]] || continue
-    charge=""; charging=""
-    if [[ $near == 1 ]]; then charge=$(phone_prop "$id" charge battery); charging=$(phone_prop "$id" isCharging battery); fi
+    charge=""; charging=""; net=""; bars=""; both=false
+    if [[ $near == 1 ]]; then
+      charge=$(phone_prop "$id" charge battery); charging=$(phone_prop "$id" isCharging battery)
+      net=$(phone_prop "$id" cellularNetworkType connectivity_report); bars=$(phone_prop "$id" cellularNetworkStrength connectivity_report)
+      feats=$(phone_features_json "$id")
+    else
+      feats=$(jq -cn --arg f "$phone_features" '$f | split(" ") | map({(.): "unknown"}) | add')
+    fi
+    if phone_clip_auto "$id"; then both=true; fi
     rows+=$(jq -cn --arg id "$id" --arg n "$name" --arg c "$charge" --arg g "$charging" --arg t "$type" --argjson near "$near" \
-      '{id: $id, name: $n, connected: ($near == 1), charge: (if $c == "" or $c == "-1" then null else ($c | tonumber) end), charging: ($g == "true"), type: $t}')$'\n'
+      --arg net "$net" --arg bars "$bars" --argjson f "$feats" --argjson both "$both" \
+      '{id: $id, name: $n, connected: ($near == 1), charge: (if $c == "" or $c == "-1" then null else ($c | tonumber) end), charging: ($g == "true"), type: $t,
+        network: (if $net == "" or $net == "Unknown" then null else $net end), signal: (if ($bars | test("^[0-9]+$")) then ($bars | tonumber) else null end),
+        features: $f, clipboardBoth: ($f.clipboard != "off" and $f.clipboard != "no" and $both)}')$'\n'
   done <<< "$(phone_devices)"
 fi
 if [[ $json == yes ]]; then printf '%s' "$rows"; exit 0; fi

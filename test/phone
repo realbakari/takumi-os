@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+# Contract checks for Phone (lib/phone.sh, commands/phone/*, shell/apps/phone.qml) against a fake KDE Connect:
+# kdeconnect-cli, and its D-Bus through busctl (the daemon, a device and its plugins, texts as the conversations
+# interface sends them, their signals through busctl monitor, notifications, the SFTP mount). What the phone offers,
+# texts read and answered, names from the phone's contacts, notifications dismissed, the camera listed newest first,
+# copies that never replace a file, the clipboard both ways, sections the window opens on, the Palette's rows, and
+# the window's own files. A real phone is the other side on a running Takumi (docs/phone.md, "Testing").
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; phone checks skipped)"; exit 0; }
+repo=$PWD; status=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-phone.XXXXXX")
+t=$(cd "$t" && pwd -P)
+trap 'rm -rf "${t:?}"' EXIT
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_PHONE_WAIT=0.05 TAKUMI_PHONE_LISTEN=0.1
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands/notice"
+jqdir=$(dirname "$(command -v jq)")
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir"
+. test/hide.sh; hide_tools "$t" kdeconnect-cli kdeconnectd sshfs qs niri xdg-user-dir
+export TAKUMI_COMMANDS="$t/commands:$repo/commands"
+unset TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME
+
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+fake kdeconnectd 'exit 0'
+fake kdeconnect-cli 'printf "kdeconnect-cli %s\n" "$*" >> "$FAKE/calls"; [[ ! -f "$FAKE/cli-fails" ]]'
+fake systemctl 'printf "systemctl %s\n" "$*" >> "$FAKE/calls"; exit 0'
+fake qs 'printf "qs %s\n" "$*" >> "$FAKE/calls"'
+fake setsid 'exec "$@"'
+fake pgrep 'exit 1'
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
+chmod +x "$t/commands/notice/main"
+
+# KDE Connect: a folder per device in $FAKE/kc/<id>: name, reachable, paired, loaded (plugins, a line each),
+# supported, charge, charging, net, bars, threads.json (activeConversations as busctl prints it), notes/<id>/<prop>.
+# $FAKE/signals.jsonl is what busctl monitor prints once the phone was asked for a conversation.
+cat > "$t/bin/busctl" <<'FAKE'
+#!/usr/bin/env bash
+printf "busctl %s\n" "$*" >> "$FAKE/calls"
+args=(); for a; do case "$a" in --*) ;; *) args+=("$a") ;; esac; done
+dev() { cat "$FAKE/kc/$1/$2" 2>/dev/null; }
+case "${args[0]}" in
+  monitor)
+    for _ in $(seq 1 60); do [[ -f "$FAKE/requested" ]] && break; sleep 0.05; done
+    cat "$FAKE/signals.jsonl" 2>/dev/null
+    exec sleep 30 ;;
+  call)
+    path=${args[2]}; iface=${args[3]}; m=${args[4]}
+    if [[ "$path" == /modules/kdeconnect ]]; then
+      ids=""
+      for d in "$FAKE"/kc/*/; do
+        [[ -d "$d" ]] || continue; id=$(basename "$d")
+        [[ "${args[6]}" == true && "$(dev "$id" reachable)" != 1 ]] && continue
+        [[ "${args[7]}" == true && "$(dev "$id" paired)" != 1 ]] && continue
+        ids+="$id"$'\n'
+      done
+      case "$m" in
+        devices) printf '%s' "$ids" | jq -Rsc '{type: "as", data: [split("\n") | map(select(length > 0))]}' ;;
+        deviceNames) printf '%s' "$ids" | while read -r id; do printf '%s\t%s\n' "$id" "$(dev "$id" name)"; done |
+                       jq -Rsc '{type: "a{ss}", data: [split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add // {}]}' ;;
+      esac
+      exit 0
+    fi
+    rest=${path#/modules/kdeconnect/devices/}; id=${rest%%/*}
+    printf '%s %s\n' "$m" "${args[*]:5}" >> "$FAKE/kc/$id/calls"
+    case "$iface.$m" in
+      org.kde.kdeconnect.device.loadedPlugins) dev "$id" loaded | jq -Rsc '{type: "as", data: [split("\n") | map(select(length > 0))]}' ;;
+      org.kde.kdeconnect.device.setPluginEnabled)
+        grep -vx "${args[6]}" "$FAKE/kc/$id/loaded" > "$FAKE/kc/$id/loaded.new" || true
+        [[ "${args[7]}" == true ]] && echo "${args[6]}" >> "$FAKE/kc/$id/loaded.new"
+        mv "$FAKE/kc/$id/loaded.new" "$FAKE/kc/$id/loaded" ;;
+      *.conversations.activeConversations) cat "$FAKE/kc/$id/threads.json" 2>/dev/null || echo '{"type":"av","data":[[]]}' ;;
+      *.conversations.requestAllConversationThreads) ;;
+      *.conversations.requestConversation) touch "$FAKE/requested" ;;
+      *.conversations.replyToConversation) [[ ! -f "$FAKE/no-reply" ]] || exit 1 ;;
+      *.notifications.activeNotifications) ls "$FAKE/kc/$id/notes" 2>/dev/null | jq -Rsc '{type: "as", data: [split("\n") | map(select(length > 0))]}' ;;
+      *.notification.dismiss) n=${path##*/}; rm -rf "$FAKE/kc/$id/notes/$n" ;;
+      *.sftp.mountAndWait) [[ -d "$FAKE/mnt/$id" ]] && echo '{"type":"b","data":[true]}' || echo '{"type":"b","data":[false]}' ;;
+      *.sftp.mountPoint) jq -cn --arg p "$FAKE/mnt/$id" '{type: "s", data: [$p]}' ;;
+      *.sftp.getDirectories) jq -cn --arg p "$FAKE/mnt/$id/DCIM/Camera" '{type: "a{sv}", data: [{($p): {type: "s", data: "Camera pictures"}}]}' ;;
+    esac ;;
+  get-property)
+    path=${args[2]}; rest=${path#/modules/kdeconnect/devices/}; id=${rest%%/*}
+    case "${args[4]}" in
+      supportedPlugins) dev "$id" supported | jq -Rsc '{type: "as", data: (split("\n") | map(select(length > 0)))}' ;;
+      charge) echo "{\"type\":\"i\",\"data\":$(dev "$id" charge)}" ;;
+      isCharging) echo "{\"type\":\"b\",\"data\":$(dev "$id" charging)}" ;;
+      type) echo '{"type":"s","data":"smartphone"}' ;;
+      cellularNetworkType) jq -cn --arg v "$(dev "$id" net)" '{type: "s", data: $v}' ;;
+      cellularNetworkStrength) echo "{\"type\":\"i\",\"data\":$(dev "$id" bars)}" ;;
+      isPairRequestedByPeer) echo '{"type":"b","data":false}' ;;
+      appName|title|text|ticker|dismissable) n=${path##*/}; jq -cn --arg v "$(cat "$FAKE/kc/$id/notes/$n/${args[4]}" 2>/dev/null)" '{type: "s", data: $v}' ;;
+    esac ;;
+esac
+FAKE
+chmod +x "$t/bin/busctl"
+
+all="kdeconnect_sms kdeconnect_notifications kdeconnect_sftp kdeconnect_findmyphone kdeconnect_share kdeconnect_clipboard kdeconnect_battery"
+phone() {  # <id> <name> <reachable> [plugins loaded] [plugins supported]
+  mkdir -p "$FAKE/kc/$1"
+  echo "$2" > "$FAKE/kc/$1/name"; echo "$3" > "$FAKE/kc/$1/reachable"; echo 1 > "$FAKE/kc/$1/paired"
+  tr ' ' '\n' <<< "${4-$all}" > "$FAKE/kc/$1/loaded"; tr ' ' '\n' <<< "${5-$all}" > "$FAKE/kc/$1/supported"
+  echo 82 > "$FAKE/kc/$1/charge"; echo false > "$FAKE/kc/$1/charging"; echo LTE > "$FAKE/kc/$1/net"; echo 3 > "$FAKE/kc/$1/bars"
+}
+msg() {  # <thread> <body> <ms> <kind: 1 received, 2 sent, 5 failed> <uid> <address...>: one message, as busctl shows it
+  local th=$1 body=$2 ms=$3 kind=$4 uid=$5; shift 5
+  jq -cn --argjson th "$th" --arg b "$body" --argjson ms "$ms" --argjson k "$kind" --argjson u "$uid" --args \
+    '{type: "(isa(s)xiixixa(xsss))", data: [0, $b, ($ARGS.positional | map([.])), $ms, $k, 1, $th, $u, -1, []]}' "$@"
+}
+reset() {
+  rm -rf "${FAKE:?}"/* "${HOME:?}"/.config "${HOME:?}"/.local "${HOME:?}"/Pictures "${XDG_RUNTIME_DIR:?}"/*
+  mkdir -p "$FAKE/kc"; touch "$FAKE/calls" "$FAKE/notices"
+}
+n=0
+check() { n=$((n + 1)); if eval "$2"; then :; else echo "phone: $1"; status=1; fi; }
+waitfor() { local _; for _ in $(seq 1 25); do eval "$1" && return 0; sleep 0.2; done; return 1; }
+run() { local out rc=0; out=$("$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$out"; }
+
+# --- What the phone offers ---
+reset; phone dev1 "Pixel 8" 1
+s=$(takumi phone status --json)
+check "status: battery, network and bars, every feature ok, the clipboard both ways ($s)" '[[ "$(jq -c "[.charge, .network, .signal, (.features | to_entries | map(.value) | unique), .clipboardBoth]" <<< "$s")" == "[82,\"LTE\",3,[\"ok\"],true]" ]]'
+reset; phone dev1 "Pixel 8" 1 "kdeconnect_share kdeconnect_findmyphone kdeconnect_clipboard" "kdeconnect_share kdeconnect_findmyphone kdeconnect_clipboard kdeconnect_notifications"
+s=$(takumi phone status --json)
+check "a phone that offers less: texts no, notifications off ($s)" '[[ "$(jq -c "[.features.texts, .features.notifications, .features.ring, .features.photos]" <<< "$s")" == "[\"no\",\"off\",\"ok\",\"no\"]" ]]'
+check "texts it does not share: 4, and why" '[[ "$(run takumi phone texts --json)" == "4|Pixel 8 does not share its texts:"* ]]'
+check "notifications turned off: 4, and how to turn them on" '[[ "$(run takumi phone notifications)" == "4|Notifications are turned off for Pixel 8: takumi phone feature notifications on" ]]'
+out=$(run takumi phone feature notifications on)
+check "turning a feature on asks the daemon for its plugin ($out)" '[[ "$out" == "0|notifications on for Pixel 8" ]] && grep -qx "setPluginEnabled sb kdeconnect_notifications true" "$FAKE/kc/dev1/calls" && [[ "$(takumi phone feature notifications)" == ok ]]'
+check "feature: a word it does not know is usage" '[[ "$(run takumi phone feature sms on)" == 2\|usage:* ]]'
+reset; phone dev1 "Pixel 8" 0
+s=$(takumi phone status --json)
+check "not connected: features unknown, nothing asked of the phone" '[[ "$(jq -c "[.connected, (.features | to_entries | map(.value) | unique), .charge]" <<< "$s")" == "[false,[\"unknown\"],null]" ]] && [[ ! -f "$FAKE/kc/dev1/calls" ]]'
+check "not connected: texts say so (3)" '[[ "$(run takumi phone texts --json)" == "3|Pixel 8 is not connected" ]]'
+reset
+check "no phone paired: 2" '[[ "$(run takumi phone texts --json)" == 2\|* && "$(run takumi phone notifications)" == "2|No phone is paired" && -z "$(takumi phone status --json)" ]]'
+
+# --- Texts ---
+reset; phone dev1 "Pixel 8" 1
+mkdir -p "$HOME/.local/share/kpeoplevcard/kdeconnect-dev1"
+printf 'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mira Okafor\r\nTEL;TYPE=CELL:+1 (555) 123-4567\r\nEND:VCARD\r\n' > "$HOME/.local/share/kpeoplevcard/kdeconnect-dev1/mira.vcf"
+jq -cn --argjson a "$(msg 42 "Running late, 10 min" 1765190000000 1 7 "+15551234567")" --argjson b "$(msg 9 "See you at noon" 1765100000000 2 3 "+447700900123")" \
+  '{type: "av", data: [[$a, $b]]}' > "$FAKE/kc/dev1/threads.json"
+th=$(takumi phone texts --json)
+check "conversations newest first, a number named from the phone's contacts ($th)" '[[ "$(jq -sc "map([.thread, .who, .last, .mine])" <<< "$th")" == "[[42,\"Mira Okafor\",\"Running late, 10 min\",false],[9,\"+447700900123\",\"See you at noon\",true]]" ]]'
+check "times in seconds" '[[ "$(jq -s ".[0].time" <<< "$th")" == 1765190000 ]]'
+: > "$FAKE/kc/dev1/calls"; takumi phone texts --json --refresh >/dev/null
+check "--refresh asks the phone for its conversations" 'grep -q "^requestAllConversationThreads" "$FAKE/kc/dev1/calls"'
+{ jq -cn --argjson m "$(msg 42 "Are you near?" 1765189000000 1 5 "+15551234567")" '{type: "signal", member: "conversationUpdated", payload: {type: "v", data: [$m]}}'
+  jq -cn --argjson m "$(msg 42 "Nearly there" 1765189500000 2 6 "+15551234567")" '{type: "signal", member: "conversationUpdated", payload: {type: "v", data: [$m]}}'
+  jq -cn --argjson m "$(msg 9 "Not this one" 1765189600000 1 99 "+447700900123")" '{type: "signal", member: "conversationUpdated", payload: {type: "v", data: [$m]}}'
+  echo '{"type":"signal","member":"conversationLoaded","payload":{"type":"xt","data":[42,3]}}'; } > "$FAKE/signals.jsonl"
+m=$(takumi phone texts --json 42)
+check "a conversation: asked for, heard on the bus, oldest first, the latest kept, others left out ($m)" '[[ "$(jq -sc "map([.uid, .body, .mine, .from])" <<< "$m")" == "[[5,\"Are you near?\",false,\"Mira Okafor\"],[6,\"Nearly there\",true,\"\"],[7,\"Running late, 10 min\",false,\"Mira Okafor\"]]" ]] && grep -q "^requestConversation xii 42 0 40" "$FAKE/kc/dev1/calls"'
+check "the listener stops with the read" '! pgrep -f "busctl --user --json=short monitor" >/dev/null 2>&1 || ! ps ax 2>/dev/null | grep -v grep | grep -q "$t/bin/busctl"'
+out=$(run takumi phone reply 42 On my way)
+check "reply: into the conversation, the phone sends it ($out)" '[[ "$out" == "0|Sent from Pixel 8" ]] && grep -qx "replyToConversation xsav 42 On my way 0" "$FAKE/kc/dev1/calls"'
+touch "$FAKE/no-reply"; : > "$FAKE/calls"
+out=$(run takumi phone reply 9 "Ok")
+check "an older daemon: the thread's one number, through kdeconnect-cli" '[[ "$out" == "0|Sent from Pixel 8" ]] && grep -qx -- "kdeconnect-cli -d dev1 --send-sms Ok --destination +447700900123" "$FAKE/calls"'
+check "reply: usage" '[[ "$(run takumi phone reply 42)" == 2\|usage:* && "$(run takumi phone reply abc hi)" == 2\|usage:* ]]'
+out=$(run takumi phone texts)
+check "texts without --json opens Phone on its Messages" '[[ "$(cut -d" " -f1 "$XDG_RUNTIME_DIR/takumi-phone.section")" == messages ]] && waitfor "grep -qx \"qs -p $repo/shell/apps/phone.qml\" \"\$FAKE/calls\""'
+
+# --- Notifications ---
+reset; phone dev1 "Pixel 8" 1
+note() { mkdir -p "$FAKE/kc/dev1/notes/$1"; echo "$2" > "$FAKE/kc/dev1/notes/$1/appName"; echo "$3" > "$FAKE/kc/dev1/notes/$1/title"; echo "$4" > "$FAKE/kc/dev1/notes/$1/text"; echo "$5" > "$FAKE/kc/dev1/notes/$1/dismissable"; }
+note a1 Signal "Mira" "Running late" true; note b2 Phone "Call in progress" "" false; note c3 Gmail "Your ticket" "Gate 14" true
+nj=$(takumi phone notifications --json)
+check "notifications, newest first, the phone's own words ($nj)" '[[ "$(jq -sc "map([.id, .app, .title, .text, .dismissable])" <<< "$nj")" == "[[\"c3\",\"Gmail\",\"Your ticket\",\"Gate 14\",true],[\"b2\",\"Phone\",\"Call in progress\",\"\",false],[\"a1\",\"Signal\",\"Mira\",\"Running late\",true]]" ]]'
+check "in words" '[[ "$(takumi phone notifications | head -n 1)" == "Gmail · Your ticket: Gate 14" ]]'
+check "dismiss: off the phone too" '[[ "$(run takumi phone notifications --dismiss a1)" == "0|Dismissed on Pixel 8" && ! -d "$FAKE/kc/dev1/notes/a1" ]]'
+check "one the phone keeps is not dismissed" '[[ "$(run takumi phone notifications --dismiss b2)" == 1\|* && -d "$FAKE/kc/dev1/notes/b2" ]]'
+check "dismiss all: the ones it lets go" '[[ "$(run takumi phone notifications --dismiss-all)" == "0|Dismissed 1 notification on Pixel 8" && -d "$FAKE/kc/dev1/notes/b2" && ! -d "$FAKE/kc/dev1/notes/c3" ]]'
+
+# --- Photos ---
+reset; phone dev1 "Pixel 8" 1
+check "photos without sshfs: 5, and how to get it" '[[ "$(run takumi phone photos)" == "5|Your phone"*"takumi phone photos --setup" ]]'
+fake sshfs 'exit 0'
+check "a phone that does not open its folders: 1" '[[ "$(run takumi phone photos --json)" == "1|Pixel 8 did not open its folders"* ]]'
+cam="$FAKE/mnt/dev1/DCIM/Camera"; mkdir -p "$cam"
+printf 'old' > "$cam/PXL_1.jpg"; printf 'newer' > "$cam/PXL_2.mp4"; printf 'x' > "$cam/notes.txt"; printf 'new' > "$cam/IMG 3.heic"
+touch -t 202612010900 "$cam/PXL_1.jpg"; touch -t 202612051200 "$cam/PXL_2.mp4"; touch -t 202612071800 "$cam/IMG 3.heic"
+pj=$(takumi phone photos --json)
+check "the camera, newest first, photos and videos only ($pj)" '[[ "$(jq -sc "map([.name, .video, .size])" <<< "$pj")" == "[[\"IMG 3.heic\",false,3],[\"PXL_2.mp4\",true,5],[\"PXL_1.jpg\",false,3]]" ]]'
+mkdir -p "$HOME/Pictures/Pixel 8"; printf 'mine' > "$HOME/Pictures/Pixel 8/PXL_1.jpg"
+out=$(run takumi phone copy "$cam/PXL_1.jpg" "$cam/IMG 3.heic")
+check "copy: into Pictures › the phone, a name taken gets (2), nothing replaced ($out)" '[[ "$out" == "0|$HOME/Pictures/Pixel 8/PXL_1 (2).jpg"*"$HOME/Pictures/Pixel 8/IMG 3.heic" && "$(cat "$HOME/Pictures/Pixel 8/PXL_1.jpg")" == mine && "$(cat "$HOME/Pictures/Pixel 8/PXL_1 (2).jpg")" == old ]]'
+check "a copy keeps the time it was taken, leaves no part file behind" '[[ "$HOME/Pictures/Pixel 8/IMG 3.heic" -nt "$cam/PXL_2.mp4" && -z "$(ls -A "$HOME/Pictures/Pixel 8" | grep "^\." || true)" ]]'
+check "the Core is told, and a press opens the folder" 'grep -q "^--open|$HOME/Pictures/Pixel 8|picture|Copied 2 photos to Pictures|Pixel 8|" "$FAKE/notices"'
+out=$(run takumi phone copy "$cam/PXL_2.mp4")
+check "one video, said as one" 'grep -q "|Copied a video to Pictures|" "$FAKE/notices"'
+check "copy: a file not there is 2" '[[ "$(run takumi phone copy "$cam/none.jpg")" == 2\|* ]]'
+
+# --- The clipboard both ways ---
+reset; phone dev1 "Pixel 8" 1
+check "both ways is on until turned off (KDE Connect's own default)" '[[ "$(takumi phone clipboard both-ways)" == on ]]'
+out=$(run takumi phone clipboard both-ways off)
+cfg="$HOME/.config/kdeconnect/dev1/kdeconnect_clipboard/config"
+check "off: autoShare false in the plugin's settings, the plugin started again to read it ($out)" '[[ "$out" == "0|Copies stay here until you send one to Pixel 8" ]] && grep -qx "autoShare=false" "$cfg" && grep -qx "\[General\]" "$cfg" && grep -qx "setPluginEnabled sb kdeconnect_clipboard false" "$FAKE/kc/dev1/calls" && [[ "$(takumi phone clipboard both-ways)" == off && "$(takumi phone status --json | jq .clipboardBoth)" == false ]]'
+printf '[General]\nsendPassword=true\nautoShare=false\n\n[Other]\nx=1\n' > "$cfg"
+takumi phone clipboard both-ways on >/dev/null
+check "on: the one key changed, the others kept" '[[ "$(tr "\n" "|" < "$cfg")" == "[General]|sendPassword=true|autoShare=true||[Other]|x=1|" ]]'
+: > "$FAKE/calls"; takumi phone clipboard >/dev/null
+check "sending the clipboard once still works" 'grep -qx "kdeconnect-cli -d dev1 --send-clipboard" "$FAKE/calls"'
+
+# --- Opening the window ---
+reset; phone dev1 "Pixel 8" 1
+check "open: the checkout's window, by qs" '[[ "$(run takumi phone open)" == "0|Phone is open" ]] && waitfor "grep -qx \"qs -p $repo/shell/apps/phone.qml\" \"\$FAKE/calls\"" && [[ ! -e "$XDG_RUNTIME_DIR/takumi-phone.section" ]]'
+takumi phone open photos --to dev1 >/dev/null
+check "open on a section, for a phone: what the window watches" '[[ "$(cut -d" " -f1,3 "$XDG_RUNTIME_DIR/takumi-phone.section")" == "photos dev1" ]]'
+: > "$FAKE/calls"; takumi phone open ring >/dev/null
+check "open ring rings at once, then the window" 'grep -qx "kdeconnect-cli -d dev1 --ring" "$FAKE/calls" && waitfor "grep -q \"^qs -p\" \"\$FAKE/calls\""'
+check "open: usage" '[[ "$(run takumi phone open everything)" == 2\|usage:* ]]'
+
+# --- The Palette ---
+r=$(takumi palette phone "phone texts")
+check "phone texts: Texts from the phone, opening Messages" '[[ "$(jq -c "select(.title == \"Texts from Pixel 8\") | .run" <<< "$r")" == "[\"takumi\",\"phone\",\"open\",\"messages\",\"--to\",\"dev1\"]" ]]'
+r=$(takumi palette phone "ring my phone")
+check "ring my phone: one row, ringing it in Phone" '[[ "$(jq -c "[.id, .run]" <<< "$r")" == "[\"phone:ring:dev1\",[\"takumi\",\"phone\",\"open\",\"ring\",\"--to\",\"dev1\"]]" ]]'
+r=$(takumi palette phone "my phone")
+check "my phone: the phone first, Enter opens Phone" '[[ "$(jq -sc "sort_by(-.score) | .[0] | [.title, .run]" <<< "$r")" == "[\"Pixel 8\",[\"takumi\",\"phone\",\"open\"]]" ]]'
+check "phone photos: Photos on the phone" '[[ "$(takumi palette phone "phone photos" | jq -r "select(.id == \"phone:open:photos:dev1\") | .title")" == "Photos on Pixel 8" ]]'
+check "texts alone: a command row that opens Messages" '[[ "$(takumi palette index commands | jq -c "select(.id == \"cmd:phone texts\") | [.title, .run]")" == "[\"Texts from your phone\",[\"takumi\",\"phone\",\"texts\"]]" ]] && [[ -z "$(takumi palette index commands | jq -r "select(.id == \"cmd:phone ring\") | .id")" ]]'
+
+# --- The window's own files ---
+d=default/applications/takumi-phone.desktop
+check "its app entry: the name, the command, its face" 'grep -qx "Name=Phone" "$d" && grep -qx "Exec=takumi phone open" "$d" && grep -qx "Icon=takumi-phone" "$d" && [[ -f default/app-faces/takumi-phone.svg ]] && grep -q "	takumi-phone	takumi-phone	" default/app-faces/apps.tsv'
+check "the Palette finds it by phone, my phone, texts and ring" 'kw=$(sed -n "s/^Keywords=//p" "$d" | tr ";" "\n"); for w in phone "my phone" texts ring; do grep -qx "$w" <<< "$kw" || exit 1; done'
+q=shell/apps/phone.qml
+check "a window of its own, titled as its entry is named, apart from the shell" 'grep -q "FloatingWindow" "$q" && grep -q "title: \"Phone\"" "$q" && ! grep -qE "import \"\.\./(Core|Sky)\"" "$q"'
+check "its folder imports the shell's Look and Parts through the links beside it" '! grep -qE "import \"\.\./\.\./" shell/apps/Phone/*.qml && [[ -L shell/apps/Look && -L shell/apps/Parts ]]'
+check "every file in its folder is in its qmldir" 'for f in shell/apps/Phone/*.qml; do b=$(basename "$f" .qml); grep -qE "(^| )$b 1.0 $b.qml" shell/apps/Phone/qmldir || exit 1; done'
+check "red only where something failed or is taken away" '[[ "$(grep -l "Theme.danger" shell/apps/phone.qml shell/apps/Phone/*.qml | tr "\n" " ")" == "shell/apps/phone.qml shell/apps/Phone/Bubble.qml shell/apps/Phone/Button.qml shell/apps/Phone/PairPage.qml shell/apps/Phone/ThreadRow.qml " ]]'
+check "amber only for a low battery" '[[ "$(grep -l "Theme.waiting" shell/apps/phone.qml shell/apps/Phone/*.qml | tr "\n" " ")" == "shell/apps/Phone/Rail.qml " ]]'
+check "every command the window runs exists" 'for c in "phone status" "phone texts" "phone reply" "phone notifications" "phone photos" "phone copy" "phone send" "phone clipboard" "phone ring" "phone feature" "phone forget" "phone pair"; do [[ -x "commands/${c% *}/${c#* }" ]] || exit 1; grep -rq "\"takumi\", \"phone\", \"${c#* }\"" shell/apps/phone.qml shell/apps/Phone || exit 1; done'
+
+echo "   $n phone checks"
+exit $status

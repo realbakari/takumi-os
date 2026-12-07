@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Send files to your phone; without files, the files you copied in Files
-usage: [--to phone] [file...]
+usage: [--to phone] [file...] | --copied
 example: takumi phone send ~/Documents/ticket.pdf
 risk: 0
 title: Send to phone
@@ -11,9 +11,11 @@ ABOUT
 set -euo pipefail
 # Through KDE Connect's sharing; the phone saves them and says so (docs/sharing.md). Files gives the same through
 # right-click › Scripts › Send to phone. Exit status: 0 sent · 1 not possible · 2 nothing to send or no phone paired.
+# --copied prints the files copied in Files, one path a line, and sends nothing (the Phone window counts them).
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
 declare -F phone_pick >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+if [[ "${1:-}" == --copied ]]; then share_copied; exit 0; fi
 to=""; if [[ "${1:-}" == --to ]]; then to=${2:-}; shift 2 || shift $#; fi
 say() { takumi notice "$1" "$2" "$3" -1 6 >/dev/null 2>&1 || true; echo "$2${3:+: $3}"; }
 files=()

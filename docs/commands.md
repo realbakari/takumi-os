@@ -180,3 +180,10 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | Group | For |
 |---|---|
 | `health` | how this computer is, in words or as JSON; `report` writes a health report to send someone helping; hidden: `open` the window (at a part), `disks` asks the disks and keeps the answer, `space` what fills the disk: [health.md](health.md) |
+
+<!-- Phone -->
+## Phone
+
+| Group | For |
+|---|---|
+| `phone` | also the Phone window: `open` (hidden; on a section), `texts` (the window on Messages; `--json` for the conversations), `reply`, `notifications` (and dismissing), `photos` (the camera; `--setup` installs sshfs), `copy` (into Pictures, never over a file), `clipboard both-ways`, `feature` (hidden: what the phone shares here): [phone.md](phone.md) |

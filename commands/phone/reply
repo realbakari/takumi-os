@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Answer a text conversation on your phone; the phone sends it as its own
+usage: <conversation> <message...> [--to phone]
+example: takumi phone reply 42 "On my way"
+risk: 1
+words: text reply answer sms message phone
+glyph: send
+ABOUT
+set -euo pipefail
+# The conversation is its number in takumi phone texts --json. The phone sends the text through its own SIM, as if
+# typed on it, through KDE Connect's SMS plugin. Exit status: 0 handed to the phone · 1 not sent · 2 usage or no
+# phone is paired · 3 not connected · 4 the phone does not share its texts. See docs/phone.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/phone.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; break; }; done
+declare -F phone_reply >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Your phone needs jq" >&2; exit 1; }
+to="" words=()
+while (( $# )); do
+  case "$1" in --to) to=${2:-}; shift ;; *) words+=("$1") ;; esac
+  shift
+done
+usage() { echo "usage: takumi phone reply <conversation> <message...> [--to phone]" >&2; exit 2; }
+(( ${#words[@]} >= 2 )) || usage
+thread=${words[0]}; [[ "$thread" =~ ^-?[0-9]+$ ]] || usage
+text="${words[*]:1}"
+[[ -n "${text// /}" ]] || usage
+phone_ready "$to" || { echo "No phone is paired"; exit 2; }
+[[ $phone_near == yes ]] || { echo "$phone_name is not connected: open KDE Connect on it, on the same Wi-Fi"; exit 3; }
+[[ "$(phone_features_json "$phone_id" | jq -r .texts)" == ok ]] || { echo "$phone_name does not share its texts here"; exit 4; }
+phone_reply "$phone_id" "$thread" "$text" || { echo "$phone_name did not take the text: try once more"; exit 1; }
+echo "Sent from $phone_name"

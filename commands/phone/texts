@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Your phone's texts: read a conversation and answer it, in Phone
+usage: [--json [--refresh] [conversation]] [--to phone]
+example: takumi phone texts
+example: takumi phone texts --json
+risk: 0
+title: Texts from your phone
+words: texts text messages sms mms message reply phone android conversation
+glyph: quote
+ABOUT
+set -euo pipefail
+# Without --json it opens Phone on its Messages. --json prints the conversations, newest first, one JSON a line:
+# {thread, who, addresses, last, time, mine, read, failed, attachments}; with a conversation's number, its messages,
+# oldest first: {uid, body, time, mine, failed, from, attachments}. --refresh asks the phone for its conversations
+# again. Names come from the contacts the phone shared. Through KDE Connect's SMS plugin, Android only.
+# Exit status: 0 · 1 the phone did not answer · 2 no phone is paired · 3 not connected · 4 the phone does not share
+# its texts (said why). See docs/phone.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/phone.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; break; }; done
+declare -F phone_threads >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+json=no refresh="" to="" thread=""
+while (( $# )); do
+  case "$1" in
+    --json) json=yes ;;
+    --refresh) refresh=--refresh ;;
+    --to) to=${2:-}; shift ;;
+    *) [[ "$1" =~ ^-?[0-9]+$ ]] || { echo "usage: takumi phone texts [--json [--refresh] [conversation]] [--to phone]" >&2; exit 2; }; thread=$1 ;;
+  esac
+  shift
+done
+if [[ $json == no ]]; then exec takumi phone open messages; fi
+command -v jq >/dev/null || { echo "Your phone needs jq" >&2; exit 1; }
+phone_ready "$to" || { echo "No phone is paired" >&2; exit 2; }
+[[ $phone_near == yes ]] || { echo "$phone_name is not connected" >&2; exit 3; }
+case "$(phone_features_json "$phone_id" | jq -r .texts)" in
+  off) echo "Texts are turned off for $phone_name: takumi phone feature texts on" >&2; exit 4 ;;
+  no) echo "$phone_name does not share its texts: on Android, allow KDE Connect to read SMS; an iPhone never shares them" >&2; exit 4 ;;
+esac
+if [[ -n "$thread" ]]; then
+  phone_thread "$phone_id" "$thread" || { echo "$phone_name did not send that conversation" >&2; exit 1; }
+else
+  phone_threads "$phone_id" ${refresh:+"$refresh"} || { echo "$phone_name did not answer" >&2; exit 1; }
+fi

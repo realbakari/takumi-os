@@ -91,3 +91,9 @@ morning, a message, the app you had open.
   battery, the disk, updates, backups, security, temperatures, memory and
   the disks in one window, what to do about each, and a report to send to
   someone helping.
+
+## Your phone
+
+- [The Phone app](bluetooth-and-phones.md#the-phone-app): your phone's
+  texts, notifications and photos on the computer, sending it files, and
+  ringing it when it is lost.

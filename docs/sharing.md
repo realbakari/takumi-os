@@ -107,8 +107,9 @@ Then, under "phone":
 
 | Row | Does |
 |---|---|
-| Pixel 8 · Connected · battery 82%, charging | how it is |
-| Find my phone | it rings loudly, even on silent (`takumi phone ring`) |
+| Pixel 8 · Connected · battery 82%, charging | how it is; Enter opens Phone ([phone.md](phone.md)) |
+| Find my phone | it rings loudly, even on silent, and Phone opens (`takumi phone open ring`) |
+| Texts from Pixel 8 | with "texts", "sms" or "messages" in the words: Phone, on Messages; "texts" alone finds the command row **Texts from your phone** |
 | Send to Pixel 8 · The 2 files you copied | sends them (`takumi phone send`); Files has right-click › Scripts › Send to phone |
 | Send the clipboard to Pixel 8 | what you copied, ready to paste there (`takumi phone clipboard`) |
 | Pixel 8 is not connected | open KDE Connect on it, on the same Wi-Fi |
@@ -144,6 +145,7 @@ takumi phone send [file...]       files to the phone, or the ones you copied
 takumi phone clipboard            the clipboard to the phone
 takumi phone status [--json]      paired phones, connected or not, battery
 takumi phone forget               forget the phone
+takumi phone open [section]       the Phone window: texts, notifications, photos (phone.md)
 ```
 
 `takumi screen share` without a word says what is shared; it exits 0 done ·
@@ -207,10 +209,10 @@ line.
   that.
 - **Receiving from login on.** LocalSend runs from the first "Send to…" or
   "Receive from nearby" until it is closed or you log out.
-- **Texts and calls** from the phone: KDE Connect can, the Core does not show
-  them yet.
-- **KDE Connect's own settings** (which plugins run, sharing the clipboard as
-  you copy) are in its app, `kdeconnect-app`.
+- **Calls** from the phone: KDE Connect can, the Core shows them only as the
+  phone's notifications. Texts are in the Phone window ([phone.md](phone.md)).
+- **KDE Connect's other settings** are in its app, `kdeconnect-app`; which
+  plugins run and sharing the clipboard as you copy are in Phone too.
 - An HDR video from a phone becomes plain 8-bit colour without tone mapping,
   so its colours may look flat.
 - What LocalSend received is read from its own settings file; if a LocalSend

@@ -60,10 +60,12 @@ case "$provider" in
     # Every routed command a person might want, in plain words: its title when it has one, else
     # "takumi <group> <name>". Commands that need an argument are reached through their own rows (themes,
     # volume, ...), and internal ones never show. A group's own command reads as the group. Wi-Fi has its
-    # own rows below, which know whether Wi-Fi is on, and so has the assistant.
+    # own rows below, which know whether Wi-Fi is on, and so has the assistant. The phone has its own rows too, but
+    # "texts" has no word they answer to: its row opens Phone on its Messages (docs/phone.md).
     takumi --manifest | jq -c '.[]
       | select((.usage | contains("<")) | not)
-      | select(.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan") | not)
+      | select((.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan") | not)
+               or (.group + " " + .name) == "phone texts")
       | select((.group + " " + .name) | IN("switch wifi","switch nightlight","update main","update check","update prepare") | not)
       | {id:("cmd:"+.group+" "+.name),
          title:(if .title != "" then .title else "takumi "+.group+(if .name=="main" then "" else " "+.name end) end),

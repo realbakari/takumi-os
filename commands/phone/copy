@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy photos and videos from your phone into Pictures; a copy never replaces a file
+usage: <file...> [--to phone]
+example: takumi phone copy /run/user/1000/abc123/DCIM/Camera/PXL_20261208_101500.jpg
+risk: 0
+words: phone copy import photos pictures camera transfer
+glyph: down
+ABOUT
+set -euo pipefail
+# The files are paths from takumi phone photos --json. They go into Pictures/<the phone's name>; a name already there
+# gets " (2)", " (3)"… so nothing is replaced, and each copy keeps the time it was taken. Prints where each went.
+# Exit status: 0 copied · 1 one or more did not copy · 2 usage or a file is not there. See docs/phone.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/phone.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; break; }; done
+declare -F phone_free_name >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+to="" files=()
+while (( $# )); do
+  case "$1" in --to) to=${2:-}; shift ;; *) files+=("$1") ;; esac
+  shift
+done
+(( ${#files[@]} )) || { echo "usage: takumi phone copy <file...> [--to phone]" >&2; exit 2; }
+for f in "${files[@]}"; do [[ -f "$f" ]] || { echo "$(basename "$f") is not there" >&2; exit 2; }; done
+name="Phone"
+if phone_have && phone_up && phone_pick "$to"; then name=$phone_name; fi
+name=$(printf '%s' "$name" | tr '/' '-' | sed 's/^\.*//')
+[[ -n "$name" ]] || name="Phone"
+dest="$(phone_pictures)/$name"
+mkdir -p "$dest"
+ok=0 bad=0 vids=0 last=""
+for f in "${files[@]}"; do
+  if [[ "$(printf '%s' "$f" | tr '[:upper:]' '[:lower:]')" =~ \.(mp4|mov|3gp|mkv|webm)$ ]]; then vids=$((vids + 1)); fi
+  n=$(phone_free_name "$dest" "$(basename "$f")")
+  # A partial copy is never left under the photo's name: it is written beside it first.
+  if cp "$f" "$dest/.$n.part" 2>/dev/null && mv -n "$dest/.$n.part" "$dest/$n" && [[ ! -e "$dest/.$n.part" ]]; then
+    touch -r "$f" "$dest/$n" 2>/dev/null || true
+    printf '%s\n' "$dest/$n"; ok=$((ok + 1)); last="$dest/$n"
+  else
+    rm -f "$dest/.$n.part"; bad=$((bad + 1))
+  fi
+done
+if (( ok == 1 && vids == ${#files[@]} )); then what="a video"
+elif (( ok == 1 )); then what="a photo"
+elif (( vids == ${#files[@]} )); then what="$ok videos"
+elif (( vids == 0 )); then what="$ok photos"
+else what="$ok photos and videos"; fi
+if (( ok == 1 )); then open=$last; else open=$dest; fi
+if (( ok )); then takumi notice --open "$open" picture "Copied $what to Pictures" "$name" >/dev/null 2>&1 || true; fi
+if (( bad )); then echo "$bad did not copy: is $name still connected?" >&2; exit 1; fi

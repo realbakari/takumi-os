@@ -1,0 +1,20 @@
+singleton Sizes 1.0 Sizes.qml
+PhoneState 1.0 PhoneState.qml
+Job 1.0 Job.qml
+Talk 1.0 Talk.qml
+Button 1.0 Button.qml
+Toggle 1.0 Toggle.qml
+NavRow 1.0 NavRow.qml
+Field 1.0 Field.qml
+Why 1.0 Why.qml
+PageHead 1.0 PageHead.qml
+Rail 1.0 Rail.qml
+PairPage 1.0 PairPage.qml
+MessagesPage 1.0 MessagesPage.qml
+ThreadRow 1.0 ThreadRow.qml
+Bubble 1.0 Bubble.qml
+NotificationsPage 1.0 NotificationsPage.qml
+NoteRow 1.0 NoteRow.qml
+PhotosPage 1.0 PhotosPage.qml
+PhotoTile 1.0 PhotoTile.qml
+SendPage 1.0 SendPage.qml
