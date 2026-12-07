@@ -35,6 +35,26 @@ completely.
 
 ![Quick settings](../docs/screens/quick.jpg)
 
+## See what used the battery
+
+In Quick settings, click the battery's words under the title. The switches
+make way for the battery's last day: a line of the percent over 24 hours
+(the parts on the charger in the accent colour, a break where the computer
+slept), then how long it has been on battery since you unplugged it, how
+long the screen was on in that time, how much of the battery that used, and
+how much power the computer drew on average, such as "7.4 W". Plugged in
+again, it shows the same for the last time on battery that day. Press Esc,
+or the words again, to go back.
+
+On a Mac or Windows this list also names the apps that used the most.
+Takumi does not: the battery measures the whole computer, and nothing on the
+computer measures one app's share honestly, so any such list would be a
+guess. The screen is usually the biggest part, which is why its time is
+shown.
+
+The history starts when Takumi is installed and keeps seven days. At a
+terminal, `takumi power history` says the same in words.
+
 ## Choose a power mode
 
 In Quick settings, press the Power mode disc to move to the next mode. Its

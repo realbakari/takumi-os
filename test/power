@@ -12,7 +12,7 @@ repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-power.XXXXXX"); trap 'pkill -f "$t/bin/systemd-inhibit" 2>/dev/null || true; rm -rf "${t:?}"' EXIT
 root=$t/root
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_POWER_SUPPLY=$t/supply
-export TAKUMI_POWER_ROOT=$root TAKUMI_TOP=$root/top TAKUMI_LEDS=$t/leds
+export TAKUMI_POWER_ROOT=$root TAKUMI_TOP=$root/top TAKUMI_LEDS=$t/leds TAKUMI_DRM=$t/drm
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
 export PATH="$t/bin:$repo/bin:$PATH"
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"   # fake takumi commands go in front of the real ones
@@ -452,6 +452,45 @@ cp "$t/niri.plain" "$t/bin/niri"; unset TAKUMI_CLOSE_WAIT
 bash -c '. "$1/lib/power.sh"; power_hold_awake "Preparing an update"; sleep 0.3' _ "$repo"; sleep 0.3
 check "an update holds sleep and idle off for as long as it runs" 'grep -q "^systemd-inhibit --what=sleep:idle --who=Takumi --why=Preparing an update --mode=block tail --pid=[0-9]* -f /dev/null$" "$FAKE/calls"'
 check "the update and its preparing both hold it" 'grep -q "power_hold_awake \"Preparing an update\"" commands/update/main && grep -q "power_hold_awake \"Preparing an update\"" commands/update/prepare'
+
+# What used the battery: a line every run of takumi power battery, read back as the last day and the time on
+# battery, with the screen lit or dark as the kernel's connectors say (a fake /sys/class/drm).
+reset; rm -rf "${TAKUMI_DRM:?}" "$HOME/.local/state"; tab=$(printf '\t')
+check "no connectors: the screen is not known" '[[ "$(lib power_screen)" == - ]]'
+mkdir -p "$TAKUMI_DRM/card0-eDP-1" "$TAKUMI_DRM/card0-DP-1"
+echo connected > "$TAKUMI_DRM/card0-eDP-1/status"; echo enabled > "$TAKUMI_DRM/card0-eDP-1/enabled"; echo On > "$TAKUMI_DRM/card0-eDP-1/dpms"
+echo disconnected > "$TAKUMI_DRM/card0-DP-1/status"
+check "a lit built-in screen: on" '[[ "$(lib power_screen)" == on ]]'
+echo Off > "$TAKUMI_DRM/card0-eDP-1/dpms"
+check "turned off after the lock: off" '[[ "$(lib power_screen)" == off ]]'
+check "the watts drawn, from the battery" '[[ "$(lib power_watts)" == 18.5 ]]'
+rm "$TAKUMI_POWER_SUPPLY/BAT0/power_now"; echo 1500000 > "$TAKUMI_POWER_SUPPLY/BAT0/current_now"; echo 11400000 > "$TAKUMI_POWER_SUPPLY/BAT0/voltage_now"
+check "or from current and voltage" '[[ "$(lib power_watts)" == 17.1 ]]'
+echo On > "$TAKUMI_DRM/card0-eDP-1/dpms"
+commands/power/battery
+hist=$HOME/.local/state/takumi/battery-history.tsv
+check "each run writes a line: when, percent, state, screen, watts" '[[ "$(cut -f2- "$hist")" == "83${tab}discharging${tab}on${tab}17.1" && "$(cut -f1 "$hist")" =~ ^[0-9]+$ ]]'
+# Eleven hours ago charging; then three hours on battery, the screen dark for the last hour; now a minute on.
+n0=1800000000
+{ for i in $(seq 0 10); do printf '%s\t%s\tcharging\ton\t-\n' $(( n0 - 40000 + i * 120 )) $(( 60 + i )); done
+  for i in $(seq 0 90); do sc=on; (( i > 60 )) && sc=off; printf '%s\t%s\tdischarging\t%s\t7.5\n' $(( n0 - 12000 + i * 120 )) $(( 90 - i / 3 )) "$sc"; done; } > "$hist"
+now=$(( n0 - 12000 + 90 * 120 + 60 ))
+j=$(TAKUMI_NOW=$now lib power_history_json)
+check "the stretch on battery: since unplugged, awake, screen on, used, average watts" '[[ "$(jq -c .stretch <<< "$j")" == "{\"current\":true,\"since\":$(( n0 - 12000 )),\"until\":$now,\"battery\":181,\"awake\":181,\"screen\":122,\"used\":30,\"watts\":7.5}" ]]'
+check "the last day as points, oldest first, charging marked, the sleep before unplugging marked" '[[ "$(jq -c "[(.points | length), .points[0], .points[11]]" <<< "$j")" == "[102,[647,60,1,0],[181,90,0,1]]" ]]'
+said=$(TAKUMI_NOW=$now commands/power/history)
+check "in words ($said)" '[[ "$said" == "On battery for 3 h 1 min, since "*"
+Screen on 2 h 2 min, awake 3 h 1 min
+30% used, about 7.5 W on average" ]]'
+printf '%s\t100\tfull\ton\t-\n' $(( now + 60 )) >> "$hist"
+check "plugged in again: the last stretch, ended" '[[ "$(TAKUMI_NOW=$(( now + 120 )) lib power_history_json | jq -c "[.stretch.current, .stretch.until]")" == "[false,$(( now - 60 ))]" ]]'
+check "a day later: no stretch to tell, and no points" '[[ "$(TAKUMI_NOW=$(( now + 90000 )) lib power_history_json | jq -c "[.stretch, (.points | length)]")" == "[null,0]" ]]'
+check "a day later, in words" '[[ "$(TAKUMI_NOW=$(( now + 90000 )) commands/power/history)" == "Not on battery in the last day; the history is written every two minutes" ]]'
+TAKUMI_NOW=$(( n0 + 8 * 86400 )) lib power_history_add 70 discharging off 6.0
+check "kept seven days: older lines are cut" '[[ "$(wc -l < "$hist" | tr -d " ")" == 1 ]] && grep -q "^$(( n0 + 8 * 86400 ))${tab}70${tab}discharging${tab}off${tab}6.0$" "$hist"'
+check "no history yet: empty, not an error" '[[ "$(HOME=$t/nobody TAKUMI_NOW=5 lib power_history_json)" == "{\"now\":5,\"points\":[],\"stretch\":null}" ]]'
+rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"
+check "no battery: said so" '[[ "$(commands/power/history)" == "This computer has no battery" ]]'
 
 echo "   $(grep -c '^check ' "$0") power checks against a fake laptop"
 exit $status

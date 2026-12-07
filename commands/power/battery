@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Follow the battery: warn at 20% and 10%, sleep or hibernate before empty, change mode when plugged in or out
+summary: Follow the battery: warn at 20% and 10%, sleep or hibernate before empty, change mode when plugged in or out, keep its history
 risk: 0
 hidden: yes
 ABOUT
@@ -34,7 +34,11 @@ urgent() {  # <title> <detail>
 }
 level=$last_level id=$last_id
 cap="" status=unknown
-if line=$(power_battery) && [[ -n "$line" ]]; then read -r cap status _ <<< "$line"; fi
+if line=$(power_battery) && [[ -n "$line" ]]; then
+  read -r cap status _ <<< "$line"
+  # The history the Core draws (takumi power history): a line every run, kept seven days.
+  power_history_add "$cap" "$status" "$(power_screen)" "$(power_watts)" 2>/dev/null || true
+fi
 if [[ "$src" == power || "$status" == charging || "$status" == full ]]; then
   # Plugged in: the warnings start over, and an urgent one still on show goes.
   level=100

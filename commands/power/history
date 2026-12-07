@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What used the battery: how long on battery since unplugged, with the screen on, and how much was used
+usage: [--json]
+example: takumi power history
+risk: 0
+ABOUT
+set -euo pipefail
+# Read from ~/.local/state/takumi/battery-history.tsv, which takumi power battery writes every two minutes
+# (lib/power.sh, power_history_json). --json is what Quick settings draws: the last 24 hours and the figures.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
+declare -F power_history_json >/dev/null || { echo "takumi: the power library is missing" >&2; exit 1; }
+
+case "${1:-}" in
+  --json) power_history_json; exit 0 ;;
+  "") ;;
+  *) echo "usage: takumi power history [--json]" >&2; exit 2 ;;
+esac
+[[ -n "$(power_battery)" ]] || { echo "This computer has no battery"; exit 0; }
+# span <minutes>: "3 h 10 min", "2 h", "45 min".
+span() { local h=$(( $1 / 60 )) m=$(( $1 % 60 )); if (( h == 0 )); then echo "$m min"; elif (( m == 0 )); then echo "$h h"; else echo "$h h $m min"; fi; }
+s=$(power_history_json | jq -c '.stretch // empty')
+if [[ -z "$s" ]]; then echo "Not on battery in the last day; the history is written every two minutes"; exit 0; fi
+IFS=$'\t' read -r current since until battery awake screen used watts <<< "$(jq -r '[.current, .since, .until, .battery, .awake, .screen, .used, .watts] | @tsv' <<< "$s")"
+if [[ "$current" == true ]]; then echo "On battery for $(span "$battery"), since $(power_clock "$since")"
+else echo "On battery for $(span "$battery"), from $(power_clock "$since") to $(power_clock "$until")"; fi
+echo "Screen on $(span "$screen"), awake $(span "$awake")"
+if [[ "$watts" != -1 ]]; then echo "$used% used, about $watts W on average"; else echo "$used% used"; fi
