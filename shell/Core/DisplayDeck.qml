@@ -1,11 +1,15 @@
-// Displays, in the Core: each screen drawn where niri has it, at its size, and its scale, turn, refresh
-// rate, arrangement and mirroring, each run through `takumi display`. Esc goes back to Quick settings.
-// See docs/display.md.
+// The Display deck inside the Core: a map of the screens as niri places them, each in proportion and named.
+// Drag one to where it stands on your desk: it follows the pointer, an outline shows where it will rest
+// (against the nearest side of another screen, lined up when close: Look/Place.js), and letting go runs
+// `takumi display arrange at`, which shows the change and asks "Keep this?" for ten seconds before it goes
+// back. Extend or Mirror with two screens or more, and the scale of the chosen screen. Esc or Back returns to
+// Quick settings. See docs/display.md.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
 import "../Parts"
+import "../Look/Place.js" as Place
 
 FocusScope {
     id: studio
@@ -17,9 +21,40 @@ FocusScope {
     property var outputs: []
     property int selectedIndex: 0
     readonly property var selectedOut: outputs[selectedIndex] ?? outputs[0] ?? null
+    property string mirror: "off"          // takumi display mirror status: "on" while the first screen is copied
+    readonly property bool canArrange: outputs.length > 1 && mirror !== "on"
+    property string dragging: ""           // the screen under the pointer
+    property var landing: null             // where it would rest: {x, y, side, by}, logical
+    property string placing: ""            // let go there: it rests on the outline while the Core asks
+    property string settling: ""           // the one screen allowed to move by itself: the one just let go
+    // The map's frame, in niri's logical space: every screen and half the largest around them, so a screen can
+    // be dragged past any side. Held while the deck is open, so a screen moved does not shift the others.
+    property var frame: ({ minX: 0, minY: 0, spanX: 1920, spanY: 1080 })
+    property bool framed: false
 
-    onActiveChanged: if (active) { read(); Qt.callLater(() => studio.forceActiveFocus()); }
-    function read() { if (!reader.running) reader.running = true; }
+    // Opened again: the map is framed afresh. A screen let go stays on its outline until the screens are read.
+    onActiveChanged: if (active) {
+        dragging = ""; settling = ""; landing = null; framed = false;
+        read(); Qt.callLater(() => studio.forceActiveFocus());
+    }
+    function read() {
+        if (!reader.running) reader.running = true;
+        if (!mirrorReader.running) mirrorReader.running = true;
+    }
+
+    function fit(list) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, big = 0;
+        for (const o of list) {
+            minX = Math.min(minX, o.x); minY = Math.min(minY, o.y);
+            maxX = Math.max(maxX, o.x + o.w); maxY = Math.max(maxY, o.y + o.h);
+            big = Math.max(big, o.w, o.h);
+        }
+        const pad = list.length > 1 ? big / 2 : 0;
+        return { minX: minX - pad, minY: minY - pad, spanX: Math.max(1, maxX - minX + pad * 2), spanY: Math.max(1, maxY - minY + pad * 2) };
+    }
+    function inside(list) {
+        return list.every(o => o.x >= frame.minX && o.y >= frame.minY && o.x + o.w <= frame.minX + frame.spanX && o.y + o.h <= frame.minY + frame.spanY);
+    }
 
     Process {
         id: reader
@@ -28,6 +63,7 @@ FocusScope {
             onStreamFinished: {
                 try {
                     const raw = JSON.parse(this.text);
+                    // The built-in screen first, then by name: the order takumi display lists them in.
                     const list = Object.values(raw).filter(o => o && o.logical).map(o => {
                         const mode = (o.modes ?? [])[o.current_mode ?? 0] ?? null;
                         return {
@@ -38,23 +74,38 @@ FocusScope {
                             scale: Math.round((o.logical.scale ?? 1) * 100),
                             hz: mode ? Math.round((mode.refresh_rate ?? 60000) / 1000) : 60
                         };
-                    }).sort((a, b) => (a.name.startsWith("eDP") ? -1 : 1) - (b.name.startsWith("eDP") ? -1 : 1) || a.x - b.x);
-                    studio.outputs = list;
+                    }).sort((a, b) => (a.name.startsWith("eDP") ? 0 : 1) - (b.name.startsWith("eDP") ? 0 : 1) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+                    const same = list.length === studio.outputs.length && list.every((o, i) => o.name === studio.outputs[i].name);
+                    if (!studio.framed || !same || !studio.inside(list)) { studio.frame = studio.fit(list); studio.framed = true; }
+                    studio.outputs = list; studio.placing = "";
                     if (studio.selectedIndex >= list.length) studio.selectedIndex = 0;
                 } catch (e) {}
             }
         }
     }
-    Timer { id: settle; interval: 450; onTriggered: studio.read() }
+    Process {
+        id: mirrorReader
+        command: ["takumi", "display", "mirror", "status"]
+        stdout: StdioCollector { onStreamFinished: studio.mirror = this.text.trim().split(" ")[0] === "on" ? "on" : "off" }
+    }
+    Timer { id: settle; interval: 900; onTriggered: studio.read() }
 
-    readonly property var bounds: {
-        if (!outputs.length) return { minX: 0, minY: 0, spanX: 1920, spanY: 1080 };
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (const o of outputs) {
-            minX = Math.min(minX, o.x); minY = Math.min(minY, o.y);
-            maxX = Math.max(maxX, o.x + o.w); maxY = Math.max(maxY, o.y + o.h);
-        }
-        return { minX: minX, minY: minY, spanX: Math.max(1, maxX - minX), spanY: Math.max(1, maxY - minY) };
+    // Let go: the screen goes to where the outline was, and the Core asks whether to keep it.
+    function drop(o) {
+        const g = landing;
+        settling = o.name;
+        dragging = ""; landing = null;
+        if (!g || (g.x === o.x && g.y === o.y)) return;
+        placing = o.name;
+        const words = g.side === "right" ? "on the right" : g.side === "left" ? "on the left" : g.side;
+        core.converse({ id: "display:place:" + o.name, title: o.label + " " + words, subtitle: "Drag on the map", icon: "display",
+                        kind: "Display", converse: true, run: ["takumi", "display", "arrange", "at", String(g.x), String(g.y), o.name] });
+    }
+    function setMirror(on) {
+        if ((mirror === "on") === on) return;
+        mirror = on ? "on" : "off";
+        Quickshell.execDetached(["takumi", "display", "mirror", on ? "on" : "off"]);
+        settle.restart();
     }
 
     Keys.onPressed: event => {
@@ -96,7 +147,28 @@ FocusScope {
             }
         }
 
-        // Spatial scaled monitor canvas
+        // Extend or Mirror, with two screens or more: two halves of one capsule, the one in use lit.
+        Row {
+            visible: studio.outputs.length > 1
+            width: parent.width; spacing: Style.space(6)
+            Repeater {
+                model: [
+                    { on: false, label: "Extend", hint: "Each screen shows its own windows" },
+                    { on: true,  label: "Mirror", hint: "The other screens show the built-in one" }
+                ]
+                delegate: Pressable {
+                    required property var modelData
+                    readonly property bool inUse: (studio.mirror === "on") === modelData.on
+                    width: (parent.width - Style.space(6)) / 2; height: Style.space(32); radius: height / 2; raised: inUse
+                    accessibleName: modelData.label + ". " + modelData.hint
+                    color: inUse ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    onClicked: studio.setMirror(modelData.on)
+                    Label { anchors.centerIn: parent; text: modelData.label; font.pixelSize: Style.caption; color: parent.inUse ? Theme.accent : Theme.foreground }
+                }
+            }
+        }
+
+        // The map: every screen in proportion, where niri has it. Drag one to place it.
         Rectangle {
             id: stage
             width: parent.width; height: Style.canvasHeight
@@ -104,35 +176,101 @@ FocusScope {
             color: Theme.tint(Style.fillField)
             Bevel { radius: parent.radius; down: true }
 
-            readonly property real pad: Style.space(16)
-            readonly property real fit: Math.min((width - pad * 2) / studio.bounds.spanX, (height - pad * 2) / studio.bounds.spanY)
-            readonly property real drawW: studio.bounds.spanX * fit
-            readonly property real drawH: studio.bounds.spanY * fit
-            readonly property real offX: (width - drawW) / 2
-            readonly property real offY: (height - drawH) / 2
+            readonly property real pad: Style.space(12)
+            readonly property real fit: Math.min((width - pad * 2) / studio.frame.spanX, (height - pad * 2) / studio.frame.spanY)
+            readonly property real offX: (width - studio.frame.spanX * fit) / 2
+            readonly property real offY: (height - studio.frame.spanY * fit) / 2
+            function mapX(x) { return offX + (x - studio.frame.minX) * fit; }
+            function mapY(y) { return offY + (y - studio.frame.minY) * fit; }
+            function worldX(x) { return Math.round((x - offX) / fit + studio.frame.minX); }
+            function worldY(y) { return Math.round((y - offY) / fit + studio.frame.minY); }
+
+            // Where the dragged screen will rest when let go.
+            Rectangle {
+                id: outline
+                readonly property var o: studio.outputs.find(s => s.name === studio.dragging) ?? null
+                visible: studio.landing !== null && o !== null
+                x: studio.landing ? stage.mapX(studio.landing.x) : 0
+                y: studio.landing ? stage.mapY(studio.landing.y) : 0
+                width: o ? o.w * stage.fit : 0; height: o ? o.h * stage.fit : 0
+                radius: Style.slotRadius
+                color: Theme.accentTint(Style.fillSelected)
+                border.width: Style.hairline; border.color: Theme.accentTint(Style.rimLit)
+            }
 
             Repeater {
                 model: studio.outputs
-                delegate: Pressable {
+                delegate: Rectangle {
+                    id: mon
                     required property var modelData
                     required property int index
                     readonly property bool cur: index === studio.selectedIndex
-                    x: stage.offX + (modelData.x - studio.bounds.minX) * stage.fit
-                    y: stage.offY + (modelData.y - studio.bounds.minY) * stage.fit
-                    width: Math.max(Style.space(64), modelData.w * stage.fit)
-                    height: Math.max(Style.space(42), modelData.h * stage.fit)
+                    readonly property bool tracking: studio.dragging === modelData.name
+                    readonly property bool held: tracking || studio.placing === modelData.name
+                    readonly property bool copy: studio.mirror === "on" && index > 0
+                    property real heldX: 0
+                    property real heldY: 0
+                    x: held ? heldX : stage.mapX(modelData.x)
+                    y: held ? heldY : stage.mapY(modelData.y)
+                    // Under the pointer it follows exactly. Let go, it settles onto the outline, or goes home
+                    // when there was no new place: one short move, none with reduced motion.
+                    Behavior on x { enabled: studio.settling === mon.modelData.name && !mon.tracking; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
+                    Behavior on y { enabled: studio.settling === mon.modelData.name && !mon.tracking; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
+                    z: held ? 2 : 1
+                    width: modelData.w * stage.fit; height: modelData.h * stage.fit
                     radius: Style.slotRadius
-                    raised: true
-                    accessibleName: modelData.label + ", " + modelData.scale + "%"
-                    color: cur ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                    onClicked: studio.selectedIndex = index
+                    color: cur || held ? Theme.accentTint(Style.fillTileOn) : area.containsMouse ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    Behavior on color { ColorAnimation { duration: Style.recolor } }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.label + ", " + modelData.scale + "%" + (copy ? ", shows the built-in screen" : "")
+                    Bevel { radius: parent.radius; down: area.pressed; lit: mon.cur }
                     Column {
-                        anchors.centerIn: parent; spacing: Style.space(2)
-                        Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.label; font.pixelSize: Style.caption; font.weight: Font.DemiBold; color: cur ? Theme.accent : Theme.foreground }
-                        Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.scale + "% · " + modelData.hz + " Hz"; font.pixelSize: Style.micro; dim: Style.textDim }
+                        anchors.centerIn: parent; width: parent.width - Style.space(8); spacing: Style.space(2)
+                        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: mon.modelData.label; font.pixelSize: Style.caption; font.weight: Font.DemiBold; color: mon.cur ? Theme.accent : Theme.foreground }
+                        Label {
+                            width: parent.width; horizontalAlignment: Text.AlignHCenter
+                            visible: mon.height > Style.space(44)
+                            text: mon.copy ? "Shows the built-in" : mon.modelData.scale + "% · " + mon.modelData.hz + " Hz"
+                            font.pixelSize: Style.micro; dim: Style.textDim
+                        }
+                    }
+                    MouseArea {
+                        id: area
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: studio.canArrange ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
+                        property point grab: Qt.point(0, 0)      // where in the screen it was taken
+                        property point from: Qt.point(0, 0)      // where on the map the press began
+                        onPressed: m => { studio.selectedIndex = mon.index; grab = Qt.point(m.x, m.y); from = mapToItem(stage, m.x, m.y); }
+                        onPositionChanged: m => {
+                            if (!pressed || !studio.canArrange) return;
+                            const p = mapToItem(stage, m.x, m.y);
+                            // A drag begins after a few pixels, so a click only chooses the screen.
+                            if (!mon.tracking) {
+                                if (Math.abs(p.x - from.x) + Math.abs(p.y - from.y) < Style.space(6)) return;
+                                mon.heldX = mon.x; mon.heldY = mon.y;
+                                studio.dragging = mon.modelData.name;
+                            }
+                            mon.heldX = Math.max(0, Math.min(stage.width - mon.width, p.x - grab.x));
+                            mon.heldY = Math.max(0, Math.min(stage.height - mon.height, p.y - grab.y));
+                            studio.landing = Place.place(studio.outputs, mon.modelData.name, stage.worldX(mon.heldX), stage.worldY(mon.heldY));
+                        }
+                        onReleased: {
+                            if (!mon.tracking) return;
+                            const g = studio.landing;
+                            studio.drop(mon.modelData);   // no longer tracking: the settle below animates
+                            if (g && studio.placing === mon.modelData.name) { mon.heldX = stage.mapX(g.x); mon.heldY = stage.mapY(g.y); }
+                        }
+                        onCanceled: { studio.dragging = ""; studio.landing = null; }
                     }
                 }
             }
+        }
+        Label {
+            visible: studio.outputs.length > 1
+            width: parent.width; horizontalAlignment: Text.AlignHCenter
+            text: studio.canArrange ? "Drag a screen to where it stands on your desk" : "Screens are placed while each shows its own"
+            font.pixelSize: Style.caption; dim: Style.textMicro
         }
 
         // Scale presets for the selected monitor
@@ -164,12 +302,15 @@ FocusScope {
             }
         }
 
-        // Arrange second monitor spatially (when 2+ monitors are active)
+        // The same places from the keyboard: the chosen screen (or the second, when the first is chosen) beside
+        // the first one, through takumi display arrange, kept or put back the same way.
         Column {
-            visible: studio.outputs.length > 1
+            visible: studio.canArrange
             width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: "Arrangement" }
+            readonly property var target: studio.selectedIndex > 0 ? studio.selectedOut : (studio.outputs[1] ?? null)
+            Label { micro: true; text: parent.target ? "Place · " + parent.target.label : "Place" }
             Row {
+                id: sides
                 width: parent.width; spacing: Style.space(6)
                 Repeater {
                     model: [
@@ -181,9 +322,15 @@ FocusScope {
                     delegate: Pressable {
                         required property var modelData
                         width: (parent.width - Style.space(6) * 3) / 4; height: Style.space(32); radius: Style.rowRadius; raised: true
-                        accessibleName: "Place second screen " + modelData.label
+                        accessibleName: "Place " + (sides.parent.target ? sides.parent.target.label : "the second screen") + " " + modelData.label.toLowerCase()
                         color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                        onClicked: { studio.core.search("arrange " + modelData.id); }
+                        onClicked: {
+                            const t = sides.parent.target;
+                            if (!t) return;
+                            studio.core.converse({ id: "display:arrange:" + modelData.id, title: t.label + " " + modelData.label.toLowerCase(),
+                                                   icon: "display", kind: "Display", converse: true,
+                                                   run: ["takumi", "display", "arrange", modelData.id, t.name] });
+                        }
                         Label { anchors.centerIn: parent; text: modelData.label; font.pixelSize: Style.caption }
                     }
                 }

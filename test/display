@@ -117,6 +117,53 @@ check "below, then back by itself" '[[ "$said" == *"done Went back"*"rc=3" ]] &&
 rc=0; commands/display/arrange sideways >/dev/null 2>&1 || rc=$?
 check "a side it does not know: usage" '[[ $rc -eq 2 ]]'
 
+# Dragged on the Display deck's map: where a screen let go comes to rest (display_place, and Look/Place.js, the
+# map's outline, which must agree), then takumi display arrange at, kept or put back like every change.
+three='[{"name":"eDP-1","make":"BOE","model":"x","logical":{"x":0,"y":0,"width":1536,"height":960,"scale":1.25,"transform":"Normal"}},
+        {"name":"DP-1","make":"Dell Inc.","model":"DELL U2720Q","logical":{"x":1536,"y":0,"width":2560,"height":1440,"scale":1.0,"transform":"Normal"}},
+        {"name":"HDMI-A-1","make":"LG","model":"27UL850","logical":{"x":4096,"y":0,"width":1920,"height":1080,"scale":1.0,"transform":"Normal"}}]'
+reset "$two"
+place() { lib display_screens | lib display_place "$@"; }
+check "dropped high over the laptop: above it, left edges lined up" '[[ "$(place DP-1 200 -1300)" == "0 -1440 above eDP-1" ]]'
+check "dropped a little low on the right: on the right, where it was let go" '[[ "$(place DP-1 1600 300)" == "1536 300 right eDP-1" ]]'
+check "near the tops: lined up with them" '[[ "$(place DP-1 1540 100)" == "1536 0 right eDP-1" ]]'
+check "far below: still sharing a quarter of the edge" '[[ "$(place DP-1 3000 5000)" == "1152 960 below eDP-1" ]]'
+check "the laptop screen moves too, lined up with the bottoms" '[[ "$(place eDP-1 -1500 600)" == "0 480 left DP-1" ]]'
+reset "$three"
+check "three screens: the nearest side of any" '[[ "$(place HDMI-A-1 -1900 0)" == "-1920 0 left eDP-1" ]]'
+check "three screens: a place that would cover another is not taken" '[[ "$(place HDMI-A-1 1600 1500)" == "1536 1440 below DP-1" ]]'
+if command -v node >/dev/null; then
+  cases="DP-1 200 -1300|DP-1 1600 300|DP-1 1540 100|DP-1 3000 5000|eDP-1 -1500 600|HDMI-A-1 -1900 0|HDMI-A-1 1600 1500|HDMI-A-1 7000 -3000|DP-1 -9000 9000"
+  for set in two three; do
+    reset "${!set}"; lines=$(lib display_screens); want=""
+    IFS='|' read -r -a cs <<< "$cases"
+    for c in "${cs[@]}"; do read -r n x y <<< "$c"; grep -q "^$n$tab" <<< "$lines" || continue; want+="$(lib display_place "$n" "$x" "$y" <<< "$lines")|"; done
+    got=$( { sed '/^\.pragma/d' shell/Look/Place.js; cat <<JS
+const lines = $(jq -Rs 'split("\n") | map(select(. != "") | split("\t") | {name: .[0], x: (.[4]|tonumber), y: (.[5]|tonumber), w: (.[6]|tonumber), h: (.[7]|tonumber)})' <<< "$lines");
+let out = "";
+for (const c of "$cases".split("|")) { const [n, x, y] = c.split(" "); if (!lines.some(s => s.name === n)) continue;
+  const p = place(lines, n, Number(x), Number(y)); out += (p ? p.x + " " + p.y + " " + p.side + " " + p.by : "") + "|"; }
+console.log(out);
+JS
+} | node -)
+    check "the map's outline and the command agree ($set screens)" '[[ "$got" == "$want" ]]'
+  done
+fi
+reset "$two"
+said=$(talk 'yes\n' commands/display/arrange at 200 -1300 DP-1)
+check "dropped above: shown, asked, kept ($said)" '[[ "$said" == *"done DELL U2720Q is above"*"rc=0" ]] && grep -qx "niri msg output DP-1 position set 0 -1440" "$FAKE/calls" && grep -q "position x=0 y=-1440" "$HOME/.config/niri/takumi/outputs.kdl"'
+reset "$two"
+said=$(talk '' commands/display/arrange at 1600 300)
+check "dropped, then silence: back where it was ($said)" '[[ "$said" == *"done Went back"*"rc=3" ]] && grep -qx "niri msg output DP-1 position set 1536 300" "$FAKE/calls" && grep -qx "niri msg output DP-1 position set 1536 0" "$FAKE/calls"'
+reset "$two"
+said=$(talk '' commands/display/arrange at 1540 100 DP-1)
+check "let go where it was: nothing to ask ($said)" '[[ "$said" == *"DELL U2720Q stays where it was"*"rc=0" ]] && ! grep -q "position set" "$FAKE/calls"'
+reset "$three"
+said=$(talk 'yes\n' commands/display/arrange at -1900 0 HDMI-A-1)
+check "three screens: which one it is beside ($said)" '[[ "$said" == *"done LG 27UL850 is on the left of the built-in screen"*"rc=0" ]]'
+rc=0; commands/display/arrange at here there >/dev/null 2>&1 || rc=$?
+check "a place that is not numbers: usage" '[[ $rc -eq 2 ]]'
+
 # The laptop screen off by hand, with a guard that turns it back on when the other screen goes.
 reset "$two"
 r=$(commands/palette/display laptop)

@@ -52,6 +52,7 @@ takumi display scale <bigger|smaller|percent> [screen]
 takumi display mode <native|smoother|WxH|WxH@Hz> [screen]
 takumi display rotate [screen]
 takumi display arrange <right|left|above|below> [screen]
+takumi display arrange at <x> <y> [screen]
 takumi display builtin <off|on|status>
 takumi display text <bigger|smaller|11|13|15|17|20>
 takumi display nightlight <on|off|schedule>
@@ -120,11 +121,43 @@ its pid file in `$XDG_RUNTIME_DIR`; "on" keeps it warm all day. Your choice
 of text size and night light is kept in `~/.config/takumi/display.toml`, and
 the night light comes back at login.
 
+## The map in the Display deck
+
+The Display deck (Quick settings, the Mirror switch's arrow) draws the
+screens niri has on, in proportion, where niri places them, each named. The
+map's frame is every screen with half the largest one's size around them, so
+a screen can be dragged past any side; it is held while the deck is open, so
+moving one screen does not shift the others on the map.
+
+A screen follows the pointer exactly once it has moved a few pixels (a click
+only chooses it). While it moves, an outline in the accent shows where it
+will rest: against the nearest side of another screen, sharing at least a
+quarter of the shorter edge so the pointer has somewhere to cross, and lined
+up with that screen's top, bottom, left or right edge, or its middle, when
+within that quarter. A place that would cover a third screen is not taken.
+Let go and the screen settles onto the outline in one short move (none with
+reduced motion), and the deck runs
+
+```
+takumi display arrange at <x> <y> <screen>
+```
+
+with the logical place it was let go at. The command does the snapping
+itself (`display_place` in `lib/display.sh`), so the outline and the result
+are the same rule: `shell/Look/Place.js` is the map's copy, and
+`test/display` runs both on the same drops. The change then goes through
+the same keep-or-go-back conversation as every other ("Keep this? · Goes
+back in 10 s"). Let go where it already was, and nothing is asked. `at`
+exits like the sides do, and 2 for a place that is not two numbers.
+
+Above the map, with two screens or more, **Extend** and **Mirror** are
+`takumi display mirror off` and `on`. While mirroring, the copies say "Shows
+the built-in" and the map does not drag. Under the map, Left, Right, Above
+and Below place the chosen screen (or the second, when the first is chosen)
+beside the first, for the keyboard.
+
 ## Not yet
 
-- Arranging screens by dragging them: the rows put the second screen beside,
-  above or below the first, not at any place in between, and a third screen
-  is placed with `takumi display arrange <side> <screen>`.
 - Keeping the laptop screen off from one login to the next.
 
 ## Testing
@@ -132,7 +165,8 @@ the night light comes back at login.
 `test/display` runs on any machine with a fake niri that keeps the screens'
 state: the keep-or-go-back conversation answered yes, no and with silence,
 what is written for next time, text size, the night light, arranging above
-and below, the laptop screen off and the guard that brings it back, and fine
+and below, a screen dropped on the map (where it comes to rest, with the map's
+`Place.js` held to the same answers under node), the laptop screen off and the guard that brings it back, and fine
 brightness steps. In the VM,
 niri runs nested with one output, `winit`, whose scale can change; see
 [vm.md](vm.md).

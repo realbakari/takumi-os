@@ -1,19 +1,45 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Put the second screen to the right of, left of, above or below the first; it goes back unless you keep it
-usage: <right|left|above|below> [screen]
+summary: Put the second screen to the right of, left of, above or below the first, or a screen where you dropped it; it goes back unless you keep it
+usage: <right|left|above|below> [screen] | at <x> <y> [screen]
 example: takumi display arrange left
 example: takumi display arrange above
+example: takumi display arrange at 1536 -400 DP-1
 risk: 0
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; . "$l/core.sh"; break; }; done
 declare -F display_screens >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
+usage() { echo "usage: takumi display arrange <right|left|above|below> [screen] | at <x> <y> [screen]" >&2; exit 2; }
 side=${1:-}
-case "$side" in right|left|above|below) ;; *) echo "usage: takumi display arrange <right|left|above|below> [screen]" >&2; exit 2 ;; esac
+case "$side" in
+  right|left|above|below) ;;
+  at) [[ "${2:-}" =~ ^-?[0-9]+$ && "${3:-}" =~ ^-?[0-9]+$ ]] || usage ;;
+  *) usage ;;
+esac
 screens=$(display_screens) || core_fail 1 "The screens could not be read"
 [[ $(grep -c . <<< "$screens") -ge 2 ]] || core_fail 1 "There is only one screen"
+words() { case "$1" in right) echo "on the right" ;; left) echo "on the left" ;; *) echo "$1" ;; esac; }
+
+# Dropped on the Display deck's map: any screen, where it was let go, coming to rest against the nearest side of
+# another (display_place). Without a screen named, the second one.
+if [[ "$side" == at ]]; then
+  name=${4:-$(sed -n 2p <<< "$screens" | cut -f1)}
+  line=$(display_pick "$name" <<< "$screens")
+  [[ -n "$line" ]] || core_fail 1 "There is no screen called $name"
+  IFS=$'\t' read -r _ label _ _ x y _ _ <<< "$line"
+  read -r nx ny where by <<< "$(display_place "$name" "$2" "$3" <<< "$screens")"
+  [[ -n "${nx:-}" ]] || core_fail 1 "There is no room for $label there"
+  if [[ "$nx" == "$x" && "$ny" == "$y" ]]; then core_done "$label stays where it was"; exit 0; fi
+  said=$(words "$where")
+  # With three screens or more, which one it is beside.
+  if [[ $(grep -c . <<< "$screens") -gt 2 ]]; then said="$said of $(display_pick "$by" <<< "$screens" | cut -f2)"; fi
+  apply() { niri msg output "$name" position set "$nx" "$ny"; }
+  undo()  { niri msg output "$name" position set "$x" "$y"; }
+  display_change "$label is $said" apply undo
+fi
+
 first=$(head -n 1 <<< "$screens")
 second=$(if [[ -n "${2:-}" ]]; then display_pick "$2" <<< "$screens"; else sed -n 2p <<< "$screens"; fi)
 [[ -n "$second" && "$second" != "$first" ]] || core_fail 1 "There is no second screen called ${2:-}"

@@ -83,6 +83,49 @@ display_builtin_marker="$display_run/builtin-off"   # "<guard pid> <port>" while
 # display_pick <name>: that screen's line from display_screens on stdin.
 display_pick() { awk -F '\t' -v n="$1" '$1 == n'; }
 
+# display_place <name> <x> <y>, on display_screens' lines: where a screen dropped at x,y (logical, its top left
+# corner) comes to rest, as "<x> <y> <right|left|above|below> <the screen it touches>". It touches the nearest
+# side of another screen, sharing at least a quarter of the shorter edge, so the pointer crosses where they
+# meet; within a quarter of that edge of lining up tops, bottoms, left or right edges, or centres, it lines
+# up. A place that would cover a third screen is not taken. Nothing when no place is free. The Display deck's
+# map snaps the same way, in shell/Look/Place.js; test/display holds the two to the same answers.
+display_place() {
+  awk -F '\t' -v me="$1" -v px="$2" -v py="$3" '
+    function fl(v) { return v == int(v) ? v : (v < 0 ? int(v) - 1 : int(v)) }
+    function lo(a, b) { return a < b ? a : b }
+    # along <drop> <their start> <their length> <my length>: my start along the shared edge
+    function along(p, s, l, mine,   m, t, c, best, i, d) {
+      m = fl(lo(l, mine) / 4); t = m
+      c[1] = s; c[2] = s + l - mine; c[3] = s + fl((l - mine) / 2)
+      best = p
+      for (i = 1; i <= 3; i++) { d = p - c[i]; if (d < 0) d = -d; if (d <= t) { t = d; best = c[i] } }
+      if (best < s - mine + m) best = s - mine + m
+      if (best > s + l - m) best = s + l - m
+      return best
+    }
+    function free(x, y,   j) {
+      for (j = 1; j <= n; j++) if (x < X[j] + W[j] && X[j] < x + w && y < Y[j] + H[j] && Y[j] < y + h) return 0
+      return 1
+    }
+    function try_(x, y, side, j,   d) {
+      if (!free(x, y)) return
+      d = (x - px) * (x - px) + (y - py) * (y - py)
+      if (!found || d < bd) { found = 1; bd = d; bx = x; by = y; bs = side; bo = N[j] }
+    }
+    $1 == me { w = $7 + 0; h = $8 + 0; next }
+    $1 != "" { n++; N[n] = $1; X[n] = $5 + 0; Y[n] = $6 + 0; W[n] = $7 + 0; H[n] = $8 + 0 }
+    END {
+      if (!w) exit
+      for (j = 1; j <= n; j++) {
+        try_(X[j] + W[j], along(py, Y[j], H[j], h), "right", j)
+        try_(X[j] - w,    along(py, Y[j], H[j], h), "left", j)
+        try_(along(px, X[j], W[j], w), Y[j] + H[j], "below", j)
+        try_(along(px, X[j], W[j], w), Y[j] - h,    "above", j)
+      }
+      if (found) print bx, by, bs, bo
+    }'
+}
+
 # display_next <list> <current> <bigger|smaller>: the list's next value above or below the current one.
 display_next() {
   local v best=""
