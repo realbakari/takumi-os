@@ -23,12 +23,8 @@ QtObject {
     readonly property var cachedThemes: (cache.themes ?? []).filter(r => String(r.id ?? "").startsWith("theme:"))
 
     function fold(s) { return Rank.fold(s); }
-    function matchesQuery(row, q) {
-        if (!q) return true;
-        const hay = fold((row.title ?? "") + " " + (row.subtitle ?? "") + " " + (row.keywords ?? "")).replace(/-/g, "");
-        const words = fold(q).replace(/-/g, "").split(/\s+/).filter(w => w.length > 0);
-        return words.every(w => hay.includes(w));
-    }
+    // Every word somewhere in the row, or its title a near miss ("firfox", "vsc"): Look/Rank.js, tested by test/logic.
+    function matchesQuery(row, q) { return Rank.matches(row, q); }
     function hasAny(l, list) {
         const words = l.split(/\s+/);
         return list.some(k => l.includes(k) || words.some(w => w.length >= 2 && k.startsWith(w)));

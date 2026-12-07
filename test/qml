@@ -21,7 +21,7 @@ parts=$(ls shell/Parts/*.qml | sed 's|.*/||; s|\.qml$||')
 for f in $(find shell -name '*.qml' ! -path 'shell/Parts/*' | sort); do
   grep -qE '^import "(\.\./)?Parts"' "$f" && continue
   for p in $parts; do
-    if grep -qE "^[[:space:]]*$p[[:space:]]*\{" "$f"; then echo "$f uses $p without importing its folder (Parts)"; status=1; fi
+    if grep -qE "^[[:space:]]*${p}[[:space:]]*\{" "$f"; then echo "$f uses $p without importing its folder (Parts)"; status=1; fi
   done
 done
 icons=$(grep -oE '^\s+[a-zA-Z]+:\s*"' shell/Look/Icons.js | tr -d ' :"' | sort -u)

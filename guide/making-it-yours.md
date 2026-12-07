@@ -8,8 +8,9 @@ for people who want to go further, with a few settings kept in files.
 
 Type `theme` in the Palette (`Super+Space`), or press **Look** in Quick
 settings (`Super+I`). The themes show as a gallery of small pictures, with
-**All**, **Dark** and **Light** at the top to narrow it. Move through them with the arrow keys and
-each one shows itself on the whole desktop before you choose.
+**All**, **Dark** and **Light** at the top to narrow it (`Tab` steps through
+them). Move through the themes with the arrow keys or the pointer, and each
+one shows itself on the whole desktop before you choose.
 
 - Enter keeps the theme, and every app takes its colours.
 - Esc puts yours back.
@@ -40,7 +41,9 @@ The clock starts as dawn at 05:30, day at 08:00, dusk at 17:30 and night at
 
 To keep one phase, type `theme` and press one of the words at the top right
 of the gallery: **Dawn**, **Day**, **Dusk** or **Night**. Resting the pointer
-on one shows it first. **Auto** follows the clock again. From a terminal,
+on one shows it first, and moving away puts yours back. **Auto** follows the
+clock again; while it does, it is the lit word and says which phase the
+clock is showing now ("Auto · Dusk"). From a terminal,
 `takumi phase set night` and `takumi phase set auto` do the same.
 
 ## Make a theme from a picture

@@ -105,8 +105,18 @@ the bottom: "fire" finds 🔥 under Firefox.
 
 Typing `theme`, `themes` or `look` (or clicking **Look** in Quick settings)
 opens the visual 3-column 16:9 **Theme Gallery** (`ThemeGrid.qml`), with
-All/Dark/Light filters and live Dawn/Day/Dusk/Night/Auto phase pills. Arrow
-keys or hover preview each theme live on the shell and Sky; Enter applies it.
+All/Dark/Light filters (`Tab` and `Shift+Tab` step through them; "dark theme"
+or "theme light" chooses one by typing, and its pill lights) and
+Auto/Dawn/Day/Dusk/Night phase pills. The lit phase pill is the one chosen in
+`~/.config/takumi/phase.toml` (`Theme.phasePin`): Auto while the sky follows
+the clock, naming the phase it shows now ("Auto · Dusk", `Theme.phaseInUse`),
+or the pinned phase. Resting the pointer on a phase shows it on the shell and
+Sky and leaving it puts the phase in use back (`Theme.endPhasePreview`). The
+arrow keys and the pointer move one selection, so the theme on show is always
+the one Enter applies; a card the arrows scroll under a resting pointer does
+not take the selection back (`Style.pointerYield`). The theme you have says "In use" beside Light or Dark
+under its picture, in words rather than a mark, because the accent is the
+selection's colour.
 
 Pressing `Super+K` (or `Super+Shift+/`) opens the native themed **Keys**
 sheet (`KeysSheet.qml`) inside the Core; typing any letter jumps straight into
@@ -116,13 +126,20 @@ Palette search.
 
 Every word of the query must appear somewhere in a row's title, subtitle or
 keywords, ignoring case and hyphens: "wifi off" finds "Turn Wi-Fi off",
-"turn off wifi" too.
+"turn off wifi" too; or the title is a near miss of it (below). Both rules
+are `matches()` in `shell/Look/Rank.js`, checked by `test/logic`.
 
 A row's score is the provider's score times its weight, plus a boost: the
 query starts the title or a word of it (0.5), is one of its keywords (0.5)
 or starts one (0.25 to 0.45, by how much of the keyword it is: "power" is
 half of "powerpoint"), every word of a longer query is in the title (0.4),
-or the title holds the query (0.3). A query that names a row's kind
+or the title holds the query (0.3). A title that is a near miss of a
+one-word query takes 0.2, so it shows under every true match: the initials of
+its words ("vsc" is Visual Studio Code, from three letters, or two for a
+two-word title), or one slip after the first letter of a word of five letters
+or more, or of the start of one: a letter missing, extra, wrong or two
+swapped ("firfox", "thunderbrid"). Near misses are read from titles only and
+apply to the catalogues the shell holds (apps, commands, keys, themes). A query that names a row's kind
 ("power", "bluetooth", "wifi") adds 0.35 to that kind's rows, so the word
 for a subject finds the subject before an app that mentions it. Each time you pick a row it gains 0.05, from
 `~/.local/state/takumi/palette/history`, unless it is steady. Intent's row

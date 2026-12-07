@@ -245,6 +245,7 @@ Singleton {
     // A fade that reduced motion keeps: it explains a change and moves nothing (a menu, a reply field).
     readonly property int calmFade:   gentle(140)
     readonly property real popFrom:   0.96         // a menu grows from its trigger from this scale (never from 0)
+    readonly property int pointerYield: 500        // after an arrow key, a card the grid scrolls under the pointer does not take the selection for this long
     readonly property int menuLinger: 700          // a window's menu stays this long after the pointer leaves it
     readonly property int codeKeep:   600000       // a one-time code is offered for copying ten minutes, then it has done its work
     readonly property int keptAlive:  30           // messages kept answerable after their notice left (Sources/Notices.qml)

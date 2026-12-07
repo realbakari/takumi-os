@@ -71,6 +71,17 @@ Pressable {
                 for (let k = pos; k < pos + w.length && k < offsets.length; k++) lit[offsets[k]] = true;
             }
         }
+        // Found by its initials ("vsc"): the first letters of its words are what you typed, so they light.
+        if (!lit.includes(true) && words.length === 1) {
+            let n = 0;
+            const gap = c => /[\s\-.·_]/.test(c);
+            for (let i = 0; i < chars.length && n < words[0].length; i++) {
+                if (gap(chars[i]) || (i > 0 && !gap(chars[i - 1]))) continue;   // only where a word starts
+                if (fold(chars[i]) !== words[0][n]) break;
+                lit[i] = true; n++;
+            }
+            if (n < words[0].length) lit.fill(false);   // a slip, not initials: nothing lights
+        }
         let out = "", inLit = false;
         const accentHex = Theme.hex(Theme.accent);
         for (let i = 0; i < chars.length; i++) {

@@ -64,6 +64,30 @@ const scoreOf = (rows, query, id, history) => Rank.rank(rows, query, history || 
   check("an equal row that matches comes before Intent", order(rows, "power off")[0] === "power:off");
 }
 
+// Near misses: initials and one slip find a title, and rank under every true match.
+{
+  const code = { id: "app:code", title: "Visual Studio Code", kind: "App", score: 1 };
+  const fox = { id: "app:firefox", title: "Firefox", kind: "App", score: 1 };
+  const bird = { id: "app:tb", title: "Thunderbird", kind: "App", score: 1 };
+  const writer = { id: "app:w", title: "LibreOffice Writer", kind: "App", score: 1 };
+  check("\"vsc\" finds Visual Studio Code by its initials", Rank.matches(code, "vsc"));
+  check("two letters are not enough for a three-word title", !Rank.matches(code, "vs"));
+  check("two letters are the initials of a two-word title", Rank.matches(writer, "lw"));
+  check("a letter missing (\"firfox\")", Rank.matches(fox, "firfox"));
+  check("a letter extra (\"fireefox\")", Rank.matches(fox, "fireefox"));
+  check("two letters swapped (\"thunderbrid\")", Rank.matches(bird, "thunderbrid"));
+  check("a slip at the start of a word still being typed (\"thundrb\")", Rank.matches(bird, "thundrb"));
+  check("a short query never slips (\"fire\" vs \"fore\")", !Rank.matches({ id: "f", title: "Fore", score: 1 }, "fire"));
+  check("the first letter must be right (\"power\" never finds Tower)", !Rank.matches({ id: "t", title: "Tower Defense", score: 1 }, "power"));
+  check("two slips are too many (\"frfx\")", !Rank.matches(fox, "frfoks"));
+  check("a sentence is not a near miss", !Rank.near("Firefox", "firfox now"));
+  check("Intent's row is never a near miss", !Rank.matches({ id: "i", title: "firefox", kind: "Intent" }, "firfox"));
+  check("the plain rule still holds: every word somewhere", Rank.matches({ id: "w", title: "Turn Wi-Fi off", kind: "Setting" }, "wifi off"));
+  check("a near miss takes 0.2", near(scoreOf([fox], "firfox", "app:firefox"), 1.2));
+  const exact = { id: "app:fx", title: "Firefx Tools", kind: "App", score: 1 };
+  check("a true match comes before a near miss", order([fox, exact], "firefx").join() === "app:fx,app:firefox");
+}
+
 // The day's arc: dawn at 5:30 (330), night at 20:30 (1230), on a 1440 by 100 arc with 5 to spare.
 {
   const up = 330, down = 1230, w = 1440, h = 100, gap = 5, horizon = h * 0.6;

@@ -83,16 +83,19 @@ Item {
         return false;
     }
     property string themeModeFilter: "all" // "all", "dark", "light"
+    // "dark theme", "theme light": the words choose the filter, and its pill shows it.
+    readonly property string typedMode: {
+        const m = trimmedQuery.match(/^(?:(dark|light) themes?|(?:themes?|look) (dark|light))$/);
+        return m ? (m[1] || m[2]) : "";
+    }
+    readonly property string galleryMode: typedMode || themeModeFilter
+    function pickMode(m) { if (typedMode) field.text = "theme"; themeModeFilter = m; }
     readonly property var galleryThemes: {
         if (!browsingThemes) return [];
         const base = providers.cachedThemes.length > 0 ? providers.cachedThemes
                    : providers.rows.filter(r => String(r.id ?? "").startsWith("theme:"));
-        let q = trimmedQuery.replace(/^(themes?|look)\s*/, "").trim();
-        let mode = themeModeFilter;
-        if (q === "dark") { mode = "dark"; q = ""; }
-        else if (q === "light") { mode = "light"; q = ""; }
-        else if (trimmedQuery === "dark theme") { mode = "dark"; q = ""; }
-        else if (trimmedQuery === "light theme") { mode = "light"; q = ""; }
+        const q = typedMode ? "" : trimmedQuery.replace(/^(themes?|look)\s*/, "").trim();
+        const mode = galleryMode;
         return base.filter(r => {
             const kw = String(r.keywords ?? "").split(" ");
             if (mode === "dark" && !kw.includes("dark")) return false;
@@ -549,11 +552,11 @@ Item {
                 model: [{ id: "all", label: "All" }, { id: "dark", label: "Dark" }, { id: "light", label: "Light" }]
                 delegate: Pressable {
                     required property var modelData
-                    readonly property bool activePill: pane.themeModeFilter === modelData.id
+                    readonly property bool activePill: pane.galleryMode === modelData.id
                     width: modeLbl.implicitWidth + Style.space(16); height: Style.space(24); radius: height / 2
                     accessibleName: "Show " + modelData.label + " themes"
                     color: activePill ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-                    onClicked: pane.themeModeFilter = modelData.id
+                    onClicked: pane.pickMode(modelData.id)
                     Label { id: modeLbl; anchors.centerIn: parent; text: modelData.label; font.pixelSize: Style.caption
                         color: activePill ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim) }
                 }
@@ -562,18 +565,28 @@ Item {
         Row {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             spacing: Style.space(4)
+            // The lit pill is what you chose: Auto while the sky follows the clock (and it names the phase it
+            // is showing now), or the phase you pinned. Resting on one shows it; leaving puts yours back.
             Repeater {
                 model: ["auto", "dawn", "day", "dusk", "night"]
                 delegate: Pressable {
+                    id: phasePill
                     required property string modelData
-                    readonly property bool curPhase: modelData === Theme.phase
+                    readonly property bool chosen: modelData === Theme.phasePin
+                    readonly property string word: modelData.charAt(0).toUpperCase() + modelData.slice(1)
+                    readonly property string nowWord: Theme.phaseInUse.charAt(0).toUpperCase() + Theme.phaseInUse.slice(1)
                     width: phLbl.implicitWidth + Style.space(14); height: Style.space(24); radius: height / 2
-                    accessibleName: "Phase " + modelData
-                    color: curPhase ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-                    onHoveredChanged: if (hovered && modelData !== "auto" && pane.active && pane.browsingThemes) Theme.previewPhase(modelData)
-                    onClicked: { pane.keepPreview = true; pane.launch(["takumi", "phase", "set", modelData]); }
-                    Label { id: phLbl; anchors.centerIn: parent; text: modelData.charAt(0).toUpperCase() + modelData.slice(1); font.pixelSize: Style.caption
-                        color: curPhase ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro) }
+                    accessibleName: modelData === "auto" ? "Follow the clock" + (chosen ? ", in use, " + nowWord + " now" : "")
+                                                         : "Keep it " + word + (chosen ? ", in use" : "")
+                    color: chosen ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+                    onHoveredChanged: {
+                        if (!pane.active || !pane.browsingThemes || modelData === "auto") return;
+                        if (hovered) Theme.previewPhase(modelData); else Theme.endPhasePreview();
+                    }
+                    onClicked: { Theme.endPhasePreview(); pane.launch(["takumi", "phase", "set", modelData]); }
+                    Label { id: phLbl; anchors.centerIn: parent; font.pixelSize: Style.caption
+                        text: phasePill.modelData === "auto" && phasePill.chosen ? "Auto · " + phasePill.nowWord : phasePill.word
+                        color: phasePill.chosen ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro) }
                 }
             }
         }
@@ -754,6 +767,13 @@ Item {
                     else if (pane.stripIndex >= 0) pane.openApp(pane.stripApps[pane.stripIndex]);
                     else pane.run(list.currentIndex, ctrl, !!(event.modifiers & Qt.ShiftModifier));
                     break;
+                // Tab and Shift+Tab step through All, Dark and Light in the theme gallery.
+                case Qt.Key_Tab: case Qt.Key_Backtab: {
+                    if (!pane.browsingThemes) return;
+                    const modes = ["all", "dark", "light"], back = event.key === Qt.Key_Backtab;
+                    pane.pickMode(modes[(modes.indexOf(pane.galleryMode) + (back ? 2 : 1)) % 3]);
+                    break;
+                }
                 case Qt.Key_U: if (!ctrl) return; field.text = ""; break;
                 default:
                     if (alt && event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && !pane.card) { pane.run(pane.nth(event.key - Qt.Key_1), false); break; }

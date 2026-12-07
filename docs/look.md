@@ -283,7 +283,10 @@ assistants on the web (their mark would read as Takumi's own assistant), and
 game stores and cloud gaming beside Steam. Any app Takumi does not know does
 the same. `default/app-faces/apps.tsv` lists every app, its face or the
 reason it has none, and the other icon names its entry may give (an app from
-Flathub, from pacman or made as a web app wears the same face).
+Flathub, from pacman or made as a web app wears the same face). An app
+with no icon at all, or one the icon theme lacks, gets the same plate with its
+name's first letter on it, so no tile in the grid of apps drops out of the
+set (`shell/Core/AppGrid.qml`).
 
 **Show apps' own icons** (`takumi switch icons`, "icons" in the Palette)
 leaves the faces out: every app keeps its maker's icon, set on the same plate

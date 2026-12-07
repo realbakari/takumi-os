@@ -15,7 +15,10 @@ and a second `Esc` closes it.
 
 Every word you type must be in the row somewhere, in any order: "wifi off"
 and "turn off wifi" both find "Turn Wi-Fi off". Rows you pick often rise to
-the top.
+the top. A slip is forgiven in a longer word: `firfox` and `thunderbrid`
+still find Firefox and Thunderbird, and the first letters of an app's words
+find it too: `vsc` is Visual Studio Code. Rows that match what you typed
+exactly always come first.
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|

@@ -31,6 +31,21 @@ Singleton {
     property string phase: "day"
     property string name:  "ion"
     property string previewWallpaper: ""
+    // The phase you chose: "auto" while the sky follows the clock, or the phase you pinned (takumi phase set),
+    // read from ~/.config/takumi/phase.toml's [override]. `phase` is the one showing now either way.
+    property string phasePin: "auto"
+    property string phaseInUse: "day"     // `phase`, but never a phase only being looked at
+    property FileView phaseFile: FileView {
+        path: Quickshell.env("HOME") + "/.config/takumi/phase.toml"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const m = text().match(/^\[override\][^\[]*?^phase\s*=\s*"(dawn|day|dusk|night|auto)"/m);
+            theme.phasePin = m ? m[1] : "auto";
+        }
+        onLoadFailed: theme.phasePin = "auto"
+    }
     // Bumped once per applied file, so painters (the Sky) repaint once, not once per colour.
     property int revision: 0
 
@@ -81,6 +96,13 @@ Singleton {
         ];
         peek.running = true;
     }
+    // The pointer left a phase it was showing: back to the phase in use, keeping a theme being looked at.
+    function endPhasePreview() {
+        if (previewingPhase === "") return;
+        previewingPhase = "";
+        if (previewing === "" || previewing === name) { endPreview(); return; }
+        runPeek(previewing, phase);
+    }
     function endPreview() { if (previewing === "" && previewingPhase === "") return; previewing = ""; previewingPhase = ""; previewWallpaper = ""; file.reload(); }
     property Process peek: Process {
         stdout: StdioCollector {
@@ -115,7 +137,7 @@ Singleton {
         // plays its opening now); anything else waits for endPreview to reload it.
         if (!isPreview && previewing !== "") {
             if (next.name !== previewing) return;
-            previewing = ""; previewWallpaper = "";
+            previewing = ""; previewingPhase = ""; previewWallpaper = "";
         }
         const ok = s => /^#[0-9a-fA-F]{6}$/.test(s ?? "");
         if (ok(next.accent))     accent = next.accent;
@@ -131,6 +153,7 @@ Singleton {
         if (ok(next.magenta))    magenta = next.magenta;
         if (next.mode)  mode = next.mode;
         if (next.phase && (!isPreview || previewingPhase !== "")) phase = next.phase;
+        if (next.phase && !isPreview) phaseInUse = next.phase;
         if (next.name && !isPreview)  name = next.name;
         revision++;
     }

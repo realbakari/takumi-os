@@ -1,5 +1,5 @@
 // Visual Theme Gallery inside the Palette: 3-column grid of 16:9 theme cards. Arrow keys or hover preview
-// each theme live on the shell and Sky; Enter or click applies it with the horizon split. See docs/palette.md.
+// each theme live on the shell and Sky (the pointer moves the same selection); Enter or click applies it. See docs/palette.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -28,7 +28,13 @@ GridView {
         border.width: Style.hairline; border.color: Theme.accentTint(Style.rimLit)
     }
 
+    // The pointer takes the selection only when it moves to a card: a card scrolled under a resting pointer by the
+    // arrows does not take it back from them.
+    property bool byPointer: false
+    property real keyedAt: 0
     onCurrentIndexChanged: {
+        if (!byPointer) keyedAt = Date.now();
+        byPointer = false;
         const r = themes[currentIndex];
         if (r && String(r.id).startsWith("theme:")) previewRequested(String(r.id).slice(6));
     }
@@ -49,9 +55,14 @@ GridView {
         radius: Style.tileRadius
         accessibleName: cleanTitle + (inUse ? ", in use" : "")
         selected: false
-        color: hovered && !current ? Theme.tint(Style.fillHover) : "transparent"
+        color: "transparent"
         onClicked: grid.chosen(modelData)
-        onHoveredChanged: if (hovered) grid.previewRequested(slug)
+        // The pointer and the arrows share one selection, so the theme on show is always the one Enter applies.
+        onHoveredChanged: {
+            if (!hovered || index === grid.currentIndex || grid.moving || Date.now() - grid.keyedAt < Style.pointerYield) return;
+            grid.byPointer = true;
+            grid.currentIndex = index;
+        }
 
         opacity: 1
         transform: Translate { id: rise }
@@ -101,13 +112,6 @@ GridView {
                     border.width: Style.hairline; border.color: card.sw.length > 3 ? card.sw[3] : Theme.foreground
                 }
             }
-            // Active theme badge in the corner of the thumbnail.
-            Rectangle {
-                visible: card.inUse
-                anchors { right: parent.right; top: parent.top; margins: Style.space(6) }
-                width: Style.space(8); height: width; radius: width / 2
-                color: Theme.accent
-            }
         }
 
         Row {
@@ -121,7 +125,8 @@ GridView {
             }
             Label {
                 id: modeTag
-                text: card.isLight ? "Light" : "Dark"
+                // The theme you have says so in words: the accent is the selection's colour, not "yours".
+                text: (card.inUse ? "In use · " : "") + (card.isLight ? "Light" : "Dark")
                 font.pixelSize: Style.micro; dim: Style.textFaint
             }
         }
