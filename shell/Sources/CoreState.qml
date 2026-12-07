@@ -56,6 +56,7 @@ QtObject {
     property var queue: []                 // [{ key, image, urgent, left, items: [{ n, summary, body, code, actions: [{ id, text }], at }] }]
     property bool quiet: false             // do not disturb (Notices.qml keeps it)
     property int noticesHeld: 0            // messages that came in while it was quiet
+    property var letThrough: []            // names that still get through do not disturb: a Focus kind's people and apps (Notices.qml)
     property var heldFrom: []              // the apps they came from, newest first
     property var waiting: []               // messages that came in over a full-screen window, oldest first
     property bool noticeHovered: false     // the pointer rests on the notice
@@ -119,7 +120,7 @@ QtObject {
     function place(n) {
         const urgent = n.urgency === NotificationUrgency.Critical;
         const app = appOf(n);
-        if (quiet && !urgent) {
+        if (quiet && !urgent && !letsThrough(n)) {
             if (!n.transient) { noticesHeld += 1; heldFrom = [app].concat(heldFrom.filter(a => a !== app)).slice(0, 6); }
             closeMessage(n, "expire");
             return;
@@ -300,6 +301,18 @@ QtObject {
 
     function listOf(l) { const out = []; if (l) for (let k = 0; k < l.length; k++) out.push(l[k]); return out; }
     function appOf(n) { return String(n.appName || n.desktopEntry || "An app"); }
+    // A message from an app named in letThrough, or whose title names someone there as a whole word ("Mum" in
+    // "Mum: are you free?", not in "Mumbai"), comes through do not disturb (docs/focus.md).
+    function letsThrough(n) {
+        const app = appOf(n).toLowerCase(), title = plain(n.summary).toLowerCase();
+        return letThrough.some(w => {
+            const k = String(w).trim().toLowerCase();
+            if (k === "") return false;
+            if (app === k) return true;
+            const esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            return new RegExp("(^|[^a-z0-9\\u00c0-\\uffff])" + esc + "($|[^a-z0-9\\u00c0-\\uffff])").test(title);
+        });
+    }
     function iconOf(n) {
         // A name the icon theme does not have draws a checkerboard, so it is skipped: then the app's own
         // icon, a picture, or Takumi's bell.

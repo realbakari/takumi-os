@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep what you got done in the session that just ended; with no words, keep nothing and close it
+usage: [what you got done]
+example: takumi focus note Wrote the first 1,200 words
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The words go into the session's line in ~/.local/state/takumi/focus.tsv. Exit status: 0 · 4 no session waits.
+if ! focus_load || [[ "$f_state" != ended ]]; then echo "No session is waiting for what you did"; exit 4; fi
+words=$(focus_line "${*:-}")
+[[ -z "$words" ]] || focus_outcome "$f_started" "$words"
+focus_forget
+if [[ -n "$words" ]]; then echo "Kept"; else echo "Closed"; fi

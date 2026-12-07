@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Do not disturb for an hour, or as long as you say, then off again by itself
+usage: [minutes]
+example: takumi focus quiet
+example: takumi focus quiet 30
+risk: 0
+title: Do not disturb for an hour
+words: dnd quiet hour silence notifications mute hold messages focus
+glyph: bellOff
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A quiet hour is a session without an intention or a question at the end: do not disturb goes on (or stays on),
+# the Core at rest shows the time left, and it goes back exactly as it was. Exit status: 0 · 2 not a length ·
+# 4 a session is on already · 1 systemd would not keep the timer. See docs/focus.md.
+mins=60
+if [[ -n "${*:-}" ]]; then mins=$(focus_minutes "$*") || { echo "That is not a length of time: try 30, 90 or 2 h" >&2; exit 2; }; fi
+rc=0; focus_start "$mins" "" "" yes || rc=$?
+(( rc == 0 )) || { echo "$focus_why"; exit "$rc"; }
+takumi notice bellOff "Do not disturb until $(clock_hm "$f_ends")" "it turns back off by itself" >/dev/null 2>&1 || true
+echo "Do not disturb until $(clock_hm "$f_ends")"

@@ -1,0 +1,15 @@
+singleton Sizes 1.0 Sizes.qml
+FocusModel 1.0 FocusModel.qml
+FocusPage 1.0 FocusPage.qml
+StartPage 1.0 StartPage.qml
+SessionView 1.0 SessionView.qml
+EndPage 1.0 EndPage.qml
+KindEditor 1.0 KindEditor.qml
+KindRow 1.0 KindRow.qml
+AppPicker 1.0 AppPicker.qml
+WeekBars 1.0 WeekBars.qml
+FocusField 1.0 FocusField.qml
+Verb 1.0 Verb.qml
+Chip 1.0 Chip.qml
+Amount 1.0 Amount.qml
+Scroller 1.0 Scroller.qml

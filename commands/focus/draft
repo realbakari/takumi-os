@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Ask the assistant for a line on what you got done in the session that just ended, from its apps and windows
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; [[ -f "$l/intent.sh" ]] && . "$l/intent.sh"; break; }; done
+declare -F focus_load >/dev/null && declare -F intent_engine >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Run only when the person presses Summarise my session in Focus: the intention, the minutes, and the apps and
+# window titles in front during the session (Earlier's app history, read by takumi earlier day) go to the
+# assistant's engine; the line comes back on stdout and nothing is kept until the person keeps it (takumi focus
+# note). Exit status: 0 · 3 the assistant is not set up · 4 no session waits · others as takumi intent ask.
+command -v jq >/dev/null || { echo "Focus needs jq to ask the assistant" >&2; exit 1; }
+trap intent_end EXIT; trap 'exit 143' TERM INT
+intent_max_time=60; intent_tries=2
+rc=0; focus_draft || rc=$?
+(( rc == 0 )) || { echo "${intent_why:-The assistant could not write it}" >&2; exit "$rc"; }
+printf '%s\n' "$intent_text"

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Focus: start a session, see the time left, write what you got done, and your week
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/focus.qml, a Quickshell window of its own: the checkout's tree first, then the installed
+# one. Its Palette row is its app entry (default/applications/takumi-focus.desktop). Open already, it comes to the
+# front; niri knows it by its title. Exit status: 0 open · 1 Quickshell or the window is missing. See docs/focus.md.
+here=$(dirname "$(readlink -f "$0")")
+qml=""
+for c in "$here/../../shell/apps/focus.qml" /usr/share/takumi/shell/apps/focus.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/focus.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Focus is not installed (shell/apps/focus.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Focus needs Quickshell (qs)" >&2; exit 1; }
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Focus") | .id) // empty' 2>/dev/null || true)
+  if [[ -n "$id" ]]; then
+    niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "Focus is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# The window runs takumi for its work: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "Focus is open"

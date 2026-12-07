@@ -144,11 +144,14 @@ a minute it notes the app in front and its window's title:
 - A private browser window (Private Browsing, Incognito, InPrivate) is noted
   by its app alone, never its title.
 - Nothing older than 14 days: it is let go every hour.
-- It never leaves this computer. No command sends it anywhere, backups leave
-  it out (`backup_excludes` in `lib/backup.sh`), and the assistant is never
-  given it (`test/earlier-app` checks that only Earlier reads the file).
+- It stays on this computer. Backups leave it out (`backup_excludes` in
+  `lib/backup.sh`), and only Earlier reads the file (`test/earlier-app`
+  checks). The assistant is given none of it, with one exception you press
+  for yourself: **Summarise my session** in Focus sends the apps and window
+  titles of that one session, and says so on the button's line
+  ([focus.md](focus.md#the-assistants-summary)).
   Window titles can say private things, such as a document's or a person's
-  name; they stay in this file.
+  name.
 
 It is on until you turn it off, and the window says so in its footer.
 **Turn off** (`takumi earlier apps off`, or "app history" in the Palette)

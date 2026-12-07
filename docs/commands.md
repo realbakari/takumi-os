@@ -187,3 +187,10 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | Group | For |
 |---|---|
 | `phone` | also the Phone window: `open` (hidden; on a section), `texts` (the window on Messages; `--json` for the conversations), `reply`, `notifications` (and dismissing), `photos` (the camera; `--setup` installs sshfs), `copy` (into Pictures, never over a file), `clipboard both-ways`, `feature` (hidden: what the phone shares here): [phone.md](phone.md) |
+
+<!-- Focus -->
+## Focus
+
+| Group | For |
+|---|---|
+| `focus` | a work session in one press: `start`, `quiet` (do not disturb for an hour), `end`; hidden: `open` the window, `pause`, `resume`, `note` (what you got done), `state` and `week` (JSON), `ring` (asked by `takumi remind fire`), `draft` (the assistant's line), `kind` (list, apps, save, remove): [focus.md](focus.md) |

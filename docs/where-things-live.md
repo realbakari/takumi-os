@@ -228,3 +228,19 @@ $XDG_RUNTIME_DIR/takumi-phone.section      the section takumi phone open asked f
 ```
 
 See [phone.md](phone.md).
+
+<!-- Focus -->
+## Focus
+
+```
+shell/apps/focus.qml, shell/apps/Focus/     /usr/share/takumi/shell/apps/   the window, run by takumi focus open (qs -p)
+default/applications/takumi-focus.desktop   /usr/share/applications/        its app entry: the Palette row "Focus"
+default/app-faces/takumi-focus.svg          /usr/share/takumi/app-faces/    its face
+lib/focus.sh                                /usr/share/takumi/lib/          sessions, kinds, the record, the week, the assistant's line
+~/.config/takumi/focus/<kind>.toml          your kinds of focus: length, apps, look, do not disturb, who gets through
+~/.local/state/takumi/focus/                the session and what it changed, to put back (kept through a restart)
+~/.local/state/takumi/focus.tsv             one line a session: when, minutes, intention, what you got done
+$XDG_RUNTIME_DIR/takumi-focus               the session now, for anything that shows it
+```
+
+See [focus.md](focus.md).

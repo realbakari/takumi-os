@@ -61,7 +61,8 @@ anything on a Mac or in Windows that a hand would reach for by habit.
 
 `takumi switch dnd`, its switch in Quick settings, or "do not disturb" in the
 Palette. While it is on, messages are counted instead of shown; urgent ones
-still show. Turning it off says how many came in and from which apps: "3
+still show, and so do those from the people and apps a Focus session lets
+through ([focus.md](focus.md#do-not-disturb-letting-people-through)). Turning it off says how many came in and from which apps: "3
 messages came in · From Slack and Mail · press to see them". A press lists
 them in the Palette. Every message, shown or not, is also in Today, in
 Everything today and in the Palette's earlier rows

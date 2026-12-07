@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print the focus session now as JSON: none, running, paused or ended
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; [[ -f "$l/intent.sh" ]] && . "$l/intent.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Read by shell/apps/focus.qml every few seconds. A session whose timer went without Focus hearing (takumi timer
+# stop, a restart) ends here. Only a session waiting for its outcome says whether the assistant can draft it.
+command -v jq >/dev/null || { echo '{"state":"none"}'; exit 0; }
+focus_state_json

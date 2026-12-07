@@ -1,0 +1,51 @@
+// Finding an app for a kind to open: a line to type its name into, and the first six that match, each added
+// with a press. Apps already in the kind are left out.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Column {
+    id: picker
+    property var apps: []                    // [{id, name}]: every app (takumi focus kind apps)
+    property var taken: []                   // ids already chosen
+    signal picked(var app)
+    readonly property var matches: {
+        const q = search.text.trim().toLowerCase();
+        return apps.filter(a => !taken.includes(a.id) && (q === "" || a.name.toLowerCase().includes(q))).slice(0, 6);
+    }
+    function take() { search.take(); }
+    spacing: Style.stepTight
+
+    FocusField {
+        id: search
+        width: parent.width
+        hint: picker.apps.length ? "Find an app by its name" : "Reading your apps…"
+        onAccepted: if (picker.matches.length) { picker.picked(picker.matches[0]); search.clear(); }
+    }
+    Repeater {
+        model: picker.matches
+        delegate: Pressable {
+            required property var modelData
+            width: picker.width
+            height: Sizes.appRow
+            accessibleName: "Add " + modelData.name
+            onClicked: { picker.picked(modelData); search.clear(); }
+            Label {
+                anchors.left: parent.left
+                anchors.leftMargin: Style.space(14)
+                anchors.right: addWord.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: modelData.name
+            }
+            Label {
+                id: addWord
+                anchors.right: parent.right
+                anchors.rightMargin: Style.space(14)
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Add"
+                font.pixelSize: Style.caption
+                dim: Style.textDim
+            }
+        }
+    }
+}

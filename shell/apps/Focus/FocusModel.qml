@@ -1,0 +1,208 @@
+// Focus's state: the session as takumi focus state prints it, the week, the kinds, and what each action said. The
+// commands do the work (lib/focus.sh); this reads their answers and asks them to act. See docs/focus.md.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Scope {
+    id: store
+
+    property var session: ({ state: "none" })
+    property var week: ({ days: [], total: 0, recent: [] })
+    property var kinds: []
+    property var apps: []                    // every app a kind can open, read when the editor first needs them
+    property var themes: []
+    property bool loaded: false              // the session has been read once: only then is a page drawn
+    property string busy: ""                 // the action running: start, pause, resume, end, note, draft, kind, remove
+    property string said: ""                 // what the last action said, under its button
+    property bool failed: false              // and whether it failed: then it is red
+    property string draft: ""                // the assistant's line, waiting in the field for the person to keep it
+    property string draftWhy: ""             // why there is none
+    property real clock: Date.now() / 1000
+    readonly property string mode: session.state ?? "none"
+    readonly property real remaining: mode === "running" ? Math.max(0, (session.ends ?? 0) - clock)
+                               : mode === "paused" ? (session.left ?? 0) : 0
+    signal finished(string what, bool ok)
+
+    // The time left is worked out here from when the session ends; the commands are asked only every few seconds.
+    // While a session runs the clock ticks each second (only the last minute shows seconds); otherwise each half
+    // minute, for "until 10:50" under Start.
+    Timer {
+        interval: store.mode === "running" ? 1000 : 30000
+        repeat: true
+        running: true
+        onTriggered: store.clock = Date.now() / 1000
+    }
+    Timer {
+        interval: Sizes.poll
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: store.readState()
+    }
+
+    // --- Reading ---
+    property bool stateAgain: false
+    Process {
+        id: stateReader
+        command: ["takumi", "focus", "state"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let v = null;
+                try { v = JSON.parse(this.text); } catch (e) { v = null; }
+                if (v && v.state) {
+                    const was = store.mode;
+                    store.session = v;
+                    store.clock = Date.now() / 1000;
+                    if (!store.loaded) { store.loaded = true; store.readWeek(); store.readKinds(); }
+                    else if (was !== v.state) store.readWeek();
+                    if (v.state !== "ended") { store.draft = ""; store.draftWhy = ""; }
+                }
+                if (store.stateAgain) { store.stateAgain = false; store.readState(); }
+            }
+        }
+    }
+    function readState() { if (stateReader.running) stateAgain = true; else stateReader.running = true; }
+
+    Process {
+        id: weekReader
+        command: ["takumi", "focus", "week"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { const v = JSON.parse(this.text); if (v && v.days) store.week = v; } catch (e) {}
+            }
+        }
+    }
+    function readWeek() { if (!weekReader.running) weekReader.running = true; }
+
+    Process {
+        id: kindReader
+        command: ["takumi", "focus", "kind", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { const v = JSON.parse(this.text); if (Array.isArray(v)) store.kinds = v; } catch (e) {}
+            }
+        }
+    }
+    function readKinds() { if (!kindReader.running) kindReader.running = true; }
+
+    Process {
+        id: appReader
+        command: ["takumi", "focus", "kind", "apps"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { const v = JSON.parse(this.text); if (Array.isArray(v)) store.apps = v; } catch (e) {}
+            }
+        }
+    }
+    Process {
+        id: themeReader
+        command: ["takumi", "theme", "list"]
+        stdout: StdioCollector { onStreamFinished: store.themes = this.text.split("\n").map(s => s.trim()).filter(s => s !== "") }
+    }
+    function readChoices() {
+        if (apps.length === 0 && !appReader.running) appReader.running = true;
+        if (themes.length === 0 && !themeReader.running) themeReader.running = true;
+    }
+
+    // --- Doing: one action at a time. Its answer is read once it has exited and both its streams are closed. ---
+    property int runCode: -1
+    property int runHeard: 0
+    Process {
+        id: runner
+        stdout: StdioCollector { id: runOut; onStreamFinished: { store.runHeard++; store.finish(); } }
+        stderr: StdioCollector { id: runErr; onStreamFinished: { store.runHeard++; store.finish(); } }
+        onExited: code => { store.runCode = code; store.finish(); }
+    }
+    function run(what, argv) {
+        if (busy !== "") return false;
+        busy = what; runCode = -1; runHeard = 0;
+        if (what !== "draft") { said = ""; failed = false; }
+        runner.command = argv;
+        runner.running = true;
+        return true;
+    }
+    function finish() {
+        if (runCode < 0 || runHeard < 2 || busy === "") return;
+        const last = t => String(t ?? "").trim().split("\n").filter(s => s.trim() !== "").pop() ?? "";
+        const what = busy, ok = runCode === 0, out = last(runOut.text), err = last(runErr.text);
+        busy = "";
+        if (what === "draft") {
+            if (ok && out !== "") { draft = out; draftWhy = ""; }
+            else draftWhy = err || out || "The assistant could not write it";
+        } else if (ok) {
+            said = (what === "note" || what === "start") ? "" : out;
+            failed = false;
+        } else {
+            said = out || err || "That did not work";
+            failed = true;
+        }
+        if (what === "kind" || what === "remove") readKinds();
+        readState();
+        readWeek();
+        finished(what, ok);
+    }
+
+    function start(minutes, intention, kind) {
+        const words = String(intention ?? "").trim().replace(/^-+\s*/, "");
+        let argv = ["takumi", "focus", "start", String(minutes)];
+        if (words !== "") argv.push(words);
+        if (kind) argv = argv.concat(["--kind", kind]);
+        return run("start", argv);
+    }
+    function pause() { return run("pause", ["takumi", "focus", "pause"]); }
+    function resume() { return run("resume", ["takumi", "focus", "resume"]); }
+    function end() { return run("end", ["takumi", "focus", "end"]); }
+    function note(words) {
+        const w = String(words ?? "").trim();
+        return run("note", w === "" ? ["takumi", "focus", "note"] : ["takumi", "focus", "note", w]);
+    }
+    function summarise() { draftWhy = ""; return run("draft", ["takumi", "focus", "draft"]); }
+    // A kind: {name, minutes, apps: [{id, name}], theme, phase, dnd, allow: []}; was is its name before, to rename.
+    function saveKind(k, was) {
+        let argv = ["takumi", "focus", "kind", "save", "--name", k.name, "--minutes", String(k.minutes)];
+        for (const a of k.apps) argv = argv.concat(["--app", a.id]);
+        if (k.theme) argv = argv.concat(["--theme", k.theme]);
+        if (k.phase) argv = argv.concat(["--phase", k.phase]);
+        argv = argv.concat(["--dnd", k.dnd ? "on" : "off"]);
+        for (const p of k.allow) argv = argv.concat(["--allow", p]);
+        if (was) argv = argv.concat(["--was", was]);
+        return run("kind", argv);
+    }
+    function removeKind(name) { return run("remove", ["takumi", "focus", "kind", "remove", name]); }
+
+    // --- Words ---
+    // A length as numbers and units, for Amount: 42 s, 24 min, 1 h, 1 h 20 min.
+    function parts(secs) {
+        const s = Math.max(0, Math.round(secs));
+        if (s < 60) return [{ n: String(s), u: "s" }];
+        const m = Math.ceil(s / 60);
+        if (m < 60) return [{ n: String(m), u: "min" }];
+        const h = Math.floor(m / 60), r = m % 60;
+        return r === 0 ? [{ n: String(h), u: "h" }] : [{ n: String(h), u: "h" }, { n: String(r), u: "min" }];
+    }
+    function minutesWords(m) { return parts(m * 60).map(p => p.n + " " + p.u).join(" "); }
+    function hm(epoch) {
+        const d = new Date(epoch * 1000), pad = n => (n < 10 ? "0" : "") + n;
+        return pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+    function names(list) {
+        const l = list ?? [];
+        return l.length <= 1 ? (l[0] ?? "") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1];
+    }
+    // Who gets through do not disturb, in a sentence.
+    function through(allow) {
+        const l = allow ?? [];
+        return l.length === 0 ? "urgent messages and alarms still come"
+             : names(l) + (l.length === 1 ? " still gets" : " still get") + " through, and alarms";
+    }
+    // A kind in one line: its length, what it opens, its look, who gets through.
+    function kindWords(k) {
+        const bits = [minutesWords(k.minutes)];
+        if (k.apps && k.apps.length) bits.push("opens " + names(k.apps.map(a => a.name)));
+        const look = [k.phase ? k.phase.charAt(0).toUpperCase() + k.phase.slice(1) : "", k.theme ?? ""].filter(s => s !== "" && s !== "Auto");
+        if (look.length) bits.push(look.join(", "));
+        bits.push(!k.dnd ? "messages as usual" : k.allow && k.allow.length ? "quiet but " + names(k.allow) : "do not disturb");
+        return bits.join(" · ");
+    }
+}

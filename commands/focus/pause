@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Pause the focus session; takumi focus resume goes on where it stopped
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Do not disturb stays on while paused; the timer goes, so the Core at rest shows no time. Exit status: 0 · 4 not running.
+rc=0; focus_pause || rc=$?
+(( rc == 0 )) || { echo "$focus_why"; exit "$rc"; }
+echo "Paused with $(clock_length "$f_left") left"

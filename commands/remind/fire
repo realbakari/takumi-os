@@ -18,6 +18,8 @@ id=${1:-}
 line=$(remind_get "$id")
 [[ -n "$line" ]] || exit 0   # cancelled, or rung already
 IFS=$'\t' read -r _ kind at made text <<< "$line"
+# A focus session's time is a timer of its own: Focus ends the session and says so instead (docs/focus.md).
+if [[ $kind == timer && -f "$HOME/.local/state/takumi/focus/session" ]] && takumi focus ring "$id" >/dev/null 2>&1; then exit 0; fi
 remind_drop "$id"
 now=$(clock_now); late=no
 (( now - at > 120 )) && late=yes

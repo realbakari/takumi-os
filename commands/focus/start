@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Start a focus session: do not disturb on, the time left in the Core, and at the end a line on what you did
+usage: [minutes] [what you are focusing on] [--kind name]
+example: takumi focus start 50 Draft the intro
+example: takumi focus start --kind Writing
+risk: 0
+title: Start focusing
+words: focus deep work concentrate session pomodoro study quiet time
+glyph: leaf
+converse: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A number first is minutes (25 when left out, or the kind's own); the words after it are the intention. In the
+# Core, with no intention written, it asks for one; an empty answer starts without one. A kind (takumi focus kind
+# save) brings its length, its apps on a workspace of their own, its look and who still gets through do not
+# disturb. Exit status: 0 started · 2 usage · 3 no answer · 4 a session is on already · 5 no such kind · 1 systemd
+# would not keep the timer. See docs/focus.md.
+usage() { echo "usage: takumi focus start [minutes] [intention] [--kind name]" >&2; exit 2; }
+kind="" mins="" words=()
+while (( $# )); do
+  case "$1" in
+    --kind) kind=${2:-}; [[ -n "$kind" ]] || usage; shift 2 ;;
+    --kind=*) kind=${1#--kind=}; shift ;;
+    -*) usage ;;
+    *) words+=("$1"); shift ;;
+  esac
+done
+if (( ${#words[@]} )) && m=$(focus_minutes "${words[0]}"); then mins=$m; words=("${words[@]:1}")
+elif (( ${#words[@]} > 1 )) && m=$(focus_minutes "${words[0]} ${words[1]}"); then mins=$m; words=("${words[@]:2}"); fi
+intention=$(focus_line "${words[*]:-}")
+file=""
+if [[ -n "$kind" ]]; then
+  file=$(focus_kind_file "$kind") || core_fail 5 "There is no kind of focus called $kind"
+  [[ -n "$mins" ]] || mins=$(focus_kind_get "$file" minutes)
+  [[ -n "$intention" ]] || intention=$(focus_kind_get "$file" name)
+fi
+if ! [[ "$mins" =~ ^[0-9]+$ ]] || (( mins < 1 || mins > focus_max )); then mins=25; fi
+if [[ -z "$intention" ]] && core_in_core; then
+  core_ask intention "What are you focusing on? Enter alone starts without saying" || core_fail 3 "Focus did not start"
+  intention=$(focus_line "$intention")
+fi
+rc=0; focus_start "$mins" "$intention" "$file" no || rc=$?
+(( rc == 0 )) || core_fail "$rc" "$focus_why"
+detail="do not disturb until $(clock_hm "$f_ends")"
+[[ -e "$focus_dnd" ]] || detail="ends at $(clock_hm "$f_ends")"
+core_in_core || takumi notice leaf "Focusing for $(clock_length $(( mins * 60 )))" "${intention:+$intention · }$detail" >/dev/null 2>&1 || true
+core_done "Focusing for $(clock_length $(( mins * 60 )))${intention:+ on $intention} · $detail"

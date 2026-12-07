@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print this week's focus as JSON: minutes each day, Monday to Sunday, and the last three sessions
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Read by shell/apps/focus.qml, from ~/.local/state/takumi/focus.tsv.
+command -v jq >/dev/null || { echo '{"days":[],"total":0,"recent":[]}'; exit 0; }
+focus_week_json
