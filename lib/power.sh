@@ -165,16 +165,51 @@ power_history_add() {
   fi
 }
 
+# power_cell_json: the batteries themselves, one JSON object, or null on a computer without one:
+#   health   what they hold now full, in percent of what they held new (energy_full over energy_full_design, or
+#            charge_full over charge_full_design, summed over the batteries), or -1 when they do not say
+#   wh       what they hold now full, in watt-hours with one decimal, and design, what they held new; -1 when the
+#            batteries count in charge and give no voltage to turn it into energy
+#   cycles   charge cycles (the first battery's cycle_count), or -1 when not reported (many report 0: also -1)
+#   limit    where charging stops now (80 for a battery kept at 80%, 100 for full), or -1 when it cannot be held
+power_cell_json() {
+  local b n=0 full=0 design=0 kind="" f d v cycles=-1 c limit=-1 health=-1 wh=-1 new=-1 uv=0
+  for b in "$power_supply"/BAT*; do
+    [[ -r "$b/capacity" ]] || continue
+    [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
+    n=$(( n + 1 ))
+    if [[ -r "$b/energy_full" ]]; then kind=energy; f=$(cat "$b/energy_full"); d=$(cat "$b/energy_full_design" 2>/dev/null || echo "")
+    else kind=charge; f=$(cat "$b/charge_full" 2>/dev/null || echo ""); d=$(cat "$b/charge_full_design" 2>/dev/null || echo "")
+      v=$(cat "$b/voltage_min_design" 2>/dev/null || echo ""); [[ "$v" =~ ^[0-9]+$ ]] && uv=$v
+    fi
+    if [[ "$f" =~ ^[0-9]+$ && "$d" =~ ^[0-9]+$ ]] && (( d > 0 )); then full=$(( full + f )); design=$(( design + d )); fi
+    c=$(cat "$b/cycle_count" 2>/dev/null || echo "")
+    if (( cycles < 0 )) && [[ "$c" =~ ^[0-9]+$ ]] && (( c > 0 )); then cycles=$c; fi
+  done
+  (( n > 0 )) || { echo null; return 0; }
+  if (( design > 0 )); then
+    health=$(( (full * 100 + design / 2) / design )); (( health <= 100 )) || health=100
+    if [[ "$kind" == energy ]]; then wh=$(awk -v u="$full" 'BEGIN { printf "%.1f", u / 1000000 }'); new=$(awk -v u="$design" 'BEGIN { printf "%.1f", u / 1000000 }')
+    elif (( uv > 0 )); then wh=$(awk -v u="$full" -v v="$uv" 'BEGIN { printf "%.1f", u / 1000000 * v / 1000000 }'); new=$(awk -v u="$design" -v v="$uv" 'BEGIN { printf "%.1f", u / 1000000 * v / 1000000 }'); fi
+  fi
+  c=$(power_charge_limit_now); [[ "$c" =~ ^[0-9]+$ ]] && limit=$c
+  printf '{"health":%s,"wh":%s,"design":%s,"cycles":%s,"limit":%s}\n' "$health" "$wh" "$new" "$cycles" "$limit"
+}
+
 # power_history_json: the history read for the Core, one JSON object:
 #   points   the last 24 hours, oldest first: [minutes ago, percent, 1 when charging or full, 1 after a gap]
 #   stretch  the time on battery now (current true), else the last one if it ended within the day, else null:
 #            since and until (epoch seconds), battery (minutes since unplugged, asleep included), awake and
 #            screen (minutes awake, and with a screen lit), used (percent), watts (average drawn, or -1)
+#   slept    the last time the computer slept (or was off) that ended within the day, else null: from and until
+#            (epoch seconds), minutes, and used, the percent it lost meanwhile, or -1 when it was on the charger
+#            at either end (then the battery's own loss is not known)
+#   cell     power_cell_json: health, capacity, cycles and the charge limit
 # The time between two lines counts as the first line says; a gap longer than five minutes counts as asleep.
 power_history_json() {
-  local now; now=${TAKUMI_NOW:-$(date +%s)}
-  if [[ ! -r "$power_history_file" ]]; then printf '{"now":%s,"points":[],"stretch":null}\n' "$now"; return 0; fi
-  awk -F '\t' -v now="$now" -v gap="$power_history_gap" '
+  local now cell; now=${TAKUMI_NOW:-$(date +%s)}; cell=$(power_cell_json)
+  if [[ ! -r "$power_history_file" ]]; then printf '{"now":%s,"points":[],"stretch":null,"slept":null,"cell":%s}\n' "$now" "$cell"; return 0; fi
+  awk -F '\t' -v now="$now" -v gap="$power_history_gap" -v cell="$cell" '
     function count(t,   dt) {
       if (!n || pst != "discharging") return
       dt = t - pt; if (dt <= 0 || dt > gap) return
@@ -184,6 +219,10 @@ power_history_json() {
     {
       t = $1; pct = $2 + 0; st = $3
       count(t)
+      if (n && t - pt > gap) {
+        sfrom = pt; still = t
+        sused = (pst == "discharging" && st == "discharging") ? (ppct > pct ? ppct - pct : 0) : -1
+      }
       if (st == "discharging") {
         if (!on) { on = 1; since = t; from = pct; awake = 0; screen = 0; wsum = 0; wn = 0 }
         till = t; left = pct
@@ -192,7 +231,7 @@ power_history_json() {
       if (t >= now - 86400)
         pts = pts (pts == "" ? "" : ",") sprintf("[%d,%d,%d,%d]", int((now - t) / 60), pct,
                                                  (st == "charging" || st == "full") ? 1 : 0, (n && t - pt > gap) ? 1 : 0)
-      pt = t; pst = st; psc = $4; n++
+      pt = t; pst = st; psc = $4; ppct = pct; n++
     }
     END {
       if (on) { count(now); till = now }
@@ -201,7 +240,10 @@ power_history_json() {
         out = sprintf("{\"current\":%s,\"since\":%d,\"until\":%d,\"battery\":%d,\"awake\":%d,\"screen\":%d,\"used\":%d,\"watts\":%s}",
                       on ? "true" : "false", since, till, int((till - since) / 60), int(awake / 60), int(screen / 60),
                       from > left ? from - left : 0, wn ? sprintf("%.1f", wsum / wn) : "-1")
-      printf "{\"now\":%d,\"points\":[%s],\"stretch\":%s}\n", now, pts, out
+      slept = "null"
+      if (still && still >= now - 86400)
+        slept = sprintf("{\"from\":%d,\"until\":%d,\"minutes\":%d,\"used\":%d}", sfrom, still, int((still - sfrom) / 60), sused)
+      printf "{\"now\":%d,\"points\":[%s],\"stretch\":%s,\"slept\":%s,\"cell\":%s}\n", now, pts, out, slept, cell
     }' "$power_history_file"
 }
 

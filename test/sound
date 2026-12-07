@@ -129,6 +129,15 @@ check "a bridge inside the sound server is no app" '[[ "$(lib audio_streams < "$
 check "the built-in speakers, by their route" '[[ "$(lib audio_speakers < "$FAKE/dump.json")" == "{\"id\":60,\"name\":\"alsa_output.pci.analog-stereo\",\"route\":\"analog-output-speaker\"}" ]]'
 jq '(.[] | select(.id == 50) | .info.params.Route[0]) |= (.name = "analog-output-headphones" | .description = "Headphones")' "$t/dump.orig" > "$FAKE/dump.json"
 check "headphones plugged in: still the speakers to tune" '[[ "$(lib audio_speakers < "$FAKE/dump.json" | jq -r .route)" == analog-output-speaker && "$(lib audio_devices < "$FAKE/dump.json" | jq -r "select(.id == 60) | .plain")" == Headphones ]]'
+# A headset microphone jack with nothing in it: the card says its route is unplugged, so it is no input to pick.
+jq 'map(if .id == 50 then .info.params.Route += [{"index": 3, "direction": "Input", "device": 4, "name": "analog-input-headset-mic", "description": "Headset Microphone", "available": "no"}] else . end)
+    + [{"id": 65, "type": "PipeWire:Interface:Node", "info": {"state": "suspended", "props": {"media.class": "Audio/Source", "node.name": "alsa_input.pci.headset",
+        "node.description": "Built-in Audio Headset", "device.id": 50, "card.profile.device": 4, "priority.session": 1900, "object.serial": 165}}}]' "$t/dump.orig" > "$FAKE/dump.json"
+check "an unplugged microphone is left out" '[[ "$(lib audio_devices < "$FAKE/dump.json" | jq -r "select(.dir == \"in\") | .name" | tr "\n" " ")" == "alsa_input.pci.analog-stereo " ]]'
+jq 'map(if .id == 50 then .info.params.Route += [{"index": 3, "direction": "Input", "device": 4, "name": "analog-input-headset-mic", "description": "Headset Microphone", "available": "yes"}] else . end)
+    + [{"id": 65, "type": "PipeWire:Interface:Node", "info": {"state": "suspended", "props": {"media.class": "Audio/Source", "node.name": "alsa_input.pci.headset",
+        "node.description": "Built-in Audio Headset", "device.id": 50, "card.profile.device": 4, "priority.session": 1900, "object.serial": 165}}}]' "$t/dump.orig" > "$FAKE/dump.json"
+check "a plugged-in headset microphone is listed" '[[ "$(lib audio_devices < "$FAKE/dump.json" | jq -r "select(.dir == \"in\") | .name" | tr "\n" " ")" == "alsa_input.pci.analog-stereo alsa_input.pci.headset " ]]'
 jq '. + [{"id": 74, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {"media.class": "Audio/Sink", "node.name": "x", "filter.smart": true}}}]
     | map(select(.id != 71))' "$t/dump.orig" > "$FAKE/dump.json"
 check "a smart filter is no output" '[[ "$(lib audio_devices < "$FAKE/dump.json" | jq -r "select(.name == \"x\")")" == "" ]]'

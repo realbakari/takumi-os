@@ -314,6 +314,7 @@ FocusScope {
         // What used the battery: the last day and the time on battery, in place of the switches.
         BatteryHistory {
             visible: quick.history
+            core: quick.core
             active: quick.active && quick.history
             width: parent.width
         }

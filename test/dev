@@ -174,6 +174,7 @@ mkdir -p "$HOME/.config"; echo kitty.desktop > "$HOME/.config/xdg-terminals.list
 said=$(talk '' commands/agent/claude)
 waitfor "^xdg-terminal-exec $HOME/.local/bin/claude" "$FAKE/calls" || true
 check "installed: no question; your own terminal" '[[ "$said" == "done Claude Code is open in ~/Work"$'"'"'\n'"'"'"rc=0" ]] && grep -qx "xdg-terminal-exec $HOME/.local/bin/claude in $HOME/Work" "$FAKE/calls"'
+check "--list: each agent, its name, and whether it is here, for the Cockpit" '[[ "$(commands/agent/open --list | grep -E "^(claude|codex)" | tr "\t\n" ",;")" == "claude,Claude Code,yes;codex,Codex,yes;" ]]'
 reset
 said=$(talk '' commands/install/main agents)
 check "takumi install agents: the three, each its own way ($said)" 'grep -qx "curl https://claude.ai/install.sh" "$FAKE/calls" && grep -qx "sudo -A pacman -S --needed --noconfirm openai-codex" "$FAKE/calls" && grep -qx "sudo -A pacman -S --needed --noconfirm opencode" "$FAKE/calls" && [[ "$said" == *"done Claude Code, Codex and OpenCode are installed."*"rc=0" ]]'

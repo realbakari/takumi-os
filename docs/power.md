@@ -116,6 +116,13 @@ then 21%, then 19% again warns once, and only plugging in starts the
 warnings over. A battery that is already below 20% when it is unplugged
 warns at the level it is at, not at every level above it.
 
+A charger too weak for the computer (a phone's, or a thin cable) leaves it
+plugged in while the battery still goes down. The battery says so, and the
+warnings come as if it were unplugged, with the reason: "Battery at 19% ·
+still going down on this charger", "Battery at 9% · the charger is too weak
+to keep up", and below 5% "The charger is too weak". Only a charger that
+charges starts the warnings over.
+
 A laptop with two batteries (an inside one and a removable one, used one
 after the other) is read as one: the percent is the energy left in both, the
 time left is both together, and the warnings follow that, so a nearly empty
@@ -141,6 +148,20 @@ words again, close it. It shows:
   draw · 7.4 W") where the battery reports it. Plugged in again, the same
   figures are for the last time on battery, when it ended within the day
   ("On battery 09:40 to 13:10").
+- The last time the computer slept, when it ended within the day: "Asleep
+  or off 23:10 to 07:40 · 8 h 30 min", and what that took from the battery
+  ("Used while asleep · 3%"), or "On the charger meanwhile" when it was
+  plugged in at either end, since then the battery's own loss is not known.
+  A shutdown leaves the same gap in the history, so the words say both.
+- The battery itself, under a hairline: its health, what it holds full now
+  against what it held new ("Health · holds 52.1 of 57.0 Wh · 91%", from
+  `energy_full` and `energy_full_design`, or the charge and the battery's
+  design voltage), and its charge cycles where the battery counts them (a
+  battery that says 0 does not count them, so nothing is shown).
+- On a laptop that can hold its battery below full, where charging stops:
+  "Charges to 100%" with **Stop at 80%**, or "Charging stops at 80%" with
+  **Charge to 100%** for a long day away from a socket. Either asks for the
+  password in the Core (`takumi power charge-limit`) and says what it did.
 
 Which apps used the most is not shown. The battery reports what the whole
 computer draws; the kernel has no figure for one app's share, and a guess
@@ -164,8 +185,9 @@ that, the file is cut back, so it is rewritten about once an hour. Between
 two lines the time counts as the first says; a gap longer than five minutes
 is the computer asleep or off. A computer without a battery writes nothing.
 
-`takumi power history` says the figures in words; `--json` is what Quick
-settings draws (`power_history_json` in `lib/power.sh`).
+`takumi power history` says the figures in words, the last sleep and the
+health included; `--json` is what Quick settings draws (`power_history_json`
+in `lib/power.sh`, with `slept` and `cell` from `power_cell_json`).
 
 ## Commands
 

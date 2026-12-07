@@ -185,6 +185,13 @@ battery 10 Discharging 0; commands/power/battery
 check "and 10% warns again in the new discharge" 'grep -q "|Battery at 10%|plug in soon|" "$FAKE/notices"'
 reset; battery 8 Discharging 0; commands/power/battery
 check "unplugged at 8%: only the 10% warning, not 20% as well" '[[ $(wc -l < "$FAKE/notices") -eq 1 ]] && grep -q "|Battery at 8%|plug in soon|" "$FAKE/notices"'
+reset; battery 21 Discharging 1; commands/power/battery
+battery 19 Discharging 1; commands/power/battery
+check "a charger too weak to keep up: still warned, and told why" 'grep -q "^battery|Battery at 19%|still going down on this charger · " "$FAKE/notices"'
+battery 9 Discharging 1; commands/power/battery
+check "and at 10% the urgent warning names the charger" 'grep -q "|Battery at 9%|the charger is too weak to keep up|" "$FAKE/notices"'
+battery 9 Charging 1; : > "$FAKE/notices"; commands/power/battery; battery 18 Discharging 1; commands/power/battery
+check "a charger that charges again starts the warnings over" 'grep -q "^battery|Battery at 18%|" "$FAKE/notices"'
 reset; battery 3 Discharging 0
 echo "$root/swap/swapfile file 16777212 0 -2" >> "$root/proc/swaps"; echo "$cmdline0 resume=UUID=x resume_offset=1" > "$root/etc/kernel/cmdline"
 commands/power/battery
@@ -481,15 +488,30 @@ check "the last day as points, oldest first, charging marked, the sleep before u
 said=$(TAKUMI_NOW=$now commands/power/history)
 check "in words ($said)" '[[ "$said" == "On battery for 3 h 1 min, since "*"
 Screen on 2 h 2 min, awake 3 h 1 min
-30% used, about 7.5 W on average" ]]'
+30% used, about 7.5 W on average
+Asleep or off "*" to "*", 7 h 26 min, on the charger meanwhile" ]]'
+check "the last sleep: on the charger when it began, so what it used is not known" '[[ "$(jq -c .slept <<< "$j")" == "{\"from\":$(( n0 - 40000 + 1200 )),\"until\":$(( n0 - 12000 )),\"minutes\":446,\"used\":-1}" ]]'
+# Asleep on battery for an hour and a half: 70% at the lid, 68% on waking.
+mkdir -p "$t/slept/.local/state/takumi"
+{ cat "$hist"; printf '%s\t70\tdischarging\toff\t7.5\n%s\t68\tdischarging\ton\t7.5\n' $(( now + 1 )) $(( now + 5401 )); } > "$t/slept/.local/state/takumi/battery-history.tsv"
+check "a sleep on battery says what it used" '[[ "$(HOME=$t/slept TAKUMI_NOW=$(( now + 5460 )) lib power_history_json | jq -c .slept)" == "{\"from\":$(( now + 1 )),\"until\":$(( now + 5401 )),\"minutes\":90,\"used\":2}" ]]'
 printf '%s\t100\tfull\ton\t-\n' $(( now + 60 )) >> "$hist"
 check "plugged in again: the last stretch, ended" '[[ "$(TAKUMI_NOW=$(( now + 120 )) lib power_history_json | jq -c "[.stretch.current, .stretch.until]")" == "[false,$(( now - 60 ))]" ]]'
 check "a day later: no stretch to tell, and no points" '[[ "$(TAKUMI_NOW=$(( now + 90000 )) lib power_history_json | jq -c "[.stretch, (.points | length)]")" == "[null,0]" ]]'
 check "a day later, in words" '[[ "$(TAKUMI_NOW=$(( now + 90000 )) commands/power/history)" == "Not on battery in the last day; the history is written every two minutes" ]]'
 TAKUMI_NOW=$(( n0 + 8 * 86400 )) lib power_history_add 70 discharging off 6.0
 check "kept seven days: older lines are cut" '[[ "$(wc -l < "$hist" | tr -d " ")" == 1 ]] && grep -q "^$(( n0 + 8 * 86400 ))${tab}70${tab}discharging${tab}off${tab}6.0$" "$hist"'
-check "no history yet: empty, not an error" '[[ "$(HOME=$t/nobody TAKUMI_NOW=5 lib power_history_json)" == "{\"now\":5,\"points\":[],\"stretch\":null}" ]]'
+check "no history yet: empty, not an error" '[[ "$(HOME=$t/nobody TAKUMI_NOW=5 lib power_history_json | jq -c "[.now, .points, .stretch, .slept]")" == "[5,[],null,null]" ]]'
+# The battery itself: 52.1 Wh of 57.0 new, 214 cycles, kept at 80%.
+b0=$TAKUMI_POWER_SUPPLY/BAT0
+echo 52100000 > "$b0/energy_full"; echo 57000000 > "$b0/energy_full_design"; echo 214 > "$b0/cycle_count"; echo 80 > "$b0/charge_control_end_threshold"
+check "the battery: health, what it holds now and new, cycles, the charge limit" '[[ "$(lib power_cell_json)" == "{\"health\":91,\"wh\":52.1,\"design\":57.0,\"cycles\":214,\"limit\":80}" ]]'
+check "and in the history the Core reads" '[[ "$(TAKUMI_NOW=5 lib power_history_json | jq -c .cell.health)" == 91 ]]'
+rm "$b0/energy_full" "$b0/energy_full_design" "$b0/charge_control_end_threshold"; echo 0 > "$b0/cycle_count"
+echo 4200000 > "$b0/charge_full"; echo 5000000 > "$b0/charge_full_design"; echo 11400000 > "$b0/voltage_min_design"
+check "a battery that counts in charge: watt-hours from its voltage; no limit; 0 cycles is not said" '[[ "$(lib power_cell_json)" == "{\"health\":84,\"wh\":47.9,\"design\":57.0,\"cycles\":-1,\"limit\":-1}" ]]'
 rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"
+check "no battery: no cell" '[[ "$(lib power_cell_json)" == null ]]'
 check "no battery: said so" '[[ "$(commands/power/history)" == "This computer has no battery" ]]'
 
 echo "   $(grep -c '^check ' "$0") power checks against a fake laptop"

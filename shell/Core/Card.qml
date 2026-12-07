@@ -1,6 +1,6 @@
 // A card in the open Core, in place of the rows: a code to scan beside what it is about, and a secret
 // that shows only when asked. The first card shares a Wi-Fi network (takumi wifi share --card): point a
-// phone's camera at it and the phone joins. Enter shows or hides the password; Esc goes back. While the screen
+// phone's camera at it and the phone joins. Enter, or a press on the dots, shows or hides the password; Esc goes back. While the screen
 // is shared (a call, remote help), the code waits behind Enter too: a phone in the call could read it.
 import QtQuick
 import "../Look"
@@ -9,14 +9,16 @@ import "../Parts"
 Item {
     id: card
     property var info: null        // { kicker, title, detail, secretLabel, secret, qr: ["0101…", …], facts: [[name, value], …], copyLabel, copy }
-    property bool reveal: false
+    property bool reveal: false    // Enter's choice, held by the Palette
+    property bool tapped: false    // a press on the dots turns it the other way; a new card starts hidden
+    readonly property bool showing: reveal !== tapped
     property bool copied: false    // Enter copied `copy` to the clipboard (a crash's report)
     property bool sharing: false   // the screen is shared now (Niri.qml): the code to scan waits for Enter
     readonly property var rows: info?.qr ?? []
-    readonly property bool codeHidden: sharing && !reveal && rows.length > 0
+    readonly property bool codeHidden: sharing && !showing && rows.length > 0
     readonly property string secret: info?.secret ?? ""
     readonly property var facts: info?.facts ?? []
-    onInfoChanged: copied = false
+    onInfoChanged: { copied = false; tapped = false; }
     signal copyRequested()         // its Copy button was pressed (Open.qml copies `copy`, as Enter does)
     implicitHeight: Math.max(Style.cardHeight, words.implicitHeight + Style.space(36))
 
@@ -65,15 +67,24 @@ Item {
         Item { width: 1; height: Style.space(8); visible: card.secret !== "" }
         Label { micro: true; text: card.info?.secretLabel ?? ""; visible: card.secret !== "" }
         Label {
+            id: secretText
             visible: card.secret !== ""
             width: parent.width
-            // Hidden, it never shows how long the password is.
-            text: card.reveal ? card.secret : "••••••••••"
+            // Hidden, it never shows how long the password is. A press shows or hides it, as Enter does.
+            text: card.showing ? card.secret : "••••••••••"
             font.family: Style.monoFamily; font.pixelSize: Style.subtitle; font.weight: Font.Normal
+            Accessible.role: Accessible.Button
+            Accessible.name: card.showing ? "Hide the password" : "Show the password"
+            Accessible.onPressAction: card.tapped = !card.tapped
+            MouseArea {
+                width: Math.min(parent.width, parent.contentWidth + Style.space(8)); height: parent.height
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.tapped = !card.tapped
+            }
         }
         Label {
             visible: card.secret !== ""
-            text: card.reveal ? "Enter hides it" : card.sharing ? "Your screen is shared · Enter shows it" : "Enter shows it"
+            text: card.showing ? "Enter or a press hides it" : card.sharing ? "Your screen is shared · Enter or a press shows it" : "Enter or a press shows it"
             dim: Style.textFaint; font.pixelSize: Style.caption
         }
         // Facts, name and value in two columns (About this computer).

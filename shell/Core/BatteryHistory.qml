@@ -1,7 +1,9 @@
 // What used the battery, in Quick settings: the last 24 hours as one calm line (the percent; stretches on the
 // charger in the accent, a break where the computer slept), then the time on battery since it was unplugged,
-// how much of it the screen was on, the percent used and the average draw. Read from `takumi power history
-// --json` (lib/power.sh, power_history_json), which takumi power battery feeds every two minutes. Which apps
+// how much of it the screen was on, the percent used and the average draw; the last sleep and what it took;
+// the battery's health against new, its cycles, and where charging stops (a press changes it, with the
+// password). Read from `takumi power history --json` (lib/power.sh, power_history_json), which takumi power
+// battery feeds every two minutes. Which apps
 // drew the power is not shown: the battery measures the whole computer, not one app. See docs/power.md.
 import QtQuick
 import QtQuick.Shapes
@@ -14,9 +16,12 @@ Item {
     property bool active: false
     implicitHeight: column.implicitHeight
 
+    property var core: null
     property var reading: null
     readonly property var points: reading ? reading.points : []
     readonly property var stretch: reading ? reading.stretch : null
+    readonly property var slept: reading ? (reading.slept ?? null) : null
+    readonly property var cell: reading ? (reading.cell ?? null) : null
 
     onActiveChanged: if (active) read()
     function read() { if (!reader.running) reader.running = true; }
@@ -121,28 +126,82 @@ Item {
                     { what: "Used", value: [[hist.stretch.used, "%"]] },
                     { what: "Average draw", value: hist.stretch.watts >= 0 ? [[hist.stretch.watts.toFixed(1), "W"]] : [] }
                 ].filter(f => f.value.length > 0)
-                delegate: Item {
+                delegate: Figure {
                     required property var modelData
-                    width: parent.width; height: Style.body + Style.stepTight
-                    Label {
-                        anchors { left: parent.left; right: figure.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                        text: modelData.what; font.pixelSize: Style.caption; dim: Style.textDim
-                    }
-                    Row {
-                        id: figure
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        spacing: Style.stepTight
-                        Repeater {
-                            model: modelData.value
-                            delegate: Row {
-                                required property var modelData
-                                spacing: Style.stepHair
-                                Label { text: String(modelData[0]); elide: Text.ElideNone }
-                                Label { text: modelData[1]; elide: Text.ElideNone; dim: Style.textMicro }
-                            }
-                        }
-                    }
+                    width: parent.width; what: modelData.what; figures: modelData.value
                 }
+            }
+        }
+
+        // The last sleep that ended within the day: how long, and what it took from the battery. A shutdown
+        // looks the same in the history, so the words say both.
+        Column {
+            visible: hist.slept !== null
+            width: parent.width
+            spacing: Style.stepSnug
+            Figure {
+                width: parent.width
+                what: hist.slept ? "Asleep or off " + hist.clock(hist.slept.from) + " to " + hist.clock(hist.slept.until) : ""
+                figures: hist.slept ? hist.span(hist.slept.minutes) : []
+            }
+            Figure {
+                visible: hist.slept !== null
+                width: parent.width
+                what: hist.slept && hist.slept.used < 0 ? "On the charger meanwhile" : "Used while asleep"
+                figures: hist.slept && hist.slept.used >= 0 ? [[hist.slept.used, "%"]] : []
+            }
+        }
+
+        // The battery itself: how much it holds against new, its cycles, and where charging stops.
+        Rectangle { visible: hist.cell !== null; width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
+        Column {
+            visible: hist.cell !== null
+            width: parent.width
+            spacing: Style.stepSnug
+            Figure {
+                visible: hist.cell !== null && hist.cell.health >= 0
+                width: parent.width
+                what: hist.cell && hist.cell.wh >= 0 ? "Health · holds " + hist.cell.wh.toFixed(1) + " of " + hist.cell.design.toFixed(1) + " Wh" : "Health"
+                figures: hist.cell ? [[hist.cell.health, "%"]] : []
+            }
+            Figure {
+                visible: hist.cell !== null && hist.cell.cycles >= 0
+                width: parent.width
+                what: "Charge cycles"
+                figures: hist.cell ? [[hist.cell.cycles, ""]] : []
+            }
+        }
+
+        // Where charging stops, on a laptop that can hold its battery below full. Changing it is the computer's,
+        // so it asks for the password in the Core (takumi power charge-limit, a conversation).
+        Item {
+            id: limit
+            visible: hist.cell !== null && hist.cell.limit > 0
+            readonly property bool held: hist.cell !== null && hist.cell.limit > 0 && hist.cell.limit < 100
+            width: parent.width; height: Math.max(limitWords.implicitHeight, limitButton.height)
+            Column {
+                id: limitWords
+                anchors { left: parent.left; right: limitButton.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                Label { width: parent.width; text: limit.held ? "Charging stops at " + hist.cell.limit + "%" : "Charges to 100%"; font.pixelSize: Style.caption }
+                Label {
+                    width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: Style.caption; dim: Style.textMicro
+                    text: limit.held ? "So the battery lasts more years" : "Stopping at 80% makes the battery last more years"
+                }
+            }
+            Pressable {
+                id: limitButton
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                width: limitLabel.implicitWidth + Style.space(18); height: Style.space(26); radius: height / 2
+                accessibleName: limitLabel.text; raised: true
+                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                onClicked: {
+                    if (!hist.core) return;
+                    const want = limit.held ? "100" : "80";
+                    hist.core.converse({ id: "power:charge:" + want, title: limit.held ? "Charge the battery to 100%" : "Keep the battery at 80%",
+                                         subtitle: limit.held ? "For a long day away from a socket" : "So it lasts more years",
+                                         icon: "battery", kind: "Power", converse: true, run: ["takumi", "power", "charge-limit", want] });
+                }
+                Label { id: limitLabel; anchors.centerIn: parent; text: limit.held ? "Charge to 100%" : "Stop at 80%"; font.pixelSize: Style.caption; elide: Text.ElideNone }
             }
         }
     }

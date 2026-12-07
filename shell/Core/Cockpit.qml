@@ -1,5 +1,6 @@
 // Intent Cockpit: which engine and model Intent uses, what it was recently asked and what it ran (from
-// ~/.local/state/takumi/intent/transcript.jsonl), and the ways to set it up or ask it.
+// ~/.local/state/takumi/intent/transcript.jsonl), the coding agents (Claude Code, Codex, OpenCode) with a
+// press to open each in ~/Work or install it first (takumi agent open), and the ways to set it up or ask it.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -17,7 +18,20 @@ FocusScope {
     property string modelName: ""
     property var entries: []
 
-    onActiveChanged: if (active) { cfg.reload(); loadTranscript(); Qt.callLater(() => cockpit.forceActiveFocus()); }
+    property var agents: []                 // [{id, name, here}], from takumi agent open --list
+    onActiveChanged: if (active) { cfg.reload(); loadTranscript(); if (!lister.running) lister.running = true; Qt.callLater(() => cockpit.forceActiveFocus()); }
+    Process {
+        id: lister
+        command: ["takumi", "agent", "open", "--list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                cockpit.agents = this.text.split("\n").filter(l => l.trim()).map(l => {
+                    const f = l.split("\t");
+                    return { id: f[0], name: f[1] || f[0], here: f[2] === "yes" };
+                });
+            }
+        }
+    }
 
     FileView {
         id: cfg
@@ -124,6 +138,40 @@ FocusScope {
                         text: modelData.status || "Done"
                         // Only a failure gets a colour: done and declined are history, in the small labels' ink.
                         color: modelData.status === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                    }
+                }
+            }
+        }
+
+        // The coding agents: each one this computer has opens in a terminal in ~/Work; one it lacks says so and
+        // installs on a press, after asking (takumi agent open, a conversation in the Core).
+        Column {
+            visible: cockpit.agents.length > 0
+            width: parent.width; spacing: Style.space(6)
+            Label { micro: true; text: "Coding agents" }
+            Repeater {
+                model: cockpit.agents
+                delegate: Pressable {
+                    id: agentRow
+                    required property var modelData
+                    width: parent.width; height: Style.rowHeight; radius: Style.rowRadius; raised: true
+                    accessibleName: (modelData.here ? "Open " : "Install ") + modelData.name
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    onClicked: cockpit.core.converse({ id: "agent:open:" + modelData.id, title: (modelData.here ? "Open " : "Install ") + modelData.name,
+                                                       subtitle: modelData.here ? "In a terminal, in ~/Work" : "Then open it in ~/Work",
+                                                       icon: "term", kind: "Agent", converse: true, run: ["takumi", "agent", "open", modelData.id] })
+                    Icon { id: agentIcon; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: "term"; size: Style.iconSmall
+                           color: Theme.withAlpha(Theme.foreground, agentRow.modelData.here ? 0.85 : Style.textFaint) }
+                    Label {
+                        anchors { left: agentIcon.right; leftMargin: Style.space(10); right: agentState.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
+                        text: agentRow.modelData.name
+                        dim: agentRow.modelData.here ? 1 : Style.textDim
+                    }
+                    Label {
+                        id: agentState
+                        anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
+                        text: agentRow.modelData.here ? "Open" : "Install"
+                        font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone
                     }
                 }
             }

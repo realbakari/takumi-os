@@ -34,6 +34,11 @@ Devices get plain names: Speakers, Headphones, HDMI, Line out, Bluetooth:
 and the headset's name, Built-in microphone, Headset microphone. The raw
 name from the sound server shows only when nothing plainer fits.
 
+A jack with nothing in it is not listed. When the sound card says a
+microphone's or an output's jack is unplugged (its route's `available` is
+`no`), that device is left out of the Palette and the Sound deck, unless it
+is the one in use, so "Headset microphone" shows only while a headset is in.
+
 ## Keys
 
 None of these use Super, so they never meet Harmony's keys.

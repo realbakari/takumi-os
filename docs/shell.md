@@ -40,7 +40,7 @@ Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the pai
 Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
                       AppGrid.qml (the app row and the grid of every app), ThemeGrid.qml (visual theme gallery with live phase preview),
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
-                      PipeWire output/input switcher and per-app stream mixer), DisplayDeck.qml (the screens' map, dragged to arrange), BatteryHistory.qml (the battery's last day, in Quick settings),
+                      PipeWire output/input switcher and per-app stream mixer), DisplayDeck.qml (the screens' map, dragged to arrange), BatteryHistory.qml (the battery's last day, last sleep, health and charge limit, in Quick settings), Figure.qml (a figure and its unit),
                       NetDeck.qml (in-Core Wi-Fi, VPN and Bluetooth deck), Cockpit.qml (Intent & Agent Cockpit),
                       Thread.qml (the steps a conversation has taken, above its row),
                       WindowMenu.qml (a window's menu, from its mark at rest), RestApp.qml (an app to start, at rest with nothing open), Messages.qml (Everything today),
@@ -77,9 +77,9 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 | **Everything today** | every message apps sent since midnight, by app, newest first, with the buttons the app still offers, Reply typed in place, and Copy code | 460 wide, as tall as its content |
 | **Keys** | native themed shortcut cheat sheet (`Super+K` or `Super+Shift+/`) grouped by Core, Strip, Harmony, Apps/Capture and Sound | 680 wide, as tall as its content |
 | **Sound** | in-Core PipeWire output/input switcher (with Bluetooth codecs), live per-app volume sliders, and media controls | 440 wide, as tall as its content |
-| **Displays** | a map of the screens in proportion, each named: drag one and an outline shows where it will rest, then the Core asks "Keep this?" ([display.md](display.md)); Extend or Mirror with two screens; scale presets for the chosen screen; Left, Right, Above and Below for the keyboard | 460 wide, as tall as its content |
+| **Displays** | a map of the screens in proportion, each named: drag one and an outline shows where it will rest, then the Core asks "Keep this?" ([display.md](display.md)); Extend or Mirror with two screens; the chosen screen's size, rate and its own brightness (backlight or DDC/CI); scale presets and its refresh rates; Left, Right, Above and Below for the keyboard | 460 wide, as tall as its content |
 | **Connections** | the Wi-Fi networks in reach and how strong each is, Share Wi-Fi (a code to scan), the VPN, and the paired Bluetooth devices, each a press to connect or let go | 440 wide, as tall as its content |
-| **Cockpit** | Intent & Agent Cockpit: active engine/model, recent audited `transcript.jsonl` actions, and quick MCP/Doctor actions | 540 wide, as tall as its content |
+| **Cockpit** | Intent & Agent Cockpit: active engine/model, recent audited `transcript.jsonl` actions, the coding agents (Claude Code, Codex, OpenCode), each Open or Install on a press through `takumi agent open` in the Core, and quick MCP/Doctor actions | 540 wide, as tall as its content |
 
 Rest details:
 
@@ -264,7 +264,7 @@ Open details:
   not a failure: if the command then stops, its last words stay in the
   ordinary colour and Enter starts it again.
 - **A card shows one thing in place of the rows**: a code to scan beside a
-  title, a line of detail and a secret that shows only on Enter. The first
+  title, a line of detail and a secret shown as dots until Enter or a press on them. The first
   card shares the Wi-Fi network you are on (`takumi wifi share --card`).
 
 ![Quick settings](screens/quick.jpg)
@@ -286,8 +286,9 @@ Quick settings details:
   says "Not available" and greys out.
 - The sound level drags, clicks, wheels and steps with the arrow keys; its
   icon mutes. Brightness shows only with a backlight: external monitors answer
-  too slowly over DDC/CI to follow a drag, so they keep their keys and the
-  Palette's display rows ([display.md](display.md)).
+  too slowly over DDC/CI to follow a drag here, so each has its own level in
+  the Display deck, and they keep their keys and the Palette's display rows
+  ([display.md](display.md)).
 - While a player has a song (MPRIS), a card under the levels shows its cover,
   the song, who made it and the player, with back, play or pause and next,
   and a hairline along its bottom for how far along it is (`NowPlaying.qml`).

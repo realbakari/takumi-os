@@ -156,6 +156,29 @@ the built-in" and the map does not drag. Under the map, Left, Right, Above
 and Below place the chosen screen (or the second, when the first is chosen)
 beside the first, for the keyboard.
 
+Under the map, the chosen screen says what it shows and how fast ("DELL
+U2720Q · 3840×2160 · 60 Hz"), and has a brightness level of its own: the
+backlight for the built-in screen, DDC/CI for a monitor that takes it. The
+level shows only once the screen has said its brightness, so a monitor
+without DDC/CI shows none. A monitor answers slowly, so a drag sends one
+change at a time, always the latest. The deck reads and sets one screen by
+itself with
+
+```
+takumi display brightness get <screen>
+takumi display brightness <0-100> --screen <screen>
+```
+
+When the chosen screen offers more than one refresh rate at the size it
+shows, **Refresh rate** lists them (up to five, fastest first, the one in use
+lit) beside the scale; a press runs `takumi display mode <W>x<H>@<Hz>
+<screen>` in the Core, which keeps it or goes back like every size change.
+
+The monitors are matched to their connector (`DP-1`) by the `DRM connector`
+line `ddcutil detect --brief` prints, kept beside the monitors found in
+`$XDG_RUNTIME_DIR/ddc-names`. The brightness keys still move every screen
+together.
+
 ## Not yet
 
 - Keeping the laptop screen off from one login to the next.

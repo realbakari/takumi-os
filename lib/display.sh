@@ -249,10 +249,16 @@ display_set_text() {
 # External monitors' brightness goes over DDC/CI (ddcutil, which needs the i2c-dev module), and slowly: the
 # monitors found are kept for ten minutes in $display_run/ddc. display_ddc_displays [--cached]: the numbers
 # ddcutil knows them by; --cached never waits on ddcutil (the Palette), it looks again in the background.
+# Beside them, $display_run/ddc-names holds "<number><tab><connector>" (DP-1, without its card) for the monitors
+# whose DRM connector ddcutil names, so one screen's brightness can be read and set by itself.
 display_ddc_detect() {
   command -v ddcutil >/dev/null || return 0
   mkdir -p "$display_run"
-  ddcutil detect --brief 2>/dev/null | awk '/^Display [0-9]+/ { print $2 }' > "$display_run/ddc.tmp" && mv "$display_run/ddc.tmp" "$display_run/ddc"
+  ddcutil detect --brief 2>/dev/null > "$display_run/ddc.out" || true
+  awk '/^Display [0-9]+/ { n = $2; print n } /DRM connector:/ && n != "" { c = $NF; sub(/^card[0-9]+-/, "", c); print n "\t" c > names }' \
+      names="$display_run/ddc-names.tmp" "$display_run/ddc.out" > "$display_run/ddc.tmp"
+  touch "$display_run/ddc-names.tmp"
+  mv "$display_run/ddc-names.tmp" "$display_run/ddc-names"; mv "$display_run/ddc.tmp" "$display_run/ddc"; rm -f "$display_run/ddc.out"
 }
 display_ddc_displays() {
   command -v ddcutil >/dev/null || return 0
@@ -273,13 +279,21 @@ display_ddc_set() {
     esac >/dev/null 2>&1 || true
   done
 }
-# display_ddc_get: the first external monitor's brightness, in percent of its own range.
+# display_ddc_get [number]: an external monitor's brightness (the first one's unless told), in percent of its
+# own range.
 display_ddc_get() {
-  local d v
-  d=$(display_ddc_displays | head -n 1); [[ -n "$d" ]] || return 0
+  local d=${1:-} v
+  [[ -n "$d" ]] || d=$(display_ddc_displays | head -n 1); [[ -n "$d" ]] || return 0
   v=$(ddcutil --display "$d" getvcp 10 --brief 2>/dev/null) || return 0
   awk '$5 > 0 { printf "%d", $4 * 100 / $5 }' <<< "$v"
 }
+# display_ddc_for <connector>: the number ddcutil knows the monitor on that connector (DP-1) by, or nothing.
+display_ddc_for() {
+  display_ddc_displays >/dev/null
+  awk -F '\t' -v c="$1" '$2 == c { print $1; exit }' "$display_run/ddc-names" 2>/dev/null || true
+}
+# display_is_builtin <connector>: the laptop's own screen, whose brightness is the backlight's.
+display_is_builtin() { case "$1" in eDP* | LVDS* | DSI*) return 0 ;; *) return 1 ;; esac; }
 
 # The night light is one wlsunset, known by its pid file. It runs on the phase clock, warm from dusk
 # to dawn, over half an hour each way. "on" keeps it warm all day: wlsunset refuses two equal

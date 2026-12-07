@@ -2,7 +2,8 @@
 // Drag one to where it stands on your desk: it follows the pointer, an outline shows where it will rest
 // (against the nearest side of another screen, lined up when close: Look/Place.js), and letting go runs
 // `takumi display arrange at`, which shows the change and asks "Keep this?" for ten seconds before it goes
-// back. Extend or Mirror with two screens or more, and the scale of the chosen screen. Esc or Back returns to
+// back. Extend or Mirror with two screens or more; the chosen screen's size, rate and brightness (the
+// backlight, or DDC/CI for a monitor that takes it), and its scale. Esc or Back returns to
 // Quick settings. See docs/display.md.
 import QtQuick
 import Quickshell
@@ -35,7 +36,7 @@ FocusScope {
     // Opened again: the map is framed afresh. A screen let go stays on its outline until the screens are read.
     onActiveChanged: if (active) {
         dragging = ""; settling = ""; landing = null; framed = false;
-        read(); Qt.callLater(() => studio.forceActiveFocus());
+        read(); readBright(); Qt.callLater(() => studio.forceActiveFocus());
     }
     function read() {
         if (!reader.running) reader.running = true;
@@ -72,6 +73,11 @@ FocusScope {
                             x: o.logical.x ?? 0, y: o.logical.y ?? 0,
                             w: o.logical.width ?? 1920, h: o.logical.height ?? 1080,
                             scale: Math.round((o.logical.scale ?? 1) * 100),
+                            res: mode ? (mode.width ?? 0) + "×" + (mode.height ?? 0) : "",
+                            size: mode ? (mode.width ?? 0) + "x" + (mode.height ?? 0) : "",
+                            // The rates the screen offers at the size it shows now, whole hertz, fastest first.
+                            rates: mode ? [...new Set((o.modes ?? []).filter(m => m.width === mode.width && m.height === mode.height)
+                                                       .map(m => Math.round((m.refresh_rate ?? 0) / 1000)).filter(r => r > 0))].sort((a, b) => b - a) : [],
                             hz: mode ? Math.round((mode.refresh_rate ?? 60000) / 1000) : 60
                         };
                     }).sort((a, b) => (a.name.startsWith("eDP") ? 0 : 1) - (b.name.startsWith("eDP") ? 0 : 1) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -89,6 +95,42 @@ FocusScope {
         stdout: StdioCollector { onStreamFinished: studio.mirror = this.text.trim().split(" ")[0] === "on" ? "on" : "off" }
     }
     Timer { id: settle; interval: 900; onTriggered: studio.read() }
+
+    // The chosen screen's brightness: the backlight for the built-in one, DDC/CI for a monitor that takes it
+    // (takumi display brightness get/--screen). -1 hides the level: the screen cannot say. A monitor answers
+    // slowly, so a drag sends at most one change at a time, the latest, as the last one finishes.
+    readonly property string selectedName: selectedOut ? selectedOut.name : ""
+    property int bright: -1
+    property int wantBright: -1
+    onSelectedNameChanged: { bright = -1; readBright(); }
+    function readBright() {
+        if (!selectedName || brightReader.running) return;
+        brightReader.asked = selectedName;
+        brightReader.command = ["takumi", "display", "brightness", "get", selectedName];
+        brightReader.running = true;
+    }
+    Process {
+        id: brightReader
+        property string asked: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (brightReader.asked !== studio.selectedName) { Qt.callLater(studio.readBright); return; }
+                const v = parseInt(this.text.trim());
+                studio.bright = isNaN(v) ? -1 : Math.max(0, Math.min(100, v));
+            }
+        }
+    }
+    function setBright(v) { bright = v; wantBright = v; if (!brightSetter.running) brightTimer.restart(); }
+    Timer {
+        id: brightTimer; interval: 60
+        onTriggered: {
+            if (studio.wantBright < 0 || !studio.selectedName || brightSetter.running) return;
+            brightSetter.command = ["takumi", "display", "brightness", String(studio.wantBright), "--screen", studio.selectedName];
+            studio.wantBright = -1;
+            brightSetter.running = true;
+        }
+    }
+    Process { id: brightSetter; onExited: if (studio.wantBright >= 0) brightTimer.restart() }
 
     // Let go: the screen goes to where the outline was, and the Core asks whether to keep it.
     function drop(o) {
@@ -273,11 +315,30 @@ FocusScope {
             font.pixelSize: Style.caption; dim: Style.textMicro
         }
 
+        // The chosen screen: what it shows and how fast, and its brightness where it can say.
+        Column {
+            visible: studio.selectedOut !== null
+            width: parent.width; spacing: Style.space(6)
+            Label {
+                width: parent.width
+                text: studio.selectedOut ? [studio.selectedOut.label, studio.selectedOut.res, studio.selectedOut.hz + " Hz"].filter(w => w !== "").join(" · ") : ""
+                font.pixelSize: Style.caption; dim: Style.textDim
+            }
+            Level {
+                width: parent.width
+                visible: studio.bright >= 0
+                icon: "sun"
+                label: studio.selectedOut ? "Brightness of " + studio.selectedOut.label : "Brightness"
+                value: Math.max(0, studio.bright)
+                onMoved: v => studio.setBright(v)
+            }
+        }
+
         // Scale presets for the selected monitor
         Column {
             visible: studio.selectedOut !== null
             width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: studio.selectedOut ? ("Scale · " + studio.selectedOut.label) : "Scale" }
+            Label { micro: true; text: "Scale" }
             Row {
                 width: parent.width; spacing: Style.space(6)
                 Repeater {
@@ -297,6 +358,38 @@ FocusScope {
                                                    run: ["takumi", "display", "scale", String(modelData), studio.selectedOut.name] });
                         }
                         Label { anchors.centerIn: parent; text: modelData + "%"; font.pixelSize: Style.caption; color: activeScale ? Theme.accent : Theme.foreground }
+                    }
+                }
+            }
+        }
+
+        // The refresh rate at the size the chosen screen shows, when it offers more than one. Through takumi
+        // display mode in the Core: the screen changes, then "Keep this?", and it goes back unless kept.
+        Column {
+            visible: studio.selectedOut !== null && studio.selectedOut.rates.length > 1
+            width: parent.width; spacing: Style.space(6)
+            Label { micro: true; text: "Refresh rate" }
+            Row {
+                width: parent.width; spacing: Style.space(6)
+                Repeater {
+                    model: studio.selectedOut ? studio.selectedOut.rates.slice(0, 5) : []
+                    delegate: Pressable {
+                        required property int modelData
+                        readonly property bool inUse: studio.selectedOut && studio.selectedOut.hz === modelData
+                        width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: Style.rowRadius; raised: inUse
+                        accessibleName: modelData + " hertz"
+                        color: inUse ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                        onClicked: {
+                            if (!studio.selectedOut || inUse) return;
+                            studio.core.converse({ id: "display:hz:" + modelData, title: "Refresh " + modelData + " times a second",
+                                                   subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
+                                                   run: ["takumi", "display", "mode", studio.selectedOut.size + "@" + modelData, studio.selectedOut.name] });
+                        }
+                        Row {
+                            anchors.centerIn: parent; spacing: Style.stepHair
+                            Label { text: String(modelData); font.pixelSize: Style.caption; elide: Text.ElideNone; color: parent.parent.inUse ? Theme.accent : Theme.foreground }
+                            Label { text: "Hz"; font.pixelSize: Style.caption; elide: Text.ElideNone; dim: Style.textMicro }
+                        }
                     }
                 }
             }

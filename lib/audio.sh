@@ -59,7 +59,9 @@ audio_jq='
 # Outputs and inputs, one JSON line each, from a dump on stdin: outputs first, the one in use first among
 # them, then by PipeWire priority. The sink PipeWire makes up when there is no device (auto_null) is not an
 # output a person can pick, and neither is a smart filter (the speaker tuning sits in front of the speakers
-# and is never chosen by itself), so both are left out. A Bluetooth device says how its sound travels.
+# and is never chosen by itself), so both are left out. Neither is a jack with nothing in it: a node whose
+# route the card reports as unplugged (available "no", a headset microphone with no headset) is left out,
+# unless it is the one in use. A Bluetooth device says how its sound travels.
 #   {dir, id, serial, name, description, plain, short, glyph, default, priority, percent, muted, route,
 #    bluetooth, address, codec, codecWords}
 audio_devices() {
@@ -76,6 +78,8 @@ audio_devices() {
         | ((($d.routes // []) | map(select(.direction == (if $dir == "out" then "Output" else "Input" end) and (.device | tostring) == $pd)) | first) // null) as $route
         | (prop("node.description") // prop("node.name")) as $desc
         | (if (prop("node.name") // "" | startswith("bluez_")) then "bluez5" else (prop("device.api") // $d.api) end) as $api
+        | select($route == null or ($route.available // "unknown") != "no"
+                 or prop("node.name") == $def[if $dir == "out" then "default.audio.sink" else "default.audio.source" end])
         | plain($dir; $api; $route; $desc; $d.desc) as $plain
         | (first(.info.params.Props[]? | select(has("channelVolumes"))) // {}) as $p
         | (prop("api.bluez5.codec") // "") as $codec

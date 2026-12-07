@@ -259,6 +259,15 @@ commands/display/brightness up --fine
 check "up --fine is one more" '[[ "$(cat "$FAKE/ddc-value")" == 36 ]] && grep -qx "ddcutil --display 1 --noverify setvcp 10 + 1" "$FAKE/calls"'
 rc=0; commands/display/brightness 40 --fine 2>/dev/null || rc=$?
 check "--fine only steps: a level with it is usage" '[[ $rc -eq 2 ]]'
+# One screen by itself, as the Display deck does: the monitor on DP-1 found by its connector.
+printf 'Display 1\n   I2C bus:  /dev/i2c-5\n   DRM connector:  card1-DP-1\n   Monitor: DEL:DELL U2720Q:7XK2P93\n' > "$FAKE/ddc-monitors"
+rm -f "$XDG_RUNTIME_DIR/ddc"; echo 44 > "$FAKE/ddc-value"
+check "get DP-1: its own brightness" '[[ "$(commands/display/brightness get DP-1)" == 44 ]] && [[ "$(cat "$XDG_RUNTIME_DIR/ddc-names")" == "1${tab}DP-1" ]]'
+: > "$FAKE/notices"; commands/display/brightness 70 --screen DP-1
+check "--screen DP-1 sets only that monitor, and says nothing over the open Core" '[[ "$(cat "$FAKE/ddc-value")" == 70 && ! -s "$FAKE/notices" ]]'
+rc=0; out=$(commands/display/brightness 70 --screen HDMI-A-1 2>&1) || rc=$?
+check "a screen that does not take DDC/CI says so ($out)" '[[ $rc -eq 1 && "$out" == "HDMI-A-1 does not take brightness over DDC/CI" ]]'
+check "get on a screen that cannot say: nothing" '[[ -z "$(commands/display/brightness get HDMI-A-1)" ]]'
 
 # In a VM on a Mac: a screen denser than 192 dpi is drawn at half its size (commands/vm/display).
 screen() {  # <dir> <status> <mode> <width mm> <height mm>: a fake /sys/class/drm connector with an EDID

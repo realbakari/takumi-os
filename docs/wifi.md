@@ -86,7 +86,8 @@ A saved work or school network whose password changed asks for the new one.
 ## Sharing
 
 Enter on the network you are on opens a card: a code a phone's camera reads
-to join, and the password, hidden until you press Enter. Esc goes back.
+to join, and the password as dots (never as many as it has letters) until
+you press Enter or the dots themselves; either hides it again. Esc goes back.
 "share wifi" finds the same card from anywhere.
 
 ![Sharing a network](screens/wifi-share.jpg)

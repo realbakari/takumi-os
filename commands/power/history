@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: What used the battery: how long on battery since unplugged, with the screen on, and how much was used
+summary: What used the battery: how long on battery since unplugged, with the screen on, how much was used, the last sleep and the battery's health
 usage: [--json]
 example: takumi power history
 risk: 0
@@ -19,10 +19,27 @@ esac
 [[ -n "$(power_battery)" ]] || { echo "This computer has no battery"; exit 0; }
 # span <minutes>: "3 h 10 min", "2 h", "45 min".
 span() { local h=$(( $1 / 60 )) m=$(( $1 % 60 )); if (( h == 0 )); then echo "$m min"; elif (( m == 0 )); then echo "$h h"; else echo "$h h $m min"; fi; }
-s=$(power_history_json | jq -c '.stretch // empty')
-if [[ -z "$s" ]]; then echo "Not on battery in the last day; the history is written every two minutes"; exit 0; fi
+j=$(power_history_json)
+# The battery itself and the last sleep, after the time on battery.
+tell_rest() {
+  local h wh new cy fr un mi us
+  IFS=$'\t' read -r h wh new cy <<< "$(jq -r '.cell // {} | [.health // -1, .wh // -1, .design // -1, .cycles // -1] | @tsv' <<< "$j")"
+  IFS=$'\t' read -r fr un mi us <<< "$(jq -r '.slept // {} | [.from // 0, .until // 0, .minutes // 0, .used // -1] | @tsv' <<< "$j")"
+  if [[ "$fr" != 0 ]]; then
+    if [[ "$us" != -1 ]]; then echo "Asleep or off $(power_clock "$fr") to $(power_clock "$un"), $(span "$mi"), and used $us%"
+    else echo "Asleep or off $(power_clock "$fr") to $(power_clock "$un"), $(span "$mi"), on the charger meanwhile"; fi
+  fi
+  if [[ "$h" != -1 ]]; then
+    if [[ "$wh" != -1 ]]; then echo "Health $h%: holds $wh of $new Wh"; else echo "Health $h%"; fi
+  fi
+  [[ "$cy" == -1 ]] || echo "$cy charge cycles"
+  return 0
+}
+s=$(jq -c '.stretch // empty' <<< "$j")
+if [[ -z "$s" ]]; then echo "Not on battery in the last day; the history is written every two minutes"; tell_rest; exit 0; fi
 IFS=$'\t' read -r current since until battery awake screen used watts <<< "$(jq -r '[.current, .since, .until, .battery, .awake, .screen, .used, .watts] | @tsv' <<< "$s")"
 if [[ "$current" == true ]]; then echo "On battery for $(span "$battery"), since $(power_clock "$since")"
 else echo "On battery for $(span "$battery"), from $(power_clock "$since") to $(power_clock "$until")"; fi
 echo "Screen on $(span "$screen"), awake $(span "$awake")"
 if [[ "$watts" != -1 ]]; then echo "$used% used, about $watts W on average"; else echo "$used% used"; fi
+tell_rest

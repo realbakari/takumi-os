@@ -39,7 +39,11 @@ if line=$(power_battery) && [[ -n "$line" ]]; then
   # The history the Core draws (takumi power history): a line every run, kept seven days.
   power_history_add "$cap" "$status" "$(power_screen)" "$(power_watts)" 2>/dev/null || true
 fi
-if [[ "$src" == power || "$status" == charging || "$status" == full ]]; then
+# A charger too weak for the computer (a phone's, a long USB-C cable) leaves it plugged in and still draining:
+# the battery says discharging, so it is warned about as if on battery, and the words say the charger is why.
+weak=""
+if [[ "$src" == power && "$status" == discharging ]]; then weak=1; fi
+if [[ -z "$weak" ]] && [[ "$src" == power || "$status" == charging || "$status" == full ]]; then
   # Plugged in: the warnings start over, and an urgent one still on show goes.
   level=100
   if [[ -n "$id" ]]; then
@@ -58,15 +62,21 @@ elif [[ "$status" == discharging && "$cap" =~ ^[0-9]+$ ]]; then
     takumi notice bolt "Going to sleep" "the battery is empty" -1 5 >/dev/null 2>&1 || true
     systemctl suspend || true; exit 0
   elif (( cap <= 5 )); then
-    if (( last_level > 5 )); then takumi notice bolt "Plug in now" "$cap% left; the computer sleeps at 3%" -1 10 >/dev/null 2>&1 || true; fi
+    if (( last_level > 5 )); then
+      if [[ -n "$weak" ]]; then takumi notice bolt "The charger is too weak" "$cap% left; the computer sleeps at 3%" -1 10 >/dev/null 2>&1 || true
+      else takumi notice bolt "Plug in now" "$cap% left; the computer sleeps at 3%" -1 10 >/dev/null 2>&1 || true; fi
+    fi
     level=5
   elif (( cap <= 10 )); then
-    if (( last_level > 10 )); then urgent "Battery at $cap%" "plug in soon"; fi
+    if (( last_level > 10 )); then
+      if [[ -n "$weak" ]]; then urgent "Battery at $cap%" "the charger is too weak to keep up"; else urgent "Battery at $cap%" "plug in soon"; fi
+    fi
     level=10
   elif (( cap <= 20 )); then
     if (( last_level > 20 )); then
       left=""; m=$(awk '{ print $3 }' <<< "$line")
       if [[ "$m" =~ ^[0-9]+$ ]] && (( m > 0 )); then left="$(power_duration "$m") left"; fi
+      [[ -z "$weak" ]] || left="still going down on this charger${left:+ · $left}"
       takumi notice battery "Battery at $cap%" "$left" -1 8 >/dev/null 2>&1 || true
     fi
     level=20

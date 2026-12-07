@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Open a coding agent in a terminal, in ~/Work: Claude Code, Codex or OpenCode
-usage: <claude|codex|opencode>
+usage: <claude|codex|opencode> | --list
 example: takumi agent open claude
+example: takumi agent open --list
 risk: 1
 converse: yes
 ABOUT
@@ -16,6 +17,14 @@ declare -F apps_agent_bin >/dev/null && declare -F core_ask >/dev/null || { echo
 # at a terminal, it runs right there. It starts in ~/Work, so what it makes lands in one folder. Each agent
 # signs you in the first time it runs. Exit status: 0 · 2 not an agent · 3 an answer was needed and none
 # came, or no · 1 anything else.
+# --list: each agent on a line, "<agent><tab><name><tab>yes|no", yes when it is on this computer (the Cockpit).
+if [[ "${1:-}" == --list ]]; then
+  for a in $apps_agents; do
+    if apps_agent_bin "$a" >/dev/null; then here=yes; else here=no; fi
+    printf '%s\t%s\t%s\n' "$a" "$(apps_agent_label "$a")" "$here"
+  done
+  exit 0
+fi
 a=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
 case "$a" in claude-code | claudecode) a=claude ;; open-code) a=opencode ;; esac
 apps_agent_ok "$a" || core_fail 2 "usage: takumi agent open <claude|codex|opencode>"
