@@ -1,0 +1,268 @@
+#!/usr/bin/env bash
+# Contract checks for Earlier, the day as a timeline (lib/earlier.sh, commands/earlier/*, the Palette's moments, the
+# window's files), against fake restic, cliphist, niri, wl-copy, qs and systemd: the backups indexed once (hidden
+# files and the first backup left out, a backup let go taking its rows), one day from every source in order of time,
+# words for a time ("yesterday 3pm"), a version restored beside the file and never over it, a copy put back, an app
+# found by its window or its entry, app history noted once a minute (never a private window's title, nothing after 14
+# days, nothing once it is off) and an empty home that still says what it will show.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; earlier-app checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-earlier-app.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_STATE=$t/state
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$TAKUMI_STATE" "$HOME/.local/state/takumi" "$HOME/.config/takumi" "$HOME/.local/share/applications"
+jqdir=$(dirname "$(command -v jq)")
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir"
+unset TAKUMI_CORE TAKUMI_EARLIER_NOW
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+
+# shellcheck source=lib/earlier.sh
+. "$repo/lib/earlier.sh"
+today=$(date +%Y-%m-%d); yesterday=$(earlier_day_before "$today")
+at() { earlier_epoch "$1" "$2"; }                       # <day> <HH:MM>: a local time as an epoch
+now=$(at "$today" 18:00); export TAKUMI_EARLIER_NOW=$now
+iso() { TZ=UTC earlier_fmt "$1" %Y-%m-%dT%H:%M:%S; }
+s1=1111111111111111aaaa s2=2222222222222222bbbb s3=3333333333333333cccc
+t1=$(at "$today" 11:00) t2=$(at "$today" 12:00) t3=$(at "$today" 14:00)
+
+# --- The fakes ---
+fake restic '
+printf "restic %s\n" "$*" >> "$FAKE/calls"
+args=()
+while (( $# )); do case "$1" in --repo|--password-command|--password-file) shift 2 ;; *) args+=("$1"); shift ;; esac; done
+case "${args[0]}" in
+  snapshots) cat "$FAKE/snapshots.json" ;;
+  diff) cat "$FAKE/diff-${args[2]:0:4}-${args[3]:0:4}" 2>/dev/null || true ;;
+  dump) [[ -e "$FAKE/gone" ]] && { echo "Fatal: no such file" >&2; exit 1; }; printf "%s as %s kept it\n" "${args[2]}" "${args[1]:0:4}" ;;
+  *) exit 0 ;;
+esac'
+fake secret-tool '[[ "$1" == lookup ]] && { echo 0123456789abcdef0123456789abcdef; exit 0; }; exit 0'
+fake cliphist '
+case "${*: -1}" in
+  list) cat "$FAKE/cliphist" 2>/dev/null ;;
+  decode) IFS=$'"'"'\t'"'"' read -r id _; cat "$FAKE/clip-$id" 2>/dev/null ;;
+  store) cat > "$FAKE/stored"; n=$(( $(head -n 1 "$FAKE/cliphist" 2>/dev/null | cut -f1) + 1 )); { printf "%s\t%s\n" "$n" "$(cat "$FAKE/stored")"; cat "$FAKE/cliphist" 2>/dev/null; } > "$FAKE/cliphist.new"; mv "$FAKE/cliphist.new" "$FAKE/cliphist" ;;
+esac'
+fake niri '
+printf "niri %s\n" "$*" >> "$FAKE/calls"
+case "$*" in
+  "msg --json focused-window") cat "$FAKE/focused" 2>/dev/null || echo null ;;
+  "msg --json windows") cat "$FAKE/windows" 2>/dev/null || echo "[]" ;;
+esac'
+fake pgrep '[[ -e "$FAKE/locked" ]]'
+fake wl-copy 'cat > "$FAKE/clipboard"'
+for f in gio gtk-launch gdbus xdg-open; do fake "$f" "printf '$f %s\n' \"\$*\" >> \"\$FAKE/calls\""; done
+fake systemctl '
+printf "systemctl %s\n" "$*" >> "$FAKE/calls"
+case "$*" in *show-environment*) exit 0 ;; *is-active*) exit 1 ;; esac
+exit 0'
+fake systemd-run 'printf "systemd-run %s\n" "$*" >> "$FAKE/calls"'
+fake qs '
+if [[ " $* " == *" ipc "* ]]; then [[ -e "$FAKE/qs-open" ]] && { printf "qs %s\n" "$*" >> "$FAKE/calls"; exit 0; }; exit 1; fi
+printf "qs %s at=%s\n" "$*" "${TAKUMI_EARLIER_AT:-}" >> "$FAKE/calls"'
+
+# --- An empty home first: the window still says what it will show ---
+day=$(takumi earlier day)
+check "an empty day is today, with nothing in it" '[[ "$(jq -r "[.title, .day, (.moments | length), .today] | map(tostring) | join(\"|\")" <<< "$day")" == "Today|$today|0|true" ]]'
+check "with backups off and app history on, the sources say so" '[[ "$(jq -r "[.sources.backups, .sources.apps, .sources.clipboard] | join(\"|\")" <<< "$day")" == "off|on|on" ]]'
+check "the empty window explains every source and turns each on" 'grep -q "Earlier fills in as you work" shell/apps/Earlier/EmptyDay.qml && grep -q "Set up backups" shell/apps/Earlier/EmptyDay.qml && grep -q "Turn on app history" shell/apps/Earlier/EmptyDay.qml'
+check "indexing with backups off is quiet" '[[ -z "$(takumi earlier index)" ]]'
+
+# --- A day of history ---
+cat > "$HOME/.config/takumi/backup.toml" <<'EOF'
+[place]
+kind = "cloud"
+name = "Google Drive"
+remote = "takumi-backup"
+folder = "Takumi Backups/test"
+EOF
+mkdir -p "$HOME/.local/state/takumi/backup"
+printf '{"when":%s,"bytes":1000,"files":3,"snapshot":"%s","place":"Google Drive"}\n' "$t3" "$s3" > "$HOME/.local/state/takumi/backup/last.json"
+jq -n --arg a "$(iso "$t1")Z" --arg b "$(iso $((t2 + 3600))).25+01:00" --arg c "$(iso "$t3").5Z" --arg s1 "$s1" --arg s2 "$s2" --arg s3 "$s3" \
+  '[{time: $c, id: $s3}, {time: $a, id: $s1}, {time: $b, id: $s2}]' > "$FAKE/snapshots.json"
+d=$HOME/Documents
+{
+  printf '{"message_type":"change","path":"%s/Report.odt","modifier":"M"}\n' "$d"
+  printf '{"message_type":"change","path":"%s/new.txt","modifier":"+"}\n' "$d"
+  printf '{"message_type":"change","path":"%s/.config/app/state.json","modifier":"M"}\n' "$HOME"
+  printf '{"message_type":"change","path":"%s/Pictures/","modifier":"M"}\n' "$HOME"
+  printf '{"message_type":"statistics","changed_files":4}\n'
+} > "$FAKE/diff-1111-2222"
+printf '{"message_type":"change","path":"%s/old.txt","modifier":"-"}\n' "$d" > "$FAKE/diff-2222-3333"
+mkdir -p "$d" "$HOME/.config" "$HOME/node_modules"
+echo current > "$d/Report.odt"; echo new > "$d/new.txt"
+touch -t "$(earlier_fmt "$(at "$yesterday" 10:00)" %Y%m%d%H%M)" "$d/Report.odt" "$d/new.txt"
+for f in "$d/draft.md" "$HOME/.config/secret.txt" "$HOME/node_modules/x.js"; do echo x > "$f"; touch -t "$(earlier_fmt "$(at "$today" 15:00)" %Y%m%d%H%M)" "$f"; done
+echo x > "$d/early.md"; touch -t "$(earlier_fmt "$(at "$today" 12:30)" %Y%m%d%H%M)" "$d/early.md"
+
+out=$(takumi earlier index)
+rows=$HOME/.local/state/takumi/earlier/backups.tsv
+check "the first index says it changed" '[[ "$out" == changed ]]'
+check "restic times read with their offsets ($(cut -f1 "$HOME/.local/state/takumi/earlier/snapshots.tsv" | tr "\n" " "))" '[[ "$(cut -f1 "$HOME/.local/state/takumi/earlier/snapshots.tsv" | tr "\n" " ")" == "$t1 $t2 $t3 " ]]'
+check "each backup is diffed against the one before, the first against none" '[[ $(grep -c "restic.* diff " "$FAKE/calls") -eq 2 ]] && grep -q "diff --json $s1 $s2" "$FAKE/calls" && grep -q "diff --json $s2 $s3" "$FAKE/calls"'
+check "files only, none hidden: three rows" '[[ $(wc -l < "$rows" | tr -d " ") -eq 3 ]] && ! grep -q "/\\." "$rows" && ! grep -q "Pictures" "$rows"'
+check "a deleted file is restored from the backup before" '[[ "$(awk -F"\t" "\$3 == \"-\" { print \$2 \"|\" \$5 }" "$rows")" == "$s3|$s2" ]]'
+: > "$FAKE/calls"
+check "a second index reads nothing again" '[[ -z "$(takumi earlier index)" ]] && [[ $(grep -c " diff " "$FAKE/calls") -eq 0 ]]'
+
+now_day=$(takumi earlier day)
+kinds=$(jq -r '[.moments[].kind] | unique | join(" ")' <<< "$now_day")
+check "with nothing else kept, the day holds versions and changed files ($kinds)" '[[ "$kinds" == "file version" ]]'
+check "the moments are in order of time" '[[ "$(jq "[.moments[].t] == ([.moments[].t] | sort)" <<< "$now_day")" == true ]]'
+check "a changed version offers Restore this version first, then Open" '[[ "$(jq -r ".moments[] | select(.title == \"Report.odt\") | [.actions[].label] | join(\"|\")" <<< "$now_day")" == "Restore this version|Open" ]]'
+check "Restore this version names the backup and the file" '[[ "$(jq -c ".moments[] | select(.title == \"Report.odt\") | .actions[0].run" <<< "$now_day")" == "[\"takumi\",\"earlier\",\"restore\",\"--json\",\"$s2\",\"$d/Report.odt\"]" ]]'
+check "a deleted file says so and offers Restore it" '[[ "$(jq -r ".moments[] | select(.title == \"old.txt\") | [.detail, .actions[0].label] | join(\"|\")" <<< "$now_day")" == "~/Documents · deleted before this backup; the one before kept it|Restore it" ]]'
+check "a file changed since the last backup shows by its own time" '[[ "$(jq -r ".moments[] | select(.kind == \"file\") | [.title, .detail, (.t | tostring)] | join(\"|\")" <<< "$now_day")" == "draft.md|~/Documents · changed since the last backup|$(at "$today" 15:00)" ]]'
+check "a file the backups already hold, hidden files and node_modules are not listed again" '! jq -r ".moments[].title" <<< "$now_day" | grep -qE "^(early.md|secret.txt|x.js)$"'
+check "the backups say where they are" '[[ "$(jq -r "[.sources.backups, .sources.place, .sources.backupWords] | join(\"|\")" <<< "$now_day")" == "on|Google Drive|Backed up 4 h ago to Google Drive" ]]'
+
+# Messages, copies, app history and rooms.
+printf '[Desktop Entry]\nName=Firefox\nIcon=firefox\nStartupWMClass=firefox\nExec=firefox\n' > "$HOME/.local/share/applications/firefox.desktop"
+printf '[Desktop Entry]\nName=Mail\nIcon=org.gnome.Geary\nExec=geary\n[Desktop Action new]\nName=New message\n' > "$HOME/.local/share/applications/org.gnome.Geary.desktop"
+{
+  printf '{"ts":%s,"app":"Mail","icon":"","summary":"Invoice from Ada","body":"Your invoice is ready\\nSecond line","urgency":"normal"}\n' "$(at "$today" 09:15)"
+  printf '{"ts":%s,"app":"Calendar","icon":"calendar","summary":"Standup","body":"In 10 minutes","urgency":"normal"}\n' "$(at "$yesterday" 15:05)"
+} > "$HOME/.local/state/takumi/notices.jsonl"
+printf '12\thello   world\n11\t[[ binary data 23 KiB png 1920x1080 ]]\n' > "$FAKE/cliphist"
+echo "hello   world" > "$FAKE/clip-12"
+printf '%s\t12\n%s\t11\n%s\t9\n' "$(at "$today" 10:00)" "$(at "$today" 10:30)" "$(at "$today" 11:00)" > "$HOME/.local/state/takumi/clipboard-times.tsv"
+{
+  printf '%s\tfirefox\told\n' $(( now - 20 * 86400 ))
+  for m in 00 01 02 03 04 05; do printf '%s\tfirefox\tDocs — Mozilla Firefox\n' "$(at "$today" "13:$m")"; done
+  printf '%s\tfirefox\tMail — Mozilla Firefox\n' "$(at "$today" 13:06)"
+  printf '%s\torg.gnome.Nautilus\tDocuments\n%s\torg.gnome.Nautilus\tDocuments\n' "$(at "$today" 13:10)" "$(at "$today" 13:11)"
+} > "$HOME/.local/state/takumi/activity.tsv"
+printf 'status=good\npoint=yes\nname=Before trying Docker\n' > "$TAKUMI_STATE/$(TZ=UTC earlier_fmt "$(at "$today" 08:00)" %Y%m%d-%H%M%S)"
+printf 'status=good\n' > "$TAKUMI_STATE/$(TZ=UTC earlier_fmt "$(at "$yesterday" 08:00)" %Y%m%d-%H%M%S)"
+
+full=$(takumi earlier day)
+q() { jq -r "$1" <<< "$full"; }
+check "every source is in the day ($(q '[.moments[].kind] | unique | join(" ")'))" '[[ "$(q "[.moments[].kind] | unique | join(\" \")")" == "app copy file notice room version" ]]'
+check "a message: its words, its app, Copy again and Open Mail" '[[ "$(q ".moments[] | select(.kind == \"notice\") | [.title, .detail, (.actions | map(.label) | join(\",\")), .icon] | join(\"|\")")" == "Invoice from Ada|Mail · Your invoice is ready|Copy again,Open Mail|org.gnome.Geary" ]]'
+check "Copy again copies the message whole" '[[ "$(q ".moments[] | select(.kind == \"notice\") | .actions[0].run[-1]")" == "Invoice from Ada"$'"'"'\n'"'"'"Your invoice is ready"$'"'"'\n'"'"'"Second line" ]]'
+check "yesterday's message stays in yesterday" '! q ".moments[].title" | grep -qx Standup'
+check "copies by their times: a text and a picture, not one the history let go" '[[ "$(q "[.moments[] | select(.kind == \"copy\") | .title] | join(\"|\")")" == "hello world|A picture" ]]'
+check "a picture copy says what it is" '[[ "$(q ".moments[] | select(.title == \"A picture\") | [.detail, .glyph] | join(\"|\")")" == "23 KiB png 1920x1080|picture" ]]'
+check "Copy again names the copy" '[[ "$(q ".moments[] | select(.title == \"hello world\") | .actions[0].run | join(\" \")")" == "takumi earlier copy 12" ]]'
+check "app history folds the same window into one moment, with how long" '[[ "$(q ".moments[] | select(.kind == \"app\" and .title == \"Docs — Mozilla Firefox\") | [.detail, .icon, (.end - .t | tostring)] | join(\"|\")")" == "Firefox · 6 min|firefox|360" ]]'
+check "a new window is a new moment, and an app with no entry keeps its id" '[[ "$(q "[.moments[] | select(.kind == \"app\") | .title] | join(\"|\")")" == "Docs — Mozilla Firefox|Mail — Mozilla Firefox|Documents" ]] && [[ "$(q ".moments[] | select(.title == \"Documents\") | .detail")" == "org.gnome.Nautilus · 2 min" ]]'
+check "Open the app names it" '[[ "$(q ".moments[] | select(.title == \"Docs — Mozilla Firefox\") | .actions[0] | [.label, (.run | join(\" \"))] | join(\"|\")")" == "Open Firefox|takumi earlier app firefox" ]]'
+check "a restore point made today, by its name" '[[ "$(q ".moments[] | select(.kind == \"room\") | [.title, .detail] | join(\"|\")")" == "Restore point saved|Before trying Docker · a system to go back to" ]]'
+check "every moment can be found by its words" '[[ "$(q "[.moments[] | select(.find | contains(\"invoice\"))] | length")" == 1 ]]'
+check "every action is a takumi command or the Core" '[[ -z "$(q ".moments[].actions[].run[0]" | grep -vxE "takumi|qs")" ]]'
+
+yday=$(takumi earlier day yesterday)
+check "yesterday: its words, the days around it, its update and its message" '[[ "$(jq -r "[.title, .next, .nextName, (.today | tostring), ([.moments[].title] | join(\",\"))] | join(\"|\")" <<< "$yday")" == "Yesterday|$today|Today|false|Takumi updated,Standup" ]]'
+check "an older day is named by its weekday and its date" '[[ "$(takumi earlier day "$(earlier_day_before "$yesterday")" | jq -r .subtitle)" =~ ^[0-9]{1,2}\ [A-Z][a-z]+\ [0-9]{4}$ ]]'
+check "tomorrow is not a day yet" '[[ "$(takumi earlier day "$(earlier_day_after "$today")" | jq -r .day)" == "$today" ]]'
+check "a day nobody can name is refused" '! takumi earlier day "the day after the party" >/dev/null 2>&1'
+
+# --- Words for a time ---
+when() { earlier_when "$@" 2>/dev/null || echo none; }
+check "yesterday 3pm" '[[ "$(when yesterday 3pm)" == "$(at "$yesterday" 15:00)" ]]'
+check "yesterday at 3:30 pm" '[[ "$(when "yesterday at 3:30 pm")" == "$(at "$yesterday" 15:30)" ]]'
+check "a time today" '[[ "$(when 15:00)" == "$(at "$today" 15:00)" && "$(when noon)" == "$(at "$today" 12:00)" ]]'
+check "a time still to come today means yesterday" '[[ "$(when 9pm)" == "$(at "$yesterday" 21:00)" ]]'
+check "today alone is now, a day alone its end" '[[ "$(when today)" == "$now" && "$(when yesterday)" == "$(at "$yesterday" 23:59)" ]]'
+check "days ago and weekdays" '[[ "$(earlier_ymd "$(when 2 days ago)")" == "$(earlier_day_before "$yesterday")" ]] && [[ "$(earlier_fmt "$(when friday morning)" "%a %H:%M")" == "Fri 09:00" ]]'
+check "a bare number or a word is not a time" '[[ "$(when 3)" == none && "$(when firefox)" == none && "$(when "invoice")" == none ]]'
+
+# --- Getting a version back ---
+: > "$FAKE/calls"
+r=$(takumi earlier restore --json "$s2" "$d/Report.odt")
+saved=$(jq -r .saved <<< "$r")
+check "a version is saved beside the file, named for its backup ($(jq -r .name <<< "$r"))" '[[ "$saved" == "$d/Report (12.00).odt" && "$(jq -r .words <<< "$r")" == "Saved beside it as Report (12.00).odt" ]]'
+check "it holds that version, and the file itself is untouched" '[[ "$(cat "$saved")" == "$d/Report.odt as 2222 kept it" && "$(cat "$d/Report.odt")" == current ]]'
+check "the key never reaches restic on a line" '! grep -q 0123456789abcdef "$FAKE/calls"'
+r2=$(takumi earlier restore "$s2" "$d/Report.odt")
+check "again, it never overwrites: a second copy beside the first" '[[ "$r2" == "Saved beside it as Report (12.00) 2.odt" && -f "$d/Report (12.00) 2.odt" && "$(cat "$saved")" == "$d/Report.odt as 2222 kept it" ]]'
+rm -rf "$d/gone-folder"
+check "a deleted file comes back into its folder, made again" '[[ "$(takumi earlier restore "$s2" "$d/gone-folder/old.txt")" == "Back in its folder as old (12.00).txt" && -f "$d/gone-folder/old (12.00).txt" ]]'
+check "a backup from another day names its date" '[[ "$(TAKUMI_EARLIER_NOW=$((now + 86400)) takumi earlier restore "$s3" "$d/new.txt")" =~ ^Saved\ beside\ it\ as\ new\ \([0-9]{1,2}\ [A-Z][a-z]{2}\ 14\.00\)\.txt$ ]]'
+check "a file outside your home folder is refused" 'rc=0; takumi earlier restore "$s2" /etc/passwd >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "a path that climbs out is refused" 'rc=0; takumi earlier restore "$s2" "$HOME/../x" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "a backup that is not an id is refused" 'rc=0; takumi earlier restore "ab;rm" "$d/x" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+touch "$FAKE/gone"
+check "a version restic cannot read fails in words, and leaves nothing half-written" 'rc=0; e=$(takumi earlier restore "$s2" "$d/draft.md" 2>&1 >/dev/null) || rc=$?; (( rc == 1 )) && [[ "$e" == "That version could not be read from Google Drive" ]] && ! ls -A "$d" | grep -q "^\.takumi-restore"'
+rm -f "$FAKE/gone"
+mv "$HOME/.config/takumi/backup.toml" "$t/backup.toml"
+check "with backups off, restoring says why" 'rc=0; takumi earlier restore "$s2" "$d/Report.odt" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+mv "$t/backup.toml" "$HOME/.config/takumi/backup.toml"
+
+# A backup restic let go takes its rows with it.
+jq --arg s1 "$s1" '[.[] | select(.id != $s1)]' "$FAKE/snapshots.json" > "$FAKE/s.json" && mv "$FAKE/s.json" "$FAKE/snapshots.json"
+jq --arg s2 "$s2" '[.[] | select(.id != $s2)]' "$FAKE/snapshots.json" > "$FAKE/s.json" && mv "$FAKE/s.json" "$FAKE/snapshots.json"
+check "a backup let go takes its versions with it" '[[ "$(takumi earlier index)" == changed && ! -s "$rows" ]]'
+
+# --- Copies and apps ---
+check "Copy again puts the copy back on the clipboard, and pastes nothing" '[[ "$(takumi earlier copy 12)" == Copied* && "$(cat "$FAKE/clipboard")" == "hello   world" ]]'
+check "Copy again with words" 'takumi earlier copy --text "Invoice from Ada" >/dev/null && [[ "$(cat "$FAKE/clipboard")" == "Invoice from Ada" ]]'
+check "a copy the history let go says so" '! takumi earlier copy 9 >/dev/null 2>&1'
+printf '[{"id":7,"app_id":"firefox","title":"Docs"}]\n' > "$FAKE/windows"
+: > "$FAKE/calls"
+check "an app with a window open goes to it" '[[ "$(takumi earlier app firefox)" == "Went to Firefox" ]] && grep -q "niri msg action focus-window --id 7" "$FAKE/calls"'
+check "an app with none opens from its entry, found by its name" '[[ "$(takumi earlier app Mail)" == "Opened Mail" ]] && grep -q "gtk-launch org.gnome.Geary" "$FAKE/calls"'
+check "an app that is gone says so" '! takumi earlier app nothing-here >/dev/null 2>&1'
+check "Open opens the file; Show in Files asks the file manager" 'takumi earlier file "$d/draft.md" >/dev/null && grep -q "gio open $d/draft.md" "$FAKE/calls" && takumi earlier file --show "$d/Report (12.00).odt" >/dev/null && grep -q "ShowItems \[.file://$d/Report%20%2812.00%29.odt.\]" "$FAKE/calls"'
+
+# --- App history ---
+act=$HOME/.local/state/takumi/activity.tsv
+printf '{"id":7,"app_id":"firefox","title":"Docs\\tand tabs"}\n' > "$FAKE/focused"
+takumi earlier record --once
+check "a minute: the time, the app and its title, tabs made spaces" '[[ "$(tail -n 1 "$act")" == "$now"$'"'"'\t'"'"'"firefox"$'"'"'\t'"'"'"Docs and tabs" ]]'
+check "history older than 14 days is let go" '! grep -q "	old$" "$act"'
+check "only you can read it" '[[ "$(ls -l "$act" | cut -c1-10)" == "-rw-------" ]]'
+printf '{"id":8,"app_id":"firefox","title":"Bank — Private Browsing"}\n' > "$FAKE/focused"
+takumi earlier record --once
+check "a private window is noted without its title" '[[ "$(tail -n 1 "$act")" == "$now"$'"'"'\t'"'"'"firefox"$'"'"'\t'"'"' ]]'
+touch "$FAKE/locked"; lines=$(wc -l < "$act")
+takumi earlier record --once
+check "nothing while the screen is locked" '[[ $(wc -l < "$act") -eq $lines ]]'
+rm -f "$FAKE/locked"
+echo null > "$FAKE/focused"; takumi earlier record --once
+check "nothing with no window in front" '[[ $(wc -l < "$act") -eq $lines ]]'
+: > "$FAKE/calls"
+check "off: said, stopped, and nothing more is noted" '[[ "$(takumi earlier apps off)" == "App history is off"* ]] && grep -q "systemctl --user stop takumi-activity.service" "$FAKE/calls" && printf "{\"app_id\":\"x\",\"title\":\"y\"}\n" > "$FAKE/focused" && takumi earlier record --once && [[ $(wc -l < "$act") -eq $lines ]]'
+check "the day says app history is off" '[[ "$(takumi earlier day | jq -r .sources.apps)" == off ]]'
+check "the service does not start while it is off" 'grep -q "^ConditionPathExists=!%h/.config/takumi/app-history-off$" default/systemd/user/takumi-activity.service'
+check "on again" '[[ "$(takumi earlier apps on)" == "App history is on"* && ! -e "$HOME/.config/takumi/app-history-off" ]]'
+check "forget deletes it" 'takumi earlier apps forget >/dev/null && [[ ! -e "$act" ]]'
+check "app history is read by Earlier alone" '! grep -rlE "activity\.tsv" commands lib shell | grep -vE "^(commands/earlier/|lib/earlier.sh|lib/backup.sh|shell/apps/)"'
+check "and backups leave it out" '( . lib/backup.sh; backup_excludes "$t/excludes" ) && grep -qx "$HOME/.local/state/takumi/activity.tsv" "$t/excludes"'
+
+# --- The window, and the ways in ---
+: > "$FAKE/calls"
+takumi earlier open "yesterday 3pm"
+check "open starts the window in its own unit, at the moment asked for" 'grep -q "^systemd-run --user --quiet --collect --unit=takumi-earlier --setenv=TAKUMI_EARLIER_AT=$(at "$yesterday" 15:00) --setenv=TAKUMI_EARLIER_FILTER=all qs -p $repo/shell/apps/earlier.qml$" "$FAKE/calls"'
+touch "$FAKE/qs-open"; : > "$FAKE/calls"
+takumi earlier open --files
+check "an open window goes there instead" 'grep -q "^qs -p $repo/shell/apps/earlier.qml ipc --any-display call earlier go 0 files$" "$FAKE/calls" && ! grep -q systemd-run "$FAKE/calls"'
+check "words that are not a time are refused" '! takumi earlier open "the party" >/dev/null 2>&1'
+check "the window answers go, not show or listen, and is not part of the shell" 'grep -q "function go(at: string, filter: string): void" shell/apps/earlier.qml && ! grep -qE "import \"\.\./(Core|Sky)\"" shell/apps/earlier.qml && ! grep -q "apps/" shell/shell.qml'
+check "the window's parts that draw import the look and the parts" '( for f in shell/apps/Earlier/*.qml; do grep -qE "^ *(Label|Icon|Pressable) \{" "$f" || continue; grep -q "^import \"../../Look\"" "$f" && grep -q "^import \"../../Parts\"" "$f" || exit 1; done )'
+check "the app has an entry, a face and a row in the faces table" '[[ -f default/applications/takumi-earlier.desktop && -f default/app-faces/takumi-earlier.svg ]] && grep -q "^Icon=takumi-earlier$" default/applications/takumi-earlier.desktop && awk -F"\t" "\$3 == \"takumi-earlier\"" default/app-faces/apps.tsv | grep -q .'
+check "the installer puts Takumi's apps where menus find them" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
+check "a backup reads its changes for Earlier while the disk is open" 'grep -q "takumi earlier index --quiet" commands/backup/now'
+check "the session starts app history" 'grep -q "takumi-activity.service" default/takumi-session'
+
+# --- The Palette ---
+p() { takumi palette earlier "$1"; }
+check "\"yesterday 3pm\" goes back there" '[[ "$(p "yesterday 3pm" | jq -r "select(.id == \"earlier:at\") | [.title, (.run | join(\" \"))] | join(\"|\")")" == "Go back to yesterday, 15:00|takumi earlier open yesterday 3pm" ]]'
+check "\"earlier 11:00\" goes back to today" '[[ "$(p "earlier 11:00" | jq -r "select(.id == \"earlier:at\") | .title")" == "Go back to 11:00 today" ]]'
+check "a day alone goes back through it" '[[ "$(p yesterday | jq -r "select(.id == \"earlier:at\") | .title")" == "Go back through yesterday" ]]'
+check "\"restore\" offers the files" '[[ "$(p restore | jq -r "select(.id == \"earlier:files\") | .run | join(\" \")")" == "takumi earlier open --files" ]]'
+check "\"app history\" offers its switch and forgetting, which asks first" '[[ "$(p "app history" | jq -r "[.title, (.risk // 0 | tostring)] | join(\"|\")" | tr "\n" ",")" == "Turn off app history|0,Forget app history|1," ]]'
+check "other words stay quiet" '[[ -z "$(p firefox)" && -z "$(p monitor)" && -z "$(p sun)" && -z "$(p "earlier invoice" | jq -r "select(.id | startswith(\"earlier:at\"))")" ]]'
+
+# --- The clipboard keeper notes when ---
+rm -f "$HOME/.local/state/takumi/clipboard-times.tsv"
+printf 'copied text' | CLIPBOARD_STATE=data takumi clipboard keep
+check "a copy kept is timed for Earlier" '[[ "$(cat "$HOME/.local/state/takumi/clipboard-times.tsv")" =~ ^[0-9]+$'"'"'\t'"'"'13$ ]]'
+printf 'secret' | CLIPBOARD_STATE=sensitive takumi clipboard keep
+check "a password manager's copy is neither kept nor timed" '[[ $(wc -l < "$HOME/.local/state/takumi/clipboard-times.tsv") -eq 1 ]]'
+
+echo "   $n earlier-app checks against fake backups, clipboard, notices and windows"
+exit $status

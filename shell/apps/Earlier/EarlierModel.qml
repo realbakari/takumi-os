@@ -1,0 +1,226 @@
+// Earlier's state: the day on show (takumi earlier day), the moment chosen and where the scale's line stands, and
+// what each action did. The commands do the work (lib/earlier.sh); this reads their answers and asks them to act.
+// See docs/earlier.md.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Scope {
+    id: store
+
+    property string day: ""                  // YYYY-MM-DD; empty is today
+    property var info: ({})                  // the day's words, the days around it, where each source stands
+    property var moments: []                 // every moment of the day, in order of time
+    property bool loaded: false              // the first day has been read: only then can it be empty
+    property string filter: "all"            // all, files, copies, messages, apps
+    property string query: ""
+    property var shown: []                   // the moments the filter and the search leave, each with its hour heading
+    property int selected: -1                // an index into shown
+    property int action: 0                   // the chosen moment's action that Enter presses (Tab moves it)
+    property real playhead: 0                // where the scale's line stands, an epoch: the chosen moment, or the pointer
+    property real target: 0                  // a moment asked for before its day was read
+    property var outcome: ({})               // a moment's key → {state: working|done|failed|waits, words, saved}
+    property string busy: ""                 // the key of the moment whose action runs; one at a time
+    property bool indexing: false
+
+    readonly property var current: selected >= 0 && selected < shown.length ? shown[selected] : null
+    readonly property var filters: [
+        { id: "all",      label: "Everything", kinds: [] },
+        { id: "files",    label: "Files",      kinds: ["version", "file"] },
+        { id: "copies",   label: "Copied",     kinds: ["copy"] },
+        { id: "messages", label: "Messages",   kinds: ["notice"] },
+        { id: "apps",     label: "Apps",       kinds: ["app"] }
+    ]
+    readonly property var counts: {
+        const c = {};
+        for (const f of filters) c[f.id] = moments.filter(m => f.kinds.length === 0 || f.kinds.includes(m.kind)).length;
+        return c;
+    }
+    // When the computer was in use: the apps' spans, whatever the filter, for the scale's quiet band.
+    readonly property var spans: moments.filter(m => m.kind === "app")
+
+    function keyOf(m) { return m ? m.kind + ":" + m.t + ":" + m.title : ""; }
+    function ymd(epoch) {
+        const d = new Date(epoch * 1000);
+        const pad = n => (n < 10 ? "0" : "") + n;
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    }
+
+    // --- Reading a day ---
+    property bool again: false
+    Process {
+        id: reader
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let v = null;
+                try { v = JSON.parse(this.text); } catch (e) { v = null; }
+                if (v && v.moments) store.take(v);
+                if (store.again) { store.again = false; store.load(); }
+            }
+        }
+    }
+    function load() {
+        if (reader.running) { again = true; return; }
+        reader.command = day === "" ? ["takumi", "earlier", "day"] : ["takumi", "earlier", "day", day];
+        reader.running = true;
+    }
+    function take(v) {
+        const keep = keyOf(current);
+        info = v;
+        moments = v.moments;
+        loaded = true;
+        refilter(keep);
+    }
+    // The filter and the search, then the chosen moment again: the one asked for, the same one, or the nearest.
+    function refilter(keep) {
+        const f = filters.find(x => x.id === filter) ?? filters[0];
+        const q = query.trim().toLowerCase();
+        const out = [];
+        let hour = -1;
+        for (const m of moments) {
+            if (f.kinds.length && !f.kinds.includes(m.kind)) continue;
+            if (q !== "" && !q.split(/\s+/).every(w => m.find.includes(w))) continue;
+            const h = new Date(m.t * 1000).getHours();
+            out.push(Object.assign({}, m, { heading: h !== hour, hour: h }));
+            hour = h;
+        }
+        shown = out;
+        // A moment asked for keeps the line where it was asked, on the nearest moment; otherwise the line settles on
+        // the moment chosen, the latest when there was none.
+        let at = -1, asked = 0;
+        if (target > 0) { asked = target; target = 0; at = nearest(asked); }
+        else if (keep) at = out.findIndex(m => keyOf(m) === keep);
+        if (at < 0 && out.length) at = inDay(playhead) ? nearest(playhead) : out.length - 1;
+        selected = at;
+        action = 0;
+        if (asked > 0) playhead = asked;
+        else if (at >= 0) playhead = out[at].t;
+        else if (!inDay(playhead)) playhead = info.today ? info.now : (info.end ?? 1) - 1;
+    }
+    function inDay(t) { return t > 0 && t >= (info.start ?? 0) && t < (info.end ?? 0); }
+    onFilterChanged: refilter(keyOf(current))
+    onQueryChanged: refilter(keyOf(current))
+
+    function nearest(t) {
+        let best = -1, gap = Infinity;
+        for (let i = 0; i < shown.length; i++) {
+            const g = Math.abs(shown[i].t - t);
+            if (g < gap) { gap = g; best = i; }
+        }
+        return best;
+    }
+
+    // --- Moving ---
+    function select(i) {
+        if (i < 0 || i >= shown.length) return;
+        if (i !== selected) action = 0;
+        selected = i;
+        playhead = shown[i].t;
+    }
+    function step(d) { if (shown.length) select(Math.max(0, Math.min(shown.length - 1, (selected < 0 ? shown.length : selected) + d))); }
+    function first() { select(0); }
+    function last() { select(shown.length - 1); }
+    // The next or the last hour that holds something, at its first moment.
+    function hour(d) {
+        if (!shown.length) return;
+        const here = selected >= 0 ? shown[selected].hour : -1;
+        if (d > 0) {
+            const i = shown.findIndex(m => m.hour > here);
+            if (i >= 0) select(i);
+        } else {
+            let h = -1;
+            for (const m of shown) if (m.hour < here) h = m.hour;
+            const i = h >= 0 ? shown.findIndex(m => m.hour === h) : (selected > 0 ? shown.findIndex(m => m.hour === here) : -1);
+            if (i >= 0) select(i);
+        }
+    }
+    // The pointer on the scale: the line follows it, the nearest moment is chosen; letting go settles on it.
+    function scrub(t) {
+        playhead = t;
+        const i = nearest(t);
+        if (i !== selected) action = 0;
+        selected = i;
+    }
+    function settle() { if (current) playhead = current.t; }
+    function nextAction(d) {
+        const n = current ? current.actions.length : 0;
+        if (n) action = (action + d + n) % n;
+    }
+
+    // Another day, at the same time of day.
+    function goDay(d) {
+        if (!d) return;
+        if (playhead > 0) target = playhead + (d < (info.day ?? "") ? -86400 : 86400);
+        if (d === ymd(Date.now() / 1000)) d = "";
+        day = d;
+        load();
+    }
+    function goTo(epoch, kind) {
+        if (kind) filter = kind;
+        if (epoch > 0) {
+            target = epoch;
+            const d = ymd(epoch);
+            day = d === ymd(Date.now() / 1000) ? "" : d;
+        }
+        load();
+    }
+
+    // --- Doing ---
+    property string runKey: ""
+    // Its answer is read once it has exited and both its streams are closed, whichever comes last.
+    property int runCode: -1
+    property int runHeard: 0
+    Process {
+        id: runner
+        stdout: StdioCollector { id: said; onStreamFinished: { store.runHeard++; store.finish(); } }
+        stderr: StdioCollector { id: complained; onStreamFinished: { store.runHeard++; store.finish(); } }
+        onExited: code => { store.runCode = code; store.finish(); }
+    }
+    function finish() {
+        if (runCode < 0 || runHeard < 2 || busy === "") return;
+        const lastLine = t => String(t ?? "").trim().split("\n").filter(s => s.trim() !== "").pop() ?? "";
+        const out = { state: "done", words: "", saved: "" };
+        if (runCode === 0) {
+            const s = lastLine(said.text);
+            try { const j = JSON.parse(s); out.words = j.words ?? ""; out.saved = j.saved ?? ""; }
+            catch (e) { out.words = s; }
+        } else {
+            out.state = runCode === 3 ? "waits" : "failed";
+            out.words = lastLine(complained.text) || "That did not work";
+        }
+        tell(runKey, out);
+        busy = "";
+        // A copy saved beside the file is a file of today: read the day again, the same moment kept.
+        if (out.saved !== "") load();
+    }
+    function tell(key, o) { const n = Object.assign({}, outcome); n[key] = o; outcome = n; }
+    function act(m, i) {
+        if (!m || busy !== "" || !m.actions || i < 0 || i >= m.actions.length) return;
+        const a = m.actions[i];
+        runKey = keyOf(m);
+        busy = runKey;
+        runCode = -1;
+        runHeard = 0;
+        const restoring = a.run.length > 2 && a.run[2] === "restore";
+        const place = info.sources?.place ?? "";
+        tell(runKey, { state: "working", words: restoring ? "Getting it back from " + (place || "the backups") + "…" : "", saved: "" });
+        runner.command = a.run;
+        runner.running = true;
+    }
+    // A command that is not a moment's (Open the copy, Turn on app history): run, then read the day again.
+    Process { id: chore; onExited: store.load() }
+    function run(argv) { chore.command = argv; chore.running = true; }
+
+    // --- The backups, read as the window opens ---
+    Process {
+        id: indexer
+        command: ["takumi", "earlier", "index", "--quiet"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                store.indexing = false;
+                if (this.text.indexOf("changed") >= 0) store.load();
+            }
+        }
+    }
+    function index() { if (!indexer.running) { indexing = true; indexer.running = true; } }
+}

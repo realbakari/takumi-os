@@ -37,3 +37,5 @@ systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null && systemct
 (sleep 8; takumi room report) >/dev/null 2>&1 &
 takumi phase tick || true
 takumi display nightlight --restore >/dev/null 2>&1 || true
+# App history for Earlier, unless you turned it off (takumi earlier apps, docs/earlier.md): on this computer only.
+systemctl --user start takumi-activity.service >/dev/null 2>&1 || true

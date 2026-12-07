@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Go to an app's window, or open the app when none is open
+usage: <app>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# <app> is a window's app id, an entry's id or an app's name, as Earlier's rows give them. A window of that app goes
+# to the front (niri); otherwise the app opens from its .desktop entry.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+declare -F earlier_apps_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+key=${1:-}
+[[ -n "$key" ]] || { echo "usage: takumi earlier app <app>" >&2; exit 2; }
+apps=$(earlier_apps_json); [[ -n "$apps" ]] || apps='[]'
+found=$(jq -cn --arg k "$key" --argjson apps "$apps" "$earlier_jq_apps"' app_find($k) // {id: $k, name: $k, icon: "", wm: ""}')
+id=$(jq -r .id <<< "$found"); name=$(jq -r .name <<< "$found"); wm=$(jq -r .wm <<< "$found")
+win=$(niri msg --json windows 2>/dev/null | jq -r --arg a "$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')" --arg b "$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')" \
+  --arg c "$(printf '%s' "$wm" | tr '[:upper:]' '[:lower:]')" \
+  'first(.[]? | select((.app_id // "" | ascii_downcase) as $w | $w == $a or $w == $b or ($c != "" and $w == $c)) | .id) // empty' 2>/dev/null || true)
+if [[ -n "$win" ]]; then
+  niri msg action focus-window --id "$win" >/dev/null
+  echo "Went to $name"; exit 0
+fi
+file=""
+while IFS= read -r d; do [[ -f "$d/$id.desktop" ]] && { file="$d/$id.desktop"; break; }; done < <(earlier_app_dirs)
+[[ -n "$file" ]] || { echo "$name is not on this computer any more" >&2; exit 1; }
+if command -v gtk-launch >/dev/null; then gtk-launch "$id" >/dev/null 2>&1 || { echo "$name did not open" >&2; exit 1; }
+else gio launch "$file" >/dev/null 2>&1 || { echo "$name did not open" >&2; exit 1; }; fi
+echo "Opened $name"

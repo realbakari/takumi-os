@@ -119,7 +119,10 @@ Core reaches restic on a pipe. Retention is `restic forget --keep-within-hourly
 1d --keep-within-daily 1m --keep-weekly unlimited` after every backup, and
 `restic prune`, which gives the space back, once a week on the charger.
 Backups use `--skip-if-unchanged`, so an hour without changes leaves no new
-snapshot.
+snapshot. After each backup, while the disk is still open, `takumi earlier
+index` reads which files it changed, so Earlier can offer their versions by
+the hour ([earlier.md](earlier.md)). App history
+(`~/.local/state/takumi/activity.tsv`) is never backed up.
 
 `takumi-backup.service` runs `takumi backup now --auto` with low priority, for
 the timer, for the disk, and for "Back up now", which leaves a note in

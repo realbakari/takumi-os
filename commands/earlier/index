@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Read which files each new backup changed, so Earlier can show their versions by the hour
+usage: [--quiet]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Run after every backup (takumi backup now) and as Earlier's window opens. restic diff between each backup and the
+# one before it, once per backup, into ~/.local/state/takumi/earlier/backups.tsv. Says "changed" when the index
+# changed. Exit status: 0 read or nothing to read · 1 failed · 3 the backup disk is not plugged in.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/earlier.sh" && -f "$l/backup.sh" ]] && { . "$l/earlier.sh"; . "$l/backup.sh"; break; }
+done
+declare -F earlier_index >/dev/null && declare -F backup_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+quiet=no; [[ "${1:-}" == --quiet ]] && quiet=yes
+say() { [[ $quiet == yes ]] || echo "$@"; }
+command -v jq >/dev/null && command -v restic >/dev/null || exit 0
+backup_load
+[[ -n "$place_kind" ]] || exit 0
+backup_key_have || { say "Your keyring does not hold the backup key"; exit 1; }
+lock="$backup_run/earlier-index.lock"
+mkdir -p "$backup_run"
+mkdir "$lock" 2>/dev/null || exit 0   # one at a time; the next backup reads what this one left
+cleanup() {
+  rmdir "$lock" 2>/dev/null || true
+  if [[ $backup_we_mounted == yes ]] && ! backup_restore_open && ! backup_running >/dev/null; then backup_unmount "$place_disk"; fi
+}
+trap cleanup EXIT
+rc=0; backup_locate || rc=$?
+(( rc != 3 )) || { say "Plug in $place_name to read its backups"; exit 3; }
+(( rc == 0 )) || { say "$place_name could not be opened"; exit 1; }
+earlier_index || { say "The backups on $place_name could not be read"; exit 1; }

@@ -29,6 +29,7 @@ outside the home that a command touches can be pointed elsewhere
 | `test/approvals` | `takumi approve askpass` against a fake shell: the answer comes back for sudo, Esc refuses, the why reaches the Core, the FIFO is private and removed ([approvals.md](approvals.md)) |
 | `test/bluetooth` | Bluetooth against a fake `bluetoothctl`: rows in order with the battery, names find devices, forgetting asks, pairing asks whether the code matches ([bluetooth.md](bluetooth.md)) |
 | `test/earlier` | the earlier rows against a written history: newest first, only when asked, today's in the empty Palette |
+| `test/earlier-app` | Earlier, the day as a timeline, against fake restic, cliphist, niri, wl-copy, qs and systemd: the backups read once, a day from every source, words for a time, a version restored beside the file and never over it, app history and its privacy, the Palette's moments ([earlier.md](earlier.md)) |
 | `test/doctor` | `takumi doctor` against a fake computer: the one sentence, Wi-Fi switched back on, what needs you in words ([doctor.md](doctor.md)) |
 | `test/intent` | the assistant against fake `claude`, `curl` and `secret-tool`: the plan's shape on every engine, risk 0 running and risk 1 and 2 asked once, the MCP server's handshake and tools, and no key in any command's arguments or log ([intent.md](intent.md)) |
 | `test/iso` | the setup disc without building it: what each architecture carries, the live initramfs hook, the live system's own files, the boot partition's place ([iso.md](iso.md)) |

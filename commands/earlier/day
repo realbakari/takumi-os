@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print one day of Earlier as JSON: where each source stands and every moment, in order of time
+usage: [<day>]
+example: takumi earlier day
+example: takumi earlier day yesterday
+example: takumi earlier day 2026-12-05
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Read by shell/apps/earlier.qml. <day> is YYYY-MM-DD or words ("yesterday", "monday"); today when left out.
+# See docs/earlier.md for the moments and their actions.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; [[ -f "$l/backup.sh" ]] && . "$l/backup.sh"; break; }
+done
+declare -F earlier_day_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: Earlier needs jq" >&2; exit 1; }
+day=$(earlier_ymd "$(earlier_now)")
+if [[ -n "${1:-}" ]]; then
+  if earlier_valid_day "$1"; then day=$1
+  else
+    at=$(earlier_when "$*") || { echo "takumi: Earlier does not know which day \"$*\" is" >&2; exit 2; }
+    day=$(earlier_ymd "$at")
+  fi
+fi
+(( $(earlier_epoch "$day") <= $(earlier_now) )) || day=$(earlier_ymd "$(earlier_now)")   # nothing kept from tomorrow yet
+earlier_day_json "$day"

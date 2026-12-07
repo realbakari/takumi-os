@@ -30,3 +30,11 @@ if (( $(wc -c < "$tmp") > max_bytes )); then
   exit 0
 fi
 cliphist -max-items 200 store < "$tmp"
+# When it was copied, for Earlier's timeline (cliphist keeps no times): "<epoch>\t<cliphist id>", the newest 500.
+times="$HOME/.local/state/takumi/clipboard-times.tsv"
+id=$(cliphist list 2>/dev/null | head -n 1 | cut -f1 || true)
+if [[ "$id" =~ ^[0-9]+$ ]]; then
+  mkdir -p "$(dirname "$times")"
+  printf '%s\t%s\n' "$(date +%s)" "$id" >> "$times"
+  if (( $(wc -l < "$times") > 600 )); then tail -n 500 "$times" > "$times.new" && mv "$times.new" "$times"; fi
+fi

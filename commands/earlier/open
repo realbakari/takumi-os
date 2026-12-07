@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Earlier, your day as a timeline: get back a file's earlier version, a copy, a message or an app
+usage: [<when>] [--files]
+example: takumi earlier open
+example: takumi earlier open "yesterday 3pm"
+example: takumi earlier open --files
+risk: 0
+title: Open Earlier
+words: earlier timeline yesterday restore version history time machine scrub day
+glyph: history
+ABOUT
+set -euo pipefail
+# The window is shell/apps/earlier.qml, one Quickshell process of its own (the checkout's first, then the installed
+# one). When it is open already, it goes to the moment asked for instead. <when> is words: "yesterday 3pm", "monday
+# morning", "15:00" (lib/earlier.sh, earlier_when); --files shows the files alone. See docs/earlier.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+declare -F earlier_when >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+filter=all; words=()
+for a in "$@"; do
+  case "$a" in
+    --files) filter=files ;;
+    -*) echo "usage: takumi earlier open [<when>] [--files]" >&2; exit 2 ;;
+    *) words+=("$a") ;;
+  esac
+done
+at=""
+if (( ${#words[@]} )); then
+  at=$(earlier_when "${words[*]}") || { echo "takumi: Earlier does not know when \"${words[*]}\" is; try \"yesterday 3pm\"" >&2; exit 2; }
+fi
+qml=$(earlier_window "$here") || { echo "takumi: Earlier's window is missing (shell/apps/earlier.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "takumi: Earlier needs Quickshell (qs)" >&2; exit 1; }
+# Open already: it goes there and comes to the front.
+if qs -p "$qml" ipc --any-display call earlier go "${at:-0}" "$filter" >/dev/null 2>&1; then exit 0; fi
+if command -v systemd-run >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
+  systemctl --user is-active --quiet takumi-earlier.service 2>/dev/null && exit 0   # starting a moment ago
+  systemd-run --user --quiet --collect --unit=takumi-earlier --setenv=TAKUMI_EARLIER_AT="$at" --setenv=TAKUMI_EARLIER_FILTER="$filter" \
+    qs -p "$qml" >/dev/null 2>&1 && exit 0
+fi
+TAKUMI_EARLIER_AT=$at TAKUMI_EARLIER_FILTER=$filter nohup qs -p "$qml" >/dev/null 2>&1 &
+exit 0

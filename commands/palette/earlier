@@ -8,7 +8,8 @@ ABOUT
 set -euo pipefail
 # What apps said, newest first, from ~/.local/state/takumi/notices.jsonl (shell/Sources/Notices.qml writes
 # it). "earlier", "notifications", "messages" or "missed" lists them, more words narrow them; with the field
-# empty, today's last three show under the first week's rows. Enter copies a message (docs/palette.md).
+# empty, today's last three show under the first week's rows. Enter copies a message (docs/palette.md). A moment
+# ("yesterday 3pm") opens Earlier's window there (docs/earlier.md).
 command -v jq >/dev/null || exit 0
 f="$HOME/.local/state/takumi/notices.jsonl"
 q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]'); rest=""; mode=""
@@ -17,6 +18,47 @@ for w in earlier notifications notices messages missed; do
   [[ -n "$mode" ]] && break
   if [[ "$q" == "$w "* ]]; then mode=topic; rest=${q#"$w "}; elif [[ ${#q} -ge 3 && "$w" == "$q"* ]]; then mode=topic; fi
 done
+# Earlier's window (docs/earlier.md): at a moment ("yesterday 3pm", "monday morning", "earlier 11:00"), on the files
+# alone ("restore"), and app history's switch ("app history").
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+if declare -F earlier_when >/dev/null && [[ -n "$q" ]]; then
+  phrase=$(printf '%s' "$q" | sed 's/^ *//; s/ *$//')
+  asked=no
+  if [[ "$phrase" == "earlier "* ]]; then phrase=${phrase#earlier }; asked=yes; fi
+  day_words='today|yesterday|tonight|this (morning|afternoon|evening)|last [a-z]+day|(mon|tues|wednes|thurs|fri|satur|sun)day|[0-9]+ days? ago'
+  time_words='[0-9]{1,2}(:[0-9]{2})? ?(am|pm)|[0-9]{1,2}[:.][0-9]{2}|[0-9]{4}-[0-9]{2}-[0-9]{2}|noon|midnight'
+  if [[ $asked == yes || "$phrase" =~ ^($day_words|$time_words)( |$) ]] && at=$(earlier_when "$phrase"); then
+    now=$(earlier_now); day=$(earlier_ymd "$at"); today=$(earlier_ymd "$now")
+    if [[ "$(sed -n 's/^format *= *"\([0-9]*h\)".*/\1/p' "$HOME/.config/takumi/clock.toml" 2>/dev/null || true)" == 12h ]]; then
+      clock=$(earlier_fmt "$at" "%I:%M %p" | sed 's/^0//')
+    else clock=$(earlier_fmt "$at" %H:%M); fi
+    if [[ "$day" == "$today" ]]; then name=today
+    elif [[ "$day" == "$(earlier_day_before "$today")" ]]; then name=yesterday
+    else name=$(earlier_fmt "$at" "%A %d %B" | sed 's/ 0/ /'); fi
+    # A day alone names its end (or now, today): the row says the day, not a minute nobody asked for.
+    if [[ ! "$phrase" =~ [0-9]|noon|midnight|morning|afternoon|evening|night ]]; then title="Go back through $name"
+    elif [[ $name == today ]]; then title="Go back to $clock today"
+    else title="Go back to $name, $clock"; fi
+    jq -cn --arg t "$title" --arg p "$phrase" '{id: "earlier:at", title: $t, subtitle: "Earlier · what you changed, copied, read and used around then",
+      glyph: "history", kind: "Earlier", keywords: "earlier yesterday time back restore", run: ["takumi", "earlier", "open", $p], score: 0.93}'
+  fi
+  if [[ ( ${#phrase} -ge 4 && "restore" == "$phrase"* ) || "$phrase" == "restore "* || "$phrase" == "get back"* || "$phrase" == "lost file"* ]]; then
+    jq -cn '{id: "earlier:files", title: "Get back a file from earlier", subtitle: "Earlier · every version the backups kept today, hour by hour",
+      glyph: "history", kind: "Earlier", keywords: "restore version file earlier lost get back", run: ["takumi", "earlier", "open", "--files"], score: 0.9}'
+  fi
+  if [[ ( ${#phrase} -ge 4 && ( "app history" == "$phrase"* || "activity" == "$phrase"* ) ) || "$phrase" == "app history "* ]]; then
+    if earlier_apps_on; then
+      jq -cn '{id: "earlier:apps", title: "Turn off app history", subtitle: "Earlier stops noting the app in front each minute; it never left this computer",
+        glyph: "apps", kind: "Earlier", keywords: "app history activity privacy earlier", run: ["takumi", "earlier", "apps", "off"], score: 0.88}'
+    else
+      jq -cn '{id: "earlier:apps", title: "Turn on app history", subtitle: "Earlier notes the app in front each minute, for 14 days, on this computer only",
+        glyph: "apps", kind: "Earlier", keywords: "app history activity privacy earlier", run: ["takumi", "earlier", "apps", "on"], score: 0.88}'
+    fi
+    jq -cn '{id: "earlier:forget", title: "Forget app history", subtitle: "Deletes every app and window Earlier noted",
+      glyph: "cross", kind: "Earlier", keywords: "app history activity privacy earlier forget", run: ["takumi", "earlier", "apps", "forget"], risk: 1, score: 0.3}'
+  fi
+fi
 [[ -n "$mode" ]] || exit 0
 if [[ ! -s "$f" ]]; then
   [[ $mode == topic ]] && jq -cn '{id:"earlier:none", title:"Nothing earlier", subtitle:"Messages from apps show here after they leave the Core", glyph:"bell", kind:"Earlier", run:["true"], score:0.9}'

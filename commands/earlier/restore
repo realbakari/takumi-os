@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Get a file back as a backup kept it, saved beside the one you have and never over it
+usage: [--json] <backup> <path>
+example: takumi earlier restore 4f2a9c1e ~/Documents/Report.odt
+risk: 0
+words: restore version earlier file backup get back
+glyph: history
+ABOUT
+set -euo pipefail
+# <backup> is a restic snapshot's id (Earlier's rows name it), <path> a file in your home folder as that backup holds
+# it. The copy is named for when the backup was made, "Report (14.00).odt" or "Report (6 Dec 14.00).odt", beside
+# the file (its folder is made again when it went too). Nothing that exists is ever replaced. --json prints
+# {saved, name, words} for the window. Exit status: 0 saved · 1 failed · 2 not set up or not a file in your home
+# folder · 3 the backup disk is not plugged in. See docs/earlier.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/earlier.sh" && -f "$l/backup.sh" ]] && { . "$l/earlier.sh"; . "$l/backup.sh"; break; }
+done
+declare -F earlier_beside >/dev/null && declare -F backup_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+json=no; [[ "${1:-}" == --json ]] && { json=yes; shift; }
+snap=${1:-}; path=${2:-}
+[[ "$snap" =~ ^[0-9a-f]{8,64}$ && -n "$path" ]] || { echo "usage: takumi earlier restore [--json] <backup> <path>" >&2; exit 2; }
+fail() { echo "$2" >&2; exit "$1"; }
+case "$path" in "$HOME"/*) ;; *) fail 2 "Earlier restores files from your home folder: $path is not in it" ;; esac
+case "/$path/" in */../*|*/./*) fail 2 "That is not a file's place: $path" ;; esac
+command -v jq >/dev/null || fail 1 "Restoring needs jq"
+backup_load
+[[ -n "$place_kind" ]] || fail 2 "Backups are not set up, so there are no earlier versions"
+command -v restic >/dev/null || fail 1 "Restoring needs restic: set up backups again to install it"
+backup_key_have || fail 1 "Your backups need their key: open \"Restore files from a backup\" once to type it"
+rc=0; backup_locate || rc=$?
+(( rc != 3 )) || fail 3 "Plug in $place_name to get this version back"
+(( rc == 0 )) || fail 1 "$place_name could not be opened"
+tmp=""
+cleanup() {
+  [[ -n "$tmp" ]] && rm -f "$tmp"
+  if [[ $backup_we_mounted == yes ]] && ! backup_restore_open && ! backup_running >/dev/null; then backup_unmount "$place_disk"; fi
+  return 0
+}
+trap cleanup EXIT
+
+# When the backup was made names the copy.
+t=$(earlier_snapshot_time "$snap")
+if [[ -z "$t" ]]; then
+  t=$(backup_restic snapshots --json "$snap" 2>/dev/null | jq -r "$earlier_jq_time"' .[0].time // empty | rtime' 2>/dev/null || true)
+fi
+[[ "$t" =~ ^[0-9]+$ ]] || fail 1 "That backup is no longer on $place_name"
+if [[ "$(earlier_ymd "$t")" == "$(earlier_ymd "$(earlier_now)")" ]]; then stamp=$(earlier_fmt "$t" %H.%M)
+else stamp=$(earlier_fmt "$t" "%d %b %H.%M" | sed 's/^0//'); fi
+
+dest=$(earlier_beside "$path" "$stamp")
+mkdir -p "$(dirname "$dest")"
+tmp=$(mktemp "$(dirname "$dest")/.takumi-restore.XXXXXX")
+backup_restic dump "$snap" "$path" > "$tmp" 2>/dev/null || fail 1 "That version could not be read from $place_name"
+[[ ! -e "$dest" ]] || dest=$(earlier_beside "$path" "$stamp")
+mv -n "$tmp" "$dest"
+[[ ! -e "$tmp" ]] || fail 1 "A file appeared where the copy was going; nothing was replaced"
+tmp=""
+name=$(basename "$dest")
+if [[ -e "$path" ]]; then words="Saved beside it as $name"; else words="Back in its folder as $name"; fi
+if [[ $json == yes ]]; then jq -cn --arg s "$dest" --arg n "$name" --arg w "$words" '{saved: $s, name: $n, words: $w}'
+else echo "$words"; fi

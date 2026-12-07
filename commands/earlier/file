@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open a file Earlier shows, or show it in Files
+usage: [--show] <path>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Open is the app the file's kind opens with (gio). --show opens its folder in Files with the file chosen, through
+# the file manager's D-Bus interface (freedesktop.org's FileManager1), else the folder alone.
+show=no; [[ "${1:-}" == --show ]] && { show=yes; shift; }
+path=${1:-}
+[[ -n "$path" ]] || { echo "usage: takumi earlier file [--show] <path>" >&2; exit 2; }
+[[ -e "$path" ]] || { echo "$(basename "$path") is not there any more" >&2; exit 1; }
+if [[ $show == no ]]; then
+  gio open "$path" >/dev/null 2>&1 || xdg-open "$path" >/dev/null 2>&1 || { echo "No app opens $(basename "$path")" >&2; exit 1; }
+  echo "Opened $(basename "$path")"; exit 0
+fi
+uri="file://$(jq -rn --arg p "$path" '$p | split("/") | map(@uri) | join("/")')"
+gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 \
+  --method org.freedesktop.FileManager1.ShowItems "['$uri']" "" >/dev/null 2>&1 || gio open "$(dirname "$path")" >/dev/null 2>&1 ||
+  { echo "Files could not show it" >&2; exit 1; }
+echo "Showing it in Files"

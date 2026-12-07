@@ -149,3 +149,10 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
    Call other commands as `takumi <group> <name>`; find Takumi's files under
    `/usr/share/takumi`, then beside the checkout (`"$here/../../themes"`).
 3. `chmod +x` it and run `./test/run lint router`.
+
+### Earlier
+
+`earlier`: your day as a timeline ([earlier.md](earlier.md)). `open` (at a
+moment: "yesterday 3pm"; `--files`), `restore` (a version beside the file,
+never over it), `apps` (app history on, off, forgotten); hidden: `day`,
+`index`, `copy`, `app`, `file`, `record`.

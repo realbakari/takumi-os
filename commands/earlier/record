@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Note the app and window in front once a minute, for Earlier (run by takumi-activity.service)
+usage: [--once]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# App history: once a minute, the app in front and its window's title, as "<epoch>\t<app id>\t<title>" in
+# ~/.local/state/takumi/activity.tsv (only you can read it). Nothing while the screen is locked, no title for a
+# private browser window, nothing older than 14 days. It never leaves this computer: no command sends it anywhere,
+# and the assistant is never given it. takumi earlier apps off stops it. See docs/earlier.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+declare -F earlier_sample >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v niri >/dev/null || exit 0
+once=no; [[ "${1:-}" == --once ]] && once=yes
+mkdir -p "$(dirname "$earlier_activity")"
+umask 077
+pruned=0
+while :; do
+  earlier_apps_on || exit 0
+  line=$(earlier_sample || true)
+  [[ -z "$line" ]] || printf '%s\n' "$line" >> "$earlier_activity"
+  if (( $(earlier_now) - pruned >= 3600 )); then earlier_prune_activity; pruned=$(earlier_now); fi
+  [[ $once == no ]] || exit 0
+  sleep 60
+done

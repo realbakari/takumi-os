@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: App history for Earlier: turn it on or off, forget it, or say whether it is on
+usage: <on|off|forget|status>
+example: takumi earlier apps off
+example: takumi earlier apps forget
+risk: 1
+ABOUT
+set -euo pipefail
+# App history is on until you turn it off: ~/.config/takumi/app-history-off stops takumi-activity.service, which
+# checks for it before it starts and every minute. forget deletes what it noted. See docs/earlier.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+declare -F earlier_apps_on >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+case "${1:-status}" in
+  on)
+    rm -f "$earlier_apps_off"
+    systemctl --user start takumi-activity.service >/dev/null 2>&1 || true
+    echo "App history is on: the app in front, once a minute, kept 14 days on this computer only" ;;
+  off)
+    mkdir -p "$(dirname "$earlier_apps_off")"; : > "$earlier_apps_off"
+    systemctl --user stop takumi-activity.service >/dev/null 2>&1 || true
+    echo "App history is off; what it noted stays until you forget it" ;;
+  forget)
+    rm -f "$earlier_activity" "$earlier_activity.new"
+    echo "App history forgotten" ;;
+  status)
+    n=0; [[ -f "$earlier_activity" ]] && n=$(wc -l < "$earlier_activity" | tr -d ' ')
+    if earlier_apps_on; then echo "on · $n minutes noted"; else echo "off · $n minutes noted"; fi ;;
+  *) echo "usage: takumi earlier apps <on|off|forget|status>" >&2; exit 2 ;;
+esac

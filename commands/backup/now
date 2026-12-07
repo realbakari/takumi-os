@@ -124,6 +124,8 @@ if (( rc == 0 || rc == 3 )) && [[ -s "$backup_run/backup-summary" ]]; then
       backup_restic prune >> "$log" 2>&1 && backup_stamp pruned
     fi
   fi
+  # Earlier reads what this backup changed while the disk is open (docs/earlier.md).
+  takumi earlier index --quiet >> "$log" 2>&1 || true
   said="Backed up to $place_name · $(backup_size "${bytes:-0}")"
   tell drive "Backed up to $place_name" "$(backup_size "${bytes:-0}") of your home folder" -1
   echo "$said"

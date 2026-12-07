@@ -85,7 +85,8 @@ opens `guide/README.md`.
 
 `takumi-clipboard.service` keeps what you copy, text and pictures, the last
 200, in `cliphist`. A password manager marks its copies sensitive and those are
-never written down (`commands/clipboard/keep`). One copy larger than 32 MB
+never written down (`commands/clipboard/keep`); it notes when each copy was
+kept, for Earlier ([earlier.md](earlier.md)). One copy larger than 32 MB
 (a long video, a huge picture) is not kept either, so the history stays quick
 to open; it still pastes as usual, and the first time in a login the Core
 says "A large copy was not kept in the clipboard history (over 32 MB)". The

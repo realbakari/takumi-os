@@ -1,0 +1,12 @@
+[Unit]
+Description=Takumi app history (the app in front once a minute, for Earlier; on this computer only)
+PartOf=graphical-session.target
+After=graphical-session.target
+# takumi earlier apps off writes this file and stops the service; it then does not start at login.
+ConditionPathExists=!%h/.config/takumi/app-history-off
+
+[Service]
+ExecStart=/usr/bin/takumi earlier record
+Restart=on-failure
+RestartSec=10
+Nice=10

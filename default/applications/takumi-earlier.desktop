@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Earlier
+GenericName=Your day as a timeline
+Comment=Get back a file's earlier version, something you copied, a message or an app
+Exec=takumi earlier open
+Icon=takumi-earlier
+Terminal=false
+Categories=Utility;
+Keywords=earlier;timeline;history;restore;version;yesterday;time machine;
+StartupNotify=false

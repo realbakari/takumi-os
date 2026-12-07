@@ -1,0 +1,27 @@
+// A button that says what it does ("Restore this version", "Copy again"): a capsule with a control's outline, as
+// the Core's message buttons are. picked is the one Enter presses, outlined in the accent's light.
+import QtQuick
+import "../../Look"
+import "../../Parts"
+
+Pressable {
+    id: button
+    property string text: ""
+    property bool picked: false
+    property bool quiet: false               // a smaller word, for the footer and a moment's after-words
+    implicitWidth: word.implicitWidth + Style.space(22)
+    implicitHeight: Style.space(quiet ? 24 : 28)
+    radius: height / 2
+    raised: true
+    accessibleName: text
+    border.width: picked ? Style.hairline : 0
+    border.color: Theme.accentTint(Style.rimLit)
+    Label {
+        id: word
+        anchors.centerIn: parent
+        text: button.text
+        font.pixelSize: Style.caption
+        font.weight: Font.DemiBold
+        dim: button.enabled ? 1 : Style.textFaint
+    }
+}

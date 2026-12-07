@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put something copied or said earlier back on the clipboard
+usage: <id> | --text <text>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# <id> is a copy in the clipboard history (cliphist), as Earlier's rows name it; --text puts those words there (a
+# message's title and body). Nothing is pasted: you paste it where you want it, with Super+V.
+command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1; }
+if [[ "${1:-}" == --text ]]; then
+  printf '%s' "${2:-}" | wl-copy
+else
+  id=${1:-}
+  [[ "$id" =~ ^[0-9]+$ ]] || { echo "usage: takumi earlier copy <id> | --text <text>" >&2; exit 2; }
+  command -v cliphist >/dev/null || { echo "The clipboard history is not here" >&2; exit 1; }
+  data=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/takumi-clip.XXXXXX"); trap 'rm -f "$data"' EXIT
+  printf '%s\t\n' "$id" | cliphist decode > "$data" 2>/dev/null && [[ -s "$data" ]] || { echo "That copy is no longer in the history" >&2; exit 1; }
+  wl-copy < "$data"
+fi
+echo "Copied · paste it with Super+V"

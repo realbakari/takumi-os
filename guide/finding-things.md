@@ -175,3 +175,35 @@ them.
 
 While a window is full screen, such as a film or a game, messages wait
 without your turning anything on, and show when you leave full screen.
+
+## Go back through your day
+
+**Earlier** puts your day on one line, midnight to midnight, and lets you get
+things back from it. Open it from the Palette (type `earlier`), or type a time:
+`yesterday 3pm`, `monday morning`, `11:00`. It opens there.
+
+What it shows, hour by hour:
+
+- **Files.** Every version the hourly backups kept, and the files you changed
+  since the last one. **Restore this version** puts that version beside the
+  file you have, named for its time (`Report (14.00).odt`); it never replaces
+  your file. A file you deleted has **Restore it**. Type `restore` in the
+  Palette to see the files alone.
+- **What you copied**, with **Copy again**. Paste it with `Super+V`.
+- **What apps said**, with **Copy again** and a way to open the app.
+- **The apps you used**, with how long, and **Open** to go back to them.
+- Updates and restore points, when they happened.
+
+Drag along the line at the top, or use the keys: `↑` `↓` from moment to
+moment, `←` `→` from hour to hour, `Page Up` and `Page Down` from day to day,
+`Tab` to choose a button and Enter to press it. Typing searches the day.
+
+**App history stays on this computer.** To show the apps you used, Takumi
+notes the app and window in front once a minute, keeps it 14 days, and never
+sends it anywhere, not even in a backup. A private browser window is noted
+without its title. Press **Turn off** at the bottom of Earlier, or type
+`app history` in the Palette, to stop it; **Forget app history** deletes
+what it noted.
+
+Files come back only once backups are on (type `backup`). Without them,
+Earlier still shows which files you changed today, by their own times.

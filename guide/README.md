@@ -68,3 +68,7 @@ type, and **Help**, which opens this guide.
 
 How Takumi works inside, for people changing it, is in the `docs/` folder of
 Takumi's source.
+
+Lost something? [Earlier](finding-things.md#go-back-through-your-day) goes back
+through your day: a file as it was at two o'clock, something you copied this
+morning, a message, the app you had open.

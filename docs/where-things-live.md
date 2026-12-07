@@ -152,3 +152,16 @@ settings in `config/` that the home lacks. They run at every login before niri
 starts, so a new account, an old one and one made by the setup disc all end
 up the same. `takumi settings reset` puts Takumi's settings back over yours,
 keeping what you chose. See [migrations.md](migrations.md).
+
+### Earlier ([earlier.md](earlier.md))
+
+```
+shell/apps/earlier.qml, shell/apps/Earlier/      /usr/share/takumi/shell/apps/    Earlier's window, a Quickshell process of its own
+default/applications/takumi-earlier.desktop      /usr/share/applications/         Earlier among the apps
+default/app-faces/takumi-earlier.svg             /usr/share/takumi/app-faces/     its face
+default/systemd/user/takumi-activity.service     /usr/lib/systemd/user/           app history, once a minute
+~/.local/state/takumi/activity.tsv               app history: the app and window in front each minute, 14 days, yours alone, never backed up
+~/.local/state/takumi/clipboard-times.tsv        when each copy was kept
+~/.local/state/takumi/earlier/                   what each backup changed, read once: snapshots.tsv, backups.tsv, indexed
+~/.config/takumi/app-history-off                 app history turned off
+```

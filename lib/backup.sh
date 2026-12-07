@@ -132,9 +132,9 @@ backup_skips() {
 }
 
 # backup_excludes <file>: restic's exclude patterns, each anchored at the home folder. The folder where restore shows
-# the backups is never backed up.
+# the backups is never backed up, nor app history, which never leaves this computer (docs/earlier.md).
 backup_excludes() {
-  { backup_skips; echo Backups; } | while IFS= read -r f; do
+  { backup_skips; echo Backups; echo .local/state/takumi/activity.tsv; } | while IFS= read -r f; do
     f=${f#./}; f=${f#/}; f=${f%/}
     [[ -n "$f" ]] && printf '%s/%s\n' "$HOME" "$f"
   done > "$1"
