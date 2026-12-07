@@ -224,6 +224,13 @@ then nothing goes off. That window comes to the front, the Core says "Text
 Editor still open · Save or close it, then shut down again", and the command
 exits 3. Run it again once you have answered.
 
+Once the apps have closed, the desktop says goodbye before logind is asked
+(`power_go`): the boot splash's picture fades over every screen and holds
+about a second ([boot.md](boot.md)). If logind refuses, the picture lifts,
+the Core says "This computer could not restart" (or "could not shut down",
+"The session could not end") with the refusal's reason, and the command
+exits 1. Without a session shell that answers it acts at once.
+
 `takumi power when` without minutes asks for them, in the Core or at a
 terminal. `lid` without `on-charger` sets the choice for battery, which
 plugged in follows unless it has its own. `lid`, `hibernate on` and `off`,

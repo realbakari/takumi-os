@@ -167,6 +167,12 @@ close button does. An app with unsaved work asks you in its own window
 front, and the Core says, for example, "Text Editor still open · Save or
 close it, then shut down again". Answer it, then shut down again.
 
+Once the apps have closed, the screen fades to the 匠 tile on the night, the
+same picture you see while the computer starts and stops, and holds it a
+moment before the computer goes. If the computer refuses (another account
+is still using it, or a program is holding it on), the picture lifts and the
+Core says "This computer could not restart" and why.
+
 The login screen has Restart and Shut down at the bottom left too.
 
 From a terminal: `takumi power off`, `restart`, `sleep` or `logout`.

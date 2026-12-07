@@ -11,4 +11,6 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 # Every app is asked to close first, as its own close button does: one with unsaved work asks you, and the
 # computer waits for you (lib/power.sh, power_leave).
 if declare -F power_leave >/dev/null; then power_leave "restart"; fi
+# Then the desktop says goodbye (the splash's picture) and logind is asked; a refusal lifts it again (power_go).
+if declare -F power_go >/dev/null; then power_go "This computer could not restart" systemctl reboot; exit 0; fi
 systemctl reboot

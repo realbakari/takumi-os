@@ -11,4 +11,7 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 # Every app is asked to close first, as its own close button does: one with unsaved work asks you, and the
 # computer waits for you (lib/power.sh, power_leave).
 if declare -F power_leave >/dev/null; then power_leave "log out"; fi
+# Then the desktop says goodbye (the splash's picture) and the session ends; if niri does not end it, the
+# picture lifts again (power_go).
+if declare -F power_go >/dev/null; then power_go "The session could not end" niri msg action quit --skip-confirmation; exit 0; fi
 niri msg action quit --skip-confirmation

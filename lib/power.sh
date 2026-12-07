@@ -501,6 +501,25 @@ power_leave() {
   exit 3
 }
 
+# power_go <could-not words> <command...>: the goodbye, then the act. Once the apps are closed, the running shell
+# fades the splash's picture over every screen (qs ipc call core farewell, shell/Core/Farewell.qml) and it holds a
+# moment (TAKUMI_FAREWELL_HOLD seconds, 1.1 by default: the fade and the beat); then the command runs. When logind
+# refuses, the picture lifts and the Core says the words, with the refusal's own last line under them. Without a
+# shell that answers (a terminal on a console, a shell that is not running) it acts at once. Exits the command's
+# status with the words on stderr when it fails.
+power_go() {
+  local words=$1 out rc=0 farewell=no; shift
+  if command -v qs >/dev/null 2>&1 && qs -c takumi ipc --any-display call core farewell >/dev/null 2>&1; then
+    farewell=yes; sleep "${TAKUMI_FAREWELL_HOLD:-1.1}"
+  fi
+  out=$("$@" 2>&1) || rc=$?
+  (( rc != 0 )) || return 0
+  out=$(printf '%s\n' "$out" | grep . | tail -n 1 || true)
+  if [[ $farewell == yes ]]; then qs -c takumi ipc --any-display call core stay "$words" "$out" >/dev/null 2>&1 || true; fi
+  echo "$words${out:+: $out}" >&2
+  exit "$rc"
+}
+
 # power_hold_awake <why>: while the calling script runs, the computer does not go to sleep by itself: a logind
 # inhibitor lock (the same as takumi power awake's) held by a watcher that ends with the script, however the
 # script ends. Closing the lid still sleeps it (logind's LidSwitchIgnoreInhibited): that is a decision.

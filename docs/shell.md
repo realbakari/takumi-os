@@ -47,7 +47,8 @@ Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (th
                       Quick.qml with Tile.qml (a disc switch), Level.qml (and LevelReading.qml, its words) and NowPlaying.qml (Quick settings), Today.qml (with Phase Solar Arc),
                       Zoom.qml (the magnifier docked at the top, docs/accessibility.md),
                       CameraBubble.qml (your camera while recording, and recording yourself, docs/capture.md),
-                      SignaturePad.qml (where a signature is drawn for a PDF, docs/documents.md)
+                      SignaturePad.qml (where a signature is drawn for a PDF, docs/documents.md),
+                      Farewell.qml (the splash's picture over every screen before Restart, Shut down or Log out, docs/boot.md)
 Parts/LockFace.qml    the emblem, time, date and field the Lock and the login screen share
 Parts/Arrival.qml     the login screen's first moment: the boot splash's picture, then the tile rising onto the emblem
 Lock/Lock.qml         session lock and PAM
@@ -399,7 +400,11 @@ After a logout it only fades in. Restart and Shut down go the other way: the
 splash's night fades over the screen with its tile and line, holds a moment,
 and then logind is asked, so the splash that shutting down shows is the same
 picture. If logind says no, the night lifts and the field says "This computer
-could not restart" (or shut down). The sky is painted
+could not restart" (or shut down). The desktop leaves the same way: Restart,
+Shut down and Log out, from the Palette or Quick settings, close the apps and
+then call `core farewell`, and `Core/Farewell.qml` brings the same picture
+over every screen; `core stay` lifts it and the Core says what logind said.
+The sky is painted
 behind that first picture, so it comes as soon as the window does, and the
 login screen's compiled QML and shaders are kept in `/var/cache/takumi/greeter`.
 Its messages go to the journal (`journalctl -t takumi-greeter`).

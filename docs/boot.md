@@ -21,7 +21,12 @@ From the power button to the login screen, and from Shut Down to off.
    service that will not stop. From the login screen, Restart and Shut down
    first bring the splash's picture back over it (the night, the tile and the
    line, faded in and held a moment), so the splash that follows is the same
-   picture; with reduced motion that is a fade too.
+   picture; with reduced motion that is a fade too. From the desktop,
+   Restart, Shut down and Log out do the same once your apps have closed:
+   the picture fades over every screen, holds about a second, and then
+   logind is asked. If logind says no, the picture lifts and the Core says
+   "This computer could not restart" (or shut down), with logind's reason
+   under it.
 
 Press Esc during the splash to see the messages behind it.
 
@@ -36,6 +41,7 @@ Press Esc during the splash to see the messages behind it.
 | No menu | `timeout 0` in `<esp>/loader/loader.conf` |
 | Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry |
 | The arrival, and leaving from the login screen | `commands/greeter/main`, `shell/Parts/Arrival.qml` (`leave()`, `stay()`) and `shell/greeter.qml` |
+| Leaving from the desktop | `commands/power/off`, `restart`, `logout` through `power_go` in `lib/power.sh`, which calls `qs -c takumi ipc call core farewell` (and `core stay <words> <reason>` after a refusal); `shell/Core/Farewell.qml` shows `Arrival.qml`'s `leave()` over each screen. Without a shell that answers, the command acts at once |
 | Shutting down | `etc/systemd/system.conf.d/10-takumi.conf`, `etc/systemd/user.conf.d/10-takumi.conf`, `etc/systemd/system/user@.service.d/10-takumi.conf` |
 | No graphics driver | `commands/session/start` (below) |
 
@@ -118,3 +124,6 @@ that sets its own `TimeoutStopSec=` keeps it.
 `test/boot` runs anywhere: the splash's files are all there, its colours and
 geometry match what the login screen draws, and the kernel options keep the
 console's night. In the VM, `test/vm shot` during a restart shows each stage.
+`test/power` checks that Restart, Shut down and Log out ask the shell for
+the farewell before logind, ask it to lift after a refusal, and act at once
+when no shell answers.
