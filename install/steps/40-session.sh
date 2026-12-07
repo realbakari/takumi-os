@@ -3,6 +3,7 @@ set -euo pipefail
 sudo install -Dm644 "$TAKUMI_PATH/default/wayland-sessions/takumi.desktop" /usr/share/wayland-sessions/takumi.desktop
 sudo install -Dm755 "$TAKUMI_PATH/default/takumi-session"                 /usr/bin/takumi-session
 for u in "$TAKUMI_PATH"/default/systemd/user/*; do sudo install -Dm644 "$u" "/usr/lib/systemd/user/$(basename "$u")"; done
+for a in "$TAKUMI_PATH"/default/applications/*.desktop; do sudo install -Dm644 "$a" "/usr/share/applications/$(basename "$a")"; done   # /usr/share/applications/takumi-*.desktop: Takumi's own apps
 # The login screen: greetd with Takumi's greeter, unless another login manager is already in charge.
 . "$TAKUMI_PATH/lib/rooms.sh"
 # One password when the disk is encrypted: it was opened with its owner's password a moment ago, so the

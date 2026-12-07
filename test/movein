@@ -1,0 +1,381 @@
+#!/usr/bin/env bash
+# Contract checks for Move in (lib/movein.sh, commands/movein/*) against fake rsync, gio, udisksctl, nmcli,
+# flatpak, avahi-browse and df: the old homes on a disk, a share or a stick; what is brought, where, and that
+# nothing here is ever replaced; carrying on after a stop or after the old computer went away; not enough
+# space; a Mac's photo library; the wallpaper as a theme; apps matched to the Shelf; Wi-Fi from Windows and a
+# Mac into NetworkManager; bookmarks for Firefox and the passwords file deleted; drives and network folders
+# opened, and no password on any command line.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; Move in checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-movein.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+unset TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice" "$t/commands/theme" "$t/commands/app"
+fake() { cat > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+check() { n=$((n + 1)); if eval "$2"; then :; else echo "movein: $1"; status=1; fi; }
+lib() { bash -c '. lib/movein.sh; "$@"' _ "$@"; }
+calls() { cat "$FAKE/calls" 2>/dev/null || true; }
+
+# rsync: copies what it is given, keeping each file's time, and prints the line --out-format asks for.
+# $FAKE/rsync-unreadable names a file it cannot read; $FAKE/rsync-gone-after makes the old computer go away
+# after that many files; $FAKE/rsync-slow sleeps before each file.
+fake rsync <<'FAKE'
+#!/usr/bin/env bash
+printf 'rsync %s\n' "$*" >> "$FAKE/calls"
+list=""; paths=()
+for a; do case "$a" in --files-from=*) list=${a#*=} ;; -*) ;; *) paths+=("$a") ;; esac; done
+src=${paths[0]%/}; dst=${paths[1]%/}; rc=0; count=0
+one() {  # <from> <to> <name>
+  [[ -f "$FAKE/rsync-slow" ]] && sleep 1
+  if [[ -f "$FAKE/rsync-gone-after" && $count -ge $(cat "$FAKE/rsync-gone-after") ]]; then
+    mv "$GONE_FROM" "$GONE_FROM.away"; echo "rsync: read errors mapping \"$1\": No such device (19)" >&2; exit 23
+  fi
+  if [[ -f "$FAKE/rsync-unreadable" && "$(basename "$1")" == "$(cat "$FAKE/rsync-unreadable")" ]]; then
+    echo "rsync: read errors mapping \"$1\": Input/output error (5)" >&2; rc=23; return
+  fi
+  mkdir -p "$(dirname "$2")"; cp -p "$1" "$2"
+  s=$(wc -c < "$1" | tr -d ' '); echo "$s $s $3"; count=$((count + 1))
+}
+if [[ -n "$list" ]]; then
+  while IFS= read -r rel; do one "$src/$rel" "$dst/$rel" "$rel"; done < "$list"
+else one "$src" "$dst" "$(basename "$dst")"; fi
+exit $rc
+FAKE
+fake df <<'FAKE'
+#!/bin/sh
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+echo "/dev/x 60000000 20000000 $(cat "$FAKE/free-kb" 2>/dev/null || echo 40000000) 34% $2"
+FAKE
+fake hostname <<'FAKE'
+#!/bin/sh
+echo takumi-laptop
+FAKE
+fake flatpak <<'FAKE'
+#!/bin/sh
+printf 'flatpak %s\n' "$*" >> "$FAKE/calls"
+case "$*" in *"list --app"*) printf 'org.gimp.GIMP\n' ;; esac
+FAKE
+fake avahi-browse <<'FAKE'
+#!/bin/sh
+echo '+;eth0;IPv4;Mira\226\128\153s MacBook Air;_smb._tcp;local'
+echo '=;eth0;IPv4;Mira\226\128\153s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;192.168.1.20;445;'
+echo '=;eth0;IPv6;Mira\226\128\153s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;fe80::1;445;'
+echo '=;eth0;IPv4;takumi-laptop;_smb._tcp;local;takumi-laptop.local;192.168.1.9;445;'
+FAKE
+# gio mount reads the user, the domain and the password on its input; $FAKE/smb/<host>/<share>/ is what each
+# computer shares, $FAKE/smb/<host>/password its password; a host without a folder does not answer.
+fake gio <<'FAKE'
+#!/usr/bin/env bash
+printf 'gio %s\n' "$*" >> "$FAKE/calls"
+url=${2:-}; rest=${url#smb://}; host=${rest%%/*}; share=${rest#*/}; share=${share%/}
+case "$1" in
+  mount)
+    IFS= read -r user; IFS= read -r domain; IFS= read -r pw
+    printf '%s|%s\n' "$user" "$domain" >> "$FAKE/gio-users"
+    [[ -d "$FAKE/smb/$host" ]] || { echo "gio: $url: Failed to retrieve share list from server: Connection timed out" >&2; exit 2; }
+    [[ "$pw" == "$(cat "$FAKE/smb/$host/password")" ]] || { echo "gio: $url: Failed to mount Windows share: Permission denied" >&2; exit 2; }
+    [[ -z "$share" ]] && exit 0
+    [[ -d "$FAKE/smb/$host/shares/$share" ]] || { echo "gio: $url: Failed to mount Windows share: No such file or directory" >&2; exit 2; }
+    lh=$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]'); ls=$(printf '%s' "$share" | tr '[:upper:]' '[:lower:]')
+    mkdir -p "$XDG_RUNTIME_DIR/gvfs"; ln -s "$FAKE/smb/$host/shares/$share" "$XDG_RUNTIME_DIR/gvfs/smb-share:server=$lh,share=$ls" ;;
+  list) for d in "$FAKE/smb/$host/shares"/*/; do d=${d%/}; echo "${d##*/}"; done; echo 'IPC$'; echo 'C$' ;;
+esac
+FAKE
+# udisks, in udisks' own layout. drives: "object|vendor|model|media|bus|size"; blocks:
+# "name|device|drive|usage|type|label|hint auto|hint system|size|table|number|mount|backing|cleartext".
+fake udisksctl <<'FAKE'
+#!/usr/bin/env bash
+printf 'udisksctl %s\n' "$*" >> "$FAKE/calls"
+setb() { awk -F'|' -v OFS='|' -v d="$1" -v n="$2" -v v="$3" '$2 == d { $n = v } { print }' "$FAKE/blocks" > "$FAKE/b" && mv "$FAKE/b" "$FAKE/blocks"; }
+case "$1" in
+  dump)
+    awk -F'|' -v q="'" '
+      function path(kind, n) { return n == "" ? "/" : "/org/freedesktop/UDisks2/" kind "/" n }
+      FILENAME ~ /drives$/ {
+        print "/org/freedesktop/UDisks2/drives/" $1 ":"; print "  org.freedesktop.UDisks2.Drive:"
+        print "    CanPowerOff:                true"; print "    ConnectionBus:              " $5; print "    Media:                      " $4
+        print "    Model:                      " $3; print "    Size:                       " $6; print "    Vendor:                     " $2; print ""; next }
+      {
+        print "/org/freedesktop/UDisks2/block_devices/" $1 ":"; print "  org.freedesktop.UDisks2.Block:"
+        print "    CryptoBackingDevice:        " q path("block_devices", $13) q; print "    Device:                     " $2
+        print "    Drive:                      " q path("drives", $3) q; print "    HintAuto:                   " $7
+        print "    HintIgnore:                 false"; print "    HintSystem:                 " $8
+        print "    IdLabel:                    " $6; print "    IdType:                     " $5; print "    IdUsage:                    " $4
+        print "    Size:                       " $9
+        if ($4 == "filesystem") { print "  org.freedesktop.UDisks2.Filesystem:"; print "    MountPoints:                " $12 }
+        if ($4 == "crypto") { print "  org.freedesktop.UDisks2.Encrypted:"; print "    CleartextDevice:            " q path("block_devices", $14) q }
+        if ($10 != "") { print "  org.freedesktop.UDisks2.Partition:"; print "    Number:                     " $11; print "    Table:                      " q path("block_devices", $10) q }
+        print "" }' "$FAKE/drives" "$FAKE/blocks" ;;
+  mount)
+    label=$(awk -F'|' -v d="$3" '$2 == d { print $6 }' "$FAKE/blocks"); mp="$FAKE/media/${label:-disk}"; mkdir -p "$mp"
+    setb "$3" 12 "$mp"; echo "Mounted $3 at $mp" ;;
+  unlock)
+    key=$(cat "$5"); printf '%s\n' "$key" >> "$FAKE/keys"
+    [[ "$key" == "$(cat "$FAKE/drive-password")" ]] || { echo "Error unlocking $3: GDBus.Error:org.freedesktop.UDisks2.Error.Failed: Error unlocking $3: Failed to activate device: Incorrect passphrase" >&2; exit 1; }
+    setb "$3" 14 dm_2d1
+    printf 'dm_2d1|/dev/dm-1||filesystem|ntfs|LOCKED|false|false|500000000000||||sdc1|\n' >> "$FAKE/blocks"; echo "Unlocked $3 as /dev/dm-1." ;;
+  *) echo "fake udisksctl: unexpected: $*" >&2; exit 99 ;;
+esac
+FAKE
+# NetworkManager: what was added, and the passwords given to its editor on stdin.
+fake nmcli <<'FAKE'
+#!/usr/bin/env bash
+printf 'nmcli %s\n' "$*" >> "$FAKE/calls"
+args=" $* "
+case "$args" in
+  *" general permissions "*) echo "org.freedesktop.NetworkManager.settings.modify.system:no" ;;
+  *" -f UUID,TYPE,TIMESTAMP connection show "*) echo "11111111-1111-1111-1111-111111111111:802-11-wireless:100" ;;
+  *" connection.uuid,802-11-wireless.ssid,802-11-wireless.mode "*) printf '11111111-1111-1111-1111-111111111111\nCafe Kumo\ninfrastructure\n' ;;
+  *" connection add "*) printf 'Connection (%s) successfully added.\n' "2222222$(wc -l < "$FAKE/calls" | tr -d ' ' | cut -c1)-2222-2222-2222-222222222222" ;;
+  *" connection edit "*) cat >> "$FAKE/nm-secrets"; echo "Connection 'x' (uuid) successfully updated." ;;
+esac
+FAKE
+printf '#!/bin/sh\nprintf "theme from %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/commands/theme/from"
+printf '#!/bin/sh\nprintf "app get %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/commands/app/get"
+printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"
+chmod +x "$t/commands/theme/from" "$t/commands/app/get" "$t/commands/notice/main"
+
+# --- An old Windows disk, a Mac disk, and the homes in each -----------------------------------------------
+win=$t/win; mac=$t/mac
+w=$win/Users/mira
+mkdir -p "$win/Windows" "$win/Program Files/Adobe Photoshop 2024" "$win/Program Files/Mozilla Firefox" "$win/Program Files (x86)/Steam" \
+  "$win/Users/Public/Documents" "$win/Users/Default/Documents" "$w/Documents/Taxes" "$w/Desktop" "$w/Pictures/Trip" "$w/Music" "$w/Videos" "$w/Downloads" \
+  "$w/OneDrive/Documents" "$w/AppData/Roaming/Microsoft/Windows/Themes" "$w/AppData/Local/Google/Chrome/User Data/Default" "$w/Documents/\$RECYCLE.BIN"
+printf 'Dear landlord\n' > "$w/Documents/Letter.docx"
+printf 'two thousand twenty five\n' > "$w/Documents/Taxes/2025.pdf"
+printf 'old notes from the PC\n' > "$w/Documents/notes.txt"
+printf 'from onedrive\n' > "$w/OneDrive/Documents/Budget.xlsx"
+printf 'ini\n' > "$w/Documents/desktop.ini"; printf 'lock\n' > "$w/Documents/~\$Letter.docx"; printf 'bin\n' > "$w/Documents/\$RECYCLE.BIN/x"
+printf 'beach\n' > "$w/Pictures/Trip/beach.jpg"; printf 'thumbs\n' > "$w/Pictures/Thumbs.db"
+printf 'song\n' > "$w/Music/song.mp3"; printf 'film\n' > "$w/Videos/film.mp4"; printf 'setup\n' > "$w/Downloads/setup.exe"
+printf 'JPEGDATA\n' > "$w/AppData/Roaming/Microsoft/Windows/Themes/TranscodedWallpaper"
+touch -t 202401010101 "$w/Documents/notes.txt"
+a=$mac/Users/ana
+mkdir -p "$mac/Applications/Pages.app" "$mac/Applications/Spotify.app" "$mac/Users/Shared/Documents" "$a/Library" "$a/Documents" "$a/Movies" \
+  "$a/Pictures/Photos Library.photoslibrary/originals/A" "$a/Pictures/Photos Library.photoslibrary/database" "$a/Desktop"
+printf 'trip\n' > "$a/Movies/trip.mov"; printf 'a photo\n' > "$a/Pictures/Photos Library.photoslibrary/originals/A/IMG_1.heic"
+printf 'db\n' > "$a/Pictures/Photos Library.photoslibrary/database/Photos.sqlite"; printf 'ds\n' > "$a/Documents/.DS_Store"
+printf 'cv\n' > "$a/Documents/CV.pages"; printf 'shot\n' > "$a/Pictures/shot.png"
+
+homes=$(lib movein_homes "$win")
+check "a Windows disk: one home, by the account's name, Public and Default left out" '[[ "$homes" == "windows	mira	$w" ]]'
+check "a Mac disk: its account, Shared left out" '[[ "$(lib movein_homes "$mac")" == "mac	ana	$a" ]]'
+check "a shared user folder is a home itself" '[[ "$(lib movein_homes "$w" | cut -f1,2)" == "windows	mira" ]]'
+mkdir -p "$t/stick/Mira files/Documents" "$t/loose"; printf 'x\n' > "$t/loose/scan.pdf"
+check "a stick with the folders a level down" '[[ "$(lib movein_homes "$t/stick" | cut -f2,3)" == "Mira files	$t/stick/Mira files" ]]'
+check "a drive with files but none of the usual folders is brought whole" '[[ "$(lib movein_homes "$t/loose" | cut -f2)" == "loose" ]] && [[ "$(lib movein_dest everything loose)" == "$HOME/Documents/loose" ]]'
+check "a network folder is named by its share" '[[ "$(lib movein_name "$XDG_RUNTIME_DIR/gvfs/smb-share:server=old-pc,share=mira")" == mira ]]'
+check "Documents, and Documents kept in OneDrive, both" '[[ "$(lib movein_sources "$w" documents | tr "\n" "|")" == "$w/Documents|$w/OneDrive/Documents|" ]]'
+check "a Mac's Movies go to Videos" '[[ "$(lib movein_sources "$a" videos)" == "$a/Movies" && "$(lib movein_dest videos x)" == "$HOME/Videos" ]]'
+check "sizes as Files says them" '[[ "$(lib movein_human 41200000000) $(lib movein_human 7340000000) $(lib movein_human 800000000)" == "41 GB 7.3 GB 800 MB" ]]'
+
+# --- The plan: never over a file here -----------------------------------------------------------------
+mkdir -p "$HOME/Documents"
+printf 'my own notes, written on Takumi\n' > "$HOME/Documents/notes.txt"
+plan=$(lib movein_plan "$w/Documents" "$HOME/Documents" | sort)
+check "the plan: new files copied, a taken name kept and the old one renamed beside it" '[[ "$(cut -f1,2,4 <<< "$plan" | tr "\t\n" ",|")" == "clash,notes.txt,notes (from old computer).txt|copy,Letter.docx|copy,Taxes/2025.pdf|" ]]'
+check "the plan leaves out desktop.ini, Office lock files and the Recycle Bin" '! grep -qE "desktop.ini|~\\\$|RECYCLE" <<< "$plan"'
+mkdir -p "$t/p/a" "$t/p/b"; printf 'one\n' > "$t/p/a/x.txt"; printf 'second\n' > "$t/p/b/x.txt"; printf 'third one\n' > "$t/p/b/x (from old computer).txt"
+check "a second clash gets a number" '[[ "$(lib movein_plan "$t/p/a" "$t/p/b" | cut -f4)" == "x (from old computer 2).txt" ]]'
+cp -p "$t/p/a/x.txt" "$t/p/b/x (from old computer 2).txt"
+check "the same file already there under its new name is not brought again" '[[ "$(lib movein_plan "$t/p/a" "$t/p/b" | cut -f1)" == same ]]'
+check "a name with no extension" '[[ "$(printf "a\n" > "$t/p/a/README"; printf "bigger\n" > "$t/p/b/README"; lib movein_plan "$t/p/a" "$t/p/b" | awk -F "\t" "\$2 == \"README\" { print \$4 }")" == "README (from old computer)" ]]'
+check "a Mac's photo library: its originals, not its database" '[[ "$(lib movein_photo_libraries "$a/Pictures")" == "Photos Library	$a/Pictures/Photos Library.photoslibrary/originals" ]] && ! lib movein_plan "$a/Pictures" "$HOME/Pictures" | grep -q photoslibrary'
+
+# --- Looking: what is there, quick things first, sizes as they come -------------------------------------
+printf 'Spotify\nMicrosoft Visual C++ 2015 Redistributable (x64)\nMicrosoft Edge WebView2 Runtime\nSkype\nNotepad++ (64-bit x64)\nFooBar Pro 7\n' > "$w/Desktop/apps-for-takumi.txt"
+look=$(takumi movein look "$win")
+check "look: the home, then what is in it" '[[ "$(jq -r "select(.kind == \"home\") | .name" <<< "$look")" == mira && "$(jq -r "select(.kind == \"about\") | .os" <<< "$look")" == windows ]]'
+check "look: the six folders, listed before they are measured" '[[ "$(jq -r "select(.kind == \"folder\" and .bytes == -1) | .what" <<< "$look" | tr "\n" " ")" == "documents desktop pictures music videos downloads " ]]'
+check "look: then each with its size" '[[ "$(jq -r "select(.kind == \"folder\" and .bytes > 0) | .what" <<< "$look" | wc -l | tr -d " ")" == 6 ]]'
+check "look: the wallpaper, and the apps with how many match" '[[ "$(jq -r "select(.kind == \"wallpaper\") | .path" <<< "$look")" == "$w/AppData/Roaming/Microsoft/Windows/Themes/TranscodedWallpaper" && "$(jq -c "select(.kind == \"apps\") | [.count, .matched]" <<< "$look")" == "[9,6]" ]]'
+check "look: the free space here" '[[ "$(jq -r "select(.kind == \"about\") | .free" <<< "$look")" == 40960000000 ]]'
+check "look: a whole disk with two accounts lists both and stops" '[[ "$(mkdir -p "$win/Users/sam/Desktop"; takumi movein look "$win" | jq -r .kind | tr "\n" " ")" == "home home " ]]'
+rm -rf "$win/Users/sam"
+check "look: a folder that is gone says so, 5" '[[ "$(takumi movein look "$t/nowhere"; echo "rc=$?")" == *"not here any more"*"rc=5" ]]'
+
+# --- Bringing it ----------------------------------------------------------------------------------------
+: > "$FAKE/calls"
+out=$(takumi movein bring "$w" documents pictures --wallpaper)
+last=$(tail -n 1 <<< "$out"); sum=${last#done }
+check "bring: says what it does, then each file as it comes, then done" '[[ "$(head -n 1 <<< "$out")" == "step Looking at what is there" && "$out" == *"progress "*" 5 Letter.docx"* && "$last" == done* ]]'
+check "bring: the files are here, the folders as they were" '[[ "$(cat "$HOME/Documents/Letter.docx")" == "Dear landlord" && -f "$HOME/Documents/Taxes/2025.pdf" && -f "$HOME/Documents/Budget.xlsx" && -f "$HOME/Pictures/Trip/beach.jpg" ]]'
+check "bring: your own file is untouched; the old one came beside it" '[[ "$(cat "$HOME/Documents/notes.txt")" == "my own notes, written on Takumi" && "$(cat "$HOME/Documents/notes (from old computer).txt")" == "old notes from the PC" ]]'
+check "bring: each file keeps its time" '[[ "$(lib movein_list "$HOME/Documents" | awk -F "\t" "\$3 == \"notes (from old computer).txt\" { print \$2 }")" == "$(lib movein_list "$w/Documents" | awk -F "\t" "\$3 == \"notes.txt\" { print \$2 }")" ]]'
+check "bring: what it never brings stays behind" '[[ ! -e "$HOME/Documents/desktop.ini" && ! -e "$HOME/Pictures/Thumbs.db" && ! -e "$HOME/Documents/\$RECYCLE.BIN" ]]'
+check "bring: one rsync per folder, files keep their times, a file cut short waits aside" '[[ "$(grep -c -- "--files-from=" <<< "$(calls)")" == 3 ]] && grep -q -- "rsync -t -8 --partial-dir=.takumi-movein-partial " <<< "$(calls)"'
+check "bring: the summary counts each folder, the renamed one, nothing failed" '[[ "$(jq -c "[.kinds[] | [.kind, .files]], .clashes, .failed" <<< "$sum" | tr "\n" " ")" == "[[\"documents\",4],[\"pictures\",1]] 1 0 " ]]'
+check "bring: the wallpaper into Pictures, and a theme from it" '[[ "$(cat "$HOME/Pictures/Wallpaper from old computer.jpg")" == JPEGDATA ]] && grep -qx "theme from $HOME/Pictures/Wallpaper from old computer.jpg" <<< "$(calls)"'
+check "bring: what it did is kept for next time" '[[ "$(jq -r ".status, .place, (.kinds | join(\",\"))" "$HOME/.local/state/takumi/movein/bring.json" | tr "\n" " ")" == "done mira documents,pictures " ]]'
+: > "$FAKE/calls"
+again=$(takumi movein bring "$w" documents pictures)
+check "bring again: everything is here already, nothing copied, nothing renamed again" '[[ "$(tail -n 1 <<< "$again" | cut -d" " -f2- | jq -c "[.kinds[].files], [.kinds[].already], .clashes")" == "$(printf "[0,0]\n[4,1]\n0")" ]] && ! grep -q "files-from" <<< "$(calls)" && [[ ! -e "$HOME/Documents/notes (from old computer 2).txt" ]]'
+check "bring again: it starts at the whole" '[[ "$(grep ^progress <<< "$again" | head -n 1 | cut -d" " -f2,3,4,5)" == "$(grep ^progress <<< "$again" | head -n 1 | awk "{ print \$3, \$3, \$5, \$5 }")" ]]'
+
+# A Mac: its Movies into Videos, its photos out of the library.
+out=$(takumi movein bring "$a" videos pictures documents)
+check "bring from a Mac: Movies to Videos, the photo library's originals into Pictures" '[[ -f "$HOME/Videos/trip.mov" && "$(cat "$HOME/Pictures/Photos Library/A/IMG_1.heic")" == "a photo" && ! -e "$HOME/Pictures/Photos Library.photoslibrary" && -f "$HOME/Pictures/shot.png" && ! -e "$HOME/Documents/.DS_Store" ]]'
+
+# Not enough space: nothing is copied, and it says how much is needed.
+rm -rf "$HOME/Music"; echo 0 > "$FAKE/free-kb"
+out=$(takumi movein bring "$w" music; echo "rc=$?")
+check "bring: not enough space says so before copying anything, 7" '[[ "$out" == *"full 5 0"*"rc=7" && ! -e "$HOME/Music/song.mp3" ]]'
+rm -f "$FAKE/free-kb"
+
+# The old computer goes away mid-way, comes back, and the copy carries on where it stopped.
+o=$t/old/Users/kai; mkdir -p "$o/Documents"
+for i in 1 2 3 4 5; do printf 'file %s\n' "$i" > "$o/Documents/f$i.txt"; done
+echo 2 > "$FAKE/rsync-gone-after"
+out=$(GONE_FROM=$o takumi movein bring "$o" documents; echo "rc=$?")
+check "bring: the old computer went away: said, in words, 6" '[[ "$out" == *"gone The old computer went away during the copy"*"rc=6" && "$(jq -r .status "$HOME/.local/state/takumi/movein/bring.json")" == stopped ]]'
+check "status: the stop is offered to carry on, once the old computer is back" '[[ "$(takumi movein status | jq -r "[.status, .reachable] | join(\" \")")" == "stopped false" ]]'
+mv "$o.away" "$o"; rm -f "$FAKE/rsync-gone-after"
+check "status: back" '[[ "$(takumi movein status | jq -r .reachable)" == true ]]'
+: > "$FAKE/calls"
+out=$(takumi movein bring "$o" documents)
+check "carrying on: the two that came are not copied again, the three left are" '[[ "$(grep -c "^progress" <<< "$out")" == 4 && "$(ls "$HOME/Documents" | grep -c "^f[0-9].txt$")" == 5 ]] && ! ls "$HOME/Documents" | grep -q "f1 (from"'
+
+# A file the old disk cannot read: the rest come, and it is listed.
+mkdir -p "$t/bad/Documents"; printf 'ok\n' > "$t/bad/Documents/good.txt"; printf 'broken\n' > "$t/bad/Documents/broken.txt"
+echo broken.txt > "$FAKE/rsync-unreadable"
+out=$(takumi movein bring "$t/bad" documents)
+check "bring: a file that cannot be read is counted and listed, the rest come" '[[ "$(tail -n 1 <<< "$out" | cut -d" " -f2- | jq -r .failed)" == 1 && -f "$HOME/Documents/good.txt" && "$(cat "$HOME/.local/state/takumi/movein/not-copied.txt")" == "$t/bad/Documents/broken.txt" ]]'
+rm -f "$FAKE/rsync-unreadable"
+
+# Stopping: takumi movein status --stop, as Pause does.
+mkdir -p "$t/slow/Documents"; for i in 1 2 3 4 5 6; do printf 's%s\n' "$i" > "$t/slow/Documents/s$i.txt"; done
+touch "$FAKE/rsync-slow"
+takumi movein bring "$t/slow" documents > "$t/slow.out" 2>&1 & bpid=$!
+for _ in $(seq 1 30); do [[ "$(cut -d" " -f2 "$HOME/.local/state/takumi/movein/bring.pid" 2>/dev/null)" =~ ^[0-9]+$ ]] && break; sleep 0.2; done
+sleep 1.2
+takumi movein status --stop
+rc=0; wait "$bpid" || rc=$?
+rm -f "$FAKE/rsync-slow"
+check "stop: the bring and its rsync stop, 143, and it is kept as stopped ($rc)" '[[ $rc == 143 && "$(tail -n 1 "$t/slow.out")" == stopped && "$(jq -r .status "$HOME/.local/state/takumi/movein/bring.json")" == stopped && "$(ls "$HOME/Documents" | grep -c "^s[0-9]")" -lt 6 ]]'
+out=$(takumi movein bring "$t/slow" documents)
+check "stop, then carry on: all six, none twice" '[[ "$(ls "$HOME/Documents" | grep -c "^s[0-9].txt$")" == 6 ]] && ! ls "$HOME/Documents" | grep -q "^s.*from old"'
+
+# --- Apps ---------------------------------------------------------------------------------------------
+apps=$(takumi movein apps "$w")
+check "apps: matched from the list and from Program Files" '[[ "$(jq -r "select(.used) | .used + \">\" + .here" <<< "$apps" | sort | tr "\n" "|")" == "Firefox>Firefox|Notepad++>Text Editor|Photoshop>GIMP|Skype>Teams|Spotify>Spotify|Steam>Steam|" ]]'
+check "apps: from the Shelf with its Flathub ID, or a web app, or here already, or a Palette row" '[[ "$(jq -r "select(.used == \"Spotify\" or .used == \"Skype\" or .used == \"Firefox\" or .used == \"Steam\") | .how + \" \" + .what" <<< "$apps" | sort | tr "\n" "|")" == "flathub com.spotify.Client|palette steam|ships firefox|web https://teams.live.com|" ]]'
+check "apps: one this computer has already says so" '[[ "$(jq -r "select(.used == \"Photoshop\") | .have" <<< "$apps")" == true && "$(jq -r "select(.used == \"Spotify\") | .have" <<< "$apps")" == false ]]'
+check "apps: the rest named, runtimes and updates left out" '[[ "$(jq -c "select(.others) | .others" <<< "$apps")" == "[\"FooBar Pro 7\"]" ]]'
+check "apps: the Mac's Applications folder" '[[ "$(takumi movein apps "$a" | jq -r "select(.used) | .here" | sort | tr "\n" " ")" == "LibreOffice Spotify " ]]'
+if command -v iconv >/dev/null; then
+  mkdir -p "$t/u16/Desktop"; printf '\xff\xfe' > "$t/u16/Desktop/apps-for-takumi.txt"; printf 'Zoom Workplace\r\nSlack\r\n' | iconv -f UTF-8 -t UTF-16LE >> "$t/u16/Desktop/apps-for-takumi.txt"
+  check "apps: a list Windows wrote in UTF-16 with CRLF" '[[ "$(takumi movein apps "$t/u16" | jq -r "select(.used) | .here" | sort | tr "\n" " ")" == "Slack Zoom " ]]'
+fi
+check "apps: no list yet: the lines that make one" '[[ "$(takumi movein apps "$t/stick/Mira files" | jq -r ".none, (.windows | test(\"Uninstall.*Out-File -Encoding utf8\")), (.mac | startswith(\"ls /Applications\"))" | tr "\n" " ")" == "true true true " ]]'
+check "every Shelf name the table uses is on the Shelf" '[[ -z "$(awk -F "\t" "!/^#/ && \$4 == \"shelf\" { print \$3 }" default/movein/apps.tsv | while IFS= read -r s; do cut -f1 install/shelf.tsv | grep -qxF "$s" || echo "$s"; done)" ]]'
+check "the table: five columns a row, about sixty apps" '[[ -z "$(awk -F "\t" "!/^#/ && NF != 5" default/movein/apps.tsv)" && $(grep -vc "^#" default/movein/apps.tsv) -ge 60 ]]'
+
+# --- Wi-Fi ----------------------------------------------------------------------------------------------
+mkdir -p "$w/Desktop/wifi-for-takumi"
+cat > "$w/Desktop/wifi-for-takumi/Wi-Fi-Home.xml" <<'X'
+<?xml version="1.0"?>
+<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1"><name>Home &amp; Garden</name><SSIDConfig><SSID><name>Home &amp; Garden</name></SSID></SSIDConfig>
+<MSM><security><authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption></authEncryption><sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>sunny day 42</keyMaterial></sharedKey></security></MSM></WLANProfile>
+X
+printf '<WLANProfile><name>Library</name><MSM><security><authEncryption><authentication>open</authentication><encryption>none</encryption></authEncryption></security></MSM></WLANProfile>\n' > "$w/Desktop/wifi-for-takumi/Wi-Fi-Library.xml"
+printf '<WLANProfile><name>Office</name><MSM><security><authEncryption><authentication>WPA2</authentication><encryption>AES</encryption></authEncryption></security></MSM></WLANProfile>\n' > "$w/Desktop/wifi-for-takumi/Wi-Fi-Office.xml"
+printf '<WLANProfile><name>Neighbour</name><MSM><security><authEncryption><authentication>WPA3SAE</authentication></authEncryption><sharedKey><protected>true</protected><keyMaterial>01000000D08C9DDF</keyMaterial></sharedKey></security></MSM></WLANProfile>\n' > "$w/Desktop/wifi-for-takumi/Wi-Fi-Neighbour.xml"
+printf '<WLANProfile><name>Cafe Kumo</name><MSM><security><authEncryption><authentication>WPA2PSK</authentication></authEncryption><sharedKey><keyMaterial>latte</keyMaterial></sharedKey></security></MSM></WLANProfile>\n' > "$w/Desktop/wifi-for-takumi/Wi-Fi-Cafe.xml"
+nets=$(takumi movein wifi "$w")
+check "wifi: Windows' saved networks, read" '[[ "$(jq -r "[.name, .security, .key, .saved] | map(tostring) | join(\",\")" <<< "$nets" | sort | tr "\n" "|")" == "Cafe Kumo,psk,true,true|Home & Garden,psk,true,false|Library,open,true,false|Neighbour,sae,false,false|Office,enterprise,false,false|" ]]'
+check "wifi: the passwords never leave in what it prints" '! grep -q "sunny day" <<< "$nets"'
+: > "$FAKE/calls"
+added=$(takumi movein wifi "$w" --add)
+check "wifi --add: added with its password, open added, the rest said for what they need" '[[ "$(jq -r "[.name, .result] | join(\",\")" <<< "$added" | sort | tr "\n" "|")" == "Cafe Kumo,saved|Home & Garden,added|Library,added|Neighbour,password|Office,work|" ]]'
+check "wifi --add: just for you, joining by itself, the password on nmcli's input, never its arguments" 'grep -q "nmcli connection add type wifi con-name Home & Garden ssid Home & Garden connection.autoconnect yes connection.permissions user:" <<< "$(calls)" && ! grep -q "sunny day" <<< "$(calls)" && grep -qx "set 802-11-wireless-security.psk sunny day 42" "$FAKE/nm-secrets"'
+mkdir -p "$a/Desktop"; printf 'Studio\tpaper crane\nGuest\t\n' > "$a/Desktop/wifi-for-takumi.txt"
+check "wifi: a Mac's networks from the keychain line" '[[ "$(takumi movein wifi "$a" | jq -r "[.name, .security, .key] | map(tostring) | join(\",\")" | tr "\n" "|")" == "Studio,psk,true|Guest,open,true|" ]]'
+check "wifi: nothing saved yet: the lines that save them" '[[ "$(takumi movein wifi "$t/stick/Mira files" | jq -r "(.windows | test(\"netsh wlan export profile key=clear\")), (.mac | test(\"find-generic-password\"))" | tr "\n" " ")" == "true true " ]]'
+
+# --- Bookmarks and passwords ----------------------------------------------------------------------------
+cat > "$w/AppData/Local/Google/Chrome/User Data/Default/Bookmarks" <<'J'
+{"roots": {"bookmark_bar": {"name": "Bookmarks bar", "type": "folder", "children": [
+  {"type": "url", "name": "Bank <Login>", "url": "https://bank.example/?a=1&b=2"},
+  {"type": "folder", "name": "Recipes", "children": [{"type": "url", "name": "Soup", "url": "https://soup.example/"}]}]},
+ "other": {"name": "Other bookmarks", "type": "folder", "children": [{"type": "url", "name": "Maps", "url": "https://maps.example/"}]},
+ "synced": {"name": "Mobile bookmarks", "type": "folder", "children": []}}}
+J
+printf 'name,url,username,password,note\nbank,https://bank.example/,mira,hunter2,\nmail,https://mail.example/,mira,s3cret,\n' > "$w/Desktop/Chrome Passwords.csv"
+printf '<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p><DT><A HREF="https://a.example/">A</A>\n</DL>\n' > "$w/Downloads/bookmarks_12_6_26.html"
+found=$(takumi movein browser "$w")
+check "browser: Chrome's own bookmarks, an export, and the passwords export, counted" '[[ "$(jq -r "[.what, .from, .count] | map(tostring) | join(\",\")" <<< "$found" | tr "\n" "|")" == "bookmarks,Chrome,3|passwords,Chrome,2|bookmarks,Chrome or Edge,1|" ]]'
+prep=$(takumi movein browser "$w" --prepare)
+html="$HOME/Downloads/Bookmarks from Chrome.html"
+check "browser: Chrome's bookmarks as HTML in Downloads, the bar as Firefox's toolbar, names and links escaped" 'grep -q "PERSONAL_TOOLBAR_FOLDER=\"true\">Bookmarks bar" "$html" && grep -qF "<A HREF=\"https://bank.example/?a=1&amp;b=2\">Bank &lt;Login&gt;</A>" "$html" && grep -q "<H3>Recipes</H3>" "$html" && grep -q "Maps" "$html" && ! grep -q "Mobile bookmarks" "$html"'
+csv=$(jq -r ".passwords[0]" <<< "$prep")
+check "browser: the passwords file in memory, only for you" '[[ "$csv" == "$XDG_RUNTIME_DIR/takumi-movein/Passwords from Chrome.csv" && "$(ls -l "$csv" | cut -c1-10)" == "-rw-------" && "$(ls -ld "$XDG_RUNTIME_DIR/takumi-movein" | cut -c1-10)" == "drwx------" ]]'
+check "browser: prepared twice, no second copy" '[[ "$(takumi movein browser "$w" --prepare | jq -r ".bookmarks | length")" == 2 && ! -e "$HOME/Downloads/Bookmarks from Chrome 2.html" ]]'
+forgot=$(takumi movein browser "$w" --forget)
+check "browser --forget: the copy in memory and the export on the old drive, gone" '[[ "$(jq -r .forgot <<< "$forgot")" == 2 && ! -e "$csv" && ! -e "$w/Desktop/Chrome Passwords.csv" ]]'
+
+# --- Finding places, and opening them ---------------------------------------------------------------------
+cat > "$FAKE/drives" <<'D'
+T7|Samsung|PSSD T7|thumb|usb|1000204886016
+Card|Generic|STORAGE DEVICE|flash_sd|usb|500107862016
+MacDisk|Apple|SSD|thumb|usb|500107862016
+Internal|Samsung|SSD 990||nvme|1000204886016
+D
+cat > "$FAKE/blocks" <<'B'
+sdb|/dev/sdb|T7||||true|false|1000204886016||||||
+sdb1|/dev/sdb1|T7|filesystem|ntfs|Old PC|true|false|1000203837440|sdb|1|||
+sdc|/dev/sdc|Card||||true|false|500107862016||||||
+sdc1|/dev/sdc1|Card|crypto|BitLocker||true|false|500106813440|sdc|1|||
+sdd|/dev/sdd|MacDisk||||true|false|500107862016||||||
+sdd2|/dev/sdd2|MacDisk|filesystem|apfs|Macintosh HD|true|false|500000000000|sdd|2|||
+nvme0n1|/dev/nvme0n1|Internal||||false|true|1000204886016||||||
+nvme0n1p3|/dev/nvme0n1p3|Internal|filesystem|ntfs|Windows|false|true|400000000000|nvme0n1|3|||
+nvme0n1p4|/dev/nvme0n1p4|Internal|filesystem|btrfs|takumi|false|true|500000000000|nvme0n1|4|/||
+B
+echo "my drive key" > "$FAKE/drive-password"
+mkdir -p "$HOME/OneDrive/Documents" "$HOME/Dropbox"; printf 'x\n' > "$HOME/OneDrive/Documents/a.txt"
+mkdir -p "$FAKE/smb/old-pc/shares/mira/Documents" "$FAKE/smb/old-pc/shares/Projects/Documents"; echo "pc pass" > "$FAKE/smb/old-pc/password"
+places=$(takumi movein find)
+check "find: drives, the locked one and the Mac's, and Windows on this computer's own disk" '[[ "$(jq -r "select(.kind == \"drive\") | [.id, .state, .label] | join(\",\")" <<< "$places" | tr "\n" "|")" == "/dev/nvme0n1p3,closed,Windows on this computer|/dev/sdb1,closed,Samsung 1 TB|/dev/sdc1,locked,SD card 500 GB|/dev/sdd2,closed,Apple 500 GB|" ]]'
+check "find: a Mac disk says why it cannot be read" '[[ "$(jq -r "select(.id == \"/dev/sdd2\") | .why" <<< "$places")" == *"APFS"* && "$(jq -r "select(.id == \"/dev/sdb1\") | .detail" <<< "$places")" == "Windows (NTFS) · 1 TB" ]]'
+check "find: a Mac sharing nearby, by its own name, this computer left out" '[[ "$(jq -r "select(.kind == \"nearby\") | .label + \",\" + .host" <<< "$places")" == "Mira$(printf "\342\200\231")s MacBook Air,Miras-MacBook-Air.local" ]]'
+check "find: a cloud folder with files in it; an empty one is not offered" '[[ "$(jq -r "select(.kind == \"cloud\") | .label" <<< "$places")" == OneDrive ]]'
+check "find: the space free here" '[[ "$(jq -r "select(.kind == \"free\") | .bytes" <<< "$places")" == 40960000000 ]]'
+
+: > "$FAKE/calls"
+check "reach: a drive opens where udisks puts it" '[[ "$(takumi movein reach /dev/sdb1 </dev/null)" == "$FAKE/media/Old PC" ]]'
+out=$(takumi movein reach /dev/sdc1 </dev/null; echo "rc=$?")
+check "reach: no password, 3" '[[ "$out" == *"rc=3" ]]'
+out=$(printf 'not it\n' | takumi movein reach /dev/sdc1; echo "rc=$?")
+check "reach: a locked drive with a wrong password, 4" '[[ "$out" == *"That password does not open"*"rc=4" ]]'
+out=$(printf 'my drive key\n' | takumi movein reach /dev/sdc1; echo "rc=$?")
+check "reach: unlocked with its password, then opened" '[[ "$out" == "$FAKE/media/LOCKED"*"rc=0" ]]'
+check "reach: the drive's password went through a file descriptor, never an argument" '! grep -q "my drive key" <<< "$(calls)" && grep -qx "my drive key" "$FAKE/keys"'
+out=$(takumi movein reach /dev/sdd2 </dev/null; echo "rc=$?")
+check "reach: a Mac's disk cannot be read, and the way round is said, 6" '[[ "$out" == *"APFS"*"share them over the network"*"rc=6" ]]'
+
+: > "$FAKE/calls"
+out=$(printf 'pc pass\n' | takumi movein reach OLD-PC mira; echo "rc=$?")
+check "reach: a PC's shared folder, named after its user, opened through gvfs" '[[ "$out" == "$XDG_RUNTIME_DIR/gvfs/smb-share:server=old-pc,share=mira"$'"'"'\n'"'"'"rc=0" ]] && grep -qx "gio mount smb://OLD-PC/mira" <<< "$(calls)"'
+check "reach: the user, then the domain, given on gio's input; the password never an argument" '[[ "$(head -n 1 "$FAKE/gio-users")" == "mira|WORKGROUP" ]] && ! grep -q "pc pass" <<< "$(calls)"'
+rm -rf "$XDG_RUNTIME_DIR/gvfs"
+out=$(printf 'wrong\n' | takumi movein reach old-pc mira; echo "rc=$?")
+check "reach: a wrong password, 4" '[[ "$out" == *"not right for old-pc"*"rc=4" ]]'
+out=$(printf 'x\n' | takumi movein reach asleep-pc mira; echo "rc=$?")
+check "reach: a computer that does not answer, 5" '[[ "$out" == *"asleep-pc did not answer"*"rc=5" ]]'
+rm -rf "$XDG_RUNTIME_DIR/gvfs"
+out=$(printf 'pc pass\n' | takumi movein reach smb://old-pc mo; echo "rc=$?")
+check "reach: no share by the user name: the one the computer lists with a home in it" '[[ "$out" == "$XDG_RUNTIME_DIR/gvfs/smb-share:server=old-pc,share="*"rc=0" ]] && grep -qx "gio list smb://old-pc/" <<< "$(calls)"'
+check "find: the shared folder, open" '[[ "$(takumi movein find | jq -r "select(.kind == \"network\") | .label" | head -n 1)" == old-pc ]]'
+
+# --- The app around it ------------------------------------------------------------------------------------
+check "the window's entry opens it, and the Palette finds it by the words people use" 'grep -qx "Exec=takumi movein open" default/applications/takumi-movein.desktop && grep -q "^Keywords=move in;old computer;copy from windows;copy from mac;" default/applications/takumi-movein.desktop'
+check "the app wears its own face" 'grep -q "^takumi	Move in	takumi-movein	takumi-movein	" default/app-faces/apps.tsv && [[ -f default/app-faces/takumi-movein.svg ]]'
+check "the session step puts Takumi's own apps in /usr/share/applications" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
+check "status before any move: nothing" '[[ "$(HOME=$t/empty takumi movein status)" == "{}" ]]'
+
+echo "   $n Move in checks against fake rsync, gio, udisks, nmcli, flatpak and avahi"
+exit $status

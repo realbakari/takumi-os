@@ -152,3 +152,13 @@ settings in `config/` that the home lacks. They run at every login before niri
 starts, so a new account, an old one and one made by the setup disc all end
 up the same. `takumi settings reset` puts Takumi's settings back over yours,
 keeping what you chose. See [migrations.md](migrations.md).
+
+## Move in
+
+```
+shell/apps/movein.qml, shell/apps/MoveIn/   /usr/share/takumi/shell/apps/   Move in's window, its own Quickshell instance (movein.md)
+default/movein/apps.tsv                     /usr/share/takumi/movein/       the apps people used, and what Takumi has for each
+default/applications/*.desktop              /usr/share/applications/        Takumi's own apps' entries (takumi-movein.desktop)
+~/.local/state/takumi/movein/               the last move (bring.json), rsync's words (bring.log), the files the old disk could not read
+$XDG_RUNTIME_DIR/takumi-movein/             a passwords file on its way to Firefox, in memory only
+```

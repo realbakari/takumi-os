@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What an old computer's folder holds that is worth bringing, with the size of each part
+usage: <folder> [--home]
+example: takumi movein look /run/media/mira/Windows
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; break; }; done
+declare -F movein_homes >/dev/null || { echo "takumi: the Move in library is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
+
+# One JSON line at a time, for Move in's second page. First the old homes in the folder ("home": a whole disk
+# has one per account). With one home, or with --home, what it holds follows: what is quick to tell first
+# (the browser files, the Wi-Fi networks, the wallpaper, the apps), then each folder of files, measured
+# one after another ("bytes": -1 until it is). Exit status: 0 · 2 usage · 5 the folder is not there.
+dir=${1:-}; as_home=no; [[ "${2:-}" == --home ]] && as_home=yes
+[[ -n "$dir" ]] || { echo "usage: takumi movein look <folder> [--home]" >&2; exit 2; }
+dir=${dir%/}
+[[ -d "$dir" ]] || { echo "The old computer's folder is not here any more"; exit 5; }
+
+if [[ $as_home == no ]]; then
+  homes=$(movein_homes "$dir")
+  while IFS=$'\t' read -r os name path; do
+    [[ -n "$path" ]] || continue
+    jq -cn --arg o "$os" --arg n "$name" --arg p "$path" '{kind: "home", os: $o, name: $n, path: $p}'
+  done <<< "$homes"
+  [[ $(grep -c . <<< "$homes" || true) -eq 1 ]] || exit 0
+  home=$(cut -f3 <<< "$homes")
+else
+  home=$dir
+fi
+
+os=$(movein_os "$home")
+jq -cn --arg o "$os" --arg n "$(movein_name "$home")" --arg p "$home" --arg f "$(movein_free)" '{kind: "about", os: $o, name: $n, path: $p, free: ($f | tonumber? // 0)}'
+
+while IFS=$'\t' read -r what from path; do
+  [[ -n "$path" ]] || continue
+  jq -cn --arg w "$what" --arg f "$from" --arg p "$path" --arg c "$(movein_count "$what" "$path")" '{kind: "browser", what: $w, from: $f, path: $p, count: ($c | tonumber? // 0)}'
+done < <(movein_browsers "$home")
+
+nets=$(movein_wifi_list "$home")
+jq -cn --arg n "$(grep -c . <<< "$nets" || true)" --arg k "$(awk -F '\t' '$3 != "" || $2 == "open"' <<< "$nets" | grep -c . || true)" \
+  '{kind: "wifi", count: ($n | tonumber), ready: ($k | tonumber)}'
+
+wp=$(movein_wallpaper "$home")
+[[ -z "$wp" ]] || jq -cn --arg p "$wp" '{kind: "wallpaper", path: $p}'
+
+names=$(movein_app_names "$home")
+matched=0
+[[ -z "$names" ]] || matched=$(movein_apps_match <<< "$names" | awk -F '\t' '$1 != "other"' | grep -c . || true)
+jq -cn --arg n "$(grep -c . <<< "$names" || true)" --arg m "$matched" '{kind: "apps", count: ($n | tonumber), matched: ($m | tonumber)}'
+
+# The folders: listed at once, then measured. A home with none of them is brought whole, as one folder.
+kinds=""
+while IFS=$'\t' read -r kind label _; do
+  [[ -n "$(movein_sources "$home" "$kind")" ]] && kinds="$kinds $kind"
+done < <(movein_kinds)
+[[ -n "$kinds" ]] || kinds=" everything"
+place=$(movein_name "$home")
+for kind in $kinds; do
+  jq -cn --arg k "$kind" --arg l "$(movein_kind_label "$kind")" --arg d "$(movein_dest "$kind" "$place")" '{kind: "folder", what: $k, label: $l, dest: $d, bytes: -1}'
+done
+for kind in $kinds; do
+  bytes=0
+  while IFS= read -r from; do
+    [[ -n "$from" ]] && bytes=$(( bytes + $(movein_bytes "$from") ))
+  done < <(movein_sources "$home" "$kind")
+  # A Mac's photo library counts for its originals alone (the rest is its database and thumbnails).
+  if [[ "$kind" == pictures ]]; then
+    while IFS= read -r src; do
+      while IFS=$'\t' read -r lib orig; do
+        [[ -n "$orig" ]] || continue
+        bytes=$(( bytes - $(movein_bytes "$src/$lib.photoslibrary") + $(movein_bytes "$orig") ))
+      done < <(movein_photo_libraries "$src")
+    done < <(movein_sources "$home" pictures)
+  fi
+  jq -cn --arg k "$kind" --arg l "$(movein_kind_label "$kind")" --arg d "$(movein_dest "$kind" "$place")" --arg b "$bytes" '{kind: "folder", what: $k, label: $l, dest: $d, bytes: ($b | tonumber)}'
+done

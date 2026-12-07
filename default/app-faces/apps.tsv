@@ -74,3 +74,4 @@ shelf	Word,Excel,PowerPoint,Teams	plated	takumi-web-word,takumi-web-excel,takumi
 shelf	ChatGPT,Claude	plated	takumi-web-chatgpt,takumi-web-claude	an assistant's mark would read as Takumi's own assistant
 shelf	GeForce NOW,Xbox Cloud Gaming	plated	takumi-web-geforce-now,takumi-web-xbox-cloud-gaming	cloud games beside Steam; only the service tells them apart
 desktop	qt6ct,qt5ct	hidden	qt6ct,qt5ct	Qt settings Takumi writes itself (lib/qt.sh); the theme sets them
+takumi	Move in	takumi-movein	takumi-movein	Move in from an old computer: a moving box, filling

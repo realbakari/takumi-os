@@ -149,3 +149,9 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
    Call other commands as `takumi <group> <name>`; find Takumi's files under
    `/usr/share/takumi`, then beside the checkout (`"$here/../../themes"`).
 3. `chmod +x` it and run `./test/run lint router`.
+
+## Move in
+
+| Group | For |
+|---|---|
+| `movein` | moving in from an old Mac or Windows computer: where its files are, what to bring, a copy that never replaces a file and carries on after a stop, bookmarks and passwords for Firefox, Wi-Fi networks, apps matched to the Shelf: [movein.md](movein.md) |

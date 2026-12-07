@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open where an old computer's files are: a drive, or a folder it shares on the network; prints the folder
+usage: <drive device or computer name> [user name]
+example: takumi movein reach /dev/sdb1
+example: takumi movein reach DESKTOP-4KQ2 mira
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/movein.sh" ]] && { . "$l/movein.sh"; . "$l/drive.sh"; break; }; done
+declare -F movein_homes >/dev/null && declare -F drive_mount >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# Move in's way to a place (shell/apps/MoveIn/MoveInState.qml). A password, when one is needed, comes as one
+# line on stdin, never on the command line where anyone on the computer could read it. The last line is the
+# folder opened, or why not in words. Exit status: 0 open · 2 usage · 3 a password was needed and none came ·
+# 4 the password was not right · 5 the computer or the drive is not there, or shares nothing by that name ·
+# 6 Takumi cannot read it (a Mac's APFS disk) · 1 anything else.
+fail() { local c=$1; shift; printf '%s\n' "$*"; exit "$c"; }
+target=${1:-}; user=${2:-}
+[[ -n "$target" ]] || { echo "usage: takumi movein reach <drive device or computer name> [user name]" >&2; exit 2; }
+password() { IFS= read -r pw || pw=""; [[ -n "$pw" ]] || fail 3 "$1"; }
+
+# --- A drive, through udisks: no password for one plugged in; a locked one takes its password on stdin. ---
+if [[ "$target" == /dev/* ]]; then
+  command -v udisksctl >/dev/null || fail 1 "Drives need udisks (the udisks2 package)"
+  line=$(drive_volumes | awk -F "$drive_sep" -v d="$target" '$1 == d' | head -n 1)
+  [[ -n "$line" ]] || fail 5 "That drive is not plugged in any more"
+  drive_read "$line"
+  case "$d_type" in apfs|hfsplus) fail 6 "$d_name cannot be read: $(drive_why "" "$d_type"). Copy the files to an exFAT drive on the Mac, or share them over the network" ;; esac
+  if [[ $d_state == locked ]]; then
+    password "$d_name is locked: its password is needed"
+    rc=0; out=$(LC_ALL=C udisksctl unlock -b "$d_dev" --key-file <(printf '%s' "$pw") 2>&1) || rc=$?
+    pw=""
+    if (( rc != 0 )); then
+      case "$out" in *assphrase*|*"No key available"*|*ncorrect*|*"rong password"*) fail 4 "That password does not open $d_name" ;; esac
+      fail 1 "$d_name could not be unlocked: $(drive_why "$out" "$d_type")"
+    fi
+    clear=$(drive_volumes | awk -F "$drive_sep" -v d="$d_dev" '$14 == d && $2 == "filesystem" { print $1; exit }')
+    [[ -n "$clear" ]] || fail 1 "$d_name was unlocked, but holds nothing Takumi can open"
+    line=$(drive_volumes | awk -F "$drive_sep" -v d="$clear" '$1 == d' | head -n 1); drive_read "$line"
+  fi
+  if [[ -n "$d_mount" ]]; then printf '%s\n' "$d_mount"; exit 0; fi
+  out=$(drive_mount "$d_dev") || fail 1 "$d_name could not be opened: $(drive_why "$out" "$d_type")"
+  [[ -n "$out" ]] || fail 1 "$d_name could not be opened"
+  printf '%s\n' "$(tail -n 1 <<< "$out")"
+  exit 0
+fi
+
+# --- A computer on the network, through gvfs (SMB). The old computer shares its user folder: Windows names the
+# share after the folder (C:\Users\mira is "mira"), and a Mac shares each account's home under the account's
+# short name. So the share tried first is the user name, then Users (the whole folder of accounts), then
+# whatever the computer lists. ---
+command -v gio >/dev/null || fail 1 "Network folders need gvfs (the gvfs-smb package)"
+host=$target; share=""
+host=$(printf '%s' "$host" | sed 's|^smb://||; s|\\|/|g; s|^//*||')
+if [[ "$host" == */* ]]; then share=${host#*/}; share=${share%%/*}; host=${host%%/*}; fi
+host=${host%%:*}
+[[ -n "$host" && -n "$user" ]] || fail 2 "Type the old computer's name and your user name on it"
+password "Type the password you use on $host"
+gvfs="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gvfs"
+
+# The folder gvfs opened for a share, whatever case it wrote the names in.
+mounted() {
+  local d spec
+  for d in "$gvfs"/smb-share:*; do
+    [[ -d "$d" ]] || continue
+    spec=$(printf '%s' "${d##*/}" | tr '[:upper:]' '[:lower:]')
+    [[ ",${spec#smb-share:}," == *",server=$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]'),"* && \
+       ",${spec#smb-share:}," == *",share=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]'),"* ]] && { printf '%s\n' "$d"; return 0; }
+  done
+  return 1
+}
+# gio mount asks for the user, the domain and the password on its input, in that order.
+mount_share() {  # <share>; prints gio's words on failure
+  local out rc=0
+  mounted "$1" >/dev/null && return 0
+  out=$(printf '%s\nWORKGROUP\n%s\n' "$user" "$pw" | LC_ALL=C gio mount "smb://$host/$1" 2>&1) || rc=$?
+  (( rc == 0 )) || { printf '%s\n' "$out"; return 1; }
+}
+why() {
+  case "$1" in
+    *"ermission denied"*|*"ogon failure"*|*"nvalid credentials"*|*"ccess denied"*|*NT_STATUS_LOGON_FAILURE*) echo password ;;
+    *"imed out"*|*"o route"*|*"refused"*|*"not known"*|*"Name or service"*|*"unreachable"*|*"Failed to retrieve share list"*|*"No such host"*) echo away ;;
+    *) echo other ;;
+  esac
+}
+
+tried=""
+candidates=$share
+[[ -n "$candidates" ]] || candidates=$(printf '%s\n%s\n' "$user" Users)
+last=""
+while IFS= read -r s; do
+  [[ -n "$s" ]] || continue
+  tried="$tried $s"
+  if out=$(mount_share "$s"); then
+    d=$(mounted "$s") || continue
+    pw=""; printf '%s\n' "$d"; exit 0
+  fi
+  case "$(why "$out")" in
+    password) pw=""; fail 4 "That user name and password are not right for $host" ;;
+    away) pw=""; fail 5 "$host did not answer. Check that it is on, awake and on this network" ;;
+  esac
+  last=$out
+done <<< "$candidates"
+
+# Not by those names: what does the computer share? (Shares ending in $ are Windows' own.)
+if [[ -z "$share" ]]; then
+  out=$(printf '%s\nWORKGROUP\n%s\n' "$user" "$pw" | LC_ALL=C gio mount "smb://$host/" 2>&1) || true
+  listed=$(LC_ALL=C gio list "smb://$host/" 2>/dev/null | sed 's|/$||' | grep -v '\$$' || true)
+  while IFS= read -r s; do
+    [[ -n "$s" && " $tried " != *" $s "* ]] || continue
+    mount_share "$s" >/dev/null || continue
+    d=$(mounted "$s") || continue
+    if movein_has_home "$d" || [[ -d "$d/Users" ]] || [[ -z "$(sed -n 2p <<< "$listed")" ]]; then pw=""; printf '%s\n' "$d"; exit 0; fi
+  done <<< "$listed"
+fi
+pw=""
+[[ -n "$last" ]] && printf '%s\n' "$last" | sed '/^[[:space:]]*$/d' | tail -n 1 >&2
+fail 5 "$host shares no folder for $user. Share your user folder on it first, as Move in shows"

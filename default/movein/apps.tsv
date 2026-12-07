@@ -1,0 +1,88 @@
+# The apps people used on a Mac or Windows, and what Takumi has for each (takumi movein apps, docs/movein.md).
+# match: lowercase words, a | between; a word matches the start of the app's name or of any word in it, and
+#   "=name" only the whole name. The first row that matches wins, so the narrow ones come first.
+# used: the app, as people know it. here: what Takumi offers, a Shelf name when how is shelf.
+# how: shelf (install/shelf.tsv: Flathub or a web app), flathub:<id>, web:<address>, ships:<desktop id>
+#   (here already), palette:<words> (a Palette row does it: a cloud folder, Steam), none (why says what to do).
+# why: one line, said beside it.
+# match	used	here	how	why
+visual studio code|vscode|code.app|=code	Visual Studio Code	Visual Studio Code	shelf	The same editor, with your settings if you sign in to sync them
+visual studio	Visual Studio	Visual Studio Code	shelf	Visual Studio runs on Windows only; Code edits the same projects
+microsoft word|winword|=word	Microsoft Word	Word	shelf	Word on the web, with your Microsoft account; LibreOffice Writer is here too
+microsoft excel|=excel	Microsoft Excel	Excel	shelf	Excel on the web, with your Microsoft account; LibreOffice Calc is here too
+microsoft powerpoint|powerpoint	Microsoft PowerPoint	PowerPoint	shelf	PowerPoint on the web; LibreOffice Impress is here too
+microsoft outlook|outlook	Outlook	Outlook	shelf	Outlook on the web, your mail as it was
+microsoft teams|teams	Microsoft Teams	Teams	shelf	Teams on the web, calls and chat
+microsoft onenote|onenote	OneNote	OneNote	web:https://www.onenote.com/notebooks	Your notebooks on the web
+microsoft office|microsoft 365|office 16|office 365	Microsoft Office	Microsoft 365	palette:office	Word, Excel, PowerPoint, Outlook and Teams as web apps: type office
+microsoft onedrive|onedrive	OneDrive	OneDrive as a folder	palette:onedrive	Your OneDrive in Files, as on Windows
+google drive|backup and sync from google	Google Drive	Google Drive as a folder	palette:google drive	Your Drive in Files
+dropbox	Dropbox	Dropbox as a folder	palette:dropbox	Your Dropbox in Files
+icloud	iCloud	iCloud on the web	web:https://www.icloud.com	Photos, Drive and Notes in the browser; iCloud has no app for Linux
+skype	Skype	Teams	web:https://teams.live.com	Skype closed in 2025; its accounts moved to Teams, which is free
+microsoft edge|msedge	Microsoft Edge	Microsoft Edge	shelf	Edge, signed in, brings its own bookmarks and passwords
+google chrome|=chrome	Google Chrome	Google Chrome	shelf	Chrome, signed in, brings its own bookmarks and passwords
+brave	Brave	Brave	shelf	Brave, with its sync code, brings its bookmarks
+opera	Opera	Opera	flathub:com.opera.Opera	The same browser
+vivaldi	Vivaldi	Vivaldi	flathub:com.vivaldi.Vivaldi	The same browser
+mozilla firefox|firefox	Firefox	Firefox	ships:firefox	Here already; sign in to Firefox to bring everything at once
+safari	Safari	Firefox	ships:firefox	Firefox is here; your bookmarks and passwords come on the next page
+=mail|windows mail|mail and calendar	Mail	Thunderbird	shelf	Mail for every account, and calendars
+thunderbird	Thunderbird	Thunderbird	shelf	The same app; copy its profile to keep the mail it downloaded
+spotify	Spotify	Spotify	shelf	The same app
+itunes|apple music|=music	Music	Apple Music on the web	web:https://music.apple.com	Your Apple Music library in the browser; songs you own are in Music
+zoom	Zoom	Zoom	shelf	The same app
+slack	Slack	Slack	shelf	The same app
+discord	Discord	Discord	shelf	The same app
+whatsapp	WhatsApp	WhatsApp	shelf	WhatsApp on the web, linked to your phone
+telegram	Telegram	Telegram	shelf	The same app
+signal	Signal	Signal	shelf	The same app, linked to your phone
+messenger	Messenger	Messenger	web:https://www.messenger.com	Messenger on the web
+notepad++	Notepad++	Text Editor	ships:org.gnome.TextEditor	Here already, for text and code
+sublime text	Sublime Text	Sublime Text	flathub:com.sublimetext.three	The same editor
+obsidian	Obsidian	Obsidian	shelf	The same app; your vault is a folder of notes
+notion	Notion	Notion	shelf	Notion on the web
+evernote	Evernote	Evernote	web:https://www.evernote.com/client/web	Evernote on the web
+1password	1Password	1Password	shelf	The same app
+bitwarden	Bitwarden	Bitwarden	shelf	The same app
+lastpass	LastPass	LastPass	web:https://lastpass.com/vault/	Your vault on the web; its Firefox add-on fills passwords
+keepass	KeePass	KeePassXC	flathub:org.keepassxc.KeePassXC	Opens the same .kdbx database
+adobe photoshop|photoshop	Photoshop	GIMP	shelf	Opens Photoshop files, with their layers
+adobe lightroom|lightroom	Lightroom	Darktable	flathub:org.darktable.Darktable	Raw photos, edited without touching the original
+adobe illustrator|illustrator	Illustrator	Inkscape	shelf	Vector drawing; opens SVG and PDF
+adobe acrobat|acrobat reader|adobe reader|foxit	Acrobat	Papers	ships:org.gnome.Papers	Here already; sign a PDF from the Palette
+adobe premiere|premiere|imovie|final cut|clipchamp|movie maker	Video editing	Kdenlive	shelf	Video editing, timeline and all
+adobe creative cloud|creative cloud	Adobe Creative Cloud	Nothing like it	none	Adobe's apps do not run on Linux; each one you used has its own row here
+garageband|logic pro|ableton|fl studio|cubase	Music making	Ardour	flathub:org.ardour.Ardour	Recording and mixing
+audacity	Audacity	Audacity	shelf	The same app
+obs studio|=obs	OBS Studio	OBS Studio	shelf	The same app
+vlc	VLC	VLC	shelf	The same app; Celluloid is here already too
+windows media player|media player|quicktime|=tv|movies & tv	Videos	Celluloid	ships:io.github.celluloid_player.Celluloid	Here already, for films and music
+=photos|microsoft photos|windows photo viewer|preview	Photos	Image Viewer	ships:org.gnome.Loupe	Here already; your pictures come with Pictures
+=paint|mspaint|paint 3d|paint.net	Paint	Pinta	flathub:com.github.PintaProject.Pinta	Simple drawing and editing
+gimp	GIMP	GIMP	shelf	The same app
+krita	Krita	Krita	shelf	The same app
+inkscape	Inkscape	Inkscape	shelf	The same app
+blender	Blender	Blender	shelf	The same app
+libreoffice|openoffice	LibreOffice	LibreOffice	ships:libreoffice-writer	Here already
+pages|numbers|keynote	Pages, Numbers, Keynote	LibreOffice	ships:libreoffice-writer	Here already; it opens Pages, Numbers and Keynote files
+steam	Steam	Steam	palette:steam	Your games, with the drivers this computer needs
+epic games	Epic Games	Heroic	shelf	Your Epic and GOG games
+gog galaxy	GOG Galaxy	Heroic	shelf	Your GOG and Epic games
+battle.net|ea app|=origin|ubisoft connect	Game launchers	Lutris	shelf	Installs Battle.net and others; games with anti-cheat may refuse Linux
+minecraft	Minecraft	Prism Launcher	shelf	Minecraft: Java Edition, with your Microsoft account
+github desktop	GitHub Desktop	GitHub Desktop	flathub:io.github.shiftey.Desktop	The same app, made for Linux by the community
+docker desktop|=docker	Docker Desktop	Containers	palette:containers	Podman runs the same containers, set up from the Palette
+postman	Postman	Postman	flathub:com.getpostman.Postman	The same app
+intellij	IntelliJ IDEA	IntelliJ IDEA	flathub:com.jetbrains.IntelliJ-IDEA-Community	The same IDE
+pycharm	PyCharm	PyCharm	flathub:com.jetbrains.PyCharm-Community	The same IDE
+zotero	Zotero	Zotero	flathub:org.zotero.Zotero	The same app; sign in to sync your library
+calibre	Calibre	Calibre	flathub:com.calibre_ebook.calibre	The same app
+kindle	Kindle	Kindle on the web	web:https://read.amazon.com	Your books in the browser
+anydesk	AnyDesk	AnyDesk	flathub:com.anydesk.Anydesk	The same app
+teamviewer	TeamViewer	Remote help	palette:remote help	Someone you trust sees this screen and helps, from the Palette
+chatgpt	ChatGPT	ChatGPT	shelf	ChatGPT on the web
+claude	Claude	Claude	shelf	Claude on the web
+figma	Figma	Figma	shelf	Figma on the web
+7-zip|winrar|winzip|the unarchiver|keka	Archives	Files	ships:org.gnome.Nautilus	Here already: Files opens zip and 7z archives
+ccleaner|malwarebytes|norton|mcafee|avast|avg |kaspersky|bitdefender|windows security	Cleaners and antivirus	Nothing to install	none	Takumi updates itself, an update can be undone, and Windows viruses do not run here

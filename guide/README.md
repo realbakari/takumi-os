@@ -68,3 +68,8 @@ type, and **Help**, which opens this guide.
 
 How Takumi works inside, for people changing it, is in the `docs/` folder of
 Takumi's source.
+
+## Moving in
+
+- [Moving in from your old computer](moving-in.md): your files, bookmarks
+  and passwords, Wi-Fi networks and apps, from a Mac or a Windows PC.
