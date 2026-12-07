@@ -42,7 +42,7 @@ Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (th
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
                       PipeWire output/input switcher and per-app stream mixer), DisplayDeck.qml (the screens' map, dragged to arrange), BatteryHistory.qml (the battery's last day, last sleep, health and charge limit, in Quick settings), Figure.qml (a figure and its unit),
                       NetDeck.qml (in-Core Wi-Fi, VPN and Bluetooth deck), Cockpit.qml (Intent & Agent Cockpit),
-                      Thread.qml (the steps a conversation has taken, above its row),
+                      Thread.qml (the steps a conversation has taken, above its row), Fingerprint.qml (a fingertip lit ridge by ridge for its progress lines),
                       WindowMenu.qml (a window's menu, from its mark at rest), RestApp.qml (an app to start, at rest with nothing open), Messages.qml (Everything today),
                       Quick.qml with Tile.qml (a disc switch), Level.qml (and LevelReading.qml, its words) and NowPlaying.qml (Quick settings), Today.qml (with Phase Solar Arc),
                       Zoom.qml (the magnifier docked at the top, docs/accessibility.md),
@@ -255,7 +255,18 @@ Open details:
   the field and nothing else, Shift+Enter goes ahead, Esc keeps things as
   they are; `note` is shown
   under the row while it works; `wrong` shakes the field, outlines it red and
-  empties it; `done` closes the Core and says the text as a notice. The answer
+  empties it; `done` closes the Core and says the text as a notice;
+  `progress <counted> <of> <words>` (`core_progress`; `of` is 0 when not
+  known) counts tries: the Core grows a fingertip above the row
+  (`Core/Fingerprint.qml`, the one command that sends it is
+  `takumi security fingerprint on`), lights a ridge in the accent for each
+  try counted, from the core outward, and shows "3 of 8" under it; the words
+  go under the row and the field's sweep stops, so the drawing is what moves.
+  The same count again before it is complete is a try that did not count:
+  the drawing shakes once (not with reduced motion), never red. A
+  conversation that drew progress and ends well stays open with every ridge
+  lit, its `done` words under the row and **Lock and try it** under the
+  drawing; Enter does the same, Esc closes. The answer
   leaves the field the moment Enter sends it, so a secret is never on screen
   while the command works. Typed text never reaches the providers. Esc with an
   empty field stops the command; Esc while it works closes the Core and lets

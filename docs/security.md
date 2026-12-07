@@ -73,13 +73,28 @@ greetd says "Could not reach the login service. Try again".
 
 ## Your finger
 
-"Unlock with your finger" takes a finger in the Core. The row says "Touch
-the sensor · 3 of 8" as each touch lands, asks for a longer touch or a
-centred finger when the reader wants one, and closes with "Your finger
-unlocks this computer now". A reader you swipe says "Swipe your finger
-across the sensor". Nothing is saved if nobody touches it for thirty
-seconds. Enter on the row again adds another finger. The first time, the
-Core asks for your password once, to let the finger answer approvals too.
+"Unlock with your finger" takes a finger in the Core. The Core grows a
+fingertip above the row, its ridges drawn in the shell's stroke, one ridge
+for each touch the reader needs (five to twelve; eight when it does not
+say), with "3 of 8" under it. Each touch that counts lights the next ridge,
+from the core outward, in the accent. A touch that does not count ("Touch
+the sensor again, a little longer", "Center your finger on the sensor",
+"Lift your finger, then try again") shakes the drawing once, and the row
+says what to do; with reduced motion nothing shakes. Nothing there is red:
+a missed touch has not failed. A reader you swipe says "Swipe your finger
+across the sensor". Once it is saved, every ridge is lit, the row says
+"Fingerprint saved · unlock and approve with it", and **Lock and try it**
+(or Enter) locks the screen so the finger can open it; Esc closes the Core.
+Nothing is saved if nobody touches it for thirty seconds. Enter on the row
+again adds another finger. The first time, the Core asks for your password
+once, to let the finger answer approvals too. At a terminal the same
+command says "Touch the sensor · 3 of 8" as each touch lands.
+
+The Core draws it from fprintd-enroll's own lines ("Enroll result:
+enroll-stage-passed", "enroll-retry-scan", "enroll-finger-not-centered",
+"enroll-remove-and-retry", "enroll-swipe-too-short", "enroll-completed"),
+which the command turns into `progress <counted> <of> <words>` lines
+([shell.md](shell.md), "Conversations").
 
 Where a finger answers:
 
@@ -304,7 +319,9 @@ The code: `lib/security.sh`, `commands/password/main`,
 `test/security` runs on any machine with fake sudo, `unix_chkpwd`,
 `chpasswd`, cryptsetup, systemd-cryptenroll, fprintd, busctl and sbctl, and
 fake firmware variables and a fake python3 for the keyring: every
-conversation's lines in the Core, every exit code, the key slots and the
+conversation's lines in the Core (a fake fprintd-enroll's stages as
+`progress` lines, touches that did not count, a reader of five, of eight and
+one that does not say), every exit code, the key slots and the
 login keyring before and after, the PAM files with and without Takumi's
 lines (the rest of each file unchanged), faillock.conf from pam's own text, the order sbctl signs and
 enrolls in, and that no password reaches any command's arguments.

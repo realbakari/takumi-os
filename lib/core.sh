@@ -11,6 +11,9 @@
 #   wrong <text>       the last answer was wrong: the field shakes and turns red, and we ask again
 #   done <text>        we are finished: the Core closes and says the text (then we exit 0)
 #   card <json>        we are finished: the Core shows a card in place of the rows (a code to keep)
+#   progress <n> <of> <words>   n tries of <of> counted (0 of: not known), and what to do now; the Core draws them
+#                      (a fingertip lit ridge by ridge, for takumi security fingerprint). The same n again before
+#                      it is complete is a try that did not count: the drawing shakes once.
 # Any other line is shown as a note. Exiting non-zero without "done" shows our last line in red.
 #
 # At a terminal (stdin is a tty) the same calls prompt there, on stderr, and hide secrets. Fed by a
@@ -65,6 +68,14 @@ core_done()  { if core_in_core; then printf 'done %s\n' "$*"; else printf '%s\n'
 # core_card <json>: the last word is a card, {kicker, title, detail, secretLabel, secret, qr}: the Core
 # shows it (the secret only when asked); at a terminal, its title, detail and secret.
 core_card()  { if core_in_core; then printf 'card %s\n' "$1"; else jq -r '.title, .detail, .secret' <<< "$1"; fi; }
+# core_progress <n> <of> <words>: how far along something taken in several tries is. At a terminal, the words and
+# the try you are on: "Touch the sensor · 3 of 8".
+core_progress() {
+  local __n=$1 __of=$2 __at; shift 2
+  if core_in_core; then printf 'progress %s %s %s\n' "$__n" "$__of" "$*"; return 0; fi
+  if (( __of > 0 )); then __at=$(( __n + 1 )); (( __at <= __of )) || __at=$__of; printf '%s · %s of %s\n' "$*" "$__at" "$__of"
+  else printf '%s\n' "$*"; fi
+}
 # core_fail <code> <text>: say why, in words, and exit.
 core_fail()  { local __code=$1; shift; printf '%s\n' "$*"; exit "$__code"; }
 

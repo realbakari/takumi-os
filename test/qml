@@ -96,6 +96,17 @@ for f in $qml; do
   grep -q '^import Quickshell.Io' "$f" || { echo "$f uses Quickshell.Io types without importing Quickshell.Io"; status=1; }
 done
 
+# Every line a command can speak (the list at the top of lib/core.sh) is one the Core's conversation reads.
+words=$(sed -n '/^# Run by the Core/,/^# Any other line/p' lib/core.sh | sed -nE 's/^#   ([a-z]+) <.*/\1/p')
+[[ "$words" == *progress* ]] || { echo "lib/core.sh's list of lines could not be read"; status=1; }
+for w in $words; do
+  grep -q "case \"$w\"" shell/Core/Open.qml || { echo "lib/core.sh's \"$w\" line is not read by shell/Core/Open.qml"; status=1; }
+done
+# The fingertip shakes for a touch that did not count only with motion, and its lighting is a change of colour.
+grep -q 'onMissesChanged: if (misses > 0 && !Style.reduceMotion) shake.restart()' shell/Core/Fingerprint.qml \
+  && grep -q 'Behavior on strokeColor { ColorAnimation { duration: Style.gentle(' shell/Core/Fingerprint.qml \
+  || { echo "shell/Core/Fingerprint.qml: the shake must respect reduced motion and the ridges light by colour"; status=1; }
+
 # Hot-path Core morph surfaces stay GPU-native (no imperative 2D Canvas repaints in Core.qml or Bevel.qml),
 # and standalone shell/lock.qml stays isolated from Core and Sky.
 if grep -qE '^\s*Canvas\s*\{' shell/Core/Core.qml shell/Parts/Bevel.qml; then

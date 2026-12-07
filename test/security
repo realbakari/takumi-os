@@ -299,9 +299,11 @@ check "unrelated words list nothing and ask nothing" ': > "$CALLS"; [[ -z "$(row
 check "every word counts: touch id, windows hello" '[[ "$(rows "touch id" | jq -r .id)" == security:finger && "$(rows hello | jq -r .id)" == security:finger ]]'
 printf '%s\n' enroll-stage-passed enroll-retry-scan enroll-stage-passed enroll-stage-passed enroll-finger-not-centered enroll-stage-passed enroll-stage-passed enroll-completed > "$T/enroll"
 said=$(talk "" commands/security/fingerprint on)
-want=$(printf '%s\n' "note Touch the sensor · 1 of 5" "note Touch the sensor · 2 of 5" "note Touch the sensor again, a little longer · 2 of 5" \
-  "note Touch the sensor · 3 of 5" "note Touch the sensor · 4 of 5" "note Center your finger on the sensor · 4 of 5" "note Touch the sensor · 5 of 5" \
-  "note Touch the sensor · 5 of 5" "done Your finger unlocks this computer now" "rc=0")
+# In the Core each line is progress <counted> <of> <words>: a ridge lit per touch counted, the same count again
+# (a touch that did not count) shakes the drawing, and the whole print once it is saved.
+want=$(printf '%s\n' "progress 0 5 Touch the sensor" "progress 1 5 Touch the sensor" "progress 1 5 Touch the sensor again, a little longer" \
+  "progress 2 5 Touch the sensor" "progress 3 5 Touch the sensor" "progress 3 5 Center your finger on the sensor" "progress 4 5 Touch the sensor" \
+  "progress 5 5 Touch the sensor" "progress 5 5 Fingerprint saved" "done Fingerprint saved · unlock and approve with it" "rc=0")
 check "enrolling: each touch counted in the Core, then done ($(said_lines "$said"))" '[[ "$said" == "$want" ]]'
 check "the first finger is the right index, asked of fprintd for this person" 'grep -q "^fprintd-enroll -f right-index-finger ana$" "$CALLS" && [[ "$(cat "$T/fingers")" == right-index-finger ]]'
 check "approvals by finger: asked for in the Core with a reason" 'grep -q "^why Letting your finger approve changes needs your password$" "$CALLS"'
@@ -318,11 +320,25 @@ check "the state in words" '[[ "$(commands/security/fingerprint)" == "Fingerprin
 : > "$CALLS"; echo "i -1" > "$T/stages"; echo swipe > "$T/scan"; printf '%s\n' enroll-stage-passed enroll-swipe-too-short enroll-completed > "$T/enroll"
 said=$(talk "" commands/security/fingerprint on)
 check "a second finger: the next label, a swipe reader, no count when the reader gives none ($(said_lines "$said"))" \
-  '[[ "$(said_lines "$said")" == "note Swipe your finger across the sensor|note Swipe your finger across the sensor|note Swipe more slowly, all the way across|done Another finger unlocks this computer now|rc=0|" ]] && grep -q "^fprintd-enroll -f left-index-finger ana$" "$CALLS"'
+  '[[ "$(said_lines "$said")" == "progress 0 0 Swipe your finger across the sensor|progress 1 0 Swipe your finger across the sensor|progress 1 0 Swipe more slowly, all the way across|progress 1 1 Fingerprint saved|done Another fingerprint saved · unlock and approve with it|rc=0|" ]] && grep -q "^fprintd-enroll -f left-index-finger ana$" "$CALLS"'
 check "approvals already on: no password asked again" '! grep -q "^why " "$CALLS"'
 r=$(rows finger)
 check "with fingers: on, and a row that removes them" \
   '[[ "$(jq -r ".title + \" · \" + .subtitle + \" · \" + (.risk | tostring)" <<< "$r" | tr "\n" "|")" == "Unlock with your finger · On · 2 fingers · Enter adds another · 1|Stop unlocking with your finger · Removes your fingerprints from this computer · 1|" ]]'
+# A reader that takes eight presses, a finger lifted too soon on the third: at a terminal, the words and the touch
+# you are on; in the Core the same count again, which shakes the drawing.
+echo "i 8" > "$T/stages"; echo press > "$T/scan"
+printf '%s\n' enroll-stage-passed enroll-stage-passed enroll-remove-and-retry enroll-stage-passed enroll-stage-passed \
+  enroll-stage-passed enroll-stage-passed enroll-stage-passed enroll-stage-passed enroll-completed > "$T/enroll"
+said=$(commands/security/fingerprint on < /dev/null 2>&1; echo "rc=$?")
+check "at a terminal: the touch you are on, of eight ($(said_lines "$said"))" \
+  '[[ "$(said_lines "$said")" == "Touch the sensor · 1 of 8|Touch the sensor · 2 of 8|Touch the sensor · 3 of 8|Lift your finger, then try again · 3 of 8|Touch the sensor · 4 of 8|Touch the sensor · 5 of 8|Touch the sensor · 6 of 8|Touch the sensor · 7 of 8|Touch the sensor · 8 of 8|Touch the sensor · 8 of 8|Another fingerprint saved · unlock and approve with it|rc=0|" ]]'
+check "the third finger is a thumb" 'grep -q "^fprintd-enroll -f right-thumb ana$" "$CALLS"'
+sed -i.bak '$d' "$T/fingers"; rm -f "$T/fingers.bak"
+said=$(talk "" commands/security/fingerprint on)
+check "in the Core: the lifted finger keeps the count at 2 of 8, and the whole print at the end" \
+  '[[ "$(grep "^progress" <<< "$said" | sed -n "3,4p;\$p" | tr "\n" "|")" == "progress 2 8 Touch the sensor|progress 2 8 Lift your finger, then try again|progress 8 8 Fingerprint saved|" ]]'
+sed -i.bak '$d' "$T/fingers"; rm -f "$T/fingers.bak"
 check "--check: 0 with a finger, the Lock's file and the lid open" 'commands/security/fingerprint --check'
 echo "state:      closed" > "$T/lid/LID0/state"
 check "--check: not with the lid closed" '! commands/security/fingerprint --check'

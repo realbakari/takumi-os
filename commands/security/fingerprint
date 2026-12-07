@@ -8,9 +8,9 @@ converse: yes
 words: fingerprint finger touch id hello biometric sensor reader unlock security
 ABOUT
 #
-# on, a conversation (lib/core.sh): fprintd-enroll takes a finger while the Core says "Touch the sensor · 3 of 8",
-# then Takumi's lines go into sudo's and polkit's PAM files, so a finger answers there too (as root, asked in the
-# Core). The Lock checks a finger through its own file, /etc/pam.d/takumi-lock-finger. off: your fingerprints go,
+# on, a conversation (lib/core.sh): fprintd-enroll takes a finger while the Core draws a fingertip and lights a ridge
+# for each touch counted (progress lines; "Touch the sensor · 3 of 8" at a terminal), then Takumi's lines go into
+# sudo's and polkit's PAM files, so a finger answers there too (as root, asked in the Core). The Lock checks a finger through its own file, /etc/pam.d/takumi-lock-finger. off: your fingerprints go,
 # and the PAM lines too once nobody on this computer has one. --check, for the Lock: exit 0 when your finger can
 # unlock it now. Without a word: the state, in words. Exit codes: 0 done, 1 not possible here, 3 the sensor was
 # not touched for a while, 4 the sensor could not take the finger. See docs/security.md.
@@ -82,15 +82,10 @@ trap 'pkill -P "$pid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true; rm -
 exec 4< "$dir/out"
 
 total="" stage=0 dev="" how="Touch the sensor" result=""
-progress() {   # <what to say>, with "· 3 of 8" when the reader says how many touches it takes
-  local at=$((stage + 1))
-  if [[ -n "$total" ]]; then
-    (( at <= total )) || at=$total
-    core_note "$1 · $at of $total"
-  else
-    core_note "$1"
-  fi
-}
+# progress <what to say>: the touches counted so far and of how many, when the reader says (core_progress): the Core
+# lights a ridge of its fingertip for each, and shakes it when the count stays (a touch that did not count); at a
+# terminal, "Touch the sensor · 3 of 8".
+progress() { core_progress "$stage" "${total:-0}" "$1"; }
 reader() {   # <property>: one of the reader's own values, from fprintd over D-Bus
   local v
   v=$(busctl --system get-property net.reactivated.Fprint "$dev" net.reactivated.Fprint.Device "$1" 2>/dev/null) || return 1
@@ -116,7 +111,11 @@ while :; do
     *enroll-swipe-too-short) progress "Swipe more slowly, all the way across" ;;
     *enroll-finger-not-centered) progress "Center your finger on the sensor" ;;
     *enroll-remove-and-retry) progress "Lift your finger, then try again" ;;
-    *enroll-completed) result="done"; break ;;
+    *enroll-completed)
+      result="done"
+      # The whole print, while approvals ask for the password: in the Core only, where it is drawn.
+      if core_in_core; then of=${total:-$stage}; (( of > 0 )) || of=1; core_progress "$of" "$of" "Fingerprint saved"; fi
+      break ;;
     *enroll-duplicate) result=duplicate; break ;;
     *enroll-data-full) result=full; break ;;
     "Enroll result: "*) result=failed; break ;;
@@ -133,11 +132,11 @@ case "$result" in
   *) core_fail 4 "The sensor could not take that finger. Try again." ;;
 esac
 
-also=""
+what="unlock and approve with it"
 if ! security_finger_pam_is_on; then
   rc=0
   core_sudo "Letting your finger approve changes needs your password" "$self" --root on >/dev/null 2>&1 || rc=$?   # /etc/pam.d/sudo, /etc/pam.d/polkit-1
-  (( rc == 0 )) || also=". Approvals still ask for your password"
+  (( rc == 0 )) || what="it unlocks this computer; approvals still ask for your password"
 fi
-if [[ -n "$fingers" ]]; then core_done "Another finger unlocks this computer now$also"
-else core_done "Your finger unlocks this computer now$also"; fi
+if [[ -n "$fingers" ]]; then core_done "Another fingerprint saved · $what"
+else core_done "Fingerprint saved · $what"; fi

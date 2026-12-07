@@ -53,9 +53,13 @@ before that, an app that needs it asks once.
 ## Unlock with your finger
 
 On a computer with a fingerprint reader, type `fingerprint` and choose
-"Unlock with your finger". The row counts the touches ("Touch the sensor · 3
-of 8") and says when it is done. The first time it asks for your password
-once. Enter on the row again adds another finger.
+"Unlock with your finger". The Core draws a fingertip, and each time you
+touch the sensor the next ridge lights up, so you can see how far along it
+is ("3 of 8"). If a touch does not count, the drawing gives a small shake and
+the words say what to do, such as "Lift your finger, then try again". When
+every ridge is lit, it says "Fingerprint saved · unlock and approve with it";
+press **Lock and try it** to try it on the lock screen. The first time it
+asks for your password once. Enter on the row again adds another finger.
 
 Your finger then unlocks the lock screen, where a finger mark sits under the
 field, and answers approvals that apps ask for. Typing your password still

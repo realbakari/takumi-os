@@ -1,7 +1,7 @@
 // The open Core: the Palette. Results stack upward from the field, best match nearest your hands.
 // It is only as tall as what it holds. Keyboard: Up/Down, Enter, Alt+1..9, Esc clears then closes.
 // Two moments borrow it. A conversation: a row marked converse runs its command here, the Core draws
-// what the command says (lib/core.sh: ask, secret, confirm, note, wrong, done) and types the answers
+// what the command says (lib/core.sh: ask, secret, confirm, note, wrong, done, card, progress) and types the answers
 // back on its stdin, so a password or a yes never reaches the providers or a command line. A card
 // (sharing a network) takes the rows' place. Apps can be browsed too: the empty Palette has a row of the
 // apps you open most (Down from the nearest row reaches it), and "apps" shows every app as a grid (AppGrid).
@@ -21,11 +21,13 @@ Item {
     property bool active: false
 
     // The conversation: { row, step: null | { kind: "ask" | "secret" | "confirm", prompt, deadline }, note,
-    // tone, done, lastLine, ended }. While step is set the command waits for an answer; a deadline (ms
-    // since the epoch) is when a timed confirm stops taking one.
+    // tone, done, lastLine, ended, progress, finished }. While step is set the command waits for an answer; a
+    // deadline (ms since the epoch) is when a timed confirm stops taking one. progress ({ n, of, words, misses })
+    // is drawn as a fingertip's ridges (Fingerprint.qml); a conversation that ends well after one stays open,
+    // finished, with its last words and a verb to try what it made.
     property var talk: null
     property var queued: null              // a row chosen while the last command is still ending
-    readonly property bool working: !!talk && !talk.step && !talk.ended
+    readonly property bool working: !!talk && !talk.step && !talk.ended && !talk.finished
     // Intent at work: the Core's edge shimmers (Core.qml).
     readonly property bool thinking: working && talk.row.kind === "Intent"
     // Something you said to Takumi (Sources/Companion.qml): it runs here, on the screen in use, without opening
@@ -157,15 +159,18 @@ Item {
         return out;
     }
     // What a conversation is doing, in a line, for the Core at rest while it works with the Core closed.
-    readonly property string workingLine: !talk || talk.ended ? "" : talk.step ? talk.step.prompt : (talk.note || "Working…")
+    readonly property string workingLine: !talk || talk.ended || talk.finished ? "" : talk.step ? talk.step.prompt
+                                        : (talk.note || (talk.progress ? talk.progress.words : "") || "Working…")
     readonly property string workingTitle: talk ? (talk.row.kind === "Intent" ? "Intent" : (talk.row.title ?? "")) : ""
     readonly property string workingIcon: talk ? (talk.row.icon ?? "cmd") : "cmd"
     readonly property int sectionCount: shownRows.filter(r => r.header).length
     property int secondsLeft: 0
     function talkLine() {
         const t = talk;
+        if (t.finished) return t.done || "Done";
         if (t.note) return t.note;
         if (t.ended) return "That did not work";
+        if (t.progress && !t.step) return t.progress.words || "Working…";
         if (!t.step) return "Working…";
         if (t.step.kind !== "confirm") return "Type it, then press Enter";
         if (t.step.careful) return t.step.prompt + " · A big change";
@@ -199,6 +204,7 @@ Item {
         const n = list.count, plan = planRow.visible, stripHeight = showStrip ? Style.appCell + Style.space(6) : 0;
         if (n === 0) return Math.max(Style.coreOpenMin, Style.space(16) + stripHeight + (emptyHint.visible ? emptyHint.implicitHeight + Style.space(36) : 0) + Style.field + Style.gap);
         const rowsHeight = talk ? talkRowHeight + Style.rowGap + (thread.visible ? thread.height + Style.space(4) : 0)
+                                  + (fingertip.visible ? fingertip.height + Style.space(12) : 0)
                          : shownRows.reduce((sum, r) => sum + pane.rowHeightOf(r) + Style.rowGap, 0);
         const h = Style.space(16) + rowsHeight + stripHeight + (plan ? Style.planRow : 0) + Style.field + Style.gap;
         return Math.min(Style.coreOpenMax, h);
@@ -316,7 +322,7 @@ Item {
         const sp = line.indexOf(" "), word = sp < 0 ? line : line.slice(0, sp);
         let rest = sp < 0 ? "" : line.slice(sp + 1);
         // What it was doing until now joins the thread above the row (Thread.qml): the steps so far, in order.
-        if (["ask", "secret", "confirm", "note", "done"].includes(word) && t.note && t.tone === "busy" && t.note !== rest)
+        if (["ask", "secret", "confirm", "note", "done", "progress"].includes(word) && t.note && t.tone === "busy" && t.note !== rest)
             t.trail = (t.trail ?? []).concat([t.note]).slice(-Style.threadSteps);
         switch (word) {
         case "ask": case "secret": case "confirm": case "decide": {
@@ -337,11 +343,23 @@ Item {
         case "wrong": t.step = null; t.note = rest; t.tone = "error"; if (!Style.reduceMotion) shake.restart(); break;
         case "done": t.step = null; t.done = rest; break;
         case "card": t.step = null; try { t.card = JSON.parse(rest); } catch (e) { t.note = "That did not work"; } break;
+        // "progress 3 8 Touch the sensor": 3 tries of 8 counted (0 of: not known). The same count again, before it
+        // is complete, is a try that did not count: misses goes up and the drawing shakes once (Fingerprint.qml).
+        case "progress": {
+            const m = rest.match(/^(\d+) (\d+) ?(.*)$/);
+            t.step = null;
+            if (!m) { t.note = line; break; }
+            const n = Number(m[1]), of = Number(m[2]), was = t.progress;
+            const miss = !!was && n === was.n && (of === 0 || n < of);
+            t.note = ""; t.tone = "busy";
+            t.progress = { n: n, of: of, words: m[3], misses: (was ? was.misses : 0) + (miss ? 1 : 0) };
+            break;
+        }
         default: t.step = null; t.note = line;
         }
         t.lastLine = line;
         talk = Object.assign({}, t);
-        if (t.row.voice && companion && (word === "note" || !["ask", "secret", "confirm", "decide", "done", "card", "wrong"].includes(word)))
+        if (t.row.voice && companion && (word === "note" || !["ask", "secret", "confirm", "decide", "done", "card", "wrong", "progress"].includes(word)))
             companion.step(t.note);
     }
     // The answer leaves the field the moment it is sent, so a secret is never on screen while the
@@ -353,8 +371,11 @@ Item {
         // A "no" is a choice, not a failure: if the command then stops, it ends calmly, not in red.
         talk = Object.assign({}, talk, { step: null, note: "", tone: "busy", declined: talk.step.kind === "confirm" && text === "no" });
     }
+    // Finished after progress (a finger saved): Enter, or the verb under the drawing, tries it on the Lock.
+    function tryFinished() { launch(["takumi", "lock"]); leaveTalk(); pane.core.close(); }
     function talkEnter(deliberate) {
         const t = talk;
+        if (t.finished) { tryFinished(); return; }
         if (t.ended) { beginTalk(t.row); return; }
         if (!t.step) return;
         if (t.step.careful && !deliberate) { if (!Style.reduceMotion) shake.restart(); return; }
@@ -368,6 +389,7 @@ Item {
     // says how it ended, and a question brings the Core back.
     function talkEscape() {
         const t = talk;
+        if (t.finished) { leaveTalk(); pane.core.close(); return; }
         if (t.ended) { leaveTalk(); return; }
         if (t.step && t.step.kind === "confirm") { reply("no"); return; }
         if (t.step && answer.text) { answer.text = ""; return; }
@@ -392,9 +414,17 @@ Item {
             Qt.callLater(() => field.forceActiveFocus());
             return;
         }
+        // A conversation that drew progress (a finger taken) stays open on the whole drawing, its last words under
+        // it and a verb to try what it made. Closed meanwhile, it ends with a notice as any other does.
+        if (ok && t.progress && active && !t.row.voice) {
+            providers.remember(t.row.id);
+            const of = Math.max(1, t.progress.of, t.progress.n);
+            talk = Object.assign({}, t, { step: null, note: "", tone: "", finished: true, progress: Object.assign({}, t.progress, { n: of, of: of }) });
+            return;
+        }
         // Spoken to: the companion answers, in the capsule and aloud when spoken replies are on.
         if (t.row.voice && companion) {
-            const spoke = /^(ask|secret|confirm|note|wrong|done) /.test(t.lastLine);
+            const spoke = /^(ask|secret|confirm|note|wrong|done|progress) /.test(t.lastLine);
             const said = ok ? (t.done || "Done.") : (t.lastLine && !spoke ? t.lastLine : (t.note || "That did not work"));
             talk = null; answer.text = "";
             if (active) pane.core.close();
@@ -409,7 +439,7 @@ Item {
             if (active) pane.core.close();
             return;
         }
-        const spoke = /^(ask|secret|confirm|note|wrong|done) /.test(t.lastLine);
+        const spoke = /^(ask|secret|confirm|note|wrong|done|progress) /.test(t.lastLine);
         const said = t.lastLine && !spoke ? t.lastLine : (t.note || "That did not work");
         if (!active) { pane.core.notice(t.row.icon ?? "cmd", t.row.title, said, -1); talk = null; return; }
         talk = Object.assign({}, t, { step: null, note: said, tone: t.declined ? "" : "error", ended: true });
@@ -495,9 +525,23 @@ Item {
     // that says what it is doing now.
     Thread {
         id: thread
-        visible: !!pane.talk && !pane.card && steps.length > 0
+        visible: !!pane.talk && !pane.card && steps.length > 0 && !fingertip.visible
         steps: pane.talk ? (pane.talk.trail ?? []) : []
         anchors { left: list.left; right: list.right; bottom: list.bottom; bottomMargin: pane.talkRowHeight + Style.rowGap + Style.space(4) }
+    }
+
+    // A conversation that counts tries (takumi security fingerprint on: "progress 3 8 …") draws them as a
+    // fingertip above its row, in place of the thread: the one subject while the finger goes on the sensor. When it
+    // ends in failure nothing was saved, so the drawing goes and the row says why.
+    Fingerprint {
+        id: fingertip
+        visible: !!pane.talk && !pane.card && !!pane.talk.progress && !pane.talk.step && !pane.talk.ended
+        anchors { horizontalCenter: list.horizontalCenter; bottom: list.bottom; bottomMargin: pane.talkRowHeight + Style.rowGap + Style.space(12) }
+        taken: pane.talk && pane.talk.progress ? pane.talk.progress.n : 0
+        needed: pane.talk && pane.talk.progress ? pane.talk.progress.of : 0
+        misses: pane.talk && pane.talk.progress ? pane.talk.progress.misses : 0
+        finished: !!pane.talk && !!pane.talk.finished
+        onTried: pane.tryFinished()
     }
 
     // The apps you open most, between the rows and the field; the last tile opens the grid of every app.
@@ -806,7 +850,9 @@ Item {
                 text: {
                     const t = pane.talk;
                     if (!t) return "";
+                    if (t.finished) return "Enter locks the screen so you can try it · Esc closes";
                     if (t.ended) return t.declined ? "Press Enter to start again" : "Press Enter to try again";
+                    if (t.progress && !t.step) return t.progress.words || "Working…";
                     if (!t.step) return t.note || "Working…";
                     if (t.step.kind === "confirm" && t.step.careful) return "Shift+Enter to go ahead · Esc to keep things as they are";
                     return t.step.kind === "confirm" ? "Enter for yes · Esc for no" : t.step.prompt;
@@ -838,17 +884,18 @@ Item {
             }
         }
 
-        // Working: a short line sweeps along the bottom of the field.
+        // Working: a short line sweeps along the bottom of the field. Not while a drawing counts the tries: it is
+        // the one thing that moves then.
         Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: parent.radius; rightMargin: parent.radius }
             height: 2; clip: true
-            visible: pane.working
+            visible: pane.working && !fingertip.visible
             Rectangle {
                 id: sweepBar
                 width: parent.width * 0.28; height: 2; radius: 1; color: Theme.accent
                 x: Style.continuousMotion ? -width : 0
                 NumberAnimation on x {
-                    running: pane.working && Style.continuousMotion; loops: Animation.Infinite
+                    running: pane.working && !fingertip.visible && Style.continuousMotion; loops: Animation.Infinite
                     from: -sweepBar.width; to: sweepBar.parent.width; duration: Style.sweep; easing.type: Easing.InOutQuad
                 }
             }
