@@ -196,6 +196,30 @@ power_cell_json() {
   printf '{"health":%s,"wh":%s,"design":%s,"cycles":%s,"limit":%s}\n' "$health" "$wh" "$new" "$cycles" "$limit"
 }
 
+# power_capacity_sample: once a day, what the batteries hold full, for the line of months in Computer Health
+# (docs/health.md): one line in ~/.local/state/takumi/battery-health.tsv,
+#   <epoch seconds> <TAB> <Wh full now, or -1> <TAB> <Wh when new, or -1> <TAB> <health %> <TAB> <cycles, or -1>
+# from power_cell_json. Nothing when the battery does not say its health, or a line was written within 20 hours.
+# Two years are kept: once the oldest line is a month past that, the file is cut back.
+power_capacity_file="$HOME/.local/state/takumi/battery-health.tsv"
+power_capacity_keep=$(( 730 * 86400 ))
+power_capacity_sample() {
+  local now last="" cell line f=$power_capacity_file first
+  now=${TAKUMI_NOW:-$(date +%s)}
+  [[ -s "$f" ]] && last=$(tail -n 1 "$f" | cut -f1)
+  if [[ "$last" =~ ^[0-9]+$ ]] && (( now - last < 72000 && now >= last )); then return 0; fi
+  cell=$(power_cell_json) || return 0
+  [[ "$cell" == null || -z "$cell" ]] && return 0
+  [[ "$cell" =~ \"health\":([0-9]+),\"wh\":([-0-9.]+),\"design\":([-0-9.]+),\"cycles\":(-?[0-9]+) ]] || return 0
+  line="${BASH_REMATCH[2]}"$'\t'"${BASH_REMATCH[3]}"$'\t'"${BASH_REMATCH[1]}"$'\t'"${BASH_REMATCH[4]}"
+  mkdir -p "$(dirname "$f")"
+  printf '%s\t%s\n' "$now" "$line" >> "$f"
+  first=$(head -n 1 "$f" | cut -f1)
+  if [[ "$first" =~ ^[0-9]+$ ]] && (( now - first > power_capacity_keep + 30 * 86400 )); then
+    awk -F '\t' -v from=$(( now - power_capacity_keep )) '$1 >= from' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  fi
+}
+
 # power_history_json: the history read for the Core, one JSON object:
 #   points   the last 24 hours, oldest first: [minutes ago, percent, 1 when charging or full, 1 after a gap]
 #   stretch  the time on battery now (current true), else the last one if it ended within the day, else null:

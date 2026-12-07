@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Ask the disks inside how healthy they are, and keep the answer for Computer Health
+risk: 0
+sudo: yes
+converse: yes
+hidden: yes
+ABOUT
+set -euo pipefail
+# A conversation (lib/core.sh) around takumi drive health --json, which asks for the password (the disks answer only
+# root) and, the first time, offers to install smartmontools. Its questions pass through to the Core or the window
+# as they come, and the answers to them reach it on stdin; its findings, one JSON object per disk, are kept in
+# ~/.local/state/takumi/health/drives.json with the time they were given, so the window shows them without asking
+# again. Exit status: takumi drive health's (0 healthy · 4 a disk is wearing out or failing · 3 smartmontools was
+# not installed · 1 anything else).
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/health.sh" ]] && { . "$l/core.sh"; . "$l/health.sh"; break; }; done
+declare -F health_now >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Computer Health needs jq" >&2; exit 1; }
+core_note "Asking the disks…"
+answers="" rc=1 said=""
+# Line by line as they come: a disk's answer is kept, anything else (a question, a note, why it failed) is passed on.
+# drive health's own exit status arrives last, as "takumi-rc <n>", since a process substitution's is lost.
+while IFS= read -r line; do
+  case "$line" in
+    "{"*) answers+="$line"$'\n' ;;
+    "takumi-rc "*) rc=${line#takumi-rc } ;;
+    *) printf '%s\n' "$line"; [[ -n "$line" ]] && said=$line ;;
+  esac
+done < <(set +e; takumi drive health --json; echo "takumi-rc $?")
+[[ "$rc" =~ ^[0-9]+$ ]] || rc=1
+if [[ -z "$answers" ]]; then
+  # No disk answered: a virtual machine's, or the password was not given. Nothing kept is changed.
+  if (( rc == 0 )); then core_done "${said:-No disk here reports its health}"; exit 0; fi
+  exit "$rc"
+fi
+mkdir -p "$(dirname "$health_drives_file")"
+jq -cs --argjson at "$(health_now)" '{checked: $at, disks: .}' <<< "$answers" > "$health_drives_file.new"
+mv "$health_drives_file.new" "$health_drives_file"
+bad=$(jq -r 'select(.verdict == "failing" or .verdict == "worn") | .line' <<< "$answers" | head -n 1)
+n=$(grep -c . <<< "$answers")
+if [[ -n "$bad" ]]; then core_done "$bad"
+elif (( n == 1 )); then core_done "$(jq -r .line <<< "$answers")"
+else core_done "All $n disks that report their health are healthy"; fi
+exit "$rc"

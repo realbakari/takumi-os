@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# Contract checks for Computer Health (lib/health.sh, commands/health/*, the battery's daily sample in lib/power.sh,
+# the Palette's health rows) against a fake computer: a battery and its months under a fake /sys, sensors and fans
+# under a fake hwmon, a fake /proc with processes, df, lsblk and findmnt, ufw's files, a backup's record, updates.json
+# and pacman's log, and smartctl answering through takumi drive health. Nothing really runs as root.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; health checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-health.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export HOME=$t/home FAKE=$t/state XDG_RUNTIME_DIR=$t/run TAKUMI_POWER_SUPPLY=$t/ps TAKUMI_PACMAN_LOG=$t/pacman.log
+export TAKUMI_SYSFS=$t/sys TAKUMI_PROCFS=$t/proc TAKUMI_HWMON=$t/hwmon TAKUMI_FIREWALL_ETC=$t/etc TAKUMI_EFIVARS=$t/efivars
+export TAKUMI_STATE=$t/rooms-state TAKUMI_PACMAN_CACHE=$t/pkg TAKUMI_HEALTH_TICK=0 TAKUMI_NOW=1796000000
+export PATH="$t/bin:$repo/bin:$PATH"; mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/ps/BAT0" "$t/proc" "$t/hwmon" "$t/etc/ufw" "$t/etc/default"
+export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice"
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+area() { takumi health --json "$1" | jq -c ".areas[0]"; }
+printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"; chmod +x "$t/commands/notice/main"
+
+# The disk: 494 GB, 40 GB free. lsblk: the root on a LUKS mapping, one NVMe disk inside, a USB stick left out.
+fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/mapper/root 482421875 443359375 %s 92%% /\n" "$(cat "$FAKE/free-kib")"'
+fake findmnt 'case "$*" in *SOURCE*) echo /dev/mapper/root ;; *OPTIONS*) echo "rw,subvol=/@rooms/20261201-090000" ;; esac'
+fake lsblk 'case "$*" in
+  *"-sno TYPE"*) if [[ -f "$FAKE/plain" ]]; then echo part; echo disk; else echo crypt; echo part; echo disk; fi ;;
+  *SERIAL*) echo "{\"blockdevices\":[{\"name\":\"nvme0n1\",\"model\":\"Samsung SSD 980 1TB\",\"serial\":\"S64ANS0T123456\",\"type\":\"disk\"}]}" ;;
+  *-J*) echo "{\"blockdevices\":[{\"name\":\"nvme0n1\",\"size\":1000204886016,\"model\":\"Samsung SSD 980 1TB  \",\"type\":\"disk\",\"tran\":\"nvme\",\"rota\":false,\"rm\":false},
+                                 {\"name\":\"sda\",\"size\":32010928128,\"model\":\"Flash Drive\",\"type\":\"disk\",\"tran\":\"usb\",\"rota\":false,\"rm\":true}]}" ;;
+esac'
+echo 41943040 > "$FAKE/free-kib"
+
+# --- Battery, and its daily sample --------------------------------------------------------------------------------
+b=$t/ps/BAT0
+echo 1 > "$b/present"; echo 76 > "$b/capacity"; echo Discharging > "$b/status"
+echo 45600000 > "$b/energy_full"; echo 57000000 > "$b/energy_full_design"; echo 34000000 > "$b/energy_now"; echo 412 > "$b/cycle_count"
+lib() { ( . lib/power.sh; "$@" ); }
+lib power_capacity_sample
+f=$HOME/.local/state/takumi/battery-health.tsv
+check "the battery's daily sample: when, Wh now, Wh new, health, cycles ($(cat "$f" 2>/dev/null))" '[[ "$(cat "$f")" == "1796000000	45.6	57.0	80	412" ]]'
+TAKUMI_NOW=1796036000 lib power_capacity_sample
+check "once a day: a second look ten hours later writes nothing" '[[ $(wc -l < "$f") -eq 1 ]]'
+# Two years and more of samples: the oldest goes once it is a month past two years.
+awk 'BEGIN { for (i = 800; i >= 1; i--) printf "%d\t%.1f\t57.0\t%d\t%d\n", 1796000000 - i * 86400, 57 - i * 0.01, 100 - i * 0.02, 800 - i }' > "$f"
+lib power_capacity_sample
+check "two years are kept ($(head -n 1 "$f" | cut -f1))" '(( $(head -n 1 "$f" | cut -f1) >= 1796000000 - 730 * 86400 )) && [[ "$(tail -n 1 "$f" | cut -f4)" == 80 ]]'
+check "the timer's command keeps the sample" 'grep -q "power_capacity_sample" commands/power/battery'
+a=$(area battery)
+check "battery: health and cycles in words and figures ($(jq -r .line <<< "$a"))" '[[ "$(jq -r "[.status, .word, .line] | join(\"|\")" <<< "$a")" == "ok|80% health|The battery holds 80% of what it did when new" ]] && [[ "$(jq -c "[.figures[] | .label + \"=\" + .value + .unit]" <<< "$a")" == "[\"Charge now=76%\",\"Health=80%\",\"Holds when full=45.6of 57.0 Wh\",\"Charge cycles=412\"]" ]]'
+check "battery: the months, thinned to about a hundred points, oldest first" '(( $(jq ".trend | length" <<< "$a") <= 120 && $(jq ".trend | length" <<< "$a") > 50 )) && [[ "$(jq ".trend[0][0] < .trend[-1][0]" <<< "$a")" == true && "$(jq -r .trendNote <<< "$a")" == "" ]]'
+echo 37000000 > "$b/energy_full"
+a=$(area battery)
+check "battery: under 70% waits on you, as doctor says" '[[ "$(jq -r "[.status, .line] | join(\"|\")" <<< "$a")" == "waits|The battery holds 65% of what it did when new: it lasts less, and can be replaced" ]]'
+rm -f "$f"; check "battery: without months, it says the line fills in" '[[ "$(area battery | jq -r .trendNote)" == "Takumi notes what the battery holds once a day"* ]]'
+echo 45600000 > "$b/energy_full"
+mv "$t/ps" "$t/ps-away"; mkdir "$t/ps"
+check "battery: a desktop has none, and says so calmly" '[[ "$(area battery | jq -r "[.status, .word] | join(\"|\")")" == "none|No battery" ]]'
+rm -rf "$t/ps"; mv "$t/ps-away" "$t/ps"
+
+# --- Storage --------------------------------------------------------------------------------------------------------
+a=$(area storage)
+check "storage: free of the whole, figures with their units apart" '[[ "$(jq -r "[.status, .word, .line] | join(\"|\")" <<< "$a")" == "ok|43 GB free|43 GB free of 494 GB" && "$(jq -c ".figures[0]" <<< "$a")" == "{\"label\":\"Free\",\"value\":\"43\",\"unit\":\"GB\"}" ]]'
+check "storage: Free up space is takumi update clean, as a conversation" '[[ "$(jq -c ".verbs[0] | [.text, .talk, (.run | join(\" \"))]" <<< "$a")" == "[\"Free up space\",true,\"takumi update clean\"]" ]]'
+echo 6000000 > "$FAKE/free-kib"
+check "storage: under 8 GB waits: updates need it" '[[ "$(area storage | jq -r "[.status, .line] | join(\"|\")")" == "waits|6.1 GB free: updates need 8 GB to prepare the next system" ]]'
+echo 3000000 > "$FAKE/free-kib"
+check "storage: under 5 GB waits, said plainly" '[[ "$(area storage | jq -r .line)" == "Only 3.1 GB free: apps can stop saving, and updates cannot be prepared" ]]'
+echo 41943040 > "$FAKE/free-kib"
+mkdir -p "$HOME/Videos" "$HOME/Documents" "$HOME/.local/share/Trash/files" "$t/pkg"
+fake du 'case "$2" in */Videos) echo "9000000	$2" ;; */Trash) echo "2000000	$2" ;; */pkg) echo "3500000	$2" ;; *) echo "0	$2" ;; esac'
+s=$(takumi health space)
+check "what fills it: biggest first, empty folders left out ($s)" '[[ "$(jq -r "map(.what + \" \" + .size) | join(\", \")" <<< "$s")" == "Videos 9.2 GB, Downloaded updates 3.6 GB, The Trash 2.0 GB" ]]'
+
+# --- Updates ------------------------------------------------------------------------------------------------------
+mkdir -p "$HOME/.local/state/takumi" "$TAKUMI_STATE"
+printf '[2026-11-29T09:00:00+0000] [PACMAN] starting full system upgrade\n' > "$TAKUMI_PACMAN_LOG"
+echo '{"count":12,"checked":1795990000,"important":["Firefox","Linux"],"ready":false}' > "$HOME/.local/state/takumi/updates.json"
+printf 'status=good\n' > "$TAKUMI_STATE/20261201-090000"; printf 'status=good\n' > "$TAKUMI_STATE/20261120-080000"; printf 'status=bad\n' > "$TAKUMI_STATE/20261125-080000"
+a=$(area updates)
+check "updates: how many wait, the ones people know by name ($(jq -r .line <<< "$a"))" '[[ "$(jq -r "[.status, .word, .line] | join(\"|\")" <<< "$a")" == "ok|12 waiting|12 waiting, Firefox, Linux among them; your system is not touched until you restart" ]]'
+check "updates: the room in use, and Go back explains which room it starts" '[[ "$(jq -r .roomLine <<< "$a")" == "You are on the system from "* && "$(jq -r .goBack <<< "$a")" == "Going back starts the system from "*"Your files stay as they are"* ]] && jq -e "[.verbs[].run | join(\" \")] | index(\"takumi rollback\")" <<< "$a" >/dev/null'
+check "updates: the room to go back to is the newest good one before this" '[[ "$(jq -r .previous <<< "$a")" == *20261120* || "$(jq -r .previous <<< "$a")" == *"20 Nov"* ]]'
+printf '[2026-09-01T09:00:00+0000] [PACMAN] starting full system upgrade\n' > "$TAKUMI_PACMAN_LOG"; echo '{"count":0}' > "$HOME/.local/state/takumi/updates.json"
+check "updates: a month without one waits" '[[ "$(area updates | jq -r "[.status, .word] | join(\"|\")")" == "waits|"*" days old" ]]'
+
+# --- Backups (lib/backup.sh's record; restic is never asked) ------------------------------------------------------
+check "backups: off waits on you, with Set up backups" '[[ "$(area backups | jq -c "[.status, .word, .verbs[0].text]")" == "[\"waits\",\"Off\",\"Set up backups\"]" ]]'
+mkdir -p "$HOME/.config/takumi" "$HOME/.local/state/takumi/backup"
+printf '[place]\nkind = "cloud"\nname = "Google Drive"\nremote = "takumi-backup:"\nfolder = "Takumi Backups/laptop"\n' > "$HOME/.config/takumi/backup.toml"
+printf '{"when":%s,"bytes":41200000000,"files":1000}\n' "$((TAKUMI_NOW - 7200))" > "$HOME/.local/state/takumi/backup/last.json"
+a=$(area backups)
+check "backups: two hours ago is fine, with where and how much ($(jq -r .word <<< "$a"))" '[[ "$(jq -r "[.status, .word] | join(\"|\")" <<< "$a")" == "ok|2 h ago" ]] && [[ "$(jq -c "[.verbs[].text]" <<< "$a")" == "[\"Back up now\",\"Get files back\"]" ]]'
+echo "Google Drive could not be reached" > "$HOME/.local/state/takumi/backup/problem"
+check "backups: one that did not finish is the one red thing" '[[ "$(area backups | jq -r "[.status, .line] | join(\"|\")")" == "failed|The last backup did not finish: Google Drive could not be reached" ]]'
+rm "$HOME/.local/state/takumi/backup/problem"
+printf '{"when":%s,"bytes":41200000000}\n' "$((TAKUMI_NOW - 10 * 86400))" > "$HOME/.local/state/takumi/backup/last.json"
+check "backups: older than a week waits" '[[ "$(area backups | jq -r "[.status, .line] | join(\"|\")")" == "waits|The last backup was 10 days ago" ]]'
+printf '{"when":%s,"bytes":41200000000}\n' "$((TAKUMI_NOW - 7200))" > "$HOME/.local/state/takumi/backup/last.json"
+
+# --- Security -------------------------------------------------------------------------------------------------------
+fake ufw 'exit 0'
+fake systemctl 'case "$*" in "is-enabled ufw.service") cat "$FAKE/ufw-enabled" 2>/dev/null || echo enabled ;; esac; exit 0'
+echo 'ENABLED=yes' > "$t/etc/ufw/ufw.conf"
+mkdir -p "$t/efivars"; printf '\007\000\000\000\001' > "$t/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+a=$(area security)
+check "security: all four read without a password, all set ($(jq -r .line <<< "$a"))" '[[ "$(jq -r "[.status, .word, .line] | join(\"|\")" <<< "$a")" == "ok|All set|The firewall is on, the disk is encrypted, Secure Boot is on and the screen locks by itself" ]]'
+echo 'ENABLED=no' > "$t/etc/ufw/ufw.conf"; touch "$FAKE/plain"
+printf '\007\000\000\000\000' > "$t/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+printf '[battery]\nlock = 0\n[power]\nlock = 0\n' > "$HOME/.config/takumi/power.toml"
+a=$(area security)
+check "security: the firewall off and a screen that never locks wait; each has its fix" '[[ "$(jq -r "[.status, .word] | join(\"|\")" <<< "$a")" == "waits|2 to look at" ]] && [[ "$(jq -c "[.checks[] | select(.state == \"waits\") | .verb.run | join(\" \")]" <<< "$a")" == "[\"takumi firewall on\",\"takumi power when lock 10 battery\"]" ]]'
+check "security: an unencrypted disk and Secure Boot off are said, not counted" '[[ "$(jq -c "[.checks[] | select(.state == \"off\") | .what]" <<< "$a")" == "[\"Disk encryption\",\"Secure Boot\"]" ]]'
+rm -f "$FAKE/plain" "$HOME/.config/takumi/power.toml"; echo 'ENABLED=yes' > "$t/etc/ufw/ufw.conf"
+
+# --- Temperatures and fans ------------------------------------------------------------------------------------------
+check "heat: a computer with no sensors says so honestly" '[[ "$(area heat | jq -r "[.status, .word] | join(\"|\")")" == "none|Not reported" ]]'
+mkdir -p "$t/hwmon/hwmon0" "$t/hwmon/hwmon1" "$t/hwmon/hwmon2"
+echo coretemp > "$t/hwmon/hwmon0/name"; echo 61000 > "$t/hwmon/hwmon0/temp1_input"; echo "Package id 0" > "$t/hwmon/hwmon0/temp1_label"; echo 100000 > "$t/hwmon/hwmon0/temp1_crit"
+echo 58000 > "$t/hwmon/hwmon0/temp2_input"; echo 100000 > "$t/hwmon/hwmon0/temp2_crit"
+echo nvme > "$t/hwmon/hwmon1/name"; echo 38850 > "$t/hwmon/hwmon1/temp1_input"; echo 84850 > "$t/hwmon/hwmon1/temp1_max"
+echo thinkpad > "$t/hwmon/hwmon2/name"; echo 2900 > "$t/hwmon/hwmon2/fan1_input"
+a=$(area heat)
+check "heat: each chip's warmest in words, warmest first, fans in rpm ($(jq -r .line <<< "$a"))" '[[ "$(jq -c "[.sensors[] | [.what, .c, .limit]]" <<< "$a")" == "[[\"The processor\",61,100],[\"The disk\",39,84]]" && "$(jq -c "[.fans[] | [.what, .rpm]]" <<< "$a")" == "[[\"Fan\",2900]]" ]]'
+check "heat: calm is said in words" '[[ "$(jq -r "[.status, .word, .line] | join(\"|\")" <<< "$a")" == "ok|61 °C|Running cool: the warmest part is the processor at 61 °C" ]]'
+echo 97000 > "$t/hwmon/hwmon0/temp1_input"
+check "heat: near its limit waits, never red" '[[ "$(area heat | jq -r "[.status, .line] | join(\"|\")")" == "waits|The processor is running hot, 97 °C: "* ]]'
+
+# --- Memory and processor -------------------------------------------------------------------------------------------
+printf 'MemTotal:       16000000 kB\nMemAvailable:    6000000 kB\nSwapTotal:       4000000 kB\nSwapFree:        4000000 kB\n' > "$t/proc/meminfo"
+printf 'processor\t: 0\nprocessor\t: 1\nprocessor\t: 2\nprocessor\t: 3\n' > "$t/proc/cpuinfo"
+proc() { mkdir -p "$t/proc/$1"; printf '%s (%s) S 1 1 1 0 -1 4194304 100 0 0 0 %s %s 0 0 20 0 1 0 100 1000000 %s 0 0\n' "$1" "$2" "$3" 0 "$4" > "$t/proc/$1/stat"; }
+echo "cpu  1000 0 1000 8000 0 0 0 0 0 0" > "$t/proc/stat"
+proc 101 "Isolated Web Co" 100 50000; proc 102 "firefox" 100 100000; proc 103 "code" 100 200000; proc 2 "kthreadd" 5 0
+takumi health --json load >/dev/null   # the first look, remembered for the next
+echo "cpu  1400 0 1200 8400 0 0 0 0 0 0" > "$t/proc/stat"
+proc 101 "Isolated Web Co" 300 50000; proc 102 "firefox" 200 100000; proc 103 "code" 150 200000; proc 104 "my app (beta) x" 110 1000
+a=$(area load)
+check "load: processor and memory in figures ($(jq -c .figures <<< "$a"))" '[[ "$(jq -r "[.status, .word] | join(\"|\")" <<< "$a")" == "ok|Memory 62%" && "$(jq -r ".figures[0].value" <<< "$a")" == 60 ]]'
+check "load: what is busiest right now, a browser's processes as one app, one just started not yet counted ($(jq -c .busy <<< "$a"))" '[[ "$(jq -c "[.busy[] | .what + \" \" + .value]" <<< "$a")" == "[\"Firefox 30\",\"Visual Studio Code 5\"]" ]]'
+check "load: what uses the most memory, a name with spaces and brackets kept whole ($(jq -c .big <<< "$a"))" '[[ "$(jq -c "[.big[].what]" <<< "$a")" == "[\"Visual Studio Code\",\"Firefox\",\"my app (beta) x\"]" ]]'
+printf 'MemTotal:       16000000 kB\nMemAvailable:     900000 kB\n' > "$t/proc/meminfo"
+check "load: nearly full memory waits" '[[ "$(area load | jq -r .status)" == waits ]]'
+
+# --- Drives, through takumi drive health and a fake smartctl --------------------------------------------------------
+check "drives: never asked unasked: the disks inside listed, a USB stick left out" '[[ "$(area drives | jq -c "[.status, [.disks[] | .model + \" \" + .size]]")" == "[\"none\",[\"Samsung SSD 980 1TB 1 TB\"]]" ]]'
+fake sudo 'echo "sudo $*" >> "$FAKE/calls"; while [[ $1 == -* ]]; do shift; done; exec "$@"'
+fake smartctl 'case "$*" in
+  "--scan -j") echo "{\"devices\":[{\"name\":\"/dev/nvme0\",\"type\":\"nvme\"}]}" ;;
+  *"/dev/nvme0") cat "$FAKE/smart" ;;
+esac'
+echo '{"device":{"name":"/dev/nvme0"},"model_name":"Samsung SSD 980 1TB","smart_status":{"passed":true},"nvme_smart_health_information_log":{"percentage_used":2,"critical_warning":0,"available_spare":100,"available_spare_threshold":10,"media_errors":0},"power_on_time":{"hours":1200}}' > "$FAKE/smart"
+out=$(TAKUMI_CORE=1 takumi health disks < /dev/null 2>&1) && rc=0 || rc=$?
+check "disks: asked through sudo, the last word one sentence ($out)" '[[ $rc == 0 && "$(tail -n 1 <<< "$out")" == "done Samsung SSD 980 1TB · Healthy · 2% worn · 1,200 hours" ]] && grep -q "^sudo -A" "$FAKE/calls"'
+a=$(area drives)
+check "drives: the answer kept, matched to the disk inside" '[[ "$(jq -r "[.status, .word] | join(\"|\")" <<< "$a")" == "ok|Healthy" && "$(jq -r ".disks[0].said.verdict" <<< "$a")" == healthy ]]'
+echo '{"device":{"name":"/dev/nvme0"},"model_name":"Samsung SSD 980 1TB","smart_status":{"passed":true},"nvme_smart_health_information_log":{"percentage_used":3,"critical_warning":0,"available_spare":100,"available_spare_threshold":10,"media_errors":4},"power_on_time":{"hours":1300}}' > "$FAKE/smart"
+TAKUMI_CORE=1 takumi health disks < /dev/null >/dev/null 2>&1 || true
+check "drives: a failing disk is red, and says back up" '[[ "$(area drives | jq -r "[.status, .line] | join(\"|\")")" == "failed|Samsung SSD 980 1TB · Failing: copy what matters off it now · 3% worn · 1,300 hours. Back up now" ]]'
+
+# --- The whole computer ---------------------------------------------------------------------------------------------
+j=$(takumi health --json)
+check "summary: what failed first, then what waits, counted ($(jq -r .summary <<< "$j"))" '[[ "$(jq -r .summary <<< "$j")" == "4 things need you" && "$(jq -r .first <<< "$j")" == "Drives: "* && "$(jq -c .ids <<< "$j")" == "[\"updates\",\"heat\",\"load\",\"drives\"]" ]]'
+words=$(takumi health)
+check "at a terminal: the sentence, then each area in words" '[[ "$(head -n 1 <<< "$words")" == "4 things need you. Drives: "* ]] && grep -q "^Battery · 80% health$" <<< "$words"'
+rc=0; takumi health printer >/dev/null 2>&1 || rc=$?
+check "an area it does not know is usage, 2" '[[ $rc == 2 ]]'
+
+# --- The report -----------------------------------------------------------------------------------------------------
+mkdir -p "$HOME/Documents"
+printf 'takumi doctor, 2026-12-01 09:00\nok    Online\nneeds Sound works but is muted\n' > "$HOME/.local/state/takumi/doctor.txt"
+p=$(USER=bakari takumi health report)
+check "report: in Documents, named for the day" '[[ "$p" == "$HOME/Documents/Computer health "*.txt && -f "$p" ]]'
+check "report: the areas and the last check, without where backups go" 'grep -q "^Battery · 80% health" "$p" && grep -q "^  needs Sound works but is muted" "$p" && ! grep -q "Google Drive" "$p"'
+check "report: no serial numbers unless asked" '! grep -q "S64ANS0T123456" "$p" && grep -q "no serial numbers" "$p"'
+p=$(takumi health report --serials --to "$HOME/r.txt")
+check "report: serial numbers when ticked" 'grep -q "Samsung SSD 980 1TB serial number: S64ANS0T123456" "$p"'
+rc=0; takumi health report --to /tmp/elsewhere.txt >/dev/null 2>&1 || rc=$?
+check "report: only into the home folder" '[[ $rc == 2 && ! -e /tmp/elsewhere.txt ]]'
+
+# --- The Palette ----------------------------------------------------------------------------------------------------
+rows=$(takumi palette doctor "battery health")
+check "battery health opens the window at the battery, with what it holds" '[[ "$(jq -c "select(.id == \"health:battery\") | [.subtitle, (.run | join(\" \"))]" <<< "$rows")" == "[\"Holds 80% of what it did when new · 412 cycles\",\"takumi health open battery\"]" ]]'
+check "what's slow opens it at memory and processor" '[[ "$(takumi palette doctor "what'"'"'s slow" | jq -r "select(.id == \"health:load\") | .run | join(\" \")")" == "takumi health open load" ]]'
+check "other searches leave it quiet" '[[ -z "$(takumi palette doctor firefox)" ]]'
+check "is my computer ok finds the app by its entry" 'grep -q "^Keywords=.*is my computer ok;" default/applications/takumi-health.desktop && grep -qx "Name=Computer Health" default/applications/takumi-health.desktop'
+check "the window's title is the entry's name, so the Core finds its face" 'grep -q "title: \"Computer Health\"" shell/apps/health.qml && grep -q "Computer Health	takumi-health	takumi-health" default/app-faces/apps.tsv'
+rc=0; takumi health open nowhere >/dev/null 2>&1 || rc=$?
+check "open: an area it does not know is usage, 2" '[[ $rc == 2 ]]'
+echo "   $n health checks against a fake computer"
+exit $status

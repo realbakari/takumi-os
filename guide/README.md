@@ -83,3 +83,11 @@ morning, a message, the app you had open.
 
 - [Moving in from your old computer](moving-in.md): your files, bookmarks
   and passwords, Wi-Fi networks and apps, from a Mac or a Windows PC.
+
+<!-- Computer Health -->
+## Computer Health
+
+- [Is my computer ok?](when-something-is-wrong.md#is-my-computer-ok): the
+  battery, the disk, updates, backups, security, temperatures, memory and
+  the disks in one window, what to do about each, and a report to send to
+  someone helping.

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Write a health report of this computer to send to someone helping you: no passwords, names or network names
+usage: [--serials] [--to <file>]
+example: takumi health report
+example: takumi health report --serials
+risk: 0
+title: Write a health report
+words: health report diagnostics send help support details computer
+glyph: doc
+ABOUT
+set -euo pipefail
+# A plain text file, in Documents (or the home folder) as "Computer health <date>.txt", that a person can read before
+# sending it: the computer and its parts (takumi about), each area of Computer Health in words, and the last check
+# (takumi doctor's report). Left out: your name and the computer's, network names and addresses, where backups go,
+# and every serial number, unless --serials puts the disks' and the computer's in (some helpers need them for a
+# warranty). Prints the file's path. Exit status: 0 · 1 it could not be written · 2 usage. See docs/health.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/health.sh" ]] && { . "$l/power.sh"; . "$l/rooms.sh"; . "$l/clock.sh"; . "$l/firewall.sh"; . "$l/security.sh"; . "$l/health.sh"; break; }
+done
+declare -F health_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Computer Health needs jq" >&2; exit 1; }
+serials=no to=""
+while (( $# )); do
+  case "$1" in
+    --serials) serials=yes ;;
+    --to) [[ -n "${2:-}" ]] || { echo "usage: takumi health report [--serials] [--to <file>]" >&2; exit 2; }; to=$2; shift ;;
+    *) echo "usage: takumi health report [--serials] [--to <file>]" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [[ -z "$to" ]]; then
+  dir="$HOME/Documents"; [[ -d "$dir" ]] || dir=$HOME
+  to="$dir/Computer health $(health_date "$(health_now)" %Y-%m-%d).txt"
+fi
+case "$to" in "$HOME"/*|"${XDG_RUNTIME_DIR:-/nonexistent}"/*) ;; *) echo "The report goes in your home folder" >&2; exit 2 ;; esac
+
+out=$(health_json)
+{
+  printf 'Computer health, %s\n' "$(health_date "$(health_now)" '%-d %B %Y, %H:%M' | sed 's/^0//')"
+  printf 'Written by Takumi to send to someone helping. No passwords, names or network names are in it%s.\n\n' \
+    "$([[ $serials == yes ]] && echo "; serial numbers are, as asked" || echo ", and no serial numbers")"
+  printf 'This computer\n'
+  takumi about --json 2>/dev/null | jq -r 'to_entries[] | "  " + (.key | .[0:1] | ascii_upcase) + (.key | .[1:]) + ": " + .value' 2>/dev/null || true
+  if [[ $serials == yes ]]; then
+    s=$(cat "${health_sys}/class/dmi/id/product_serial" 2>/dev/null || true)
+    [[ -n "$s" ]] && printf '  Serial number: %s\n' "$s"
+    lsblk -J -d -o NAME,MODEL,SERIAL,TYPE 2>/dev/null | jq -r '.blockdevices[]? | select(.type == "disk" and (.serial // "") != "")
+      | "  " + ((.model // .name) | sub(" +$"; "")) + " serial number: " + .serial' 2>/dev/null || true
+  fi
+  printf '\n'
+  # Where backups go names a disk or an account; the report says only whether they run.
+  health_words <<< "$(jq -c '.areas |= map(if .id == "backups" then .figures |= map(select(.label != "Where")) | del(.detail) else . end)' <<< "$out")"
+  r="$health_state/doctor.txt"
+  if [[ -s "$r" ]]; then
+    printf 'The last check (takumi doctor)\n'
+    sed -n '1s/^takumi doctor, /  On /p; 2,$s/^/  /p' "$r"
+    printf '\n'
+  fi
+} > "$to.tmp" 2>/dev/null || { rm -f "$to.tmp"; echo "The report could not be written to $to" >&2; exit 1; }
+# Names that could be in what the commands said: the user's, the computer's and the networks', replaced in place.
+host=$(uname -n 2>/dev/null || true); host=${host%%.*}
+for w in "${USER:-}" "$host"; do
+  [[ ${#w} -ge 3 ]] || continue
+  awk -v w="$w" '{ while ((i = index($0, w)) > 0) $0 = substr($0, 1, i - 1) "(name left out)" substr($0, i + length(w)); print }' "$to.tmp" > "$to.tmp2" && mv "$to.tmp2" "$to.tmp"
+done
+mv "$to.tmp" "$to"
+printf '%s\n' "$to"

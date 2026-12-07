@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What fills the disk: the six biggest of your folders, the Trash, apps' caches and downloaded updates, as JSON
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Computer Health's Storage area asks this once when it opens and after space is freed: du reads every file, so it
+# takes a few seconds on a full home. Prints [{what, path, bytes, size}], biggest first (lib/health.sh, health_space).
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/health.sh" ]] && { . "$l/health.sh"; break; }; done
+declare -F health_space >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Computer Health needs jq" >&2; exit 1; }
+health_space

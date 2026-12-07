@@ -16,6 +16,23 @@ rest is fine", or what still needs you.
 
 The row that starts with **Last check** opens the full report afterwards.
 
+## Is my computer ok?
+
+Type `health` or `is my computer ok` and open **Computer Health**. At the
+top it says in one sentence how the computer is: "All good", or how many
+things need you and the first of them. Below, each part has a line: the
+battery and how much it still holds compared with new, how full the disk is,
+updates, backups, the firewall and the screen lock, temperatures and fans,
+what is using memory and the processor right now, and the disks. Grey is
+fine, amber waits on you, and red means something failed. Each part has
+what to do about it: **Free up space**, **Back up now**, **Turn on**.
+
+When something needs you, **Fix what's safe** does what **Check this
+computer** does, in the window, one step at a time.
+
+`battery health` opens it at the battery, with a line of how much it held
+over the months; `what's slow` at what is using the computer.
+
 ## The internet does not work
 
 - Run **Check this computer** first. Wi-Fi left off is switched on by
@@ -84,7 +101,9 @@ undoes itself. To change only the text, type `text bigger`. More in
 - Type `free up space` for **Free up space**. It removes old downloaded
   updates, older systems and old logs, and empties the Trash only if you
   say so. It asks once before it starts, and your files are not touched.
-- `Super+Space` and `btop` shows what is using the computer.
+- Type `what's slow` to open Computer Health at **Memory and processor**:
+  what is using the processor and memory right now, by app, and how full
+  the memory is. `Super+Space` and `btop` shows every process.
 
 ## An update did not work
 
@@ -129,6 +148,11 @@ the last app that quit, the memory, warnings and recent logs into one file,
 says where the file is, and Enter copies its path. Passwords, keys and
 Wi-Fi passphrases are left out, and nothing is sent anywhere: send that
 file to whoever is helping you.
+
+Computer Health's **Health report** writes a shorter file anyone can read:
+how each part of the computer is, in words, and the last check. It leaves
+out your name, network names and serial numbers, unless you tick
+**Include serial numbers** for a warranty claim.
 
 If someone you trust is helping from far away, type `remote help`. They see
 your screen and can use it with a one-time password until you stop it, and

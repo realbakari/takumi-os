@@ -37,6 +37,10 @@ ROWS
   } | palette_filter "$q"
 fi
 
+# --- Computer Health: "battery health", "what's slow", "disk health" open its window at that area (docs/health.md).
+[[ -x "$(dirname "$(readlink -f "$0")")/health" ]] && { "$(dirname "$(readlink -f "$0")")/health" "$q" || true; }
+# --- end Computer Health
+
 match=no
 for w in doctor wrong fix broken diagnose check slow problem help trouble repair "not working"; do
   if [[ ${#q} -ge 3 && ( "$q" == *"$w"* || "$w" == "$q"* ) ]]; then match=yes; fi

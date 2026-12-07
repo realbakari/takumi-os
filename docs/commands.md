@@ -173,3 +173,10 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | Group | For |
 |---|---|
 | `movein` | moving in from an old Mac or Windows computer: where its files are, what to bring, a copy that never replaces a file and carries on after a stop, bookmarks and passwords for Firefox, Wi-Fi networks, apps matched to the Shelf: [movein.md](movein.md) |
+
+<!-- Computer Health -->
+## Computer Health
+
+| Group | For |
+|---|---|
+| `health` | how this computer is, in words or as JSON; `report` writes a health report to send someone helping; hidden: `open` the window (at a part), `disks` asks the disks and keeps the answer, `space` what fills the disk: [health.md](health.md) |

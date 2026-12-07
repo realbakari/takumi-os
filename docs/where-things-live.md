@@ -199,3 +199,18 @@ default/applications/*.desktop              /usr/share/applications/        Taku
 ~/.local/state/takumi/movein/               the last move (bring.json), rsync's words (bring.log), the files the old disk could not read
 $XDG_RUNTIME_DIR/takumi-movein/             a passwords file on its way to Firefox, in memory only
 ```
+
+<!-- Computer Health -->
+## Computer Health
+
+```
+shell/apps/health.qml, shell/apps/Health/   /usr/share/takumi/shell/apps/   the window, run by takumi health open (qs -p)
+default/applications/takumi-health.desktop  /usr/share/applications/        its app entry: the Palette row "Computer Health"
+default/app-faces/takumi-health.svg         /usr/share/takumi/app-faces/    its face
+~/.local/state/takumi/battery-health.tsv    what the battery holds full, once a day, two years (takumi power battery)
+~/.local/state/takumi/health/drives.json    what the disks said of their health when last asked (takumi health disks)
+~/Documents/Computer health <date>.txt      a health report, written when asked
+$XDG_RUNTIME_DIR/takumi-health/procs        the last look at the processes, for what is busy now
+```
+
+See [health.md](health.md).

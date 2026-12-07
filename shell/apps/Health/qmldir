@@ -1,0 +1,13 @@
+singleton Sizes 1.0 Sizes.qml
+HealthState 1.0 HealthState.qml
+Talk 1.0 Talk.qml
+Mark 1.0 Mark.qml
+AreaRow 1.0 AreaRow.qml
+Detail 1.0 Detail.qml
+Figure 1.0 Figure.qml
+Verb 1.0 Verb.qml
+Trend 1.0 Trend.qml
+LineRow 1.0 LineRow.qml
+RunView 1.0 RunView.qml
+ReportSheet 1.0 ReportSheet.qml
+Tick 1.0 Tick.qml

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Follow the battery: warn at 20% and 10%, sleep or hibernate before empty, change mode when plugged in or out, keep its history
+summary: Follow the battery: warn at 20% and 10%, sleep or hibernate before empty, change mode when plugged in or out, keep its history and, once a day, what it holds
 risk: 0
 hidden: yes
 ABOUT
@@ -38,6 +38,8 @@ if line=$(power_battery) && [[ -n "$line" ]]; then
   read -r cap status _ <<< "$line"
   # The history the Core draws (takumi power history): a line every run, kept seven days.
   power_history_add "$cap" "$status" "$(power_screen)" "$(power_watts)" 2>/dev/null || true
+  # What the battery holds full, once a day for two years: Computer Health's line of months (docs/health.md).
+  power_capacity_sample 2>/dev/null || true
 fi
 # A charger too weak for the computer (a phone's, a long USB-C cable) leaves it plugged in and still draining:
 # the battery says discharging, so it is warned about as if on battery, and the words say the charger is why.

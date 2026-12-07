@@ -55,6 +55,7 @@ lock.qml              isolated standalone session Lock process (launched by `tak
 greeter.qml           the login screen (greetd, through commands/greeter/main in cage)
 setup.qml, Setup/     the setup disc's screens ([setup.md](setup.md))
 apps/studio.qml, apps/Studio/   Capture Studio, a window of its own run by `qs -p` ([capture.md](capture.md#capture-studio))
+apps/health.qml, apps/Health/   Computer Health, a window of its own run by `qs -p` ([health.md](health.md))
 ```
 
 ## The Core

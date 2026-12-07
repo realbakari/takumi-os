@@ -181,7 +181,10 @@ dark (a minute after the lock, or the lid closed), from each connector's
 `enabled` and `dpms` in `/sys/class/drm`, and `-` when the kernel does not
 say. The watts are `power_now`, or `current_now` times `voltage_now`, summed
 over the batteries. Seven days are kept: once the oldest line is an hour past
-that, the file is cut back, so it is rewritten about once an hour. Between
+that, the file is cut back, so it is rewritten about once an hour. Once a
+day it also notes what the battery holds full, for Computer Health's line of
+months (`power_capacity_sample`, `~/.local/state/takumi/battery-health.tsv`,
+two years kept: [health.md](health.md#the-battery-over-the-months)). Between
 two lines the time counts as the first says; a gap longer than five minutes
 is the computer asleep or off. A computer without a battery writes nothing.
 

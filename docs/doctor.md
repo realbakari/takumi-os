@@ -25,6 +25,17 @@ and the first of them. The report is kept in `~/.local/state/takumi/doctor.txt`
 (one line per check: ok, fixed or needs), and the Palette's "Last check" row
 opens it.
 
+## In Computer Health
+
+[Computer Health](health.md) is the same check as a picture: every part of the
+computer with its state in words and its numbers. When something there needs
+you, its one prominent action, **Fix what's safe**, runs `takumi doctor` in
+the window as a conversation, listing each note as a step and ending on the
+same sentence; a password it needs is asked by the Core. The window reads
+every part again when it ends. `takumi doctor`'s thresholds are Computer
+Health's too: under 5 GB free, more than 30 days without an update and a
+battery under 70% of new all wait on you in both.
+
 ## Restarting one thing
 
 When one thing stops working, a row restarts just that, in the Core, and

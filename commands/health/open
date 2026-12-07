@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Computer Health, a picture of this computer in one window; with an area, at that one
+usage: [battery|storage|updates|backups|security|heat|load|drives]
+example: takumi health open
+example: takumi health open battery
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/health.qml, a Quickshell window of its own: the checkout's tree first, then the installed
+# one. Its Palette row is its app entry (default/applications/takumi-health.desktop). Open already, it goes to the
+# area asked for (qs ipc, "health go <area>") and comes to the front, found through niri by its title.
+# Exit status: 0 open · 1 Quickshell or the window is missing · 2 usage. See docs/health.md.
+here=$(dirname "$(readlink -f "$0")")
+area=${1:-}
+case "$area" in ""|battery|storage|updates|backups|security|heat|load|drives) ;; *) echo "usage: takumi health open [battery|storage|updates|backups|security|heat|load|drives]" >&2; exit 2 ;; esac
+(( $# <= 1 )) || { echo "usage: takumi health open [area]" >&2; exit 2; }
+qml=""
+for c in "$here/../../shell/apps/health.qml" /usr/share/takumi/shell/apps/health.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/health.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Computer Health is not installed (shell/apps/health.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Computer Health needs Quickshell (qs)" >&2; exit 1; }
+
+# Open already: to the area, then to the front. Running without its window, it starts again.
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  if qs -p "$qml" ipc --any-display call health go "${area:-}" >/dev/null 2>&1; then
+    id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Computer Health") | .id) // empty' 2>/dev/null || true)
+    [[ -n "$id" ]] && niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "Computer Health is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# The window runs takumi for its work: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+export TAKUMI_HEALTH_AREA=$area
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "Computer Health is open"

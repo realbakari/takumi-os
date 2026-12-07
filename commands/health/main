@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: How this computer is: battery, storage, updates, backups, security, temperatures, memory and drives, in words
+usage: [--json] [battery|storage|updates|backups|security|heat|load|drives...]
+example: takumi health
+example: takumi health battery
+example: takumi health --json load
+risk: 0
+words: health computer health is my computer ok status battery health condition
+glyph: pulse
+ABOUT
+set -euo pipefail
+# Read-only: everything comes from what anyone may read (/sys, /proc, df, lsblk, the files Takumi keeps), so nothing
+# asks for a password. --json prints the object the Computer Health window draws (lib/health.sh, health_json); without
+# it, a line for the whole computer, then each area in words. Exit status: 0 · 2 usage. See docs/health.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do
+  [[ -f "$l/health.sh" ]] && { . "$l/power.sh"; . "$l/rooms.sh"; . "$l/clock.sh"; . "$l/firewall.sh"; . "$l/security.sh"; . "$l/health.sh"; break; }
+done
+declare -F health_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Computer Health needs jq" >&2; exit 1; }
+json=no areas=()
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    battery|storage|updates|backups|security|heat|load|drives) areas+=("$a") ;;
+    *) echo "usage: takumi health [--json] [battery|storage|updates|backups|security|heat|load|drives...]" >&2; exit 2 ;;
+  esac
+done
+out=$(health_json ${areas[@]+"${areas[@]}"})
+if [[ $json == yes ]]; then printf '%s\n' "$out"; else health_words <<< "$out"; fi
