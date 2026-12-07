@@ -167,7 +167,7 @@ wifi_regdom_restore() {
   ver=$(pacman -Q wireless-regdb 2>/dev/null | awk '{ print $2 }') || true
   if [[ -n "$ver" ]]; then
     for dir in $(pacman-conf CacheDir 2>/dev/null || echo /var/cache/pacman/pkg/); do
-      for pkg in "$wifi_root${dir%/}"/wireless-regdb-"$ver"-*.pkg.tar.*; do
+      for pkg in "$wifi_root${dir%/}/wireless-regdb-$ver-"*.pkg.tar.*; do
         [[ -f "$pkg" && "$pkg" != *.sig ]] || continue
         if bsdtar -xOf "$pkg" etc/conf.d/wireless-regdom > "$tmp" 2>/dev/null && [[ -s "$tmp" ]] && mv "$tmp" "$wifi_regdom_file"; then
           echo "$wifi_regdom_file is wireless-regdb's own again"
