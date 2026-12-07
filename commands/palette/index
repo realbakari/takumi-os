@@ -40,7 +40,7 @@ case "$provider" in
       grep -q '^NoDisplay=true' "$f" && continue
       grep -q '^Hidden=true' "$f" && continue
       # Helper and niche sub-launcher entries that clutter All apps (Writer, Calc and Impress stay; startcenter/base/math/draw stay hidden unless launched directly).
-      case "$id" in foot-server|footclient|avahi-discover|bssh|bvnc|qv4l2|qvidcap|lstopo|cups|org.gnome.Sushi|nvim|mpv|libreoffice-startcenter|libreoffice-base|libreoffice-math|libreoffice-draw) continue ;; esac
+      case "$id" in foot-server|footclient|avahi-discover|bssh|bvnc|qv4l2|qvidcap|lstopo|cups|org.gnome.Sushi|nvim|mpv|libreoffice-startcenter|libreoffice-base|libreoffice-math|libreoffice-draw|qt6ct|qt5ct) continue ;; esac
       name=$(sed -n 's/^Name=//p' "$f" | head -n 1); icon=$(sed -n 's/^Icon=//p' "$f" | head -n 1)
       # Takumi's app face for it, when one is drawn (default/app-faces), as its file: the grid knows a face by
       # where it lives (shell/Look/Icons.js), and a file bypasses Qt's icon-theme cache from the shell's start.
