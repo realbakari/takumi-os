@@ -66,6 +66,11 @@ if (bad.length) { console.log("Sky.js horizon() is not where paint() draws it: "
 JS
   } > "${TMPDIR:-/tmp}/takumi-sky-check.js"
   node "${TMPDIR:-/tmp}/takumi-sky-check.js" || status=1
+  # shell/Sources/ under node (test/sources.js): the battery sum with odd reads, a refresh mid-run, do not
+  # disturb toggled mid-read, a closed window never named as the focused one.
+  src_tmp=$(mktemp -d "${TMPDIR:-/tmp}/takumi-sources.XXXXXX")
+  node test/sources.js "$src_tmp" || status=1
+  rm -rf "${src_tmp:?}"
 fi
 # qmllint reads every file; only its syntax errors fail the check (Quickshell's own imports are unknown to
 # it, so its other advice is noise here). Qt keeps it outside PATH on Arch.

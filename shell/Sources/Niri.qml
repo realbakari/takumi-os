@@ -91,16 +91,23 @@ QtObject {
                     const e = ev.WorkspaceActiveWindowChanged;
                     niri.workspaces = niri.workspaces.map(w => w.id === e.workspace_id ? Object.assign({}, w, { active_window_id: e.active_window_id }) : w);
                 }
+                // The whole list (the stream starting, niri started again): its focused window, or none. The id
+                // held before is not kept: after niri starts again it can name another window, or one now gone.
                 else if (ev.WindowsChanged) {
                     niri.windows = ev.WindowsChanged.windows;
-                    niri.focusedWindowId = niri.windows.find(w => w.is_focused)?.id ?? niri.focusedWindowId;
+                    niri.focusedWindowId = niri.windows.find(w => w.is_focused)?.id ?? -1;
                 }
                 else if (ev.WindowOpenedOrChanged) {
                     const w = ev.WindowOpenedOrChanged.window;
                     niri.windows = niri.windows.filter(x => x.id !== w.id).concat([w]);
                     if (w.is_focused) niri.focusedWindowId = w.id;
                 }
-                else if (ev.WindowClosed) niri.windows = niri.windows.filter(x => x.id !== ev.WindowClosed.id);
+                // A closed window is never named as the focused one, even before niri says where focus went.
+                else if (ev.WindowClosed) {
+                    const id = ev.WindowClosed.id;
+                    niri.windows = niri.windows.filter(x => x.id !== id);
+                    if (niri.focusedWindowId === id) niri.focusedWindowId = -1;
+                }
                 else if (ev.WindowFocusChanged) niri.focusedWindowId = ev.WindowFocusChanged.id ?? -1;
                 else if (ev.WindowLayoutsChanged) {
                     const changes = new Map(ev.WindowLayoutsChanged.changes);

@@ -130,8 +130,11 @@ QtObject {
         property string last: ""
         stdinEnabled: true
         onRunningChanged: if (running) { cancelled = false; heard = ""; last = ""; }
+        // Lines still coming from an ear that was cancelled (Esc) are stale: they would put its level and notes back
+        // on a Core that has moved on.
         stdout: SplitParser {
             onRead: line => {
+                if (companion.ear.cancelled) return;
                 if (line.startsWith("level ")) { companion.level = Math.min(1, Number(line.slice(6)) / 100); return; }
                 if (line.startsWith("note ")) { companion.detail = line.slice(5); return; }
                 if (line.startsWith("heard ")) { companion.ear.heard = line.slice(6); return; }
@@ -173,12 +176,14 @@ QtObject {
     }
     // Stops speaking now (a new press of the key, Esc).
     function quiet() { holdShown.stop(); linger.stop(); if (mouth.running) mouth.signal(15); if (mode === "speaking") clear(); }
+    // The voice's level moves the face only while it speaks: a voice stopped by a new press (quiet, then listening)
+    // still has lines on their way, and the wave would follow them instead of your voice.
     property Process mouth: Process {
-        stdout: SplitParser { onRead: line => { if (line.startsWith("level ")) companion.level = Math.min(1, Number(line.slice(6)) / 100); } }
+        stdout: SplitParser { onRead: line => { if (companion.mode === "speaking" && line.startsWith("level ")) companion.level = Math.min(1, Number(line.slice(6)) / 100); } }
         // Said aloud: the words go a moment after the voice. Not said (replies off, no voice): time to read them.
         onExited: code => {
-            companion.level = 0;
             if (companion.mode !== "speaking") return;
+            companion.level = 0;
             if (code === 0) companion.linger.restart(); else companion.holdShown.restart();
         }
     }
