@@ -97,7 +97,9 @@ such folder, an install step you can read sets it and says so.
   niri/takumi/accessibility.kdl the screen reader at login and the pointer's size
   environment.d/60-takumi-pointer.conf   the pointer's size for apps
   fontconfig/conf.d/60-takumi-fonts.conf the fonts you chose, for every app
-  qt6ct/colors/takumi.conf        Qt6 colour scheme, linked when qt6ct is present
+  qt6ct/qt6ct.conf, qt5ct/qt5ct.conf   Qt apps' colours, fonts and icons: Takumi's until you change a setting in qt6ct
+  qt6ct/colors/takumi.conf, qt5ct/colors/takumi.conf   links to the look's Qt colours
+  kdeglobals                    KDE apps' colour groups and icon theme from the look; your other groups kept
   zed/themes/takumi.json          Zed theme, linked when Zed is present
   helix/themes/takumi.toml        Helix theme, linked when Helix is present
   starship.toml                 a link to the prompt in the theme's colours

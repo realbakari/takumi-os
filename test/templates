@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 # A template's tokens: the palette, the theme's mode, name, phase and glass, and what render adds: the
-# opacity glass asks for and your fonts (docs/phase-themes.md).
-keys=" accent background surface foreground muted red yellow green cyan blue magenta mode name phase glass opacity font_ui font_mono font_size font_pt "
+# opacity glass asks for, your fonts, and two colours made from the palette (docs/phase-themes.md).
+keys=" accent background surface foreground muted red yellow green cyan blue magenta mode name phase glass opacity font_ui font_mono font_size font_pt on_accent hairline "
 status=0
 check() { if eval "$2"; then :; else echo "templates: $1"; status=1; fi; }
 for f in default/app-colours/*; do
@@ -41,8 +41,8 @@ check "no fonts chosen: Inter and JetBrains Mono at 11 points" 'grep -qx "font=J
 # The prompt and Firefox's stylesheet carry the palette, and a file that did not change is not rewritten.
 check "starship's palette is the theme's" 'grep -qx "accent = \"#5ad7ff\"" "$t/solid/starship.toml" && grep -qx "quiet = \"#5c6b7a\"" "$t/solid/starship.toml"'
 check "Firefox's toolbar is the surface" 'grep -q -- "--toolbar-bgcolor: #111821 !important;" "$t/solid/firefox-userChrome.css"'
-check "GtkSourceView 5, Qt6, Ghostty, Kitty, Alacritty, Zed, Helix, VS Code, fcitx5, Lazygit and Tmux render cleanly with no leftover tokens" '
-  for f in gtksourceview.xml qt6ct.conf ghostty.conf kitty.conf alacritty.toml zed-theme.json vscode-theme.json fcitx5-theme.conf lazygit.yml tmux.conf helix.toml; do
+check "GtkSourceView 5, Qt, KDE, Ghostty, Kitty, Alacritty, Zed, Helix, VS Code, fcitx5, Lazygit and Tmux render cleanly with no leftover tokens" '
+  for f in gtksourceview.xml qt6ct.conf kdeglobals ghostty.conf kitty.conf alacritty.toml zed-theme.json vscode-theme.json fcitx5-theme.conf lazygit.yml tmux.conf helix.toml; do
     [[ -s "$t/solid/$f" ]] || exit 1
     ! grep -qE "\{\{[a-z_]+(:bare)?\}\}" "$t/solid/$f" || exit 1
   done
@@ -51,6 +51,36 @@ check "GtkSourceView 5, Qt6, Ghostty, Kitty, Alacritty, Zed, Helix, VS Code, fci
   grep -q "value=\"#5ad7ff\"" "$t/solid/gtksourceview.xml"
   grep -q "background-opacity = 0.86" "$t/glassy/ghostty.conf"
 '
+# Qt apps: qt6ct's and qt5ct's settings name the rendered colours, your fonts at the point size and GTK's icon
+# theme, and the portal's file chooser; a settings file you changed in qt6ct is left alone but its folder is
+# nudged so open apps read the colours again; kdeglobals gets the theme's groups and keeps yours, and writing
+# it twice changes nothing.
+q=$t/qt; mkdir -p "$q/bin" "$q/.config/takumi" "$q/.config/qt5ct"
+printf '#!/bin/sh\necho "'"'"'Papirus-Dark'"'"'"\n' > "$q/bin/gsettings"; chmod +x "$q/bin/gsettings"
+printf 'font_size = 15\nfont_ui = "IBM Plex Sans"\nfont_mono = "Fira Code"\n' > "$q/.config/takumi/shell.toml"
+printf '[Appearance]\nstyle=kvantum\n' > "$q/.config/qt5ct/qt5ct.conf"
+printf '[General]\nfixed=Hack,10\n\n[Colors:View]\nBackgroundNormal=1,2,3\n\n[Colors:View][Inactive]\nBackgroundNormal=4,5,6\n\n[KDE]\nSingleClick=false\n' > "$q/.config/kdeglobals"
+HOME=$q TAKUMI_RENDER_OUT=$q/.local/state/takumi/look commands/theme/render ion day >/dev/null
+qt_run() { HOME=$q PATH="$q/bin:$PATH" bash -c '. lib/qt.sh; qt_apply'; }
+qt_run
+c6=$q/.config/qt6ct/qt6ct.conf
+check "qt6ct's settings: Takumi's colours, fonts, icons and file chooser" '
+  [[ "$(head -n 1 "$c6")" == "; Takumi'"'"'s"* ]] &&
+  grep -qx "color_scheme_path=$q/.config/qt6ct/colors/takumi.conf" "$c6" && grep -qx "custom_palette=true" "$c6" &&
+  grep -qx "icon_theme=Papirus-Dark" "$c6" && grep -qx "standard_dialogs=xdgdesktopportal" "$c6" &&
+  grep -qx "general=\"IBM Plex Sans,12.5\"" "$c6" && grep -qx "fixed=\"Fira Code,12.5\"" "$c6" &&
+  [[ "$(readlink "$q/.config/qt6ct/colors/takumi.conf")" == "$q/.local/state/takumi/look/qt6ct.conf" ]] &&
+  grep -q "^active_colors=#ff5ad7ff\|, #ff5ad7ff," "$q/.config/qt6ct/colors/takumi.conf"'
+check "qt5ct's settings you made stay yours, its colours linked" '
+  [[ "$(cat "$q/.config/qt5ct/qt5ct.conf")" == "$(printf "[Appearance]\nstyle=kvantum")" ]] &&
+  [[ -L "$q/.config/qt5ct/colors/takumi.conf" && ! -e "$q/.config/qt5ct/.takumi-nudge" ]]'
+kg=$q/.config/kdeglobals; first=$(cat "$kg")
+qt_run
+check "kdeglobals: the theme's groups and icons, yours kept, the same the second time" '
+  grep -qx "fixed=Hack,10" "$kg" && grep -qx "SingleClick=false" "$kg" && ! grep -q "=1,2,3\|=4,5,6" "$kg" &&
+  [[ "$(grep -c "^\[Colors:View\]" "$kg")" == 1 ]] && grep -qx "Theme=Papirus-Dark" "$kg" &&
+  grep -qx "BackgroundNormal=#0b0f14" "$kg" && [[ "$(cat "$kg")" == "$first" ]]'
+
 touch -t 202001010000 "$t/solid/fontconfig.conf"; before=$(ls -l "$t/solid/fontconfig.conf")
 HOME=$t TAKUMI_RENDER_OUT=$t/solid commands/theme/render ion dusk >/dev/null
 check "an unchanged file is left alone" '[[ "$(ls -l "$t/solid/fontconfig.conf")" == "$before" ]] && grep -q "ff9f6e" "$t/solid/gtk.css"'

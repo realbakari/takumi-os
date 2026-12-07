@@ -50,7 +50,20 @@ opacity=1.0; [[ "$glass" == true ]] && opacity=0.86
 } > "$out/niri-glass.kdl.tmp"
 if cmp -s "$out/niri-glass.kdl.tmp" "$out/niri-glass.kdl"; then rm -f "$out/niri-glass.kdl.tmp"; else mv -f "$out/niri-glass.kdl.tmp" "$out/niri-glass.kdl"; fi
 size=$(font_size)
+# Two colours made from the palette for apps that cannot mix their own (Qt, KDE): on_accent, text on the
+# accent as readable as body text (4.5:1): the background or the text, whichever reads better, moved lighter
+# or darker in its own hue until it does; and hairline, the text at 14% over the background, for lines.
+derived=$(awk "$theme_awk"'
+  { split($0, kv, "="); c[kv[1]] = kv[2] }
+  END {
+    a = c["accent"]; bg = c["background"]; fg = c["foreground"]
+    b = ratio(bg, a) >= ratio(fg, a) ? bg : fg
+    on = b
+    if (ratio(b, a) < 4.5) { d = lum(b) > lum(a) ? 1 : -1; on = refit(b, a, 4.5, d); if (ratio(on, a) < 4.5) on = refit(b, a, 4.5, -d) }
+    printf "on_accent=%s\nhairline=%s\n", on, mixhex(fg, bg, 0.14)
+  }' <<< "$merged")
 tokens="$merged
+$derived
 opacity=$opacity
 font_ui=$(font_ui)
 font_mono=$(font_mono)

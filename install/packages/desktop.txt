@@ -61,6 +61,8 @@ noto-fonts
 noto-fonts-emoji
 papirus-icon-theme
 breeze-cursors  # crisp vector pointer instead of stock X11 Adwaita triangle
+qt6ct              # Qt 6 apps in the theme's colours, fonts and icons (lib/qt.sh)
+qt5ct              # the same for Qt 5 apps
 libsecret            # secret-tool: the assistant's keys in the login keyring (takumi intent setup)
 python-gobject     # the login keyring's password follows yours (takumi password, docs/security.md)
 swh-plugins        # the speaker tuning's limiter (takumi audio tuning)

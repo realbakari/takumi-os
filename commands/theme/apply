@@ -42,11 +42,7 @@ if [[ -f "$look/gtksourceview.xml" ]]; then
   ln -sfn "$look/gtksourceview.xml" "$HOME/.local/share/gtksourceview-5/styles/takumi.xml"
   command -v gsettings >/dev/null && gsettings set org.gnome.TextEditor style-scheme takumi 2>/dev/null || true
 fi
-# Qt6 (qt6ct) and Zed: keep rendered theme links up to date when their folders exist (or qt6ct is installed).
-if [[ -f "$look/qt6ct.conf" ]] && { [[ -d "$HOME/.config/qt6ct" ]] || command -v qt6ct >/dev/null; }; then
-  mkdir -p "$HOME/.config/qt6ct/colors"
-  ln -sfn "$look/qt6ct.conf" "$HOME/.config/qt6ct/colors/takumi.conf"
-fi
+# Zed, Helix and fcitx5: keep rendered theme links up to date when they are here.
 if [[ -f "$look/zed-theme.json" ]] && { [[ -d "$HOME/.config/zed" ]] || command -v zeditor >/dev/null || command -v zed >/dev/null; }; then
   mkdir -p "$HOME/.config/zed/themes"
   ln -sfn "$look/zed-theme.json" "$HOME/.config/zed/themes/takumi.json"
@@ -84,6 +80,9 @@ if command -v gsettings >/dev/null; then
     case "$cur_ptr" in ''|Adwaita|default) gsettings set org.gnome.desktop.interface cursor-theme breeze_cursors 2>/dev/null || true ;; esac
   fi
 fi
+# Qt and KDE apps: the colours, the fonts and the icon theme GTK has now; open Qt apps read them again
+# (lib/qt.sh).
+if [[ -f "$theme_lib_dir/qt.sh" ]]; then . "$theme_lib_dir/qt.sh"; qt_apply "$look" || true; fi
 # The browsers, when you asked them to wear the theme (takumi theme browsers): a Firefox profile made since
 # gets the stylesheet, and Chromium's dark mode follows the theme's mode.
 if [[ -n "$theme_toml_file" && -f "$theme_browsers_flag" ]]; then
