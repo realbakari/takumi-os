@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy the words in a screenshot, read by tesseract
+usage: <file>
+example: takumi studio text ~/Pictures/Screenshots/receipt.png
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# English unless TAKUMI_OCR_LANGS names others ("eng+jpn"), as takumi screen text. Prints the words.
+# Exit status: 0 copied · 1 tesseract or wl-copy is missing · 2 usage · 3 no picture, or no words in it.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/capture.sh"; . "$l/studio.sh"; break; }; done
+declare -F studio_files >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi studio text <file>" >&2; exit 2; }
+f=$1; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+[[ -f "$f" && "$(studio_kind_of "$f")" == picture ]] || { echo "$(basename "$f") is not a picture" >&2; exit 3; }
+command -v tesseract >/dev/null || { echo "Copying text needs tesseract" >&2; exit 1; }
+command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1; }
+text=$(tesseract "$f" stdout -l "${TAKUMI_OCR_LANGS:-eng}" 2>/dev/null | sed -e 's/[[:space:]]*$//' | cat -s || true)
+text=$(printf '%s\n' "$text" | sed -e '/./,$!d')
+[[ -n "${text//[[:space:]]/}" ]] || { echo "No words found in $(basename "$f")"; exit 3; }
+printf '%s' "$text" | wl-copy
+[[ "${TAKUMI_STUDIO:-}" == 1 ]] || capture_notice quote "Copied the text" "$(tr '\n' ' ' <<< "$text" | cut -c1-60)…" -1
+printf '%s\n' "$text"

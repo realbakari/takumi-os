@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Capture Studio
+GenericName=Screenshots and recordings
+Comment=Your screenshots and recordings: mark up, copy, blur, trim, share
+Exec=takumi studio open
+Icon=takumi-studio
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=capture;screenshots;screenshot;recordings;my recordings;screen recording;blur;redact;faces;numbers;snip;studio;
+StartupNotify=false

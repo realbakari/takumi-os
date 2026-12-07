@@ -1,6 +1,6 @@
 The glyphs of Takumi's app faces are shapes from Hugeicons' free Stroke Rounded set
 (https://hugeicons.com, @hugeicons/core-free-icons 4.4.0), drawn at Takumi's stroke weight (1.6) on
-Takumi's tile in the theme's colours. tile.svg and takumi-windows.svg are Takumi's own drawings.
+Takumi's tile in the theme's colours. tile.svg, takumi-windows.svg and the faces of Takumi's own apps (takumi-earlier.svg, takumi-studio.svg and any other takumi-*.svg) are Takumi's own drawings.
 
 The shapes used, by their Hugeicons names: Accessibility, Activity01, AudioWave01, BookOpen01, Brush,
 BubbleChatLock, Calendar03, Calling, Chatting01, Clapperboard, ComputerTerminal01, Cube,

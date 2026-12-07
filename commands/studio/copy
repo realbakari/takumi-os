@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy a screenshot or a recording: a picture as a picture, to paste in a message; a video as a file, to paste in Files or a chat
+usage: <file>
+example: takumi studio copy ~/Pictures/Screenshots/receipt.png
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# wl-copy holds it until something else is copied. Exit status: 0 copied · 1 wl-copy is missing · 2 usage · 3 no such file.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/capture.sh"; . "$l/studio.sh"; break; }; done
+declare -F studio_files >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi studio copy <file>" >&2; exit 2; }
+f=$1; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+[[ -f "$f" ]] || { echo "No file at $1" >&2; exit 3; }
+command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1; }
+name=$(basename "$f")
+if [[ "$(studio_kind_of "$f")" == picture ]]; then
+  wl-copy --type "$(studio_mime "$f")" < "$f"
+  echo "Copied the picture: paste it in a message"
+else
+  studio_uri "$f" | wl-copy --type text/uri-list
+  echo "Copied $name: paste it in Files or a chat"
+fi
+[[ "${TAKUMI_STUDIO:-}" == 1 ]] || capture_notice picture "Copied $name" "" -1

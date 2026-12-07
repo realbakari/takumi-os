@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# Contract checks for Capture Studio (lib/studio.sh, commands/studio/*, shell/apps/studio.qml) against fake ImageMagick,
+# ffmpeg, ffprobe, tesseract, OpenCV's face finder (python3), gio, wl-copy, Files, niri and the shell: which files are
+# the library and in what order, the small pictures and measures made once and cached, a recording left out until it
+# is saved, the parts found to blur (numbers, card numbers, email addresses, faces; not dates, times or years), the
+# blurred copy beside the picture and never over anything, copying a picture and a video, copying words, moving to
+# the Trash only what the library shows, trimming through the Core, the window's start and its app entry.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; studio checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-studio.XXXXXX")
+sleeper=""
+trap '[[ -z "$sleeper" ]] || kill "$sleeper" 2>/dev/null || true; rm -rf "${t:?}" 2>/dev/null || true' EXIT
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run WAYLAND_DISPLAY=wayland-test
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands/notice" "$t/commands/video"
+export PATH="$t/bin:$repo/bin:$PATH"
+export TAKUMI_COMMANDS="$t/commands:$repo/commands"
+export TAKUMI_FACE_MODEL="$t/face.xml"; : > "$TAKUMI_FACE_MODEL"
+unset TAKUMI_CORE TAKUMI_STUDIO TAKUMI_OCR_LANGS
+
+# ImageMagick: identify gives the size; anything else writes its last argument.
+cat > "$t/bin/magick" <<'FAKE'
+#!/bin/sh
+{ printf 'magick'; for a; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE/calls"
+if [ "$1" = identify ]; then cat "$FAKE/dims" 2>/dev/null || echo "1600 1000"; exit 0; fi
+[ -e "$FAKE/magick-fail" ] && exit 1
+for last; do :; done
+printf 'image' > "$last"
+FAKE
+cat > "$t/bin/ffprobe" <<'FAKE'
+#!/bin/sh
+case "$*" in
+  *stream=width,height*) echo "1920 1080" ;;
+  *format=duration*) echo "151.240000" ;;
+esac
+FAKE
+cat > "$t/bin/ffmpeg" <<'FAKE'
+#!/bin/sh
+{ printf 'ffmpeg'; for a; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE/calls"
+for last; do :; done
+printf 'frame' > "$last"
+FAKE
+cat > "$t/bin/tesseract" <<'FAKE'
+#!/bin/sh
+printf 'tesseract %s\n' "$*" >> "$FAKE/calls"
+for last; do :; done
+if [ "$last" = tsv ]; then cat "$FAKE/tsv" 2>/dev/null; else cat "$FAKE/text" 2>/dev/null; fi
+exit 0
+FAKE
+# python3 as OpenCV: cv2 imports when $FAKE/cv2 is there; the face finder prints $FAKE/faces.
+cat > "$t/bin/python3" <<'FAKE'
+#!/bin/sh
+case "$*" in
+  *"import cv2"*) [ -e "$FAKE/cv2" ] ;;
+  "-I - "*) cat > /dev/null; printf 'python3 %s\n' "$*" >> "$FAKE/calls"; cat "$FAKE/faces" 2>/dev/null ;;
+  *) exit 1 ;;
+esac
+FAKE
+cat > "$t/bin/wl-copy" <<'FAKE'
+#!/bin/sh
+printf 'wl-copy %s\n' "$*" >> "$FAKE/calls"
+cat > "$FAKE/clipboard"
+FAKE
+cat > "$t/bin/gio" <<'FAKE'
+#!/bin/sh
+printf 'gio %s\n' "$*" >> "$FAKE/calls"
+[ "$1" = trash ] || exit 1
+for last; do :; done
+mkdir -p "$FAKE/trash" && mv "$last" "$FAKE/trash/"
+FAKE
+printf '#!/bin/sh\nprintf "nautilus %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/nautilus"
+printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"
+printf '#!/bin/sh\nprintf "niri %%s\\n" "$*" >> "$FAKE/calls"\ncase "$*" in *" --path "*) for last; do :; done; printf png > "$last" ;; esac\nexit 0\n' > "$t/bin/niri"
+printf '#!/bin/sh\necho "$HOME/Videos"\n' > "$t/bin/xdg-user-dir"
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
+printf '#!/bin/sh\nprintf "video trim %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/commands/video/trim"
+chmod +x "$t/bin/"* "$t/commands/notice/main" "$t/commands/video/trim"
+
+shots="$HOME/Pictures/Screenshots"; recs="$HOME/Videos/Recordings"; vids="$HOME/Videos"; cache="$HOME/.cache/takumi/capture"
+reset() {
+  rm -rf "${FAKE:?}"/* "$HOME/Pictures" "$HOME/Videos" "$HOME/Documents" "$HOME/.cache" "${XDG_RUNTIME_DIR:?}"/*
+  mkdir -p "$shots" "$recs" "$HOME/Documents"
+  : > "$FAKE/calls"; : > "$FAKE/notices"
+}
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+at() { touch -t "$1" "$2"; }   # <[[CC]YY]MMDDhhmm[.SS]> <file>
+run() { local out rc=0 c=$1; shift; out=$(commands/studio/"$c" "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+lines() { commands/studio/list "$@" | grep -v '^#'; }
+field() { awk -F '\t' -v n="$1" '{ print $n }'; }
+
+# --- The library ---
+
+reset
+check "nothing captured: the recording line alone" '[[ "$(commands/studio/list)" == "#	recording	0" ]]'
+
+printf a > "$shots/2026-12-05 09-00-00.png"; at 202612050900 "$shots/2026-12-05 09-00-00.png"
+printf b > "$shots/2026-12-07 10-00-00.png"; at 202612071000 "$shots/2026-12-07 10-00-00.png"
+printf c > "$shots/2026-12-07 10-00-00 marked.png"; at 202612071005 "$shots/2026-12-07 10-00-00 marked.png"
+printf x > "$shots/notes.txt"; printf x > "$shots/.hidden.png"; printf x > "$shots/clip.mp4"
+printf r > "$recs/2026-12-06 08-00-00.mp4"; at 202612060800 "$recs/2026-12-06 08-00-00.mp4"
+printf m > "$vids/Recording 2026-12-07 11-00-00.mp4"; at 202612071100 "$vids/Recording 2026-12-07 11-00-00.mp4"
+printf h > "$vids/holiday.mp4"; at 202612071200 "$vids/holiday.mp4"
+out=$(lines)
+want=$(printf '%s\n' "$vids/Recording 2026-12-07 11-00-00.mp4|camera" "$shots/2026-12-07 10-00-00 marked.png|shot" \
+  "$shots/2026-12-07 10-00-00.png|shot" "$recs/2026-12-06 08-00-00.mp4|screen" "$shots/2026-12-05 09-00-00.png|shot")
+check "screenshots, screen recordings and recordings of you, newest first; nothing else ($(field 1 <<< "$out" | tr '\n' ','))" '[[ "$(awk -F "\t" "{ print \$1 \"|\" \$2 }" <<< "$out")" == "$want" ]]'
+check "each line: modified, bytes, nothing cached yet" '[[ "$(head -n 1 <<< "$out" | cut -f 3-)" == "$(date -j -f %Y%m%d%H%M%S 20261207110000 +%s 2>/dev/null || date -d "2026-12-07 11:00:00" +%s)	1		0	0	" ]]'
+check "no small picture is made without --make" '! grep -qE "^(magick|ffmpeg)" "$FAKE/calls" && [[ ! -d "$cache" ]]'
+
+made=$(lines --make)
+pic=$(grep -F "$shots/2026-12-07 10-00-00.png	" <<< "$made"); vid=$(grep -F "$recs/2026-12-06 08-00-00.mp4	" <<< "$made")
+check "--make: a picture's small picture and size" '[[ "$(cut -f 5 <<< "$pic")" == "$cache/"*.jpg && -s "$(cut -f 5 <<< "$pic")" && "$(cut -f 6-8 <<< "$pic")" == "1600	1000	" ]]'
+check "--make: a video's frame a second in, its size and length" '[[ -s "$(cut -f 5 <<< "$vid")" && "$(cut -f 6-8 <<< "$vid")" == "1920	1080	151.240000" ]] && grep -q "^ffmpeg .*\[-ss\] \[1\] \[-i\] \[$recs/2026-12-06 08-00-00.mp4\] \[-frames:v\] \[1\]" "$FAKE/calls"'
+check "the picture's small one is at most 480 pixels, turned the right way up" 'grep -qF "magick [$shots/2026-12-07 10-00-00.png[0]] [-auto-orient] [-thumbnail] [480x480>]" "$FAKE/calls"'
+: > "$FAKE/calls"
+again=$(lines --make)
+check "made once: the next read gives the same from the cache, making nothing" '[[ "$again" == "$made" ]] && ! grep -qE "^(magick|ffmpeg)" "$FAKE/calls"'
+printf bb > "$shots/2026-12-07 10-00-00.png"; at 202612071000 "$shots/2026-12-07 10-00-00.png"
+check "a file that changed gets a new small picture" '[[ "$(lines | grep -F "$shots/2026-12-07 10-00-00.png	" | cut -f 5)" == "" ]]'
+check "at most TAKUMI_STUDIO_LIMIT" '[[ "$(TAKUMI_STUDIO_LIMIT=2 lines | wc -l | tr -d " ")" == 2 ]]'
+check "list: usage" '[[ "$(run list --nope)" == 2\|usage:* ]]'
+
+# A recording running: its file joins the library when it is saved.
+sleep 300 & sleeper=$!
+printf '%s %s %s\n' "$sleeper" "$(date +%s)" "$recs/2026-12-07 12-00-00.mp4" > "$XDG_RUNTIME_DIR/takumi-recording"
+printf w > "$recs/2026-12-07 12-00-00.mp4"
+check "while recording: said, and its file left out" '[[ "$(commands/studio/list | head -n 1)" == "#	recording	1" ]] && [[ "$(commands/studio/list)" != *12-00-00.mp4* ]]'
+kill "$sleeper" 2>/dev/null || true; wait "$sleeper" 2>/dev/null || true; sleeper=""
+check "saved: it joins" '[[ "$(commands/studio/list | head -n 1)" == "#	recording	0" ]] && [[ "$(commands/studio/list)" == *12-00-00.mp4* ]]'
+
+# --- Blurring faces and numbers ---
+
+reset
+p="$shots/2026-12-07 10-00-00.png"; printf shot > "$p"; at 202612071000 "$p"
+{
+  printf 'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
+  printf '5\t1\t1\t1\t1\t%s\t%s\t20\t%s\t18\t95\t%s\n' 1 10 40 Call 2 60 40 +44 3 110 30 20 4 150 50 7946 5 210 50 0958
+  printf '5\t1\t1\t1\t2\t%s\t%s\t60\t%s\t18\t95\t%s\n' 1 10 40 Card 2 60 50 4242 3 120 50 4242 4 180 50 4242 5 240 50 4242
+  printf '5\t1\t1\t1\t3\t%s\t%s\t100\t%s\t18\t95\t%s\n' 1 10 40 Mail 2 60 160 jane@example.com, 3 230 40 on 4 280 100 2026-12-07 5 390 70 10:04:33
+  printf '5\t1\t1\t1\t4\t%s\t%s\t140\t%s\t18\t95\t%s\n' 1 10 50 Order 2 70 110 AB1234567 3 190 40 year 4 240 50 2026
+  printf '4\t1\t1\t1\t5\t0\t0\t180\t900\t18\t-1\t\n'
+} > "$FAKE/tsv"
+found=$(commands/studio/blur find "$p")
+want=$(printf '%s\n' "#	faces	no" "#	words	yes" "number	57	17	206	24	+44 20 7946 0958" "card	57	57	236	24	4242 4242 4242 4242" \
+  "email	57	97	166	24	jane@example.com," "number	67	137	116	24	AB1234567")
+check "found: a phone number, a card number, an email address, an order number; not a date, a time or a year" '[[ "$found" == "$want" ]]'
+check "words read in English unless TAKUMI_OCR_LANGS says" 'grep -qF "tesseract $p stdout -l eng tsv" "$FAKE/calls"'
+: > "$FAKE/cv2"; printf 'face\t300\t40\t120\t150\t\n' > "$FAKE/faces"
+found=$(commands/studio/blur find "$p")
+check "with the face finder: faces first, looked for with the model" '[[ "$(head -n 3 <<< "$found")" == "$(printf "%s\n" "#	faces	yes" "#	words	yes" "face	300	40	120	150	")" ]] && grep -qF "python3 -I - $p $TAKUMI_FACE_MODEL" "$FAKE/calls"'
+rm -f "$FAKE/cv2"
+
+: > "$FAKE/calls"
+res=$(run blur preview "$p")
+check "the hidden look: squares of a ninetieth of the shorter side (at least 8), mixed, softened; cached" '[[ "$res" == "0|$cache/"*-hidden.png ]] && grep -qF "[-scale] [146x91!] [-blur] [0x0.8] [-scale] [1600x1000!] [-blur] [0x2]" "$FAKE/calls"'
+: > "$FAKE/calls"
+check "asked again, the cached one" '[[ "$(run blur preview "$p")" == "$res" ]] && ! grep -q "^magick \[" "$FAKE/calls"'
+check "the cell: never under 8 pixels, a ninetieth on a large picture" '[[ "$(bash -c ". lib/capture.sh; . lib/studio.sh; studio_cell 1600 1000; studio_cell 3840 2160")" == "$(printf "11\n24")" ]]'
+
+before=$(cksum < "$p")
+: > "$FAKE/calls"
+res=$(run blur save "$p" 57,17,209,24 300,40,120,150)
+check "saved beside it as (blurred), each part from the hidden look; the picture unchanged ($res)" '[[ "$res" == "0|$shots/2026-12-07 10-00-00 (blurred).png" && -s "$shots/2026-12-07 10-00-00 (blurred).png" && "$(cksum < "$p")" == "$before" ]] && grep -q "\[(\] \[[^]]*hidden-[0-9]*\.png\] \[-crop\] \[209x24+57+17\] \[+repage\] \[)\] \[-geometry\] \[+57+17\] \[-composite\] \[(\] .*\[-crop\] \[120x150+300+40\]" "$FAKE/calls"'
+check "the Core offers the copy" 'grep -q "^--open|$shots/2026-12-07 10-00-00 (blurred).png|picture|Blurred 2 parts|" "$FAKE/notices"'
+check "never over anything: the next is (blurred 2)" '[[ "$(run blur save "$p" 1,1,5,5)" == "0|$shots/2026-12-07 10-00-00 (blurred 2).png" ]]'
+check "from Capture Studio, no notice: the window says it" ': > "$FAKE/notices"; TAKUMI_STUDIO=1 commands/studio/blur save "$p" 1,1,5,5 >/dev/null && [[ ! -s "$FAKE/notices" ]]'
+check "a part that is not x,y,w,h, or none: usage" '[[ "$(run blur save "$p" 1,2,3)" == 2\|usage:* && "$(run blur save "$p" "1,1,0,4")" == 2\|usage:* && "$(run blur save "$p")" == 2\|usage:* ]]'
+: > "$FAKE/magick-fail"
+check "ImageMagick failing: 1, and nothing left behind" 'n0=$(ls -A "$shots" | wc -l); [[ "$(run blur save "$p" 1,1,5,5)" == "1|The blurred copy could not be saved" && "$(ls -A "$shots" | wc -l)" == "$n0" ]]'
+rm -f "$FAKE/magick-fail"
+
+# Without a word: the newest screenshot that is not itself a copy, everything found hidden.
+rm -f "$shots/"*blurred*; printf m > "$shots/2026-12-07 10-00-00 marked.png"
+res=$(run blur)
+check "blur alone: the newest screenshot, never a marked or blurred copy; all four parts ($res)" '[[ "$res" == "0|$shots/2026-12-07 10-00-00 (blurred).png" ]] && grep -q "|Blurred 4 parts|" "$FAKE/notices"'
+: > "$FAKE/tsv"
+check "nothing found: 3, said, nothing saved" '[[ "$(run blur "$p")" == "3|Nothing to blur found in 2026-12-07 10-00-00.png" && ! -e "$shots/2026-12-07 10-00-00 (blurred 2).png" ]]'
+check "not a picture: 3" 'printf v > "$recs/a.mp4"; [[ "$(run blur find "$recs/a.mp4")" == "3|a.mp4 is not a picture" ]]'
+rm -rf "$shots"; mkdir -p "$shots"
+check "no screenshot yet: 3" '[[ "$(run blur)" == "3|No screenshot to blur yet" ]]'
+
+# --- Copying, words, Files, the Trash ---
+
+reset
+p="$shots/shot one.png"; printf picture > "$p"; v="$recs/talk #1.mp4"; printf film > "$v"
+check "a picture is copied as a picture" '[[ "$(run copy "$p")" == "0|Copied the picture: paste it in a message" ]] && grep -qx "wl-copy --type image/png" "$FAKE/calls" && [[ "$(cat "$FAKE/clipboard")" == picture ]]'
+check "a video as a file, its name made safe for a link" '[[ "$(run copy "$v")" == "0|Copied talk #1.mp4: paste it in Files or a chat" ]] && [[ "$(cat "$FAKE/clipboard")" == "file://$(printf %s "$recs" | sed "s/ /%20/g")/talk%20%231.mp4" ]]'
+check "copy: no such file 3, usage 2" '[[ "$(run copy "$shots/none.png")" == 3\|* && "$(run copy)" == 2\|usage:* ]]'
+
+printf 'Total due\n\n\n  42.00  \n' > "$FAKE/text"
+res=$(run text "$p")
+check "the words in a screenshot, copied, blank runs closed up" '[[ "$res" == "0|  42.00" && "$(cat "$FAKE/clipboard")" == "$(printf "Total due\n\n  42.00")" ]]'
+: > "$FAKE/text"
+check "no words: 3" '[[ "$(run text "$p")" == "3|No words found in shot one.png" ]]'
+check "words from a video: 3" '[[ "$(run text "$v")" == "3|talk #1.mp4 is not a picture" ]]'
+
+check "Show in Files: selected in its folder" '[[ "$(run show "$p")" == "0|Files shows shot one.png" ]] && sleep 0.3 && grep -qx "nautilus --select $p" "$FAKE/calls"'
+
+lines --make >/dev/null
+keyed=$(ls "$cache" | wc -l | tr -d " ")
+res=$(run delete "$p")
+check "to the Trash, through gio; its cached small picture goes too ($res)" '[[ "$res" == "0|Moved shot one.png to the Trash" && ! -e "$p" && -e "$FAKE/trash/shot one.png" && "$(ls "$cache" | wc -l | tr -d " ")" -lt "$keyed" ]]'
+printf doc > "$HOME/Documents/x.png"
+check "anything the library does not show is left alone" '[[ "$(run delete "$HOME/Documents/x.png")" == "3|x.png is not a screenshot or recording; nothing was moved" && -e "$HOME/Documents/x.png" ]]'
+check "nor a way round it, nor a video among the screenshots" 'printf x > "$shots/a.mp4"; [[ "$(run delete "$shots/../../Documents/x.png")" == 3\|* && "$(run delete "$shots/a.mp4")" == 3\|* && "$(run delete "$vids/x.mp4")" == 3\|* ]]'
+printf h > "$vids/holiday.mp4"
+check "nor a video of yours in Videos that is no recording" '[[ "$(run delete "$vids/holiday.mp4")" == 3\|* && -e "$vids/holiday.mp4" ]] && ! grep -q "holiday" "$FAKE/calls"'
+printf m > "$vids/Recording 2026-12-07 11-00-00.mp4"
+check "a recording of you is" '[[ "$(run delete "$vids/Recording 2026-12-07 11-00-00.mp4")" == 0\|* ]]'
+
+# --- Trimming, through the Core ---
+
+check "from the window: the Core opens on the row that trims it" '[[ "$(run trim "$v")" == "0|The Core asks which part of talk #1.mp4 to keep" ]] && grep -qx "qs -c takumi ipc --any-display call core search trim talk #1.mp4" "$FAKE/calls"'
+check "in the Core: takumi video trim itself" 'TAKUMI_CORE=1 commands/studio/trim "$v" </dev/null >/dev/null && grep -qx "video trim $v" "$FAKE/calls"'
+check "trim: no video 3" '[[ "$(run trim "$recs/none.mp4")" == 3\|* ]]'
+
+# --- The face finder, asked for in the Core ---
+
+: > "$FAKE/calls"
+check "faces from the window: the Core asks, on its row" '[[ "$(run faces </dev/null)" == "0|The Core asks to install the face finder" ]] && grep -qx "qs -c takumi ipc --any-display call core search find faces when blurring" "$FAKE/calls"'
+: > "$FAKE/cv2"
+check "faces found already: said, nothing installed" '[[ "$(run faces </dev/null)" == "0|Faces are found already: choose Blur faces and numbers in Capture Studio." ]]'
+rm -f "$FAKE/cv2"
+check "no to installing: 3, nothing changed" 'rc=0; out=$(printf "no\n" | TAKUMI_CORE=1 commands/studio/faces 2>&1) || rc=$?; [[ $rc == 3 && "$(head -n 1 <<< "$out")" == "confirm Finding faces needs python-opencv"* && "$(tail -n 1 <<< "$out")" == "Nothing changed. Numbers are still found; draw over faces by hand." ]] && ! grep -q pacman "$FAKE/calls"'
+
+# --- A screenshot for the window: niri saves it, its path comes back ---
+
+reset
+res=$(commands/screen/shot window --wait 2>&1)
+check "screen shot --wait: niri saves it where screenshots go, and its path is printed" '[[ "$res" == "$shots/"*.png && -s "$res" ]] && grep -q "^niri msg action screenshot-window --path $shots/" "$FAKE/calls"'
+check "screen shot: --markup and --wait, usage" '[[ "$(commands/screen/shot --nope 2>&1 || true)" == usage:* ]]'
+
+# --- The window ---
+
+reset
+printf b > "$shots/a.png"
+check "open: the checkout's window, by qs, with the file to select" 'commands/studio/open "$shots/a.png" >/dev/null && sleep 0.3 && grep -qx "qs -p $repo/shell/apps/studio.qml" "$FAKE/calls" && [[ "$(cat "$XDG_RUNTIME_DIR/takumi-studio.select")" == "$shots/a.png" ]]'
+check "open without a file selects nothing in particular" 'commands/studio/open >/dev/null && [[ ! -e "$XDG_RUNTIME_DIR/takumi-studio.select" ]]'
+check "open: no such file, usage" '[[ "$(run open "$shots/none.png")" == 2\|* && "$(run open a b)" == 2\|usage:* ]]'
+
+d=default/applications/takumi-studio.desktop
+check "its app entry: the name, the command, its face" 'grep -qx "Name=Capture Studio" "$d" && grep -qx "Exec=takumi studio open" "$d" && grep -qx "Icon=takumi-studio" "$d" && [[ -f default/app-faces/takumi-studio.svg ]] && grep -q "	takumi-studio	takumi-studio	" default/app-faces/apps.tsv'
+check "the Palette finds it by capture, screenshots, blur and my recordings" 'kw=$(sed -n "s/^Keywords=//p" "$d" | tr ";" "\n"); for w in capture screenshots blur "my recordings"; do grep -qx "$w" <<< "$kw" || exit 1; done'
+check "the install copies Takumi's app entries" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
+q=shell/apps/studio.qml
+check "a window of its own, titled as niri finds it, apart from the shell" 'grep -q "FloatingWindow" "$q" && grep -q "title: \"Capture Studio\"" "$q" && ! grep -qE "import \"\.\./(Core|Sky)\"" "$q"'
+check "red only where something failed or is taken away" '[[ "$(grep -l "Theme.danger" shell/apps/studio.qml shell/apps/Studio/*.qml | tr "\n" " ")" == "shell/apps/Studio/Detail.qml shell/apps/Studio/Verb.qml " ]]'
+check "every command the window runs exists" 'for c in "studio list" "studio copy" "studio text" "studio trim" "studio show" "studio delete" "studio blur" "studio faces" "screen markup" "screen shot" "screen record" "screen text" "video camera" "share shrink"; do [[ -x "commands/${c% *}/${c#* }" ]] || exit 1; done'
+
+echo "   $n studio checks"
+exit $status

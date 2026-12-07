@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Capture Studio, your screenshots and recordings in one place; with a file, on that one
+usage: [file]
+example: takumi studio open
+example: takumi studio open ~/Pictures/Screenshots/receipt.png
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/studio.qml, a Quickshell window of its own: the checkout's tree first, then the
+# installed one. Its Palette row is its app entry (default/applications/takumi-studio.desktop). Open already, it
+# comes to the front, on the file when one is named (it watches $XDG_RUNTIME_DIR/takumi-studio.select).
+# Exit status: 0 open · 1 Quickshell or the window is missing · 2 usage. See docs/capture.md, "Capture Studio".
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/capture.sh"; . "$l/studio.sh"; break; }; done
+declare -F studio_files >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
+(( $# <= 1 )) || { echo "usage: takumi studio open [file]" >&2; exit 2; }
+if [[ -n "${1:-}" ]]; then
+  f=$1; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+  [[ -f "$f" ]] || { echo "No file at $1" >&2; exit 2; }
+  mkdir -p "$studio_run"; printf '%s\n' "$f" > "$studio_select"
+else
+  rm -f "$studio_select"
+fi
+
+qml=""
+for c in "$here/../../shell/apps/studio.qml" /usr/share/takumi/shell/apps/studio.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/studio.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Capture Studio is not installed (shell/apps/studio.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Capture Studio needs Quickshell (qs)" >&2; exit 1; }
+
+# Open already: to the front; niri knows it by its title. Running without its window (closed in a way it did not
+# hear, or stepped aside for a capture that never came), it starts again.
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Capture Studio") | .id) // empty' 2>/dev/null || true)
+  if [[ -n "$id" ]]; then
+    niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "Capture Studio is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# The window runs takumi for its work: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "Capture Studio is open"

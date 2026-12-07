@@ -58,6 +58,7 @@ package_takumi-shell() {
   depends=('takumi-base' 'quickshell' 'inter-font' 'ttf-jetbrains-mono' 'noto-fonts-cjk')
   install -d "$pkgdir/usr/share/takumi/shell"
   cp -a "$_root/shell/." "$pkgdir/usr/share/takumi/shell/"
+  install -Dm644 -t "$pkgdir/usr/share/applications" "$_root"/default/applications/*.desktop   # Takumi's own apps (shell/apps)
 }
 
 package_takumi-themes() {

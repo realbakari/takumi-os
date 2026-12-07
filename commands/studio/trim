@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Trim a recording: the Core asks which part to keep, as takumi video trim does
+usage: <file>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Trimming is a conversation in the Core (takumi video trim, docs/capture.md). From a terminal or the Core it runs
+# here; from Capture Studio the Core opens on the row that trims this video, "Trim <name>", for one Enter.
+# Exit status: as takumi video trim, or 0 when the Core was asked · 1 the Core is not running · 2 usage · 3 no such video.
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi studio trim <file>" >&2; exit 2; }
+f=$1; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+[[ -f "$f" ]] || { echo "No video at $1" >&2; exit 3; }
+if [[ "${TAKUMI_CORE:-}" == 1 || -t 0 ]]; then exec takumi video trim "$f"; fi
+qs -c takumi ipc --any-display call core search "trim $(basename "$f")" >/dev/null 2>&1 || { echo "The Core is not running" >&2; exit 1; }
+echo "The Core asks which part of $(basename "$f") to keep"

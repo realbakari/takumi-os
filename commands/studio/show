@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Show a screenshot or a recording in Files, selected in its folder
+usage: <file>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Exit status: 0 · 2 usage · 3 no such file.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_show >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi studio show <file>" >&2; exit 2; }
+f=$1; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+[[ -e "$f" ]] || { echo "No file at $1" >&2; exit 3; }
+files_show "$f"
+echo "Files shows $(basename "$f")"
