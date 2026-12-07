@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Contract checks for trimming a video (commands/video/trim, lib/files.sh, commands/palette/files) against fake ffmpeg,
+# ffprobe, Files and the file chooser: times as people say them, which video is offered, what is asked and asked
+# again, copying when the start is on a keyframe and re-encoding (said) when it is not, the copy beside the
+# original and never over anything, and Files opened on it.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; video checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-video.XXXXXX"); trap 'sleep 0.3; rm -rf "${t:?}" 2>/dev/null || true' EXIT
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run WAYLAND_DISPLAY=wayland-test
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+export TAKUMI_COMMANDS="$repo/commands"
+unset TAKUMI_CORE
+
+cat > "$t/bin/ffprobe" <<'FAKE'
+#!/bin/sh
+case "$*" in
+  *format=duration*) cat "$FAKE/duration" 2>/dev/null ;;
+  *stream=codec_type*) [ -e "$FAKE/audio-only" ] || echo video ;;
+  *packet=pts_time,flags*) printf 'ffprobe %s\n' "$*" >> "$FAKE/calls"; cat "$FAKE/keys" ;;
+esac
+FAKE
+cat > "$t/bin/ffmpeg" <<'FAKE'
+#!/bin/sh
+{ printf 'ffmpeg'; for a; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE/calls"
+case "$*" in *"-c copy"*) [ -e "$FAKE/copy-fail" ] && exit 1 ;; *) [ -e "$FAKE/encode-fail" ] && exit 1 ;; esac
+for last; do :; done
+[ -e "$last" ] && exit 1   # -n: never over anything
+printf 'trimmed' > "$last"
+case "$*" in *"-progress pipe:1"*) printf 'frame=1\nout_time_us=5000000\nout_time_us=12000000\nout_time_us=26000000\nprogress=end\n' ;; esac
+exit 0
+FAKE
+printf '#!/bin/sh\nprintf "nautilus %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/nautilus"
+printf '#!/bin/sh\necho "$HOME/Videos"\n' > "$t/bin/xdg-user-dir"
+cat > "$t/bin/zenity" <<'FAKE'
+#!/bin/sh
+printf 'zenity %s\n' "$*" >> "$FAKE/calls"
+[ -s "$FAKE/chosen" ] || exit 1
+cat "$FAKE/chosen"
+FAKE
+printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/wl-paste"
+chmod +x "$t/bin/"*
+
+v="$HOME/Videos"
+reset() {
+  rm -rf "${FAKE:?}"/* "$HOME/Videos" "$HOME/Downloads" "$HOME/.local"
+  mkdir -p "$v/Recordings" "$HOME/Downloads"
+  printf 'old' > "$HOME/Downloads/old.mov"; sleep 1
+  printf 'clip' > "$v/clip.mp4"
+  echo 151.240000 > "$FAKE/duration"
+  printf '0.000000,K__\n2.002000,___\n10.010000,K__\n11.011000,___\n20.020000,K__\n' > "$FAKE/keys"
+  : > "$FAKE/calls"
+}
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+lib() { bash -c '. lib/files.sh; "$@"' _ "$@"; }
+talk() { local a=$1; shift; printf "$a" 2>/dev/null | TAKUMI_CORE=1 commands/video/trim "$@" 2>&1; echo "rc=$?" 2>/dev/null || true; }
+said() { printf '%s\n' "$@"; }
+waitfor() { local i=30; until eval "$1"; do i=$((i - 1)); (( i > 0 )) || return 1; sleep 0.1; done; }
+cut() { grep '^ffmpeg ' "$FAKE/calls" | tail -n 1; }
+
+# --- Times as people say them ---
+check "moments: clocks, seconds, units, words" '[[ "$(for x in 0:12 1:02:03 1:02.5 12 90s "2 min" 1m30s "1 minute and 30 seconds" "half a minute" start "the end" "at 0:05"; do lib files_seconds "$x"; done | tr "\n" "|")" == "12.000|3723.000|62.500|12.000|90.000|120.000|90.000|90.000|30.000|0|end|5.000|" ]]'
+check "not a moment" '! lib files_seconds banana >/dev/null && ! lib files_seconds "1:2:3" >/dev/null && ! lib files_seconds "" >/dev/null'
+check "stretches: first, last, to, a dash, until the end" '[[ "$(for x in "first 30 seconds" "the first minute" "last 10 seconds" "0:12 to 1:05" "0:12-1:05" "from 1:00 until the end"; do lib files_range "$x" 151.24; done | tr "\n" "|")" == "0 30.000|0 60.000|141.240 151.240|12.000 65.000|12.000 65.000|60.000 151.24|" ]]'
+check "a single moment is no stretch" '! lib files_range 0:12 151 >/dev/null && ! lib files_range "keep it" 151 >/dev/null'
+check "as a clock reads it" '[[ "$(for s in 12 151.24 3723 12.5 0; do lib files_clock "$s"; done | tr "\n" "|")" == "0:12|2:31|1:02:03|0:13|0:00|" ]]'
+
+# --- In the Core: the newest video, "first 30 seconds", copied as it is (the start is a keyframe).
+reset
+before=$(cksum < "$v/clip.mp4")
+out=$(talk 'yes\nfirst 30 seconds\n')
+want=$(said "confirm Trim clip.mp4, your newest video?" "ask Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · clip.mp4 runs 2:31" \
+  "note Trimming clip.mp4 without re-encoding…" "done Trimmed to 0:30, 0:00 to 0:30: clip (trimmed).mp4, beside the original" "rc=0")
+check "the newest video, the first 30 seconds, without re-encoding" '[[ "$out" == "$want" ]]'
+check "ffmpeg copies the part, never over anything, ready to play before it has all arrived" '[[ "$(cut)" == "ffmpeg [-nostdin] [-hide_banner] [-loglevel] [error] [-n] [-ss] [0] [-i] [$v/clip.mp4] [-t] [30.000] [-map] [0] [-dn] [-c] [copy] [-avoid_negative_ts] [make_zero] [-movflags] [+faststart] [$v/clip (trimmed).mp4]" ]]'
+check "the start of the video needs no keyframe search" '! grep -q "^ffprobe" "$FAKE/calls"'
+check "the original is never changed; Files opens with the copy selected" '[[ "$(cksum < "$v/clip.mp4")" == "$before" ]] && waitfor "grep -qx \"nautilus --select $v/clip (trimmed).mp4\" \"$FAKE/calls\""'
+
+# --- A start between keyframes: re-encoded to start exactly there, and said. Enter for the end.
+: > "$FAKE/calls"
+out=$(talk 'yes\n0:12\n\n')
+check "0:12, then Enter for the end: re-encoded, said, a second copy ($out)" '[[ "$out" == "$(said "confirm Trim clip.mp4, your newest video?" "ask Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · clip.mp4 runs 2:31" "ask Until when? Like 1:05, or Enter for the end" "note 0:12 is between keyframes, so clip.mp4 is re-encoded to start exactly there. This takes a little longer…" "note Trimming clip.mp4 · 10%" "done Trimmed to 2:19, 0:12 to 2:31, re-encoded to start exactly at 0:12: clip (trimmed 2).mp4, beside the original" "rc=0")" ]]'
+check "the keyframes before the start are looked up, no further back than 20 seconds" 'grep -q "^ffprobe -v error -select_streams v:0 -read_intervals 0.000%12.500 -show_entries packet=pts_time,flags -of csv=p=0 $v/clip.mp4" "$FAKE/calls"'
+check "H.264 and AAC, the start exact" '[[ "$(cut)" == "ffmpeg [-nostdin] [-hide_banner] [-loglevel] [error] [-n] [-ss] [12.000] [-i] [$v/clip.mp4] [-t] [139.240] [-map] [0:v:0?] [-map] [0:a?] [-c:v] [libx264] [-preset] [medium] [-crf] [18] [-pix_fmt] [yuv420p] [-c:a] [aac] [-b:a] [192k] [-movflags] [+faststart] [-progress] [pipe:1] [-nostats] [$v/clip (trimmed 2).mp4]" ]]'
+
+# --- A start on a keyframe is copied.
+reset
+out=$(talk 'yes\n0:10 to 0:40\n')
+check "0:10 to 0:40: the keyframe at 10.01 is close enough to copy" '[[ "$out" == *"done Trimmed to 0:30, 0:10 to 0:40: clip (trimmed).mp4, beside the original"*"rc=0" && "$(cut)" == *"[-c] [copy]"* ]]'
+
+# --- Wrong answers are asked again, saying why.
+reset
+out=$(talk 'yes\nbanana\n3:00\n0:40 to 0:12\n0 to the end\n0:12\n0:05\n9:00\n1:05\n')
+check "asked again: not a time, past the end, backwards, the whole video, an end before the start, after the end" '[[ "$out" == "$(said "confirm Trim clip.mp4, your newest video?" \
+  "ask Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · clip.mp4 runs 2:31" "wrong Say a time like 0:12 or 1:02:03, or first 30 seconds" \
+  "ask Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · clip.mp4 runs 2:31" "wrong That is past the end: clip.mp4 runs 2:31" \
+  "ask Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · clip.mp4 runs 2:31" "wrong The end comes before the start" \
+  "ask Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · clip.mp4 runs 2:31" "wrong That keeps the whole video: say a later start or an earlier end" \
+  "ask Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · clip.mp4 runs 2:31" "ask Until when? Like 1:05, or Enter for the end" "wrong The end comes before the start" \
+  "ask Until when? Like 1:05, or Enter for the end" "wrong clip.mp4 runs 2:31, so it cannot end after that" "ask Until when? Like 1:05, or Enter for the end")"* && "$out" == *"done Trimmed to 0:53, 0:12 to 1:05, re-encoded"*"rc=0" ]]'
+check "no answer: 3, nothing made" '[[ "$(talk "yes\n" | tail -n 2)" == "$(said "Nothing was trimmed" "rc=3")" && ! -e "$v/clip (trimmed 2).mp4" ]]'
+
+# --- Copying fails (a stream the container cannot hold as it is): re-encoded, said.
+reset; : > "$FAKE/copy-fail"
+out=$(talk 'yes\nfirst 30 seconds\n')
+check "copy fails: re-encoded instead, and said ($out)" '[[ "$out" == *"note clip.mp4 cannot be cut as it is, so it is re-encoded. This takes a little longer…"*"done Trimmed to 0:30, 0:00 to 0:30, re-encoded because it could not be cut as it was: clip (trimmed).mp4"*"rc=0" && "$(cut)" == *"[libx264]"* ]]'
+: > "$FAKE/encode-fail"
+check "neither works: 1, no half copy left" '[[ "$(talk "yes\nfirst 30 seconds\n" | tail -n 2 | head -n 1)" == "clip.mp4 could not be trimmed. What ffmpeg said is in $HOME/.local/state/takumi/video-trim.log" && ! -e "$v/clip (trimmed 2).mp4" ]]'
+
+# --- A WebM stays a WebM: VP9 and Opus.
+reset; printf 'web' > "$v/talk.webm"
+res=$(commands/video/trim "$v/talk.webm" 0:12 0:20 </dev/null 2>&1; echo "rc=$?")
+check "flags: start and end, asked nothing; a WebM re-encoded as VP9 and Opus ($res)" '[[ "$res" == *"Trimmed to 0:08, 0:12 to 0:20, re-encoded to start exactly at 0:12: talk (trimmed).webm, beside the original"*"rc=0" && "$(cut)" == *"[-c:v] [libvpx-vp9]"*"[-c:a] [libopus]"* && "$(cut)" != *faststart* ]]'
+res=$(commands/video/trim "$v/clip.mp4" "last 10 seconds" </dev/null 2>&1; echo "rc=$?")
+check "flags: \"last 10 seconds\"" '[[ "$res" == *"Trimmed to 0:10, 2:21 to 2:31"*"rc=0" ]]'
+: > "$FAKE/audio-only"
+res=$(commands/video/trim "$v/clip.mp4" 1:00 1:30 </dev/null 2>&1; echo "rc=$?")
+check "no picture: always copied" '[[ "$res" == *"Trimmed to 0:30, 1:00 to 1:30: clip (trimmed 2).mp4"*"rc=0" && "$(cut)" == *"[copy]"* ]]'
+
+# --- Which video: copied, newest, the chooser.
+reset; printf 'file://%s\n' "$HOME/Downloads/old.mov" > "$FAKE/copied"
+printf '#!/bin/sh\n[ -s "$FAKE/copied" ] || exit 1\ncase "$*" in *--list-types*) echo text/uri-list ;; *) cat "$FAKE/copied" ;; esac\n' > "$t/bin/wl-paste"
+check "the video you copied comes first" '[[ "$(talk "yes\nfirst 5 seconds\n" | head -n 1)" == "confirm Trim old.mov, the video you copied?" ]]'
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/wl-paste"
+reset; printf 'x' > "$t/other.mkv"; echo "$t/other.mkv" > "$FAKE/chosen"
+out=$(talk 'no\nfirst 5 seconds\n')
+check "no to the newest: the chooser opens in Videos, for videos" 'grep -q "^zenity --file-selection --title=Choose the video to trim --filename=$v/ --file-filter=Videos | \*.mp4 \*.MP4 \*.mov" "$FAKE/calls" && [[ "$out" == *"done Trimmed to 0:05, 0:00 to 0:05: other (trimmed).mkv"*"rc=0" ]]'
+rm -f "$FAKE/chosen"
+check "nothing chosen: 3" '[[ "$(talk "no\n" | tail -n 2)" == "$(said "No video was chosen, so nothing was trimmed" "rc=3")" ]]'
+check "the newest is found in Recordings too" 'sleep 1; printf r > "$v/Recordings/2026-12-07 10-00-00.mp4"; [[ "$(talk "no\n" | head -n 1)" == "confirm Trim 2026-12-07 10-00-00.mp4, your newest video?" ]]'
+
+# --- What fails, in words.
+reset
+check "usage: 2" '[[ "$(commands/video/trim a b c d 2>&1; echo "rc=$?")" == "usage:"*"rc=2" && "$(commands/video/trim </dev/null 2>&1; echo "rc=$?")" == "usage:"*"rc=2" && "$(commands/video/trim "$v/clip.mp4" </dev/null 2>&1; echo "rc=$?")" == "usage:"*"rc=2" ]]'
+check "not there: 2" '[[ "$(commands/video/trim "$v/gone.mp4" 0:01 </dev/null 2>&1; echo "rc=$?")" == "$(said "gone.mp4 is not there" "rc=2")" ]]'
+check "a time that is not one: 2, said" '[[ "$(commands/video/trim "$v/clip.mp4" soon </dev/null 2>&1; echo "rc=$?")" == "$(said "\"soon\" is not a time: say 0:12, 1:02:03 or \"first 30 seconds\"" "rc=2")" ]]'
+check "times that do not fit: 2, said" '[[ "$(commands/video/trim "$v/clip.mp4" 5:00 </dev/null 2>&1; echo "rc=$?")" == "$(said "That is past the end: clip.mp4 runs 2:31" "rc=2")" ]]'
+: > "$FAKE/duration"
+check "not a video: 2" '[[ "$(commands/video/trim "$v/clip.mp4" 0:01 </dev/null 2>&1; echo "rc=$?")" == "$(said "clip.mp4 is not a video Takumi can read" "rc=2")" ]]'
+
+# --- The Palette: "trim clip" finds the video by name; the row is in the manifest.
+reset; printf 'x' > "$v/clip (trimmed).mp4"
+rows=$(commands/palette/files "trim clip")
+check "\"trim clip\": the video, not its trimmed copy" '[[ "$(jq -c "[.title, .run, .converse, .subtitle]" <<< "$rows")" == "[\"Trim clip.mp4\",[\"takumi\",\"video\",\"trim\",\"$v/clip.mp4\"],true,\"In Videos · the trimmed copy goes beside it\"]" ]]'
+check "\"cut old\" finds it in Downloads" '[[ "$(commands/palette/files "cut old" | jq -r .title)" == "Trim old.mov" ]]'
+check "the Trim a video and Record me rows are in the manifest, as conversations" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"video\") | [.name, .title, .converse]]")" == "[[\"camera\",\"Record me\",true],[\"trim\",\"Trim a video\",true]]" ]]'
+
+echo "   $n video checks against fake ffmpeg, ffprobe, Files and the chooser"
+exit $status

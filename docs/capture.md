@@ -14,6 +14,9 @@ and each ends with the Core saying what it did and offering to open it.
 | picture an area, then mark it up | `Super+Shift+7` | `takumi screen shot area --markup` | |
 | mark up the last picture | Mark up, on the screenshot's notice | "Mark up the last screenshot" | |
 | record, or stop | `Super+Shift+6` | "Record the screen" | Record, then Stop |
+| record yourself with the camera | | "Record me", "webcam" | |
+| stop any recording | `Super+Shift+6` | "Stop recording", or the red mark | Stop |
+| trim a video | | "Trim a video", "trim holiday" | |
 | copy a colour | | "Pick a colour" | Colour |
 | copy the words in an area | | "Copy text from the screen" | Text |
 | read a QR code on the screen | | "Read a QR code on the screen" | |
@@ -136,6 +139,83 @@ sound = "both"   # none | computer | mic | both
 camera = false
 ```
 
+## Recording yourself
+
+"Record me" in the Palette (or "webcam", "selfie", "video message") records
+you with the camera and the microphone, the way a laptop's camera app does,
+for a message to send or a talk to rehearse. The Core closes and says
+"Recording you · press the red mark in the Core to stop"; a picture of you,
+as a mirror shows you, sits in the bottom right of the screen in front, with
+rounded corners, so you can see what is recorded. Drag it, or make it bigger
+or smaller with the wheel, `+` and `-`, as the bubble. What is recorded is
+what the camera sees, not the screen, and not mirrored.
+
+It is a recording like any other: the red mark in the Core and its time, one
+at a time, and stopped the same ways: the red mark, `Super+Shift+6`, "Stop
+recording" in the Palette (or "stop", "end recording"; the row shows while
+something records, with how long), saying "stop recording" to Takumi, Esc after
+clicking the picture of you, or "Record me" again. The sound is evened out, and the
+Core offers `~/Videos/Recording 2026-12-07 10-00-00.mp4`: in Videos itself,
+not with the screen recordings. Without a microphone it records the picture
+alone and says so; without a camera it says "No camera found" and records
+nothing.
+
+`takumi video camera` shows it through the shell's `camera` target:
+`record <x> <y> <width> <height> <file> <mic>` takes the screen in front from
+niri, the picture shows on it, and the shell records with Qt Multimedia's
+`MediaRecorder` into the file, H.264 and AAC in an MP4, at 720 lines (or the
+nearest the camera offers above, else its largest) and 24 pictures a second or
+more where it can, from the same `CaptureSession` that draws the picture of
+you, so the camera is opened once. A process of the command stands for the
+recording while it runs: its pid is the marker's, so the red mark shows, and
+the parts say `camera film`. `takumi screen record stop` sends it SIGTERM (a
+process started in the background cannot catch SIGINT), and it asks the shell
+to `finish` and waits, up to eight seconds, until `progress` says the file is
+saved. If the camera goes away mid-recording, the shell stops, the stand-in
+leaves, and the Core says "The camera recording stopped".
+
+A shell that cannot record (no Qt Multimedia: `record` answers false) leaves
+it to ffmpeg, straight from the devices: the camera through
+[v4l2](https://ffmpeg.org/ffmpeg-devices.html#video4linux2_002c-v4l2) at
+1280×720 in MJPEG, or as the camera gives it, and the microphone through the
+sound server's [pulse](https://ffmpeg.org/ffmpeg-devices.html#pulse) input.
+There is nothing to see yourself in then, and the Core says so.
+
+## Trimming a video
+
+"Trim a video" in the Palette (or "trim", "cut", "shorten") is a
+conversation in the Core; "trim holiday" finds the videos whose names hold
+"holiday" in Videos, its Recordings, Downloads and on the Desktop, as "Trim
+holiday.mp4" rows. Without one named, the video you copied in Files is
+offered first, then your newest video ("Trim clip.mp4, your newest video?"),
+then the file chooser in Videos.
+
+It asks "Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds ·
+clip.mp4 runs 2:31" and takes what people say: `0:12`, `1:02:03`, `12`,
+`90s`, `2 min`, `1m30s`, "1 minute and 30 seconds", "start", and stretches:
+"first 30 seconds", "last 10 seconds", "0:12 to 1:05", "0:12-1:05", "from
+1:00 until the end". A single moment asks "Until when? Like 1:05, or Enter
+for the end". An answer that does not fit is asked again, saying why: not a
+time, past the end, an end before the start, the whole video.
+
+ffmpeg cuts the part without re-encoding (`-c copy`) when it can, which is
+quick and loses nothing. A copy can only start on a keyframe, so ffprobe
+looks at the keyframes in the 20 seconds before the start: on one (within a
+tenth of a second), or at the very start, it copies; anywhere else a copy would
+start up to a few seconds early, so it re-encodes to start exactly there and
+says so first ("0:12 is between keyframes, so clip.mp4 is re-encoded to start
+exactly there. This takes a little longer…"), with notes every tenth of the
+way. A video that cannot be copied as it is (a stream its container will not
+take) is re-encoded too, said the same way. Re-encoding is H.264 and AAC, or
+VP9 and Opus for a WebM. See [ffmpeg's seeking](https://trac.ffmpeg.org/wiki/Seeking).
+
+The copy is `clip (trimmed).mp4` beside the original, then
+`clip (trimmed 2).mp4`; nothing is written over and the original is never
+changed. Files opens with it selected, and the Core says "Trimmed to 0:53,
+0:12 to 1:05: clip (trimmed).mp4, beside the original", with ", re-encoded
+to start exactly at 0:12" when it was. What ffmpeg said is in
+`~/.local/state/takumi/video-trim.log`.
+
 ## Colours, words and codes
 
 - **Pick a colour**: niri's own picker (`niri msg pick-color`). The hex code
@@ -197,6 +277,8 @@ takumi screen markup [file]                                   mark up the newest
 takumi screen record [area|screen|stop] [--sound none|computer|mic|both] [--camera]
 takumi screen colour | text | code
 takumi screen remote <on|off|status>                          remote help: someone sees and uses this screen
+takumi video camera [stop]                                    record yourself; again, or stop, to stop
+takumi video trim [file] [start | "first 30 seconds" | "0:12 to 1:05"] [end]
 ```
 
 `takumi screen record` without `--sound` or `--camera` takes in what was
@@ -210,6 +292,8 @@ stops.
 | `markup` | 0 marked up, or closed keeping nothing · 1 satty is missing · 2 usage · 3 no picture |
 | `shot` | 0 taken, or nothing chosen · 1 niri did not take it · 2 usage |
 | `remote` | 0 on (the card), or stopped · 1 it would not start · 2 usage · 3 no password · 4 you said no |
+| `video camera` | 0 recording, or stopped and saved · 1 it could not record · 2 usage · 3 no camera |
+| `video trim` | 0 trimmed · 1 ffmpeg could not trim it · 2 usage, not a video, or times that do not fit it · 3 nothing chosen, no answer, or ffmpeg is not installed |
 
 ## Not yet
 
@@ -220,7 +304,10 @@ stops.
   stays on the output that was in use when it started.
 - Setting how loud the microphone is against the computer's sound: both go
   in at their own level.
-- Trimming the ends of a recording.
+- Trimming by dragging handles over the picture: the times are said in
+  words. Cutting a part out of the middle.
+- Recording yourself with the screen behind you as one picture: that is
+  "Record the screen" with the camera.
 - Remote help across the internet without Tailscale: the other person must be
   on the same network, or reach this computer through Tailscale. Viewers that
   speak only the old VNC password scheme (macOS's Screen Sharing, many phone
@@ -237,14 +324,22 @@ camera's bubble (and a screen left of the first), the questions the Core asks
 and the answer it keeps, a recorder that cannot open the sound, stopping and
 evening out the sound in place (silence and failures leave the file alone),
 and marking up the newest screenshot, a name with % in it, and `shot
---markup` with and without niri's `--path`. Remote help is checked in
+--markup` with and without niri's `--path`. Recording yourself: no camera,
+the shell recording and its stand-in, the Core's question, "Stop recording"
+in the Palette, the red mark finishing the file, no microphone, the camera
+going away, and ffmpeg in the shell's place (MJPEG at 720p, then as it comes,
+and a camera that will not start). `test/video` checks trimming with fake
+ffmpeg, ffprobe and Files: times as people say them, the questions asked
+again, copying on a keyframe, re-encoding when not (and when copying fails),
+WebM, which video is offered, and the Palette's rows. Remote help is checked in
 `test/firewall`, beside the fake ufw it opens and closes: the question, the
 card and its password (never on a command line, in a folder only you can
 read), wayvnc started for the session on the screen in use, the firewall let in
 and closed again, someone connected, the rows, and wayvnc that would not
 start.
 
-The code: `lib/capture.sh`, `commands/screen/*`, `shell/Core/CameraBubble.qml`,
+The code: `lib/capture.sh`, `lib/files.sh`, `commands/screen/*`, `commands/video/*`,
+`commands/palette/files` and `recording`, `shell/Core/CameraBubble.qml`,
 and in the shell `Core/Notice.qml` and `Sources/CoreState.qml` (the
 screenshot's notice), `Core/Rest.qml` (the amber mark) and `Core/Quick.qml`
 (the capture buttons).

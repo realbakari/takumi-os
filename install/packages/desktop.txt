@@ -69,8 +69,8 @@ python-gobject     # the login keyring's password follows yours (takumi password
 swh-plugins        # the speaker tuning's limiter (takumi audio tuning)
 fprintd            # unlock with your finger (takumi security fingerprint)
 satty              # mark up a screenshot: arrows, boxes, words, blur (takumi screen markup)
-ffmpeg             # a recording's loudness, evened out after Stop
-qt6-multimedia     # your camera in a bubble while recording (shell/Core/CameraBubble.qml)
+ffmpeg             # a recording's loudness, evened out after Stop; trimming a video (takumi video trim)
+qt6-multimedia     # your camera in a bubble while recording, and recording yourself (shell/Core/CameraBubble.qml)
 qt6-multimedia-ffmpeg
 whisper-cpp        # dictation on this computer (takumi voice); x86_64 only, skipped where a repo lacks it
 sound-theme-freedesktop   # the sound a timer or a reminder rings with
@@ -92,4 +92,6 @@ dosfstools
 e2fsprogs
 wl-mirror          # the built-in screen on a projector (takumi display mirror)
 baobab             # what fills the disk
-imagemagick        # a theme from a picture (takumi theme from)
+imagemagick        # a theme from a picture (takumi theme from), a typed signature (takumi pdf sign)
+python-pikepdf     # signing a PDF: the signature stamped on a page (takumi pdf sign, https://pikepdf.readthedocs.io/)
+python-pillow      # and the signature's picture read for it (https://pillow.readthedocs.io/)

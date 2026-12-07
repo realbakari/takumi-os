@@ -3,7 +3,12 @@
 // windows under it keep their clicks. Drag the bubble anywhere inside the recorded area; the wheel over it, or
 // + and -, makes it bigger or smaller; Esc hides it and lets the camera go. shell.qml starts and stops it over
 // IPC (qs -c takumi ipc call camera place <x> <y> <width> <height> | hide), the area in the layout's coordinates,
-// as slurp and niri give it. See docs/capture.md.
+// as slurp and niri give it.
+//
+// Recording yourself (takumi video camera) uses the same window: the camera shows as a wide picture with rounded
+// corners in the bottom right of the screen in front, as a mirror shows you, while Qt Multimedia records what the
+// camera sees, and the microphone, into a file (record, finish and progress over the same IPC target). Esc there
+// stops the recording, the way the Core's red mark does. See docs/capture.md.
 import QtQuick
 import QtQuick.Effects
 import QtMultimedia
@@ -16,9 +21,16 @@ PanelWindow {
     id: bubble
     property bool shown: false
     property rect area: Qt.rect(0, 0, 0, 0)    // what is recorded, in this screen's own coordinates
-    property real diameter: Style.space(160)
+    property real diameter: Style.space(160)   // the bubble across; recording yourself, the picture's width
     readonly property real smallest: Style.space(88)
-    readonly property real largest: Math.max(smallest, Math.min(area.width, area.height) * 0.6)
+    readonly property real largest: Math.max(smallest, Math.min(area.width, area.height) * (filming ? 0.9 : 0.6))
+    // Recording yourself: what the recording is doing, as progress() says it: idle, recording, saving, saved, failed.
+    property bool filming: false
+    property string film: "idle"
+    property bool withMic: true
+    readonly property real faceWidth: diameter
+    readonly property real faceHeight: filming ? Math.round(diameter * 9 / 16) : diameter
+    readonly property real faceRadius: filming ? Style.tileRadius : diameter / 2
 
     // The area in the layout: the bubble goes to the screen holding its middle, in its bottom right corner.
     function showIn(x, y, w, h) {
@@ -27,33 +39,74 @@ PanelWindow {
         if (!s) return;
         screen = s;
         area = Qt.rect(x - s.x, y - s.y, w, h);
-        diameter = Math.max(smallest, Math.min(Style.space(240), Math.round(Math.min(w, h) * 0.24)));
-        face.x = area.x + area.width - diameter - Style.space(24);
-        face.y = area.y + area.height - diameter - Style.space(24);
+        diameter = filming ? Math.max(smallest, Math.min(Style.space(420), Math.round(w * 0.3)))
+                           : Math.max(smallest, Math.min(Style.space(240), Math.round(Math.min(w, h) * 0.24)));
+        face.x = area.x + area.width - faceWidth - Style.space(24);
+        face.y = area.y + area.height - faceHeight - Style.space(24);
         keepInside();
         shown = true;
     }
-    function hide() { shown = false; }
+    function hide() { if (!filming) shown = false; }
     function keepInside() {
-        face.x = Math.max(area.x, Math.min(face.x, area.x + area.width - diameter));
-        face.y = Math.max(area.y, Math.min(face.y, area.y + area.height - diameter));
+        face.x = Math.max(area.x, Math.min(face.x, area.x + area.width - faceWidth));
+        face.y = Math.max(area.y, Math.min(face.y, area.y + area.height - faceHeight));
     }
     // Bigger or smaller about its middle.
     function grow(by) {
         const d = Math.max(smallest, Math.min(largest, diameter + by));
-        face.x -= (d - diameter) / 2;
-        face.y -= (d - diameter) / 2;
+        const w = faceWidth, h = faceHeight;
         diameter = d;
+        face.x -= (faceWidth - w) / 2;
+        face.y -= (faceHeight - h) / 2;
         keepInside();
     }
+
+    // Recording yourself into <path> (a local file), seen on the screen holding that area. False while another
+    // recording of the camera runs.
+    function filmIn(x, y, w, h, path, mic) {
+        if (film === "recording" || film === "saving") return false;
+        filming = true;
+        withMic = mic;
+        pickFormat();
+        recorder.outputLocation = "file://" + encodeURI(path).replace(/#/g, "%23").replace(/\?/g, "%3F");
+        film = "recording";
+        showIn(x, y, w, h);
+        rolling.restart();
+        return true;
+    }
+    // Stop recording; the file is whole once progress() says saved.
+    function finishFilm() {
+        rolling.stop();
+        if (film !== "recording") return film;
+        film = "saving";
+        if (recorder.recorderState === MediaRecorder.StoppedState) filmEnded("saved");
+        else recorder.stop();
+        return film;
+    }
+    function filmEnded(how) {
+        film = how;
+        filming = false;
+        shown = false;
+    }
+    // The camera's first pictures, then the recording.
+    Timer { id: rolling; interval: 700; onTriggered: if (bubble.film === "recording") recorder.record() }
     // A picture just big enough for the bubble, at the camera's steadiest rate: less work for the camera and
-    // for the shell than its largest picture.
+    // for the shell than its largest picture. Recording yourself: 720 lines (or the nearest above, else the
+    // largest), at 24 pictures a second or more where the camera can.
     function pickFormat() {
         let best = null;
+        const least = filming ? 720 : 360;
         for (const f of camera.cameraDevice.videoFormats) {
             const h = f.resolution.height;
-            if (h < 360) continue;
-            if (!best || h < best.resolution.height || (h === best.resolution.height && f.maxFrameRate > best.maxFrameRate)) best = f;
+            if (h < least) continue;
+            const smooth = f.maxFrameRate >= 24, bestSmooth = best && best.maxFrameRate >= 24;
+            if (filming && best && bestSmooth && !smooth) continue;
+            if (!best || (filming && !bestSmooth && smooth) || h < best.resolution.height
+                || (h === best.resolution.height && f.maxFrameRate > best.maxFrameRate)) best = f;
+        }
+        if (!best && filming) {
+            for (const f of camera.cameraDevice.videoFormats)
+                if (!best || f.resolution.height > best.resolution.height) best = f;
         }
         if (best) camera.cameraFormat = best;
     }
@@ -75,19 +128,35 @@ PanelWindow {
             onCameraDeviceChanged: bubble.pickFormat()
             onErrorOccurred: (error, errorString) => {
                 if (!bubble.shown) return;
+                if (bubble.filming) { bubble.filmEnded("failed"); return; }   // takumi video camera says so
                 bubble.shown = false;
                 Quickshell.execDetached(["takumi", "notice", "warn", "The camera did not start", "another app may be using it"]);
             }
         }
         videoOutput: video
+        audioInput: bubble.filming && bubble.withMic ? bubble.microphone : null
+        // H.264 and AAC in an MP4, which every phone, mail and chat app plays.
+        recorder: MediaRecorder {
+            id: recorder
+            quality: MediaRecorder.HighQuality
+            mediaFormat {
+                fileFormat: MediaFormat.MPEG4
+                videoCodec: MediaFormat.VideoCodec.H264
+                audioCodec: MediaFormat.AudioCodec.AAC
+            }
+            onRecorderStateChanged: if (recorderState === MediaRecorder.StoppedState && bubble.film === "saving") bubble.filmEnded("saved")
+            onErrorOccurred: (error, errorString) => { if (bubble.film === "recording" || bubble.film === "saving") bubble.filmEnded("failed"); }
+        }
     }
+    property AudioInput microphone: AudioInput {}
 
     Item {
         id: face
-        width: bubble.diameter; height: width
+        width: bubble.faceWidth; height: bubble.faceHeight
         focus: true
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape) bubble.hide();
+            if (event.key === Qt.Key_Escape && bubble.filming) Quickshell.execDetached(["takumi", "screen", "record", "stop"]);
+            else if (event.key === Qt.Key_Escape) bubble.hide();
             else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) bubble.grow(Style.space(24));
             else if (event.key === Qt.Key_Minus) bubble.grow(-Style.space(24));
             else return;
@@ -97,7 +166,7 @@ PanelWindow {
         RectangularShadow {
             visible: Style.glow
             anchors.fill: parent
-            radius: width / 2
+            radius: bubble.faceRadius
             blur: Style.space(24)
             offset.y: Style.space(6)
             color: Qt.rgba(0, 0, 0, Style.shadow)
@@ -105,7 +174,7 @@ PanelWindow {
         // Until the first picture: a quiet disc with a person in it.
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            radius: bubble.faceRadius
             color: Theme.surface
             Icon { anchors.centerIn: parent; name: "person"; size: Style.space(28); color: Theme.tint(0.5) }
         }
@@ -113,7 +182,7 @@ PanelWindow {
             id: video
             anchors.fill: parent
             // Drawn without a GPU there are no shaders to cut a circle with: a square inside the ring instead.
-            anchors.margins: Style.glow ? 0 : Math.round(width * 0.147)
+            anchors.margins: Style.glow || bubble.filming ? 0 : Math.round(width * 0.147)
             fillMode: VideoOutput.PreserveAspectCrop
             // As in a mirror, the way people see themselves on a call.
             transform: Scale { origin.x: video.width / 2; xScale: -1 }
@@ -130,11 +199,11 @@ PanelWindow {
             anchors.fill: parent
             visible: false
             layer.enabled: true
-            Rectangle { anchors.fill: parent; radius: width / 2; color: "black" }
+            Rectangle { anchors.fill: parent; radius: bubble.faceRadius; color: "black" }
         }
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            radius: bubble.faceRadius
             color: "transparent"
             border.width: Style.space(3)
             border.color: Theme.withAlpha(Theme.codePaper, grab.containsMouse ? 1 : 0.85)

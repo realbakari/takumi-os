@@ -7,7 +7,7 @@ example: takumi screen record screen --sound computer
 example: takumi screen record stop
 risk: 0
 title: Record the screen
-words: record recording video screencast capture film sound audio microphone mic voice narrate camera webcam
+words: record recording video screencast capture film sound audio microphone mic voice narrate camera
 glyph: video
 converse: yes
 ABOUT
@@ -38,19 +38,21 @@ case "$sound" in "" | none | computer | mic | both) ;; *) usage ;; esac
 
 # The recorder finishes its file, the mix and the camera go, then the sound is evened out in place.
 stop() {
-  local pid since file secs len k v sound=none camera=no mods=""
+  local pid since file secs len k v sound=none camera=no mods="" where
   read -r pid since file < "$capture_marker"
   if [[ -r "$capture_parts" ]]; then
     while read -r k v; do
       case "$k" in sound) sound=$v ;; camera) camera=$v ;; module) mods="$mods $v" ;; esac
     done < "$capture_parts"
   fi
-  kill -INT "$pid" 2>/dev/null || true
+  # Recording yourself (takumi video camera, camera "film") runs as a process that a background start left deaf to
+  # SIGINT: it stops on SIGTERM, which it and ffmpeg both finish the file on.
+  if [[ $camera == film ]]; then kill -TERM "$pid" 2>/dev/null || true; else kill -INT "$pid" 2>/dev/null || true; fi
   for _ in $(seq 1 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
   if kill -0 "$pid" 2>/dev/null; then kill -TERM "$pid" 2>/dev/null || true; sleep 1; fi
   # shellcheck disable=SC2086 # one module id per word
   capture_unload $mods
-  [[ $camera == yes ]] && capture_camera_hide
+  [[ $camera == yes || $camera == film ]] && capture_camera_hide
   rm -f "$capture_marker" "$capture_parts"
   secs=$(( $(date +%s) - since )); len=$(printf '%d:%02d' $(( secs / 60 )) $(( secs % 60 )))
   if [[ ! -s "$file" ]]; then
@@ -62,7 +64,8 @@ stop() {
     core_in_core || capture_notice video "Saving the recording" "evening out the sound" -1 30
     capture_loudness "$file" || true
   fi
-  capture_notice --open "$file" video "Recording saved" "$len · in Videos, Recordings · press to open" -1 6
+  where="in Videos, Recordings"; [[ "${file%/*}" == "$(capture_videos)" ]] || where="in Videos"
+  capture_notice --open "$file" video "Recording saved" "$len · $where · press to open" -1 6
   core_in_core || echo "Saved $file ($len)"
 }
 
@@ -71,7 +74,7 @@ leftovers() {
   local k v mods=""
   if [[ -r "$capture_parts" ]]; then
     while read -r k v; do
-      case "$k:$v" in module:*) mods="$mods $v" ;; camera:yes) capture_camera_hide ;; esac
+      case "$k:$v" in module:*) mods="$mods $v" ;; camera:yes | camera:film) capture_camera_hide ;; esac
     done < "$capture_parts"
   fi
   # shellcheck disable=SC2086 # one module id per word

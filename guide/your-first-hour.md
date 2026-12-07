@@ -86,6 +86,9 @@ The picture shows in the capsule, and a press opens it.
 | The screen, a part, a window | `Cmd+Shift+3`, `4`, `5` | `Win+Shift+S` | `Super+Shift+3`, `4`, `5` (`Super+Shift+S` for a part) |
 | Record the screen | `Cmd+Shift+5` | Snipping Tool | `Super+Shift+6`, again to stop |
 | Pick a colour, copy text off the screen | Digital Color Meter, Live Text | PowerToys | Colour and Text in Quick settings |
+| Record yourself | Photo Booth | Camera | "Record me" in the Palette |
+| Trim a video | Trim in QuickTime | Trim in Photos | "Trim a video" in the Palette |
+| Sign a PDF | Markup in Preview | Fill & Sign in a PDF app | "Sign a PDF" in the Palette |
 
 ## Make it yours
 

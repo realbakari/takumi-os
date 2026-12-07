@@ -1,13 +1,14 @@
 # Files and drives
 
-This page covers Files, USB sticks and memory cards, erasing a drive, writing
-a disk image to a stick, OneDrive, Google Drive and Dropbox as folders, and
-freeing up space. Drives open by themselves when you plug them in; everything
-else is a row in the Palette.
+This page covers Files, signing a PDF, USB sticks and memory cards, erasing a
+drive, writing a disk image to a stick, OneDrive, Google Drive and Dropbox as
+folders, and freeing up space. Drives open by themselves when you plug them
+in; everything else is a row in the Palette.
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|
 | Open your files | Finder | File Explorer | `Super+E` |
+| Sign a PDF | Markup in Preview | Fill & Sign in a PDF app | "Sign a PDF" in the Palette |
 | Take out a USB stick | Eject in Finder | Safely Remove Hardware | "Eject" and the drive's name in the Palette |
 | Erase a stick | Disk Utility | Format in File Explorer | `format` in the Palette |
 | See what fills the disk | Storage in System Settings | Storage | "What fills my disk" |
@@ -17,6 +18,30 @@ else is a row in the Palette.
 `Super+E` opens Files: your home folder, with Documents, Downloads, Music,
 Pictures and Videos. To have another app open folders, type `default` in the
 Palette and press Enter on "Files: Files".
+
+## Sign a PDF
+
+Type "Sign a PDF" in the Palette, or "sign" and part of the PDF's name
+("sign lease"). It offers the PDF you copied in Files, or the newest one in
+Downloads, or lets you choose.
+
+The first time, it asks you to make your signature:
+
+- Press Enter to draw it with the mouse, the touchpad or a pen, above the
+  line on the white sheet, then press **Use this signature**. **Clear** starts
+  again.
+- Or press Esc, and type your name: it is set in italics, the way a typed
+  signature looks.
+
+Takumi keeps your signature for next time, when it asks "Use your saved
+signature?". Say no to make a new one in its place.
+
+Then it asks "Put it at the bottom right of the last page?". Enter puts it
+there. Say no to choose the page and the corner.
+
+The signed copy is saved beside the PDF, with "(signed)" in its name, and
+opens so you can look at it. The PDF itself is never changed. A PDF locked
+with a password cannot be signed: Takumi says so.
 
 ## Plug in a USB stick or a memory card
 

@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Trim a video to the part you want to keep; the trimmed copy goes beside the original and opens in Files
+usage: [file] [start | "first 30 seconds" | "0:12 to 1:05"] [end]
+example: takumi video trim ~/Videos/holiday.mp4 0:12 1:05
+example: takumi video trim clip.mov "first 30 seconds"
+risk: 0
+title: Trim a video
+words: trim cut clip shorten video movie recording start end beginning seconds crop length
+glyph: video
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/core.sh"; . "$l/files.sh"; break; }; done
+declare -F files_seconds >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# A conversation in the Core (lib/core.sh). Without a file it offers the video you copied in Files, else your
+# newest in Videos (recordings included) or Downloads, else opens the file chooser. Then it asks what to keep, as
+# people say it: "0:12", "1:02:03", "0:12 to 1:05", "first 30 seconds", "last 10 seconds", and an end when only a
+# start was said. ffmpeg copies the part without re-encoding when it starts on a keyframe (the start of the video
+# always does); anywhere else, copying would start up to a few seconds early, so it re-encodes to start exactly
+# there, and says so. The copy is "<name> (trimmed).<ext>" beside the original, which is never changed, and Files
+# opens with it selected. Exit status: 0 trimmed · 1 ffmpeg could not trim it · 2 usage, not a video, or times
+# that do not fit it · 3 nothing chosen, no answer, or ffmpeg is not installed. The last line says it in words.
+video_exts="mp4 mov m4v mkv webm avi 3gp mts"
+usage() { echo "usage: takumi video trim [file] [start | \"first 30 seconds\" | \"0:12 to 1:05\"] [end]" >&2; exit 2; }
+file=${1:-} said_start=${2:-} said_end=${3:-}
+(( $# <= 3 )) || usage
+[[ "$file" != -* ]] || usage
+asking=no; if core_in_core || core_at_tty; then asking=yes; fi
+
+if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+  [[ $asking == yes ]] || core_fail 3 "Trimming needs ffmpeg: run takumi video trim in the Core to install it"
+  core_confirm "Trimming needs ffmpeg from Arch's packages. Install now? It asks for your password." ||
+    core_fail 3 "Nothing was trimmed. Trimming needs ffmpeg."
+  core_note "Installing ffmpeg…"
+  # installs /usr/bin/ffmpeg and /usr/bin/ffprobe
+  core_sudo "Installing what trims videos needs your password" pacman -S --needed --noconfirm ffmpeg >/dev/null 2>&1 ||
+    core_fail 3 "ffmpeg did not install."
+fi
+
+# --- Which video ---
+
+videos=$(xdg-user-dir VIDEOS 2>/dev/null || true)
+[[ -n "$videos" && "$videos" != "$HOME" ]] || videos="$HOME/Videos"
+if [[ -z "$file" ]]; then
+  [[ $asking == yes ]] || usage
+  # shellcheck disable=SC2086 # one ending per word
+  c=$(files_copied "$video_exts")
+  n=$(files_newest "$video_exts" "$videos" "$videos/Recordings" "$HOME/Downloads")
+  if [[ -n "$c" ]] && core_confirm "Trim $(basename "$c"), the video you copied?"; then file=$c
+  elif [[ -n "$n" && "$n" != "$c" ]] && core_confirm "Trim $(basename "$n"), your newest video?"; then file=$n
+  else
+    rc=0
+    # shellcheck disable=SC2086 # one ending per word
+    file=$(files_choose "Choose the video to trim" "$videos" "Videos" $video_exts) || rc=$?
+    if (( rc == 1 )); then core_fail 3 "No video was chosen, so nothing was trimmed"
+    elif (( rc == 2 )); then
+      core_ask file "Where the video is, such as ~/Videos/holiday.mp4" || core_fail 3 "No video was chosen, so nothing was trimmed"
+      file=${file/#\~/$HOME}
+    fi
+  fi
+fi
+case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
+[[ -f "$file" ]] || core_fail 2 "$(basename "$file") is not there"
+name=$(basename "$file")
+dur=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$file" 2>/dev/null | head -n 1) || true
+[[ "$dur" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v d="$dur" 'BEGIN { exit !(d > 0.2) }' || core_fail 2 "$name is not a video Takumi can read"
+long=$(files_clock "$dur")
+
+# --- What to keep ---
+
+before() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 < b + 0) }'; }
+# fits <start> <end>: nothing when the stretch fits the video, else why not, in words.
+fits() {
+  if ! before "$1" "$dur"; then echo "That is past the end: $name runs $long"
+  elif ! before "$1" "$2"; then echo "The end comes before the start"
+  elif before "$(awk -v d="$dur" 'BEGIN { print d + 0.5 }')" "$2"; then echo "$name runs $long, so it cannot end after that"
+  elif ! before 0.05 "$1" && ! before "$2" "$(awk -v d="$dur" 'BEGIN { print d - 0.05 }')"; then echo "That keeps the whole video: say a later start or an earlier end"
+  fi
+  return 0
+}
+start="" end=""
+# A stretch said on the command line, or asked for.
+if [[ -n "$said_start" ]]; then
+  if r=$(files_range "$said_start" "$dur"); then read -r start end <<< "$r"
+  else
+    start=$(files_seconds "$said_start") && [[ "$start" != end ]] || core_fail 2 "\"$said_start\" is not a time: say 0:12, 1:02:03 or \"first 30 seconds\""
+    end=$dur
+    if [[ -n "$said_end" ]]; then
+      end=$(files_seconds "$said_end") || core_fail 2 "\"$said_end\" is not a time: say 1:05, or end"
+      [[ "$end" != end ]] || end=$dur
+    fi
+  fi
+  why=$(fits "$start" "$end"); [[ -z "$why" ]] || core_fail 2 "$why"
+elif [[ $asking == no ]]; then usage
+else
+  while :; do
+    core_ask a "Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · $name runs $long" || core_fail 3 "Nothing was trimmed"
+    if r=$(files_range "$a" "$dur"); then
+      read -r start end <<< "$r"
+      why=$(fits "$start" "$end"); [[ -z "$why" ]] && break
+      core_wrong "$why"; continue
+    fi
+    if ! start=$(files_seconds "$a") || [[ "$start" == end ]]; then core_wrong "Say a time like 0:12 or 1:02:03, or first 30 seconds"; continue; fi
+    if ! before "$start" "$dur"; then core_wrong "That is past the end: $name runs $long"; continue; fi
+    while :; do
+      core_ask b "Until when? Like 1:05, or Enter for the end" || core_fail 3 "Nothing was trimmed"
+      if [[ -z "$(printf '%s' "$b" | tr -d ' ')" ]]; then end=$dur
+      elif ! end=$(files_seconds "$b"); then core_wrong "Say a time like 1:05, or Enter for the end"; continue
+      elif [[ "$end" == end ]]; then end=$dur; fi
+      why=$(fits "$start" "$end"); [[ -z "$why" ]] && break 2
+      core_wrong "$why"
+    done
+  done
+fi
+before "$end" "$dur" || end=$dur
+length=$(awk -v a="$start" -v b="$end" 'BEGIN { printf "%.3f", b - a }')
+
+# --- Cutting ---
+
+# Copying starts at the keyframe at or before the start: exact when there is one there (or no picture at all).
+exact=yes
+if before 0.05 "$start" && [[ -n "$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 "$file" 2>/dev/null)" ]]; then
+  from=$(awk -v s="$start" 'BEGIN { f = s - 20; if (f < 0) f = 0; printf "%.3f", f }')
+  to=$(awk -v s="$start" 'BEGIN { printf "%.3f", s + 0.5 }')
+  key=$(ffprobe -v error -select_streams v:0 -read_intervals "$from%$to" -show_entries packet=pts_time,flags -of csv=p=0 "$file" 2>/dev/null |
+        awk -F, -v s="$start" '{ t = ""; k = 0; for (i = 1; i <= NF; i++) { if ($i ~ /^[0-9.]+$/) t = $i; else if ($i ~ /K/) k = 1 }
+                                if (k && t != "" && t + 0 <= s + 0.05 && t + 0 > best) best = t + 0 } END { printf "%.3f", best }')
+  awk -v s="$start" -v k="$key" 'BEGIN { exit !(s - k <= 0.1) }' || exact=no
+fi
+out=$(files_beside "$file" trimmed)
+ext=$(files_lower "${out##*.}")
+fast=(); case "$ext" in mp4 | mov | m4v | 3gp) fast=(-movflags +faststart) ;; esac
+log="$HOME/.local/state/takumi/video-trim.log"; mkdir -p "${log%/*}"
+printf '%s: %s %s to %s -> %s\n' "$(date '+%F %T')" "$file" "$start" "$end" "$out" >> "$log"
+
+copy() {
+  ffmpeg -nostdin -hide_banner -loglevel error -n -ss "$start" -i "$file" -t "$length" -map 0 -dn -c copy \
+    -avoid_negative_ts make_zero ${fast[@]+"${fast[@]}"} "$out" </dev/null 2>> "$log"
+}
+# Re-encoding, with a note every tenth of the way: H.264 and AAC, or VP9 and Opus in a WebM.
+encode() {
+  local v a us last=0 p line
+  case "$ext" in
+    webm) v=(-c:v libvpx-vp9 -crf 32 -b:v 0 -row-mt 1) a=(-c:a libopus -b:a 128k) ;;
+    *) v=(-c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p) a=(-c:a aac -b:a 192k) ;;
+  esac
+  ffmpeg -nostdin -hide_banner -loglevel error -n -ss "$start" -i "$file" -t "$length" -map '0:v:0?' -map '0:a?' \
+    "${v[@]}" "${a[@]}" ${fast[@]+"${fast[@]}"} -progress pipe:1 -nostats "$out" 2>> "$log" |
+  while IFS= read -r line; do
+    case "$line" in out_time_us=[0-9]*) us=${line#out_time_us=} ;; *) continue ;; esac
+    p=$(awk -v u="$us" -v d="$length" 'BEGIN { if (d > 0) printf "%d", u / 10000 / d; else print 0 }')
+    if (( p >= last + 10 && p < 100 )); then last=$(( p / 10 * 10 )); core_note "Trimming $name · $last%"; fi
+  done
+  return "${PIPESTATUS[0]}"
+}
+
+how=""
+if [[ $exact == yes ]]; then
+  core_note "Trimming $name without re-encoding…"
+  if ! copy || [[ ! -s "$out" ]]; then
+    rm -f "$out"; exact=no
+    core_note "$name cannot be cut as it is, so it is re-encoded. This takes a little longer…"
+    how=", re-encoded because it could not be cut as it was"
+  fi
+else
+  core_note "$(files_clock "$start") is between keyframes, so $name is re-encoded to start exactly there. This takes a little longer…"
+  how=", re-encoded to start exactly at $(files_clock "$start")"
+fi
+if [[ $exact == no ]]; then
+  if ! encode || [[ ! -s "$out" ]]; then rm -f "$out"; core_fail 1 "$name could not be trimmed. What ffmpeg said is in $log"; fi
+fi
+files_show "$out"
+core_done "Trimmed to $(files_clock "$length"), $(files_clock "$start") to $(files_clock "$end")$how: $(basename "$out"), beside the original"

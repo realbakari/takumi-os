@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Sign a PDF with your signature, drawn or typed once and kept; the signed copy goes beside the original
+usage: [file] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left] [--new-signature] [--type <name>]
+example: takumi pdf sign ~/Downloads/lease.pdf
+example: takumi pdf sign contract.pdf --page 3 --corner bottom-left
+example: takumi pdf sign form.pdf --type "Aiko Tanaka"
+risk: 0
+title: Sign a PDF
+words: sign signature pdf document contract form lease agreement autograph initial esign fill
+glyph: edit
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/pdf.sh" ]] && { . "$l/core.sh"; . "$l/files.sh"; . "$l/pdf.sh"; break; }; done
+declare -F pdf_stamp >/dev/null && declare -F files_beside >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# A conversation in the Core (lib/core.sh). Without a file it offers the PDF you copied in Files, else the newest in
+# Downloads, else opens the file chooser. Your signature is drawn once on the shell's pad, or typed, and kept in
+# ~/.local/share/takumi/signature.png; the next time it asks whether to use it, and a no makes a new one in its
+# place. It goes on the bottom right of the last page unless you say a page and a corner. The signed copy is
+# "<name> (signed).pdf" beside the original, which is never changed, and it opens to look at. Exit status:
+# 0 signed · 1 it could not be signed · 2 usage, or not a PDF · 3 nothing chosen, no signature, or what it needs
+# was not installed · 4 the PDF is locked with a password. The last line says it in words.
+usage() { echo "usage: takumi pdf sign [file] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left] [--new-signature] [--type <name>]" >&2; exit 2; }
+file="" page="" corner="" fresh=no typed=""
+while (( $# )); do
+  case "$1" in
+    --page) (( $# > 1 )) || usage; page=$2; shift ;;
+    --page=*) page=${1#--page=} ;;
+    --corner) (( $# > 1 )) || usage; corner=$2; shift ;;
+    --corner=*) corner=${1#--corner=} ;;
+    --new-signature) fresh=yes ;;
+    --type) (( $# > 1 )) || usage; typed=$2; shift ;;
+    --type=*) typed=${1#--type=} ;;
+    -*) usage ;;
+    *) [[ -z "$file" ]] || usage; file=$1 ;;
+  esac
+  shift
+done
+case "$page" in "" | last | [1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9]) ;; *) usage ;; esac
+case "$corner" in "" | bottom-right | bottom-left | top-right | top-left) ;; *) usage ;; esac
+asking=no; if core_in_core || core_at_tty; then asking=yes; fi
+
+# --- Which PDF ---
+
+if [[ -z "$file" ]]; then
+  [[ $asking == yes ]] || usage
+  c=$(files_copied pdf)
+  n=$(files_newest pdf "$HOME/Downloads")
+  if [[ -n "$c" ]] && core_confirm "Sign $(basename "$c"), the PDF you copied?"; then file=$c
+  elif [[ -n "$n" && "$n" != "$c" ]] && core_confirm "Sign $(basename "$n"), the newest PDF in Downloads?"; then file=$n
+  else
+    rc=0; file=$(files_choose "Choose the PDF to sign" "$HOME/Downloads" "PDFs" pdf) || rc=$?
+    if (( rc == 1 )); then core_fail 3 "No PDF was chosen, so nothing was signed"
+    elif (( rc == 2 )); then
+      core_ask file "Where the PDF is, such as ~/Downloads/lease.pdf" || core_fail 3 "No PDF was chosen, so nothing was signed"
+      file=${file/#\~/$HOME}
+    fi
+  fi
+fi
+case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
+[[ -f "$file" ]] || core_fail 2 "$(basename "$file") is not there"
+[[ "$(head -c 1024 "$file" 2>/dev/null | tr -d "\\000")" == *%PDF-* ]] || core_fail 2 "$(basename "$file") is not a PDF"
+name=$(basename "$file")
+
+# --- What it needs, from Arch's packages ---
+
+if ! pdf_ready; then
+  [[ $asking == yes ]] || core_fail 3 "Signing needs $pdf_packages: run takumi pdf sign in the Core to install them"
+  core_confirm "Signing needs $pdf_packages from Arch's packages. Install now? It asks for your password." ||
+    core_fail 3 "Nothing was signed. Signing needs $pdf_packages."
+  core_note "Installing ${pdf_packages}…"
+  log="$HOME/.local/state/takumi/pdf-sign.log"; mkdir -p "${log%/*}"
+  # installs Python's pikepdf and Pillow under /usr/lib/python3*/site-packages
+  # shellcheck disable=SC2086 # one package per word
+  core_sudo "Installing what signs PDFs needs your password" pacman -S --needed --noconfirm $pdf_packages >> "$log" 2>&1 ||
+    core_fail 3 "$pdf_packages did not install. What happened is in $log"
+  pdf_ready || core_fail 3 "$pdf_packages did not install."
+fi
+rc=0; pages=$(pdf_pages "$file") || rc=$?
+case $rc in
+  0) ;;
+  4) core_fail 4 "$name is locked with a password, so Takumi cannot sign it. Open it in Papers, print it to a PDF, and sign that" ;;
+  3) core_fail 3 "Signing needs $pdf_packages" ;;
+  *) core_fail 1 "$name could not be read as a PDF" ;;
+esac
+
+# --- Your signature ---
+
+mkdir -p "${pdf_signature%/*}"
+make_typed() {   # <name>
+  local tmp="${pdf_signature%.png}.new.png"
+  pdf_typed "$1" "$tmp" || { rm -f "$tmp"; core_fail 1 "The typed signature could not be made: ImageMagick is missing"; }
+  mv -f "$tmp" "$pdf_signature"
+}
+make_signature() {
+  local who tmp="${pdf_signature%.png}.new.png" rc=0
+  if [[ $asking == yes ]] && core_confirm "Draw your signature with the mouse, the touchpad or a pen? Esc types your name instead"; then
+    core_in_core && { qs -c takumi ipc --any-display call core close >/dev/null 2>&1 || true; }
+    pdf_draw "$tmp" || rc=$?
+    if (( rc == 0 )); then mv -f "$tmp" "$pdf_signature"; return 0; fi
+    rm -f "$tmp"
+    (( rc == 1 )) && core_fail 3 "No signature was drawn, so nothing was signed"
+    core_note "The signature pad needs the desktop, so type your name instead"
+  fi
+  [[ $asking == yes ]] || core_fail 3 "No signature yet: run takumi pdf sign in the Core to draw one, or give --type with your name"
+  while :; do
+    core_ask who "Your name, as you sign it" || core_fail 3 "No signature was made, so nothing was signed"
+    who=$(printf '%s' "$who" | sed 's/^ *//; s/ *$//')
+    [[ -n "$who" ]] && break
+    core_wrong "Type your name to sign with it"
+  done
+  make_typed "$who"
+}
+if [[ -n "$typed" ]]; then make_typed "$typed"
+elif [[ $fresh == yes || ! -s "$pdf_signature" ]]; then make_signature
+elif [[ $asking == yes ]] && ! core_confirm "Use your saved signature?"; then make_signature
+fi
+
+# --- Where on the page ---
+
+if [[ -z "$page$corner" && $asking == yes ]]; then
+  if (( pages == 1 )); then where="Put it at the bottom right of the page?"; else where="Put it at the bottom right of the last page, page $pages?"; fi
+  if core_confirm "$where"; then page=last corner=bottom-right
+  else
+    page=1
+    while (( pages > 1 )); do
+      core_ask page "Which page? 1 to $pages, or last" || core_fail 3 "Nothing was signed"
+      page=$(files_lower "$page" | tr -d ' ')
+      case "$page" in last | end) page=$pages; break ;; first) page=1; break ;; esac
+      page=${page#page}
+      if [[ "$page" =~ ^[0-9]+$ ]] && (( page >= 1 && page <= pages )); then break; fi
+      core_wrong "$name has pages 1 to $pages"
+    done
+    core_ask corner "Which corner? Bottom right, bottom left, top right or top left" || core_fail 3 "Nothing was signed"
+    corner=$(pdf_corner "$corner")
+  fi
+fi
+page=${page:-last}; corner=${corner:-bottom-right}
+[[ "$page" == last ]] && page=$pages
+(( page <= pages )) || core_fail 2 "$name has $pages page$( (( pages > 1 )) && echo s || true), so there is no page $page"
+
+# --- Signing ---
+
+out=$(files_beside "$file" signed pdf)
+core_note "Signing ${name}…"
+rc=0; pdf_stamp "$file" "$out" "$pdf_signature" "$page" "$corner" || rc=$?
+if (( rc != 0 )) || [[ ! -s "$out" ]]; then rm -f "$out"; core_fail 1 "$name could not be signed"; fi
+files_open "$out"
+where="page $page"; (( pages == 1 )) && where="the page"
+core_done "Signed at the $(pdf_corner_words "$corner") of $where: $(basename "$out"), beside the original"

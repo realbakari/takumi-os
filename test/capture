@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Contract checks for capture (lib/capture.sh, commands/screen/record, shot and markup) against fake tools: the
-# recorder, slurp, the sound server (pactl), udev's camera list, the shell (qs), niri, ffmpeg and satty. What a
-# recording takes in and how two sounds are mixed, the camera's bubble, the questions the Core asks and the choice
-# it keeps, stopping and evening out the sound in place, and marking up a screenshot.
+# Contract checks for capture (lib/capture.sh, commands/screen/record, shot and markup, commands/video/camera) against
+# fake tools: the recorder, slurp, the sound server (pactl), udev's camera list, the shell (qs), niri, ffmpeg and
+# satty. What a recording takes in and how two sounds are mixed, the camera's bubble, the questions the Core asks
+# and the choice it keeps, stopping and evening out the sound in place, marking up a screenshot, and recording
+# yourself through the shell's camera or, without it, ffmpeg.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; capture checks skipped)"; exit 0; }
 command -v perl >/dev/null || { echo "   (perl not installed; capture checks skipped)"; exit 0; }
 repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-capture.XXXXXX")
-trap 'pkill -f "$t/bin/wf-recorder" 2>/dev/null || true; rm -rf "${t:?}"' EXIT
+quiet() { pkill -f "$t/bin/wf-recorder" 2>/dev/null || true; pkill -f "video camera --hold" 2>/dev/null || true; pkill -f "$t/bin/ffmpeg" 2>/dev/null || true; }
+trap 'quiet; sleep 0.3; rm -rf "${t:?}" 2>/dev/null || true' EXIT
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_DEV=$t/dev
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$TAKUMI_DEV"
 export PATH="$t/bin:$repo/bin:$PATH"
@@ -49,13 +51,20 @@ case "$1" in
   list) cat "$FAKE/modules" 2>/dev/null ;;
 esac
 FAKE
+# The shell: the camera's bubble, and recording yourself (the file written as the shell would; progress as $FAKE/film).
 cat > "$t/bin/qs" <<'FAKE'
 #!/bin/sh
 printf 'qs %s\n' "$*" >> "$FAKE/calls"
 # qs ipc takes "show" (and "listen") as its own words and never passes them to the shell: refuse them as it does.
 case " $* " in *" call "*" show "*|*" call "*" listen "*) echo "qs: no such function" >&2; exit 1 ;; esac
-[ -e "$FAKE/qs-false" ] && echo false
-[ ! -e "$FAKE/qs-fail" ]
+[ -e "$FAKE/qs-fail" ] && exit 1
+[ -e "$FAKE/qs-false" ] && { echo false; exit 0; }
+case "$*" in
+  *"call camera record "*) printf 'film' > "${12}"; echo recording > "$FAKE/film"; echo true ;;
+  *"call camera progress"*) cat "$FAKE/film" 2>/dev/null || echo idle ;;
+  *"call camera finish"*) echo saved > "$FAKE/film"; echo saved ;;
+esac
+exit 0
 FAKE
 cat > "$t/bin/udevadm" <<'FAKE'
 #!/bin/sh
@@ -65,6 +74,14 @@ FAKE
 cat > "$t/bin/ffmpeg" <<'FAKE'
 #!/bin/sh
 printf 'ffmpeg %s\n' "$*" >> "$FAKE/calls"
+# Recording the camera: runs until SIGTERM, which ends the file.
+case "$*" in *"-f v4l2"*)
+  [ -e "$FAKE/v4l2-fail" ] && exit 1
+  case "$*" in *mjpeg*) [ -e "$FAKE/no-mjpeg" ] && exit 1 ;; esac
+  for last; do :; done; printf 'camera' > "$last"
+  trap 'echo "ffmpeg stopped" >> "$FAKE/calls"; exit 0' TERM
+  while :; do sleep 0.1; done ;;
+esac
 case "$*" in
   *print_format=json*)
     i=-27.10; [ -e "$FAKE/silent" ] && i=-inf
@@ -102,7 +119,7 @@ printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices
 chmod +x "$t/bin/"* "$t/commands/notice/main"
 
 reset() {
-  pkill -f "$t/bin/wf-recorder" 2>/dev/null || true
+  quiet
   rm -rf "${FAKE:?}"/* "${XDG_RUNTIME_DIR:?}"/* "${TAKUMI_DEV:?}"/* "$HOME/.config" "$HOME/Videos" "$HOME/Pictures"
   echo alsa_output.pci.analog-stereo > "$FAKE/sink"; echo alsa_input.pci.analog-stereo > "$FAKE/source"
   echo '120,80 1280x720' > "$FAKE/slurp"
@@ -113,6 +130,7 @@ camera() { : > "$TAKUMI_DEV/video0"; echo 'ID_V4L_CAPABILITIES=:capture:' > "$FA
 check() { if eval "$2"; then :; else echo "capture: $1"; status=1; fi; }
 lib() { bash -c '. lib/capture.sh; "$@"' _ "$@"; }
 run() { local out rc=0 c=$1; shift; out=$(commands/screen/"$c" "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+cam() { local out rc=0; out=$(commands/video/camera "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
 recorder() { grep '^wf-recorder ' "$FAKE/calls" | grep -v stopped | tail -n 1; }
 marked() { [[ -s "$XDG_RUNTIME_DIR/takumi-recording" ]]; }
 waitfor() { local n=60; until eval "$1"; do n=$((n - 1)); (( n > 0 )) || return 1; sleep 0.1; done; }
@@ -287,6 +305,57 @@ check "shot without --markup is niri's own" '[[ "$(run shot screen)" == "0|" ]] 
 # refuses them as the real one does, so a call by either word fails here as it would on a real desktop.
 check "the shell's IPC names no function show or listen" '! grep -qE "function (show|listen)\(" shell/shell.qml && grep -q "function place(x: int" shell/shell.qml && grep -q "function open(): void" shell/shell.qml'
 check "the fake qs refuses show, as qs does" '! PATH="$t/bin:$PATH" qs -c takumi ipc call camera show 1 2 3 4 2>/dev/null'
+
+# Recording yourself: the shell shows you and records; a stand-in process holds the red mark until it is stopped.
+reset
+res=$(cam)
+check "no camera: 3, said ($res)" '[[ "$res" == "3|No camera found, so nothing is recording" ]] && grep -q "^warn|No camera found|" "$FAKE/notices" && ! marked'
+camera
+res=$(cam)
+read -r pid since file < "$XDG_RUNTIME_DIR/takumi-recording" || true
+check "record me: the shell records the camera and the microphone into Videos ($res)" '[[ "$res" == "0|Recording you to $HOME/Videos/Recording "*.mp4 && "$file" == "$HOME/Videos/Recording "[0-9][0-9][0-9][0-9]-*.mp4 ]] && grep -qx "qs -c takumi ipc --any-display call camera record 0 0 1920 1200 $file true" "$FAKE/calls"'
+check "record me: a stand-in holds the red mark; what it takes in is kept" 'kill -0 "$pid" && [[ "$(tr "\n" "|" < "$XDG_RUNTIME_DIR/takumi-recording.parts")" == "sound mic|camera film|" ]]'
+check "record me: the Core says so" 'grep -qx "video|Recording you|Your camera and microphone · press the red mark in the Core to stop|-1|5|" "$FAKE/notices"'
+rows=$(commands/palette/recording "stop recording")
+check "\"stop recording\" in the Palette finds it" '[[ "$(jq -c "[.title, .run, .converse]" <<< "$rows")" == "[\"Stop recording\",[\"takumi\",\"screen\",\"record\",\"stop\"],true]" && "$(jq -r .subtitle <<< "$rows")" == "Recording you for 0:0"*" · saved in Videos" && -z "$(commands/palette/recording "bluetooth")" ]]'
+: > "$FAKE/notices"
+res=$(run record stop)
+check "the red mark stops it: the shell finishes the file, the sound is evened out, the Core offers it ($res)" '[[ "$res" == "0|Saved $file (0:0"* ]] && grep -q "call camera finish" "$FAKE/calls" && ! kill -0 "$pid" 2>/dev/null && ! marked && grep -q "^ffmpeg .*-map 0:a:0 -af loudnorm" "$FAKE/calls" && grep -q "^--open|$file|video|Recording saved|0:0[0-9] · in Videos · press to open|-1|6|" "$FAKE/notices" && grep -q "call camera hide" "$FAKE/calls"'
+check "nothing recording: \"stop recording\" finds nothing" '[[ -z "$(commands/palette/recording "stop recording")" ]]'
+
+reset; camera
+said=$(printf '' | TAKUMI_CORE=1 commands/video/camera; echo "rc=$?")
+check "from its row: the Core closes, then it starts" '[[ "$said" == "$(printf "%s\n" "done Recording you · press the red mark in the Core to stop" "rc=0")" ]] && waitfor marked && grep -q "call camera record" "$FAKE/calls"'
+res=$(cam)
+check "the same command again stops it" '[[ "$res" == "0|Saved $HOME/Videos/Recording "* ]] && ! marked'
+check "nothing to stop" '[[ "$(cam stop)" == "0|Nothing is recording" && "$(cam --zoom)" == 2\|usage:* ]]'
+
+reset; camera; echo alsa_output.pci.analog-stereo.monitor > "$FAKE/source"
+cam >/dev/null
+check "no microphone: the picture only, said, not evened out" 'grep -q "call camera record 0 0 1920 1200 .* false$" "$FAKE/calls" && grep -q "^video|Recording you|No microphone found, so the picture only · press" "$FAKE/notices" && grep -qx "sound none" "$XDG_RUNTIME_DIR/takumi-recording.parts"'
+: > "$FAKE/calls"; run record stop >/dev/null
+check "no microphone: stopped without measuring sound" '! grep -q "^ffmpeg" "$FAKE/calls"'
+
+reset; camera
+cam >/dev/null; read -r pid _ < "$XDG_RUNTIME_DIR/takumi-recording"; echo failed > "$FAKE/film"
+check "the camera goes away mid-recording: the stand-in leaves and says so" 'waitfor "! kill -0 $pid 2>/dev/null" && grep -q "^warn|The camera recording stopped|" "$FAKE/notices"'
+run record stop >/dev/null
+
+# Without the shell's camera: ffmpeg straight from the devices.
+reset; camera; : > "$FAKE/qs-false"
+res=$(cam)
+read -r pid _ file < "$XDG_RUNTIME_DIR/takumi-recording" || true
+check "a shell without the camera: ffmpeg records the camera at 720p and the microphone ($res)" '[[ "$res" == "0|Recording you to "* ]] && grep -q "^ffmpeg -nostdin -hide_banner -loglevel warning -thread_queue_size 512 -f v4l2 -input_format mjpeg -video_size 1280x720 -framerate 30 -i $TAKUMI_DEV/video0 -f pulse -i alsa_input.pci.analog-stereo -c:v libx264 .*-movflags +faststart $file$" "$FAKE/calls" && kill -0 "$pid"'
+check "and says you cannot see yourself" 'grep -q "^video|Recording you|You cannot see yourself while it records · press the red mark" "$FAKE/notices"'
+res=$(run record stop)
+check "stop: ffmpeg finishes the file on SIGTERM ($res)" '[[ "$res" == "0|Saved $file"* ]] && grep -qx "ffmpeg stopped" "$FAKE/calls" && [[ "$(cat "$file")" == even ]]'
+reset; camera; : > "$FAKE/qs-false"; : > "$FAKE/no-mjpeg"
+cam >/dev/null
+check "a camera without MJPEG at 720p: as it comes" '[[ "$(grep -c "^ffmpeg .*-f v4l2" "$FAKE/calls")" -eq 2 ]] && grep -q "^ffmpeg -nostdin -hide_banner -loglevel warning -thread_queue_size 512 -f v4l2 -i $TAKUMI_DEV/video0 " "$FAKE/calls" && marked'
+run record stop >/dev/null
+reset; camera; : > "$FAKE/qs-false"; : > "$FAKE/v4l2-fail"
+res=$(cam)
+check "a camera that will not start: 1, said ($res)" '[[ "$res" == "1|The camera did not start; ffmpeg said why in "* ]] && ! marked && grep -q "^warn|The camera did not start|" "$FAKE/notices"'
 
 echo "   $(grep -c '^check ' "$0") capture checks against fake recorders, sound, camera, niri and satty"
 exit $status

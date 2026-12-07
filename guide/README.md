@@ -33,8 +33,9 @@ type, and **Help**, which opens this guide.
   its own, what it asks first, and what is sent.
 - [Apps](apps.md): getting an app by name, web apps, default apps, Windows
   apps and games.
-- [Capture](capture.md): screenshots, recording the screen, sharing it in a
-  call, picking a colour, copying text off the screen.
+- [Capture](capture.md): screenshots, recording the screen or yourself,
+  trimming a video, sharing your screen in a call, picking a colour, copying
+  text off the screen.
 
 ## Your computer
 
@@ -47,8 +48,8 @@ type, and **Help**, which opens this guide.
   brightness and night light.
 - [Power and battery](power-and-battery.md): what is left, power modes,
   sleep, and shutting down.
-- [Files and drives](files-and-drives.md): USB sticks, cloud drives as
-  folders, and freeing up space.
+- [Files and drives](files-and-drives.md): signing a PDF, USB sticks, cloud
+  drives as folders, and freeing up space.
 - [Printing and scanning](printing-and-scanning.md).
 - [Updates and going back](updates-and-going-back.md): updates that never
   surprise you, going back to yesterday's system, and backups.
