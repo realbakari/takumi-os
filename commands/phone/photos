@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The photos and videos in your phone's camera, newest first, to copy into Pictures
+usage: [--json] [--setup] [--to phone]
+example: takumi phone photos
+risk: 0
+words: phone photos pictures camera gallery dcim videos copy import android
+glyph: picture
+ABOUT
+set -euo pipefail
+# KDE Connect opens the phone's folders on this computer through its SFTP plugin, which mounts them with sshfs; this
+# lists the camera folder there. --json: one object a line, {path, name, time, size, video}; takumi phone copy copies
+# them into Pictures. --setup installs sshfs from Arch's packages (a conversation: your password in the Core).
+# Exit status: 0 · 1 the phone did not open its folders · 2 usage or no phone is paired · 3 not connected · 4 the
+# phone does not share its folders · 5 sshfs is not installed. See docs/phone.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/phone.sh" ]] && { . "$l/core.sh"; . "$l/share.sh"; . "$l/phone.sh"; break; }; done
+declare -F phone_camera >/dev/null && declare -F core_sudo >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Your phone needs jq" >&2; exit 1; }
+json=no setup=no to=""
+while (( $# )); do
+  case "$1" in
+    --json) json=yes ;;
+    --setup) setup=yes ;;
+    --to) to=${2:-}; shift ;;
+    *) echo "usage: takumi phone photos [--json] [--setup] [--to phone]" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [[ $setup == yes ]]; then
+  command -v sshfs >/dev/null && { core_done "sshfs is installed: your phone's photos can show."; exit 0; }
+  core_confirm "Your phone's photos open through sshfs, from Arch's packages. Install it? It asks for your password." ||
+    core_fail 3 "Nothing changed."
+  core_note "Installing sshfs…"
+  log="$share_state/phone.log"; mkdir -p "$share_state"
+  # /usr/bin/sshfs, from the sshfs package.
+  core_sudo "Installing sshfs needs your password" pacman -S --needed --noconfirm sshfs >> "$log" 2>&1 ||
+    core_fail 1 "sshfs did not install. What happened is in $log"
+  core_done "sshfs is installed: your phone's photos can show."
+  exit 0
+fi
+command -v sshfs >/dev/null || { echo "Your phone's photos open through sshfs, which is not installed: takumi phone photos --setup"; exit 5; }
+phone_ready "$to" || { echo "No phone is paired"; exit 2; }
+[[ $phone_near == yes ]] || { echo "$phone_name is not connected: open KDE Connect on it, on the same Wi-Fi"; exit 3; }
+case "$(phone_features_json "$phone_id" | jq -r .photos)" in
+  off) echo "Browsing $phone_name is turned off here: takumi phone feature photos on"; exit 4 ;;
+  no) echo "$phone_name does not share its folders: on Android, allow KDE Connect to reach files; an iPhone never does"; exit 4 ;;
+esac
+dir=$(phone_camera "$phone_id") || { echo "$phone_name did not open its folders: unlock it and try again"; exit 1; }
+list=$(phone_photos "$dir")
+if [[ $json == yes ]]; then [[ -z "$list" ]] || printf '%s\n' "$list"; exit 0; fi
+[[ -n "$list" ]] || { echo "No photos in $phone_name's camera yet"; exit 0; }
+n=$(grep -c . <<< "$list")
+echo "$n in $phone_name's camera, newest first ($dir):"
+jq -r '.name' <<< "$list" | head -n 20
+(( n <= 20 )) || echo "and $((n - 20)) more"

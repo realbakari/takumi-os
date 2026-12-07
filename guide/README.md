@@ -83,3 +83,9 @@ morning, a message, the app you had open.
 
 - [Moving in from your old computer](moving-in.md): your files, bookmarks
   and passwords, Wi-Fi networks and apps, from a Mac or a Windows PC.
+
+## Your phone
+
+- [The Phone app](bluetooth-and-phones.md#the-phone-app): your phone's
+  texts, notifications and photos on the computer, sending it files, and
+  ringing it when it is lost.

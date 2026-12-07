@@ -173,3 +173,10 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | Group | For |
 |---|---|
 | `movein` | moving in from an old Mac or Windows computer: where its files are, what to bring, a copy that never replaces a file and carries on after a stop, bookmarks and passwords for Firefox, Wi-Fi networks, apps matched to the Shelf: [movein.md](movein.md) |
+
+<!-- Phone -->
+## Phone
+
+| Group | For |
+|---|---|
+| `phone` | also the Phone window: `open` (hidden; on a section), `texts` (the window on Messages; `--json` for the conversations), `reply`, `notifications` (and dismissing), `photos` (the camera; `--setup` installs sshfs), `copy` (into Pictures, never over a file), `clipboard both-ways`, `feature` (hidden: what the phone shares here): [phone.md](phone.md) |

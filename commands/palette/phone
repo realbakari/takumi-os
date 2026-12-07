@@ -49,17 +49,27 @@ if phone_have && phone_up; then devices=$(phone_devices); fi
     fi
     if [[ $near != 1 ]]; then
       jq -cn --arg id "$id" --arg n "$name" '{id: ("phone:" + $id), title: ($n + " is not connected"), subtitle: "Open KDE Connect on it, on the same Wi-Fi as this computer",
-        glyph: "phone", kind: "Phone", keywords: "phone iphone android mobile kde connect battery", steady: true, refresh: 10, run: ["true"], score: 0.96}'
+        glyph: "phone", kind: "Phone", keywords: "phone iphone android mobile kde connect battery", steady: true, refresh: 10, run: ["takumi", "phone", "open"], score: 0.96}'
       continue
     fi
     charge=$(phone_prop "$id" charge battery); charging=$(phone_prop "$id" isCharging battery)
+    # Phone's own sections, when the words ask for them: texts, notifications, photos (docs/phone.md).
+    for w in text sms messag; do if [[ "$ql" == *"$w"* ]]; then
+      jq -cn --arg n "$name" --arg id "$id" '{id: ("phone:open:messages:" + $id), title: ("Texts from " + $n), subtitle: "In Phone: read a conversation and answer it", glyph: "quote", kind: "Phone",
+        keywords: "phone texts text messages sms reply", run: ["takumi", "phone", "open", "messages", "--to", $id], score: 0.93}'; break; fi; done
+    for w in notif alert; do if [[ "$ql" == *"$w"* ]]; then
+      jq -cn --arg n "$name" --arg id "$id" '{id: ("phone:open:notifications:" + $id), title: ("Notifications from " + $n), subtitle: "In Phone: what it shows now, to read or dismiss", glyph: "bell", kind: "Phone",
+        keywords: "phone notifications alerts dismiss", run: ["takumi", "phone", "open", "notifications", "--to", $id], score: 0.93}'; break; fi; done
+    for w in photo picture camera gallery; do if [[ "$ql" == *"$w"* ]]; then
+      jq -cn --arg n "$name" --arg id "$id" '{id: ("phone:open:photos:" + $id), title: ("Photos on " + $n), subtitle: "In Phone: its camera, to copy into Pictures", glyph: "picture", kind: "Phone",
+        keywords: "phone photos pictures camera gallery copy", run: ["takumi", "phone", "open", "photos", "--to", $id], score: 0.93}'; break; fi; done
     ID=$id N=$name C=$charge G=$charging K=$copied jq -cn '
       env.ID as $id | env.N as $n
-      | {id: ("phone:" + $id), title: $n, kind: "Phone", glyph: "phone", steady: true, refresh: 10, run: ["true"], score: 0.97,
-         keywords: "phone iphone android mobile kde connect battery notifications",
+      | {id: ("phone:" + $id), title: $n, kind: "Phone", glyph: "phone", steady: true, refresh: 10, run: ["takumi", "phone", "open"], score: 0.97,
+         keywords: "phone my phone iphone android mobile kde connect battery notifications",
          subtitle: ("Connected" + (if env.C != "" and env.C != "-1" then " · battery " + env.C + "%" + (if env.G == "true" then ", charging" else "" end) else "" end))},
         {id: ("phone:ring:" + $id), title: "Find my phone", subtitle: ("Rings " + $n + " loudly, even on silent"), glyph: "bell", kind: "Phone",
-         keywords: "phone find ring lost where locate", run: ["takumi", "phone", "ring", "--to", $id], score: 0.92},
+         keywords: "phone find ring my phone lost where locate", run: ["takumi", "phone", "open", "ring", "--to", $id], score: 0.92},
         {id: ("phone:send:" + $id), title: ("Send to " + $n), kind: "Phone", glyph: "folder", keywords: "phone send share files transfer",
          subtitle: (if env.K == "0" then "Copy files in Files first, or right-click them: Scripts, Send to phone"
                     elif env.K == "1" then "The file you copied" else "The " + env.K + " files you copied" end),

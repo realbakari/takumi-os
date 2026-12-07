@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Turn on or off one thing your phone shares here: texts, notifications, photos, ring, send, clipboard
+usage: <texts|notifications|photos|ring|send|clipboard> [on|off] [--to phone]
+example: takumi phone feature texts on
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Each is a KDE Connect plugin for this phone (lib/phone.sh, phone_plugin_of), turned on or off through the daemon
+# (setPluginEnabled), as KDE Connect's own settings do. Without on or off it says the state: ok, off, no (the phone
+# does not offer it) or unknown (not connected). Exit status: 0 · 1 not possible · 2 usage or no phone is paired.
+# See docs/phone.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/phone.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; break; }; done
+declare -F phone_plugin_of >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Your phone needs jq" >&2; exit 1; }
+to="" args=()
+while (( $# )); do
+  case "$1" in --to) to=${2:-}; shift ;; *) args+=("$1") ;; esac
+  shift
+done
+usage() { echo "usage: takumi phone feature <texts|notifications|photos|ring|send|clipboard> [on|off] [--to phone]" >&2; exit 2; }
+(( ${#args[@]} >= 1 && ${#args[@]} <= 2 )) || usage
+what=${args[0]}; want=${args[1]:-}
+plugin=$(phone_plugin_of "$what") || usage
+case "$want" in on|off|"") ;; *) usage ;; esac
+phone_ready "$to" || { echo "No phone is paired"; exit 2; }
+if [[ -z "$want" ]]; then phone_features_json "$phone_id" | jq -r --arg w "$what" '.[$w]'; exit 0; fi
+v=true; [[ $want == off ]] && v=false
+phone_method "$phone_id" - setPluginEnabled sb "$plugin" "$v" >/dev/null || { echo "KDE Connect did not answer"; exit 1; }
+echo "$what $want for $phone_name"

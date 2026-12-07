@@ -199,3 +199,17 @@ default/applications/*.desktop              /usr/share/applications/        Taku
 ~/.local/state/takumi/movein/               the last move (bring.json), rsync's words (bring.log), the files the old disk could not read
 $XDG_RUNTIME_DIR/takumi-movein/             a passwords file on its way to Firefox, in memory only
 ```
+
+<!-- Phone -->
+## Phone
+
+```
+shell/apps/phone.qml, shell/apps/Phone/     /usr/share/takumi/shell/apps/   the window, run by takumi phone open (qs -p)
+default/applications/takumi-phone.desktop  /usr/share/applications/        its app entry: the Palette row "Phone"
+default/app-faces/takumi-phone.svg         /usr/share/takumi/app-faces/    its face
+lib/phone.sh                               /usr/share/takumi/lib/          texts, notifications, the camera, the clipboard both ways, over KDE Connect's D-Bus
+~/Pictures/<phone>/                        photos copied from the phone, never over a file
+$XDG_RUNTIME_DIR/takumi-phone.section      the section takumi phone open asked for
+```
+
+See [phone.md](phone.md).

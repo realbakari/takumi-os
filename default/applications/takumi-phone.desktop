@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Phone
+GenericName=Your phone, beside you
+Comment=Your phone's texts, notifications and photos here; send it files, share the clipboard, ring it when it is lost
+Exec=takumi phone open
+Icon=takumi-phone
+Terminal=false
+Categories=Utility;Network;
+Keywords=phone;my phone;texts;text messages;sms;messages;notifications;photos;ring;find my phone;android;iphone;kde connect;kdeconnect;phone link;
+StartupNotify=false

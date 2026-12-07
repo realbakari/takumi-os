@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What your phone shows in its notifications now; dismiss one, or all, from here
+usage: [--json] [--dismiss <id>|--dismiss-all] [--to phone]
+example: takumi phone notifications
+example: takumi phone notifications --dismiss-all
+risk: 0
+words: phone notifications alerts dismiss clear android
+glyph: bell
+ABOUT
+set -euo pipefail
+# Through KDE Connect's notifications plugin (Android, once KDE Connect may read notifications there). New ones also
+# come into the Core as they arrive, like any app's (docs/sharing.md). --json: one object a line, newest first:
+# {id, app, title, text, dismissable}. --dismiss takes it off the phone too; --dismiss-all, every one the phone lets go.
+# Exit status: 0 · 1 the phone did not answer · 2 usage or no phone is paired · 3 not connected · 4 the phone does not
+# share its notifications. See docs/phone.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/phone.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; break; }; done
+declare -F phone_notes >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Your phone needs jq" >&2; exit 1; }
+json=no dismiss="" all=no to=""
+while (( $# )); do
+  case "$1" in
+    --json) json=yes ;;
+    --dismiss) dismiss=${2:-}; [[ -n "$dismiss" ]] || { echo "usage: takumi phone notifications --dismiss <id>" >&2; exit 2; }; shift ;;
+    --dismiss-all) all=yes ;;
+    --to) to=${2:-}; shift ;;
+    *) echo "usage: takumi phone notifications [--json] [--dismiss <id>|--dismiss-all] [--to phone]" >&2; exit 2 ;;
+  esac
+  shift
+done
+phone_ready "$to" || { echo "No phone is paired"; exit 2; }
+[[ $phone_near == yes ]] || { echo "$phone_name is not connected: open KDE Connect on it, on the same Wi-Fi"; exit 3; }
+case "$(phone_features_json "$phone_id" | jq -r .notifications)" in
+  off) echo "Notifications are turned off for $phone_name: takumi phone feature notifications on"; exit 4 ;;
+  no) echo "$phone_name does not share its notifications: on Android, allow KDE Connect to read them; an iPhone never shares them"; exit 4 ;;
+esac
+notes=$(phone_notes "$phone_id") || { echo "$phone_name did not answer"; exit 1; }
+if [[ -n "$dismiss" ]]; then
+  [[ "$(jq -r --arg d "$dismiss" 'select(.id == $d) | .dismissable' <<< "$notes")" == true ]] || { echo "That notification is gone, or the phone keeps it"; exit 1; }
+  phone_dismiss "$phone_id" "$dismiss" || { echo "$phone_name did not let it go"; exit 1; }
+  echo "Dismissed on $phone_name"; exit 0
+fi
+if [[ $all == yes ]]; then
+  n=0
+  while IFS= read -r d; do [[ -n "$d" ]] && phone_dismiss "$phone_id" "$d" && n=$((n + 1)); done <<< "$(jq -r 'select(.dismissable) | .id' <<< "$notes")"
+  if (( n == 1 )); then echo "Dismissed 1 notification on $phone_name"; else echo "Dismissed $n notifications on $phone_name"; fi
+  exit 0
+fi
+if [[ $json == yes ]]; then [[ -z "$notes" ]] || printf '%s\n' "$notes"; exit 0; fi
+[[ -n "$notes" ]] || { echo "Nothing from $phone_name right now"; exit 0; }
+jq -r '.app + (if .title != .app then " · " + .title else "" end) + (if .text != "" then ": " + .text else "" end)' <<< "$notes"

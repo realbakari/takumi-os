@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Send what you copied to your phone, ready to paste there
-usage: [--to phone]
+summary: Send what you copied to your phone, ready to paste there; or share each copy both ways as you copy
+usage: [--to phone] [both-ways [on|off]]
+example: takumi phone clipboard
+example: takumi phone clipboard both-ways on
 risk: 0
 title: Send the clipboard to the phone
 words: phone clipboard copy paste send text link iphone android mobile
@@ -9,14 +11,39 @@ glyph: edit
 ABOUT
 set -euo pipefail
 # KDE Connect reads the clipboard itself and sends it, so what you copied is never on a command line
-# (docs/sharing.md). Exit status: 0 sent · 1 not possible · 2 no phone is paired.
+# (docs/sharing.md). both-ways on: each copy here goes to the phone as you copy it (the clipboard plugin's autoShare,
+# in ~/.config/kdeconnect/<phone>/kdeconnect_clipboard/config), and what the phone sends lands here; off: copies stay
+# here until you send one. Without on or off it says which (docs/phone.md).
+# Exit status: 0 sent or set · 1 not possible · 2 no phone is paired.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; break; }; done
-declare -F phone_pick >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
-to=""; if [[ "${1:-}" == --to ]]; then to=${2:-}; fi
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; break; }; done
+declare -F phone_pick >/dev/null && declare -F phone_clip_auto >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+to="" both="" ask=no
+while (( $# )); do
+  case "$1" in
+    --to) to=${2:-}; shift ;;
+    both-ways) ask=yes; case "${2:-}" in on|off) both=$2; shift ;; esac ;;
+    *) echo "usage: takumi phone clipboard [--to phone] [both-ways [on|off]]" >&2; exit 2 ;;
+  esac
+  shift
+done
 say() { takumi notice "$1" "$2" "$3" -1 6 >/dev/null 2>&1 || true; echo "$2${3:+: $3}"; }
 phone_have && phone_start || { say bell "No phone is paired" "type phone in the Core to connect one"; exit 2; }
 phone_pick "$to" || { say bell "No phone is paired" "type phone in the Core to connect one"; exit 2; }
+if [[ $ask == yes ]]; then
+  if [[ -z "$both" ]]; then
+    if phone_clip_auto "$phone_id"; then echo "on"; else echo "off"; fi
+    exit 0
+  fi
+  v=true; [[ $both == off ]] && v=false
+  phone_ini_set "$(phone_clip_file "$phone_id")" autoShare "$v"
+  # The plugin reads its settings as it starts: on, it is started (again) to take the change.
+  if [[ $both == on ]]; then phone_method "$phone_id" - setPluginEnabled sb kdeconnect_clipboard true >/dev/null 2>&1 || true; fi
+  [[ $phone_near == yes ]] && { phone_reload "$phone_id" kdeconnect_clipboard || true; }
+  if [[ $both == on ]]; then echo "What you copy goes to $phone_name as you copy it, and back"
+  else echo "Copies stay here until you send one to $phone_name"; fi
+  exit 0
+fi
 [[ $phone_near == yes ]] || { say bell "$phone_name is not connected" "open KDE Connect on it, on the same Wi-Fi"; exit 1; }
 kdeconnect-cli -d "$phone_id" --send-clipboard >/dev/null 2>&1 || { say edit "The clipboard did not reach $phone_name" "try once more"; exit 1; }
 say edit "Sent the clipboard to $phone_name" "paste it there"
