@@ -51,7 +51,10 @@ rows and the pairing conversation against a fake `bluetoothctl`.
 
 Bluetooth privacy is on: the installer adds `Privacy = device` under
 `[General]` in BlueZ's `/etc/bluetooth/main.conf` (that file has no folder
-for drop-ins) and restarts a running `bluetoothd`. Some controllers, such as
+for drop-ins). A running `bluetoothd` is not restarted for it, because that
+would drop a Bluetooth keyboard or mouse in the middle of a reinstall; the
+setting applies the next time `bluetoothd` starts, at the next boot at the
+latest. Some controllers, such as
 Xbox controllers on Bluetooth Low Energy firmware, keep a pairing only when
 the computer sends its identity key, which BlueZ sends only with privacy on.
 A `Privacy` line already in the file, `off` included, is a choice and stays

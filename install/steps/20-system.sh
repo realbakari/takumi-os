@@ -79,10 +79,10 @@ done
 sudo systemctl enable keyd NetworkManager bluetooth systemd-timesyncd
 # Bluetooth controllers that keep a pairing only with the computer's privacy on (Xbox controllers on LE firmware):
 # "Privacy = device" in BlueZ's main.conf, which has no folder for drop-ins, only when it sets no Privacy of its own
-# (bt_with_privacy in lib/bluetooth.sh, docs/bluetooth.md). A running bluetoothd reads it again.
+# (bt_with_privacy in lib/bluetooth.sh, docs/bluetooth.md). bluetoothd is not restarted for it: that would drop a
+# Bluetooth keyboard in the middle of a reinstall. It reads the file at its next start, the next boot at the latest.
 if [[ -f /etc/bluetooth/main.conf ]] && conf=$(. "$TAKUMI_PATH/lib/bluetooth.sh"; bt_with_privacy < /etc/bluetooth/main.conf); then
   printf '%s\n' "$conf" | sudo tee /etc/bluetooth/main.conf >/dev/null   # /etc/bluetooth/main.conf
-  [[ -d /run/systemd/system && "${TAKUMI_IN_CHROOT:-}" != 1 ]] && sudo systemctl try-restart bluetooth.service || true
 fi
 # Printing, network printers and power profiles, when their packages are present. Decided from files:
 # in the installer's chroot systemctl cannot list units, and asking it left these off on every new install.
