@@ -149,3 +149,9 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
    Call other commands as `takumi <group> <name>`; find Takumi's files under
    `/usr/share/takumi`, then beside the checkout (`"$here/../../themes"`).
 3. `chmod +x` it and run `./test/run lint router`.
+
+## Ask and routines
+
+| Group | For |
+|---|---|
+| `ask`, `routine` | Ask, the assistant as a window (`open`, hidden); routines kept from it: keep, run, schedule, pause, resume, a step's asking, remove, and the Palette's Routines row: [routines.md](routines.md). Never tools for a model |

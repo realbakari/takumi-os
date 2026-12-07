@@ -1,0 +1,118 @@
+// Ask: Intent, the assistant, as a window of its own (docs/routines.md, docs/intent.md). Talk or type; each step
+// Intent proposes is a card with what it will run in plain words and its risk, and a step that changes the
+// system waits for Approve or Skip; what it printed comes in under it, and the conversation is the one Intent
+// writes down. After one that worked, Keep as a routine saves its steps to run again, and the Routines page
+// lists them. The window shows and asks; the work is done by takumi intent ask and takumi routine.
+// Launched by takumi ask open (`qs -p shell/apps/ask.qml`), standalone like the Lock: a shell restart never
+// takes a conversation with it.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "Look"
+import "Parts"
+import "Ask"
+
+ShellRoot {
+    id: root
+    property string page: Quickshell.env("TAKUMI_ASK_PAGE") === "routines" ? "routines" : "ask"
+    property string why: ""              // why Intent could not be asked: it is not set up
+    property string waitingRequest: ""   // asked over IPC while a conversation was still going
+
+    AskState { id: askStore }
+    Talk {
+        id: askTalk
+        onRunIdChanged: askStore.remember(askTalk.runId)
+        onFinished: code => root.ended(code)
+    }
+    Ear { id: askEar; onHeard: words => root.ask(words) }
+
+    function ask(text) {
+        text = String(text || "").trim();
+        if (!text) return;
+        page = "ask";
+        if (!askStore.ready) { why = ""; return; }      // the page offers to set the assistant up
+        if (askTalk.live) { waitingRequest = text; return; }
+        askTalk.start(["takumi", "intent", "ask", text], { kind: "ask", request: text, at: new Date().toISOString() });
+    }
+    function runRoutine(id, name, from) {
+        if (askTalk.live) return;
+        page = "ask";
+        const argv = ["takumi", "routine", "run", id];
+        if (from > 1) argv.push("--from", String(from));
+        askTalk.start(argv, { kind: "routine", routine: name, request: name, at: new Date().toISOString() });
+    }
+    function setUp(engine) {
+        if (askTalk.live) return;
+        askTalk.start(engine ? ["takumi", "intent", "setup", engine] : ["takumi", "intent", "setup"], { kind: "setup" });
+    }
+    function ended(code) {
+        // 3: the assistant is not set up (no engine, no key, Claude Code missing): the page offers it, saying why.
+        if (askTalk.meta.kind === "ask" && code === 3) why = askTalk.said;
+        if (askTalk.meta.kind === "setup" && code === 0) why = "";
+        if (askTalk.meta.kind === "routine") askStore.readRoutines();
+        askStore.readTranscript();
+        if (waitingRequest) { const next = waitingRequest; waitingRequest = ""; Qt.callLater(() => root.ask(next)); }
+    }
+    Component.onCompleted: {
+        const asked = Quickshell.env("TAKUMI_ASK_REQUEST") || "";
+        if (asked) Qt.callLater(() => root.ask(asked));
+    }
+
+    FloatingWindow {
+        id: win
+        title: "Ask"
+        implicitWidth: AskStyle.windowWidth
+        implicitHeight: AskStyle.windowHeight
+        color: Theme.background
+        visible: true
+        // Closing the window ends it: a conversation still going is stopped, and nothing listens any more.
+        onVisibleChanged: if (!visible) { askTalk.stop(); askEar.cancel(); Qt.quit(); }
+
+        FocusScope {
+            anchors.fill: parent
+            focus: true
+            Keys.onPressed: event => {
+                if (!(event.modifiers & Qt.ControlModifier)) return;
+                if (event.key === Qt.Key_1) { root.page = "ask"; askPage.focusField(); event.accepted = true; }
+                else if (event.key === Qt.Key_2) { root.page = "routines"; event.accepted = true; }
+            }
+
+            Header {
+                id: header
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                page: root.page
+                engine: askStore.engineWords
+                waiting: askStore.routines.filter(r => r.last && r.last.result === "waiting").length
+                onPick: p => { root.page = p; if (p === "ask") askPage.focusField(); }
+            }
+            AskPage {
+                id: askPage
+                anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+                visible: root.page === "ask"
+                store: askStore
+                talk: askTalk
+                ear: askEar
+                why: root.why
+                onAsk: text => root.ask(text)
+                onSetUp: engine => root.setUp(engine)
+                onGoOn: (routine, step) => root.runRoutine(routine, routine, step)
+                onOpenRoutines: root.page = "routines"
+            }
+            RoutinesPage {
+                anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+                visible: root.page === "routines"
+                store: askStore
+                onRunIt: (id, name, from) => root.runRoutine(id, name, from)
+                onAsk: { root.page = "ask"; askPage.focusField(); }
+            }
+        }
+    }
+
+    // takumi ask open, when the window is open already: qs -p <this file> ipc call ask page routines | request <words>
+    // (not "show" or "listen": qs keeps those words for itself).
+    IpcHandler {
+        target: "ask"
+        function page(which: string): void { root.page = which === "routines" ? "routines" : "ask"; }
+        function request(words: string): void { root.ask(words); }
+    }
+}

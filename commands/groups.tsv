@@ -55,3 +55,5 @@ font	Fonts: the interface, code and text size; more from Arch
 window	Windows and workspaces: tabs, names, where an app opens, the hot corners
 pdf	PDFs: sign one with your signature, drawn or typed once
 video	Videos: trim one, record yourself with the camera
+ask	Ask: the assistant as a window, step by step
+routine	Routines: what Ask did, kept to run again, on demand or on a schedule

@@ -46,6 +46,24 @@ conversation in the Core:
 When something goes wrong the row says it in words: the assistant is not set
 up, the key was refused, there is no internet, the model declined.
 
+## Ask, the window
+
+The same conversation has a window of its own, **Ask** (`takumi ask open`,
+[routines.md](routines.md)): each step Intent proposes is a card with the
+command in plain words, its exact line and its risk; a step above risk 0
+waits there for **Approve** or **Skip**, one card at a time instead of one
+question for all of them; what each step printed comes in under it, and the
+conversations are the transcript's, including those asked in the Core. What
+worked can be kept as a routine, to run again on demand or on a schedule.
+With no engine set up, Ask offers "Set up the assistant" instead of failing.
+
+The window runs `takumi intent ask` as a conversation with
+`TAKUMI_INTENT_STEPS=1`: the run then also says `run <id>` and `step <json>`
+lines, and asks about each risky line on its own, in order (a skipped one
+leaves the rest to their own answers; the first that fails stops the rest).
+The transcript then has one `{asked: [line], approved}` per line. Without the
+variable, nothing changes.
+
 ## Talking
 
 Hold `Super+Space`, or press "Talk to Takumi", and say it
@@ -128,9 +146,11 @@ name, 3 not set up.
 `{"args": [...]}` and its description is the command's summary, usage, risk
 and examples. A call is checked before anything happens: the tool must exist,
 `args` must be a list of strings with no control characters, and a command
-with no usage takes none. Four kinds of command are never tools: Intent's
-own, the MCP server, and `takumi wifi share` and `takumi disk recovery`,
-which print a password or a recovery code that only ever goes to you.
+with no usage takes none. Some commands are never tools: Intent's own, the
+MCP server, Ask's window and your routines (`ask`, `routine`: a routine is
+yours, and a model never runs, changes or makes one), and `takumi wifi share`
+and `takumi disk recovery`, which print a password or a recovery code that
+only ever goes to you.
 
 **Risk.** Every command's ABOUT block declares its tier
 ([commands.md](commands.md)), and the Palette uses the same tier to decide

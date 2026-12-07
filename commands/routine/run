@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Run a routine now: its steps in order, asking before each one that asks, stopping at the first that fails
+usage: <name> [--from <step>]
+example: takumi routine run morning
+risk: 0
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
+declare -F routine_read >/dev/null && declare -F intent_call >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# See docs/routines.md. Each step is checked against what Intent may run (lib/intent.sh), then runs where you can
+# answer it: in Ask's window (TAKUMI_CORE=1, with TAKUMI_INTENT_STEPS=1 the steps as cards), at a terminal, or,
+# for its schedule (--scheduled, from its systemd unit), where nobody can, with nothing to answer and two minutes
+# at most. A step that asks, asks you each time; on a schedule nobody is there to say yes, so the run stops
+# there and says it waits for you, and --from <step> goes on from it later. The first step that fails stops the
+# rest. Every run ends with a notice saying what happened, and is written in Intent's transcript.
+# --when plugged and --when drive are its path units: they run it only when the charger has just come, or a
+# drive was just opened. Exit status: 0 done, or waiting for you on a schedule · 1 a step failed or cannot run ·
+# 2 usage · 3 no routine by that name.
+name="" scheduled=no when="" from=1
+while (( $# )); do
+  case "$1" in
+    --scheduled) scheduled=yes ;;
+    --when) when=${2:-}; shift ;;
+    --from) from=${2:-}; shift ;;
+    -*) core_fail 2 "usage: takumi routine run <name> [--from <step>]" ;;
+    *) name="${name:+$name }$1" ;;
+  esac
+  shift
+done
+[[ -n "$name" && "$from" =~ ^[1-9][0-9]*$ ]] || core_fail 2 "usage: takumi routine run <name> [--from <step>]"
+command -v jq >/dev/null || core_fail 1 "Routines need jq."
+file=$(routine_file "$name") || core_fail 3 "$routine_why"
+slug=$(basename "$file" .toml)
+r=$(routine_read "$file")
+title=$(jq -r --arg s "$slug" 'if .name == "" then $s else .name end' <<< "$r")
+
+# What its path unit saw: the charger come, or a drive opened. Anything else (the battery's every-two-minutes
+# look, a drive closed) is not the moment, and nothing runs or is said.
+if [[ -n "$when" ]]; then
+  mark="$routine_run_dir/takumi-routine-$slug.$when"
+  case "$when" in
+    plugged) now=$(awk '{ print $1; exit }' "$routine_run_dir/takumi-battery" 2>/dev/null || true) ;;
+    drive) now=$(grep -c . "$routine_run_dir/takumi-drives-open" 2>/dev/null || true); [[ "$now" =~ ^[0-9]+$ ]] || now=0 ;;
+    *) core_fail 2 "usage: --when plugged or --when drive" ;;
+  esac
+  before=""; [[ ! -f "$mark" ]] || before=$(cat "$mark")
+  mkdir -p "$routine_run_dir"; printf '%s\n' "$now" > "$mark"
+  [[ -n "$before" ]] || exit 0                       # the session's first look only sets the mark
+  if [[ $when == plugged ]]; then [[ "$now" == power && "$before" != power ]] || exit 0
+  else [[ "$before" =~ ^[0-9]+$ ]] && (( now > before )) || exit 0; fi
+fi
+[[ $scheduled == no || "$(jq -r .paused <<< "$r")" != true ]] || exit 0
+
+# One run of a routine at a time.
+lock="$routine_run_dir/takumi-routine-$slug.lock"
+mkdir -p "$routine_run_dir"
+mkdir "$lock" 2>/dev/null || core_fail 1 "$title is already running."
+intent_begin; trap 'intent_end; rmdir "$lock" 2>/dev/null || true' EXIT; trap 'exit 143' TERM INT
+intent_step_run
+intent_log "$(jq -cn --arg n "$title" --argjson s "$([[ $scheduled == yes ]] && echo true || echo false)" '{via: "routine", routine: $n, scheduled: $s}')"
+manifest=$(intent_manifest)
+present=no
+if [[ $scheduled == no ]] && { core_in_core || core_at_tty; }; then present=yes; fi
+
+total=$(jq '.steps | length' <<< "$r")
+(( total > 0 )) || core_fail 1 "$title has no steps."
+(( from <= total )) || core_fail 2 "$title has $total steps."
+calls=() n=0
+while IFS= read -r s; do
+  n=$((n + 1))
+  call=$(routine_call "$manifest" "$(jq -r .run <<< "$s")")
+  calls+=("$(jq -c --argjson n "$n" --argjson ask "$(jq .ask <<< "$s")" '. + {n: $n, ask: ($ask or ((.risk // 0) > 0))}' <<< "$call")")
+done < <(jq -c '.steps[]' <<< "$r")
+
+finish() {  # <result> <exit status> <words> [step]
+  routine_remember "$slug" "$1" "$3" "${4:-}"
+  intent_log "$(jq -cn --arg w "$3" --arg r "$1" 'if $r == "done" then {said: $w} else {stopped: $w} end')"
+  routine_tell "$1" "$title" "$3"
+  if [[ "$2" == 0 ]]; then core_done "$3"; exit 0; fi
+  core_fail "$2" "$3"
+}
+
+# Every step must still be a command Intent may run before any of them runs; then the window is shown them all.
+for c in "${calls[@]}"; do
+  n=$(jq -r .n <<< "$c")
+  (( n >= from )) || continue
+  why=$(jq -r '.why // ""' <<< "$c")
+  [[ -z "$why" ]] || finish failed 1 "$title did not run: step $n is not a command Takumi can run any more. ${why}" "$n"
+done
+for c in "${calls[@]}"; do [[ "$(jq -r '.n' <<< "$c")" -lt "$from" ]] || intent_step "$c" queued; done
+
+ran=0 skipped=0
+for c in "${calls[@]}"; do
+  n=$(jq -r .n <<< "$c")
+  (( n >= from )) || continue
+  line=$(jq -r .line <<< "$c"); words=$(routine_words "$c")
+  if [[ "$(jq -r .ask <<< "$c")" == true ]]; then
+    if [[ $present == no ]]; then
+      intent_log "$(jq -cn --arg l "$line" '{asked: [$l], waiting: true}')"
+      finish waiting 0 "$title waits for you at step $n: $words. Open Routines to go on." "$n"
+    fi
+    intent_step "$c" waiting
+    ask=core_confirm; [[ "$(jq -r '.risk // 0' <<< "$c")" -lt 2 ]] || ask=core_decide
+    if ! $ask "Run $line?"; then
+      intent_log "$(jq -cn --arg l "$line" '{asked: [$l], approved: false}')"
+      intent_step "$c" skipped; skipped=$((skipped + 1)); continue
+    fi
+    intent_log "$(jq -cn --arg l "$line" '{asked: [$l], approved: true}')"
+  fi
+  intent_step "$c" running
+  core_note "${line}…"
+  : > "$intent_tmp/out"; : > "$intent_tmp/said"
+  rc=0
+  if [[ $present == yes ]]; then
+    intent_run_for_person "$c" || rc=$?
+    intent_clean < "$intent_tmp/said" | head -c 4000 > "$intent_tmp/out"
+    [[ -s "$intent_tmp/out" || -z "$intent_said" ]] || printf '%s\n' "$intent_said" > "$intent_tmp/out"
+  else
+    intent_run_quiet "$c" > "$intent_tmp/out" || rc=$?
+  fi
+  intent_step "$c" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
+  intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" --argjson a "$(jq .ask <<< "$c")" '{ran: $l, status: $s} + (if $a then {approved: true} else {} end)')"
+  if (( rc != 0 )); then
+    last=$(intent_say "$(sed '/^[[:space:]]*$/d' "$intent_tmp/out" | tail -n 1)")
+    if (( rc == 124 )); then last="it did not finish within two minutes"; fi
+    for rest in "${calls[@]}"; do [[ "$(jq -r .n <<< "$rest")" -le "$n" ]] || intent_step "$rest" skipped; done
+    finish failed 1 "$title stopped at step $n, $words: ${last:-it did not work (exit status $rc)}" "$n"
+  fi
+  ran=$((ran + 1))
+done
+
+if (( ran == 0 )); then said="$title ran nothing: you skipped every step."
+elif (( skipped )); then said="$title ran $ran of $((ran + skipped)) steps; you skipped $skipped."
+elif (( ran == 1 )); then said="$title ran its step."
+else said="$title ran all $ran steps."; fi
+finish "done" 0 "$said"

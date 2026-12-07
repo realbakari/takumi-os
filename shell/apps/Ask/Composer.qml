@@ -1,0 +1,232 @@
+// Where you ask: one field, the microphone at its left and the way to send at its right. Hold the microphone and
+// speak, let go, and what it heard is written above the field and asked; a short press listens until you stop.
+// While Intent asks something that is not a step (a password, "Keep this?"), the question stands over the field
+// in amber and the field answers it. While a step waits, Enter approves it and Esc skips it (Shift+Enter for a
+// big change); while it works, the button stops it.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Column {
+    id: composer
+    property Talk talk: null
+    property Ear ear: null
+    property bool ready: true            // the assistant is set up
+    signal send(string text)
+    signal approve()
+    signal skip()
+    spacing: Style.stepItem
+
+    readonly property var question: talk && talk.question && !talk.waitingCard ? talk.question : null
+    readonly property var waitingCard: talk && talk.question && talk.waitingCard ? talk.waitingCard : null
+    readonly property bool working: talk !== null && talk.live && !question && !waitingCard
+    function focusField() { input.forceActiveFocus(); }
+    function submit(deliberate) {
+        if (waitingCard) {
+            if ((waitingCard.risk ?? 0) >= 2 && !deliberate) { nudge(); return; }
+            if (talk.ready()) composer.approve();
+            return;
+        }
+        if (question) {
+            if (question.careful && !deliberate) { nudge(); return; }
+            if (!talk.ready()) return;
+            talk.reply(question.kind === "confirm" ? "yes" : input.text);
+            input.text = "";
+            return;
+        }
+        if (working || !input.text.trim()) return;
+        composer.send(input.text.trim());
+        input.text = "";
+    }
+    function backOut() {
+        if (waitingCard) { composer.skip(); return; }
+        if (question && question.kind === "confirm") { talk.reply("no"); return; }
+        if (ear && ear.mode !== "") { ear.cancel(); return; }
+        input.text = "";
+    }
+    // Enter that does nothing (a big change wants Shift+Enter) shakes the field, when motion is allowed.
+    function nudge() { if (!Style.reduceMotion) shake.restart(); }
+
+    // What it heard, or why it heard nothing; what a question asks.
+    Item {
+        width: composer.width
+        height: line.implicitHeight
+        visible: line.text !== ""
+        Rectangle {
+            id: dot
+            visible: composer.question !== null
+            anchors { left: parent.left; verticalCenter: line.verticalCenter }
+            width: Style.threadNode; height: width; radius: width / 2
+            color: Theme.waiting
+        }
+        Label {
+            id: line
+            anchors { left: dot.visible ? dot.right : parent.left; leftMargin: dot.visible ? Style.stepItem : 0; right: parent.right }
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+            maximumLineCount: 4
+            readonly property int secondsLeft: composer.question && composer.question.deadline > 0 ? Math.max(0, Math.ceil((composer.question.deadline - clock.now) / 1000)) : 0
+            text: composer.question ? composer.question.prompt + (secondsLeft > 0 ? "  Goes back in " + secondsLeft + " s" : "")
+                : composer.ear && composer.ear.mode === "listening" ? "Listening… let go to send"
+                : composer.ear && composer.ear.mode === "writing" ? "Writing it down on this computer…"
+                : composer.ear && composer.ear.problem ? composer.ear.problem
+                : composer.talk && composer.talk.wrong ? composer.talk.note : ""
+            color: composer.talk && composer.talk.wrong && !composer.question ? Theme.danger : Theme.foreground
+            font.pixelSize: composer.question ? Style.subtitle : Style.body
+            opacity: composer.question ? 1 : Style.textDim
+        }
+        Timer { id: clock; property real now: Date.now(); interval: 250; repeat: true; running: composer.question !== null && composer.question.deadline > 0; onTriggered: now = Date.now() }
+    }
+
+    Row {
+        id: bar
+        width: composer.width
+        spacing: Style.stepItem
+        transform: Translate { id: shakeAt; x: 0 }
+        SequentialAnimation {
+            id: shake
+            NumberAnimation { target: shakeAt; property: "x"; to: Style.stepSnug; duration: AskStyle.shakeStep }
+            NumberAnimation { target: shakeAt; property: "x"; to: -Style.stepSnug; duration: AskStyle.shakeStep }
+            NumberAnimation { target: shakeAt; property: "x"; to: 0; duration: AskStyle.shakeStep }
+        }
+
+        // The microphone: held, it listens until let go; its five bars follow your voice in the accent, the one
+        // thing that moves while it listens.
+        Pressable {
+            id: mic
+            width: AskStyle.mic; height: AskStyle.mic
+            anchors.verticalCenter: parent.verticalCenter
+            radius: height / 2
+            raised: true
+            enabled: composer.ready && !(composer.talk && composer.talk.live)
+            opacity: enabled ? 1 : Style.textFaint
+            accessibleName: "Hold to talk"
+            property real downAt: 0
+            onPressedChanged: {
+                if (!composer.ear) return;
+                if (pressed) { downAt = Date.now(); composer.ear.begin(true); }
+                else if (Date.now() - downAt < AskStyle.holdTap && composer.ear.mode === "listening") {
+                    // A tap: listen until you stop speaking instead.
+                    composer.ear.cancel();
+                    Qt.callLater(() => composer.ear.begin(false));
+                } else composer.ear.release();
+            }
+            Icon {
+                anchors.centerIn: parent
+                visible: !composer.ear || composer.ear.mode !== "listening"
+                name: "mic"
+                size: Style.icon
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
+            }
+            Row {
+                anchors.centerIn: parent
+                visible: composer.ear !== null && composer.ear.mode === "listening"
+                spacing: AskStyle.bar
+                Repeater {
+                    model: 5
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property real shape: [0.55, 0.8, 1, 0.8, 0.55][index]
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: AskStyle.bar; radius: width / 2
+                        height: Math.max(AskStyle.bar, AskStyle.ring * shape * (0.25 + 0.75 * (composer.ear ? composer.ear.level : 0)))
+                        color: Theme.accent
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            id: field
+            width: bar.width - mic.width - go.width - bar.spacing * 2
+            height: Style.field
+            radius: Style.fieldRadius
+            color: Theme.tint(Style.fillField)
+            border.width: Style.hairline
+            border.color: composer.talk && composer.talk.wrong ? Theme.danger
+                : composer.question ? Theme.withAlpha(Theme.waiting, Style.rimLit)
+                : input.activeFocus ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
+            Behavior on border.color { ColorAnimation { duration: Style.recolor } }
+            TextInput {
+                id: input
+                anchors { left: parent.left; right: parent.right; leftMargin: Style.stepBlock; rightMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
+                readOnly: composer.working || composer.waitingCard !== null || (composer.question !== null && composer.question.kind === "confirm")
+                echoMode: composer.question && composer.question.kind === "secret" ? TextInput.Password : TextInput.Normal
+                passwordCharacter: "•"
+                color: Theme.foreground
+                font.family: Style.uiFamily
+                font.pixelSize: Style.title
+                selectionColor: Theme.accentTint(0.35)
+                selectedTextColor: Theme.foreground
+                cursorDelegate: Rectangle { width: Style.stepHair; color: Theme.accent; visible: input.cursorVisible && !input.readOnly }
+                clip: true
+                focus: true
+                Accessible.role: Accessible.EditableText
+                Accessible.name: hint.text
+                Accessible.passwordEdit: echoMode === TextInput.Password
+                Keys.onPressed: event => {
+                    switch (event.key) {
+                    case Qt.Key_Return: case Qt.Key_Enter: composer.submit((event.modifiers & Qt.ShiftModifier) !== 0); break;
+                    case Qt.Key_Escape: composer.backOut(); break;
+                    default: return;
+                    }
+                    event.accepted = true;
+                }
+                Label {
+                    id: hint
+                    anchors.fill: parent
+                    visible: !input.text && !input.preeditText
+                    text: !composer.ready ? "Set up the assistant to ask it something"
+                        : composer.waitingCard ? ((composer.waitingCard.risk ?? 0) >= 2 ? "Shift+Enter approves the big change · Esc skips it" : "Enter approves · Esc skips")
+                        : composer.question && composer.question.kind === "confirm" ? (composer.question.careful ? "Shift+Enter for yes · Esc for no" : "Enter for yes · Esc for no")
+                        : composer.question ? (composer.question.kind === "secret" ? "Type it; it is never shown or sent to the assistant" : "Type the answer, then Enter")
+                        : composer.working ? "Working on it…"
+                        : "Ask for something, or hold the microphone and say it"
+                    dim: Style.textFaint
+                    font.pixelSize: input.font.pixelSize
+                    font.weight: Font.Normal
+                }
+            }
+            MouseArea { anchors.fill: parent; z: -1; cursorShape: Qt.IBeamCursor; onPressed: input.forceActiveFocus() }
+        }
+
+        // Send, or stop while it works.
+        Pressable {
+            id: go
+            width: composer.working ? stopWord.implicitWidth + Style.stepRegion : AskStyle.mic
+            height: AskStyle.mic
+            anchors.verticalCenter: parent.verticalCenter
+            radius: height / 2
+            raised: !sendable
+            readonly property bool sendable: !composer.working && input.text.trim() !== "" && composer.ready && !composer.question && !composer.waitingCard
+            enabled: composer.working || sendable
+            color: sendable ? Theme.accent : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+            opacity: enabled ? 1 : Style.textFaint
+            accessibleName: composer.working ? "Stop" : "Send"
+            onClicked: { if (composer.working) composer.talk.stop(); else composer.submit(false); }
+            Icon {
+                anchors.centerIn: parent
+                visible: !composer.working
+                name: "send"
+                size: Style.icon
+                color: go.sendable ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textDim)
+            }
+            Label {
+                id: stopWord
+                anchors.centerIn: parent
+                visible: composer.working
+                text: "Stop"
+                font.weight: Font.DemiBold
+            }
+        }
+    }
+
+    // A confirm's two answers, as buttons too.
+    Row {
+        anchors.right: parent.right
+        spacing: Style.stepSnug
+        visible: composer.question !== null && composer.question.kind === "confirm"
+        AskButton { text: "Not now"; onClicked: composer.talk.reply("no") }
+        AskButton { text: "Go ahead"; primary: true; onClicked: composer.talk.reply("yes") }
+    }
+}

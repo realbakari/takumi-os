@@ -68,3 +68,9 @@ type, and **Help**, which opens this guide.
 
 How Takumi works inside, for people changing it, is in the `docs/` folder of
 Takumi's source.
+
+## Ask and routines
+
+- [Ask and routines](the-assistant.md#ask-the-assistant-in-a-window): the
+  assistant in a window, approving each step, and keeping what worked to run
+  again every morning, at login or when you plug in.

@@ -1,0 +1,289 @@
+#!/usr/bin/env bash
+# Checks for Ask and routines (docs/routines.md): a conversation's steps as cards for Ask's window, keeping what
+# worked as a routine, its file, its schedule as systemd user units, running it in the window, at a terminal and
+# on its schedule, a step that asks, a step that fails, the charger and drive triggers, pausing, deleting, and
+# that nothing but a routed takumi command ever runs from a routine file. Fake systemctl, notify-send, qs and
+# niri, and a fake Anthropic API in the way test/intent fakes it; nothing reaches a network or a real systemd.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; routine checks skipped)"; exit 0; }
+repo=$PWD; status=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-routines.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands"
+jqdir=$(dirname "$(command -v jq)")
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir"
+export TAKUMI_COMMANDS="$t/commands"
+unset TAKUMI_CORE TAKUMI_INTENT_STEPS TAKUMI_MCP_LOG TAKUMI_MCP_ALLOW_RISK
+
+# --- A world of fake commands, risk 0, 1 and 2, and the real intent, mcp, ask and routine groups.
+for g in intent mcp ask routine; do ln -s "$repo/commands/$g" "$t/commands/$g"; done
+fake_command() {  # <group/name> <about lines> <body>
+  mkdir -p "$t/commands/${1%/*}"
+  printf '#!/usr/bin/env bash\n: <<'"'"'ABOUT'"'"'\n%s\nABOUT\n%s\n' "$2" "$3" > "$t/commands/$1"
+  chmod +x "$t/commands/$1"
+}
+fake_command switch/bluetooth $'summary: Turn Bluetooth on or off\nusage: [on|off]\nrisk: 0\ntitle: Bluetooth' \
+  'echo "switch bluetooth $*" >> "$FAKE/ran"; echo "Bluetooth is off"'
+fake_command display/brightness $'summary: Set or step brightness\nusage: <0-100|up|down>\nrisk: 0' \
+  'echo "display brightness $*" >> "$FAKE/ran"; if [[ "$1" == fail ]]; then echo "No screen answers"; exit 4; fi; echo "Brightness $1%"'
+fake_command wifi/join $'summary: Join a Wi-Fi network\nusage: <name>\nrisk: 0' \
+  'printf "wifi join [%s]\n" "$*" >> "$FAKE/ran"; echo "Joined $1"'
+fake_command install/main $'summary: Install optional software by name\nusage: <name>\nrisk: 1\nsudo: yes\nconverse: yes' \
+  'echo "install $*" >> "$FAKE/ran"; if [[ "${TAKUMI_CORE:-}" == 1 ]]; then echo "note Installing $1…"; echo "done Installed $1."; else echo "Installed $1."; fi'
+fake_command room/prune $'summary: Delete old rooms\nrisk: 2' 'echo "room prune $*" >> "$FAKE/ran"'
+
+# --- Fake programs.
+cat > "$t/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+# The model's turns: $FAKE/replies, one "<status> <json>" line each, used up in order.
+out=""; write=""; url=""
+while (( $# )); do case "$1" in -o) out=$2; shift ;; -w) write=$2; shift ;; -K) cat > /dev/null; shift ;; --data-binary|-X|-H|--max-time) shift ;; -*) ;; *) url=$1 ;; esac; shift; done
+r=$(head -n 1 "$FAKE/replies"); tail -n +2 "$FAKE/replies" > "$FAKE/replies.next"; mv "$FAKE/replies.next" "$FAKE/replies"
+printf '%s' "${r#* }" > "$out"; printf '%s' "${r%% *}"
+FAKE
+cat > "$t/bin/systemctl" <<'FAKE'
+#!/usr/bin/env bash
+printf 'systemctl %s\n' "$*" >> "$FAKE/systemctl"
+[[ ! -f "$FAKE/systemctl.fails" ]] || exit 1
+case "$*" in *" show "*NextElapseUSecRealtime*) echo "Tue 2026-12-08 07:30:00 CET" ;; esac
+exit 0
+FAKE
+cat > "$t/bin/notify-send" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$@" | jq -Rsc 'split("\n")[:-1]' >> "$FAKE/notify"
+FAKE
+cat > "$t/bin/qs" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$@" | jq -Rsc 'split("\n")[:-1]' >> "$FAKE/qs"
+case "$*" in
+  *" ipc call "*) [[ -f "$FAKE/qs.open" ]] ;;
+  *) printf '%s|%s\n' "${TAKUMI_ASK_PAGE:-}" "${TAKUMI_ASK_REQUEST:-}" >> "$FAKE/qs.env" ;;
+esac
+FAKE
+cat > "$t/bin/niri" <<'FAKE'
+#!/usr/bin/env bash
+printf 'niri %s\n' "$*" >> "$FAKE/niri"
+[[ "$*" != "msg --json windows" ]] || echo '[{"id":7,"title":"Firefox","app_id":"firefox"},{"id":12,"title":"Ask","app_id":"org.quickshell"}]'
+FAKE
+chmod +x "$t/bin/"*
+
+state=$HOME/.local/state/takumi/intent
+routines=$HOME/.config/takumi/routines
+units=$HOME/.config/systemd/user
+check() { if eval "$2"; then :; else echo "routines: $1"; status=1; fi; }
+said() { tail -n 1 <<< "$1"; }
+steps_of() { grep '^step ' <<< "$1" | sed 's/^step //' | jq -sc 'map([.n, .state])'; }
+setup_engine() {
+  mkdir -p "$HOME/.config/takumi" "$state/keys"
+  echo 'engine = "anthropic"' > "$HOME/.config/takumi/intent.toml"
+  ( umask 077; echo "sk-ant-test-0123456789abcdef" > "$state/keys/anthropic" )
+}
+setup_engine
+: > "$FAKE/ran"
+
+# --- The tools a model sees: never Ask's window or a routine.
+check "a model is never offered the routine or ask commands" '[[ "$(. lib/intent.sh; intent_manifest | jq -c "[.[] | select(.group == \"routine\" or .group == \"ask\")] | length")" == 0 ]]'
+
+# --- A conversation's steps, as Ask's window sees them: risk 0 runs at once, the risky one waits for its own yes.
+turn1='{"content":[{"type":"tool_use","id":"t1","name":"switch_bluetooth","input":{"args":["off"]}},{"type":"tool_use","id":"t2","name":"install_main","input":{"args":["docker"]}}],"stop_reason":"tool_use"}'
+turn2='{"content":[{"type":"text","text":"Bluetooth is off."}],"stop_reason":"end_turn"}'
+printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
+out=$(printf 'yes\n' | TAKUMI_CORE=1 TAKUMI_INTENT_STEPS=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker"; echo "rc=$?")
+run_id=$(sed -n 's/^run //p' <<< "$out")
+check "the window is told the run's id first ($run_id)" '[[ -n "$run_id" && "$(head -n 1 <<< "$out")" == "run $run_id" ]] && [[ "$(jq -r .id "$state/transcript.jsonl" | sort -u)" == "$run_id" ]]'
+check "steps: 1 runs at once, 2 queues, waits, runs after yes ($(steps_of "$out"))" '[[ "$(steps_of "$out")" == "[[1,\"running\"],[1,\"done\"],[2,\"queued\"],[2,\"waiting\"],[2,\"running\"],[2,\"done\"]]" ]]'
+check "a step names its line, its words and its risk" '[[ "$(grep "^step " <<< "$out" | sed -n 4p | sed "s/^step //" | jq -c "[.line, .summary, .risk]")" == "[\"takumi install docker\",\"Install optional software by name\",1]" ]]'
+check "a step done carries its exit status and what it said" '[[ "$(grep "^step " <<< "$out" | sed -n 2p | sed "s/^step //" | jq -c "[.status, .out]")" == "[0,\"Bluetooth is off\"]" ]]'
+check "each risky step is its own question, right after its waiting card" '[[ "$(grep -A1 "\"state\":\"waiting\"" <<< "$out" | tail -n 1)" == "confirm Run takumi install docker?" && "$(said "$out")" == "rc=0" ]]'
+check "the answer comes last" '[[ "$(tail -n 2 <<< "$out" | head -n 1)" == "done Bluetooth is off. Installed docker." ]]'
+check "both ran, in order" '[[ "$(cat "$FAKE/ran")" == "$(printf "%s\n" "switch bluetooth off" "install docker")" ]]'
+
+printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"; : > "$FAKE/ran"
+out=$(printf 'no\n' | TAKUMI_CORE=1 TAKUMI_INTENT_STEPS=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker")
+check "Skip: the step is skipped, nothing risky ran ($(steps_of "$out"))" '[[ "$(steps_of "$out")" == "[[1,\"running\"],[1,\"done\"],[2,\"queued\"],[2,\"waiting\"],[2,\"skipped\"]]" && "$(said "$out")" == "done Bluetooth is off. Nothing else changed." ]] && ! grep -q install "$FAKE/ran"'
+printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
+out=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker")
+check "the Core is never sent a step or a run line" '! grep -qE "^(step|run) " <<< "$out"'
+
+# --- Keep as a routine: the steps that worked in that conversation, a name, a schedule.
+: > "$FAKE/systemctl"
+res=$("$repo/commands/routine/keep" "$run_id" Morning --when "daily 7:30")
+check "kept ($res)" '[[ "$res" == "Kept Morning, 2 steps. Every day at 07:30." && -f "$routines/morning.toml" ]]'
+check "the file: its name, request, schedule, and each step as its takumi line" '[[ "$(. lib/intent.sh; . lib/routine.sh; routine_read "$routines/morning.toml")" == "{\"name\":\"Morning\",\"request\":\"turn off bluetooth and install docker\",\"schedule\":\"daily 07:30\",\"paused\":false,\"steps\":[{\"run\":\"takumi switch bluetooth off\",\"ask\":false},{\"run\":\"takumi install docker\",\"ask\":true}]}" ]]'
+check "a risk 0 step runs by itself; a risk 1 step asks every time" 'grep -q "^ask = false" "$routines/morning.toml" && grep -q "^ask = true" "$routines/morning.toml"'
+check "its timer: every day at 07:30, kept when the computer was off" '[[ "$(sed -n "s/^OnCalendar=//p" "$units/takumi-routine-morning.timer")" == "*-*-* 07:30:00" ]] && grep -qx "Persistent=true" "$units/takumi-routine-morning.timer"'
+check "its service runs the routine through the router, as scheduled" 'grep -qE "^ExecStart=.*/takumi routine run morning --scheduled$" "$units/takumi-routine-morning.service" && grep -qx "Type=oneshot" "$units/takumi-routine-morning.service"'
+check "systemd is told, and the timer started" 'grep -qx "systemctl --user daemon-reload" "$FAKE/systemctl" && grep -qx "systemctl --user enable --now takumi-routine-morning.timer" "$FAKE/systemctl"'
+rc=0; "$repo/commands/routine/keep" "$run_id" morning >/dev/null 2>&1 || rc=$?
+check "a name in use: 4" '[[ $rc == 4 ]]'
+rc=0; "$repo/commands/routine/keep" "nosuchrun" Other >/dev/null 2>&1 || rc=$?
+check "no such conversation: 3" '[[ $rc == 3 ]]'
+rc=0; out=$("$repo/commands/routine/keep" "$run_id" Other --when "every full moon" 2>&1) || rc=$?
+check "not a schedule: 5, and nothing kept" '[[ $rc == 5 && ! -f "$routines/other.toml" ]]'
+"$repo/commands/routine/keep" "$run_id" "Just bluetooth" --only 1 --ask 1 > /dev/null
+check "--only and --ask: one step, asking" '[[ "$(. lib/intent.sh; . lib/routine.sh; routine_read "$routines/just-bluetooth.toml" | jq -c .steps)" == "[{\"run\":\"takumi switch bluetooth off\",\"ask\":true}]" && ! -f "$units/takumi-routine-just-bluetooth.service" ]]'
+
+# --- The list Ask's Routines page reads.
+list=$("$repo/commands/routine/list" --json)
+m=$(jq -c 'map(select(.id == "morning")) | first' <<< "$list")
+check "list: name, schedule in words, the next run from systemd, no last run yet" '[[ "$(jq -c "[.name, .when, .next, .last, .paused]" <<< "$m")" == "[\"Morning\",\"Every day at 07:30\",\"2026-12-08 07:30\",null,false]" ]]'
+check "list: each step in words, the risky one locked to asking" '[[ "$(jq -c ".steps | map([.words, .risk, .ask, .locked])" <<< "$m")" == "[[\"Turn Bluetooth on or off\",0,false,false],[\"Install optional software by name\",1,true,true]]" ]]'
+check "list: sorted by name" '[[ "$(jq -c "map(.name)" <<< "$list")" == "[\"Just bluetooth\",\"Morning\"]" ]]'
+
+# --- Running it in the window: cards, the risky step asked, a notice, the last run kept, the transcript.
+: > "$FAKE/ran"; rm -f "$FAKE/notify"
+out=$(printf 'yes\n' | TAKUMI_CORE=1 TAKUMI_INTENT_STEPS=1 "$repo/commands/routine/run" morning; echo "rc=$?")
+check "run in the window: both steps as cards, the second asked ($(steps_of "$out"))" '[[ "$(steps_of "$out")" == "[[1,\"queued\"],[2,\"queued\"],[1,\"running\"],[1,\"done\"],[2,\"waiting\"],[2,\"running\"],[2,\"done\"]]" ]] && grep -qx "confirm Run takumi install docker?" <<< "$out"'
+check "it ran both and says so ($(tail -n 2 <<< "$out" | head -n 1))" '[[ "$(tail -n 2 <<< "$out" | head -n 1)" == "done Morning ran all 2 steps." && "$(said "$out")" == "rc=0" ]] && [[ "$(cat "$FAKE/ran")" == "$(printf "%s\n" "switch bluetooth off" "install docker")" ]]'
+check "a notice says what happened" '[[ "$(tail -n 1 "$FAKE/notify" | jq -c ".[2:]")" == "[\"Morning\",\"Morning ran all 2 steps.\"]" ]]'
+check "the last run is kept" '[[ "$(jq -c "[.result, .said]" "$HOME/.local/state/takumi/routines/morning.json")" == "[\"done\",\"Morning ran all 2 steps.\"]" ]]'
+rid=$(sed -n 's/^run //p' <<< "$out")
+check "the run is in Intent's transcript, as a routine" '[[ "$(jq -sc --arg id "$rid" "map(select(.id == \$id)) | map(if .via then \"routine:\" + .routine elif .ran then \"ran:\" + .ran elif .asked then \"asked\" else \"said\" end)" "$state/transcript.jsonl")" == "[\"routine:Morning\",\"ran:takumi switch bluetooth off\",\"asked\",\"ran:takumi install docker\",\"said\"]" ]]'
+
+# --- On its schedule nobody can answer: it runs up to the step that asks, and says it waits for you.
+: > "$FAKE/ran"; rm -f "$FAKE/notify"
+rc=0; out=$("$repo/commands/routine/run" morning --scheduled </dev/null 2>&1) || rc=$?
+check "scheduled: the first step ran, the risky one waits ($rc: $(said "$out"))" '[[ $rc == 0 && "$(cat "$FAKE/ran")" == "switch bluetooth off" && "$(said "$out")" == "Morning waits for you at step 2: Install optional software by name. Open Routines to go on." ]]'
+check "scheduled: the notice and the last run say it waits" '[[ "$(tail -n 1 "$FAKE/notify" | jq -r ".[3]")" == "Morning waits for you at step 2: Install optional software by name. Open Routines to go on." && "$(jq -c "[.result, .step]" "$HOME/.local/state/takumi/routines/morning.json")" == "[\"waiting\",2]" ]]'
+: > "$FAKE/ran"
+out=$(printf 'yes\n' | TAKUMI_CORE=1 TAKUMI_INTENT_STEPS=1 "$repo/commands/routine/run" morning --from 2)
+check "--from 2 goes on from the step that waited" '[[ "$(cat "$FAKE/ran")" == "install docker" && "$(steps_of "$out")" == "[[2,\"queued\"],[2,\"waiting\"],[2,\"running\"],[2,\"done\"]]" ]]'
+: > "$FAKE/ran"
+out=$(printf 'no\n' | TAKUMI_CORE=1 "$repo/commands/routine/run" morning)
+check "no to a step skips it and the rest go on ($(said "$out"))" '[[ "$(said "$out")" == "done Morning ran 1 of 2 steps; you skipped 1." && "$(cat "$FAKE/ran")" == "switch bluetooth off" ]]'
+
+# --- A step that fails stops the routine and says why; the steps after it never run.
+mkdir -p "$routines"
+cat > "$routines/evening.toml" <<'TOML'
+name = "Evening"
+schedule = "on demand"
+paused = false
+
+[[step]]
+run = "takumi display brightness fail"
+ask = false
+
+[[step]]
+run = "takumi switch bluetooth off"
+ask = false
+TOML
+: > "$FAKE/ran"; rm -f "$FAKE/notify"
+rc=0; out=$(TAKUMI_CORE=1 TAKUMI_INTENT_STEPS=1 "$repo/commands/routine/run" evening </dev/null) || rc=$?
+check "a failing step stops it: 1, and the rest never ran ($rc)" '[[ $rc == 1 && "$(cat "$FAKE/ran")" == "display brightness fail" ]]'
+check "it says which step and why ($(said "$out"))" '[[ "$(said "$out")" == "Evening stopped at step 1, Set or step brightness: No screen answers" ]]'
+check "the failed card, then the rest skipped ($(steps_of "$out"))" '[[ "$(steps_of "$out")" == "[[1,\"queued\"],[2,\"queued\"],[1,\"running\"],[1,\"failed\"],[2,\"skipped\"]]" ]]'
+check "the failure's notice and last run" '[[ "$(tail -n 1 "$FAKE/notify" | jq -r ".[3]")" == "Evening stopped at step 1, Set or step brightness: No screen answers" && "$(jq -r .result "$HOME/.local/state/takumi/routines/evening.json")" == failed ]]'
+
+# --- Only routed takumi commands run from a routine file, whatever is written in it.
+for bad in 'rm -rf ~' 'takumi switch bluetooth; touch $FAKE/pwned' 'takumi intent ask "install docker"' 'takumi routine run morning' 'takumi nosuch thing'; do
+  printf 'name = "Bad"\n\n[[step]]\nrun = %s\nask = false\n' "$(jq -Rn --arg s "$bad" '$s')" > "$routines/bad.toml"
+  : > "$FAKE/ran"; rc=0; out=$("$repo/commands/routine/run" bad </dev/null 2>&1) || rc=$?
+  check "refused, nothing ran: $bad ($rc: $(said "$out"))" '[[ $rc == 1 && ! -s "$FAKE/ran" && ! -e "$FAKE/pwned" && "$(said "$out")" == "Bad did not run: step 1 is not a command Takumi can run any more."* ]]'
+done
+rm -f "$routines/bad.toml"
+printf 'name = "Cafe"\n\n[[step]]\nrun = %s\nask = false\n' "$(jq -Rn '"takumi wifi join \"Corner Café \\\"5G\\\"\""')" > "$routines/cafe.toml"
+: > "$FAKE/ran"; "$repo/commands/routine/run" cafe </dev/null > /dev/null
+check "a quoted argument arrives whole ($(cat "$FAKE/ran"))" '[[ "$(cat "$FAKE/ran")" == "wifi join [Corner Café \"5G\"]" ]]'
+
+# --- Schedules, as units.
+: > "$FAKE/systemctl"
+res=$("$repo/commands/routine/schedule" morning weekly Monday 8:05)
+check "weekly ($res)" '[[ "$res" == "Morning: Every Monday at 08:05." && "$(sed -n "s/^OnCalendar=//p" "$units/takumi-routine-morning.timer")" == "Mon *-*-* 08:05:00" ]]'
+res=$("$repo/commands/routine/schedule" morning at login)
+check "login: started with the session, enabled but not run now" '[[ ! -f "$units/takumi-routine-morning.timer" ]] && grep -qx "WantedBy=graphical-session.target" "$units/takumi-routine-morning.service" && grep -qx "systemctl --user enable takumi-routine-morning.service" "$FAKE/systemctl" && ! grep -q "enable --now takumi-routine-morning.service" "$FAKE/systemctl"'
+"$repo/commands/routine/schedule" morning plugged in > /dev/null
+check "plugged in: a path unit on the battery's state" 'grep -qx "PathChanged=%t/takumi-battery" "$units/takumi-routine-morning.path" && grep -qE "^ExecStart=.* --scheduled --when plugged$" "$units/takumi-routine-morning.service" && grep -qx "systemctl --user enable --now takumi-routine-morning.path" "$FAKE/systemctl"'
+"$repo/commands/routine/schedule" morning drive > /dev/null
+check "a drive: a path unit on what takumi drive watch opened" 'grep -qx "PathChanged=%t/takumi-drives-open" "$units/takumi-routine-morning.path" && grep -qE -- "--when drive$" "$units/takumi-routine-morning.service"'
+"$repo/commands/routine/schedule" morning on demand > /dev/null
+check "on demand: no units" '[[ -z "$(ls "$units" | grep morning || true)" ]]'
+rc=0; "$repo/commands/routine/schedule" morning daily 25:00 >/dev/null 2>&1 || rc=$?
+check "not a time: 2" '[[ $rc == 2 ]] && grep -q "schedule = \"on demand\"" "$routines/morning.toml"'
+
+# --- The charger and a drive: only the moment it comes runs the routine.
+"$repo/commands/routine/schedule" evening plugged in > /dev/null
+sed -i.bak 's/brightness fail/brightness 40/' "$routines/evening.toml" && rm -f "$routines/evening.toml.bak"
+plug() { echo "$1 100" > "$XDG_RUNTIME_DIR/takumi-battery"; : > "$FAKE/ran"; "$repo/commands/routine/run" evening --scheduled --when plugged </dev/null > /dev/null; [[ -s "$FAKE/ran" ]]; }
+check "plugged in: the session's first look only remembers" '! plug battery'
+check "plugged in: still on the battery, nothing" '! plug battery'
+check "plugged in: the charger comes, it runs" 'plug power'
+check "plugged in: still on the charger, nothing more" '! plug power'
+"$repo/commands/routine/schedule" evening drive > /dev/null
+drive() { printf "%s\n" "$@" > "$XDG_RUNTIME_DIR/takumi-drives-open"; : > "$FAKE/ran"; "$repo/commands/routine/run" evening --scheduled --when drive </dev/null > /dev/null; [[ -s "$FAKE/ran" ]]; }
+check "a drive: the first look only remembers" '! drive "/dev/sdb1"'
+check "a drive opened: it runs" 'drive "/dev/sdb1" "/dev/sdc1"'
+check "a drive closed: nothing" '! drive "/dev/sdb1"'
+
+# --- Pause and resume; a paused routine's schedule runs nothing.
+"$repo/commands/routine/schedule" evening daily 21:00 > /dev/null; : > "$FAKE/systemctl"
+res=$("$repo/commands/routine/pause" evening)
+check "pause ($res)" '[[ "$res" == "Evening is paused. It runs only when you run it." ]] && grep -q "^paused = true" "$routines/evening.toml" && grep -qx "systemctl --user disable --now takumi-routine-evening.timer" "$FAKE/systemctl"'
+: > "$FAKE/ran"; "$repo/commands/routine/run" evening --scheduled </dev/null > /dev/null
+check "paused: its schedule runs nothing" '[[ ! -s "$FAKE/ran" ]]'
+check "paused: no next run" '[[ "$("$repo/commands/routine/list" --json | jq -r "map(select(.id == \"evening\")) | first | [.paused, .next] | @tsv")" == "true	" ]]'
+res=$("$repo/commands/routine/resume" evening)
+check "resume ($res)" '[[ "$res" == "Evening runs again: Every day at 21:00." ]] && grep -q "^paused = false" "$routines/evening.toml" && grep -qx "systemctl --user enable --now takumi-routine-evening.timer" "$FAKE/systemctl"'
+
+# --- A step: asking each time, running by itself, going.
+rc=0; out=$("$repo/commands/routine/step" morning 2 auto 2>&1) || rc=$?
+check "a risk 1 step cannot stop asking: 4 ($(said "$out"))" '[[ $rc == 4 && "$(said "$out")" == "Step 2 changes the system (risk 1), so it asks every time." ]]'
+res=$("$repo/commands/routine/step" morning 1 ask)
+check "a risk 0 step may ask every time" '[[ "$res" == "Step 1 asks before it runs, every time." ]] && [[ "$(. lib/intent.sh; . lib/routine.sh; routine_read "$routines/morning.toml" | jq -c "[.steps[].ask]")" == "[true,true]" ]]'
+"$repo/commands/routine/step" morning 1 auto > /dev/null
+check "and run by itself again" '[[ "$(. lib/intent.sh; . lib/routine.sh; routine_read "$routines/morning.toml" | jq -c "[.steps[].ask]")" == "[false,true]" ]]'
+rc=0; "$repo/commands/routine/step" "just bluetooth" 1 remove >/dev/null 2>&1 || rc=$?
+check "its only step cannot go: 4" '[[ $rc == 4 ]]'
+"$repo/commands/routine/step" morning 2 remove > /dev/null
+check "a step goes" '[[ "$(. lib/intent.sh; . lib/routine.sh; routine_read "$routines/morning.toml" | jq -c "[.steps[].run]")" == "[\"takumi switch bluetooth off\"]" ]]'
+
+# --- Delete, after asking.
+"$repo/commands/routine/schedule" morning daily 07:30 > /dev/null
+out=$(printf 'no\n' | TAKUMI_CORE=1 "$repo/commands/routine/remove" morning)
+check "delete asks first; no keeps it" '[[ "$(head -n 1 <<< "$out")" == "confirm Delete the routine Morning? Its schedule stops too." && "$(said "$out")" == "done Nothing changed: Morning is kept." && -f "$routines/morning.toml" ]]'
+: > "$FAKE/systemctl"
+out=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/routine/remove" morning)
+check "yes: the file, its units and its last run are gone" '[[ "$(said "$out")" == "done Deleted Morning." && ! -f "$routines/morning.toml" && ! -f "$units/takumi-routine-morning.timer" && ! -f "$units/takumi-routine-morning.service" && ! -f "$HOME/.local/state/takumi/routines/morning.json" ]] && grep -qx "systemctl --user disable --now takumi-routine-morning.timer" "$FAKE/systemctl"'
+rc=0; "$repo/commands/routine/run" morning >/dev/null 2>&1 || rc=$?
+check "no such routine: 3" '[[ $rc == 3 ]]'
+
+# --- Opening Ask: a new window on the page asked for, or the open one brought forward.
+rm -f "$FAKE/qs" "$FAKE/qs.env"
+"$repo/commands/ask/open" --routines
+for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$FAKE/qs.env" ]] && break; sleep 0.2; done
+check "a new window: qs on Ask's own file, on Routines" '[[ "$(tail -n 1 "$FAKE/qs")" == "[\"-p\",\"$repo/shell/apps/ask.qml\"]" && "$(cat "$FAKE/qs.env")" == "routines|" ]]'
+touch "$FAKE/qs.open"; rm -f "$FAKE/qs"
+"$repo/commands/ask/open" "dim the screen"
+check "an open window: the page, then the request, over its IPC" '[[ "$(jq -c ".[3:]" "$FAKE/qs" | tr "\n" " ")" == "[\"call\",\"ask\",\"page\",\"ask\"] [\"call\",\"ask\",\"request\",\"dim the screen\"] " ]]'
+check "and niri brings it forward" 'grep -qx "niri msg action focus-window --id 12" "$FAKE/niri"'
+check "the Palette's Routines row opens it" '[[ "$(commands/palette/index commands routines | jq -sr "map(select(.id == \"cmd:routine open\")) | first | [.title, (.run | join(\" \"))] | @tsv")" == "Routines	takumi routine open" ]]'
+check "and finds it for every morning" '[[ "$(commands/palette/index commands "every morning" | jq -sr "map(.id) | index(\"cmd:routine open\") != null")" == true ]]'
+
+# --- The window: its files and the contract it reads.
+check "Ask's window and its parts exist" '[[ -f shell/apps/ask.qml && -f shell/apps/Ask/qmldir ]]'
+check "the window runs Intent with steps, and the commands it names exist" 'grep -q "TAKUMI_INTENT_STEPS" shell/apps/Ask/Talk.qml && grep -q "\"routine\", \"list\", \"--json\"" shell/apps/Ask/AskState.qml'
+check "Ask is an app with its face" 'grep -q "^Exec=takumi ask open$" default/applications/takumi-ask.desktop && grep -q "^Icon=takumi-ask$" default/applications/takumi-ask.desktop && [[ -f default/app-faces/takumi-ask.svg ]] && grep -q "	takumi-ask	takumi-ask	" default/app-faces/apps.tsv'
+check "the install puts Takumi's apps where the Palette finds them" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
+
+# --- The window's reading of the transcript (shell/apps/Ask/History.js), under node.
+if command -v node >/dev/null; then
+  sed '/^\.pragma/d' shell/apps/Ask/History.js > "$t/history.js"
+  cp "$state/transcript.jsonl" "$t/transcript.jsonl"
+  printf '%s\n' '{"at":"x","id":"mcp-1","via":"mcp","ran":"takumi switch bluetooth","status":0}' \
+    '{"at":"2026-12-07T08:00:00Z","id":"w1","via":"routine","routine":"Morning","scheduled":true}' \
+    '{"at":"x","id":"w1","ran":"takumi switch bluetooth off","status":0}' '{"at":"x","id":"w1","asked":["takumi install docker"],"waiting":true}' \
+    '{"at":"x","id":"w1","stopped":"Morning waits for you at step 2"}' >> "$t/transcript.jsonl"
+  got=$(node -e '
+    const h = require(process.argv[1]), fs = require("fs");
+    const map = h.index([{group: "switch", name: "bluetooth", summary: "Turn Bluetooth on or off.", risk: 0}, {group: "install", name: "main", summary: "Install optional software by name", risk: 1}]);
+    const runs = h.runs(fs.readFileSync(process.argv[2], "utf8"), 50, map);
+    const first = runs.find(r => r.id === process.argv[3]), w = runs.find(r => r.id === "w1");
+    console.log(JSON.stringify([runs.some(r => r.via === "mcp" || r.id.startsWith("mcp")), first.request, first.steps.map(s => [s.n, s.state, s.summary || ""]), first.kept,
+      w.kind, w.routine, w.steps.map(s => s.state), w.stopped, h.name("turn off bluetooth and install docker"), h.day(new Date(2026, 11, 7), new Date(2026, 11, 8))]));
+  ' "$t/history.js" "$t/transcript.jsonl" "$run_id")
+  check "History.js: conversations by id, steps in words, what Keep numbers, a routine that waits ($got)" '[[ "$got" == "[false,\"turn off bluetooth and install docker\",[[1,\"done\",\"Turn Bluetooth on or off\"],[2,\"done\",\"Install optional software by name\"]],[\"takumi switch bluetooth off\",\"takumi install docker\"],\"routine\",\"Morning\",[\"done\",\"waiting\"],\"Morning waits for you at step 2\",\"Turn off bluetooth and\",\"Yesterday\"]" ]]'
+fi
+
+echo "   $(grep -c '^ *check ' "$0") routine checks against fake systemctl, notify-send, qs and the Anthropic API"
+exit $status

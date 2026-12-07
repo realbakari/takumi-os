@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Resume a paused routine's schedule
+usage: <name>
+example: takumi routine resume morning
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
+declare -F routine_write >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# See docs/routines.md. Writes paused = false and starts its unit again. Exit status: 0 · 1 systemd refused ·
+# 2 usage · 3 no routine by that name.
+(( $# )) || core_fail 2 "usage: takumi routine resume <name>"
+command -v jq >/dev/null || core_fail 1 "Routines need jq."
+file=$(routine_file "$*") || core_fail 3 "$routine_why"
+slug=$(basename "$file" .toml)
+r=$(routine_read "$file")
+routine_write "$file" "$(jq -c '.paused = false' <<< "$r")"
+# Units another computer's copy of the file never had are written now.
+routine_units_write "$slug" "$(jq -r .schedule <<< "$r")" false || core_fail 1 "$routine_why"
+core_done "$(jq -r .name <<< "$r") runs again: $(routine_schedule_words "$(jq -r .schedule <<< "$r")" | sed 's/^On demand$/on demand/')."

@@ -86,6 +86,52 @@ There is no "Hey Takumi" yet: no free wake-word listener that works only on
 your computer is available for Takumi's software sources, so you hold the
 key instead.
 
+## Ask: the assistant in a window
+
+Open **Ask** from the Palette (type `ask`) to talk to Intent in a window of
+its own. Type in the field at the bottom, or hold the microphone beside it,
+speak, and let go: the window shows what it heard and asks that.
+
+Each step Intent wants to take appears as a card before it runs: what it
+does in plain words, the exact `takumi` line under it, and whether it ran at
+once or asks first. A step that changes the system waits for you, with an
+amber line at its side and two buttons, **Approve** and **Skip**. Enter
+approves and Esc skips; a big change, such as an update, is approved only
+with a press or `Shift+Enter`. What each step printed comes in under it, and
+if one fails it says why in red.
+
+The window keeps your earlier conversations, including the ones you had in
+the Core. With no assistant set up yet, it offers **Set up the assistant**
+instead.
+
+### Routines
+
+When Ask has done something useful, press **Keep as a routine** under it.
+Give it a name, leave out any step you do not want, and choose when it runs:
+
+- when you choose (Run now),
+- every day, or every week, at a time,
+- at login,
+- when you plug in the charger (within two minutes),
+- when you connect a USB drive or memory card.
+
+Small steps run by themselves. You can make any of them ask first, every
+time. Steps that change the system always ask, and a routine never keeps
+your yes for them: on a schedule, it stops at such a step and leaves a
+notice, "Evening waits for you at step 2"; **Go on** in Routines continues.
+
+Every run leaves a notice saying what happened. If a step fails, the routine
+stops there and says why; the steps after it do not run.
+
+The **Routines** page (type `routine` or `every morning` in the Palette)
+lists them with their last and next run: **Run now**, **Pause**, **Edit**
+(when it runs, which steps ask) and **Delete**, which asks first. Each
+routine is a small text file in `~/.config/takumi/routines/`.
+
+| | Mac | Windows | Takumi |
+|---|---|---|---|
+| Run a few steps again, by hand or on a schedule | Shortcuts, automations | Power Automate | Routines, kept from what Ask did |
+
 ## What it does without asking
 
 Commands that are small, local and easy to undo run at once: switching

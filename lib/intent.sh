@@ -116,6 +116,30 @@ intent_say() {  # <text>: one line for the Core: no control characters or markdo
   printf '%s' "$s"
 }
 
+# Steps, for Ask's window (shell/apps/ask.qml, docs/routines.md). With TAKUMI_INTENT_STEPS=1 in the Core, a
+# conversation also says `run <id>` once (its id in the transcript) and `step <json>` each time a step it
+# proposes changes: {n, line, title, summary, risk, state}, the state queued, waiting, running, done, failed or
+# skipped, and for done and failed its exit status and the last lines of what it printed (out). The Core is
+# never sent these lines: only the window sets TAKUMI_INTENT_STEPS.
+intent_steps() { [[ "${TAKUMI_CORE:-}" == 1 && "${TAKUMI_INTENT_STEPS:-}" == 1 ]]; }
+intent_step_n=0     # steps proposed so far in this run
+intent_numbered=""  # the last call intent_number numbered
+intent_number() {  # <call>: sets intent_numbered to it with the next step's number in .n (when steps are shown)
+  intent_numbered=$1
+  intent_steps || return 0
+  intent_step_n=$((intent_step_n + 1))
+  intent_numbered=$(jq -c --argjson n "$intent_step_n" '. + {n: $n}' <<< "$1")
+}
+intent_step_run() { if intent_steps; then printf 'run %s\n' "$intent_id"; fi; return 0; }
+intent_step() {  # <call> <state> [exit status]: a checked call (intent_call) with its number in .n
+  intent_steps || return 0
+  local out=""
+  if [[ -n "${3:-}" && -f "$intent_tmp/out" ]]; then out=$(sed '/^[[:space:]]*$/d' "$intent_tmp/out" | tail -n 6 | head -c 600); fi
+  printf 'step %s\n' "$(jq -c --arg s "$2" --arg rc "${3:-}" --arg out "$out" '{n: (.n // 0), line, title: (.title // ""),
+    summary: (.summary // ""), risk: (.risk // 0), state: $s}
+    + (if $rc == "" then {} else {status: ($rc | tonumber), out: $out} end)' <<< "$1")"
+}
+
 intent_clean() { local esc; esc=$(printf '\033'); sed "s/${esc}\[[0-9;?]*[A-Za-z]//g" | tr -d '\r'; }  # stdin, colours removed
 
 intent_limit() {  # <seconds> <command...>
@@ -125,10 +149,11 @@ intent_limit() {  # <seconds> <command...>
 
 # --- The tools: every routed command a model may call ---
 
-# Not offered to a model: Intent's own commands, the MCP server, and the two that print a secret (a Wi-Fi
-# password, the disk's recovery code), which only ever go to the person.
+# Not offered to a model: Intent's own commands, the MCP server, Ask's window and your routines (a routine is
+# yours: a model never runs, changes or makes one), and the two that print a secret (a Wi-Fi password, the
+# disk's recovery code), which only ever go to the person.
 intent_manifest() {
-  takumi --manifest | jq -c '[.[] | select(.group != "intent" and .group != "mcp"
+  takumi --manifest | jq -c '[.[] | select(.group != "intent" and .group != "mcp" and .group != "ask" and .group != "routine"
     and ([.group, .name] != ["wifi", "share"]) and ([.group, .name] != ["disk", "recovery"]))]'
 }
 
@@ -449,7 +474,7 @@ intent_api_results() {  # <engine>: the results so far go back: in one message f
 # becomes a note; one it hands over runs here, in the Core where it can ask the person, and what it said goes
 # back in the reply file the server waits for. The person's answers come on fd 3, the conversation's own stdin.
 intent_follow() {
-  local n ev line reply rc
+  local n ev line reply rc call
   [[ -f "$intent_tmp/events" ]] || return 0
   n=$(wc -l < "$intent_tmp/events" | tr -d ' ')
   (( n > intent_seen )) || return 0
@@ -461,7 +486,10 @@ intent_follow() {
     core_note "${line}…"
     reply=$(jq -r '.reply // empty' <<< "$ev")
     [[ -n "$reply" ]] || continue
-    rc=0; intent_run_now "$(jq -c .call <<< "$ev")" <&3 || rc=$?
+    intent_number "$(jq -c .call <<< "$ev")"; call=$intent_numbered
+    intent_step "$call" running
+    rc=0; intent_run_now "$call" <&3 || rc=$?
+    intent_step "$call" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
     intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s}')"
     jq -Rsc --argjson s "$rc" '{status: $s, out: .}' < "$intent_tmp/out" > "$reply.new" && mv "$reply.new" "$reply"
   done < "$intent_tmp/events.new"

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Change one step of a routine: it asks each time, it runs by itself, or it goes
+usage: <name> <step> <ask|auto|remove>
+example: takumi routine step morning 2 ask
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/routine.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/routine.sh"; break; }; done
+declare -F routine_write >/dev/null && declare -F intent_call >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# See docs/routines.md. Steps are numbered from 1, as takumi routine list shows them. Only a risk 0 step may run
+# by itself (auto); a risk 1 or 2 one asks every time, as Intent does. Removing the last step is refused: delete
+# the routine instead. Exit status: 0 · 2 usage · 3 no such routine or step · 4 that step must ask.
+usage="usage: takumi routine step <name> <step> <ask|auto|remove>"
+(( $# >= 3 )) || core_fail 2 "$usage"
+what=${*: -1}; n=${*: -2:1}
+name=$(printf '%s ' "${@:1:$#-2}"); name=${name% }
+[[ "$n" =~ ^[1-9][0-9]*$ ]] || core_fail 2 "$usage"
+case "$what" in ask|auto|remove) ;; *) core_fail 2 "$usage" ;; esac
+command -v jq >/dev/null || core_fail 1 "Routines need jq."
+file=$(routine_file "$name") || core_fail 3 "$routine_why"
+r=$(routine_read "$file")
+total=$(jq '.steps | length' <<< "$r")
+(( n <= total )) || core_fail 3 "$(jq -r .name <<< "$r") has $total step$([[ $total == 1 ]] || echo s)."
+case "$what" in
+  remove)
+    (( total > 1 )) || core_fail 4 "That is its only step. Delete the routine instead."
+    routine_write "$file" "$(jq -c --argjson i "$((n - 1))" 'del(.steps[$i])' <<< "$r")"
+    core_done "Step $n is gone." ;;
+  ask)
+    routine_write "$file" "$(jq -c --argjson i "$((n - 1))" '.steps[$i].ask = true' <<< "$r")"
+    core_done "Step $n asks before it runs, every time." ;;
+  auto)
+    call=$(routine_call "$(intent_manifest)" "$(jq -r --argjson i "$((n - 1))" '.steps[$i].run' <<< "$r")")
+    [[ -z "$(jq -r '.why // ""' <<< "$call")" ]] || core_fail 3 "$(jq -r .why <<< "$call")"
+    risk=$(jq -r '.risk // 0' <<< "$call")
+    (( risk == 0 )) || core_fail 4 "Step $n changes the system (risk $risk), so it asks every time."
+    routine_write "$file" "$(jq -c --argjson i "$((n - 1))" '.steps[$i].ask = false' <<< "$r")"
+    core_done "Step $n runs by itself." ;;
+esac
