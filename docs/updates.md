@@ -113,18 +113,23 @@ A server without a package (404) is retried the same way, once, by
 
 Before pacman runs, its key folder is checked. Arch's keyring package
 refreshes the keys from the web once a week (`archlinux-keyring-wkd-sync.timer`),
-and a laptop that was closed at that hour does it as soon as it wakes. A
+and a laptop that was closed at that hour does it as soon as it wakes. On the
+system in use that refresh is held still first, so none can start while the
+folder is checked or while pacman runs: the timer is stopped, and a refresh
+already running is waited for, up to two minutes and never killed. The
+service is a oneshot, so "running" means its `ActiveState` is `activating`
+(`update_hold_keys` in `lib/update.sh`). Then comes the check. A
 refresh cut off between GnuPG's two steps can leave `/etc/pacman.d/gnupg`
 with no `pubring.gpg` (only `pubring.gpg~`) or with a small new
 `pubring.kbx` that hides the real keys, after which every package is
 "unknown trust" on every try. So `pubring.gpg` comes back from
 `pubring.gpg~`, and a `pubring.kbx` less than a tenth the size of
 `pubring.gpg` is moved into `/var/lib/takumi/conflicts/<when>/`, never
-deleted (`update_keys_repair` in `lib/update.sh`). While pacman runs on the
-system in use the timer is stopped, a refresh already running is waited for
-(up to two minutes, never killed), and the timer starts again afterwards when
-it ran before (`update_hold_keys`). A room is built in a chroot, where the
-timer never fires.
+deleted (`update_keys_repair`). After pacman the timer starts again when it
+ran before (`update_release_keys`), also when the update is stopped halfway
+(Ctrl-C at pacman's question, or the root shell sent TERM or HUP): the root
+shell's traps start it once pacman has ended. A room is built in a chroot,
+where the timer never fires, and nothing is held.
 
 Files no package owns that are in pacman's way do not fail an update: they
 are moved into `/var/lib/takumi/conflicts/<when>/` under their own paths,

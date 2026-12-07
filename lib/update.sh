@@ -104,15 +104,27 @@ update_stop_scopes() { if update_systemd; then systemctl stop 'takumi-pacman-*.s
 # <path> aside: <why>"). What stays aside is said: "takumi: some files were in the way; they were moved to
 # <folder> and the update went on".
 #
-# Pacman's keys are looked after first (update_keys_repair), and on the system in use Arch's weekly refresh of
-# them holds still while pacman runs (update_hold_keys).
+# On the system in use Arch's weekly refresh of pacman's keys is held still first (update_hold_keys), so none
+# can start while the key folder is put right (update_keys_repair) or while pacman runs. It is released again
+# afterwards (update_release_keys), and also when this shell is stopped halfway (Ctrl-C at pacman's question,
+# the sudo bash killed): the release then runs once pacman has ended, and the shell exits 130, 143 or 129. The
+# traps are this function's only while it runs; a room's pacman sets none (its caller has its own).
 TAKUMI_CONFLICTS=${TAKUMI_CONFLICTS:-/var/lib/takumi/conflicts}
 update_pacman() {
-  local root=$1 held rc=0
+  local root=$1 rc=0 traps=""
+  update_held=""
+  if [[ "$root" == / ]]; then
+    traps=$(trap -p EXIT INT TERM HUP)
+    trap 'update_release_keys' EXIT
+    trap 'update_release_keys; exit 130' INT
+    trap 'update_release_keys; exit 143' TERM
+    trap 'update_release_keys; exit 129' HUP
+  fi
+  update_hold_keys "$root"
   update_keys_repair "$root"
-  held=$(update_hold_keys "$root")
   update_pacman_once "$@" || rc=$?
-  update_release_keys "$held"
+  update_release_keys
+  if [[ "$root" == / ]]; then trap - EXIT INT TERM HUP; eval "$traps"; fi
   return "$rc"
 }
 
@@ -122,21 +134,33 @@ update_pacman() {
 # trust", on every try. So while pacman runs on the system in use the timer is stopped, a refresh already
 # running is waited for (never killed: GnuPG replaces its key file in two steps), and the timer is started again
 # afterwards when it ran before. A room is a copy in a chroot, where the timer never fires.
+# The service is Type=oneshot: while a refresh runs its state is "activating", which systemctl is-active does
+# not count as active, so the wait reads ActiveState itself.
 # https://man.archlinux.org/man/pacman-key.8
+# https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html
 update_wkd=archlinux-keyring-wkd-sync
-# update_hold_keys <root>: "on" when the timer was running and is now stopped; nothing else.
+update_held=""
+# update_hold_keys <root>: the timer stopped when it was running, and update_held set to "on" as soon as it is;
+# then a refresh already running is waited for, up to 120 seconds. Runs in the caller's shell, not $(...), so a
+# stop during the wait still knows to release.
 update_hold_keys() {
   local i
   [[ "$1" == / ]] && update_systemd || return 0
   systemctl is-active --quiet "$update_wkd.timer" >/dev/null 2>&1 || return 0
   systemctl stop "$update_wkd.timer" >/dev/null 2>&1 || return 0
+  update_held=on
   for (( i = 0; i < 120; i++ )); do
-    systemctl is-active --quiet "$update_wkd.service" >/dev/null 2>&1 || break
-    sleep 1
+    case "$(systemctl show -p ActiveState --value "$update_wkd.service" 2>/dev/null)" in
+      activating|deactivating|reloading) sleep 1 ;;
+      *) break ;;
+    esac
   done
-  echo on
 }
-update_release_keys() { if [[ "${1:-}" == on ]]; then systemctl start "$update_wkd.timer" >/dev/null 2>&1 || true; fi; }
+# update_release_keys: the timer started again when update_hold_keys stopped it; once, however often called.
+update_release_keys() {
+  if [[ "${update_held:-}" == on ]]; then update_held=""; systemctl start "$update_wkd.timer" >/dev/null 2>&1 || true; fi
+  return 0
+}
 
 # update_keys_repair <root>: pacman's key folder put right after a refresh was cut off halfway. GnuPG replaces
 # pubring.gpg by renaming it to pubring.gpg~ and moving the new one in; a gpg that starts between the two finds

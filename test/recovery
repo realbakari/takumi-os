@@ -34,7 +34,9 @@ fake pacman 'case "$1" in
   -Qdtq) [ -s "$FAKE/orphans" ] || exit 1; cat "$FAKE/orphans" ;;
   -Qq) echo archlinux-keyring ;;
   -Qqo) grep -qxF -- "$2" "$FAKE/owned" 2>/dev/null && echo somepackage ;;
-  -Syu) printf "pacman -Syu\n" >> "$FAKE/calls"; n=$(( $(cat "$FAKE/syu" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE/syu"
+  -Syu) printf "pacman -Syu\n" >> "$FAKE/calls"
+        if [ -f "$FAKE/pacman-hangs" ]; then touch "$FAKE/pacman-started"; until [ -f "$FAKE/pacman-go" ]; do /bin/sleep 0.05; done; exit 130; fi
+        n=$(( $(cat "$FAKE/syu" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE/syu"
         if [ -f "$FAKE/pacman-says-$n" ]; then cat "$FAKE/pacman-says-$n"; exit 1; fi
         [ -f "$FAKE/installs" ] || exit 0
         while read -r p; do mkdir -p "$(dirname "${FAKE_ROOT:-}$p")"; echo new > "${FAKE_ROOT:-}$p"; echo "$p" >> "$FAKE/owned"; done < "$FAKE/installs" ;;
@@ -146,13 +148,28 @@ check "without systemd: pacman as it is, on the system in use" '[[ $(calls syste
 check "every pacman that installs during an update goes through the helper" '! { grep -E "arch-chroot \"\\\$r\" pacman -(S[^i]|R)" commands/room/upgrade || true; } | grep -qv update_scoped && grep -q "pm() { update_pacman" commands/room/upgrade && ! grep -nE "(admin|sudo) env LC_ALL=C pacman" commands/update/main'
 # Arch's weekly key refresh holds still while pacman runs on the system in use, and is started again after.
 mkdir -p "$t/systemd"
-fake systemctl 'printf "systemctl %s\n" "$*" >> "$FAKE/calls"; case "$*" in "is-active --quiet archlinux-keyring-wkd-sync.timer") [ -f "$FAKE/wkd-on" ]; exit $? ;; "is-active --quiet archlinux-keyring-wkd-sync.service") n=$(( $(cat "$FAKE/wkd-busy" 2>/dev/null || echo 0) )); [ $n -gt 0 ] && { echo $((n - 1)) > "$FAKE/wkd-busy"; exit 0; }; exit 1 ;; esac; exit 0'
+# Like systemd: the refresh is Type=oneshot, so while it runs it is "activating", which is-active answers 3 to.
+fake systemctl 'printf "systemctl %s\n" "$*" >> "$FAKE/calls"; case "$*" in
+  "is-active --quiet archlinux-keyring-wkd-sync.timer") [ -f "$FAKE/wkd-on" ]; exit $? ;;
+  "is-active --quiet archlinux-keyring-wkd-sync.service") exit 3 ;;
+  "show -p ActiveState --value archlinux-keyring-wkd-sync.service") n=$(( $(cat "$FAKE/wkd-busy" 2>/dev/null || echo 0) ))
+    if [ $n -gt 0 ]; then echo $((n - 1)) > "$FAKE/wkd-busy"; echo activating; else echo inactive; fi ;;
+esac; exit 0'
 fake sleep 'echo "sleep $*" >> "$FAKE/calls"'
 reset; touch "$FAKE/wkd-on"; echo 2 > "$FAKE/wkd-busy"
-update_pacman / -Syu --noconfirm >/dev/null
-check "the key refresh stopped first, one already running waited for (never killed), pacman, then the refresh back" '[[ "$(grep -E "^(systemctl (stop|start)|sleep|pacman -Syu)" "$FAKE/calls" | tr "\n" "|")" == "systemctl stop archlinux-keyring-wkd-sync.timer|sleep 1|sleep 1|pacman -Syu|systemctl start archlinux-keyring-wkd-sync.timer|" ]] && ! grep -q "stop archlinux-keyring-wkd-sync.service" "$FAKE/calls"'
+# update_keys_repair stood in for, so where it runs shows in the calls.
+( update_keys_repair() { echo "repair $1" >> "$FAKE/calls"; }; update_pacman / -Syu --noconfirm >/dev/null )
+check "the key refresh stopped first, one already running waited for (never killed), the keys put right, pacman, then the refresh back" '[[ "$(grep -E "^(systemctl (stop|start)|sleep|repair|pacman -Syu)" "$FAKE/calls" | tr "\n" "|")" == "systemctl stop archlinux-keyring-wkd-sync.timer|sleep 1|sleep 1|repair /|pacman -Syu|systemctl start archlinux-keyring-wkd-sync.timer|" ]] && ! grep -q "stop archlinux-keyring-wkd-sync.service" "$FAKE/calls"'
 reset; update_pacman / -Syu --noconfirm >/dev/null
 check "a refresh turned off stays off" '[[ $(calls "systemctl stop") -eq 0 && $(calls "systemctl start") -eq 0 ]]'
+reset; touch "$FAKE/wkd-on"; echo "error: something new" > "$FAKE/pacman-says-1"; rc=0; update_pacman / -Syu --noconfirm >/dev/null || rc=$?
+check "a failed pacman: its status kept, the refresh back, and the caller's traps as they were" '[[ $rc -eq 1 && $(calls "systemctl start") -eq 1 && "$(trap -p EXIT)" == *"rm -rf"* && -z "$(trap -p TERM)" ]]'
+# Stopped halfway: the root bash is sent TERM while pacman runs (sudo passes it on), then pacman ends too.
+reset; touch "$FAKE/wkd-on" "$FAKE/pacman-hangs"
+bash -c '. lib/update.sh; update_pacman / -Syu --noconfirm' >/dev/null 2>&1 & pid=$!
+for _ in $(seq 1 100); do [[ -f "$FAKE/pacman-started" ]] && break; /bin/sleep 0.05; done
+kill -TERM "$pid" 2>/dev/null || true; touch "$FAKE/pacman-go"; rc=0; wait "$pid" || rc=$?
+check "stopped halfway: the refresh back all the same, once, and the stop said in the status ($rc)" '[[ $rc -eq 143 && $(calls "systemctl start archlinux-keyring-wkd-sync.timer") -eq 1 ]]'
 reset; touch "$FAKE/wkd-on"; rm -rf "$r"; mkdir -p "$r"; update_pacman "$r" -Syu --noconfirm >/dev/null
 check "in a room the refresh is left alone (it never fires in a chroot)" '[[ $(calls "systemctl") -eq 0 ]]'
 rm -f "$t/bin/systemctl" "$t/bin/sleep"; rmdir "$t/systemd"
