@@ -263,6 +263,26 @@ check "it inherits the rest of Papirus, dark for a dark theme, ships Takumi squi
 check "the icons inside apps are Takumi's, as strokes in the classes GTK recolours" '[[ -f "$icons/symbolic/actions/user-home-symbolic.svg" ]] && grep -q "foreground-stroke transparent-fill" "$icons/symbolic/actions/go-previous-symbolic.svg" && ! grep -q "transparent-fill" "$icons/symbolic/actions/starred-symbolic.svg" && [[ -f "$icons/symbolic/actions/LICENSE.md" ]]'
 touch -t 202001010000 "$icons/index.theme"; before=$(ls -l "$icons/index.theme"); takumi theme apply
 check "the same colour again: nothing rewritten" '[[ "$(ls -l "$icons/index.theme")" == "$before" ]]'
+faces=0; for f in default/app-faces/*.svg; do [[ "$f" == */tile.svg ]] || faces=$((faces + 1)); done
+check "every app face is drawn, on its tile, and the other names an entry gives lead to it" '[[ "$(find "$icons/scalable/apps" -type f -name "*.svg" | wc -l | tr -d " ")" == "$faces" && "$(readlink "$icons/scalable/apps/org.mozilla.firefox.svg")" == firefox.svg ]] && [[ "$(readlink "$icons/scalable/apps/takumi-web-discord-web.svg")" == com.discordapp.Discord.svg ]] && grep -q "rx=\"15\"" "$icons/scalable/apps/com.spotify.Client.svg" && ! grep -q "{{" "$icons/scalable/apps/steam.svg"'
+check "a maker's icon Takumi plates on purpose has no face" '[[ ! -e "$icons/scalable/apps/com.google.Chrome.svg" && ! -e "$icons/scalable/apps/takumi-web-word.svg" ]]'
+mkdir -p "$HOME/.local/share/applications"
+printf '[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox\nIcon=firefox\n' > "$HOME/.local/share/applications/firefox.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Chrome\nExec=chrome\nIcon=com.google.Chrome\n' > "$HOME/.local/share/applications/com.google.Chrome.desktop"
+rows=$(takumi palette index apps)
+check "the Palette is handed a face as its file, a plated app's icon by its name" '[[ "$(jq -r "select(.title == \"Firefox\") | .icon" <<< "$rows")" == "$icons/scalable/apps/firefox.svg" && "$(jq -r "select(.title == \"Chrome\") | .icon" <<< "$rows")" == com.google.Chrome ]]'
+mkdir -p "$HOME/.config/takumi/app-faces"
+printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n  <path id="mine" d="M4 4h16v16H4z"/>\n</svg>\n' > "$HOME/.config/takumi/app-faces/foot.svg"
+takumi theme apply
+check "a face of your own wins over Takumi's, on the same tile" 'grep -q "id=\"mine\"" "$icons/scalable/apps/foot.svg" && grep -q "rx=\"15\"" "$icons/scalable/apps/foot.svg" && ! grep -q "ComputerTerminal01" "$icons/scalable/apps/foot.svg"'
+rm -rf "$HOME/.config/takumi/app-faces"
+said=$(takumi switch icons on)
+rows=$(takumi palette index apps)
+check "Show apps' own icons: no faces, the icon theme says so, the Palette plates Firefox's own" '[[ "$said" == "Apps show their own icons" && "$(cat "$HOME/.config/takumi/own-icons")" == on && ! -e "$icons/scalable/apps" ]] && grep -qx "Directories=symbolic/actions,16x16/places,48x48/places" "$icons/index.theme" && [[ "$(jq -r "select(.title == \"Firefox\") | .icon" <<< "$rows")" == firefox ]]'
+said=$(takumi switch icons)
+check "and again, without a word: Takumi's faces back" '[[ "$said" == "Apps show Takumi'"'"'s faces" && -f "$icons/scalable/apps/foot.svg" ]] && grep -q "ComputerTerminal01" "$icons/scalable/apps/foot.svg"'
+check "switch icons: usage is 2" '[[ "$(run takumi switch icons sometimes)" == 2\|* ]]'
+rm -rf "$HOME/.local/share/applications"
 echo "'Yaru'" > "$FAKE/icon-theme"; : > "$FAKE/calls"; takumi theme set kiln >/dev/null
 check "a light theme, and an icon theme you chose yourself is left alone" 'grep -qx "Inherits=Papirus-Light,Papirus,hicolor" "$icons/index.theme" && ! grep -q "icon-theme Takumi" "$FAKE/calls"'
 rm -rf "$TAKUMI_ICONS" "$icons"

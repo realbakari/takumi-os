@@ -105,19 +105,15 @@ fits any computer Takumi runs on (they are `any` packages):
 
 ## Apps in the theme
 
-**Icons and folders.** Papirus draws its folders in two dozen colours. Whenever
-the theme changes, Takumi builds a small icon theme of its own,
-`~/.local/share/icons/Takumi`, with bespoke Takumi squircle SVG app icons
-(`scalable/apps/`) painted in the active theme's surface, background, text and
-accent for the bundled utilities (Terminal, System monitor, Files, Text Editor,
-Image Viewer, Document Viewer, Disk Usage Analyzer and Celluloid), alongside
-Papirus folders in the colour nearest the theme's accent (folders, their
-Documents, Downloads and other faces, and the home folder), inheriting
-everything else from Papirus dark or light with the theme. GTK uses `Takumi`
-(and `breeze_cursors` when installed, with a single `:close` window button on
-headerbars) unless you chose another icon or cursor theme yourself. Papirus's
-own files are never touched, so this needs no password; `papirus-folders`,
-which changes them, is not in Arch's repositories.
+**Icons and folders.** Whenever the theme changes, Takumi builds a small icon
+theme of its own, `~/.local/share/icons/Takumi`: its app faces (below), Papirus
+folders in the colour nearest the theme's accent (folders, their Documents,
+Downloads and other faces, and the home folder), and the icons inside apps,
+inheriting everything else from Papirus dark or light with the theme. GTK uses
+`Takumi` (and `breeze_cursors` when installed, with a single `:close` window
+button on headerbars) unless you chose another icon or cursor theme yourself.
+Papirus's own files are never touched, so this needs no password;
+`papirus-folders`, which changes them, is not in Arch's repositories.
 
 **Glass.** With glass on, foot and GTK windows go a little see-through (0.86)
 and niri blurs the sky behind every window, so a window shows the sky softly,
@@ -230,6 +226,58 @@ present), **Lazygit** (`lazygit.yml`) and **Tmux** (`tmux.conf`).
 config only when it starts, so the colours are sent to each terminal as the
 escape sequences it answers to) and reloads running Kitty and Ghostty.
 
+## Takumi's app faces
+
+Every app Takumi ships or offers wears a face of Takumi's own: one stroke
+glyph, in the stroke the Core draws with, on a tile in the theme's colours.
+The same apps look like one family in All apps, in Open With, and anywhere an
+app shows its icon, and they change with the theme.
+
+- **The tile** is the theme's surface fading into its background, with a
+  faint wash of the accent from the top (10%) and a hairline of the text
+  colour: the same plate the Palette sets any other app's icon on, at the same
+  size, so a drawn face and a plated icon sit side by side as equals.
+- **The glyph** is one mark that says what the app is for, never its maker's
+  logo: a globe for the browser, a folder for Files, a waveform for Audacity, a
+  cube for Blender. The shapes are Hugeicons' free Stroke Rounded set (MIT,
+  `default/app-faces/LICENSE.md` lists each one), drawn at the Core's stroke
+  weight (1.6 on a 24 grid).
+- **The ink** is the accent, moved lighter on a dark theme or darker on a
+  light one, never to another hue, until it reads at 3:1 or better on every
+  part of the tile. Most themes keep their accent as it is; a few soft light
+  ones darken it a little.
+
+Some apps keep their maker's icon on Takumi's plate on purpose, where a drawn
+mark would make two of a kind and only the maker tells them apart: the other
+browsers beside Firefox's globe, Gmail and Outlook beside Thunderbird's
+envelope, Microsoft 365 beside LibreOffice's page, table and slides, the
+assistants on the web (their mark would read as Takumi's own assistant), and
+game stores and cloud gaming beside Steam. Any app Takumi does not know does
+the same. `default/app-faces/apps.tsv` lists every app, its face or the
+reason it has none, and the other icon names its entry may give (an app from
+Flathub, from pacman or made as a web app wears the same face).
+
+**Show apps' own icons** (`takumi switch icons`, "icons" in the Palette)
+leaves the faces out: every app keeps its maker's icon, set on the same plate
+in the Palette. Choosing it again brings the faces back. The choice is kept in
+`~/.config/takumi/own-icons`.
+
+The faces are data, rendered like the app colours:
+
+| File | What it is |
+|---|---|
+| `default/app-faces/<icon-name>.svg` | a face: the glyph on a 24 grid, its strokes in `{{ink}}`, named as the app's `Icon=`; its `<svg>` tag on one line, and what is inside it goes on the tile |
+| `default/app-faces/tile.svg` | the tile, with `{{surface}}`, `{{background}}`, `{{accent}}`, `{{foreground}}` and `{{ink}}`; the face goes where its `{{glyph}}` line is |
+| `default/app-faces/apps.tsv` | every app Takumi ships or offers, with its face, or `plated`, `hidden` or `none` and why |
+| `~/.config/takumi/app-faces/` | yours: a face (or the tile) here wins over Takumi's of the same name |
+
+`lib/theme.sh` (`theme_faces`) wraps each face in the tile and fills in the
+tokens with the same sed program as every template in `default/app-colours`
+(`theme_sed_tokens`), from the theme's day palette. The Palette is handed a
+face as its file under `icons/Takumi` (`takumi palette index apps`), which is
+how the grid knows not to plate it (`shell/Look/Icons.js`, `isOwnApp`). A
+face is shapes only: no scripts, styles, pictures or links (`test/themes`).
+
 ## About this computer
 
 "About this computer" opens a card in the Core: the model as its title, then
@@ -272,6 +320,7 @@ takumi font get <family>                              a family from Arch's repos
 takumi font list [ui|mono]                            the fonts in use and the families here
 takumi about [--json|--card]                          About this computer
 takumi switch glass [on|off]                          glass windows, or solid
+takumi switch icons [on|off]                          Show apps' own icons, or Takumi's app faces
 ```
 
 For scripts, each says how it ended in its exit status and its last line:
@@ -286,7 +335,7 @@ For scripts, each says how it ended in its exit status and its last line:
 | `font size` | 0 set · 2 usage |
 | `font get` | 0 here now, or already · 1 it did not install · 3 a family Takumi does not know, or several match |
 | `about` | 0 · 2 usage |
-| `switch glass` | 0 done · 2 usage |
+| `switch glass`, `switch icons` | 0 done · 2 usage |
 
 ## Not yet
 
@@ -297,6 +346,10 @@ For scripts, each says how it ended in its exit status and its last line:
   Firefox reads its stylesheet only at start.
 - Chromium's colour is set when you choose the row, not at each theme change,
   because its policy needs your password.
+- The app faces are drawn from the theme's day palette, as the folders are:
+  they change with the theme, not with the phase. A theme cannot bring faces
+  of its own (a theme folder holds its colours and pictures only); yours go in
+  `~/.config/takumi/app-faces`.
 - Video backgrounds, several pictures per theme, and themes shared between
   computers.
 
@@ -309,8 +362,13 @@ yellow and blue) and checks each phase against the contrast rules, then
 checks the folder a theme is written to, its name and sky, the Core opened
 on it, the chooser, fonts chosen and fetched as a conversation, the Palette's
 font rows, the browsers coloured and given back, the prompt, the folder
-icons for a dark and a light theme, and About this computer for a Framework,
+icons for a dark and a light theme, the app faces (drawn, linked under the
+other names an entry gives, one of yours winning, handed to the Palette as
+files, and left out by Show apps' own icons), and About this computer for a Framework,
 a Lenovo and a computer whose firmware says nothing. `test/templates` checks
 that glass and your fonts reach foot, GTK and fontconfig; `test/themes`
 checks that every shipped theme's text reads at 4.5:1 or better in every
-phase.
+phase, that every app in `install/packages/desktop.txt` and
+`install/shelf.tsv` has a row in `default/app-faces/apps.tsv`, that each face
+is shapes on the 24 grid and nothing else, and that every face renders to
+well-formed SVG in every theme and phase with its ink at 3:1 on its tile.

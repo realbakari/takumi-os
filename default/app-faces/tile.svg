@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The tile every app face sits on (docs/look.md, Takumi's app faces): the surface fading into the
+       background, a faint wash of the accent from the top and a hairline of the text colour, the same
+       plate the Palette sets another maker's icon on (shell/Core/AppGrid.qml). The face goes where the glyph line is. -->
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="{{surface}}"/>
+      <stop offset="1" stop-color="{{background}}"/>
+    </linearGradient>
+    <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="{{accent}}" stop-opacity="0.1"/>
+      <stop offset="0.6" stop-color="{{accent}}" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#ground)"/>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#wash)"/>
+  <rect x="4.5" y="4.5" width="55" height="55" rx="14.5" fill="none" stroke="{{foreground}}" stroke-opacity="0.16"/>
+  <g transform="translate(14 14) scale(1.5)" fill="none" stroke="{{ink}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+{{glyph}}
+  </g>
+</svg>

@@ -30,6 +30,7 @@ packages yet: the installer's steps copy the files ([install-process.md](install
 ```
 default/app-colours/            /usr/share/takumi/app-colours/              templates that colour apps from the theme
 default/app-icons/              /usr/share/takumi/app-icons/                the icons inside apps (home, back, search, trash): Hugeicons shapes, MIT
+default/app-faces/              /usr/share/takumi/app-faces/                Takumi's app faces: a glyph per app, the tile, apps.tsv (docs/look.md)
 default/palette/emoji.tsv       /usr/share/takumi/default/palette/          the Palette's emoji
 default/coding-agents/takumi/   /usr/share/takumi/coding-agents/takumi/     the skill Claude Code reads (linked into ~/.claude/skills)
 default/keyd/default.conf       /usr/share/takumi/default/keyd/             Harmony's layer, for turning it back on
@@ -84,6 +85,8 @@ such folder, an install step you can read sets it and says so.
   takumi/intent.toml            the assistant's engine and model; its keys are in the login keyring
   takumi/themes/<name>/         your themes, shaped like themes/<name>/
   takumi/app-colours/           your app-colour templates; they win over Takumi's
+  takumi/app-faces/             your app faces (and tile); they win over Takumi's
+  takumi/own-icons              on: apps show their own icons (takumi switch icons)
   takumi/on/                    scripts run when something happens: theme-change, update-ready
   takumi/palette/               your own Palette providers, one script each
   takumi/sound.toml             the speaker tuning you chose

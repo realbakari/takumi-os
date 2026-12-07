@@ -1,0 +1,75 @@
+# Every app Takumi ships or offers, and the face it wears (docs/look.md, "Takumi's app faces").
+# from: desktop and base (install/packages/), shelf (install/shelf.tsv), gaming and windows (takumi install).
+# names: the packages or Shelf names, a comma between. face: the face drawn for them (<face>.svg here), or
+#   plated   the maker's icon on Takumi's plate, on purpose (the why says what a drawn mark would confuse)
+#   hidden   the Palette hides the app (commands/palette/index), so nothing is drawn
+#   none     the package has no app to show
+# icons: the Icon= names an app's entry gives, a comma between; each is linked to the face, so an app
+# installed another way (pacman, Flathub, a web app) wears the same face.
+# test/themes checks that every package and Shelf row is here and that every face named exists.
+# from	names	face	icons	why
+desktop	foot	foot	foot,utilities-terminal,org.codeberg.dnkl.foot	the terminal
+desktop	firefox	firefox	firefox,org.mozilla.firefox	the browser Takumi ships: a globe, the shell's own mark for the web
+desktop	nautilus	org.gnome.Nautilus	org.gnome.Nautilus,system-file-manager	Files
+desktop	loupe	org.gnome.Loupe	org.gnome.Loupe,loupe	Image Viewer
+desktop	papers	org.gnome.Papers	org.gnome.Papers,org.gnome.Evince,evince	Document Viewer
+desktop	celluloid	io.github.celluloid_player.Celluloid	io.github.celluloid_player.Celluloid,celluloid	video and music
+desktop	gnome-text-editor	org.gnome.TextEditor	org.gnome.TextEditor,accessories-text-editor	Text Editor
+desktop	libreoffice-fresh	libreoffice-writer	libreoffice-writer	documents
+desktop	libreoffice-fresh	libreoffice-calc	libreoffice-calc	spreadsheets
+desktop	libreoffice-fresh	libreoffice-impress	libreoffice-impress	slides
+desktop	libreoffice-fresh	libreoffice-draw	libreoffice-draw	drawings (hidden in the Palette, shown in Open With)
+desktop	libreoffice-fresh	libreoffice-math	libreoffice-math	formulas (hidden in the Palette, shown in Open With)
+desktop	libreoffice-fresh	libreoffice-base	libreoffice-base	databases (hidden in the Palette, shown in Open With)
+desktop	libreoffice-fresh	hidden	libreoffice-startcenter	the start centre; the three above are how people open LibreOffice
+desktop	baobab	org.gnome.baobab	org.gnome.baobab	Disk Usage Analyzer
+desktop	satty	satty	satty	marking up a screenshot
+desktop	orca	org.gnome.Orca	org.gnome.Orca,orca	the screen reader
+desktop	neovim	hidden	nvim	opened from a terminal, not the Palette
+desktop	sushi	hidden	org.gnome.Sushi	Space in Files
+desktop	cups	hidden	cups	printers are rows in the Palette (takumi printer)
+desktop	avahi	hidden	avahi-discover,bssh,bvnc	network browsers nobody opens by hand
+desktop	zbar,imagemagick	plated	zbar,display-im7.q16hdri	tools used by takumi commands; if their package gives an entry it keeps its maker's icon (not checked on Arch)
+desktop	niri,quickshell,greetd,plymouth,cage,xwayland-satellite,xdg-desktop-portal-gnome,xdg-desktop-portal-gtk,gnome-keyring,wlsunset,swayidle,swaylock,grim,slurp,wl-clipboard,cliphist,wf-recorder,tesseract,tesseract-data-eng,wtype,libqalculate,libheif,gvfs-mtp,gvfs-smb,xdg-terminal-exec,ttf-liberation,ttf-carlito,ttf-caladea,noto-fonts-cjk,cups-pk-helper,nss-mdns,power-profiles-daemon,upower,playerctl,libnotify,flatpak,qrencode,fwupd,bolt,ddcutil,ttf-jetbrains-mono,inter-font,noto-fonts,noto-fonts-emoji,papirus-icon-theme,breeze-cursors,libsecret,python-gobject,swh-plugins,fprintd,ffmpeg,qt6-multimedia,qt6-multimedia-ffmpeg,whisper-cpp,sound-theme-freedesktop,speech-dispatcher,espeak-ng,xdg-utils,zenity,restic,rclone,fuse2,udisks2,sane,sane-airscan,img2pdf,ipp-usb,exfatprogs,dosfstools,e2fsprogs,wl-mirror	none	-	the desktop itself, services, fonts and tools
+base	btop	btop	btop,utilities-system-monitor	the system monitor
+gaming	Steam	steam	steam,com.valvesoftware.Steam	games: a controller
+windows	Windows	takumi-windows	takumi-windows	Windows in a box of its own
+shelf	Spotify	com.spotify.Client	com.spotify.Client,spotify,spotify-client,spotify-launcher	music: two notes
+shelf	Zoom	us.zoom.Zoom	us.zoom.Zoom,Zoom,zoom	video meetings: a camera
+shelf	Slack	com.slack.Slack	com.slack.Slack,slack	team chat: a channel's #
+shelf	Discord,Discord (web)	com.discordapp.Discord	com.discordapp.Discord,discord,takumi-web-discord-web	voice and chat: a headset
+shelf	Telegram	org.telegram.desktop	org.telegram.desktop,telegram	messages: a paper plane
+shelf	Signal	org.signal.Signal	org.signal.Signal,signal-desktop	private messages: a bubble with a lock
+shelf	Element	im.riot.Riot	im.riot.Riot,io.element.Element,element-desktop	chat on Matrix: two bubbles, rooms of people
+shelf	WhatsApp	takumi-web-whatsapp	takumi-web-whatsapp	messages from your phone: a phone ringing
+shelf	Obsidian	md.obsidian.Obsidian	md.obsidian.Obsidian,obsidian	notes: a cut stone
+shelf	Notion	takumi-web-notion	takumi-web-notion	notes and wikis: an open book
+shelf	Visual Studio Code	com.visualstudio.code	com.visualstudio.code,code,visual-studio-code,vscode,com.visualstudio.code.oss,code-oss	a code editor: angle brackets
+shelf	GIMP	org.gimp.GIMP	org.gimp.GIMP,gimp	photo editing: a magic wand
+shelf	Inkscape	org.inkscape.Inkscape	org.inkscape.Inkscape,inkscape	vector drawing: a pen nib
+shelf	Krita	org.kde.krita	org.kde.krita,krita	painting: a brush
+shelf	Blender	org.blender.Blender	org.blender.Blender,blender	3D: a cube
+shelf	Figma	takumi-web-figma	takumi-web-figma	design: a frame
+shelf	VLC	org.videolan.VLC	org.videolan.VLC,vlc	plays every video: a frame of film
+shelf	OBS Studio	com.obsproject.Studio	com.obsproject.Studio,obs	recording and streaming: a tower that sends
+shelf	Audacity	org.audacityteam.Audacity	org.audacityteam.Audacity,audacity	audio editing: a waveform
+shelf	Kdenlive	org.kde.kdenlive	org.kde.kdenlive,kdenlive	video editing: a clapperboard
+shelf	Thunderbird	org.mozilla.Thunderbird	org.mozilla.Thunderbird,net.thunderbird.Thunderbird,thunderbird	email: an envelope
+shelf	Google Calendar	takumi-web-google-calendar	takumi-web-google-calendar	a calendar
+shelf	Bitwarden	com.bitwarden.desktop	com.bitwarden.desktop,bitwarden	passwords: a shield with a key
+shelf	1Password	com.onepassword.OnePassword	com.onepassword.OnePassword,1password	passwords: a key
+shelf	Bottles	com.usebottles.bottles	com.usebottles.bottles	Windows apps: a bottle
+shelf	Mission Center	io.missioncenter.MissionCenter	io.missioncenter.MissionCenter	what the computer is doing: a gauge
+shelf	LocalSend	org.localsend.localsend_app	org.localsend.localsend_app,localsend	files to a nearby device: a phone receiving
+shelf	RetroArch	org.libretro.RetroArch	org.libretro.RetroArch,retroarch	classic consoles: a handheld
+shelf	Moonlight	com.moonlight_stream.Moonlight	com.moonlight_stream.Moonlight,moonlight	games streamed here: the moon, Sunshine's other half
+shelf	Sunshine	dev.lizardbyte.app.Sunshine	dev.lizardbyte.app.Sunshine,sunshine	games streamed from here: the sun
+shelf	Prism Launcher	org.prismlauncher.PrismLauncher	org.prismlauncher.PrismLauncher	Minecraft: a pickaxe
+shelf	Dropbox	com.dropbox.Client	com.dropbox.Client,dropbox	a folder in the cloud
+shelf	Lutris	net.lutris.Lutris	net.lutris.Lutris,lutris	games from every store: a joystick
+shelf	Heroic	plated	com.heroicgameslauncher.hgl	a store beside Steam and Lutris; a third game mark would only tell them apart by its maker's icon
+shelf	Chromium,Google Chrome,Brave,Microsoft Edge	plated	org.chromium.Chromium,com.google.Chrome,com.brave.Browser,com.microsoft.Edge	a second browser beside Firefox's globe; which browser is the point
+shelf	Gmail,Outlook	plated	takumi-web-gmail,takumi-web-outlook	mail beside Thunderbird's envelope; the site's own icon tells the accounts apart
+shelf	Word,Excel,PowerPoint,Teams	plated	takumi-web-word,takumi-web-excel,takumi-web-powerpoint,takumi-web-teams	Microsoft 365 beside LibreOffice's drawn page, table and slides; a generic mark would make two of each
+shelf	ChatGPT,Claude	plated	takumi-web-chatgpt,takumi-web-claude	an assistant's mark would read as Takumi's own assistant
+shelf	GeForce NOW,Xbox Cloud Gaming	plated	takumi-web-geforce-now,takumi-web-xbox-cloud-gaming	cloud games beside Steam; only the service tells them apart

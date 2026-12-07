@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Show apps' own icons: every app keeps its maker's icon on Takumi's tile, instead of Takumi's drawn faces
+usage: [on|off]
+example: takumi switch icons on
+risk: 0
+title: Show apps' own icons
+words: icons icon app apps own original maker makers logo logos brand faces tile drawn look
+glyph: apps
+ABOUT
+set -euo pipefail
+# Takumi draws a face for every app it ships or offers (default/app-faces, docs/look.md). On, this keeps each
+# app's own icon instead, set on the same tile in the Palette; off brings Takumi's faces back. Your choice is
+# kept in ~/.config/takumi/own-icons, and the icon theme is built again with it (lib/theme.sh, theme_folders).
+# Without a word it switches over. Exit status: 0 done · 2 usage.
+file="$HOME/.config/takumi/own-icons"
+now=off; [[ "$(head -n 1 "$file" 2>/dev/null || true)" == on ]] && now=on
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi switch icons [on|off]" >&2; exit 2 ;;
+esac
+mkdir -p "${file%/*}"
+echo "$want" > "$file.new" && mv -f "$file.new" "$file"
+takumi theme apply >/dev/null 2>&1 || true
+if [[ $want == on ]]; then
+  takumi notice drop "Apps' own icons" "each app keeps its maker's icon, on Takumi's tile" >/dev/null 2>&1 || true
+  echo "Apps show their own icons"
+else
+  takumi notice drop "Takumi's app icons" "every app Takumi knows wears its drawn face" >/dev/null 2>&1 || true
+  echo "Apps show Takumi's faces"
+fi
