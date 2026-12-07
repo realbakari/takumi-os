@@ -41,7 +41,9 @@ Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (th
                       NetDeck.qml (in-Core Wi-Fi, VPN and Bluetooth deck), Cockpit.qml (Intent & Agent Cockpit),
                       Thread.qml (the steps a conversation has taken, above its row),
                       Quick.qml with Tile.qml (a disc switch), Level.qml (and LevelReading.qml, its words) and NowPlaying.qml (Quick settings), Today.qml (with Phase Solar Arc),
-                      Zoom.qml (the magnifier docked at the top, docs/accessibility.md)
+                      Zoom.qml (the magnifier docked at the top, docs/accessibility.md),
+                      CameraBubble.qml (your camera while recording, and recording yourself, docs/capture.md),
+                      SignaturePad.qml (where a signature is drawn for a PDF, docs/documents.md)
 Parts/LockFace.qml    the emblem, time, date and field the Lock and the login screen share
 Parts/Arrival.qml     the login screen's first moment: the boot splash's picture, then the tile rising onto the emblem
 Lock/Lock.qml         session lock and PAM

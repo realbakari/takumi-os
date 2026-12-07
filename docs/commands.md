@@ -116,6 +116,8 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 | `display` | brightness, size, turn, arrange (beside, above, below), the laptop screen off, mode, night light, text size: [display.md](display.md) |
 | `power` | shut down, restart, sleep, hibernate, the lid, the battery's charge limit, log out, profiles, idle times, staying awake: [power.md](power.md), [laptop-keys.md](laptop-keys.md) |
 | `screen` | screenshot, mark up, recording with sound, microphone and camera, colour, text, codes, remote help: [capture.md](capture.md); what a screen share in a call shows: [sharing.md](sharing.md) |
+| `pdf` | signing a PDF with your signature, drawn or typed once: [documents.md](documents.md) |
+| `video` | trimming a video, recording yourself with the camera: [capture.md](capture.md) |
 | `window` | tabs, workspace names, apps that always open on one, the hot corners: [the-strip.md](the-strip.md) |
 | `voice` | dictation on this computer, talking to Takumi, spoken replies: [dictation.md](dictation.md), [voice.md](voice.md) |
 | `clipboard` | the history's keep, paste, type and clear: [palette.md](palette.md) |

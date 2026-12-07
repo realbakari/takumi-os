@@ -119,12 +119,14 @@ capture_unmix_stale() {
 
 # True when a camera is here: a video device that captures, as udev's v4l_id says (a laptop also lists
 # metadata devices that are no camera).
-capture_camera() {
+# capture_camera_device prints the first such device ("/dev/video0").
+capture_camera() { capture_camera_device >/dev/null; }
+capture_camera_device() {
   local d caps
   for d in "${TAKUMI_DEV:-/dev}"/video*; do
     [[ -e "$d" ]] || continue
     caps=$(udevadm info --query=property --name="$d" 2>/dev/null | sed -n 's/^ID_V4L_CAPABILITIES=//p') || true
-    [[ "$caps" == *:capture:* ]] && return 0
+    [[ "$caps" == *:capture:* ]] && { printf '%s\n' "$d"; return 0; }
   done
   return 1
 }

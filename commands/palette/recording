@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print the Palette row that stops the recording in progress, as a JSON line
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# While the screen or you are being recorded (takumi screen record, takumi video camera), "stop", "stop recording"
+# or "end recording" finds "Stop recording", with how long it has run. Nothing otherwise: starting one is the
+# commands' own rows. See docs/capture.md.
+command -v jq >/dev/null || exit 0
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; break; }; done
+declare -F capture_running >/dev/null || exit 0
+q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+case " $q " in *" stop"* | *" end "* | *" finish"* | *" record"*) ;; *) exit 0 ;; esac
+capture_running || exit 0
+read -r _ since file < "$capture_marker"
+secs=$(( $(date +%s) - since )); (( secs >= 0 )) || secs=0
+what="the screen"; [[ "$(basename "$file")" == Recording\ * ]] && what="you"
+S="$(printf '%d:%02d' $(( secs / 60 )) $(( secs % 60 )))" W=$what jq -cn '
+  {id: "recording:stop", title: "Stop recording", subtitle: ("Recording " + env.W + " for " + env.S + " · saved in Videos"),
+   glyph: "video", kind: "Recording", keywords: "stop end finish recording record video camera webcam screen",
+   run: ["takumi", "screen", "record", "stop"], converse: true, steady: true, score: 1}'

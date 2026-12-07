@@ -110,6 +110,7 @@ such folder, an install step you can read sets it and says so.
 ~/.cache/takumi/cloud/<cloud>   what a cloud folder keeps on this computer
 ~/.local/share/nautilus/scripts/   Files' right-click scripts: Send to, Send to phone, Make smaller to send, Write to a USB stick
 ~/.local/share/takumi/voice/    dictation's speech model
+~/.local/share/takumi/signature.png   your signature for PDFs, drawn or typed once (docs/documents.md)
 ~/.claude/skills/takumi         a link to Takumi's skill, when Claude is the assistant
 
 ~/.local/state/takumi/          what Takumi works out for you

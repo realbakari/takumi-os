@@ -115,6 +115,25 @@ ShellRoot {
             return true;
         }
         function hide(): void { if (cameraBubble.item) cameraBubble.item.hide(); }
+        // Recording yourself (takumi video camera): the camera, seen on the screen holding that area, and the
+        // microphone when mic is true, into a local file. progress answers idle, recording, saving, saved or failed.
+        function record(x: int, y: int, width: int, height: int, path: string, mic: bool): bool {
+            if (!cameraBubble.item) return false;
+            return cameraBubble.item.filmIn(x, y, width, height, path, mic);
+        }
+        function finish(): string { return cameraBubble.item ? cameraBubble.item.finishFilm() : "idle"; }
+        function progress(): string { return cameraBubble.item ? cameraBubble.item.film : "idle"; }
+    }
+    // The pad a signature is drawn on (takumi pdf sign): draw shows it on the named screen (or the first) and saves
+    // the ink to path as a PNG when it is used; progress answers idle, drawing, done or cancelled.
+    LazyLoader { id: signaturePad; loading: true; source: "Core/SignaturePad.qml" }
+    IpcHandler {
+        target: "signature"
+        function draw(path: string, output: string): bool {
+            if (!signaturePad.item) return false;
+            return signaturePad.item.begin(path, output);
+        }
+        function progress(): string { return signaturePad.item ? signaturePad.item.progress : "idle"; }
     }
     IpcHandler { target: "poll";  function refresh(): void { pollService.refresh(); } }
     // Talking to Takumi (docs/voice.md): takumi voice talk calls hear; key is Super+Space, through its file.

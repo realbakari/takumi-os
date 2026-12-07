@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows that sign a PDF or trim a video found by its name, as JSON lines
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "sign lease" finds "Sign lease.pdf" among the PDFs in Downloads, Documents and on the Desktop; "trim holiday" (or
+# "cut holiday") finds "Trim holiday.mp4" among the videos in Videos, its Recordings, Downloads and on the Desktop.
+# The newest five that hold every other word of the query, newest first. Each is a conversation in the Core:
+# takumi pdf sign <file>, takumi video trim <file> (docs/documents.md, docs/capture.md).
+command -v jq >/dev/null || exit 0
+q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | tr -s ' ' ' ' | sed 's/^ *//; s/ *$//')
+verb=${q%% *}; rest=${q#* }
+[[ "$q" == *" "* && -n "$rest" ]] || exit 0
+vids=$(xdg-user-dir VIDEOS 2>/dev/null || true); [[ -n "$vids" && "$vids" != "$HOME" ]] || vids="$HOME/Videos"
+case "$verb" in
+  sign) exts="pdf"; dirs=("$HOME/Downloads" "$HOME/Documents" "$HOME/Desktop") ;;
+  trim | cut | shorten) verb=trim; exts="mp4 mov m4v mkv webm avi 3gp mts"; dirs=("$vids" "$vids/Recordings" "$HOME/Downloads" "$HOME/Desktop") ;;
+  *) exit 0 ;;
+esac
+
+found=()
+for d in "${dirs[@]}"; do
+  for f in "$d"/*; do
+    [[ -f "$f" ]] || continue
+    l=$(basename "$f" | tr '[:upper:]' '[:lower:]')
+    ok=no; for e in $exts; do [[ "$l" == *."$e" ]] && ok=yes; done
+    [[ $ok == yes ]] || continue
+    case "$l" in *" (signed"*|*" (trimmed"*) continue ;; esac
+    hay=$(printf '%s' "$l" | tr -d '_-'); for w in $rest; do [[ "$hay" == *"$(printf '%s' "$w" | tr -d '_-')"* ]] || ok=no; done
+    [[ $ok == yes ]] && found+=("$f")
+  done
+done
+(( ${#found[@]} )) || exit 0
+n=0
+while IFS= read -r f; do
+  [[ -n "$f" ]] || continue
+  n=$((n + 1)); (( n <= 5 )) || break
+  where=$(basename "$(dirname "$f")")
+  F=$f N=$(basename "$f") W=$where V=$verb I=$n jq -cn '
+    if env.V == "sign" then
+      {id: ("sign:" + env.F), title: ("Sign " + env.N), subtitle: ("In " + env.W + " · the signed copy goes beside it"),
+       glyph: "edit", kind: "Sign", keywords: ("sign signature pdf " + (env.N | ascii_downcase)),
+       run: ["takumi", "pdf", "sign", env.F]}
+    else
+      {id: ("trim:" + env.F), title: ("Trim " + env.N), subtitle: ("In " + env.W + " · the trimmed copy goes beside it"),
+       glyph: "video", kind: "Trim", keywords: ("trim cut shorten video " + (env.N | ascii_downcase)),
+       run: ["takumi", "video", "trim", env.F]}
+    end + {converse: true, steady: true, score: (0.95 - (env.I | tonumber) * 0.01)}'
+done <<< "$(ls -t -- "${found[@]}")"

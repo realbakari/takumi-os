@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# Contract checks for signing a PDF (commands/pdf/sign, lib/pdf.sh, lib/files.sh, commands/palette/files) against fake
+# tools: Python with pikepdf, the shell's signature pad (qs), the file chooser (zenity), the clipboard (wl-paste),
+# ImageMagick and fontconfig. Which PDF is offered, the signature drawn, typed or kept, the page and corner, the
+# signed copy beside the original and never over anything, and what fails. Where a real Python has pikepdf and
+# Pillow, the signature is also stamped on real pages, turned ones included.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; pdf checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+real_python=$(command -v python3 || true)
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-pdf.XXXXXX"); trap 'sleep 0.3; rm -rf "${t:?}" 2>/dev/null || true' EXIT
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run WAYLAND_DISPLAY=wayland-test
+mkdir -p "$t/bin" "$FAKE" "$HOME/Downloads" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+export TAKUMI_COMMANDS="$repo/commands"
+unset TAKUMI_CORE
+
+# Python: "-c" asks whether pikepdf is there; "-" runs lib/pdf.sh's script: pages, or stamp (writes the copy).
+cat > "$t/bin/python3" <<'FAKE'
+#!/bin/sh
+if [ "$1" = -c ]; then [ ! -e "$FAKE/no-pikepdf" ]; exit; fi
+cat > /dev/null
+shift
+printf 'python %s\n' "$*" >> "$FAKE/calls"
+[ -e "$FAKE/locked" ] && exit 4
+case "$1" in
+  pages) cat "$FAKE/pages" ;;
+  stamp) [ -e "$FAKE/stamp-fail" ] && exit 1; printf 'signed' > "$3" ;;
+esac
+FAKE
+# The shell: the signature pad draws (writing the ink), is put away, or is not there.
+cat > "$t/bin/qs" <<'FAKE'
+#!/bin/sh
+printf 'qs %s\n' "$*" >> "$FAKE/calls"
+[ -e "$FAKE/qs-fail" ] && exit 1
+case "$*" in
+  *"call signature draw"*) printf 'ink' > "$8"; echo true ;;
+  *"call signature progress"*) if [ -e "$FAKE/pad-away" ]; then echo cancelled; else echo done; fi ;;
+esac
+FAKE
+cat > "$t/bin/zenity" <<'FAKE'
+#!/bin/sh
+printf 'zenity %s\n' "$*" >> "$FAKE/calls"
+[ -s "$FAKE/chosen" ] || exit 1
+cat "$FAKE/chosen"
+FAKE
+cat > "$t/bin/wl-paste" <<'FAKE'
+#!/bin/sh
+[ -s "$FAKE/copied" ] || exit 1
+case "$*" in *--list-types*) echo text/uri-list ;; *) cat "$FAKE/copied" ;; esac
+FAKE
+cat > "$t/bin/magick" <<'FAKE'
+#!/bin/sh
+{ printf 'magick'; for a; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE/calls"
+for last; do :; done
+case "$*" in *label:*) printf 'typed' > "$last" ;; esac
+exit 0
+FAKE
+printf '#!/bin/sh\necho /usr/share/fonts/noto/NotoSerif-Italic.ttf\n' > "$t/bin/fc-match"
+printf '#!/bin/sh\necho "{\\"name\\":\\"eDP-1\\"}"\n' > "$t/bin/niri"
+printf '#!/bin/sh\nprintf "xdg-open %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/xdg-open"
+printf '#!/bin/sh\nprintf "sudo %%s\\n" "$*" >> "$FAKE/calls"\nexit 1\n' > "$t/bin/sudo"
+chmod +x "$t/bin/"*
+
+reset() {
+  rm -rf "${FAKE:?}"/* "$HOME/Downloads"/* "$HOME/.local" "$HOME/Documents"
+  echo 3 > "$FAKE/pages"; : > "$FAKE/calls"
+  printf '%%PDF-1.7 lease' > "$HOME/Downloads/lease.pdf"
+}
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+lib() { bash -c '. lib/files.sh; . lib/pdf.sh; "$@"' _ "$@"; }
+# talk <answers> [args]: the conversation as the Core sees it, then rc=<status>.
+talk() { local a=$1; shift; printf "$a" 2>/dev/null | TAKUMI_CORE=1 commands/pdf/sign "$@" 2>&1; echo "rc=$?"; }
+said() { printf '%s\n' "$@"; }
+waitfor() { local i=30; until eval "$1"; do i=$((i - 1)); (( i > 0 )) || return 1; sleep 0.1; done; }
+stamped() { grep '^python stamp ' "$FAKE/calls" | tail -n 1; }
+sig="$HOME/.local/share/takumi/signature.png"
+
+# --- Naming and corners ---
+reset
+check "the signed copy goes beside the original" '[[ "$(lib files_beside "$HOME/Downloads/lease.pdf" signed pdf)" == "$HOME/Downloads/lease (signed).pdf" ]]'
+: > "$HOME/Downloads/lease (signed).pdf"
+check "and never over another" '[[ "$(lib files_beside "$HOME/Downloads/lease.pdf" signed pdf)" == "$HOME/Downloads/lease (signed 2).pdf" ]]'
+check "corners as people say them" '[[ "$(lib pdf_corner "Top left")|$(lib pdf_corner "bottom right")|$(lib pdf_corner left)|$(lib pdf_corner "upper right")|$(lib pdf_corner "")" == "top-left|bottom-right|bottom-left|top-right|bottom-right" ]]'
+sleep 1; printf '%%PDF-1.7' > "$HOME/Downloads/newer.pdf"; : > "$HOME/Downloads/newest (signed).pdf"
+check "the newest PDF, leaving out signed copies" '[[ "$(lib files_newest pdf "$HOME/Downloads")" == "$HOME/Downloads/newer.pdf" ]]'
+
+# --- The first time, in the Core: the newest PDF, a signature drawn, the bottom right of the last page.
+reset
+before=$(cksum < "$HOME/Downloads/lease.pdf")
+out=$(talk 'yes\nyes\nyes\n')
+want=$(said "confirm Sign lease.pdf, the newest PDF in Downloads?" "confirm Draw your signature with the mouse, the touchpad or a pen? Esc types your name instead" \
+  "confirm Put it at the bottom right of the last page, page 3?" "note Signing lease.pdf…" "done Signed at the bottom right of page 3: lease (signed).pdf, beside the original" "rc=0")
+check "the first time: three questions, then it says what it did" '[[ "$out" == "$want" ]]'
+check "the Core steps aside for the pad, on the screen in front" 'grep -q "^qs -c takumi ipc --any-display call core close" "$FAKE/calls" && grep -q "^qs -c takumi ipc --any-display call signature draw $HOME/.local/share/takumi/signature.new.png eDP-1$" "$FAKE/calls"'
+check "the drawing is cut to its ink and kept" '[[ "$(cat "$sig")" == ink ]] && grep -q "^magick \[$HOME/.local/share/takumi/signature.new.png\] \[-trim\]" "$FAKE/calls"'
+check "stamped on the last page, bottom right, into the copy" '[[ "$(stamped)" == "python stamp $HOME/Downloads/lease.pdf $HOME/Downloads/lease (signed).pdf $sig 3 bottom-right" ]]'
+check "the original is never changed" '[[ "$(cksum < "$HOME/Downloads/lease.pdf")" == "$before" && "$(cat "$HOME/Downloads/lease (signed).pdf")" == signed ]]'
+check "the signed copy opens to look at" 'waitfor "grep -qx \"xdg-open $HOME/Downloads/lease (signed).pdf\" \"$FAKE/calls\""'
+
+# --- The next time: the saved signature, a page and corner of your own, a wrong page asked again.
+: > "$FAKE/calls"
+out=$(talk 'yes\nyes\nno\n7\n2\ntop left\n')
+want=$(said "confirm Sign lease.pdf, the newest PDF in Downloads?" "confirm Use your saved signature?" "confirm Put it at the bottom right of the last page, page 3?" \
+  "ask Which page? 1 to 3, or last" "wrong lease.pdf has pages 1 to 3" "ask Which page? 1 to 3, or last" "ask Which corner? Bottom right, bottom left, top right or top left" \
+  "note Signing lease.pdf…" "done Signed at the top left of page 2: lease (signed 2).pdf, beside the original" "rc=0")
+check "the next time: the saved signature, then where you say" '[[ "$out" == "$want" ]]'
+check "page 2, top left, into a second copy" '[[ "$(stamped)" == "python stamp $HOME/Downloads/lease.pdf $HOME/Downloads/lease (signed 2).pdf $sig 2 top-left" ]] && ! grep -q "signature draw" "$FAKE/calls"'
+
+# --- A new signature, typed: an empty name is asked again.
+: > "$FAKE/calls"
+out=$(talk 'yes\nno\nno\n\nAiko Tanaka\nyes\n')
+check "no to the saved one, no to drawing: your name, typed ($out)" '[[ "$out" == *"confirm Use your saved signature?"*"ask Your name, as you sign it"*"wrong Type your name to sign with it"*"ask Your name, as you sign it"*"done Signed at the bottom right of page 3"*"rc=0" ]]'
+check "typed in an italic serif, in ink, and kept in place of the old one" 'grep -q "^magick \[-background\] \[none\] \[-fill\] \[#1f2a44\] \[-font\] \[/usr/share/fonts/noto/NotoSerif-Italic.ttf\] \[-pointsize\] \[160\] \[label:Aiko Tanaka\]" "$FAKE/calls" && [[ "$(cat "$sig")" == typed ]]'
+
+# --- One page: said so. The PDF you copied comes first.
+reset; echo 1 > "$FAKE/pages"; mkdir -p "$HOME/Documents"; printf '%%PDF-1.4' > "$HOME/Documents/My form.pdf"
+printf 'file://%s\n' "$HOME/Documents/My%20form.pdf" > "$FAKE/copied"
+out=$(talk 'yes\nno\nKen\nyes\n')
+check "the copied PDF is offered first; one page is the page ($out)" '[[ "$out" == "confirm Sign My form.pdf, the PDF you copied?"*"confirm Put it at the bottom right of the page?"*"done Signed at the bottom right of the page: My form (signed).pdf, beside the original"*"rc=0" ]]'
+
+# --- Neither offered: the chooser, in Downloads; nothing chosen is said.
+reset; mkdir -p "$HOME/.local/share/takumi"; printf 'ink' > "$sig"
+printf '%%PDF-1.4' > "$t/elsewhere.pdf"; echo "$t/elsewhere.pdf" > "$FAKE/chosen"
+out=$(talk 'no\nyes\nyes\n')
+check "no to the newest: the chooser opens in Downloads, for PDFs" 'grep -q "^zenity --file-selection --title=Choose the PDF to sign --filename=$HOME/Downloads/ --file-filter=PDFs | \*.pdf \*.PDF" "$FAKE/calls" && [[ "$out" == *"done Signed at the bottom right of page 3: elsewhere (signed).pdf"*"rc=0" ]]'
+rm -f "$FAKE/chosen"
+check "nothing chosen: 3, and said" '[[ "$(talk "no\n" | tail -n 2)" == "$(said "No PDF was chosen, so nothing was signed" "rc=3")" ]]'
+
+# --- The pad put away, or not there.
+reset; : > "$FAKE/pad-away"
+check "the pad put away: 3, nothing signed" '[[ "$(talk "yes\nyes\n" | tail -n 2)" == "$(said "No signature was drawn, so nothing was signed" "rc=3")" && ! -e "$sig" ]] && ! grep -q "python stamp" "$FAKE/calls"'
+reset; : > "$FAKE/qs-fail"
+out=$(talk 'yes\nyes\nMei\nyes\n')
+check "no pad to draw on: said, and the name typed instead" '[[ "$out" == *"note The signature pad needs the desktop, so type your name instead"*"ask Your name, as you sign it"*"done Signed"*"rc=0" ]]'
+
+# --- From a command line or Intent: no questions.
+reset; mkdir -p "$HOME/.local/share/takumi"; printf 'ink' > "$sig"
+res=$(commands/pdf/sign "$HOME/Downloads/lease.pdf" --page 1 --corner top-right </dev/null 2>&1; echo "rc=$?")
+check "flags: page and corner, asked nothing ($res)" '[[ "$res" == "$(said "Signing lease.pdf…" "Signed at the top right of page 1: lease (signed).pdf, beside the original" "rc=0")" && "$(stamped)" == *" 1 top-right" ]]'
+res=$(commands/pdf/sign "$HOME/Downloads/lease.pdf" --type "Aiko Tanaka" </dev/null 2>&1; echo "rc=$?")
+check "--type makes the signature from the name: the last page, bottom right" '[[ "$res" == *"rc=0" && "$(cat "$sig")" == typed && "$(stamped)" == *"(signed 2).pdf $sig 3 bottom-right" ]]'
+rm -f "$sig"
+check "no signature and no one to ask: 3" '[[ "$(commands/pdf/sign "$HOME/Downloads/lease.pdf" </dev/null 2>&1; echo "rc=$?")" == *"No signature yet"*"rc=3" ]]'
+check "no file and no one to ask: usage 2" '[[ "$(commands/pdf/sign </dev/null 2>&1; echo "rc=$?")" == "usage:"*"rc=2" ]]'
+
+# --- What fails, in words.
+reset; mkdir -p "$HOME/.local/share/takumi"; printf 'ink' > "$sig"
+echo "not a pdf" > "$HOME/Downloads/notes.pdf"
+check "not a PDF: 2" '[[ "$(commands/pdf/sign "$HOME/Downloads/notes.pdf" </dev/null 2>&1; echo "rc=$?")" == "$(said "notes.pdf is not a PDF" "rc=2")" ]]'
+check "not there: 2" '[[ "$(commands/pdf/sign "$HOME/Downloads/gone.pdf" </dev/null 2>&1 | tail -n 1)" == "gone.pdf is not there" ]]'
+check "a page it does not have: 2" '[[ "$(commands/pdf/sign "$HOME/Downloads/lease.pdf" --page 9 </dev/null 2>&1; echo "rc=$?")" == "$(said "lease.pdf has 3 pages, so there is no page 9" "rc=2")" ]]'
+check "usage: 2" '[[ "$(commands/pdf/sign a.pdf --corner middle 2>&1; echo "rc=$?")" == "usage:"*"rc=2" && "$(commands/pdf/sign a.pdf b.pdf 2>&1; echo "rc=$?")" == "usage:"*"rc=2" && "$(commands/pdf/sign --page x a.pdf 2>&1; echo "rc=$?")" == "usage:"*"rc=2" ]]'
+: > "$FAKE/locked"
+check "locked with a password: 4, and what to do" '[[ "$(commands/pdf/sign "$HOME/Downloads/lease.pdf" </dev/null 2>&1; echo "rc=$?")" == "lease.pdf is locked with a password, so Takumi cannot sign it."*"rc=4" ]]'
+rm -f "$FAKE/locked"; : > "$FAKE/stamp-fail"
+check "the stamp fails: 1, no half copy left" '[[ "$(commands/pdf/sign "$HOME/Downloads/lease.pdf" </dev/null 2>&1; echo "rc=$?")" == *"lease.pdf could not be signed"*"rc=1" && ! -e "$HOME/Downloads/lease (signed).pdf" ]]'
+rm -f "$FAKE/stamp-fail"; : > "$FAKE/no-pikepdf"
+out=$(talk 'no\n' "$HOME/Downloads/lease.pdf")
+check "pikepdf missing: offered from Arch, a no is 3" '[[ "$out" == "$(said "confirm Signing needs python-pikepdf python-pillow from Arch'"'"'s packages. Install now? It asks for your password." "Nothing was signed. Signing needs python-pikepdf python-pillow." "rc=3")" ]]'
+out=$(talk 'yes\n' "$HOME/Downloads/lease.pdf")
+check "a yes installs with your password; a failed install is 3" 'grep -q "^sudo -A pacman -S --needed --noconfirm python-pikepdf python-pillow" "$FAKE/calls" && [[ "$out" == *"python-pikepdf python-pillow did not install"*"rc=3" ]]'
+
+# --- The Palette: "sign lease" finds the PDF by name.
+reset; sleep 1; mkdir -p "$HOME/Documents"; printf '%%PDF' > "$HOME/Documents/Lease renewal.pdf"; : > "$HOME/Downloads/lease (signed).pdf"
+rows=$(commands/palette/files "sign lease")
+check "\"sign lease\": both leases, newest first, signed copies left out" '[[ "$(jq -r .title <<< "$rows" | tr "\n" "|")" == "Sign Lease renewal.pdf|Sign lease.pdf|" ]]'
+check "a row runs the conversation on that file" '[[ "$(jq -c "select(.title == \"Sign lease.pdf\") | [.run, .converse, .glyph, .subtitle]" <<< "$rows")" == "[[\"takumi\",\"pdf\",\"sign\",\"$HOME/Downloads/lease.pdf\"],true,\"edit\",\"In Downloads · the signed copy goes beside it\"]" ]]'
+check "\"sign\" alone and other words are not this provider's" '[[ -z "$(commands/palette/files sign)" && -z "$(commands/palette/files "open lease")" && -z "$(commands/palette/files "sign nothing-like-it")" ]]'
+check "the Sign a PDF row is in the manifest, as a conversation" '[[ "$(takumi --manifest | jq -c ".[] | select(.group == \"pdf\" and .name == \"sign\") | [.title, .converse]")" == "[\"Sign a PDF\",true]" ]]'
+check "the Palette asks this provider for \"sign …\" and \"trim …\"" 'grep -q "\"takumi\", \"palette\", \"files\", q" shell/Core/Providers.qml'
+
+# --- The real stamp, where Python has pikepdf and Pillow: the picture lands on the right page, upright as seen.
+if [[ -n "$real_python" ]] && "$real_python" -c 'import pikepdf, PIL' 2>/dev/null; then
+  mkdir -p "$t/real"
+  "$real_python" - "$t/real" <<'PY'
+import sys, pikepdf
+from PIL import Image, ImageDraw
+d = sys.argv[1]
+pdf = pikepdf.new()
+for r in (0, 90, 180, 270):
+    pdf.add_blank_page(page_size=(612, 792))
+    p = pdf.pages[-1]
+    p.contents_add(pikepdf.Stream(pdf, b"20 20 572 752 re S 0.5 0 0 0.5 0 0 cm"))
+    if r: p.Rotate = r
+pdf.save(d + "/in.pdf")
+im = Image.new("RGBA", (600, 200), (0, 0, 0, 0))
+ImageDraw.Draw(im).line([(10, 150), (200, 30), (300, 170), (590, 40)], fill=(31, 42, 68, 255), width=12)
+im.save(d + "/sig.png")
+PY
+  where() {  # <out.pdf> <page>: the signature's cm on that page, rounded; its pictures; the first word drawn
+    "$real_python" - "$1" "$2" <<'PY'
+import sys, re, pikepdf
+pdf = pikepdf.open(sys.argv[1]); p = pdf.pages[int(sys.argv[2]) - 1]
+cs = p.obj.Contents
+s = b"".join(c.read_bytes() for c in (cs if isinstance(cs, pikepdf.Array) else [cs])).decode()
+m = re.findall(r"q ([-0-9. ]+) cm /TakumiSignature\S* Do Q", s)
+xo = p.obj.Resources.get("/XObject", {})
+print(" ".join(str(round(float(v))) for v in m[-1].split()) if m else "none", len(xo), s.split()[0])
+PY
+  }
+  pyreal() { PATH="$(dirname "$real_python"):$PATH" bash -c '. lib/pdf.sh; "$@"' _ "$@"; }
+  check "real: four pages counted" '[[ "$(pyreal pdf_pages "$t/real/in.pdf")" == 4 ]]'
+  pyreal pdf_stamp "$t/real/in.pdf" "$t/real/a.pdf" "$t/real/sig.png" 1 bottom-right
+  check "real: bottom right of an upright page, 170 pt wide, half an inch in, the page's own drawing kept apart" '[[ "$(where "$t/real/a.pdf" 1)" == "170 0 0 57 406 36 1 q" ]]'
+  pyreal pdf_stamp "$t/real/in.pdf" "$t/real/b.pdf" "$t/real/sig.png" 2 top-left
+  check "real: a page turned a quarter: top left as seen, upright" '[[ "$(where "$t/real/b.pdf" 2)" == "0 170 -57 0 93 36 1 q" ]]'
+  pyreal pdf_stamp "$t/real/in.pdf" "$t/real/c.pdf" "$t/real/sig.png" last bottom-right
+  check "real: \"last\" is the last page; the others are untouched" '[[ "$(where "$t/real/c.pdf" 4)" == "0 -170 57 0 36 206 1 q" && "$(where "$t/real/c.pdf" 1)" == "none 0 20" ]]'
+  rc=0; pyreal pdf_stamp "$t/real/in.pdf" "$t/real/d.pdf" "$t/real/sig.png" 9 top-left || rc=$?
+  check "real: a page it does not have is 5, and nothing is written" '[[ $rc == 5 && ! -e "$t/real/d.pdf" ]]'
+else
+  echo "   (Python without pikepdf and Pillow; the real stamp is not checked here)"
+fi
+
+echo "   $n pdf checks against fake Python, the signature pad, the chooser and ImageMagick"
+exit $status

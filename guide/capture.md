@@ -89,9 +89,42 @@ time.
 ### What recording cannot do yet
 
 - Record one window as it moves: it records an area or a screen.
-- Trim the ends of a recording.
 - Set how loud the microphone is against the computer's sound.
 - A scrolling screenshot of a long page.
+
+## Record yourself
+
+Type "Record me" (or "webcam") in the Palette. The Palette closes, and a
+picture of you appears in the bottom right corner of the screen, the way a
+mirror shows you, so you can see what the camera sees. Your camera and your
+microphone are recording.
+
+Stop it the way you stop any recording: press the red mark, press
+`Super+Shift+6`, type "Stop recording" in the Palette, or choose "Record
+me" again. The notice says how long it was; a press opens it. The file is in
+Videos, named "Recording" with the date and time.
+
+If the computer has no microphone, it records the picture only and says so.
+If it has no camera, it says "No camera found".
+
+## Trim a video
+
+Type "Trim a video" in the Palette, or "trim" and part of the video's name
+("trim holiday"). It offers the video you copied in Files, or your newest one,
+or lets you choose.
+
+Then it asks what to keep. Say it the way you would to a person:
+
+- `0:12`, or `1:02:03` for a long video, then where to end (Enter for the end)
+- "0:12 to 1:05"
+- "first 30 seconds", or "last 10 seconds"
+
+The trimmed copy is saved beside the video, with "(trimmed)" in its name, and
+Files opens with it selected. The video itself is never changed.
+
+Most trims take a moment. When the start falls between two of the video's
+keyframes, Takumi says so and re-encodes it so it starts exactly where you
+said, which takes a little longer.
 
 ## Share your screen in a call
 

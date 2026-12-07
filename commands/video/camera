@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Record yourself with the camera and the microphone into Videos, seeing yourself as you go; run it again to stop
+usage: [stop]
+example: takumi video camera
+example: takumi video camera stop
+risk: 0
+title: Record me
+words: record me myself webcam camera selfie video message film yourself face cam recording stop
+glyph: person
+converse: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; . "$l/core.sh"; break; }; done
+declare -F capture_running >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# One recording at a time, the same as takumi screen record (lib/capture.sh, docs/capture.md): the Core shows its
+# red mark and time, and pressing the mark, Super+Shift+6, "Stop recording" in the Palette or this command again
+# stops it through takumi screen record stop, which evens out the sound and offers the file. The file is
+# "~/Videos/Recording <date> <time>.mp4".
+#
+# The shell records: the camera's bubble (shell/Core/CameraBubble.qml) shows you, as a mirror does, in the bottom
+# right of the screen in front, and Qt Multimedia writes what the camera sees, with the microphone, into the file.
+# A process of this command stands for the recording while it runs (its pid is in the marker the Core reads) and,
+# told to stop, asks the shell to finish the file. Without the shell's camera (a shell without Qt Multimedia),
+# ffmpeg records the camera and the microphone straight from the devices, with nothing to see yourself in.
+# Exit status: 0 recording, or stopped and saved · 1 it could not record · 2 usage · 3 no camera. The last line
+# says it in words.
+usage() { echo "usage: takumi video camera [stop]" >&2; exit 2; }
+ipc() { qs -c takumi ipc --any-display call camera "$@" 2>/dev/null; }
+
+# --hold <file>: the recording's stand-in, started by --start. It waits while the shell records; on SIGTERM it asks
+# the shell to finish the file, and waits for it (up to eight seconds: takumi screen record stop waits ten).
+if [[ "${1:-}" == --hold ]]; then
+  (( $# == 2 )) || usage
+  stopping=no
+  trap 'stopping=yes' TERM INT
+  while [[ $stopping == no ]]; do
+    st=$(ipc progress) || st=gone
+    case "$st" in *recording*) ;; *) break ;; esac
+    sleep 0.5
+  done
+  if [[ $stopping == yes ]]; then
+    ipc finish >/dev/null || true
+    for _ in $(seq 1 40); do
+      st=$(ipc progress) || st=gone
+      case "$st" in *saving*|*recording*) sleep 0.2 ;; *) break ;; esac
+    done
+    exit 0
+  fi
+  # It ended without being asked: the camera went away, or the shell did.
+  capture_notice warn "The camera recording stopped" "the camera went away · what was recorded is in Videos" -1
+  exit 1
+fi
+
+if [[ "${1:-}" == --start ]]; then
+  (( $# == 1 )) || usage
+  starting=yes
+else
+  (( $# <= 1 )) || usage
+  case "${1:-}" in "" | stop) ;; *) usage ;; esac
+  starting=no
+fi
+
+# Recording already, yourself or the screen: this stops it, as the red mark does.
+if capture_running; then
+  [[ $starting == no ]] || { echo "Already recording"; exit 1; }
+  exec takumi screen record stop
+fi
+[[ "${1:-}" == stop ]] && { echo "Nothing is recording"; exit 0; }
+device=$(capture_camera_device) || {
+  capture_notice warn "No camera found" "plug one in, or turn it on if it has a switch" -1
+  core_fail 3 "No camera found, so nothing is recording"
+}
+
+# From its row in the Core: the recording starts once the Core has closed, so it is not in your way.
+if core_in_core; then
+  capture_detach 0.6 takumi video camera --start
+  core_done "Recording you · press the red mark in the Core to stop"
+  exit 0
+fi
+
+# What a recording left behind goes first.
+if [[ -e "$capture_marker" || -e "$capture_parts" ]]; then
+  if [[ -r "$capture_parts" ]]; then
+    while read -r k v; do
+      case "$k:$v" in module:*) capture_unload "$v" ;; camera:yes | camera:film) capture_camera_hide ;; esac
+    done < "$capture_parts"
+  fi
+  rm -f "$capture_marker" "$capture_parts"
+fi
+
+vids=$(xdg-user-dir VIDEOS 2>/dev/null || true)
+[[ -n "$vids" && "$vids" != "$HOME" ]] || vids="$HOME/Videos"
+mkdir -p "$vids" "$capture_run"
+stamp=$(date '+%Y-%m-%d %H-%M-%S'); file="$vids/Recording $stamp.mp4"; n=2
+while [[ -e "$file" ]]; do file="$vids/Recording $stamp $n.mp4"; n=$((n + 1)); done
+mic=$(capture_mic); sound=mic said=""
+[[ -n "$mic" ]] || { sound=none; said="No microphone found, so the picture only"; }
+
+# The screen in front, for the bubble: it sits in that screen's bottom right corner.
+IFS=$'\t' read -r _ geo <<< "$(capture_focused_output)" || true
+nums=$(capture_numbers "${geo:-}") || nums="0 0 1920 1080"
+read -r gx gy gw gh <<< "$nums"
+
+how=""
+if ans=$(ipc record "$gx" "$gy" "$gw" "$gh" "$file" "$([[ $sound == mic ]] && echo true || echo false)") && [[ "$ans" == *true* ]]; then
+  capture_spawn "$capture_log" takumi video camera --hold "$file"
+  how=shell
+  sleep 0.5
+  kill -0 "$capture_pid" 2>/dev/null || { how=""; ipc finish >/dev/null || true; }
+fi
+if [[ -z "$how" ]]; then
+  # ffmpeg alone: the camera at 720p in MJPEG, the way most webcams give it smoothly; failing that, as it comes.
+  audio=(); [[ $sound == mic ]] && audio=(-f pulse -i "$mic")
+  ffrec() {
+    rm -f "$file"
+    capture_spawn "$capture_log" ffmpeg -nostdin -hide_banner -loglevel warning -thread_queue_size 512 -f v4l2 "$@" -i "$device" \
+      ${audio[@]+"${audio[@]}"} -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart "$file"
+    sleep 1
+    kill -0 "$capture_pid" 2>/dev/null
+  }
+  if ! command -v ffmpeg >/dev/null; then core_fail 1 "Recording yourself needs the desktop shell's camera, or ffmpeg"; fi
+  if ffrec -input_format mjpeg -video_size 1280x720 -framerate 30 || ffrec; then how=ffmpeg
+  else
+    capture_notice warn "The camera did not start" "another app may be using it" -1
+    core_fail 1 "The camera did not start; ffmpeg said why in $capture_log"
+  fi
+  said="${said:+$said · }You cannot see yourself while it records"
+fi
+printf '%s %s %s\n' "$capture_pid" "$(date +%s)" "$file" > "$capture_marker"
+printf 'sound %s\ncamera film\n' "$sound" > "$capture_parts"
+what="Your camera and microphone"; [[ $sound == mic ]] || what="Your camera"
+capture_notice video "Recording you" "${said:-$what} · press the red mark in the Core to stop" -1 5
+echo "Recording you to $file"
