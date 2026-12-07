@@ -15,6 +15,15 @@ for tok in $(grep -ohE '\bTheme\.[a-zA-Z_]+' $qml | sed 's/Theme\.//' | sort -u)
   grep -qx "$tok" <<< "$theme_defs" || { echo "Theme.$tok is used but not defined"; status=1; }
 done
 
+# A component from shell/Parts is a type only where its folder is imported: a file outside Parts that uses one
+# without `import "../Parts"` (or `import "Parts"`) fails to load, and Quickshell then keeps the old shell.
+parts=$(ls shell/Parts/*.qml | sed 's|.*/||; s|\.qml$||')
+for f in $(find shell -name '*.qml' ! -path 'shell/Parts/*' | sort); do
+  grep -qE '^import "(\.\./)?Parts"' "$f" && continue
+  for p in $parts; do
+    if grep -qE "^[[:space:]]*$p[[:space:]]*\{" "$f"; then echo "$f uses $p without importing its folder (Parts)"; status=1; fi
+  done
+done
 icons=$(grep -oE '^\s+[a-zA-Z]+:\s*"' shell/Look/Icons.js | tr -d ' :"' | sort -u)
 used=$( { grep -ohE '^\s*name:\s*"[a-zA-Z]+"' $qml | sed -E 's/.*"([a-zA-Z]+)"/\1/';
           grep -ohE 'icon:\s*"[a-zA-Z]+"' shell/Core/*.qml | sed -E 's/.*"([a-zA-Z]+)"/\1/';

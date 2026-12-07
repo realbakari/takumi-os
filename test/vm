@@ -109,7 +109,7 @@ PY
   stop) mon "system_powerdown" >/dev/null || true; exit 0 ;;
   sync)
     host_tz=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p' || true)
-    COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$repo" --exclude .git --exclude preview -czf - . | "$0" ssh "set -e
+    COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$repo" --exclude .git --exclude .claude --exclude preview -czf - . | "$0" ssh "set -e
       d=~/.local/share/takumi; rm -rf \"\$d\"; mkdir -p \"\$d\"; tar xzf - -C \"\$d\" 2>/dev/null
       for s in 20-system 40-session 50-user; do TAKUMI_ONLY=\$s bash \"\$d/install/run.sh\" >/dev/null; done
       mkdir -p ~/.config/niri/takumi; cp \"\$d\"/config/niri/config.kdl ~/.config/niri/; cp \"\$d\"/config/niri/takumi/defaults.kdl ~/.config/niri/takumi/
@@ -177,7 +177,7 @@ case "$cmd" in
     # host's loopback at 10.0.2.2 through QEMU's user network.
     hport=${TAKUMI_VM_HTTP_PORT:-4556}
     mkdir -p "$dir/share"
-    COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$repo" --exclude .git --exclude preview -czf "$dir/share/takumi.tgz" .
+    COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -C "$repo" --exclude .git --exclude .claude --exclude preview -czf "$dir/share/takumi.tgz" .
     python3 -m http.server "$hport" --bind 127.0.0.1 --directory "$dir/share" >/dev/null 2>&1 &
     hpid=$!
     TAKUMI_VM_SERIAL="tcp:127.0.0.1:$port,server,nowait" "$0" iso --headless > "$dir/qemu.log" 2>&1 &

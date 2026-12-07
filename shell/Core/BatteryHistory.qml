@@ -7,6 +7,7 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell.Io
 import "../Look"
+import "../Parts"
 
 Item {
     id: hist
