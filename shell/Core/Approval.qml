@@ -1,5 +1,6 @@
 // The Core asking for your password on behalf of the system: what for, in words, and one field. Enter
-// sends it, Esc says no. A wrong password shakes the field and empties it. See docs/approvals.md.
+// sends it, Esc says no. It waits on you, so its mark is amber. A wrong password rings the field in red,
+// shakes it (unless motion is reduced) and empties it. See docs/approvals.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -16,7 +17,7 @@ Item {
     function focusField() { secret.text = ""; reveal = false; secret.forceActiveFocus(); }
     Connections {
         target: face.approvals
-        function onFailedChanged() { if (face.approvals.failed) { shake.restart(); secret.text = ""; } }
+        function onFailedChanged() { if (face.approvals.failed) { if (!Style.reduceMotion) shake.restart(); secret.text = ""; } }
     }
 
     Column {
@@ -28,9 +29,9 @@ Item {
             spacing: Style.space(12)
             Rectangle {
                 width: Style.iconSlot; height: width; radius: Style.slotRadius
-                color: Theme.accentTint(Style.fillSlotCurrent)
+                color: Theme.withAlpha(Theme.waiting, Style.fillSlotCurrent)
                 anchors.verticalCenter: parent.verticalCenter
-                Icon { anchors.centerIn: parent; name: "lock"; color: Theme.accent }
+                Icon { anchors.centerIn: parent; name: "lock"; color: Theme.waiting }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -45,7 +46,7 @@ Item {
             radius: Style.fieldRadius
             color: Theme.tint(Style.fillField)
             border.width: face.approvals.failed ? 1 : 0
-            border.color: Theme.red
+            border.color: Theme.danger
             transform: Translate { id: shakeX }
 
             TextInput {
@@ -80,8 +81,8 @@ Item {
                 anchors { right: parent.right; rightMargin: Style.space(14); verticalCenter: parent.verticalCenter }
                 width: chipLabel.implicitWidth + Style.space(12); height: Style.space(20)
                 radius: Style.space(5); color: "transparent"
-                border.width: 1; border.color: Theme.accentTint(0.45)
-                Label { id: chipLabel; anchors.centerIn: parent; micro: true; color: Theme.accent
+                border.width: 1; border.color: Theme.tint(0.16)
+                Label { id: chipLabel; anchors.centerIn: parent; micro: true
                     text: face.reveal ? "Hide" : "Show" }
                 MouseArea { anchors.fill: parent; anchors.margins: -Style.space(6); cursorShape: Qt.PointingHandCursor
                     onClicked: { face.reveal = !face.reveal; secret.forceActiveFocus(); } }

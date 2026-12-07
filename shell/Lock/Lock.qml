@@ -52,7 +52,7 @@ Scope {
             const m = String(this.message ?? "");
             const left = m.match(/\((\d+) minutes? left to unlock\)/);
             if (left) root.lockout = "Locked for " + left[1] + (left[1] === "1" ? " minute" : " minutes");
-            else if (/account is locked/i.test(m) && root.lockout === "") root.lockout = "Locked for a little while";
+            else if (/account is locked/i.test(m) && root.lockout === "") root.lockout = "Too many wrong tries: wait a few minutes";
             if (this.responseRequired) this.respond(root.secret);
         }
         onCompleted: result => {
@@ -102,7 +102,8 @@ Scope {
                 poll: root.poll; niri: root.niri
                 busy: root.busy
                 failed: root.failed
-                failText: root.lockout
+                // What went wrong, in words: a lockout says how long; otherwise the password was not right.
+                failText: root.lockout || "Wrong password. Try again"
                 fingerOn: root.fingerOn
                 fingerMissed: root.fingerMissed
                 fingerDone: root.fingerMisses >= 3

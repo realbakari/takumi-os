@@ -27,6 +27,10 @@ Page {
         width: parent.width
         height: Style.space(20)
         Label { anchors.left: parent.left; text: page.setup.firstStart ? "Keep the computer on. It takes a moment." : "Keep the computer on. It takes a few minutes."; dim: Style.textDim; font.weight: Font.Normal }
-        Label { anchors.right: parent.right; text: page.setup.progress + "%"; dim: Style.textDim }
+        Row {
+            anchors.right: parent.right
+            Label { text: page.setup.progress; Accessible.name: page.setup.progress + " percent" }
+            Label { text: "%"; dim: Style.textMicro }
+        }
     }
 }

@@ -1,5 +1,6 @@
 // A button in a notice (Notice.qml): an app's own action, Copy for a one-time code, or "3 more". The accent
-// for an action, a quiet tint for the count.
+// for the notice's one main action (Notice.qml makes only one strong), a quiet tint for the rest. It gives a
+// little when pressed.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -14,7 +15,9 @@ Rectangle {
     height: Style.space(26)
     radius: height / 2
     color: strong ? Theme.accentTint(chipArea.containsMouse ? 0.26 : 0.15) : Theme.tint(chipArea.containsMouse ? 0.12 : 0.07)
-    Behavior on color { ColorAnimation { duration: Style.quick } }
+    Behavior on color { ColorAnimation { duration: Style.recolor } }
+    scale: chipArea.pressed ? Style.press : 1
+    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     Accessible.role: Accessible.Button
     Accessible.name: chip.text
     Accessible.onPressAction: chip.activated()

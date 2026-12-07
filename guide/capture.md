@@ -67,7 +67,7 @@ with what you chose last. Until you choose, that is no sound.
 
 ### While it records
 
-The capsule at the bottom of the screen shows a red mark and how long the
+The capsule at the bottom of the screen shows an amber mark and how long the
 recording has run, and the microphone's mark when the microphone is on.
 
 With the camera, a round bubble of you sits in the bottom right corner of
@@ -80,7 +80,7 @@ it and the notice says so.
 
 ### Stop recording
 
-Press the red mark, press `Super+Shift+6` again, press **Stop** in Quick
+Press the amber mark, press `Super+Shift+6` again, press **Stop** in Quick
 settings, or choose the row again. The notice says "Saving the recording"
 while the sound is evened out, then how long it was. A press opens the file,
 which is in the `Recordings` folder inside Videos. One recording runs at a
@@ -106,8 +106,8 @@ in the Palette:
 - **Stop sharing the screen**.
 
 You can switch as often as you like without the call noticing. While you
-share, the capsule shows a red **Sharing** mark, and a window shared on its
-own has a red edge. Messages from your apps wait until you stop, and
+share, the capsule shows an amber **Sharing** mark, and a window shared on its
+own has an amber edge. Messages from your apps wait until you stop, and
 password managers show as black to the people watching.
 
 ## Pick a colour

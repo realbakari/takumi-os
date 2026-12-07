@@ -1,7 +1,8 @@
 // One result: an accent rail when selected, an icon slot (app icon, stroke icon, signal bars or theme
 // swatch), the title with the match lit, a subtitle, then "asks" for rows above risk tier 0, the kind, and
-// Alt+n while Alt is held. A row can carry a tone: "busy" (the rail breathes, the subtitle is the accent: joining) or
-// "error" (the subtitle is red: that password did not work).
+// Alt+n while Alt is held. A row can carry a tone: "busy" (a still rail and the subtitle in the accent: joining; the
+// field's sweep is the one thing that moves while it works) or "error" (the subtitle is red: that password did not
+// work). A row armed for a second Enter says so in amber: it waits on you.
 import QtQuick
 import Quickshell
 import "../Look"
@@ -41,7 +42,7 @@ Pressable {
     height: isName ? Style.sectionHeight : wrap ? Math.max(Style.rowHeight, words.implicitHeight + Style.space(18)) : detailed ? Style.rowHeight : Style.rowHeightCompact
     enabled: !isName
     accessibleName: [modelData.title, modelData.subtitle].filter(s => s).join(". ")
-    selected: false                          // the list's own highlight glides under the current row
+    selected: false                          // the list's own highlight sits under the current row
     color: hovered && !current && !isName ? Theme.tint(Style.fillHover) : "transparent"
     onClicked: activated()
 
@@ -88,15 +89,10 @@ Pressable {
         text: row.modelData.title ?? ""
     }
 
-    Rectangle {   // working on it: the rail breathes
+    Rectangle {   // working on it: the rail, still (the field's sweep under it is what moves)
         x: Style.space(3); anchors.verticalCenter: parent.verticalCenter; width: 2; height: Math.max(Style.space(14), parent.height - Style.space(22)); radius: 1
         color: Theme.accent
         visible: row.busy
-        SequentialAnimation on opacity {
-            running: row.busy && Style.continuousMotion; loops: Animation.Infinite
-            NumberAnimation { from: 1; to: 0.2; duration: Style.breathe; easing.type: Easing.InOutSine }
-            NumberAnimation { from: 0.2; to: 1; duration: Style.breathe; easing.type: Easing.InOutSine }
-        }
     }
 
     Rectangle {
@@ -167,7 +163,7 @@ Pressable {
             // Only the first letter goes lower case: "shut down", "get LocalSend".
             readonly property string what: String(row.modelData.title ?? "")
             text: row.armed ? ((row.modelData.risk ?? 0) >= 2 ? "A big change. Press Shift+Enter to " : "Press Enter again to ") + what.charAt(0).toLowerCase() + what.slice(1) : (row.modelData.subtitle ?? "")
-            color: row.armed || row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.red : Theme.withAlpha(Theme.foreground, 0.55)
+            color: row.armed ? Theme.waiting : row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
             font.pixelSize: row.wrap ? Style.body : Style.caption; visible: text !== "" && (row.detailed || row.wrap)
             font.family: row.modelData.font ?? Style.uiFamily
             wrapMode: row.wrap ? Text.WordWrap : Text.NoWrap

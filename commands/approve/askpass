@@ -14,9 +14,18 @@ why=${TAKUMI_SUDO_WHY:-}
 dir=${XDG_RUNTIME_DIR:-/tmp}
 if command -v qs >/dev/null; then
   fifo="$dir/takumi-askpass.$$"
-  rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap 'rm -f "$fifo"' EXIT
+  # However this ends (an answer, Esc, Ctrl-C on the sudo, the terminal closed), the FIFO goes and, once the
+  # Core was asked, the Core is told to stop asking, so no answer is written after we stopped listening.
+  asked=""
+  gone() {
+    rm -f "$fifo"
+    [[ -z "$asked" ]] || qs -c takumi ipc --any-display call approvals gone "$fifo" >/dev/null 2>&1 || true
+  }
+  rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP
   if qs -c takumi ipc --any-display call approvals ask "$fifo" "$why" >/dev/null 2>&1; then
+    asked=yes
     IFS= read -r answer < "$fifo" || exit 1
+    asked=""                                     # answered: the Core already stopped asking
     [[ -n "$answer" ]] || exit 1                 # Esc in the Core
     printf '%s\n' "$answer"; exit 0
   fi

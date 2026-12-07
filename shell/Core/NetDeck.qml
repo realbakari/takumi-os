@@ -1,5 +1,6 @@
-// In-Core Network & Bluetooth Deck: live Wi-Fi signal list, one-click Share QR, VPN badge, and paired
-// Bluetooth devices with connect/disconnect toggles. Esc or Back returns to Quick settings.
+// Connections, the Core grown from Quick settings' Wi-Fi and Bluetooth: the networks in reach and how strong
+// each is, sharing this Wi-Fi as a code to scan, the VPN, and the paired devices, each a press to connect or
+// let go. Esc goes back to Quick settings.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -76,7 +77,7 @@ FocusScope {
                     accessibleName: "Share Wi-Fi QR code"
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.accentTint(0.24) : Theme.accentTint(0.14)
                     onClicked: net.core.search("share wifi")
-                    Label { id: qrLbl; anchors.centerIn: parent; text: "Share QR"; font.pixelSize: Style.caption; color: Theme.accent }
+                    Label { id: qrLbl; anchors.centerIn: parent; text: "Share Wi-Fi"; font.pixelSize: Style.caption; color: Theme.accent }
                 }
                 Pressable {
                     width: vpnLbl.implicitWidth + Style.space(16); height: Style.space(26); radius: height / 2

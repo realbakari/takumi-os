@@ -107,7 +107,7 @@ Item {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: Style.space(6); height: width; radius: width / 2
-            color: !face.poll || face.poll.link === "none" ? Theme.tint(0.35) : face.poll.attention ? Theme.red : Theme.accent
+            color: !face.poll || face.poll.link === "none" ? Theme.tint(0.35) : face.poll.attention ? Theme.waiting : Theme.accent
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
@@ -174,8 +174,8 @@ Item {
                     anchors.fill: parent; radius: width / 2
                     color: Theme.withAlpha(Theme.surface, Style.lockGlass)
                     border.width: Style.hairline
-                    border.color: face.failed ? Theme.red : face.typed.length > 0 ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
-                    Behavior on border.color { ColorAnimation { duration: Style.quick } }
+                    border.color: face.typed.length > 0 && !face.failed ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
+                    Behavior on border.color { ColorAnimation { duration: Style.recolor } }
                     Label {
                         visible: !avatarCanvas.loaded
                         anchors.centerIn: parent
@@ -213,19 +213,19 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: face.capsOn ? "Caps Lock is on" : face.user
                 font.pixelSize: Style.subtitle; font.weight: Font.Medium
-                color: face.capsOn ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.88)
+                color: face.capsOn ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.88)
             }
             Item { width: 1; height: Style.space(16) }
             Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Style.lockField; height: Style.space(44)
-            // Glass with the accent's light under it while you type; red when it was wrong.
+            // Glass with the accent's light under it while you type. A wrong try reddens the outline alone: one red.
             RectangularShadow {
                 visible: Style.glow
                 anchors.fill: field
                 radius: field.radius; blur: Style.space(36)
-                color: face.failed ? Theme.withAlpha(Theme.red, Style.auraAlpha) : Theme.accentTint(Style.auraAlpha)
-                opacity: face.typed.length > 0 || face.failed ? 1 : 0
+                color: Theme.accentTint(Style.auraAlpha)
+                opacity: face.typed.length > 0 && !face.failed ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.enter } }
             }
             Rectangle {
@@ -234,8 +234,8 @@ Item {
                 radius: height / 2
                 color: Theme.withAlpha(Theme.surface, Style.lockGlass)
                 border.width: 1
-                border.color: face.failed ? Theme.red : face.typed.length > 0 ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
-                Behavior on border.color { ColorAnimation { duration: Style.quick } }
+                border.color: face.failed ? Theme.danger : face.typed.length > 0 ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
+                Behavior on border.color { ColorAnimation { duration: Style.recolor } }
                 transform: Translate { id: shakeX }
                 Row {
                     visible: face.typed.length > 0
@@ -245,9 +245,7 @@ Item {
                     Repeater { model: Math.min(face.typed.length, Style.lockDots)
                         delegate: Rectangle {
                             width: Style.space(7); height: width; radius: width / 2; color: Theme.foreground; opacity: 0.9
-                            scale: 0.3
-                            Component.onCompleted: pop.start()
-                            NumberAnimation on scale { id: pop; running: false; to: 1; duration: Style.enter; easing.type: Easing.OutBack }
+                            // A key typed many times a minute: the dot simply appears, nothing animates.
                         } }
                 }
                 Label {
@@ -255,7 +253,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     x: Style.space(20)
                     text: face.busy ? "Checking…" : face.failed ? (face.failText || "Try again") : face.hint
-                    dim: Style.textFaint; font.pixelSize: Style.space(12)
+                    // After a wrong try the reason is what matters: brighter than the hint.
+                    dim: face.failed && !face.busy ? Style.textDim : Style.textFaint; font.pixelSize: Style.caption
                 }
                 // For a hand on the pointer or a finger on the screen: the same as Enter.
                 Rectangle {
@@ -285,14 +284,14 @@ Item {
                     id: fingerMark
                     anchors.horizontalCenter: parent.horizontalCenter
                     name: "finger"; size: Style.space(26)
-                    color: face.fingerMissed ? Theme.red : Theme.withAlpha(Theme.foreground, Style.textDim)
-                    Behavior on color { ColorAnimation { duration: Style.quick } }
+                    color: face.fingerMissed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    Behavior on color { ColorAnimation { duration: Style.recolor } }
                     transform: Translate { id: fingerShakeX }
                 }
                 Label {
                     anchors { top: fingerMark.bottom; topMargin: Style.space(4); horizontalCenter: parent.horizontalCenter }
                     visible: face.fingerMissed
-                    text: "Not recognised"; font.pixelSize: Style.caption; color: Theme.red
+                    text: "Not recognised"; font.pixelSize: Style.caption; color: Theme.danger
                 }
             }
         }
@@ -300,19 +299,20 @@ Item {
 
     SequentialAnimation {
         id: shake
-        NumberAnimation { target: shakeX; property: "x"; to: -8; duration: 50 }
-        NumberAnimation { target: shakeX; property: "x"; to: 8; duration: 70 }
-        NumberAnimation { target: shakeX; property: "x"; to: -5; duration: 60 }
-        NumberAnimation { target: shakeX; property: "x"; to: 0; duration: 50 }
+        NumberAnimation { target: shakeX; property: "x"; to: -Style.space(8); duration: Style.duration(50) }
+        NumberAnimation { target: shakeX; property: "x"; to: Style.space(8); duration: Style.duration(70) }
+        NumberAnimation { target: shakeX; property: "x"; to: -Style.space(5); duration: Style.duration(60) }
+        NumberAnimation { target: shakeX; property: "x"; to: 0; duration: Style.duration(50) }
     }
-    onFailedChanged: if (failed) shake.restart()
+    // With reduced motion nothing shakes: the red outline and the words say it.
+    onFailedChanged: if (failed && !Style.reduceMotion) shake.restart()
     SequentialAnimation {
         id: fingerShake
-        NumberAnimation { target: fingerShakeX; property: "x"; to: -6; duration: 50 }
-        NumberAnimation { target: fingerShakeX; property: "x"; to: 6; duration: 70 }
-        NumberAnimation { target: fingerShakeX; property: "x"; to: 0; duration: 60 }
+        NumberAnimation { target: fingerShakeX; property: "x"; to: -Style.space(6); duration: Style.duration(50) }
+        NumberAnimation { target: fingerShakeX; property: "x"; to: Style.space(6); duration: Style.duration(70) }
+        NumberAnimation { target: fingerShakeX; property: "x"; to: 0; duration: Style.duration(60) }
     }
-    onFingerMissedChanged: if (fingerMissed) fingerShake.restart()
+    onFingerMissedChanged: if (fingerMissed && !Style.reduceMotion) fingerShake.restart()
 
     Item {
         anchors.fill: parent
@@ -407,7 +407,7 @@ Item {
                 Rectangle {
                     x: 2; y: 2; height: parent.height - 4; radius: 2
                     width: Math.max(1, (parent.width - 6) * Math.min(1, (face.poll?.battery ?? 0) / 100))
-                    color: face.poll?.charging ? Theme.accent : (face.poll?.battery ?? 100) <= 15 ? Theme.red : Theme.tint(0.7)
+                    color: face.poll?.charging ? Theme.accent : (face.poll?.battery ?? 100) <= 15 ? Theme.waiting : Theme.tint(0.7)
                 }
             }
             Label { anchors.verticalCenter: parent.verticalCenter; text: (face.poll?.battery ?? 0) + "%"; font.pixelSize: Style.caption; dim: Style.textDim }

@@ -4,7 +4,7 @@
 # See docs/capture.md.
 #
 # A recording is known by $XDG_RUNTIME_DIR/takumi-recording, "<pid> <started, epoch seconds> <file>", which the
-# Core reads for its red mark. What it took in is beside it in takumi-recording.parts, one "<key> <value>" per
+# Core reads for its recording mark. What it took in is beside it in takumi-recording.parts, one "<key> <value>" per
 # line: sound, camera, and each module it loaded into the sound server. The last choice made in the Core is in
 # ~/.config/takumi/capture.toml.
 
@@ -134,7 +134,7 @@ capture_camera() {
 # show it: no shell, or a shell without Qt Multimedia, which answers "false". capture_camera_hide: gone.
 capture_camera_show() {
   local said
-  said=$(qs -c takumi ipc --any-display call camera show "$@" 2>/dev/null) || return 1
+  said=$(qs -c takumi ipc --any-display call camera place "$@" 2>/dev/null) || return 1
   [[ "$said" != *false* ]]
 }
 capture_camera_hide() { qs -c takumi ipc --any-display call camera hide >/dev/null 2>&1 || true; }

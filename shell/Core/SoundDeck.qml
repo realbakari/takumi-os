@@ -1,5 +1,5 @@
-// In-Core Sound & Media Deck: output/input device switcher with Bluetooth codec badges, live per-app
-// PipeWire stream sliders, and NowPlaying media controls. Esc or Back returns to Quick settings.
+// Sound, the Core grown from Quick settings' chevron: where sound goes (and, for Bluetooth, how well), each
+// app's volume, the microphone, and what is playing. Esc goes back to Quick settings.
 import QtQuick
 import Quickshell
 import Quickshell.Io

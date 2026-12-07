@@ -103,6 +103,15 @@ Item {
         return parts.join(" · ");
     }
 
+    // One thing moves at a time. When several live states are true, the most important one gets the motion
+    // and the rest hold still: a recording, then dictation, then a conversation working, then a VPN
+    // connecting, then the song. The emblem breathes only when none of them moves.
+    readonly property string speaking: poll.recording ? "recording"
+        : poll.dictating ? "dictating"
+        : working !== "" ? "working"
+        : (poll.vpn !== "" && poll.vpnConnecting) ? "vpn"
+        : player?.isPlaying ? "media" : ""
+
     // The word above the Core (Core.qml) says what the mark under the pointer means. Leaving a mark keeps
     // its word a moment, so moving along the Core changes the word instead of hiding it.
     property var peekFrom: null
@@ -126,16 +135,16 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(4)
 
-        // The emblem opens the Core; it lifts a little under the pointer. It is the companion's face, and it
-        // breathes, very slowly (Parts/Face.qml, docs/voice.md).
+        // The emblem opens the Core and gives a little when pressed. It is the companion's face, and it
+        // breathes, very slowly, while nothing else at rest is moving (Parts/Face.qml, docs/voice.md).
         Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Style.emblemCore; height: Style.emblemCore
             Face {
                 anchors.centerIn: parent
-                breathing: true
+                breathing: rest.speaking === ""
                 size: Style.emblemCore
-                scale: emblemArea.pressed ? Style.press : emblemArea.containsMouse ? 1.06 : 1
+                scale: emblemArea.pressed ? Style.press : 1
                 Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
             }
             MouseArea {
@@ -242,8 +251,8 @@ Item {
             }
         }
 
-        // What is playing: three bars that move while it plays (still when drawing in software), the play
-        // mark while it is paused. A press plays or pauses it.
+        // What is playing: three bars in a quiet ink that move while it plays and nothing more important is moving
+        // (still when drawing in software), the play mark while it is paused. A press plays or pauses it.
         Segment {
             id: mediaSeg
             visible: rest.player !== null
@@ -253,7 +262,7 @@ Item {
             Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Style.restIcon; height: Style.restIcon
-                Icon { visible: !rest.player?.isPlaying; name: "play"; size: Style.restIcon; color: Theme.accent }
+                Icon { visible: !rest.player?.isPlaying; name: "play"; size: Style.restIcon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                 Row {
                     visible: !!rest.player?.isPlaying
                     anchors.centerIn: parent
@@ -267,9 +276,9 @@ Item {
                             anchors.bottom: parent.bottom
                             width: Style.space(3); radius: width / 2
                             height: parent.height * modelData
-                            color: Theme.accent
+                            color: Theme.withAlpha(Theme.foreground, Style.textDim)
                             SequentialAnimation on height {
-                                running: !!rest.player?.isPlaying && Style.continuousMotion
+                                running: rest.speaking === "media" && Style.continuousMotion
                                 loops: Animation.Infinite
                                 NumberAnimation { to: Style.space(14) * (0.25 + 0.2 * index); duration: 260 + index * 90; easing.type: Easing.InOutSine }
                                 NumberAnimation { to: Style.space(14) * (1.0 - 0.15 * index); duration: 300 + index * 70; easing.type: Easing.InOutSine }
@@ -320,7 +329,8 @@ Item {
                 IconImage { anchors.verticalCenter: parent.verticalCenter; implicitSize: Style.restIcon; source: tray.modelData.icon }
             }
         }
-        // The screen is shared (a call, a stream; niri says so): a red screen mark and what is shared. A press opens
+        // The screen is shared (a call, a stream; niri says so): an amber screen mark and what is shared (amber:
+        // it concerns you and waits on you to stop it; red is kept for what failed). A press opens
         // the Core on what it shows and stopping it (takumi screen share). Remote help has its own mark below.
         Segment {
             id: shareSeg
@@ -329,10 +339,10 @@ Item {
             hint: rest.niri.shareWords + " · press to choose what it shows, or stop"
             onHoveredChanged: rest.hover(shareSeg, hovered)
             onClicked: rest.searchRequested("screen sharing")
-            Icon { anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.red }
-            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; color: Theme.red; text: "Sharing" }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.waiting }
+            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; color: Theme.waiting; text: "Sharing" }
         }
-        // A recording in progress: a red mark and how long it has run. A press stops it.
+        // A recording in progress: an amber mark that breathes and how long it has run. A press stops it.
         Segment {
             id: recSeg
             visible: rest.poll.recording
@@ -343,9 +353,9 @@ Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Style.space(10); height: width; radius: width / 2
-                color: Theme.red
+                color: Theme.waiting
                 SequentialAnimation on opacity {
-                    running: rest.poll.recording && Style.continuousMotion; loops: Animation.Infinite
+                    running: rest.speaking === "recording" && Style.continuousMotion; loops: Animation.Infinite
                     NumberAnimation { to: 0.35; duration: Style.breathe; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 1; duration: Style.breathe; easing.type: Easing.InOutSine }
                 }
@@ -353,15 +363,15 @@ Item {
             Label {
                 id: recTime
                 anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: Style.restText; color: Theme.red
+                font.pixelSize: Style.restText; color: Theme.waiting
                 property real nowSecs: Date.now() / 1000
                 readonly property int secs: Math.max(0, Math.floor(nowSecs - rest.poll.recordingSince))
                 text: Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0")
                 Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: rest.poll.recording; onTriggered: recTime.nowSecs = Date.now() / 1000 }
             }
         }
-        // Someone you let in sees this screen (takumi screen remote): a quiet mark while it waits, red while they
-        // are connected. A press opens the Core on stopping it.
+        // Someone you let in sees this screen (takumi screen remote): a quiet mark while it waits, amber while
+        // they are connected. A press opens the Core on stopping it.
         Segment {
             id: remoteSeg
             visible: rest.poll.remote > 0
@@ -370,7 +380,7 @@ Item {
             onHoveredChanged: rest.hover(remoteSeg, hovered)
             onClicked: rest.searchRequested("stop remote help")
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "person"; size: Style.restIcon
-                   color: rest.poll.remote > 1 ? Theme.red : Theme.withAlpha(Theme.foreground, Style.textDim) }
+                   color: rest.poll.remote > 1 ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim) }
         }
         // Intent, or any command that talks, still working after the Core was closed: a ring that turns, whose
         // it is and what it is doing now. A press opens the Core on it.
@@ -391,7 +401,7 @@ Item {
                 Item {
                     anchors.fill: parent
                     Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: -height / 2 + Style.space(0.75); width: Style.space(5); height: width; radius: width / 2; color: Theme.accent }
-                    RotationAnimation on rotation { running: workSeg.visible && Style.continuousMotion; from: 0; to: 360; duration: Style.sweep; loops: Animation.Infinite }
+                    RotationAnimation on rotation { running: rest.speaking === "working" && Style.continuousMotion; from: 0; to: 360; duration: Style.sweep; loops: Animation.Infinite }
                 }
             }
             Label { anchors.verticalCenter: parent.verticalCenter; visible: rest.workingTitle !== ""; text: rest.workingTitle; font.pixelSize: Style.restText; font.weight: Font.DemiBold; width: Math.min(implicitWidth, Style.space(140)) }
@@ -424,7 +434,7 @@ Item {
                         height: parent.height * modelData
                         color: Theme.accent
                         SequentialAnimation on height {
-                            running: rest.poll.dictating && Style.continuousMotion
+                            running: rest.speaking === "dictating" && Style.continuousMotion
                             loops: Animation.Infinite
                             NumberAnimation { to: Style.space(14) * (0.25 + 0.15 * index); duration: 220 + index * 65; easing.type: Easing.InOutSine }
                             NumberAnimation { to: Style.space(14) * (1.0 - 0.1 * index); duration: 240 + index * 55; easing.type: Easing.InOutSine }
@@ -522,7 +532,7 @@ Item {
                 visible: rest.poll.vpn !== ""; anchors.verticalCenter: parent.verticalCenter; name: "shield"; size: Style.restIcon
                 color: Theme.withAlpha(Theme.foreground, Style.textDim)
                 SequentialAnimation on opacity {
-                    running: rest.poll.vpnConnecting && Style.continuousMotion; loops: Animation.Infinite
+                    running: rest.speaking === "vpn" && Style.continuousMotion; loops: Animation.Infinite
                     NumberAnimation { to: 0.35; duration: Style.breathe; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 1; duration: Style.breathe; easing.type: Easing.InOutSine }
                     onStopped: vpnMark.opacity = 1
@@ -555,18 +565,25 @@ Item {
                     x: 2; y: 2; height: parent.height - 4
                     width: Math.max(1, (parent.width - 6) * Math.min(1, rest.poll.battery / 100))
                     radius: 2
-                    color: rest.poll.charging ? Theme.accent : rest.poll.battery <= 15 ? Theme.red : Theme.tint(0.7)
+                    // Low and not charging waits on you (plug in): amber. Red is kept for what failed.
+                    color: rest.poll.charging ? Theme.accent : rest.poll.battery <= 15 ? Theme.waiting : Theme.tint(0.7)
                     Behavior on width { NumberAnimation { duration: Style.enter } }
                 }
             }
-            Label {
-                id: batteryText
+            // The number in tabular figures, the unit dimmer than it. Measured against the widest value so the
+            // capsule never shifts as it changes.
+            Row {
                 visible: rest.poll.battery >= 0
-                anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText
-                text: rest.poll.battery + "%"; dim: Style.textDim
-                // Measured against the widest value so the capsule never shifts as it changes.
-                TextMetrics { id: widest; font: batteryText.font; text: "100%" }
-                width: widest.width
+                anchors.verticalCenter: parent.verticalCenter
+                Label {
+                    id: batteryText
+                    anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText
+                    text: rest.poll.battery; dim: Style.textDim
+                    horizontalAlignment: Text.AlignRight
+                    TextMetrics { id: widest; font: batteryText.font; text: "100" }
+                    width: widest.width
+                }
+                Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: "%"; dim: Style.textFaint }
             }
             Icon {
                 visible: rest.poll.volume >= 0

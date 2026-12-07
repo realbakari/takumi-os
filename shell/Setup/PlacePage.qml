@@ -12,8 +12,8 @@ Page {
     detail: "For the clock and the sky. Type your city, or one near it."
     other: page.setup.facts.online === true && page.setup.lookup !== "asking" ? "Find it online" : ""
     onGoOther: { search.text = ""; page.setup.guessZone(); }
-    // Best first: a whole word of the name, then the layout's code or a word that starts one, then anywhere,
-    // and a base layout before its variants ("english us" finds English (US) before English (Dvorak)).
+    // Best first: a whole word of the city or country, then the zone's name or a word that starts one, then
+    // anywhere ("new york" finds New York before York).
     function score(words, name, code, base) {
         const parts = name.toLowerCase().split(/[^a-z0-9\u00c0-\u024f]+/).filter(w => w);
         let total = base ? 0.5 : 0;
@@ -86,7 +86,7 @@ Page {
     Row {
         spacing: Style.space(10)
         visible: page.setup.here.time !== ""
-        Icon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: Style.icon; color: Theme.accent }
+        Icon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: Style.icon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
         Label {
             anchors.verticalCenter: parent.verticalCenter
             text: page.setup.here.time + " on " + page.setup.here.day + " in " + page.setup.zoneCity
@@ -98,10 +98,10 @@ Page {
         visible: page.setup.facts.online === true
         wrapMode: Text.WordWrap; elide: Text.ElideNone
         text: page.setup.lookup === "asking" ? "Asking ipinfo.io where this network is…"
-            : page.setup.lookup === "failed" ? "ipinfo.io did not know: type your city instead."
+            : page.setup.lookup === "failed" ? "ipinfo.io could not tell where this network is. Type your city instead."
             : page.setup.lookup === "found" ? "Found online, from where this network is."
             : "Find it online asks ipinfo.io where this network is, once."
-        color: page.setup.lookup === "failed" ? Theme.red : Theme.withAlpha(Theme.foreground, Style.textMicro)
+        color: page.setup.lookup === "failed" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
         font.pixelSize: Style.caption
     }
 }

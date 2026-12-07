@@ -8,8 +8,9 @@ Page {
     id: page
     key: "failed"
     title: page.setup.firstStart ? "Your account could not be set up" : "Takumi could not be installed"
-    detail: page.setup.firstStart ? "It stopped at “" + page.setup.failure + "”. Nothing on this computer was lost. Trying again starts over."
-          : "It stopped at “" + page.setup.failure + "”. The disk may be partly erased; nothing else on this computer changed. Trying again starts over."
+    readonly property string where: page.setup.failure !== "" ? "It stopped at “" + page.setup.failure + "”." : "It stopped before it finished."
+    detail: page.setup.firstStart ? page.where + " Nothing on this computer was lost. Trying again starts over."
+          : page.where + " The disk may be partly erased; nothing else on this computer changed. Trying again starts over."
     back: "Turn off"
     next: "Try again"
     Rectangle {

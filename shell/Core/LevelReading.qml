@@ -14,11 +14,16 @@ Row {
     anchors.verticalCenter: parent.verticalCenter
     spacing: Style.space(8)
     Label { text: reading.detail; visible: text !== ""; font.pixelSize: Style.caption; color: reading.ink; width: Math.min(implicitWidth, reading.span * 0.4) }
-    Label {
-        id: number
-        text: reading.shown + "%"; font.pixelSize: Style.caption; color: reading.ink
-        horizontalAlignment: Text.AlignRight
-        TextMetrics { id: widest; font: number.font; text: "100%" }
-        width: widest.width
+    // The number in tabular figures, as wide as the widest it can be, so nothing moves as it changes; the
+    // unit after it, dimmer than the value.
+    Row {
+        Label {
+            id: number
+            text: reading.shown; font.pixelSize: Style.caption; color: reading.ink
+            horizontalAlignment: Text.AlignRight
+            TextMetrics { id: widest; font: number.font; text: "100" }
+            width: widest.width
+        }
+        Label { text: "%"; font.pixelSize: Style.caption; color: Qt.rgba(reading.ink.r, reading.ink.g, reading.ink.b, reading.ink.a * Style.textFaint) }
     }
 }

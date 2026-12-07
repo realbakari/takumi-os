@@ -1,5 +1,5 @@
-// Intent & Agent Cockpit: surfaces the active assistant engine/model, recent audited Intent transcript
-// entries (~/.local/state/takumi/intent/transcript.jsonl), and direct setup/ask actions inside the Core.
+// Intent Cockpit: which engine and model Intent uses, what it was recently asked and what it ran (from
+// ~/.local/state/takumi/intent/transcript.jsonl), and the ways to set it up or ask it.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -83,7 +83,8 @@ FocusScope {
                 raised: true; accessibleName: "Configure assistant engine"
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                 onClicked: cockpit.core.search("assistant")
-                Label { id: cfgLbl; anchors.centerIn: parent; text: cockpit.engine ? "Switch engine" : "Set up"; font.pixelSize: Style.caption; color: Theme.accent }
+                Label { id: cfgLbl; anchors.centerIn: parent; text: cockpit.engine ? "Switch engine" : "Set up"; font.pixelSize: Style.caption
+                    color: cockpit.engine ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.accent }   // the accent only while setting up is what waits
             }
         }
 
@@ -105,7 +106,7 @@ FocusScope {
                     radius: Style.rowRadius
                     color: Theme.tint(Style.fillTile)
                     Bevel { radius: parent.radius }
-                    Icon { id: ic; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: "quote"; size: Style.iconSmall; color: Theme.accent }
+                    Icon { id: ic; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: "quote"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                     Column {
                         anchors { left: ic.right; leftMargin: Style.space(10); right: badge.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
                         spacing: Style.space(2)
@@ -121,7 +122,8 @@ FocusScope {
                         anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
                         micro: true
                         text: modelData.status || "Done"
-                        color: modelData.status === "declined" ? Theme.yellow : modelData.status === "error" ? Theme.red : Theme.accent
+                        // Only a failure gets a colour: done and declined are history, in the small labels' ink.
+                        color: modelData.status === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
                     }
                 }
             }
@@ -146,7 +148,9 @@ FocusScope {
                     }
                     Row {
                         anchors.centerIn: parent; spacing: Style.space(6)
-                        Icon { anchors.verticalCenter: parent.verticalCenter; name: modelData.icon; size: Style.iconSmall; color: Theme.accent }
+                        // Ask Intent is the panel's one main action: its mark alone is in the accent.
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: modelData.icon; size: Style.iconSmall
+                               color: modelData.action === "open" ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim) }
                         Label { anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.pixelSize: Style.caption }
                     }
                 }

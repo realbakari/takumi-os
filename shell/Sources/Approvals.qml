@@ -65,17 +65,36 @@ QtObject {
         askFailed = Date.now() - lastAnswer < 20000;
         askWhy = why; askFifo = fifo;
     }
-    // The answer goes to the FIFO through cat's stdin, never as an argument.
+    // takumi approve askpass ended without an answer (Ctrl-C on the sudo, the terminal closed): stop asking.
+    // Only for the FIFO still being asked about; a later ask has its own.
+    function gone(fifo) {
+        if (fifo !== askFifo) return;
+        askFifo = ""; askWhy = ""; askFailed = false;
+    }
+    // The answer goes to the FIFO through dd's stdin, never as an argument, and only into a FIFO that is there:
+    // conv=nocreat never makes a file, so an askpass that is gone cannot leave the password on disk, and a FIFO
+    // nobody reads any more (askpass killed outright) holds the writer five seconds at most. An answer given
+    // while the last one is still being written waits for it, so none is lost and none runs over another.
     function answer(text) {
-        writer.pending = text;
-        writer.command = ["sh", "-c", 'cat > "$1"', "_", askFifo];
-        writer.stdinEnabled = true;
-        writer.running = true;
+        writer.queue = writer.queue.concat([{ text: text, fifo: askFifo }]);
         if (text !== "") lastAnswer = Date.now();
         askFifo = "";
+        writer.next();
     }
     property Process writer: Process {
+        property var queue: []
         property string pending: ""
+        function next() {
+            if (writer.running || writer.queue.length === 0) return;
+            const a = writer.queue[0];
+            writer.queue = writer.queue.slice(1);
+            if (a.fifo === "") { writer.next(); return; }
+            writer.pending = a.text;
+            writer.command = ["timeout", "5", "sh", "-c", '[ -p "$1" ] && exec dd of="$1" conv=nocreat status=none', "_", a.fifo];
+            writer.stdinEnabled = true;
+            writer.running = true;
+        }
         onStarted: { writer.write(writer.pending + "\n"); writer.pending = ""; writer.stdinEnabled = false; }
+        onExited: { writer.pending = ""; Qt.callLater(writer.next); }
     }
 }

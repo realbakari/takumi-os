@@ -27,9 +27,19 @@ Singleton {
     readonly property int subtitle: space(15)     // a row's title
     readonly property int title:    space(18)     // what you type into the Palette
     readonly property int heading:  space(20)     // a surface's name: Quick settings, a page of setup
-    readonly property int display:  space(28)
+    readonly property int display:  space(28)     // the one large size: the number that matters
     readonly property real microTracking: 0.01   // em, for small labels
     readonly property real displayTracking: -0.055 // em, for the lock clock
+
+    // Spacing steps. Gaps come from this scale; 8 is the default, 20 and 28 only between regions.
+    readonly property int stepHair:       space(2)
+    readonly property int stepTight:      space(4)
+    readonly property int stepSnug:       space(6)
+    readonly property int stepItem:       space(8)    // the default gap
+    readonly property int stepGroup:      space(12)
+    readonly property int stepBlock:      space(16)
+    readonly property int stepRegion:     space(20)   // between regions only
+    readonly property int stepRegionWide: space(28)
 
     // Geometry.
     readonly property int niriGap:        10          // unscaled niri layout gap (defaults.kdl)
@@ -125,7 +135,7 @@ Singleton {
     readonly property int setupWidth:     space(600)
     readonly property int setupPad:       space(36)
     readonly property int setupRadius:    space(26)
-    readonly property int setupTitle:     space(30)
+    readonly property int setupTitle:     display     // one large size per screen
     readonly property int setupList:      space(276)  // six rows of choices
     readonly property int setupButton:    space(44)
     readonly property int setupCode:      space(28)   // the recovery code's digits
@@ -152,12 +162,13 @@ Singleton {
         if (phase === "dusk") return 0.78;
         return 0.50;
     }
+    // Washes stay faint, 4 to 10%: a highlight seen from across the room is too strong.
     readonly property real fillField:     0.06
     readonly property real fillHover:     0.05
-    readonly property real fillSelected:  0.11    // of the accent
+    readonly property real fillSelected:  0.10    // of the accent
     readonly property real fillCurrent:   0.09    // the Palette's current row, of the foreground (its rail is the accent)
-    readonly property real fillSlotCurrent: 0.14  // the selected row's icon slot, of the accent
-    readonly property real fillPressed:   0.14
+    readonly property real fillSlotCurrent: 0.10  // the selected row's icon slot, of the accent
+    readonly property real fillPressed:   0.10    // the press also scales, so it needs no stronger wash
     readonly property real lineHair:      0.11
     readonly property real lineHighlight: 0.07
     // Text over the surface: secondary, the small labels, hints. High enough to pass 4.5:1 on the surface.
@@ -188,13 +199,16 @@ Singleton {
     readonly property color bootLine:   "#1b2530"
     readonly property color bootAccent: "#5ad7ff"
 
-    // Motion: fast and direct (Windows' motion guidance,
-    // https://learn.microsoft.com/windows/apps/design/signature-experiences/motion). Things that arrive
-    // decelerate in 167 ms (easeEnter), things already on screen travel point to point in 167 to 333 ms
-    // (easeMove), opacity alone takes 83 ms, and leaving is never slower than arriving. The Core's change of
-    // shape keeps a little spring: the one deliberate flourish.
+    // Motion explains a change, then gets out of the way. Things that arrive decelerate in 167 ms (easeEnter),
+    // things already on screen travel point to point in 167 to 333 ms (easeMove), and leaving is about 20%
+    // quicker than arriving, also decelerating (easeExit): nothing in the shell eases in. Hover, press and
+    // selection tints take 120 ms (recolor); a press scales to 0.975 in the same time. The Core's change of
+    // shape keeps a little spring (about 2% overshoot): the one deliberate flourish.
+    // Reduce motion removes movement, scaling, pulses and loops (duration(), press, continuousMotion) and keeps
+    // changes of opacity and colour (gentle(): fade, recolor, retint), which carry meaning.
     property bool reduceMotion: false
-    function duration(ms) { return reduceMotion ? 0 : ms; }
+    function duration(ms) { return reduceMotion ? 0 : ms; }   // movement and scale
+    function gentle(ms) { return ms; }                         // opacity and colour: kept with reduce motion
     // A VM without 3D draws every frame on the CPU (takumi session start and takumi greeter say so): then
     // nothing moves for long (no twinkling, breathing or sweeping) and no glow is drawn; the short motions
     // stay. See docs/vm.md.
@@ -202,24 +216,28 @@ Singleton {
     readonly property bool continuousMotion: !reduceMotion && !softwareDrawing
     readonly property bool glow: !softwareDrawing
     readonly property int enter:      duration(167)
-    readonly property int exit:       duration(110)
-    readonly property int fade:       duration(83)
-    readonly property int quick:      duration(83)    // hover and press
+    readonly property int exit:       duration(133)   // ~20% quicker than enter
+    readonly property int fade:       gentle(83)      // opacity alone
+    readonly property int recolor:    gentle(120)     // a hover, press or selection tint
+    readonly property int quick:      duration(120)   // a press's scale, small moves under the pointer
+    readonly property int swap:       duration(220)   // a label, glyph or chip changing in place
+    readonly property int fold:       duration(260)   // a section opening or closing
     readonly property int morph:      duration(333)
     readonly property int slide:      duration(333)
-    readonly property int retint:     duration(1500)
-    readonly property int breathe:    760          // one half of a busy row's breath
+    readonly property int retint:     gentle(1500)    // a theme or phase change: no sudden brightness jump
+    readonly property int pulse:      1600         // one half of an ambient pulse, tied to a real state; one per screen
+    readonly property int breathe:    pulse        // one half of a busy row's breath
     readonly property int sweep:      1100         // the field's progress line, one pass
     readonly property int answerGuard: 600          // a new question ignores Enter this long (not shortened by reduced motion)
     readonly property int glide:      duration(167) // the selection moving from row to row
     readonly property int arrive:     duration(820) // the splash's tile rising onto the login screen
-    readonly property int stagger:    18           // between rows appearing as the Core opens
+    readonly property int stagger:    0            // rows arrive with the surface: the Palette opens many times a day
     readonly property int noticeHold: 1800
     readonly property int peekDwell:  450          // resting on a mark this long brings its word
-    readonly property real press:     0.975
+    readonly property real press:     reduceMotion ? 1 : 0.975
     readonly property var easeEnter:  [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]
     readonly property var easeMove:   [0.55, 0.55, 0.0, 1.0, 1.0, 1.0]
-    readonly property var easeExit:   [1.0, 0.0, 1.0, 1.0, 1.0, 1.0]
+    readonly property var easeExit:   [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
     readonly property var easeOut:    easeEnter
     readonly property var spring:     [0.3, 1.25, 0.4, 1.0, 1.0, 1.0]
 

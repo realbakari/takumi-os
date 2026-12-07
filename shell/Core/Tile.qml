@@ -74,15 +74,16 @@ Item {
         color: !tile.available ? Theme.tint(Style.fillTile * 0.5)
              : tile.on ? Theme.withAlpha(Theme.accent, area.pressed && !tile.overWords ? 0.78 : area.containsMouse && !tile.overWords ? 1 : 0.92)
              : Theme.tint(area.pressed && !tile.overWords ? Style.fillPressed : area.containsMouse && !tile.overWords ? Style.fillTile + Style.fillHover + 0.03 : Style.fillTile + 0.03)
-        Behavior on color { ColorAnimation { duration: Style.quick } }
-        scale: area.pressed && !tile.overWords ? 0.94 : 1
-        Behavior on scale { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
+        Behavior on color { ColorAnimation { duration: Style.recolor } }
+        // A press gives a little, quickly and without bounce; the ripple on a change of state is the flourish.
+        scale: area.pressed && !tile.overWords ? Style.press : 1
+        Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         Bevel { radius: disc.radius; down: area.pressed; lit: false; visible: tile.available && !tile.on }
         Icon {
             anchors.centerIn: parent
             name: tile.icon; size: Style.icon
             color: !tile.available ? Theme.withAlpha(Theme.foreground, 0.35) : tile.on ? Theme.background : Theme.withAlpha(Theme.foreground, 0.85)
-            Behavior on color { ColorAnimation { duration: Style.quick } }
+            Behavior on color { ColorAnimation { duration: Style.recolor } }
         }
         // Keyboard focus: a ring in the accent, just outside the disc.
         Rectangle {
@@ -111,13 +112,14 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "chevron"; size: Style.space(10)
                 color: Theme.withAlpha(Theme.foreground, tile.overWords ? 0.95 : Style.textFaint)
-                Behavior on color { ColorAnimation { duration: Style.quick } }
+                Behavior on color { ColorAnimation { duration: Style.recolor } }
             }
         }
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: tile.detail; font.pixelSize: Style.caption
-            color: tile.on && tile.available ? Theme.accent : Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : 0.35)
+            // The lit disc already says on; the words under it stay grey, so several switches on is not a row of accent.
+            color: Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : 0.35)
         }
     }
 

@@ -62,16 +62,16 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 
 | State | Shows | Size |
 |---|---|---|
-| **Rest** | emblem · the app you are in and its window's title ("Search" with nothing open) · the strip's columns when there are two or more · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", red; a press opens the Palette on what it shows and stopping it) · a recording in progress (red, with its time; a press stops it) · remote help (a person; red while someone is connected; a press offers to stop it) · dictation listening (the microphone, breathing; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · network (in words when something is in the way) · battery · volume; each part shows only with something to say, lights under the pointer and has a word above it | as wide as its content, 46 tall |
+| **Rest** | emblem · the app you are in and its window's title ("Search" with nothing open) · the strip's columns when there are two or more · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", amber; a press opens the Palette on what it shows and stopping it) · a recording in progress (amber, breathing, with its time; a press stops it) · remote help (a person; amber while someone is connected; a press offers to stop it) · dictation listening (a moving wave; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · network (in words when something is in the way) · battery · volume; each part shows only with something to say, lights under the pointer and has a word above it. One mark moves at a time: a recording, then dictation, then a conversation working, then a VPN connecting, then the song; the others hold still, and the emblem breathes only when none of them moves. Amber marks what concerns you and waits on you (the screen seen by others, a recording, a battery at 15% or less); red is kept for what failed. The battery's number is tabular and its % dimmer than it | as wide as its content, 46 tall |
 | **Talking** | the face opened into a wave that follows a voice, and beside it what it heard (quoted) and then its answer, with a line under them: "Let go to send", "Writing it down…", the step Intent is on; a light runs along the edge while Intent thinks ([voice.md](voice.md)). Over the capsule and its notices, under the Palette | as wide as its words, 560 at most, 46 tall |
 | **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait | as wide as the notice, 46 tall; 1.8 s for Takumi's own, 5 s for a message (8 with buttons) |
 | **Palette** | results stacked upward (with a soft top fade when scrolling), visual Theme Gallery, Emoji Grid, App Grid, Intent's plan, the field | 640 wide, as tall as its content (200 to 500) |
 | **Quick settings** | two rows of four disc switches (Wi-Fi, or Network on a computer with no Wi-Fi card that is on a cable, Bluetooth, do not disturb, night light, stay awake, microphone, power mode, Look): a disc fills with the accent while on and a ring leaves it when it changes; a press on the disc switches it, a press on its words opens its topic, a ninth switch, Mirror, when more than one screen is attached, sound and brightness levels (faint ticks at a quarter, a half and three quarters, as on an instrument), what is playing (click to focus player), capture tools, lock, and the four ways to stop | 420 wide, as tall as its content |
-| **Today** | the day, the day's arc (the sun's path over the horizon from when dawn starts to when night does, and under it through the night, by the hours in `phase.toml`; the part already travelled in the accent; an orb where the clock is, a disc by day and a ring by night; an hour scale under the horizon, a tick every three hours and a longer one every six, lit up to now), interactive month grid of whole weeks (clickable dates with reminder dots and quick "+ Remind"), coming up, what apps said earlier | 372 wide, as tall as its content |
+| **Today** | the day, the day's arc (the sun's path over the horizon from when dawn starts to when night does, and under it through the night, by the hours in `phase.toml`; the part already travelled in the accent; an orb where the clock is, a disc by day and a ring by night; an hour scale under the horizon, a tick every three hours and a longer one every six, lit up to now), the month in whole weeks (press a date to see what is set for it, with a dot on dates that have a reminder, and "Add reminder"), coming up, what apps said earlier | 372 wide, as tall as its content |
 | **Keys** | native themed shortcut cheat sheet (`Super+K` or `Super+Shift+/`) grouped by Core, Strip, Harmony, Apps/Capture and Sound | 680 wide, as tall as its content |
 | **Sound** | in-Core PipeWire output/input switcher (with Bluetooth codecs), live per-app volume sliders, and media controls | 440 wide, as tall as its content |
 | **Displays** | spatial scaled monitor canvas with inline scale presets and multi-monitor arrangement controls | 460 wide, as tall as its content |
-| **Connections** | in-Core Wi-Fi signal list, one-click Share QR, VPN status pill and paired Bluetooth device toggles | 440 wide, as tall as its content |
+| **Connections** | the Wi-Fi networks in reach and how strong each is, Share Wi-Fi (a code to scan), the VPN, and the paired Bluetooth devices, each a press to connect or let go | 440 wide, as tall as its content |
 | **Cockpit** | Intent & Agent Cockpit: active engine/model, recent audited `transcript.jsonl` actions, and quick MCP/Doctor actions | 540 wide, as tall as its content |
 
 Rest details:
@@ -184,8 +184,8 @@ Open details:
   Commands that need an argument are reached through their own rows (a theme
   row, not "takumi theme set"), and internal ones never show.
 - **Nothing asks in a terminal unless it must.** A row above risk tier 0 asks
-  in place: the first Enter arms it ("Press Enter again to shut down", in the
-  accent), the second runs it, and moving away disarms it. A row that makes a
+  in place: the first Enter arms it ("Press Enter again to shut down", in
+  amber, because it now waits on you), the second runs it, and moving away disarms it. A row that makes a
   big change (risk 2: formatting a drive, erasing settings, replacing the
   system) is armed the same way, but Enter a second time does nothing: only
   Shift+Enter, or a press on the row itself, runs it, because Enter twice is
@@ -229,8 +229,9 @@ Quick settings details:
   its result at once, and a read that started before the press is dropped.
 - A press switches a tile by running the same command a Palette row runs
   (`takumi switch wifi`, `takumi power awake 60`, `takumi power profile`…).
-  A tile's icon stands bare; on, the tile is tinted and the icon is in the
-  accent. The arrow at a tile's end (shown while the pointer is on the tile),
+  A tile's icon stands bare; on, the disc fills with the accent and the words
+  under it stay grey, so several switches on are not a row of accent. Armed,
+  one of the four ways to stop says "Press again" in amber. The arrow at a tile's end (shown while the pointer is on the tile),
   or the right button, opens the Palette on its
   topic: "wifi", "bluetooth", "night light", "power". Power mode steps
   through the modes the computer has.
@@ -338,11 +339,14 @@ shows an arrow at its end, which does what Enter does. As it appears, a thin mar
 draws out from each corner of the screen; inside the top left one, how the
 computer is connected (Wi-Fi, Wired or Offline, "no internet", the VPN). Typing
 goes straight to the field.
-When what you type comes out in capitals without Shift, "Caps Lock is on" takes the user name's place. Along
+When what you type comes out in capitals without Shift, "Caps Lock is on" takes the user name's place, in amber: it waits on you. Along
 the bottom: what is playing, with play and pause, and at the right the keyboard layout (when there is more
 than one; a press goes to the next, so the password goes in the layout it was made in) and the battery.
 PAM checks it through `/etc/pam.d/takumi-lock` (the `login` stack). A wrong
-password shakes the field and outlines it in red.
+password shakes the field and outlines it in red, the one red on the screen (the
+picture's ring and the light under the field stay quiet), and the reason ("Wrong
+password. Try again") is brighter than the hint. With reduced motion nothing
+shakes. Each typed character adds a dot at once, with no animation.
 
 The login screen adds **Restart** and **Shut down** at the bottom left
 (`canStop` on the face): nobody is logged in, so nothing is open to lose, and
@@ -368,23 +372,29 @@ larger text size gives a roomier shell, not a cramped one.
 | tileHeight, tileRadius, levelHeight, dayCell | 58, 14, 34, 32 |
 | field, fieldRadius, rowHeight (searching / browsing), rowRadius | 52, 14, 44 / 38, 12 |
 | iconSlot, previewSlotWidth, cardHeight, qrTile, qrRadius | 30, 50, 196, 168, 14 |
-| micro / caption / body / subtitle / title | 12 / 12 / 14 / 15 / 18 |
+| micro / caption / body / subtitle / title / heading / display | 12 / 12 / 14 / 15 / 18 / 20 / 28 (display is the one large size; `setupTitle` is the same 28) |
+| stepHair … stepRegionWide | 2, 4, 6, 8 (the default gap), 12, 16, 20, 28 (20 and 28 only between regions) |
 
 ## Colour
 
-The shell uses six UI roles (`accent`, `background`, `surface`, `foreground`,
-`muted`, `red`), while `Theme.qml` also reads `yellow`, `green`, `cyan`,
-`blue` and `magenta` for the procedural Sky. Every tint is an alpha of the
-foreground over the surface:
+Colour is a signal. Grey (the foreground at an alpha) does the layout; the
+accent says "look here" or "selected"; `Theme.waiting` (the theme's yellow)
+says something waits on you or concerns you now (a row armed for a second
+press, the password the Core asks for, the screen seen by others, a
+recording, a low battery); `Theme.danger` (the theme's red) says something
+failed or destroys work (a wrong password, an error), and nothing else is
+red. `Theme.qml` also reads `green`, `cyan`, `blue` and
+`magenta` for the procedural Sky. Every tint is an alpha of the foreground
+over the surface, and a wash stays between 4 and 10%:
 
 | State | Alpha |
 |---|---|
-| hover / selected / pressed fill | 0.05 / 0.11 of the accent / 0.14 |
+| hover / selected / pressed fill | 0.05 / 0.10 of the accent / 0.10 (a press also scales) |
 | the Core's fill, at rest / open | 0.94 / 0.985 of the surface (open, window edges must not show through) |
 | a switch, off / on | 0.055 / 0.17 of the accent |
 | field fill | 0.06 |
 | hairline / top highlight | 0.11 / 0.07 |
-| dim / micro / faint text | 0.62 / 0.45 / 0.40 |
+| dim / micro / faint text | 0.72 / 0.58 / 0.50 |
 | scrim | 0.30 of the background |
 
 The same numbers serve kiln (light) and void (black); there is no light or
@@ -395,9 +405,12 @@ Wi-Fi mark are its colour at 0.22.
 
 ## Motion
 
-Entrances take 167 ms on a decelerating curve and exits take 110 ms (faster
-exits than entrances), hover and press 83 ms, things already on screen moving
-point to point in 167 to 333 ms (the values in `Look/Style.qml`). The Core's
+Entrances take 167 ms on a decelerating curve and exits take 133 ms, about
+20% quicker and also decelerating: nothing in the shell eases in. Hover,
+press and selection tints take 120 ms (`recolor`), a label or glyph changing
+in place 220 ms (`swap`), a section opening 260 ms (`fold`), and things
+already on screen move point to point in 167 to 333 ms (the values in
+`Look/Style.qml`). The Core's
 dual-stroke solar rim and control bevels (`Parts/Bevel.qml`) are GPU Scene Graph
 surfaces (zero CPU Canvas repaints on 120 Hz morphs): the upper specular catch
 glides with the Sky's phase azimuth (`Style.solarAzimuth`), sliders and tiles
@@ -407,22 +420,43 @@ the Sky shifts with subtle Strip-coupled depth parallax as you move across
 columns. Glass opacity adapts automatically to light vs. dark themes (tunable
 via `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`). The Core's
 morph is 333 ms on a slight spring. Retints are 1.5 s.
-Press scale is 0.975, and the hit area counter-scales so a press near an edge
-still lands. Something in progress breathes (a row's rail, 760 ms each way)
-or sweeps (the field's line, 1.1 s a pass). The emblem in the Core at rest
-breathes too, 4.5% over six seconds, the companion's only motion while
-nothing happens; it is a scale of one small tile, so it breathes the same
-drawn without a GPU, and not at all with reduced motion.
+Press scale is 0.975, given on press-down, quick and without bounce (Quick
+settings' discs, app and emoji tiles, a notice's buttons), and the hit area
+counter-scales so a press near an edge still lands. Nothing grows under the
+pointer or under the keyboard's selection: the selection's wash says which
+item is current.
+
+One thing moves at a time. Open, a conversation at work shows it in one
+place: the field's line sweeps (1.1 s a pass), while the row's rail, the
+thread's line and the Core's light hold still. At rest, the most important
+live mark moves (see Rest above), breathing 1.6 s each way (`pulse`), and the
+rest hold still. The emblem in the Core at rest breathes, 4.5% over six
+seconds, only while nothing else in the capsule moves; it holds still when
+the shell is drawn without a GPU, and with reduced motion. Today's sun holds
+still in its halo.
+
+Nothing animates on a key pressed many times an hour: the selection in the
+Palette and in the app, theme and emoji grids jumps from item to item, and a
+level notice's segments change at once as the volume or brightness keys are
+pressed. A wrong password or a refused Enter shakes the field only when
+motion is not reduced.
 
 A few moments are allowed to be a show, each short and played once: the
-Core's light running along its top edge as it opens (0.8 s), rows and Quick
-settings' tiles arriving one after another (18 ms apart), the Lock's corner
-marks drawing out and its great 匠 coming up (0.9 s), a level notice lighting
-its segments, and the Sky opening along its horizon when you choose a theme
+Core's light running along its top edge as it opens (a line of the accent,
+0.6 s), the Lock's corner
+marks drawing out and its great 匠 coming up (0.9 s), and the Sky opening
+along its horizon when you choose a theme
 (1.15 s).
 
-`reduce_motion = true` in `shell.toml` zeroes every duration and stills all
-of it. **Animations** in the Palette (`takumi switch motion`) sets it together
+Rows arrive with the surface they are in, together: the Palette opens many
+times a day, so its rows are not staggered (`stagger` is 0). Typing into the
+lock's field adds a dot at once, with no animation: a keystroke never animates.
+
+`reduce_motion = true` in `shell.toml` removes movement, scaling, pulses and
+loops: every movement takes no time and a press no longer scales. Changes of
+opacity and colour stay (`fade`, `recolor`, `retint`, `Style.gentle()`), since
+they carry meaning, and a theme change still eases rather than jumping in
+brightness. **Animations** in the Palette (`takumi switch motion`) sets it together
 with niri's own `animations { off; }`, so windows and the Core stop moving at
 once ([accessibility.md](accessibility.md)). Drawn without a GPU (a VM without 3D), nothing moves continuously and
 no glow is drawn; the moments above still play, as they move only lines and

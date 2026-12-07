@@ -144,7 +144,7 @@ of it:
   you press Enter;
 - password managers (KeePassXC, Secrets, Bitwarden, 1Password) show as a
   black rectangle to the people watching, and normally to you;
-- a red **Sharing** mark in the capsule says it is on; a click on it stops
+- an amber **Sharing** mark in the capsule says it is on; a click on it stops
   it or changes what is shared.
 
 More in [Screenshots and recording](capture.md).

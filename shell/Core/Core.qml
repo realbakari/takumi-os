@@ -87,8 +87,9 @@ PanelWindow {
         Behavior on width  { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
         Behavior on height { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
 
-        // Light: an accent glow around the capsule while it is open, asking or saying something, breathing
-        // while a command works; under it, the shadow that lifts it off the windows.
+        // Light: an accent glow around the capsule while it is open, asking or saying something, held still
+        // while a command works (the field's sweep or the ring at rest is the one thing that moves then);
+        // under it, the shadow that lifts it off the windows.
         // A conversation still working with the Core closed keeps it lit: something is being done for you.
         readonly property bool lit: win.open || win.approving || win.noticing || win.voicing || pane.working
         RectangularShadow {
@@ -101,11 +102,6 @@ PanelWindow {
             color: Theme.accentTint(Style.auraAlpha)
             opacity: capsule.lit ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: capsule.lit ? Style.enter * 2 : Style.exit } }
-            SequentialAnimation on opacity {
-                running: pane.working && Style.continuousMotion; loops: Animation.Infinite
-                NumberAnimation { to: 0.45; duration: Style.breathe * 1.4; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 1; duration: Style.breathe * 1.4; easing.type: Easing.InOutSine }
-            }
         }
         // Lifted off the windows: a card's elevation at rest, a flyout's while open or asking.
         Elevation {

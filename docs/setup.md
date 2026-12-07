@@ -11,6 +11,11 @@ computer (below).
 
 The 匠 tile above a pane of glass on the night sky. Enter goes on and Esc
 goes back from anywhere; five dots under the glass say how far you are.
+Each page has one way on, in the accent; Back and any other way are quiet
+words. The next page rises a few points as it fades in, and the one it
+replaces only fades, faster; with `reduce_motion` the rise goes and the
+fades stay. The accent marks the way on and the chosen row, amber what waits on you (the
+charger, a BitLocker key), red only a mistake to fix or a disk being erased.
 
 1. **Which language?** The language the apps and the desktop speak, from
    glibc's own list (`takumi language list`, [languages.md](languages.md)),
@@ -45,16 +50,19 @@ goes back from anywhere; five dots under the glass say how far you are.
    size and what is on it now: "Windows is on it", "Empty". The chosen one
    says what erasing it takes away, in red. "Erase and install" turns red and
    waits five seconds for a second press. A disk under 30 GB is listed but
-   cannot be chosen. On battery under 20%, it waits for the charger.
+   cannot be chosen, and says why. On battery under 20%, it waits for the
+   charger, and says so in amber with the battery's level; under 50% it
+   suggests the charger, in grey. Red on this page means only erasing.
    A disk with Windows and at least 30 GB of free space beside it offers
    **Beside Windows** first: Takumi goes into the free space and Windows stays
    as it is. When Windows has no room yet, the page says how to make some
-   (Disk Management, Shrink Volume) instead.
+   (Disk Management, Shrink Volume) instead. A Windows disk locked with
+   BitLocker adds, in amber, that Windows will ask for its recovery key.
 
 Then **Installing Takumi**: what it is doing, in words, and a line that
 fills. **Keep your recovery code**: the code in digits and as a code a phone
-camera keeps; going on asks for its last six digits, so it was really kept
-([encryption.md](encryption.md)). **Takumi is ready**: take the stick out and
+camera keeps; going on asks for its last six digits, so it was really kept,
+and six wrong ones say so under the field ([encryption.md](encryption.md)). **Takumi is ready**: take the stick out and
 restart; or turn the computer off. For someone else there is no recovery
 code yet: **Takumi is ready for its owner** says to turn it off and give it
 to them with the password for now.

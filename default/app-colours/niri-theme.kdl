@@ -28,19 +28,19 @@ window-rule {
         inactive-color "{{foreground}}2a"
     }
 }
-// A window shown in a call (shared on its own) has a red edge, so you always know which one they see. Last, so
-// it wins over the edge every window has above.
+// A window shown in a call (shared on its own) has an amber edge, so you always know which one they see
+// (amber: it concerns you; red is kept for what failed). Last, so it wins over the edge every window has above.
 window-rule {
     match is-window-cast-target=true
     focus-ring {
-        active-color "{{red}}"
-        inactive-color "{{red}}99"
+        active-color "{{yellow}}"
+        inactive-color "{{yellow}}99"
     }
     border {
-        active-color "{{red}}"
-        inactive-color "{{red}}99"
+        active-color "{{yellow}}"
+        inactive-color "{{yellow}}99"
     }
     tab-indicator {
-        active-color "{{red}}"
+        active-color "{{yellow}}"
     }
 }

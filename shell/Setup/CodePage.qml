@@ -70,4 +70,12 @@ Page {
         wrong: check.text.replace(/[^0-9]/g, "").length >= 6 && !page.canGo
         onAccepted: page.tryGo()
     }
+    Label {
+        width: parent.width
+        visible: check.wrong
+        wrapMode: Text.WordWrap; elide: Text.ElideNone
+        text: "Those are not its last six digits. Check the last group above."
+        color: Theme.danger
+        font.pixelSize: Style.caption
+    }
 }

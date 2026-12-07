@@ -323,8 +323,9 @@ FocusScope {
                     Rectangle {
                         x: Style.space(10); anchors.verticalCenter: parent.verticalCenter
                         width: Style.iconSlot; height: width; radius: Style.slotRadius
-                        color: way.isArmed ? Theme.accentTint(Style.fillSlotCurrent) : Theme.tint(0.06)
-                        Icon { anchors.centerIn: parent; name: way.modelData.icon; color: way.isArmed ? Theme.accent : Theme.tint(0.72) }
+                        // Armed, it waits on your second press: amber, not the accent.
+                        color: way.isArmed ? Theme.withAlpha(Theme.waiting, Style.fillSlotCurrent) : Theme.tint(0.06)
+                        Icon { anchors.centerIn: parent; name: way.modelData.icon; color: way.isArmed ? Theme.waiting : Theme.tint(0.72) }
                     }
                     Column {
                         x: Style.space(10) + Style.iconSlot + Style.space(12)
@@ -334,7 +335,7 @@ FocusScope {
                         Label {
                             width: parent.width; font.pixelSize: Style.caption
                             text: way.isArmed ? "Press again to " + way.modelData.title.toLowerCase() : way.modelData.detail
-                            color: way.isArmed ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.55)
+                            color: way.isArmed ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
                         }
                     }
                 }
@@ -375,8 +376,8 @@ FocusScope {
                     Row {
                         anchors.centerIn: parent
                         spacing: Style.space(5)
-                        Icon { anchors.verticalCenter: parent.verticalCenter; name: cap.modelData.icon; size: Style.iconSmall; color: cap.stop ? Theme.red : Theme.withAlpha(Theme.foreground, 0.85) }
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: cap.modelData.label; font.pixelSize: Style.caption; elide: Text.ElideNone; color: cap.stop ? Theme.red : Theme.withAlpha(Theme.foreground, Style.textDim) }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: cap.modelData.icon; size: Style.iconSmall; color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.85) }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: cap.modelData.label; font.pixelSize: Style.caption; elide: Text.ElideNone; color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim) }
                     }
                 }
             }

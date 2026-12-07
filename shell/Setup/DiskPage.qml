@@ -49,9 +49,9 @@ Page {
                 enabled: modelData.ok
                 opacity: modelData.ok ? 1 : 0.45
                 selected: chosen
-                accessibleName: modelData.name + ", " + modelData.sizeText + ", " + page.holds(modelData)
+                accessibleName: modelData.name + ", " + modelData.sizeText + ", " + (modelData.ok ? page.holds(modelData) : modelData.why)
                 onClicked: { page.setup.pickDisk(modelData.path); page.armed = false; }
-                Icon { x: Style.space(18); anchors.verticalCenter: parent.verticalCenter; name: modelData.kind === "usb" ? "usb" : "drive"; size: Style.space(24); color: chosen ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim) }
+                Icon { x: Style.space(18); anchors.verticalCenter: parent.verticalCenter; name: modelData.kind === "usb" ? "usb" : "drive"; size: Style.space(24); color: Theme.withAlpha(Theme.foreground, chosen ? 1 : Style.textDim) }
                 Column {
                     anchors { left: parent.left; leftMargin: Style.space(58); right: parent.right; rightMargin: Style.space(44); verticalCenter: parent.verticalCenter }
                     spacing: Style.space(3)
@@ -105,8 +105,17 @@ Page {
         visible: page.beside
         wrapMode: Text.WordWrap; elide: Text.ElideNone
         text: "Windows stays as it is. When the computer starts, a menu offers Takumi and Windows for three seconds."
-              + (page.chosen && page.chosen.bitlocker ? " Windows will ask once for its BitLocker recovery key afterwards: have it ready (aka.ms/myrecoverykey)." : "")
-        color: Theme.accent
+        dim: Style.textDim
+        font.pixelSize: Style.body
+        font.weight: Font.Normal
+    }
+    // Something to have ready before going on: amber, what waits on the person.
+    Label {
+        width: parent.width
+        visible: page.beside && !!page.chosen && !!page.chosen.bitlocker
+        wrapMode: Text.WordWrap; elide: Text.ElideNone
+        text: "Windows will ask once for its BitLocker recovery key afterwards: have it ready (aka.ms/myrecoverykey)."
+        color: Theme.waiting
         font.pixelSize: Style.body
     }
     Label {
@@ -117,15 +126,17 @@ Page {
         text: os === "nothing" ? "It is empty."
             : ["Windows", "macOS", "Linux", "Takumi"].indexOf(os) >= 0 ? "Everything on it will be erased: " + os + " and every file with it."
             : "Everything on it will be erased."
-        color: os === "nothing" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.red
+        color: os === "nothing" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.danger
         font.pixelSize: Style.body
     }
     Label {
         width: parent.width
         visible: (page.facts.battery ?? -1) >= 0 && page.facts.plugged === false && page.facts.battery < 50
         wrapMode: Text.WordWrap; elide: Text.ElideNone
-        text: page.flat ? "Plug in the charger first: the battery is too low to finish." : "Plug in the charger: installing takes a while."
-        color: page.flat ? Theme.red : Theme.accent
+        text: page.flat ? "Plug in the charger to go on: the battery is at " + page.facts.battery + "%, too low to finish."
+            : "Plug in the charger if you can: installing takes a while, and the battery is at " + page.facts.battery + "%."
+        // The charger waits on the person (amber); nothing has failed.
+        color: page.flat ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
         font.pixelSize: Style.body
     }
 }

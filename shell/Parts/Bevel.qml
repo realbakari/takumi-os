@@ -29,7 +29,7 @@ Item {
         color: "transparent"
         border.width: Style.hairline
         border.color: bevel.rimColor
-        Behavior on border.color { ColorAnimation { duration: Style.quick } }
+        Behavior on border.color { ColorAnimation { duration: Style.recolor } }
     }
 
     // Top specular catch strictly inside the straight upper edge (never overshoots corners or circles).
@@ -44,7 +44,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             opacity: bevel.specular ? 0.55 : 0.9
-            Behavior on opacity { NumberAnimation { duration: Style.quick } }
+            Behavior on opacity { NumberAnimation { duration: Style.recolor } }
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: "transparent" }

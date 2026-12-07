@@ -57,8 +57,8 @@ Esc gives up.
 `Super+Shift+6` and Record in Quick settings ask nothing: they take in what
 was chosen last, which starts as no sound.
 
-While it records, the Core shows a red mark and how long it has been going,
-and, with the microphone, the microphone's mark. Press the red mark,
+While it records, the Core shows an amber mark and how long it has been going,
+and, with the microphone, the microphone's mark. Press the amber mark,
 `Super+Shift+6`, Stop in Quick settings, or the row again to stop. The Core
 says "Saving the recording" while the sound is evened out, then how long it
 was, and a press opens the file in `~/Videos/Recordings`. One recording runs at
@@ -84,7 +84,8 @@ reads the camera, at the smallest picture of 360 lines or more the camera
 offers, which is plenty for the bubble and light on the computer, and cuts it
 to a circle on the GPU. Drawn without a GPU (a VM) it is a square inside the
 ring. `takumi screen record` shows it through the shell's `camera` target
-(`qs -c takumi ipc call camera show <x> <y> <width> <height>`, the area in the
+(`qs -c takumi ipc call camera place <x> <y> <width> <height>`, not `show`,
+which qs takes as its own word; the area in the
 layout's coordinates, and `hide`) a second before the recorder starts, so the
 first frames have it. The shell loads the bubble apart from everything else
 (`shell.qml`), so a computer without Qt Multimedia keeps its shell: the shell
@@ -164,7 +165,7 @@ a password made for this time alone, shown when you ask for it. The other
 person opens a VNC viewer that speaks RSA-AES, such as TigerVNC 1.13 or later
 or RealVNC Viewer, connects to that address as `help` with that password, and
 sees the screen you were on. While it runs the resting Core shows a person;
-it turns red while someone is connected. A press on it, or "stop remote help"
+it turns amber while someone is connected. A press on it, or "stop remote help"
 in the Core, stops it: the viewer is cut off, the password is forgotten and
 the firewall closes again.
 
@@ -225,7 +226,7 @@ stops.
   speak only the old VNC password scheme (macOS's Screen Sharing, many phone
   apps) cannot connect, since that scheme sends the screen unencrypted.
 - Asking before each connection: whoever has the password while it is on is
-  let in, and the red mark says so.
+  let in, and the amber mark says so.
 
 ## Testing
 
@@ -245,5 +246,5 @@ start.
 
 The code: `lib/capture.sh`, `commands/screen/*`, `shell/Core/CameraBubble.qml`,
 and in the shell `Core/Notice.qml` and `Sources/CoreState.qml` (the
-screenshot's notice), `Core/Rest.qml` (the red mark) and `Core/Quick.qml`
+screenshot's notice), `Core/Rest.qml` (the amber mark) and `Core/Quick.qml`
 (the capture buttons).

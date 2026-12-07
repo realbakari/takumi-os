@@ -282,7 +282,7 @@ Item {
             providers.remember(row.id); inTerminal(row.run); pane.core.close(); return;
         }
         if ((row.risk ?? 0) > 0 && armed !== row.id) { armed = row.id; return; }
-        if ((row.risk ?? 0) >= 2 && !deliberate) { shake.restart(); return; }
+        if ((row.risk ?? 0) >= 2 && !deliberate) { if (!Style.reduceMotion) shake.restart(); return; }
         armed = "";
         providers.remember(row.id);
         if (String(row.id).startsWith("theme:")) keepPreview = true;   // the new theme takes over from the preview
@@ -331,7 +331,7 @@ Item {
             break;
         }
         case "note": t.step = null; t.note = rest; t.tone = "busy"; break;
-        case "wrong": t.step = null; t.note = rest; t.tone = "error"; shake.restart(); break;
+        case "wrong": t.step = null; t.note = rest; t.tone = "error"; if (!Style.reduceMotion) shake.restart(); break;
         case "done": t.step = null; t.done = rest; break;
         case "card": t.step = null; try { t.card = JSON.parse(rest); } catch (e) { t.note = "That did not work"; } break;
         default: t.step = null; t.note = line;
@@ -354,7 +354,7 @@ Item {
         const t = talk;
         if (t.ended) { beginTalk(t.row); return; }
         if (!t.step) return;
-        if (t.step.careful && !deliberate) { shake.restart(); return; }
+        if (t.step.careful && !deliberate) { if (!Style.reduceMotion) shake.restart(); return; }
         // A question that just appeared ignores Enter for a moment: the Enter that started the command,
         // pressed twice, must not also answer it.
         if (Date.now() - (t.step.shown ?? 0) < Style.answerGuard) return;
@@ -457,7 +457,8 @@ Item {
         clip: true
         model: pane.shownRows
         currentIndex: 0
-        // One selection that glides from row to row: the accent's tint and an inset rail inside the pill.
+        // One selection: the foreground's tint and an inset rail of the accent inside the pill. It jumps from row to
+        // row with no glide: the arrows are pressed many times a minute, and motion there reads as lag.
         highlight: Rectangle {
             radius: Style.rowRadius
             visible: pane.stripIndex < 0
@@ -465,7 +466,7 @@ Item {
             Rectangle { x: Style.space(3); anchors.verticalCenter: parent.verticalCenter; width: 2; height: Math.max(Style.space(14), parent.height - Style.space(22)); radius: 1; color: Theme.accent }
         }
         highlightFollowsCurrentItem: true
-        highlightMoveDuration: Style.glide
+        highlightMoveDuration: 0
         highlightMoveVelocity: -1
         highlightResizeDuration: 0
         boundsBehavior: Flickable.StopAtBounds
@@ -493,7 +494,6 @@ Item {
         id: thread
         visible: !!pane.talk && !pane.card && steps.length > 0
         steps: pane.talk ? (pane.talk.trail ?? []) : []
-        live: pane.working
         anchors { left: list.left; right: list.right; bottom: list.bottom; bottomMargin: pane.talkRowHeight + Style.rowGap + Style.space(4) }
     }
 
@@ -680,7 +680,7 @@ Item {
         radius: Style.fieldRadius
         color: Theme.tint(Style.fillField)
         border.width: pane.talk && pane.talk.tone === "error" ? 1 : 0
-        border.color: Theme.red
+        border.color: Theme.danger
         transform: Translate { id: shakeX }
         Bevel { radius: parent.radius; visible: parent.border.width === 0; down: true }
 

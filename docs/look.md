@@ -135,7 +135,7 @@ contrast (Kuro, Shiro) is always solid.
 toward its blue, mixed in Oklch (`in="oklch shorter hue"`), so the colours
 between stay as bright as the ends; every window has a hairline edge of the
 foreground. A column shown as tabs has a strip of tabs in the accent, and a
-window shared in a call has a red edge ([sharing.md](sharing.md)). All of it
+window shared in a call has an amber edge ([sharing.md](sharing.md)). All of it
 is in `default/app-colours/niri-theme.kdl`.
 
 **The icons inside apps.** Home, back, search, trash, the star and about

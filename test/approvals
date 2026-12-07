@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Contract checks for approvals (commands/approve/askpass) against a fake shell: the answer comes back on stdout
-# for sudo, Esc refuses, the why reaches the Core, the FIFO is private and removed, and with no shell and
-# no terminal it fails rather than waits.
+# for sudo, Esc refuses, the why reaches the Core, the FIFO is private and removed, an askpass stopped before
+# the answer tells the Core to stop asking, no answer ever lands in a regular file, and with no shell and no
+# terminal it fails rather than waits.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 repo=$PWD; status=0; n=0
@@ -11,11 +12,12 @@ export XDG_RUNTIME_DIR=$t/run FAKE=$t/state PATH="$t/bin:$repo/bin:$PATH"; mkdir
 cat > "$t/bin/qs" <<'FAKE'
 #!/usr/bin/env bash
 [[ -f "$FAKE/down" ]] && exit 1
-while [[ $# -gt 0 && "$1" != ask ]]; do shift; done
+while [[ $# -gt 0 && "$1" != ask && "$1" != gone ]]; do shift; done
+[[ "${1:-}" == gone ]] && { printf '%s\n' "${2:-}" >> "$FAKE/gone"; exit 0; }
 fifo=${2:-}; why=${3:-}
 printf '%s\n' "$why" > "$FAKE/why"
 stat -f %Lp "$fifo" 2>/dev/null > "$FAKE/mode" || stat -c %a "$fifo" > "$FAKE/mode"
-( printf '%s\n' "$(cat "$FAKE/answer")" > "$fifo" ) &
+[[ -f "$FAKE/silent" ]] || ( printf '%s\n' "$(cat "$FAKE/answer")" > "$fifo" ) &
 exit 0
 FAKE
 chmod +x "$t/bin/qs"
@@ -31,6 +33,32 @@ check "the FIFO is gone afterwards" '[[ -z "$(ls "$XDG_RUNTIME_DIR" | grep askpa
 : > "$FAKE/answer"
 out=$(ask) && rc=0 || rc=$?
 check "Esc refuses" '[[ $rc -ne 0 && -z "$out" ]]'
+check "an answered askpass does not tell the Core it went" '[[ ! -s "$FAKE/gone" ]]'
+
+# Ctrl-C on the sudo: askpass is stopped while the Core still asks. The FIFO goes and the Core is told.
+touch "$FAKE/silent"
+left() { compgen -G "$XDG_RUNTIME_DIR/takumi-askpass.*" >/dev/null; }
+( ask >/dev/null ) & pid=$!
+for _ in $(seq 50); do left && break; sleep 0.1; done
+fifo=$(compgen -G "$XDG_RUNTIME_DIR/takumi-askpass.*" | head -n 1 || true)
+pkill -TERM -P "$pid" -f askpass 2>/dev/null || true
+for _ in $(seq 50); do left || break; sleep 0.1; done
+wait "$pid" 2>/dev/null || true
+rm -f "$FAKE/silent"
+check "stopped before an answer: the FIFO goes" '[[ -n "$fifo" ]] && ! left'
+# shellcheck disable=SC2016
+check "stopped before an answer: the Core is told to stop asking" '[[ -n "$fifo" ]] && grep -qx "$fifo" "$FAKE/gone"'
+
+# The shell's writer (Sources/Approvals.qml) only ever writes into a FIFO that is there, never makes a file,
+# and gives up on a FIFO nobody reads. Run its own words against a path that is gone and one that is a file.
+writer=$(grep -o "'\[ -p \"\$1\" \][^']*'" shell/Sources/Approvals.qml | tr -d "'")
+check "the writer checks for a FIFO, never creates, and has a time limit" '[[ "$writer" == *"conv=nocreat"* ]] && grep -q "\"timeout\", \"5\"" shell/Sources/Approvals.qml && ! grep -q "cat > " shell/Sources/Approvals.qml'
+printf 'secret\n' | sh -c "$writer" _ "$XDG_RUNTIME_DIR/takumi-askpass.gone" 2>/dev/null || true
+: > "$XDG_RUNTIME_DIR/takumi-askpass.plain"
+printf 'secret\n' | sh -c "$writer" _ "$XDG_RUNTIME_DIR/takumi-askpass.plain" 2>/dev/null || true
+check "an answer for an askpass that is gone leaves no file holding it" '[[ ! -e "$XDG_RUNTIME_DIR/takumi-askpass.gone" && ! -s "$XDG_RUNTIME_DIR/takumi-askpass.plain" ]] && ! grep -rqs secret "$XDG_RUNTIME_DIR"'
+rm -f "$XDG_RUNTIME_DIR/takumi-askpass.plain"
+
 touch "$FAKE/down"
 out=$(ask) && rc=0 || rc=$?
 check "no shell and no terminal fails instead of waiting" '[[ $rc -ne 0 ]]'

@@ -1,6 +1,6 @@
-// Spatial Display Studio inside the Core: shows scaled interactive monitor rectangles positioned from
-// niri's live layout, with inline scale, rotate, refresh-rate, arrangement and mirror controls backed by
-// `takumi display`. Esc or Back returns to Quick settings. See docs/display.md.
+// Displays, in the Core: each screen drawn where niri has it, at its size, and its scale, turn, refresh
+// rate, arrangement and mirroring, each run through `takumi display`. Esc goes back to Quick settings.
+// See docs/display.md.
 import QtQuick
 import Quickshell
 import Quickshell.Io

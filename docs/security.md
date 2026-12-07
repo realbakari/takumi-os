@@ -63,9 +63,13 @@ app asks for it:
 
 Ten wrong passwords in a row, at the login screen, the Lock, sudo or an
 approval, and the account waits two minutes before it takes another; the
-count starts again after a right one. The Lock says "Locked for 2 minutes"
-(the minutes pam_faillock says are left) instead of "Try again". The tenth
-wrong try itself still says "Try again"; the one after it says how long.
+count starts again after a right one. A wrong password says "Wrong password.
+Try again" in the field, on the Lock and on the login screen. When the count
+has run out, both say "Locked for 2 minutes" (the minutes pam_faillock says
+are left) instead, or "Too many wrong tries: wait a few minutes" when it
+names no time. The tenth wrong try itself still says "Wrong password. Try
+again"; the one after it says how long. A login screen that cannot reach
+greetd says "Could not reach the login service. Try again".
 
 ## Your finger
 
@@ -214,8 +218,9 @@ place of the same settings (commented or not), keeping every other line
 ([faillock.conf(5)](https://man.archlinux.org/man/faillock.conf.5)). The
 file is in pam's backup list, so pacman keeps it across pam's updates and
 leaves a new version beside it as `.pacnew`. The Lock reads pam_faillock's
-own words, "(2 minutes left to unlock)", from the PAM conversation; in a
-language other than English they do not match, and it says "Try again".
+own words, "(2 minutes left to unlock)", from the PAM conversation (the
+login screen reads them from greetd's messages); in a language other than
+English they do not match, and it says "Wrong password. Try again".
 
 **A computer installed before these.** Takumi's system files reach a
 computer through its installer, which is safe to run again: running

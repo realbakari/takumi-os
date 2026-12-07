@@ -70,28 +70,28 @@ Item {
     SequentialAnimation {
         id: rise
         ParallelAnimation {
-            NumberAnimation { target: line; property: "opacity"; to: 0; duration: Style.duration(180) }
+            NumberAnimation { target: line; property: "opacity"; to: 0; duration: Style.gentle(180) }
             NumberAnimation { target: flyer; property: "x"; to: arrival.toX; duration: Style.arrive; easing.type: Easing.InOutCubic }
             NumberAnimation { target: flyer; property: "y"; to: arrival.toY; duration: Style.arrive; easing.type: Easing.InOutCubic }
             NumberAnimation { target: flyer; property: "scale"; to: arrival.toScale; duration: Style.arrive; easing.type: Easing.InOutCubic }
             SequentialAnimation {
                 PauseAnimation { duration: Style.duration(160) }
-                NumberAnimation { target: night; property: "opacity"; to: 0; duration: Style.duration(700); easing.type: Easing.OutCubic }
+                NumberAnimation { target: night; property: "opacity"; to: 0; duration: Style.gentle(700); easing.type: Easing.OutCubic }
             }
             // The time and the field come once the tile has cleared them.
             SequentialAnimation {
                 PauseAnimation { duration: Style.duration(560) }
-                NumberAnimation { target: arrival; property: "reveal"; to: 1; duration: Style.duration(480); easing.type: Easing.OutCubic }
+                NumberAnimation { target: arrival; property: "reveal"; to: 1; duration: Style.gentle(480); easing.type: Easing.OutCubic }
             }
         }
         ScriptAction { script: arrival.landed = true }
-        NumberAnimation { target: flyer; property: "opacity"; to: 0; duration: Style.quick }
+        NumberAnimation { target: flyer; property: "opacity"; to: 0; duration: Style.fade }
         ScriptAction { script: arrival.done = true }
     }
     SequentialAnimation {
         id: fade
         PauseAnimation { duration: Style.duration(80) }
-        NumberAnimation { target: night; property: "opacity"; to: 0; duration: Style.duration(420); easing.type: Easing.OutCubic }
+        NumberAnimation { target: night; property: "opacity"; to: 0; duration: Style.gentle(420); easing.type: Easing.OutCubic }
         ScriptAction { script: arrival.done = true }
     }
 }

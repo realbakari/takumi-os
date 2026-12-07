@@ -23,7 +23,7 @@ GridView {
     currentIndex: -1
     keyNavigationEnabled: false
     highlightFollowsCurrentItem: true
-    highlightMoveDuration: Style.glide
+    highlightMoveDuration: 0          // arrows move the selection at once: no glide on a key pressed many times a minute
     highlight: Rectangle {
         radius: Style.tileRadius
         color: Theme.accentTint(Style.fillSelected)
@@ -60,8 +60,9 @@ GridView {
             anchors.horizontalCenter: parent.horizontalCenter
             y: Style.space(12)
             width: Style.appIcon; height: width
-            scale: tile.pressed ? 0.94 : tile.current || tile.hovered ? 1.06 : 1
-            Behavior on scale { NumberAnimation { duration: Style.glide; easing.type: Easing.OutCubic } }
+            // It gives when pressed, and only then: the selection's wash says which tile is current.
+            scale: tile.pressed ? Style.press : 1
+            Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
             // Takumi's own apps come with their squircle drawn in (lib/theme.sh). Everyone else's app keeps
             // its maker's icon, untouched, set on the same squircle: same plate, same rim, same size.
             readonly property bool plated: tile.iconPath !== "" && !Icons.isOwnApp(String(tile.modelData.icon ?? ""))

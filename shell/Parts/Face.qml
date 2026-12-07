@@ -55,7 +55,7 @@ Item {
         // A breath: six seconds in and out, a few percent, only at rest.
         scale: 1
         SequentialAnimation on scale {
-            running: face.breathing && face.open < 0.01 && !Style.reduceMotion
+            running: face.breathing && face.open < 0.01 && Style.continuousMotion
             loops: Animation.Infinite
             onRunningChanged: if (!running) body.scale = 1
             NumberAnimation { to: 1.045; duration: 3000; easing.type: Easing.InOutSine }

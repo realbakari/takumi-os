@@ -111,7 +111,7 @@ FocusScope {
                     required property var modelData
                     width: parent.colW
                     spacing: Style.space(5)
-                    Label { micro: true; text: modelData.name; color: Theme.accent }
+                    Label { micro: true; text: modelData.name }   // a group's name: the small labels' ink, not the accent
                     Repeater {
                         model: modelData.items
                         delegate: Item {

@@ -17,6 +17,9 @@ ShellRoot {
     property bool busy: false
     property bool failed: false
     property bool prompted: false
+    // What the field says after a failure: pam_faillock's lockout when it spoke, else what went wrong.
+    property string lockout: ""
+    property string failText: ""
 
     // Whose computer this is: the first account with a home under /home.
     Process {
@@ -35,17 +38,22 @@ ShellRoot {
     Connections {
         target: Greetd
         function onAuthMessage(message, error, responseRequired, echoResponse) {
+            // Only read for the words on screen: "(2 minutes left to unlock)" from pam_faillock.
+            const left = String(message ?? "").match(/\((\d+) minutes? left to unlock\)/);
+            if (left) root.lockout = "Locked for " + left[1] + (left[1] === "1" ? " minute" : " minutes");
+            else if (/account is locked/i.test(String(message ?? "")) && root.lockout === "") root.lockout = "Too many wrong tries: wait a few minutes";
             if (!responseRequired) return;
             root.prompted = true;
             if (root.busy) { root.prompted = false; Greetd.respond(root.secret); }
         }
         function onAuthFailure(message) {
+            root.failText = root.lockout || "Wrong password. Try again"; root.lockout = "";
             root.busy = false; root.failed = true; root.secret = "";
             Greetd.cancelSession();
             root.begin();
         }
         function onReadyToLaunch() { root.secret = ""; Greetd.launch(["takumi", "session", "start"]); }
-        function onError(error) { console.warn("greetd:", error); root.busy = false; root.failed = true; }
+        function onError(error) { console.warn("greetd:", error); root.failText = "Could not reach the login service. Try again"; root.busy = false; root.failed = true; }
     }
 
     // cage shows one window, full screen. The first login screen since the computer started opens on the
@@ -62,6 +70,7 @@ ShellRoot {
             user: root.user
             busy: root.busy
             failed: root.failed
+            failText: root.failText
             hint: "Password"
             emblemShown: arrival.landed
             reveal: arrival.reveal

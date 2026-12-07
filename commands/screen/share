@@ -22,7 +22,7 @@ set -euo pipefail
 # share that can change (window, screen, nothing) or none to stop.
 command -v jq >/dev/null || { echo "jq is needed to read niri's screen shares"; exit 1; }
 casts=$(niri msg --json casts 2>/dev/null) || { echo "niri did not answer"; exit 1; }
-# Takumi's own recording (wf-recorder) is a capture too, said by its own red mark: it is not a share.
+# Takumi's own recording (wf-recorder) is a capture too, said by its own amber mark: it is not a share.
 mine=""; { read -r mine _ < "${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}/takumi-recording"; } 2>/dev/null || true
 shares=$(M=${mine:-0} jq -c '[.[] | select((.pid // -1) != (env.M | tonumber))]' <<< "$casts")
 dynamic=$(jq '[.[] | select(.is_dynamic_target)] | length' <<< "$shares")

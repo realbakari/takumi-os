@@ -27,12 +27,13 @@ FocusScope {
     visible: opacity > 0
     opacity: current ? 1 : 0
     enabled: current
-    Behavior on opacity { NumberAnimation { duration: Style.enter } }
-    transform: Translate {
-        y: page.current ? 0 : Style.space(10)
-        Behavior on y { NumberAnimation { duration: Style.slide; easing.type: Easing.OutCubic } }
-    }
-    onCurrentChanged: if (current) { forceActiveFocus(); shown(); }
+    // The page arriving rises a few points as it fades in; the one leaving only fades, and faster, so the two
+    // never cross for long. Reduce Motion removes the rise and keeps the fade, which says the page changed, so
+    // the fade keeps its enter and exit lengths through Style.gentle().
+    Behavior on opacity { NumberAnimation { duration: page.current ? Style.gentle(167) : Style.gentle(133); easing.type: Easing.OutCubic } }
+    transform: Translate { id: lift }
+    NumberAnimation { id: rise; target: lift; property: "y"; from: Style.space(8); to: 0; duration: Style.enter; easing.type: Easing.OutCubic }
+    onCurrentChanged: if (current) { rise.restart(); forceActiveFocus(); shown(); }
     // The first page is current from the start, so it never changes to it.
     Component.onCompleted: if (current) Qt.callLater(() => { forceActiveFocus(); shown(); })
     Keys.onPressed: event => {
@@ -49,7 +50,7 @@ FocusScope {
             width: parent.width
             text: page.title
             wrapMode: Text.WordWrap; elide: Text.ElideNone
-            font.pixelSize: Style.setupTitle; font.weight: Font.Light; font.letterSpacing: -0.4
+            font.pixelSize: Style.setupTitle; font.weight: Font.Normal; font.letterSpacing: -0.4
         }
         Item { width: 1; height: Style.space(10) }
         Label {

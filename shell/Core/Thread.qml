@@ -1,6 +1,6 @@
 // The steps a conversation has taken so far, above the row that says what it is doing now: a node and a
 // line for each, oldest at the top, joined by one line that runs down into that row's icon. A step that is
-// done has a filled node; the line's last stretch breathes while the command works. See Core/Open.qml.
+// done has a filled node. Nothing here moves while the command works: the field's sweep says so. See Core/Open.qml.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -8,7 +8,6 @@ import "../Parts"
 Item {
     id: thread
     property var steps: []
-    property bool live: false              // the command is working: the last stretch of the line breathes
     // The centre of a row's icon slot (ResultRow.qml), so the line meets the icon under it.
     readonly property real axis: Style.space(12) + Style.iconSlot / 2
     height: steps.length * Style.threadRow
@@ -25,11 +24,6 @@ Item {
         y: thread.height
         width: Style.hairline; height: Style.space(8)
         color: Theme.accentTint(0.38)
-        SequentialAnimation on opacity {
-            running: thread.live && thread.visible && Style.continuousMotion; loops: Animation.Infinite
-            NumberAnimation { from: 1; to: 0.2; duration: Style.breathe; easing.type: Easing.InOutSine }
-            NumberAnimation { from: 0.2; to: 1; duration: Style.breathe; easing.type: Easing.InOutSine }
-        }
     }
 
     Column {

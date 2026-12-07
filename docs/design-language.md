@@ -45,9 +45,11 @@ moods ([voice.md](voice.md)). It never leaves the capsule.
 ## Hierarchy through type
 
 Inter for the interface, JetBrains Mono for data and code. Hierarchy comes
-from size and case, not colour: one large number where a number matters (the
-time on the lock screen), uppercase tracked micro labels for kinds and dates,
-dimmed values beside bright ones. Numbers are tabular so nothing jitters.
+from size and weight, not colour: one large number where a number matters
+(the time on the lock screen), small labels in sentence case for kinds and
+dates, dimmed values beside bright ones. Seven sizes at most (12, 14, 15, 18,
+20, 28), nothing under 12, and gaps from one scale (2, 4, 6, 8, 12, 16, 20,
+28). Numbers are tabular so nothing jitters.
 
 ## One material
 
@@ -77,9 +79,19 @@ boundary between floating controls and work content:
   and switches stay quiet at rest and activate localized bevel refraction while
   hovered or dragged.
 - **Restraint:** Fine sub-perceptual grain, an optical smoke gradient behind
-  open surfaces, and no gradients on individual controls. The accent is spent
-  in a few places only: the focused window's directional catch, the selected
-  row's rail, a switch that is on, today in the month, the disc in the sky.
+  open surfaces, and no gradients on individual controls. Washes are faint
+  (4 to 10% of the foreground or the accent) and lines are one pixel. The
+  accent is spent in a few places only: the focused window's directional
+  catch, the selected row's rail, a switch that is on, today in the month,
+  the disc in the sky.
+
+## Colour is a signal
+
+Grey does the layout. The accent says "look here" or "selected". Amber, the
+theme's yellow (`Theme.waiting`), says something waits on you: a low
+battery, something to approve or answer. Red (`Theme.danger`) says something
+failed or destroys work, and nothing else is red, so the real one is never
+ignored. One thing speaks at a time: one pulse, one prominent action.
 
 ## Motion that explains
 
@@ -88,8 +100,12 @@ capsule you were already looking at, results arrive from the field, the
 capsule slides away when a window takes the whole strip. Windows rise a few
 points into place as they come up from clear, and sink a little as they go
 (niri custom shaders, [the-strip.md](the-strip.md)): the same small lift the
-Palette's rows make. Exits are faster than entrances. Every duration goes to
-zero with `reduce_motion`, and `takumi switch motion off` stills niri's too.
+Palette's rows make. Exits are about 20% faster than entrances and decelerate
+too; nothing eases in. Every press gives (0.975, 120 ms) as the pointer goes
+down. Nothing moves for a keyboard action done many times an hour. With
+`reduce_motion` all movement, scaling and pulsing stops, while fades and
+colour changes stay, because they say what changed; `takumi switch motion
+off` stills niri's too.
 
 ## What we avoid
 

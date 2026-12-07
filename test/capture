@@ -52,6 +52,8 @@ FAKE
 cat > "$t/bin/qs" <<'FAKE'
 #!/bin/sh
 printf 'qs %s\n' "$*" >> "$FAKE/calls"
+# qs ipc takes "show" (and "listen") as its own words and never passes them to the shell: refuse them as it does.
+case " $* " in *" call "*" show "*|*" call "*" listen "*) echo "qs: no such function" >&2; exit 1 ;; esac
 [ -e "$FAKE/qs-false" ] && echo false
 [ ! -e "$FAKE/qs-fail" ]
 FAKE
@@ -138,14 +140,14 @@ check "slurp: drag an area or click a screen, no boxes from stdin" 'grep -qx "sl
 read -r pid since file < "$XDG_RUNTIME_DIR/takumi-recording"
 check "the marker the Core reads: pid, start, file" '[[ "$pid" =~ ^[0-9]+$ && "$since" =~ ^[0-9]+$ && "$file" == "$HOME/Videos/Recordings/"*.mp4 ]] && kill -0 "$pid"'
 check "what it takes in, kept beside the marker" '[[ "$(tr "\n" "|" < "$XDG_RUNTIME_DIR/takumi-recording.parts")" == "sound computer|camera no|" ]]'
-check "the Core says what it records" 'grep -qx "video|Recording|Computer sound · press the red mark in the Core to stop|-1|" "$FAKE/notices"'
+check "the Core says what it records" 'grep -qx "video|Recording|Computer sound · press the recording mark in the Core to stop|-1|" "$FAKE/notices"'
 : > "$FAKE/notices"
 res=$(run record stop)
 check "stop: the recorder finishes its file ($res)" '[[ "$res" == "0|Saved $file (0:"* ]] && grep -qx "wf-recorder stopped" "$FAKE/calls" && [[ ! -e "$XDG_RUNTIME_DIR/takumi-recording" && ! -e "$XDG_RUNTIME_DIR/takumi-recording.parts" ]]'
 check "stop: the loudness measured, then applied as one gain" 'grep -q "^ffmpeg .*-map 0:a:0 -af loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json -f null -" "$FAKE/calls" && grep -q "^ffmpeg .*-map 0 -c copy -c:a aac .*measured_I=-27.10:measured_TP=-4.20:measured_LRA=6.30:measured_thresh=-37.50:offset=0.10:linear=true" "$FAKE/calls"'
 check "stop: evened out in place, nothing left beside it" '[[ "$(cat "$file")" == even && -z "$(ls -A "$HOME/Videos/Recordings" | grep "^\.")" ]]'
 check "stop: the Core offers the file" 'grep -q "^--open|$file|video|Recording saved|0:0[0-9] · in Videos, Recordings · press to open|-1|6|" "$FAKE/notices"'
-check "the red mark says Saving while the sound is evened out" 'grep -q "^video|Saving the recording|evening out the sound|-1|30|" "$FAKE/notices"'
+check "the recording mark says Saving while the sound is evened out" 'grep -q "^video|Saving the recording|evening out the sound|-1|30|" "$FAKE/notices"'
 
 reset
 run record --sound mic >/dev/null
@@ -159,14 +161,14 @@ check "both: what a recording left behind goes first" '[[ "$(grep "unload-module
 check "both: a private output, and the computer's sound and the microphone looped into it" 'grep -q "^pactl load-module module-null-sink sink_name=takumi-recording sink_properties=device.description=Recording rate=48000 channels=2$" "$FAKE/calls" && grep -q "^pactl load-module module-loopback source=alsa_output.pci.analog-stereo.monitor sink=takumi-recording latency_msec=30 source_dont_move=true sink_dont_move=true$" "$FAKE/calls" && grep -q "^pactl load-module module-loopback source=alsa_input.pci.analog-stereo sink=takumi-recording latency_msec=30" "$FAKE/calls"'
 check "both: the recorder takes the mix, one source in step with the picture" '[[ "$(recorder)" == *" --audio=takumi-recording.monitor" ]]'
 check "both: the modules kept, last loaded first" '[[ "$(grep "^module" "$XDG_RUNTIME_DIR/takumi-recording.parts" | tr "\n" "|")" == "module 103|module 102|module 101|" ]]'
-check "both: the Core says so" 'grep -q "^video|Recording|Computer sound and microphone · press the red mark in the Core to stop|" "$FAKE/notices"'
+check "both: the Core says so" 'grep -q "^video|Recording|Computer sound and microphone · press the recording mark in the Core to stop|" "$FAKE/notices"'
 : > "$FAKE/calls"
 run record stop >/dev/null
 check "stop: the mix taken apart in that order" '[[ "$(grep "unload-module" "$FAKE/calls" | tr "\n" "|")" == "pactl unload-module 103|pactl unload-module 102|pactl unload-module 101|" ]]'
 
 reset; echo alsa_output.pci.analog-stereo.monitor > "$FAKE/source"
 run record --sound both >/dev/null
-check "both, but no microphone: the computer's sound, said so" '[[ "$(recorder)" == *" --audio=alsa_output.pci.analog-stereo.monitor" ]] && ! grep -q load-module "$FAKE/calls" && grep -q "^video|Recording|No microphone found, so the computer.s sound only · press the red mark in the Core to stop|-1|5|" "$FAKE/notices"'
+check "both, but no microphone: the computer's sound, said so" '[[ "$(recorder)" == *" --audio=alsa_output.pci.analog-stereo.monitor" ]] && ! grep -q load-module "$FAKE/calls" && grep -q "^video|Recording|No microphone found, so the computer.s sound only · press the recording mark in the Core to stop|-1|5|" "$FAKE/notices"'
 run record stop >/dev/null
 reset; : > "$FAKE/no-mix"
 run record --sound both >/dev/null
@@ -180,17 +182,17 @@ check "a recording without sound is not evened out" '! grep -q "^ffmpeg" "$FAKE/
 
 reset; camera
 res=$(run record --camera)
-check "the camera's bubble in a corner of the area, before the first frame ($res)" '[[ "$res" == "0|"* ]] && grep -qx "qs -c takumi ipc --any-display call camera show 120 80 1280 720" "$FAKE/calls" && [[ "$(grep -n "camera show" "$FAKE/calls" | cut -d: -f1)" -lt "$(grep -n "^wf-recorder" "$FAKE/calls" | cut -d: -f1)" ]] && grep -qx "camera yes" "$XDG_RUNTIME_DIR/takumi-recording.parts"'
+check "the camera's bubble in a corner of the area, before the first frame ($res)" '[[ "$res" == "0|"* ]] && grep -qx "qs -c takumi ipc --any-display call camera place 120 80 1280 720" "$FAKE/calls" && [[ "$(grep -n "camera place" "$FAKE/calls" | cut -d: -f1)" -lt "$(grep -n "^wf-recorder" "$FAKE/calls" | cut -d: -f1)" ]] && grep -qx "camera yes" "$XDG_RUNTIME_DIR/takumi-recording.parts"'
 check "--camera alone records no sound" '[[ "$(recorder)" != *--audio* ]] && grep -q "^video|Recording|Your camera, no sound · press" "$FAKE/notices"'
 run record stop >/dev/null
 check "stop: the bubble goes" 'grep -qx "qs -c takumi ipc --any-display call camera hide" "$FAKE/calls"'
 reset
 run record --camera --sound computer >/dev/null
-check "no camera here: none asked of the shell, and said" '! grep -q "camera show" "$FAKE/calls" && grep -q "^video|Recording|No camera found · press the red mark" "$FAKE/notices" && grep -qx "camera no" "$XDG_RUNTIME_DIR/takumi-recording.parts"'
+check "no camera here: none asked of the shell, and said" '! grep -q "camera place" "$FAKE/calls" && grep -q "^video|Recording|No camera found · press the recording mark" "$FAKE/notices" && grep -qx "camera no" "$XDG_RUNTIME_DIR/takumi-recording.parts"'
 run record stop >/dev/null
 reset; camera; echo '-1920,0 800x600' > "$FAKE/slurp"
 run record --camera >/dev/null
-check "a screen left of the first: its numbers as they are" 'grep -qx "qs -c takumi ipc --any-display call camera show -1920 0 800 600" "$FAKE/calls"'
+check "a screen left of the first: its numbers as they are" 'grep -qx "qs -c takumi ipc --any-display call camera place -1920 0 800 600" "$FAKE/calls"'
 run record stop >/dev/null
 reset; camera; : > "$FAKE/qs-fail"
 run record --camera >/dev/null
@@ -203,7 +205,7 @@ run record stop >/dev/null
 
 reset; camera
 run record screen --camera >/dev/null
-check "the whole screen in front: the output by name, the bubble in its corner" '[[ "$(recorder)" == "wf-recorder -f "*" -o eDP-1" ]] && ! grep -q "^slurp" "$FAKE/calls" && grep -qx "qs -c takumi ipc --any-display call camera show 0 0 1920 1200" "$FAKE/calls"'
+check "the whole screen in front: the output by name, the bubble in its corner" '[[ "$(recorder)" == "wf-recorder -f "*" -o eDP-1" ]] && ! grep -q "^slurp" "$FAKE/calls" && grep -qx "qs -c takumi ipc --any-display call camera place 0 0 1920 1200" "$FAKE/calls"'
 res=$(run record screen)
 check "already recording: another start is refused ($res)" '[[ "$res" == "1|Already recording: takumi screen record stop" ]]'
 run record >/dev/null
@@ -244,11 +246,11 @@ run record stop >/dev/null
 
 reset; lib capture_save both yes; camera
 run record >/dev/null
-check "the key: what was chosen last, asked nothing" '[[ "$(recorder)" == *" --audio=takumi-recording.monitor" ]] && grep -q "camera show" "$FAKE/calls"'
+check "the key: what was chosen last, asked nothing" '[[ "$(recorder)" == *" --audio=takumi-recording.monitor" ]] && grep -q "camera place" "$FAKE/calls"'
 run record stop >/dev/null
 reset; lib capture_save both yes; camera
 run record --sound computer >/dev/null
-check "flags say exactly what to take in: no camera unless asked" '[[ "$(recorder)" == *" --audio=alsa_output.pci.analog-stereo.monitor" ]] && ! grep -q "camera show" "$FAKE/calls" && [[ "$(lib capture_saved sound)" == both ]]'
+check "flags say exactly what to take in: no camera unless asked" '[[ "$(recorder)" == *" --audio=alsa_output.pci.analog-stereo.monitor" ]] && ! grep -q "camera place" "$FAKE/calls" && [[ "$(lib capture_saved sound)" == both ]]'
 run record stop >/dev/null
 
 # Marking up: the newest screenshot opens in satty; what is kept goes beside it and on the clipboard.
@@ -281,6 +283,10 @@ run shot window --markup >/dev/null
 check "a niri without --path: it names the picture, and the newest one opens" '[[ "$(grep -c "^niri msg action screenshot-window" "$FAKE/calls")" -eq 2 ]] && grep -q "^satty \[--filename\] \[$HOME/Pictures/Screenshots/2031-01-01 00-00-00.png\]" "$FAKE/calls"'
 reset
 check "shot without --markup is niri's own" '[[ "$(run shot screen)" == "0|" ]] && grep -qx "niri msg action screenshot-screen" "$FAKE/calls" && [[ "$(run shot --big)" == 2\|usage:* ]]'
+# qs ipc swallows "show" and "listen": no function the shell answers may carry either name, and the fake qs above
+# refuses them as the real one does, so a call by either word fails here as it would on a real desktop.
+check "the shell's IPC names no function show or listen" '! grep -qE "function (show|listen)\(" shell/shell.qml && grep -q "function place(x: int" shell/shell.qml && grep -q "function open(): void" shell/shell.qml'
+check "the fake qs refuses show, as qs does" '! PATH="$t/bin:$PATH" qs -c takumi ipc call camera show 1 2 3 4 2>/dev/null'
 
 echo "   $(grep -c '^check ' "$0") capture checks against fake recorders, sound, camera, niri and satty"
 exit $status

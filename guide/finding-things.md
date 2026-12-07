@@ -83,7 +83,7 @@ Firefox.
 
 Click the time in the capsule. Today shows the day, the sun's path through
 it, the month, what is coming up and what your apps said earlier. Click a
-date to see what is set for it; **+ Remind** sets a reminder.
+date to see what is set for it; **Add reminder** sets one.
 
 ![Today](../docs/screens/today.jpg)
 

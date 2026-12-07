@@ -18,7 +18,7 @@ declare -F capture_running >/dev/null && declare -F core_confirm >/dev/null || {
 # One recording at a time (lib/capture.sh, docs/capture.md). Started from its row in the Core it is a
 # conversation: the Core asks what to take in, the last choice first, and the recording starts once the Core
 # has closed. Started from the key, Quick settings or a terminal, it takes in what was chosen last, or exactly
-# what --sound and --camera say. While it runs the Core shows a red mark with the time; pressing it, the key
+# what --sound and --camera say. While it runs the Core shows an amber mark with the time; pressing it, the key
 # again, or this command stops it, and the sound is evened out before the Core offers the file. Exit status:
 # 0 recording, or stopped and saved · 1 it could not record, or the recording did not save · 2 usage. The
 # last line says it in words.
@@ -194,6 +194,6 @@ printf '%s %s %s\n' "$capture_pid" "$started" "$file" > "$capture_marker"
   # shellcheck disable=SC2086 # one module id per word
   [[ -z "$mods" ]] || printf 'module %s\n' $mods
 } > "$capture_parts"
-if [[ -n "$said" ]]; then capture_notice video "Recording" "$said · press the red mark in the Core to stop" -1 5
-else capture_notice video "Recording" "$(capture_words "$sound" "$camera") · press the red mark in the Core to stop" -1; fi
+if [[ -n "$said" ]]; then capture_notice video "Recording" "$said · press the recording mark in the Core to stop" -1 5
+else capture_notice video "Recording" "$(capture_words "$sound" "$camera") · press the recording mark in the Core to stop" -1; fi
 echo "Recording to $file"

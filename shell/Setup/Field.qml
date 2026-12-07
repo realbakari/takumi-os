@@ -21,7 +21,7 @@ Rectangle {
     radius: Style.fieldRadius
     color: Theme.tint(Style.fillField)
     border.width: 1
-    border.color: wrong ? Theme.red : input.activeFocus ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
+    border.color: wrong ? Theme.danger : input.activeFocus ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
     Behavior on border.color { ColorAnimation { duration: Style.quick } }
 
     TextInput {
@@ -68,6 +68,9 @@ Rectangle {
         dim: Style.textDim
         font.pixelSize: Style.caption
         font.weight: Font.DemiBold
+        Accessible.role: Accessible.Button
+        Accessible.name: field.reveal ? "Hide the password" : "Show the password"
+        Accessible.onPressAction: field.reveal = !field.reveal
         MouseArea { anchors.fill: parent; anchors.margins: -Style.space(8); cursorShape: Qt.PointingHandCursor; onClicked: field.reveal = !field.reveal }
     }
     MouseArea { anchors.fill: parent; z: -1; cursorShape: Qt.IBeamCursor; onPressed: input.forceActiveFocus() }

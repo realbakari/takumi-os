@@ -20,7 +20,7 @@ GridView {
     currentIndex: themes.length ? 0 : -1
     keyNavigationEnabled: false
     highlightFollowsCurrentItem: true
-    highlightMoveDuration: Style.glide
+    highlightMoveDuration: 0          // arrows move the selection at once: no glide on a key pressed many times a minute
     highlight: Rectangle {
         radius: Style.tileRadius
         color: Theme.accentTint(Style.fillSelected)

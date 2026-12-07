@@ -12,7 +12,7 @@ Pressable {
     width: label.implicitWidth + Style.space(primary ? 44 : 28)
     height: Style.setupButton
     radius: height / 2
-    color: primary ? (warn ? Theme.red : Theme.accent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+    color: primary ? (warn ? Theme.danger : Theme.accent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     opacity: enabled ? 1 : 0.4
     Behavior on opacity { NumberAnimation { duration: Style.quick } }
     accessibleName: text

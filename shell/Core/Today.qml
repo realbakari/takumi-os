@@ -192,7 +192,7 @@ FocusScope {
         Item {
             id: dayLine
             width: parent.width; height: dayName.implicitHeight + date.implicitHeight + Style.space(2)
-            Label { id: dayName; micro: true; color: Theme.accent; text: Qt.locale().dayName(today.now.getDay(), Locale.LongFormat) }
+            Label { id: dayName; micro: true; text: Qt.locale().dayName(today.now.getDay(), Locale.LongFormat) }
             Label {
                 id: weather
                 visible: text !== ""
@@ -237,7 +237,7 @@ FocusScope {
                 Label { anchors { left: parent.left; verticalCenter: parent.verticalCenter } micro: true; text: "Today's light" }
                 Label {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    font.pixelSize: Style.caption; color: Theme.accent
+                    font.pixelSize: Style.caption; dim: Style.textDim
                     text: Theme.phase.charAt(0).toUpperCase() + Theme.phase.slice(1) + " · " + Theme.name
                 }
             }
@@ -277,7 +277,8 @@ FocusScope {
                         ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill();
                     }
                 }
-                // Now: a disc while the sun is up, a ring through the night, in a soft halo.
+                // Now: a disc while the sun is up, a ring through the night, in a soft halo that holds still (the
+                // clock moving it along the path is the only motion here).
                 Item {
                     readonly property point here: solarArc.at(solarArc.minute, arc.width, arc.height)
                     x: here.x; y: here.y
@@ -287,11 +288,6 @@ FocusScope {
                         anchors.centerIn: parent
                         width: Style.solarOrb * 2.4; height: width; radius: width / 2
                         color: Theme.accentTint(0.16)
-                        SequentialAnimation on scale {
-                            running: today.active && Style.continuousMotion; loops: Animation.Infinite
-                            NumberAnimation { to: 1.25; duration: Style.breathe * 2; easing.type: Easing.InOutSine }
-                            NumberAnimation { to: 1; duration: Style.breathe * 2; easing.type: Easing.InOutSine }
-                        }
                     }
                     Rectangle {
                         anchors.centerIn: parent
@@ -376,7 +372,7 @@ FocusScope {
                     width: back.implicitWidth + Style.space(18); height: Style.space(28); radius: height / 2
                     accessibleName: "Back to today"
                     onClicked: { today.offset = 0; today.selectedDayKey = ""; }
-                    Label { id: back; anchors.centerIn: parent; text: "Today"; font.pixelSize: Style.caption; color: Theme.accent }
+                    Label { id: back; anchors.centerIn: parent; text: "Today"; font.pixelSize: Style.caption; dim: Style.textDim }
                 }
                 Pressable {
                     width: Style.space(28); height: width; radius: width / 2
@@ -441,14 +437,14 @@ FocusScope {
                             visible: dayCell.modelData.hasEvent && !dayCell.modelData.isToday
                             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.space(3) }
                             width: Style.space(4); height: width; radius: width / 2
-                            color: Theme.accent
+                            color: Theme.withAlpha(Theme.foreground, Style.textMicro)   // a mark, not a signal: the accent is today's
                         }
                     }
                 }
             }
         }
 
-        // Selected day quick-agenda bar: shows that date's reminders or a one-click "Add reminder".
+        // The day you picked: what is set for it, or "Nothing scheduled", and the way to add a reminder.
         Row {
             id: pickedBar
             visible: today.selectedDayKey !== ""
@@ -471,7 +467,7 @@ FocusScope {
                 accessibleName: "Add reminder"
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.accentTint(0.24) : Theme.accentTint(0.14)
                 onClicked: today.core.search("remind ")
-                Label { id: addRemLbl; anchors.centerIn: parent; text: "+ Remind"; font.pixelSize: Style.caption; color: Theme.accent }
+                Label { id: addRemLbl; anchors.centerIn: parent; text: "Add reminder"; font.pixelSize: Style.caption; color: Theme.accent }
             }
         }
 
@@ -505,7 +501,7 @@ FocusScope {
                         id: soonWhen
                         anchors { right: parent.right; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
                         text: soon.isTimer ? today.remaining(soon.modelData.at) : today.moment(soon.modelData.at)
-                        color: soon.isTimer ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
+                        color: soon.isTimer ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
                         font.weight: soon.isTimer ? Font.DemiBold : Font.Medium
                     }
                     Rectangle {

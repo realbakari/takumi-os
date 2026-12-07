@@ -147,7 +147,8 @@ Item {
             onLinkActivated: link => notice.openLink(link)
             width: Math.max(0, Math.min(implicitWidth, Style.space(520), notice.room - notice.others))
         }
-        // The level as twenty segments that light one by one, the last lit one brightest.
+        // The level as twenty segments that light one by one, the last lit one brightest. They change at once:
+        // the volume and brightness keys are pressed many times an hour, and motion there reads as lag.
         Row {
             id: meter
             visible: notice.core.noticeValue >= 0
@@ -167,8 +168,6 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     radius: Style.space(1.5)
                     color: lead ? Qt.lighter(Theme.accent, 1.35) : on ? Theme.accent : Theme.tint(0.14)
-                    Behavior on color { ColorAnimation { duration: Style.quick } }
-                    Behavior on height { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
                 }
             }
         }
@@ -183,7 +182,8 @@ Item {
         }
         // "Your code is 482913": copy it without opening the app.
         NoticeChip { id: codeChip; visible: notice.core.noticeCode !== ""; text: "Copy " + notice.core.noticeCode; onActivated: notice.core.copyCode() }
-        // The app's own buttons ("Reply", "Mark as read", "See why"), at most three.
+        // The app's own buttons ("Reply", "Mark as read", "See why"), at most three. Only the first is in the
+        // accent, and none when Copy is there: one action speaks.
         Row {
             id: chips
             visible: notice.actions.length > 0
@@ -193,6 +193,8 @@ Item {
                 model: notice.actions
                 delegate: NoticeChip {
                     required property var modelData
+                    required property int index
+                    strong: index === 0 && !codeChip.visible
                     text: modelData.text
                     onActivated: notice.core.invokeNoticeAction(modelData.id)
                 }

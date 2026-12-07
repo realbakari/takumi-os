@@ -172,9 +172,9 @@ you can read, never from a command line. The keys reach the shell as
 and `... notices previous` (`Sources/Notices.qml` turns the queue round).
 
 The resting Core also marks what you started and is still going
-([shell.md](shell.md)): dictation listening (the microphone in the accent,
-breathing; a press stops it and types what you said), a running timer (what
-is left of the next one; a press opens Today) and remote help (a person; red
+([shell.md](shell.md)): dictation listening (a small wave in the accent,
+moving; a press stops it and types what you said), a running timer (what
+is left of the next one; a press opens Today) and remote help (a person; amber
 while someone is connected; a press opens the Core on stopping it).
 `Sources/Poll.qml` reads them every ten seconds from what the commands leave:
 `$XDG_RUNTIME_DIR/takumi-voice`, `~/.local/state/takumi/reminders.tsv` and

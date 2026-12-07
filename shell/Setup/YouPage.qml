@@ -83,8 +83,10 @@ Page {
     Label {
         width: parent.width
         wrapMode: Text.WordWrap; elide: Text.ElideNone
-        text: page.differ ? "The two are not the same." : "At least six characters."
-        color: page.differ || (page.tooShort && !pw.input.activeFocus) ? Theme.red : Theme.withAlpha(Theme.foreground, Style.textMicro)
+        text: page.differ ? "The second password is not the same as the first."
+            : page.tooShort && !pw.input.activeFocus ? "Use at least six characters: this one has " + pw.text.length + "."
+            : "At least six characters."
+        color: page.differ || (page.tooShort && !pw.input.activeFocus) ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
         font.pixelSize: Style.caption
     }
 }

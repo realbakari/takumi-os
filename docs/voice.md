@@ -6,8 +6,9 @@ typed them into the Palette. Intent asks before anything risky, exactly as it
 does when you type ([intent.md](intent.md)).
 
 The Core is the one who listens. Its emblem, the 匠 tile at the left of the
-capsule, is a face: it breathes, very slowly, while it rests; it opens into a
-wave that follows your voice when you call it; it answers in words, and aloud
+capsule, is a face: it breathes, very slowly, while it rests and nothing
+else in the capsule is moving; it opens into a wave that follows your voice
+when you call it; it answers in words, and aloud
 when spoken replies are on. There is no window, bubble or orb beside it
 ([design-language.md](design-language.md), "One object").
 

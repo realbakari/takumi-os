@@ -54,8 +54,8 @@ Item {
             verticalCenter: parent.verticalCenter
         }
         spacing: Style.space(6)
-        Label { micro: true; text: card.info?.kicker ?? ""; color: Theme.accent; visible: text !== "" }
-        Label { micro: true; text: "Your screen is shared · Enter shows the code"; color: Theme.red; visible: card.codeHidden }
+        Label { micro: true; text: card.info?.kicker ?? ""; visible: text !== "" }   // a kind, in the small labels' ink: the accent is kept for the one action
+        Label { micro: true; text: "Your screen is shared · Enter shows the code"; color: Theme.waiting; visible: card.codeHidden }   // waits on you, not a failure
         Label { width: parent.width; text: card.info?.title ?? ""; font.pixelSize: Style.title; font.weight: Font.DemiBold }
         Label {
             width: parent.width; text: card.info?.detail ?? ""; dim: Style.textDim

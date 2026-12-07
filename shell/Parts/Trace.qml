@@ -46,33 +46,14 @@ Item {
             gradient: line.gradient
         }
     }
-    // A bright spark riding each end of the line as it runs.
-    Repeater {
-        model: 2
-        Rectangle {
-            required property int index
-            width: Style.space(34); height: Style.hairline * 2; radius: height / 2
-            y: -Style.hairline * 0.25
-            x: trace.width / 2 + (index === 0 ? -line.width / 2 : line.width / 2) - width / 2
-            opacity: trace.spread < 1 ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Style.duration(200) } }
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.9) }
-                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
-            }
-        }
-    }
-
     SequentialAnimation {
         id: run
         PropertyAction { target: trace; property: "spread"; value: 0 }
         PropertyAction { target: trace; property: "opacity"; value: 1 }
         NumberAnimation {
             target: trace; property: "spread"; to: 1
-            duration: Style.duration(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter
+            duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter
         }
-        NumberAnimation { target: trace; property: "opacity"; to: 0; duration: Style.duration(360); easing.type: Easing.InOutSine }
+        NumberAnimation { target: trace; property: "opacity"; to: 0; duration: Style.gentle(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeExit }
     }
 }

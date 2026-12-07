@@ -18,7 +18,7 @@ GridView {
     currentIndex: items.length ? 0 : -1
     keyNavigationEnabled: false
     highlightFollowsCurrentItem: true
-    highlightMoveDuration: Style.glide
+    highlightMoveDuration: 0          // arrows move the selection at once: no glide on a key pressed many times a minute
     highlight: Rectangle {
         radius: Style.rowRadius
         color: Theme.accentTint(Style.fillSelected)
@@ -43,8 +43,8 @@ GridView {
             text: cell.modelData.char ?? ""
             font.pixelSize: Style.emojiGlyph
             elide: Text.ElideNone
-            scale: cell.pressed ? 0.9 : cell.current || cell.hovered ? 1.12 : 1
-            Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
+            scale: cell.pressed ? Style.press : 1     // gives when pressed; the selection's wash says which is current
+            Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         }
     }
 }

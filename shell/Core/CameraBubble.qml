@@ -2,7 +2,7 @@
 // window on the overlay layer, as big as the screen it is on, clear, and taking input only on the bubble, so the
 // windows under it keep their clicks. Drag the bubble anywhere inside the recorded area; the wheel over it, or
 // + and -, makes it bigger or smaller; Esc hides it and lets the camera go. shell.qml starts and stops it over
-// IPC (qs -c takumi ipc call camera show <x> <y> <width> <height> | hide), the area in the layout's coordinates,
+// IPC (qs -c takumi ipc call camera place <x> <y> <width> <height> | hide), the area in the layout's coordinates,
 // as slurp and niri give it. See docs/capture.md.
 import QtQuick
 import QtQuick.Effects

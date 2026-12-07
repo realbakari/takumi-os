@@ -60,11 +60,12 @@ ShellRoot {
     }
     Timer { id: firstLight; interval: 2500; onTriggered: coreState.show() }
 
-    // qs -c takumi ipc call core toggle | show | close | quick | today | search <text> | notice <icon> <title> <detail> <value>
+    // qs -c takumi ipc call core toggle | open | close | quick | today | search <text> | notice <icon> <title> <detail> <value>
+    // (open, not "show": qs ipc reads that word as its own and never passes it on)
     IpcHandler {
         target: "core"
         function toggle(): void { coreState.toggle(); }
-        function show(): void { coreState.show(); }
+        function open(): void { coreState.show(); }
         function close(): void { coreState.close(); }
         function search(text: string): void { coreState.search(text); }
         function quick(): void { coreState.quick(); }
@@ -80,7 +81,12 @@ ShellRoot {
     }
     IpcHandler { target: "lock";  function lock(): void { lockScreen.lock(); } }
     // takumi approve askpass: a command run with sudo -A wants your password; the answer goes to the FIFO.
-    IpcHandler { target: "approvals"; function ask(fifo: string, why: string): void { approvalsService.ask(fifo, why); } }
+    // gone: askpass ended without an answer, so the Core stops asking (not "show" or "listen": qs keeps those).
+    IpcHandler {
+        target: "approvals"
+        function ask(fifo: string, why: string): void { approvalsService.ask(fifo, why); }
+        function gone(fifo: string): void { approvalsService.gone(fifo); }
+    }
     // qs -c takumi ipc call notices dnd | act | clear | next | previous (docs/notifications.md)
     IpcHandler {
         target: "notices"
@@ -105,11 +111,12 @@ ShellRoot {
     }
     IpcHandler { target: "theme"; function reload(): void { Theme.reload(); } }
     // Your camera in a corner while a recording runs (takumi screen record --camera). Loaded lazily, so a
-    // computer without Qt Multimedia keeps its shell: show() then answers false and the recording goes on.
+    // computer without Qt Multimedia keeps its shell: place() then answers false and the recording goes on.
+    // (place, not "show": qs ipc reads that word as its own and never passes it on.)
     LazyLoader { id: cameraBubble; loading: true; source: "Core/CameraBubble.qml" }
     IpcHandler {
         target: "camera"
-        function show(x: int, y: int, width: int, height: int): bool {
+        function place(x: int, y: int, width: int, height: int): bool {
             if (!cameraBubble.item) return false;
             cameraBubble.item.showIn(x, y, width, height);
             return true;

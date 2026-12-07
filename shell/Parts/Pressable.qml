@@ -18,7 +18,7 @@ Rectangle {
     Accessible.onPressAction: root.clicked()
     radius: Style.rowRadius
     color: pressed ? Theme.tint(Style.fillPressed) : selected ? Theme.accentTint(Style.fillSelected) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-    Behavior on color { ColorAnimation { duration: Style.quick } }
+    Behavior on color { ColorAnimation { duration: Style.recolor } }
     scale: pressed ? Style.press : 1
     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     Bevel { visible: root.raised; radius: root.radius; down: root.pressed }

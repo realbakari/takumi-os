@@ -18,6 +18,11 @@ Singleton {
     property color cyan:       "#5ad7ff"
     property color blue:       "#6ea8fe"
     property color magenta:    "#c792ea"
+    // Colour is a signal. The accent says "look here" or "selected"; these two say the rest, and nothing
+    // else is coloured. danger: it failed, or it destroys work. waiting: it waits on you (low battery,
+    // something to approve or answer, a request declined).
+    readonly property color danger:  red
+    readonly property color waiting: yellow
     // A code a phone camera reads (sharing Wi-Fi) is dark on light in every theme and phase, so these
     // two never follow the palette.
     readonly property color codePaper: "#ffffff"

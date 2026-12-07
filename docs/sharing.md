@@ -24,9 +24,9 @@ Palette ("share", "present", "meeting") or with `takumi screen share`:
 
 While anything is shared, Takumi keeps what is yours out of it:
 
-- **A red mark in the capsule**, "Sharing", says it is on and what is shared;
+- **An amber mark in the capsule**, "Sharing", says it is on and what is shared;
   a press opens the Palette on these rows. Remote help has its own mark.
-- **A window shared on its own has a red edge**, so you always know which one
+- **A window shared on its own has an amber edge**, so you always know which one
   they see (`is-window-cast-target` in `niri-theme.kdl`).
 - **Messages from apps wait**, as over a full-screen window, and come in when
   the share stops; urgent ones still show. Takumi's own notices (the volume, a
@@ -41,7 +41,7 @@ While anything is shared, Takumi keeps what is yours out of it:
 
 niri says who captures the screen (`niri msg casts`, and the `Casts*` events
 the shell reads, niri 26.04). Takumi's own recording is a capture too and is
-left out: it has its own red mark.
+left out: it has its own amber mark.
 
 ## Send to…
 
