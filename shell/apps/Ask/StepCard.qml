@@ -57,7 +57,7 @@ Rectangle {
 
         Item {
             width: parent.width
-            height: Math.max(AskStyle.slot, text.implicitHeight)
+            height: Math.max(AskStyle.slot, stepText.implicitHeight)
             // The state, at the left: a ring while it runs, a check when done, a cross in red when it failed.
             Item {
                 id: slot
@@ -82,7 +82,7 @@ Rectangle {
                 }
             }
             Column {
-                id: text
+                id: stepText
                 anchors { left: slot.right; leftMargin: Style.stepItem; right: stateWords.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                 spacing: Style.stepHair
                 Label {

@@ -36,8 +36,6 @@ Item {
     Label {
         visible: row.modelData.heading
         x: Style.space(12); y: Style.space(10)
-        width: row.timeColumn - Style.space(12)
-        horizontalAlignment: Text.AlignRight
         micro: true
         text: Style.formatTime(new Date(row.modelData.t * 1000)).replace(/:\d\d/, ":00")
         Accessible.role: Accessible.Heading

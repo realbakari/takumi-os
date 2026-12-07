@@ -38,7 +38,7 @@ Item {
     readonly property var workspace: niri.activeWorkspace(output)
     readonly property var window: workspace && workspace.active_window_id != null
         ? niri.windows.find(w => w.id === workspace.active_window_id) ?? null : null
-    readonly property var app: window ? (DesktopEntries.byId(window.app_id ?? "") ?? DesktopEntries.heuristicLookup(window.app_id ?? "")) : null
+    readonly property var app: window ? entryOf(appOf(window.app_id, window.title)) : null
     // Takumi's own app icons (lib/theme.sh draws them into icons/Takumi): the Core at rest shows the same
     // one the Palette does. Qt reads its icon theme once at start, so the files are named here directly;
     // the list is read again whenever the theme is applied, which redraws them.
@@ -60,6 +60,13 @@ Item {
     // An app's icon, found as the Palette's app grid finds it: Takumi's own drawing, else the icon its .desktop
     // file names, else one named like the app; "" when the icon theme has none (a name it lacks draws a
     // checkerboard, so iconPath is asked to check).
+    // Takumi's own apps (shell/apps) are Quickshell windows: niri knows them all as org.quickshell. Each is its
+    // takumi-*.desktop entry whose Name is the window's title, so the capsule names it and draws its own face.
+    function appOf(appId, title) {
+        if (appId !== "org.quickshell" || !title) return appId ?? "";
+        for (const e of DesktopEntries.applications.values) if (e.id.startsWith("takumi-") && e.name === title) return e.id;
+        return appId;
+    }
     function entryOf(appId) { return appId ? (DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId)) : null; }
     function iconFor(appId, entry) {
         const e = entry === undefined ? entryOf(appId) : entry;
@@ -68,14 +75,14 @@ Item {
         if (e?.icon) return Quickshell.iconPath(e.icon, true);
         return appId ? Quickshell.iconPath(appId, true) : "";
     }
-    readonly property string appIconSource: iconFor(window?.app_id ?? "", app)
+    readonly property string appIconSource: iconFor(appOf(window?.app_id, window?.title), app)
     // Takumi's own word for an app it ships whose name means nothing to a newcomer.
     readonly property var ownNames: ({ "foot": "Terminal", "footclient": "Terminal" })
     function nameFor(appId, entry) {
         const e = entry === undefined ? entryOf(appId) : entry;
         return ownNames[appId ?? ""] ?? e?.name ?? appId ?? "";
     }
-    readonly property string appName: nameFor(window?.app_id ?? "", app)
+    readonly property string appName: nameFor(appOf(window?.app_id, window?.title), app)
     readonly property string title: {
         let t = (window?.title ?? "").trim();
         const cut = Math.max(t.lastIndexOf(" — "), t.lastIndexOf(" - "));
@@ -84,7 +91,7 @@ Item {
     }
     // The strip's marks (Look/Strip.js): one per column, left to right, then the windows floating over it;
     // as many as there is room for, the current one always among them.
-    readonly property var marks: Strip.marks(niri.windows, workspace)
+    readonly property var marks: Strip.marks(niri.windows, workspace).map(m => Object.assign({}, m, { appId: appOf(m.appId, m.title) }))
     readonly property var markSpan: Strip.span(marks, Style.restMarks)
     readonly property var shownMarks: marks.slice(markSpan.first, markSpan.last)
 

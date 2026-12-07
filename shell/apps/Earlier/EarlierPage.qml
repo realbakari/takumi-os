@@ -201,6 +201,7 @@ FocusScope {
         width: parent.width; height: page.footHeight
         Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
         Row {
+            id: footRow
             x: page.pad
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(10)
@@ -238,6 +239,8 @@ FocusScope {
             font.pixelSize: Style.caption
             dim: Style.textFaint
             text: "↑↓ moments · ←→ hours · PgUp PgDn days · Tab, Enter act"
+            // The keys only where there is room beside where the sources stand: never drawn over them.
+            visible: footRow.x + footRow.width + Style.space(24) + implicitWidth + page.pad <= foot.width
         }
     }
 }

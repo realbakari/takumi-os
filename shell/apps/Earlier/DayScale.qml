@@ -9,7 +9,7 @@ import "../Look"
 import "../Parts"
 
 Item {
-    id: scale
+    id: dayScale
     property var earlier: null                         // EarlierModel
     readonly property real start: earlier?.info?.start ?? 0
     readonly property real end: earlier?.info?.end ?? 1
@@ -43,17 +43,17 @@ Item {
     // How much happened, a quarter of an hour at a time.
     Item {
         id: bars
-        y: scale.timeRoom
-        width: parent.width; height: scale.barsHeight
+        y: dayScale.timeRoom
+        width: parent.width; height: dayScale.barsHeight
         Repeater {
-            model: scale.bins
+            model: dayScale.bins
             delegate: Rectangle {
                 required property int index
-                readonly property int n: scale.counts[index] ?? 0
+                readonly property int n: dayScale.counts[index] ?? 0
                 visible: n > 0
-                x: index * bars.width / scale.bins + Style.space(1)
-                width: Math.max(1, bars.width / scale.bins - Style.space(2))
-                height: Math.max(Style.space(3), bars.height * Math.sqrt(n / scale.most))
+                x: index * bars.width / dayScale.bins + Style.space(1)
+                width: Math.max(1, bars.width / dayScale.bins - Style.space(2))
+                height: Math.max(Style.space(3), bars.height * Math.sqrt(n / dayScale.most))
                 anchors.bottom: parent.bottom
                 radius: Math.min(width / 2, Style.space(2))
                 color: Theme.tint(Style.textFaint * 0.6)
@@ -64,7 +64,7 @@ Item {
     Rectangle {
         id: base
         y: bars.y + bars.height
-        width: scale.xOf(scale.until); height: Style.hairline
+        width: dayScale.xOf(dayScale.until); height: Style.hairline
         color: Theme.tint(Style.lineHair * 2)
     }
     Rectangle {
@@ -76,13 +76,13 @@ Item {
     Item {
         id: band
         y: base.y + Style.space(4)
-        width: parent.width; height: scale.bandHeight
+        width: parent.width; height: dayScale.bandHeight
         Repeater {
-            model: scale.earlier ? scale.earlier.spans : []
+            model: dayScale.earlier ? dayScale.earlier.spans : []
             delegate: Rectangle {
                 required property var modelData
-                x: scale.xOf(modelData.t)
-                width: Math.max(Style.space(2), scale.xOf(modelData.end) - x)
+                x: dayScale.xOf(modelData.t)
+                width: Math.max(Style.space(2), dayScale.xOf(modelData.end) - x)
                 height: band.height; radius: height / 2
                 color: Theme.tint(Style.fillTile * 2)
             }
@@ -94,7 +94,7 @@ Item {
         delegate: Item {
             required property int index
             readonly property bool major: index % 3 === 0
-            x: index * scale.width / 24
+            x: index * dayScale.width / 24
             y: band.y + band.height + Style.space(2)
             Rectangle {
                 x: index === 24 ? -width : (index === 0 ? 0 : -width / 2)
@@ -118,18 +118,18 @@ Item {
     // Where you are: the one accent on the scale, and its time over it.
     Rectangle {
         id: line
-        visible: !!scale.earlier && scale.earlier.playhead >= scale.start && scale.earlier.playhead < scale.end
-        x: Math.round(scale.xOf(scale.earlier ? scale.earlier.playhead : 0) - width / 2)
-        y: scale.timeRoom - Style.space(2)
-        width: Style.space(2); height: scale.barsHeight + Style.space(2) + Style.space(4) + scale.bandHeight
+        visible: !!dayScale.earlier && dayScale.earlier.playhead >= dayScale.start && dayScale.earlier.playhead < dayScale.end
+        x: Math.round(dayScale.xOf(dayScale.earlier ? dayScale.earlier.playhead : 0) - width / 2)
+        y: dayScale.timeRoom - Style.space(2)
+        width: Style.space(2); height: dayScale.barsHeight + Style.space(2) + Style.space(4) + dayScale.bandHeight
         radius: width / 2
         color: Theme.accent
     }
     Label {
         visible: line.visible
         y: 0
-        x: Math.max(0, Math.min(scale.width - implicitWidth, line.x + line.width / 2 - implicitWidth / 2))
-        text: scale.earlier ? Style.formatTime(new Date(scale.earlier.playhead * 1000)) : ""
+        x: Math.max(0, Math.min(dayScale.width - implicitWidth, line.x + line.width / 2 - implicitWidth / 2))
+        text: dayScale.earlier ? Style.formatTime(new Date(dayScale.earlier.playhead * 1000)) : ""
         font.pixelSize: Style.caption
         font.weight: Font.DemiBold
     }
@@ -138,12 +138,12 @@ Item {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         preventStealing: true
-        onPressed: mouse => scale.earlier.scrub(scale.tOf(mouse.x))
-        onPositionChanged: mouse => { if (pressed) scale.earlier.scrub(scale.tOf(mouse.x)); }
-        onReleased: scale.earlier.settle()
+        onPressed: mouse => dayScale.earlier.scrub(dayScale.tOf(mouse.x))
+        onPositionChanged: mouse => { if (pressed) dayScale.earlier.scrub(dayScale.tOf(mouse.x)); }
+        onReleased: dayScale.earlier.settle()
         onWheel: wheel => {
             const d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : -wheel.angleDelta.x;
-            if (d !== 0) scale.earlier.step(d > 0 ? -1 : 1);
+            if (d !== 0) dayScale.earlier.step(d > 0 ? -1 : 1);
         }
     }
 }
