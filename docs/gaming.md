@@ -46,7 +46,12 @@ Bluetooth like any device: hold the pairing button on top until the Xbox
 button blinks fast, then type "pair" in the Core. Newer controllers talk
 Bluetooth Low Energy and the One S classic Bluetooth; the kernel's
 hid-microsoft driver and BlueZ, as Arch ships them, handle both, rumble
-included. Takumi ships no Bluetooth setting for them:
+included. Takumi sets one thing for them: Bluetooth privacy is on
+(`Privacy = device` in `/etc/bluetooth/main.conf`). Controllers on the Low
+Energy firmware keep a pairing only when the computer sends its identity key,
+which BlueZ sends only with privacy on; without it the Xbox button keeps
+blinking and every reconnect fails ([bluetooth.md](bluetooth.md)). Nothing
+else:
 
 - Turning off ERTM (`disable_ertm`) was for old controller firmware; a
   controller updated once from Windows or an Xbox does not need it.

@@ -52,3 +52,20 @@ bt_scan() {
   bluetoothctl --timeout "${1:-12}" scan on >/dev/null 2>&1 &
   echo $! > "$f"
 }
+
+# bt_with_privacy: BlueZ's main.conf from stdin, with "Privacy = device" under [General] when it sets no Privacy of
+# its own; status 1, and nothing printed, when there is nothing to change (a Privacy line, even "off", is a choice
+# and stays). Some controllers (Xbox controllers on Bluetooth LE firmware) keep a pairing only when the computer
+# sends its identity key, which BlueZ sends only with privacy on; without it they forget the pairing at once and
+# every reconnect fails. https://github.com/bluez/bluez/blob/master/src/main.conf (Privacy)
+bt_with_privacy() {
+  local conf
+  conf=$(cat)
+  grep -qE '^[[:space:]]*Privacy[[:space:]]*=' <<< "$conf" && return 1
+  if grep -qE '^\[General\]' <<< "$conf"; then
+    awk '{ print } /^\[General\]/ && !done { print "# Takumi: Bluetooth controllers that need it keep their pairing (docs/bluetooth.md)."; print "Privacy = device"; done = 1 }' <<< "$conf"
+  else
+    printf '%s\n%s\n%s\n' "[General]" "# Takumi: Bluetooth controllers that need it keep their pairing (docs/bluetooth.md)." "Privacy = device"
+    [[ -z "$conf" ]] || printf '%s\n' "$conf"
+  fi
+}

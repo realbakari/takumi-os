@@ -130,6 +130,28 @@ from one script, `default/networkmanager/dispatcher.d/80-takumi-wifi-power`
 Plugged in means a Mains or USB power supply is online, or there is no
 battery. `iw` is in the base packages.
 
+## The country's rules
+
+Which channels a Wi-Fi card may use, and how strongly it may send, depends on
+the country. Until Linux is told the country it keeps the "world" rules, the
+narrowest, which can hide 5 and 6 GHz networks or slow them. Takumi tells it
+from the time zone: Europe/Lisbon is Portugal, so Wi-Fi follows Portugal's
+rules. Nothing to choose; `takumi wifi country` says which rules are in use
+and why.
+
+How it works: `takumi wifi country --apply` (as root) finds the time zone's
+country in `/usr/share/zoneinfo/zone.tab`, or for an old spelling some lists
+still offer (Japan, Canada/Eastern, US/Pacific, EST5EDT) in a short list in
+`lib/wifi.sh`, writes it to `/etc/conf.d/wireless-regdom` under a line that
+marks it as Takumi's, and gives it to the card now with
+[`iw reg set`](https://wireless.docs.kernel.org/en/latest/en/developers/regulatory.html).
+Arch's `wireless-regdb` (in the base packages) reads that file whenever the
+Wi-Fi driver loads. `takumi-wifi-country.service` runs it at each start, and
+`takumi-wifi-country.path` whenever `/etc/localtime` changes, so it follows
+`takumi clock zone` and the time zone by location. A country set by hand in
+that file (a line without Takumi's mark) is never replaced, and a zone of no
+one country (UTC) leaves the file as it is.
+
 ## The resting mark
 
 | Mark | Means |
@@ -150,6 +172,7 @@ takumi wifi join <name> [--hidden]     join; the password (and at work or school
 takumi wifi forget <name>              forget a saved network (asks first in the Core)
 takumi wifi share [name] [--card]      the password and a code a phone can scan
 takumi wifi signin [--auto]            open a hotel or café sign-in page
+takumi wifi country                    the country whose Wi-Fi rules are in use, and why
 takumi switch wifi                     the radio, on or off
 ```
 
@@ -222,6 +245,9 @@ on a local session). Anyone else saves them just for themselves
 - `test/system` runs the power-saving script against a fake `iw` and a fake
   `/sys`: off on the charger (a USB-C one too), on on battery, off on a
   desktop, only Wi-Fi cards, only the events it is for.
+- `test/wifi` also runs `takumi wifi country` against a fake `/etc` and a
+  fake `iw`: the country of a current zone and of an old spelling, no country
+  for UTC, a country set by hand kept, and `--apply` refused when not root.
 - `test/vm wifi` gives the VM five real networks on simulated radios
   (`mac80211_hwsim`), in a namespace of their own with internet through the
   VM's cable: Takumi Home (WPA2), Corner Café (open), Attic: 5G (WPA3),

@@ -14,7 +14,7 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/tmpfiles.d/portables.conf"       /etc/tmpf
 sudo install -Dm644 "$TAKUMI_PATH/default/tmpfiles/takumi.conf"         /usr/lib/tmpfiles.d/takumi.conf
 for l in "$TAKUMI_PATH"/lib/*.sh; do sudo install -Dm644 "$l" "/usr/share/takumi/lib/$(basename "$l")"; done   # rooms.sh, wifi.sh
 sudo install -Dm644 "$TAKUMI_PATH/install/shelf.tsv"                   /usr/share/takumi/shelf.tsv
-for u in "$TAKUMI_PATH"/default/systemd/system/*.service; do sudo install -Dm644 "$u" "/usr/lib/systemd/system/$(basename "$u")"; done
+for u in "$TAKUMI_PATH"/default/systemd/system/*.service "$TAKUMI_PATH"/default/systemd/system/*.path; do sudo install -Dm644 "$u" "/usr/lib/systemd/system/$(basename "$u")"; done
 [[ -d /run/systemd/system ]] && sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/takumi.conf >/dev/null 2>&1 || true
 sudo install -Dm644 "$TAKUMI_PATH/etc/zram-generator.conf"          /etc/systemd/zram-generator.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/modules-load.d/takumi-ddc.conf"   /etc/modules-load.d/takumi-ddc.conf
@@ -76,9 +76,17 @@ for old in /usr/bin/takumi-*; do
   if [[ -f "$old" && "$old" != /usr/bin/takumi-session ]]; then sudo rm -f -- "$old"; fi   # /usr/bin/takumi-<group>-<name>
 done
 sudo systemctl enable keyd NetworkManager bluetooth systemd-timesyncd
+# Bluetooth controllers that keep a pairing only with the computer's privacy on (Xbox controllers on LE firmware):
+# "Privacy = device" in BlueZ's main.conf, which has no folder for drop-ins, only when it sets no Privacy of its own
+# (bt_with_privacy in lib/bluetooth.sh, docs/bluetooth.md). A running bluetoothd reads it again.
+if [[ -f /etc/bluetooth/main.conf ]] && conf=$(. "$TAKUMI_PATH/lib/bluetooth.sh"; bt_with_privacy < /etc/bluetooth/main.conf); then
+  printf '%s\n' "$conf" | sudo tee /etc/bluetooth/main.conf >/dev/null   # /etc/bluetooth/main.conf
+  [[ -d /run/systemd/system && "${TAKUMI_IN_CHROOT:-}" != 1 ]] && sudo systemctl try-restart bluetooth.service || true
+fi
 # Printing, network printers and power profiles, when their packages are present. Decided from files:
 # in the installer's chroot systemctl cannot list units, and asking it left these off on every new install.
-for u in cups.socket avahi-daemon.service power-profiles-daemon.service rtkit-daemon.service NetworkManager-dispatcher.service takumi-room-carry.service systemd-oomd.service; do
+# takumi-wifi-country: Wi-Fi follows the country of the time zone (docs/wifi.md).
+for u in cups.socket avahi-daemon.service power-profiles-daemon.service rtkit-daemon.service NetworkManager-dispatcher.service takumi-room-carry.service systemd-oomd.service takumi-wifi-country.service takumi-wifi-country.path; do
   [[ -f "/usr/lib/systemd/system/$u" ]] && sudo systemctl enable "$u" >/dev/null 2>&1 || true   # /etc/systemd/system/*.wants/$u
 done
 [[ -d /run/systemd/system ]] && sudo systemctl start keyd NetworkManager bluetooth systemd-timesyncd || true   # not in a chroot

@@ -56,7 +56,13 @@ None of these use Super, so they never meet Harmony's keys.
 | Alt+Play | pause every app that is playing |
 
 Any change of level also unmutes: turning the sound up means you want to
-hear it. Alt+Mute is there for keyboards without a microphone key. Where a
+hear it. Speakers set louder on one side (a balance chosen in an
+app's sound settings) keep that balance: the loudest side is the volume the
+Core shows, and every side goes up or down with it. `wpctl` can only set all
+sides to one level, so when they differ `takumi audio volume` sets each one
+through pipewire-pulse (`pactl set-sink-volume`). At silence the balance is
+kept in `$XDG_RUNTIME_DIR/takumi-balance` for that output, so turning it up
+again brings the same balance back. Alt+Mute is there for keyboards without a microphone key. Where a
 laptop links the microphone key's light to the sound chip, the light
 follows.
 

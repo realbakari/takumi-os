@@ -19,21 +19,65 @@ case "$how" in '' | --fine | --max | --min) ;; *) usage ;; esac
 step=5; [[ $how == --fine ]] && step=1
 sink=@DEFAULT_AUDIO_SINK@
 set_level() { wpctl set-volume -l 1.0 "$sink" "$1" >/dev/null 2>&1 && wpctl set-mute "$sink" 0 >/dev/null 2>&1; }
+
+# Speakers set louder on one side (a balance chosen in an app's sound settings) keep it: wpctl sets every channel
+# to one level, so when the channels differ the loudest is the volume and each one is scaled with it, through
+# pipewire-pulse (pactl), which sets them one by one. Volumes there are 0 to 65536 for 0 to 100%, on the same
+# curve as wpctl's percents. At silence the balance is kept in $XDG_RUNTIME_DIR/takumi-balance for that output,
+# so raising it again brings it back. Equal channels (and a computer without pactl) take the wpctl path above.
+balance_file="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}/takumi-balance"
+shown=""
+channels() { LC_ALL=C pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | head -n 1 | grep -oE ': [0-9]+ /' | tr -dc '0-9\n' || true; }
+# balanced <up|down|max|min|<percent>>: true when the channels differ (or a kept balance waits) and were set.
+balanced() {
+  local ch=() c top=0 low=-1 target out=() name="" kept cur
+  command -v pactl >/dev/null || return 1
+  while IFS= read -r c; do [[ -n "$c" ]] && ch+=("$c"); done <<< "$(channels)"
+  (( ${#ch[@]} > 1 )) || return 1
+  for c in "${ch[@]}"; do (( c > top )) && top=$c; if (( low < 0 || c < low )); then low=$c; fi; done
+  name=$(LC_ALL=C pactl get-default-sink 2>/dev/null || true)
+  cur=$top   # the loudest now: a step starts from it, also when a kept balance comes back from silence
+  if (( top == 0 )) && [[ -n "$name" && -r "$balance_file" ]]; then
+    # Silence: the balance it had, when it is this output's and has as many channels.
+    read -r kept c <<< "$(head -n 1 "$balance_file")"
+    if [[ "$kept" == "$name" ]]; then
+      ch=(); for c in $(sed -n 2p "$balance_file"); do ch+=("$c"); done
+      top=0; low=-1
+      for c in "${ch[@]}"; do (( c > top )) && top=$c; if (( low < 0 || c < low )); then low=$c; fi; done
+    fi
+  fi
+  (( top > 0 && top - low > 65 )) || return 1   # within 0.1%: the same
+  case "$1" in
+    max) target=65536 ;;
+    min) target=0 ;;
+    up) target=$(( cur + step * 65536 / 100 )); if (( target > 65536 )); then if (( cur > 65536 )); then target=$cur; else target=65536; fi; fi ;;
+    down) target=$(( cur - step * 65536 / 100 )); (( target > 0 )) || target=0 ;;
+    *) target=$(( $1 * 65536 / 100 )) ;;
+  esac
+  if (( target == 0 )) && [[ -n "$name" ]]; then
+    mkdir -p "$(dirname "$balance_file")"; printf '%s\n%s\n' "$name" "${ch[*]}" > "$balance_file"
+  else rm -f "$balance_file"; fi
+  for c in "${ch[@]}"; do out+=("$(( (c * target + top / 2) / top ))"); done
+  LC_ALL=C pactl set-sink-volume @DEFAULT_SINK@ "${out[@]}" >/dev/null 2>&1 || return 1
+  wpctl set-mute "$sink" 0 >/dev/null 2>&1 || true
+  shown=$(( (target * 100 + 32768) / 65536 ))
+}
 case "$what" in
   up | down)
-    if [[ $how == --max ]]; then level=100%
-    elif [[ $how == --min ]]; then level=0%
-    elif [[ $what == up ]]; then level="$step%+"
-    else level="$step%-"; fi
-    set_level "$level" || audio_fail 1 "Sound is not running" ;;
+    if [[ $how == --max ]]; then level=100% way=max
+    elif [[ $how == --min ]]; then level=0% way=min
+    elif [[ $what == up ]]; then level="$step%+" way=up
+    else level="$step%-" way=down; fi
+    balanced "$way" || set_level "$level" || audio_fail 1 "Sound is not running" ;;
   mute) wpctl set-mute "$sink" toggle >/dev/null 2>&1 || audio_fail 1 "Sound is not running" ;;
   unmute) wpctl set-mute "$sink" 0 >/dev/null 2>&1 || audio_fail 1 "Sound is not running" ;;
   *)
     [[ "$what" =~ ^[0-9]+$ && "$what" -le 100 && -z "$how" ]] || usage
-    set_level "$what%" || audio_fail 1 "Sound is not running" ;;
+    balanced "$what" || set_level "$what%" || audio_fail 1 "Sound is not running" ;;
 esac
 now=$(audio_level sink) || audio_fail 1 "Sound is not running"
 read -r pct muted <<< "$now"
+[[ -z "$shown" ]] || pct=$shown   # the loudest channel, which is the volume when they differ"
 if [[ $muted == yes ]]; then
   takumi notice mute "Muted" "" 0 >/dev/null 2>&1 || true; echo "Muted"
 else

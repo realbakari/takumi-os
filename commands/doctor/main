@@ -90,15 +90,23 @@ if command -v timedatectl >/dev/null; then
   else ok "The clock is right"; fi
 fi
 
-# The battery's health.
+# The batteries' health: each one, named by its place when the laptop has two.
+bats=()
 for b in "${TAKUMI_POWER_SUPPLY:-/sys/class/power_supply}"/BAT*; do
   [[ -r "$b/energy_full" && -r "$b/energy_full_design" ]] || [[ -r "$b/charge_full" && -r "$b/charge_full_design" ]] || continue
+  [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
+  bats+=("$b")
+done
+nth=0
+for b in ${bats[@]+"${bats[@]}"}; do
+  nth=$(( nth + 1 ))
   full=$(cat "$b/energy_full" 2>/dev/null || cat "$b/charge_full"); design=$(cat "$b/energy_full_design" 2>/dev/null || cat "$b/charge_full_design")
   (( design > 0 )) || continue
   health=$(( full * 100 / design ))
-  if (( health < 70 )); then need "The battery holds $health% of what it did when new: it lasts less, and can be replaced"
-  else ok "The battery holds $health% of what it did when new"; fi
-  break
+  which="The battery"
+  if (( ${#bats[@]} > 1 )); then if (( nth == 1 )); then which="The first battery"; else which="The second battery"; fi; fi
+  if (( health < 70 )); then need "$which holds $health% of what it did when new: it lasts less, and can be replaced"
+  else ok "$which holds $health% of what it did when new"; fi
 done
 
 # Unmerged package configuration files (*.pacnew / *.pacsave) left behind by pacman updates.

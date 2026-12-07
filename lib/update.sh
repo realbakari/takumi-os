@@ -103,8 +103,65 @@ update_stop_scopes() { if update_systemd; then systemctl stop 'takumi-pacman-*.s
 # package owns, or a folder, is never moved: then nothing is, and a line says which ("takumi: could not move
 # <path> aside: <why>"). What stays aside is said: "takumi: some files were in the way; they were moved to
 # <folder> and the update went on".
+#
+# Pacman's keys are looked after first (update_keys_repair), and on the system in use Arch's weekly refresh of
+# them holds still while pacman runs (update_hold_keys).
 TAKUMI_CONFLICTS=${TAKUMI_CONFLICTS:-/var/lib/takumi/conflicts}
 update_pacman() {
+  local root=$1 held rc=0
+  update_keys_repair "$root"
+  held=$(update_hold_keys "$root")
+  update_pacman_once "$@" || rc=$?
+  update_release_keys "$held"
+  return "$rc"
+}
+
+# Arch's keyring package refreshes pacman's keys from the web once a week (archlinux-keyring-wkd-sync.timer,
+# Persistent=true, so a laptop that was closed at that hour does it as soon as it wakes). A refresh that runs
+# while pacman checks packages can leave the keys unreadable for that pacman: every package is then "unknown
+# trust", on every try. So while pacman runs on the system in use the timer is stopped, a refresh already
+# running is waited for (never killed: GnuPG replaces its key file in two steps), and the timer is started again
+# afterwards when it ran before. A room is a copy in a chroot, where the timer never fires.
+# https://man.archlinux.org/man/pacman-key.8
+update_wkd=archlinux-keyring-wkd-sync
+# update_hold_keys <root>: "on" when the timer was running and is now stopped; nothing else.
+update_hold_keys() {
+  local i
+  [[ "$1" == / ]] && update_systemd || return 0
+  systemctl is-active --quiet "$update_wkd.timer" >/dev/null 2>&1 || return 0
+  systemctl stop "$update_wkd.timer" >/dev/null 2>&1 || return 0
+  for (( i = 0; i < 120; i++ )); do
+    systemctl is-active --quiet "$update_wkd.service" >/dev/null 2>&1 || break
+    sleep 1
+  done
+  echo on
+}
+update_release_keys() { if [[ "${1:-}" == on ]]; then systemctl start "$update_wkd.timer" >/dev/null 2>&1 || true; fi; }
+
+# update_keys_repair <root>: pacman's key folder put right after a refresh was cut off halfway. GnuPG replaces
+# pubring.gpg by renaming it to pubring.gpg~ and moving the new one in; a gpg that starts between the two finds
+# no pubring.gpg, makes an empty pubring.kbx, and from then on reads that one instead of pacman's keys. So:
+# pubring.gpg missing with pubring.gpg~ beside it comes back, and a pubring.kbx much smaller than pubring.gpg
+# (a few keys beside Arch's thousands) is moved aside into $TAKUMI_CONFLICTS, never deleted. A key folder
+# that only ever had pubring.kbx is left alone.
+update_keys_repair() {
+  local g dir gpg kbx
+  g=$(update_at "$1" /etc/pacman.d/gnupg)
+  [[ -d "$g" ]] || return 0
+  if [[ ! -e "$g/pubring.gpg" && -s "$g/pubring.gpg~" ]]; then
+    cp -p "$g/pubring.gpg~" "$g/pubring.gpg" && echo "takumi: pacman's keys were put back from pubring.gpg~"
+  fi
+  [[ -f "$g/pubring.kbx" && -s "$g/pubring.gpg" ]] || return 0
+  gpg=$(wc -c < "$g/pubring.gpg" | tr -d ' '); kbx=$(wc -c < "$g/pubring.kbx" | tr -d ' ')
+  (( gpg > 10 * kbx )) || return 0
+  dir="$TAKUMI_CONFLICTS/$(date -u +%Y%m%d-%H%M%S)/etc/pacman.d/gnupg"
+  if mkdir -p "$dir" && mv "$g/pubring.kbx" "$dir/pubring.kbx"; then
+    echo "takumi: a stray key file hid pacman's keys; it was moved to $dir/pubring.kbx"
+  fi
+}
+
+# update_pacman_once <root> <pacman arguments...>: update_pacman without the keys.
+update_pacman_once() {
   local root=$1 out rc=0 paths p stuck="" dir left=0; shift
   out=$(mktemp)
   { update_pm "$root" "$@" 2>&1 | tee "$out"; rc=${PIPESTATUS[0]}; } || true   # pacman's status, pipefail or not

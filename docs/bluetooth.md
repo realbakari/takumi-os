@@ -48,3 +48,11 @@ does not connect straight away, it connects whenever it is on and nearby.
 (`bluetoothctl --timeout 12 scan on`, one at a time). The state Quick
 settings shows comes from `takumi switch state`. `test/bluetooth` checks the
 rows and the pairing conversation against a fake `bluetoothctl`.
+
+Bluetooth privacy is on: the installer adds `Privacy = device` under
+`[General]` in BlueZ's `/etc/bluetooth/main.conf` (that file has no folder
+for drop-ins) and restarts a running `bluetoothd`. Some controllers, such as
+Xbox controllers on Bluetooth Low Energy firmware, keep a pairing only when
+the computer sends its identity key, which BlueZ sends only with privacy on.
+A `Privacy` line already in the file, `off` included, is a choice and stays
+(`bt_with_privacy` in `lib/bluetooth.sh`, checked by `test/bluetooth`).

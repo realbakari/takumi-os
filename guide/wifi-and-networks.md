@@ -46,6 +46,14 @@ goes back. A password that starts or ends with a space does not work yet.
 
 ![A wrong password](../docs/screens/wifi-password.jpg)
 
+## Wi-Fi follows your country's rules
+
+Countries allow different Wi-Fi channels. Takumi picks the right ones from
+your time zone, so fast 5 GHz and 6 GHz networks show up where your country
+allows them. There is nothing to set. If you move to another time zone,
+Wi-Fi follows that one. To see which country's rules are in use, type
+`takumi wifi country` in a terminal.
+
 ## Join a hidden network
 
 Type `hidden` and choose **Join a hidden network**. It asks for the

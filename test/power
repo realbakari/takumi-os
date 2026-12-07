@@ -104,6 +104,21 @@ lidconf=$root/etc/systemd/logind.conf.d/takumi-lid.conf sleepconf=$root/etc/syst
 reset
 check "the battery: percent, state, minutes left" '[[ "$(lib power_battery)" == "83 discharging 130" && "$(lib power_duration 130)" == "2 h 10 min" ]]'
 check "on battery, then on power" '[[ "$(lib power_source)" == battery ]] && battery 83 Charging 1 && [[ "$(lib power_source)" == power ]]'
+# Two batteries, the inside one nearly empty and drawing, the removable one full and resting: together.
+second() {  # <dir> <capacity> <Status> <energy_now> <energy_full> <power_now>
+  mkdir -p "$TAKUMI_POWER_SUPPLY/$1"; echo "$2" > "$TAKUMI_POWER_SUPPLY/$1/capacity"; echo "$3" > "$TAKUMI_POWER_SUPPLY/$1/status"
+  echo "$4" > "$TAKUMI_POWER_SUPPLY/$1/energy_now"; echo "$5" > "$TAKUMI_POWER_SUPPLY/$1/energy_full"; echo "$6" > "$TAKUMI_POWER_SUPPLY/$1/power_now"
+}
+battery 9 Discharging 0; second BAT0 9 Discharging 2000000 22000000 10000000; second BAT1 100 Unknown 66000000 66000000 0
+check "two batteries read as one: what is left of both, discharging, minutes from both" '[[ "$(lib power_battery)" == "77 discharging 408" ]]'
+check "two batteries: no warning while the second still holds most of it" 'commands/power/battery; [[ ! -s "$FAKE/notices" ]]'
+echo 0 > "$TAKUMI_POWER_SUPPLY/BAT1/present"
+check "a removable battery taken out does not count" '[[ "$(lib power_battery)" == "9 discharging 12" ]]'
+battery 60 Charging 1; second BAT0 60 Charging 30000000 50000000 20000000; second BAT1 100 "Not charging" 40000000 40000000 0
+check "one charging, one full: charging" '[[ "$(lib power_battery)" == "78 charging -1" ]]'
+rm -f "$TAKUMI_POWER_SUPPLY"/BAT*/energy_full
+check "without full figures, the percents averaged" '[[ "$(lib power_battery)" == "80 charging -1" ]]'
+reset
 rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"
 check "a computer with no battery is on power and has no battery line" '[[ "$(lib power_source)" == power && -z "$(lib power_battery)" ]]'
 reset

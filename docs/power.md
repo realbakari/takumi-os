@@ -116,6 +116,12 @@ then 21%, then 19% again warns once, and only plugging in starts the
 warnings over. A battery that is already below 20% when it is unplugged
 warns at the level it is at, not at every level above it.
 
+A laptop with two batteries (an inside one and a removable one, used one
+after the other) is read as one: the percent is the energy left in both, the
+time left is both together, and the warnings follow that, so a nearly empty
+first battery does not warn while the second is still full. A removable
+battery that is taken out does not count.
+
 "Keep the battery at 80%" stops charging at 80% and, where the laptop can
 say so, starts again only below 75%. A battery that sits full on a charger
 wears out sooner, so this is for a laptop that is mostly plugged in.
@@ -159,7 +165,11 @@ status says what happened and their last line says it in words:
 ## How it works
 
 The modes are power-profiles-daemon's (`powerprofilesctl`). The battery is
-read from `/sys/class/power_supply`. Your choices live in
+read from `/sys/class/power_supply`: every `BAT*` that is present, summed by
+energy (`energy_now` over `energy_full`, or the charge figures) when each
+reports it, else their percents averaged; one discharging means the computer
+is (`power_battery` in `lib/power.sh`; the Core's mark reads them the same way
+in `shell/Sources/Poll.qml`). Your choices live in
 `~/.config/takumi/power.toml`, written whole. `takumi-idle.service` runs
 `swayidle` with the lock, screens-off and sleep times for the current power
 source; it is restarted whenever the source or the minutes change. It also

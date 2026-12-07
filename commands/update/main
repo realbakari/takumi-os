@@ -70,7 +70,8 @@ if ! takumi room enabled; then
   else yes_or_no "Update in place?" || core_fail 1 "Nothing changed."; fi
   # pacman as root on the running system: in English, so its words can be read back, in its own scope, and with
   # files no package owns moved aside once when they are in its way (update_pacman in lib/update.sh).
-  # sudo: pacman changes /usr, /etc and /var/lib/pacman; files in its way go to /var/lib/takumi/conflicts
+  # sudo: pacman changes /usr, /etc and /var/lib/pacman; files in its way, and a stray
+  # /etc/pacman.d/gnupg/pubring.kbx, go to /var/lib/takumi/conflicts; archlinux-keyring-wkd-sync.timer waits meanwhile
   root_pacman() {
     if core_in_core; then quiet admin bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"
     else sudo bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"; fi

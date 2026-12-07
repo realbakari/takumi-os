@@ -21,6 +21,9 @@ the battery too, at the bottom right.
 In the Palette, `battery` shows a row such as "Battery 83%" with "On battery ·
 2 h 10 min left", "Charging" or "Full, plugged in" under it.
 
+A laptop with two batteries shows them as one: the percent and the time left
+are for both together.
+
 When the battery runs low, the Core says "Battery at 20%" with the time
 left, then "Battery at 10% · plug in soon", which shows even with do not
 disturb on and stays until you put it away or plug in. Each says it once;

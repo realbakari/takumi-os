@@ -75,5 +75,12 @@ check "a bad address is refused" '! takumi bluetooth pair "not-an-address" >/dev
 out=$(TAKUMI_CORE=1 takumi bluetooth connect AA:BB:CC:00:00:02 2>&1 || true)
 check "connecting says so in the Core" 'grep -q "^done Connected to Keyboard K380$" <<< "$out"'
 
+# Privacy on in BlueZ's main.conf, so controllers that need it keep their pairing; a choice already there stays.
+priv() { bash -c '. lib/bluetooth.sh; bt_with_privacy' <<< "$1"; }
+stock=$(printf '[General]\n#Name = BlueZ\n#Privacy = off\n\n[Policy]\n#AutoEnable=true')
+out=$(priv "$stock")
+check "the stock file: Privacy = device right under [General], the rest as it was" '[[ "$(sed -n 1p <<< "$out")" == "[General]" && "$(sed -n 3p <<< "$out")" == "Privacy = device" && "$(sed -n "4,\$p" <<< "$out")" == "$(sed -n "2,\$p" <<< "$stock")" ]]'
+check "a Privacy chosen already (off too) stays, and nothing is written" '! priv "$(printf "[General]\nPrivacy = off\n")" >/dev/null && ! priv "$(printf "[General]\n  Privacy=network\n")" >/dev/null'
+check "a file without [General] gets one" '[[ "$(priv "$(printf "[Policy]\nAutoEnable=true\n")" | sed -n "1p;3p" | tr "\n" "|")" == "[General]|Privacy = device|" ]]'
 echo "   $n Bluetooth checks against a fake bluetoothctl"
 exit $status

@@ -111,6 +111,21 @@ A room being built never keeps a pacman lock: the copy of one is removed.
 A server without a package (404) is retried the same way, once, by
 `takumi room upgrade` itself, with the package lists fetched afresh.
 
+Before pacman runs, its key folder is checked. Arch's keyring package
+refreshes the keys from the web once a week (`archlinux-keyring-wkd-sync.timer`),
+and a laptop that was closed at that hour does it as soon as it wakes. A
+refresh cut off between GnuPG's two steps can leave `/etc/pacman.d/gnupg`
+with no `pubring.gpg` (only `pubring.gpg~`) or with a small new
+`pubring.kbx` that hides the real keys, after which every package is
+"unknown trust" on every try. So `pubring.gpg` comes back from
+`pubring.gpg~`, and a `pubring.kbx` less than a tenth the size of
+`pubring.gpg` is moved into `/var/lib/takumi/conflicts/<when>/`, never
+deleted (`update_keys_repair` in `lib/update.sh`). While pacman runs on the
+system in use the timer is stopped, a refresh already running is waited for
+(up to two minutes, never killed), and the timer starts again afterwards when
+it ran before (`update_hold_keys`). A room is built in a chroot, where the
+timer never fires.
+
 Files no package owns that are in pacman's way do not fail an update: they
 are moved into `/var/lib/takumi/conflicts/<when>/` under their own paths,
 pacman runs once more, and each one no package then owns goes back. When some

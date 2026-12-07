@@ -1,0 +1,13 @@
+# Wi-Fi follows the rules of the country of the time zone (docs/wifi.md): at each start, and whenever the time zone
+# changes (takumi-wifi-country.path).
+[Unit]
+Description=Takumi: Wi-Fi follows the country of the time zone
+Documentation=file:///usr/share/doc/takumi/wifi.md
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/takumi wifi country --apply
+
+[Install]
+WantedBy=multi-user.target

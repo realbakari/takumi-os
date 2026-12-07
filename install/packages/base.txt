@@ -8,6 +8,7 @@ systemd-ukify
 efibootmgr
 networkmanager
 iw                 # the Wi-Fi card's power saving off on the charger, on on battery (docs/wifi.md)
+wireless-regdb     # the rules of each country for Wi-Fi channels and power (takumi wifi country, docs/wifi.md)
 bluez
 bluez-utils
 pipewire

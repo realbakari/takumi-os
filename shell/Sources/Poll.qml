@@ -40,8 +40,15 @@ QtObject {
 
     property Process proc: Process {
         command: ["sh", "-c",
-            "b=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1); " +
-            "s=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1); " +
+            // Every battery together, as takumi power battery reads them (lib/power.sh, power_battery).
+            "b=; s=; bn=0; bc=0; be=0; bf=0; ball=1; for x in /sys/class/power_supply/BAT*; do " +
+            "[ -r \"$x/capacity\" ] || continue; [ \"$(cat \"$x/present\" 2>/dev/null)\" = 0 ] && continue; " +
+            "bn=$((bn + 1)); bc=$((bc + $(cat \"$x/capacity\"))); " +
+            "case \"$(cat \"$x/status\" 2>/dev/null)\" in Discharging) s=Discharging ;; Charging) [ \"$s\" = Discharging ] || s=Charging ;; esac; " +
+            "e=$(cat \"$x/energy_now\" 2>/dev/null || cat \"$x/charge_now\" 2>/dev/null); f=$(cat \"$x/energy_full\" 2>/dev/null || cat \"$x/charge_full\" 2>/dev/null); " +
+            "if [ -n \"$e\" ] && [ \"${f:-0}\" -gt 0 ] 2>/dev/null; then be=$((be + e)); bf=$((bf + f)); else ball=0; fi; done; " +
+            "if [ \"$bn\" -gt 1 ] && [ \"$ball\" = 1 ] && [ \"$bf\" -gt 0 ]; then b=$(((be * 100 + bf / 2) / bf)); elif [ \"$bn\" -gt 0 ]; then b=$(((bc + bn / 2) / bn)); fi; " +
+            "[ -n \"$b\" ] && [ \"$b\" -gt 100 ] && b=100; " +
             "v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); " +
             "n=$(nmcli -t -f STATE,CONNECTIVITY general 2>/dev/null); " +
             "d=$(nmcli -t -f TYPE,STATE device 2>/dev/null); " +

@@ -211,5 +211,29 @@ check "the password reaches neither nmcli nor qrencode as an argument" '! grep -
 commands/wifi/forget "Old: Office" >/dev/null
 check "forget removes the saved profile" 'grep -q "connection delete uuid dddd" "$FAKE/calls" && grep -q "Forgot Old: Office" "$FAKE/notices"'
 
+# The country Wi-Fi follows, from the time zone, against a fake /etc, zone.tab and iw.
+w=$t/root; mkdir -p "$w/etc" "$t/zoneinfo"
+printf '#comment\nPT\t+3843-00908\tEurope/Lisbon\nJP\t+353916+1394441\tAsia/Tokyo\n' > "$t/zoneinfo/zone.tab"
+printf '#!/bin/sh\necho "iw $*" >> "$FAKE/calls"\n' > "$t/bin/iw"; chmod +x "$t/bin/iw"
+country() { TAKUMI_WIFI_ROOT=$w TAKUMI_ZONEINFO=$t/zoneinfo commands/wifi/country "$@"; }
+zone() { rm -f "$w/etc/localtime"; ln -s "/usr/share/zoneinfo/$1" "$w/etc/localtime"; }
+regdom=$w/etc/conf.d/wireless-regdom
+: > "$FAKE/calls"; zone Europe/Lisbon; out=$(country --apply)
+check "a current zone: its country written under Takumi's mark, and given to the card now ($out)" '[[ "$(grep -v "^#" "$regdom")" == "WIRELESS_REGDOM=\"PT\"" ]] && grep -q "^# Takumi:" "$regdom" && grep -qx "iw reg set PT" "$FAKE/calls" && [[ "$out" == "Wi-Fi follows the rules of PT, from the time zone Europe/Lisbon" ]]'
+zone Japan; country --apply >/dev/null
+check "an old spelling of a zone: its country" 'grep -qx "WIRELESS_REGDOM=\"JP\"" "$regdom"'
+zone Canada/Eastern; country --apply >/dev/null
+check "Canada/Eastern: Canada" 'grep -qx "WIRELESS_REGDOM=\"CA\"" "$regdom"'
+zone UTC; out=$(country --apply)
+check "a zone of no one country leaves the rules as they were ($out)" 'grep -qx "WIRELESS_REGDOM=\"CA\"" "$regdom" && [[ "$out" == *"names no country"* ]]'
+printf '#WIRELESS_REGDOM="DE"\nWIRELESS_REGDOM="DE"\n' > "$regdom"; zone Europe/Lisbon; out=$(country --apply)
+check "a country set by hand stays ($out)" 'grep -qx "WIRELESS_REGDOM=\"DE\"" "$regdom" && [[ "$out" == *"set by hand"* ]] && [[ "$(country)" == *"rules of DE, set by hand"* ]]'
+printf '#WIRELESS_REGDOM="DE"\n#WIRELESS_REGDOM="US"\n' > "$regdom"
+check "the package's file, all comments: the world rules, said" '[[ "$(country)" == "Wi-Fi follows the world rules"* ]]'
+country --apply >/dev/null
+check "and then the time zone's country" '[[ "$(country)" == "Wi-Fi follows the rules of PT, from the time zone Europe/Lisbon" ]]'
+rc=0; [[ "$(id -u)" == 0 ]] || { commands/wifi/country --apply >/dev/null 2>&1 || rc=$?; }
+check "--apply as a person, not root: refused, nothing written" '[[ "$(id -u)" == 0 || $rc -eq 1 ]]'
+
 echo "   $(grep -c '^check ' "$0") Wi-Fi checks against a fake nmcli"
 exit $status

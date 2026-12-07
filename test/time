@@ -195,7 +195,11 @@ d=default/networkmanager/dispatcher.d/90-takumi-clock
 CONNECTIVITY_STATE=FULL "$d" "" connectivity-change
 check "the dispatcher asks only the session of the one who turned it on" '[[ $(grep -c "^systemd-run" "$FAKE/calls") -eq 1 ]] && grep -q "^systemd-run --machine=alice@.host --user --quiet --collect --no-block --unit=takumi-clock-auto-[0-9]*-1000 /usr/bin/takumi clock auto check --network$" "$FAKE/calls"'
 : > "$FAKE/calls"; CONNECTIVITY_STATE=LIMITED "$d" "" connectivity-change; "$d" wlan0 down
-check "no internet yet, or a network going: nothing" '! grep -q "^systemd-run" "$FAKE/calls"'
+check "no internet yet, or a network going: nothing" '! grep -q "^systemd-run" "$FAKE/calls" && ! grep -q timesyncd "$FAKE/calls"'
+: > "$FAKE/calls"; "$d" wlan0 up
+check "a network coming up sets the clock from the network again, at once" 'grep -qx "systemctl try-restart systemd-timesyncd.service" "$FAKE/calls"'
+: > "$FAKE/calls"; "$d" lo up
+check "the computer's own loopback coming up: nothing" '[[ ! -s "$FAKE/calls" ]]'
 
 # ---- Reminders
 reset

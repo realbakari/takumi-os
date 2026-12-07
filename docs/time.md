@@ -90,6 +90,15 @@ For each person with an active session who turned it on (`auto = true` in their
 own systemd (`systemd-run --machine=<user>@.host --user`), so the lookup, the
 change through timedated and the notice are theirs. Nobody else is looked up.
 
+The same script also sets the clock itself again whenever a network comes up
+(`systemctl try-restart systemd-timesyncd.service`, for everyone, nothing
+looked up but the time servers). timesyncd learns of new networks only from
+systemd-networkd, and Takumi runs NetworkManager instead, so without this a
+clock that came back wrong after waking (a battery that ran flat, another
+system that set the hardware clock to local time) would stay wrong until its
+next poll, up to about half an hour later. A clock set by hand stays: the
+restart only happens while network time is on.
+
 ## The clock's format
 
 `takumi clock format 12h|24h` keeps the choice as `format` in

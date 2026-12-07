@@ -23,9 +23,10 @@ printf '#!/bin/sh\nprintf "notice %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/command
 
 # --- Memory: systemd-oomd watches the apps' slice; the open-files limit.
 check "oomd: pressure and swap limits, in oomd's own section" '[[ "$(grep -v "^#" etc/systemd/oomd.conf.d/10-takumi.conf)" == "$(printf "%s\n" "[OOM]" "SwapUsedLimit=90%" "DefaultMemoryPressureLimit=60%" "DefaultMemoryPressureDurationSec=20s")" ]]'
-check "the apps' slice asks oomd to stop the app pressing hardest, by pressure and by swap" '[[ "$(grep -v "^#" etc/systemd/user/app.slice.d/10-takumi.conf)" == "$(printf "%s\n" "[Slice]" "ManagedOOMMemoryPressure=kill" "ManagedOOMMemoryPressureLimit=60%" "ManagedOOMSwap=kill")" ]]'
+check "the apps' slice asks oomd to stop the app pressing hardest, by pressure and by swap, and keeps the apps under 90% of the memory and half the swap" '[[ "$(grep -v "^#" etc/systemd/user/app.slice.d/10-takumi.conf)" == "$(printf "%s\n" "[Slice]" "ManagedOOMMemoryPressure=kill" "ManagedOOMMemoryPressureLimit=60%" "ManagedOOMSwap=kill" "MemoryMax=90%" "MemorySwapMax=50%")" ]]'
+check "a program the kernel stops for memory leaves its app running (a terminal stays open), under oomd's swap line" 'grep -qx "DefaultOOMPolicy=continue" etc/systemd/user.conf.d/10-takumi.conf && grep -qx "SwapUsedLimit=90%" etc/systemd/oomd.conf.d/10-takumi.conf'
 check "open files: half a million for the system's services and for yours, beside the stop timeout" 'for f in etc/systemd/system.conf.d/10-takumi.conf etc/systemd/user.conf.d/10-takumi.conf; do grep -qx "DefaultLimitNOFILE=524288" "$f" && grep -qx "DefaultTimeoutStopSec=10s" "$f" || exit 1; done'
-check "20-system.sh installs oomd's settings and the slice's, and turns oomd on" 'grep -q "/etc/systemd/oomd.conf.d/10-takumi.conf$" install/steps/20-system.sh && grep -q "/etc/systemd/user/app.slice.d/10-takumi.conf$" install/steps/20-system.sh && grep -q "takumi-room-carry.service systemd-oomd.service; do" install/steps/20-system.sh'
+check "20-system.sh installs oomd's settings and the slice's, and turns oomd on" 'grep -q "/etc/systemd/oomd.conf.d/10-takumi.conf$" install/steps/20-system.sh && grep -q "/etc/systemd/user/app.slice.d/10-takumi.conf$" install/steps/20-system.sh && grep -q "takumi-room-carry.service systemd-oomd.service " install/steps/20-system.sh'
 
 # --- Wi-Fi power saving follows the charger.
 wp=default/networkmanager/dispatcher.d/80-takumi-wifi-power

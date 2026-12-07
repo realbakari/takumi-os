@@ -12,20 +12,42 @@ power_config="$HOME/.config/takumi/power.toml"
 power_run="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}"
 power_supply="${TAKUMI_POWER_SUPPLY:-/sys/class/power_supply}"
 
-# power_battery: "<percent> <charging|discharging|full|unknown> <minutes left or -1>" for the first battery,
-# or nothing on a computer without one. Minutes come from the battery's own energy and power figures.
+# power_battery: "<percent> <charging|discharging|full|unknown> <minutes left or -1>" for the computer's
+# batteries taken together, or nothing on a computer without one. Some laptops have two (an inside one and a
+# removable one, used one after the other): the percent is what is left of all of them, by energy when every
+# battery reports it, else the batteries' percents averaged. One battery discharging means the computer is; else
+# one charging means it is charging. Minutes come from the energy left and the power drawn, all batteries summed.
+# A removable battery taken out (present 0) does not count.
 power_battery() {
-  local b cap st e p m=-1
+  local b n=0 capsum=0 now=0 full=0 drawn=0 every=1 st="" one e f p cap m=-1
   for b in "$power_supply"/BAT*; do
     [[ -r "$b/capacity" ]] || continue
-    cap=$(cat "$b/capacity"); st=$(tr '[:upper:]' '[:lower:]' < "$b/status" 2>/dev/null || echo unknown)
-    case "$st" in "not charging") st=full ;; esac
-    e=$(cat "$b/energy_now" 2>/dev/null || cat "$b/charge_now" 2>/dev/null || echo 0)
+    [[ "$(cat "$b/present" 2>/dev/null || echo 1)" != 0 ]] || continue
+    n=$(( n + 1 )); capsum=$(( capsum + $(cat "$b/capacity") ))
+    one=$(tr '[:upper:]' '[:lower:]' < "$b/status" 2>/dev/null || echo unknown)
+    case "$one" in "not charging") one=full ;; esac
+    case "$one:$st" in
+      discharging:*) st=discharging ;;
+      charging:discharging) ;;
+      charging:*) st=charging ;;
+      full:discharging | full:charging) ;;
+      full:*) st=full ;;
+      *:) st=$one ;;
+    esac
+    # Energy (µWh) when the battery gives it, else charge (µAh): a computer's batteries report the same kind.
+    e=$(cat "$b/energy_now" 2>/dev/null || cat "$b/charge_now" 2>/dev/null || echo "")
+    f=$(cat "$b/energy_full" 2>/dev/null || cat "$b/charge_full" 2>/dev/null || echo "")
     p=$(cat "$b/power_now" 2>/dev/null || cat "$b/current_now" 2>/dev/null || echo 0)
-    if [[ "$st" == discharging ]] && (( p > 0 )); then m=$(( e * 60 / p )); fi
-    printf '%s %s %s\n' "$cap" "$st" "$m"
-    return 0
+    [[ "$p" =~ ^[0-9]+$ ]] || p=0
+    if [[ "$e" =~ ^[0-9]+$ ]]; then now=$(( now + e )); else every=0; fi
+    if [[ "$f" =~ ^[0-9]+$ ]] && (( f > 0 )); then full=$(( full + f )); else every=0; fi
+    drawn=$(( drawn + p ))
   done
+  (( n > 0 )) || return 0
+  if (( n > 1 && every == 1 && full > 0 )); then cap=$(( (now * 100 + full / 2) / full )); else cap=$(( (capsum + n / 2) / n )); fi
+  (( cap <= 100 )) || cap=100
+  if [[ "$st" == discharging ]] && (( drawn > 0 )); then m=$(( now * 60 / drawn )); fi
+  printf '%s %s %s\n' "$cap" "$st" "$m"
 }
 
 # power_source: battery or power. A computer with no battery is always on power.

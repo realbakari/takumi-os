@@ -144,6 +144,30 @@ check "in a chroot (the installer): no scope, pacman as it is" '[[ $(calls syste
 rmdir "$t/systemd"; : > "$FAKE/calls"; update_pacman / -Sy --noconfirm archlinux-keyring >/dev/null
 check "without systemd: pacman as it is, on the system in use" '[[ $(calls systemd-run) -eq 0 ]] && grep -qx "pacman -Sy --noconfirm archlinux-keyring" "$FAKE/calls"'
 check "every pacman that installs during an update goes through the helper" '! { grep -E "arch-chroot \"\\\$r\" pacman -(S[^i]|R)" commands/room/upgrade || true; } | grep -qv update_scoped && grep -q "pm() { update_pacman" commands/room/upgrade && ! grep -nE "(admin|sudo) env LC_ALL=C pacman" commands/update/main'
+# Arch's weekly key refresh holds still while pacman runs on the system in use, and is started again after.
+mkdir -p "$t/systemd"
+fake systemctl 'printf "systemctl %s\n" "$*" >> "$FAKE/calls"; case "$*" in "is-active --quiet archlinux-keyring-wkd-sync.timer") [ -f "$FAKE/wkd-on" ]; exit $? ;; "is-active --quiet archlinux-keyring-wkd-sync.service") n=$(( $(cat "$FAKE/wkd-busy" 2>/dev/null || echo 0) )); [ $n -gt 0 ] && { echo $((n - 1)) > "$FAKE/wkd-busy"; exit 0; }; exit 1 ;; esac; exit 0'
+fake sleep 'echo "sleep $*" >> "$FAKE/calls"'
+reset; touch "$FAKE/wkd-on"; echo 2 > "$FAKE/wkd-busy"
+update_pacman / -Syu --noconfirm >/dev/null
+check "the key refresh stopped first, one already running waited for (never killed), pacman, then the refresh back" '[[ "$(grep -E "^(systemctl (stop|start)|sleep|pacman -Syu)" "$FAKE/calls" | tr "\n" "|")" == "systemctl stop archlinux-keyring-wkd-sync.timer|sleep 1|sleep 1|pacman -Syu|systemctl start archlinux-keyring-wkd-sync.timer|" ]] && ! grep -q "stop archlinux-keyring-wkd-sync.service" "$FAKE/calls"'
+reset; update_pacman / -Syu --noconfirm >/dev/null
+check "a refresh turned off stays off" '[[ $(calls "systemctl stop") -eq 0 && $(calls "systemctl start") -eq 0 ]]'
+reset; touch "$FAKE/wkd-on"; rm -rf "$r"; mkdir -p "$r"; update_pacman "$r" -Syu --noconfirm >/dev/null
+check "in a room the refresh is left alone (it never fires in a chroot)" '[[ $(calls "systemctl") -eq 0 ]]'
+rm -f "$t/bin/systemctl" "$t/bin/sleep"; rmdir "$t/systemd"
+# pacman's key folder put right after a refresh cut off halfway.
+g=$r/etc/pacman.d/gnupg
+reset; rm -rf "$r" "$t/conflicts"; mkdir -p "$g"; head -c 200000 /dev/zero > "$g/pubring.gpg"; head -c 1000 /dev/zero > "$g/pubring.kbx"
+out=$(update_pacman "$r" -Syu --noconfirm)
+check "a small stray pubring.kbx that hid pacman's keys: moved aside, not deleted, and said" '[[ ! -e "$g/pubring.kbx" && -s "$g/pubring.gpg" ]] && ls "$t"/conflicts/*/etc/pacman.d/gnupg/pubring.kbx >/dev/null && [[ "$out" == *"a stray key file hid pacman'"'"'s keys"* ]]'
+reset; rm -rf "$r" "$t/conflicts"; mkdir -p "$g"; head -c 200000 /dev/zero > "$g/pubring.gpg~"; head -c 1000 /dev/zero > "$g/pubring.kbx"
+update_pacman "$r" -Syu --noconfirm >/dev/null
+check "pubring.gpg gone mid-rename: it comes back from pubring.gpg~, and the stray one goes" '[[ $(wc -c < "$g/pubring.gpg") -eq 200000 && ! -e "$g/pubring.kbx" ]]'
+reset; rm -rf "$r" "$t/conflicts"; mkdir -p "$g"; head -c 200000 /dev/zero > "$g/pubring.kbx"; head -c 150000 /dev/zero > "$g/pubring.gpg"
+update_pacman "$r" -Syu --noconfirm >/dev/null
+check "a key folder whose pubring.kbx holds the keys is left alone" '[[ -e "$g/pubring.kbx" && ! -e "$t/conflicts" ]]'
+rm -rf "$g"
 conflict() { printf '%s\n' "error: failed to commit transaction (conflicting files)" "$@" "Errors occurred, no packages were upgraded." > "$FAKE/pacman-says-1"; }
 reset; rm -rf "$r" "$t/conflicts"; mkdir -p "$r/usr/lib/foo" "$r/usr/share/doc"
 echo mine > "$r/usr/lib/foo/a.so"; echo mine > "$r/usr/share/doc/b.txt"; echo /usr/lib/foo/a.so > "$FAKE/installs"

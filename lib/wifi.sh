@@ -107,3 +107,45 @@ wifi_cert_problem() {
 # A name or password inside the WIFI: text a phone camera reads, with \ ; , : " escaped. sed through a
 # pipe rather than ${s//...}: bash 3.2 and bash 5 disagree about backslashes in a replacement.
 wifi_qr_escape() { printf '%s' "$1" | sed 's/[\;,:"]/\\&/g'; }
+
+# ---- The country Wi-Fi follows
+# Which channels and how much power a Wi-Fi card may use depends on the country. Until it is told, Linux keeps the
+# "world" rules (country 00), the narrowest, which can leave 5 and 6 GHz networks out of sight or slow. Arch reads
+# the country from /etc/conf.d/wireless-regdom whenever the Wi-Fi driver loads (wireless-regdb's set-wireless-regdom);
+# Takumi writes it there from the time zone (takumi wifi country, takumi-wifi-country.path). See docs/wifi.md.
+# https://wireless.docs.kernel.org/en/latest/en/developers/regulatory.html
+wifi_root=${TAKUMI_WIFI_ROOT:-}
+wifi_zoneinfo=${TAKUMI_ZONEINFO:-/usr/share/zoneinfo}
+wifi_regdom_file="$wifi_root/etc/conf.d/wireless-regdom"
+wifi_regdom_mark="# Takumi: the country Wi-Fi follows, from the time zone (takumi wifi country, docs/wifi.md)."
+
+# wifi_zone: the computer's time zone (Europe/Lisbon), from /etc/localtime; nothing when it has none.
+wifi_zone() { readlink "$wifi_root/etc/localtime" 2>/dev/null | sed -n 's|.*/zoneinfo/||p' || true; }
+
+# wifi_country_of_zone <zone>: its two-letter country (PT), or nothing when a zone belongs to no one country (UTC,
+# Etc/GMT+3). zone.tab names the country of every current zone; the old names some lists still offer (Japan,
+# Canada/Eastern, US/Pacific, EST5EDT) are older spellings of one country's zone, listed here.
+wifi_country_of_zone() {
+  local z=$1 c=""
+  [[ -n "$z" ]] || return 0
+  [[ -r "$wifi_zoneinfo/zone.tab" ]] && c=$(awk -F'\t' -v z="$z" '$3 == z { print $1; exit }' "$wifi_zoneinfo/zone.tab")
+  if [[ -z "$c" ]]; then
+    case "$z" in
+      US/* | Navajo | EST5EDT | CST6CDT | MST7MDT | PST8PDT | EST | MST | HST) c=US ;;
+      Canada/*) c=CA ;; Mexico/*) c=MX ;; Brazil/*) c=BR ;; Chile/*) c=CL ;; Australia/*) c=AU ;;
+      GB | GB-Eire | Europe/Belfast) c=GB ;; Eire) c=IE ;; Japan) c=JP ;; Poland) c=PL ;; Portugal) c=PT ;;
+      Egypt) c=EG ;; Hongkong) c=HK ;; Iceland) c=IS ;; Iran) c=IR ;; Israel) c=IL ;; Jamaica) c=JM ;; Libya) c=LY ;;
+      NZ | NZ-CHAT) c=NZ ;; PRC) c=CN ;; ROC) c=TW ;; ROK) c=KR ;; Singapore) c=SG ;; Turkey | Asia/Istanbul) c=TR ;;
+      Cuba) c=CU ;; Kwajalein) c=MH ;; W-SU) c=RU ;; Asia/Calcutta) c=IN ;; Asia/Saigon) c=VN ;; Asia/Katmandu) c=NP ;;
+      Asia/Rangoon) c=MM ;; Asia/Dacca) c=BD ;; Europe/Kiev) c=UA ;; America/Buenos_Aires) c=AR ;;
+    esac
+  fi
+  [[ "$c" =~ ^[A-Z][A-Z]$ ]] && printf '%s\n' "$c"
+  return 0
+}
+
+# wifi_regdom_set: the country in /etc/conf.d/wireless-regdom (PT), or nothing when none is set.
+wifi_regdom_set() { sed -n 's/^[[:space:]]*WIRELESS_REGDOM="\{0,1\}\([A-Z0-9][A-Z0-9]\)"\{0,1\}.*/\1/p' "$wifi_regdom_file" 2>/dev/null | tail -n 1; }
+
+# wifi_regdom_by_hand: true when a person set the country in that file themselves (a line without Takumi's mark).
+wifi_regdom_by_hand() { [[ -n "$(wifi_regdom_set)" ]] && ! grep -qxF "$wifi_regdom_mark" "$wifi_regdom_file" 2>/dev/null; }

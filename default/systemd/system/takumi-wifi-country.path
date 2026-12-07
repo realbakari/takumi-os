@@ -1,0 +1,11 @@
+# The time zone changed (timedated replaces /etc/localtime): Wi-Fi follows its country (docs/wifi.md).
+[Unit]
+Description=Takumi: watch the time zone for the country Wi-Fi follows
+Documentation=file:///usr/share/doc/takumi/wifi.md
+
+[Path]
+PathChanged=/etc/localtime
+Unit=takumi-wifi-country.service
+
+[Install]
+WantedBy=paths.target

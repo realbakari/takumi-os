@@ -17,7 +17,7 @@ lines.
 | Updates | "Updated 3 days ago" | | more than 30 days: "update" brings it up to date |
 | Services | "Every service is running" | | the ones that stopped, by name |
 | Clock | "The clock is right" | set to follow the network (asks for the password) | |
-| Battery | "The battery holds 80% of what it did when new" | | under 70%: it lasts less and can be replaced |
+| Battery | "The battery holds 80% of what it did when new" (each one, "The first battery…", when there are two) | | under 70%: it lasts less and can be replaced |
 | This computer | "Takumi's fixes for this computer are in place, and no firmware is missing" | | fixes this room lacks ("update" sets them up), firmware the kernel looked for ([hardware.md](hardware.md)) |
 
 The sentence is "All fine: …", "Fixed 1; the rest is fine", or "2 need you:"

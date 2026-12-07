@@ -233,6 +233,32 @@ reset; : > "$FAKE/down"
 rc=0; out=$(commands/audio/volume up) || rc=$?
 check "no sound: 1 and words ($out)" '[[ $rc -eq 1 && "$out" == "Sound is not running" ]]'
 
+# Speakers louder on one side keep their balance: the loudest channel is the volume, every channel scales with it.
+cat > "$t/bin/pactl" <<'EOF'
+#!/bin/sh
+printf 'pactl %s\n' "$*" >> "$FAKE/calls"
+case "$1" in
+  get-default-sink) echo alsa_output.speakers ;;
+  get-sink-volume) set -- $(cat "$FAKE/channels"); printf 'Volume: front-left: %s /  x%% / 0 dB,   front-right: %s /  y%% / 0 dB\n        balance 0.00\n' "$1" "$2" ;;
+  set-sink-volume) shift; shift; echo "$*" > "$FAKE/channels" ;;
+esac
+EOF
+chmod +x "$t/bin/pactl"
+reset; echo "52429 32768" > "$FAKE/channels"   # 80% and 50%
+out=$(commands/audio/volume up)
+check "uneven: up raises the loudest 5% and the other in proportion, unmuted, the meter at the loudest ($out)" '[[ "$(cat "$FAKE/channels")" == "55705 34815" && "$out" == "Volume 85%" ]] && called "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0" && ! grep -q "wpctl set-volume" "$FAKE/calls" && noticed "vol|Volume||85|"'
+reset; echo "32768 52429" > "$FAKE/channels"; commands/audio/volume 40 >/dev/null
+check "uneven: a level is the loudest's, the other in proportion" '[[ "$(cat "$FAKE/channels")" == "16384 26214" ]]'
+reset; echo "52429 32768" > "$FAKE/channels"; commands/audio/volume down --min >/dev/null
+check "uneven, down to silence: both at 0, the balance kept for that output" '[[ "$(cat "$FAKE/channels")" == "0 0" ]] && [[ "$(sed -n 2p "$XDG_RUNTIME_DIR/takumi-balance")" == "52429 32768" ]]'
+commands/audio/volume up >/dev/null
+check "and up again from silence: the same balance back" '[[ "$(cat "$FAKE/channels")" == "3276 2047" && ! -e "$XDG_RUNTIME_DIR/takumi-balance" ]]'
+reset; echo "45875 45875" > "$FAKE/channels"; commands/audio/volume up >/dev/null
+check "even channels: wpctl, as before" 'called "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" && ! grep -q "pactl set-sink-volume" "$FAKE/calls"'
+reset; echo "65536 39322" > "$FAKE/channels"; commands/audio/volume up >/dev/null
+check "uneven at the top: stays at 100%, the balance as it was" '[[ "$(cat "$FAKE/channels")" == "65536 39322" ]]'
+rm -f "$t/bin/pactl"
+
 # The microphone key.
 reset; echo "Volume: 1.00 [MUTED]" > "$FAKE/source"
 out=$(commands/audio/mic toggle)

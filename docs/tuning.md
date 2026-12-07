@@ -40,7 +40,7 @@ What is covered depends on where an app runs:
 | the Palette, and the app tiles | its own `run-<id>.scope` in `app.slice`, made by the Core with `systemd-run --scope` | yes |
 | a key niri runs (`spawn`) | its own `app-niri-<app>-<pid>.scope`, made by niri when it runs as a service (`niri-session`); in a VM or when niri draws on the CPU it runs directly and its children stay in the login session | yes, except in those two cases |
 | Files, and apps opened over D-Bus (Text Editor, Files) | their own service in `app.slice`, made by D-Bus activation | yes |
-| a terminal | the terminal's scope, with the terminal | the terminal and everything in it |
+| a terminal | the terminal's scope, with the terminal | a program that runs away inside it is stopped alone (below); oomd stops the terminal and everything in it |
 | the shell itself, and what it runs for you (Quickshell `Process`) | `takumi-shell.service` in `session.slice` | never |
 
 niri runs in your login session, outside the slice, and PipeWire in
@@ -49,4 +49,17 @@ niri runs in your login session, outside the slice, and PipeWire in
 services are in `app.slice` (where systemd puts a user service that names no
 slice); the app holding the memory is the one that presses. Swap is zram, so the swap
 limit means compressed memory, not a disk.
+
+A program that runs away inside an app, such as a build or a test runner in
+a terminal, is stopped on its own, and the terminal stays open. Your apps
+together may use 90% of the memory and half of the swap (`MemoryMax=90%`,
+`MemorySwapMax=50%` on `app.slice`). When one program goes past that, the
+kernel's own killer acts inside the slice and stops the biggest program
+there. That happens before the swap is 90% full, the point where oomd would
+stop a whole app. Without the swap limit, the slice would keep spilling into
+zram until oomd closed the terminal with everything in it. After the kernel
+stops one program, the app it ran in keeps running (`DefaultOOMPolicy=continue`
+in `etc/systemd/user.conf.d/10-takumi.conf`). systemd's own default would end
+that app too. The pressure rule (60% for 20 seconds) still stops a whole app,
+for a slowdown that is not one program running away.
 
