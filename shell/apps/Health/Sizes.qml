@@ -10,7 +10,7 @@ Singleton {
     readonly property int windowHeight: Style.space(700)
     readonly property int pad:          Style.stepRegionWide   // the window's margin
     readonly property int header:       Style.space(36)        // the name and the report button
-    readonly property int list:         Style.space(300)       // the areas, one row each
+    readonly property int list:         Style.space(340)       // the areas, one row each
     readonly property int row:          Style.space(48)        // an area in the list
     readonly property int rail:         3                       // the selected area's rail, in the accent
     readonly property int dot:          Style.space(8)         // an area that waits on you, or failed

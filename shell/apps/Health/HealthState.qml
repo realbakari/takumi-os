@@ -74,7 +74,7 @@ Item {
             needs: need.length,
             failed: list.filter(a => a.status === "failed").length,
             summary: need.length === 0 ? "All good" : need.length === 1 ? "1 thing needs you" : need.length + " things need you",
-            first: need.length ? need[0].title + ": " + need[0].line : ""
+            first: need.length ? (String(need[0].line ?? "").toLowerCase().startsWith(String(need[0].title ?? "").toLowerCase()) ? need[0].line : need[0].title + ": " + need[0].line) : ""
         };
         if (whole) { checkedAt = Date.now(); now = checkedAt; }
         if (!byId[selected]) selected = need.length ? need[0].id : (list.length ? list[0].id : "");

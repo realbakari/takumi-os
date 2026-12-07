@@ -517,7 +517,7 @@ health_json() {
     (map(select(.status == "failed")) + map(select(.status == "waits"))) as $need
     | {now: $now, areas: ., needs: ($need | length), failed: (map(select(.status == "failed")) | length),
        summary: (if ($need | length) == 0 then "All good" elif ($need | length) == 1 then "1 thing needs you" else (($need | length | tostring) + " things need you") end),
-       first: (if ($need | length) > 0 then $need[0].title + ": " + $need[0].line else "" end),
+       first: (if ($need | length) > 0 then (if ($need[0].line | ascii_downcase | startswith($need[0].title | ascii_downcase)) then $need[0].line else $need[0].title + ": " + $need[0].line end) else "" end),
        ids: (map(select(.status == "failed" or .status == "waits")) | map(.id))}'
 }
 

@@ -66,7 +66,7 @@ Item {
             Label {
                 width: Math.min(parent.width, Sizes.readable)
                 visible: detail.kind === "battery" && (detail.area.trendNote ?? "") !== ""
-                text: detail.kind === "battery" ? detail.area.trendNote : ""
+                text: detail.kind === "battery" ? (detail.area.trendNote ?? "") : ""
                 font.pixelSize: Style.caption
                 dim: Style.textDim
                 wrapMode: Text.WordWrap

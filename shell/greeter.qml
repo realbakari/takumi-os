@@ -37,12 +37,20 @@ ShellRoot {
         stdout: StdioCollector { onStreamFinished: { root.user = this.text.trim(); root.begin(); } }
     }
 
-    function begin() { if (user) { prompted = false; Greetd.createSession(user); } }
+    // asking: a session was asked for and greetd has not answered yet, so another must not be asked for.
+    property bool asking: false
+    function begin() { if (user) { prompted = false; asking = true; Greetd.createSession(user); } }
+    // After a wrong password or an error the session is cancelled first; greetd refuses a new one while that is
+    // still going ("Connection refused"), so the next one is asked for a moment later, never at once.
+    Timer { id: again; interval: 400; onTriggered: root.begin() }
     function submit(s) {
         if (busy || !s || stopping !== "") return;
         stopNote = "";
         secret = s; busy = true; failed = false;
         if (prompted) { prompted = false; Greetd.respond(secret); }
+        // No session is waiting for an answer (greetd refused the last one): ask for one; its question takes the
+        // password as soon as it comes, so "Checking…" never waits for a question that will not come.
+        else if (!asking && !again.running) begin();
     }
 
     Connections {
@@ -52,6 +60,7 @@ ShellRoot {
             const left = String(message ?? "").match(/\((\d+) minutes? left to unlock\)/);
             if (left) root.lockout = "Locked for " + left[1] + (left[1] === "1" ? " minute" : " minutes");
             else if (/account is locked/i.test(String(message ?? "")) && root.lockout === "") root.lockout = "Too many wrong tries: wait a few minutes";
+            root.asking = false;
             if (!responseRequired) return;
             root.prompted = true;
             if (root.busy) { root.prompted = false; Greetd.respond(root.secret); }
@@ -59,11 +68,19 @@ ShellRoot {
         function onAuthFailure(message) {
             root.failText = root.lockout || "Wrong password. Try again"; root.lockout = "";
             root.busy = false; root.failed = true; root.secret = "";
+            root.asking = false;
             Greetd.cancelSession();
-            root.begin();
+            again.restart();
         }
         function onReadyToLaunch() { root.secret = ""; Greetd.launch(["takumi", "session", "start"]); }
-        function onError(error) { console.warn("greetd:", error); root.failText = "Could not reach the login service. Try again"; root.busy = false; root.failed = true; }
+        function onError(error) {
+            console.warn("greetd:", error);
+            root.failText = "Could not reach the login service. Try again"; root.busy = false; root.failed = true;
+            root.asking = false; root.prompted = false; root.secret = "";
+            // Start over cleanly, so the next try has a session to answer.
+            Greetd.cancelSession();
+            again.restart();
+        }
     }
 
     // cage shows one window, full screen. The first login screen since the computer started opens on the
