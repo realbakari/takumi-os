@@ -15,7 +15,11 @@ export HOME=$t/h XDG_RUNTIME_DIR=$t/r XDG_CACHE_HOME=$t/c XDG_CONFIG_HOME=$t/g X
 export TAKUMI_MPV=$t/b/mpv TAKUMI_MUSIC_VOLUME=0
 mkdir -p "$t/b" "$HOME" "$XDG_RUNTIME_DIR" "$FAKE"
 export PATH="$t/b:$repo/bin:$PATH"
-stopall() { [[ -f "$XDG_RUNTIME_DIR/takumi/music/mpv.pid" ]] && kill "$(cat "$XDG_RUNTIME_DIR/takumi/music/mpv.pid")" 2>/dev/null; [[ -n "${radio:-}" ]] && kill "$radio" 2>/dev/null; return 0; }
+# The fake radio is gone by then; a kill that finds nothing must not become the suite's exit status.
+stopall() {
+  if [[ -f "$XDG_RUNTIME_DIR/takumi/music/mpv.pid" ]]; then kill "$(cat "$XDG_RUNTIME_DIR/takumi/music/mpv.pid")" 2>/dev/null || true; fi
+  if [[ -n "${radio:-}" ]]; then kill "$radio" 2>/dev/null || true; fi
+}
 trap 'stopall; rm -rf "${t:?}"' EXIT
 check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
 # mpv's arguments as the newest mpv gave them: plays clear them first (said), args waits for them.
