@@ -95,6 +95,21 @@ you press Enter or the dots themselves; either hides it again. Esc goes back.
 The code is the standard `WIFI:` text phone cameras understand, drawn dark on
 light whatever the theme. A hidden network's code says so.
 
+**A hotspot.** "Wi-Fi hotspot" in the Palette (`takumi wifi hotspot on`)
+makes a network of this computer's own for a phone or a tablet, sharing
+whatever it is connected through. It is named as the computer is
+(`takumi about name`), and its password is three groups of four letters and
+digits, easy to read aloud and type on a phone (no 0, o, 1 or l), made once
+and kept. The Core shows the same card as sharing: the name, the password,
+and a code to scan. Most Wi-Fi cards make one network at a time, so a
+computer on Wi-Fi leaves it while the hotspot is on, and the Core asks
+first; on a cable it simply starts. `takumi wifi hotspot off` stops it and
+Wi-Fi joins your own network again. It is one NetworkManager profile,
+"Takumi hotspot", an access point with `ipv4.method shared`
+([nmcli's settings](https://networkmanager.dev/docs/api/latest/nm-settings-nmcli.html)),
+that never starts by itself. A card that cannot make a network of its own
+says so.
+
 ## Sign-in pages
 
 Hotel, café and airport networks often want you to accept terms on a web
@@ -184,6 +199,7 @@ takumi wifi join <name> [--hidden]     join; the password (and at work or school
                                        server's domain) comes on stdin or is asked for
 takumi wifi forget <name>              forget a saved network (asks first in the Core)
 takumi wifi share [name] [--card]      the password and a code a phone can scan
+takumi wifi hotspot [on|off] [--card]  a network of this computer's own; none: whether it is on
 takumi wifi signin [--auto]            open a hotel or café sign-in page
 takumi wifi country                    the country whose Wi-Fi rules are in use, and why
 takumi switch wifi                     the radio, on or off
@@ -245,7 +261,8 @@ on a local session). Anyone else saves them just for themselves
   certificate of yours, or a hidden name.
 - Passwords that start or end with a space: nmcli's editor drops those
   spaces.
-- Making a hotspot, and choosing among several Wi-Fi adapters.
+- Choosing among several Wi-Fi adapters, or a hotspot on a second one
+  while the first stays on your network.
 
 ## Testing
 
@@ -254,7 +271,9 @@ on a local session). Anyone else saves them just for themselves
   Core shows, every exit code, the conversation's lines in the Core, work and
   school networks (the three questions, a wrong password, a certificate for
   another domain or from an unknown authority, as wpa_supplicant writes them
-  down), and that no password reaches any command's arguments.
+  down), and that no password reaches any command's arguments; the
+  hotspot made once, named as the computer, asked for when on Wi-Fi, and a
+  card that cannot make one.
 - `test/system` runs the power-saving script against a fake `iw` and a fake
   `/sys`: off on the charger (a USB-C one too), on on battery, off on a
   desktop, only Wi-Fi cards, only the events it is for.

@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Share this computer's connection as a Wi-Fi network of its own, named after the computer, with a code to join
+usage: [on|off] [--card]
+example: takumi wifi hotspot on
+example: takumi wifi hotspot off
+risk: 1
+converse: yes
+title: Wi-Fi hotspot
+words: hotspot tether tethering share internet access point wifi wi-fi network for phone personal hotspot
+glyph: wifi
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/wifi.sh" ]] && { . "$l/core.sh"; . "$l/wifi.sh"; break; }; done
+declare -F wifi_store_secret >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi wifi hotspot needs jq" >&2; exit 1; }
+
+# One NetworkManager profile, "Takumi hotspot": an access point that shares this computer's connection
+# (ipv4.method shared, https://networkmanager.dev/docs/api/latest/nm-settings-nmcli.html), named as the computer is
+# (takumi about name), with a password of three groups of four letters and digits that are easy to read aloud and
+# type on a phone (no 0, o, 1 or l). The password is made once, kept in the profile, and goes in through nmcli's
+# editor, never a command line. It does not start by itself. Most Wi-Fi cards make one network at a time, so a
+# computer on Wi-Fi leaves it while the hotspot is on, and the Core asks first; on a cable, it simply starts.
+# Without a word, it says whether it is on, with the code to join. --card prints what the Core shows: the name,
+# the password and a code a phone camera can scan.
+# Exit status: 0 done · 1 no Wi-Fi, or it did not start · 2 usage · 3 not on Wi-Fi's word.
+profile="Takumi hotspot"
+verb="" card=no
+usage() { echo "usage: takumi wifi hotspot [on|off] [--card]" >&2; exit 2; }
+for a in "$@"; do
+  case "$a" in on|off) [[ -z "$verb" ]] || usage; verb=$a ;; --card) card=yes ;; *) usage ;; esac
+done
+command -v nmcli >/dev/null || core_fail 1 "NetworkManager is not here to make a hotspot"
+
+active() { grep -qxF "$profile" <<< "$(LC_ALL=C nmcli -t -f NAME connection show --active 2>/dev/null || true)"; }
+known() { grep -qxF "$profile" <<< "$(LC_ALL=C nmcli -t -f NAME connection show 2>/dev/null || true)"; }
+get() { LC_ALL=C nmcli -s -e no -g "$1" connection show id "$profile" 2>/dev/null || true; }
+# What to say about it: the network, its password, and the code; a card in the Core when asked for one.
+show() {
+  local ssid pass text qr="" detail json
+  ssid=$(get 802-11-wireless.ssid); pass=$(get 802-11-wireless-security.psk)
+  text="WIFI:T:WPA;S:$(wifi_qr_escape "$ssid");P:$(wifi_qr_escape "$pass");;"
+  detail=$(words "On: point a phone's camera at the code to join. takumi wifi hotspot off stops it")
+  if [[ $card == yes ]] || core_in_core; then
+    command -v qrencode >/dev/null && qr=$(printf '%s' "$text" | qrencode -t ASCII -m 0 -o - 2>/dev/null | sed 's/##/1/g; s/  /0/g')
+    json=$(T=$ssid D=$detail S=$pass Q=$qr jq -cn '{kicker: "Hotspot", title: env.T, detail: env.D, secretLabel: "Password",
+      secret: env.S, qr: (env.Q | split("\n") | map(select(length > 0)))}')
+    if [[ $card == yes ]]; then printf '%s\n' "$json"; else core_card "$json"; fi
+    return 0
+  fi
+  words "The hotspot {name} is on. Its password: {password}" name="$ssid" password="$pass"
+  command -v qrencode >/dev/null && { printf '%s' "$text" | qrencode -t ANSIUTF8 -m 2; words "Point a phone's camera at the code to join"; }
+  return 0
+}
+
+case "$verb" in
+  "")
+    if active; then show
+    elif [[ $card == yes ]]; then jq -cn --arg d "$(words "Off. takumi wifi hotspot on shares this computer's connection")" '{kicker: "Hotspot", title: "Off", detail: $d, secretLabel: "", secret: "", qr: []}'
+    else core_done "The hotspot is off. takumi wifi hotspot on shares this computer's connection"; fi
+    exit 0 ;;
+  off)
+    active || { core_done "The hotspot is off"; exit 0; }
+    LC_ALL=C nmcli connection down id "$profile" >/dev/null 2>&1 || core_fail 1 "The hotspot did not stop"
+    core_done "The hotspot is off; Wi-Fi joins your own network again"
+    exit 0 ;;
+esac
+
+# on
+active && { show; exit 0; }
+wifi_present || core_fail 1 "This computer has no Wi-Fi to make a hotspot with"
+if [[ -n "$(wifi_current)" ]]; then
+  core_confirm "This computer leaves $(wifi_current) while the hotspot is on, and shares nothing unless it has a cable or a phone's connection. Start it?" \
+    || core_fail 3 "Nothing changed"
+fi
+name=$(hostnamectl --pretty 2>/dev/null || true); [[ -n "$name" ]] || name=$(hostnamectl --static 2>/dev/null || hostname 2>/dev/null || echo Takumi)
+name=${name:0:32}
+if ! known; then
+  out=$(LC_ALL=C nmcli connection add type wifi ifname '*' con-name "$profile" autoconnect no ssid "$name" \
+    802-11-wireless.mode ap 802-11-wireless.band bg ipv4.method shared ipv6.method shared \
+    802-11-wireless-security.key-mgmt wpa-psk 2>&1) || core_fail 1 "$(words "The hotspot could not be made: {why}" why="${out#Error: }")"
+  uuid=$(sed -n 's/.*(\([0-9a-f-]\{36\}\)).*/\1/p' <<< "$out" | head -n 1)
+  pass=""; while (( ${#pass} < 12 )); do pass+=$(head -c 256 /dev/urandom | LC_ALL=C tr -dc 'abcdefghijkmnpqrstuvwxyz23456789'); done
+  pass="${pass:0:4}-${pass:4:4}-${pass:8:4}"
+  wifi_store_secret "$uuid" 802-11-wireless-security.psk "$pass" || core_fail 1 "The hotspot's password could not be kept"
+elif [[ "$(get 802-11-wireless.ssid)" != "$name" ]]; then
+  # Renamed since: the hotspot follows the computer's name.
+  LC_ALL=C nmcli connection modify id "$profile" 802-11-wireless.ssid "$name" >/dev/null 2>&1 || true
+fi
+core_note "Starting the hotspot…"
+if ! out=$(LC_ALL=C nmcli connection up id "$profile" 2>&1); then
+  case "$out" in
+    *"not support"*|*"AP mode"*|*"No suitable device"*) core_fail 1 "This computer's Wi-Fi cannot make a network of its own" ;;
+  esac
+  core_fail 1 "$(words "The hotspot did not start: {why}" why="$(printf '%s' "${out#Error: }" | head -n 1)")"
+fi
+show

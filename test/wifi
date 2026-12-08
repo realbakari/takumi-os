@@ -257,5 +257,53 @@ check "the cache cleaned: Takumi's lines become comments, so the file sets no co
 rc=0; [[ "$(id -u)" == 0 ]] || { commands/wifi/country --apply >/dev/null 2>&1 || rc=$?; }
 check "--apply as a person, not root: refused, nothing written" '[[ "$(id -u)" == 0 || $rc -eq 1 ]]'
 
+# ---- The hotspot (commands/wifi/hotspot): one profile, named as the computer is, its password never on a command line.
+h=$t/hot; mkdir -p "$h/bin" "$h/state"
+cat > "$h/bin/nmcli" <<'FAKE'
+#!/usr/bin/env bash
+S=$HOT; printf '%s\n' "$*" >> "$S/calls"
+a=" $* "
+case "$a" in
+  *" -f TYPE,STATE device "*) echo "wifi:connected" ;;
+  *" -f IN-USE,SIGNAL,SECURITY,SSID device wifi list "*) [[ -f "$S/on-wifi" ]] && echo "*:70:WPA2:Home" ; echo " :40:WPA2:Cafe" ;;
+  *" -f NAME connection show --active "*) [[ -f "$S/up" ]] && echo "Takumi hotspot"; echo "Wired" ;;
+  *" -f NAME connection show "*) [[ -f "$S/made" ]] && echo "Takumi hotspot"; echo "Wired" ;;
+  *" connection add "*) touch "$S/made"; echo "$*" > "$S/add"; echo "Connection 'Takumi hotspot' (aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee) successfully added." ;;
+  *" connection edit uuid aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee "*) sed -n 's/^set 802-11-wireless-security.psk //p' > "$S/psk"; echo "Connection 'x' (u) successfully updated." ;;
+  *" connection modify "*) echo "${@: -1}" > "$S/ssid" ;;
+  *" -g 802-11-wireless.ssid "*) cat "$S/ssid" 2>/dev/null || sed -n 's/.* ssid \(.*\) 802-11-wireless.mode.*/\1/p' "$S/add" ;;
+  *" -g 802-11-wireless-security.psk "*) cat "$S/psk" ;;
+  *" connection up "*) [[ -f "$S/no-ap" ]] && { echo "Error: Connection activation failed: No suitable device found for this connection (device does not support AP mode)."; exit 4; }; touch "$S/up" ;;
+  *" connection down "*) rm -f "$S/up" ;;
+  *) echo "fake nmcli: unexpected: $*" >&2; exit 99 ;;
+esac
+FAKE
+printf '#!/bin/sh\ncase "$1" in --pretty) echo "Ada'"'"'s laptop" ;; *) echo adas-laptop ;; esac\n' > "$h/bin/hostnamectl"
+chmod +x "$h/bin/"*
+hot() { HOT=$h/state PATH="$h/bin:$PATH" "$@"; }
+res=$(hot commands/wifi/hotspot 2>&1)
+check "hotspot: off, and how to start it ($res)" '[[ "$res" == "The hotspot is off. takumi wifi hotspot on shares this computer'"'"'s connection" ]]'
+res=$(hot commands/wifi/hotspot on 2>&1)
+pass=$(cat "$h/state/psk")
+check "hotspot on, on a cable: no question; named as the computer, its password said ($res)" '[[ "$res" == *"The hotspot Ada'"'"'s laptop is on. Its password: $pass"* ]] && [[ "$pass" =~ ^[a-km-np-z2-9]{4}-[a-km-np-z2-9]{4}-[a-km-np-z2-9]{4}$ ]]'
+check "hotspot: an access point that shares the connection, not started by itself" 'grep -q "con-name Takumi hotspot autoconnect no ssid Ada'"'"'s laptop 802-11-wireless.mode ap .*ipv4.method shared" "$h/state/add"'
+check "hotspot: its password never on a command line" '! grep -qF -- "$pass" "$h/state/calls"'
+card=$(hot commands/wifi/hotspot --card)
+check "hotspot --card: the network, its password and a code to scan" '[[ "$(jq -r "[.kicker, .title, .secret, (.qr | length > 0)] | join(\"|\")" <<< "$card")" == "Hotspot|Ada'"'"'s laptop|$pass|true" ]]'
+: > "$h/state/calls"; hot commands/wifi/hotspot on >/dev/null
+check "hotspot on again: nothing new made" '! grep -q "connection add\|connection up" "$h/state/calls"'
+res=$(hot commands/wifi/hotspot off)
+check "hotspot off ($res)" '[[ "$res" == "The hotspot is off; Wi-Fi joins your own network again" && ! -f "$h/state/up" ]]'
+touch "$h/state/on-wifi"; : > "$h/state/calls"
+said=$(printf 'no\n' | HOT=$h/state PATH="$h/bin:$PATH" TAKUMI_CORE=1 commands/wifi/hotspot on; echo "rc=$?")
+check "hotspot on, on Wi-Fi: asked first, as it leaves Home; no: 3 ($said)" '[[ "$said" == "confirm This computer leaves Home while the hotspot is on"*"rc=3" ]] && ! grep -q "connection up" "$h/state/calls"'
+said=$(printf 'yes\n' | HOT=$h/state PATH="$h/bin:$PATH" TAKUMI_CORE=1 commands/wifi/hotspot on; echo "rc=$?")
+check "hotspot: yes, and the Core shows its card ($said)" '[[ "$said" == *"card {\"kicker\":\"Hotspot\""*"rc=0" ]] && [[ "$(cat "$h/state/psk")" == "$pass" ]]'
+hot commands/wifi/hotspot off >/dev/null; rm -f "$h/state/on-wifi"; touch "$h/state/no-ap"
+rc=0; res=$(hot commands/wifi/hotspot on 2>&1) || rc=$?
+check "hotspot: a card that cannot make a network says so: 1 ($res)" '[[ $rc -eq 1 && "$res" == *"This computer'"'"'s Wi-Fi cannot make a network of its own" ]]'
+rc=0; hot commands/wifi/hotspot sideways >/dev/null 2>&1 || rc=$?
+check "hotspot: a wrong word: 2" '[[ $rc -eq 2 ]]'
+
 echo "   $(grep -c '^check ' "$0") Wi-Fi checks against a fake nmcli"
 exit $status
