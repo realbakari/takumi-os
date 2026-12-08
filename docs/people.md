@@ -8,9 +8,10 @@ open [id]` opens it, at one person when given their id.
 
 ## What it shows
 
-In a wide window the list is at the left and the person chosen at the right;
-in a narrow one there is one of them at a time, with **All people** to go
-back.
+At the top the window says **People** and, quietly, how many are kept (and
+how many of them the field finds). Under that, in a wide window, the list is at
+the left and the person chosen at the right; in a narrow one there is one of
+them at a time, with **All people** to go back.
 
 **The list.** A field to find someone, **Add**, then one row a person: their
 face, small (their photo, or the first letters of their name), their name,

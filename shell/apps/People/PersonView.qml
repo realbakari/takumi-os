@@ -10,6 +10,7 @@ import "Find.js" as Find
 
 Item {
     id: view
+    property int lead: Sizes.pad             // the room over the page: none under the window's header
     property var store: null                 // PeopleModel
     property var person: null
     property bool back: false                // the list is not beside it: a way back is shown
@@ -28,7 +29,7 @@ Item {
         Column {
             width: Math.min(view.width - Sizes.pad * 2, Sizes.column)
             x: Sizes.pad
-            y: Sizes.pad
+            y: view.lead
             spacing: Style.stepRegion
 
             Verb {
