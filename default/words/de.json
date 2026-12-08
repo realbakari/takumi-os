@@ -3031,5 +3031,6 @@
   "Packages nothing uses could not be removed": "Ungenutzte Pakete konnten nicht entfernt werden",
   "Removed old downloaded packages": "Alte heruntergeladene Pakete entfernt",
   "Trimmed the system's logs": "Systemprotokolle gekürzt",
-  "No disk here reports its health": "Keine Festplatte hier meldet ihren Zustand"
+  "No disk here reports its health": "Keine Festplatte hier meldet ihren Zustand",
+  "Middle click": "Mittelklick"
 }

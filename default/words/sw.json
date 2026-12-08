@@ -3082,5 +3082,6 @@
   "Packages nothing uses could not be removed": "Vifurushi visivyotumika havikuweza kuondolewa",
   "Removed old downloaded packages": "Vifurushi vya zamani vilivyopakuliwa vimeondolewa",
   "Trimmed the system's logs": "Kumbukumbu za mfumo zimepunguzwa",
-  "No disk here reports its health": "Hakuna diski hapa inayoripoti hali yake"
+  "No disk here reports its health": "Hakuna diski hapa inayoripoti hali yake",
+  "Middle click": "Bofya katikati"
 }

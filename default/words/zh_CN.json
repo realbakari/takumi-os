@@ -2958,5 +2958,6 @@
   "Packages nothing uses could not be removed": "无法删除无用的软件包",
   "Removed old downloaded packages": "已删除旧的已下载软件包",
   "Trimmed the system's logs": "已精简系统日志",
-  "No disk here reports its health": "这里没有能报告健康状况的磁盘"
+  "No disk here reports its health": "这里没有能报告健康状况的磁盘",
+  "Middle click": "中键单击"
 }

@@ -2964,5 +2964,6 @@
   "Packages nothing uses could not be removed": "使われていないパッケージを削除できませんでした",
   "Removed old downloaded packages": "古いダウンロード済みパッケージを削除しました",
   "Trimmed the system's logs": "システムのログを縮小しました",
-  "No disk here reports its health": "このコンピュータには状態を報告するディスクがありません"
+  "No disk here reports its health": "このコンピュータには状態を報告するディスクがありません",
+  "Middle click": "中クリック"
 }

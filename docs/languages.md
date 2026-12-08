@@ -8,7 +8,10 @@ or in its own words: "german", "deutsch", "日本語".
 Takumi speaks eight languages of its own: English, Spanish, French, German,
 Portuguese (Brazil), Japanese, Chinese (Simplified) and Swahili. In those,
 the setup screens, the login screen, the Lock, Quick settings, Today, the
-Palette's own words and the Core's conversations follow the language too.
+Core's decks and cards, the Palette's own words and its rows' titles and
+summaries, the Core's conversations, and Takumi's own apps (Ask, Capture
+Studio, Computer Health, Earlier, Focus, Move in, Phone and Sketch) follow
+the language too. Each catalogue holds about 2,800 sentences.
 In any other, Takumi's own words stay English, and the language row says so.
 "Takumi's own words", below, says how they work and how to add a language.
 
@@ -190,7 +193,11 @@ screen. The first guess, from the firmware's language, already speaks it.
 English. Labels in fixed places shrink a little rather than overlap: Quick
 settings' names and details under their discs, and the capture row, whose
 capsules share the width by the length of each word in the language. The
-setup's titles, lines and buttons wrap.
+setup's titles, lines and buttons wrap. In the apps and the Core's decks,
+lines and details wrap and their rows grow; rows of buttons flow onto a
+second line; a word in a fixed place (a deck's tile, a window menu's
+choice, a verb in Capture Studio's pane) shrinks to the caption size before
+anything is cut.
 
 ### Adding a language, or a sentence
 
@@ -208,7 +215,12 @@ A new sentence in the shell is written `Words.tr("…")`; in a command, a
 fixed one in a Core line needs nothing, one with a value is
 `words "… {name} …" name="$value"`. The English stays byte for byte what it
 was, so the tests that read it keep passing. A sentence with no translation
-yet is said in English until a catalogue has it.
+yet is said in English until a catalogue has it. A sentence with a double
+quote in it is written in single quotes in bash (`words 'Type "sound"'`):
+`test/words` finds each key in the source as it is written, and `\"` is not
+`"`. A whole sentence is a key, never pieces joined: "{name} is on the right
+of {other}", not "{name} is" and "on the right of {other}", since other
+languages put the words in another order.
 
 `test/words` also keeps the first screens whole: the setup screens, the login
 screen and the Lock may not write a sentence out instead of through `Words`
@@ -220,9 +232,22 @@ screen and the Lock may not write a sentence out instead of through `Words`
 - Takumi's own words in a language with no catalogue, and in right-to-left
   languages (Arabic, Hebrew, Persian, Urdu): the shell's layouts do not turn
   around yet, so they get no catalogue until they do.
-- Every sentence: the commands' less common conversations, the apps in
-  `shell/apps`, and most Palette providers' rows are still English
-  (`TAKUMI_WORDS_LIST=1 test/words` lists them).
+- Every sentence. Still English: the Palette's provider rows and the Core's
+  own frame (`shell/Core/Core.qml`, `Rest.qml`, `Open.qml`,
+  `Providers.qml`); the words a few libraries hand to the commands and the
+  apps (`lib/health.sh`'s areas and checks, `lib/routine.sh`'s schedules,
+  `lib/clock.sh`'s times, `lib/share.sh`, `lib/firewall.sh`,
+  `lib/update.sh`, `lib/focus.sh`), so a translated line can carry an
+  English part; lists joined with "and"; and what other programs say
+  (polkit, pacman, the assistant). `TAKUMI_WORDS_LIST=1 test/words` lists
+  what is left: about 20 lines in the shell, nearly all in those four Core
+  files, and about 100 command lines that pass on a sentence built elsewhere.
+- Words a person types back stay English inside a translated sentence:
+  `here`, `last`, "first 30 seconds", schedule words like `daily`, the
+  word that confirms erasing a drive.
+- Dates written out in an app follow the formats' language, not
+  Takumi's words; the window titles of Takumi's apps stay English, since the
+  Core finds an app's window and icon by its title.
 - Search words in the language: a Palette row is found by its translated
   title and summary, and by its English words.
 - A language for one account only: the language is the computer's.
