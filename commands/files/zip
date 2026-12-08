@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put files and folders in one zip beside them, to send or keep
+usage: <file…>
+example: takumi files zip ~/Pictures/trip
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# All from one folder; the zip is named after the one given, or "Archive" for more, numbered when taken.
+# Says {"made", "count"}. Exit status: 0 · 1 bsdtar is missing · 2 usage, or more than one folder · 3 the
+# folder is not yours · 4 there is no such file.
+(( $# )) || { echo "usage: takumi files zip <file…>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+files_zip "$@"

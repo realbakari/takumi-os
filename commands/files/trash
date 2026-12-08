@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put files and folders in the Trash, from where they can be put back; nothing is deleted
+usage: <file…>
+example: takumi files trash ~/Downloads/old.zip
+risk: 1
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# Each goes to the home Trash as the freedesktop.org Trash specification says (lib/files.sh, files_trash), or,
+# on another disk, to that disk's own through gio. One line of JSON each: {"from", "trashed"}, its name in the
+# Trash for takumi files restore. Risk 1: it changes where your files are, so an assistant asks first.
+# Exit status: 0 · 2 usage · 3 some could not be moved · 4 there is no such file · 5 a disk without a Trash.
+(( $# )) || { echo "usage: takumi files trash <file…>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+rc=0
+for f in "$@"; do files_trash "$f" || rc=$?; done
+exit $rc

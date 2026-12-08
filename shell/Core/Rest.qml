@@ -173,7 +173,7 @@ Item {
     // empties. They give way to the window's name and the strip's marks as soon as a window opens.
     readonly property int faceRoom: 5
     readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/palette/history"
-    readonly property var everyday: ["firefox", "org.gnome.Nautilus", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
+    readonly property var everyday: ["firefox", "takumi-files", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
     property var opened: ({})
     Process {
         id: openedReader

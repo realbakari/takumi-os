@@ -18,7 +18,7 @@ it, one row each:
 | Images: Image Viewer | pictures and photos |
 | Video: Celluloid | films and clips |
 | Music: Celluloid | songs and recordings |
-| Files: Files | folders, and Super+E |
+| Files: Files | folders, and Super+E: Takumi's own ([files.md](files.md)); GNOME Files is installed only for the open and save dialogs, and hidden |
 
 Enter on one lists the apps installed that can be it, the one in use first.
 A kind's own word does the same from anywhere: "browser", "pdf", "terminal",
@@ -275,8 +275,9 @@ The code: `lib/apps.sh`, `commands/app/*`, `commands/install/windows`,
 - The Wayland window name is Chromium's own rule, worked out here; if a
   Chromium release changes it, the resting Core shows the address instead of
   the web app's name.
-- Other file types (documents, archives) are chosen in Files, with Open
-  With; the Core covers the nine kinds above.
+- Other file types (documents, archives) are opened in another app from
+  Files' Open with ([files.md](files.md)), once; the Core covers the nine
+  kinds above, and making another app the default for them is not here yet.
 
 ## Testing
 

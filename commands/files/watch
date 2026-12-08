@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: A folder's items as JSON, said again each time something in it changes, until stopped
+usage: <folder>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# Read by the Files window (shell/apps/files.qml). Each line is what takumi files list prints; the folder is
+# looked at every second and said again only when a name, a size or a time in it has changed. When the
+# folder goes, or can no longer be read, the last line is {"event": "gone"} or {"event": "refused"}. It stops
+# when whoever ran it is gone. Exit status as takumi files list.
+(( $# == 1 )) || { echo "usage: takumi files watch <folder>" >&2; exit 2; }
+files_watch "$1"

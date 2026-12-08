@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Rename a file or folder in its own folder, never over another
+usage: <file> <new name>
+example: takumi files rename ~/Documents/draft.txt "letter.txt"
+risk: 1
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# Prints {"from", "to"}. Exit status: 0 · 2 usage, or a name that cannot be (empty, a slash) · 3 it could not
+# be renamed · 4 there is no such file, or the new name is taken.
+(( $# == 2 )) || { echo "usage: takumi files rename <file> <new name>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+files_rename "$1" "$2"

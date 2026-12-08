@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Empty the Trash for good: what is in it is deleted and cannot be put back
+usage: --yes
+example: takumi files empty --yes
+risk: 2
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# The one act in Files that cannot be taken back, so it does nothing without --yes; the window asks for a held
+# press. Says {"emptied": n, "bytes": b}. Exit status: 0 · 2 no --yes · 3 some of it is not yours to remove.
+[[ "${1:-}" == --yes && $# == 1 ]] || { echo "Emptying the Trash cannot be taken back: run takumi files empty --yes" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+files_empty

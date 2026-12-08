@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open files in the apps chosen for them, and folders in Files; --with opens them in another app
+usage: [--with <app id>] <file…>
+example: takumi files open ~/Documents/report.pdf
+example: takumi files open --with org.gnome.TextEditor.desktop notes.md
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; . "$l/apps.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# Each file opens in the default app for its kind (gio open, else xdg-open; takumi app default chooses them),
+# or with --with in the app named by its desktop ID (takumi files with lists them). Exit status: 0 · 2 usage ·
+# 4 there is no such file or app · 1 nothing can open files here.
+with=""
+if [[ "${1:-}" == --with ]]; then (( $# >= 2 )) || { echo "usage: takumi files open [--with <app id>] <file…>" >&2; exit 2; }; with=$2; shift 2; fi
+(( $# )) || { echo "usage: takumi files open [--with <app id>] <file…>" >&2; exit 2; }
+for f in "$@"; do [[ -e "$f" ]] || { echo "There is no $f" >&2; exit 4; }; done
+if [[ -n "$with" ]]; then files_open_with "$with" "$@"; else files_open_app "$@"; fi

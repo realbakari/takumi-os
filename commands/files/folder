@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make a new folder, "New folder" or the name you give, numbered when the name is taken
+usage: <in folder> [name]
+example: takumi files folder ~/Documents "Taxes 2026"
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# Prints {"path"}. Exit status: 0 · 2 usage, or a name that cannot be · 3 it could not be made · 4 no such folder.
+(( $# == 1 || $# == 2 )) || { echo "usage: takumi files folder <in folder> [name]" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+files_new_folder "$1" "${2:-New folder}"

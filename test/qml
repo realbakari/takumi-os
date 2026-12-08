@@ -39,7 +39,7 @@ for g in $glyphs; do grep -qx "$g" <<< "$icons" || { echo "glyph \"$g\" is used 
 builtin=" Item Rectangle Text TextInput TextEdit Image Canvas Row Column Repeater ListView GridView BorderImage CaptureSession ScreencopyView VideoOutput MouseArea Timer NumberAnimation ColorAnimation
  SequentialAnimation ParallelAnimation PauseAnimation PropertyAction ScriptAction Behavior Connections Gradient GradientStop TextMetrics Translate Shape ShapePath PathSvg PathText RectangularShadow QtObject Component
  Process SplitParser StdioCollector FileView IpcHandler PanelWindow Variants Scope ShellRoot Singleton SystemClock Region LazyLoader 
- WlSessionLock WlSessionLockSurface PamContext FloatingWindow NotificationServer IconImage Grid FocusScope WheelHandler Flow Loader HoverHandler Component DropArea PointHandler PinchHandler DragHandler ClippingRectangle AnchorChanges State "
+ WlSessionLock WlSessionLockSurface PamContext FloatingWindow NotificationServer IconImage Grid FocusScope WheelHandler Flow Loader HoverHandler Component DropArea Flickable PointHandler PinchHandler DragHandler ClippingRectangle AnchorChanges State "
 local=" $(find shell -name '*.qml' -exec basename {} .qml \; | tr '\n' ' ') "
 # shellcheck disable=SC2044
 for f in $(find shell -name '*.qml'); do

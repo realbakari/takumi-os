@@ -1,0 +1,14 @@
+singleton Sizes 1.0 Sizes.qml
+FilesModel 1.0 FilesModel.qml
+Places 1.0 Places.qml
+Ledger 1.0 Ledger.qml
+Tiles 1.0 Tiles.qml
+Ages 1.0 Ages.qml
+Peek 1.0 Peek.qml
+Menu 1.0 Menu.qml
+Kind 1.0 Kind.qml
+Gauge 1.0 Gauge.qml
+Head 1.0 Head.qml
+Grip 1.0 Grip.qml
+Rename 1.0 Rename.qml
+FilesPage 1.0 FilesPage.qml

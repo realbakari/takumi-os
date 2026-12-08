@@ -88,8 +88,7 @@ After pairing, typing `phone` shows its rows:
 | Send the clipboard to Pixel 8 | what you copied, ready to paste there |
 | Pixel 8 is not connected | open KDE Connect on it, on the same Wi-Fi |
 
-In Files you can also right-click files and choose Scripts, then **Send to
-phone**. Files the phone sends land in your Downloads folder.
+In Files you can also right-click files and choose **Send to phone**. Files the phone sends land in your Downloads folder.
 
 **Notifications.** On Android, allow KDE Connect to read notifications when
 it asks; then the phone's notifications show here as they arrive. On an
@@ -142,7 +141,7 @@ until you send one.
 LocalSend open on the same network: Mac, Windows, Android, iPhone.
 
 1. Copy the files in Files (`Super+C`), or right-click them and choose
-   Scripts, then **Send to…**.
+   **Send to…**.
 2. Type `send` (or `share`, or `airdrop`) and choose **Send to…**.
 3. LocalSend opens with the files. Pick who gets them there.
 
@@ -162,8 +161,7 @@ video can be too big for mail. Copy the photos or videos in Files, type
 `shrink`, and choose the row that offers to shrink them. Each gets a smaller
 copy next to it, such as "IMG_0042 (small).jpg"; the original is not
 touched. The first time, the capsule offers to install what it needs. In
-Files, right-click and choose Scripts, then **Make smaller to
-send**.
+Files, right-click them and choose **Make smaller to send**.
 
 ## At a terminal
 

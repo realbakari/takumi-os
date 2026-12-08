@@ -90,7 +90,7 @@ Item {
         Component.onCompleted: running = true
     }
     // The everyday apps lead until your own use says otherwise.
-    readonly property var everyday: ["firefox", "org.gnome.Nautilus", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
+    readonly property var everyday: ["firefox", "takumi-files", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
     readonly property var stripApps: {
         const h = providers.history, pick = id => { const i = everyday.indexOf(String(id).replace(/^app:/, "")); return i < 0 ? 99 : i; };
         const most = apps.slice().sort((a, b) => ((h[b.id] ?? 0) - (h[a.id] ?? 0)) || (pick(a.id) - pick(b.id)));

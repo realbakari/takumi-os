@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What a folder holds, as JSON: each item's name, kind, size, when it changed, and whether it is hidden
+usage: <folder>
+example: takumi files list ~/Downloads
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# One object: folder, name, parent, writable, disk {size, free, mount} in bytes, read (when), and items, each
+# {name, kind, size (bytes; 0 for a folder), modified (epoch seconds), hidden, link, count (a folder's items,
+# hidden ones left out; null when it cannot be read)}. Kinds: folder picture video audio pdf text document sheet
+# slides archive app program link (a link to nothing) other. Folders first, then by name.
+# Exit status: 0 · 2 usage, or not a folder · 3 it cannot be read · 4 there is no such folder.
+(( $# == 1 )) || { echo "usage: takumi files list <folder>" >&2; exit 2; }
+files_list "$1"

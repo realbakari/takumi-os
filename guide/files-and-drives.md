@@ -15,8 +15,27 @@ in; everything else is a row in the Palette.
 
 ## Open Files
 
-`Super+E` opens Files: your home folder, with Documents, Downloads, Music,
-Pictures and Videos. To have another app open folders, type `default` in the
+`Super+E` opens Files on your home folder. Down the side are your folders,
+the ones you keep there (Ctrl+D), your drives with how full each is, the Trash
+and how much room this computer has left.
+
+- **Walk with the arrows**, Enter opens, Backspace goes up. Type a few letters
+  to jump to a name. Ctrl+L lets you type a path.
+- **Space** shows the file under the keys at the right: a picture, a PDF's
+  first page, a video's frame, a text's first lines. The arrows walk on.
+- **Ctrl+1 and Ctrl+2** switch between the grid and the list. In the list
+  each file's size sits on one scale, so the big ones stand out.
+- **The line at the foot** shows when everything changed, from now back
+  years.
+- **Right-click** (or the Menu key) for everything else: Open with, Rename,
+  Copy, Take out here for a zip, Put in a zip, Send to…, Move to the Trash.
+- **Code** wears its language's coloured dot, and a folder of code shows its
+  languages by share, as GitHub does.
+- **Ctrl+Z** takes back what you just did: a trashing, a rename, a move.
+
+Delete puts things in the Trash, from where they can be put back. Emptying
+the Trash is the one thing that cannot be undone, so you hold the button
+until it fills. To have another app open folders, type `default` in the
 Palette and press Enter on "Files: Files".
 
 ## Sign a PDF
@@ -97,7 +116,7 @@ To put an installer or a Raspberry Pi system on a stick or a memory card,
 type `iso` or `image` and choose "Write a disk image to a USB stick". It
 takes a `.img` or `.iso` file, also compressed as `.img.xz`, `.img.zst` or
 `.img.gz`. It uses the image you copied in Files, or one you pick in Files
-with right-click › Scripts › Write to a USB stick; otherwise it asks about
+with right-click › Write to a USB stick; otherwise it asks about
 the newest one in Downloads.
 
 The stick is erased, so the Core wants its name typed, not Enter alone:

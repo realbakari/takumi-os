@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The apps that open a file, as JSON lines: the one it opens in now first
+usage: <file>
+example: takumi files with ~/Documents/report.pdf
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; . "$l/apps.sh"; break; }; done
+declare -F files_list apps_table >/dev/null || { echo "takumi: the files and apps libraries are missing" >&2; exit 1; }
+# Files' "Open with" reads this; takumi files open --with <id> opens in the one chosen. Each line is
+# {"id", "name", "default"}. Exit status: 0 · 2 usage · 4 there is no such file.
+(( $# == 1 )) || { echo "usage: takumi files with <file>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+files_with "$1"

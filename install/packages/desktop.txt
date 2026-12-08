@@ -9,7 +9,7 @@ xdg-desktop-portal-gnome
 xdg-desktop-portal-gtk
 foot
 firefox
-nautilus
+nautilus           # draws every app's open and save dialog for the portal; out of sight, Files is Takumi's
 gnome-keyring
 wlsunset
 swayidle

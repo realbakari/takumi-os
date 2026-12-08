@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+GenericName=File manager
+Comment=Your folders: look through them, open, rename, copy, move and put things in the Trash, with how full each disk is and when each thing changed
+Exec=takumi files %U
+Icon=takumi-files
+Terminal=false
+MimeType=inode/directory;
+Categories=System;FileTools;FileManager;Utility;
+Keywords=files;folders;finder;explorer;file manager;browse;documents;downloads;trash;copy;move;rename;
+StartupNotify=false

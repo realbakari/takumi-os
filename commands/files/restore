@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put something back from the Trash, where it was before
+usage: <name in the Trash>
+example: takumi files restore "old.zip"
+title: Put back from the Trash
+risk: 1
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# The name is the one in ~/.local/share/Trash/files (takumi files trash says it). It goes back to the folder
+# it came from, made again if it has gone, under a free name if another has taken its place. Prints {"to"}.
+# Exit status: 0 · 2 usage · 3 it could not be moved · 4 it is not in the Trash.
+(( $# == 1 )) || { echo "usage: takumi files restore <name in the Trash>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+files_restore "$1"
