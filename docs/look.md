@@ -291,7 +291,7 @@ left.
 | Computer Health | a computer with a steady pulse across its screen; cyan |
 | Focus | a lamp hung low and the pool of light it makes on the desk: the one place you are working; on slate, the theme's quiet colour, the light in the accent |
 | Sketch | on a sheet of the theme's paper (its text colour), a loose line and the pen just lifted off it, its shadow further away than anything else's |
-| Windows | an app's window in front, minimise, maximise and close on its title bar, another behind it: your Windows apps, here; one pane each, never anyone's logo; blue |
+| Windows | an app's window in front, minimise, maximise and close on its title bar, another behind it: your Windows apps, here; one pane each, never anyone's logo; indigo (its own tile, between the theme blue and magenta) |
 
 **Colours from the theme.** `lib/theme.sh` (`theme_face_colours`) turns the
 theme's day palette into each icon's colours. A tile takes a role's hue and

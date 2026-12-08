@@ -57,7 +57,8 @@ Item {
     Timer { id: openingDone; interval: 450; onTriggered: pane.opening = false }
 
     // Every app, for the row on the empty Palette and the grid "apps" shows: the App provider's own rows
-    // (commands/palette/index apps), read again each time the Core opens, so a new app is there at once.
+    // (commands/palette/index apps), read when the shell starts and again each time the Core opens, so a new
+    // app is there at once and the grid never waits on the first read.
     property var apps: []
     property bool appsRead: false   // the list has been read once: until then the grid says it is looking, not "0"
     Process {
@@ -68,10 +69,14 @@ Item {
                 const out = [];
                 for (const line of this.text.split("\n")) { if (!line) continue; try { out.push(JSON.parse(line)); } catch (e) {} }
                 out.sort((a, b) => String(a.title).localeCompare(String(b.title)));
-                pane.apps = out;
+                // A read that came back empty (a slow start, a failed index) never replaces a good list.
+                if (out.length > 0 || !pane.appsRead) pane.apps = out;
                 pane.appsRead = true;
             }
         }
+        // Read once as soon as the shell starts, so the grid is ready before the Palette first opens; each
+        // opening reads it again in the background and the list on show stays until the new one is in.
+        Component.onCompleted: running = true
     }
     // The everyday apps lead until your own use says otherwise.
     readonly property var everyday: ["firefox", "org.gnome.Nautilus", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
