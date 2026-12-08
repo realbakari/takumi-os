@@ -294,6 +294,7 @@ FocusScope {
                     Field {
                         id: quick
                         visible: page.writable
+                        boxed: true
                         y: Sizes.titleRow + Style.stepItem
                         width: parent.width
                         hint: Words.tr("Add an event: Lunch with Ana Friday 1pm")

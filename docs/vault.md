@@ -13,8 +13,9 @@ place: the password is dots until you press **Show** (and goes back to dots
 after 20 seconds), and each line has a **Copy**. Taking a login out asks first
 and is not undone.
 
-In a wide window the list keeps to a column in the middle, a share of the width
-up to a limit, so a name and its Copy stay near each other.
+The window keeps the same margin as every Takumi app, 28 pixels on each side,
+with the four pages named across its top: **Logins**, **Codes**, **New
+password** and **Backup**.
 
 **Codes.** The six digits (or eight, if the site says so) an authenticator app
 would show: [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238), SHA-1, SHA-256
@@ -26,7 +27,7 @@ code; the ring is how long it lasts.
 **New password.** 20 characters unless you say (8 to 64), each drawn evenly
 from the kernel's random bytes; the page says how many guesses that is.
 
-**A copy.** `takumi vault export` writes every login and code, passwords and
+**Backup.** `takumi vault export` writes every login and code, passwords and
 keys too, into one file sealed with [age](https://github.com/FiloSottile/age).
 See "The sealed copy" below.
 

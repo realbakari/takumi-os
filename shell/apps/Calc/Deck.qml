@@ -1,5 +1,6 @@
-// Tactile keypad deck: disciplined proportions (never stretched wide), quiet matte keys,
-// hairline top catch, restrained accent "=" key and 0.97 press feedback.
+// The keypad: one family of keys. The scientific row is the quietest (an outline, no fill), the figures and the
+// operators are filled faintly, C, ( ), % and the delete key the same in a dimmer ink, and = alone is in the accent:
+// the one thing the page is for. A press gives a little (Style.press); keys typed on the keyboard do not move it.
 import QtQuick
 import "../Look"
 
@@ -39,17 +40,22 @@ Item {
                     width: (sciRow.width - Style.stepTight * 7) / 8
                     height: Sizes.sciKeyHeight
                     radius: Style.slotRadius
-                    color: sciMa.pressed ? Theme.tint(0.12) : (sciMa.containsMouse ? Theme.tint(0.07) : "transparent")
-                    scale: sciMa.pressed && !Style.reduceMotion ? 0.96 : 1.0
+                    color: sciMa.pressed ? Theme.tint(Style.fillPressed) : (sciMa.containsMouse ? Theme.tint(Style.fillHover) : "transparent")
+                    border.width: Style.hairline
+                    border.color: Theme.tint(Style.lineHair)
+                    scale: sciMa.pressed ? Style.press : 1.0
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.label
+                    Accessible.onPressAction: deck.pressToken(modelData.tok)
 
-                    Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Style.recolor; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                     Text {
                         anchors.centerIn: parent
                         text: modelData.label
-                        color: sciMa.containsMouse ? Theme.foreground : Theme.muted
-                        font.family: Style.monoFamily
+                        color: Theme.withAlpha(Theme.foreground, sciMa.containsMouse ? 1 : Style.textDim)
+                        font.family: Style.uiFamily
                         font.pixelSize: Style.caption
                         font.weight: 400
                     }
@@ -105,30 +111,29 @@ Item {
                     radius: Style.rowRadius
                     color: {
                         if (modelData.kind === "primary") {
-                            return keyMa.pressed ? Theme.accentTint(0.28) : (keyMa.containsMouse ? Theme.accentTint(0.22) : Theme.accentTint(0.16));
+                            return Theme.withAlpha(Theme.accent, keyMa.pressed ? 0.78 : keyMa.containsMouse ? 0.9 : 1);
                         }
                         if (modelData.kind === "op") {
                             return keyMa.pressed ? Theme.tint(0.16) : (keyMa.containsMouse ? Theme.tint(0.11) : Theme.tint(0.06));
                         }
-                        if (modelData.kind === "fn") {
-                            return keyMa.pressed ? Theme.tint(0.12) : (keyMa.containsMouse ? Theme.tint(0.07) : "transparent");
-                        }
                         return keyMa.pressed ? Theme.tint(0.12) : (keyMa.containsMouse ? Theme.tint(0.08) : Theme.tint(0.04));
                     }
-                    border.width: Style.hairline
-                    border.color: modelData.kind === "primary" ? Theme.accentTint(0.45) : (modelData.kind === "fn" ? Theme.tint(0.05) : Theme.tint(0.08))
-                    scale: keyMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
+                    border.width: modelData.kind === "primary" ? 0 : Style.hairline
+                    border.color: Theme.tint(0.08)
+                    scale: keyMa.pressed ? Style.press : 1.0
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.act === "back" ? Words.tr("Delete") : modelData.act === "clear" ? Words.tr("Clear") : modelData.label
 
-                    Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Style.recolor; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                     Text {
                         anchors.centerIn: parent
                         text: modelData.label
-                        color: modelData.kind === "primary" ? Theme.accent : (modelData.kind === "fn" ? Theme.muted : Theme.foreground)
-                        font.family: modelData.kind === "num" ? Style.uiFamily : Style.monoFamily
-                        font.pixelSize: modelData.kind === "num" || modelData.kind === "op" || modelData.kind === "primary" ? Style.title : Style.body
-                        font.weight: modelData.kind === "primary" ? 600 : 400
+                        color: modelData.kind === "primary" ? Theme.background : Theme.withAlpha(Theme.foreground, modelData.kind === "fn" ? Style.textDim : 1)
+                        font.family: Style.uiFamily
+                        font.pixelSize: modelData.kind === "fn" && modelData.act !== "back" ? Style.body : Style.title
+                        font.weight: modelData.kind === "primary" ? Font.DemiBold : Font.Normal
                     }
 
                     MouseArea {

@@ -3009,5 +3009,37 @@
   "Removed old downloaded packages": "Anciens paquets téléchargés supprimés",
   "Trimmed the system's logs": "Journaux du système réduits",
   "No disk here reports its health": "Aucun disque ici n'indique son état",
-  "Middle click": "Clic du milieu"
+  "Middle click": "Clic du milieu",
+  "Calculator": "Calculatrice",
+  "Graph": "Graphique",
+  "Keypad": "Pavé",
+  "Copied {value}": "Copié : {value}",
+  "Nothing worked out yet": "Rien n’est encore calculé",
+  "{n} answers": {
+    "one": "{n} résultat",
+    "other": "{n} résultats"
+  },
+  "Return keeps a line with its answer and starts the next. The wheel over a number changes it.": "Entrée garde une ligne avec son résultat et commence la suivante. La molette sur un nombre le change.",
+  "Try 340 * 1.15, 120 km in mi or sin(x)": "Essayez 340 * 1.15, 120 km in mi ou sin(x)",
+  "Notes": "Notes",
+  "{n} words": {
+    "one": "{n} mot",
+    "other": "{n} mots"
+  },
+  "{n} notes": {
+    "one": "{n} note",
+    "other": "{n} notes"
+  },
+  "No notes yet": "Aucune note pour l’instant",
+  "All notes": "Toutes les notes",
+  "Kept": "Enregistrée",
+  "Logins": "Identifiants",
+  "Codes": "Codes",
+  "Backup": "Sauvegarde",
+  "People": "Personnes",
+  "{n} people": {
+    "one": "{n} personne",
+    "other": "{n} personnes"
+  },
+  "{found} of {all}": "{found} sur {all}"
 }

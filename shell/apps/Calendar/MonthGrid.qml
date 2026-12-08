@@ -28,11 +28,13 @@ Item {
         delegate: Label {
             required property var modelData
             required property int index
-            x: Math.round(index * grid.cellWidth) + Style.stepItem
-            width: Math.floor(grid.cellWidth) - Style.stepItem * 2
+            // Over the days' numbers: an initial centred on the number's disc, a short name from its left edge
+            x: Math.round(index * grid.cellWidth) + Style.stepHair + Style.stepTight
+            width: grid.timed ? Math.floor(grid.cellWidth) - Style.stepItem * 2 : Sizes.todayDisc
+            horizontalAlignment: grid.timed ? Text.AlignLeft : Text.AlignHCenter
             height: Sizes.weekdayRow
             micro: true
-            text: grid.cellWidth >= Sizes.timeAbove ? modelData.name.slice(0, 3) : modelData.initial
+            text: grid.timed ? modelData.name.slice(0, 3) : modelData.initial
             Accessible.name: modelData.name
         }
     }
@@ -63,7 +65,9 @@ Item {
                     y: Style.stepHair
                     width: Math.floor(grid.cellWidth) - Style.stepHair * 2
                     height: week.height - Style.stepHair * 2
-                    radius: Style.stepItem
+                    // Nested corners: the day's wash is round by its number's disc and the room between them, so the wash
+                    // holds the number with the same margin all round its corner.
+                    radius: Sizes.todayDisc / 2 + Style.stepTight
                     scale: 1
                     color: current ? Theme.tint(Style.fillCurrent) : hovered ? Theme.tint(Style.fillHover) : "transparent"
                     accessibleName: modelData.long + (items.length > 0 ? ": " + items.map(i => i.title).join(", ") : "")
@@ -71,8 +75,8 @@ Item {
 
                     Rectangle {
                         id: number
-                        x: Style.stepHair
-                        y: Style.stepHair
+                        x: Style.stepTight
+                        y: Style.stepTight
                         width: Math.max(Sizes.todayDisc, numberText.implicitWidth + Style.stepItem); height: Sizes.todayDisc; radius: height / 2
                         color: cell.modelData.today ? Theme.accent : "transparent"
                         Text {

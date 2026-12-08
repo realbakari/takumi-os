@@ -3026,5 +3026,37 @@
   "Removed old downloaded packages": "Alte heruntergeladene Pakete entfernt",
   "Trimmed the system's logs": "Systemprotokolle gekürzt",
   "No disk here reports its health": "Keine Festplatte hier meldet ihren Zustand",
-  "Middle click": "Mittelklick"
+  "Middle click": "Mittelklick",
+  "Calculator": "Rechner",
+  "Graph": "Graph",
+  "Keypad": "Tasten",
+  "Copied {value}": "{value} kopiert",
+  "Nothing worked out yet": "Noch nichts ausgerechnet",
+  "{n} answers": {
+    "one": "{n} Ergebnis",
+    "other": "{n} Ergebnisse"
+  },
+  "Return keeps a line with its answer and starts the next. The wheel over a number changes it.": "Eingabe behält eine Zeile mit ihrem Ergebnis und beginnt die nächste. Das Mausrad über einer Zahl ändert sie.",
+  "Try 340 * 1.15, 120 km in mi or sin(x)": "Probier 340 * 1.15, 120 km in mi oder sin(x)",
+  "Notes": "Notizen",
+  "{n} words": {
+    "one": "{n} Wort",
+    "other": "{n} Wörter"
+  },
+  "{n} notes": {
+    "one": "{n} Notiz",
+    "other": "{n} Notizen"
+  },
+  "No notes yet": "Noch keine Notizen",
+  "All notes": "Alle Notizen",
+  "Kept": "Gesichert",
+  "Logins": "Logins",
+  "Codes": "Codes",
+  "Backup": "Sicherung",
+  "People": "Personen",
+  "{n} people": {
+    "one": "{n} Person",
+    "other": "{n} Personen"
+  },
+  "{found} of {all}": "{found} von {all}"
 }

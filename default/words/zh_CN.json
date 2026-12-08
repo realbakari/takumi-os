@@ -2955,5 +2955,33 @@
   "Removed old downloaded packages": "已删除旧的已下载软件包",
   "Trimmed the system's logs": "已精简系统日志",
   "No disk here reports its health": "这里没有能报告健康状况的磁盘",
-  "Middle click": "中键单击"
+  "Middle click": "中键单击",
+  "Calculator": "计算器",
+  "Graph": "图形",
+  "Keypad": "键盘",
+  "Copied {value}": "已复制 {value}",
+  "Nothing worked out yet": "还没有计算任何内容",
+  "{n} answers": {
+    "other": "{n} 个结果"
+  },
+  "Return keeps a line with its answer and starts the next. The wheel over a number changes it.": "按回车保留这一行和它的结果，并开始下一行。在数字上滚动滚轮可以改变它。",
+  "Try 340 * 1.15, 120 km in mi or sin(x)": "试试 340 * 1.15、120 km in mi 或 sin(x)",
+  "Notes": "笔记",
+  "{n} words": {
+    "other": "{n} 个字"
+  },
+  "{n} notes": {
+    "other": "{n} 条笔记"
+  },
+  "No notes yet": "还没有笔记",
+  "All notes": "所有笔记",
+  "Kept": "已保存",
+  "Logins": "登录信息",
+  "Codes": "验证码",
+  "Backup": "备份",
+  "People": "联系人",
+  "{n} people": {
+    "other": "{n} 人"
+  },
+  "{found} of {all}": "{all}中的 {found} 个"
 }
