@@ -41,7 +41,7 @@ case "${1:-}" in
   brightness | warmth)
     (( $# == 2 )) || usage
     to=$2
-    [[ $to == auto || ( $to =~ ^[0-9]+$ && 10#$to -le 100 ) ]] || usage
+    [[ $to == auto || ( $to =~ ^[0-9]+$ && $((10#$to)) -le 100 ) ]] || usage
     [[ $to == auto ]] || to=$((10#$to))
     rc=0; capture_look_set "$dev" "$1" "$to" >/dev/null 2>&1 || rc=$?
     if (( rc != 0 )); then

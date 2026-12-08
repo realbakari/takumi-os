@@ -39,7 +39,7 @@ if address=$(calendar_address "$src"); then
   ( umask 077; calendar_fetch "$address" "$to.new" ) || { rm -f "$to.new"; core_fail 1 "$(words "{name} did not answer at that address" name="$name")"; }
 else
   address=""
-  case "$src" in [a-zA-Z]*://*) core_fail 5 "A calendar is fetched over https only" ;; "~/"*) src="$HOME/${src#"~/"}" ;; esac
+  case "$src" in [a-zA-Z]*://*) core_fail 5 "A calendar is fetched over https only" ;; \~/*) src="$HOME/${src#\~/}" ;; esac
   [[ -f "$src" && -r "$src" ]] || core_fail 2 "$(words "There is no file {file}" file="$src")"
   ( umask 077; mkdir -p "$calendar_brought" )
   to="$calendar_brought/$file"

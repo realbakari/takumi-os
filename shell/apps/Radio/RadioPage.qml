@@ -32,7 +32,7 @@ Item {
         return h > 0 ? Words.tr("day there") : h > -0.1 ? Words.tr("dusk there") : Words.tr("night there");
     }
     // The distance alone, short, for a list's row.
-    function short(s) {
+    function shortWay(s) {
         if (!s || !store || !store.here || s.lat === null || s.lat === undefined) return "";
         const d = km(store.here, s);
         return d < 50 ? Words.tr("near") : thousands(d) + " km";
@@ -190,7 +190,7 @@ Item {
                         Label {
                             id: distance
                             anchors { right: parent.right; rightMargin: Style.stepItem; baseline: stationName.baseline }
-                            text: page.short(entry.s)
+                            text: page.shortWay(entry.s)
                             font.pixelSize: Style.caption
                             font.family: Style.monoFamily
                             dim: Style.textDim

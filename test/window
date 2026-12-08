@@ -236,8 +236,9 @@ if command -v zsh >/dev/null; then
   check "zsh: the command as it runs, the folder as ~ at the prompt ($out)" '[[ "$out" == *"[]2;cd Work]"*"[]2;~/Work]"*"[]2;print -r ok]ok"* ]]'
 fi
 if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then
+  # Bash writes its prompts, PS0 among them, to stderr: the titles PS0 prints are read from there.
   printf 'HISTFILE=%s/h; HISTCONTROL=ignorespace; set -o history\n. %s/default/shell/title.bash\n' "$tt" "$repo" > "$tt/rc"
-  out=$(cd "$tt/home" && printf 'cd Work\n echo private\ntrue run\n' | HOME=$tt/home bash --rcfile "$tt/rc" -i 2>/dev/null | tr '\033\007' '[]' || true)
+  out=$(cd "$tt/home" && printf 'cd Work\n echo private\ntrue run\n' | HOME=$tt/home bash --rcfile "$tt/rc" -i 2>&1 | tr '\033\007' '[]' || true)
   check "bash: the command as it runs, … for one kept out of the history, the folder as ~ ($out)" '[[ "$out" == *"[]2;cd Work]"*"[]2;~/Work]"*"[]2;…]"*"[]2;true run]"* ]]'
 fi
 echo 'PS1=x' > "$tt/home/.bashrc"

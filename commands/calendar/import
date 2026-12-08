@@ -20,7 +20,7 @@ command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar ne
 # written.
 file=${1:-}
 if [[ -z "$file" ]]; then core_ask file "Which calendar file? ~/Downloads/calendar.ics" || core_fail 3 "Nothing was brought in"; fi
-case "$file" in "~/"*) file="$HOME/${file#"~/"}" ;; esac
+case "$file" in \~/*) file="$HOME/${file#\~/}" ;; esac
 [[ -f "$file" && -r "$file" ]] || core_fail 2 "$(words "There is no file {file}" file="$file")"
 rc=0; out=$(calendar_engine import "$file" </dev/null) || rc=$?
 (( rc == 0 )) || core_fail "$rc" "$out"

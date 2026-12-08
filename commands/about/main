@@ -204,7 +204,7 @@ $pal"
     if [[ -n "$heading" ]]; then (( ${#right[@]} == 0 )) || right+=(""); right+=("$faint$heading$off"); heading=""; fi
     # A unit is dimmer than its number: "32 GB", the GB in the label's ink.
     local value=$2
-    [[ -n "$plain" ]] || value=$(printf '%s' "$value" | sed -E "s/([0-9]) (GB|TB|MB|Hz|cores|h|min)\b/\1 $dim\2$fg/g")
+    [[ -n "$plain" ]] || value=$(printf '%s' "$value" | sed -E "s/([0-9]) (GB|TB|MB|Hz|cores|h|min)([^A-Za-z]|$)/\1 $dim\2$fg\3/g")
     right+=("$(printf '%s%-*s%s %s%s%s' "$dim" "$w" "$1" "$off" "$fg" "$value" "$off")")
   }
   part "THIS COMPUTER"

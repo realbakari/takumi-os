@@ -15,7 +15,7 @@ command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
 # "Downloads/<their name>.vcf", everyone to "Downloads/People <date>.vcf", never over a file: a second one is
 # "… 2.vcf". --stdout prints the cards instead. Exit status: 0 written · 2 usage · 4 no such person, or nobody
 # to write · 6 the file is not a list of people · 1 it could not be written.
-out=file
+out="file"
 case "${1:-}" in --stdout) out=stdout; shift ;; esac
 (( $# <= 1 )) && [[ "${1:-}" != -* ]] || { echo "usage: takumi people export [--stdout] [id]" >&2; exit 2; }
 id=${1:-}

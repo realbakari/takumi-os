@@ -18,7 +18,7 @@ command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar ne
 # "Calendar <date>.ics" in Documents; a file is never written over ("… 2.ics", or with a name of yours, refused).
 # The file is yours alone to read. --stdout prints it instead. Exit status: 0 · 1 it could not be written, or a
 # file is there already · 2 usage · 4 you have no events · 6 your events cannot be read.
-out=file
+out="file"
 case "${1:-}" in --stdout) out=stdout; shift ;; esac
 (( $# <= 1 )) && [[ "${1:-}" != -* ]] || { echo "usage: takumi calendar export [--stdout] [file.ics]" >&2; exit 2; }
 if [[ $out == stdout ]]; then
@@ -30,7 +30,7 @@ if [[ $out == stdout ]]; then
 fi
 to=${1:-}
 if [[ -n "$to" ]]; then
-  case "$to" in "~/"*) to="$HOME/${to#"~/"}" ;; esac
+  case "$to" in \~/*) to="$HOME/${to#\~/}" ;; esac
   [[ ! -e "$to" ]] || core_fail 1 "$(words "There is a file at {file} already: nothing was written over" file="$to")"
 else
   dir="$HOME/Documents"; base="Calendar $(clock_today)"; to="$dir/$base.ics"; n=2

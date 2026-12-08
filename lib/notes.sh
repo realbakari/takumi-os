@@ -98,7 +98,7 @@ notes_folder() {
       [[ "$d" == /* && "$d" != "${HOME%/}" ]] || d="${HOME%/}/Documents"
       f="$d/Notes" ;;
     "~") f=${HOME%/} ;;
-    "~/"*) f="${HOME%/}/${f#\~/}" ;;
+    \~/*) f="${HOME%/}/${f#\~/}" ;;
     /*) ;;
     *) f="${HOME%/}/$f" ;;
   esac

@@ -51,25 +51,24 @@ done
 
 # Macs that share files say so on the network (_smb._tcp). avahi-browse -p prints
 # "=;eth0;IPv4;Mira’s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;192.168.1.20;445;...", its names
-# escaped as \DDD, each a byte of the UTF-8 name. awk reads them in the C locale, so sprintf("%c") gives that
-# byte: under a UTF-8 locale GNU awk gives a whole character instead, and "’" comes out as three wrong ones.
-# This computer's own name is left out.
+# escaped as \DDD, each a decimal byte of the UTF-8 name: put back in bash, a byte at a time, so no awk's own
+# idea of characters (GNU awk under UTF-8, mawk) gets a say. This computer's own name is left out.
+avahi_name() {
+  local s=$1 out="" b
+  while [[ "$s" == *\\* ]]; do
+    out+=${s%%\\*}; s=${s#*\\}
+    if [[ "$s" =~ ^[0-9][0-9][0-9] ]]; then printf -v b '%b' "\\0$(printf '%o' $((10#${s:0:3})))"; out+=$b; s=${s:3}
+    else out+=${s:0:1}; s=${s:1}; fi   # \. and \\: the character itself
+  done
+  printf '%s' "$out$s"
+}
 if command -v avahi-browse >/dev/null; then
   me=$(hostname 2>/dev/null || echo "")
   limit=(); command -v timeout >/dev/null && limit=(timeout 4)
-  { ${limit[@]+"${limit[@]}"} avahi-browse -rpt _smb._tcp 2>/dev/null || true; } | LC_ALL=C awk -F ';' -v me="$me" '
-    function un(s,   out, i, c) {
-      out = ""
-      for (i = 1; i <= length(s); i++) {
-        c = substr(s, i, 1)
-        if (c == "\\" && substr(s, i + 1, 3) ~ /^[0-9][0-9][0-9]$/) { out = out sprintf("%c", substr(s, i + 1, 3) + 0); i += 3 }
-        else out = out c
-      }
-      return out
-    }
-    $1 == "=" && $3 == "IPv4" { h = $7; s = h; sub(/\.local$/, "", s); if (tolower(s) == tolower(me) || seen[h]++) next; print un($4) "\t" h }' |
+  { ${limit[@]+"${limit[@]}"} avahi-browse -rpt _smb._tcp 2>/dev/null || true; } | awk -F ';' -v me="$me" '
+    $1 == "=" && $3 == "IPv4" { h = $7; s = h; sub(/\.local$/, "", s); if (tolower(s) == tolower(me) || seen[h]++) next; print $4 "\t" h }' |
   while IFS=$'\t' read -r name host; do
-    jq -cn --arg l "$name" --arg h "$host" '{kind: "nearby", id: ("smb://" + $h), label: $l, detail: $h, host: $h, state: "closed", path: ""}'
+    jq -cn --arg l "$(avahi_name "$name")" --arg h "$host" '{kind: "nearby", id: ("smb://" + $h), label: $l, detail: $h, host: $h, state: "closed", path: ""}'
   done
 fi
 

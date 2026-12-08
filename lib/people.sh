@@ -190,7 +190,10 @@ people_write() {
   mv -f "$tmp" "$people_store"
 }
 people_unreadable() {
-  words "People cannot read {file}: it is not a list of people. It is left as it is; mend it or move it away." file="${people_store/#$HOME/~}"
+  # The folder as a person reads it, ~ for home. (A ~ in ${x/#$HOME/~} is expanded again by bash 5.2.)
+  local f=$people_store
+  [[ "$f" != "$HOME"/* ]] || f="~${f#"$HOME"}"
+  words "People cannot read {file}: it is not a list of people. It is left as it is; mend it or move it away." file="$f"
 }
 # people_new_id <the list>: eight hex digits no one in it has.
 people_new_id() {

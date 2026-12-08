@@ -158,7 +158,9 @@ esac; exit 0'
 fake sleep 'echo "sleep $*" >> "$FAKE/calls"'
 reset; touch "$FAKE/wkd-on"; echo 2 > "$FAKE/wkd-busy"
 # update_keys_repair stood in for, so where it runs shows in the calls.
-( update_keys_repair() { echo "repair $1" >> "$FAKE/calls"; }; update_pacman / -Syu --noconfirm >/dev/null )
+# A subshell shows the parent's EXIT trap as its own, and update_pacman puts back what it found: cleared first, so
+# the subshell does not remove the test's folder as it ends.
+( trap - EXIT; update_keys_repair() { echo "repair $1" >> "$FAKE/calls"; }; update_pacman / -Syu --noconfirm >/dev/null )
 check "the key refresh stopped first, one already running waited for (never killed), the keys put right, pacman, then the refresh back" '[[ "$(grep -E "^(systemctl (stop|start)|sleep|repair|pacman -Syu)" "$FAKE/calls" | tr "\n" "|")" == "systemctl stop archlinux-keyring-wkd-sync.timer|sleep 1|sleep 1|repair /|pacman -Syu|systemctl start archlinux-keyring-wkd-sync.timer|" ]] && ! grep -q "stop archlinux-keyring-wkd-sync.service" "$FAKE/calls"'
 reset; update_pacman / -Syu --noconfirm >/dev/null
 check "a refresh turned off stays off" '[[ $(calls "systemctl stop") -eq 0 && $(calls "systemctl start") -eq 0 ]]'
