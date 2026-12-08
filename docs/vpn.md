@@ -95,6 +95,26 @@ When Tailscale refuses to start because it would undo a setting made
 earlier, it names the full command itself; Takumi checks that it is only
 `--name=value` settings and runs it.
 
+## Taildrop: files between your own devices
+
+With Tailscale on, "Send to Pixel" in the Palette (type "taildrop", or
+"tailscale send") sends the files you copied in Files to that device,
+wherever it is (`takumi vpn send --to Pixel [file…]`, through
+[Taildrop](https://tailscale.com/kb/1106/taildrop): `tailscale file cp`).
+Without `--to` it picks the one device that is on, and names them when there
+are more. A device that is off gets them when it is next on, and the Core says
+they wait for it. A device's name can be its start ("pix"), in any case.
+
+Files sent to this computer arrive by themselves: `takumi-taildrop.service`,
+started at login when Tailscale is installed, waits in
+`tailscale file get --wait` and moves what comes into Downloads, beside what
+is there ("ticket (2).pdf" when the name is taken). The Core says "Received
+ticket.pdf"; pressing it opens the file, or Downloads for several. Files come
+through a folder of their own under `$XDG_RUNTIME_DIR` first, so what arrived
+is known by name. "Receive from my devices" (`takumi vpn receive`) takes in
+what is waiting at once. As Tailscale's operator you need no password for
+either.
+
 ## The resting Core
 
 `takumi vpn state` prints one line for the shell: `up Work` while a VPN
@@ -114,6 +134,9 @@ takumi vpn forget <name>               remove it, its password and its certifica
 takumi vpn tailscale                   set up, sign in, connect
 takumi vpn tailscale off               disconnect
 takumi vpn tailscale exit <node|off>   your internet through an exit node, or straight out
+takumi vpn send [--to <device>] [file…] files to one of your devices; without files, those copied in Files
+takumi vpn send --devices              the devices that can take files, online or offline
+takumi vpn receive [--watch]           what your devices sent, into Downloads; --watch keeps waiting
 ```
 
 `takumi vpn list --json` prints one object a VPN: `name`, `kind`
@@ -126,7 +149,7 @@ in) and, for Tailscale, `exitNode`.
   connecting says Takumi cannot answer that yet.
 - OpenConnect (Cisco AnyConnect, GlobalProtect) and other VPNs that come as
   settings rather than a file.
-- Taildrop, and a list of your machines with their addresses.
+- A list of your machines with their addresses.
 - WireGuard's `PreUp` and `PostUp` lines: NetworkManager's import skips them.
 - The mark in the resting Core: `takumi vpn state` is ready for it.
 
@@ -138,4 +161,6 @@ files (a long name, a taken name, the file chooser, no screen), the username
 and password asked in the Core and never in an argument, a wrong password
 asked again, forgetting with the certificates, Tailscale set up with one
 reason for the password, signed in on a card with a notice when it joins,
-its exit nodes, and the line the resting Core reads.
+its exit nodes, the line the resting Core reads, and Taildrop: the devices,
+sending by name or its start, to a device that is off, Tailscale refusing,
+and files received into Downloads beside ones of the same name.

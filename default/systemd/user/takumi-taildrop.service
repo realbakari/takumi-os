@@ -1,0 +1,11 @@
+[Unit]
+Description=Takumi: files your own devices send through Tailscale, into Downloads, said in the Core
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# Started at login by takumi-session when Tailscale is installed (docs/vpn.md). It waits in tailscale file get
+# --wait; while Tailscale is off it tries again every half minute.
+ExecStart=/usr/bin/takumi vpn receive --watch
+Restart=on-failure
+RestartSec=30

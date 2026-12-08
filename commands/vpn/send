@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Send files to one of your own devices through Tailscale, wherever it is; without files, the files you copied in Files
+usage: [--to <device>] [file...] | --devices
+example: takumi vpn send --to pixel ~/Documents/ticket.pdf
+example: takumi vpn send --devices
+risk: 0
+title: Send to my devices
+words: taildrop tailscale send files transfer device laptop phone tailnet share
+glyph: send
+ABOUT
+set -euo pipefail
+# Taildrop (https://tailscale.com/kb/1106/taildrop): `tailscale file cp <files> <device>:`. The device keeps them
+# until it takes them in; another Takumi puts them in Downloads by itself (takumi vpn receive). Without --to,
+# the one device that can take files, else it names them. --devices prints them, "<name><TAB>online|offline"
+# a line, for the Palette. Exit status: 0 sent · 1 Tailscale refused · 2 usage, nothing to send, or no such
+# device · 3 Tailscale is not set up or not on.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; . "$l/core.sh"; break; }; done
+declare -F share_copied >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+usage() { echo "usage: takumi vpn send [--to <device>] [file...] | --devices" >&2; exit 2; }
+say() { takumi notice "$1" "$2" "$3" -1 6 >/dev/null 2>&1 || true; }
+
+# The devices that can take files: "<address><TAB><name>[<TAB>offline…]" from Tailscale, as "<address> <name> <state>".
+devices() {
+  LC_ALL=C tailscale file cp --targets 2>/dev/null </dev/null |
+    awk -F '\t' 'NF >= 2 && $2 != "" { print $1 "\t" $2 "\t" (NF >= 3 && $3 != "" ? "offline" : "online") }'
+}
+command -v tailscale >/dev/null || core_fail 3 "Tailscale is not set up: type tailscale in the Core"
+
+if [[ "${1:-}" == --devices ]]; then
+  (( $# == 1 )) || usage
+  devices | cut -f 2,3
+  exit 0
+fi
+to=""
+if [[ "${1:-}" == --to ]]; then [[ -n "${2:-}" ]] || usage; to=$2; shift 2; fi
+files=()
+for f in "$@"; do
+  case "$f" in -*) usage ;; /*) ;; *) f="$PWD/$f" ;; esac
+  [[ -f "$f" ]] || core_fail 2 "$(words "{file} is not there" file="$(basename "$f")")"
+  files+=("$f")
+done
+if (( ! $# )); then while IFS= read -r f; do if [[ -n "$f" && -f "$f" ]]; then files+=("$f"); fi; done <<< "$(share_copied)"; fi
+(( ${#files[@]} )) || core_fail 2 "Nothing to send: copy files in Files first"
+
+list=$(devices)
+[[ -n "$list" ]] || core_fail 3 "No device can take files: is Tailscale on, here and there?"
+if [[ -z "$to" ]]; then
+  online=$(awk -F '\t' '$3 == "online"' <<< "$list")
+  if [[ -n "$online" && $(wc -l <<< "$online") -eq 1 ]]; then to=$(cut -f 2 <<< "$online")
+  else core_fail 2 "$(words "Which device? {names}" names="$(cut -f 2 <<< "$list" | paste -sd ',' - | sed 's/,/, /g')")"; fi
+fi
+# The device by its name, any case, or the start of it when only one starts so.
+tl=$(printf '%s' "$to" | tr '[:upper:]' '[:lower:]')
+row=$(awk -F '\t' -v t="$tl" 'tolower($2) == t' <<< "$list" | head -n 1)
+if [[ -z "$row" ]]; then
+  starts=$(awk -F '\t' -v t="$tl" 'index(tolower($2), t) == 1' <<< "$list")
+  [[ -n "$starts" && $(wc -l <<< "$starts") -eq 1 ]] && row=$starts
+fi
+[[ -n "$row" ]] || core_fail 2 "$(words "No device called {name} can take files" name="$to")"
+IFS=$'\t' read -r addr name state <<< "$row"
+case "$addr" in *:*) addr="[$addr]" ;; esac
+
+if (( ${#files[@]} == 1 )); then what=$(basename "${files[0]}"); else what="${#files[@]} files"; fi
+core_note "$(words "Sending {what} to {name}…" what="$what" name="$name")"
+if ! out=$(LC_ALL=C tailscale file cp -- "${files[@]}" "$addr:" 2>&1 </dev/null); then
+  out=$(sed -e 's/^[Ee]rror: //' -e '/^[[:space:]]*$/d' <<< "$out" | head -n 1)
+  say warn "$(words "{what} did not reach {name}" what="$what" name="$name")" "$out"
+  core_fail 1 "$(words "{what} did not reach {name}: {why}" what="$what" name="$name" why="$out")"
+fi
+if [[ $state == offline ]]; then
+  say send "$(words "{what} waits for {name}" what="$what" name="$name")" "it arrives when the device is next on"
+  core_done "$(words "{what} waits for {name}, which is off; it arrives when the device is next on" what="$what" name="$name")"
+else
+  say send "$(words "Sent {what} to {name}" what="$what" name="$name")" "through Tailscale"
+  core_done "$(words "Sent {what} to {name}" what="$what" name="$name")"
+fi

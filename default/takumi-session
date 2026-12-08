@@ -31,6 +31,8 @@ if ! systemctl --user is-active --quiet graphical-session.target; then
 fi
 # A paired phone (takumi phone pair, docs/sharing.md).
 systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null && systemctl --user start takumi-phone.service || true
+# Files your own devices send through Tailscale, into Downloads (takumi vpn receive, docs/vpn.md).
+command -v tailscale >/dev/null && systemctl --user start takumi-taildrop.service || true
 # Reminders set before this login come back (takumi remind, docs/time.md).
 (sleep 10; takumi remind restore) >/dev/null 2>&1 &
 # Once the shell is up, say what happened to the last update, if anything did.

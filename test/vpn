@@ -71,6 +71,14 @@ case "$1" in
   status) [[ -f "$FAKE/ts.json" ]] || { echo "failed to connect to local tailscaled; it doesn't appear to be running"; exit 1; }; cat "$FAKE/ts.json" ;;
   set) [[ "$*" == *--operator=* ]] && touch "$FAKE/operator"; exit 0 ;;
   down) exit 0 ;;
+  file)
+    case "$2 ${3:-}" in
+      "cp --targets") cat "$FAKE/ts-targets" 2>/dev/null; exit 0 ;;
+      cp*) [[ -e "$FAKE/cp-fail" ]] && { echo "Error: no route to peer"; exit 1; }; exit 0 ;;
+      get*) [[ -e "$FAKE/get-fail" ]] && { echo "Error: Access denied: file access denied"; exit 1; }
+            for last; do :; done
+            mkdir -p "$FAKE/inbox"; for f in "$FAKE/inbox"/*; do [[ -f "$f" ]] && mv "$f" "$last/"; done; exit 0 ;;
+    esac ;;
   up)
     r=$(head -n 1 "$FAKE/ts-up"); if [[ $(wc -l < "$FAKE/ts-up") -gt 1 ]]; then tail -n +2 "$FAKE/ts-up" > "$FAKE/ts-up.next"; mv "$FAKE/ts-up.next" "$FAKE/ts-up"; fi
     case "$r" in
@@ -240,6 +248,31 @@ out=$(takumi vpn list)
 check "takumi vpn list in words" '[[ "$(head -n 1 <<< "$out")" == "   Work                     WireGuard   off" ]] && [[ "$(tail -n 1 <<< "$out")" == " * Tailscale                Tailscale   connected · internet through home-server" ]]'
 check "and as JSON" '[[ "$(takumi vpn list --json | jq -sc "map(.name)")" == "[\"Work\",\"School: Lab\",\"Tailscale\"]" ]]'
 check "every root change names its files" '[[ -z "$(grep -hE "run admin " commands/vpn/* | grep -v "# ")" ]]'
+
+# Taildrop (commands/vpn/send, commands/vpn/receive): your own devices, through Tailscale.
+reset; cp "$t/tsbin/tailscale" "$t/bin/tailscale"; ts_running
+printf '100.64.0.8\tPixel\n100.64.0.7\thome-server\toffline; last seen 2h0m0s ago\n' > "$FAKE/ts-targets"
+check "the devices that can take files, online or not" '[[ "$(takumi vpn send --devices | tr "\t\n" ":|")" == "Pixel:online|home-server:offline|" ]]'
+echo hi > "$HOME/ticket.pdf"; echo b > "$HOME/b.txt"
+check "without --to: the one device online ($(said_last "" takumi vpn send "$HOME/ticket.pdf"))" '[[ "$(said_last "" takumi vpn send "$HOME/ticket.pdf")" == "0|Sent ticket.pdf to Pixel" ]] && grep -qx "tailscale file cp -- $HOME/ticket.pdf 100.64.0.8:" "$FAKE/calls" && grep -q "^send|Sent ticket.pdf to Pixel|through Tailscale|" "$FAKE/notices"'
+check "to a device that is off: they wait for it, by the start of its name" '[[ "$(said_last "" takumi vpn send --to HOME "$HOME/ticket.pdf" "$HOME/b.txt")" == "0|2 files waits for home-server, which is off; it arrives when the device is next on" ]] && grep -qx "tailscale file cp -- $HOME/ticket.pdf $HOME/b.txt 100.64.0.7:" "$FAKE/calls"'
+check "no such device, nothing to send, a file not there: 2" '[[ "$(said_last "" takumi vpn send --to ipad "$HOME/b.txt")" == "2|No device called ipad can take files" && "$(said_last "" takumi vpn send)" == "2|Nothing to send: copy files in Files first" && "$(said_last "" takumi vpn send "$HOME/nope.pdf")" == "2|nope.pdf is not there" ]]'
+: > "$FAKE/cp-fail"
+check "Tailscale refuses: 1, its reason said" '[[ "$(said_last "" takumi vpn send --to pixel "$HOME/b.txt")" == "1|b.txt did not reach Pixel: no route to peer" ]] && grep -q "^warn|b.txt did not reach Pixel|no route to peer|" "$FAKE/notices"'
+rm -f "$FAKE/cp-fail"; printf '100.64.0.8\tPixel\n100.64.0.10\tiPad\n' > "$FAKE/ts-targets"
+check "two online and no --to: it names them" '[[ "$(said_last "" takumi vpn send "$HOME/b.txt")" == "2|Which device? Pixel, iPad" ]]'
+r=$(rows "taildrop")
+check "the Palette: Send to each device, and Receive" '[[ "$(jq -r "select(.kind == \"Tailscale\") | .title + \" > \" + (.run | join(\" \"))" <<< "$r" | tr "\n" "|")" == "Send to Pixel > takumi vpn send --to Pixel|Send to iPad > takumi vpn send --to iPad|Receive from my devices > takumi vpn receive|" ]]'
+check "no Taildrop rows for vpn alone" '[[ -z "$(rows vpn | jq -r "select(.kind == \"Tailscale\") | .id")" ]]'
+mkdir -p "$FAKE/inbox" "$HOME/Downloads"; echo new > "$FAKE/inbox/ticket.pdf"; echo old > "$HOME/Downloads/ticket.pdf"
+check "receive: into Downloads beside what is there, said, opened on press" '[[ "$(said_last "" takumi vpn receive)" == "0|Received ticket (2).pdf, in Downloads" && "$(cat "$HOME/Downloads/ticket (2).pdf")" == new && "$(cat "$HOME/Downloads/ticket.pdf")" == old ]] && grep -q "^--open|$HOME/Downloads/ticket (2).pdf|down|Received ticket (2).pdf|" "$FAKE/notices"'
+echo 1 > "$FAKE/inbox/a.jpg"; echo 2 > "$FAKE/inbox/notes"
+check "several: counted, Downloads opened on press" '[[ "$(said_last "" takumi vpn receive)" == "0|Received 2 files, in Downloads" && -f "$HOME/Downloads/a.jpg" && -f "$HOME/Downloads/notes" ]] && grep -q "^--open|$HOME/Downloads|down|Received 2 files|" "$FAKE/notices"'
+check "nothing waiting" '[[ "$(said_last "" takumi vpn receive)" == "0|Nothing is waiting from your devices" ]]'
+: > "$FAKE/get-fail"
+check "Tailscale will not hand them over: 1" '[[ "$(said_last "" takumi vpn receive)" == "1|Tailscale would not hand the files over: Access denied: file access denied" ]]'
+check "receive with anything else: usage" '[[ "$(said_last "" takumi vpn receive --now)" == 2\|usage:* ]]'
+check "the service waits for files at login, when Tailscale is installed" 'grep -qx "ExecStart=/usr/bin/takumi vpn receive --watch" default/systemd/user/takumi-taildrop.service && grep -q "command -v tailscale >/dev/null && systemctl --user start takumi-taildrop.service" default/takumi-session'
 
 echo "   $n VPN checks against a fake nmcli and tailscale"
 exit $status

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take in the files your own devices sent this computer through Tailscale, into Downloads; --watch keeps waiting for more
+usage: [--watch]
+example: takumi vpn receive
+risk: 0
+title: Receive from my devices
+words: taildrop tailscale receive files get downloads device tailnet incoming
+glyph: down
+ABOUT
+set -euo pipefail
+# Taildrop (https://tailscale.com/kb/1106/taildrop): files sent to this computer wait in Tailscale's inbox until
+# `tailscale file get` takes them. They come first into a folder of their own under $XDG_RUNTIME_DIR, so what
+# arrived is known by name, then into Downloads beside what is there ("ticket (2).pdf" when the name is taken),
+# and the Core says so: one file opens on press, several open Downloads. You are Tailscale's operator (takumi vpn
+# tailscale), so this needs no password. --watch waits for files and takes them in as they come, for as long as
+# it runs: takumi-taildrop.service runs it while you are signed in, when Tailscale is installed.
+# Exit status: 0 done (nothing waiting included) · 1 Tailscale would not hand them over · 2 usage · 3 not set up.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+usage() { echo "usage: takumi vpn receive [--watch]" >&2; exit 2; }
+watch=no
+case "${1:-}" in "") ;; --watch) watch=yes ;; *) usage ;; esac
+(( $# <= 1 )) || usage
+command -v tailscale >/dev/null || core_fail 3 "Tailscale is not set up: type tailscale in the Core"
+
+dl=$(xdg-user-dir DOWNLOAD 2>/dev/null || true); [[ -n "$dl" && "$dl" != "$HOME" ]] || dl="$HOME/Downloads"
+stage="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/takumi-taildrop"
+mkdir -p "$dl" "$stage"; chmod 700 "$stage"
+
+# deliver: what is in the stage, into Downloads under a name not taken; says how many, and returns 1 when none.
+deliver() {
+  local f base stem ext dest n count=0 last=""
+  for f in "$stage"/* "$stage"/.[!.]*; do
+    [[ -f "$f" ]] || continue
+    base=${f##*/}; dest="$dl/$base"; n=2
+    if [[ "$base" == ?*.* ]]; then stem=${base%.*}; ext=".${base##*.}"; else stem=$base; ext=""; fi
+    while [[ -e "$dest" ]]; do dest="$dl/$stem ($n)$ext"; n=$((n + 1)); done
+    mv -n "$f" "$dest"
+    count=$((count + 1)); last=$dest
+  done
+  (( count )) || return 1
+  if (( count == 1 )); then
+    takumi notice --open "$last" down "$(words "Received {file}" file="${last##*/}")" "from your devices · in Downloads · press to open" -1 6 >/dev/null 2>&1 || true
+    core_done "$(words "Received {file}, in Downloads" file="${last##*/}")"
+  else
+    takumi notice --open "$dl" down "$(words "Received {n} files" n="$count")" "from your devices · in Downloads · press to see them" -1 6 >/dev/null 2>&1 || true
+    core_done "$(words "Received {n} files, in Downloads" n="$count")"
+  fi
+}
+
+# Files from a get that stopped halfway come in first.
+deliver || true
+if [[ $watch == no ]]; then
+  if ! out=$(LC_ALL=C tailscale file get --conflict=rename "$stage" 2>&1 </dev/null); then
+    out=$(sed -e 's/^[Ee]rror: //' -e '/^[[:space:]]*$/d' <<< "$out" | head -n 1)
+    deliver || true
+    core_fail 1 "$(words "Tailscale would not hand the files over: {why}" why="$out")"
+  fi
+  deliver || core_done "Nothing is waiting from your devices"
+  exit 0
+fi
+# Waiting: a get that fails (Tailscale off, signed out) tries again in half a minute, quietly.
+while :; do
+  if LC_ALL=C tailscale file get --wait --conflict=rename "$stage" >/dev/null 2>&1 </dev/null; then
+    deliver || true
+  else
+    deliver || true
+    sleep "${TAKUMI_TAILDROP_RETRY:-30}"
+  fi
+done

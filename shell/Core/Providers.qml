@@ -106,7 +106,7 @@ QtObject {
         { kind: "Phone",     weight: 0.85, icon: "phone",  cmd: q => ["takumi", "palette", "phone", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["phone", "android", "iphone", "nearby", "send", "share", "localsend", "kde"]) },
         { kind: "VPN",       weight: 0.9,  icon: "shield", cmd: q => ["takumi", "palette", "vpn", q],
-          accept: (q, l) => q.length >= 2 && hasAny(l, ["vpn", "wireguard", "tailscale", "mullvad", "firewall", "ufw", "ssh", "port", "block", "allow"]) },
+          accept: (q, l) => q.length >= 2 && hasAny(l, ["vpn", "wireguard", "tailscale", "taildrop", "tailnet", "mullvad", "firewall", "ufw", "ssh", "port", "block", "allow"]) },
         { kind: "Printer",   weight: 0.85, icon: "printer", cmd: q => ["takumi", "palette", "printer", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["print", "printer", "scan", "scanner", "cups", "paper"]) },
         { kind: "Drive",     weight: 0.85, icon: "usb",    cmd: q => ["takumi", "palette", "drives", q],
