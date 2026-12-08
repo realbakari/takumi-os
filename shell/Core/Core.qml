@@ -72,11 +72,29 @@ PanelWindow {
 
     Item {
         id: capsule
+        // The capsule at the top. Anchors bound to undefined by a condition are never let go when the
+        // condition changes after start, so the move is one state (Qt's AnchorChanges).
+        states: State {
+            when: win.atTop
+            AnchorChanges { target: capsule; anchors.bottom: undefined; anchors.top: capsule.parent.top }
+            AnchorChanges { target: rest; anchors.bottom: undefined; anchors.top: rest.parent.top }
+            AnchorChanges { target: voiceView; anchors.bottom: undefined; anchors.top: voiceView.parent.top }
+            AnchorChanges { target: notice; anchors.bottom: undefined; anchors.top: notice.parent.top }
+            AnchorChanges { target: approval; anchors.bottom: undefined; anchors.top: approval.parent.top }
+            AnchorChanges { target: quick; anchors.bottom: undefined; anchors.top: quick.parent.top }
+            AnchorChanges { target: today; anchors.bottom: undefined; anchors.top: today.parent.top }
+            AnchorChanges { target: keysSheet; anchors.bottom: undefined; anchors.top: keysSheet.parent.top }
+            AnchorChanges { target: soundDeck; anchors.bottom: undefined; anchors.top: soundDeck.parent.top }
+            AnchorChanges { target: displayDeck; anchors.bottom: undefined; anchors.top: displayDeck.parent.top }
+            AnchorChanges { target: netDeck; anchors.bottom: undefined; anchors.top: netDeck.parent.top }
+            AnchorChanges { target: cockpitView; anchors.bottom: undefined; anchors.top: cockpitView.parent.top }
+            AnchorChanges { target: messagesView; anchors.bottom: undefined; anchors.top: messagesView.parent.top }
+            AnchorChanges { target: trace; anchors.top: undefined; anchors.bottom: body.bottom }
+        }
         anchors.horizontalCenter: parent.horizontalCenter
         // Hidden, it slides past the edge it rests on.
         readonly property real edgeMargin: win.hidden ? -(height + Style.gap * 3) : Style.gap
-        anchors.top: win.atTop ? parent.top : undefined
-        anchors.bottom: win.atTop ? undefined : parent.bottom
+        anchors.bottom: parent.bottom   // at the top: the capsule's state
         anchors.topMargin: edgeMargin
         anchors.bottomMargin: edgeMargin
         Behavior on anchors.topMargin { NumberAnimation { duration: Style.slide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
@@ -167,8 +185,7 @@ PanelWindow {
                 id: rest
                 niri: win.niri; poll: win.poll; output: win.output; screenWidth: win.width; core: win.core
                 working: pane.workingLine; workingTitle: pane.workingTitle; workingIcon: pane.workingIcon
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: !win.open && !win.noticing && !win.approving && !win.voicing ? 1 : 0
                 visible: opacity > 0
@@ -182,8 +199,7 @@ PanelWindow {
                 id: voiceView
                 companion: win.companion
                 screenWidth: win.width
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.voicing ? 1 : 0
                 visible: opacity > 0 && !!win.companion
@@ -192,8 +208,7 @@ PanelWindow {
             Notice {
                 id: notice
                 core: win.core
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.noticing ? 1 : 0
                 visible: opacity > 0
@@ -202,8 +217,7 @@ PanelWindow {
             Approval {
                 id: approval
                 approvals: win.approvals
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.approving ? 1 : 0
                 visible: opacity > 0
@@ -221,8 +235,7 @@ PanelWindow {
                 id: quick
                 core: win.core; poll: win.poll; niri: win.niri
                 active: win.view === "quick"
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -233,8 +246,7 @@ PanelWindow {
                 id: today
                 core: win.core; notices: win.notices
                 active: win.view === "today"
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -245,8 +257,7 @@ PanelWindow {
                 id: keysSheet
                 core: win.core
                 active: win.view === "keys"
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -257,8 +268,7 @@ PanelWindow {
                 id: soundDeck
                 core: win.core; poll: win.poll; niri: win.niri
                 active: win.view === "sound"
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -269,8 +279,7 @@ PanelWindow {
                 id: displayDeck
                 core: win.core
                 active: win.view === "display"
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -281,8 +290,7 @@ PanelWindow {
                 id: netDeck
                 core: win.core; poll: win.poll
                 active: win.view === "network"
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -293,8 +301,7 @@ PanelWindow {
                 id: cockpitView
                 core: win.core
                 active: win.view === "cockpit"
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -305,8 +312,7 @@ PanelWindow {
                 id: messagesView
                 core: win.core; notices: win.notices
                 active: win.view === "messages"
-                anchors.top: win.atTop ? parent.top : undefined
-                anchors.bottom: win.atTop ? undefined : parent.bottom
+                anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -378,8 +384,7 @@ PanelWindow {
             id: trace
             anchors.left: body.left
             anchors.right: body.right
-            anchors.top: win.atTop ? undefined : body.top
-            anchors.bottom: win.atTop ? body.bottom : undefined
+            anchors.top: body.top   // at the top: the capsule's state
             radius: body.radius
             below: win.atTop
         }
