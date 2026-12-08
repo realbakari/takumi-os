@@ -114,8 +114,11 @@ signed. Type `secure boot`:
   Keys", keep Secure Boot on, then come back. It offers to restart straight
   into those settings.
 - "Turn on Secure Boot" with "The firmware is ready": Takumi makes this
-  computer's own keys and signs itself with them. With Windows on the
-  computer, it says first that BitLocker may ask for its recovery key once.
+  computer's own keys and signs itself with them: every system you can go
+  back to becomes one signed file, so going back still starts with Secure
+  Boot on. With Windows on the computer, it says first that BitLocker may ask
+  for its recovery key once. Microsoft's keys stay, so Windows and graphics
+  cards keep working.
 
 Making the keys is a big change, so its question, "Make this computer's own
 keys and sign Takumi with them?", has no default answer: Enter alone does

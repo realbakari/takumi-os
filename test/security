@@ -17,6 +17,11 @@ export TAKUMI_COMMANDS="$t/commands:$repo/commands"   # fake takumi commands go 
 export TAKUMI_PAM_DIR=$t/pam.d TAKUMI_FPRINT_DIR=$t/fprint TAKUMI_LID=$t/lid TAKUMI_EFIVARS=$t/efivars TAKUMI_SBCTL_DIR=$t/sbctl \
   TAKUMI_USR_LIB=$t/usr/lib TAKUMI_FWUPD_CONF=$t/fwupd.conf TAKUMI_TPM=$t/tpm TAKUMI_KERNEL_CMDLINE=$t/cmdline \
   TAKUMI_GREETD_CONFIG=$t/greetd.toml TAKUMI_PASSWD=$t/passwd TAKUMI_FINGER_WAIT=1 TAKUMI_VENDOR_PAM_DIR=$t/vendor-pam
+# The rooms Secure Boot signs: the top of a fake Btrfs, its boot partition, room state, the mark, DKMS's setting and
+# what it built, and the kernel's own switches.
+export TAKUMI_TOP=$t/top TAKUMI_ESP=$t/esp TAKUMI_STATE=$t/state TAKUMI_SECURE_BOOT_MARK=$t/secure-boot \
+  TAKUMI_DKMS_CONF=$t/dkms/takumi-secure-boot.conf TAKUMI_DKMS_DIR=$t/dkms-built TAKUMI_SYS=$t/sys \
+  TAKUMI_ROOM_ROOT=$t/top/@rooms/20261108-093000
 fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
 rec='printf "%s %s\n" "$(basename "$0")" "$*" >> "$CALLS"'
 
@@ -39,6 +44,14 @@ fake findmnt 'case "$*" in "-no SOURCE /") echo /dev/mapper/takumi ;; "-no OPTIO
 fake lsblk 'if [[ -f "$T/unencrypted" ]]; then echo part; else echo crypt; fi'
 fake bootctl "$rec"'; [[ "$1" == --print-esp-path ]] && echo "$T/esp"; exit 0'
 fake systemctl "$rec"
+fake mountpoint 'exit 0'
+# find -printf is GNU's; here, the names alone (the rooms).
+fake find 'args=(); skip=0; for a; do if [ $skip = 1 ]; then skip=0; continue; fi; [ "$a" = -printf ] && { skip=1; continue; }; args+=("$a"); done
+/usr/bin/find "${args[@]}" | sed "s|.*/||"'
+# ukify writes what it was given into the image, so the image's own kernel options can be read back.
+fake ukify "$rec"'; out=""; for a; do case "$a" in --output=*) out=${a#--output=} ;; esac; done
+[[ -f "$T/ukify-fails" ]] && exit 1; printf "%s\n" "$@" > "$out"'
+fake modinfo '[[ "$1 $2" == "-F signer" ]] || exit 1; case "$3" in *signed*) echo "Takumi db" ;; esac'
 fake mkinitcpio "$rec"
 fake systemd-analyze 'if [[ -f "$T/no-tpm-libs" ]]; then printf "partial\n+firmware\n+driver\n+system\n+subsystem\n-libraries\n"; exit 1; fi
 printf "yes\n+firmware\n+driver\n+system\n+subsystem\n+libraries\n"'
@@ -137,9 +150,11 @@ cat > "$t/bin/sbctl" <<'FAKE'
 #!/usr/bin/env bash
 printf 'sbctl %s\n' "$*" >> "$CALLS"
 case "$1" in
-  create-keys) mkdir -p "$TAKUMI_SBCTL_DIR/keys/db"; : > "$TAKUMI_SBCTL_DIR/keys/db/db.key" ;;
+  create-keys) mkdir -p "$TAKUMI_SBCTL_DIR/keys/db"; : > "$TAKUMI_SBCTL_DIR/keys/db/db.key"; : > "$TAKUMI_SBCTL_DIR/keys/db/db.pem" ;;
   enroll-keys) [[ -f "$T/enroll-refused" ]] && exit 1; [[ -f "$TAKUMI_SBCTL_DIR/keys/db/db.key" ]] || exit 1 ;;
-  sign) for a in "$@"; do last=$a; done; [[ -f "$last" ]] || exit 1 ;;
+  # Signing needs the key, as sbctl does; a file signed in place says so on its last line.
+  sign) [[ -f "$TAKUMI_SBCTL_DIR/keys/db/db.key" ]] || exit 1; for a in "$@"; do last=$a; done; [[ -f "$last" ]] || exit 1
+        [[ "$2" == -s ]] || echo "signed with db.key" >> "$last" ;;
 esac
 exit 0
 FAKE
@@ -163,8 +178,10 @@ sudo_pam=$(printf '%s\n' '#%PAM-1.0' 'auth		include		system-auth' 'account		incl
 polkit_pam=$(printf '%s\n' '#%PAM-1.0' '' 'auth       include      system-auth' 'account    include      system-auth' 'password   include      system-auth' 'session    include      system-auth')
 greetd=$(printf '%s\n' '[terminal]' 'vt = 1' '' '[default_session]' 'command = "takumi greeter"' 'user = "greeter"' '' '[initial_session]' 'command = "takumi session start"' 'user = "ana"')
 reset() {
-  rm -rf "${T:?}"/slots "${T:?}"/pam.d "${T:?}"/vendor-pam "${T:?}"/fprint "${T:?}"/lid "${T:?}"/efivars "${T:?}"/sbctl "${T:?}"/usr "${T:?}"/tpm "${T:?}"/esp
-  rm -f "$T"/unencrypted "$T"/nopasswd "$T"/no-sudo "$T"/chpasswd-fails "$T"/no-reader "$T"/busy "$T"/tpm-fails "$T"/no-tpm-libs "$T"/enroll-refused
+  rm -rf "${T:?}"/slots "${T:?}"/pam.d "${T:?}"/vendor-pam "${T:?}"/fprint "${T:?}"/lid "${T:?}"/efivars "${T:?}"/sbctl "${T:?}"/usr "${T:?}"/tpm "${T:?}"/esp \
+    "${T:?}"/top "${T:?}"/state "${T:?}"/dkms "${T:?}"/dkms-built "${T:?}"/sys
+  rm -f "$T"/unencrypted "$T"/nopasswd "$T"/no-sudo "$T"/chpasswd-fails "$T"/no-reader "$T"/busy "$T"/tpm-fails "$T"/no-tpm-libs "$T"/enroll-refused \
+    "$T"/ukify-fails "$T"/secure-boot
   mkdir -p "$T/slots" "$T/pam.d" "$T/vendor-pam" "$T/fprint" "$T/lid/LID0" "$T/efivars" "$T/tpm/tpm0" "$T/esp/loader" "$T/esp/EFI/systemd" "$T/esp/EFI/BOOT" \
     "$T/esp/takumi/20261108-093000" "$T/esp/takumi/20261101-201512" "$T/usr/lib/systemd/boot/efi" "$T/usr/lib/fwupd/efi"
   printf '%s' "$pw" > "$T/password"; printf '%s' "$pw" > "$T/slots/0"; printf '%s' "$pw" > "$T/keyring"; rm -f "$T/no-keyring"
@@ -182,6 +199,17 @@ reset() {
   printf '%s\n' "[fwupd]" "DisabledPlugins=test" "" "[redfish]" "IpmiDisableCreateUser=False" > "$T/fwupd.conf"
   for f in "$T/usr/lib/systemd/boot/efi/systemd-bootx64.efi" "$T/usr/lib/fwupd/efi/fwupdx64.efi" "$T/esp/EFI/systemd/systemd-bootx64.efi" \
            "$T/esp/EFI/BOOT/BOOTX64.EFI" "$T/esp/takumi/20261108-093000/linux" "$T/esp/takumi/20261101-201512/linux"; do echo program > "$f"; done
+  # Three rooms: the one in use, one made long before Secure Boot (tried once: +2-1), and a restore point with
+  # no entry yet. Each keeps its own kernel, initramfs and kernel options.
+  for n in 20261108-093000 20261101-201512 20261105-120000; do
+    mkdir -p "$T/top/@rooms/$n/boot" "$T/top/@rooms/$n/etc/kernel" "$T/top/@rooms/$n/var/lib"
+    echo "kernel of $n" > "$T/top/@rooms/$n/boot/vmlinuz-linux"; echo "initramfs of $n" > "$T/top/@rooms/$n/boot/initramfs-linux.img"
+    echo "rd.luks.name=1111-2222=takumi root=/dev/mapper/takumi rw quiet splash resume=UUID=3333 resume_offset=99" > "$T/top/@rooms/$n/etc/kernel/cmdline"
+  done
+  mkdir -p "$T/esp/loader/entries" "$T/state"
+  printf 'title      Takumi\nlinux      /takumi/20261108-093000/linux\noptions    rw\n' > "$T/esp/loader/entries/takumi-20261108-093000.conf"
+  printf 'title      Takumi\nlinux      /takumi/20261101-201512/linux\noptions    rw\n' > "$T/esp/loader/entries/takumi-20261101-201512+2-1.conf"
+  printf 'status=good\npoint=yes\n' > "$T/state/20261105-120000"
   : > "$CALLS"; : > "$T/fingers"; echo "i 5" > "$T/stages"; echo press > "$T/scan"; : > "$T/enroll"
 }
 check() { if eval "$2"; then :; else echo "security: $1"; status=1; fi; }
@@ -382,8 +410,22 @@ check "ready for keys: the conversation ($(said_lines "$said"))" \
 check "the password is asked in the Core with a reason" 'grep -q "^why Setting up Secure Boot needs your password$" "$CALLS"'
 check "keys made, then systemd-boot and fwupd signed beside themselves and kept in sbctl's list" \
   'grep -q "^sbctl create-keys$" "$CALLS" && grep -q "^sbctl sign -s -o $T/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed $T/usr/lib/systemd/boot/efi/systemd-bootx64.efi$" "$CALLS" && grep -q "^sbctl sign -s -o $T/usr/lib/fwupd/efi/fwupdx64.efi.signed $T/usr/lib/fwupd/efi/fwupdx64.efi$" "$CALLS"'
-check "systemd-boot on the boot partition and every room's kernel signed where they are" \
-  'grep -q "^sbctl sign $T/esp/EFI/systemd/systemd-bootx64.efi$" "$CALLS" && grep -q "^sbctl sign $T/esp/EFI/BOOT/BOOTX64.EFI$" "$CALLS" && grep -q "^sbctl sign $T/esp/takumi/20261108-093000/linux$" "$CALLS" && grep -q "^sbctl sign $T/esp/takumi/20261101-201512/linux$" "$CALLS"'
+check "systemd-boot on the boot partition signed where it is" \
+  'grep -q "^sbctl sign $T/esp/EFI/systemd/systemd-bootx64.efi$" "$CALLS" && grep -q "^sbctl sign $T/esp/EFI/BOOT/BOOTX64.EFI$" "$CALLS"'
+uki_of() { sed -n "s|^uki  *|$T/esp|p" "$1"; }
+e_new=$T/esp/loader/entries/takumi-20261108-093000.conf e_old=$T/esp/loader/entries/takumi-20261101-201512+2.conf
+check "every room with an entry starts as one signed image now, the room made before Secure Boot too" \
+  '[[ -f "$e_new" && -f "$e_old" ]] && grep -qx "uki        /takumi/20261108-093000/b/takumi-20261108-093000.efi" "$e_new" && grep -qx "uki        /takumi/20261101-201512/b/takumi-20261101-201512.efi" "$e_old" && [[ "$(tail -n 1 "$(uki_of "$e_new")")" == "signed with db.key" && "$(tail -n 1 "$(uki_of "$e_old")")" == "signed with db.key" ]]'
+check "each image is its own room: its own kernel, initramfs, subvolume, disk and resume options inside it" \
+  'grep -qx -- "--linux=$T/top/@rooms/20261101-201512/boot/vmlinuz-linux" "$(uki_of "$e_old")" && grep -qx -- "--initrd=$T/top/@rooms/20261101-201512/boot/initramfs-linux.img" "$(uki_of "$e_old")" && grep -qx -- "--cmdline=rd.luks.name=1111-2222=takumi root=/dev/mapper/takumi rw quiet splash resume=UUID=3333 resume_offset=99 rootflags=subvol=/@rooms/20261101-201512" "$(uki_of "$e_old")" && grep -q -- "--cmdline=.*rootflags=subvol=/@rooms/20261108-093000$" "$(uki_of "$e_new")"'
+check "the entries carry no kernel options and no loose kernel or initramfs; the old files are gone; tries kept" \
+  '! grep -qE "^(options|linux|initrd)" "$e_new" "$e_old" && [[ ! -e "$T/esp/takumi/20261101-201512/linux" && ! -e "$T/esp/loader/entries/takumi-20261101-201512+2-1.conf" ]]'
+check "a restore point with no entry gets none until it is chosen" '! ls "$T/esp/loader/entries/takumi-20261105-120000"* >/dev/null 2>&1'
+check "the room made before keeps the keys and the DKMS setting, for a kernel installed in it later" \
+  '[[ -f "$T/top/@rooms/20261101-201512/var/lib/sbctl/keys/db/db.key" && -f "$T/top/@rooms/20261105-120000/etc/dkms/framework.conf.d/takumi-secure-boot.conf" ]]'
+check "DKMS signs with this computer's db key" '[[ "$(grep -v "^#" "$TAKUMI_DKMS_CONF")" == "$(printf "%s\n" "mok_signing_key=$T/sbctl/keys/db/db.key" "mok_certificate=$T/sbctl/keys/db/db.pem")" ]]'
+check "the mark says Secure Boot was set up with this computer's keys" '[[ "$(cat "$TAKUMI_SECURE_BOOT_MARK")" == "keys=$T/sbctl" ]]'
+check "every room is signed before the keys go in" '[[ $(grep -n "^ukify" "$CALLS" | tail -n 1 | cut -d: -f1) -lt $(grep -n "^sbctl enroll-keys" "$CALLS" | cut -d: -f1) ]]'
 check "the keys go in last, with Microsoft's" '[[ "$(grep "^sbctl" "$CALLS" | tail -n 1)" == "sbctl enroll-keys --microsoft --ignore-immutable" ]]'
 check "firmware updates start fwupd's signed program, the rest of fwupd.conf kept" \
   '[[ "$(cat "$T/fwupd.conf")" == "$(printf "%s\n" "[fwupd]" "DisabledPlugins=test" "" "[redfish]" "IpmiDisableCreateUser=False" "" "[uefi_capsule]" "DisableShimForSecureBoot=true")" ]] && grep -q "^systemctl try-restart fwupd.service$" "$CALLS"'
@@ -394,6 +436,12 @@ check "a uefi_capsule section already there: changed in place, once" \
 printf 'W\000i\000n\000d\000o\000w\000s\000 \000B\000o\000o\000t\000 \000M\000a\000n\000a\000g\000e\000r\000' > "$T/efivars/Boot0000-8be4df61-93ca-11d2-aa0d-00e098032b8c"
 said=$(talk 'no\n' commands/security/secure-boot)
 check "beside Windows: BitLocker's recovery key is mentioned first" '[[ "$(head -n 1 <<< "$said")" == "note The firmware is ready for new keys. Windows keeps starting; if it uses BitLocker, it asks for its recovery key once" ]]'
+reset; efivar SecureBoot 0; efivar SetupMode 1; rm "$T/top/@rooms/20261101-201512/boot/initramfs-linux.img"
+said=$(talk 'yes\nno\n' commands/security/secure-boot)
+check "a room that cannot be made into an image: said plainly, nothing goes into the firmware, its entry kept" \
+  '[[ "$said" == *"A system on this computer could not be signed, so nothing went into the firmware. Secure Boot stays off."*"rc=1" ]] && ! grep -q "^sbctl enroll-keys" "$CALLS" && grep -qx "linux      /takumi/20261101-201512/linux" "$T/esp/loader/entries/takumi-20261101-201512+2-1.conf"'
+reset; efivar SecureBoot 0; efivar SetupMode 1
+printf 'W\000i\000n\000d\000o\000w\000s\000 \000B\000o\000o\000t\000 \000M\000a\000n\000a\000g\000e\000r\000' > "$T/efivars/Boot0000-8be4df61-93ca-11d2-aa0d-00e098032b8c"
 touch "$T/enroll-refused"; : > "$CALLS"
 said=$(talk 'yes\n' commands/security/secure-boot)
 check "the firmware refuses the keys: said plainly" '[[ "$said" == *"The firmware refused the keys. Takumi is signed, but Secure Boot stays off."*"rc=1" ]]'
@@ -405,6 +453,27 @@ check "off: how to reach setup mode, then the firmware's settings" \
 : > "$CALLS"
 said=$(talk 'no\n' commands/security/secure-boot)
 check "off, and you say no: nothing changed" '[[ "$said" == *"Nothing changed. Secure Boot is off."*"rc=1" ]] && ! grep -q "^systemctl" "$CALLS"'
+
+# --- What takumi doctor says about Secure Boot and modules DKMS built
+doc() { (. lib/security.sh; security_doctor) | tr '\n' '|'; }
+reset; efivar SecureBoot 0
+check "Secure Boot off and never set up here: the doctor says nothing" '[[ -z "$(doc)" ]]'
+reset
+check "on, no module built here: one line" '[[ "$(doc)" == "ok	Secure Boot is on: each system starts as one image signed with this computer'"'"'s own key|" ]]'
+mkdir -p "$T/dkms-built" "$T/sys/module/module/parameters" "$T/sys/kernel/security"; : > "$T/dkms-built/nvidia-signed.ko.zst"
+echo N > "$T/sys/module/module/parameters/sig_enforce"; echo "[none] integrity confidentiality" > "$T/sys/kernel/security/lockdown"
+check "a module built here and signed with this computer's key, a kernel that does not insist: said plainly" \
+  '[[ "$(doc)" == *"|ok	Modules built on this computer (nvidia-signed) are signed with its own key; the kernel loads them without needing that|" ]]'
+: > "$T/dkms-built/wl.ko.xz"
+check "one not signed: named, and that it loads all the same" '[[ "$(doc)" == *"|ok	Modules built on this computer are not signed (wl): "*"it loads them all the same|" ]]'
+echo "none [integrity] confidentiality" > "$T/sys/kernel/security/lockdown"
+check "a kernel that insists on its own key: the modules do not load, said as a need" \
+  '[[ "$(doc)" == *"|needs	This kernel loads only modules signed with the key it was built with, so the ones built on this computer (nvidia-signed, wl) do not load: Takumi cannot sign for that key|" ]]'
+echo Y > "$T/sys/module/module/parameters/sig_enforce"; echo "[none] integrity" > "$T/sys/kernel/security/lockdown"
+check "module.sig_enforce=1 is the same" '[[ "$(doc)" == *"|needs	This kernel loads only modules"* ]]'
+efivar SecureBoot 0; touch "$TAKUMI_SECURE_BOOT_MARK"; rm -rf "$T/dkms-built"
+check "set up here but off in the firmware: said as a need" '[[ "$(doc)" == "needs	Secure Boot was set up with this computer'"'"'s keys but the firmware has it off: turn it on in the firmware settings|" ]]'
+check "takumi doctor reads it" 'grep -q "security_doctor" commands/doctor/main'
 
 # --- takumi disk tpm and its rows
 reset

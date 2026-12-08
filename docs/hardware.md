@@ -374,7 +374,11 @@ and `TAKUMI_HW_CHROOT` (`yes` or `no`).
   NVIDIA's current driver.
 - The Core does not say when a Thunderbolt device is refused or unplugged,
   and has no row to forget an allowed one (`boltctl forget` does).
-- Signing kernel modules built by DKMS for Secure Boot.
+- Modules DKMS builds (nvidia-open-dkms, broadcom-wl-dkms) are signed with
+  this computer's own Secure Boot key once Secure Boot is set up, but the
+  kernel does not check them against that key; it loads them because Arch's
+  kernel does not insist on signed modules. A kernel made to insist cannot
+  load them, and `takumi doctor` says so ([security.md](security.md#secure-boot)).
 - Setting the Wi-Fi country from the time zone, a fix for Intel Wi-Fi
   dropping the connection, the MT7925's Bluetooth after a restart, and the
   ALC285 microphone on ASUS laptops (see the notes above).

@@ -34,7 +34,7 @@ Press Esc during the splash to see the messages behind it.
 | Its images | drawn by `install/plymouth/render.qml` the way the shell draws the emblem |
 | Initramfs | `etc/mkinitcpio.conf.d/takumi-plymouth.conf` puts plymouth right after `systemd` (or `udev`) |
 | No menu | `timeout 0` in `<esp>/loader/loader.conf` |
-| Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry |
+| Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry, or into its signed image with Secure Boot ([security.md](security.md#secure-boot)) |
 | The arrival, and leaving from the login screen | `commands/greeter/main`, `shell/Parts/Arrival.qml` (`leave()`, `stay()`) and `shell/greeter.qml` |
 | Shutting down | `etc/systemd/system.conf.d/10-takumi.conf`, `etc/systemd/user.conf.d/10-takumi.conf`, `etc/systemd/system/user@.service.d/10-takumi.conf` |
 | No graphics driver | `commands/session/start` (below) |

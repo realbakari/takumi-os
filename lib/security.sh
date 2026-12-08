@@ -15,6 +15,10 @@ security_efivars=${TAKUMI_EFIVARS:-/sys/firmware/efi/efivars}
 security_sbctl=${TAKUMI_SBCTL_DIR:-/var/lib/sbctl}
 security_usr_lib=${TAKUMI_USR_LIB:-/usr/lib}
 security_fwupd_conf=${TAKUMI_FWUPD_CONF:-/etc/fwupd/fwupd.conf}
+security_sb_mark=${TAKUMI_SECURE_BOOT_MARK:-/var/lib/takumi/secure-boot}
+security_dkms_conf=${TAKUMI_DKMS_CONF:-/etc/dkms/framework.conf.d/takumi-secure-boot.conf}
+security_dkms_dir=${TAKUMI_DKMS_DIR:-/usr/lib/modules/$(uname -r)/updates/dkms}   # where DKMS puts what it built for this kernel
+security_sys=${TAKUMI_SYS:-/sys}
 
 # security_write <file> <text>: the file holds the text, replaced in one step (a new file beside it, then a
 # rename), so nothing ever reads half of it. As root for system files.
@@ -175,20 +179,82 @@ security_esp() {
   p=$(bootctl --print-esp-path 2>/dev/null) && [[ -n "$p" ]] && { echo "$p"; return 0; }
   rooms_esp
 }
-# security_sign_all <esp> <boot>: as root, with this computer's own keys. systemd-boot and fwupd's UEFI program
-# are signed beside themselves as .signed and kept in sbctl's list: bootctl copies the signed systemd-boot, and
+# security_sign_all <esp>: as root, with this computer's own keys. systemd-boot and fwupd's UEFI program are
+# signed beside themselves as .signed and kept in sbctl's list: bootctl copies the signed systemd-boot, and
 # sbctl's pacman hook signs every new version, inside a room an update builds too (only paths every room has go
-# in the list). The copies on the boot partitions and every room's kernel are signed where they are.
+# in the list). The copies on the boot partition are signed where they are. The rooms sign themselves: each is
+# one signed unified kernel image (rooms_sign_all, lib/rooms.sh).
 security_sign_all() {
-  local esp=$1 boot=$2 f
+  local esp=$1 f
   for f in "$security_usr_lib"/systemd/boot/efi/systemd-boot*.efi "$security_usr_lib"/fwupd/efi/fwupd*.efi; do
     [[ -f "$f" ]] || continue
     sbctl sign -s -o "$f.signed" "$f" >/dev/null || return 1
   done
-  for f in "$esp"/EFI/systemd/systemd-boot*.efi "$esp"/EFI/BOOT/BOOT*.EFI "$boot"/takumi/*/linux "$boot"/takumi/*/[ab]/linux; do
+  for f in "$esp"/EFI/systemd/systemd-boot*.efi "$esp"/EFI/BOOT/BOOT*.EFI; do
     [[ -f "$f" ]] || continue
     sbctl sign "$f" >/dev/null || return 1
   done
+}
+
+# security_dkms_sign: as root. Kernel modules DKMS builds (NVIDIA's, Broadcom's Wi-Fi) are signed with this
+# computer's own db key, through DKMS's own settings (mok_signing_key, mok_certificate in a framework.conf.d file;
+# https://man.archlinux.org/man/dkms.8). Written only while both files are here: DKMS makes a key of its own
+# where the named one is missing, and that must never be sbctl's folder.
+security_dkms_sign() {
+  local k=$security_sbctl/keys/db/db.key c=$security_sbctl/keys/db/db.pem want
+  [[ -f "$k" && -f "$c" ]] || return 0
+  want=$(printf '%s\n' "# Takumi (docs/security.md): modules DKMS builds are signed with this computer's own Secure Boot key." \
+    "mok_signing_key=$k" "mok_certificate=$c")
+  [[ -f "$security_dkms_conf" && "$want" == "$(cat "$security_dkms_conf")" ]] && return 0
+  mkdir -p "$(dirname "$security_dkms_conf")"
+  security_write "$security_dkms_conf" "$want"
+}
+
+# security_rooms_keys: as root. Every other room still kept gets this computer's keys and the DKMS setting, so a
+# kernel or module installed in place inside it later (pacman -Syu after going back to it) is signed too.
+# Needs lib/rooms.sh, and the top of the Btrfs mounted.
+security_rooms_keys() {
+  local cur n r
+  cur=$(rooms_current)
+  for n in $(rooms_names); do
+    [[ "$n" != "$cur" ]] || continue
+    r=$(rooms_path "$n"); [[ -d "$r" ]] || continue
+    # As sbctl keeps them: the keys readable by root alone.
+    rm -rf "$r/var/lib/sbctl" && mkdir -p "$r/var/lib" && cp -Rp "$security_sbctl" "$r/var/lib/sbctl" || return 1
+    if [[ -f "$security_dkms_conf" ]]; then
+      mkdir -p "$r/etc/dkms/framework.conf.d" && cp -p "$security_dkms_conf" "$r/etc/dkms/framework.conf.d/" || return 1
+    fi
+  done
+}
+
+# security_doctor: what takumi doctor says about Secure Boot, as "ok<TAB>sentence" or "needs<TAB>sentence" lines.
+# Quiet unless Secure Boot is on or was set up here. Modules DKMS built for this kernel are named, with whether
+# they are signed (modinfo's signer) and whether this kernel insists on signatures (module.sig_enforce, or
+# lockdown): such a kernel checks modules against its own builders' key, never this computer's db key, so a
+# module built here does not load there.
+security_doctor() {
+  local state mods="" f m unsigned="" enforce=no lock
+  state=$(security_boot_state)
+  [[ "$state" == on || -f "$security_sb_mark" ]] || return 0
+  if [[ "$state" == on ]]; then printf 'ok\tSecure Boot is on: each system starts as one image signed with this computer'"'"'s own key\n'
+  else printf 'needs\tSecure Boot was set up with this computer'"'"'s keys but the firmware has it off: turn it on in the firmware settings\n'; fi
+  for f in "$security_dkms_dir"/*; do
+    [[ -f "$f" ]] || continue
+    m=${f##*/}; m=${m%%.ko*}
+    mods+="${mods:+, }$m"
+    [[ -n "$(modinfo -F signer "$f" 2>/dev/null || true)" ]] || unsigned+="${unsigned:+, }$m"
+  done
+  [[ -n "$mods" ]] || return 0
+  [[ "$(cat "$security_sys/module/module/parameters/sig_enforce" 2>/dev/null || true)" == Y ]] && enforce=yes
+  lock=$(cat "$security_sys/kernel/security/lockdown" 2>/dev/null || true)
+  [[ "$lock" == *"[integrity]"* || "$lock" == *"[confidentiality]"* ]] && enforce=yes
+  if [[ $enforce == yes && "$state" == on ]]; then
+    printf 'needs\tThis kernel loads only modules signed with the key it was built with, so the ones built on this computer (%s) do not load: Takumi cannot sign for that key\n' "$mods"
+  elif [[ -n "$unsigned" ]]; then
+    printf 'ok\tModules built on this computer are not signed (%s): this kernel has no module signing, or they were built before Secure Boot was set up; it loads them all the same\n' "$unsigned"
+  else
+    printf 'ok\tModules built on this computer (%s) are signed with its own key; the kernel loads them without needing that\n' "$mods"
+  fi
 }
 # security_fwupd_own_keys: as root. With this computer's own keys a firmware update starts fwupd's own signed
 # program instead of shim, which only Microsoft's keys vouch for (fwupd.conf's DisableShimForSecureBoot).

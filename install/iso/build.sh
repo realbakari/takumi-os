@@ -11,6 +11,9 @@
 #   TAKUMI_ISO_WORK=<dir>   scratch space, about 15 GB (default /var/tmp/takumi-iso)
 #   TAKUMI_ISO_DEBUG=1      a root shell on the serial console while it runs, for testing in a VM only
 #   TAKUMI_ISO_LOOK=0       the setup screen alone, without the desktop to look around in first (a smaller disc)
+#   TAKUMI_ISO_SIGN_KEY=<key.pem> TAKUMI_ISO_SIGN_CERT=<cert.pem>
+#                           sign the disc for Secure Boot with this key: systemd-boot, and the setup system as one
+#                           unified kernel image; it starts on firmware that holds the certificate (docs/iso.md)
 set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 src=$(cd -- "$here/../.." && pwd)
@@ -31,13 +34,23 @@ die() { printf 'build: %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "run as root: sudo $0"
 case "$arch" in
-  x86_64)  efi_src=systemd-bootx64.efi;  efi_name=BOOTX64.EFI;  kimage=vmlinuz-linux; serial=ttyS0 ;;
-  aarch64) efi_src=systemd-bootaa64.efi; efi_name=BOOTAA64.EFI; kimage=Image;         serial=ttyAMA0 ;;
+  x86_64)  efi_src=systemd-bootx64.efi;  efi_name=BOOTX64.EFI;  kimage=vmlinuz-linux; serial=ttyS0;   stub=linuxx64.efi.stub ;;
+  aarch64) efi_src=systemd-bootaa64.efi; efi_name=BOOTAA64.EFI; kimage=Image;         serial=ttyAMA0; stub=linuxaa64.efi.stub ;;
   *) die "no image for $arch" ;;
 esac
 missing=()
 for t in pacstrap arch-chroot mksquashfs xorriso mkfs.fat mmd mcopy repo-add jq; do command -v "$t" >/dev/null || missing+=("$t"); done
 (( ${#missing[@]} == 0 )) || die "missing ${missing[*]}: pacman -S arch-install-scripts squashfs-tools libisoburn mtools dosfstools jq"
+# Signing: both files or neither, readable, and the tools that sign; asked for and not possible stops the build, so
+# a disc meant to be signed is never made without it.
+sign_key=${TAKUMI_ISO_SIGN_KEY:-} sign_cert=${TAKUMI_ISO_SIGN_CERT:-} sbsign=""
+if [[ -n "$sign_key$sign_cert" ]]; then
+  [[ -n "$sign_key" && -n "$sign_cert" ]] || die "signing needs both TAKUMI_ISO_SIGN_KEY and TAKUMI_ISO_SIGN_CERT"
+  [[ -r "$sign_key" && -r "$sign_cert" ]] || die "the signing key or certificate cannot be read: $sign_key, $sign_cert"
+  command -v ukify >/dev/null || die "signing needs ukify: pacman -S systemd-ukify"
+  for s in /usr/lib/systemd/systemd-sbsign "$(command -v systemd-sbsign || true)"; do [[ -x "$s" ]] && { sbsign=$s; break; }; done
+  [[ -n "$sbsign" ]] || die "signing needs systemd-sbsign (systemd 257 or later)"
+fi
 
 # A run that stopped half way can leave pacstrap's or arch-chroot's mounts in the work space: never delete
 # through one.
@@ -177,11 +190,27 @@ opts="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=auto vt.gl
 opts+=" plymouth.ignore-serial-consoles vt.default_red=11 vt.default_grn=15 vt.default_blu=20 systemd.tty.term.console=dumb"
 opts+=" systemd.volatile=overlay systemd.gpt_auto=0 rd.systemd.gpt_auto=0 systemd.firstboot=no"
 [[ "${TAKUMI_ISO_DEBUG:-}" == 1 ]] && opts+=" console=tty0 console=$serial systemd.debug_shell=$serial"
-cp "$root/usr/lib/systemd/boot/efi/$efi_src" "$boot/$efi_name"
-cp "$root/boot/$kimage" "$boot/linux"
-cp "$root/boot/takumi-live.img" "$boot/initramfs.img"
 printf 'timeout 0\ndefault takumi.conf\n' > "$boot/loader.conf"
-printf 'title    Takumi setup\nsort-key takumi\nlinux    /takumi/linux\ninitrd   /takumi/initramfs.img\noptions  %s\n' "$opts" > "$boot/takumi.conf"
+if [[ -n "$sign_key" ]]; then
+  # Signed with the key given (docs/iso.md, "Secure Boot"): systemd-boot, and the setup system as one unified
+  # kernel image, its initramfs and options inside it, so the firmware checks all of it. systemd's own signing
+  # tool, through ukify (https://www.freedesktop.org/software/systemd/man/latest/ukify.html,
+  # https://www.freedesktop.org/software/systemd/man/latest/systemd-sbsign.html).
+  "$sbsign" sign --private-key="$sign_key" --certificate="$sign_cert" \
+    --output="$boot/$efi_name" "$root/usr/lib/systemd/boot/efi/$efi_src" >/dev/null || die "systemd-boot could not be signed"
+  ukify build --config=/dev/null --linux="$root/boot/$kimage" --initrd="$root/boot/takumi-live.img" --cmdline="$opts" \
+    --stub="$root/usr/lib/systemd/boot/efi/$stub" --os-release=@"$root/usr/lib/os-release" \
+    --no-sign-kernel --signtool=systemd-sbsign --secureboot-private-key="$sign_key" --secureboot-certificate="$sign_cert" \
+    --output="$boot/takumi.efi" >/dev/null || die "the setup system's signed image could not be built"
+  printf 'title    Takumi setup\nsort-key takumi\nuki      /takumi/takumi.efi\n' > "$boot/takumi.conf"
+  files=("$boot/takumi.efi")
+else
+  cp "$root/usr/lib/systemd/boot/efi/$efi_src" "$boot/$efi_name"
+  cp "$root/boot/$kimage" "$boot/linux"
+  cp "$root/boot/takumi-live.img" "$boot/initramfs.img"
+  printf 'title    Takumi setup\nsort-key takumi\nlinux    /takumi/linux\ninitrd   /takumi/initramfs.img\noptions  %s\n' "$opts" > "$boot/takumi.conf"
+  files=("$boot/linux" "$boot/initramfs.img")
+fi
 esp=$work/esp.img
 kib=$(( $(du -sk "$boot" | cut -f1) * 11 / 10 + 4096 ))
 mkfs.fat -C -n TAKUMI_EFI "$esp" "$kib" >/dev/null
@@ -189,7 +218,7 @@ mmd -i "$esp" ::/EFI ::/EFI/BOOT ::/loader ::/loader/entries ::/takumi
 mcopy -i "$esp" "$boot/$efi_name" ::/EFI/BOOT/
 mcopy -i "$esp" "$boot/loader.conf" ::/loader/
 mcopy -i "$esp" "$boot/takumi.conf" ::/loader/entries/
-mcopy -i "$esp" "$boot/linux" "$boot/initramfs.img" ::/takumi/
+mcopy -i "$esp" "${files[@]}" ::/takumi/
 
 say "the system image"
 # The setup system's own kernel must read its image: Arch's x86_64 kernel reads zstd; Arch Linux ARM's reads xz

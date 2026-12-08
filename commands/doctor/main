@@ -124,6 +124,11 @@ if [[ -f "$l/hardware.sh" ]] && . "$l/hardware.sh" && declare -F hw_doctor >/dev
   while IFS=$'\t' read -r kind text; do case "$kind" in ok) ok "$text" ;; needs) need "$text" ;; esac; done < <(hw_doctor 2>/dev/null || true)
 fi
 
+# Secure Boot, and modules built on this computer under it (docs/security.md).
+if [[ -f "$l/security.sh" ]] && . "$l/security.sh" && declare -F security_doctor >/dev/null; then
+  while IFS=$'\t' read -r kind text; do case "$kind" in ok) ok "$text" ;; needs) need "$text" ;; esac; done < <(security_doctor 2>/dev/null || true)
+fi
+
 { printf 'takumi doctor, %s\n' "$(date '+%Y-%m-%d %H:%M')"; printf '%s\n' "${lines[@]}"; } > "$report"
 summary="All fine"
 (( ${#fixed[@]} )) && summary="Fixed ${#fixed[@]}"

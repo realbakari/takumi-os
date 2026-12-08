@@ -8,12 +8,12 @@ words: secure boot uefi firmware keys signed signature sbctl security
 ABOUT
 #
 # A conversation (lib/core.sh). Reads Secure Boot's state from the firmware's own variables. On: says so. Ready
-# for keys (setup mode): asks once, then, as root, makes this computer's keys with sbctl, signs systemd-boot,
-# fwupd's UEFI program and every room's kernel, and enrolls the keys with Microsoft's beside them, so Windows and
-# graphics cards whose own programs Microsoft signed still start. Off, with the maker's keys: says how to put the
-# firmware in setup mode and offers to restart into its settings. Each new room's kernel is signed as the room is
-# made (lib/rooms.sh), and sbctl's pacman hook signs each new systemd-boot. Exit codes: 0 done or nothing to do,
-# 1 not possible here or cancelled. See docs/security.md.
+# for keys (setup mode): asks once, then, as root, makes this computer's keys with sbctl, signs systemd-boot and
+# fwupd's UEFI program, makes every room kept into one signed unified kernel image, and enrolls the keys with
+# Microsoft's beside them, so Windows and graphics cards whose own programs Microsoft signed still start. Off, with
+# the maker's keys: says how to put the firmware in setup mode and offers to restart into its settings. Each new
+# room is built and signed as one image as it is made (lib/rooms.sh), and sbctl's pacman hook signs each new
+# systemd-boot. Exit codes: 0 done or nothing to do, 1 not possible here or cancelled. See docs/security.md.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do
@@ -21,15 +21,24 @@ for l in "$here/../../lib" /usr/share/takumi/lib; do
 done
 declare -F security_boot_state >/dev/null && declare -F core_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
-# As root (core_sudo, below). Exit 5: the firmware is not waiting for keys. 6: it refused them.
+# As root (core_sudo, below). Exit 5: the firmware is not waiting for keys. 6: it refused them. 7: a system could
+# not be signed (nothing went into the firmware).
 if [[ "${1:-}" == --root ]]; then
   [[ "$(id -u)" == 0 && "${2:-}" == enroll ]] || exit 1
   command -v sbctl >/dev/null || exit 1
   [[ "$(security_boot_state)" == setup ]] || exit 5
   esp=$(security_esp) || exit 1
-  boot=$(rooms_esp) || boot=$esp
   security_own_keys || sbctl create-keys >/dev/null || exit 1
-  security_sign_all "$esp" "$boot" || exit 1
+  security_dkms_sign || exit 1                                    # /etc/dkms/framework.conf.d/takumi-secure-boot.conf
+  # Every room still kept starts as one signed image from now on, a room made before this one too, and gets the
+  # keys, so going back never meets a system the firmware refuses (docs/security.md).
+  if [[ -n "$(rooms_current)" ]]; then
+    rooms_mount_top || exit 7
+    security_rooms_keys || exit 7                                 # <room>/var/lib/sbctl, <room>/etc/dkms/framework.conf.d/ in each room
+    rooms_sign_all >&2 || exit 7                                  # <esp>/takumi/<room>/, <esp>/loader/entries/takumi-<room>*.conf
+  fi
+  security_sign_all "$esp" || exit 1                              # systemd-boot and fwupd on the boot partition
+  mkdir -p "$(dirname "$security_sb_mark")" && printf 'keys=%s\n' "$security_sbctl" > "$security_sb_mark" || exit 1   # /var/lib/takumi/secure-boot
   sbctl enroll-keys --microsoft --ignore-immutable >/dev/null || exit 6
   security_fwupd_own_keys || exit 1
   systemctl try-restart fwupd.service >/dev/null 2>&1 || true
@@ -59,11 +68,12 @@ else core_note "The firmware is ready for this computer's own keys. Microsoft's 
 core_decide "Make this computer's own keys and sign Takumi with them?" || core_fail 1 "Nothing changed."
 core_note "Making the keys and signing Takumi…"
 rc=0
-core_sudo "Setting up Secure Boot needs your password" "$self" --root enroll >/dev/null 2>&1 || rc=$?   # the firmware's PK, KEK and db; systemd-boot and each room's kernel on the boot partitions; /etc/fwupd/fwupd.conf
+core_sudo "Setting up Secure Boot needs your password" "$self" --root enroll >/dev/null 2>&1 || rc=$?   # the firmware's PK, KEK and db; systemd-boot and each room's signed image on the boot partition; /var/lib/takumi/secure-boot; /var/lib/sbctl and the DKMS setting in each room; /etc/fwupd/fwupd.conf
 case "$rc" in
   0) ;;
   5) core_fail 1 "The firmware is no longer waiting for keys. Nothing changed." ;;
   6) core_fail 1 "The firmware refused the keys. Takumi is signed, but Secure Boot stays off." ;;
+  7) core_fail 1 "A system on this computer could not be signed, so nothing went into the firmware. Secure Boot stays off." ;;
   *) core_fail 1 "Secure Boot was not set up." ;;
 esac
 after=""

@@ -46,6 +46,20 @@ check "the console stays a plain terminal to systemd" 'grep -q "systemd.tty.term
 check "plymouth sits after systemd or udev in the initramfs" 'grep -q "systemd || \"\$_takumi_hook\" == udev" etc/mkinitcpio.conf.d/takumi-plymouth.conf'
 check "the login screen keeps its caches and its messages off the console" 'grep -q "XDG_CACHE_HOME=/var/cache/takumi/greeter" commands/greeter/main && grep -q "systemd-cat -t takumi-greeter" commands/greeter/main && grep -q "/var/cache/takumi/greeter" install/steps/40-session.sh'
 
+# With Secure Boot each room starts as one signed image (docs/security.md): the quiet options and the splash's
+# night go inside it, from the room's own /etc/kernel/cmdline, and its entry carries no options a boot menu could
+# change. A fake ukify writes what it was given.
+u=$(mktemp -d "${TMPDIR:-/tmp}/takumi-boot-uki.XXXXXX")
+mkdir -p "$u/bin" "$u/room/boot" "$u/room/etc/kernel"
+printf '#!/bin/sh\nfor a; do case "$a" in --output=*) out=${a#--output=} ;; esac; done; printf "%%s\\n" "$@" > "$out"\n' > "$u/bin/ukify"; chmod +x "$u/bin/ukify"
+echo k > "$u/room/boot/vmlinuz-linux"; echo i > "$u/room/boot/initramfs-linux.img"
+opts=$(sed -n 's/^  for opt in \(.*\) \\$/\1/p' install/steps/30-boot.sh)
+echo "root=/dev/mapper/takumi rw $opts" > "$u/room/etc/kernel/cmdline"
+(PATH="$u/bin:$PATH"; . lib/rooms.sh; rooms_uki "$u/room" 20261108-093000 "$u/img.efi") || true
+check "a room's signed image carries the quiet start's options and its own subvolume" 'grep -qx -- "--cmdline=root=/dev/mapper/takumi rw $opts rootflags=subvol=/@rooms/20261108-093000" "$u/img.efi" && [[ "$opts" == *"quiet splash"* ]]'
+check "an image's entry names the image and carries no options" 'grep -q "body=\"uki        /takumi/\$name/\$slot/takumi-\$name.efi\"" lib/rooms.sh && ! sed -n "/if \[\[ \$uki == yes \]\]; then/,/else/p" lib/rooms.sh | grep -q "options    "'
+rm -rf "$u"
+
 # A graphics driver that cannot draw: commands/session/start against a fake niri-session whose niri has no
 # screens, then one that has them, then a remembered failure, then one remembered for an older kernel.
 if command -v python3 >/dev/null; then

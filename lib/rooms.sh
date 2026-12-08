@@ -8,6 +8,10 @@
 
 TAKUMI_TOP=${TAKUMI_TOP:-/var/lib/takumi/.btrfs-top}
 TAKUMI_STATE=${TAKUMI_STATE:-/var/lib/takumi/state}
+# Secure Boot with this computer's own keys (docs/security.md): sbctl's folder, and the mark, shared by every room,
+# that Secure Boot was set up with them, so every room must start as a signed unified kernel image.
+rooms_sbctl=${TAKUMI_SBCTL_DIR:-/var/lib/sbctl}
+rooms_sb_mark=${TAKUMI_SECURE_BOOT_MARK:-/var/lib/takumi/secure-boot}
 
 rooms_current() { findmnt -no OPTIONS / | sed -n 's/.*subvol=\/@rooms\/\([^,]*\).*/\1/p'; }
 rooms_rootdev() { findmnt -no SOURCE / | sed 's/\[.*//'; }
@@ -126,46 +130,85 @@ rooms_entry() {
 # What is written so far reaches the boot partition before the next step counts on it. FAT keeps no journal.
 rooms_esp_sync() { sync -f "$1" 2>/dev/null || sync; }
 
+# Rooms start as one signed unified kernel image (UKI) each once this computer has its own Secure Boot keys, or
+# Secure Boot was set up with them (the mark): the kernel, its initramfs, microcode and the room's own kernel
+# options in one file the firmware checks whole. Otherwise as a kernel and an initramfs side by side.
+rooms_signed() { [[ -f "$rooms_sb_mark" || -f "$rooms_sbctl/keys/db/db.key" ]]; }
+
+# rooms_uki <room root> <room> <file>: the room's unified kernel image, built by ukify from the room's own kernel,
+# microcode, initramfs, systemd-stub and os-release, with the room's own kernel options inside it. --config=/dev/null:
+# nothing but these. https://www.freedesktop.org/software/systemd/man/latest/ukify.html
+rooms_uki() {
+  local r=$1 name=$2 out=$3 k i u stub osrel args
+  k=$(rooms_kernel "$r") || return 1
+  i=$(rooms_initramfs "$r") || return 1
+  args=(build --config=/dev/null --linux="$k")
+  # Microcode first: the kernel looks for it at the start of the initramfs.
+  for u in intel-ucode.img amd-ucode.img; do [[ -f "$r/boot/$u" ]] && args+=(--initrd="$r/boot/$u"); done
+  args+=(--initrd="$i" --cmdline="$(rooms_cmdline "$r" "$name")")
+  case "$(uname -m)" in x86_64) stub=$r/usr/lib/systemd/boot/efi/linuxx64.efi.stub ;; *) stub=$r/usr/lib/systemd/boot/efi/linuxaa64.efi.stub ;; esac
+  [[ -f "$stub" ]] && args+=(--stub="$stub")
+  for osrel in "$r/usr/lib/os-release" "$r/etc/os-release"; do [[ -f "$osrel" ]] && { args+=(--os-release=@"$osrel"); break; }; done
+  args+=(--output="$out")
+  ukify "${args[@]}" >/dev/null 2>&1 && [[ -s "$out" ]]
+}
+
 # Copy a room's kernel to the ESP and write its entry. $2: boot tries for a new room ("" for none).
 # Nothing the entry names now is ever written over, so a power cut at any moment leaves an entry that starts
 # (docs/atomic-rooms.md, "Updates that cannot be broken halfway"; docs/models/README.md). The kernel and
-# initramfs go into whichever of two slots, /takumi/<room>/a or /takumi/<room>/b, the entry does not name; the
-# new entry is written beside the old one and renamed over it; then the other slot and older entries go.
+# initramfs go into whichever of two slots, /takumi/<room>/a or /takumi/<room>/b, the entry does not name (a signed
+# image: b or c, below); the new entry is written beside the old one and renamed over it; then the other slot and
+# older entries go.
 rooms_write_entry() {
-  local name=$1 tries=${2:-} esp r k i base slot=a old dir u file f
+  local name=$1 tries=${2:-} esp r k i base slot slots old dir u file f uki=no body
   esp=$(rooms_esp) || { echo "rooms: no boot partition found" >&2; return 1; }
   r=$(rooms_path "$name")
-  [[ "$name" == "$(rooms_current)" ]] && r=/      # the room this runs in (an install's chroot included)
+  # The room this runs in (an install's chroot included) is /; TAKUMI_ROOM_ROOT names another (the tests).
+  [[ "$name" == "$(rooms_current)" ]] && r=${TAKUMI_ROOM_ROOT:-/}
   k=$(rooms_kernel "$r") || { echo "rooms: room $name has no kernel in /boot" >&2; return 1; }
   i=$(rooms_initramfs "$r") || { echo "rooms: room $name has no initramfs in /boot" >&2; return 1; }
+  # Secure Boot: nothing unsigned is written once it is set up, and nothing is signed with a key that is not here.
+  if rooms_signed; then
+    uki=yes
+    [[ -f "$rooms_sbctl/keys/db/db.key" ]] || { echo "rooms: room $name cannot be signed for Secure Boot: this computer's key ($rooms_sbctl/keys/db/db.key) is not here" >&2; return 1; }
+    command -v sbctl >/dev/null || { echo "rooms: room $name cannot be signed for Secure Boot: sbctl is not installed" >&2; return 1; }
+    command -v ukify >/dev/null || { echo "rooms: room $name cannot be made into one signed image: ukify (systemd-ukify) is not installed" >&2; return 1; }
+  fi
   base="$esp/takumi/$name"
   old=$(rooms_entry "$esp" "$name")
-  [[ -n "$old" ]] && [[ "$(awk '$1 == "linux" { print $2; exit }' "$old")" == "/takumi/$name/a/linux" ]] && slot=b
+  # A kernel goes in slot a or b, an image in b or c: never a, which the rooms code inside a room made before
+  # images empties first whenever its entry names no kernel in a, so going back to such a room and choosing
+  # another from it never removes the image that room's entry still names.
+  slots="a b"; [[ $uki == yes ]] && slots="b c"
+  slot=${slots%% *}
+  [[ -n "$old" ]] && grep -qE "^(linux|uki|efi)[[:space:]]+/takumi/$name/$slot/" "$old" && slot=${slots##* }
   dir="$base/$slot"
   # Every step returns on failure by itself: a caller without set -e must never reach the rename.
   rm -rf "$dir" && mkdir -p "$dir" "$esp/loader/entries" || return 1
-  install -m644 "$k" "$dir/linux" || { echo "rooms: room $name's kernel could not be copied to the boot partition" >&2; return 1; }
-  # Secure Boot with this computer's own keys (docs/security.md): the firmware starts only a signed kernel.
-  if [[ -f /var/lib/sbctl/keys/db/db.key ]] && command -v sbctl >/dev/null; then
-    sbctl sign "$dir/linux" >/dev/null || { echo "rooms: room $name's kernel could not be signed for Secure Boot" >&2; return 1; }
+  if [[ $uki == yes ]]; then
+    rooms_uki "$r" "$name" "$dir/takumi-$name.efi" || { echo "rooms: room $name's unified kernel image could not be built" >&2; return 1; }
+    sbctl sign "$dir/takumi-$name.efi" >/dev/null || { echo "rooms: room $name's unified kernel image could not be signed for Secure Boot" >&2; return 1; }
+    # No options line: systemd-stub starts the kernel with the options inside the signed image.
+    body="uki        /takumi/$name/$slot/takumi-$name.efi"$'\n'
+  else
+    install -m644 "$k" "$dir/linux" || { echo "rooms: room $name's kernel could not be copied to the boot partition" >&2; return 1; }
+    install -m644 "$i" "$dir/initramfs.img" || { echo "rooms: room $name's initramfs could not be copied to the boot partition" >&2; return 1; }
+    body="linux      /takumi/$name/$slot/linux"$'\n'
+    for u in intel-ucode.img amd-ucode.img; do
+      [[ -f "$r/boot/$u" ]] || continue
+      install -m644 "$r/boot/$u" "$dir/$u" || { echo "rooms: $u could not be copied to the boot partition" >&2; return 1; }
+      body+="initrd     /takumi/$name/$slot/$u"$'\n'
+    done
+    body+="initrd     /takumi/$name/$slot/initramfs.img"$'\n'
+    body+="options    $(rooms_cmdline "$r" "$name")"$'\n'
   fi
-  install -m644 "$i" "$dir/initramfs.img" || { echo "rooms: room $name's initramfs could not be copied to the boot partition" >&2; return 1; }
-  local initrds=""
-  for u in intel-ucode.img amd-ucode.img; do
-    [[ -f "$r/boot/$u" ]] || continue
-    install -m644 "$r/boot/$u" "$dir/$u" || { echo "rooms: $u could not be copied to the boot partition" >&2; return 1; }
-    initrds+="initrd     /takumi/$name/$slot/$u"$'\n'
-  done
   rooms_esp_sync "$esp"
   file="$esp/loader/entries/takumi-$name${tries:++$tries}.conf"
   # systemd-boot reads only names that end in .conf, so the .new file is not an entry until it is renamed.
   {
     printf 'title      Takumi \xc2\xb7 %s\n' "$(rooms_label "$name")"
     printf 'sort-key   takumi\nversion    %s\n' "$name"
-    printf 'linux      /takumi/%s/%s/linux\n' "$name" "$slot"
-    printf '%s' "$initrds"
-    printf 'initrd     /takumi/%s/%s/initramfs.img\n' "$name" "$slot"
-    printf 'options    %s\n' "$(rooms_cmdline "$r" "$name")"
+    printf '%s' "$body"
   } > "$file.new" || { rm -f "$file.new"; echo "rooms: room $name's boot entry could not be written" >&2; return 1; }
   rooms_esp_sync "$esp"
   mv -f "$file.new" "$file" || return 1
@@ -180,6 +223,20 @@ rooms_write_entry() {
   return 0
 }
 
+# rooms_sign_all: every room with a boot entry gets it written again as rooms_write_entry writes it now (a signed
+# unified kernel image once Secure Boot is set up), keeping its boot tries, so a staged room stays staged and
+# going back to any room starts a signed image. A restore point gets its entry when it is chosen. As root. On
+# failure, says which room and returns 1.
+rooms_sign_all() {
+  local esp n e tries
+  esp=$(rooms_esp) || { echo "rooms: no boot partition found" >&2; return 1; }
+  for n in $(rooms_names); do
+    e=$(rooms_entry "$esp" "$n"); [[ -n "$e" ]] || continue
+    tries=$(sed -n 's/.*+\([0-9][0-9]*\)\(-[0-9][0-9]*\)\{0,1\}\.conf$/\1/p' <<< "${e##*/}")
+    rooms_write_entry "$n" "$tries" || { echo "rooms: room $n could not be written as a signed image" >&2; return 1; }
+  done
+}
+
 # rooms_boot_ready: what chooses the next start works here: bootctl is installed, runs, and finds the boot
 # partition, and that partition is mounted where Takumi writes the rooms' kernels. Otherwise why not, in words,
 # and 1. Checked before an update builds anything; bootctl --print-esp-path needs no root.
@@ -188,6 +245,11 @@ rooms_boot_ready() {
   command -v bootctl >/dev/null 2>&1 || { echo "bootctl, which chooses the system that starts, is not installed"; return 1; }
   bootctl --print-esp-path >/dev/null 2>&1 || { echo "bootctl cannot find the boot partition"; return 1; }
   rooms_esp >/dev/null || { echo "the boot partition is not mounted at /efi or /boot"; return 1; }
+  # With Secure Boot a room is one signed image: no build without the tools that make and sign it.
+  if rooms_signed; then
+    command -v ukify >/dev/null 2>&1 || { echo "ukify (systemd-ukify), which makes each system one signed image for Secure Boot, is not installed"; return 1; }
+    command -v sbctl >/dev/null 2>&1 || { echo "sbctl, which signs each system for Secure Boot, is not installed"; return 1; }
+  fi
 }
 
 # rooms_bootable <room>: the room can start: its boot entry is on the boot partition, and every kernel,
@@ -232,6 +294,7 @@ TAKUMI_CARRY=(
   /var/lib/fprint /etc/cups/printers.conf
   /etc/systemd/logind.conf.d/takumi-lid.conf /etc/systemd/sleep.conf.d/takumi.conf
   /etc/ufw/user.rules /etc/ufw/user6.rules /etc/ufw/ufw.conf /etc/default/ufw /etc/takumi/firewall /var/lib/tailscale
+  /var/lib/sbctl /etc/dkms/framework.conf.d/takumi-secure-boot.conf
 )
 rooms_carry() {
   local r p; r=$(rooms_path "$1")

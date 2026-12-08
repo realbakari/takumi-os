@@ -125,6 +125,38 @@ Looking around is offered when the disc carries the desktop
 (`/usr/bin/takumi-session`) and the computer has about 4 GB of memory (3500 MB
 seen by the kernel); with less, the page says so.
 
+## Secure Boot
+
+A computer with Secure Boot on starts only programs signed by a key in its
+firmware's `db`. Most computers come with Microsoft's keys alone, so an
+unsigned disc does not start on them, and neither does one signed with any
+other key. There are three ways:
+
+1. **A key the firmware already holds.** Build with
+   `TAKUMI_ISO_SIGN_KEY=<key.pem> TAKUMI_ISO_SIGN_CERT=<cert.pem>`: `build.sh`
+   signs systemd-boot (`systemd-sbsign`), and makes the setup system one
+   unified kernel image, its kernel, initramfs and options inside it, signed
+   with the same key (`ukify --signtool=systemd-sbsign`), which the disc's
+   entry names with `uki`. It starts wherever that certificate is in `db`: a
+   computer a person or an organisation enrolled its own keys in, or a Takumi
+   computer whose own keys (`/var/lib/sbctl/keys/db/db.key` and `db.pem`)
+   signed it, to install it again with Secure Boot left on. Both files or
+   neither, readable, and `ukify` and `systemd-sbsign` there, or the build
+   stops before it begins: a disc meant to be signed is never made unsigned.
+2. **Microsoft's signature**, so the disc starts on any computer as it comes:
+   that needs [shim](https://github.com/rhboot/shim) signed by Microsoft's
+   third-party UEFI certificate authority, carrying Takumi's certificate,
+   and starting systemd-boot signed with Takumi's key. Microsoft signs shim
+   only after its [review](https://github.com/rhboot/shim-review), which
+   Takumi has not been through. Not done.
+3. **Secure Boot off to install**, then on from Takumi: the firmware's
+   settings turn it off for the install, and "Turn on Secure Boot" sets it up
+   with the computer's own keys afterwards ([security.md](security.md#secure-boot)).
+   This is the way for most computers today.
+
+Without a key the disc is built as before: systemd-boot, the kernel and the
+initramfs as they are, and an entry with the options.
+
 ## Installing from it
 
 `takumi setup install` installs every package from `takumi/repo`, read
@@ -152,7 +184,11 @@ while it runs; never for a disc anyone else uses.
   ARM in QEMU). The x86_64 lists and boot file names are checked by
   `test/iso`, not by a build.
 - A real USB stick on real firmware.
-- Secure Boot: the disc's systemd-boot is not signed.
+- A signed disc: the signing steps are checked by `test/iso` and the same
+  tools signed and verified in the VM (`systemd-sbsign` and `ukify` with a
+  key made by sbctl; `sbverify` accepts both), but no signed disc has been
+  built or started, and none on firmware that enforces Secure Boot. A disc
+  that starts with Microsoft's keys alone needs a signed shim (above).
 - Looking around, on a built disc. Not yet built or booted: that the desktop
   packages and the installer's system step go into the live root without a
   conflict; the disc's size with the desktop in it twice, and whether a 4 GB
