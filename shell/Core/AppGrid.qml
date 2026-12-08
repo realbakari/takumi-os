@@ -23,11 +23,17 @@ GridView {
     keyNavigationEnabled: false
     highlightFollowsCurrentItem: true
     highlightMoveDuration: 0          // arrows move the selection at once: no glide on a key pressed many times a minute
-    highlight: Rectangle {
-        radius: Style.tileRadius
-        color: Theme.accentTint(Style.fillSelected)
+    // The selection fits the icon and its name, not the whole cell, and is a faint wash with no line round it:
+    // it is moved by the arrows many times a minute, so it stays quiet.
+    highlight: Item {
         visible: grid.selecting && grid.currentIndex >= 0
-        border.width: Style.hairline; border.color: Theme.accentTint(Style.rimLit)
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - Style.space(8), Style.space(112))
+            height: parent.height - Style.space(8)
+            radius: Style.tileRadius
+            color: Theme.accentTint(Style.fillSelected)
+        }
     }
 
     delegate: Pressable {
@@ -40,8 +46,17 @@ GridView {
         radius: Style.tileRadius
         accessibleName: modelData.title
         selected: false
-        color: hovered && !current ? Theme.tint(Style.fillHover) : "transparent"
+        color: "transparent"
         onClicked: grid.opened(modelData)
+        // Under the pointer: the same snug shape as the selection, never the whole cell.
+        Rectangle {
+            z: -1
+            anchors.centerIn: parent
+            width: Math.min(parent.width - Style.space(8), Style.space(112))
+            height: parent.height - Style.space(8)
+            radius: Style.tileRadius
+            color: tile.hovered && !tile.current ? Theme.tint(Style.fillHover) : "transparent"
+        }
         opacity: 1
         transform: Translate { id: rise }
         Component.onCompleted: if (grid.entering && !Style.reduceMotion && index < 12) { opacity = 0; rise.y = Style.space(6); appear.start(); }

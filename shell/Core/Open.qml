@@ -55,6 +55,7 @@ Item {
     // Every app, for the row on the empty Palette and the grid "apps" shows: the App provider's own rows
     // (commands/palette/index apps), read again each time the Core opens, so a new app is there at once.
     property var apps: []
+    property bool appsRead: false   // the list has been read once: until then the grid says it is looking, not "0"
     Process {
         id: appsReader
         command: ["takumi", "palette", "index", "apps", ""]
@@ -64,6 +65,7 @@ Item {
                 for (const line of this.text.split("\n")) { if (!line) continue; try { out.push(JSON.parse(line)); } catch (e) {} }
                 out.sort((a, b) => String(a.title).localeCompare(String(b.title)));
                 pane.apps = out;
+                pane.appsRead = true;
             }
         }
     }
@@ -567,7 +569,7 @@ Item {
         height: Style.space(34)
         Label {
             anchors { left: parent.left; bottom: parent.bottom; bottomMargin: Style.space(4) }
-            micro: true; text: Words.tr("All apps") + " · " + pane.apps.length; color: Theme.accent
+            micro: true; text: pane.appsRead ? Words.tr("All apps") + " · " + pane.apps.length : Words.tr("Finding your apps…"); color: Theme.accent
         }
         Label {
             anchors { right: parent.right; bottom: parent.bottom; bottomMargin: Style.space(4) }
