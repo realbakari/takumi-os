@@ -11,7 +11,7 @@ declare -F display_screens >/dev/null && declare -F core_ask >/dev/null || { ech
 
 screens=$(display_screens) || core_fail 1 "The screens could not be read"
 line=$(if [[ -n "${1:-}" ]]; then display_pick "$1" <<< "$screens"; else head -n 1 <<< "$screens"; fi)
-[[ -n "$line" ]] || core_fail 1 "There is no screen called ${1:-}"
+[[ -n "$line" ]] || core_fail 1 "$(words "There is no screen called {name}" name="${1:-}")"
 IFS=$'\t' read -r name label _ transform _ <<< "$line"
 to=$(display_next_turn "$transform")
 apply() { niri msg output "$name" transform "$to"; }

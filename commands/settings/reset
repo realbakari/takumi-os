@@ -62,7 +62,6 @@ show_diff() {
     diff -u --label "$home/.config/$1/$rel (yours)" --label "$home/.config/$1/$rel (Takumi's)" "$mine" "$src/$1/$rel" || true
   done < <(differing "$1")
 }
-files() { if (( $1 == 1 )); then echo "1 file"; else echo "$1 files"; fi; }
 
 diff_only=0; [[ "${1:-}" == --diff ]] && { diff_only=1; shift; }
 app=${1:-}
@@ -76,30 +75,35 @@ if [[ -z "$app" ]]; then
   for a in niri takumi foot quickshell; do reset_app "$a"; done
   takumi phase tick --force
   if (( put_back == 0 )); then core_done "Your settings already were Takumi's; nothing changed."
-  elif (( kept_aside )); then core_done "Put back $(files $put_back) of Takumi's settings; your earlier ones are in ~/.config, in the folders ending .bak-$stamp."
-  else core_done "Put back $(files $put_back) of Takumi's settings; there were none of yours to keep aside."
+  elif (( kept_aside )); then core_done "$(words_n "$put_back" "Put back {n} file of Takumi's settings; your earlier ones are in ~/.config, in the folders ending .bak-{stamp}." "Put back {n} files of Takumi's settings; your earlier ones are in ~/.config, in the folders ending .bak-{stamp}." stamp="$stamp")"
+  else core_done "$(words_n "$put_back" "Put back {n} file of Takumi's settings; there were none of yours to keep aside." "Put back {n} files of Takumi's settings; there were none of yours to keep aside.")"
   fi
   exit 0
 fi
 
 folders=$app; [[ "$app" == gtk ]] && folders="gtk-3.0 gtk-4.0"
 # Said the way the Palette's rows say it.
-case "$app" in foot) said="the Terminal" ;; niri) said="windows and keys" ;; btop) said="the System monitor" ;; gtk) said="the apps' look" ;;
-  nvim) said="Neovim" ;; takumi) said="Takumi's own settings" ;; *) said=$app ;; esac
+case "$app" in foot) words -v said "the Terminal" ;; niri) words -v said "windows and keys" ;; btop) words -v said "the System monitor" ;;
+  gtk) words -v said "the apps' look" ;; nvim) said="Neovim" ;; takumi) words -v said "Takumi's own settings" ;; *) said=$app ;; esac
 for f in $folders; do
-  [[ "$f" =~ ^[a-z0-9][a-z0-9.-]*$ && -d "$src/$f" ]] || core_fail 2 "Takumi has no settings for $app. These can be reset: $(cd "$src" && find . -mindepth 1 -maxdepth 1 -type d | sed 's|^\./||' | sort | paste -sd ' ' -)"
+  [[ "$f" =~ ^[a-z0-9][a-z0-9.-]*$ && -d "$src/$f" ]] || core_fail 2 "$(words "Takumi has no settings for {app}. These can be reset: {list}" app="$app" list="$(cd "$src" && find . -mindepth 1 -maxdepth 1 -type d | sed 's|^\./||' | sort | paste -sd ' ' -)")"
 done
 if (( diff_only )); then
   for f in $folders; do show_diff "$f"; done
   exit 0
 fi
-yes_or_no "Put Takumi's settings for $said back? Yours are kept aside." || core_fail 1 "Nothing changed."
+yes_or_no "$(words "Put Takumi's settings for {name} back? Yours are kept aside." name="$said")" || core_fail 1 "Nothing changed."
 stamp=$(date +%s)
 for f in $folders; do reset_app "$f"; done
 takumi phase tick --force
-backups=""; for f in $folders; do [[ -d "$HOME/.config/$f.bak-$stamp" ]] && backups+="${backups:+ and }~/.config/$f.bak-$stamp"; done
-if (( put_back == 0 )); then core_done "Your settings for $said already were Takumi's; nothing changed."
-elif [[ -n "$backups" ]]; then core_done "Takumi's settings for $said are back, $(files $put_back) put back; yours are in $backups."
-else core_done "Takumi's settings for $said are back, $(files $put_back) put back; there were none of yours to keep aside."
+backups="" home="~"   # said as a person writes it
+for f in $folders; do
+  [[ -d "$HOME/.config/$f.bak-$stamp" ]] || continue
+  if [[ -n "$backups" ]]; then words -v backups "{first} and {second}" first="$backups" second="$home/.config/$f.bak-$stamp"
+  else backups="$home/.config/$f.bak-$stamp"; fi
+done
+if (( put_back == 0 )); then core_done "$(words "Your settings for {name} already were Takumi's; nothing changed." name="$said")"
+elif [[ -n "$backups" ]]; then core_done "$(words_n "$put_back" "Takumi's settings for {name} are back, {n} file put back; yours are in {backups}." "Takumi's settings for {name} are back, {n} files put back; yours are in {backups}." name="$said" backups="$backups")"
+else core_done "$(words_n "$put_back" "Takumi's settings for {name} are back, {n} file put back; there were none of yours to keep aside." "Takumi's settings for {name} are back, {n} files put back; there were none of yours to keep aside." name="$said")"
 fi
 exit 0

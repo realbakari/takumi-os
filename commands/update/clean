@@ -79,12 +79,12 @@ before=$(free_kib)
 rooms=no; [[ -n "$(rooms_current)" ]] && rooms=yes
 orphans=$(pacman -Qdtq 2>/dev/null | update_unlisted || true)
 count=0; [[ -n "$orphans" ]] && count=$(wc -w <<< "$orphans" | tr -d ' ')
-unused="$count packages nothing uses"; (( count == 1 )) && unused="1 package nothing uses"
+words_n -v unused "$count" "{n} package nothing uses" "{n} packages nothing uses"
 if [[ $rooms == yes ]]; then
   core_note "Old downloaded packages, systems older than the newest three good ones, and old logs can go."
-  if (( count )); then core_note "Also $unused: they leave with the next update, where going back undoes it."; fi
+  if (( count )); then core_note "$(words "Also {packages}: they leave with the next update, where going back undoes it." packages="$unused")"; fi
 else
-  if (( count )); then core_note "Old downloaded packages, $unused, and old logs can go."
+  if (( count )); then core_note "$(words "Old downloaded packages, {packages}, and old logs can go." packages="$unused")"
   else core_note "Old downloaded packages and old logs can go."; fi
 fi
 yes_or_no "Free up space? Your files are not touched." || core_fail 1 "Nothing changed."
@@ -94,14 +94,21 @@ args=(--system); if [[ $rooms == no ]] && (( count )); then args+=(--orphans); f
 if ! out=$(core_sudo "Freeing up space needs your password" takumi update clean "${args[@]}"); then
   core_fail 1 "Space could not be freed: the password was not given, or a step failed."
 fi
-while IFS= read -r line; do if [[ -n "$line" ]]; then core_note "$line"; fi; done <<< "$out"
+# The root part speaks English (sudo keeps no language); its lines with a number are said again here.
+while IFS= read -r line; do
+  case "$line" in
+    "Deleted "*" older system"|"Deleted "*" older systems") n=${line#Deleted }; n=${n%% *}; words_n -v line "$n" "Deleted {n} older system" "Deleted {n} older systems" ;;
+    "Removed "*" packages nothing used") n=${line#Removed }; n=${n%% *}; words -v line "Removed {n} packages nothing used" n="$n" ;;
+  esac
+  if [[ -n "$line" ]]; then core_note "$line"; fi
+done <<< "$out"
 
 # The Trash, after asking: what is in it cannot be brought back.
 trash="${XDG_DATA_HOME:-$HOME/.local/share}/Trash"
 if [[ -n "$(ls -A "$trash/files" 2>/dev/null || true)" ]]; then
   size=$(du -sk "$trash" 2>/dev/null | awk '{ print $1 }')
   # What is in the Trash cannot come back: in the Core this question has no default (core_decide).
-  trash_q="Empty the Trash too? $(update_human "${size:-0}") in it cannot be brought back afterwards."
+  words -v trash_q "Empty the Trash too? {size} in it cannot be brought back afterwards." size="$(update_human "${size:-0}")"
   if { core_in_core && core_decide "$trash_q"; } || { ! core_in_core && yes_or_no "$trash_q"; }; then
     # gio empties the Trash of other drives too; the home Trash is emptied here as well, since gio can leave its
     # files behind when nothing in the session serves trash:// (it then removes only the index).
@@ -116,6 +123,6 @@ fi
 sync -f / "$HOME" 2>/dev/null || sync
 after=$(free_kib)
 freed=$(( after - before ))
-if (( freed >= 10240 )); then core_done "$(update_human "$freed") freed"
+if (( freed >= 10240 )); then core_done "$(words "{size} freed" size="$(update_human "$freed")")"
 else core_done "The disk was already tidy: nothing more to free"; fi
 exit 0

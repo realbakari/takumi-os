@@ -45,7 +45,7 @@ if [[ $what == off ]]; then
 fi
 
 command -v firefox >/dev/null || [[ -n "$profiles" ]] || (( ${#files[@]} )) || core_fail 1 "No browser to colour: Firefox, Chromium, Chrome or Brave"
-name=$(theme_current); dir=$(theme_find "$name") || core_fail 1 "No theme called $name"
+name=$(theme_current); dir=$(theme_find "$name") || core_fail 1 "$(words "No theme called {name}" name="$name")"
 accent=$(theme_merged "$dir/theme.toml" day | sed -n 's/^accent=//p')
 mode=$(theme_meta "$dir/theme.toml" mode)
 mkdir -p "${theme_browsers_flag%/*}"; echo on > "$theme_browsers_flag"
@@ -54,8 +54,8 @@ mkdir -p "${theme_browsers_flag%/*}"; echo on > "$theme_browsers_flag"
 n=0
 while IFS= read -r p; do [[ -n "$p" ]] && { theme_firefox_wire "$p"; n=$((n + 1)); }; done <<< "$profiles"
 firefox=""; later=""
-if (( n > 0 )); then firefox="Firefox from its next start"
-elif command -v firefox >/dev/null; then later="Firefox has not been opened yet: open it once, then choose this again"; fi
+if (( n > 0 )); then firefox=yes
+elif command -v firefox >/dev/null; then words -v later "Firefox has not been opened yet: open it once, then choose this again"; fi
 
 if (( ${#files[@]} )); then
   core_note "Colouring Chromium…"
@@ -63,10 +63,13 @@ if (( ${#files[@]} )); then
   # sudo writes takumi-theme.json, the one line above, into each installed browser's managed policies:
   # /etc/chromium/policies/managed/, /etc/opt/chrome/policies/managed/, /etc/brave/policies/managed/.
   core_sudo "Colouring Chromium needs your password" sh -c 'umask 022; for f; do mkdir -p "${f%/*}" && printf "%s\n" "$0" > "$f" || exit 1; done' "$json" "${files[@]}" \
-    || core_fail 3 "Chromium keeps its own colours: no password${firefox:+. Firefox wears the theme from its next start}"
+    || if [[ -n "$firefox" ]]; then core_fail 3 "Chromium keeps its own colours: no password. Firefox wears the theme from its next start"
+       else core_fail 3 "Chromium keeps its own colours: no password"; fi
   theme_chromium_flags "${mode:-dark}"
-  core_done "The browsers wear the theme: Chromium now${firefox:+, $firefox}${later:+. $later}"
+  if [[ -n "$firefox" ]]; then core_done "The browsers wear the theme: Chromium now, Firefox from its next start"
+  elif [[ -n "$later" ]]; then core_done "$(words "The browsers wear the theme: Chromium now. {later}" later="$later")"
+  else core_done "The browsers wear the theme: Chromium now"; fi
   exit 0
 fi
 (( n > 0 )) || core_fail 1 "${later:-No browser to colour: Firefox, Chromium, Chrome or Brave}"
-core_done "The browsers wear the theme: $firefox"
+core_done "The browsers wear the theme: Firefox from its next start"

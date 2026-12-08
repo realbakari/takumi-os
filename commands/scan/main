@@ -48,7 +48,7 @@ fmt=png; [[ $want == pdf ]] && fmt=jpeg
 rc=0; err=""
 scan_with() { rc=0; err=$(${limit[@]+"${limit[@]}"} scanimage -d "$dev" --format="$fmt" "$@" 2>&1 >"$page") || rc=$?; }
 scan() {
-  core_note "Scanning on ${sname}…"
+  core_note "$(words "Scanning on {name}…" name="$sname")"
   scan_with --resolution 300 --mode Color
   if (( rc != 0 )) && [[ "$err" == *"--mode"* || "$err" == *"nvalid argument"* || "$err" == *"nrecognized option"* ]]; then scan_with --resolution 300; fi
   if (( rc != 0 )) && [[ "$err" == *"--resolution"* || "$err" == *"nvalid argument"* || "$err" == *"nrecognized option"* ]]; then scan_with; fi
@@ -65,12 +65,13 @@ if (( rc != 0 )) && [[ $fresh == no ]]; then
 fi
 if (( rc != 0 )) || [[ ! -s "$page" ]]; then
   case "$err" in
-    *"busy"*) core_fail 1 "$sname is busy. Try again in a moment" ;;
-    *"cover is open"*) core_fail 1 "$sname has its cover open" ;;
-    *"jammed"*) core_fail 1 "Paper is stuck in $sname" ;;
-    *"out of documents"*) core_fail 1 "Put the page in $sname first" ;;
-    *"nvalid argument"*|*"I/O"*|*"o such"*) core_fail 1 "$sname did not answer. Is it on?" ;;
-    *) core_fail 1 "$sname did not scan${err:+: $(printf '%s\n' "$err" | tail -n 1 | sed 's/^scanimage: //')}" ;;
+    *"busy"*) core_fail 1 "$(words "{name} is busy. Try again in a moment" name="$sname")" ;;
+    *"cover is open"*) core_fail 1 "$(words "{name} has its cover open" name="$sname")" ;;
+    *"jammed"*) core_fail 1 "$(words "Paper is stuck in {name}" name="$sname")" ;;
+    *"out of documents"*) core_fail 1 "$(words "Put the page in {name} first" name="$sname")" ;;
+    *"nvalid argument"*|*"I/O"*|*"o such"*) core_fail 1 "$(words "{name} did not answer. Is it on?" name="$sname")" ;;
+    *) if [[ -n "$err" ]]; then core_fail 1 "$(words "{name} did not scan: {why}" name="$sname" why="$(printf '%s\n' "$err" | tail -n 1 | sed 's/^scanimage: //')")"
+       else core_fail 1 "$(words "{name} did not scan" name="$sname")"; fi ;;
   esac
 fi
 

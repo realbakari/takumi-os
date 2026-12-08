@@ -35,7 +35,7 @@ if [[ $setup == yes ]]; then
   log="$share_state/phone.log"; mkdir -p "$share_state"
   # /usr/bin/sshfs, from the sshfs package.
   core_sudo "Installing sshfs needs your password" pacman -S --needed --noconfirm sshfs >> "$log" 2>&1 ||
-    core_fail 1 "sshfs did not install. What happened is in $log"
+    core_fail 1 "$(words "sshfs did not install. What happened is in {log}" log="$log")"
   core_done "sshfs is installed: your phone's photos can show."
   exit 0
 fi

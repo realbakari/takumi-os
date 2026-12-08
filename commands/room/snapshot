@@ -61,5 +61,5 @@ if ! core_sudo "Saving a restore point needs your password" takumi room snapshot
   core_fail 1 "The restore point could not be saved; nothing changed."
 fi
 said=$(rooms_label "$room"); said=${said%% (*}; [[ -n "$label" ]] && said=$label
-core_done "Restore point saved: $said · \"Go back to the previous system\" starts it"
+core_done "$(words 'Restore point saved: {name} · "Go back to the previous system" starts it' name="$said")"
 exit 0

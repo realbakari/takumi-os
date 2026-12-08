@@ -125,9 +125,9 @@ if [[ -z "$how" ]]; then
   if ffrec -input_format mjpeg -video_size 1280x720 -framerate 30 || ffrec; then how=ffmpeg
   else
     capture_notice warn "The camera did not start" "another app may be using it" -1
-    core_fail 1 "The camera did not start; ffmpeg said why in $capture_log"
+    core_fail 1 "$(words "The camera did not start; ffmpeg said why in {log}" log="$capture_log")"
   fi
-  said="${said:+$said · }You cannot see yourself while it records"
+  said="${said:+$said · }$(words "You cannot see yourself while it records")"
 fi
 printf '%s %s %s\n' "$capture_pid" "$(date +%s)" "$file" > "$capture_marker"
 printf 'sound %s\ncamera film\n' "$sound" > "$capture_parts"

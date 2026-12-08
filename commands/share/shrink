@@ -53,15 +53,15 @@ if (( ${#need[@]} )); then
   if [[ $quiet == yes ]]; then
     printf '%s\n' "${files[@]}" > "$share_picked"
     qs -c takumi ipc --any-display call core search "shrink" >/dev/null 2>&1 || true
-    takumi notice picture "Making $what smaller needs ${need[*]}" "choose the row in the Core to install it" -1 8 >/dev/null 2>&1 || true
+    takumi notice picture "$(words "Making {what} smaller needs {packages}" what="$what" packages="${need[*]}")" "choose the row in the Core to install it" -1 8 >/dev/null 2>&1 || true
     exit 3
   fi
-  core_confirm "Making $what smaller needs ${need[*]} from Arch's packages. Install now? It asks for your password." ||
-    core_fail 3 "Nothing changed. Making them smaller needs ${need[*]}."
-  core_note "Installing ${need[*]}…"
+  core_confirm "$(words "Making {what} smaller needs {packages} from Arch's packages. Install now? It asks for your password." what="$what" packages="${need[*]}")" ||
+    core_fail 3 "$(words "Nothing changed. Making them smaller needs {packages}." packages="${need[*]}")"
+  core_note "$(words "Installing {packages}…" packages="${need[*]}")"
   # installs /usr/bin/magick and /usr/bin/ffmpeg with the libraries named in need
   core_sudo "Installing what makes photos and videos smaller needs your password" pacman -S --needed --noconfirm "${need[@]}" >> "$log" 2>&1 ||
-    core_fail 1 "${need[*]} did not install. What happened is in $log"
+    core_fail 1 "$(words "{packages} did not install. What happened is in {log}" packages="${need[*]}" log="$log")"
 fi
 
 # --- Shrinking ---
@@ -70,7 +70,7 @@ bytes() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
 human() { LC_ALL=C awk -v b="${1:-0}" 'function d(x) { return (x < 10) ? sprintf("%.1f", x) : sprintf("%d", x + 0.5) }
   BEGIN { if (b >= 1e9) print d(b / 1e9) " GB"; else if (b >= 1e6) print d(b / 1e6) " MB"; else print d(b / 1e3) " kB" }'; }
 say() { if [[ $quiet == yes ]]; then :; else core_note "$1"; fi; }
-[[ $quiet == no ]] || takumi notice picture "Making $what smaller…" "the copies go next to the originals" -1 4 >/dev/null 2>&1 || true
+[[ $quiet == no ]] || takumi notice picture "$(words "Making {what} smaller…" what="$what")" "the copies go next to the originals" -1 4 >/dev/null 2>&1 || true
 
 photo() {  # <in> <out>
   magick "$1[0]" -auto-orient -resize '2560x2560>' -background white -flatten -quality 82 -sampling-factor 4:2:0 "$2" 2>> "$log"
@@ -86,7 +86,7 @@ video() {  # <in> <out> <name>: notes every tenth of the way
     case "$line" in out_time_us=[0-9]*) us=${line#out_time_us=} ;; *) continue ;; esac
     [[ -n "$dur" ]] || continue
     p=$(LC_ALL=C awk -v u="$us" -v d="$dur" 'BEGIN { if (d > 0) printf "%d", u / 10000 / d; else print 0 }')
-    if (( p >= last + 10 && p < 100 )); then last=$(( p / 10 * 10 )); say "Making $3 smaller · $last%"; fi
+    if (( p >= last + 10 && p < 100 )); then last=$(( p / 10 * 10 )); say "$(words "Making {name} smaller · {percent}%" name="$3" percent="$last")"; fi
   done
   return "${PIPESTATUS[0]}"
 }
@@ -96,7 +96,7 @@ for f in "${files[@]}"; do
   n=$((n + 1)); base=$(basename "$f"); out=$(share_small_name "$f")
   [[ -w "$(dirname "$f")" ]] || out="$HOME/Downloads/$(basename "$out")"
   mkdir -p "$(dirname "$out")"; dir=$(dirname "$out")
-  say "Making $base smaller ($n of ${#files[@]})…"
+  say "$(words "Making {name} smaller ({n} of {total})…" name="$base" n="$n" total="${#files[@]}")"
   printf '%s: %s -> %s\n' "$(date '+%F %T')" "$f" "$out" >> "$log"
   rc=0
   case "$(share_kind "$f")" in photo) photo "$f" "$out" || rc=$? ;; video) video "$f" "$out" "$base" || rc=$? ;; esac
@@ -111,19 +111,22 @@ for f in "${files[@]}"; do
 done
 rm -f "$share_picked"
 
+# cap <sentence>: its first letter a capital, as a sentence starts.
+cap() { printf '%s%s' "$(printf '%s' "${1:0:1}" | tr '[:lower:]' '[:upper:]')" "${1:1}"; }
 if (( made == 0 )); then
-  if (( failed )); then words="$(share_counted "$photos" "$videos")"; words="$(printf '%s' "${words:0:1}" | tr '[:lower:]' '[:upper:]')${words:1} could not be made smaller. What happened is in $log"; rc=1
-  else words="$(if (( n == 1 )); then echo "It is"; else echo "They are"; fi) small enough to send already"; rc=0; fi
+  if (( failed )); then words="$(cap "$(words "{what} could not be made smaller. What happened is in {log}" what="$(share_counted "$photos" "$videos")" log="$log")")"; rc=1
+  else words="$(words_n "$n" "It is small enough to send already" "They are small enough to send already")"; rc=0; fi
 else
-  words="$(share_counted "$pm" "$vm")"
+  what="$(share_counted "$pm" "$vm")"
   # A HEIC or AVIF photo can come out larger as a JPEG: then it is said as ready to send, not as smaller.
-  if (( after < before )); then how="smaller: $(human "$before") became $(human "$after")"
+  if (( after < before )); then
+    words="$(words_n "$made" "{what} is smaller: {before} became {after}, next to the original" "{what} are smaller: {before} became {after}, next to the originals" what="$what" before="$(human "$before")" after="$(human "$after")")"
   else
-    as="JPEG or MP4"; (( vm == 0 )) && as=JPEG; (( pm == 0 )) && as=MP4
-    how="ready to send as $as, which every app opens ($(human "$after"))"
+    as="$(words "JPEG or MP4")"; (( vm == 0 )) && as=JPEG; (( pm == 0 )) && as=MP4
+    words="$(words_n "$made" "{what} is ready to send as {format}, which every app opens ({size}), next to the original" "{what} are ready to send as {format}, which every app opens ({size}), next to the originals" what="$what" format="$as" size="$(human "$after")")"
   fi
-  words="$(printf '%s' "${words:0:1}" | tr '[:lower:]' '[:upper:]')${words:1} $(if (( made == 1 )); then echo is; else echo are; fi) $how, next to the original$( (( made > 1 )) && echo s || true)"
-  (( failed == 0 )) || words="$words; $failed could not be made smaller (see $log)"
+  words="$(cap "$words")"
+  (( failed == 0 )) || words="$words; $(words "{n} could not be made smaller (see {log})" n="$failed" log="$log")"
   rc=0; (( failed == 0 )) || rc=1
 fi
 if [[ $quiet == yes ]]; then

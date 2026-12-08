@@ -41,5 +41,5 @@ bad=$(jq -r 'select(.verdict == "failing" or .verdict == "worn") | .line' <<< "$
 n=$(grep -c . <<< "$answers")
 if [[ -n "$bad" ]]; then core_done "$bad"
 elif (( n == 1 )); then core_done "$(jq -r .line <<< "$answers")"
-else core_done "All $n disks that report their health are healthy"; fi
+else core_done "$(words "All {n} disks that report their health are healthy" n="$n")"; fi
 exit "$rc"

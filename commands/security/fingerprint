@@ -132,11 +132,15 @@ case "$result" in
   *) core_fail 4 "The sensor could not take that finger. Try again." ;;
 esac
 
-what="unlock and approve with it"
+approves=yes
 if ! security_finger_pam_is_on; then
   rc=0
   core_sudo "Letting your finger approve changes needs your password" "$self" --root on >/dev/null 2>&1 || rc=$?   # /etc/pam.d/sudo, /etc/pam.d/polkit-1
-  (( rc == 0 )) || what="it unlocks this computer; approvals still ask for your password"
+  (( rc == 0 )) || approves=no
 fi
-if [[ -n "$fingers" ]]; then core_done "Another fingerprint saved · $what"
-else core_done "Fingerprint saved · $what"; fi
+case "${fingers:+another}:$approves" in
+  another:yes) core_done "Another fingerprint saved · unlock and approve with it" ;;
+  another:no) core_done "Another fingerprint saved · it unlocks this computer; approvals still ask for your password" ;;
+  :yes) core_done "Fingerprint saved · unlock and approve with it" ;;
+  *) core_done "Fingerprint saved · it unlocks this computer; approvals still ask for your password" ;;
+esac

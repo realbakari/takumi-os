@@ -28,15 +28,15 @@ if [[ -z "$want" ]]; then
 fi
 rc=0; line=$(font_catalog_find "$want") || rc=$?
 if (( rc == 2 )); then core_fail 3 "Which one: $(cut -d'|' -f1 <<< "$line" | paste -sd ',' - | sed 's/,/, /g')?"; fi
-(( rc == 0 )) || core_fail 3 "Takumi does not know a font called $want: takumi font get lists the ones it can get"
+(( rc == 0 )) || core_fail 3 "$(words "Takumi does not know a font called {name}: takumi font get lists the ones it can get" name="$want")"
 IFS='|' read -r name pkg repo role use _ <<< "$line"
-if [[ $role == symbols ]]; then next="prompts and tools that draw Nerd Fonts' symbols find them"
-elif core_in_core; then next="type “fonts” to choose $use"
-else next="choose it with: takumi font set $role \"$use\""; fi
-font_have_package "$pkg" && { core_done "$name is already here: $next"; exit 0; }
-core_note "Getting ${name}…"
+if [[ $role == symbols ]]; then words -v next "prompts and tools that draw Nerd Fonts' symbols find them"
+elif core_in_core; then words -v next "type “fonts” to choose {family}" family="$use"
+else words -v next 'choose it with: takumi font set {role} "{family}"' role="$role" family="$use"; fi
+font_have_package "$pkg" && { core_done "$(words "{name} is already here: {next}" name="$name" next="$next")"; exit 0; }
+core_note "$(words "Getting {name}…" name="$name")"
 log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
 # sudo: pacman installs the package $pkg from Arch's $repo repository; its fonts go under /usr/share/fonts/.
-if core_in_core; then core_sudo "Getting $name needs your password" pacman -S --needed --noconfirm "$pkg" >> "$log" 2>&1 || core_fail 1 "$name did not install: $log"
-else sudo pacman -S --needed "$pkg" || core_fail 1 "$name did not install"; fi
-core_done "$name is here ($pkg, from Arch's $repo repository): $next"
+if core_in_core; then core_sudo "$(words "Getting {name} needs your password" name="$name")" pacman -S --needed --noconfirm "$pkg" >> "$log" 2>&1 || core_fail 1 "$(words "{name} did not install: {log}" name="$name" log="$log")"
+else sudo pacman -S --needed "$pkg" || core_fail 1 "$(words "{name} did not install" name="$name")"; fi
+core_done "$(words "{name} is here ({package}, from Arch's {repo} repository): {next}" name="$name" package="$pkg" repo="$repo" next="$next")"

@@ -26,6 +26,6 @@ core_confirm "Finding faces needs python-opencv from Arch's packages, about 100 
 core_note "Installing python-opencv…"
 # installs /usr/lib/python3*/site-packages/cv2 and /usr/share/opencv4/haarcascades
 core_sudo "Installing the face finder needs your password" pacman -S --needed --noconfirm python-opencv >> "$log" 2>&1 ||
-  core_fail 1 "python-opencv did not install. What happened is in $log"
-studio_can_find_faces || core_fail 1 "python-opencv installed, but its face model is missing. What happened is in $log"
+  core_fail 1 "$(words "python-opencv did not install. What happened is in {log}" log="$log")"
+studio_can_find_faces || core_fail 1 "$(words "python-opencv installed, but its face model is missing. What happened is in {log}" log="$log")"
 core_done "Faces are found now: choose Look again in Capture Studio."

@@ -16,7 +16,7 @@ cap() { printf '%s' "$1" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) 
 want=${1:-}; [[ "$want" =~ ^(native|smoother|[0-9]+x[0-9]+(@[0-9.]+)?)$ ]] || usage
 screens=$(display_screens) || core_fail 1 "The screens could not be read"
 line=$(if [[ -n "${2:-}" ]]; then display_pick "$2" <<< "$screens"; else head -n 1 <<< "$screens"; fi)
-[[ -n "$line" ]] || core_fail 1 "There is no screen called ${2:-}"
+[[ -n "$line" ]] || core_fail 1 "$(words "There is no screen called {name}" name="${2:-}")"
 IFS=$'\t' read -r name label _ <<< "$line"
 modes=$(display_modes "$name") || core_fail 1 "The screens could not be read"
 [[ -n "$modes" ]] || core_fail 1 "$(cap "$label") does not say what it can show"

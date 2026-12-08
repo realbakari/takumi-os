@@ -334,7 +334,7 @@ if ! command -v coredumpctl >/dev/null; then
 fi
 core_in_core && core_note "Reading the crash record…"
 if ! read_record "$which"; then
-  if [[ "$which" != latest ]]; then core_fail 3 "No crash record for $which"; fi
+  if [[ "$which" != latest ]]; then core_fail 3 "$(words "No crash record for {which}" which="$which")"; fi
   [[ $have_memory == yes ]] && show_memory
   if core_in_core; then
     core_card "$(jq -cn '{kicker: "Why an app quit", title: "Nothing has quit unexpectedly", detail: "When an app quits by itself, the Core says so, and this shows why.", secretLabel: "", secret: "", qr: []}')"
