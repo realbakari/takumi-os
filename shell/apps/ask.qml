@@ -2,7 +2,8 @@
 // Intent proposes is a card with what it will run in plain words and its risk, and a step that changes the
 // system waits for Approve or Skip; what it printed comes in under it, and the conversation is the one Intent
 // writes down. After one that worked, Keep as a routine saves its steps to run again, and the Routines page
-// lists them. The window shows and asks; the work is done by takumi intent ask and takumi routine.
+// lists them; the Models page shows the models the assistant can run on this computer, against its memory. The
+// window shows and asks; the work is done by takumi intent ask, takumi routine and takumi model.
 // Launched by takumi ask open (`qs -p shell/apps/ask.qml`), standalone like the Lock: a shell restart never
 // takes a conversation with it.
 import QtQuick
@@ -14,7 +15,7 @@ import "Ask"
 
 ShellRoot {
     id: root
-    property string page: Quickshell.env("TAKUMI_ASK_PAGE") === "routines" ? "routines" : "ask"
+    property string page: ["routines", "models"].includes(Quickshell.env("TAKUMI_ASK_PAGE")) ? Quickshell.env("TAKUMI_ASK_PAGE") : "ask"
     property string why: ""              // why Intent could not be asked: it is not set up
     property string waitingRequest: ""   // asked over IPC while a conversation was still going
 
@@ -45,10 +46,14 @@ ShellRoot {
         if (askTalk.live) return;
         askTalk.start(engine ? ["takumi", "intent", "setup", engine] : ["takumi", "intent", "setup"], { kind: "setup" });
     }
+    function runModel(argv, name) {
+        if (askTalk.live) return;
+        askTalk.start(argv, { kind: "model", request: name, at: new Date().toISOString() });
+    }
     function ended(code) {
         // 3: the assistant is not set up (no engine, no key, Claude Code missing): the page offers it, saying why.
         if (askTalk.meta.kind === "ask" && code === 3) why = askTalk.said;
-        if (askTalk.meta.kind === "setup" && code === 0) why = "";
+        if ((askTalk.meta.kind === "setup" || askTalk.meta.kind === "model") && code === 0) why = "";
         if (askTalk.meta.kind === "routine") askStore.readRoutines();
         askStore.readTranscript();
         if (waitingRequest) { const next = waitingRequest; waitingRequest = ""; Qt.callLater(() => root.ask(next)); }
@@ -75,6 +80,7 @@ ShellRoot {
                 if (!(event.modifiers & Qt.ControlModifier)) return;
                 if (event.key === Qt.Key_1) { root.page = "ask"; askPage.focusField(); event.accepted = true; }
                 else if (event.key === Qt.Key_2) { root.page = "routines"; event.accepted = true; }
+                else if (event.key === Qt.Key_3) { root.page = "models"; event.accepted = true; }
             }
 
             Header {
@@ -105,14 +111,20 @@ ShellRoot {
                 onRunIt: (id, name, from) => root.runRoutine(id, name, from)
                 onAsk: { root.page = "ask"; askPage.focusField(); }
             }
+            ModelsPage {
+                anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+                visible: root.page === "models"
+                talk: askTalk
+                onRun: (argv, name) => root.runModel(argv, name)
+            }
         }
     }
 
-    // takumi ask open, when the window is open already: qs -p <this file> ipc call ask page routines | request <words>
+    // takumi ask open, when the window is open already: qs -p <this file> ipc call ask page routines|models | request <words>
     // (not "show" or "listen": qs keeps those words for itself).
     IpcHandler {
         target: "ask"
-        function page(which: string): void { root.page = which === "routines" ? "routines" : "ask"; }
+        function page(which: string): void { root.page = ["routines", "models"].includes(which) ? which : "ask"; }
         function request(words: string): void { root.ask(words); }
     }
 }

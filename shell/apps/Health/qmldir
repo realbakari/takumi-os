@@ -2,6 +2,7 @@ singleton Sizes 1.0 Sizes.qml
 HealthState 1.0 HealthState.qml
 Talk 1.0 Talk.qml
 Mark 1.0 Mark.qml
+Vessel 1.0 Vessel.qml
 AreaRow 1.0 AreaRow.qml
 Detail 1.0 Detail.qml
 Figure 1.0 Figure.qml

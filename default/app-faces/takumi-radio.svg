@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="blue" data-spark="accent">
+  <!-- Radio: on the 64 grid, a curve of the earth low across the tile, a mast on it with the station in the
+       spark at its top, and its signal going out to both sides. Every shape is 3.5 units or more. Takumi's drawing
+       (shell/apps/radio.qml). -->
+  <defs>
+    <linearGradient id="rd-ink" x1="12" y1="30" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the earth's curve, and what lies under it -->
+  <path d="M10 46 Q32 34 54 46 L54 49 Q54 52 51 52 L13 52 Q10 52 10 49 Z" fill="url(#rd-ink)"/>
+  <!-- the signal going out to both sides, the nearest the strongest -->
+  <path d="M25 22.5 A9.5 9.5 0 0 0 25 35.5 M39 22.5 A9.5 9.5 0 0 1 39 35.5" fill="none" stroke="{{ink-hi}}" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M19 17 A17 17 0 0 0 19 41 M45 17 A17 17 0 0 1 45 41" fill="none" stroke="{{ink-lo}}" stroke-opacity="0.6" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- the mast down to the earth -->
+  <path d="M32 33 V40" stroke="{{ink-hi}}" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- the station, on the earth, and its shadow -->
+  <circle cx="32.75" cy="29.75" r="4.75" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <circle cx="32" cy="29" r="4.75" fill="{{spark}}"/>
+</svg>

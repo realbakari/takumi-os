@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# Contract checks for People (lib/people.sh, commands/people/*, commands/palette/people, the window's files) in a
+# home of its own, against a small zone table and fake wl-copy, xdg-open and zenity: a person kept from standard
+# input into a file that is theirs alone from its first byte, the old file moved out of Takumi's checkout, a file
+# that is not a list never written over, ids, the same person not kept twice, the time zone from the city,
+# birthdays (29 February, without a year, today), the list in order with accents, vCard 4.0 out and 3.0 and 4.0 in
+# (RFC 6350: CRLF, folding at 75 octets, escaping, UTF-8) and back again, a second import that doubles no one,
+# an email started and a number copied without either in an argument, the Palette's rows, a photo kept as a file
+# of the person's (by what the picture is, not its name; replaced, taken off, gone with them, inside a vCard and
+# back), and under node the
+# window's own finding and telling of the time.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; people checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-people.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_ZONEINFO=$t/zoneinfo
+export TZ=Europe/Lisbon TAKUMI_NOW=1796810400 LC_ALL=C   # Wednesday 9 December 2026, 10:00 in Lisbon (UTC+0)
+unset LANG TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME WAYLAND_DISPLAY DISPLAY
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+store=$HOME/.config/takumi/people/people.json
+old=$HOME/.local/share/takumi/people.json
+people() { takumi people list | jq -c "$1"; }
+who() { takumi people list | jq -r --arg n "$1" 'first(.people[] | select(.name == $n) | .id) // ""'; }
+keep() { printf '%s' "$1" | takumi people save 2>&1; }
+mode() { ls -ld "$1" | cut -c1-10; }
+
+# A small zone table, as tzdata lays it out: the cities are those of the zones below.
+zi=$TAKUMI_ZONEINFO; mkdir -p "$zi/Europe" "$zi/Asia" "$zi/America"
+printf '%s\n' "PT	Portugal" "JP	Japan" "US	United States" "BR	Brazil" "IN	India" > "$zi/iso3166.tab"
+printf '%s\n' "# tzdata" "PT	+3843-00908	Europe/Lisbon	Portugal (mainland)" "JP	+353916+1394441	Asia/Tokyo" \
+  "US	+404251-0740023	America/New_York	Eastern (most areas)" "BR	-2332-04637	America/Sao_Paulo	Brazil (southeast)" \
+  "BR	-0308-06001	America/Manaus	Amazonas (east)" "IN	+2232+08822	Asia/Kolkata" > "$zi/zone.tab"
+for z in Europe/Lisbon Asia/Tokyo America/New_York America/Sao_Paulo America/Manaus Asia/Kolkata UTC; do : > "$zi/$z"; done
+
+fake wl-copy 'printf "wl-copy %s\n" "$*" >> "$FAKE/calls"; cat > "$FAKE/clipboard"'
+fake xdg-open 'printf "xdg-open %s\n" "$*" >> "$FAKE/calls"'
+fake zenity 'printf "zenity %s\n" "$*" >> "$FAKE/calls"; [[ -f "$FAKE/chosen" ]] && cat "$FAKE/chosen"'
+
+# --- Nobody yet ---
+check "nobody: an empty list, the clock's format, and no file made" '[[ "$(people "[.format, .offset, .today, (.people | length), .problem]")" == "[\"24h\",0,\"2026-12-09\",0,\"\"]" && ! -e "$store" ]]'
+
+# --- Keeping a person ---
+said=$(keep '{"name": "  Ana   Silva ", "role": "Editor", "email": "Ana@Example.com", "phone": "+351 912 345 678", "handle": "@ana", "city": "Tokyo", "birthday": "14 March 1990", "group": "Family,Work", "notes": "Met in Porto, 2019; likes tea\nSecond line \\ with a backslash"}')
+check "a person from standard input ($said)" '[[ "$said" == "Saved Ana Silva" ]]'
+check "the file is yours alone, and so is its folder ($(mode "$store") $(mode "$HOME/.config/takumi/people"))" '[[ "$(mode "$store")" == "-rw-------"* && "$(mode "$HOME/.config/takumi/people")" == "drwx------"* ]]'
+check "written into a new file that took its place: nothing is left beside it" '[[ "$(ls "$HOME/.config/takumi/people")" == "people.json" ]]'
+check "the name without stray spaces, the city's time zone, the birthday as a date, the groups apart" '[[ "$(jq -c ".[0] | [.name, .zone, .birthday, .group, .pinned]" "$store")" == "[\"Ana Silva\",\"Asia/Tokyo\",\"1990-03-14\",\"Family, Work\",false]" ]]'
+check "an id of eight hex digits" '[[ "$(jq -r ".[0].id" "$store")" =~ ^[0-9a-f]{8}$ ]]'
+check "nothing of a person is taken from arguments" '! takumi people save "{\"name\": \"Eve\"}" </dev/null >/dev/null 2>&1 && [[ "$(jq length "$store")" == 1 ]]'
+check "what is not a person is refused (2)" 'rc=0; printf "[1, 2]" | takumi people save >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "no name: refused (5)" 'rc=0; printf "{\"name\": \"  \", \"email\": \"x@y.z\"}" | takumi people save >/dev/null 2>&1 || rc=$?; (( rc == 5 ))'
+check "the same person is not kept twice (4), whatever the capitals" 'rc=0; out=$(printf "{\"name\": \"ana silva\", \"email\": \"ana@example.com\"}" | takumi people save 2>&1) || rc=$?; (( rc == 4 )) && [[ "$out" == "ana silva is in People already" && "$(jq length "$store")" == 1 ]]'
+check "someone else of the same name, with another address, is" '[[ "$(keep "{\"name\": \"Ana Silva\", \"email\": \"other@example.org\"}")" == "Saved Ana Silva" && "$(jq length "$store")" == 2 ]]'
+ana=$(jq -r '.[0].id' "$store"); other=$(jq -r '.[1].id' "$store")
+check "--json answers the id and the words" '[[ "$(printf "{\"name\": \"Bo\"}" | takumi people save --json | jq -r "[(.id | test(\"^[0-9a-f]{8}$\")), .said] | join(\"|\")")" == "true|Saved Bo" ]]'
+
+# --- Where they are ---
+check "a country with several time zones: kept, and said ($(keep '{"name": "Caio", "city": "Brazil"}'))" '[[ "$(jq -r ".[] | select(.name == \"Caio\") | .zone" "$store")" == "" && "$(keep "{\"id\": \"$(who Caio)\", \"city\": \"Brazil\"}")" == "Saved Caio · Brazil has several time zones: try Manaus or Sao Paulo" ]]'
+check "a town the zone table does not know: kept, and said, and asked of no one" '[[ "$(keep "{\"name\": \"Dona\", \"city\": \"Sintra\"}")" == "Saved Dona · no time zone found for Sintra: a large city nearby gives their time" ]] && ! grep -q curl "$FAKE/calls" 2>/dev/null'
+check "a city with accents or without" '[[ "$(keep "{\"id\": \"$(who Caio)\", \"city\": \"São Paulo\"}")" == "Saved Caio" && "$(jq -r ".[] | select(.name == \"Caio\") | .zone" "$store")" == "America/Sao_Paulo" ]]'
+check "the time there: seconds east of UTC, and how far ahead" '[[ "$(people ".people[] | select(.id == \"$ana\") | [.offset, .diff]")" == "[32400,\"+9 h\"]" && "$(people ".people[] | select(.name == \"Caio\") | .diff")" == "\"−3 h\"" && "$(people ".people[] | select(.name == \"Dona\") | [.offset, .diff]")" == "[null,\"\"]" ]]'
+mkdir -p "$HOME/.config/takumi"; printf 'format = "12h"\n' > "$HOME/.config/takumi/clock.toml"
+check "the clock's format goes with the list" '[[ "$(people .format)" == "\"12h\"" ]]'
+rm -f "$HOME/.config/takumi/clock.toml"
+
+# --- Changing a person ---
+jq --arg id "$ana" 'map(if .id == $id then . + {photo: "kept.png"} else . end)' "$store" > "$t/edit.json"; cat "$t/edit.json" > "$store"
+keep "{\"id\": \"$ana\", \"role\": \"Editor in chief\"}" >/dev/null
+check "a change says only what it changes: the rest stays, and what People does not know of too" '[[ "$(jq -c ".[] | select(.id == \"$ana\") | [.role, .email, .zone, .birthday, .photo, .notes[0:13]]" "$store")" == "[\"Editor in chief\",\"Ana@Example.com\",\"Asia/Tokyo\",\"1990-03-14\",\"kept.png\",\"Met in Porto,\"]" ]]'
+keep "{\"id\": \"$ana\", \"city\": \"New York\"}" >/dev/null
+check "a new city gives a new time zone" '[[ "$(jq -r ".[] | select(.id == \"$ana\") | .zone" "$store")" == "America/New_York" ]]'
+keep "{\"id\": \"$ana\", \"city\": \"Tokyo\"}" >/dev/null
+check "someone who is not there (4)" 'rc=0; printf "{\"id\": \"nobody00\", \"name\": \"X\"}" | takumi people save >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
+
+# --- Birthdays ---
+lib() { ( . lib/words.sh; . lib/clock.sh; . lib/people.sh; "$@" ); }
+check "written many ways" '[[ "$(lib people_birthday 1990-03-14)|$(lib people_birthday 19900314)|$(lib people_birthday "March 14, 1990")|$(lib people_birthday "14 mar")|$(lib people_birthday 03-14)|$(lib people_birthday --0314)|$(lib people_birthday 3-14)" == "1990-03-14|1990-03-14|1990-03-14|--03-14|--03-14|--03-14|--03-14" ]]'
+check "29 February: in a leap year, or without a year" '[[ "$(lib people_birthday 2000-02-29)|$(lib people_birthday "29 feb")" == "2000-02-29|--02-29" ]] && ! lib people_birthday 1990-02-29 >/dev/null && ! lib people_birthday 1900-02-29 >/dev/null'
+check "not a date, a day no month has, a day still to come: refused" '! lib people_birthday "31 April" >/dev/null && ! lib people_birthday soon >/dev/null && ! lib people_birthday 314 >/dev/null && ! lib people_birthday 2026-12-10 >/dev/null && [[ "$(lib people_birthday 2026-12-09)" == "2026-12-09" ]]'
+check "a birthday that is not one is refused (5), and nothing changes" 'rc=0; printf "{\"id\": \"%s\", \"birthday\": \"next week\"}" "$ana" | takumi people save >/dev/null 2>&1 || rc=$?; (( rc == 5 )) && [[ "$(jq -r ".[] | select(.id == \"$ana\") | .birthday" "$store")" == "1990-03-14" ]]'
+keep '{"name": "Émile Zola", "birthday": "29 February", "phone": "+33 1 23 45 67 89"}' >/dev/null
+keep '{"name": "Fay", "birthday": "12-09"}' >/dev/null
+keep '{"name": "dan", "birthday": "2000-12-10"}' >/dev/null
+check "how far: 14 March is 95 days off and she turns 37" '[[ "$(people ".people[] | select(.id == \"$ana\") | .born")" == "{\"year\":1990,\"month\":3,\"day\":14,\"in\":95,\"turns\":37}" ]]'
+check "today is 0 days off; tomorrow 1, turning 26" '[[ "$(people ".people[] | select(.name == \"Fay\") | .born.in")" == 0 && "$(people ".people[] | select(.name == \"dan\") | [.born.in, .born.turns]")" == "[1,26]" ]]'
+check "29 February comes on 28 February in a year without one, on the day itself in a leap year" '[[ "$(people ".people[] | select(.name == \"Émile Zola\") | .born.in")" == 81 && "$(TAKUMI_NOW=1829988000 takumi people list | jq ".people[] | select(.name == \"Émile Zola\") | .born.in")" == 63 ]]'
+check "no birthday: none" '[[ "$(people ".people[] | select(.name == \"Bo\") | .born")" == null ]]'
+
+# --- The list's order, pins, removing ---
+check "by name, accents and capitals aside ($(people '[.people[].name] | join(",")'))" '[[ "$(people "[.people[].name] | join(\",\")")" == "\"Ana Silva,Ana Silva,Bo,Caio,dan,Dona,Émile Zola,Fay\"" ]]'
+check "a pinned person comes first ($(takumi people pin "$(who Fay)" on))" '[[ "$(people ".people[0] | [.name, .pinned]")" == "[\"Fay\",true]" ]]'
+check "and goes back" '[[ "$(takumi people pin "$(who Fay)" off)" == "Fay is back among the others" && "$(people ".people[0].name")" == "\"Ana Silva\"" ]]'
+check "removing takes one person, by id" '[[ "$(takumi people remove "$other")" == "Removed Ana Silva" && "$(people "[.people[] | select(.name == \"Ana Silva\") | .id]")" == "[\"$ana\"]" ]]'
+check "removing someone who is not there (4)" 'rc=0; takumi people remove "$other" >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
+check "the file is still yours alone after every change" '[[ "$(mode "$store")" == "-rw-------"* && "$(ls "$HOME/.config/takumi/people")" == "people.json" ]]'
+
+# --- vCard out (RFC 6350) ---
+keep "{\"id\": \"$ana\", \"notes\": \"$(printf 'é%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40), a comma; a semicolon\\\\ a backslash\\nand a second line\"}" >/dev/null
+takumi people export --stdout "$ana" > "$t/ana.vcf"
+tr -d '\r' < "$t/ana.vcf" > "$t/ana.lf"
+check "version 4.0, begun and ended, FN first" '[[ "$(sed -n 1,3p "$t/ana.lf" | tr "\n" "|")" == "BEGIN:VCARD|VERSION:4.0|FN:Ana Silva|" && "$(tail -n 1 "$t/ana.lf")" == "END:VCARD" ]]'
+check "every line ends CRLF" '[[ "$(LC_ALL=C grep -c "$(printf "\r")\$" "$t/ana.vcf")" == "$(wc -l < "$t/ana.vcf" | tr -d " ")" ]]'
+check "no line is longer than 75 octets, and none is cut inside a letter" '[[ -z "$(LC_ALL=C awk "length(\$0) > 75" "$t/ana.lf")" ]] && while IFS= read -r l; do printf "%s" "$l" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 || exit 1; done < "$t/ana.lf"'
+check "a long line goes on after a space" '(( $(grep -c "^ " "$t/ana.lf") >= 1 ))'
+unfolded=$(LC_ALL=C awk 'NR > 1 && /^ / { buf = buf substr($0, 2); next } { if (NR > 1) print buf; buf = $0 } END { print buf }' "$t/ana.lf")
+check "comma, backslash and line end are escaped in text; a semicolon only inside an address" 'grep -qF "\\, a comma; a semicolon\\\\ a backslash\\nand a second line" <<< "$unfolded"'
+check "email, number, title, birthday, town, time zone, groups, handle" '[[ "$(grep -E "^(TITLE|EMAIL|TEL|BDAY|ADR|TZ|CATEGORIES|X-TAKUMI-HANDLE):" <<< "$unfolded" | tr "\n" "|")" == "TITLE:Editor in chief|EMAIL:Ana@Example.com|TEL:+351 912 345 678|BDAY:19900314|ADR:;;;Tokyo;;;|TZ:Asia/Tokyo|CATEGORIES:Family,Work|X-TAKUMI-HANDLE:@ana|" ]]'
+check "a birthday without its year is --MMDD" '[[ "$(takumi people export --stdout "$(who "Émile Zola")" | tr -d "\r" | grep "^BDAY")" == "BDAY:--0229" ]]'
+check "one person goes to Downloads by name, never over a file" '[[ "$(takumi people export "$ana")" == "Saved Ana Silva.vcf in Downloads" && "$(takumi people export "$ana")" == "Saved Ana Silva 2.vcf in Downloads" ]] && cmp -s "$t/ana.vcf" "$HOME/Downloads/Ana Silva.vcf"'
+check "everyone goes to one file, named for the day" '[[ "$(takumi people export)" == "Saved People 2026-12-09.vcf in Downloads" && "$(grep -c "^BEGIN:VCARD" "$HOME/Downloads/People 2026-12-09.vcf")" == 7 ]]'
+check "someone who is not there (4)" 'rc=0; takumi people export nobody00 >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
+
+# --- vCard in, and back again ---
+cp "$store" "$t/before.json"; rm -f "$store"
+said=$(takumi people import "$HOME/Downloads/People 2026-12-09.vcf")
+check "its own file comes back whole ($said)" '[[ "$said" == "Added 7 people" ]] && diff <(jq -S "map(del(.id, .pinned, .photo)) | sort_by(.name)" "$t/before.json") <(jq -S "map(del(.id, .pinned)) | sort_by(.name)" "$store") >/dev/null'
+check "and every one has an id of their own" '[[ "$(jq "[.[].id] | unique | length" "$store")" == 7 ]]'
+check "a second time doubles no one" '[[ "$(takumi people import "$HOME/Downloads/People 2026-12-09.vcf")" == "7 were here already" && "$(jq length "$store")" == 7 ]]'
+# A 3.0 card as a phone writes it: folded (once inside a letter), a quoted parameter with a colon, a group
+# prefix, a preferred number second, escapes, an address, a time on the birthday. Then one with only N, one
+# for Fay with what she lacks, a 2.1 card, and one without a name.
+{
+  printf 'BEGIN:VCARD\r\nVERSION:3.0\r\nN:Okafor;Mira;;;\r\nFN:Mira Oka\r\n for\r\nitem1.EMAIL;TYPE="work:main";TYPE=INTERNET:mira@example.com\r\n'
+  printf 'TEL;TYPE=HOME:+1 555 000\r\nTEL;TYPE=CELL,pref:+1 (555) 123-4567\r\nORG:Acme\\, Inc.;Research\r\nTITLE:Chemist\r\n'
+  printf 'BDAY:1985-04-12T00:00:00Z\r\nADR;TYPE=HOME:;;1 Main St;Lisbon;;1000;Portugal\r\nNOTE:Line one\\nLine two\; with \\\\ and caf\303\r\n \251\r\nCATEGORIES:Lab,Friends\r\nEND:VCARD\r\n'
+  printf 'BEGIN:VCARD\nVERSION:4.0\nN:Yamada;Taro;;;\nTZ:Asia/Tokyo\nBDAY:--0704\nEND:VCARD\n'
+  printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:fay\r\nEMAIL:fay@example.com\r\nBDAY:19990101\r\nEND:VCARD\r\n'
+  printf 'BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Old Card\r\nEND:VCARD\r\n'
+  printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nEMAIL:nobody@example.com\r\nEND:VCARD\r\n'
+} > "$t/phone.vcf"
+said=$(takumi people import "$t/phone.vcf")
+check "a phone's file: two come, one is filled in, two are left out ($said)" '[[ "$said" == "Added 2 people · 1 filled in · 2 cards left out: no name, or not vCard 3.0 or 4.0" ]]'
+check "folded lines joined, the preferred number, title and organisation, the town and its zone, escapes undone" '[[ "$(jq -c ".[] | select(.name == \"Mira Okafor\") | [.email, .phone, .role, .birthday, .city, .zone, .group, .notes]" "$store")" == "[\"mira@example.com\",\"+1 (555) 123-4567\",\"Chemist, Acme, Inc.\",\"1985-04-12\",\"Lisbon\",\"Europe/Lisbon\",\"Lab, Friends\",\"Line one\\nLine two; with \\\\ and café\"]" ]]'
+check "a card with only N gets its name from it, and its zone from TZ" '[[ "$(jq -c ".[] | select(.name == \"Taro Yamada\") | [.zone, .birthday]" "$store")" == "[\"Asia/Tokyo\",\"--07-04\"]" ]]'
+check "someone here already is filled in, and nothing they had is changed" '[[ "$(jq -c "[.[] | select(.name == \"Fay\")] | [length, .[0].email, .[0].birthday]" "$store")" == "[1,\"fay@example.com\",\"--12-09\"]" ]]'
+printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Fay\r\nEMAIL:another@example.com\r\nEND:VCARD\r\n' > "$t/fay2.vcf"
+check "the same name with another address is someone else" '[[ "$(takumi people import "$t/fay2.vcf")" == "Added 1 person" && "$(jq "[.[] | select(.name == \"Fay\")] | length" "$store")" == 2 ]]'
+printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jos\351\r\nEND:VCARD\r\n' > "$t/latin1.vcf"
+if command -v iconv >/dev/null; then
+  check "a file that is not UTF-8 is refused (5)" 'rc=0; out=$(takumi people import "$t/latin1.vcf" 2>&1) || rc=$?; (( rc == 5 )) && [[ "$out" == "latin1.vcf is not a vCard file in UTF-8" ]]'
+fi
+check "a file with no one in it (4), no file (2)" 'rc=0; printf "hello\n" > "$t/none.vcf"; takumi people import "$t/none.vcf" >/dev/null 2>&1 || rc=$?; r2=0; takumi people import "$t/missing.vcf" >/dev/null 2>&1 || r2=$?; (( rc == 4 && r2 == 2 ))'
+# A whole address book: four hundred cards, twice.
+for i in $(seq 1 400); do printf 'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Person %s\r\nTEL:+1 555 %04d\r\nEND:VCARD\r\n' "$i" "$i"; done > "$t/book.vcf"
+before=$(jq length "$store")
+check "four hundred cards come in" '[[ "$(takumi people import "$t/book.vcf")" == "Added 400 people" && "$(jq length "$store")" == $((before + 400)) && "$(jq "[.[].id] | unique | length" "$store")" == $((before + 400)) ]]'
+check "and not again" '[[ "$(takumi people import "$t/book.vcf")" == "400 were here already" ]]'
+check "without a file the chooser asks; none here says so (3)" 'rc=0; takumi people import >/dev/null 2>&1 || rc=$?; (( rc == 3 ))'
+echo "$t/fay2.vcf" > "$FAKE/chosen"
+check "the file chosen is the one read" '[[ "$(WAYLAND_DISPLAY=wayland-1 takumi people import)" == "1 was here already" ]] && grep -q "^zenity --file-selection" "$FAKE/calls"'
+
+# --- Reaching someone ---
+: > "$FAKE/calls"
+ana=$(who "Ana Silva")
+check "a number is copied through wl-copy's input, never its arguments" '[[ "$(takumi people copy "$ana" phone)" == "Copied Ana Silva’s number" && "$(cat "$FAKE/clipboard")" == "+351 912 345 678" && "$(grep "^wl-copy" "$FAKE/calls")" == "wl-copy " ]]'
+check "nothing kept, nothing copied (4)" 'rc=0; out=$(takumi people copy "$(who Bo)" email 2>&1) || rc=$?; (( rc == 4 )) && [[ "$out" == "Bo has no email" ]]'
+said=$(takumi people email "$ana"); for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q "^xdg-open" "$FAKE/calls" 2>/dev/null && break; sleep 0.1; done
+check "an email to someone opens a mailto: link ($said)" '[[ "$said" == "An email to Ana Silva" && "$(grep "^xdg-open" "$FAKE/calls")" == "xdg-open mailto:Ana@Example.com" ]]'
+keep "{\"id\": \"$(who Bo)\", \"email\": \"bo@example.com?bcc=x@y.z\"}" >/dev/null
+check "an address that would say more than an address is not opened (4)" 'rc=0; takumi people email "$(who Bo)" >/dev/null 2>&1 || rc=$?; (( rc == 4 )) && [[ "$(grep -c "^xdg-open" "$FAKE/calls")" == 1 ]]'
+
+# --- The Palette's rows ---
+rows() { takumi palette people "$1" | jq -r '.title' | tr '\n' '|'; }
+check "a name offers the person, an email to them, their number ($(rows "ana"))" '[[ "$(rows "ana")" == "Ana Silva|Email Ana Silva|Copy Ana Silva’s number|" ]]'
+check "each row runs a command with the id, and nothing else of the person" '[[ "$(takumi palette people "ana sil" | jq -c .run | tr "\n" " ")" == "[\"takumi\",\"people\",\"open\",\"$ana\"] [\"takumi\",\"people\",\"email\",\"$ana\"] [\"takumi\",\"people\",\"copy\",\"$ana\",\"phone\"] " ]]'
+check "without accents, by the start of any word" '[[ "$(rows "zola em")" == "Émile Zola|Copy Émile Zola’s number|" ]]'
+check "three people at most" '(( $(takumi palette people "person 1" | jq -r "select(.id | test(\"^people:[^:]+$\")) | .id" | wc -l) == 3 ))'
+check "birthdays: the next thirty days, soonest first" '[[ "$(rows birthdays)" == "Fay: birthday today|dan: birthday tomorrow|" ]]'
+check "a search that names nobody, or one letter: nothing" '[[ -z "$(takumi palette people firefox)$(takumi palette people a)" ]]'
+check "every row is one the Palette can draw" '[[ "$(takumi palette people ana | jq -r "[.kind, .glyph] | join(\" \")" | sort -u | tr "\n" "|")" == "People mail|People person|People phone|" ]] && for g in mail person phone calendar; do grep -q "^ *$g:" shell/Look/Icons.js || exit 1; done'
+
+# --- A person's photo ---
+photos=$HOME/.config/takumi/people/photos
+unb64() { base64 -d 2>/dev/null || base64 -D; }
+dot64=iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==
+printf '%s' "$dot64" | unb64 > "$t/dot.png"                      # a real PNG, one dot
+printf '\377\330\377\340\000\020JFIF and the rest' > "$t/face.JPEG"   # a JPEG by its first bytes
+printf 'RIFF\044\000\000\000WEBPVP8 ' > "$t/face.webp"
+printf 'just words\n' > "$t/words.png"
+{ printf '\211PNG\r\n\032\n'; head -c 8388608 /dev/zero; } > "$t/huge.png"
+fake curl 'printf "curl %s\n" "$*" >> "$FAKE/calls"'
+fake wget 'printf "wget %s\n" "$*" >> "$FAKE/calls"'
+keep '{"name": "Zed Face", "email": "zed@example.com", "notes": "has a face"}' >/dev/null; zed=$(who "Zed Face")
+check "nobody has a photo yet" '[[ "$(people "[.people[] | select(.photo != \"\" or .photoAt != \"\")] | length")" == 0 && ! -e "$photos" ]]'
+said=$(takumi people photo "$zed" "$t/dot.png")
+check "a photo from a picture file ($said)" '[[ "$said" == "Zed Face has a photo" ]] && cmp -s "$photos/$zed.png" "$t/dot.png" && [[ -f "$t/dot.png" ]]'
+check "the photo is yours alone, and so is its folder ($(mode "$photos/$zed.png") $(mode "$photos"))" '[[ "$(mode "$photos/$zed.png")" == "-rw-------"* && "$(mode "$photos")" == "drwx------"* ]]'
+check "copied into a new file that took its place: nothing is left beside it" '[[ "$(ls -A "$photos")" == "$zed.png" ]]'
+check "the list gives its whole path, and a word for when it changes" '[[ "$(people ".people[] | select(.id == \"$zed\") | [.photo, (.photoAt | test(\"^[0-9]+-70$\"))]")" == "[\"$photos/$zed.png\",true]" ]]'
+check "and nobody else one" '[[ "$(people "[.people[] | select(.photo != \"\")] | length")" == 1 ]]'
+check "what is not a picture is refused, whatever its name (5)" 'rc=0; out=$(takumi people photo "$zed" "$t/words.png" 2>&1) || rc=$?; (( rc == 5 )) && [[ "$out" == "words.png is not a JPEG, PNG or WebP picture" ]] && cmp -s "$photos/$zed.png" "$t/dot.png"'
+check "so is a picture larger than 8 MB (5)" 'rc=0; out=$(takumi people photo "$zed" "$t/huge.png" 2>&1) || rc=$?; (( rc == 5 )) && [[ "$out" == "huge.png is larger than 8 MB"* ]] && cmp -s "$photos/$zed.png" "$t/dot.png"'
+check "no such file (2), no such person (4), no arguments or an option (2)" 'a=0; takumi people photo "$zed" "$t/missing.png" >/dev/null 2>&1 || a=$?; b=0; takumi people photo nobody00 "$t/dot.png" >/dev/null 2>&1 || b=$?; c=0; takumi people photo >/dev/null 2>&1 || c=$?; d=0; takumi people photo "$zed" --other >/dev/null 2>&1 || d=$?; [[ "$a $b $c $d" == "2 4 2 2" ]]'
+was=$(people ".people[] | select(.id == \"$zed\") | .photoAt")
+takumi people photo "$zed" "$t/face.JPEG" >/dev/null
+check "a new photo takes the old one's place, named for what it is" '[[ "$(ls -A "$photos")" == "$zed.jpg" ]] && cmp -s "$photos/$zed.jpg" "$t/face.JPEG" && [[ "$(people ".people[] | select(.id == \"$zed\") | .photo")" == "\"$photos/$zed.jpg\"" ]]'
+check "and the list's word for it changes, so the window reads it again" '[[ "$(people ".people[] | select(.id == \"$zed\") | .photoAt")" != "$was" ]]'
+check "a WebP picture is one too" 'takumi people photo "$zed" "$t/face.webp" >/dev/null && [[ "$(ls -A "$photos")" == "$zed.webp" ]]'
+check "without a file the chooser asks; none here says so (3)" 'rc=0; takumi people photo "$zed" >/dev/null 2>&1 || rc=$?; (( rc == 3 ))'
+: > "$FAKE/calls"; echo "$t/dot.png" > "$FAKE/chosen"
+check "the picture chosen becomes the photo" '[[ "$(WAYLAND_DISPLAY=wayland-1 takumi people photo "$zed")" == "Zed Face has a photo" ]] && grep -q "^zenity --file-selection" "$FAKE/calls" && [[ "$(ls -A "$photos")" == "$zed.png" ]]'
+check "nobody is asked to choose for someone who is not here (4)" ': > "$FAKE/calls"; rc=0; WAYLAND_DISPLAY=wayland-1 takumi people photo nobody00 >/dev/null 2>&1 || rc=$?; (( rc == 4 )) && ! grep -q zenity "$FAKE/calls"'
+check "taking it off" '[[ "$(takumi people photo "$zed" --remove)" == "The photo of Zed Face is taken off" && -z "$(ls -A "$photos")" && "$(people ".people[] | select(.id == \"$zed\") | [.photo, .photoAt]")" == "[\"\",\"\"]" ]]'
+check "and off someone who has none says so" '[[ "$(takumi people photo "$zed" --remove)" == "Zed Face has no photo" ]]'
+# In a vCard and back (RFC 6350 section 6.2.4): the picture inside the card, as a data: address.
+takumi people photo "$zed" "$t/dot.png" >/dev/null
+takumi people export --stdout "$zed" > "$t/zed.vcf"; tr -d '\r' < "$t/zed.vcf" > "$t/zed.lf"
+check "the card carries the photo as a data: address, folded like any line" 'grep -q "^PHOTO:data:image/png;base64,$" "$t/zed.lf" && [[ -z "$(LC_ALL=C awk "length(\$0) > 75" "$t/zed.lf")" && "$(tail -n 1 "$t/zed.lf")" == "END:VCARD" ]]'
+check "and unfolded it is the picture, byte for byte" 'awk "/^PHOTO:/ { on = 1; sub(/^PHOTO:data:image\/png;base64,/, \"\"); printf \"%s\", \$0; next } on && /^ / { printf \"%s\", substr(\$0, 2); next } { on = 0 }" "$t/zed.lf" | unb64 | cmp -s - "$t/dot.png"'
+check "everyone's cards carry it once" '[[ "$(takumi people export --stdout | tr -d "\r" | grep -c "^PHOTO:")" == 1 ]]'
+takumi people remove "$zed" >/dev/null
+check "a person's photo goes when they do" '[[ -z "$(ls -A "$photos")" ]]'
+said=$(takumi people import "$t/zed.vcf"); zed=$(who "Zed Face")
+check "the card brings the person back with their photo ($said)" '[[ "$said" == "Added 1 person" ]] && cmp -s "$photos/$zed.png" "$t/dot.png" && [[ "$(mode "$photos/$zed.png")" == "-rw-------"* && "$(ls -A "$HOME/.config/takumi/people")" == "$(printf "people.json\nphotos")" ]]'
+check "a second time changes nothing" '[[ "$(takumi people import "$t/zed.vcf")" == "1 was here already" && "$(ls -A "$photos")" == "$zed.png" ]]'
+# A 3.0 card as a phone writes it (the picture after ENCODING=b, folded), for someone here without a photo;
+# a card whose picture is an address; one whose picture is not a picture.
+keep '{"name": "Yan Plain", "email": "yan@example.com"}' >/dev/null; yan=$(who "Yan Plain")
+{
+  printf 'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Yan Plain\r\nEMAIL:yan@example.com\r\nPHOTO;ENCODING=b;TYPE=PNG:%s\r\n %s\r\nEND:VCARD\r\n' "${dot64:0:40}" "${dot64:40}"
+  printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Web Face\r\nPHOTO;MEDIATYPE=image/jpeg:https://example.com/face.jpg\r\nEND:VCARD\r\n'
+  printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Odd Face\r\nPHOTO:data:image/png;base64,%s\r\nEND:VCARD\r\n' "$(printf 'not a picture' | base64 | tr -d '\n')"
+} > "$t/faces.vcf"
+: > "$FAKE/calls"; said=$(takumi people import "$t/faces.vcf")
+check "someone here without a photo is given the card's; the others come ($said)" '[[ "$said" == "Added 2 people · 1 filled in" ]] && cmp -s "$photos/$yan.png" "$t/dot.png"'
+check "a photo that is an address is not fetched, and what is not a picture is not kept" '[[ "$(ls -A "$photos" | wc -l | tr -d " ")" == 2 && ! -s "$FAKE/calls" && -n "$(who "Web Face")" && -n "$(who "Odd Face")" ]]'
+takumi people photo "$yan" "$t/face.JPEG" >/dev/null
+check "a photo someone has is not changed by a card" '[[ "$(takumi people import "$t/faces.vcf")" == "3 were here already" ]] && cmp -s "$photos/$yan.jpg" "$t/face.JPEG"'
+check "the file of people holds no picture and no path to one" '! grep -q "photo" "$store"'
+for w in "Zed Face" "Yan Plain" "Web Face" "Odd Face"; do takumi people remove "$(who "$w")" >/dev/null; done
+check "and with them gone no photo is left" '[[ -z "$(ls -A "$photos")" ]]'
+printf '[{"name": "No Id"}]' > "$t/noid.json"; cp "$store" "$t/keep.json"; cp "$t/noid.json" "$store"
+takumi people photo p1 "$t/dot.png" >/dev/null
+check "an id made up at a reading is written down before a photo is named for it" '[[ "$(jq -r ".[0].id" "$store")" == p1 && -f "$photos/p1.png" ]]'
+takumi people photo p1 --remove >/dev/null; cp "$t/keep.json" "$store"
+
+# --- A file that is not a list is never written over ---
+cp "$store" "$t/good.json"
+printf '{"name": "not a list"' > "$store"; cp "$store" "$t/bad.json"
+check "it says so, lists nobody (6)" 'rc=0; out=$(takumi people list) || rc=$?; (( rc == 6 )) && [[ "$(jq -r "[(.people | length), (.problem | test(\"^People cannot read ~/.config/takumi/people/people.json\"))] | join(\" \")" <<< "$out")" == "0 true" ]]'
+check "and no command changes it (6 each)" 'for c in "save" "remove $ana" "pin $ana on" "import $t/fay2.vcf" "export" "copy $ana phone" "photo $ana $t/dot.png" "photo $ana --remove"; do rc=0; printf "{\"name\": \"New\"}" | takumi people $c >/dev/null 2>&1 || rc=$?; (( rc == 6 )) || { echo "     takumi people $c: $rc"; exit 1; }; done; cmp -s "$store" "$t/bad.json"'
+check "nor does the Palette say anything" '[[ -z "$(takumi palette people ana)" ]]'
+printf '[{"name": "A"}, "not a person"]' > "$store"
+check "a list with something that is not a person in it is not one either" 'rc=0; takumi people list >/dev/null || rc=$?; (( rc == 6 ))'
+: > "$store"
+check "an empty file is nobody, and can be added to" '[[ "$(people ".people | length")" == 0 && "$(keep "{\"name\": \"First\"}")" == "Saved First" ]]'
+printf '[{"name": "No Id"}, {"id": "same", "name": "One"}, {"id": "same", "name": "Two"}, {"id": "p1", "name": "Taken"}]' > "$store"
+check "people without an id, or with someone else's, get one that stays the same at every reading" '[[ "$(people "[.people[] | .id] | sort | join(\",\")")" == "\"p1,p1x,p3,same\"" && "$(takumi people remove p3)" == "Removed Two" && "$(jq -c "[.[].name]" "$store")" == "[\"No Id\",\"One\",\"Taken\"]" ]]'
+
+# --- The file from where People first kept it ---
+rm -rf "$HOME/.config/takumi/people"; mkdir -p "${old%/*}"
+printf '[\n  {"id": "aa11bb22", "name": "Old Pal", "role": "", "email": "old@example.org", "phone": "", "handle": "@old", "city": "tokyo", "zone": "", "birthday": "03-14", "group": "Personal", "pinned": true, "notes": "kept"}\n]\n' > "$old"
+cp "$old" "$t/old.json"
+check "the first reading moves it out of Takumi's checkout, byte for byte, yours alone" '[[ "$(people ".people | length")" == 1 ]] && cmp -s "$store" "$t/old.json" && [[ ! -e "$old" && "$(mode "$store")" == "-rw-------"* ]]'
+check "and it reads as it always did: the city's zone, a birthday without its year, the pin" '[[ "$(people ".people[0] | [.id, .zone, .born.month, .born.day, .born.year, .group, .pinned, .handle]")" == "[\"aa11bb22\",\"Asia/Tokyo\",3,14,null,\"Personal\",true,\"@old\"]" ]]'
+cp "$t/old.json" "$old"; keep '{"name": "Newer"}' >/dev/null
+check "with a file in both places the new one is used and the old one left alone" '[[ "$(jq length "$store")" == 2 ]] && cmp -s "$old" "$t/old.json"'
+rm -rf "$HOME/.config/takumi/people"; printf 'not json at all' > "$old"; cp "$old" "$t/old-bad.json"
+check "an old file that cannot be read is moved as it is, and still never written over" 'rc=0; takumi people list >/dev/null || rc=$?; (( rc == 6 )) && cmp -s "$store" "$t/old-bad.json" && [[ ! -e "$old" ]]'
+
+# --- The window's own finding and telling of the time, under node ---
+if command -v node >/dev/null; then
+  { sed '/^\.pragma/d' shell/apps/People/Find.js; echo 'module.exports = { fold, hay, matches, timeAt, dayShift, address, initials, fileUrl };'; } > "$t/Find.cjs"
+  cat > "$t/find.js" <<'JS'
+const F = require(process.argv[2]), bad = [];
+const is = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ": " + JSON.stringify(got)); };
+const p = { name: "Émile Zola", role: "Écrivain", email: "E@x.org", phone: "+1 (555) 123-4567", handle: "@zola", city: "Łódź", group: "Straße", notes: "İstanbul\nsecond" };
+is("fold", [F.fold("São PAULO"), F.fold("Łódź"), F.fold("Straße"), F.fold("İstanbul"), F.fold("Ødegård")], ["sao paulo", "lodz", "strasse", "istanbul", "odegard"]);
+is("found by any word, accents and capitals aside", [F.matches(p, "emile ZOLA"), F.matches(p, "lodz"), F.matches(p, "strasse istanbul"), F.matches(p, "ecri x.org")], [true, true, true, true]);
+is("a number by its digits", [F.matches(p, "5551234"), F.matches(p, "(555) 123")], [true, true]);
+is("not found, and nothing typed", [F.matches(p, "zola nobody"), F.matches(p, "   ")], [false, true]);
+is("found through the hay the model keeps", F.matches({ hay: F.hay(p) }, "zola"), true);
+is("the time there", [F.timeAt(1796810400, 32400, false), F.timeAt(1796810400, 32400, true), F.timeAt(1796810400, -36000, true), F.timeAt(43200, 0, true), F.timeAt(1796810400, 19800, false)], ["19:00", "7:00 PM", "12:00 AM", "12:00 PM", "15:30"]);
+is("tomorrow there, yesterday there, the same day", [F.dayShift(1796810400 + 6 * 3600, 32400, 0), F.dayShift(1796810400, -39600, 0), F.dayShift(1796810400, 3600, 0)], [1, -1, 0]);
+is("an address for a link", [F.address("a@b.c"), F.address("a b@c"), F.address("a@b?subject=x"), F.address("")], [true, false, false, false]);
+is("the letters that stand for a person", [F.initials("Ana Silva"), F.initials("  émile  "), F.initials("Ana Maria da Silva"), F.initials(""), F.initials("山田 太郎")], ["AS", "É", "AS", "", "山太"]);
+is("a photo's address, read again when the file changes", [F.fileUrl("/home/me/.config/takumi/people/photos/ab12.png", "17-68"), F.fileUrl("/home/a b/#1?.jpg", ""), F.fileUrl("", "17-68")], ["file:///home/me/.config/takumi/people/photos/ab12.png?v=17-68", "file:///home/a%20b/%231%3F.jpg", ""]);
+if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
+JS
+  check "finding a person and telling the time there (shell/apps/People/Find.js)" 'node "$t/find.js" "$t/Find.cjs"'
+else echo "   (node not installed; the window's own logic not run)"; fi
+
+# --- The window ---
+check "the window's title is its entry's name, so the Core names it" 'grep -q "^Name=People$" default/applications/takumi-people.desktop && grep -q "title: \"People\"" shell/apps/people.qml'
+check "its entry opens it, and the Palette finds it by the words people use" 'grep -qx "Exec=takumi people open" default/applications/takumi-people.desktop && grep -q "^Keywords=people;contacts;address book;" default/applications/takumi-people.desktop'
+check "its face is listed once" '[[ $(grep -c "takumi-people" default/app-faces/apps.tsv) -eq 1 ]] && [[ -f default/app-faces/takumi-people.svg ]]'
+check "its parts import Look and Parts through shell/apps' own links" '! grep -rq "\.\./\.\./Look\|\.\./\.\./Parts" shell/apps/People && [[ -L shell/apps/Look && -L shell/apps/Parts ]]'
+check "no IPC function named show or listen" '! grep -qE "function (show|listen)\(" shell/apps/people.qml'
+check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" shell/apps/people.qml shell/apps/People | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
+check "it reads only what the commands print, and runs no program of its own" 'grep -q "\"takumi\", \"people\", \"list\"" shell/apps/People/PeopleModel.qml && ! grep -rqE "people\.json|python|\"sh\"|wl-copy|xdg-open" shell/apps/People shell/apps/people.qml'
+check "a person goes to the command on its input" 'grep -q "\"takumi\", \"people\", \"save\", \"--json\"\], JSON.stringify(person)" shell/apps/People/PeopleModel.qml && grep -q "runner.write(store.runInput)" shell/apps/People/PeopleModel.qml'
+check "a face is the file the list names, read small, off the window's own thread, cut to fill, and read again when it changes" 'grep -q "source: Find.fileUrl(face.photo, face.photoAt)" shell/apps/People/Portrait.qml && grep -q "fillMode: Image.PreserveAspectCrop" shell/apps/People/Portrait.qml && grep -q "sourceSize: Qt.size(face.size \* 2, face.size \* 2)" shell/apps/People/Portrait.qml && grep -q "asynchronous: true" shell/apps/People/Portrait.qml'
+check "the list and a person's page both show it, and the photo's verbs run the command with the id alone" 'grep -q "^    Portrait {" shell/apps/People/PersonRow.qml && grep -q "Portrait {" shell/apps/People/PersonView.qml && grep -q "\"takumi\", \"people\", \"photo\", id\]" shell/apps/People/PeopleModel.qml && grep -q "\"takumi\", \"people\", \"photo\", id, \"--remove\"\]" shell/apps/People/PeopleModel.qml'
+check "every command the window runs is there" 'for c in list save remove pin export import email copy photo open; do [[ -x commands/people/$c ]] || exit 1; done'
+check "opening on the map takes nothing after it (2)" 'rc=0; takumi people open --where someone >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "the map of where everyone is asks no one: no command, no file, no address" '! grep -qE "Process|FileView|XMLHttpRequest|execDetached" shell/apps/People/Whereabouts.qml shell/Parts/WorldMap.qml shell/Look/Pins.js shell/Look/Sun.js'
+check "opening at a person: only an id is taken (2)" 'rc=0; takumi people open "not an id!" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "no letters smaller than a caption, no colour but the theme's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"" shell/apps/People shell/apps/people.qml'
+
+echo "   $n people checks"
+exit $status

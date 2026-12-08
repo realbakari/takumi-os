@@ -70,6 +70,7 @@ swh-plugins        # the speaker tuning's limiter (takumi audio tuning)
 fprintd            # unlock with your finger (takumi security fingerprint)
 satty              # mark up a screenshot: arrows, boxes, words, blur (takumi screen markup)
 ffmpeg             # a recording's loudness, evened out after Stop; trimming a video (takumi video trim)
+mpv                # Radio's stations play in it, on their own (takumi radio, https://mpv.io)
 qt6-multimedia     # your camera in a bubble while recording, and recording yourself (shell/Core/CameraBubble.qml)
 qt6-multimedia-ffmpeg
 whisper-cpp        # dictation on this computer (takumi voice); x86_64 only, skipped where a repo lacks it
@@ -80,6 +81,7 @@ espeak-ng
 xdg-utils          # default apps: browser, mail, files (takumi app default)
 zenity             # the file chooser a VPN file is picked with
 restic             # backups: encrypted, every hour (takumi backup)
+age                # a sealed copy of Vault, with post-quantum keys (takumi vault export)
 rclone             # backups to a cloud you sign in to
 fuse2              # opening a backup in Files
 udisks2            # a backup disk opened and closed without a password
@@ -95,3 +97,5 @@ baobab             # what fills the disk
 imagemagick        # a theme from a picture (takumi theme from), a typed signature (takumi pdf sign)
 python-pikepdf     # signing a PDF: the signature stamped on a page (takumi pdf sign, https://pikepdf.readthedocs.io/)
 python-pillow      # and the signature's picture read for it (https://pillow.readthedocs.io/)
+geoip              # which country an address is in, from a table on this disk (takumi connections)
+geoip-database     # and the table itself; nothing is asked of anyone

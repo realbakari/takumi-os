@@ -7,6 +7,7 @@ mode = "light"
 title = "One Light"
 about = "the editor classic in daylight"
 credit = "One Dark and One Light from Atom (https://github.com/atom/atom/tree/master/packages/one-dark-syntax)"
+sky = "Green lakeside (Unsplash) by M Wong, CC0 (https://commons.wikimedia.org/wiki/File:Green_lakeside_(Unsplash).jpg)"
 
 [palette]
 accent     = "#4078f2"

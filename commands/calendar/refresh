@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Fetch the calendars you follow by address again, now
+usage: [--stale]
+title: Fetch the calendars you follow again
+words: calendar refresh fetch update sync feed
+glyph: calendar
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# One GET over https to each address you gave, nothing else sent. A calendar that does not answer, or answers
+# with something that is not a calendar, keeps the copy it had. --stale is what the window runs when it opens:
+# only the calendars whose copy is a day old or missing, and not a word when there is nothing to fetch.
+# Exit status: 0 · 1 one or more did not answer · 2 usage · 6 the list of calendars cannot be read.
+stale=no
+case "${1:-}" in "") ;; --stale) stale=yes ;; *) echo "usage: takumi calendar refresh [--stale]" >&2; exit 2 ;; esac
+list=$(calendar_subs_read) || core_fail 6 "The list of calendars you follow cannot be read, so nothing was fetched"
+now=$(clock_now); got=0; failed=""
+while IFS=$'\t' read -r file fetched address name; do
+  [[ -n "$file" && -n "$address" ]] || continue
+  to="$calendar_cache/$file"
+  if [[ $stale == yes && -s "$to" ]] && (( now - fetched < calendar_stale )); then continue; fi
+  ( umask 077; mkdir -p "$calendar_cache" )
+  if ( umask 077; calendar_fetch "$address" "$to.new" ) && calendar_engine check "$to.new" </dev/null >/dev/null; then
+    mv "$to.new" "$to"; got=$((got + 1))
+    list=$(F=$file jq -c --argjson now "$now" '.calendars |= map(if .file == env.F then .fetched = $now else . end)' <<< "$list")
+  else
+    rm -f "$to.new"; failed+="${failed:+, }$name"
+  fi
+done <<< "$(jq -r '.calendars[] | select((.address // "") != "") | [.file, (.fetched // 0), .address, .name] | @tsv' <<< "$list")"
+if (( got > 0 )); then calendar_subs_write <<< "$list" || core_fail 1 "The list of calendars could not be written"; fi
+said=""
+if (( got > 0 )); then words_n -v said "$got" "Fetched {n} calendar" "Fetched {n} calendars"; fi
+if [[ -n "$failed" ]]; then
+  words -v bit "{names} did not answer: the copy from before is kept" names="$failed"
+  core_fail 1 "${said:+$said · }$bit"
+fi
+if [[ -z "$said" ]]; then [[ $stale == yes ]] && exit 0; said="No calendar you follow has an address to fetch"; fi
+core_done "$said"

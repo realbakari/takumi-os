@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The stations most listened to in the world that say where they are, for the map
+usage: [--json]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
+declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Radio needs jq"
+# Read by the Radio window to put stations on its map. Exit status: 0 · 1 no answer · 2 usage.
+for a in "$@"; do [[ "$a" == --json ]] || { echo "usage: takumi radio world [--json]" >&2; exit 2; }; done
+radio_world || core_fail 1 "The station directory did not answer"

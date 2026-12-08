@@ -217,7 +217,8 @@ _clock_when_at() {
       k=$((i + 1)); if [[ "${lw[$k]:-}" == at ]]; then k=$((k + 1)); fi
       _clock_time "$k" || return 1
       _clock_on_day 0 $((i + 1)) || return 1
-      (( _w_at > now )); return ;;
+      # A reminder cannot ring earlier today; an event can have been (Calendar asks with clock_when_past=yes).
+      [[ ${clock_when_past:-no} == yes ]] || (( _w_at > now )); return ;;
     on|next)
       [[ $t == next ]] && next=yes
       _clock_weekday "${lw[$((i + 1))]:-}" >/dev/null || return 1

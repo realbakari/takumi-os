@@ -1,8 +1,8 @@
-// An area in the list: its mark, its name, and its state in a few words on the right ("91% health", "38 GB free").
-// Grey says it is fine; a small amber dot before the words says it waits on you, a red one that something failed,
-// and the words take the same colour. The selected area has the accent's rail and the current row's wash; choosing
-// another with the keys moves them at once (no tint fades in), since nothing should glide for a key pressed often.
-// The pointer's press still gives, as every press in Takumi does.
+// A part of the computer: its drawing (Vessel.qml), a line from the drawing to its name, and its state in a few
+// words on the right ("91% health", "38 GB free"). Grey says it is fine; a small amber dot before the words says it
+// waits on you, a red one that something failed, and the words and the drawing take the same colour. The selected
+// part has the accent's rail and the current row's wash; choosing another with the keys moves them at once (no
+// tint fades in), since nothing should glide for a key pressed often. The pointer's press still gives.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -11,10 +11,11 @@ Rectangle {
     id: row
     property var area: null
     property bool selected: false
+    property int drawn: Sizes.vessel      // how wide the drawing is: the window says
     signal clicked()
     readonly property string status: area ? area.status : "none"
     readonly property color tone: status === "failed" ? Theme.danger : status === "waits" ? Theme.waiting : Theme.foreground
-    height: Sizes.row
+    height: Sizes.row     // the window makes it taller when it has the room
     radius: Style.rowRadius
     color: hit.pressed ? Theme.tint(Style.fillPressed) : selected ? Theme.tint(Style.fillCurrent) : hit.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
     scale: hit.pressed ? Style.press : 1
@@ -30,20 +31,29 @@ Rectangle {
         radius: width / 2
         color: Theme.accent
     }
-    Mark {
-        id: glyphMark
-        anchors { left: parent.left; leftMargin: Style.stepGroup + Style.stepTight; verticalCenter: parent.verticalCenter }
-        glyph: row.area ? row.area.glyph : "pulse"
-        size: Style.icon
-        color: Theme.withAlpha(Theme.foreground, row.selected ? 1 : Style.textDim)
+    Vessel {
+        id: drawing
+        anchors { left: parent.left; leftMargin: Sizes.inset; top: parent.top }
+        width: row.drawn
+        tall: row.height
+        area: row.area
+        chosen: row.selected
+    }
+    Rectangle {
+        id: tie
+        x: Sizes.inset + row.drawn + Style.stepItem
+        anchors.verticalCenter: parent.verticalCenter
+        width: Sizes.tie; height: Style.hairline
+        color: row.status === "waits" || row.status === "failed" ? row.tone : Theme.tint(row.selected ? Sizes.caseInk : Style.lineHair)
     }
     Label {
-        anchors { left: glyphMark.right; leftMargin: Style.stepGroup; right: dotMark.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+        anchors { left: tie.right; leftMargin: Style.stepItem; right: dotMark.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
         text: row.area ? Words.tr(row.area.title) : ""
-        font.pixelSize: Style.subtitle
+        font.pixelSize: Style.body
+        font.weight: row.selected ? Font.DemiBold : Font.Medium
         // A longer name in another language shrinks a little before it is cut short.
         fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: Style.body
+        minimumPixelSize: Style.caption
     }
     Rectangle {
         id: dotMark
@@ -57,7 +67,7 @@ Rectangle {
     Label {
         id: words
         anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-        width: Math.min(implicitWidth, row.width * 0.45)
+        width: Math.min(implicitWidth, row.width * 0.3)
         horizontalAlignment: Text.AlignRight
         text: row.area ? row.area.word : ""
         font.pixelSize: Style.caption

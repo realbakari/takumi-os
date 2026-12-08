@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Stations by name or genre, the most listened to first
+usage: <words…> [--json]
+example: takumi radio find jazz
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
+declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Radio needs jq"
+# Asks the directory (lib/radio.sh) and keeps the answer an hour. Exit status: 0 · 1 no answer · 2 usage.
+json=no; words=()
+for a in "$@"; do case "$a" in --json) json=yes ;; -*) echo "usage: takumi radio find <words…> [--json]" >&2; exit 2 ;; *) words+=("$a") ;; esac; done
+(( ${#words[@]} )) || { echo "usage: takumi radio find <words…> [--json]" >&2; exit 2; }
+out=$(radio_find "${words[*]}") || core_fail 1 "The station directory did not answer"
+if [[ $json == yes ]]; then printf '%s\n' "$out"; else jq -r '.[] | "\(.name)  \(.place)  \(.codec) \(.bitrate)k  \(.id)"' <<< "$out"; fi

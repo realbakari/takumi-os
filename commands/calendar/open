@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Calendar: your week, month and year, the days ahead, and your reminders; on a page, and at a day
+usage: [week|month|year|agenda|reminders] [YYYY-MM-DD]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/calendar.qml, a Quickshell window of its own: the checkout's tree first, then the
+# installed one. Its Palette row is its app entry (default/applications/takumi-calendar.desktop). Open already,
+# it goes to the page and the day asked for (qs ipc, "calendar go <page> <day>") and comes to the front, found
+# through niri by its title. Exit status: 0 open · 1 Quickshell or the window is missing · 2 usage.
+here=$(dirname "$(readlink -f "$0")")
+page=${1:-month}; day=${2:-}
+case "$page" in week|month|year|agenda|reminders) ;; *) echo "usage: takumi calendar open [week|month|year|agenda|reminders] [YYYY-MM-DD]" >&2; exit 2 ;; esac
+(( $# <= 2 )) && [[ -z "$day" || "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "usage: takumi calendar open [week|month|year|agenda|reminders] [YYYY-MM-DD]" >&2; exit 2; }
+qml=""
+for c in "$here/../../shell/apps/calendar.qml" /usr/share/takumi/shell/apps/calendar.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/calendar.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Calendar is not installed (shell/apps/calendar.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Calendar needs Quickshell (qs)" >&2; exit 1; }
+
+# Open already: to the page and the day, then to the front. Running without its window, it starts again.
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  if qs -p "$qml" ipc --any-display call calendar go "$page" "$day" >/dev/null 2>&1; then
+    id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Calendar") | .id) // empty' 2>/dev/null || true)
+    [[ -n "$id" ]] && niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "Calendar is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# The window runs takumi for its work: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+export TAKUMI_CALENDAR_PAGE=$page TAKUMI_CALENDAR_DAY=$day
+unset TAKUMI_CORE   # the window reads plain lines from the commands it runs, not the Core's conversation
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "Calendar is open"

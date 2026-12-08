@@ -37,7 +37,7 @@ theme_meta() {
 }
 
 # theme_merged <theme.toml> <phase>: key=value lines, the [palette] keys with [phase.<phase>] over them,
-# then mode, name, phase and glass (true only when [meta] says glass = true).
+# then mode, name, title (its [meta] title, else its name), phase and glass (true only when [meta] says glass = true).
 theme_merged() {
   awk -v phase="$2" '
     /^\[/ { sect = $0; gsub(/[][ ]/, "", sect); next }
@@ -50,7 +50,7 @@ theme_merged() {
     }
     END {
       for (k in pal) printf "%s=%s\n", k, (k in ph ? ph[k] : pal[k])
-      printf "mode=%s\nname=%s\nphase=%s\nglass=%s\n", meta["mode"], meta["name"], phase, (meta["glass"] == "true" ? "true" : "false")
+      printf "mode=%s\nname=%s\ntitle=%s\nphase=%s\nglass=%s\n", meta["mode"], meta["name"], (meta["title"] != "" ? meta["title"] : meta["name"]), phase, (meta["glass"] == "true" ? "true" : "false")
     }' "$1"
 }
 
@@ -355,7 +355,10 @@ theme_face_colours() {
           tile = away(fit(h, s, dark ? 0.12 : 0.92, ink, role == "slate" ? (t * 0.6 < 5 ? 5 : t * 0.6) : t, dir), 5)
         }
         tohsl(tile); h = H; s = S; l = L
-        hi = away(hsl(h, s, l + 0.05), step); lo = away(hsl(h, s > 0.95 ? 1 : s * 1.05, l - 0.06), step)
+        # The two other steps of a tile keep four fifths of what the tile itself was asked to read at: slate is
+        # asked for less than the rest, so held to their step its deeper end came out lighter than its middle.
+        rstep = role == "slate" ? (t * 0.6 < 5 ? 5 : t * 0.6) * 0.8 : step
+        hi = away(hsl(h, s, l + 0.05), rstep); lo = away(hsl(h, s > 0.95 ? 1 : s * 1.05, l - 0.06), rstep)
         deep = hsl(h, s * 0.9, dark ? l * 0.32 : l * 0.45)
         printf "%s.tile=%s\n%s.tile-hi=%s\n%s.tile-lo=%s\n%s.tile-deep=%s\n", role, tile, role, hi, role, lo, role, deep
         printf "%s.tile-mid=%s\n%s.vivid=%s\n", role, mixhex(tile, ink, 0.5), role, dark ? hi : lo

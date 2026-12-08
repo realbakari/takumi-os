@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Follow a calendar: an .ics file brought in once, or an https address fetched when you ask
+usage: [name] [file.ics or https address]
+example: takumi calendar subscribe Holidays ~/Downloads/holidays.ics
+example: takumi calendar subscribe Team https://example.org/team.ics
+title: Follow a calendar
+words: calendar subscribe follow ics holidays feed webcal
+glyph: calendar
+risk: 1
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# A followed calendar is read, never changed: its events show beside yours with its name and one of the theme's
+# colours. A file is copied into ~/.config/takumi/calendar/brought, since the copy is all there is of it. An
+# address is fetched now, once, over https only (webcal:// is read as https://), and kept in
+# ~/.cache/takumi/calendar; after that only takumi calendar refresh fetches it, or the window when it opens and
+# the copy is a day old. The request is one GET to the address you gave and carries nothing else. The address
+# reaches curl on its standard input, not in its arguments. A conversation: what is missing is asked for in the
+# Core, where an address is not an argument either. Exit status: 0 · 1 the address did not answer · 2 no such
+# file · 3 an answer was needed and none came · 4 a calendar of that name is followed already · 5 no name, not
+# https, or not a calendar · 6 the list of calendars cannot be read: nothing is written.
+name=${1:-}; src=${2:-}
+if [[ -z "$name" ]]; then core_ask name "What is this calendar called? Holidays, Team" || core_fail 3 "No calendar was added"; fi
+name=$(printf '%s' "$name" | tr '\t\n\r' '   ' | tr -s ' ' | sed 's/^ //; s/ $//'); name=${name:0:40}
+[[ -n "$name" ]] || core_fail 5 "A calendar needs a name"
+list=$(calendar_subs_read) || core_fail 6 "The list of calendars you follow cannot be read, so nothing was changed"
+[[ "$(N=$name jq -r 'any(.calendars[]; (.name | ascii_downcase) == (env.N | ascii_downcase))' <<< "$list")" == false ]] \
+  || core_fail 4 "$(words "You already follow a calendar called {name}" name="$name")"
+if [[ -z "$src" ]]; then core_ask src "Its .ics file, or its https address" || core_fail 3 "No calendar was added"; fi
+file="$(calendar_id).ics"; address=""
+if address=$(calendar_address "$src"); then
+  ( umask 077; mkdir -p "$calendar_cache" )
+  to="$calendar_cache/$file"
+  core_note "$(words "Fetching {name}…" name="$name")"
+  ( umask 077; calendar_fetch "$address" "$to.new" ) || { rm -f "$to.new"; core_fail 1 "$(words "{name} did not answer at that address" name="$name")"; }
+else
+  address=""
+  case "$src" in [a-zA-Z]*://*) core_fail 5 "A calendar is fetched over https only" ;; "~/"*) src="$HOME/${src#"~/"}" ;; esac
+  [[ -f "$src" && -r "$src" ]] || core_fail 2 "$(words "There is no file {file}" file="$src")"
+  ( umask 077; mkdir -p "$calendar_brought" )
+  to="$calendar_brought/$file"
+  ( umask 077; cp "$src" "$to.new" ) || { rm -f "$to.new"; core_fail 1 "The file could not be copied"; }
+fi
+info=$(calendar_engine check "$to.new" </dev/null) || { rm -f "$to.new"; core_fail 5 "That is not a calendar: it has no BEGIN:VCALENDAR"; }
+mv "$to.new" "$to"
+# The first of the theme's colours no followed calendar has; all taken, they go round again.
+colour=""; count=$(jq '.calendars | length' <<< "$list")
+for c in $calendar_colours; do
+  [[ "$(C=$c jq -r 'any(.calendars[]; .colour == env.C)' <<< "$list")" == false ]] && { colour=$c; break; }
+done
+if [[ -z "$colour" ]]; then set -- $calendar_colours; shift $(( count % $# )); colour=$1; fi
+N=$name F=$file C=$colour A=$address jq -c --argjson now "$(clock_now)" '.calendars += [{name: env.N, file: env.F, colour: env.C, address: env.A, fetched: $now}]' <<< "$list" \
+  | calendar_subs_write || { rm -f "$to"; core_fail 1 "The calendar could not be kept"; }
+words_n -v said "$(jq -r .events <<< "$info")" "Following {name}: {n} event" "Following {name}: {n} events" name="$name"
+core_done "$said"

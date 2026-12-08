@@ -1,5 +1,5 @@
-// The band at the top of Ask, as tall as the Core and in the surface's colour: the two pages, Ask and Routines
-// (Ctrl+1 and Ctrl+2), and at the right the assistant it talks to. Changing page jumps: it is done often.
+// The band at the top of Ask, as tall as the Core and in the surface's colour: the three pages, Ask, Routines and
+// Models (Ctrl+1, Ctrl+2 and Ctrl+3), and at the right the assistant it talks to. Changing page jumps: it is done often.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -18,7 +18,7 @@ Rectangle {
         anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
         spacing: Style.stepTight
         Repeater {
-            model: [{ id: "ask", text: Words.tr("Ask") }, { id: "routines", text: Words.tr("Routines") }]
+            model: [{ id: "ask", text: Words.tr("Ask") }, { id: "routines", text: Words.tr("Routines") }, { id: "models", text: Words.tr("Models") }]
             delegate: Pressable {
                 id: tab
                 required property var modelData

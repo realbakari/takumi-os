@@ -1,0 +1,178 @@
+# Where a country is drawn on Connections' map: its ISO 3166 code, a latitude and a longitude near its middle
+# (whole degrees, north and east positive) and its name. A point for an arc to end at, not a border.
+AD	43	2	Andorra
+AE	24	54	United Arab Emirates
+AF	34	66	Afghanistan
+AL	41	20	Albania
+AM	40	45	Armenia
+AO	-12	18	Angola
+AR	-35	-65	Argentina
+AT	47	14	Austria
+AU	-25	134	Australia
+AZ	40	48	Azerbaijan
+BA	44	18	Bosnia and Herzegovina
+BD	24	90	Bangladesh
+BE	51	4	Belgium
+BF	12	-2	Burkina Faso
+BG	43	25	Bulgaria
+BH	26	51	Bahrain
+BI	-3	30	Burundi
+BJ	9	2	Benin
+BN	5	115	Brunei
+BO	-17	-65	Bolivia
+BR	-10	-53	Brazil
+BT	27	90	Bhutan
+BW	-22	24	Botswana
+BY	53	28	Belarus
+BZ	17	-89	Belize
+CA	57	-102	Canada
+CD	-3	23	Congo (Kinshasa)
+CF	7	21	Central African Republic
+CG	-1	15	Congo (Brazzaville)
+CH	47	8	Switzerland
+CI	8	-6	Ivory Coast
+CL	-33	-71	Chile
+CM	6	12	Cameroon
+CN	35	104	China
+CO	4	-73	Colombia
+CR	10	-84	Costa Rica
+CU	22	-79	Cuba
+CV	16	-24	Cape Verde
+CY	35	33	Cyprus
+CZ	50	15	Czechia
+DE	51	10	Germany
+DJ	12	43	Djibouti
+DK	56	10	Denmark
+DO	19	-70	Dominican Republic
+DZ	28	3	Algeria
+EC	-1	-78	Ecuador
+EE	59	26	Estonia
+EG	27	30	Egypt
+ER	15	39	Eritrea
+ES	40	-4	Spain
+ET	9	40	Ethiopia
+FI	63	26	Finland
+FJ	-18	178	Fiji
+FR	47	2	France
+GA	-1	12	Gabon
+GB	54	-2	United Kingdom
+GE	42	43	Georgia
+GH	8	-1	Ghana
+GM	13	-16	Gambia
+GN	10	-11	Guinea
+GQ	2	10	Equatorial Guinea
+GR	39	22	Greece
+GT	15	-90	Guatemala
+GW	12	-15	Guinea-Bissau
+GY	5	-59	Guyana
+HK	22	114	Hong Kong
+HN	15	-87	Honduras
+HR	45	16	Croatia
+HT	19	-72	Haiti
+HU	47	19	Hungary
+ID	-2	118	Indonesia
+IE	53	-8	Ireland
+IL	31	35	Israel
+IN	21	78	India
+IQ	33	44	Iraq
+IR	32	54	Iran
+IS	65	-18	Iceland
+IT	43	12	Italy
+JM	18	-77	Jamaica
+JO	31	36	Jordan
+JP	36	138	Japan
+KE	0	38	Kenya
+KG	41	75	Kyrgyzstan
+KH	13	105	Cambodia
+KP	40	127	North Korea
+KR	36	128	South Korea
+KW	29	48	Kuwait
+KZ	48	67	Kazakhstan
+LA	18	103	Laos
+LB	34	36	Lebanon
+LI	47	10	Liechtenstein
+LK	8	81	Sri Lanka
+LR	6	-9	Liberia
+LS	-30	28	Lesotho
+LT	55	24	Lithuania
+LU	50	6	Luxembourg
+LV	57	25	Latvia
+LY	27	17	Libya
+MA	32	-6	Morocco
+MC	44	7	Monaco
+MD	47	29	Moldova
+ME	43	19	Montenegro
+MG	-19	47	Madagascar
+MK	42	22	North Macedonia
+ML	17	-4	Mali
+MM	21	96	Myanmar
+MN	47	104	Mongolia
+MO	22	114	Macao
+MR	20	-10	Mauritania
+MT	36	14	Malta
+MU	-20	58	Mauritius
+MV	3	73	Maldives
+MW	-13	34	Malawi
+MX	23	-102	Mexico
+MY	4	102	Malaysia
+MZ	-18	35	Mozambique
+NA	-22	17	Namibia
+NE	17	8	Niger
+NG	9	8	Nigeria
+NI	13	-85	Nicaragua
+NL	52	5	Netherlands
+NO	61	9	Norway
+NP	28	84	Nepal
+NZ	-42	173	New Zealand
+OM	21	56	Oman
+PA	9	-80	Panama
+PE	-10	-76	Peru
+PG	-6	145	Papua New Guinea
+PH	13	122	Philippines
+PK	30	70	Pakistan
+PL	52	19	Poland
+PR	18	-66	Puerto Rico
+PS	32	35	Palestine
+PT	39	-8	Portugal
+PY	-23	-58	Paraguay
+QA	25	51	Qatar
+RO	46	25	Romania
+RS	44	21	Serbia
+RU	60	90	Russia
+RW	-2	30	Rwanda
+SA	24	45	Saudi Arabia
+SC	-5	55	Seychelles
+SD	15	30	Sudan
+SE	62	15	Sweden
+SG	1	104	Singapore
+SI	46	15	Slovenia
+SK	49	19	Slovakia
+SL	8	-12	Sierra Leone
+SN	14	-14	Senegal
+SO	5	46	Somalia
+SR	4	-56	Suriname
+SS	7	30	South Sudan
+SV	14	-89	El Salvador
+SY	35	38	Syria
+SZ	-26	31	Eswatini
+TD	15	19	Chad
+TG	8	1	Togo
+TH	15	101	Thailand
+TJ	39	71	Tajikistan
+TM	39	60	Turkmenistan
+TN	34	9	Tunisia
+TR	39	35	Turkey
+TT	11	-61	Trinidad and Tobago
+TW	24	121	Taiwan
+TZ	-6	35	Tanzania
+UA	49	32	Ukraine
+UG	1	32	Uganda
+US	39	-98	United States
+UY	-33	-56	Uruguay
+UZ	41	64	Uzbekistan
+VE	7	-66	Venezuela
+VN	16	108	Vietnam
+YE	15	48	Yemen
+ZA	-29	24	South Africa
+ZM	-14	28	Zambia
+ZW	-19	30	Zimbabwe

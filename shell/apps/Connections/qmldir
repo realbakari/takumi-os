@@ -1,0 +1,4 @@
+singleton Sizes 1.0 Sizes.qml
+ConnectionsModel 1.0 ConnectionsModel.qml
+Trend 1.0 Trend.qml
+ConnectionsPage 1.0 ConnectionsPage.qml

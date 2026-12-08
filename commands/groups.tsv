@@ -10,7 +10,8 @@ doctor	Check the computer and fix what is safe
 firmware	Firmware updates through fwupd
 greeter	The login screen
 install	Optional software: Windows, Steam, agents, anything by name
-intent	The assistant: Claude or OpenAI, acting through Takumi's own commands
+intent	The assistant: Claude, OpenAI or a model on this computer, acting through Takumi's own commands
+model	Models on this computer for the assistant: which fit, getting one, using it, deleting it
 keys	Harmony's Command key, layouts and the keyboard light
 lock	Lock the screen
 mcp	Takumi's commands as tools for Claude Code and other MCP clients
@@ -63,3 +64,12 @@ movein	Move in from an old Mac or Windows computer: files, bookmarks, Wi-Fi, app
 health	Computer Health: how this computer is, in one picture, and a report to send someone helping
 focus	Focus: a work session in one press, do not disturb, and a line on what you did
 sketch	Sketch: quick notes, diagrams and signatures drawn with a pen, a finger or the mouse
+calc	Calculator: living math sheet, unit conversion, inline graphs and tactile keypad
+vault	Vault: your logins, sign-in codes, new passwords and a sealed copy of them
+people	People: the people you keep, the time where each one is, their birthdays, and vCard files in and out
+notes	Notes: somewhere to write a thing down, kept as plain files in a folder that is yours
+calendar	Calendar: your events, the calendars you follow, reminders and birthdays, month by month
+connections	Connections: where this computer is talking to right now, on a map, and what on it is listening
+pulse	Pulse: what this computer is doing right now, program by program, and what is waiting
+drop	Drop: hand files to a phone that scans a code, and take files back, with nothing installed on it
+radio	Radio: live stations from everywhere, on a dial of distance from here, found by name, genre or country

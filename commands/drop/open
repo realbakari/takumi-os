@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Drop: a code a phone scans to take the files you offer, or to send files back
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/drop.qml, a Quickshell window of its own: the checkout's tree first, then the
+# installed one. Its Palette row is its app entry (default/applications/takumi-drop.desktop). Open
+# already, it comes to the front; niri knows it by its title. Exit status: 0 open · 1 Quickshell or the
+# window is missing · 2 usage.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drop.sh" ]] && { . "$l/drop.sh"; . "$l/core.sh"; break; }; done
+declare -F drop_offer >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+files=""
+for f in "$@"; do
+  [[ "$f" != -* && -f "$f" && -r "$f" ]] || { echo "usage: takumi drop open [file…]" >&2; exit 2; }
+  files+="$(cd "$(dirname "$f")" && pwd -P)/$(basename "$f")"$'\n'
+done
+qml=""
+for c in "$here/../../shell/apps/drop.qml" /usr/share/takumi/shell/apps/drop.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/drop.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Drop is not installed (shell/apps/drop.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Drop needs Quickshell (qs)" >&2; exit 1; }
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Drop") | .id) // empty' 2>/dev/null || true)
+  if [[ -n "$id" ]]; then
+    niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    # Open already: what was named joins what is offered.
+    if [[ -n "$files" ]]; then mapfile -t more <<< "${files%$'\n'}"; drop_offer "${more[@]}" || true; fi
+    echo "Drop is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# Phones reach Drop on port 53319: with the firewall on, takumi firewall allow asks to let it in.
+if core_in_core || core_at_tty; then drop_let_in || core_fail 1 "A phone cannot reach Drop while the firewall keeps it out."; fi
+export TAKUMI_DROP_FILES="${files%$'\n'}"
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "Drop is open"

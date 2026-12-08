@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a note, new or changed, from a JSON object on standard input
+usage: [--json] < note.json
+example: echo '{"id": "", "text": "Shopping list\nmilk, stamps"}' | takumi notes save
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_folder >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Notes needs jq" >&2; exit 1; }
+# The note comes on standard input, never in arguments, so nothing written shows in the list of processes:
+# {id, text, seen, mine}. Without an id it is a new note; with one, that note is changed, and seen is the mark
+# takumi notes show gave with its text. The first line is the title and names the file: a new first line renames
+# it, never over another note. Prints the id the note now has; --json answers {id, seen, title, words, pinned,
+# said} for the window, on a refusal too. Exit status: 0 kept · 2 usage, not a note, or not a file name ·
+# 5 the text is empty, nothing is written · 7 the file changed since it was read, nothing is written unless
+# mine is true · 1 it could not be written.
+json=no
+case "${1:-}" in --json) json=yes; shift ;; esac
+(( $# == 0 )) || { echo "usage: takumi notes save [--json] < note.json" >&2; exit 2; }
+rc=0; notes_save || rc=$?
+if [[ $json == yes ]]; then
+  if (( rc == 0 )); then notes_show_json "$notes_id" | S=$notes_said jq -c '{id, seen, title, words, pinned, said: env.S}'
+  else I=$notes_id S=$notes_said jq -cn '{id: env.I, said: env.S}'; fi
+  exit "$rc"
+fi
+if (( rc != 0 )); then echo "$notes_said" >&2; exit "$rc"; fi
+echo "$notes_id"

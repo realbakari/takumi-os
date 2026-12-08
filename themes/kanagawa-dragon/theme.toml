@@ -7,6 +7,7 @@ mode = "dark"
 title = "Kanagawa Dragon"
 about = "Kanagawa in dark ink and ash"
 credit = "Kanagawa by rebelot (https://github.com/rebelot/kanagawa.nvim)"
+sky = "Misty Mountainside (Unsplash) by Fabian Irsara, CC0 (https://commons.wikimedia.org/wiki/File:Misty_Mountainside_(Unsplash).jpg)"
 
 [palette]
 accent     = "#8ba4b0"

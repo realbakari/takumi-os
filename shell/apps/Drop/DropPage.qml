@@ -1,0 +1,284 @@
+// Drop's one page. One sentence at the top. On the left the code a phone's camera reads, the address it
+// stands for, and how long the page stays open, as a line that runs down. On the right what is offered, each
+// file with whoever is taking it and how far it has gone; then what has arrived, and where it was put. Files
+// let go anywhere on the page are offered. A narrow window puts the code on top. Every mark is something the
+// page said (DropModel.qml); what has not happened is not drawn. See docs/drop.md.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Item {
+    id: page
+    property var store: null
+    readonly property bool wide: width >= Sizes.stackBelow
+    readonly property bool live: store !== null && store.opened && !store.closed
+    // The code is as large as the page lets it be: it is what the window is for.
+    readonly property int side: Math.max(Sizes.codeMin, Math.min(Sizes.codeMax, wide ? Math.min(Math.round(width * Sizes.codeShare), height - header.height - Style.stepRegion - under.implicitHeight - Sizes.ringGap * 2 - Style.stepGroup)
+                                                                                     : Math.min(width, Math.round(height * 0.42))))
+
+    function time(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+    function said() {
+        if (!store) return "";
+        if (store.trouble !== "" && !store.opened) return store.trouble;
+        if (!store.opened) return Words.tr("Opening");
+        if (store.closed) return Words.tr("Closed: nothing can be taken or sent now");
+        const n = store.offered.length, parts = [];
+        parts.push(n === 0 ? Words.tr("Open to take files from a phone on this network")
+                           : Words.n(n, "{n} file is offered to this network", "{n} files are offered to this network"));
+        if (store.taken > 0) parts.push(Words.n(store.taken, "{n} taken", "{n} taken"));
+        if (store.arrived > 0) parts.push(Words.n(store.arrived, "{n} arrived", "{n} arrived"));
+        return parts.join(" · ");
+    }
+
+    component Head: Label { micro: true; dim: Style.textMicro }
+    component Note: Label { font.pixelSize: Style.caption; dim: Style.textFaint; wrapMode: Text.WordWrap }
+    component Verb: Pressable {
+        id: verb
+        property string words: ""
+        width: verbWords.implicitWidth + Style.stepGroup * 2
+        height: Sizes.verb
+        radius: height / 2
+        raised: true
+        accessibleName: words
+        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption }
+    }
+    // How far something has gone: a hairline with the part that is done on it.
+    component Far: Rectangle {
+        id: far
+        property real share: 0
+        property bool whole: false
+        height: Style.hairline
+        color: Theme.tint(Style.lineHair)
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.round(parent.width * Math.max(0, Math.min(1, far.share)))
+            height: Sizes.bar
+            radius: height / 2
+            color: far.whole ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.accent
+        }
+    }
+
+    DropArea {
+        id: letGo
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: d => {
+            const files = (d.urls ?? []).map(u => String(u)).filter(u => u.startsWith("file://"))
+                .map(u => decodeURIComponent(u.replace(/^file:\/\/(localhost)?/, "")));
+            if (files.length) { page.store.add(files); d.accept(); }
+        }
+    }
+
+    // --- The name, and the sentence ---
+    Item {
+        id: header
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: title.implicitHeight
+        Label { id: title; text: Words.tr("Drop"); font.pixelSize: Style.heading; font.weight: Font.DemiBold; font.letterSpacing: Style.displayTracking }
+        Label {
+            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
+            text: page.said()
+            font.pixelSize: Style.body
+            dim: Style.textDim
+            elide: Text.ElideRight
+        }
+    }
+
+    // --- The code, its address, and the time left ---
+    Item {
+        id: codeBox
+        // In a window larger than the code and the lists need, they sit together in the middle of it.
+        readonly property int spare: page.wide ? Math.max(0, page.width - page.side - Style.stepRegionWide - Sizes.listMax) : 0
+        readonly property int slack: page.wide ? Math.max(0, page.height - header.height - Style.stepRegion - height) : 0
+        x: Math.round(spare / 2) + Sizes.ringGap
+        y: header.height + Style.stepRegion + Sizes.ringGap + Math.round(slack / 3)
+        width: page.side
+        height: page.live ? page.side + Sizes.ringGap + Style.stepGroup + under.implicitHeight : Sizes.codeMin
+        Code {
+            id: face
+            width: page.side
+            height: page.side
+            rows: page.store ? page.store.code : []
+            visible: page.live
+            share: page.live ? page.store.remaining / (Sizes.minutes * 60) : 0
+            late: page.live && page.store.remaining < 60
+        }
+        // Not open: no square is drawn, only what happened and the way back.
+        Column {
+            visible: page.store !== null && page.store.closed
+            width: parent.width
+            spacing: Style.stepGroup
+            Note { width: parent.width; dim: Style.textDim
+                   text: page.store && page.store.trouble !== "" && !page.store.opened ? Words.tr("The page could not be opened.") : Words.tr("The page is closed. Nothing on this computer is reachable through it now.") }
+            Verb { words: Words.tr("Open again"); onClicked: page.store.start() }
+        }
+        // No code to draw: the address is typed instead, and the square says why.
+        Note {
+            anchors { fill: face; margins: Style.stepGroup }
+            visible: page.live && page.store.code.length === 0
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: face.ink
+            dim: 1
+            text: Words.tr("No code can be drawn without qrencode. Type the address below into the phone.")
+        }
+        Column {
+            id: under
+            anchors { left: parent.left; right: parent.right; top: face.bottom; topMargin: Sizes.ringGap + Style.stepGroup }
+            spacing: Style.stepTight
+            visible: page.live
+            // Two readings: the time the page has left, and where it is.
+            Item {
+                width: parent.width
+                height: leftWords.height
+                Column {
+                    id: leftWords
+                    spacing: Style.stepHair
+                    Head { text: Words.tr("Closes in") }
+                    Roll { text: page.live ? page.time(page.store.remaining) : ""; pixelSize: Style.title; weight: Font.DemiBold; family: Style.monoFamily
+                           color: page.live && page.store.remaining < 60 ? Theme.waiting : Theme.foreground }
+                }
+                Column {
+                    anchors { left: leftWords.right; leftMargin: Style.stepRegion; right: parent.right; top: leftWords.top }
+                    spacing: Style.stepHair
+                    Head { text: Words.tr("Address") }
+                    Label { id: address; width: parent.width; text: page.store ? page.store.url.replace(/^http:\/\//, "") : ""; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim; elide: Text.ElideMiddle; height: leftWords.height - Style.stepHair - y; verticalAlignment: Text.AlignVCenter }
+                }
+            }
+            // What the page is doing now, with a dot that is lit while a phone has it open.
+            Row {
+                readonly property var seen: page.store ? page.store.visitors : []
+                spacing: Style.stepItem
+                topPadding: Style.stepTight
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
+                            color: parent.seen.length ? Theme.accent : "transparent"; border.width: parent.seen.length ? 0 : Style.hairline; border.color: Theme.withAlpha(Theme.foreground, Style.textFaint) }
+                Label {
+                    font.pixelSize: Style.caption
+                    dim: parent.seen.length ? 1 : Style.textDim
+                    text: parent.seen.length === 0 ? Words.tr("Waiting for a phone to scan it")
+                        : parent.seen.length === 1 ? Words.tr("{who} has it open", { who: page.store.from(parent.seen[0]) })
+                        : Words.n(parent.seen.length, "{n} device has it open", "{n} devices have it open")
+                }
+            }
+            Note {
+                width: parent.width
+                visible: page.live
+                text: Words.tr("A phone's camera opens it in the browser: nothing to install, nobody to sign in to. The phone must be on this network, and anyone on it who sees the code can take what is offered.")
+            }
+        }
+    }
+
+    // --- What is offered, and what has arrived ---
+    Item {
+        id: lists
+        x: page.wide ? codeBox.x + codeBox.width + Sizes.ringGap + Style.stepRegionWide : 0
+        y: page.wide ? codeBox.y : codeBox.y + codeBox.height + Style.stepRegion
+        width: Math.min(Sizes.listMax, page.width - x)
+        height: page.height - y
+        clip: true
+        Column {
+            width: parent.width
+            spacing: Style.stepRegion
+
+            Column {
+                width: parent.width
+                Head { text: Words.tr("Offered"); bottomPadding: Style.stepTight }
+                Note {
+                    visible: page.store !== null && page.store.offered.length === 0
+                    width: parent.width
+                    text: Words.tr("Nothing yet. Let files go on this window to offer them.")
+                }
+                Repeater {
+                    model: page.store ? page.store.offered : []
+                    Column {
+                        id: file
+                        required property var modelData
+                        readonly property var takers: page.store.going.filter(g => g.n === modelData.n)
+                        width: parent.width
+                        Item {
+                            width: parent.width
+                            height: Sizes.row
+                            Label { anchors { left: parent.left; right: fileSize.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter } text: file.modelData.name; font.pixelSize: Style.body; font.weight: Font.Medium; elide: Text.ElideMiddle }
+                            Label { id: fileSize; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: page.store.size(file.modelData.size); font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim }
+                            Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: Style.hairline; color: Theme.tint(Style.lineHair); visible: file.takers.length === 0 }
+                        }
+                        // Whoever is taking it, each tied to the file, with how far it has gone.
+                        Repeater {
+                            model: file.takers
+                            Item {
+                                id: taker
+                                required property var modelData
+                                width: file.width
+                                height: Sizes.taker
+                                Rectangle { x: Style.stepTight; width: Style.hairline; height: parent.height / 2; color: Theme.tint(Style.lineHair * 2) }
+                                Rectangle { x: Style.stepTight; y: parent.height / 2; width: Sizes.tie; height: Style.hairline; color: Theme.tint(Style.lineHair * 2) }
+                                Label {
+                                    id: takerWho
+                                    x: Style.stepTight + Sizes.tie + Style.stepTight
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.pixelSize: Style.caption
+                                    dim: taker.modelData.gone ? Style.textFaint : Style.textDim
+                                    text: taker.modelData.done ? Words.tr("taken by {who}", { who: page.store.from(taker.modelData) })
+                                        : taker.modelData.gone ? Words.tr("{who} left before it was whole", { who: page.store.from(taker.modelData) })
+                                        : Words.tr("going to {who}", { who: page.store.from(taker.modelData) })
+                                }
+                                Far {
+                                    anchors { left: takerWho.right; leftMargin: Style.stepItem; right: takerShare.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                                    visible: !taker.modelData.done && !taker.modelData.gone
+                                    share: taker.modelData.size > 0 ? taker.modelData.sent / taker.modelData.size : 0
+                                }
+                                Roll { id: takerShare; anchors { right: parent.right; verticalCenter: parent.verticalCenter } visible: !taker.modelData.done && !taker.modelData.gone
+                                       text: Math.floor(100 * taker.modelData.sent / Math.max(1, taker.modelData.size)) + "%"; pixelSize: Style.caption; family: Style.monoFamily; color: Theme.accent }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                visible: page.store !== null && page.store.arrivals.length > 0
+                Head { text: Words.tr("Arrived"); bottomPadding: Style.stepTight }
+                Repeater {
+                    model: page.store ? page.store.arrivals : []
+                    Pressable {
+                        id: came
+                        required property var modelData
+                        width: parent.width
+                        height: Sizes.row + Style.stepTight
+                        radius: Style.rowRadius
+                        accessibleName: modelData.name
+                        onClicked: if (modelData.done) page.store.reveal(modelData.path)
+                        Label { id: cameName; anchors { left: parent.left; leftMargin: Style.stepItem; right: cameSize.left; rightMargin: Style.stepGroup; top: parent.top; topMargin: Style.stepTight } text: came.modelData.name; font.pixelSize: Style.body; font.weight: Font.Medium; elide: Text.ElideMiddle }
+                        Label { id: cameSize; anchors { right: parent.right; rightMargin: Style.stepItem; baseline: cameName.baseline } text: page.store.size(came.modelData.size); font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim }
+                        Label {
+                            id: cameFrom
+                            anchors { left: cameName.left; top: cameName.bottom }
+                            font.pixelSize: Style.caption
+                            dim: Style.textFaint
+                            text: came.modelData.done ? Words.tr("from {who} · in {folder}", { who: page.store.from(came.modelData), folder: page.store.into.replace(/^.*\//, "") })
+                                                      : Words.tr("arriving from {who}", { who: page.store.from(came.modelData) })
+                        }
+                        Far {
+                            anchors { left: cameFrom.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepItem; verticalCenter: cameFrom.verticalCenter }
+                            visible: !came.modelData.done
+                            share: came.modelData.size > 0 ? came.modelData.got / came.modelData.size : 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Files held over the window: the page says what letting go will do.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -Style.stepGroup
+        visible: letGo.containsDrag
+        radius: Style.tileRadius
+        color: Theme.accentTint(Style.fillHover)
+        border.width: Style.hairline
+        border.color: Theme.accent
+        Label { anchors.centerIn: parent; text: Words.tr("Let go to offer them"); font.pixelSize: Style.subtitle; color: Theme.accent }
+    }
+}

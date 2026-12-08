@@ -6,8 +6,9 @@ It has no shell, no files and no web. Anything above risk tier 0 waits until
 you say yes, once, with every line it would run named.
 
 Intent needs a model: Claude through Claude Code and your Claude account,
-Claude through an Anthropic API key, or OpenAI's GPT through an OpenAI API
-key. Nothing is sent anywhere until you choose one.
+Claude through an Anthropic API key, OpenAI's GPT through an OpenAI API key,
+or a model on this computer, where nothing you ask leaves it. Nothing is sent
+anywhere until you choose one.
 
 ## What you see
 
@@ -87,6 +88,7 @@ the assistant" row searches for them.
 | Use Claude for the assistant | `takumi intent setup claude` |
 | Use an Anthropic API key for the assistant | `takumi intent setup anthropic` |
 | Use OpenAI for the assistant | `takumi intent setup openai` |
+| Use a model on this computer for the assistant | `takumi intent setup local` |
 
 **Claude** uses Claude Code signed in with your Claude account, so a Claude
 subscription works without a key. When Claude Code is missing it asks
@@ -105,6 +107,9 @@ models it can use (a request that costs nothing), and kept. The model is
 model the key can use: a `gpt-5.x` first, then `gpt-5`, then `gpt-4.1`, never
 a mini or a dated copy.
 
+**A model on this computer** uses one already downloaded when there is one;
+otherwise it gets the one Takumi suggests for this computer, as below.
+
 A key that does not work makes the field shake, and it asks again.
 
 Keys live in the keyring (GNOME Keyring, through `secret-tool`) under
@@ -116,10 +121,95 @@ the transcript or in a log.
 `~/.config/takumi/intent.toml` holds what was chosen:
 
 ```toml
-engine = "openai"          # claude, anthropic or openai
+engine = "openai"          # claude, anthropic, openai or local
 model = "gpt-5.2"          # empty: the engine's own (claude-opus-5-5, or Claude Code's choice)
 endpoint = "https://api.openai.com/v1"   # optional: any service that speaks OpenAI's API
 ```
+
+## A model on this computer
+
+The assistant can run on a model on this computer, through Ollama
+([ollama.com](https://ollama.com), [its API](https://github.com/ollama/ollama/blob/main/docs/api.md)).
+What you ask, and what the commands print back, never leaves the computer,
+and no account or key is needed.
+
+**Which model.** Takumi's list is `default/intent/models.tsv`: models that
+call tools (Intent acts only through tools), each with what it downloads,
+the memory it holds while it runs, and how many parameters it uses for each
+word, which is what sets its speed without a graphics card. Each is read
+against this computer:
+
+- **on the graphics card**, when the card has that much memory of its own
+  (an NVIDIA card through `nvidia-smi`, an AMD card through
+  `/sys/class/drm/card*/device/mem_info_vram_total`; a card with less than
+  4 GB of its own shares the memory, and counts as none);
+- **in memory**, when it holds no more than six tenths of the memory, which
+  leaves the rest for the desktop and your apps; slowly, when it uses more
+  than 10 billion parameters for each word;
+- **too big** otherwise.
+
+Takumi suggests the largest that fits the card; else the largest that is
+quick in memory; else the smallest that fits. On 16 GB without a card that is
+Qwen3.5 9B, on 32 GB gpt-oss 20B, on 64 GB Gemma 4 26B, and with a 24 GB card
+Qwen3.8 27B. When better models come out, the list changes, not the code.
+
+**Getting one** (`takumi model get [model]`, the row, or Get on Ask's Models
+page) asks before each thing it does, with its size. When Ollama is missing,
+it installs the build Arch makes for this computer's card (`ollama-cuda` for
+NVIDIA, `ollama-vulkan` for AMD, else `ollama`), which asks for your
+password. Then it downloads the model from ollama.com into
+`~/.local/share/takumi/models`, said as it comes ("Downloading gpt-oss 20B ·
+7.0 of 14.0 GB"); a download stopped halfway carries on where it stopped.
+When the assistant was not set up, already ran on this computer, or the
+download was asked for from "Use a model on this computer for the
+assistant", the model becomes the assistant's. Until it has arrived, the
+assistant stays as it was.
+
+**The runtime** is `takumi-models.service`, a user service of Takumi's own,
+started when the assistant or `takumi model` wants it and never at login. It
+listens on `127.0.0.1:11439` only, so it is not Ollama's usual port and not
+reachable from the network, and lets a model go after five idle minutes
+(`OLLAMA_KEEP_ALIVE=5m`), so the memory comes back. It runs in `app.slice`
+with your apps: when the memory runs out, systemd-oomd may stop it, never
+the desktop, which never goes to swap and comes first for the processor
+([tuning.md](tuning.md)).
+
+**Asking it** is the same conversation as with any engine: the same tools,
+the same questions before anything risky. The assistant speaks to it through
+the OpenAI-compatible API Ollama serves, with no key. A request may take up
+to five minutes, because a large model takes a while to load the first time,
+and one running without a card answers more slowly than a service; it is not
+tried again when it times out. The `model` commands are not among the
+assistant's tools: a model never downloads or deletes models.
+
+**Ask's Models page** (Ctrl+3, or `takumi ask open --models`) gives each
+model in the list a lane: its name and readings at the left, its buttons at
+the right, and between them one scale of gigabytes shared by every lane. The
+scale is logarithmic (1, 10, 100 GB), so a 3 GB computer and a 70 GB model
+are both readable. Three lines cross the scale, and only the scale, where
+this computer's limits are: the graphics card's own memory, a model's room
+(six tenths of the memory), and all the memory. A bar is as long as the
+memory the model holds when it runs. It is solid when the model is on this
+computer and an outline when it is not, and a download fills it as it
+comes; the part past what this computer can give is a faint hairline to a
+tick where it would end. The page is grey: the accent marks one model, the
+one the assistant uses, or else the one suggested here, and how dim a bar is
+says how well it runs. Too big is a fact, not a failure, so only a command
+that failed is red. When none fits, the page says so with the smallest
+model's size. Over the scale, what is loaded now and how much of it sits on
+the card. Each model has Get (with its size), Use, and Delete, which asks
+again with the size before deleting.
+
+| Command | Does |
+|---|---|
+| `takumi model [--json]` | the models in the list, read against this computer: where each would run, which is suggested, which are here, which one the assistant uses; with `--json`, also this computer and what is loaded |
+| `takumi model get [model]` | gets it, as above; without a name, the suggested one |
+| `takumi model use <model>` | makes a model already here the assistant's |
+| `takumi model remove <model>` | deletes it from this computer; when the assistant used it, the assistant is no longer set up |
+
+Exit statuses: `get` 0, 2 not in the list, 3 an answer was needed and none
+came, 5 the download failed, 1 anything else (too big, the runtime did not
+install or start); `use` and `remove` 0, 1 not on this computer, 2 usage.
 
 ## The commands
 
@@ -127,7 +217,7 @@ endpoint = "https://api.openai.com/v1"   # optional: any service that speaks Ope
 |---|---|
 | `takumi intent ask <request>` | the conversation above; `takumi intent <request>` is the same |
 | `takumi intent --plan <request>` | prints the lines the model would run first as one JSON array, `["takumi switch bluetooth"]`; runs and writes nothing |
-| `takumi intent setup [claude\|anthropic\|openai]` | sets it up; with no word, the engine in use, else Claude |
+| `takumi intent setup [claude\|anthropic\|openai\|local]` | sets it up; with no word, the engine in use, else Claude |
 | `takumi intent model [model\|default]` | shows the model, or chooses another: `takumi intent model gpt-5.2` |
 | `takumi mcp serve` | Takumi's commands as MCP tools, on stdin and stdout |
 
@@ -261,8 +351,7 @@ one.
 ## Not done
 
 - No memory: every request starts fresh.
-- Nothing runs on this computer: every engine is a service you sign in to or
-  pay for with a key.
+- A model on this computer is not shared with your other computers.
 - At a terminal, or for an MCP client other than Intent, a risk 0 command
   that asks something gets no answer: a changed screen goes back.
 - With Claude Code, the question about risky lines waits until Claude Code
@@ -282,6 +371,14 @@ setup's conversations (a wrong key asked for again, the newest GPT model, no
 keyring, Claude Code installed and signed in); the MCP server over a pipe; the
 Palette's rows; and that no key appears in any argument, request, transcript
 or log. Nothing reaches a network.
+
+`test/models` runs the model commands and the local engine against a fake
+Ollama on the loopback, a fake `/proc/meminfo` and a fake `nvidia-smi`: which
+models fit and which is suggested on 16 GB, 64 GB, with an NVIDIA card, an
+AMD card and a card that shares the memory; the download asked about with
+its size and said as progress; a failed download; use and delete; and the
+assistant asking the model on this computer, acting through a tool call and
+answering, with no key sent and no model commands among its tools.
 
 A real key and a real Claude Code sign-in are checked by hand: setting up
 each engine, a plan, and an answer that runs a risk 0 command and asks before

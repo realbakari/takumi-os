@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep an event in Calendar, or change one, from JSON on standard input
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# Standard input, so that nothing of yours is in a command's arguments: {id, title, allday, day, from, to, last,
+# repeat, until, alert, place, note}. Without an id it is a new event; with one, that event is changed and
+# anything left out stays as it was. day, last (its last day, when it runs over several) and until are a day as
+# typed: 2026-12-11, 11 December 2026, tomorrow, friday. from and to are a time as takumi remind reads one: 9:00,
+# 15h30, 3pm (a bare hour from 1 to 7 is the afternoon). Without to it lasts an hour; a to at or before from ends
+# the next day. repeat is never, daily, weekly, biweekly, monthly or yearly; alert is none or minutes before
+# (before 09:00 for an all-day event). A new event is kept in the computer's time zone, so it stays at its hour
+# there. Prints the event's id. Exit status: 0 · 2 usage · 4 no such event · 5 no title, or not a day or a time
+# (the line says which) · 6 your events cannot be read: nothing is written.
+in=$(cat); jq -e 'type == "object"' <<< "$in" >/dev/null 2>&1 || { echo "usage: takumi calendar save < event.json" >&2; exit 2; }
+for k in from to; do
+  raw=$(jq -r --arg k "$k" '.[$k] // "" | tostring' <<< "$in")
+  [[ -n "${raw// /}" ]] || continue
+  t=$(calendar_time "$raw") || core_fail 5 "$(words "{text} is not a time: write it like 9:00, 15:30 or 3pm" text="$raw")"
+  in=$(jq -c --arg k "$k" --arg v "$t" '.[$k] = $v' <<< "$in")
+done
+for k in day last until; do
+  raw=$(jq -r --arg k "$k" '.[$k] // "" | tostring' <<< "$in")
+  [[ -n "${raw// /}" ]] || continue
+  if d=$(calendar_day "$raw"); then in=$(jq -c --arg k "$k" --arg v "$d" '.[$k] = $v' <<< "$in"); fi
+done
+rc=0; out=$(calendar_engine save <<< "$in") || rc=$?
+(( rc == 0 )) || core_fail "$rc" "$out"
+calendar_arm >/dev/null 2>&1 || true
+echo "$out"

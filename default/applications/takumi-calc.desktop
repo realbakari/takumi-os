@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+GenericName=Living math sheet and keypad
+Comment=Natural-language math, unit conversion, scrubbable numbers and inline graphs
+Exec=takumi calc open
+Icon=takumi-calc
+Terminal=false
+Categories=Utility;Calculator;
+Keywords=calculator;calc;math;units;convert;graph;scientific;numbers;hex;
+StartupNotify=false

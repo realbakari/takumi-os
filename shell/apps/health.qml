@@ -1,6 +1,6 @@
 // Computer Health: how this computer is, in one window. One sentence for the whole machine ("All good", "2 things
 // need you") with at most one prominent action (Fix what's safe: takumi doctor, its steps shown here), then each area
-// with its state in words, its real numbers and what can be done. A window of its own (qs -p, started by takumi
+// drawn as itself with its state in words, its real numbers and what can be done. A window of its own (qs -p, started by takumi
 // health open, its app entry default/applications/takumi-health.desktop); the commands (lib/health.sh) do the work.
 // See docs/health.md.
 //
@@ -54,8 +54,8 @@ ShellRoot {
                 switch (event.key) {
                 case Qt.Key_Up: store.step(-1); break;
                 case Qt.Key_Down: store.step(1); break;
-                case Qt.Key_Home: store.step(-store.areas.length); break;
-                case Qt.Key_End: store.step(store.areas.length); break;
+                case Qt.Key_Home: store.step(-store.shown.length); break;
+                case Qt.Key_End: store.step(store.shown.length); break;
                 default: return;
                 }
                 event.accepted = true;
@@ -139,16 +139,43 @@ ShellRoot {
                     }
                 }
 
-                // --- The areas, and the one chosen ---
+                // --- The computer, part by part, and the one chosen ---
+                // The case: a line round the parts inside. Its lid runs through the security row, whose checks sit
+                // on it; updates come in above it and backups leave below. It takes the colour security has.
+                Rectangle {
+                    id: chassis
+                    readonly property var ids: store.shown.map(a => a.id)
+                    readonly property int lid: ids.indexOf("security")
+                    readonly property int first: ids.findIndex(id => store.inside.includes(id))
+                    readonly property int last: { let n = -1; for (let i = 0; i < ids.length; i++) if (store.inside.includes(ids[i])) n = i; return n; }
+                    readonly property int pitch: list.tall + Style.rowGap
+                    readonly property string guard: store.byId["security"] ? store.byId["security"].status : "none"
+                    visible: first >= 0
+                    x: list.x + Sizes.inset - Style.stepSnug
+                    width: list.drawn + Style.stepSnug * 2
+                    y: list.y + (lid >= 0 && lid < first ? lid * pitch + list.tall / 2 : first * pitch)
+                    height: list.y + last * pitch + list.tall - y
+                    radius: Sizes.caseRadius
+                    color: "transparent"
+                    border.width: Style.hairline
+                    border.color: guard === "failed" ? Theme.danger : guard === "waits" ? Theme.waiting : Theme.tint(Sizes.caseInk)
+                }
                 Column {
                     id: list
-                    anchors { left: parent.left; top: summaryBox.bottom; topMargin: Style.stepRegionWide }
-                    width: Sizes.list
+                    anchors { left: parent.left; top: summaryBox.bottom; topMargin: Style.stepRegion }
+                    // The drawing grows with the window: a share of it, between the narrowest that reads and
+                    // the widest that still looks like parts and not stripes.
+                    readonly property int drawn: Math.max(Sizes.vessel, Math.min(Sizes.vesselMax, Math.round(page.width * Sizes.listShare) - Sizes.words))
+                    width: drawn + Sizes.words
+                    // And its rows with the window's height, so a tall window is filled, not left half empty.
+                    readonly property int tall: Math.max(Sizes.row, Math.min(Sizes.rowMax, Math.floor((page.height - y - Style.stepRegionWide) / Math.max(1, store.shown.length)) - Style.rowGap))
                     spacing: Style.rowGap
                     Repeater {
-                        model: store.areas
+                        model: store.shown
                         AreaRow {
                             width: list.width
+                            drawn: list.drawn
+                            height: list.tall
                             area: modelData
                             selected: !store.talk.live && !store.talk.ended && store.current !== null && store.current.id === modelData.id
                             onClicked: { if (!store.talk.live) { store.talk.ended = false; store.select(modelData.id); } }
@@ -170,12 +197,14 @@ ShellRoot {
                     color: Theme.tint(Style.lineHair)
                 }
                 Detail {
-                    anchors { left: divider.right; leftMargin: Style.stepRegionWide; right: parent.right; top: list.top; bottom: parent.bottom }
+                    anchors { left: divider.right; leftMargin: Style.stepRegionWide; top: list.top; bottom: parent.bottom }
+                    width: Math.min(Sizes.detailMax, parent.width - x)
                     health: store
                     visible: !store.talk.live && !store.talk.ended
                 }
                 RunView {
-                    anchors { left: divider.right; leftMargin: Style.stepRegionWide; right: parent.right; top: list.top; bottom: parent.bottom }
+                    anchors { left: divider.right; leftMargin: Style.stepRegionWide; top: list.top; bottom: parent.bottom }
+                    width: Math.min(Sizes.detailMax, parent.width - x)
                     talk: store.talk
                     visible: store.talk.live || store.talk.ended
                     onClosed: store.talk.ended = false

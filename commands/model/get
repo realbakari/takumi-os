@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Get a model for the assistant onto this computer: the runtime if it is missing, then the model, then use it
+usage: [model]
+example: takumi model get
+example: takumi model get gpt-oss:20b
+risk: 1
+sudo: yes
+converse: yes
+title: Get a model for this computer
+words: model local offline private ollama download install llm ai assistant on this computer
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/models.sh" ]] && { . "$l/models.sh"; . "$l/intent.sh"; . "$l/core.sh"; break; }; done
+declare -F models_list >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Models need jq."
+command -v curl >/dev/null || core_fail 1 "Models need curl."
+# A conversation (lib/core.sh). Without a name, the one Takumi suggests for this computer (lib/models.sh).
+# Ollama comes from Arch's packages, the build for this computer's card; the model from ollama.com, into
+# ~/.local/share/takumi/models. Both are asked about first, with their size. When the assistant is not set up,
+# already runs on this computer, or this was asked from takumi intent setup local, the model becomes its model. Exit status: 0 · 2 not a model in the list ·
+# 3 an answer was needed and none came · 5 nothing could be downloaded · 1 anything else.
+(( $# <= 1 )) || core_fail 2 "usage: takumi model get [model]"
+name=${1:-$(models_best)}
+[[ -n "$name" ]] || core_fail 1 "No model in the list fits this computer."
+one=$(models_one "$name")
+[[ -n "$one" ]] || core_fail 2 "$(words "{name} is not in Takumi's list of models. takumi model shows them." name="$name")"
+title=$(jq -r .title <<< "$one"); size=$(jq -r .download_gb <<< "$one"); fits=$(jq -r .fits <<< "$one")
+[[ $fits != no ]] || core_fail 1 "$(words "{title} needs {gb} GB of memory to run, more than this computer can give it." title="$title" gb="$(jq -r .memory_gb <<< "$one")")"
+log="$HOME/.local/state/takumi/models.log"; mkdir -p "${log%/*}"
+
+if ! models_has_runtime; then
+  pkg=$(models_package)
+  core_confirm "$(words "Models run in Ollama, which is not on this computer. Install {pkg} from Arch's packages? It asks for your password." pkg="$pkg")" ||
+    core_fail 3 "Nothing changed."
+  core_note "$(words "Installing {pkg}…" pkg="$pkg")"
+  # installs /usr/bin/ollama and its libraries under /usr/lib/ollama
+  core_sudo "Installing Ollama needs your password" pacman -S --needed --noconfirm "$pkg" >> "$log" 2>&1 ||
+    core_fail 1 "$(words "{pkg} did not install. What happened is in {log}" pkg="$pkg" log="$log")"
+fi
+core_note "Starting the runtime…"
+models_start || core_fail 1 "The runtime did not start. journalctl --user -u takumi-models says why."
+
+if ! jq -e .installed <<< "$one" >/dev/null; then
+  core_confirm "$(words "Download {title}, {gb} GB, from ollama.com? It is kept in your home folder, and nothing you ask it ever leaves this computer." title="$title" gb="$size")" ||
+    core_fail 3 "Nothing was downloaded."
+  last=""
+  while IFS= read -r line; do
+    case "$line" in
+      ok) break ;;
+      error*) core_fail 5 "$(words "{title} did not download: {why}" title="$title" why="${line#error }")" ;;
+      *) set -- $line
+         now=$(( $1 / 1024 )).$(( $1 % 1024 * 10 / 1024 )); of=$(( $2 / 1024 )).$(( $2 % 1024 * 10 / 1024 ))
+         [[ "$now" == "$last" ]] || core_progress "$1" "$2" "$(words "Downloading {title} · {now} of {of} GB" title="$title" now="$now" of="$of")"
+         last=$now ;;
+    esac
+  done < <(models_pull "$name")
+  [[ "${line:-}" == ok ]] || core_fail 5 "$(words "{title} did not finish downloading. Try again; it carries on where it stopped." title="$title")"
+fi
+
+engine=$(intent_engine)
+if [[ -z "$engine" || $engine == local || -n "${TAKUMI_MODEL_USE:-}" ]]; then
+  intent_set engine local; intent_set model "$name"
+  core_done "$(words "The assistant now uses {title}, on this computer. Nothing you ask it leaves this computer." title="$title")"
+else
+  core_done "$(words "{title} is on this computer. To use it for the assistant: takumi model use {name}" title="$title" name="$name")"
+fi

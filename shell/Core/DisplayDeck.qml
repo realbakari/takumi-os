@@ -195,7 +195,7 @@ FocusScope {
                 accessibleName: Words.tr("All display settings")
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover * 2) : Theme.tint(Style.fillTile)
                 onClicked: studio.core.search("display")
-                Label { id: moreLbl; anchors.centerIn: parent; text: Words.tr("Resolutions"); font.pixelSize: Style.caption; color: Theme.accent }
+                Label { id: moreLbl; anchors.centerIn: parent; text: Words.tr("Resolutions"); font.pixelSize: Style.caption; dim: Style.textDim }
             }
         }
 
@@ -213,10 +213,10 @@ FocusScope {
                     readonly property bool inUse: (studio.mirror === "on") === modelData.on
                     width: (parent.width - Style.space(6)) / 2; height: Style.space(32); radius: height / 2; raised: inUse
                     accessibleName: modelData.label + ". " + modelData.hint
-                    color: inUse ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    color: inUse ? Theme.tint(Style.fillSelected) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                     onClicked: studio.setMirror(modelData.on)
                     Label { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Style.space(16)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
-                            text: modelData.label; font.pixelSize: Style.caption; color: parent.inUse ? Theme.accent : Theme.foreground }
+                            text: modelData.label; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, parent.inUse ? 1 : Style.textDim) }
                 }
             }
         }
@@ -280,7 +280,7 @@ FocusScope {
                     Bevel { radius: parent.radius; down: area.pressed; lit: mon.cur }
                     Column {
                         anchors.centerIn: parent; width: parent.width - Style.space(8); spacing: Style.space(2)
-                        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: mon.modelData.label; font.pixelSize: Style.caption; font.weight: Font.DemiBold; color: mon.cur ? Theme.accent : Theme.foreground }
+                        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: mon.modelData.label; font.pixelSize: Style.caption; color: Theme.foreground }
                         Label {
                             width: parent.width; horizontalAlignment: Text.AlignHCenter
                             visible: mon.height > Style.space(44)
@@ -361,7 +361,7 @@ FocusScope {
                         readonly property bool activeScale: studio.selectedOut && studio.selectedOut.scale === modelData
                         width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: Style.rowRadius; raised: activeScale
                         accessibleName: Words.tr("Scale {n}%", { n: modelData })
-                        color: activeScale ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                        color: activeScale ? Theme.tint(Style.fillSelected) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         // Through takumi display scale, in the Core: the screen changes, then "Keep this?" with a
                         // countdown, and it goes back by itself unless kept, as every size change does.
                         onClicked: {
@@ -370,7 +370,7 @@ FocusScope {
                                                    subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
                                                    run: ["takumi", "display", "scale", String(modelData), studio.selectedOut.name] });
                         }
-                        Label { anchors.centerIn: parent; text: modelData + "%"; font.pixelSize: Style.caption; color: activeScale ? Theme.accent : Theme.foreground }
+                        Label { anchors.centerIn: parent; text: modelData + "%"; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, activeScale ? 1 : Style.textDim) }
                     }
                 }
             }
@@ -391,7 +391,7 @@ FocusScope {
                         readonly property bool inUse: studio.selectedOut && studio.selectedOut.hz === modelData
                         width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: Style.rowRadius; raised: inUse
                         accessibleName: Words.tr("{n} hertz", { n: modelData })
-                        color: inUse ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                        color: inUse ? Theme.tint(Style.fillSelected) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         onClicked: {
                             if (!studio.selectedOut || inUse) return;
                             studio.core.converse({ id: "display:hz:" + modelData, title: Words.tr("Refresh {n} times a second", { n: modelData }),
@@ -400,7 +400,7 @@ FocusScope {
                         }
                         Row {
                             anchors.centerIn: parent; spacing: Style.stepHair
-                            Label { text: String(modelData); font.pixelSize: Style.caption; elide: Text.ElideNone; color: parent.parent.inUse ? Theme.accent : Theme.foreground }
+                            Label { text: String(modelData); font.pixelSize: Style.caption; elide: Text.ElideNone; color: Theme.withAlpha(Theme.foreground, parent.parent.inUse ? 1 : Style.textDim) }
                             Label { text: "Hz"; font.pixelSize: Style.caption; elide: Text.ElideNone; dim: Style.textMicro }   // words: the unit, the same everywhere
                         }
                     }

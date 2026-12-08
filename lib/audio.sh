@@ -212,6 +212,56 @@ audio_set_app() {
   esac
 }
 
+# The players the media keys can reach, as the Audio Deck shows them: [{name, status, title, artist}]. An empty
+# list without playerctl or with nothing open.
+audio_deck_players() {
+  command -v playerctl >/dev/null || { echo '[]'; return 0; }
+  { playerctl -a metadata --format '{{playerName}}'$'\t''{{status}}'$'\t''{{title}}'$'\t''{{artist}}' 2>/dev/null || true; } \
+    | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], status: (.[1] // ""), title: (.[2] // ""), artist: (.[3] // "")})'
+}
+
+# What the Audio Deck window draws, as one JSON line: every output and input a person can pick, each app that
+# plays with the output it is linked to (`to`, an output's id, or null when it goes through a filter), each app
+# that listens with the microphone it takes (`from`), and the players. A stream that only watches an output
+# (the Deck's own level reader, a screen recording's sound) is not listening to anyone, so it is left out.
+#   {at, running, outputs[], inputs[], playing[], listening[], players[]}
+audio_deck() {
+  local dump devices streams links
+  dump=$(audio_dump) || dump=""
+  if [[ -z "$dump" ]]; then
+    printf '{"at":%s,"running":false,"outputs":[],"inputs":[],"playing":[],"listening":[],"players":[]}\n' "${TAKUMI_NOW:-$(date +%s)}"
+    return 0
+  fi
+  devices=$(audio_devices <<< "$dump" | jq -sc .)
+  streams=$(audio_streams <<< "$dump" | jq -sc .)
+  links=$(jq -c '[.[] | select(.type == "PipeWire:Interface:Link") | [.info["output-node-id"], .info["input-node-id"]]] | unique' <<< "$dump")
+  jq -cn --argjson d "$devices" --argjson s "$streams" --argjson l "$links" --argjson p "$(audio_deck_players)" --argjson at "${TAKUMI_NOW:-$(date +%s)}" '
+    [$d[] | select(.dir == "out")] as $outs | [$d[] | select(.dir == "in")] as $ins
+    | {at: $at, running: true, outputs: $outs, inputs: $ins,
+       playing: [$s[] | select(.dir == "out") | . as $x
+                 | . + {to: (first($l[] | select(.[0] == $x.id) | .[1] as $n | $outs[] | select(.id == $n) | .id) // null)}],
+       listening: [$s[] | select(.dir == "in" and (.monitor | not)) | . as $x
+                   | . + {from: (first($l[] | select(.[1] == $x.id) | .[0] as $n | $ins[] | select(.id == $n) | .id) // null)}],
+       players: $p}'
+}
+
+# The output as it sounds now, a line twenty times a second for as long as it is read: "<peak> <level>", each
+# from 0 (silence) to 1 (full scale), the level being the root mean square. It listens to the output in use
+# after its volume (pw-record with stream.capture.sink, the way PipeWire documents watching a sink: pw-cat(1)),
+# at 8000 samples a second in one channel, which is plenty for a level. It hears no microphone, and marked as
+# watching an output it does not light the microphone mark. Exit 1 without pw-record.
+audio_levels() {
+  command -v pw-record >/dev/null && command -v od >/dev/null || return 1
+  local buf=()
+  command -v stdbuf >/dev/null && buf=(stdbuf -oL)
+  pw-record -P '{ stream.capture.sink = true, node.name = "takumi-deck-level", media.name = "Audio Deck level" }' \
+      --format s16 --rate 8000 --channels 1 --raw - 2>/dev/null \
+    | ${buf[@]+"${buf[@]}"} od -An -v -td2 -w800 \
+    | awk '{ p = 0; s = 0
+             for (i = 1; i <= NF; i++) { v = $i < 0 ? -$i : $i; if (v > p) p = v; s += $i * $i }
+             printf "%.4f %.4f\n", p / 32768, sqrt(s / (NF ? NF : 1)) / 32768; fflush() }'
+}
+
 # One line for the resting Core: <volume 0-100> <muted yes|no> <output name> <mic in use yes|no>. The
 # output name can hold spaces, so a reader takes the first two words and the last, and the name is what
 # is between. With no output, or no PipeWire, the volume is -1 and the name is "No output".

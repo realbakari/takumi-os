@@ -1,0 +1,312 @@
+// A week by the hour: seven days side by side, what lasts all day in a strip under their names, and under
+// that the hours, each thing where it starts and as tall as it lasts, in its calendar's colour as a faint wash
+// with a rail. Two things at one time share the day's width. What is over is dimmed, so what is still to come
+// is what you see; a line in the accent crosses today at this minute. The week opens an hour before its first
+// thing, or before now when that is earlier; the wheel moves through the day.
+// Pressing a day chooses it; pressing an hour twice starts an event at that hour.
+// The week is one of the month's own rows (takumi calendar list): only where a thing sits is worked out here.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Item {
+    id: grid
+    property var week: null                  // { days: [seven days, each with its items] }
+    property var weekdays: []                // [{ initial, name }], in the week's order
+    property string chosen: ""
+    property bool twelve: false              // the clock's format
+    signal picked(string date)
+    signal wanted(string date, string from)  // an event at this hour of this day
+
+    readonly property var days: week ? week.days : []
+    readonly property string key: days.length > 0 ? days[0].date : ""
+    readonly property real gutter: Sizes.hourGutter
+    readonly property real dayWidth: (width - gutter) / 7
+    readonly property int stripLines: Math.min(3, days.reduce((most, d) => Math.max(most, d.items.filter(i => grid.whole(i)).length), 0))
+    readonly property real stripHeight: stripLines > 0 ? stripLines * Sizes.itemLine + Style.stepItem : 0
+    readonly property real hoursTop: Sizes.weekHead + stripHeight
+    readonly property real room: Math.max(0, Sizes.hour * 24 - (height - hoursTop))
+    property real offset: 0
+    property int minute: 0                   // minutes into today, by this computer's clock
+    property string today: ""
+
+    function whole(item) { return item.allday === true || String(item.start).indexOf("T") < 0; }
+    function minutes(stamp, date) {          // minutes into <date> of "YYYY-MM-DDTHH:MM", held inside that day
+        const s = String(stamp);
+        if (s.slice(0, 10) < date) return 0;
+        if (s.slice(0, 10) > date) return 1440;
+        return Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
+    }
+    function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? " am" : " pm") : (h < 10 ? "0" : "") + h + ":00"; }
+    function nowWord() {
+        const h = Math.floor(minute / 60), m = minute % 60, mm = (m < 10 ? "0" : "") + m;
+        return twelve ? ((h % 12) || 12) + ":" + mm : (h < 10 ? "0" : "") + h + ":" + mm;
+    }
+    // The things of a day with an hour, each with where it sits: from, to (minutes), lane and lanes (side by side).
+    function laid(day) {
+        const timed = day.items.filter(i => !grid.whole(i)).map(i => {
+            const from = grid.minutes(i.start, day.date);
+            return { item: i, from: from, to: Math.max(from + 30, grid.minutes(i.end || i.start, day.date)), lane: 0, lanes: 1 };
+        }).sort((a, b) => a.from - b.from || b.to - a.to);
+        let group = [], ends = [], until = -1;
+        const close = () => { for (const g of group) g.lanes = ends.length; group = []; ends = []; };
+        for (const t of timed) {
+            if (t.from >= until) close();
+            let lane = ends.findIndex(e => e <= t.from);
+            if (lane < 0) { lane = ends.length; ends.push(t.to); } else ends[lane] = t.to;
+            t.lane = lane; group.push(t); until = Math.max(until, t.to);
+        }
+        close();
+        return timed;
+    }
+    function tick() {
+        const d = new Date(), two = n => (n < 10 ? "0" : "") + n;
+        minute = d.getHours() * 60 + d.getMinutes();
+        today = d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+    }
+    // Where the week opens: an hour before its first thing, or before now if today is in it and that is earlier.
+    function rest() {
+        let first = 9 * 60;
+        const starts = [];
+        for (const d of days) for (const i of d.items) if (!whole(i)) starts.push(minutes(i.start, d.date));
+        if (starts.length > 0) first = Math.min.apply(null, starts);
+        if (days.some(d => d.date === today)) first = Math.min(first, minute);
+        offset = Math.max(0, Math.min(room, (Math.floor(first / 60) - 1) * Sizes.hour - Style.stepGroup));
+    }
+    onKeyChanged: rest()
+    onRoomChanged: offset = Math.min(offset, room)
+    Component.onCompleted: { tick(); rest(); }
+    Timer { interval: 20000; running: grid.visible; repeat: true; triggeredOnStart: true; onTriggered: grid.tick() }
+
+    // ---- The days' names, the chosen one washed down the whole week
+    Repeater {
+        model: grid.days
+        delegate: Item {
+            id: head
+            required property var modelData
+            required property int index
+            readonly property bool current: grid.chosen === modelData.date
+            x: grid.gutter + Math.round(index * grid.dayWidth)
+            width: Math.round(grid.dayWidth)
+            height: grid.height
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.leftMargin: Style.stepHair; anchors.rightMargin: Style.stepHair
+                radius: Style.slotRadius
+                color: Theme.tint(head.current ? 0.045 : 0)
+            }
+            Rectangle { visible: head.index > 0; y: Sizes.weekHead; width: Style.hairline; height: parent.height - y; color: Theme.tint(0.06) }
+            Pressable {
+                width: parent.width
+                height: Sizes.weekHead
+                color: "transparent"
+                accessibleName: head.modelData.long
+                onClicked: grid.picked(head.modelData.date)
+                Row {
+                    anchors.centerIn: parent
+                    spacing: Style.stepSnug
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: grid.weekdays.length === 7 ? grid.weekdays[head.index].name.slice(0, 3) : ""
+                        color: Theme.withAlpha(Theme.foreground, head.modelData.today || head.current ? 1 : Style.textMicro)
+                        font.family: Style.uiFamily
+                        font.pixelSize: Style.body
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(Sizes.todayDisc, dayNumber.implicitWidth + Style.stepItem); height: Sizes.todayDisc; radius: height / 2
+                        color: head.modelData.today ? Theme.accent : "transparent"
+                        Text {
+                            id: dayNumber
+                            anchors.centerIn: parent
+                            text: head.modelData.number
+                            color: head.modelData.today ? Theme.background : Theme.withAlpha(Theme.foreground, head.current ? 1 : Style.textDim)
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.subtitle
+                            font.weight: head.modelData.today || head.current ? Font.DemiBold : Font.Normal
+                            font.features: { "tnum": 1 }
+                        }
+                    }
+                }
+            }
+            // What lasts the whole day
+            Column {
+                x: Style.stepTight
+                y: Sizes.weekHead
+                width: parent.width - Style.stepTight * 2
+                Repeater {
+                    model: head.modelData.items.filter(i => grid.whole(i)).slice(0, grid.stripLines)
+                    delegate: Item {
+                        id: allDay
+                        required property var modelData
+                        width: parent.width
+                        height: Sizes.itemLine
+                        Rectangle {
+                            anchors.fill: parent; anchors.topMargin: Style.hairline; anchors.bottomMargin: Style.hairline
+                            radius: Style.stepTight
+                            color: Theme.withAlpha(Sizes.tone(allDay.modelData.colour), 0.14)
+                        }
+                        Text {
+                            anchors.fill: parent; anchors.leftMargin: Style.stepSnug; anchors.rightMargin: Style.stepTight
+                            verticalAlignment: Text.AlignVCenter
+                            text: allDay.modelData.title
+                            color: Theme.foreground
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.caption
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle { y: grid.hoursTop; width: parent.width; height: Style.hairline; color: Theme.tint(0.10) }
+
+    // ---- The hours
+    Item {
+        id: hours
+        y: grid.hoursTop + Style.hairline
+        width: parent.width
+        height: parent.height - y
+        clip: true
+
+        Item {
+            id: sheet
+            y: -grid.offset
+            width: parent.width
+            height: Sizes.hour * 24
+
+            Repeater {
+                model: 24
+                delegate: Item {
+                    id: line
+                    required property int index
+                    y: index * Sizes.hour
+                    width: sheet.width
+                    Rectangle { visible: line.index > 0; x: grid.gutter; width: parent.width - x; height: Style.hairline; color: Theme.tint(0.06) }
+                    Text {
+                        // The hour steps aside for the minute when now is beside it
+                        visible: line.index > 0 && !(nowLine.visible && Math.abs(grid.minute - line.index * 60) < 20)
+                        anchors.right: parent.left; anchors.rightMargin: -(grid.gutter - Style.stepItem)
+                        y: -implicitHeight / 2
+                        text: grid.hourWord(line.index)
+                        color: Theme.withAlpha(Theme.foreground, Style.textFaint)
+                        font.family: Style.uiFamily
+                        font.pixelSize: Style.caption
+                        font.features: { "tnum": 1 }
+                    }
+                }
+            }
+
+            Repeater {
+                model: grid.days
+                delegate: Item {
+                    id: column
+                    required property var modelData
+                    required property int index
+                    readonly property bool over: modelData.date < grid.today
+                    x: grid.gutter + Math.round(index * grid.dayWidth)
+                    width: Math.round(grid.dayWidth)
+                    height: sheet.height
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: grid.picked(column.modelData.date)
+                        onDoubleClicked: mouse => {
+                            const h = Math.max(0, Math.min(23, Math.floor(mouse.y / Sizes.hour)));
+                            grid.wanted(column.modelData.date, (h < 10 ? "0" : "") + h + ":00");
+                        }
+                    }
+                    Repeater {
+                        model: grid.laid(column.modelData)
+                        delegate: Pressable {
+                            id: block
+                            required property var modelData
+                            readonly property color tone: Sizes.tone(modelData.item.colour)
+                            readonly property bool past: column.over || (column.modelData.date === grid.today && modelData.to <= grid.minute)
+                            readonly property real lane: (column.width - Style.stepTight * 2) / modelData.lanes
+                            x: Style.stepTight + Math.round(modelData.lane * lane)
+                            y: Math.round(modelData.from / 60 * Sizes.hour) + Style.hairline
+                            width: Math.round(lane) - Style.stepHair
+                            height: Math.max(Sizes.itemLine, Math.round((modelData.to - modelData.from) / 60 * Sizes.hour) - Style.stepHair)
+                            radius: Style.stepSnug
+                            opacity: past ? Style.textFaint : 1
+                            color: Theme.withAlpha(tone, pressed ? 0.26 : hovered ? 0.22 : 0.16)
+                            accessibleName: modelData.item.title + ", " + modelData.item.time
+                            onClicked: grid.picked(column.modelData.date)
+                            clip: true
+
+                            Rectangle { x: Style.stepHair; y: Style.stepHair; width: Sizes.rail; height: parent.height - Style.stepHair * 2; radius: width / 2; color: block.tone }
+                            Column {
+                                x: Sizes.rail + Style.stepSnug
+                                y: Style.stepHair
+                                width: parent.width - x - Style.stepTight
+                                Text {
+                                    id: blockTitle
+                                    width: parent.width
+                                    text: block.modelData.item.title
+                                    color: Theme.foreground
+                                    elide: Text.ElideRight
+                                    // A long name takes a second line before it is cut short
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: block.height >= Sizes.itemLine * 2 ? 2 : 1
+                                    lineHeight: 0.95
+                                    textFormat: Text.PlainText
+                                    font.family: Style.uiFamily
+                                    font.pixelSize: Style.caption
+                                    font.weight: Font.Medium
+                                }
+                                Text {
+                                    visible: block.height >= blockTitle.height + Sizes.itemLine
+                                    width: parent.width
+                                    // The whole stretch where it fits, else when it starts
+                                    text: block.width >= Sizes.timeAbove ? block.modelData.item.time : String(block.modelData.item.time).split(" ")[0]
+                                    color: Theme.withAlpha(Theme.foreground, Style.textDim)
+                                    elide: Text.ElideRight
+                                    font.family: Style.uiFamily
+                                    font.pixelSize: Style.caption
+                                    font.features: { "tnum": 1 }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Now: the minute in the margin, and a line across today
+            Item {
+                id: nowLine
+                readonly property int at: grid.days.findIndex(d => d.date === grid.today)
+                visible: at >= 0
+                y: Math.round(grid.minute / 60 * Sizes.hour)
+                width: sheet.width
+                Text {
+                    anchors.right: parent.left; anchors.rightMargin: -(grid.gutter - Style.stepItem)
+                    y: -implicitHeight / 2
+                    text: grid.nowWord()
+                    color: Theme.accent
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.caption
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                }
+                Rectangle { x: grid.gutter; width: parent.width - x; height: Style.hairline; color: Theme.accentTint(0.35) }
+                Rectangle {
+                    x: grid.gutter + Math.round(Math.max(0, nowLine.at) * grid.dayWidth)
+                    y: -Style.hairline / 2
+                    width: Math.round(grid.dayWidth); height: Style.stepHair; radius: height / 2
+                    color: Theme.accent
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; x: -width / 2; width: Sizes.dot; height: Sizes.dot; radius: width / 2; color: Theme.accent }
+                }
+            }
+        }
+        WheelHandler {
+            onWheel: event => {
+                const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
+                grid.offset = Math.max(0, Math.min(grid.room, grid.offset - d));
+            }
+        }
+    }
+}

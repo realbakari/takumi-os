@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What this computer is doing right now, program by program: processor, memory, and what is waiting
+usage: [--json]
+example: takumi pulse
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/pulse.sh" ]] && { . "$l/pulse.sh"; break; }; done
+declare -F pulse_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Looks at /proc twice, a second apart, and says what each program took of the processor between the two
+# looks and what it holds in memory (lib/pulse.sh). Nothing is kept and nothing is asked of anyone. --json is
+# one reading as the Pulse window reads them. Exit status: 0 · 1 /proc cannot be read, or jq is missing · 2 usage.
+json=no
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    *) echo "usage: takumi pulse [--json]" >&2; exit 2 ;;
+  esac
+done
+command -v jq >/dev/null || { echo "Pulse needs jq" >&2; exit 1; }
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-pulse.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+pulse_look > "$t/a" || { echo "Pulse reads /proc, which this computer does not have" >&2; exit 1; }
+sleep "${TAKUMI_PULSE_GAP:-1}"
+pulse_look > "$t/b"
+out=$(pulse_read "$t/a" "$t/b")
+if [[ $json == yes ]]; then printf '%s\n' "$out"; else pulse_said <<< "$out"; fi

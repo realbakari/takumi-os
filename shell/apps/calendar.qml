@@ -1,0 +1,50 @@
+// Calendar: your events, the calendars you follow, reminders and birthdays, month by month. A window of its own
+// (qs -p, started by takumi calendar open, which may name the page and the day to open on), never part of the
+// shell: it imports the shell's look and parts, not its Core or Sky. The commands (lib/calendar.sh) do the work;
+// this shows and asks. See docs/calendar.md.
+//
+//   qs -p <this file> ipc call calendar go <page> <day>   the open window reads its days again and goes there
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "Look"
+import "Parts"
+import "Calendar"
+
+ShellRoot {
+    id: root
+
+    CalendarModel { id: calendarModel }
+
+    // Not "show": qs keeps that word for itself. An empty day keeps the day already chosen.
+    IpcHandler {
+        target: "calendar"
+        function go(to: string, day: string): void {
+            win.visible = true;
+            calendarModel.read();
+            page.go(to, day);
+        }
+    }
+
+    FloatingWindow {
+        id: win
+        title: "Calendar"  // words: desktop entry Name, so the Core names it
+        implicitWidth: Sizes.windowWidth
+        implicitHeight: Sizes.windowHeight
+        color: Theme.background
+        onVisibleChanged: if (!visible) Qt.quit()
+
+        CalendarPage {
+            id: page
+            anchors.fill: parent
+            store: calendarModel
+            onCloseRequested: Qt.quit()
+        }
+    }
+
+    Component.onCompleted: {
+        const at = Quickshell.env("TAKUMI_CALENDAR_PAGE") || "";
+        if (["week", "year", "agenda", "reminders"].indexOf(at) >= 0) page.mode = at;
+        page.settle();
+    }
+}

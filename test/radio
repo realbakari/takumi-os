@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Contract checks for Radio (lib/radio.sh, commands/radio/*, the window's files) against a fake directory on
+# this computer's own loopback and a fake mpv that answers on its socket: the country asked for is the time
+# zone's, stations are placed by their own place or their country's middle, a list is kept an hour, a name
+# and a genre are both looked for, playing tells the directory and starts mpv as "Radio", what is playing is
+# read back, pause, keep and forget, stop, and that the window runs nothing but takumi.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null && command -v curl >/dev/null || { echo "   (jq, python3 or curl not installed; radio checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-radio.XXXXXX")
+t=$(cd "$t" && pwd -P)
+port=$(( 20000 + RANDOM % 20000 ))
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run XDG_CACHE_HOME=$t/cache XDG_CONFIG_HOME=$t/config XDG_STATE_HOME=$t/state
+export TAKUMI_RADIO_SERVER=http://127.0.0.1:$port TAKUMI_ZONEINFO=$t/zoneinfo TAKUMI_COUNTRIES=$t/countries.tsv TAKUMI_MPV=$t/bin/mpv TAKUMI_RADIO_VOLUME=0
+mkdir -p "$t/bin" "$HOME" "$XDG_RUNTIME_DIR" "$t/zoneinfo" "$t/srv"
+export PATH="$t/bin:$repo/bin:$PATH"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+
+# The time zone is Paris; France is in the table, the made-up country ZZ is not.
+printf '#!/bin/sh\necho Europe/Paris\n' > "$t/bin/timedatectl"
+printf 'FR\t+4852+00220\tEurope/Paris\n' > "$t/zoneinfo/zone.tab"
+printf '# cc\tlat\tlon\nFR\t46\t2\n' > "$t/countries.tsv"
+
+# The directory: three stations near here (one with its own place, one without, one from nowhere known),
+# one whose address is not a web one, and a search that finds a station by its name and by its genre.
+cat > "$t/srv/server.py" <<'PY'
+import json, sys, urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
+port, log = int(sys.argv[1]), sys.argv[2]
+def st(i, name, cc, lat=None, lon=None, url=None, clicks=10, tags="jazz"):
+    return {"stationuuid": i, "name": name, "url_resolved": url or "http://127.0.0.1:%d/stream/%s" % (port, i), "homepage": "https://example.org/",
+            "state": "", "country": "France" if cc == "FR" else "", "countrycode": cc, "geo_lat": lat, "geo_long": lon,
+            "codec": "AAC", "bitrate": 128, "tags": tags, "votes": 1, "clickcount": clicks, "lastcheckok": 1}
+NEAR = [st("aa-1", " Paris Jazz ", "FR", 48.85, 2.35, clicks=50), st("bb-2", "Somewhere FM", "FR", clicks=20),
+        st("cc-3", "Nowhere", "ZZ", clicks=5), st("dd-4", "Not a stream", "FR", url="ftp://example.org/x")]
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        with open(log, "a") as f: f.write(self.path + "\t" + self.headers.get("User-Agent", "") + "\n")
+        u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
+        if u.path == "/json/stations/search":
+            if "countrycode" in q: body = NEAR
+            elif q.get("name") == ["jazz"]: body = [NEAR[0], st("ee-5", "Jazz Name", "FR", clicks=3)]
+            elif q.get("tag") == ["jazz"]: body = [NEAR[0], st("ff-6", "Jazz Tag", "FR", clicks=8)]
+            else: body = []
+        elif u.path.startswith("/json/url/"):
+            body = {"ok": "true", "url": "http://127.0.0.1:%d/stream/told" % port}
+        elif u.path.startswith("/json/stations/byuuid/"): body = []
+        else:
+            self.send_response(404); self.end_headers(); return
+        b = json.dumps(body).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
+HTTPServer(("127.0.0.1", port), H).serve_forever()
+PY
+python3 -I "$t/srv/server.py" "$port" "$t/asked" &
+server=$!
+trap 'kill $server 2>/dev/null; [[ -f "$t/run/takumi/radio/mpv.pid" ]] && kill "$(cat "$t/run/takumi/radio/mpv.pid")" 2>/dev/null; rm -rf "${t:?}"' EXIT
+for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$port/json/stations/byuuid/x" && break; sleep 0.1; done
+: > "$t/asked"
+
+# mpv: says how it was started, and answers on its socket like mpv's JSON IPC.
+cat > "$t/bin/mpv" <<'PY'
+#!/usr/bin/env python3
+import json, os, socket, sys
+sock = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--input-ipc-server="))
+open(os.path.join(os.environ["TMPDIR_RADIO"], "mpv-args"), "w").write("\n".join(sys.argv[1:]) + "\n")
+props = {"metadata": {"icy-title": " Miles Davis - So What "}, "pause": False, "audio-codec-name": "aac", "audio-bitrate": 127600, "paused-for-cache": False}
+s = socket.socket(socket.AF_UNIX); s.bind(sock); s.listen(4)
+while True:
+    c, _ = s.accept()
+    line = c.makefile().readline()
+    cmd = json.loads(line)["command"]
+    if cmd[0] == "get_property": out = {"data": props.get(cmd[1]), "error": "success"}
+    elif cmd == ["cycle", "pause"]: props["pause"] = not props["pause"]; out = {"error": "success"}
+    else: out = {"error": "invalid parameter"}
+    c.sendall((json.dumps(out) + "\n").encode()); c.close()
+PY
+chmod +x "$t/bin/mpv" "$t/bin/timedatectl"
+export TMPDIR_RADIO=$t
+
+check "a play without an id, a keep with a bad one and a find without words are refused (2)" 'r1=0; takumi radio play >/dev/null 2>&1 || r1=$?; r2=0; takumi radio keep "a/b" >/dev/null 2>&1 || r2=$?; r3=0; takumi radio find >/dev/null 2>&1 || r3=$?; (( r1 == 2 && r2 == 2 && r3 == 2 ))'
+near=$(takumi radio near --json)
+check "near here is the time zone's country" 'grep -q "countrycode=FR" "$t/asked"'
+check "the directory hears Takumi's name and nothing else about you" '! grep -qv "Takumi-Radio/1$" "$t/asked"'
+check "a station with its own place keeps it" 'jq -e ".[] | select(.id == \"aa-1\") | .placed == \"own\" and .lat == 48.85 and .name == \"Paris Jazz\"" <<< "$near" >/dev/null'
+check "one without is put at its country's middle, and says so" 'jq -e ".[] | select(.id == \"bb-2\") | .placed == \"country\" and .lat == 46 and .lon == 2" <<< "$near" >/dev/null'
+check "one from a country not in the table has no place" 'jq -e ".[] | select(.id == \"cc-3\") | .placed == \"none\" and .lat == null" <<< "$near" >/dev/null'
+check "a station whose address is not a web one is left out" '! jq -e ".[] | select(.id == \"dd-4\")" <<< "$near" >/dev/null'
+check "the most played come first" '[[ "$(jq -r "map(.id) | join(\" \")" <<< "$near")" == "aa-1 bb-2 cc-3" ]]'
+asked=$(wc -l < "$t/asked")
+takumi radio near --json >/dev/null
+check "a list is kept an hour: asking again asks nobody" '(( $(wc -l < "$t/asked") == asked ))'
+found=$(takumi radio find jazz --json)
+check "a name and a genre are both looked for, and each station is found once" '[[ "$(jq -r "map(.id) | join(\" \")" <<< "$found")" == "aa-1 ff-6 ee-5" ]]'
+check "nothing plays before something is played" '[[ "$(takumi radio now | jq -c .playing)" == false ]] && ! takumi radio stop >/dev/null 2>&1'
+
+if command -v setsid >/dev/null; then
+  check "an unknown station does not play (1)" 'rc=0; takumi radio play zz-9 >/dev/null 2>&1 || rc=$?; (( rc == 1 ))'
+  check "playing says the station's name" '[[ "$(takumi radio play aa-1)" == "Playing Paris Jazz" ]]'
+  for _ in $(seq 50); do [[ -S "$t/run/takumi/radio/mpv.sock" ]] && break; sleep 0.1; done
+  check "the directory is told it was played, and gives the address" 'grep -q "^/json/url/aa-1" "$t/asked" && grep -qx "http://127.0.0.1:$port/stream/told" "$t/mpv-args"'
+  check "mpv plays it as Radio, with no window, at the volume asked" 'grep -qx -- "--audio-client-name=Radio" "$t/mpv-args" && grep -qx -- "--no-video" "$t/mpv-args" && grep -qx -- "--volume=0" "$t/mpv-args"'
+  now=$(takumi radio now)
+  check "what is playing is read back: station, its words, the stream" 'jq -e ".playing and .station.id == \"aa-1\" and .title == \"Miles Davis - So What\" and .codec == \"aac\" and .bitrate == 128 and (.paused | not) and .country == \"FR\"" <<< "$now" >/dev/null'
+  check "it is heard" 'jq -e ".heard[0].id == \"aa-1\"" <<< "$now" >/dev/null'
+  takumi radio pause
+  check "pause pauses" 'takumi radio now | jq -e .paused >/dev/null'
+  check "the words say what plays" 'takumi radio | grep -q "^Playing Paris Jazz from France, paused"'
+  check "stop stops" '[[ "$(takumi radio stop)" == "The radio is off" ]] && sleep 0.3 && [[ "$(takumi radio now | jq -c .playing)" == false ]] && [[ ! -e "$t/run/takumi/radio/mpv.sock" ]]'
+fi
+
+check "keep keeps, once" 'takumi radio keep bb-2 >/dev/null && takumi radio keep bb-2 >/dev/null && [[ $(wc -l < "$t/config/takumi/radio/kept.jsonl") -eq 1 ]] && takumi radio now | jq -e ".kept[0].id == \"bb-2\"" >/dev/null'
+check "forget lets go, and says when it was not kept (1)" '[[ "$(takumi radio keep bb-2 --forget)" == "Let go" ]] && rc=0 && { takumi radio keep bb-2 --forget >/dev/null 2>&1 || rc=$?; } && (( rc == 1 ))'
+
+# The window, and the files.
+w="shell/apps/radio.qml shell/apps/Radio"
+check "the window runs nothing but takumi" '! grep -rqE "FileView|\"sh\"|\"bash\"|python|curl|\"mpv\"" $w && [[ -z "$(grep -rhoE "(execDetached|command:) *\[\"[a-z]+\"" $w | grep -v "\"takumi\"")" ]]'
+check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
+check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
+check "the tuner's scale runs from ten kilometres to half the way round" 'grep -q "far: 20015" shell/apps/Radio/Tuner.qml && grep -q "Math.max(10," shell/apps/Radio/Tuner.qml'
+check "its app entry opens it, its icon is there, and mpv is installed and kept off the grid" 'grep -qx "Exec=takumi radio open" default/applications/takumi-radio.desktop && [[ -f default/app-faces/takumi-radio.svg ]] && grep -qE "^mpv( |$)" install/packages/desktop.txt && grep -qE "^desktop[[:space:]]+mpv[[:space:]]+hidden" default/app-faces/apps.tsv'
+
+echo "   $n radio checks"
+exit $status

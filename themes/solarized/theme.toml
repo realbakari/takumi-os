@@ -7,6 +7,7 @@ mode = "dark"
 title = "Solarized Dark"
 about = "precise, balanced colour on deep teal"
 credit = "Solarized by Ethan Schoonover (https://ethanschoonover.com/solarized/)"
+sky = "Hazy mountaintops at dusk (Unsplash) by Fré Sonneveld, CC0 (https://commons.wikimedia.org/wiki/File:Hazy_mountaintops_at_dusk_(Unsplash).jpg)"
 
 [palette]
 accent     = "#268bd2"

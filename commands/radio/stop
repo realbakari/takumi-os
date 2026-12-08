@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Stop the radio
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
+declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Radio needs jq"
+# Exit status: 0 stopped · 1 nothing was playing · 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi radio stop" >&2; exit 2; }
+radio_stop || core_fail 1 "Nothing is playing"
+echo "The radio is off"

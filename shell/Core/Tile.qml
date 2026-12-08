@@ -1,5 +1,5 @@
 // A switch in Quick settings, in the Core's own shapes: a disc with its icon, its name under it, and a
-// line saying what it is doing. The disc fills with the accent while on, and a ring leaves it each time it
+// line saying what it is doing. The disc takes a faint wash and a hairline of the accent while on, and a ring leaves it each time it
 // changes. A press on the disc switches it. When it has a topic in the Palette (networks, devices, the
 // night light's schedule) its words carry a small arrow: a press on the words opens that, and so does the
 // right button anywhere. Space or Enter switches it from the keyboard, Down opens its topic.
@@ -29,23 +29,6 @@ Item {
     implicitHeight: Style.switchCell
     activeFocusOnTab: available
 
-    // Quick settings opening: the switches come in as a wave from the top left (Quick.qml sets order).
-    property int order: 0
-    transform: Translate { id: rise }
-    function arrive() {
-        appear.stop();
-        if (Style.reduceMotion) { opacity = 1; rise.y = 0; return; }
-        opacity = 0; rise.y = Style.space(10); appear.start();
-    }
-    SequentialAnimation {
-        id: appear
-        PauseAnimation { duration: tile.order * Style.stagger }
-        ParallelAnimation {
-            NumberAnimation { target: tile; property: "opacity"; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-            NumberAnimation { target: rise; property: "y"; to: 0; duration: Style.enter * 1.4; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-        }
-    }
-
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { tile.toggled(); event.accepted = true; }
         else if (event.key === Qt.Key_Down && tile.more) { tile.moreRequested(); event.accepted = true; }
@@ -72,17 +55,24 @@ Item {
         y: Style.space(2)
         width: Style.switchDisc; height: width; radius: width / 2
         color: !tile.available ? Theme.tint(Style.fillTile * 0.5)
-             : tile.on ? Theme.withAlpha(Theme.accent, area.pressed && !tile.overWords ? 0.78 : area.containsMouse && !tile.overWords ? 1 : 0.92)
+             : tile.on ? Theme.accentTint(area.pressed && !tile.overWords ? Style.fillTileOn + Style.fillPressed : area.containsMouse && !tile.overWords ? Style.fillTileOn + Style.fillHover : Style.fillTileOn)
              : Theme.tint(area.pressed && !tile.overWords ? Style.fillPressed : area.containsMouse && !tile.overWords ? Style.fillTile + Style.fillHover + 0.03 : Style.fillTile + 0.03)
         Behavior on color { ColorAnimation { duration: Style.recolor } }
         // A press gives a little, quickly and without bounce; the ripple on a change of state is the flourish.
         scale: area.pressed && !tile.overWords ? Style.press : 1
         Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         Bevel { radius: disc.radius; down: area.pressed; lit: false; visible: tile.available && !tile.on }
+        // On: a faint wash of the accent and a hairline of it, the icon in the accent. Light, not loud, so several
+        // switches on are not a row of solid colour.
+        Rectangle {
+            anchors.fill: parent; radius: width / 2
+            color: "transparent"; visible: tile.on && tile.available
+            border.width: Style.hairline; border.color: Theme.accentTint(Style.rimLit)
+        }
         Icon {
             anchors.centerIn: parent
             name: tile.icon; size: Style.icon
-            color: !tile.available ? Theme.withAlpha(Theme.foreground, 0.35) : tile.on ? Theme.background : Theme.withAlpha(Theme.foreground, 0.85)
+            color: !tile.available ? Theme.withAlpha(Theme.foreground, Style.textFaint * 0.7) : tile.on ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
             Behavior on color { ColorAnimation { duration: Style.recolor } }
         }
         // Keyboard focus: a ring in the accent, just outside the disc.
@@ -103,8 +93,8 @@ Item {
             spacing: Style.space(1)
             Label {
                 id: name
-                text: tile.label; font.pixelSize: Style.caption; font.weight: Font.DemiBold
-                dim: !tile.available ? 0.45 : tile.overWords ? 1 : 0.92
+                text: tile.label; font.pixelSize: Style.caption
+                dim: !tile.available ? Style.textFaint : tile.overWords ? 1 : Style.textDim + 0.2
                 width: Math.min(implicitWidth, tile.width - (tile.more ? Style.space(11) : 0))
                 // A longer word in another language ("Nicht stören") shrinks a point before it is cut short.
                 fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
@@ -122,7 +112,7 @@ Item {
             text: tile.detail; font.pixelSize: Style.caption
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
             // The lit disc already says on; the words under it stay grey, so several switches on is not a row of accent.
-            color: Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : 0.35)
+            color: Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : Style.textFaint * 0.7)
         }
     }
 

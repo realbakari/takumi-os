@@ -81,7 +81,7 @@ case "$provider" in
          kind:(if .group=="power" then "Power" elif .group=="switch" then "Setting" else "Command" end),
          run:(["takumi",.group]+(if .name=="main" then [] else [.name] end)),
          interactive:(.interactive and (.converse | not)), converse:.converse, score:(if .group == "theme" then 0.6 else 0.8 end), risk:.risk}'
-    # The assistant's three ways in (docs/intent.md), each a conversation in the Core; the one in use says so.
+    # The assistant's four ways in (docs/intent.md), each a conversation in the Core; the one in use says so.
     in_use=$(sed -n 's/^engine *= *"\(.*\)"/\1/p' "$HOME/.config/takumi/intent.toml" 2>/dev/null | tail -n 1 || true)
     while IFS='|' read -r engine title subtitle glyph words; do
       jq -cn --arg e "$engine" --arg t "$title" --arg s "$subtitle" --arg g "$glyph" --arg w "$words" --arg u "$in_use" \
@@ -91,6 +91,7 @@ case "$provider" in
 claude|Use Claude for the assistant|With your Claude account, through Claude Code|quote|claude anthropic subscription sign in login
 anthropic|Use an Anthropic API key for the assistant|Claude, paid for by your API key|key|claude anthropic
 openai|Use OpenAI for the assistant|GPT, with your OpenAI API key|key|openai gpt chatgpt
+local|Use a model on this computer for the assistant|Nothing you ask leaves this computer; Takumi suggests one that fits|chip|local offline private ollama model on this computer
 ROWS
     # Settings by topic, for when you do not know the word: "settings", "preferences" or "control panel" lists
     # them, and each types its own word into the field, where that topic's rows are. "help" finds the guide.
@@ -202,7 +203,7 @@ KEYS
       row start:look "Pick a look" "$(words "{n} themes, light and dark; the sky follows your clock" n="$(takumi theme list | wc -l | tr -d ' ')")" sun $(search theme)
       row start:keys "Keys you already know" "Super works like Command: copy, paste, undo, in every app" cmd $(search keys)
       row start:apps "Get your apps" "Type an app's name: Spotify, Zoom, Steam, VS Code" down $(search get)
-      row start:assistant "Set up the assistant" "Claude or OpenAI, acting through Takumi's own commands" quote $(search assistant)
+      row start:assistant "Set up the assistant" "Claude, OpenAI or a model on this computer, acting through Takumi's own commands" quote $(search assistant)
     fi
     typing find:settings Settings toggle Find settings 0.5 "settings preferences control panel"
     help_row 0.49 "help guide"

@@ -1,0 +1,15 @@
+[Unit]
+Description=Takumi's models on this computer, for the assistant (Ollama)
+Documentation=https://github.com/ollama/ollama/blob/main/docs/api.md
+
+[Service]
+# Started when the assistant or takumi model wants it, never at login (lib/models.sh, docs/intent.md). It listens
+# on the loopback only, keeps its models in your home, and lets a model go after five idle minutes, so the
+# memory comes back. It stays in app.slice, with your apps: when the memory runs out, systemd-oomd may stop it,
+# never the desktop (docs/tuning.md).
+Environment=OLLAMA_HOST=127.0.0.1:11439
+Environment=OLLAMA_MODELS=%h/.local/share/takumi/models
+Environment=OLLAMA_KEEP_ALIVE=5m
+ExecStart=/usr/bin/ollama serve
+Restart=on-failure
+RestartSec=2

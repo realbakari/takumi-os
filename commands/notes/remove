@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take a note out: its file goes to the Trash, where Files can put it back
+usage: <id>
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_folder >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Notes needs jq" >&2; exit 1; }
+# The window asks before it runs this, and runs it by itself for a note left with nothing in it. The file is
+# moved to the Trash through gio; without gio, or where gio has no Trash for that disk, into the home's Trash
+# by hand (notes_trash in lib/notes.sh). It is never deleted. Its pin goes with it.
+# Exit status: 0 in the Trash · 2 usage, or not a file name · 4 no such note · 1 it could not be moved.
+(( $# == 1 )) && notes_id_ok "$1" || { echo "usage: takumi notes remove <id>" >&2; exit 2; }
+rc=0; notes_remove "$1" || rc=$?
+if (( rc != 0 )); then echo "$notes_said" >&2; exit "$rc"; fi
+echo "$notes_said"

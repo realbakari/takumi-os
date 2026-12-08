@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The weather now, hour by hour and for the week, where you are or in a place you name, from Open-Meteo
+usage: [place] [--json] [--if-on]
+example: takumi weather days
+example: takumi weather days Tokyo
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; . "$l/core.sh"; break; }; done
+declare -F weather_days >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Asks Open-Meteo once for the place (Today's place when none is named) and keeps the answer half an hour, a
+# place at a time; nothing is asked again inside that. It is what Clock's Weather page shows: --json adds
+# "format" (12h or 24h, as the clock is set) and "shown" (whether Today shows the weather too). --if-on asks
+# nothing unless Today shows the weather: Clock opens its page with it, so opening a window never tells
+# Open-Meteo where you are; it answers {"shown": false, "place": the city that would be asked about}. Without
+# --json, a line a day. Exit status: 0 · 1 Open-Meteo did not answer · 2 usage · 4 no such place.
+json=no ifon=no place=""
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    --if-on) ifon=yes ;;
+    -*) echo "usage: takumi weather days [place] [--json] [--if-on]" >&2; exit 2 ;;
+    *) place="${place:+$place }$a" ;;
+  esac
+done
+if [[ $ifon == yes ]] && ! weather_shown; then
+  p=$(weather_setting place); [[ -n "$p" ]] || p=$(clock_city "$(clock_zone)")
+  P=$p F=$(clock_format) jq -cn '{shown: false, place: env.P, format: env.F}'; exit 0
+fi
+if ! out=$(weather_days "$place"); then
+  [[ -z "$place" ]] || weather_find "$place" >/dev/null || core_fail 4 "$(words "Open-Meteo knows no place called {place}" place="$place")"
+  core_fail 1 "Open-Meteo did not answer: no weather for now"
+fi
+if [[ $json == yes ]]; then
+  F=$(clock_format) S=$(weather_shown && echo true || echo false) jq -c '. + {format: env.F, shown: (env.S == "true")}' <<< "$out"; exit 0
+fi
+jq -r '"\(.place) \(.now.temp)° · \(.now.words)", (.days[] | "\(.date)  \(.low)° to \(.high)°  \(.words)" + (if .rain >= 30 then " · \(.rain)% rain" else "" end))' <<< "$out"

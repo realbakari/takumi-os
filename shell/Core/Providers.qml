@@ -71,6 +71,18 @@ QtObject {
           accept: (q, l) => q.length >= 3 && hasAny(l, ["language", "locale", "region", "english", "japanese", "french", "german", "spanish", "chinese", "korean", "translate"]) },
         { kind: "Hardware",  weight: 0.85, icon: "chip",   cmd: q => ["takumi", "palette", "hardware", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["hardware", "about", "computer", "spec", "cpu", "gpu", "ram", "memory", "model", "quirk", "laptop", "thunderbolt", "dock"]) },
+        // The people you keep: a person by name, an email to them, their number (docs/people.md).
+        { kind: "People",    weight: 0.9,  icon: "person", cmd: q => ["takumi", "palette", "people", q],
+          accept: (q, l) => q.length >= 2 },
+        // A login's password or sign-in code, copied by its name; the rows hold names only (docs/vault.md).
+        { kind: "Vault",     weight: 0.9,  icon: "lock",   cmd: q => ["takumi", "palette", "vault", q],
+          accept: (q, l) => q.length >= 3 },
+        // A note by its title or its text, and "note buy stamps" written down as a new one (docs/notes.md).
+        { kind: "Notes",     weight: 0.9,  icon: "edit",   cmd: q => ["takumi", "palette", "notes", q],
+          accept: (q, l) => q.length >= 3 },
+        // What is on today, tomorrow or this week, and an event by its title; a row opens Calendar at its day (docs/calendar.md).
+        { kind: "Calendar",  weight: 0.9,  icon: "calendar", cmd: q => ["takumi", "palette", "calendar", q],
+          accept: (q, l) => q.length >= 3 },
         { kind: "Focus",     weight: 0.95, icon: "leaf",   cmd: q => ["takumi", "palette", "focus", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["focus", "deep work", "concentrate", "pomodoro", "do not disturb", "dnd", "quiet"]) },
         { kind: "Time",      weight: 0.9,  icon: "clock",  cmd: q => ["takumi", "palette", "time", q],

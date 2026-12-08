@@ -50,6 +50,19 @@ services are in `app.slice` (where systemd puts a user service that names no
 slice); the app holding the memory is the one that presses. Swap is zram, so the swap
 limit means compressed memory, not a disk.
 
+**The desktop comes first.** `session.slice`, where the shell, PipeWire and
+niri (when it runs as a service) live, never goes to swap (`MemorySwapMax=0`)
+and has four times an app's share of the processor when both want it
+(`CPUWeight=400`, against 100 for `app.slice`;
+`etc/systemd/user/session.slice.d/10-takumi.conf`). So a desktop that sat
+still while an app filled the memory answers at once, without waiting for its
+pages to come back from zram, and a model answering on this computer or a
+build running never makes the pointer or the Core stutter. niri started
+directly (in a VM, or drawing on the CPU) runs in the login session, outside
+both slices, as before. A model on this computer runs in `app.slice` with your
+apps (`takumi-models.service`, [intent.md](intent.md#a-model-on-this-computer)),
+so when the memory runs out oomd may stop it, never the desktop.
+
 A program that runs away inside an app, such as a build or a test runner in
 a terminal, is stopped on its own, and the terminal stays open. Your apps
 together may use 90% of the memory and half of the swap (`MemoryMax=90%`,

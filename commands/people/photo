@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Give a person in People a photo from a picture file, or take it off; without a file, the chooser asks
+usage: <id> [file | --remove]
+example: takumi people photo 3f9a1c2e ~/Pictures/ana.jpg
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+# The photo is a copy of the picture, kept as ~/.config/takumi/people/photos/<id>.jpg, .png or .webp and yours
+# alone; the picture chosen stays where it is. What it is is read from its first bytes, not its name: a JPEG, PNG
+# or WebP of 8 MB at most. A new photo takes the place of the old one. The id is the one takumi people list
+# gives. Exit status: 0 · 2 usage, or no such file · 3 nothing chosen, or no chooser · 4 no such person · 5 not
+# such a picture, or too large · 6 the file is not a list of people · 1 it could not be written.
+usage() { echo "usage: takumi people photo <id> [file | --remove]" >&2; exit 2; }
+(( $# >= 1 && $# <= 2 )) && [[ "$1" != -* ]] || usage
+id=$1; f=${2:-}
+if [[ "$f" == --remove ]]; then
+  rc=0; people_photo_remove "$id" || rc=$?
+  if (( rc != 0 )); then echo "$people_said" >&2; exit "$rc"; fi
+  echo "$people_said"; exit 0
+fi
+[[ "$f" != -* ]] || usage
+if [[ -z "$f" ]]; then
+  # Nobody is asked to choose a picture for someone who is not here.
+  rc=0; people_field "$id" name >/dev/null || rc=$?
+  if (( rc == 4 )); then words "That person is no longer in People" >&2; exit 4; fi
+  if (( rc != 0 )); then people_unreadable >&2; exit 6; fi
+  declare -F files_choose >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+  rc=0; f=$(files_choose "$(words "Choose a photo")" "$HOME/Pictures" "$(words "Pictures")" jpg jpeg png webp) || rc=$?
+  if (( rc == 2 )); then words "No file chooser is here: takumi people photo <id> <file>" >&2; exit 3; fi
+  if (( rc != 0 )) || [[ -z "$f" ]]; then words "No file was chosen" >&2; exit 3; fi
+fi
+rc=0; people_photo "$id" "$f" || rc=$?
+if (( rc != 0 )); then echo "$people_said" >&2; exit "$rc"; fi
+echo "$people_said"

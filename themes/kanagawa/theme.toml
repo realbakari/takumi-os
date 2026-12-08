@@ -7,6 +7,7 @@ mode = "dark"
 title = "Kanagawa Wave"
 about = "Hokusai's wave: ink, foam and indigo"
 credit = "Kanagawa by rebelot (https://github.com/rebelot/kanagawa.nvim)"
+sky = "Plage des 3 digues by Christian Ferrer, CC BY 4.0 (https://commons.wikimedia.org/wiki/File:Plage_des_3_digues.jpg)"
 
 [palette]
 accent     = "#7e9cd8"

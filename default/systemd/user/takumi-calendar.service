@@ -1,0 +1,6 @@
+[Unit]
+Description=Set the alerts of Calendar's events as reminders
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/takumi calendar arm

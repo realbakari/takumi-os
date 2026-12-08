@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What this computer is talking to right now, by program and country, and what on it is listening
+usage: [--json]
+example: takumi connections
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/connections.sh" ]] && { . "$l/connections.sh"; . "$l/core.sh"; break; }; done
+declare -F connections_now >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Reads the sockets this computer has open (ss) and says where each one goes. Nothing is sent anywhere to
+# find out: the country comes from a table on this disk when it is installed, and no name is looked up for
+# an address. A program is named only for sockets that are yours. --json is what the Connections window
+# reads. Exit status: 0 · 1 ss is missing · 2 usage.
+json=no
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    *) echo "usage: takumi connections [--json]" >&2; exit 2 ;;
+  esac
+done
+command -v jq >/dev/null || core_fail 1 "Connections needs jq"
+out=$(connections_now) || core_fail 1 "Connections needs ss (iproute2) to read this computer's sockets"
+if [[ $json == yes ]]; then printf '%s\n' "$out"; exit 0; fi
+connections_said <<< "$out"
+connections_places || echo "Countries are not known: the country table is not installed (geoip, geoip-database)"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print one login's password, or its sign-in code, from Vault
+usage: <id> [password|code]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# For the Vault window when you press to see a password: it comes out here and nowhere else, never in a list.
+# Exit status: 0 · 2 usage · 4 Vault has none for that id.
+id=${1:-}; what=${2:-password}
+vault_id_ok "$id" && [[ "$what" == password || "$what" == code ]] || { echo "usage: takumi vault show <id> [password|code]" >&2; exit 2; }
+if [[ "$what" == password ]]; then vault_secret "$id" password || { echo "Vault has no password for that login" >&2; exit 4; }; echo; exit 0; fi
+takumi vault codes | I=$id jq -re 'first(.[] | select(.id == env.I) | .code)' || { echo "Vault has no sign-in code for that" >&2; exit 4; }

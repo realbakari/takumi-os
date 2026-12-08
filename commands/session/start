@@ -21,6 +21,11 @@ if [[ -f "${TAKUMI_VM_MARK:-/etc/takumi/vm}" ]]; then   # TAKUMI_VM_MARK for the
   printf '%s\n' "// Written by takumi session start for a VM without 3D: your config, without animations." \
     "include \"$HOME/.config/niri/config.kdl\"" "animations { off; }" "environment { MESA_LOADER_DRIVER_OVERRIDE null; }" \
     "// The Mac keeps Command (Super) and Command+Space for itself: Alt is the modifier here." "input { mod-key \"Alt\"; }" > "$run/niri-vm.kdl"
+  # niri scales a screen by the size it says it is; one that says none and is a dense screen's window
+  # (takumi vm display --plan) would be drawn at half the size of everything on the Mac, so it is told.
+  while read -r out scale; do
+    [[ "$scale" == 2 ]] && printf 'output "%s" { scale 2.0; }\n' "$out" >> "$run/niri-vm.kdl"
+  done < <(takumi vm display --plan 2>/dev/null || true)
   exec env MESA_LOADER_DRIVER_OVERRIDE=kms_swrast niri --config "$run/niri-vm.kdl" > "$HOME/.local/state/takumi/session.log" 2>&1
 fi
 # A real computer whose graphics driver cannot draw (a new GPU before its driver, a driver an update broke):

@@ -114,6 +114,16 @@ Item {
     }
     readonly property string galleryMode: typedMode || themeModeFilter
     function pickMode(m) { if (typedMode) field.text = "theme"; themeModeFilter = m; }
+    // How many themes each filter holds, for the words typed after "theme": the pills say it.
+    readonly property var galleryCounts: {
+        if (!browsingThemes) return ({ all: 0, dark: 0, light: 0 });
+        const base = providers.cachedThemes.length > 0 ? providers.cachedThemes
+                   : providers.rows.filter(r => String(r.id ?? "").startsWith("theme:"));
+        const q = typedMode ? "" : trimmedQuery.replace(/^(themes?|look)\s*/, "").trim();
+        const shown = base.filter(r => q === "" || providers.matchesQuery(r, q));
+        const has = (r, m) => String(r.keywords ?? "").split(" ").includes(m);
+        return { all: shown.length, dark: shown.filter(r => has(r, "dark")).length, light: shown.filter(r => has(r, "light")).length };
+    }
     readonly property var galleryThemes: {
         if (!browsingThemes) return [];
         const base = providers.cachedThemes.length > 0 ? providers.cachedThemes
@@ -629,54 +639,76 @@ Item {
         onAppsChanged: currentIndex = apps.length ? 0 : -1
     }
 
-    // "theme" / "look": visual 3-column Theme Gallery with live Sky preview and quick mode/phase pills.
+    // One filter over the theme gallery: its word, and a number or mark beside it, dimmer (themeHead).
+    component Pill: Pressable {
+        id: pill
+        property bool chosen: false
+        property string word: ""
+        property string reading: ""     // a number or a mark beside the word, dimmer
+        width: pillRow.implicitWidth + Style.stepGroup * 2; height: Style.themePill; radius: height / 2
+        color: chosen ? Theme.tint(Style.fillSelected) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+        Row {
+            id: pillRow
+            anchors.centerIn: parent
+            spacing: Style.stepSnug
+            Label { anchors.verticalCenter: parent.verticalCenter; text: pill.word; font.pixelSize: Style.caption
+                color: pill.chosen ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim) }
+            Label { anchors.verticalCenter: parent.verticalCenter; visible: pill.reading !== ""; text: pill.reading
+                font.family: Style.monoFamily; font.pixelSize: Style.micro; dim: Style.textFaint }
+        }
+    }
+
+    // "theme" / "look": the theme gallery, its filters over it. The filters are grey (the tab's one accent is the
+    // ring on the theme you are on): light or dark with how many of each, and the light the sky shows.
     Item {
         id: themeHead
         visible: pane.browsingThemes
-        anchors { left: parent.left; right: parent.right; top: pane.fromTop ? fieldBox.bottom : parent.top; leftMargin: Style.space(18); rightMargin: Style.space(18) }
-        height: Style.space(42)
+        anchors { left: parent.left; right: parent.right; top: pane.fromTop ? fieldBox.bottom : parent.top; leftMargin: Style.stepBlock + Style.stepHair; rightMargin: Style.stepBlock + Style.stepHair }
+        height: Style.themeHead
+
         Row {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-            spacing: Style.space(4)
+            spacing: Style.stepHair
             Repeater {
                 model: [{ id: "all", label: Words.tr("All") }, { id: "dark", label: Words.tr("Dark") }, { id: "light", label: Words.tr("Light") }]
-                delegate: Pressable {
+                delegate: Pill {
                     required property var modelData
-                    readonly property bool activePill: pane.galleryMode === modelData.id
-                    width: modeLbl.implicitWidth + Style.space(16); height: Style.space(24); radius: height / 2
-                    accessibleName: modelData.id === "all" ? Words.tr("Show all themes") : modelData.id === "dark" ? Words.tr("Show dark themes") : Words.tr("Show light themes")
-                    color: activePill ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+                    chosen: pane.galleryMode === modelData.id
+                    word: modelData.label
+                    reading: String(pane.galleryCounts[modelData.id] ?? "")
+                    accessibleName: Words.tr("{which}, {n} themes", { which: modelData.id === "all" ? Words.tr("All themes") : modelData.id === "dark" ? Words.tr("Dark themes") : Words.tr("Light themes"), n: reading })
                     onClicked: pane.pickMode(modelData.id)
-                    Label { id: modeLbl; anchors.centerIn: parent; text: modelData.label; font.pixelSize: Style.caption
-                        color: activePill ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim) }
                 }
             }
         }
         Row {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: Style.space(4)
-            // The lit pill is what you chose: Auto while the sky follows the clock (and it names the phase it
-            // is showing now), or the phase you pinned. Resting on one shows it; leaving puts yours back.
+            spacing: Style.stepHair
+            // The chosen pill is what you chose: Auto while the sky follows the clock, or the phase you pinned. A
+            // small mark sits under the phase showing now, so Auto never repeats its name. Resting on a phase shows
+            // it; leaving puts yours back.
             Repeater {
                 model: ["auto", "dawn", "day", "dusk", "night"]
-                delegate: Pressable {
+                delegate: Pill {
                     id: phasePill
                     required property string modelData
-                    readonly property bool chosen: modelData === Theme.phasePin
-                    readonly property string word: Words.tr(modelData.charAt(0).toUpperCase() + modelData.slice(1))
                     readonly property string nowWord: Words.tr(Theme.phaseInUse.charAt(0).toUpperCase() + Theme.phaseInUse.slice(1))
-                    width: phLbl.implicitWidth + Style.space(14); height: Style.space(24); radius: height / 2
+                    readonly property bool now: modelData === Theme.phaseInUse
+                    chosen: modelData === Theme.phasePin
+                    word: Words.tr(modelData.charAt(0).toUpperCase() + modelData.slice(1))
                     accessibleName: modelData === "auto" ? (chosen ? Words.tr("Follow the clock, in use, {phase} now", { phase: nowWord }) : Words.tr("Follow the clock"))
                                                          : (chosen ? Words.tr("Keep it {phase}, in use", { phase: word }) : Words.tr("Keep it {phase}", { phase: word }))
-                    color: chosen ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
                     onHoveredChanged: {
                         if (!pane.active || !pane.browsingThemes || modelData === "auto") return;
                         if (hovered) Theme.previewPhase(modelData); else Theme.endPhasePreview();
                     }
                     onClicked: { Theme.endPhasePreview(); pane.launch(["takumi", "phase", "set", modelData]); }
-                    Label { id: phLbl; anchors.centerIn: parent; font.pixelSize: Style.caption
-                        text: phasePill.modelData === "auto" && phasePill.chosen ? Words.tr("Auto") + " · " + phasePill.nowWord : phasePill.word
-                        color: phasePill.chosen ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro) }
+                    Rectangle {   // the phase the sky shows now
+                        visible: phasePill.now
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.stepHair }
+                        width: Style.stepTight; height: width; radius: width / 2
+                        color: Theme.withAlpha(Theme.foreground, Style.textDim)
+                    }
                 }
             }
         }
@@ -686,7 +718,6 @@ Item {
         visible: pane.browsingThemes
         anchors { left: parent.left; right: parent.right; top: themeHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         themes: pane.galleryThemes
-        entering: true
         onThemesChanged: currentIndex = themes.length ? 0 : -1
         onPreviewRequested: slug => { if (pane.active && pane.browsingThemes) Theme.preview(slug); }
         onChosen: row => {

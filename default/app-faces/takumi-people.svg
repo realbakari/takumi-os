@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="indigo" data-spark="accent">
+  <!-- People: one person in front and a second behind their shoulder, fainter, whose head is the one
+       spark of colour: someone else, somewhere else. On the 64 grid. Every shape is 3.5 units or more. Takumi's drawing (shell/apps/people.qml). -->
+  <defs>
+    <linearGradient id="pe-ink" x1="16" y1="18" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- second figure behind -->
+  <circle cx="41.5" cy="24.5" r="5" fill="{{spark}}"/>
+  <path d="M35 46c0-5.5 3.2-9.5 7.5-9.5S50 40.500 50 46z" fill="{{ink-lo}}" fill-opacity="0.45"/>
+  <!-- foreground figure shadow -->
+  <circle cx="28" cy="24.75" r="6.75" fill="{{tile-deep}}" fill-opacity="0.28"/>
+  <path d="M16.5 46c0-6.25 5-10.25 12-10.25S40.500 39.750 40.500 46z" fill="{{tile-deep}}" fill-opacity="0.28"/>
+  <!-- foreground figure -->
+  <circle cx="27" cy="23" r="6.75" fill="url(#pe-ink)"/>
+  <path d="M15 46c0-6.5 5-11 12-11s12 4.5 12 11z" fill="url(#pe-ink)"/>
+</svg>

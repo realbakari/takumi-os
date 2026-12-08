@@ -1,0 +1,590 @@
+// Clock's Weather page. What it is for: knowing what the sky will do, and when. So it opens on one sentence
+// saying what changes next, then the next 24 hours as one drawing (the temperature as a line, the chance of rain
+// under it, night and day behind it), ten days with each day's range set against the whole stretch, and the
+// measures a person plans by, each with a small drawing where a drawing says more than a number: the wind on a
+// compass, the sun on its arc, the moon as it is lit.
+// Everything on it is one answer from `takumi weather days --json` (lib/weather.sh), kept half an hour a place;
+// every sentence comes from there too. Opening the page asks Open-Meteo nothing unless Today already shows the
+// weather: until then it says what would be sent, and asks only when you press.
+import QtQuick
+import Quickshell.Io
+import "../Look"
+import "../Parts"
+
+Item {
+    id: weather
+    required property var store          // ClockModel: its cities are the places offered
+    property bool active: false
+    property var got: null               // the answer on screen, or { shown: false, place } while the weather is off
+    property string place: ""            // "" is Today's place; otherwise one of the clock's cities
+    property string problem: ""
+    readonly property bool busy: ask.running
+    readonly property bool has: got !== null && got.now !== undefined
+    readonly property bool off: got !== null && got.shown === false && !has
+    readonly property bool twelve: got !== null && got.format === "12h"
+    readonly property bool wide: width >= Style.space(760)
+    readonly property real leftWidth: wide ? Math.round((width - Style.stepRegionWide) * 0.52) : width
+    readonly property real rightWidth: wide ? width - leftWidth - Style.stepRegionWide : width
+    property real offset: 0              // how far the page is scrolled
+    readonly property real room: Math.max(0, sheet.height - height)
+    onRoomChanged: offset = Math.min(offset, room)
+    clip: true
+
+    function look(where, pressed) {
+        if (ask.running) return;
+        place = where;
+        problem = "";
+        ask.command = ["takumi", "weather", "days", "--json"].concat(pressed ? [] : ["--if-on"]).concat(where !== "" ? [where] : []);
+        ask.running = true;
+    }
+    function hourWord(h) { return twelve ? ((h % 12) || 12) + (h < 12 ? " am" : " pm") : (h < 10 ? "0" : "") + h; }
+    function clockWord(hm) {   // "17:14" as the clock is set
+        if (!twelve || !hm) return hm || "";
+        const h = Number(hm.slice(0, 2));
+        return ((h % 12) || 12) + hm.slice(2) + (h < 12 ? " am" : " pm");
+    }
+    function dayWord(d, i) { return i === 0 ? "Today" : Qt.locale().standaloneDayName(d.weekday, Locale.LongFormat); }
+    function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
+    readonly property int spanLow: has ? Math.min.apply(null, got.days.map(d => d.low)) : 0
+    readonly property int spanHigh: has ? Math.max.apply(null, got.days.map(d => d.high)) : 1
+
+    onActiveChanged: if (active && got === null) look("", false)
+
+    Process {
+        id: ask
+        stdout: StdioCollector {
+            onStreamFinished: { try { const j = JSON.parse(text); if (j && (j.now || j.shown === false)) { weather.got = j; weather.offset = 0; } } catch (e) {} }
+        }
+        stderr: StdioCollector { onStreamFinished: { const t = text.trim(); if (t) weather.problem = t.split("\n").pop(); } }
+        onExited: code => { if (code !== 0 && weather.problem === "") weather.problem = "Open-Meteo did not answer: no weather for now"; }
+    }
+    Process { id: turnOn; command: ["takumi", "weather", "on"]; onExited: weather.look("", true) }
+
+    WheelHandler {
+        onWheel: event => {
+            const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
+            weather.offset = Math.max(0, Math.min(weather.room, weather.offset - d));
+        }
+    }
+
+    // A word you press: a place, or one of the two things the off page offers.
+    component Word: Pressable {
+        id: word
+        property string text: ""
+        property bool chosen: false
+        implicitWidth: wordText.implicitWidth + Style.stepGroup * 2
+        implicitHeight: Sizes.chipHeight
+        accessibleName: text
+        color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : (chosen ? Theme.accentTint(Style.fillSelected) : "transparent")
+        Text {
+            id: wordText
+            anchors.centerIn: parent
+            text: word.text
+            color: word.chosen ? Theme.accent : Theme.foreground
+            font.family: Style.uiFamily
+            font.pixelSize: Style.body
+        }
+    }
+
+    // A section's name, small, over a hairline.
+    component Part: Item {
+        property string text: ""
+        height: partText.implicitHeight + Style.stepItem
+        Text {
+            id: partText
+            text: parent.text
+            color: Theme.muted
+            font.family: Style.uiFamily
+            font.pixelSize: Style.caption
+        }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+    }
+
+    // One measure: what it is, its number, a line that says what the number means, and room for a drawing.
+    component Measure: Item {
+        id: measure
+        property string label: ""
+        property string value: ""
+        property string note: ""
+        default property alias drawing: slot.data
+        height: Style.space(84)
+        Column {
+            anchors.left: parent.left
+            anchors.right: slot.left; anchors.rightMargin: Style.stepItem
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.stepHair
+            Text { text: measure.label; color: Theme.muted; font.family: Style.uiFamily; font.pixelSize: Style.caption }
+            Text {
+                width: parent.width
+                text: measure.value
+                color: Theme.foreground
+                elide: Text.ElideRight
+                font.family: Style.uiFamily
+                font.pixelSize: Style.heading
+            }
+            Text {
+                width: parent.width
+                text: measure.note
+                color: Theme.muted
+                elide: Text.ElideRight
+                font.family: Style.uiFamily
+                font.pixelSize: Style.caption
+            }
+        }
+        Item {
+            id: slot
+            anchors.right: parent.right; anchors.rightMargin: Style.stepItem
+            anchors.verticalCenter: parent.verticalCenter
+            width: children.length > 0 ? Style.space(52) : 0
+            height: Style.space(52)
+        }
+    }
+
+    Column {
+        id: sheet
+        width: parent.width
+        y: -weather.offset
+        spacing: Style.stepBlock
+        bottomPadding: Style.stepRegion
+
+        // The places: Today's, then your other cities. Pressing one asks about it.
+        Flow {
+            width: parent.width
+            spacing: Style.stepTight
+            visible: (weather.store.cities || []).length > 0 && !weather.off
+            Word { text: weather.place === "" && weather.has ? weather.got.place : "Here"; chosen: weather.place === ""; onClicked: weather.look("", true) }
+            Repeater {
+                model: weather.store.cities || []
+                delegate: Word {
+                    required property var modelData
+                    text: modelData.city
+                    chosen: weather.place === modelData.city
+                    onClicked: weather.look(modelData.city, true)
+                }
+            }
+        }
+
+        // Off: say what asking sends, and wait to be asked
+        Column {
+            visible: weather.off && weather.problem === ""
+            width: Math.min(parent.width, Sizes.columnMax)
+            spacing: Style.stepGroup
+            Text { text: "The weather is off"; color: Theme.foreground; font.family: Style.uiFamily; font.pixelSize: Style.heading }
+            Text {
+                width: parent.width
+                wrapMode: Text.Wrap
+                lineHeight: 1.25
+                text: "It comes from Open-Meteo. Asking sends the name of your city, " + (weather.got ? weather.got.place : "") + ", and where on the map that is; nothing else, and no account."
+                color: Theme.muted
+                font.family: Style.uiFamily
+                font.pixelSize: Style.body
+            }
+            Row {
+                spacing: Style.stepTight
+                Word { text: "Ask once"; chosen: true; onClicked: weather.look("", true) }
+                Word { text: "Show it in Today too"; onClicked: turnOn.running = true }
+            }
+        }
+
+        Text {
+            visible: weather.problem !== ""
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: weather.problem
+            color: Theme.waiting
+            font.family: Style.uiFamily
+            font.pixelSize: Style.body
+        }
+
+        // ---- Now: the number, the sky, and the sentence that says what changes
+        Item {
+            visible: weather.has
+            width: parent.width
+            height: Math.max(degrees.implicitHeight, said.height)
+            Text {
+                id: degrees
+                text: weather.has ? weather.got.now.temp + "°" : ""
+                color: Theme.foreground
+                font.family: Style.uiFamily
+                font.pixelSize: weather.wide ? Sizes.heroClockWide : Sizes.heroClock
+                font.weight: 300
+            }
+            Column {
+                id: said
+                anchors.left: degrees.right; anchors.leftMargin: Style.stepRegion
+                anchors.right: parent.right
+                anchors.verticalCenter: degrees.verticalCenter
+                spacing: Style.stepSnug
+                Row {
+                    spacing: Style.stepItem
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: weather.has ? weather.got.now.glyph : "sun"; size: Style.space(22); color: Theme.accent }
+                    Text {
+                        text: weather.has ? weather.cap(weather.got.now.words) + " in " + weather.got.place : ""
+                        color: Theme.foreground
+                        font.family: Style.uiFamily
+                        font.pixelSize: Style.heading
+                    }
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: weather.has ? weather.got.summary : ""
+                    color: Theme.foreground
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.subtitle
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: weather.has ? "High " + weather.got.now.high + "° · low " + weather.got.now.low + "° · feels like " + weather.got.now.feels + "°: "
+                        + weather.got.now.feels_why.charAt(0).toLowerCase() + weather.got.now.feels_why.slice(1) : ""
+                    color: Theme.muted
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.caption
+                }
+            }
+        }
+
+        // ---- The next 24 hours, as one drawing
+        Column {
+            visible: weather.has
+            width: parent.width
+            spacing: Style.stepItem
+            Part { width: parent.width; text: "The next 24 hours · the line is the temperature, the bars the chance of rain, the shade the night" }
+            Item {
+                id: day
+                width: parent.width
+                height: Style.space(168)
+                readonly property var hours: weather.has ? weather.got.hours : []
+                readonly property real edge: Style.space(18)
+                readonly property real step: hours.length > 1 ? (width - edge * 2) / (hours.length - 1) : 0
+                readonly property real ceiling: Style.space(50)         // room for a glyph and a number over the line
+                readonly property real floor: height - Style.space(24)   // the hours are written under this
+                readonly property int coolest: hours.length ? Math.min.apply(null, hours.map(h => h.temp)) : 0
+                readonly property int warmest: hours.length ? Math.max.apply(null, hours.map(h => h.temp)) : 1
+                function across(i) { return edge + i * step; }
+                function up(t) { return floor - Style.space(26) - (warmest === coolest ? 0.5 : (t - coolest) / (warmest - coolest)) * (floor - Style.space(26) - ceiling); }
+
+                Canvas {
+                    id: drawn
+                    anchors.fill: parent
+                    antialiasing: true
+                    property var of: day.hours
+                    onOfChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d"), h = day.hours;
+                        ctx.reset();
+                        if (h.length < 2) return;
+                        // Night, behind everything
+                        ctx.fillStyle = Theme.tint(0.04);
+                        for (let i = 0; i < h.length; i++) {
+                            if (h[i].day) continue;
+                            const x0 = i === 0 ? 0 : day.across(i) - day.step / 2, x1 = i === h.length - 1 ? width : day.across(i) + day.step / 2;
+                            ctx.fillRect(x0, 0, x1 - x0, day.floor);
+                        }
+                        // The chance of rain, standing on the floor
+                        ctx.fillStyle = Theme.accentTint(0.30);
+                        const tall = Style.space(22), wide = Math.max(2, day.step * 0.5);
+                        for (let i = 0; i < h.length; i++) {
+                            if (h[i].rain < 5) continue;
+                            const bar = Math.max(1, tall * h[i].rain / 100);
+                            ctx.fillRect(day.across(i) - wide / 2, day.floor - bar, wide, bar);
+                        }
+                        // The temperature: one curve through every hour, leaning on the hours either side of each
+                        // and never bulging past the two it joins
+                        const ys = h.map(o => day.up(o.temp)), last = h.length - 1;
+                        const held = (v, a, b) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), v));
+                        ctx.beginPath();
+                        ctx.moveTo(day.across(0), ys[0]);
+                        for (let i = 0; i < last; i++) {
+                            const before = ys[Math.max(0, i - 1)], after = ys[Math.min(last, i + 2)];
+                            ctx.bezierCurveTo(day.across(i) + day.step / 3, held(ys[i] + (ys[i + 1] - before) / 6, ys[i], ys[i + 1]),
+                                              day.across(i + 1) - day.step / 3, held(ys[i + 1] - (after - ys[i]) / 6, ys[i], ys[i + 1]),
+                                              day.across(i + 1), ys[i + 1]);
+                        }
+                        ctx.lineWidth = Math.max(1.5, Style.hairline * 2);
+                        ctx.strokeStyle = Theme.accent;
+                        ctx.stroke();
+                        ctx.lineTo(day.across(h.length - 1), day.floor);
+                        ctx.lineTo(day.across(0), day.floor);
+                        ctx.closePath();
+                        ctx.fillStyle = Theme.accentTint(0.06);
+                        ctx.fill();
+                        // The floor
+                        ctx.fillStyle = Theme.tint(0.10);
+                        ctx.fillRect(0, day.floor, width, Style.hairline);
+                    }
+                }
+                // Every third hour: the sky, the number on the line, and the hour under the floor
+                Repeater {
+                    model: day.hours
+                    delegate: Item {
+                        id: mark
+                        required property var modelData
+                        required property int index
+                        visible: index % 3 === 0
+                        x: day.across(index) - width / 2
+                        width: Style.space(48)
+                        height: day.height
+                        Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 0; name: mark.modelData.glyph; size: Style.iconSmall; color: Theme.muted }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: day.up(mark.modelData.temp) - implicitHeight - Style.stepSnug
+                            text: mark.modelData.temp + "°"
+                            color: Theme.foreground
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.body
+                        }
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: day.up(mark.modelData.temp) - height / 2
+                            width: Style.space(6); height: width; radius: width / 2
+                            color: Theme.background
+                            border.width: Math.max(1.5, Style.hairline * 2); border.color: Theme.accent
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: day.floor - implicitHeight - Style.stepHair
+                            visible: mark.modelData.rain >= 20
+                            text: mark.modelData.rain + "%"
+                            color: Theme.accent
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.caption
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: day.floor + Style.stepSnug
+                            text: mark.index === 0 ? "Now" : weather.hourWord(mark.modelData.hour)
+                            color: mark.index === 0 ? Theme.foreground : Theme.muted
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.caption
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- Ten days beside the measures (under them when the window is narrow)
+        Item {
+            visible: weather.has
+            width: parent.width
+            height: weather.wide ? Math.max(days.height, measures.height) : days.height + Style.stepBlock + measures.height
+
+            Column {
+                id: days
+                width: weather.leftWidth
+                Part { width: parent.width; text: "Ten days · each day's low and high, set against the whole stretch" }
+                Repeater {
+                    model: weather.has ? weather.got.days : []
+                    delegate: Item {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        readonly property real span: Math.max(1, weather.spanHigh - weather.spanLow)
+                        width: days.width
+                        height: Style.space(40)
+                        Rectangle { visible: row.index > 0; width: parent.width; height: Style.hairline; color: Theme.tint(0.06) }
+                        Text {
+                            id: name
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Style.space(98)
+                            text: weather.dayWord(row.modelData, row.index)
+                            color: Theme.foreground
+                            elide: Text.ElideRight
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.body
+                            font.weight: row.index === 0 ? 600 : 400
+                        }
+                        Icon { id: sky; anchors.left: name.right; anchors.verticalCenter: parent.verticalCenter; name: row.modelData.glyph; size: Style.iconSmall; color: row.modelData.rain >= 50 ? Theme.accent : Theme.muted }
+                        Text {
+                            anchors.left: sky.right; anchors.leftMargin: Style.stepItem
+                            anchors.right: low.left; anchors.rightMargin: Style.stepItem
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: row.modelData.words + (row.modelData.rain >= 20 ? " · " + row.modelData.rain + "%" : "")
+                                + (row.modelData.wet >= 1 ? " · " + row.modelData.wet + " " + weather.got.unit.rain : "")
+                            color: Theme.muted
+                            elide: Text.ElideRight
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.caption
+                        }
+                        Text {
+                            id: low
+                            anchors.right: track.left; anchors.rightMargin: Style.stepItem
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Style.space(30)
+                            horizontalAlignment: Text.AlignRight
+                            text: row.modelData.low + "°"
+                            color: Theme.muted
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.body
+                        }
+                        Rectangle {
+                            id: track
+                            anchors.right: high.left; anchors.rightMargin: Style.stepItem
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Style.space(weather.wide ? 120 : 96); height: Sizes.miniBarHeight; radius: height / 2
+                            color: Theme.tint(0.08)
+                            Rectangle {
+                                x: Math.round(parent.width * (row.modelData.low - weather.spanLow) / row.span)
+                                width: Math.max(parent.height, Math.round(parent.width * (row.modelData.high - row.modelData.low) / row.span))
+                                height: parent.height; radius: height / 2
+                                color: Theme.accent
+                            }
+                        }
+                        Text {
+                            id: high
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Style.space(30)
+                            horizontalAlignment: Text.AlignRight
+                            text: row.modelData.high + "°"
+                            color: Theme.foreground
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.body
+                        }
+                    }
+                }
+            }
+
+            Column {
+                id: measures
+                x: weather.wide ? weather.leftWidth + Style.stepRegionWide : 0
+                y: weather.wide ? 0 : days.height + Style.stepBlock
+                width: weather.rightWidth
+                Part { width: parent.width; text: "Now, measured" }
+                Grid {
+                    id: grid
+                    width: parent.width
+                    columns: 2
+                    readonly property real cell: Math.floor(width / 2)
+
+                    Measure {
+                        width: grid.cell
+                        label: "Wind"
+                        value: weather.has ? weather.got.wind.speed + " " + weather.got.unit.wind + " " + weather.got.wind.compass : ""
+                        note: weather.has ? weather.cap(weather.got.wind.words) + " · gusts " + weather.got.wind.gusts : ""
+                        // A compass: north is up, and the arrow flies the way the wind blows
+                        Canvas {
+                            anchors.fill: parent
+                            antialiasing: true
+                            property real from: weather.has ? weather.got.wind.from : 0
+                            onFromChanged: requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d"), c = width / 2, r = width / 2 - 2;
+                                ctx.reset();
+                                ctx.lineWidth = Math.max(1, Style.hairline);
+                                ctx.strokeStyle = Theme.tint(0.22);
+                                ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.stroke();
+                                for (let k = 0; k < 4; k++) {
+                                    const a = k * Math.PI / 2;
+                                    ctx.beginPath(); ctx.moveTo(c + Math.sin(a) * r, c - Math.cos(a) * r); ctx.lineTo(c + Math.sin(a) * (r - (k === 0 ? 7 : 4)), c - Math.cos(a) * (r - (k === 0 ? 7 : 4))); ctx.stroke();
+                                }
+                                const a = from * Math.PI / 180, sx = Math.sin(a), sy = -Math.cos(a), len = r - 9;
+                                ctx.strokeStyle = Theme.accent; ctx.fillStyle = Theme.accent;
+                                ctx.lineWidth = Math.max(1.5, Style.hairline * 2);
+                                ctx.beginPath(); ctx.moveTo(c + sx * len, c + sy * len); ctx.lineTo(c - sx * (len - 5), c - sy * (len - 5)); ctx.stroke();
+                                const tx = c - sx * len, ty = c - sy * len, px = -sy, py = sx;
+                                ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + sx * 8 + px * 4, ty + sy * 8 + py * 4); ctx.lineTo(tx + sx * 8 - px * 4, ty + sy * 8 - py * 4); ctx.closePath(); ctx.fill();
+                            }
+                        }
+                    }
+                    Measure {
+                        width: grid.cell
+                        label: "Sun"
+                        value: weather.has ? weather.clockWord(weather.got.sun.rise) + " to " + weather.clockWord(weather.got.sun.set) : ""
+                        note: weather.has ? weather.got.sun.light + " of daylight" : ""
+                        // The day's arc over the horizon, and the sun where it is on it
+                        Canvas {
+                            anchors.fill: parent
+                            antialiasing: true
+                            property var sun: weather.has ? weather.got.sun : null
+                            onSunChanged: requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d");
+                                ctx.reset();
+                                if (!sun) return;
+                                const ground = height * 0.72, l = 4, r = width - 4, rise = height * 0.56;
+                                ctx.lineWidth = Math.max(1, Style.hairline);
+                                ctx.strokeStyle = Theme.tint(0.22);
+                                ctx.beginPath(); ctx.moveTo(0, ground); ctx.lineTo(width, ground); ctx.stroke();
+                                ctx.beginPath(); ctx.moveTo(l, ground); ctx.quadraticCurveTo(width / 2, ground - rise * 2, r, ground); ctx.stroke();
+                                const t = (sun.now_min - sun.rise_min) / Math.max(1, sun.set_min - sun.rise_min);
+                                if (t < 0 || t > 1) return;
+                                const x = l + (r - l) * t, y = ground - rise * 2 * 2 * t * (1 - t);
+                                ctx.fillStyle = Theme.yellow;
+                                ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+                            }
+                        }
+                    }
+                    Measure {
+                        width: grid.cell
+                        label: "Rain"
+                        value: weather.has ? weather.got.rain.today + " " + weather.got.unit.rain + " today" : ""
+                        note: weather.has ? weather.got.rain.chance + "% chance · " + weather.got.rain.tomorrow + " " + weather.got.unit.rain + " tomorrow" : ""
+                    }
+                    Measure {
+                        width: grid.cell
+                        label: "Ultraviolet"
+                        value: weather.has ? weather.got.uv.now + " · " + weather.got.uv.words : ""
+                        note: weather.has ? "Up to " + weather.got.uv.max + " today, " + weather.got.uv.top : ""
+                    }
+                    Measure {
+                        width: grid.cell
+                        label: "Air"
+                        value: weather.has ? weather.got.air.humidity + "% humid" : ""
+                        note: weather.has ? weather.cap(weather.got.air.words) + " · dew point " + weather.got.air.dew + "°" : ""
+                    }
+                    Measure {
+                        width: grid.cell
+                        label: "You can see"
+                        value: weather.has ? weather.got.far.reach + " " + weather.got.unit.far : ""
+                        note: weather.has ? weather.cap(weather.got.far.words) + " · " + weather.got.now.cloud + "% cloud" : ""
+                    }
+                    Measure {
+                        width: grid.cell
+                        label: "Pressure"
+                        value: weather.has ? weather.got.pressure.now + " hPa" : ""
+                        note: weather.has ? weather.cap(weather.got.pressure.words) : ""
+                    }
+                    Measure {
+                        width: grid.cell
+                        label: "Moon"
+                        value: weather.has ? weather.cap(weather.got.moon.words) : ""
+                        note: weather.has ? Math.round(weather.got.moon.lit * 100) + "% lit" : ""
+                        // The moon as it is lit tonight: waxing lit on the right, waning on the left
+                        Canvas {
+                            anchors.fill: parent
+                            antialiasing: true
+                            property real phase: weather.has ? weather.got.moon.phase : 0
+                            onPhaseChanged: requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d"), c = width / 2, r = width / 2 - 6;
+                                ctx.reset();
+                                ctx.fillStyle = Theme.tint(0.10);
+                                ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.fill();
+                                const side = phase <= 0.5 ? 1 : -1, bulge = Math.cos(2 * Math.PI * (phase <= 0.5 ? phase : 1 - phase)), n = 24;
+                                ctx.fillStyle = Theme.withAlpha(Theme.foreground, 0.85);
+                                ctx.beginPath();
+                                for (let k = 0; k <= n; k++) { const t = -Math.PI / 2 + Math.PI * k / n; const x = c + side * r * Math.cos(t), y = c + r * Math.sin(t); if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+                                for (let k = 0; k <= n; k++) { const t = Math.PI / 2 - Math.PI * k / n; ctx.lineTo(c + side * bulge * r * Math.cos(t), c + r * Math.sin(t)); }
+                                ctx.closePath(); ctx.fill();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            visible: weather.has
+            width: parent.width
+            text: "From Open-Meteo, asked at " + (weather.has ? Qt.formatTime(new Date(weather.got.fetched * 1000), weather.twelve ? "h:mm ap" : "HH:mm") : "")
+                + " by this computer's clock; the hours above are " + (weather.has ? weather.got.place : "") + "'s" + (weather.busy ? " · asking…" : "")
+            color: Theme.muted
+            elide: Text.ElideRight
+            font.family: Style.uiFamily
+            font.pixelSize: Style.caption
+        }
+    }
+}

@@ -151,7 +151,7 @@ chmod +x ~/.config/takumi/on/theme-change.d/10-say
 
 Each theme carries a 16:9 `sample.png` shown inline in the Palette when you
 browse themes (`theme`). When a theme ships image files in `skies/`
-(as all seventeen Takumi-native themes do), `look/sky` is displayed on
+(as every shipped theme now does), `look/sky` is displayed on
 the Sky and login screen with the same 1.5 s crossfade and live hover preview.
 
 When a theme does not ship images, `shell/Look/Sky.js` paints the screen
@@ -163,8 +163,9 @@ day and a starlit crescent with aurora at night. See [shell.md](shell.md#the-sky
 ## Shipped themes
 
 Fifty-five themes ship, light and dark, each with its four phases and a
-`sample.png` thumbnail; Takumi's seventeen native themes also ship bespoke
-16:9 wallpapers in `skies/default.jpg`. Moving through them in the Palette
+`sample.png` thumbnail and a 16:9 photograph in `skies/default.jpg`: bespoke
+ones for Takumi's seventeen native themes, Wikimedia Commons photographs
+(public domain, CC0 or CC BY, credited as `sky` in `theme.toml`) for the rest. Moving through them in the Palette
 (`theme`, or a theme's name) shows each one live on the shell and the Sky before
 you choose it; Esc puts yours back, Enter chooses it and recolours every app.
 

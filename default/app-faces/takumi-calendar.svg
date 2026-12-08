@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="red" data-spark="red">
+  <!-- Calendar: one leaf of a wall calendar on the 64 grid, a band along its top held by two rings, and under
+       it six days in two rows, one of them in the spark: the day that has something on it.
+       Every shape is 3.5 units or more. Takumi's drawing (shell/apps/calendar.qml). -->
+  <defs>
+    <linearGradient id="ca-ink" x1="17" y1="18" x2="47" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the leaf's shadow -->
+  <rect x="18" y="19.75" width="30" height="31" rx="5" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <!-- the leaf -->
+  <rect x="17" y="18" width="30" height="31" rx="5" fill="url(#ca-ink)"/>
+  <!-- the band along its top -->
+  <path d="M22 18h20a5 5 0 0 1 5 5v3.5h-30v-3.5a5 5 0 0 1 5-5z" fill="{{tile-mid}}"/>
+  <!-- the two rings that hold it -->
+  <rect x="24" y="13.5" width="3.5" height="8.5" rx="1.75" fill="{{ink-hi}}"/>
+  <rect x="36.5" y="13.5" width="3.5" height="8.5" rx="1.75" fill="{{ink-hi}}"/>
+  <!-- six days, one with something on it -->
+  <rect x="22" y="30.5" width="4.5" height="4.5" rx="1.5" fill="{{tile-mid}}" fill-opacity="0.45"/>
+  <rect x="29.75" y="30.5" width="4.5" height="4.5" rx="1.5" fill="{{tile-mid}}" fill-opacity="0.45"/>
+  <rect x="37.5" y="30.5" width="4.5" height="4.5" rx="1.5" fill="{{tile-mid}}" fill-opacity="0.45"/>
+  <rect x="22" y="38.5" width="4.5" height="4.5" rx="1.5" fill="{{tile-mid}}" fill-opacity="0.45"/>
+  <rect x="29.75" y="38.5" width="4.5" height="4.5" rx="1.5" fill="{{spark}}"/>
+  <rect x="37.5" y="38.5" width="4.5" height="4.5" rx="1.5" fill="{{tile-mid}}" fill-opacity="0.45"/>
+</svg>

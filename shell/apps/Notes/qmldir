@@ -1,0 +1,6 @@
+singleton Sizes 1.0 Sizes.qml
+NotesModel 1.0 NotesModel.qml
+NotesPage 1.0 NotesPage.qml
+NoteRow 1.0 NoteRow.qml
+Act 1.0 Act.qml
+Field 1.0 Field.qml

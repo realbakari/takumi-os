@@ -1,6 +1,10 @@
-// Visual Theme Gallery inside the Palette: 3-column grid of 16:9 theme cards. Arrow keys or hover preview
-// each theme live on the shell and Sky (the pointer moves the same selection); Enter or click applies it. See docs/palette.md.
+// The theme gallery in the Palette: three columns of 16:9 pictures, each the theme's own sky. Arrow keys or the
+// pointer show each theme live on the shell and the Sky (both move one selection); Enter or a click uses it.
+// One accent on the whole tab: the ring round the picture you are on. Under each picture its name and its four
+// colours (background, surface, accent, words), the one fact a theme is; the theme in use says so in words.
+// Nothing rises in when the gallery opens: it opens many times a day. See docs/palette.md.
 import QtQuick
+import Quickshell.Widgets
 import "../Look"
 import "../Parts"
 
@@ -8,7 +12,6 @@ GridView {
     id: grid
     property var themes: []                // rows from themes provider: { id, title, subtitle, preview, swatch, keywords, run }
     property int columns: Style.themeColumns
-    property bool entering: false
     signal chosen(var row)
     signal previewRequested(string slug)
 
@@ -19,14 +22,7 @@ GridView {
     boundsBehavior: Flickable.StopAtBounds
     currentIndex: themes.length ? 0 : -1
     keyNavigationEnabled: false
-    highlightFollowsCurrentItem: true
-    highlightMoveDuration: 0          // arrows move the selection at once: no glide on a key pressed many times a minute
-    highlight: Rectangle {
-        radius: Style.tileRadius
-        color: Theme.accentTint(Style.fillSelected)
-        visible: grid.currentIndex >= 0
-        border.width: Style.hairline; border.color: Theme.accentTint(Style.rimLit)
-    }
+    highlightFollowsCurrentItem: false   // the selection is the ring on the picture itself, and it jumps: no glide
 
     // The pointer takes the selection only when it moves to a card: a card scrolled under a resting pointer by the
     // arrows does not take it back from them.
@@ -49,7 +45,6 @@ GridView {
         readonly property bool inUse: slug === Theme.name
         readonly property string previewPath: modelData.preview ?? ""
         readonly property var sw: modelData.swatch ?? []
-        readonly property bool isLight: String(modelData.keywords ?? "").split(" ").includes("light")
 
         width: grid.cellWidth; height: grid.cellHeight
         radius: Style.tileRadius
@@ -64,70 +59,93 @@ GridView {
             grid.currentIndex = index;
         }
 
-        opacity: 1
-        transform: Translate { id: rise }
-        Component.onCompleted: if (grid.entering && !Style.reduceMotion && index < 9) { opacity = 0; rise.y = Style.space(6); appear.start(); }
-        SequentialAnimation {
-            id: appear
-            PauseAnimation { duration: card.index * Style.stagger * 0.6 }
-            ParallelAnimation {
-                NumberAnimation { target: card; property: "opacity"; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-                NumberAnimation { target: rise; property: "y"; to: 0; duration: Style.enter * 1.4; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-            }
+        // The ring round the picture you are on: the tab's one accent, concentric with the picture.
+        Rectangle {
+            anchors { fill: thumb; margins: -Style.stepHair - Style.hairline }
+            radius: Style.slotRadius + Style.stepHair + Style.hairline
+            color: "transparent"
+            visible: card.current
+            border.width: Style.stepHair; border.color: Theme.accent
         }
 
-        // 16:9 preview thumbnail (sample.png when shipped, else a painted palette mini-card).
-        Rectangle {
+        // The picture: the theme's sky (sample.png), else its colours as a sky would wear them.
+        // A ClippingRectangle, not clip: a Rectangle's clip cuts to its square bounds, so a picture would show at
+        // the corners; this one cuts to its curve. Its hairline is drawn over the picture, last.
+        ClippingRectangle {
             id: thumb
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.space(8) }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.stepItem }
             height: Math.round(width * 9 / 16)
             radius: Style.slotRadius
             color: card.sw.length > 0 ? card.sw[0] : Theme.background
-            border.width: Style.hairline
-            border.color: card.current ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
-            clip: true
 
             Image {
                 id: pic
                 anchors.fill: parent
-                anchors.margins: Style.hairline
                 visible: card.previewPath !== "" && status === Image.Ready
                 source: card.previewPath ? "file://" + card.previewPath : ""
                 fillMode: Image.PreserveAspectCrop
                 sourceSize: Qt.size(Math.round(width * 2), Math.round(height * 2))
                 asynchronous: true
             }
-            // Fallback mini-card when a custom theme lacks sample.png.
+            // A theme of your own without a picture: its background over its surface, the accent on the horizon.
             Item {
                 anchors.fill: parent
                 visible: !pic.visible
                 Rectangle {
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                    height: 2; color: card.sw.length > 2 ? card.sw[2] : Theme.accent
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: parent.height * 0.4
+                    color: card.sw.length > 1 ? card.sw[1] : Theme.surface
                 }
                 Rectangle {
-                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.space(8) }
-                    width: parent.width * 0.54; height: Style.space(12); radius: height / 2
-                    color: card.sw.length > 1 ? card.sw[1] : Theme.surface
-                    border.width: Style.hairline; border.color: card.sw.length > 3 ? card.sw[3] : Theme.foreground
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: parent.height * 0.4 }
+                    height: Style.hairline
+                    color: card.sw.length > 2 ? card.sw[2] : Theme.accent
                 }
             }
         }
 
-        Row {
-            anchors { left: thumb.left; right: thumb.right; top: thumb.bottom; topMargin: Style.space(6) }
-            spacing: Style.space(4)
+        Rectangle {   // the picture's edge, over it
+            anchors.fill: thumb
+            radius: thumb.radius
+            color: "transparent"
+            border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
+        }
+
+        Item {
+            anchors { left: thumb.left; right: thumb.right; top: thumb.bottom; topMargin: Style.stepSnug }
+            height: name.implicitHeight
             Label {
-                width: parent.width - modeTag.implicitWidth - parent.spacing
+                id: name
+                anchors { left: parent.left; right: tail.left; rightMargin: Style.stepItem }
+                elide: Text.ElideRight
                 text: card.cleanTitle
-                font.pixelSize: Style.caption; font.weight: card.current || card.inUse ? Font.DemiBold : Font.Medium
-                color: card.current ? Theme.foreground : Theme.withAlpha(Theme.foreground, 0.88)
+                font.pixelSize: Style.caption
+                // Colour alone says which is current: a change of weight would change the name's width.
+                color: card.current || card.inUse ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
-            Label {
-                id: modeTag
-                // The theme you have says so in words: the accent is the selection's colour, not "yours".
-                text: card.inUse ? (card.isLight ? Words.tr("In use · Light") : Words.tr("In use · Dark")) : card.isLight ? Words.tr("Light") : Words.tr("Dark")
-                font.pixelSize: Style.micro; dim: Style.textFaint
+            Row {
+                id: tail
+                anchors { right: parent.right; verticalCenter: name.verticalCenter }
+                spacing: Style.stepSnug
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: card.inUse
+                    text: Words.tr("In use")
+                    micro: true
+                }
+                Row {   // its colours, as it defines them
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Style.stepHair
+                    Repeater {
+                        model: card.sw
+                        delegate: Rectangle {
+                            required property string modelData
+                            width: Style.themeChip; height: width; radius: width / 2
+                            color: modelData
+                            border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
+                        }
+                    }
+                }
             }
         }
     }

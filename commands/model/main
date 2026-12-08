@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The models the assistant can run on this computer, and which fit its memory and graphics card
+usage: [--json]
+risk: 0
+title: Models on this computer
+words: model models local offline private ollama llm ai assistant on this computer
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/models.sh" ]] && { . "$l/models.sh"; . "$l/intent.sh"; . "$l/core.sh"; break; }; done
+declare -F models_list >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Models need jq."
+command -v curl >/dev/null || core_fail 1 "Models need curl."
+# Reads default/intent/models.tsv against this computer (lib/models.sh); asks nobody. Exit status: 0 · 2 usage.
+json=no
+for a in "$@"; do case "$a" in --json) json=yes ;; *) echo "usage: takumi model [--json]" >&2; exit 2 ;; esac; done
+list=$(models_list)
+if [[ $json == yes ]]; then
+  jq -c --argjson pc "$(models_computer)" --argjson loaded "$(models_loaded)" --argjson share "$models_share" \
+    '{computer: ($pc + {room_gb: ($pc.memory_gb * $share * 10 | round / 10)}), models: ., loaded: $loaded}' <<< "$list"
+  exit 0
+fi
+models_computer | jq -r '"This computer: \(.memory_gb) GB of memory" + (if .card != "" then ", a graphics card with \(.card_gb) GB" else ", no graphics card of its own" end)'
+jq -r '.[] | (if .best then "* " else "  " end) + .title + "  " + .name
+  + "  \(.download_gb) GB · "
+  + (if .fits == "card" then "fits the graphics card" elif .fits == "memory" then (if .quick then "fits in memory" else "fits in memory, slowly" end) else "too big for this computer" end)
+  + (if .installed then " · on this computer" else "" end) + (if .using then " · the assistant uses it" else "" end)' <<< "$list"

@@ -31,11 +31,8 @@ FocusScope {
     onActiveChanged: {
         stopping = false; armed = ""; history = false;
         if (active) {
+            // The switches are there at once: Quick settings opens many times a day, and a rise each time reads as lag.
             read(); Qt.callLater(() => quick.forceActiveFocus());
-            for (let i = 0; i < tiles.children.length; i++) {
-                const t = tiles.children[i];
-                if (t.arrive) { t.order = Math.floor(i / Style.switchColumns) + i % Style.switchColumns; t.arrive(); }
-            }
         }
     }
     Timer { interval: 3000; repeat: true; running: quick.active; onTriggered: if (Date.now() - quick.changedAt > 1500) quick.read() }
@@ -181,7 +178,7 @@ FocusScope {
                 readonly property bool cabled: quick.st.wifi === "" && quick.poll.link === "wired"
                 icon: cabled ? "wired" : quick.st.wifi === "off" ? "wifiOff" : "wifi"; label: cabled ? Words.tr("Network") : Words.tr("Wi-Fi")
                 available: quick.st.wifi !== "" || cabled
-                on: cabled || quick.st.wifi === "on"
+                on: !cabled && quick.st.wifi === "on"   // a cable is a fact, not a switch: its disc stays unlit
                 detail: cabled ? Words.tr("Wired") : quick.st.wifi === undefined ? "" : !available ? Words.tr("Not available") : quick.st.wifi === "off" ? Words.tr("Off") : (quick.st.ssid || Words.tr("Not connected"))
                 more: true
                 onToggled: cabled ? quick.core.network() : quick.change({ wifi: on ? "off" : "on", ssid: on ? "" : quick.st.ssid }, ["takumi", "switch", "wifi"])
@@ -247,7 +244,7 @@ FocusScope {
                 width: parent.cell
                 icon: "sun"; label: Words.tr("Look")
                 on: false
-                detail: (Theme.name ? Theme.name.charAt(0).toUpperCase() + Theme.name.slice(1) : "Ion") + " · " + Words.tr(Theme.phase)   // words: a theme's name
+                detail: Theme.title   // the theme in use, by its own name; the phase is the gallery's to say
                 more: true
                 onToggled: quick.core.search("theme")
                 onMoreRequested: quick.core.search("theme")

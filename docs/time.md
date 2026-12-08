@@ -57,6 +57,58 @@ line) when it opens and every half minute while it is open, and keeps the last
 answer, so it opens at once. Offsets are seconds east of UTC, so Today works out
 the time anywhere from the computer's own clock.
 
+### In Clock
+
+Clock is a window of its own (`takumi clock open`, `shell/apps/clock.qml`; type "clock" and choose the app).
+Its first page is the time here, large, and under it the world as it is lit at that moment:
+
+- **The map** is Natural Earth's 1:110m land outline (public domain,
+  [naturalearthdata.com](https://www.naturalearthdata.com/downloads/110m-physical-vectors/)), kept as points
+  in `shell/Look/Land.js`; nothing is fetched. Night is laid over it from the sun's height at every
+  place, fading through twilight until the sun is 12° under the horizon, and a disc marks where the sun is
+  overhead (`shell/Look/Sun.js`). It is drawn again when the minute changes.
+- **Cities** are dots, each tied by a short line to its name and the time there at the hour shown, yours in
+  the accent (`shell/Look/Pins.js` finds each name its room). A city's place comes from Clock's own list, or
+  for any other time zone from tzdata's `zone.tab`. Under the map each city has its time and how far ahead
+  or behind it is.
+- **The cities in a sentence**, above the map: how many there are, in how many it is night at the hour
+  shown, and which is furthest ahead or behind ("3 cities · night in 2 · New York is furthest behind, 15 h").
+  It is counted from the cities and the sun, and moves with the hour as you drag.
+- **Dragging the map sideways**, or scrolling on it, moves the hour for the map and every city, twelve
+  hours either way; a double press, or Esc, comes back to now.
+
+Clock keeps its cities in `~/.config/takumi/world-clocks.json`, started from Today's clocks. The other two
+pages are a timer, which is `takumi timer` and so counts down in Today too, and a stopwatch with laps.
+
+**Weather** is Clock's fourth page (`takumi clock open weather`). It is for knowing what the sky will do and
+when, so it reads from the top:
+
+- **Now**: the temperature, the sky, and one sentence saying what changes next and at what hour ("Light rain
+  until about 11:00. Gusts up to 48 km/h."), then the day's high and low and what it feels like, with why.
+- **The next 24 hours** as one drawing: the temperature as a line through every hour, the chance of rain as
+  bars under it, the night as shade behind it, and every third hour its sky, its number and its hour, in the
+  place's own time.
+- **Ten days**: each with its sky in words, its chance of rain from 20% and its amount from a millimetre, and
+  its low and high drawn against the whole stretch's range.
+- **Now, measured**: the wind on a compass with its gusts, the sun's rise and set on its arc with the length
+  of the day, rain today and tomorrow, ultraviolet now and at its highest, the air (humidity and dew point,
+  in a word), how far you can see, the pressure and which way it is going, and the moon as it is lit. The
+  moon is worked out here; nothing is asked for it.
+
+Above them are the place Today's weather is for and your other cities; pressing one asks about it. The page
+scrolls when the window is short, and puts the ten days above the measures when it is narrow. In a wide window the page keeps to a share of
+the width, up to a limit, in the middle. All of it,
+sentences included, is one answer from `takumi weather days [place] --json` (`weather_days` in
+`lib/weather.sh`): one question to Open-Meteo, kept half an hour a place in `~/.cache/takumi/forecast/`.
+Opening the page asks nothing while the weather is off (`--if-on`): it says what asking would send, and offers
+**Ask once** and **Show it in Today too**.
+
+### In Calendar
+
+Calendar (`takumi calendar open`, [calendar.md](calendar.md)) shows reminders and timers on their days beside
+your events, and has a Reminders page: what is waiting, when each rings, a word to cancel it, and a line to
+type a new one. An event's alert is a reminder too, added through `remind_add`.
+
 ## The time zone
 
 `takumi clock zone <place>` takes a city ("Lisbon", "São Paulo", accents and

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print what is on a stretch of days as JSON: your events, the calendars you follow, reminders and birthdays
+usage: [--from YYYY-MM-DD --to YYYY-MM-DD] [--month YYYY-MM|YYYY-MM-DD|today] [--agenda days]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# One JSON line, read by the Calendar window (shell/apps/Calendar/CalendarModel.qml) and by anything else that
+# wants your days: {format, today, today_long, zone, problem, calendars, choices, reminders} and, as asked:
+#   --from, --to   items: each thing once, in order, with its source (event, calendar, reminder, timer, birthday)
+#   --month        month: its name, the months beside it, the day to show, and its weeks of seven days, each day
+#                  with its number, whether it is in the month or today, its date written out (long, and typed as the
+#                  form takes it) and its items
+#   --agenda       agenda: the next <days> days that have anything on them, each under its heading
+# An item has source, calendar and colour (a followed calendar's name and its colour in the theme), mark, id, on
+# (which day of a repeating event it is), title, time ("09:00 – 10:00", "All day"; in the clock's format),
+# start, end, place, note, repeat and alert in words, and for an event of yours form: its fields as typed.
+# Times are the computer's own; an event kept in another time zone is shown at its moment here.
+# Exit status: 0 · 2 usage · 6 your events or the calendars you follow cannot be read: problem says so, the rest
+# is still listed, and nothing is changed.
+rc=0; out=$(calendar_around yes | calendar_engine list "$@") || rc=$?
+if (( rc == 2 )); then printf '%s\n' "$out" >&2; exit 2; fi
+printf '%s\n' "$out"
+exit "$rc"

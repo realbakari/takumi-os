@@ -5,6 +5,9 @@ Sound lives in the Core. Type "sound" (or "volume", "headphones",
 Core, and the Palette lists where sound goes, where it comes from, what is
 playing and how it sounds.
 
+The same sound as a window, with each app's fader and the output's level as
+it sounds now, is the Audio Deck: [deck.md](deck.md).
+
 ## What you see
 
 The rows read from the field upward:

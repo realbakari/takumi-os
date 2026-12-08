@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pulse
+GenericName=What this computer is doing right now
+Comment=The processor's last two minutes by program, memory and who holds it, what is waiting, and a way to quit what is stuck
+Exec=takumi pulse open
+Icon=takumi-pulse
+Terminal=false
+Categories=System;Monitor;
+Keywords=pulse;task manager;system monitor;processes;programs;cpu;processor;memory;ram;slow;stuck;frozen;quit;force quit;kill;activity;
+StartupNotify=false

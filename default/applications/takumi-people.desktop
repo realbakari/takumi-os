@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=People
+GenericName=The people you keep
+Comment=Names, emails and numbers, the time where each person is, their birthdays, and vCard files in and out
+Exec=takumi people open
+Icon=takumi-people
+Terminal=false
+Categories=Office;ContactManagement;
+Keywords=people;contacts;address book;friends;family;colleagues;phone number;email address;birthday;birthdays;vcard;vcf;
+StartupNotify=false

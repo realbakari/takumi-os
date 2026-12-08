@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The output's level as it sounds now, a line twenty times a second: peak and level, 0 to 1
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Read by the Audio Deck window while it is open; it runs until it is stopped, and stops its reader with it.
+# It hears the output, never a microphone (lib/audio.sh, audio_levels). Exit status: 1 sound cannot be read ·
+# 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi audio level" >&2; exit 2; }
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+declare -F audio_levels >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
+command -v pw-record >/dev/null || { echo "The output's level needs PipeWire's pw-record" >&2; exit 1; }
+audio_levels &
+reader=$!
+trap 'pkill -P "$reader" 2>/dev/null || true; kill "$reader" 2>/dev/null || true' EXIT TERM INT
+wait "$reader"

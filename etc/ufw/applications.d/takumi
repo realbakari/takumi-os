@@ -7,6 +7,11 @@ title=LocalSend
 description=Receives files from nearby devices
 ports=53317
 
+[Drop]
+title=Drop
+description=Hands files to a phone that scans its code, and takes files back (takumi drop), only while it is open
+ports=53319/tcp
+
 [Steam Remote Play]
 title=Steam Remote Play
 description=Streams your games to other devices on this network

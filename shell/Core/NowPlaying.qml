@@ -2,6 +2,7 @@
 // and how far along it is. Shown while a player has a song (MPRIS), the same player the resting Core
 // shows. Clicking the words brings the player's window forward when it has one.
 import QtQuick
+import Quickshell.Widgets
 import Quickshell
 import Quickshell.Services.Mpris
 import "../Look"
@@ -47,15 +48,21 @@ Rectangle {
     }
 
     // Subtle ambient cover bleed on the left side of the glass card (macOS Liquid Glass contextual tint).
-    Image {
+    // Cut to the card's curve (a Rectangle's clip is square, so the cover would show at the corners).
+    ClippingRectangle {
         anchors.fill: parent
-        source: card.player?.trackArtUrl ?? ""
-        fillMode: Image.PreserveAspectCrop
-        sourceSize: Qt.size(64, 64)
-        asynchronous: true
-        opacity: status === Image.Ready ? (Theme.mode === "light" ? 0.08 : 0.14) : 0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: Style.enter } }
+        radius: card.radius
+        color: "transparent"
+        Image {
+            anchors.fill: parent
+            source: card.player?.trackArtUrl ?? ""
+            fillMode: Image.PreserveAspectCrop
+            sourceSize: Qt.size(64, 64)
+            asynchronous: true
+            opacity: status === Image.Ready ? (Theme.mode === "light" ? 0.08 : 0.14) : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Style.enter } }
+        }
     }
     Rectangle {
         anchors.fill: parent
@@ -83,14 +90,13 @@ Rectangle {
         onClicked: card.focusPlayer()
     }
 
-    Rectangle {
+    ClippingRectangle {   // the cover, cut to its own curve
         id: cover
         x: Style.space(12); y: Style.space(11)
         width: Style.space(50); height: width
         radius: Style.concentric(card.radius, Style.space(6))
         color: Theme.accentTint(0.16)
         border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
-        clip: true
         Image {
             id: art
             anchors.fill: parent

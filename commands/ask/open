@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Open Ask, the assistant's window: talk or type, approve each step, keep what worked as a routine
-usage: [--routines] [request]
+usage: [--routines|--models] [request]
 example: takumi ask open
 example: takumi ask open 'dim the screen and turn on do not disturb'
 example: takumi ask open --routines
+example: takumi ask open --models
 risk: 0
 hidden: yes
 ABOUT
@@ -16,7 +17,7 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 page=ask request=""
 while (( $# )); do
-  case "$1" in --routines) page=routines ;; *) request="${request:+$request }$1" ;; esac
+  case "$1" in --routines) page=routines ;; --models) page=models ;; *) request="${request:+$request }$1" ;; esac
   shift
 done
 qml=""

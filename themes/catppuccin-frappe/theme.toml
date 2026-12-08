@@ -7,6 +7,7 @@ mode = "dark"
 title = "Catppuccin Frappé"
 about = "muted pastels on slate"
 credit = "Catppuccin (https://catppuccin.com)"
+sky = "Silverthorne peak at dusk (Unsplash) by Nathan Anderson, CC0 (https://commons.wikimedia.org/wiki/File:Silverthorne_peak_at_dusk_(Unsplash).jpg)"
 
 [palette]
 accent     = "#ca9ee6"

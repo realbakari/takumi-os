@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Bring people in from a vCard file, one card or a whole address book; without a file, the chooser asks
+usage: [file.vcf]
+example: takumi people import ~/Downloads/contacts.vcf
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+# vCard 3.0 and 4.0 in UTF-8 (RFC 6350), as a phone, Google or iCloud writes them. Of each card: its name, the
+# preferred or first email and number, title and organisation, birthday, the town of its address, time zone,
+# categories and notes. Someone already here is filled in, never doubled and never changed (people_import in
+# lib/people.sh). Exit status: 0 · 2 usage, or no such file · 3 nothing chosen, or no chooser · 4 nobody in the
+# file · 5 not a vCard file in UTF-8 · 6 the file is not a list of people · 1 it could not be written.
+(( $# <= 1 )) && [[ "${1:-}" != -* ]] || { echo "usage: takumi people import [file.vcf]" >&2; exit 2; }
+f=${1:-}
+if [[ -z "$f" ]]; then
+  declare -F files_choose >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+  rc=0; f=$(files_choose "$(words "Choose a vCard file")" "$HOME/Downloads" vCard vcf vcard) || rc=$?
+  if (( rc == 2 )); then words "No file chooser is here: takumi people import <file.vcf>" >&2; exit 3; fi
+  if (( rc != 0 )) || [[ -z "$f" ]]; then words "No file was chosen" >&2; exit 3; fi
+fi
+rc=0; people_import "$f" || rc=$?
+if (( rc != 0 )); then echo "$people_said" >&2; exit "$rc"; fi
+echo "$people_said"

@@ -21,20 +21,7 @@ GridView {
     boundsBehavior: Flickable.StopAtBounds
     currentIndex: -1
     keyNavigationEnabled: false
-    highlightFollowsCurrentItem: true
-    highlightMoveDuration: 0          // arrows move the selection at once: no glide on a key pressed many times a minute
-    // The selection fits the icon and its name, not the whole cell, and is a faint wash with no line round it:
-    // it is moved by the arrows many times a minute, so it stays quiet.
-    highlight: Item {
-        visible: grid.selecting && grid.currentIndex >= 0
-        Rectangle {
-            anchors.centerIn: parent
-            width: Math.min(parent.width - Style.space(8), Style.space(112))
-            height: parent.height - Style.space(8)
-            radius: Style.tileRadius
-            color: Theme.accentTint(Style.fillSelected)
-        }
-    }
+    // No highlight item: each tile draws its own wash, so it can fit what the tile holds.
 
     delegate: Pressable {
         id: tile
@@ -48,14 +35,17 @@ GridView {
         selected: false
         color: "transparent"
         onClicked: grid.opened(modelData)
-        // Under the pointer: the same snug shape as the selection, never the whole cell.
+        // The selection, and the same shape under the pointer: a faint wash with no line round it, fitted to
+        // the icon and its name (one line or two), never the whole cell. The arrows move it many times a
+        // minute, so it stays quiet and does not glide.
         Rectangle {
             z: -1
-            anchors.centerIn: parent
-            width: Math.min(parent.width - Style.space(8), Style.space(112))
-            height: parent.height - Style.space(8)
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: face.y - Style.space(8)
+            width: Math.min(tile.width - Style.space(4), Math.max(face.width + Style.space(24), caption.contentWidth + Style.space(16)))
+            height: caption.y + caption.contentHeight + Style.space(6) - y
             radius: Style.tileRadius
-            color: tile.hovered && !tile.current ? Theme.tint(Style.fillHover) : "transparent"
+            color: tile.current ? Theme.accentTint(Style.fillSelected) : tile.hovered ? Theme.tint(Style.fillHover) : "transparent"
         }
         opacity: 1
         transform: Translate { id: rise }
@@ -96,6 +86,7 @@ GridView {
             }
         }
         Label {
+            id: caption
             anchors { top: face.bottom; topMargin: Style.space(8); horizontalCenter: parent.horizontalCenter }
             width: parent.width - Style.space(10)
             horizontalAlignment: Text.AlignHCenter

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for your calendar as JSON lines: what is on today, tomorrow or this week, an event by its title
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "today", "tomorrow", "this week" and "calendar" (the next seven days) list what is coming, six rows at most:
+# your events, the calendars you follow, reminders and birthdays; with nothing on, one row says so. Any other
+# search of three letters or more offers the next time an event of that title comes, three at most; a title is
+# matched by its start or by the start of each word typed. Enter opens Calendar at that day (takumi calendar open
+# month <day>). Nothing at all when there is nothing to look through. See docs/calendar.md and docs/palette.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null || exit 0
+command -v jq >/dev/null && command -v python3 >/dev/null || exit 0
+q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | tr -s ' ' | sed 's/^ //; s/ $//')
+(( ${#q} >= 3 )) || exit 0
+case "$q" in
+  today|tomorrow|"this week"|calendar|agenda|events) calendar_around yes | calendar_engine rows "$q" || true ;;
+  *) # A title: only your events and the calendars you follow are looked through, and only when there are any.
+     [[ -s "$calendar_events" || -s "$calendar_subs" ]] || exit 0
+     calendar_engine rows "$q" <<< '{}' || true ;;
+esac

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open People: the people you keep, the time where each one is, their birthdays; with an id, at that person
+usage: [id | --where]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/people.qml, a Quickshell window of its own: the checkout's tree first, then the installed
+# one. Its Palette row is its app entry (default/applications/takumi-people.desktop). Open already, it goes to the
+# person asked for (qs ipc, "people person <id>") and comes to the front, found through niri by its title.
+# --where opens it on where everyone is, the map, when the window is not open yet.
+# Exit status: 0 open · 1 Quickshell or the window is missing · 2 usage. See docs/people.md.
+here=$(dirname "$(readlink -f "$0")")
+view=""
+if [[ $# -eq 1 && "$1" == --where ]]; then view=where; set --; fi
+(( $# <= 1 )) && [[ "${1:-}" =~ ^[A-Za-z0-9_-]{0,40}$ ]] || { echo "usage: takumi people open [id | --where]" >&2; exit 2; }
+who=${1:-}
+qml=""
+for c in "$here/../../shell/apps/people.qml" /usr/share/takumi/shell/apps/people.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/people.qml; break; }; done
+[[ -n "$qml" ]] || { echo "People is not installed (shell/apps/people.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "People needs Quickshell (qs)" >&2; exit 1; }
+
+# Open already: to the person, then to the front. Running without its window, it starts again.
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  if qs -p "$qml" ipc --any-display call people person "$who" >/dev/null 2>&1; then
+    id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "People") | .id) // empty' 2>/dev/null || true)
+    [[ -n "$id" ]] && niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "People is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# The window runs takumi for its work: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+export TAKUMI_PEOPLE_PERSON=$who TAKUMI_PEOPLE_VIEW=$view
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "People is open"

@@ -7,6 +7,7 @@ mode = "dark"
 title = "Gruvbox Dark"
 about = "retro warmth: cream on brown-black"
 credit = "Gruvbox by morhetz (https://github.com/morhetz/gruvbox)"
+sky = "An autumn evening on Loch Muddle, Ardnamurchan (48938390426) by Caroline Legg, CC BY 2.0 (https://commons.wikimedia.org/wiki/File:An_autumn_evening_on_Loch_Muddle,_Ardnamurchan_(48938390426).jpg)"
 
 [palette]
 accent     = "#fabd2f"

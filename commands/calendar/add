@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Add an event to Calendar in a sentence: what it is, and when
+usage: [what and when]
+example: takumi calendar add Lunch with Ana Friday 1pm
+example: takumi calendar add Dentist tomorrow 9:30
+example: takumi calendar add Rent on monday
+title: Add an event
+words: calendar event appointment meeting schedule
+glyph: calendar
+risk: 0
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# The words for when are the ones takumi remind takes, read by the same parser (clock_when in lib/clock.sh), in
+# either order: "Lunch with Ana Friday 1pm", "tomorrow 9:30 dentist", "in 2 hours call". With a time it lasts an
+# hour; a day with no time ("Rent on monday") is all day. Anything else is changed in the window. A conversation
+# (lib/core.sh): with no words the Core asks for them. Exit status: 0 added · 3 an answer was needed and none
+# came · 4 no time in it that the clock knows · 5 no title · 6 your events cannot be read: nothing is written.
+hint="Lunch with Ana Friday 1pm"
+if (( $# )); then said="$*"; else core_ask said "$(words "What, and when? {hint}" hint="$hint")" || core_fail 3 "No event was added"; fi
+said=$(printf '%s' "$said" | tr '\t\n' '  ' | tr -s ' ' | sed 's/^ //; s/ $//')
+r=$(clock_when_past=yes clock_when "$said") || core_fail 4 "$(words "There is no day or time in that: try {hint}" hint="$hint")"
+at=${r%%$'\t'*}; what=${r#*$'\t'}
+[[ -n "$what" ]] || core_fail 5 "An event needs a title"
+# The words that were the moment are what is left beside the title. All of them a day's: it is all day.
+when=""
+if [[ "$said" == "$what "* ]]; then when=${said#"$what "}; elif [[ "$said" == *" $what" ]]; then when=${said%" $what"}; fi
+when=$(printf '%s' "$when" | tr '[:upper:]' '[:lower:]')
+day=$(clock_date "$at" +%Y-%m-%d); long=$(clock_date "$at" '+%A %-d %B')
+if calendar_only_days "$when"; then
+  event=$(jq -cn --arg t "$what" --arg d "$day" '{title: $t, allday: true, day: $d}')
+  words -v done_ "Added {title}: {day}, all day" title="$what" day="$long"
+else
+  event=$(jq -cn --arg t "$what" --arg d "$day" --arg f "$(clock_date "$at" +%H:%M)" '{title: $t, allday: false, day: $d, from: $f}')
+  words -v done_ "Added {title}: {day} at {time}" title="$what" day="$long" time="$(clock_hm "$at")"
+fi
+rc=0; out=$(calendar_engine save <<< "$event") || rc=$?
+(( rc == 0 )) || core_fail "$rc" "$out"
+calendar_arm >/dev/null 2>&1 || true
+core_done "$done_"

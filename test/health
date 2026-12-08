@@ -182,6 +182,9 @@ check "battery health opens the window at the battery, with what it holds" '[[ "
 check "what's slow opens it at memory and processor" '[[ "$(takumi palette doctor "what'"'"'s slow" | jq -r "select(.id == \"health:load\") | .run | join(\" \")")" == "takumi health open load" ]]'
 check "other searches leave it quiet" '[[ -z "$(takumi palette doctor firefox)" ]]'
 check "is my computer ok finds the app by its entry" 'grep -q "^Keywords=.*is my computer ok;" default/applications/takumi-health.desktop && grep -qx "Name=Computer Health" default/applications/takumi-health.desktop'
+check "each part is drawn from what takumi health says, and the drawing runs nothing" '! grep -qE "Process|FileView|XMLHttpRequest|execDetached" shell/apps/Health/Vessel.qml && grep -q "area.usedPercent" shell/apps/Health/Vessel.qml && grep -q "area.memPercent" shell/apps/Health/Vessel.qml && grep -q "area.checks" shell/apps/Health/Vessel.qml'
+check "a part that reports nothing is drawn in dashes, not with a level" 'grep -q "box(x, y, bw, bh, true)" shell/apps/Health/Vessel.qml && grep -q "!d.said" shell/apps/Health/Vessel.qml'
+check "the rows run from what comes in, through the case, to what goes out, and the keys follow them" 'grep -q "\[\"updates\", \"security\", \"load\", \"heat\", \"battery\", \"storage\", \"drives\", \"backups\"\]" shell/apps/Health/HealthState.qml && grep -q "model: store.shown" shell/apps/health.qml && grep -q "const list = shown" shell/apps/Health/HealthState.qml'
 check "the window's title is the entry's name, so the Core finds its face" 'grep -q "title: \"Computer Health\"" shell/apps/health.qml && grep -q "Computer Health	takumi-health	takumi-health" default/app-faces/apps.tsv'
 rc=0; takumi health open nowhere >/dev/null 2>&1 || rc=$?
 check "open: an area it does not know is usage, 2" '[[ $rc == 2 ]]'

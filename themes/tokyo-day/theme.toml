@@ -7,6 +7,7 @@ mode = "light"
 title = "Tokyo Night Day"
 about = "Tokyo Night's blues by daylight"
 credit = "Tokyo Night by folke (https://github.com/folke/tokyonight.nvim)"
+sky = "Minato City, Tokyo, Japan by David Kernan, CC BY 4.0 (https://commons.wikimedia.org/wiki/File:Minato_City,_Tokyo,_Japan.jpg)"
 
 [palette]
 accent     = "#2e7de9"

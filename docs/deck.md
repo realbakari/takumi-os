@@ -1,0 +1,65 @@
+# Audio Deck
+
+Sound on this computer as it travels, left to right: the apps that play, the output as it sounds now, and
+where it goes. Every mark in the window is a reading from PipeWire or from the players; nothing moves that is
+not sound.
+
+## What it does
+
+```
+takumi audio open     the window (hidden: its way in is the Palette row "Audio Deck")
+takumi audio deck     what the window draws, as one line of JSON (hidden)
+takumi audio level    the output's level, a line twenty times a second: "<peak> <level>", 0 to 1 (hidden)
+```
+
+**The sentence.** "Firefox and a player are playing to Speakers at 62% · a call hears the microphone", or
+"Nothing is playing · Line out is at 40% · nothing hears the microphone". It is made from the same reading
+as the rest of the window.
+
+**Playing.** One strip for each app that plays: its name, what it plays, its own fader and a mute. A strip
+is dimmer while its app is paused. A line runs from the strip into the trace while the app goes to the
+output in use, bright while it sounds; an app sent to another output has no line and says where it goes.
+
+**Out now.** The output's last twelve seconds, a line for each twentieth of a second, drawn on the decibel
+scale from silence at the middle out to full scale at the edges, with −6, −12 and −24 marked. What passes
+−6 is drawn in the waiting colour: it is close to clipping. Under it, the peak now and the loudest of the
+twelve seconds in decibels, and the output's own fader. Silence is said in a word, not drawn as a flat line
+of noise.
+
+**Goes to.** Every output a person can pick, the one in use lit in the accent and tied to the trace. Pressing
+another moves what plays to it.
+
+**Under them.** The microphones, with the one in use and a mute; what the media keys control, with back,
+play or pause, and next; and each app that hears the microphone, by name, with the microphone it takes.
+
+A fader sets its level when it is let go, so a drag is one change and one notice. Space plays or pauses, M
+mutes the output, the arrows move a fader that has the keys.
+
+A window too narrow for three columns puts the trace on top, the apps and the outputs side by side under
+it, and who listens under the outputs. A short trace does not name its lines.
+
+## How it reads
+
+`audio_deck` (lib/audio.sh) reads one `pw-dump`: the outputs and inputs as `takumi audio state` names them,
+each stream with the device its links reach (`to` for an app that plays, `from` for one that listens; null
+when it goes through a filter), and the players from `playerctl`. A stream that only watches an output (a
+screen recording's sound, the Deck's own reader) is not listening to anyone and is left out.
+
+`audio_levels` listens to the output in use after its volume with `pw-record` and `stream.capture.sink`,
+the way [pw-cat(1)](https://docs.pipewire.org/page_man_pw-cat_1.html) documents watching a sink, at 8000
+samples a second in one channel. It hears no microphone, and it does not light the microphone mark. The
+reader runs only while the window is open and stops with it.
+
+Every change the window makes is a `takumi audio` command ([sound.md](sound.md)): `app`, `volume`, `output`,
+`input`, `mic`, `media`. The window runs nothing else and keeps no file.
+
+## Where it lives
+
+```
+shell/apps/deck.qml, shell/apps/Deck/        the window: DeckModel (the reading), DeckPage, Fader, SoundTrace, Sizes
+commands/audio/open, deck, level             the way in and the two readings
+lib/audio.sh                                 audio_deck, audio_deck_players, audio_levels
+default/applications/takumi-deck.desktop     its app entry
+default/app-faces/takumi-deck.svg            its icon
+test/deck                                    its checks
+```

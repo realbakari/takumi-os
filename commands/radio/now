@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What the radio is playing now, as JSON, with what is kept and what was heard
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
+declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Radio needs jq"
+# Read by the Radio window every two seconds: {playing, station, title, paused, buffering, codec, bitrate,
+# since, kept, heard, country, here}: here is the city the time zone is named for. Asks nobody but mpv. Exit status: 0 · 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi radio now" >&2; exit 2; }
+here=""
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/connections.sh" ]] && { . "$l/connections.sh"; here=$(connections_here); break; }; done
+radio_now | jq -c --argjson k "$(radio_kept_list)" --argjson h "$(radio_heard_list)" --arg cc "$(radio_country)" --arg here "$here" \
+  '. + {kept: $k, heard: $h, country: $cc,
+        here: ($here | split("\t") | if length == 3 then {city: .[0], lat: (.[1] | tonumber), lon: (.[2] | tonumber)} else null end)}'

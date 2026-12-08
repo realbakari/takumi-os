@@ -7,6 +7,7 @@ mode = "dark"
 title = "Poimandres"
 about = "minimal, with mint and ice"
 credit = "Poimandres by drcmda (https://github.com/drcmda/poimandres-theme)"
+sky = "Blake Richard Verdoorn 2015-07-15 (Unsplash) by Blake Richard Verdoorn, CC0 (https://commons.wikimedia.org/wiki/File:Blake_Richard_Verdoorn_2015-07-15_(Unsplash).jpg)"
 
 [palette]
 accent     = "#5de4c7"

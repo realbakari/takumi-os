@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Contract checks for Vault (lib/vault.sh, commands/vault/*) against a fake keyring, clipboard and age: a login is
+# kept and changed without losing what was left out, the list never holds a password or a seed, no secret is ever
+# in a command's arguments, a sign-in code is RFC 6238's, a copy is marked sensitive and cleared, the first Vault's
+# file inside Takumi's checkout is moved out whole, a sealed copy comes back as it went, and with no keyring the
+# secrets are files only their owner reads.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; vault checks skipped)"; exit 0; }
+command -v python3 >/dev/null || { echo "   (python3 not installed; vault checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-vault.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TZ=UTC LC_ALL=C TAKUMI_LANGUAGE=en
+mkdir -p "$t/bin" "$FAKE/ring" "$HOME" "$XDG_RUNTIME_DIR"
+jqdir=$(dirname "$(command -v jq)"); pydir=$(dirname "$(command -v python3)")
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir:$pydir"
+unset TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME TAKUMI_NOW
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+
+# --- The fakes: every one writes its arguments to $FAKE/args, which must never hold a secret ---
+fake secret-tool '
+printf "secret-tool %s\n" "$*" >> "$FAKE/args"
+op=$1; shift; [[ "${1:-}" == --label=* ]] && shift
+key=$(printf "%s_" "$@" | tr -c "A-Za-z0-9_\n-" _)
+case "$op" in
+  store) cat > "$FAKE/ring/$key" ;;
+  lookup) [[ -f "$FAKE/ring/$key" ]] && cat "$FAKE/ring/$key" ;;
+  clear) rm -f "$FAKE/ring/$key" ;;
+esac'
+fake wl-copy 'printf "wl-copy %s\n" "$*" >> "$FAKE/args"; [[ "$*" == *--clear* ]] && { : > "$FAKE/clip"; exit 0; }; cat > "$FAKE/clip"'
+fake wl-paste 'cat "$FAKE/clip" 2>/dev/null'
+fake sleep 'exit 0'
+fake age-keygen '
+printf "age-keygen %s\n" "$*" >> "$FAKE/args"
+if [[ "${1:-}" == -y ]]; then read -r k; [[ "$k" == AGE-SECRET-KEY-PQ-1* ]] || exit 1; echo "age1pq1public${k: -6}"; exit 0; fi
+echo "# public key: age1pq1publicTESTKY"; echo "AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQTESTKY"'
+fake age '
+printf "age %s\n" "$*" >> "$FAKE/args"
+mode=""; to=""; out=""; in=""
+while (( $# )); do case "$1" in -e) mode=e ;; -d) mode=d ;; -r) to=$2; shift ;; -o) out=$2; shift ;; -i) shift ;; *) in=$1 ;; esac; shift; done
+if [[ "$mode" == e ]]; then { echo "sealed $to"; base64 | tr -d "\n"; echo; } > "$out"
+else read -r k; [[ "$(head -1 "$in")" == "sealed age1pq1public${k: -6}" ]] || exit 1; tail -n +2 "$in" | base64 -d; fi'
+
+index=$HOME/.config/takumi/vault/vault.json
+pw='corr3ct h0rse-battery'; seed=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ   # RFC 6238's test seed, "12345678901234567890"
+secrets() { ! grep -q -e "$pw" -e "$seed" -e 'n3w-pass' "$@" 2>/dev/null; }   # true when none of them is in the files
+
+# --- Keeping, changing, listing ---
+check "an empty Vault lists nothing" '[[ "$(takumi vault list | jq -c "[.logins, .codes]")" == "[[],[]]" ]]'
+id=$(jq -cn --arg p "$pw" --arg s "$seed" '{name: "Example Bank", username: "ana", url: "bank.example", notes: "the joint one", password: $p, seed: $s}' | takumi vault save)
+check "a kept login gets an id" '[[ "$id" =~ ^[0-9a-f]{8}$ ]]'
+check "the list has it, with a code and no secret" 'takumi vault list | jq -e ".logins[0] | .name == \"Example Bank\" and .code == true and (has(\"password\") | not) and (has(\"seed\") | not)" >/dev/null'
+check "the list is in the person's settings, only they reading it" '[[ -f "$index" && "$(stat -c %a "$index" 2>/dev/null || stat -f %Lp "$index")" == 600 ]]'
+check "nothing of Vault's is inside Takumi's checkout" '[[ ! -e "$HOME/.local/share/takumi" ]]'
+check "the list file holds no secret" 'secrets "$index"'
+check "the password comes back" '[[ "$(takumi vault show "$id" password)" == "$pw" ]]'
+check "a name is needed" '! echo "{\"name\": \" \"}" | takumi vault save >/dev/null 2>&1'
+jq -cn --arg i "$id" '{id: $i, name: "Example Bank", notes: "changed"}' | takumi vault save >/dev/null
+check "changing one thing keeps the rest" 'takumi vault list | jq -e ".logins[0] | .notes == \"changed\" and .username == \"ana\" and .url == \"bank.example\" and .code == true" >/dev/null && [[ "$(takumi vault show "$id" password)" == "$pw" ]]'
+check "a seed that is not one is refused" '! jq -cn "{name: \"x\", seed: \"not a key!\"}" | takumi vault save >/dev/null 2>&1'
+
+# --- Sign-in codes ---
+check "the code is RFC 6238's at 59 seconds" '[[ "$(TAKUMI_NOW=59 takumi vault show "$id" code)" == 287082 ]]'
+check "codes say how long each lasts" 'TAKUMI_NOW=59 takumi vault codes | jq -e ".[0] | .code == \"287082\" and .left == 1 and .period == 30" >/dev/null'
+check "and give the code after it" '[[ "$(TAKUMI_NOW=59 takumi vault codes | jq -r ".[0].next")" == "$(TAKUMI_NOW=60 takumi vault show "$id" code)" ]]'
+cid=$(jq -cn --arg s "$seed" '{text: ("otpauth://totp/Example:ana?secret=" + $s + "&issuer=Example&digits=8&algorithm=SHA1"), issuer: "", account: ""}' | takumi vault add-code)
+check "an otpauth address becomes a code with its site" 'takumi vault list | jq -e ".codes[0] | .issuer == \"Example\" and .account == \"ana\" and .digits == 8" >/dev/null'
+check "eight digits when the site asks for eight" '[[ "$(TAKUMI_NOW=59 takumi vault show "$cid" code)" == 94287082 ]]'
+jq -cn --arg i "$id" '{id: $i, name: "Example Bank", seed: ""}' | takumi vault save >/dev/null
+check "an empty seed takes the code off a login" 'takumi vault list | jq -e ".logins[0].code == false" >/dev/null && ! takumi vault show "$id" code >/dev/null 2>&1'
+
+# --- The clipboard ---
+: > "$FAKE/args"; takumi vault copy "$id" password >/dev/null; wait 2>/dev/null || true
+check "a copied password is marked sensitive" 'grep -q "^wl-copy --sensitive" "$FAKE/args"'
+for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q -- "--clear" "$FAKE/args" && break; /bin/sleep 0.2; done
+check "and is cleared when its time is up" 'grep -q "^wl-copy --clear" "$FAKE/args"'
+check "a new password is as long as asked, and differs each time" 'a=$(takumi vault generate 24); b=$(takumi vault generate 24); [[ ${#a} -eq 24 && "$a" != "$b" ]]'
+check "without signs it is letters and digits" '[[ "$(takumi vault generate 32 --no-symbols)" =~ ^[A-Za-z0-9]{32}$ ]]'
+
+# --- A sealed copy ---
+copy=$(takumi vault export "$t/copy.age")
+check "a copy is written, only its owner reading it" '[[ "$copy" == "$t/copy.age" && -s "$copy" && "$(stat -c %a "$copy" 2>/dev/null || stat -f %Lp "$copy")" == 600 ]]'
+check "the copy is sealed" 'secrets "$copy"'
+check "the key is not printed unless asked" '! takumi vault key | grep -q AGE-SECRET && takumi vault key show | grep -q "^AGE-SECRET-KEY-PQ-1"'
+takumi vault remove "$id" >/dev/null
+check "taking a login out takes its password out" '! takumi vault show "$id" password >/dev/null 2>&1 && takumi vault list | jq -e ".logins == []" >/dev/null'
+takumi vault import "$copy" >/dev/null
+check "the copy brings it back, password and all" 'takumi vault list | jq -e ".logins[0].name == \"Example Bank\" and (.codes | length) == 1" >/dev/null && [[ "$(takumi vault show "$id" password)" == "$pw" ]]'
+check "a file that is no copy is refused" '! takumi vault import "$index" >/dev/null 2>&1'
+check "a key that is not one is refused" '! echo "hunter2" | takumi vault key use >/dev/null 2>&1'
+
+# --- The Palette ---
+check "the Palette offers a login's password by its name" 'takumi palette vault "exam" | jq -se --arg i "$id" "any(.[]; .run == [\"takumi\", \"vault\", \"copy\", \$i, \"password\"])" >/dev/null'
+check "its rows hold no secret" '! takumi palette vault "exam" | grep -q -e "$pw" -e "$seed"'
+check "and nothing for a name Vault does not have" '[[ -z "$(takumi palette vault "zzzz")" ]]'
+check "the Core asks for them" 'grep -q "\"takumi\", \"palette\", \"vault\"" shell/Core/Providers.qml'
+
+# --- No secret in any argument, ever ---
+echo 'n3w-pass' | takumi vault clip >/dev/null 2>&1 || true
+check "no secret was in any command's arguments" 'secrets "$FAKE/args" && ! grep -q "AGE-SECRET" "$FAKE/args"'
+
+# --- The first Vault's file, inside the checkout, is moved out whole ---
+export HOME=$t/old; mkdir -p "$HOME/.local/share/takumi"
+jq -cn --arg p "$pw" --arg s "$seed" '{totp: [{id: "aaaaaaaa", issuer: "Old", account: "me", secret: $s, period: 30}],
+  logins: [{id: "bbbbbbbb", name: "Bank", username: "me", password: $p, url: "", notes: "", totpSecret: ""}]}' > "$HOME/.local/share/takumi/vault.json"
+check "the old file is read" 'takumi vault list | jq -e ".logins[0].name == \"Bank\" and .codes[0].issuer == \"Old\"" >/dev/null'
+check "and moved, its secrets to the keyring" '[[ ! -e "$HOME/.local/share/takumi/vault.json" ]] && secrets "$HOME/.config/takumi/vault/vault.json" && [[ "$(takumi vault show bbbbbbbb password)" == "$pw" ]]'
+check "its code still works" '[[ "$(TAKUMI_NOW=59 takumi vault show aaaaaaaa code)" == 287082 ]]'
+
+# --- With no keyring: files only their owner reads ---
+export HOME=$t/bare; mkdir -p "$HOME"; rm -f "$t/bin/secret-tool"
+bid=$(jq -cn --arg p "$pw" '{name: "No ring", password: $p}' | takumi vault save)
+f=$HOME/.config/takumi/vault/secrets/$bid.password
+check "without a keyring the password is a file only its owner reads" '[[ "$(cat "$f")" == "$pw" && "$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f")" == 600 ]]'
+check "and the list says so" '[[ "$(takumi vault list | jq -r .store)" == file ]]'
+
+# --- The window ---
+check "the window asks takumi vault and keeps nothing itself" 'grep -q "\"takumi\", \"vault\", \"list\"" shell/apps/Vault/VaultModel.qml && ! grep -q "vault.json\|python" shell/apps/Vault/*.qml'
+check "what the window sends that is secret goes by standard input" 'grep -q "stdinEnabled: true" shell/apps/Vault/VaultModel.qml && ! grep -q "\"save\", JSON\|\"clip\", " shell/apps/Vault/VaultModel.qml'
+
+echo "   $n vault checks"
+exit $status

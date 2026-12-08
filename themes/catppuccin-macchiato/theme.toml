@@ -7,6 +7,7 @@ mode = "dark"
 title = "Catppuccin Macchiato"
 about = "pastels, a little brighter than Mocha"
 credit = "Catppuccin (https://catppuccin.com)"
+sky = "Clouds over Silverthorne mountains (Unsplash) by Nathan Anderson, CC0 (https://commons.wikimedia.org/wiki/File:Clouds_over_Silverthorne_mountains_(Unsplash).jpg)"
 
 [palette]
 accent     = "#c6a0f6"

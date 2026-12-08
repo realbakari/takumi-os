@@ -29,6 +29,8 @@ ShellRoot {
             Sky   { screen: perScreen.modelData; niri: niriService; poll: pollService; output: perScreen.modelData.name }
             // The output name comes from the screen list, not the window: a window's screen can be unset
             // while it is unmapped, which would feed back into whether it is mapped.
+            // The handle over the floating window you are in (Core/Handle.qml, docs/the-strip.md).
+            Handle { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; core: coreState }
             Scrim { screen: perScreen.modelData; output: perScreen.modelData.name; core: coreState }
             Core  { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; poll: pollService; core: coreState; approvals: approvalsService; notices: noticesService }
             Farewell { screen: perScreen.modelData; going: root.leaving }

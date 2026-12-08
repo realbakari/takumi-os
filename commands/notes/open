@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Notes: somewhere to write a thing down, kept as plain files; with an id, at that note
+usage: [id]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/notes.qml, a Quickshell window of its own: the checkout's tree first, then the installed
+# one. Its Palette row is its app entry (default/applications/takumi-notes.desktop). Open already, it goes to the
+# note asked for (qs ipc, "notes note <id>") and comes to the front, found through niri by its title. An id is a
+# note's file name, as takumi notes list gives it. Exit status: 0 open · 1 Quickshell or the window is missing ·
+# 2 usage, or not a file name. See docs/notes.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_id_ok >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+(( $# <= 1 )) || { echo "usage: takumi notes open [id]" >&2; exit 2; }
+note=${1:-}
+[[ -z "$note" ]] || notes_id_ok "$note" || { echo "usage: takumi notes open [id]" >&2; exit 2; }
+qml=""
+for c in "$here/../../shell/apps/notes.qml" /usr/share/takumi/shell/apps/notes.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/notes.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Notes is not installed (shell/apps/notes.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Notes needs Quickshell (qs)" >&2; exit 1; }
+
+# Open already: to the note, then to the front. Running without its window, it starts again.
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  if qs -p "$qml" ipc --any-display call notes note "$note" >/dev/null 2>&1; then
+    id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Notes") | .id) // empty' 2>/dev/null || true)
+    [[ -n "$id" ]] && niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "Notes is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+# The window runs takumi for its work: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+export TAKUMI_NOTES_NOTE=$note
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "Notes is open"

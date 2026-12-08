@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: A reading of this computer every two seconds, a line of JSON each, until it is stopped
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/pulse.sh" ]] && { . "$l/pulse.sh"; break; }; done
+declare -F pulse_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Read by the Pulse window while it is open. Each line is what the computer did since the line before
+# (lib/pulse.sh, pulse_read). Exit status: 1 /proc cannot be read, or jq is missing · 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi pulse watch" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Pulse needs jq" >&2; exit 1; }
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-pulse.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+pulse_look > "$t/a" || { echo "Pulse reads /proc, which this computer does not have" >&2; exit 1; }
+sleep "${TAKUMI_PULSE_FIRST:-0.5}"
+while :; do
+  pulse_look > "$t/b"
+  pulse_read "$t/a" "$t/b"
+  mv "$t/b" "$t/a"
+  [[ -n "${TAKUMI_PULSE_ONCE:-}" ]] && break
+  sleep "${TAKUMI_PULSE_EVERY:-2}"
+done

@@ -1,0 +1,400 @@
+// Pulse's one page. At the top, one sentence for the whole computer. Under it the processor's last two minutes
+// as ribbons, each named at its right end. Then the programs, busiest first, each with its share on the
+// band's own scale; and beside them the chosen program, memory and who holds it, what is waiting, and what is
+// passing through. A window too narrow for two columns puts them one under the other. Every mark is a
+// reading (PulseModel.qml), and what reads nothing is not drawn: a quiet program has no figure, a wait that
+// did not happen has no bar, a flow of nothing has no number. See docs/pulse.md.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Item {
+    id: page
+    property var store: null
+    readonly property var now: store ? store.now : null
+    readonly property bool wide: width >= Sizes.stackBelow
+    readonly property int gap: Style.stepRegionWide
+
+    function waitingWords() {
+        if (!now) return "";
+        if (now.waiting.memory >= Sizes.waits) return Words.tr("programs are waiting for memory");
+        if (now.waiting.disk >= Sizes.waits * 4) return Words.tr("programs are waiting for the disk");
+        if (now.waiting.cpu >= Sizes.waits * 8) return Words.tr("programs are waiting for the processor");
+        return Words.tr("nothing is waiting");
+    }
+    function said() {
+        if (!store) return "";
+        if (store.failed && !store.loaded) return Words.tr("This computer cannot be read");
+        if (!now) return Words.tr("Taking the first reading");
+        const top = now.programs.length ? now.programs[0] : null;
+        const first = top && top.cpu >= 3 ? Words.tr("{who} is doing the most: {n}% of the processor", { who: top.name, n: Math.round(top.cpu) })
+                                         : Words.tr("The computer is resting");
+        return [first, Words.tr("memory is {n}% full", { n: Math.round(now.memory.used * 100 / Math.max(1, now.memory.total)) }), waitingWords()].join(" · ");
+    }
+    // A program's ink: the accent when chosen, its ribbon's strength when the band names it, none otherwise.
+    function ink(id) {
+        if (!store) return "transparent";
+        if (id === store.chosenId) return Theme.accent;
+        const k = store.named.indexOf(id);
+        return k < 0 ? "transparent" : Theme.withAlpha(Theme.foreground, Sizes.inks[k] ?? Sizes.restInk);
+    }
+    function kindWords(kind) {
+        return kind === "desktop" ? Words.tr("the desktop") : kind === "system" ? Words.tr("the system") : kind === "kernel" ? Words.tr("the kernel") : "";
+    }
+    // The programs listed: the busiest first, then by what they hold, as many as fit; the chosen one always.
+    readonly property var listed: {
+        if (!now) return [];
+        const fit = Math.max(1, Math.floor(rows.height / Sizes.row)), list = now.programs.slice(0, fit);
+        const chosen = store.chosen;
+        if (chosen && !list.includes(chosen)) list[list.length - 1] = chosen;
+        return list;
+    }
+    readonly property var unlisted: {
+        if (!now) return { count: 0, memory: 0 };
+        const ids = listed.map(p => p.id);
+        let count = now.rest.programs, memory = now.rest.memory;
+        for (const p of now.programs) if (!ids.includes(p.id)) { count++; memory += p.memory; }
+        return { count: count, memory: memory };
+    }
+
+    component Head: Label { micro: true; dim: Style.textMicro }
+    component Note: Label { font.pixelSize: Style.caption; dim: Style.textFaint; wrapMode: Text.WordWrap }
+    // One reading with its name over it.
+    component Reading: Column {
+        property string over: ""
+        property string words: ""
+        spacing: Style.stepHair
+        Head { text: parent.over }
+        Roll { text: parent.words; pixelSize: Style.subtitle; weight: Font.DemiBold }
+    }
+    // What stood waiting, as a share of the last ten seconds: a name, a line as long as the share, the figure.
+    component Wait: Item {
+        id: wait
+        property string over: ""
+        property real share: 0
+        property real loud: Sizes.waits
+        height: Style.stepBlock
+        Label { id: waitName; anchors.verticalCenter: parent.verticalCenter; text: wait.over; font.pixelSize: Style.caption; dim: Style.textDim; width: Sizes.figure * 2 }
+        Rectangle {
+            id: waitTrack
+            anchors { left: waitName.right; right: waitFigure.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+            height: Style.hairline
+            color: Theme.tint(Style.lineHair)
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.round(parent.width * Math.min(100, wait.share) / 100)
+                height: Sizes.bar / 2
+                radius: height / 2
+                color: wait.share >= wait.loud ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
+            }
+        }
+        Roll { id: waitFigure; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Math.round(wait.share) + "%"; pixelSize: Style.caption; family: Style.monoFamily
+               color: wait.share >= wait.loud ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim) }
+    }
+    // A button. `held` true makes it one that must be kept pressed until it fills.
+    component Verb: Pressable {
+        id: verb
+        property string words: ""
+        property bool held: false
+        property real filled: 0
+        signal done()
+        width: verbWords.implicitWidth + Style.stepGroup * 2
+        height: Sizes.verb
+        radius: height / 2
+        raised: true
+        accessibleName: words
+        onClicked: if (!held) done()
+        onPressedChanged: {
+            if (!held) return;
+            if (pressed) filling.restart(); else { filling.stop(); filled = 0; }
+        }
+        NumberAnimation { id: filling; target: verb; property: "filled"; from: 0; to: 1; duration: Sizes.hold; onFinished: if (verb.pressed) { verb.filled = 0; verb.done(); } }
+        Rectangle { visible: verb.held; width: Math.round(parent.width * verb.filled); height: parent.height; radius: parent.radius; color: Theme.withAlpha(Theme.danger, Style.fillSelected) }
+        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.held ? Theme.danger : Theme.foreground }
+    }
+
+    // --- The name, and the sentence ---
+    Item {
+        id: header
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: title.implicitHeight
+        Label { id: title; text: Words.tr("Pulse"); font.pixelSize: Style.heading; font.weight: Font.DemiBold; font.letterSpacing: Style.displayTracking }
+        Label {
+            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
+            text: page.said()
+            font.pixelSize: Style.body
+            dim: Style.textDim
+            elide: Text.ElideRight
+        }
+    }
+
+    // --- The processor's last two minutes ---
+    Item {
+        id: bandBox
+        anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Style.stepRegion }
+        height: bandHead.height + Style.stepItem + Math.max(Sizes.bandMin, Math.min(Sizes.bandMax, Math.round(page.height * Sizes.bandShare)))
+        Head { id: bandHead; text: now ? Words.n(now.cores, "The processor · {n} core", "The processor · {n} cores") : Words.tr("The processor") }
+        Head { anchors.right: band.right; text: Words.tr("the last two minutes"); dim: Style.textFaint }
+        Band {
+            id: band
+            anchors { left: parent.left; top: bandHead.bottom; topMargin: Style.stepItem; bottom: parent.bottom }
+            width: parent.width - (page.wide ? Sizes.names : 0)
+            store: page.store
+        }
+        // The scale: what the band's full height is, and the processor now.
+        Label {
+            anchors { left: band.left; top: band.top; leftMargin: Style.stepTight; topMargin: Style.stepHair }
+            visible: page.store && page.store.loaded
+            text: page.store ? page.store.ceiling + "%" : ""
+            micro: true
+            font.family: Style.monoFamily
+            dim: Style.textFaint
+        }
+        // Each ribbon named where it ends, the names kept from lying on one another.
+        Repeater {
+            model: {
+                if (!page.wide || !page.store) return [];
+                const tall = Style.stepGroup + Style.stepHair, out = [];
+                const ends = band.ends.slice().sort((a, b) => a.middle - b.middle);
+                let last = -tall;
+                for (const e of ends) {
+                    const p = page.store.programs.find(q => q.id === e.id);
+                    if (!p) continue;
+                    const y = Math.max(e.middle, last + tall);
+                    out.push({ id: e.id, y: y, name: p.name, cpu: p.cpu });
+                    last = y;
+                }
+                // Pushed past the foot, they are moved back up from the last.
+                let under = band.height - tall / 2;
+                for (let i = out.length - 1; i >= 0; i--) { out[i].y = Math.min(out[i].y, under); under = out[i].y - tall; }
+                return out;
+            }
+            Item {
+                id: tag
+                required property var modelData
+                x: band.x + band.width
+                y: band.y + modelData.y - height / 2
+                width: Sizes.names
+                height: tagName.implicitHeight
+                Rectangle { x: Style.stepHair; anchors.verticalCenter: parent.verticalCenter; width: Sizes.tie; height: Style.hairline; color: page.ink(tag.modelData.id) }
+                Label {
+                    id: tagName
+                    x: Sizes.tie + Style.stepTight + Style.stepHair
+                    width: parent.width - x - tagShare.width - Style.stepTight
+                    text: tag.modelData.name
+                    font.pixelSize: Style.caption
+                    elide: Text.ElideRight
+                    color: tag.modelData.id === page.store.chosenId ? Theme.accent : Theme.foreground
+                }
+                Label { id: tagShare; anchors { right: parent.right; baseline: tagName.baseline } text: tag.modelData.cpu >= 0.05 ? page.store.share(tag.modelData.cpu) : ""; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim }
+            }
+        }
+        Note {
+            anchors.centerIn: band
+            visible: page.store && page.store.failed && !page.store.loaded
+            text: Words.tr("Pulse reads /proc with jq, and one of them is not here")
+        }
+    }
+
+    // --- The programs ---
+    Item {
+        id: listBox
+        anchors { left: parent.left; top: bandBox.bottom; topMargin: Style.stepRegion }
+        width: page.wide ? Math.round((page.width - page.gap) * Sizes.listShare) : page.width
+        height: page.wide ? page.height - y : Math.round((page.height - y) * 0.5)
+        Head { id: listHead; text: now ? Words.n(now.programs.length + now.rest.programs, "{n} program", "{n} programs") : Words.tr("Programs") }
+        Head { anchors { right: parent.right; rightMargin: Style.stepItem } width: Sizes.figure; horizontalAlignment: Text.AlignRight; text: Words.tr("memory"); dim: Style.textFaint }
+        Head { anchors { right: parent.right; rightMargin: Style.stepItem + Sizes.figure + Style.stepItem } width: Sizes.figure; horizontalAlignment: Text.AlignRight; text: Words.tr("processor"); dim: Style.textFaint }
+        Item {
+            id: rows
+            anchors { left: parent.left; right: parent.right; top: listHead.bottom; topMargin: Style.stepTight; bottom: parent.bottom; bottomMargin: Style.stepBlock }
+            clip: true
+            Column {
+                width: parent.width
+                Repeater {
+                    model: page.listed
+                    Pressable {
+                        id: line
+                        required property var modelData
+                        width: rows.width
+                        height: Sizes.row
+                        radius: Style.rowRadius
+                        selected: modelData.id === page.store.chosenId
+                        accessibleName: modelData.name
+                        onClicked: page.store.chosenId = selected ? -1 : modelData.id
+                        Rectangle { id: swatch; x: Style.stepItem; anchors.verticalCenter: parent.verticalCenter; width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
+                                    color: page.ink(line.modelData.id); border.width: color.a > 0 ? 0 : Style.hairline; border.color: Theme.tint(Style.lineHair) }
+                        Label {
+                            id: lineName
+                            anchors { left: swatch.right; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                            width: Math.min(implicitWidth, lineCpu.x - x - lineKind.width - Style.stepGroup)
+                            text: line.modelData.name
+                            font.pixelSize: Style.body
+                            font.weight: line.modelData.cpu >= Sizes.quietBelow ? Font.Medium : Font.Normal
+                            dim: line.modelData.kind === "mine" ? 1 : Style.textDim
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            id: lineKind
+                            anchors { left: lineName.right; leftMargin: Style.stepItem; baseline: lineName.baseline }
+                            text: [page.kindWords(line.modelData.kind), line.modelData.processes > 1 ? Words.n(line.modelData.processes, "{n} process", "{n} processes") : ""].filter(s => s !== "").join(" · ")
+                            font.pixelSize: Style.caption
+                            dim: Style.textFaint
+                        }
+                        Roll { id: lineCpu; anchors.verticalCenter: parent.verticalCenter; x: lineMem.x - Style.stepItem - width; text: line.modelData.cpu >= 0.05 ? page.store.share(line.modelData.cpu) : ""; pixelSize: Style.body; family: Style.monoFamily
+                               color: Theme.withAlpha(Theme.foreground, line.modelData.cpu >= Sizes.quietBelow ? 1 : Style.textFaint) }
+                        Label { id: lineMem; anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter } width: Sizes.figure; horizontalAlignment: Text.AlignRight
+                                text: page.store.size(line.modelData.memory); font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim }
+                        // Its share now, on the band's scale: the row is the band's full height laid flat.
+                        Rectangle {
+                            x: lineName.x
+                            anchors { bottom: parent.bottom; bottomMargin: Style.stepHair }
+                            width: Math.round((parent.width - x - Style.stepItem) * Math.min(1, line.modelData.cpu / page.store.ceiling))
+                            height: Style.hairline * 2
+                            radius: height / 2
+                            color: line.selected ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
+                            Behavior on width { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+                        }
+                    }
+                }
+            }
+        }
+        Note {
+            id: quiet
+            anchors { left: parent.left; leftMargin: Style.stepItem; right: parent.right; bottom: parent.bottom }
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+            visible: page.unlisted.count > 0
+            text: Words.n(page.unlisted.count, "{n} more is quiet", "{n} more are quiet") + Words.tr(", holding {size}", { size: page.store ? page.store.size(page.unlisted.memory) : "" })
+        }
+    }
+
+    // --- Beside them: the chosen program, memory, waiting, passing through ---
+    Item {
+        id: sideBox
+        x: page.wide ? listBox.width + page.gap : 0
+        y: page.wide ? listBox.y : listBox.y + listBox.height + Style.stepRegion
+        width: Math.min(Sizes.sideMax, page.wide ? page.width - x : page.width)
+        height: page.height - y
+        clip: true
+        visible: now !== null
+        Column {
+            width: parent.width
+            spacing: Style.stepRegion
+
+            // The chosen program.
+            Column {
+                id: chosenBox
+                // The chosen program; with none chosen, the one doing the most, when one is doing anything.
+                readonly property bool picked: page.store !== null && page.store.chosen !== null
+                readonly property var who: picked ? page.store.chosen : (now && now.programs.length && now.programs[0].cpu >= Sizes.quietBelow ? now.programs[0] : null)
+                visible: who !== null
+                width: parent.width
+                spacing: Style.stepTight
+                Head { text: chosenBox.picked ? Words.tr("Chosen") : Words.tr("Doing the most") }
+                Label { text: chosenBox.who ? chosenBox.who.name : ""; font.pixelSize: Style.subtitle; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Style.caption
+                    dim: Style.textDim
+                    text: !chosenBox.who ? "" : [Words.n(chosenBox.who.processes, "{n} process", "{n} processes"), page.store.since(chosenBox.who.started),
+                                                Words.tr("{n} of the processor", { n: page.store.share(chosenBox.who.cpu) }), Words.tr("{size} in memory", { size: page.store.size(chosenBox.who.memory) })].join(" · ")
+                }
+                Trail { width: parent.width; height: Sizes.trail; store: page.store; programId: chosenBox.who ? chosenBox.who.id : -1; lit: chosenBox.picked }
+                Row {
+                    visible: chosenBox.who !== null && chosenBox.who.kind === "mine"
+                    spacing: Style.stepItem
+                    topPadding: Style.stepTight
+                    Verb { words: Words.tr("Ask it to quit"); onDone: page.store.quit(chosenBox.who.id, false) }
+                    Verb { words: Words.tr("Hold to end it now"); held: true; onDone: page.store.quit(chosenBox.who.id, true) }
+                }
+                Note {
+                    visible: chosenBox.who !== null && chosenBox.who.kind !== "mine"
+                    width: parent.width
+                    text: !chosenBox.who ? "" : chosenBox.who.kind === "desktop" ? Words.tr("Part of the desktop: ending it would end your session")
+                        : chosenBox.who.kind === "kernel" ? Words.tr("The kernel: the computer itself") : Words.tr("Belongs to the system, not to you")
+                }
+            }
+
+            // Memory, and who holds it.
+            Column {
+                id: memBox
+                width: parent.width
+                spacing: Style.stepItem
+                readonly property var holders: now ? now.programs.slice().sort((a, b) => b.memory - a.memory).slice(0, Sizes.ribbons) : []
+                Item {
+                    width: parent.width
+                    height: memHead.height
+                    Head { id: memHead; text: Words.tr("Memory") }
+                    Head { anchors.right: parent.right; dim: Style.textFaint; text: now ? Words.tr("{used} of {total}", { used: page.store.size(now.memory.used), total: page.store.size(now.memory.total) }) : "" }
+                }
+                Rectangle {
+                    id: memBar
+                    width: parent.width
+                    height: Sizes.bar * 2
+                    radius: Style.stepHair
+                    color: "transparent"
+                    border.width: Style.hairline
+                    border.color: Theme.tint(Style.lineHair * 2)
+                    // What is in use, then within it the largest holders, strongest first.
+                    Rectangle { width: now ? Math.round(parent.width * now.memory.used / Math.max(1, now.memory.total)) : 0; height: parent.height; radius: parent.radius; color: Theme.withAlpha(Theme.foreground, Sizes.restInk)
+                                Behavior on width { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } } }
+                    Row {
+                        height: parent.height
+                        Repeater {
+                            model: memBox.holders
+                            Rectangle {
+                                required property var modelData
+                                required property int index
+                                width: Math.round(memBar.width * Math.min(1, modelData.memory / Math.max(1, now.memory.total)))
+                                height: memBar.height
+                                color: modelData.id === page.store.chosenId ? Theme.accent : Theme.withAlpha(Theme.foreground, Sizes.inks[index] ?? Sizes.restInk)
+                            }
+                        }
+                    }
+                }
+                Note {
+                    width: parent.width
+                    text: memBox.holders.map(p => p.name + " " + page.store.size(p.memory)).join(" · ")
+                          + (now && now.memory.swapUsed > 0 ? "\n" + Words.tr("{size} has been moved out to the disk", { size: page.store.size(now.memory.swapUsed) }) : "")
+                }
+            }
+
+            // What stood waiting.
+            Column {
+                width: parent.width
+                spacing: 0
+                Item {
+                    width: parent.width
+                    height: waitHead.height + Style.stepTight
+                    Head { id: waitHead; text: Words.tr("Waiting") }
+                    Head { anchors.right: parent.right; dim: Style.textFaint; text: Words.tr("of the last ten seconds, a program stood waiting for") }
+                }
+                Note { visible: now !== null && now.waiting.cpu < 1 && now.waiting.memory < 1 && now.waiting.disk < 1; width: parent.width; text: Words.tr("Nothing stood waiting") }
+                Wait { visible: share >= 1; width: parent.width; over: Words.tr("the processor"); share: now ? now.waiting.cpu : 0; loud: Sizes.waits * 8 }
+                Wait { visible: share >= 1; width: parent.width; over: Words.tr("memory"); share: now ? now.waiting.memory : 0 }
+                Wait { visible: share >= 1; width: parent.width; over: Words.tr("the disk"); share: now ? now.waiting.disk : 0; loud: Sizes.waits * 4 }
+            }
+
+            // What is passing through, a second.
+            Column {
+                width: parent.width
+                spacing: Style.stepItem
+                Head { text: Words.tr("Passing through, a second") }
+                Note {
+                    visible: now !== null && Math.max(now.disk.read, now.disk.write, now.net.in, now.net.out) < Sizes.flows
+                    width: parent.width
+                    text: Words.tr("Nothing is passing through the disk or the network")
+                }
+                Row {
+                    spacing: Style.stepRegion
+                    Reading { visible: now !== null && now.disk.read >= Sizes.flows; over: Words.tr("Disk read"); words: now ? page.store.size(now.disk.read) : "" }
+                    Reading { visible: now !== null && now.disk.write >= Sizes.flows; over: Words.tr("Disk written"); words: now ? page.store.size(now.disk.write) : "" }
+                    Reading { visible: now !== null && now.net.in >= Sizes.flows; over: Words.tr("Network in"); words: now ? page.store.size(now.net.in) : "" }
+                    Reading { visible: now !== null && now.net.out >= Sizes.flows; over: Words.tr("Network out"); words: now ? page.store.size(now.net.out) : "" }
+                }
+            }
+        }
+    }
+}

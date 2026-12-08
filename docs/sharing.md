@@ -43,6 +43,9 @@ niri says who captures the screen (`niri msg casts`, and the `Casts*` events
 the shell reads, niri 26.04). Takumi's own recording is a capture too and is
 left out: it has its own amber mark.
 
+For one file and a phone in the room, with nothing installed on it, there is also **Drop**: a code the
+phone scans ([drop.md](drop.md)).
+
 ## Send to…
 
 "Send to…" (type "send", "share" or "airdrop") sends the files you copied in

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The stations most listened to in the country this computer is in
+usage: [--json]
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
+declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Radio needs jq"
+# The country is the one the time zone is in (zone.tab); with none known, the whole world. Exit status: 0 ·
+# 1 no answer · 2 usage.
+json=no
+for a in "$@"; do case "$a" in --json) json=yes ;; *) echo "usage: takumi radio near [--json]" >&2; exit 2 ;; esac; done
+out=$(radio_near) || core_fail 1 "The station directory did not answer"
+if [[ $json == yes ]]; then printf '%s\n' "$out"; else jq -r '.[] | "\(.name)  \(.place)  \(.id)"' <<< "$out"; fi

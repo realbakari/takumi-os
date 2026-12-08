@@ -1,0 +1,910 @@
+// Clock: the time here, large; the world lit as it is at that moment, with the cities you keep on it; the
+// cities' own times under it. Dragging the map moves the hour for all of it. A timer that is Takumi's own
+// (it runs in the Core too) and a stopwatch are the other two pages.
+import QtQuick
+import "../Look"
+import "../Parts"
+import "WorldData.js" as World
+import "../Look/Sun.js" as Sun
+
+FocusScope {
+    id: page
+    required property var store
+    signal closeRequested()
+
+    property string mode: "world"         // "world" | "timer" | "stopwatch" | "weather"
+    property int scrubMinutes: 0
+    property bool addingCity: false
+    property string cityQuery: ""
+
+    property int presetMinutes: 10
+    property string timerLabel: ""
+
+    property bool swRunning: false
+    property double swStartMs: 0
+    property double swAccumMs: 0
+    property double swNowMs: 0
+    property var swLaps: []
+
+    readonly property bool wide: page.width >= Sizes.wideAbove
+
+    // The wide layout's measure grows with the window, so a full screen is used and not left as margins.
+
+    readonly property int measure: Math.max(Sizes.wideMax, Math.min(Sizes.wideMost, Math.round(width * Sizes.wideShare)))
+    readonly property double swElapsedMs: swRunning ? (swAccumMs + Math.max(0, swNowMs - swStartMs)) : swAccumMs
+    readonly property int viewEpoch: store.nowSec + scrubMinutes * 60
+    readonly property var localInfo: store.formatAtOffset(viewEpoch, store.localOffset, store.localOffset)
+    readonly property var liveLocalInfo: store.formatAtOffset(store.nowSec, store.localOffset, store.localOffset)
+
+    // "4 cities · night in 2 · Tokyo is furthest ahead, 9 hours": counted from the cities and the sun.
+    function citiesSaid() {
+        var list = cityEntries, sub = Sun.subsolarPoint(viewEpoch), dark = 0, far = null;
+        for (var i = 0; i < list.length; i++) {
+            var c = list[i];
+            if (c.lat !== undefined && Sun.sunHeight(c.lat, c.lon, sub) < 0) dark++;
+            var gap = c.offset - store.localOffset;
+            if (gap !== 0 && (far === null || Math.abs(gap) > Math.abs(far.gap))) far = { city: c.city, gap: gap };
+        }
+        var out = Words.n(list.length, "{n} city", "{n} cities") + " · " + (dark === 0 ? Words.tr("day in all of them") : dark === list.length ? Words.tr("night in all of them") : Words.tr("night in {n}", { n: dark }));
+        if (far) {
+            var hours = Math.round(Math.abs(far.gap) / 360) / 10;
+            out += " · " + (far.gap > 0 ? Words.tr("{city} is furthest ahead, {hours} h", { city: far.city, hours: hours }) : Words.tr("{city} is furthest behind, {hours} h", { city: far.city, hours: hours }));
+        }
+        return out;
+    }
+
+    // The cities with their time at the hour shown, and where they are for the map
+    readonly property var cityEntries: {
+        var list = store.cities || [];
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+            var c = list[i];
+            var info = store.formatAtOffset(viewEpoch, Number(c.offset) || 0, store.localOffset);
+            var at = World.findCoords(c.city, "") || (c.lat !== undefined ? c : null) || World.findCoords("", c.zone);
+            out.push({
+                city: c.city,
+                zone: c.zone,
+                offset: Number(c.offset) || 0,
+                diff: c.diff || "",
+                lat: at ? at.lat : undefined,
+                lon: at ? at.lon : undefined,
+                hm: info.hm,
+                ampm: info.ampm,
+                dayShift: info.dayShift,
+                dayLabel: info.dayLabel
+            });
+        }
+        return out;
+    }
+
+    readonly property var suggestedCities: World.searchCities(cityQuery, store.cities || [])
+
+    readonly property var runningTimer: {
+        var list = store.activeTimers || [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].at > store.nowSec) return list[i];
+        }
+        return null;
+    }
+    readonly property int timerRemSec: runningTimer ? Math.max(0, runningTimer.at - store.nowSec) : 0
+    readonly property int timerTotalSec: runningTimer ? Math.max(1, runningTimer.at - (runningTimer.made || (runningTimer.at - 60))) : (presetMinutes * 60)
+
+    function formatScrubBadge(mins) {
+        if (mins === 0) return "";
+        var sign = mins > 0 ? "+" : "−";
+        var abs = Math.abs(mins);
+        var h = Math.floor(abs / 60);
+        var m = abs % 60;
+        if (h > 0 && m > 0) return sign + h + "h " + m + "m";
+        if (h > 0) return sign + h + "h";
+        return sign + m + "m";
+    }
+
+    function formatDurSec(sec) {
+        var s = Math.max(0, Math.floor(sec));
+        var h = Math.floor(s / 3600);
+        var m = Math.floor((s % 3600) / 60);
+        var r = s % 60;
+        var pad = function(v) { return v < 10 ? "0" + v : String(v); };
+        return h > 0 ? (h + ":" + pad(m) + ":" + pad(r)) : (pad(m) + ":" + pad(r));
+    }
+
+    function formatSwMs(ms) {
+        var total = Math.max(0, Math.floor(ms));
+        var mins = Math.floor(total / 60000);
+        var secs = Math.floor((total % 60000) / 1000);
+        var cs = Math.floor((total % 1000) / 10);
+        var pad = function(v) { return v < 10 ? "0" + v : String(v); };
+        return pad(mins) + ":" + pad(secs) + "." + pad(cs);
+    }
+
+    function toggleStopwatch() {
+        var now = Date.now();
+        if (swRunning) {
+            swAccumMs += Math.max(0, now - swStartMs);
+            swRunning = false;
+        } else {
+            swStartMs = now;
+            swNowMs = now;
+            swRunning = true;
+        }
+    }
+
+    function lapStopwatch() {
+        if (swElapsedMs <= 0) return;
+        var prevTotal = swLaps.length > 0 ? swLaps[0].totalMs : 0;
+        var next = swLaps.slice();
+        next.unshift({ num: next.length + 1, splitMs: swElapsedMs - prevTotal, totalMs: swElapsedMs });
+        swLaps = next;
+    }
+
+    function resetStopwatch() {
+        swRunning = false;
+        swAccumMs = 0;
+        swStartMs = 0;
+        swNowMs = 0;
+        swLaps = [];
+    }
+
+    Timer {
+        interval: 33
+        running: page.swRunning
+        repeat: true
+        onTriggered: page.swNowMs = Date.now()
+    }
+
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Escape) {
+            if (page.addingCity) { page.addingCity = false; page.cityQuery = ""; event.accepted = true; return; }
+            if (page.scrubMinutes !== 0) { page.scrubMinutes = 0; event.accepted = true; return; }
+            page.closeRequested(); event.accepted = true;
+        } else if (event.key === Qt.Key_1 && (event.modifiers & Qt.ControlModifier)) {
+            page.mode = "world"; event.accepted = true;
+        } else if (event.key === Qt.Key_2 && (event.modifiers & Qt.ControlModifier)) {
+            page.mode = "timer"; event.accepted = true;
+        } else if (event.key === Qt.Key_3 && (event.modifiers & Qt.ControlModifier)) {
+            page.mode = "stopwatch"; event.accepted = true;
+        } else if (event.key === Qt.Key_4 && (event.modifiers & Qt.ControlModifier)) {
+            page.mode = "weather"; event.accepted = true;
+        } else if (event.key === Qt.Key_Space && page.mode === "stopwatch") {
+            page.toggleStopwatch(); event.accepted = true;
+        }
+    }
+
+    // Responsive centered optical column
+    Item {
+        id: frame
+        width: Math.min(page.width - Sizes.pad * 2, page.wide ? page.measure : Sizes.columnMax)
+        height: page.height - Sizes.pad * 2
+        x: Math.round((page.width - width) / 2)
+        y: Sizes.pad
+
+        // Top borderless header with hairline underline tabs
+        Item {
+            id: headBar
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: Sizes.headerHeight
+
+            Row {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.stepRegion
+
+                Repeater {
+                    model: [
+                        { id: "world",     label: "World" },
+                        { id: "timer",     label: "Timer" },
+                        { id: "stopwatch", label: "Stopwatch" },
+                        { id: "weather",   label: "Weather" }
+                    ]
+                    delegate: Item {
+                        required property var modelData
+                        readonly property bool chosen: page.mode === modelData.id
+                        width: tabLbl.implicitWidth
+                        height: Sizes.headerHeight
+
+                        Text {
+                            id: tabLbl
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.label
+                            color: chosen ? Theme.foreground : (tMa.containsMouse ? Theme.tint(0.75) : Theme.muted)
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.body
+                            font.weight: chosen ? 600 : 400
+                        }
+                        Rectangle {
+                            visible: chosen
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: Style.stepSnug
+                            width: parent.width
+                            height: 1.5
+                            radius: 1
+                            color: Theme.accent
+                        }
+                        MouseArea {
+                            id: tMa
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            hoverEnabled: true
+                            onClicked: page.mode = modelData.id
+                        }
+                    }
+                }
+            }
+
+            // Right of the header: 12- or 24-hour
+            Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.stepBlock
+
+
+                Text {
+                    text: page.store.clockFormat + "h"
+                    color: fmtMa.containsMouse ? Theme.foreground : Theme.muted
+                    font.family: Style.monoFamily
+                    font.pixelSize: Style.caption
+                    MouseArea {
+                        id: fmtMa
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        hoverEnabled: true
+                        onClicked: page.store.toggleFormat()
+                    }
+                }
+            }
+        }
+
+        // The weather: what changes next, 24 hours drawn, ten days and the measures (WeatherPage.qml)
+        WeatherPage {
+            visible: page.mode === "weather"
+            active: page.mode === "weather"
+            anchors.top: headBar.bottom
+            anchors.topMargin: Style.stepBlock
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, page.wide ? page.measure : Sizes.columnMax)
+            store: page.store
+        }
+
+        // ============================================================
+        // MODE 1: WORLD TIME + VISUALIZATIONS + UNLIMITED CITIES
+        // ============================================================
+        Item {
+            visible: page.mode === "world"
+            anchors.top: headBar.bottom
+            anchors.topMargin: Style.stepBlock
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+
+            Column {
+                id: topBlock
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Style.stepBlock
+
+                // Hero local time + scrub snap + Add city trigger
+                Item {
+                    width: parent.width
+                    height: heroCol.implicitHeight
+
+                    Column {
+                        id: heroCol
+                        anchors.left: parent.left
+                        spacing: Style.stepSnug
+
+                        Row {
+                            spacing: Style.stepSnug
+
+                            Text {
+                                text: page.localInfo.hm
+                                color: Theme.foreground
+                                font.family: Style.uiFamily
+                                font.pixelSize: page.wide ? Sizes.heroClockWide : Sizes.heroClock
+                                font.weight: 200
+                                font.letterSpacing: page.wide ? -4 : -3
+                            }
+                            Column {
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: Style.stepGroup
+                                spacing: Style.stepHair
+
+                                Text {
+                                    visible: page.scrubMinutes === 0
+                                    text: ":" + page.localInfo.secs
+                                    color: Theme.muted
+                                    font.family: Style.monoFamily
+                                    font.pixelSize: Style.title
+                                    font.weight: 400
+                                }
+                                Text {
+                                    visible: page.localInfo.ampm !== ""
+                                    text: page.localInfo.ampm
+                                    color: Theme.muted
+                                    font.family: Style.monoFamily
+                                    font.pixelSize: Style.micro
+                                    font.weight: 500
+                                }
+                            }
+                        }
+
+                        Row {
+                            spacing: Style.stepItem
+                            Text {
+                                text: page.store.localCity
+                                color: Theme.foreground
+                                font.family: Style.uiFamily
+                                font.pixelSize: Style.body
+                                font.weight: 500
+                            }
+                            Text {
+                                text: "·  " + page.store.formatDateLine(page.viewEpoch, page.store.localOffset)
+                                color: Theme.muted
+                                font.family: Style.uiFamily
+                                font.pixelSize: Style.body
+                            }
+                            Text {
+                                text: "·  " + page.store.formatUtcOffset(page.store.localOffset)
+                                color: Theme.muted
+                                font.family: Style.monoFamily
+                                font.pixelSize: Style.caption
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+                    }
+
+                    // Right-side live status: scrub snap or "+ Add city" toggle
+                    Column {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        spacing: Style.stepSnug
+
+                        Text {
+                            visible: page.scrubMinutes !== 0
+                            anchors.right: parent.right
+                            text: page.formatScrubBadge(page.scrubMinutes) + "  ·  Now"
+                            color: Theme.accent
+                            font.family: Style.monoFamily
+                            font.pixelSize: Style.caption
+                            font.weight: 500
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -6
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: page.scrubMinutes = 0
+                            }
+                        }
+
+                        Text {
+                            anchors.right: parent.right
+                            text: page.addingCity ? "Done" : "+ Add city"
+                            color: page.addingCity ? Theme.accent : (addToggleMa.containsMouse ? Theme.foreground : Theme.muted)
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.caption
+                            font.weight: 500
+                            MouseArea {
+                                id: addToggleMa
+                                anchors.fill: parent
+                                anchors.margins: -6
+                                hoverEnabled: true
+                                onClicked: {
+                                    page.addingCity = !page.addingCity;
+                                    if (page.addingCity) cityInput.forceActiveFocus();
+                                    else page.cityQuery = "";
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // The cities in a sentence: how many, and in how many of them it is night at the hour shown.
+                Label {
+                    visible: page.cityEntries.length > 0
+                    width: parent.width
+                    dim: Style.textDim
+                    text: page.citiesSaid()
+                }
+
+                TerminatorMap {
+                    width: parent.width
+                    epochSec: page.viewEpoch
+                    scrubMinutes: page.scrubMinutes
+                    homeCity: page.store.localCity
+                    home: World.findCoords(page.store.localCity, page.store.localZone) || page.store.homePlace
+                    cities: page.cityEntries.filter(c => c.lat !== undefined).map(c => ({ city: c.city, lat: c.lat, lon: c.lon,
+                        label: c.city + "  " + c.hm + (c.ampm ? " " + c.ampm.toLowerCase() : "") }))
+                    onScrubChanged: mins => page.scrubMinutes = mins
+                }
+
+                // Adding a city: a field, and the catalogue's cities that match under it
+                Column {
+                    visible: page.addingCity
+                    width: parent.width
+                    spacing: Style.stepItem
+
+                    Item {
+                        width: parent.width
+                        height: Sizes.fieldHeight
+
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: Style.hairline
+                            color: cityInput.activeFocus ? Theme.accent : Theme.tint(0.16)
+                        }
+
+                        TextInput {
+                            id: cityInput
+                            enabled: page.addingCity   // hidden, it takes no keys
+                            anchors.left: parent.left
+                            anchors.right: addConfirmLbl.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.rightMargin: Style.stepGroup
+                            text: page.cityQuery
+                            onTextEdited: page.cityQuery = text
+                            color: Theme.foreground
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.body
+                            clip: true
+
+                            Keys.onReturnPressed: {
+                                if (text.trim() !== "") {
+                                    page.store.addCity(text);
+                                    page.cityQuery = "";
+                                }
+                            }
+                            Keys.onEnterPressed: {
+                                if (text.trim() !== "") {
+                                    page.store.addCity(text);
+                                    page.cityQuery = "";
+                                }
+                            }
+
+                            Text {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                visible: cityInput.text === ""
+                                text: "A city, or a zone like America/Chicago"
+                                color: Theme.muted
+                                font.family: Style.uiFamily
+                                font.pixelSize: Style.body
+                            }
+                        }
+
+                        Text {
+                            id: addConfirmLbl
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Add"
+                            color: page.cityQuery.trim() !== "" ? Theme.accent : Theme.muted
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.caption
+                            font.weight: 500
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -6
+                                onClicked: {
+                                    if (page.cityQuery.trim() !== "") {
+                                        page.store.addCity(page.cityQuery);
+                                        page.cityQuery = "";
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Flow {
+                        width: parent.width
+                        spacing: Style.stepGroup
+
+                        Repeater {
+                            model: page.suggestedCities
+                            delegate: Text {
+                                required property var modelData
+                                text: "+ " + modelData.city
+                                color: sugMa.containsMouse ? Theme.accent : Theme.muted
+                                font.family: Style.uiFamily
+                                font.pixelSize: Style.caption
+                                MouseArea {
+                                    id: sugMa
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    hoverEnabled: true
+                                    onClicked: {
+                                        page.store.addCity(modelData.city, modelData.zone);
+                                        page.cityQuery = "";
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Scrollable hairline-divided world cities table (handles any number of cities cleanly)
+            Text {
+                visible: page.cityEntries.length === 0 && !page.addingCity
+                anchors.top: topBlock.bottom
+                anchors.topMargin: Style.stepRegion
+                anchors.left: parent.left
+                text: "No other cities yet. Add one to see its time and where it is in the day."
+                color: Theme.muted
+                font.family: Style.uiFamily
+                font.pixelSize: Style.body
+            }
+
+            // The cities, a hairline between them
+            ListView {
+                id: cityList
+                anchors.top: topBlock.bottom
+                anchors.topMargin: Style.stepBlock
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                model: page.cityEntries
+                clip: true
+
+                delegate: Item {
+                    id: cityRow
+                    required property var modelData
+                    width: cityList.width
+                    height: Sizes.cityRowHeight
+
+                    HoverHandler { id: rowHover }
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        width: parent.width
+                        height: Style.hairline
+                        color: Theme.tint(0.08)
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.topMargin: 1
+                        color: rowHover.hovered ? Theme.tint(0.03) : "transparent"
+                        Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    }
+
+                    Column {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Style.stepHair
+
+                        Text {
+                            text: modelData.city
+                            color: Theme.foreground
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.subtitle
+                            font.weight: 500
+                        }
+                        Text {
+                            text: modelData.dayShift !== 0 ? modelData.dayLabel + " · " + modelData.diff : modelData.diff
+                            color: Theme.muted
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.caption
+                        }
+                    }
+
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Style.stepRegion
+
+
+                        Row {
+                            spacing: Style.stepTight
+                            anchors.verticalCenter: parent.verticalCenter
+                            Text {
+                                text: modelData.hm
+                                color: Theme.foreground
+                                font.family: Style.uiFamily
+                                font.pixelSize: Style.display
+                                font.weight: 300
+                                font.letterSpacing: -0.8
+                            }
+                            Text {
+                                visible: modelData.ampm !== ""
+                                text: modelData.ampm
+                                color: Theme.muted
+                                font.family: Style.monoFamily
+                                font.pixelSize: Style.micro
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: Style.stepTight
+                            }
+                        }
+
+                        Item {
+                            width: Style.space(22); height: Style.space(22)
+                            anchors.verticalCenter: parent.verticalCenter
+                            opacity: rowHover.hovered || rmMa.containsMouse ? 1.0 : 0.0
+                            Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                            Icon {
+                                anchors.centerIn: parent
+                                name: "cross"
+                                size: Style.iconSmall
+                                color: rmMa.containsMouse ? Theme.foreground : Theme.muted
+                            }
+                            MouseArea {
+                                id: rmMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: page.store.removeCity(modelData.city)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // MODE 2: PRECISION TIMER
+        // ============================================================
+        Column {
+            visible: page.mode === "timer"
+            anchors.centerIn: parent
+            width: Math.min(parent.width, Sizes.columnMax)
+            spacing: Style.stepRegion
+
+            Dial {
+                anchors.horizontalCenter: parent.horizontalCenter
+                implicitWidth: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
+                implicitHeight: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
+                active: page.runningTimer !== null
+                progress: page.runningTimer !== null ? (page.timerRemSec / page.timerTotalSec) : 1.0
+                readout: page.runningTimer !== null ? page.formatDurSec(page.timerRemSec) : page.formatDurSec(page.presetMinutes * 60)
+                subtext: page.runningTimer !== null
+                    ? (page.runningTimer.text ? page.runningTimer.text : "Running in Core")
+                    : "Ready"
+            }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Style.stepBlock
+
+                Repeater {
+                    model: [
+                        { m: 1,  t: "1m" },
+                        { m: 5,  t: "5m" },
+                        { m: 10, t: "10m" },
+                        { m: 15, t: "15m" },
+                        { m: 25, t: "25m" },
+                        { m: 45, t: "45m" },
+                        { m: 60, t: "1h" }
+                    ]
+                    delegate: Text {
+                        required property var modelData
+                        readonly property bool sel: page.presetMinutes === modelData.m && page.runningTimer === null
+                        text: modelData.t
+                        color: sel ? Theme.accent : (preMa.containsMouse ? Theme.foreground : Theme.muted)
+                        font.family: Style.monoFamily
+                        font.pixelSize: Style.body
+                        font.weight: sel ? 600 : 400
+                        MouseArea {
+                            id: preMa
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            hoverEnabled: true
+                            onClicked: page.presetMinutes = modelData.m
+                        }
+                    }
+                }
+            }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Style.stepGroup
+
+                Rectangle {
+                    width: Sizes.buttonHeight; height: Sizes.buttonHeight; radius: Style.rowRadius
+                    color: minusMa.containsMouse ? Theme.tint(0.08) : Theme.tint(0.04)
+                    border.width: Style.hairline; border.color: Theme.tint(0.08)
+                    scale: minusMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Text { anchors.centerIn: parent; text: "−"; color: Theme.foreground; font.family: Style.monoFamily; font.pixelSize: Style.title }
+                    MouseArea { id: minusMa; anchors.fill: parent; hoverEnabled: true; onClicked: page.presetMinutes = Math.max(1, page.presetMinutes - 1) }
+                }
+
+                Item {
+                    width: Style.space(220); height: Sizes.buttonHeight
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width; height: Style.hairline
+                        color: lblInput.activeFocus ? Theme.accent : Theme.tint(0.14)
+                    }
+                    TextInput {
+                        id: lblInput
+                        anchors.fill: parent
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
+                        text: page.timerLabel
+                        onTextEdited: page.timerLabel = text
+                        color: Theme.foreground
+                        font.family: Style.uiFamily
+                        font.pixelSize: Style.body
+                        clip: true
+
+                        Text {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            horizontalAlignment: Text.AlignHCenter
+                            visible: lblInput.text === ""
+                            text: "Label (optional)"
+                            color: Theme.muted
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.body
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: Sizes.buttonHeight; height: Sizes.buttonHeight; radius: Style.rowRadius
+                    color: plusMa.containsMouse ? Theme.tint(0.08) : Theme.tint(0.04)
+                    border.width: Style.hairline; border.color: Theme.tint(0.08)
+                    scale: plusMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Text { anchors.centerIn: parent; text: "+"; color: Theme.foreground; font.family: Style.monoFamily; font.pixelSize: Style.title }
+                    MouseArea { id: plusMa; anchors.fill: parent; hoverEnabled: true; onClicked: page.presetMinutes = Math.min(720, page.presetMinutes + 1) }
+                }
+            }
+
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: Sizes.buttonHeight
+                width: Style.space(180)
+                radius: height / 2
+                color: page.runningTimer === null ? Theme.accentTint(0.16) : Theme.tint(0.05)
+                border.width: Style.hairline
+                border.color: page.runningTimer === null ? Theme.accentTint(0.45) : Theme.tint(0.12)
+                scale: tmrBtnMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
+                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: page.runningTimer === null ? ("Start " + page.presetMinutes + " min") : "Stop timer"
+                    color: page.runningTimer === null ? Theme.accent : Theme.danger
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.body
+                    font.weight: 500
+                }
+                MouseArea {
+                    id: tmrBtnMa
+                    anchors.fill: parent
+                    onClicked: {
+                        if (page.runningTimer === null) {
+                            page.store.startTimer(page.presetMinutes * 60, page.timerLabel);
+                        } else {
+                            page.store.stopTimers();
+                        }
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // MODE 3: CHRONOMETER / STOPWATCH
+        // ============================================================
+        Column {
+            visible: page.mode === "stopwatch"
+            anchors.centerIn: parent
+            width: Math.min(parent.width, Sizes.columnMax)
+            spacing: Style.stepRegion
+
+            Dial {
+                anchors.horizontalCenter: parent.horizontalCenter
+                implicitWidth: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
+                implicitHeight: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
+                active: page.swRunning
+                progress: (page.swElapsedMs % 60000) / 60000.0
+                readout: page.formatSwMs(page.swElapsedMs)
+                subtext: page.swRunning ? "Running" : (page.swElapsedMs > 0 ? "Paused" : "Space to start")
+            }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Style.stepGroup
+
+                Rectangle {
+                    height: Sizes.buttonHeight; width: Style.space(128); radius: height / 2
+                    color: page.swRunning ? Theme.tint(0.06) : Theme.accentTint(0.16)
+                    border.width: Style.hairline
+                    border.color: page.swRunning ? Theme.tint(0.14) : Theme.accentTint(0.45)
+                    scale: swStartMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: page.swRunning ? "Pause" : (page.swElapsedMs > 0 ? "Resume" : "Start")
+                        color: page.swRunning ? Theme.foreground : Theme.accent
+                        font.family: Style.uiFamily
+                        font.pixelSize: Style.body
+                        font.weight: 500
+                    }
+                    MouseArea { id: swStartMa; anchors.fill: parent; onClicked: page.toggleStopwatch() }
+                }
+
+                Rectangle {
+                    height: Sizes.buttonHeight; width: Style.space(88); radius: height / 2
+                    color: Theme.tint(0.04)
+                    border.width: Style.hairline; border.color: Theme.tint(0.08)
+                    opacity: page.swElapsedMs > 0 ? 1.0 : 0.35
+                    scale: swLapMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Lap"
+                        color: Theme.foreground
+                        font.family: Style.uiFamily
+                        font.pixelSize: Style.body
+                    }
+                    MouseArea { id: swLapMa; anchors.fill: parent; onClicked: page.lapStopwatch() }
+                }
+
+                Rectangle {
+                    height: Sizes.buttonHeight; width: Style.space(88); radius: height / 2
+                    color: "transparent"
+                    opacity: page.swElapsedMs > 0 ? 1.0 : 0.35
+                    scale: swResetMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Reset"
+                        color: Theme.muted
+                        font.family: Style.uiFamily
+                        font.pixelSize: Style.body
+                    }
+                    MouseArea { id: swResetMa; anchors.fill: parent; onClicked: page.resetStopwatch() }
+                }
+            }
+
+            ListView {
+                visible: page.swLaps.length > 0
+                width: parent.width
+                height: Math.min(Style.space(180), page.swLaps.length * Sizes.lapRowHeight)
+                model: page.swLaps
+                clip: true
+                delegate: Item {
+                    required property var modelData
+                    width: ListView.view.width
+                    height: Sizes.lapRowHeight
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        width: parent.width; height: Style.hairline
+                        color: Theme.tint(0.08)
+                    }
+                    Text {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Lap " + modelData.num
+                        color: Theme.muted
+                        font.family: Style.monoFamily
+                        font.pixelSize: Style.caption
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: "+" + page.formatSwMs(modelData.splitMs)
+                        color: Theme.accent
+                        font.family: Style.monoFamily
+                        font.pixelSize: Style.body
+                    }
+                    Text {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: page.formatSwMs(modelData.totalMs)
+                        color: Theme.foreground
+                        font.family: Style.monoFamily
+                        font.pixelSize: Style.body
+                    }
+                }
+            }
+        }
+    }
+}

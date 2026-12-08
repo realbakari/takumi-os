@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Offer more files through the Drop that is open
+usage: <file…>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drop.sh" ]] && { . "$l/drop.sh"; . "$l/core.sh"; break; }; done
+declare -F drop_serve >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# What the Drop window runs when files are let go on it. Exit status: 0 · 1 no Drop is open · 2 usage.
+(( $# )) || { echo "usage: takumi drop add <file…>" >&2; exit 2; }
+drop_offer "$@" || core_fail 1 "No Drop is open"

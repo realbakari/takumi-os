@@ -73,6 +73,8 @@ case "$url" in
   *) exit 22 ;;
 esac
 FAKE
+# macOS has no timeout(1); the commands under test wait with it, so one that only runs its command stands in.
+command -v timeout >/dev/null || { printf '#!/usr/bin/env bash\nshift; exec "$@"\n' > "$t/bin/timeout"; chmod +x "$t/bin/timeout"; }
 cat > "$t/bin/notify-send" <<'FAKE'
 #!/usr/bin/env bash
 printf '%s|' "$@" >> "$FAKE/notify"; echo >> "$FAKE/notify"
@@ -287,6 +289,32 @@ takumi weather >/dev/null
 check "fahrenheit when asked for" 'grep -q "&temperature_unit=fahrenheit" "$FAKE/urls"'
 out=$(takumi weather off)
 check "off: forgotten, and not asked again ($out)" '[[ ! -e "$HOME/.cache/takumi/weather.json" ]] && grep -q "^show = false" "$HOME/.config/takumi/weather.toml" && [[ "$(takumi clock today | jq -r .weather)" == "" ]]'
+
+# ---- The days ahead (Clock's Weather page)
+reset
+printf '%s' '{"results":[{"name":"Lisbon","latitude":38.72,"longitude":-9.13,"country":"Portugal","country_code":"PT","timezone":"Europe/Lisbon"}]}' > "$FAKE/search-Lisbon"
+printf '%s' '{"current":{"time":"2026-12-09T10:00","temperature_2m":18.6,"apparent_temperature":17.2,"weather_code":61,"is_day":1,"wind_speed_10m":14.4,"wind_direction_10m":200,"wind_gusts_10m":45.2,"relative_humidity_2m":71,"pressure_msl":1012.4,"cloud_cover":90},"hourly":{"time":["2026-12-09T10:00","2026-12-09T11:00","2026-12-09T12:00"],"temperature_2m":[18.6,19.5,21],"precipitation_probability":[80,70,40],"precipitation":[1.24,0.3,0],"weather_code":[61,3,0],"is_day":[1,1,0],"uv_index":[2.4,3,3.6],"visibility":[8000,12000,24000],"dew_point_2m":[13.2,13,12],"pressure_msl":[1012.4,1012.6,1012.9]},"daily":{"time":["2026-12-09","2026-12-10"],"weather_code":[61,0],"temperature_2m_max":[21.4,19],"temperature_2m_min":[12.6,11],"precipitation_probability_max":[80,5],"precipitation_sum":[4.26,0],"uv_index_max":[3.6,4],"wind_gusts_10m_max":[48,20],"sunrise":["2026-12-09T07:41","2026-12-10T07:42"],"sunset":["2026-12-09T17:15","2026-12-10T17:15"]}}' > "$FAKE/forecast"
+d=$(takumi weather days --json)
+check "days: now, with what it feels like and why" '[[ "$(jq -c ".now" <<< "$d")" == "{\"temp\":19,\"feels\":17,\"feels_why\":\"The wind makes it feel cooler\",\"words\":\"light rain\",\"glyph\":\"rain\",\"high\":21,\"low\":13,\"cloud\":90}" ]]'
+check "days: one sentence says what changes and when, and warns of gusts ($(jq -r .summary <<< "$d"))" '[[ "$(jq -r ".summary" <<< "$d")" == "Light rain until about 11:00. Gusts up to 48 km/h." ]]'
+check "days: the hours in the place's own time, night told from day" '[[ "$(jq -c "[.hours[] | [.hour, .temp, .rain, .wet, .glyph, .day]]" <<< "$d")" == "[[10,19,80,1.2,\"rain\",true],[11,20,70,0.3,\"cloud\",true],[12,21,40,0,\"moon\",false]]" ]]'
+check "days: each day its high, low, sky, rain and weekday" '[[ "$(jq -c ".days[0] | [.date, .weekday, .high, .low, .words, .rain, .wet, .gusts, .glyph]" <<< "$d")" == "[\"2026-12-09\",3,21,13,\"light rain\",80,4.3,48,\"rain\"]" && "$(jq -r ".days[1] | .words + \" \" + .glyph" <<< "$d")" == "clear sun" ]]'
+check "days: the wind, where it comes from and in words" '[[ "$(jq -c ".wind" <<< "$d")" == "{\"speed\":14,\"gusts\":45,\"from\":200,\"compass\":\"SSW\",\"words\":\"a breeze\"}" ]]'
+check "days: the sun's day, and where in it the place is now" '[[ "$(jq -c ".sun" <<< "$d")" == "{\"rise\":\"07:41\",\"set\":\"17:15\",\"rise_min\":461,\"set_min\":1035,\"now_min\":600,\"light\":\"9 h 34 min\"}" ]]'
+check "days: ultraviolet, rain, the air, how far you can see, the pressure" '[[ "$(jq -c "[.uv, .rain, .air, .far, .pressure]" <<< "$d")" == "[{\"now\":2,\"max\":4,\"words\":\"low\",\"top\":\"moderate\"},{\"today\":4.3,\"tomorrow\":0,\"chance\":80},{\"humidity\":71,\"dew\":13,\"words\":\"comfortable\"},{\"reach\":8,\"words\":\"good\"},{\"now\":1012,\"trend\":\"steady\",\"words\":\"steady\"}]" ]]'
+check "days: the moon, worked out here and not asked for" '[[ "$(jq -r ".moon | (.phase >= 0 and .phase < 1 and .lit >= 0 and .lit <= 1 and (.words | test(\"moon|crescent|quarter|gibbous\")))" <<< "$d")" == true ]]'
+check "days: the units, the clock's format, and whether Today shows the weather" '[[ "$(jq -r "[.unit.wind, .unit.rain, .unit.far, .format, (.shown | tostring), (.version | tostring)] | join(\" \")" <<< "$d")" == "km/h mm km 24h false 2" ]]'
+check "days: --if-on asks nothing while the weather is off, and says which city it would ask about" '[[ "$(: > "$FAKE/urls"; rm -rf "$HOME/.cache/takumi/forecast"; takumi weather days --json --if-on)" == "{\"shown\":false,\"place\":\"Lisbon\",\"format\":\"24h\"}" && ! -s "$FAKE/urls" ]]'
+takumi weather days --json >/dev/null
+check "days: asking does not turn the weather on in Today" '[[ ! -e "$HOME/.config/takumi/weather.toml" && ! -e "$HOME/.cache/takumi/weather.json" ]]'
+: > "$FAKE/urls"; takumi weather days --json >/dev/null
+check "days: kept half an hour, not asked again" '[[ ! -s "$FAKE/urls" ]]'
+TAKUMI_NOW=$((now + 2400)) takumi weather days --json >/dev/null
+check "days: asked again after that, and the place not searched for twice" '[[ "$(sed "s/?.*//" "$FAKE/urls" | tr "\n" " ")" == "https://api.open-meteo.com/v1/forecast " ]]'
+rc=0; out=$(last takumi weather days Atlantis 2>&1) || rc=$?
+check "days: no such place: 4 ($out)" '[[ $rc -eq 4 && "$out" == *"Open-Meteo knows no place called Atlantis" ]]'
+out=$(takumi weather days | head -2 | tr "\n" "|")
+check "days: at a terminal, a line a day ($out)" '[[ "$out" == "Lisbon 19° · light rain|2026-12-09  13° to 21°  light rain · 80% rain|" ]]'
 
 # ---- The rows
 reset

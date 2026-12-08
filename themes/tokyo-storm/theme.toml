@@ -7,6 +7,7 @@ mode = "dark"
 title = "Tokyo Night Storm"
 about = "Tokyo Night under a softer, stormy sky"
 credit = "Tokyo Night by folke (https://github.com/folke/tokyonight.nvim)"
+sky = "San Pedro La Laguna Night (Unsplash) by Ran Berkovich, CC0 (https://commons.wikimedia.org/wiki/File:San_Pedro_La_Laguna_Night_(Unsplash).jpg)"
 
 [palette]
 accent     = "#7aa2f7"

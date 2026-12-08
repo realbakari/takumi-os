@@ -15,16 +15,16 @@ Column {
 
     Row {
         spacing: Style.stepTight
-        Label {
+        // The digits roll to the new figure, each in its own place (Parts/Roll.qml).
+        Roll {
             id: number
             text: fig.value
-            font.pixelSize: Style.heading
-            font.weight: Font.DemiBold
-            elide: Text.ElideNone
+            pixelSize: Style.heading
+            weight: Font.DemiBold
         }
         Label {
             visible: fig.unit !== ""
-            anchors.baseline: number.baseline
+            anchors.bottom: number.bottom
             text: fig.unit
             font.pixelSize: Style.caption
             dim: Style.textMicro

@@ -24,6 +24,13 @@ or WebP stays one; turned the way the camera held it, at most 4K, without its
 camera details, which in a phone photo include where it was taken), and a
 480 by 270 `sample.png` for its row.
 
+Every theme Takumi ships now has a photograph as its sky. The themes after
+other projects' colours (Nord, Catppuccin, Rosé Pine and the rest) take
+theirs from Wikimedia Commons, under public domain, CC0 or CC BY only, and
+credit it in `theme.toml` as `sky = "<title> by <author>, <licence> (<file
+page>)"` beside the colours' `credit`. The painted sky remains for a theme
+you make without a picture.
+
 ### How a picture becomes colours
 
 ImageMagick reduces the picture to its eight main colours at 64 by 64 pixels
@@ -257,7 +264,9 @@ escape sequences it answers to) and reloads running Kitty and Ghostty.
 ## Takumi's app icons
 
 Two kinds of app share one grid. **Takumi's own apps** (Ask, Earlier, Capture
-Studio, Move in, Phone, Computer Health, Focus, Sketch and Windows) wear icons
+Studio, Move in, Phone, Computer Health, Focus, Sketch, Windows, Notes,
+Calendar, Clock, Calculator, People, Vault, Connections, Audio Deck, Pulse,
+Drop and Radio) wear icons
 Takumi drew for them. **Every other app** (Firefox, Files, Steam, Spotify,
 VS Code, LibreOffice, anything from the Shelf, Flathub or the web) keeps its
 maker's icon exactly as made: never redrawn, recoloured, masked or swapped for
@@ -292,6 +301,17 @@ left.
 | Focus | a lamp hung low and the pool of light it makes on the desk: the one place you are working; on slate, the theme's quiet colour, the light in the accent |
 | Sketch | on a sheet of the theme's paper (its text colour), a loose line and the pen just lifted off it, its shadow further away than anything else's |
 | Windows | an app's window in front, minimise, maximise and close on its title bar, another behind it: your Windows apps, here; one pane each, never anyone's logo; indigo (its own tile, between the theme blue and magenta) |
+| Notes | one sheet with its corner turned down, its first line in the spark, as a note's first line is its title, and two lines of writing under it; blue |
+| Calendar | one leaf of a wall calendar, its band along the top held by two rings, six days under it and one of them in the spark: the day with something on it; red |
+| Connections | here low on the left in the spark, with a ring of the tile round it, and two lines rising from it over a quiet horizon to two far points: where this computer is talking to; slate |
+| Audio Deck | three faders side by side, each a track and a handle at its own height, the highest handle in the spark; magenta |
+| Pulse | two ribbons laid one on the other, rising and falling together, and the line along their top in the spark; red |
+| Drop | three corners of a code a camera reads, and a sheet with its corner turned down in the spark where the fourth would be; green |
+| Radio | a curve of the earth low across the tile, a short mast on it with the station in the spark at its top, and two arcs of signal going out to each side; blue |
+| Clock | a dial with its two hands in the spark, pointing forward, and a fainter disc round it; yellow |
+| Calculator | the instrument: a readout, four keys, and the equals key tall in the spark; cyan |
+| People | one person in front and a second behind their shoulder, whose head is the spark: someone else, somewhere else; indigo |
+| Vault | a padlock, its keyhole in the spark; green |
 
 **Colours from the theme.** `lib/theme.sh` (`theme_face_colours`) turns the
 theme's day palette into each icon's colours. A tile takes a role's hue and

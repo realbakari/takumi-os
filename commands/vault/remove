@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take a login or a sign-in code out of Vault, with its password and its key
+usage: <id>
+risk: 2
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# Not undone: the password and the key leave the keyring too. The window asks before it runs this.
+# Exit status: 0 · 1 the list could not be written · 2 usage · 4 Vault has nothing with that id.
+id=${1:-}
+vault_id_ok "$id" || { echo "usage: takumi vault remove <id>" >&2; exit 2; }
+list=$(vault_read) || core_fail 1 "Vault's list cannot be read, so nothing was changed"
+I=$id jq -e 'any(.logins[], .codes[]; .id == env.I)' <<< "$list" >/dev/null || core_fail 4 "Vault has nothing by that id"
+I=$id jq -c '.logins |= map(select(.id != env.I)) | .codes |= map(select(.id != env.I))' <<< "$list" | vault_write || core_fail 1 "It could not be taken out"
+vault_secret_forget "$id" password; vault_secret_forget "$id" seed
+core_done "Taken out of Vault"

@@ -20,7 +20,8 @@ FocusScope {
     required property var notices
     property bool active: false
     implicitWidth: Style.messagesWidth
-    implicitHeight: Math.min(Style.coreSurface, head.height + list.contentHeight + Style.space(16) * 2 + Style.space(10))
+    // Nothing today still says so under the rule, never a header over an empty space.
+    implicitHeight: Math.min(Style.coreSurface, head.height + (all.length === 0 ? emptyWords.implicitHeight + Style.space(14) : list.contentHeight) + Style.space(16) * 2 + Style.space(10))
 
     property real nowMs: Date.now()
     // notices.jsonl, read each time the view opens: what came before this session.
@@ -144,6 +145,7 @@ FocusScope {
         Label {
             id: countLabel
             anchors { right: parent.right; rightMargin: Style.space(4); verticalCenter: parent.verticalCenter }
+            visible: view.all.length > 0   // "0 messages" says nothing the line under the rule does not
             text: Words.n(view.all.length, "1 message", "{n} messages"); elide: Text.ElideNone
             font.pixelSize: Style.caption; dim: Style.textDim
         }
@@ -151,6 +153,7 @@ FocusScope {
     Rectangle { id: rule; x: head.x; anchors.top: head.bottom; anchors.topMargin: Style.space(8); width: head.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
 
     Label {
+        id: emptyWords
         anchors { top: rule.bottom; topMargin: Style.space(14); horizontalCenter: parent.horizontalCenter }
         visible: view.all.length === 0
         text: Words.tr("Nothing from your apps today"); dim: Style.textFaint; font.pixelSize: Style.caption

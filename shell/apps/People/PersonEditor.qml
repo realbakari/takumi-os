@@ -1,0 +1,212 @@
+// Adding a person, or changing one: their name, then what you know of them. The city gives the time where they
+// are; the birthday is a date, with or without its year. Save hands it all to takumi people save, which says
+// what it could not take (a birthday that is not a date) under the buttons. Return in a line saves; Esc leaves.
+// Someone already kept shows their face, with the two things that can be done with a photo; a photo is the
+// person's own file, so someone new gets one once they are saved. Notes are one paragraph here: their line breaks show as a pilcrow and are line breaks again when saved.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Item {
+    id: editor
+    property var store: null                 // PeopleModel
+    property string was: ""                  // the person's id; "" for someone new
+    property string wasName: ""
+    // The person as the list has them now, for their photo: it changes while the form is open.
+    readonly property var kept: store && was !== "" ? (store.people.find(p => p.id === was) ?? null) : null
+    readonly property bool ready: nameField.text.trim() !== "" && store !== null && store.busy === ""
+    signal closed(string id)                 // the person saved, or "" when it was left
+
+    function open(p) {
+        was = p ? p.id : "";
+        wasName = p ? p.name : "";
+        nameField.text = p ? p.name : "";
+        roleField.text = p ? p.role : "";
+        emailField.text = p ? p.email : "";
+        phoneField.text = p ? p.phone : "";
+        handleField.text = p ? p.handle : "";
+        groupField.text = p ? p.group : "";
+        cityField.text = p ? p.city : "";
+        birthdayField.text = p ? (p.birthday ?? "").replace(/^--/, "") : "";
+        notesField.text = p ? (p.notes ?? "").split("\n").join(" ¶ ") : "";
+        scroller.offset = 0;
+        nameField.take();
+    }
+    function save() {
+        if (!ready) return;
+        const person = { name: nameField.text, role: roleField.text, email: emailField.text, phone: phoneField.text,
+                         handle: handleField.text, city: cityField.text, birthday: birthdayField.text,
+                         group: groupField.text, notes: notesField.text.split(/\s*¶\s*/).join("\n") };
+        if (was !== "") person.id = was;
+        store.save(person);
+    }
+    Connections {
+        target: editor.store
+        function onFinished(what, ok, id) { if (what === "save" && ok && editor.visible) editor.closed(id); }
+    }
+
+    Scroller {
+        id: scroller
+        anchors.fill: parent
+
+        Column {
+            id: form
+            width: Math.min(editor.width - Sizes.pad * 2, Sizes.column)
+            x: Sizes.pad
+            y: Sizes.pad
+            spacing: Style.stepBlock
+            readonly property int half: Math.floor((width - Style.stepGroup) / 2)
+
+            Label {
+                width: parent.width
+                font.pixelSize: Style.heading
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                text: editor.was === "" ? Words.tr("A new person") : Words.tr("Change {name}", { name: editor.wasName })
+            }
+            Row {
+                visible: editor.was !== ""
+                spacing: Style.stepGroup
+                Portrait {
+                    id: face
+                    large: true
+                    who: nameField.text
+                    photo: editor.kept ? (editor.kept.photo ?? "") : ""
+                    photoAt: editor.kept ? (editor.kept.photoAt ?? "") : ""
+                }
+                Verb {
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    text: Words.tr("Choose a photo")
+                    enabled: editor.store !== null && editor.store.busy === ""
+                    onClicked: editor.store.photo(editor.was)
+                }
+                Verb {
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    visible: face.photo !== ""
+                    text: Words.tr("Take the photo off")
+                    enabled: editor.store !== null && editor.store.busy === ""
+                    onClicked: editor.store.photoOff(editor.was)
+                }
+            }
+            Field {
+                id: nameField
+                width: parent.width
+                label: Words.tr("Name")
+                hint: Words.tr("Ana Silva")
+                onAccepted: editor.save()
+                onActiveChanged: if (active) scroller.bring(nameField)
+            }
+            Field {
+                id: roleField
+                width: parent.width
+                label: Words.tr("Role or company")
+                hint: Words.tr("Editor at the paper")
+                onAccepted: editor.save()
+                onActiveChanged: if (active) scroller.bring(roleField)
+            }
+            Row {
+                spacing: Style.stepGroup
+                Field {
+                    id: emailField
+                    width: form.half
+                    label: Words.tr("Email")
+                    hint: "ana@example.com"
+                    onAccepted: editor.save()
+                    onActiveChanged: if (active) scroller.bring(emailField)
+                }
+                Field {
+                    id: phoneField
+                    width: form.half
+                    label: Words.tr("Phone")
+                    hint: "+351 912 345 678"
+                    maxLength: 60
+                    onAccepted: editor.save()
+                    onActiveChanged: if (active) scroller.bring(phoneField)
+                }
+            }
+            Row {
+                spacing: Style.stepGroup
+                Field {
+                    id: cityField
+                    width: form.half
+                    label: Words.tr("City, for the time there")
+                    hint: Words.tr("Tokyo")
+                    maxLength: 80
+                    onAccepted: editor.save()
+                    onActiveChanged: if (active) scroller.bring(cityField)
+                }
+                Field {
+                    id: birthdayField
+                    width: form.half
+                    label: Words.tr("Birthday")
+                    hint: Words.tr("1990-03-14, or 14 March")
+                    maxLength: 40
+                    onAccepted: editor.save()
+                    onActiveChanged: if (active) scroller.bring(birthdayField)
+                }
+            }
+            Row {
+                spacing: Style.stepGroup
+                Field {
+                    id: handleField
+                    width: form.half
+                    label: Words.tr("Handle")
+                    hint: "@ana"
+                    maxLength: 80
+                    onAccepted: editor.save()
+                    onActiveChanged: if (active) scroller.bring(handleField)
+                }
+                Field {
+                    id: groupField
+                    width: form.half
+                    label: Words.tr("Group")
+                    hint: Words.tr("Family, Work")
+                    maxLength: 80
+                    onAccepted: editor.save()
+                    onActiveChanged: if (active) scroller.bring(groupField)
+                }
+            }
+            NoteField {
+                id: notesField
+                width: parent.width
+                label: Words.tr("Notes")
+                hint: Words.tr("How you met, what to remember")
+                onAccepted: editor.save()
+                onActiveChanged: if (active) scroller.bring(notesField)
+            }
+
+            Column {
+                width: parent.width
+                spacing: Style.stepItem
+                Row {
+                    spacing: Style.stepItem
+                    Verb {
+                        primary: true
+                        text: editor.store && editor.store.busy === "save" ? Words.tr("Saving…") : Words.tr("Save")
+                        enabled: editor.ready
+                        onClicked: editor.save()
+                    }
+                    Verb {
+                        text: Words.tr("Cancel")
+                        onClicked: editor.closed("")
+                    }
+                }
+                Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                    font.pixelSize: Style.caption
+                    readonly property bool refused: editor.store !== null && editor.store.failed && (editor.store.saidBy === "save" || editor.store.saidBy === "photo")
+                    readonly property bool photoSaid: editor.store !== null && editor.store.saidBy === "photo" && editor.store.said !== ""
+                    color: refused ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    visible: text !== ""
+                    text: refused || photoSaid ? editor.store.said
+                        : nameField.text.trim() === "" ? Words.tr("Give them a name to save them")
+                        : editor.was === "" ? Words.tr("A photo can be chosen once they are saved") : ""
+                }
+            }
+        }
+    }
+}

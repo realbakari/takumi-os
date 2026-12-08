@@ -16,6 +16,7 @@ Item {
     property ListModel cardModel: ListModel {}   // the same, as {n, json}, for the cards on screen
     property var question: null        // {kind: ask|secret|confirm, careful, prompt, shown, deadline}
     property string note: ""
+    property real progress: -1          // how far a long step has gone, 0 to 1 (a download); -1 when none is said
     property string said: ""            // the last word, on done
     property string lastLine: ""        // what a failure shows: the last thing it said that was not a question
     property bool wrong: false          // the last answer was wrong: the field shakes and turns red
@@ -35,7 +36,7 @@ Item {
     function start(argv, info) {
         generation++;
         meta = info ?? {};
-        runId = ""; cards = []; question = null; note = ""; said = ""; lastLine = ""; wrong = false;
+        runId = ""; cards = []; question = null; note = ""; progress = -1; said = ""; lastLine = ""; wrong = false;
         ended = false; code = 0; declined = false; stopped = false; live = true;
         cardModel.clear();
         if (proc.running) { pending = argv; stop(); return; }
@@ -74,6 +75,14 @@ Item {
             return;
         }
         case "note": question = null; note = rest; wrong = false; return;
+        case "progress": {   // "progress <n> <of> <words>" (core_progress)
+            const m = rest.match(/^(\d+) (\d+) ?(.*)$/);
+            if (!m) return;
+            question = null; wrong = false;
+            progress = Number(m[2]) > 0 ? Math.min(1, Number(m[1]) / Number(m[2])) : -1;
+            note = m[3];
+            return;
+        }
         case "wrong": question = null; note = rest; wrong = true; return;
         case "done": question = null; said = rest; return;
         case "card": {

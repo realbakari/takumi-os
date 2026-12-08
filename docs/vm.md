@@ -110,6 +110,11 @@ without animations (through a config written at login that includes yours)
 and the shell drops what moves for long or glows: twinkling stars, breathing
 lights, shadows (`Style.softwareDrawing`).
 
+**A screen that says no size.** QEMU does not always pass the screen's size in millimetres along (a
+full-screen window on a 4.5K iMac comes with none). A screen that says no size and is 3000 pixels wide or
+more is taken for a dense screen's window and drawn at twice the scale, at the login screen and in the
+session (`takumi vm display --plan`).
+
 QEMU opens its window small (its placeholder screen's size) and does not
 always go full screen when asked from the command line, so make it full screen
 by hand when it opens small.

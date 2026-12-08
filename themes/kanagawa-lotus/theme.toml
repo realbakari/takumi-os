@@ -7,6 +7,7 @@ mode = "light"
 title = "Kanagawa Lotus"
 about = "Kanagawa on aged rice paper"
 credit = "Kanagawa by rebelot (https://github.com/rebelot/kanagawa.nvim)"
+sky = "Sète depuis les 3 digues by Christian Ferrer, CC BY 4.0 (https://commons.wikimedia.org/wiki/File:S%C3%A8te_depuis_les_3_digues.jpg)"
 
 [palette]
 accent     = "#4d699b"

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy a login's password, name or sign-in code from Vault; a password or a code comes off the clipboard in 30 seconds
+usage: <id> [password|code|username]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# The copy is marked sensitive, so the clipboard history does not keep it (commands/clipboard/keep), and it is
+# cleared after 30 seconds if it is still what the clipboard holds. A name is an ordinary copy. Nothing secret
+# is in any command's arguments. Exit status: 0 · 1 no clipboard · 2 usage · 4 Vault has none for that id.
+id=${1:-}; what=${2:-password}
+vault_id_ok "$id" || { echo "usage: takumi vault copy <id> [password|code|username]" >&2; exit 2; }
+command -v wl-copy >/dev/null || core_fail 1 "Copying needs wl-clipboard"
+case "$what" in
+  password) vault_secret "$id" password | vault_copy || core_fail 4 "Vault has no password for that login"
+    core_done "$(words "Password copied · off the clipboard in {n} seconds" n="$vault_clear_after")" ;;
+  code) c=$(takumi vault show "$id" code 2>/dev/null) || core_fail 4 "Vault has no sign-in code for that"
+    printf '%s' "$c" | vault_copy || core_fail 1 "The code could not be copied"
+    core_done "$(words "Code copied · off the clipboard in {n} seconds" n="$vault_clear_after")" ;;
+  username) list=$(vault_read) || core_fail 1 "Vault's list cannot be read"
+    u=$(I=$id jq -r 'first(.logins[] | select(.id == env.I) | .username) // empty' <<< "$list")
+    [[ -n "$u" ]] || core_fail 4 "That login has no name to copy"
+    printf '%s' "$u" | wl-copy || core_fail 1 "The name could not be copied"
+    core_done "Name copied" ;;
+  *) echo "usage: takumi vault copy <id> [password|code|username]" >&2; exit 2 ;;
+esac

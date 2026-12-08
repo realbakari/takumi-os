@@ -7,6 +7,7 @@ mode = "dark"
 title = "Oxocarbon"
 about = "IBM Carbon's colours, cool and exact"
 credit = "Oxocarbon by nyoom-engineering (https://github.com/nyoom-engineering/oxocarbon.nvim)"
+sky = "Stars fill the sky above a serene, blue-green airglow blanketing Earth's horizon (iss073e0830977) by NASA Johnson Space Center / Kimiya Yui, Public domain (NASA) (https://commons.wikimedia.org/wiki/File:Stars_fill_the_sky_above_a_serene,_blue-green_airglow_blanketing_Earth%27s_horizon_(iss073e0830977).jpg)"
 
 [palette]
 accent     = "#78a9ff"

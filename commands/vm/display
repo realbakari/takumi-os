@@ -14,7 +14,9 @@ set -euo pipefail
 drm=${TAKUMI_DRM:-/sys/class/drm}
 
 # vm_display_plan: "<output> <scale>" for each screen: 2 when it is denser than 192 dpi (its EDID's width in
-# millimetres), else 1.
+# millimetres), else 1. QEMU does not always pass a size along (a full-screen window on a 4.5K iMac comes
+# with none): a screen that says no size and is 3000 pixels wide or more is a dense screen's window too,
+# since no window is that wide at one pixel a point.
 vm_display_plan() {
   local c mode w b mm
   for c in "$drm"/card*-*; do
@@ -25,7 +27,7 @@ vm_display_plan() {
     # shellcheck disable=SC2086
     set -- $b
     mm=0; (( $# == 3 )) && mm=$(( $1 + ($3 >> 4) * 256 ))
-    if (( mm > 0 )) && (( w * 254 / (mm * 10) >= 192 )); then printf '%s 2\n' "${c##*/card[0-9]-}"
+    if { (( mm > 0 )) && (( w * 254 / (mm * 10) >= 192 )); } || { (( mm == 0 )) && (( w >= 3000 )); }; then printf '%s 2\n' "${c##*/card[0-9]-}"
     else printf '%s 1\n' "${c##*/card[0-9]-}"; fi
   done
 }

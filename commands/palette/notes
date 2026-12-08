@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for your notes as JSON lines: a note by its title or its text, and a new note from what you type
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "shop" offers Shopping list (opened in Notes), three notes at most: a title is matched without accents or
+# capitals, by its start or by the start of each word typed; from four letters, a note whose text holds every
+# word is offered too, after the titles. "note buy stamps" or "note: buy stamps" offers "New note: buy stamps",
+# which writes it down (takumi notes add). Nothing for under three letters, and nothing for a search no note
+# answers. See docs/notes.md and docs/palette.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_rows >/dev/null || exit 0
+command -v jq >/dev/null || exit 0
+notes_rows "${1:-}"

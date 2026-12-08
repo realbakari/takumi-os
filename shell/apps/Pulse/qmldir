@@ -1,0 +1,5 @@
+singleton Sizes 1.0 Sizes.qml
+PulseModel 1.0 PulseModel.qml
+Band 1.0 Band.qml
+Trail 1.0 Trail.qml
+PulsePage 1.0 PulsePage.qml

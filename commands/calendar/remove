@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take an event out of Calendar; for one that repeats, every time it comes or one day of it
+usage: <id> [--this YYYY-MM-DD]
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# Not undone. --this takes out one day of an event that repeats (the day is kept with the event as an exception,
+# as EXDATE is in RFC 5545) and leaves the rest; without it the whole event goes. Its alert goes with it. The
+# window asks before it runs this. Exit status: 0 · 2 usage · 4 no such event, or it does not come on that day ·
+# 6 your events cannot be read: nothing is written.
+id=${1:-}; on=""
+calendar_id_ok "$id" || { echo "usage: takumi calendar remove <id> [--this YYYY-MM-DD]" >&2; exit 2; }
+if (( $# > 1 )); then
+  [[ $# -eq 3 && "$2" == --this ]] && calendar_date_ok "$3" || { echo "usage: takumi calendar remove <id> [--this YYYY-MM-DD]" >&2; exit 2; }
+  on=$3
+fi
+rc=0; out=$(calendar_engine remove "$id" "$on" </dev/null) || rc=$?
+(( rc == 0 )) || core_fail "$rc" "$out"
+calendar_arm >/dev/null 2>&1 || true
+core_done "$out"

@@ -7,6 +7,7 @@ mode = "light"
 title = "Gruvbox Light"
 about = "retro warmth on old paper"
 credit = "Gruvbox by morhetz (https://github.com/morhetz/gruvbox)"
+sky = "Arno Smit 2016 (Unsplash) by Arno Smit, CC0 (https://commons.wikimedia.org/wiki/File:Arno_Smit_2016_(Unsplash).jpg)"
 
 [palette]
 accent     = "#af3a03"

@@ -1,0 +1,372 @@
+#!/usr/bin/env bash
+# Contract checks for Notes (lib/notes.sh, commands/notes/*, commands/palette/notes, the window's files) in a home
+# of its own, against fake gio, nautilus and xdg-user-dir: a note from words and from standard input, the file's
+# name and what it holds, the list's order and what each note carries, a new first line renaming the file without
+# loss and never over another note, awkward titles, a save refused when the file changed underneath, finding
+# with accents and several words, the pin kept apart from the note, a note taken out through gio trash and, with
+# no gio, into the Trash by hand, an id that tries to leave the folder, another folder named in notes.toml, what
+# is not a note left alone, the Palette's rows, nothing of a note's text in any command's arguments, and under
+# node the order the window does things in (shell/apps/Notes/Desk.js).
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; notes checks skipped)"; exit 0; }
+. test/hide.sh
+repo=$PWD; status=0; n=0
+node=$(command -v node || true)
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-notes.XXXXXX"); trap 'chmod -R u+rwx "${t:?}" 2>/dev/null; rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run
+export TZ=UTC TAKUMI_NOW=1796810400 LC_ALL=C TAKUMI_LANGUAGE=en   # Wednesday 9 December 2026, 10:00
+unset LANG TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME WAYLAND_DISPLAY DISPLAY
+mkdir -p "$t/bin" "$FAKE/trash" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+umask 022
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+
+# --- The fakes: each writes its arguments to $FAKE/args, which must never hold a note's text ---
+fake gio 'printf "gio %s\n" "$*" >> "$FAKE/args"; [[ "$1" == trash && "$2" == -- ]] || exit 1; mv "$3" "$FAKE/trash/"'
+fake nautilus 'printf "nautilus %s\n" "$*" >> "$FAKE/args"'
+fake xdg-open 'printf "xdg-open %s\n" "$*" >> "$FAKE/args"'
+fake xdg-user-dir '[[ -n "${FAKE_DOCUMENTS:-}" ]] && echo "$FAKE_DOCUMENTS" || echo "$HOME"'   # as it answers with no Documents set
+
+N=$HOME/Documents/Notes
+body='s3cret-body-text'   # in notes' text below; never in an argument
+list() { takumi notes list --json | jq -c "$1"; }
+ids() { takumi notes list --json | jq -r '[.notes[].id] | join("|")'; }
+seen() { takumi notes show "$1" | jq -r .seen; }
+keep() { jq -cn --arg i "$1" --arg t "$2" --arg s "${3:-}" '{id: $i, text: $t, seen: $s}' | takumi notes save; }   # <id> <text> [seen]
+mt() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+
+# --- No notes yet ---
+check "nothing yet: an empty list, the folder named and not made" '[[ "$(list "[.folder, .total, .notes, .problem]")" == "[\"$N\",0,[],\"\"]" && ! -e "$N" ]]'
+check "nothing found in nothing" '[[ "$(takumi notes find stamps | jq -c "[.query, .notes]")" == "[\"stamps\",[]]" ]]'
+
+# --- A note from words, and from standard input ---
+said=$(takumi notes add buy stamps)
+check "a note from words ($said)" '[[ "$said" == "Kept “buy stamps” in Notes" ]]'
+check "its file is its title, in Documents/Notes, and holds the words" '[[ "$(cat "$N/buy stamps.md")" == "buy stamps" && "$(mode "$N/buy stamps.md")" == 644 ]]'
+printf '# Shopping list\n\nmilk and eggs\n%s\n' "$body" | takumi notes add >/dev/null
+check "a note from standard input, as it was piped" '[[ "$(cat "$N/Shopping list.md")" == "# Shopping list"$'"'"'\n\n'"'"'"milk and eggs"$'"'"'\n'"'"'"$body" ]]'
+takumi notes add buy stamps >/dev/null
+check "the same title again is another note, with a number" '[[ -f "$N/buy stamps 2.md" && "$(cat "$N/buy stamps.md")" == "buy stamps" ]]'
+check "nothing but spaces is not a note (5)" 'rc=0; printf "  \n \n" | takumi notes add >/dev/null 2>&1 || rc=$?; (( rc == 5 )) && [[ "$(ls "$N" | wc -l | tr -d " ")" == 3 ]]'
+check "in the Core, with no words, it asks for the note" '[[ "$(echo "call the plumber" | TAKUMI_CORE=1 takumi notes add)" == "ask What should the note say?"$'"'"'\n'"'"'"done Kept “call the plumber” in Notes" ]]'
+rm -f "$N/call the plumber.md"
+check "nothing is left beside the notes" '[[ -z "$(ls -A "$N" | grep "^\." || true)" ]]'
+
+# --- The list: pinned first, then the newest; what each note carries ---
+printf 'Old plan\nfrom another year\n' > "$N/Old plan.md"
+touch -t 202612090905 "$N/Shopping list.md"; touch -t 202612081830 "$N/buy stamps.md"
+touch -t 202612031200 "$N/buy stamps 2.md"; touch -t 202412031200 "$N/Old plan.md"
+check "newest first" '[[ "$(ids)" == "Shopping list.md|buy stamps.md|buy stamps 2.md|Old plan.md" ]]'
+check "a note's title without its heading mark, its next line, its words" '[[ "$(list ".notes[0] | [.title, .excerpt, .words, .pinned, .modified]")" == "[\"Shopping list\",\"milk and eggs\",6,false,1796807100]" ]]'
+check "when, in words: today with the time, yesterday, a date, a date with its year" '[[ "$(list "[.notes[].when]")" == "[\"Today 09:05\",\"Yesterday\",\"3 December\",\"3 December 2024\"]" ]]'
+mkdir -p "$HOME/.config/takumi"; echo 'format = "12h"' > "$HOME/.config/takumi/clock.toml"
+check "the time as the clock is set" '[[ "$(list ".notes[0].when")" == "\"Today 9:05 AM\"" ]]'
+rm -f "$HOME/.config/takumi/clock.toml"
+check "for a terminal, one title a line" '[[ "$(takumi notes list | head -n 1)" == "  Shopping list  (Today 09:05)" ]]'
+cp "$N/Old plan.md" "$t/old-plan"
+check "a pin puts a note first ($(takumi notes pin "Old plan.md" on))" '[[ "$(ids)" == "Old plan.md|Shopping list.md|buy stamps.md|buy stamps 2.md" && "$(list ".notes[0].pinned")" == true ]]'
+check "the pin is a list of its own: the note and its name are as they were" '[[ "$(cat "$HOME/.config/takumi/notes/pinned")" == "Old plan.md" ]] && cmp -s "$N/Old plan.md" "$t/old-plan" && [[ "$(mt "$N/Old plan.md")" == 1733227200 ]]'
+check "pin with no word turns it over" '[[ "$(takumi notes pin "Old plan.md")" == Unpinned && "$(list ".notes[0].id")" == "\"Shopping list.md\"" ]]'
+check "no pin for a note that is not there (4)" 'rc=0; takumi notes pin "nothing.md" on >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
+
+# --- Showing and keeping ---
+check "a note's text without the line end that closes it, and its mark" 'takumi notes show "Shopping list.md" | jq -e --arg b "$body" ".id == \"Shopping list.md\" and .title == \"Shopping list\" and .text == \"# Shopping list\n\nmilk and eggs\n\" + \$b and (.seen | test(\"^[0-9]+-[0-9]+$\")) and .words == 6" >/dev/null'
+check "no such note (4)" 'rc=0; takumi notes show "nothing.md" >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
+id=$(keep "Shopping list.md" "# Shopping list"$'\n\n'"milk, eggs, stamps"$'\n'"$body" "$(seen "Shopping list.md")")
+check "the text changed and the first line as it was: the same file ($id)" '[[ "$id" == "Shopping list.md" && "$(sed -n 3p "$N/Shopping list.md")" == "milk, eggs, stamps" && "$(tail -c 1 "$N/Shopping list.md" | wc -l | tr -d " ")" == 1 ]]'
+check "written into a new file that took its place: nothing is left beside it" '[[ -z "$(ls -A "$N" | grep "^\." || true)" ]]'
+touch -t 202612010000 "$N/Shopping list.md"
+keep "Shopping list.md" "# Shopping list"$'\n\n'"milk, eggs, stamps"$'\n'"$body" "$(seen "Shopping list.md")" >/dev/null
+check "kept as it is already, the file keeps its time" '[[ "$(mt "$N/Shopping list.md")" == 1796083200 ]]'
+takumi notes pin "Shopping list.md" on >/dev/null
+id=$(keep "Shopping list.md" "# Groceries"$'\n\n'"milk, eggs, stamps"$'\n'"$body" "$(seen "Shopping list.md")")
+check "a new first line renames the file, with all its text ($id)" '[[ "$id" == "Groceries.md" && ! -e "$N/Shopping list.md" && "$(sed -n 1p "$N/Groceries.md")" == "# Groceries" && "$(sed -n 4p "$N/Groceries.md")" == "$body" ]]'
+check "and its pin follows it" '[[ "$(cat "$HOME/.config/takumi/notes/pinned")" == "Groceries.md" ]]'
+id=$(keep "buy stamps.md" "Groceries"$'\n'"a second list" "$(seen "buy stamps.md")")
+check "a rename is never over another note: a number is added ($id)" '[[ "$id" == "Groceries 2.md" && "$(sed -n 1p "$N/Groceries.md")" == "# Groceries" && "$(sed -n 2p "$N/Groceries 2.md")" == "a second list" && ! -e "$N/buy stamps.md" ]]'
+id=$(keep "" "Groceries"$'\n'"a third")
+check "nor is a new note: it gets the next number ($id)" '[[ "$id" == "Groceries 3.md" && "$(sed -n 2p "$N/Groceries 2.md")" == "a second list" ]]'
+printf 'Things\nby hand\n' > "$N/todo.txt"
+id=$(keep "todo.txt" "Things"$'\n'"by hand, changed" "$(seen "todo.txt")")
+check "a file named by hand keeps its name while its first line stays ($id)" '[[ "$id" == "todo.txt" && "$(sed -n 2p "$N/todo.txt")" == "by hand, changed" ]]'
+id=$(keep "todo.txt" "Errands"$'\n'"by hand, changed" "$(seen "todo.txt")")
+check "and keeps its ending when it is renamed ($id)" '[[ "$id" == "Errands.txt" && ! -e "$N/todo.txt" ]]'
+check "--json answers the id, the new mark and the words, for the window" '[[ "$(jq -cn "{id: \"\", text: \"Json note\nwith two lines\"}" | takumi notes save --json | jq -c "[.id, (.seen | test(\"^[0-9]+-[0-9]+$\")), .title, .words, .pinned, .said]")" == "[\"Json note.md\",true,\"Json note\",5,false,\"Kept\"]" ]]'
+check "what is not a note is refused (2)" 'rc=0; printf "[1, 2]" | takumi notes save >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "an empty text is not kept (5), and the note is as it was" 'rc=0; keep "Errands.txt" "  " "$(seen "Errands.txt")" >/dev/null 2>&1 || rc=$?; (( rc == 5 )) && [[ "$(sed -n 1p "$N/Errands.txt")" == Errands ]]'
+check "nothing of a note is taken from arguments" 'rc=0; takumi notes save "{\"id\": \"\", \"text\": \"Eve\"}" </dev/null >/dev/null 2>&1 || rc=$?; (( rc == 2 )) && [[ ! -e "$N/Eve.md" ]]'
+
+# --- The file changed underneath ---
+mark=$(seen "Errands.txt")
+printf 'Errands\nwritten in another editor\n' > "$N/Errands.txt"
+check "a file that changed since it was read is not written over (7)" 'rc=0; keep "Errands.txt" "Errands"$'"'"'\n'"'"'"mine" "$mark" >/dev/null 2>&1 || rc=$?; (( rc == 7 )) && [[ "$(sed -n 2p "$N/Errands.txt")" == "written in another editor" ]]'
+check "the window is told so" '[[ "$(jq -cn --arg s "$mark" "{id: \"Errands.txt\", text: \"Errands\nmine\", seen: \$s}" | takumi notes save --json 2>/dev/null | jq -r .said)" == "This note changed on the disk since it was opened" ]]'
+check "no mark at all is no licence either (7)" 'rc=0; keep "Errands.txt" "Errands"$'"'"'\n'"'"'"mine" >/dev/null 2>&1 || rc=$?; (( rc == 7 ))'
+check "keep mine: said outright, mine takes the file's place" '[[ "$(jq -cn --arg s "$mark" "{id: \"Errands.txt\", text: \"Errands\nmine\", seen: \$s, mine: true}" | takumi notes save)" == "Errands.txt" && "$(sed -n 2p "$N/Errands.txt")" == mine ]]'
+check "a note whose file is gone is written again, not lost" '[[ "$(keep "Gone.md" "Gone"$'"'"'\n'"'"'"still here" "1-1")" == "Gone.md" && "$(sed -n 2p "$N/Gone.md")" == "still here" ]]'
+printf 'Windows\r\nline two\r\n' > "$N/Windows.txt"
+check "line ends from another system read as one kind" '[[ "$(takumi notes show "Windows.txt" | jq -c .text)" == "\"Windows\\nline two\"" ]]'
+
+# --- Awkward titles: every one a file in the folder, none outside it ---
+name() { keep "" "$1"$'\n'"its text"; }
+check "slashes and colons ($(name "a/b\\c: d"))" '[[ "$(sed -n 1p "$N/a-b-c- d.md")" == "a/b\\c: d" ]]'
+check "leading dots: not hidden ($(name "..config"))" '[[ -f "$N/config.md" ]]'
+check "only dots ($(name "..."))" '[[ "$(sed -n 1p "$N/Note.md")" == "..." ]]'
+check "signs a sync folder refuses ($(name "what*is? <this> |now|"))" '[[ -f "$N/whatis this now.md" ]]'
+check "a heading mark alone ($(name "#"))" '[[ -f "$N/#.md" ]]'
+check "a heading ($(name "## Plan for May"))" '[[ -f "$N/Plan for May.md" ]]'
+check "spaces before the first line ($(keep "" $'\n\n'"   Late start"$'\n'"text"))" '[[ -f "$N/Late start.md" ]]'
+check "emoji ($(name "🍋 Lemon tart"))" '[[ -f "$N/🍋 Lemon tart.md" ]] && [[ "$(takumi notes show "🍋 Lemon tart.md" | jq -r .title)" == "🍋 Lemon tart" ]]'
+long=$(printf 'word %.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60)
+id=$(name "$long")
+check "very long: the name is cut, the text is not (${#id} letters)" '(( ${#id} <= 83 )) && [[ "$(sed -n 1p "$N/$id")" == "$long" ]]'
+id=$(name "$(printf '🍋%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70)")
+check "long in bytes: still a name a disk takes" '[[ -f "$N/$id" ]] && (( $(printf "%s" "$id" | wc -c) <= 190 ))'
+check "every note is a file in the folder itself" '[[ -z "$(find "$N" -mindepth 2 2>/dev/null)" && "$(ls "$HOME")" == Documents && "$(ls "$HOME/Documents")" == Notes ]]'
+
+# --- An id is a file name, and nothing outside the folder is ever named ---
+printf 'outside\n' > "$HOME/outside.md"; printf 'outside\n' > "$HOME/Documents/outside.md"
+for bad in "../outside.md" "../../outside.md" "/etc/hosts" "sub/inner.md" ".hidden.md" ".." "note" "note.sh" ""; do
+  check "show refuses \"$bad\" (2)" 'rc=0; takumi notes show "$bad" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+  check "remove refuses \"$bad\" (2)" 'rc=0; takumi notes remove "$bad" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+  check "pin refuses \"$bad\" (2)" 'rc=0; takumi notes pin "$bad" on >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+  [[ -z "$bad" ]] || check "save refuses \"$bad\" (2)" 'rc=0; keep "$bad" "Mallory"$'"'"'\n'"'"'"x" "1-1" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+  [[ -z "$bad" ]] || check "open refuses \"$bad\" (2)" 'rc=0; takumi notes open "$bad" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+  [[ -z "$bad" ]] || check "files refuses \"$bad\" (2)" 'rc=0; takumi notes files "$bad" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+done
+check "what is outside is as it was" '[[ "$(cat "$HOME/outside.md")" == outside && "$(cat "$HOME/Documents/outside.md")" == outside && ! -e "$N/Mallory.md" ]]'
+rm -f "$HOME/outside.md"
+
+# --- What is not a note is left alone ---
+mkdir -p "$N/Projects"; printf 'inner\n' > "$N/Projects/inner.md"
+printf 'png' > "$N/picture.png"; printf '{}' > "$N/data.json"; printf 'hidden\n' > "$N/.hidden.md"
+ln -s "$HOME/Documents/outside.md" "$N/link.md"
+printf 'caf\351 in Latin-1\n' > "$N/latin.txt"
+sums() { (cd "$N" && cksum Projects/inner.md picture.png data.json .hidden.md latin.txt "$HOME/Documents/outside.md"); }
+before=$(sums)
+check "folders, other kinds of file, hidden files and links are not listed" '[[ "$(takumi notes list --json | jq -c "[.notes[].id | select(test(\"inner|picture|data|hidden|link\"))]")" == "[]" ]]'
+check "a link is not a note (4)" 'rc=0; takumi notes show "link.md" >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
+check "nor is it written through" 'rc=0; keep "link.md" "Through"$'"'"'\n'"'"'"x" "1-1" >/dev/null 2>&1 || rc=$?; (( rc == 2 )) && [[ -L "$N/link.md" ]]'
+check "a file that is not UTF-8 is listed by its name and not opened (6)" 'rc=0; takumi notes show "latin.txt" >/dev/null 2>&1 || rc=$?; (( rc == 6 )) && [[ "$(takumi notes list --json | jq -r ".notes[] | select(.id == \"latin.txt\") | .id")" == "latin.txt" ]]'
+
+# --- Finding: capitals and accents are no matter, every word must be there ---
+printf 'Café plan\nMeet Zoë at the café\nBring the ledger (c++ notes)\n' > "$N/Café plan.md"; touch -t 202612050000 "$N/Café plan.md"
+printf 'Zoe\nA newer note that only mentions the cafe in its text\n' > "$N/Zoe.md"; touch -t 202612090000 "$N/Zoe.md"
+found() { takumi notes find "$@" | jq -r '[.notes[].id] | join("|")'; }
+check "without accents or capitals, two words, the newest first ($(found CAFE zoe))" '[[ "$(found CAFE zoe)" == "Zoe.md|Café plan.md" ]]'
+check "a title that holds the words comes before a newer note whose text does" '[[ "$(found cafe)" == "Café plan.md|Zoe.md" ]]'
+check "typed with its accent, found the same" '[[ "$(found "café" "ZOË")" == "Zoe.md|Café plan.md" ]]'
+check "every word must be in the note" '[[ "$(found cafe ledger)" == "Café plan.md" && -z "$(found cafe nowhere)" ]]'
+check "the words as one argument or several" '[[ "$(found "cafe ledger")" == "Café plan.md" ]]'
+check "the excerpt is the line that holds the word" '[[ "$(takumi notes find ledger | jq -r ".notes[0].excerpt")" == "Bring the ledger (c++ notes)" ]]'
+check "signs are looked for as they are" '[[ "$(found "(c++")" == "Café plan.md" && -z "$(found "c+++")" && "$(found ".")" != *"buy stamps 2.md"* ]]'
+check "in the text too, and the folder's count is of all notes" '[[ "$(found "$body")" == "Groceries.md" && "$(takumi notes find "$body" | jq .total)" == "$(list .total)" ]]'
+check "after --, a word that looks like an option is looked for too" '[[ "$(takumi notes find -- -h | jq -c "[.query, .notes]")" == "[\"-h\",[]]" ]]'
+check "find with no words is a usage error (2)" 'rc=0; takumi notes find "  " >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+: > "$FAKE/args"   # the words looked for were the person's own; from here on, nothing of a note's text
+
+# --- The Palette ---
+rows() { takumi palette notes "$1" | jq -sc "$2"; }
+check "a note by the start of its title" '[[ "$(rows "groc" "[.[0] | .title, .kind, .glyph, .run]")" == "[\"Groceries\",\"Notes\",\"doc\",[\"takumi\",\"notes\",\"open\",\"Groceries.md\"]]" ]]'
+check "three at most" '[[ "$(rows "groceries" "length")" == 3 ]]'
+check "by the start of each word, accents aside" '[[ "$(rows "cafe pl" ".[0].run[3]")" == "\"Café plan.md\"" ]]'
+check "by its text from four letters, after the titles" '[[ "$(rows "ledger" ".[0].run[3]")" == "\"Café plan.md\"" && "$(rows "led" "length")" == 0 ]]'
+check "note buy stamps offers a new note" '[[ "$(rows "note buy milk" "[.[0] | .title, .run]")" == "[\"New note: buy milk\",[\"takumi\",\"notes\",\"add\",\"buy milk\"]]" && "$(rows "note: buy milk" ".[0].title")" == "\"New note: buy milk\"" ]]'
+check "nothing for a search no note answers, or under three letters" '[[ -z "$(takumi palette notes "zzzzzz")" && -z "$(takumi palette notes "gr")" && -z "$(takumi palette notes "note:")" ]]'
+check "the Core asks for them" 'grep -q "\"takumi\", \"palette\", \"notes\"" shell/Core/Providers.qml'
+check "add is the one command the Palette lists" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"notes\") | .name]")" == "[\"add\"]" ]]'
+
+# --- Showing a note in Files ---
+check "Show in Files selects the note" 'WAYLAND_DISPLAY=fake takumi notes files "Groceries.md" >/dev/null; wait 2>/dev/null; for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q "^nautilus" "$FAKE/args" 2>/dev/null && break; sleep 0.2; done; grep -qx "nautilus --select $N/Groceries.md" "$FAKE/args"'
+check "no such note to show (4)" 'rc=0; takumi notes files "nothing.md" >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
+
+# --- Taking a note out: to the Trash, never past it ---
+takumi notes pin "Groceries 2.md" on >/dev/null
+said=$(takumi notes remove "Groceries 2.md")
+check "a note taken out goes through gio trash ($said)" '[[ "$said" == "“Groceries” is in the Trash" ]] && grep -qx "gio trash -- $N/Groceries 2.md" "$FAKE/args" && [[ ! -e "$N/Groceries 2.md" && "$(sed -n 2p "$FAKE/trash/Groceries 2.md")" == "a second list" ]]'
+check "its pin goes with it, the others stay" '[[ "$(cat "$HOME/.config/takumi/notes/pinned")" == "Groceries.md" ]]'
+check "no such note to take out (4)" 'rc=0; takumi notes remove "Groceries 2.md" >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
+fake gio 'printf "gio %s\n" "$*" >> "$FAKE/args"; exit 1'
+takumi notes remove "Groceries 3.md" >/dev/null
+trash=$HOME/.local/share/Trash
+check "where gio has no Trash for it, into the home's Trash by hand" '[[ ! -e "$N/Groceries 3.md" && "$(sed -n 2p "$trash/files/Groceries 3.md")" == "a third" ]]'
+check "with where it was and when, so Files can put it back" '[[ "$(sed -n 1p "$trash/info/Groceries 3.md.trashinfo")" == "[Trash Info]" && "$(sed -n 2p "$trash/info/Groceries 3.md.trashinfo")" == "Path=$(printf "%s" "$N" | sed "s/ /%20/g")/Groceries%203.md" ]] && grep -Eq "^DeletionDate=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$" "$trash/info/Groceries 3.md.trashinfo"'
+rm -f "$t/bin/gio"; hide_tools "$t" gio
+keep "" "Groceries"$'\n'"a fourth" >/dev/null; keep "" "Groceries 3"$'\n'"same name as one in the Trash" >/dev/null
+takumi notes remove "Groceries 3.md" >/dev/null
+check "with no gio at all, the same, and never over what the Trash holds" '[[ "$(sed -n 2p "$trash/files/Groceries 3.md")" == "a third" && "$(sed -n 2p "$trash/files/Groceries 3 2.md")" == "same name as one in the Trash" ]]'
+
+# --- What is not a note, after all of that ---
+check "what is not a note is as it was" '[[ "$(sums)" == "$before" && -L "$N/link.md" ]]'
+check "nothing of Notes is inside Takumi's checkout" '[[ ! -e "$HOME/.local/share/takumi" ]]'
+
+# --- No text of a note in any argument, ever ---
+check "nothing of a note's text was in any command's arguments" '! grep -q -e "$body" -e "second list" -e "a third" -e "milk" "$FAKE/args"'
+
+# --- Another folder ---
+printf '# Where notes live\nfolder = "~/Sync/My notes"   # shared with the phone\n' > "$HOME/.config/takumi/notes.toml"
+takumi notes add elsewhere >/dev/null
+check "notes.toml names another folder, made at the first note" '[[ "$(cat "$HOME/Sync/My notes/elsewhere.md")" == elsewhere && "$(list "[.folder, .total]")" == "[\"$HOME/Sync/My notes\",1]" ]]'
+printf 'folder = "%s/abs/"\n' "$t" > "$HOME/.config/takumi/notes.toml"
+check "a whole path is taken as it is" '[[ "$(list .folder)" == "\"$t/abs\"" ]]'
+rm -f "$HOME/.config/takumi/notes.toml"
+check "where Documents has another name, Notes is inside it" '[[ "$(FAKE_DOCUMENTS="$HOME/Dokumente" takumi notes list --json | jq -r .folder)" == "$HOME/Dokumente/Notes" ]]'
+check "without the setting, the notes are where they were" '[[ "$(list .folder)" == "\"$N\"" ]]'
+if [[ "$(id -u)" != 0 ]]; then
+  chmod 000 "$N"
+  check "a folder that cannot be read: said, and nothing listed (6)" 'rc=0; out=$(takumi notes list --json) || rc=$?; (( rc == 6 )) && [[ "$(jq -c "[.notes, .problem]" <<< "$out")" == "[[],\"Notes cannot read $N\"]" ]]'
+  chmod 755 "$N"
+fi
+
+# --- The order the window does things in, under node ---
+if [[ -n "$node" ]]; then
+  { sed '/^\.pragma/d' shell/apps/Notes/Desk.js; echo 'module.exports = { blank, make, moving, keeping, keep, leave, go, again, fresh, quit, takeOut, pin, files, next, done };'; } > "$t/Desk.cjs"
+  cat > "$t/desk.js" <<'JS'
+const D = require(process.argv[2]), bad = [];
+const is = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ": " + JSON.stringify(got)); };
+const kept = (id, seen) => JSON.stringify({ id: id, seen: seen, title: "T", words: 2, pinned: false, said: "Kept" });
+const shown = (id, text) => JSON.stringify({ id: id, seen: "9-9", text: text, title: "T", words: 2, pinned: true });
+const sent = step => step ? [step.argv.join(" "), step.input ? JSON.parse(step.input) : null] : null;
+let d, s, e;
+
+// Typing in a new note: nothing kept while it is empty, then one save, with the text on its input alone.
+d = D.make();
+is("an empty note is not kept", [D.keep(d, "  \n", false), D.next(d)], [false, null]);
+D.keep(d, "Plan", false); D.keep(d, "Plan\nmore", false);
+s = D.next(d);
+is("typing kept once, the last of it", sent(s), ["takumi notes save --json", { id: "", text: "Plan\nmore", seen: "", mine: false }]);
+is("the text is never in the arguments", s.argv.some(a => a.indexOf("Plan") >= 0), false);
+is("while it is kept, the same text asks for nothing more", [D.keep(d, "Plan\nmore", false), d.jobs.length, D.keeping(d)], [true, 0, true]);
+D.keep(d, "Plan\nmore still", false);
+e = D.done(d, 0, kept("Plan.md", "1-1"), "");
+is("kept: the note has its name and its mark", [e.ok, e.open, d.doc.id, d.doc.seen, d.doc.kept], [true, true, "Plan.md", "1-1", "Plan\nmore"]);
+is("what was typed meanwhile is kept next, under the name it now has", sent(D.next(d)), ["takumi notes save --json", { id: "Plan.md", text: "Plan\nmore still", seen: "1-1", mine: false }]);
+D.done(d, 0, kept("Plan.md", "2-2"), "");
+is("as kept already: nothing to do", [D.keep(d, "Plan\nmore still", false), D.next(d)], [false, null]);
+
+// Leaving for another note: kept first, then opened; the page is not typed into meanwhile.
+D.go(d, "Other.md", "Plan\nlast words");
+is("moving, from the moment another note is asked for", D.moving(d), true);
+D.go(d, "Third.md", "Plan\nlast words");
+is("kept before it is left", sent(D.next(d)), ["takumi notes save --json", { id: "Plan.md", text: "Plan\nlast words", seen: "2-2", mine: false }]);
+D.done(d, 0, kept("Plan.md", "3-3"), "");
+is("asked twice, only the last is opened", sent(D.next(d)), ["takumi notes show Third.md", null]);
+e = D.done(d, 0, shown("Third.md", "Third\ntext"), "");
+is("opened: its text for the page, and it is the note on the desk", [e.what, e.ok, e.text, d.doc.id, d.doc.seen, d.doc.pinned, D.moving(d)], ["show", true, "Third\ntext", "Third.md", "9-9", true, false]);
+is("going to the note that is open does nothing", [D.go(d, "Third.md", "Third\ntext"), d.jobs.length], [undefined, 0]);
+
+// A save that fails: what waited behind it is dropped, so the text stays on the page.
+D.go(d, "Other.md", "Third\nunsaved");
+D.next(d);
+e = D.done(d, 1, JSON.stringify({ id: "Third.md", said: "The note could not be written" }), "");
+is("not kept: said, and the other note is not opened", [e.ok, e.said, d.jobs.length, d.doc.id, D.moving(d)], [false, "The note could not be written", 0, "Third.md", false]);
+D.quit(d, "Third\nunsaved");
+is("closing again with the same text leaves without it", D.next(d).event.what, "quit");
+d.lost = null;
+
+// The file changed underneath.
+D.keep(d, "Third\nmine", false);
+D.next(d);
+e = D.done(d, 7, JSON.stringify({ id: "Third.md", said: "changed" }), "");
+is("refused: the person is asked, and nothing more is kept by itself", [e.ok, d.doc.clash, D.keep(d, "Third\nmine and more", false), D.next(d)], [false, true, false, null]);
+D.keep(d, "Third\nmine and more", true);
+is("keep mine", sent(D.next(d)), ["takumi notes save --json", { id: "Third.md", text: "Third\nmine and more", seen: "9-9", mine: true }]);
+D.done(d, 0, kept("Third.md", "4-4"), "");
+is("settled", [d.doc.clash, d.doc.seen], [false, "4-4"]);
+D.keep(d, "Third\nagain", false); D.next(d); D.done(d, 7, "{}", "");
+D.again(d);
+is("take the file's", sent(D.next(d)), ["takumi notes show Third.md", null]);
+D.done(d, 0, shown("Third.md", "Third\nfrom the file"), "");
+is("the file's text, and no question left", [d.doc.kept, d.doc.clash], ["Third\nfrom the file", false]);
+// Never settled, and left: the page's text becomes a new note beside the file.
+D.keep(d, "Third\nmine", false); D.next(d); D.done(d, 7, "{}", "");
+D.fresh(d, "Third\nmine");
+is("left unsettled: kept as a new note", sent(D.next(d)), ["takumi notes save --json", { id: "", text: "Third\nmine", seen: "", mine: false }]);
+e = D.done(d, 0, kept("Third 2.md", "5-5"), "");
+is("beside the file, which is as the other program left it", [e.ok, e.beside, e.open, d.doc.id], [true, true, false, "Third.md"]);
+e = D.next(d).event;
+is("then the new note: an empty page", [e.what, e.text, d.doc.id, d.doc.kept], ["fresh", "", "", ""]);
+// Found changed only as it is being left: the same, before anything else.
+d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });
+D.quit(d, "A\nmore");
+D.next(d);
+D.done(d, 7, "{}", "");
+is("refused while leaving: kept beside, then the window goes", [sent(D.next(d)), d.jobs.map(j => j.what)], [["takumi notes save --json", { id: "", text: "A\nmore", seen: "", mine: false }], ["quit"]]);
+D.done(d, 0, kept("A 2.md", "2-2"), "");
+is("and only then closes", D.next(d).event.what, "quit");
+
+// An emptied note goes to the Trash when it is left; one that was never kept is simply left.
+d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });
+D.go(d, "B.md", "  ");
+is("emptied and left: taken out", sent(D.next(d)), ["takumi notes remove A.md", null]);
+e = D.done(d, 0, "in the Trash", "");
+is("quietly", [e.quiet, sent(D.next(d))], [true, ["takumi notes show B.md", null]]);
+d = D.make();
+D.fresh(d, "");
+is("a new note left empty: nothing to take out", D.next(d).event.what, "fresh");
+d = D.make(); d.doc = Object.assign(d.doc, { id: "Empty.md", seen: "1-1", kept: "" });
+D.quit(d, "");
+is("a file that was empty before is not taken out for being opened", D.next(d).event.what, "quit");
+d = D.make();
+D.keep(d, "A", false); D.next(d);
+D.fresh(d, "");
+D.done(d, 0, kept("A.md", "1-1"), "");
+is("emptied while its first save ran: taken out once that has ended", sent(D.next(d)), ["takumi notes remove A.md", null]);
+
+// Take out, asked for: the file goes, whatever was typed since, and a new page takes its place.
+d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });
+D.keep(d, "A\ntyped since", false);
+D.takeOut(d);
+is("take out: no save first", sent(D.next(d)), ["takumi notes remove A.md", null]);
+D.done(d, 1, "", "The note could not be moved to the Trash");
+is("it could not go: the page stays as it is", [d.jobs.length, d.doc.id], [0, "A.md"]);
+
+// Pin and Show in Files are about the note by the name it has when their turn comes.
+d = D.make();
+D.keep(d, "New", false); D.pin(d, true); D.files(d);
+D.next(d); D.done(d, 0, kept("New.md", "1-1"), "");
+is("pin, after the save that named the note", sent(D.next(d)), ["takumi notes pin New.md on", null]);
+e = D.done(d, 0, "Pinned", "");
+is("pinned", [e.said, d.doc.pinned, sent(D.next(d))], ["Pinned", true, ["takumi notes files New.md", null]]);
+D.done(d, 0, "Files shows the note", "");
+d = D.make(); D.pin(d, true);
+is("no pin for a note with no file", D.next(d), null);
+
+// Closing.
+d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });
+D.quit(d, "A\nlast line");
+is("closing keeps what was typed", sent(D.next(d)), ["takumi notes save --json", { id: "A.md", text: "A\nlast line", seen: "1-1", mine: false }]);
+D.done(d, 0, kept("A.md", "2-2"), "");
+is("then the window goes", D.next(d).event.what, "quit");
+d = D.make(); d.doc = Object.assign(d.doc, { id: "A.md", seen: "1-1", kept: "A" });
+D.go(d, "Missing.md", "A"); D.next(d);
+e = D.done(d, 4, "", "That note is no longer in Notes");
+is("a note that is gone: said, and the desk is as it was", [e.ok, e.said, d.doc.id], [false, "That note is no longer in Notes", "A.md"]);
+if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
+JS
+  check "the order the window does things in (shell/apps/Notes/Desk.js)" '"$node" "$t/desk.js" "$t/Desk.cjs"'
+else echo "   (node not installed; the window's own logic not run)"; fi
+
+# --- The window ---
+w="shell/apps/notes.qml shell/apps/Notes"
+check "the window's title is its entry's name, so the Core names it" 'grep -q "^Name=Notes$" default/applications/takumi-notes.desktop && grep -q "title: \"Notes\"" shell/apps/notes.qml'
+check "its entry opens it" 'grep -qx "Exec=takumi notes open" default/applications/takumi-notes.desktop && grep -q "^Keywords=notes;note;" default/applications/takumi-notes.desktop'
+check "its face is listed once" '[[ $(grep -c "takumi-notes" default/app-faces/apps.tsv) -eq 1 && -f default/app-faces/takumi-notes.svg ]]'
+check "its parts import Look and Parts through shell/apps' own links" '! grep -rq "\.\./\.\./Look\|\.\./\.\./Parts" shell/apps/Notes && [[ -L shell/apps/Look && -L shell/apps/Parts ]]'
+check "the window asks only takumi notes" '[[ "$(grep -rhoE "\"takumi\", ?\"[a-z-]+\"" $w | sort -u)" == "\"takumi\", \"notes\"" ]]'
+check "and runs no program of its own, nor reads a note's file" '! grep -rqE "python|\"sh\"|\"bash\"|\"gio\"|nautilus|xdg-open|FileView|Documents|\.md\"|execDetached" $w'
+check "every command it runs is there" 'for c in $(grep -rhoE "\"takumi\", \"notes\", \"[a-z-]+\"" $w | sed -E "s/.*\"([a-z-]+)\"$/\1/" | sort -u); do [[ -x commands/notes/$c ]] || exit 1; done; for c in list find show save remove pin files open add; do [[ -x commands/notes/$c ]] || exit 1; done'
+check "a note's text goes to the command on its input, which is then closed" 'grep -q "runner.write(store.runInput)" shell/apps/Notes/NotesModel.qml && grep -q "runner.stdinEnabled = false" shell/apps/Notes/NotesModel.qml && grep -q "argv: \[\"takumi\", \"notes\", \"save\", \"--json\"\]," shell/apps/Notes/Desk.js'
+check "the note is plain text in a TextEdit, wrapped by word" 'grep -q "textFormat: TextEdit.PlainText" shell/apps/Notes/NotesPage.qml && grep -q "wrapMode: TextEdit.Wrap" shell/apps/Notes/NotesPage.qml'
+check "it keeps itself: after a pause, on losing the keys, on leaving and on closing" 'grep -q "onTriggered: page.keepNow()" shell/apps/Notes/NotesPage.qml && grep -q "onActiveFocusChanged: if (!activeFocus) page.keepNow()" shell/apps/Notes/NotesPage.qml && grep -q "store.quit(edit.text)" shell/apps/Notes/NotesPage.qml && grep -q "onVisibleChanged: if (!visible) page.close()" shell/apps/notes.qml'
+check "no IPC function named show or listen" '! grep -qE "function (show|listen)\(" shell/apps/notes.qml'
+check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
+check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
+check "opening at a note takes only a file name (2)" 'rc=0; takumi notes open "../x.md" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+
+echo "   $n notes checks"
+exit $status

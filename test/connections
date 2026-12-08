@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Contract checks for Connections (lib/connections.sh, commands/connections/*, the window's files) against fake
+# ss, geoiplookup and timedatectl: a socket read into where it goes and what it is for, addresses that stay on
+# this computer or this network, someone coming in read by the near port, a program named only when ss names
+# it, the country from the table on this disk and nothing without it, where here is from zone.tab, what is
+# listening and for whom, the sentence, and that nothing asks anyone anything (no curl, no name lookup).
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; connections checks skipped)"; exit 0; }
+. test/hide.sh
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-connections.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_ZONEINFO=$t/zoneinfo TMPDIR=$t/tmp
+export TZ=UTC TAKUMI_NOW=1796810400 LC_ALL=C TAKUMI_LANGUAGE=en
+unset LANG TAKUMI_CORE TAKUMI_CONNECTIONS_DATA
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$TAKUMI_ZONEINFO" "$TMPDIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+
+printf 'PT\t+3843-00908\tEurope/Lisbon\tPortugal (mainland)\nJP\t+353916+1394441\tAsia/Tokyo\n' > "$TAKUMI_ZONEINFO/zone.tab"
+echo Europe/Lisbon > "$FAKE/zone"
+fake timedatectl 'cat "$FAKE/zone"'
+cat > "$FAKE/links" <<'S'
+udp ESTAB 0 0 10.0.2.15%enp0s6:68 10.0.2.2:67
+tcp ESTAB 0 0 10.0.2.15:22 10.0.2.2:53408
+tcp ESTAB 0 0 10.0.2.15:40112 142.250.184.14:443 users:(("firefox",pid=2100,fd=88))
+tcp ESTAB 0 0 10.0.2.15:40113 142.250.184.14:443 users:(("firefox",pid=2100,fd=89),("firefox",pid=2101,fd=89))
+udp ESTAB 0 0 10.0.2.15:40114 142.250.184.14:443 users:(("firefox",pid=2100,fd=90))
+tcp ESTAB 0 0 [2a00:1450::1]:5000 [2a03:2880:f0::1]:443 users:(("firefox",pid=2100,fd=91))
+tcp ESTAB 0 0 127.0.0.1:5000 127.0.0.1:631 users:(("lp",pid=7,fd=3))
+tcp ESTAB 0 0 10.0.2.15:40115 [::ffff:9.9.9.9]:853 users:(("resolved helper",pid=8,fd=3))
+tcp ESTAB 0 0 10.0.2.15:40116 172.20.1.1:8080 users:(("curl",pid=11,fd=3))
+tcp ESTAB 0 0 10.0.2.15:40117 172.40.1.1:80 users:(("curl",pid=12,fd=3))
+udp UNCONN 0 0 0.0.0.0:5353 0.0.0.0:*
+S
+cat > "$FAKE/doors" <<'S'
+udp UNCONN 0 0 0.0.0.0:5353 0.0.0.0:* users:(("avahi-daemon",pid=3,fd=1))
+tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*
+tcp LISTEN 0 128 [::]:22 [::]:*
+tcp LISTEN 0 5 127.0.0.1:631 0.0.0.0:* users:(("cupsd",pid=9,fd=7))
+tcp LISTEN 0 5 [::1]:631 [::]:* users:(("cupsd",pid=9,fd=8))
+S
+fake ss 'printf "%s\n" "$*" >> "$FAKE/calls"; case "$*" in *l*) cat "$FAKE/doors" ;; *) cat "$FAKE/links" ;; esac'
+fake geoiplookup 'printf "geoiplookup %s\n" "$*" >> "$FAKE/calls"
+case "$1" in 142.*) echo "GeoIP Country Edition: US, United States" ;; 9.*) echo "GeoIP Country Edition: XX, Nowhere on the table" ;; *) echo "GeoIP Country Edition: IP Address not found" ;; esac'
+fake geoiplookup6 'printf "geoiplookup6 %s\n" "$*" >> "$FAKE/calls"; echo "GeoIP Country V6 Edition: IE, Ireland"'
+fake curl 'echo curl >> "$FAKE/asked"'
+for tool in getent host dig nslookup resolvectl; do fake $tool 'echo lookup >> "$FAKE/asked"'; done
+
+j=$(takumi connections --json)
+link() { jq -e "$1" <<< "$j" >/dev/null; }
+check "it answers with one JSON object" 'jq -e "type == \"object\" and (.links | type == \"array\") and (.doors | type == \"array\")" <<< "$j" >/dev/null'
+check "a socket that is not connected is no connection" 'link ".links | length == 10"'
+check "a far address past this network is the world, with its port in words" 'link ".links[2] | .kind == \"world\" and .to == \"142.250.184.14\" and .port == 443 and .what == \"the web, sealed\" and .way == \"out\""'
+check "ss's program and its number are kept, the first when several hold it" 'link ".links[3] | .program == \"firefox\" and .pid == 2100"'
+check "a program whose name has a space keeps it" 'link ".links[7].program == \"resolved helper\""'
+check "no program is made up for a socket ss does not name" 'link ".links[0] | .program == \"\" and .pid == null"'
+check "the country, its name and its place come from the tables on this disk" 'link ".links[2] | .code == \"US\" and .country == \"United States\" and .lat == 39 and .lon == -98"'
+check "an address in the long form asks the table for those" 'link ".links[5] | .to == \"2a03:2880:f0::1\" and .code == \"IE\" and .country == \"Ireland\"" && grep -q "^geoiplookup6 2a03:2880:f0::1$" "$FAKE/calls"'
+check "an old address written in the long form is read as the old one" 'link ".links[7] | .to == \"9.9.9.9\" and .what == \"looking up names, sealed\""'
+check "a country the place table does not have is a code and no place" 'link ".links[7] | .code == \"XX\" and .country == null and .lat == null"'
+check "sealed web over udp says so" 'link ".links[4] | .proto == \"udp\" and .what == \"the web, sealed (QUIC)\""'
+check "an address only this network uses is this network, and is not looked up" 'link ".links[0] | .kind == \"network\" and .code == null and .what == \"an address from the network\"" && ! grep -q "geoiplookup 10\." "$FAKE/calls"'
+check "the interface after an address is dropped" 'link ".links | all(.to | contains(\"%\") | not)"'
+check "172.16 to 172.31 is this network, 172.40 is the world" 'link ".links[8].kind == \"network\" and .links[9].kind == \"world\""'
+check "this computer talking to itself is neither" 'link ".links[6] | .kind == \"self\" and .what == \"printing\" and .code == null"'
+check "someone who came in is read by the near port" 'link ".links[1] | .way == \"in\" and .port == 22 and .what == \"a remote shell\" and .to == \"10.0.2.2\""'
+check "a port with no one meaning is only its number" 'jq -e ".links[9].what" <<< "$(sed "s/172.40.1.1:80/172.40.1.1:4444/" "$FAKE/links" > "$FAKE/l2"; cp "$FAKE/links" "$FAKE/l1"; cp "$FAKE/l2" "$FAKE/links"; takumi connections --json; cp "$FAKE/l1" "$FAKE/links")" | grep -q "port 4444"'
+check "each address is asked about once" '(( $(grep -c "^geoiplookup 142.250.184.14$" "$FAKE/calls") == 2 ))'   # two readings so far
+check "here is the city of this computer's time zone, from zone.tab" 'link ".here | .city == \"Lisbon\" and .lat == 38.72 and .lon == -9.13"'
+echo Asia/Tokyo > "$FAKE/zone"
+check "with seconds in the table too" 'takumi connections --json | jq -e ".here | .city == \"Tokyo\" and .lat == 35.65 and .lon == 139.74" >/dev/null'
+echo UTC > "$FAKE/zone"
+check "a time zone with no city gives no here" 'takumi connections --json | jq -e ".here == null" >/dev/null'
+echo Europe/Lisbon > "$FAKE/zone"
+
+check "what is listening: one line a port, a program and whom it is for" 'link ".doors | length == 3"'
+check "a door open to the network" 'link ".doors[1] | .proto == \"tcp\" and .port == 22 and .kind == \"network\" and .what == \"a remote shell\" and .program == \"\""'
+check "a door only this computer can reach" 'link ".doors[2] | .port == 631 and .kind == \"self\" and .program == \"cupsd\""'
+check "it says when it was read, and that countries can be told" 'link ".at == 1796810400 and .places == true"'
+
+said=$(takumi connections)
+check "the sentence: connections, programs, countries" 'grep -qx "10 connections · 5 programs · 3 countries" <<< "$said"'
+check "a line a connection, in words" 'grep -qx "firefox to United States: the web, sealed (142.250.184.14 tcp 443)" <<< "$said"'
+check "one coming in says from" 'grep -qx "a program that is not yours from this network: a remote shell (10.0.2.2 tcp 22)" <<< "$said"'
+check "and what is listening, for whom" 'grep -qx "cupsd on tcp 631: printing, for this computer only" <<< "$said" && grep -qx "avahi-daemon on udp 5353: finding devices nearby, for the network" <<< "$said"'
+
+: > "$FAKE/links"
+check "nothing connected is said plainly" '[[ "$(takumi connections | sed -n 1p)" == "Nothing is connected right now" ]] && takumi connections --json | jq -e ".links == []" >/dev/null'
+cp "$FAKE/l1" "$FAKE/links"
+
+# Without the country table: the same sockets, no country, and it says why.
+rm "$t/bin/geoiplookup" "$t/bin/geoiplookup6"; hide_tools "$t" geoiplookup geoiplookup6
+check "with no country table a connection to the world has no country" 'takumi connections --json | jq -e ".places == false and (.links | all(.code == null)) and .links[2].kind == \"world\"" >/dev/null'
+bare=$(takumi connections)
+check "and the command says the table is not installed" 'grep -q "Countries are not known" <<< "$bare" && grep -q "firefox to somewhere not known" <<< "$bare"'
+
+check "nothing was asked of anyone: no curl, no name lookup" '[[ ! -e "$FAKE/asked" ]]'
+check "ss is only read: sockets and listeners, never changed" '! grep -vqE "^(-H -tun -p|-H -tuln -p|geoiplookup6? .*)$" "$FAKE/calls"'
+check "nothing is left behind in the temporary folder" '[[ -z "$(ls -A "$TMPDIR")" ]]'
+check "an unknown word is usage (2)" 'rc=0; takumi connections --everything >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "open takes no words (2)" 'rc=0; takumi connections open now >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+rm "$t/bin/ss"; hide_tools "$t" ss
+check "without ss it says what it needs (1)" 'rc=0; out=$(takumi connections 2>&1) || rc=$?; (( rc == 1 )) && grep -q "iproute2" <<< "$out"'
+
+# The place table.
+d=default/connections/countries.tsv
+check "every country has a code, a latitude, a longitude and a name" '! grep -v "^#" $d | awk -F "\t" "NF != 4 || \$1 !~ /^[A-Z][A-Z]\$/ || \$2 < -90 || \$2 > 90 || \$3 < -180 || \$3 > 180 || \$4 == \"\"" | grep -q .'
+check "no country is there twice" '[[ -z "$(grep -v "^#" $d | cut -f1 | sort | uniq -d)" ]]'
+
+# The window.
+w="shell/apps/connections.qml shell/apps/Connections"
+check "the window reads through the command and runs nothing else" '(( $(grep -rhoE "command: \[[^]]*\]" $w | sort -u | wc -l) == 1 )) && grep -rq "command: \[\"takumi\", \"connections\", \"--json\"\]" $w && ! grep -rqE "execDetached|FileView|\"sh\"|\"bash\"|curl|http" $w'
+check "it stops reading while held" 'grep -q "running: !store.held" shell/apps/Connections/ConnectionsModel.qml'
+check "the first reading logs nothing" 'grep -q "if (seen !== null)" shell/apps/Connections/ConnectionsModel.qml'
+check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
+check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
+check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi connections open" default/applications/takumi-connections.desktop && [[ -f default/app-faces/takumi-connections.svg ]]'
+check "the place table is installed with the system" 'grep -q "default/connections/" install/steps/20-system.sh'
+check "the country table's packages are on the install list" 'grep -qE "^geoip( |$)" install/packages/desktop.txt && grep -qE "^geoip-database( |$)" install/packages/desktop.txt'
+
+echo "   $n connections checks"
+exit $status

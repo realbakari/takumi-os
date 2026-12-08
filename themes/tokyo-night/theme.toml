@@ -7,6 +7,7 @@ mode = "dark"
 title = "Tokyo Night"
 about = "neon city blues on midnight"
 credit = "Tokyo Night by folke (https://github.com/folke/tokyonight.nvim)"
+sky = "ISS-62 Japan with Tokyo at bottom at night by NASA, Public domain (NASA) (https://commons.wikimedia.org/wiki/File:ISS-62_Japan_with_Tokyo_at_bottom_at_night.jpg)"
 
 [palette]
 accent     = "#7aa2f7"

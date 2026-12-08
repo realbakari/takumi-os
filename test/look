@@ -332,5 +332,23 @@ check "the shell reads core_place, and the bottom is the default" 'grep -q "core
 check "the Core's surface rests on the edge it is placed at, and every shape grows away from it" 'grep -q "anchors { left: true; right: true; top: win.atTop; bottom: !win.atTop }" shell/Core/Core.qml && [[ $(grep -c "anchors.bottom: win.atTop ? undefined : parent.bottom" shell/Core/Core.qml) -eq 13 ]]'
 check "at the top the Palette runs downward from its field, keys turned round" 'grep -q "verticalLayoutDirection: pane.fromTop && !pane.talk ? ListView.TopToBottom : ListView.BottomToTop" shell/Core/Open.qml && grep -q "key = key === Qt.Key_Up ? Qt.Key_Down" shell/Core/Open.qml'
 
+# --- The theme gallery in the Palette: one accent, real colours, nothing said twice.
+g=shell/Core/ThemeGrid.qml; o=shell/Core/Open.qml
+check "the gallery's one accent is the ring on the theme you are on; the filters are grey" '[[ $(grep -c "border.color: Theme.accent" $g) == 1 ]] && ! grep -q "accentTint" $g && ! sed -n "/id: themeHead/,/ThemeGrid {/p" $o | grep -q "Theme.accent"'
+check "each card shows its four colours, says In use in words, and no longer says Dark or Light" 'grep -q "model: card.sw" $g && grep -q "Words.tr(\"In use\")" $g && ! grep -q "Words.tr(\"Light\")\|Words.tr(\"Dark\")" $g'
+check "a card name keeps its width (no change of weight) and nothing rises in when the gallery opens" '! grep -q "Font.DemiBold" $g && ! grep -q "Translate\|PauseAnimation" $g'
+check "the filters carry their counts, and Auto never repeats the phase it shows" 'grep -q "reading: String(pane.galleryCounts" $o && ! grep -q "Words.tr(\"Auto\") + \" · \"" $o && grep -q "visible: phasePill.now" $o'
+
+# --- Quick settings and the Core: light, not loud; quiet until it matters.
+check "a switch on is a faint wash and a hairline of the accent, never a solid disc, and its name is not bold" '! grep -q "Theme.withAlpha(Theme.accent, area.pressed" shell/Core/Tile.qml && grep -q "Theme.accentTint(area.pressed && !tile.overWords ? Style.fillTileOn" shell/Core/Tile.qml && ! grep -q "Font.DemiBold" shell/Core/Tile.qml'
+check "the switches do not rise in, a cable is not a lit switch, and Look names the theme by its title" '! grep -q "arrive()" shell/Core/Tile.qml shell/Core/Quick.qml && grep -q "on: !cabled && quick.st.wifi === \"on\"" shell/Core/Quick.qml && grep -q "detail: Theme.title" shell/Core/Quick.qml && grep -q "title=%s" lib/theme.sh'
+check "the open Core alone does not glow: the glow is for asking, saying, hearing and working" 'grep -q "readonly property bool lit: win.approving || win.noticing || win.voicing || pane.working" shell/Core/Core.qml'
+
+# --- Today, Messages, Sound and Displays: real words, nothing cut short, one accent.
+check "Today names the theme by its title, and a city's difference has its own line so nothing is cut short" 'grep -q "\" · \" + Theme.title" shell/Core/Today.qml && grep -q "id: cityDiff" shell/Core/Today.qml'
+check "Messages with nothing today says so under its rule, and never says 0 messages" 'grep -q "all.length === 0 ? emptyWords.implicitHeight" shell/Core/Messages.qml && grep -q "visible: view.all.length > 0" shell/Core/Messages.qml'
+check "a level's number never elides (100 is never 1…)" 'grep -q "elide: Text.ElideNone" shell/Core/LevelReading.qml && grep -q "Math.ceil(widest.advanceWidth)" shell/Core/LevelReading.qml'
+check "Displays: what is in use is grey; the accent is the screen you are on" '! grep -q "accentTint(Style.fillTileOn) : pressed" shell/Core/DisplayDeck.qml && ! grep -q "inUse ? Theme.accent\|activeScale ? Theme.accent" shell/Core/DisplayDeck.qml'
+
 echo "   $checks look checks against fake tools"
 exit $status

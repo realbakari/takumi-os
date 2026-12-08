@@ -30,7 +30,7 @@ plus two answered inside the shell:
 | `emoji` | emoji and symbols by name: all of them after ":" or "emoji", the three best under any other search | 0.9 |
 | `calc` | arithmetic through `qalc`; Enter copies the answer | 1.1 |
 | `start` | the empty Palette: the first week's "Start here" rows, then always Settings and Help | 1.0 |
-| `bluetooth`, `sound`, `display`, `power`, `earlier`, `doctor`, `firmware`, `security`, `keyboards`, `language`, `time`, `hardware`, `defaults` (and, from the Doctor provider, Computer Health's parts: "battery health", "what's slow", [health.md](health.md)), `backup`, `phone`, `vpn` (and the firewall), `printer` (and scanners), `drives`, `fonts`, `login` (apps that open at login), `quit` (force quit or restart an app), `remote` (remote help), `settings` (one app's settings back), `windows` (tabs, workspace names, where an app opens, hot corners, glass, what a screen share shows, a drawing tablet) | everyday settings, each its own `commands/palette/<name>` | 0.8 to 0.9 |
+| `bluetooth`, `sound`, `display`, `power`, `earlier`, `doctor`, `firmware`, `security`, `keyboards`, `language`, `time`, `hardware`, `defaults` (and, from the Doctor provider, Computer Health's parts: "battery health", "what's slow", [health.md](health.md)), `backup`, `phone`, `vpn` (and the firewall), `printer` (and scanners), `drives`, `fonts`, `login` (apps that open at login), `quit` (force quit or restart an app), `remote` (remote help), `settings` (one app's settings back), `people` (a person by name, an email to them, their number, upcoming birthdays: [people.md](people.md)), `vault` (a login's password or sign-in code, copied by its name: [vault.md](vault.md)), `notes` (a note by its title or its text, and "note buy stamps" written down as a new one: [notes.md](notes.md)), `calendar` (what is on today, tomorrow or this week, and an event by its title; a row opens Calendar at its day: [calendar.md](calendar.md)), `windows` (tabs, workspace names, where an app opens, hot corners, glass, what a screen share shows, a drawing tablet) | everyday settings, each its own `commands/palette/<name>` | 0.8 to 0.9 |
 | `files` | a file by name for an everyday job: "sign lease" is "Sign lease.pdf" (Downloads, Documents, the Desktop), "trim holiday" or "cut holiday" is "Trim holiday.mp4" (Videos, its Recordings, Downloads, the Desktop), the newest five; each a conversation ([documents.md](documents.md), [capture.md](capture.md)) | 0.95 |
 | `recording` | "Stop recording", while the screen or you are being recorded, for "stop", "stop recording" or "end recording" ([capture.md](capture.md)) | 1.0 |
 | intent | the typed sentence, for a query with a space (in the shell) | 0.3 |
@@ -167,19 +167,24 @@ copies it. Any other search of three letters or more shows the three best at
 the bottom: "fire" finds 🔥 under Firefox.
 
 Typing `theme`, `themes` or `look` (or clicking **Look** in Quick settings)
-opens the visual 3-column 16:9 **Theme Gallery** (`ThemeGrid.qml`), with
-All/Dark/Light filters (`Tab` and `Shift+Tab` step through them; "dark theme"
-or "theme light" chooses one by typing, and its pill lights) and
-Auto/Dawn/Day/Dusk/Night phase pills. The lit phase pill is the one chosen in
+opens the **theme gallery** (`ThemeGrid.qml`): three columns of 16:9
+pictures, each the theme's own sky. Over it, All, Dark and Light filters,
+each with how many themes it holds (`Tab` and `Shift+Tab` step through them;
+"dark theme" or "theme light" chooses one by typing), and the phases Auto,
+Dawn, Day, Dusk and Night. The chosen phase is the one in
 `~/.config/takumi/phase.toml` (`Theme.phasePin`): Auto while the sky follows
-the clock, naming the phase it shows now ("Auto · Dusk", `Theme.phaseInUse`),
-or the pinned phase. Resting the pointer on a phase shows it on the shell and
-Sky and leaving it puts the phase in use back (`Theme.endPhasePreview`). The
-arrow keys and the pointer move one selection, so the theme on show is always
-the one Enter applies; a card the arrows scroll under a resting pointer does
-not take the selection back (`Style.pointerYield`). The theme you have says "In use" beside Light or Dark
-under its picture, in words rather than a mark, because the accent is the
-selection's colour.
+the clock, or the pinned phase. A small mark sits under the phase the sky
+shows now (`Theme.phaseInUse`), so Auto never repeats its name. Resting the
+pointer on a phase shows it on the shell and Sky and leaving it puts the
+phase in use back (`Theme.endPhasePreview`). The filters are grey: the
+tab's one accent is a ring round the picture you are on. Under each picture,
+its name and its four colours (background, surface, accent, words); the
+theme you have says "In use" in words. A name does not change weight when
+selected, so it never changes width, and nothing rises in when the gallery
+opens, because it opens many times a day. The arrow keys and the pointer
+move one selection, so the theme on show is always the one Enter applies; a
+card the arrows scroll under a resting pointer does not take the selection
+back (`Style.pointerYield`).
 
 Pressing `Super+K` (or `Super+Shift+/`) opens the native themed **Keys**
 sheet (`KeysSheet.qml`) inside the Core; typing any letter jumps straight into

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a sign-in code in Vault from a site's key or its otpauth address, as JSON on standard input
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# Standard input: {text, issuer, account}. text is what the site shows under its QR code, the Base32 key
+# ("JBSW Y3DP…") or the whole otpauth://totp/… address, which also names the site, the account and how the code
+# is made (its length, how long it lasts, SHA-1, SHA-256 or SHA-512). Counter codes (hotp) are refused: Vault
+# keeps time-based ones. Prints the code's id. Exit status: 0 · 1 it could not be kept · 2 not a key.
+in=$(cat); jq -e 'type == "object"' <<< "$in" >/dev/null 2>&1 || { echo "usage: takumi vault add-code < code.json" >&2; exit 2; }
+list=$(vault_read) || core_fail 1 "Vault's list cannot be read, so nothing was changed"
+raw=$(jq -r '.text // "" | gsub("[\\n\\r]"; "")' <<< "$in")
+spec='{"issuer":"","account":"","period":30,"digits":6,"algorithm":"SHA1"}'
+if [[ "$raw" == [oO][tT][pP][aA][uU][tT][hH]://* ]]; then
+  got=$(printf '%s\n' "$raw" | vault_otpauth) || core_fail 2 "That address is not a time-based sign-in code's"
+  raw=$(jq -r .seed <<< "$got"); spec=$(jq -c 'del(.seed)' <<< "$got")
+fi
+seed=$(printf '%s\n' "$raw" | vault_seed_clean) || core_fail 2 "That is not a sign-in code's key: it is letters and the digits 2 to 7, sixteen or more"
+printf '%s' "$seed" | vault_code 30 6 SHA1 >/dev/null 2>&1 || core_fail 2 "That key does not make a code"
+id=$(vault_id)
+printf '%s' "$seed" | vault_secret_store "$id" seed >/dev/null || core_fail 1 "The key could not be kept"
+said=$(jq -c '{issuer, account}' <<< "$in")   # the key itself is never in a command's arguments
+I=$id jq -c --argjson spec "$spec" --argjson in "$said" '
+  def tidy: (. // "") | tostring | gsub("[\\n\\r]"; " ") | sub("^ +"; "") | sub(" +$"; "");
+  .codes += [$spec + {id: env.I} + {issuer: (($in.issuer | tidy) as $i | if $i != "" then $i else $spec.issuer end),
+                                    account: (($in.account | tidy) as $a | if $a != "" then $a else $spec.account end)}]' <<< "$list" \
+  | vault_write || { vault_secret_forget "$id" seed; core_fail 1 "The code could not be kept"; }
+echo "$id"

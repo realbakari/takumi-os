@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Write a note down: the words after it, or what is piped in
+usage: [words…]
+example: takumi notes add buy stamps
+example: echo "Call the plumber on Monday" | takumi notes add
+title: New note
+words: note write down jot remember memo
+glyph: edit
+risk: 0
+converse: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_folder >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Notes needs jq" >&2; exit 1; }
+# The words are the note: its first line is its title and names its file, "buy stamps.md" in the notes folder
+# (~/Documents/Notes unless ~/.config/takumi/notes.toml names another). A note of that name already there is
+# left as it is and this one gets a number. With no words the note is read from standard input, so anything can
+# be piped in; in the Core and at a terminal, where nothing is piped, it asks for the note in one line.
+# Exit status: 0 kept · 3 no answer came · 5 nothing but spaces · 1 it could not be written.
+rc=0
+if (( $# > 0 )); then notes_add <<< "$*" || rc=$?
+elif core_in_core || core_at_tty; then
+  core_ask line "What should the note say?" || core_fail 3 "Nothing was written down"
+  notes_add <<< "$line" || rc=$?
+else notes_add || rc=$?; fi
+(( rc == 0 )) || core_fail "$rc" "$notes_said"
+core_done "$notes_said"

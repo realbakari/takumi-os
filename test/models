@@ -1,38 +1,124 @@
 #!/usr/bin/env bash
-# The rooms model (docs/models/Rooms.tla) checked with everystate, a TLA+ checker, when it is installed:
-# every property in Rooms.cfg holds in every state, and each counterexample docs/models/README.md reports
-# still turns up (when the bash is fixed, it stops turning up, and this says to move it). Skipped without
-# everystate. See docs/models/README.md.
+# Contract checks for models on this computer (lib/models.sh, commands/model/*, the local engine in lib/intent.sh,
+# the Models page) against a fake Ollama on the loopback, a fake /proc/meminfo and a fake nvidia-smi: which models
+# fit and which is suggested on three computers, a download said as progress and asked about first, use and
+# delete, and the assistant asking the model on this computer, acting through a tool call, with no key sent.
 set -euo pipefail
-cd "$(dirname "$(readlink -f "$0")")/../docs/models"
-if ! command -v everystate >/dev/null; then
-  echo "   (everystate not installed; the rooms model is not checked here)"
-  exit 0
-fi
-status=0
-out=$(mktemp)
-trap 'rm -f "$out"' EXIT
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null && command -v curl >/dev/null || { echo "   (jq, python3 or curl not installed; model checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-models.XXXXXX")
+t=$(cd "$t" && pwd -P)
+port=$(( 20000 + RANDOM % 20000 ))
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run XDG_DATA_HOME=$t/data XDG_STATE_HOME=$t/state XDG_CONFIG_HOME=$t/home/.config
+export TAKUMI_MODELS_URL=http://127.0.0.1:$port TAKUMI_MEMINFO=$t/meminfo TAKUMI_DRM=$t/drm FAKE=$t/fake
+mkdir -p "$t/bin" "$HOME" "$XDG_RUNTIME_DIR" "$t/drm" "$FAKE" "$t/commands/switch"
+jqdir=$(dirname "$(command -v jq)"); pydir=$(dirname "$(command -v python3)"); curldir=$(dirname "$(command -v curl)")
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir:$pydir:$curldir"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+memory() { printf 'MemTotal:       %s kB\nMemFree:          100000 kB\n' "$(( $1 * 1048576 ))" > "$t/meminfo"; }
 
-# check <cfg> <want>: run everystate on Rooms.tla with <cfg>; <want> is 0 (holds) or the name of the
-# property it should break.
-check() {
-  local cfg=$1 want=$2 rc=0 got
-  everystate -config "$cfg" -workers auto Rooms.tla > "$out" 2>&1 || rc=$?
-  got=$(sed -n 's/^Error: Invariant \([A-Za-z]*\) is violated.*/\1/p' "$out" | head -n 1)
-  if [[ "$want" == 0 ]]; then
-    if (( rc == 0 )); then echo "   $cfg: holds ($(grep -o '[0-9,][0-9,]* distinct states' "$out" | tail -n 1))"
-    else echo "   $cfg: ${got:-everystate exit $rc}"; tail -n 40 "$out"; status=1; fi
-  elif (( rc == 12 )) && [[ "$got" == "$want" ]]; then
-    echo "   $cfg: still breaks $want, as docs/models/README.md says"
-  else
-    echo "   $cfg: no longer breaks $want (exit $rc${got:+, breaks $got}): move it into Rooms.cfg and the README"
-    status=1
-  fi
-}
+# --- Ollama, faked: what is installed, a download in three steps, delete, what is loaded, and a chat that calls
+# a tool first and answers after it reads the result.
+cat > "$t/ollama.py" <<'PY'
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+port, fake = int(sys.argv[1]), sys.argv[2]
+have = {"qwen3.5:4b"}
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, body):
+        b = (body if isinstance(body, str) else json.dumps(body)).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
+    def body(self):
+        n = int(self.headers.get("Content-Length") or 0); return json.loads(self.rfile.read(n) or b"{}")
+    def do_GET(self):
+        if self.path == "/api/version": self.send(200, {"version": "0.0.0-fake"})
+        elif self.path == "/api/tags": self.send(200, {"models": [{"name": m} for m in sorted(have)]})
+        elif self.path == "/api/ps": self.send(200, {"models": [{"name": "qwen3.5:4b", "size": 5368709120, "size_vram": 0}]})
+        else: self.send(404, {"error": "not found"})
+    def do_DELETE(self):
+        m = self.body().get("model")
+        if m in have: have.discard(m); self.send(200, "")
+        else: self.send(404, {"error": "model not found"})
+    def do_POST(self):
+        b = self.body()
+        if self.path == "/api/pull":
+            m = b.get("model")
+            if m == "broken:1": self.send(200, json.dumps({"error": "pull model manifest: file does not exist"}) + "\n"); return
+            g = 1073741824
+            lines = [{"status": "pulling manifest"}] + [{"status": "pulling abc", "digest": "abc", "total": 14 * g, "completed": c * g} for c in (0, 7, 14)] + [{"status": "success"}]
+            have.add(m)
+            self.send(200, "".join(json.dumps(l) + "\n" for l in lines))
+        elif self.path == "/v1/chat/completions":
+            with open(fake + "/chat", "a") as f: f.write(json.dumps({"auth": self.headers.get("Authorization"), "model": b.get("model"), "tools": len(b.get("tools") or [])}) + "\n")
+            if any(m.get("role") == "tool" for m in b.get("messages", [])):
+                msg = {"role": "assistant", "content": "Bluetooth is off now."}
+            else:
+                msg = {"role": "assistant", "content": "", "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "switch_bluetooth", "arguments": json.dumps({"args": ["off"]})}}]}
+            self.send(200, {"choices": [{"index": 0, "finish_reason": "stop", "message": msg}]})
+        else: self.send(404, {"error": "not found"})
+HTTPServer(("127.0.0.1", port), H).serve_forever()
+PY
+python3 -I "$t/ollama.py" "$port" "$FAKE" &
+server=$!
+trap 'kill $server 2>/dev/null; rm -rf "${t:?}"' EXIT
+for _ in $(seq 50); do curl -s -o /dev/null "$TAKUMI_MODELS_URL/api/version" && break; sleep 0.1; done
 
-check Rooms.cfg 0
-for f in findings/*.cfg; do
-  [[ -f "$f" ]] || continue
-  check "$f" "$(sed -n 's/^INVARIANT \([A-Za-z]*\)$/\1/p' "$f")"
-done
+# A world of commands for the assistant: the model commands and one fake switch.
+ln -s "$repo/commands/intent" "$t/commands/intent"; ln -s "$repo/commands/model" "$t/commands/model"
+printf '#!/usr/bin/env bash\n: <<'"'"'ABOUT'"'"'\nsummary: Turn Bluetooth on or off\nusage: <on|off>\nrisk: 0\nABOUT\necho "switch bluetooth $*" >> "$FAKE/ran"; echo "Bluetooth is $1"\n' > "$t/commands/switch/bluetooth"
+chmod +x "$t/commands/switch/bluetooth"
+export TAKUMI_COMMANDS="$t/commands"
+
+# --- Which fit, on three computers ---
+memory 16
+l=$(takumi model --json)
+check "16 GB, no card: the 9B fits in memory and is suggested; the 20B and up are too big" 'jq -e ".computer.memory_gb == 16 and .computer.card == \"\" and .computer.room_gb == 9.6 and (.models[] | select(.name == \"qwen3.5:9b\") | .fits == \"memory\" and .best) and (.models[] | select(.name == \"gpt-oss:20b\") | .fits == \"no\")" <<< "$l" >/dev/null'
+check "what is on this computer and what is loaded are read from the runtime" 'jq -e "(.models[] | select(.name == \"qwen3.5:4b\") | .installed) and .loaded[0].name == \"qwen3.5:4b\" and .loaded[0].gb == 5" <<< "$l" >/dev/null'
+memory 64
+check "64 GB, no card: the largest quick one is suggested (few active parameters), not the slow dense one" 'takumi model --json | jq -e "(.models[] | select(.name == \"gemma4:26b\") | .best) and (.models[] | select(.name == \"qwen3.8:27b\") | .fits == \"memory\" and (.quick | not))" >/dev/null'
+printf '#!/bin/sh\necho 24576\n' > "$t/bin/nvidia-smi"; chmod +x "$t/bin/nvidia-smi"
+check "with a 24 GB NVIDIA card, the largest that fits the card is suggested, and the runtime is the CUDA build" 'takumi model --json | jq -e ".computer.card == \"nvidia\" and .computer.card_gb == 24 and (.models[] | select(.name == \"qwen3.8:27b\") | .fits == \"card\" and .best)" >/dev/null && [[ "$(bash -c ". lib/models.sh; models_package")" == ollama-cuda ]]'
+rm "$t/bin/nvidia-smi"
+mkdir -p "$t/drm/card1/device"; echo 0x1002 > "$t/drm/card1/device/vendor"; echo $(( 16 * 1073741824 )) > "$t/drm/card1/device/mem_info_vram_total"
+check "an AMD card with 16 GB of its own counts, with the Vulkan build" 'takumi model --json | jq -e ".computer.card == \"amd\" and .computer.card_gb == 16" >/dev/null && [[ "$(bash -c ". lib/models.sh; models_package")" == ollama-vulkan ]]'
+echo $(( 512 * 1048576 )) > "$t/drm/card1/device/mem_info_vram_total"
+check "a card that shares the memory (512 MB of its own) does not" 'takumi model --json | jq -e ".computer.card == \"\"" >/dev/null'
+words=$(takumi model)
+check "the words say the computer and mark the suggestion" '[[ "${words%%$'"'"'\n'"'"'*}" == "This computer: 64 GB of memory, no graphics card of its own" ]] && grep -q "^\* Gemma 4 26B" <<< "$words"'
+
+# --- Getting one ---
+check "a name not in the list is refused (2), and one too big says so (1)" 'r1=0; takumi model get llama9:900b >/dev/null 2>&1 || r1=$?; r2=0; takumi model get gpt-oss:120b >/dev/null 2>&1 || r2=$?; (( r1 == 2 && r2 == 1 ))'
+check "no download without a yes" 'out=$(printf "no\n" | takumi model get gpt-oss:20b 2>&1 || true); grep -q "Nothing was downloaded" <<< "$out" && ! takumi model --json | jq -e ".models[] | select(.name == \"gpt-oss:20b\") | .installed" >/dev/null'
+said=$(printf 'yes\n' | TAKUMI_CORE=1 takumi model get gpt-oss:20b 2>&1 || true)
+check "the download is asked about with its size, then said as progress in gigabytes" 'grep -q "^confirm Download gpt-oss 20B, 14 GB, from ollama.com?" <<< "$said" && grep -q "^progress 7168 14336 Downloading gpt-oss 20B · 7.0 of 14.0 GB$" <<< "$said"'
+check "with no assistant set up, the model becomes the assistant's" 'grep -q "^done The assistant now uses gpt-oss 20B, on this computer" <<< "$said" && grep -qx "engine = \"local\"" "$HOME/.config/takumi/intent.toml" && grep -qx "model = \"gpt-oss:20b\"" "$HOME/.config/takumi/intent.toml"'
+printf 'broken:1\tBroken\t1\t1\t1\t8\tA broken one\n' > "$t/broken.tsv"
+check "a download that fails says why (5)" 'rc=0; out=$(printf "yes\n" | TAKUMI_MODELS_TABLE="$t/broken.tsv" takumi model get broken:1 2>&1) || rc=$?; (( rc == 5 )) && grep -q "file does not exist" <<< "$out"'
+check "use needs the model here (1), and makes it the assistant's" 'rc=0; takumi model use qwen3.8:27b >/dev/null 2>&1 || rc=$?; (( rc == 1 )) && takumi model use qwen3.5:4b | grep -q "now uses Qwen3.5 4B" && [[ "$(bash -c ". lib/intent.sh; intent_model")" == qwen3.5:4b ]]'
+
+# --- The assistant, on this computer ---
+takumi model use gpt-oss:20b >/dev/null
+said=$(TAKUMI_CORE=1 "$repo/commands/intent/ask" "turn off bluetooth" 2>&1; echo "rc=$?")
+check "the assistant asks the model on this computer, which acts through a tool and answers" 'grep -q "^rc=0$" <<< "$said" && grep -qx "switch bluetooth off" "$FAKE/ran" && grep -q "Bluetooth is off now" <<< "$said"'
+check "it is sent the model's name and the tools, and no key" '[[ $(wc -l < "$FAKE/chat") -eq 2 ]] && jq -se "all(.model == \"gpt-oss:20b\" and .tools > 0 and .auth == \"Bearer none\")" "$FAKE/chat" >/dev/null'
+check "the tools it is given leave out the model commands" '! grep -q "model_get" "$t/state/takumi/intent/transcript.jsonl" 2>/dev/null; jq -e "map(.group) | index(\"model\") == null" <<< "$(bash -c ". lib/intent.sh; intent_manifest")" >/dev/null'
+check "a model gone from this computer says how to get it back (3)" 'TAKUMI_MODELS_TABLE= bash -c ". lib/intent.sh; intent_set model qwen3.6:35b; intent_ready local" >/dev/null 2>&1; rc=0; TAKUMI_CORE=1 "$repo/commands/intent/ask" "hello there" > "$t/out" 2>&1 || rc=$?; (( rc == 3 )) && grep -q "takumi model get qwen3.6:35b" "$t/out"'
+bash -c ". lib/intent.sh; intent_set model gpt-oss:20b"
+
+# --- Deleting ---
+check "delete deletes, and when the assistant used it, says the assistant needs another way" 'takumi model remove gpt-oss:20b | grep -q "The assistant used it" && ! takumi model --json | jq -e ".models[] | select(.name == \"gpt-oss:20b\") | .installed" >/dev/null && [[ -z "$(bash -c ". lib/intent.sh; intent_engine")" ]]'
+check "deleting what is not here says so (1)" 'rc=0; takumi model remove gpt-oss:20b >/dev/null 2>&1 || rc=$?; (( rc == 1 ))'
+
+# --- The files ---
+check "the runtime listens on the loopback only, keeps its models in the home and lets a model go when idle" 'grep -qx "Environment=OLLAMA_HOST=127.0.0.1:11439" default/systemd/user/takumi-models.service && grep -qx "Environment=OLLAMA_MODELS=%h/.local/share/takumi/models" default/systemd/user/takumi-models.service && grep -qx "Environment=OLLAMA_KEEP_ALIVE=5m" default/systemd/user/takumi-models.service && ! grep -q "^Slice=session" default/systemd/user/takumi-models.service && grep -q "11439" lib/models.sh'
+check "the list is installed where takumi model reads it" 'grep -q "default/intent/\" /usr/share/takumi/default/intent/" install/steps/20-system.sh'
+check "every model in the list has seven fields and numbers where numbers go" 'awk -F "\t" "!/^#/ && NF { if (NF != 7 || \$3 !~ /^[0-9.]+$/ || \$4 !~ /^[0-9.]+$/ || \$5 !~ /^[0-9.]+$/ || \$6 !~ /^[0-9]+$/) bad = 1 } END { exit bad }" default/intent/models.tsv'
+check "the Palette offers the model on this computer, and Ask has a Models page" 'grep -q "^local|Use a model on this computer for the assistant|" commands/palette/index && grep -q "ModelsPage 1.0 ModelsPage.qml" shell/apps/Ask/qmldir && grep -q "\"takumi\", \"model\", \"--json\"" shell/apps/Ask/ModelsPage.qml'
+w=shell/apps/Ask/ModelsPage.qml
+check "on the Models page colour is a signal: no amber, red only for a command that failed, one accent for one model, lines only through the scale" '! grep -q "Theme.waiting" $w && [[ $(grep -c "Theme.danger" $w) == 1 ]] && grep -q "page.talk.code !== 0 && !page.talk.declined ? Theme.danger" $w && grep -q "readonly property bool lit: page.lit === m.name" $w && grep -q "x: chart.barLeft + page.at(modelData.v, chart.barWidth)" $w && grep -q "Math.log10" $w'
+check "the Models page runs nothing but takumi, and has no size or colour of its own" '! grep -qE "\"sh\"|\"bash\"|python|curl|ollama\"" $w && ! grep -qE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
+
+echo "   $n model checks"
 exit $status

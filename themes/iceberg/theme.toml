@@ -7,6 +7,7 @@ mode = "dark"
 title = "Iceberg"
 about = "cool, quiet blues of deep water"
 credit = "Iceberg by cocopon (https://github.com/cocopon/iceberg.vim)"
+sky = "Icebergs in Jökulsárlón, Iceland by Emma Francis, CC0 (https://commons.wikimedia.org/wiki/File:Icebergs_in_J%C3%B6kuls%C3%A1rl%C3%B3n,_Iceland.jpg)"
 
 [palette]
 accent     = "#84a0c6"

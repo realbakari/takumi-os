@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Set the next alert of every event that has one, as a reminder; run again it changes nothing
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# An alert rings as a reminder of takumi remind's (calendar_arm in lib/calendar.sh says how). Run after every
+# change to your events, when the window opens, and by takumi-calendar.timer at login and twice a day, which is
+# how an event that repeats has its next alert set after one has rung. Exit status: 0 · 1 systemd would not
+# keep a timer · 6 your events cannot be read.
+rc=0; calendar_arm || rc=$?
+case $rc in
+  0) ;;
+  6) core_fail 6 "Your events cannot be read, so no alert was set" ;;
+  *) core_fail 1 "An alert could not be set: systemd did not take its timer" ;;
+esac
+n=0; [[ -s "$calendar_armed" ]] && n=$(grep -c . "$calendar_armed" || true)
+if (( n == 0 )); then said="No alert is waiting"; else words_n -v said "$n" "{n} alert is set" "{n} alerts are set"; fi
+core_done "$said"

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What the Audio Deck shows, as JSON: outputs, inputs, apps playing and listening, players
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Read by the Audio Deck window (shell/apps/deck.qml) every two seconds. Without jq or the sound library it
+# says sound is not running, so the window has one thing to draw. Exit status: 0 · 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi audio deck" >&2; exit 2; }
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+if ! declare -F audio_deck >/dev/null || ! command -v jq >/dev/null; then
+  printf '{"at":%s,"running":false,"outputs":[],"inputs":[],"playing":[],"listening":[],"players":[]}\n' "$(date +%s)"
+  exit 0
+fi
+audio_deck

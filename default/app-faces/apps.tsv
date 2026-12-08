@@ -27,11 +27,12 @@ desktop	baobab	plated	org.gnome.baobab	Disk Usage Analyzer
 desktop	satty	plated	satty	marking up a screenshot
 desktop	orca	plated	org.gnome.Orca,orca	the screen reader
 desktop	neovim	hidden	nvim	opened from a terminal, not the Palette
+desktop	mpv	hidden	mpv	Radio plays in it; it is not opened from the Palette
 desktop	sushi	hidden	org.gnome.Sushi	Space in Files
 desktop	cups	hidden	cups	printers are rows in the Palette (takumi printer)
 desktop	avahi	hidden	avahi-discover,bssh,bvnc	network browsers nobody opens by hand
 desktop	zbar,imagemagick	plated	zbar,display-im7.q16hdri	tools used by takumi commands
-desktop	niri,quickshell,greetd,plymouth,cage,xwayland-satellite,xdg-desktop-portal-gnome,xdg-desktop-portal-gtk,gnome-keyring,wlsunset,swayidle,swaylock,grim,slurp,wl-clipboard,cliphist,wf-recorder,tesseract,tesseract-data-eng,wtype,libqalculate,libheif,gvfs-mtp,gvfs-smb,xdg-terminal-exec,ttf-liberation,ttf-carlito,ttf-caladea,noto-fonts-cjk,cups-pk-helper,nss-mdns,power-profiles-daemon,upower,playerctl,libnotify,flatpak,qrencode,fwupd,bolt,ddcutil,ttf-jetbrains-mono,inter-font,noto-fonts,noto-fonts-emoji,papirus-icon-theme,breeze-cursors,libsecret,python-gobject,swh-plugins,fprintd,ffmpeg,qt6-multimedia,qt6-multimedia-ffmpeg,whisper-cpp,sound-theme-freedesktop,speech-dispatcher,espeak-ng,xdg-utils,zenity,restic,rclone,fuse2,udisks2,sane,sane-airscan,img2pdf,ipp-usb,exfatprogs,dosfstools,e2fsprogs,wl-mirror,qt5-wayland,python-pikepdf,python-pillow	none	-	the desktop itself, services, fonts and tools
+desktop	niri,quickshell,greetd,plymouth,cage,xwayland-satellite,xdg-desktop-portal-gnome,xdg-desktop-portal-gtk,gnome-keyring,wlsunset,swayidle,swaylock,grim,slurp,wl-clipboard,cliphist,wf-recorder,tesseract,tesseract-data-eng,wtype,libqalculate,libheif,gvfs-mtp,gvfs-smb,xdg-terminal-exec,ttf-liberation,ttf-carlito,ttf-caladea,noto-fonts-cjk,cups-pk-helper,nss-mdns,power-profiles-daemon,upower,playerctl,libnotify,flatpak,qrencode,fwupd,bolt,ddcutil,ttf-jetbrains-mono,inter-font,noto-fonts,noto-fonts-emoji,papirus-icon-theme,breeze-cursors,libsecret,python-gobject,swh-plugins,fprintd,ffmpeg,qt6-multimedia,qt6-multimedia-ffmpeg,whisper-cpp,sound-theme-freedesktop,speech-dispatcher,espeak-ng,xdg-utils,zenity,restic,age,rclone,fuse2,udisks2,sane,sane-airscan,img2pdf,ipp-usb,exfatprogs,dosfstools,e2fsprogs,wl-mirror,qt5-wayland,python-pikepdf,python-pillow	none	-	the desktop itself, services, fonts and tools
 base	btop	plated	btop,utilities-system-monitor	the system monitor
 gaming	Steam	plated	steam,com.valvesoftware.Steam	games
 windows	Windows	takumi-windows	takumi-windows	Windows: your Windows apps, here: an app's window with its title bar in front, another behind
@@ -83,3 +84,15 @@ takumi	Computer Health	takumi-health	takumi-health	Computer Health: a computer w
 takumi	Phone	takumi-phone	takumi-phone	Phone: your phone upright, a message on it, the link to this computer reaching out
 takumi	Focus	takumi-focus	takumi-focus	Focus: on the quiet tile, a lamp hung low and the pool of light it makes
 takumi	Sketch	takumi-sketch	takumi-sketch	Sketch: on a sheet of the theme's paper, a loose line and the pen just lifted off it
+takumi	Calculator	takumi-calc	takumi-calc	Calculator: a precision four-key instrument plate with an accented equals pill
+takumi	Clock	takumi-clock	takumi-clock	Clock: a precision horological dial with cardinal ticks and an accented sweep hand
+takumi	Vault	takumi-vault	takumi-vault	Vault: a bold shield-lock silhouette with a centred keyhole in the spark
+takumi	People	takumi-people	takumi-people	People: one person in front and a second, fainter, behind their shoulder
+takumi	Notes	takumi-notes	takumi-notes	Notes: a sheet with its corner turned down, its first line in the spark: the title, and two lines under it
+takumi	Calendar	takumi-calendar	takumi-calendar	Calendar: a leaf of a wall calendar, its band along the top, two rings, and one day in the spark
+takumi	Connections	takumi-connections	takumi-connections	Connections: here in the spark, and two lines rising from it over a horizon to two far points
+desktop	geoip,geoip-database	none		the table Connections reads to say which country an address is in
+takumi	Audio Deck	takumi-deck	takumi-deck	Audio Deck: three faders, the highest with its handle in the spark
+takumi	Pulse	takumi-pulse	takumi-pulse	Pulse: two ribbons laid one on the other, and the line along their top in the spark
+takumi	Drop	takumi-drop	takumi-drop	Drop: three corners of a code, and a sheet in the spark where the fourth would be
+takumi	Radio	takumi-radio	takumi-radio	Radio: the earth's curve, a mast on it with the station in the spark, its signal going out to both sides

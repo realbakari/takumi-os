@@ -7,6 +7,7 @@ mode = "dark"
 title = "Ayu Mirage"
 about = "Ayu softened onto blue-grey"
 credit = "Ayu by dempfi (https://github.com/ayu-theme/ayu-colors)"
+sky = "Clouds and fog over the river Minho and the mountains during the blue hour, Caminha, Viana do Castelo, Portugal, January 2024 (54143716454) by Sergei Gussev, CC BY 2.0 (https://commons.wikimedia.org/wiki/File:Clouds_and_fog_over_the_river_Minho_and_the_mountains_during_the_blue_hour,_Caminha,_Viana_do_Castelo,_Portugal,_January_2024_(54143716454).jpg)"
 
 [palette]
 accent     = "#ffcc66"

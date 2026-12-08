@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Ask a program to quit, every process of it; --force ends it without asking
+usage: <id> [--force]
+example: takumi pulse quit 4127
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/pulse.sh" ]] && { . "$l/pulse.sh"; break; }; done
+declare -F pulse_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The id is the one `takumi pulse --json` gives a program. Asking is SIGTERM: the program may save and close.
+# --force is SIGKILL: it ends now and what it had not saved is lost. Only this person's programs, and never
+# the desktop itself. Exit status: 0 asked · 1 no such program of yours, or it is the desktop · 2 usage.
+id="" sig=TERM
+for a in "$@"; do
+  case "$a" in
+    --force) sig=KILL ;;
+    *) [[ "$a" =~ ^[0-9]+$ && -z "$id" ]] || { echo "usage: takumi pulse quit <id> [--force]" >&2; exit 2; }; id=$a ;;
+  esac
+done
+[[ -n "$id" ]] || { echo "usage: takumi pulse quit <id> [--force]" >&2; exit 2; }
+proc=$(pulse_proc)
+name=$(cat "$proc/$id/comm" 2>/dev/null || true)
+case "$name" in
+  systemd|niri|qs|quickshell|pipewire|wireplumber|dbus-daemon|dbus-broker)
+    # A window of Takumi's own is Quickshell too, and may be closed; the desktop's Quickshell may not.
+    if [[ "$name" != qs && "$name" != quickshell ]] || [[ $'\n'"$(tr '\0' '\n' < "$proc/$id/cmdline" 2>/dev/null)"$'\n' != *$'\n'-p$'\n'* ]]; then
+      echo "$name is part of the desktop; ending it would end your session" >&2; exit 1
+    fi ;;
+esac
+pids=$(pulse_members "$id") || pids=""
+[[ -n "$pids" ]] || { echo "No program of yours has the id $id" >&2; exit 1; }
+n=0
+while IFS= read -r p; do
+  [[ "$p" == "$$" || "$p" == "$PPID" ]] && continue
+  ${TAKUMI_KILL:-kill} "-$sig" "$p" 2>/dev/null && n=$((n + 1)) || true
+done <<< "$pids"
+if [[ $sig == KILL ]]; then echo "Ended ${name:-the program} ($n processes)"; else echo "Asked ${name:-the program} to quit ($n processes)"; fi

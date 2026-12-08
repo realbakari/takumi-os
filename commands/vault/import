@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Bring a sealed copy of a Vault into this one
+usage: <file>
+risk: 1
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# Opens a copy made by "takumi vault export" with the Vault key in this computer's keyring (on a new computer,
+# "takumi vault key use" first). What the copy has joins what is here; an entry both have becomes the copy's.
+# Exit status: 0 · 1 it could not be kept · 2 usage, or not a copy of a Vault · 3 this computer's key does not open it.
+command -v age >/dev/null || core_fail 1 "A copy of Vault needs age, which is not installed"
+f=${1:-}; f=${f/#\~\//$HOME/}   # the window passes what was typed, ~ and all
+[[ $# -eq 1 && -r "$f" ]] || { echo "usage: takumi vault import <file>" >&2; exit 2; }
+vault_key >/dev/null || core_fail 3 "This computer has no Vault key. Give it the key the copy was made with: takumi vault key use"
+all=$(vault_key | age -d -i - "$f" 2>/dev/null) || core_fail 3 "This computer's Vault key does not open that copy"
+rc=0; n=$(vault_take_in <<< "$all") || rc=$?
+(( rc != 2 )) || core_fail 2 "That file is not a copy of a Vault"
+(( rc == 0 )) || core_fail 1 "The copy could not be kept"
+core_done "$(words "{n} came in from the copy" n="$n")"

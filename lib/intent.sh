@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The assistant (docs/intent.md): its settings, its keys, the tools a model is given, and the three engines it
-# talks to: Claude Code (claude), the Anthropic API (anthropic) and the OpenAI API (openai). Sourced by
+# The assistant (docs/intent.md): its settings, its keys, the tools a model is given, and the four engines it
+# talks to: Claude Code (claude), the Anthropic API (anthropic), the OpenAI API (openai) and a model on this
+# computer (local: Ollama on the loopback, spoken to through its OpenAI-compatible API; lib/models.sh). Sourced by
 # commands/intent/* and commands/mcp/serve, not run. Runs on bash 3.2 (the tests use fake claude, curl and
 # secret-tool on macOS); jq does every piece of JSON, and what a person typed or a command printed reaches jq
 # through a file or stdin, never its arguments.
@@ -34,9 +35,9 @@ intent_set() {  # <key> <value>: writes that line, keeping the others
   } > "$tmp" && mv "$tmp" "$intent_conf"
 }
 
-intent_engine() {  # claude, anthropic or openai; nothing when the assistant is not set up
+intent_engine() {  # claude, anthropic, openai or local; nothing when the assistant is not set up
   local e; e=$(intent_get engine)
-  case "$e" in claude|anthropic|openai) printf '%s' "$e" ;; esac
+  case "$e" in claude|anthropic|openai|local) printf '%s' "$e" ;; esac
 }
 
 intent_model() {  # the model in use: intent.toml's, else the engine's own (Claude Code chooses its own)
@@ -45,10 +46,11 @@ intent_model() {  # the model in use: intent.toml's, else the engine's own (Clau
   printf '%s' "$m"
 }
 
-intent_provider() { case "$1" in openai) echo OpenAI ;; anthropic) echo Anthropic ;; *) echo Claude ;; esac; }
-intent_who() { case "$1" in openai) echo "OpenAI's model" ;; *) echo Claude ;; esac; }   # the model, by name
+intent_provider() { case "$1" in openai) echo OpenAI ;; anthropic) echo Anthropic ;; local) echo "the model on this computer" ;; *) echo Claude ;; esac; }
+intent_who() { case "$1" in openai) echo "OpenAI's model" ;; local) echo "The model on this computer" ;; *) echo Claude ;; esac; }   # the model, by name
 intent_row() {  # the Palette row that sets an engine up
-  case "$1" in anthropic) echo "Use an Anthropic API key for the assistant" ;; openai) echo "Use OpenAI for the assistant" ;; *) echo "Use Claude for the assistant" ;; esac
+  case "$1" in anthropic) echo "Use an Anthropic API key for the assistant" ;; openai) echo "Use OpenAI for the assistant" ;;
+               local) echo "Use a model on this computer for the assistant" ;; *) echo "Use Claude for the assistant" ;; esac
 }
 
 # --- Keys: in the keyring through secret-tool (libsecret); with no keyring, in a file only this user reads ---
@@ -153,7 +155,7 @@ intent_limit() {  # <seconds> <command...>
 # yours: a model never runs, changes or makes one), and the two that print a secret (a Wi-Fi password, the
 # disk's recovery code), which only ever go to the person.
 intent_manifest() {
-  takumi --manifest | jq -c '[.[] | select(.group != "intent" and .group != "mcp" and .group != "ask" and .group != "routine"
+  takumi --manifest | jq -c '[.[] | select(.group != "intent" and .group != "mcp" and .group != "ask" and .group != "routine" and .group != "model"
     and ([.group, .name] != ["wifi", "share"]) and ([.group, .name] != ["disk", "recovery"]))]'
 }
 
@@ -320,9 +322,21 @@ intent_ready() {  # <engine>: true when it can be asked; else intent_why says wh
             intent_why="Claude Code is not installed. Choose Use Claude for the assistant in the Palette." ;;
     anthropic|openai) intent_key "$1" >/dev/null && return 0
             intent_why="The assistant has no $(intent_provider "$1") key yet. Choose $(intent_row "$1") in the Palette." ;;
-    *) intent_why="The assistant is not set up. Type assistant in the Palette to choose Claude or OpenAI." ;;
+    local) intent_local_ready && return 0 ;;
+    *) intent_why="The assistant is not set up. Type assistant in the Palette to choose Claude, OpenAI or a model on this computer." ;;
   esac
   return 3
+}
+
+# The model on this computer: its runtime is there and answers (started when it is not), and the model is on
+# this computer. Else intent_why says what to do.
+intent_local_ready() {
+  declare -F models_start >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/models.sh"
+  local m; m=$(intent_get model)
+  if [[ -z "$m" ]]; then intent_why="The assistant has no model on this computer yet. Choose Use a model on this computer for the assistant in the Palette."; return 1; fi
+  if ! models_has_runtime; then intent_why="Ollama, which runs models, is not on this computer. Choose Use a model on this computer for the assistant in the Palette."; return 1; fi
+  if ! models_start; then intent_why="The model runtime did not start. journalctl --user -u takumi-models says why."; return 1; fi
+  if ! models_installed | grep -qxF -- "$m"; then intent_why="$m is not on this computer any more. takumi model get $m downloads it again."; return 1; fi
 }
 
 # --- HTTP: the key goes to curl on stdin (curl -K -), never on a command line ---
@@ -354,8 +368,15 @@ intent_request() {
 intent_trouble() {  # <engine>: intent_why for a request that failed; returns the exit status to use
   local who msg
   who=$(intent_provider "$1")
-  msg=$(jq -r '.error.message? // empty' "$intent_tmp/answer" 2>/dev/null || true)
+  msg=$(jq -r '.error.message? // .error? // empty | strings' "$intent_tmp/answer" 2>/dev/null || true)
   msg=$(intent_say "${msg:0:200}")
+  if [[ "$1" == local ]]; then
+    case "$intent_status" in
+      000) intent_why="The model on this computer did not answer in time, or its runtime stopped. Try again; a large model takes a while to load the first time."; return 5 ;;
+      404) intent_why="The model $(intent_model) is not on this computer. takumi model get $(intent_model) downloads it."; return 1 ;;
+      *) intent_why="The model on this computer answered with an error${msg:+: $msg}"; return 1 ;;
+    esac
+  fi
   case "$intent_status" in
     000) intent_why="Could not reach $who. Check the internet connection."; return 5 ;;
     401) intent_why="$who did not accept the assistant's key. Set it again with $(intent_row "$1") in the Palette."; return 4 ;;
@@ -393,8 +414,8 @@ intent_pick_openai_model() {
 
 intent_api_start() {  # <engine> <manifest>: a new conversation; the request is in $intent_tmp/request
   intent_agent_prompt > "$intent_tmp/system.txt"
-  intent_tools "$1" "$2" > "$intent_tmp/tools.json"
-  if [[ "$1" == openai ]]; then
+  intent_tools "$( [[ "$1" == local ]] && echo openai || echo "$1")" "$2" > "$intent_tmp/tools.json"
+  if [[ "$1" != anthropic ]]; then
     jq -n --rawfile s "$intent_tmp/system.txt" --rawfile u "$intent_tmp/request" \
       '[{role: "system", content: $s}, {role: "user", content: $u}]' > "$intent_tmp/messages.json"
   else
@@ -408,7 +429,9 @@ intent_api_start() {  # <engine> <manifest>: a new conversation; the request is 
 intent_api_turn() {
   local engine=$1 effort=$2 model key base fb=false extra=()
   model=$(intent_model)
-  key=$(intent_key "$engine") || { intent_ready "$engine"; return $?; }
+  # The model on this computer needs no key: its runtime listens on the loopback only.
+  if [[ "$engine" == local ]]; then key=none
+  else key=$(intent_key "$engine") || { intent_ready "$engine"; return $?; }; fi
   if [[ "$engine" == anthropic ]]; then
     # Effort is set on every model that takes it; thinking is left to the model (adaptive). The models that
     # can hand a declined request to another model server-side do so.
@@ -433,6 +456,12 @@ intent_api_turn() {
       { intent_why="Anthropic sent something that is not an answer."; return 1; }
   else
     base=$(intent_get endpoint); base=${base:-https://api.openai.com/v1}
+    if [[ "$engine" == local ]]; then
+      base="${models_url:-http://127.0.0.1:11439}/v1"
+      # A model loading into memory, or one running without a graphics card, takes longer than a service.
+      (( intent_max_time >= 300 )) || intent_max_time=300
+      intent_tries=1
+    fi
     jq -cn --arg model "$model" --slurpfile tools "$intent_tmp/tools.json" --slurpfile messages "$intent_tmp/messages.json" \
       '{model: $model, messages: $messages[0], tools: $tools[0], tool_choice: "auto"}' > "$intent_tmp/body.json"
     intent_request "Authorization: Bearer $key" POST "${base%/}/chat/completions" "$intent_tmp/body.json" -H "content-type: application/json"
@@ -447,7 +476,7 @@ intent_api_turn() {
     jq -c --slurpfile a "$intent_tmp/answer" '$a[0].choices[0].message as $m
       | . + [{role: "assistant", content: ($m.content // "")} + (if ($m.tool_calls // []) | length > 0 then {tool_calls: $m.tool_calls} else {} end)]' \
       "$intent_tmp/messages.json" > "$intent_tmp/messages.new" 2>/dev/null ||
-      { intent_why="OpenAI sent something that is not an answer."; return 1; }
+      { intent_why="$(intent_who "$engine") sent something that is not an answer."; return 1; }
   fi
   mv "$intent_tmp/messages.new" "$intent_tmp/messages.json"
 }

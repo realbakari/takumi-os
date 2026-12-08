@@ -1,0 +1,4 @@
+singleton Sizes 1.0 Sizes.qml
+CalcPage 1.0 CalcPage.qml
+Graph 1.0 Graph.qml
+Deck 1.0 Deck.qml

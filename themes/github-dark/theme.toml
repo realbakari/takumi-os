@@ -7,6 +7,7 @@ mode = "dark"
 title = "GitHub Dark"
 about = "the colours of code review at night"
 credit = "GitHub's Primer colours (https://primer.style/foundations/color)"
+sky = "Starry Morning (Unsplash) by Jeremy Bishop, CC0 (https://commons.wikimedia.org/wiki/File:Starry_Morning_(Unsplash).jpg)"
 
 [palette]
 accent     = "#58a6ff"

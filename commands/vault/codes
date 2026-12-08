@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print each sign-in code as it is now, and how many seconds it has left, as JSON
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# For the Vault window, once when it opens and again as a code runs out; it counts the seconds itself in between.
+# [{id, code, left, period, next}]: the codes kept on their own, then the logins that have one; next is the
+# code after this one, so a window can change over on the second without asking again. A code whose seed is
+# gone, or does not make a code, is left out. Needs python3 for the sum (lib/vault.sh). Exit status: 0 · 1.
+list=$(vault_read) || { echo "Vault's list cannot be read: $vault_index" >&2; exit 1; }
+command -v python3 >/dev/null || { echo "Sign-in codes need python3" >&2; exit 1; }
+while IFS=$'\t' read -r id period digits algo; do
+  [[ -n "$id" ]] || continue
+  out=$(vault_secret "$id" seed | vault_code "$period" "$digits" "$algo" 2>/dev/null) || continue
+  read -r code left next <<< "$out"
+  I=$id C=$code N=$next jq -cn --argjson left "$left" --argjson period "$period" '{id: env.I, code: env.C, left: $left, period: $period, next: env.N}'
+done < <(jq -r '(.codes[], (.logins[] | select(.code == true))) | [.id, (.period // 30), (.digits // 6), (.algorithm // "SHA1")] | @tsv' <<< "$list") | jq -sc '.'

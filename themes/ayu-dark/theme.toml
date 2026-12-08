@@ -7,6 +7,7 @@ mode = "dark"
 title = "Ayu Dark"
 about = "bright gold on near black"
 credit = "Ayu by dempfi (https://github.com/ayu-theme/ayu-colors)"
+sky = "San Bruno Mountains at Night (Unsplash) by Aaron Lee, CC0 (https://commons.wikimedia.org/wiki/File:San_Bruno_Mountains_at_Night_(Unsplash).jpg)"
 
 [palette]
 accent     = "#e6b450"

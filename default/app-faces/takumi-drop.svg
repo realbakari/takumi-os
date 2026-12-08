@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="accent">
+  <!-- Drop: on the 64 grid, three corners of a code a camera reads, and where the fourth would be, a sheet
+       in the spark: the file the code stands for. Every shape is 3.5 units or more. Takumi's drawing
+       (shell/apps/drop.qml). -->
+  <defs>
+    <linearGradient id="dr-ink" x1="15" y1="15" x2="49" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the three corners: a ring and its middle each -->
+  <path fill-rule="evenodd" fill="url(#dr-ink)" d="M17 14h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Zm1.5 4.5v6h6v-6Z"/>
+  <path fill-rule="evenodd" fill="url(#dr-ink)" d="M38 14h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Zm1.5 4.5v6h6v-6Z"/>
+  <path fill-rule="evenodd" fill="url(#dr-ink)" d="M17 35h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Zm1.5 4.5v6h6v-6Z"/>
+  <!-- the sheet, its corner turned down, and its shadow -->
+  <path d="M38.25 36.25h6.5l5.5 5.5v6.5a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Z" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <path d="M37.5 35h6.5l5.5 5.5v6.5a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Z" fill="{{spark}}"/>
+  <path d="M44 35l5.5 5.5h-3.5a2 2 0 0 1-2-2Z" fill="{{tile-deep}}" fill-opacity="0.35"/>
+</svg>

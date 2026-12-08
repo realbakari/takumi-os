@@ -140,7 +140,7 @@ ANT=sk-ant-test-0123456789abcdef
 OAI=sk-proj-test-9876543210fedcba
 
 # --- Nothing of the old local model is left.
-check "no Ollama anywhere in the assistant" '! grep -rqiE "ollama|11434|qwen" commands/intent commands/mcp lib/intent.sh docs/intent.md commands/palette/index shell/Core/Providers.qml shell/Core/Open.qml'
+check "a model on this computer only when chosen: Ollama is not installed with Takumi, the assistant never reaches a runtime it did not start, and only its own port" '! grep -qiE "^ollama" install/packages/*.txt && ! grep -rqE "11434" commands/intent commands/model lib/intent.sh lib/models.sh && grep -q "^local) intent_local_ready" <<< "$(sed "s/^ *//" lib/intent.sh)"'
 check "the old completion helper is gone" '[[ ! -e commands/intent/complete ]]'
 
 # --- Not set up: nothing is asked of anyone.
@@ -377,7 +377,7 @@ check "Claude Code gets Takumi's skill, linked into its skills folder" '[[ -L "$
 rm "$HOME/.claude/skills/takumi"; mkdir "$HOME/.claude/skills/takumi"; setup claude > /dev/null
 check "a skills folder of the same name that is yours is left alone" '[[ -d "$HOME/.claude/skills/takumi" && ! -L "$HOME/.claude/skills/takumi" ]]'
 rows=$(commands/palette/index commands assistant)
-check "three assistant rows, conversations, the one in use says so" '[[ "$(jq -sc "map([.title, .converse, (.run | join(\" \"))])" <<< "$rows")" == "[[\"Use Claude for the assistant\",true,\"takumi intent setup claude\"],[\"Use an Anthropic API key for the assistant\",true,\"takumi intent setup anthropic\"],[\"Use OpenAI for the assistant\",true,\"takumi intent setup openai\"]]" && "$(jq -sr ".[0].subtitle" <<< "$rows")" == "In use · "* ]]'
+check "four assistant rows, conversations, the one in use says so" '[[ "$(jq -sc "map([.title, .converse, (.run | join(\" \"))])" <<< "$rows")" == "[[\"Use Claude for the assistant\",true,\"takumi intent setup claude\"],[\"Use an Anthropic API key for the assistant\",true,\"takumi intent setup anthropic\"],[\"Use OpenAI for the assistant\",true,\"takumi intent setup openai\"],[\"Use a model on this computer for the assistant\",true,\"takumi intent setup local\"]]" && "$(jq -sr ".[0].subtitle" <<< "$rows")" == "In use · "* ]]'
 check "the words find them" '[[ "$(commands/palette/index commands openai | jq -r .title)" == "Use OpenAI for the assistant" && "$(commands/palette/index commands "api key" | jq -sr length)" == 2 ]]'
 check "no intent command is a row of its own" '[[ -z "$(commands/palette/index commands "" | jq -r "select(.id | startswith(\"cmd:intent\")) | .id")" ]]'
 check "the shell asks Intent as a conversation, and keeps the plan" 'grep -q "converse: true, run: \[\"takumi\", \"intent\", \"ask\", q\]" shell/Core/Providers.qml && grep -q "\"takumi\", \"intent\", \"--plan\"" shell/Core/Providers.qml && grep -q "runIntent(q) {.*\"takumi\", \"intent\", \"ask\", q" shell/Core/Open.qml'

@@ -7,6 +7,7 @@ mode = "dark"
 title = "Flexoki Dark"
 about = "inky, paper-born colour for reading"
 credit = "Flexoki by Steph Ango (https://stephango.com/flexoki)"
+sky = "Calm lake at Emerald Bay (Unsplash) by Levi Bare, CC0 (https://commons.wikimedia.org/wiki/File:Calm_lake_at_Emerald_Bay_(Unsplash).jpg)"
 
 [palette]
 accent     = "#3aa99f"

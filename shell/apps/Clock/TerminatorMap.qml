@@ -1,0 +1,134 @@
+// The world, lit as it is now: land from Look/Land.js on a plain equirectangular grid, 78° north to 58° south,
+// and night laid over it from the sun's real height at every place, fading through twilight (12° under the
+// horizon is dark). The sun is a disc where it stands overhead; each city is a dot tied to its name and time. Drag
+// sideways, or scroll, to move the hour; a double press comes back to now. It paints when the minute
+// changes, not every second.
+import QtQuick
+import "../Look"
+import "../Look/Pins.js" as Pins
+import "WorldData.js" as World
+import "../Look/Land.js" as Land
+import "../Look/Sun.js" as Sun
+
+Item {
+    id: map
+    property int epochSec: 0
+    property int scrubMinutes: 0
+    property string homeCity: ""
+    property var home: null               // { lat, lon } or null
+    property var cities: []               // [{ city, label, lat, lon }], those without a place left out; label is what is written
+    signal scrubChanged(int minutes)
+
+    readonly property real north: 78
+    readonly property real south: -58
+    readonly property int minute: Math.floor(epochSec / 60)
+    implicitHeight: Math.round(width * (north - south) / 360)
+
+    onMinuteChanged: canvas.requestPaint()
+    onCitiesChanged: canvas.requestPaint()
+    onHomeChanged: canvas.requestPaint()
+    onHomeCityChanged: canvas.requestPaint()
+    Connections {
+        target: Theme
+        function onRevisionChanged() { canvas.requestPaint(); }
+    }
+
+    Canvas {
+        id: canvas
+        anchors.fill: parent
+        onPaint: {
+            var ctx = getContext("2d");
+            var w = width, h = height;
+            ctx.reset();
+            if (w <= 20 || h <= 20) return;
+
+            var span = map.north - map.south;
+            function px(lon) { return (lon + 180) / 360 * w; }
+            function py(lat) { return (map.north - lat) / span * h; }
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundedRect(0, 0, w, h, Style.fieldRadius, Style.fieldRadius);
+            ctx.clip();
+
+            // The sea by day, a faint wash; the land on it.
+            ctx.fillStyle = Theme.tint(0.035);
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = Theme.tint(0.20);
+            ctx.beginPath();
+            for (var r = 0; r < Land.RINGS.length; r++) {
+                var ring = Land.RINGS[r];
+                ctx.moveTo(px(ring[0] / 10), py(ring[1] / 10));
+                for (var p = 2; p < ring.length; p += 2) ctx.lineTo(px(ring[p] / 10), py(ring[p + 1] / 10));
+                ctx.closePath();
+            }
+            ctx.fill();
+
+            // Night: the background laid back over both, in cells of two pixels, deeper as the sun sinks.
+            // Six steps between the horizon and 12° under it; runs of one step in a column are one rectangle.
+            var sub = Sun.subsolarPoint(map.epochSec);
+            var rad = Math.PI / 180, cell = 2, steps = 6, dark = Math.sin(12 * rad);
+            var rows = Math.ceil(h / cell), a = [], b = [];
+            for (var j = 0; j < rows; j++) {
+                var lat = (map.north - (j + 0.5) * cell / h * span) * rad;
+                a.push(Math.sin(lat) * Math.sin(sub.lat * rad));
+                b.push(Math.cos(lat) * Math.cos(sub.lat * rad));
+            }
+            var shade = [];
+            for (var s = 1; s <= steps; s++) shade.push(Theme.withAlpha(Theme.background, 0.72 * s / steps));
+            for (var x = 0; x < w; x += cell) {
+                var c = Math.cos(((x + cell / 2) / w * 360 - 180 - sub.lon) * rad);
+                var from = 0, level = -1;
+                for (var k = 0; k <= rows; k++) {
+                    var now = -1;
+                    if (k < rows) {
+                        var up = a[k] + b[k] * c;
+                        now = up >= 0 ? 0 : Math.min(steps, Math.ceil(-up / dark * steps));
+                    }
+                    if (now !== level) {
+                        if (level > 0) { ctx.fillStyle = shade[level - 1]; ctx.fillRect(x, from * cell, cell, (k - from) * cell); }
+                        from = k; level = now;
+                    }
+                }
+            }
+            ctx.restore();
+
+            // The sun, where it is overhead.
+            var sx = px(sub.lon), sy = py(sub.lat);
+            ctx.fillStyle = Theme.yellow;
+            ctx.beginPath(); ctx.arc(sx, sy, Style.space(4), 0, Math.PI * 2); ctx.fill();
+
+            // Cities: a dot and, tied to it, the name and the time there at the hour shown (Look/Pins.js).
+            // A name with no room anywhere near its dot is left out; the dot stays.
+            ctx.font = "500 " + Style.caption + "px '" + Style.uiFamily + "'";
+            var taken = [];
+            function pin(place, name, isHome) {
+                if (!place) return;
+                var ink = isHome ? Theme.accent : Theme.foreground;
+                Pins.pin(ctx, taken, w, h, px(place.lon), py(place.lat), name, { ink: ink, ground: Theme.background,
+                    tie: Theme.withAlpha(ink, 0.45), dot: Style.spaceReal(isHome ? 3.5 : 2.5), gap: Style.space(14), tall: Style.caption + 2 });
+            }
+            pin(map.home, map.homeCity, true);
+            var list = map.cities || [];
+            for (var i = 0; i < list.length; i++) pin(list[i], list[i].label || list[i].city, false);
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.SizeHorCursor
+        property real startX: 0
+        property int startMinutes: 0
+        function clamp(m) { return Math.max(-720, Math.min(720, m)); }
+
+        onPressed: mouse => { startX = mouse.x; startMinutes = map.scrubMinutes; }
+        onPositionChanged: mouse => {
+            if (!pressed) return;
+            // The sun goes west as the hour grows, so a drag to the left is later: the day follows the hand.
+            var next = clamp(startMinutes - Math.round((mouse.x - startX) / Math.max(1, width) * 1440 / 15) * 15);
+            if (next !== map.scrubMinutes) map.scrubChanged(next);
+        }
+        onDoubleClicked: map.scrubChanged(0)
+        onWheel: wheel => map.scrubChanged(clamp(map.scrubMinutes + (wheel.angleDelta.y > 0 ? 30 : -30)))
+    }
+}

@@ -131,7 +131,25 @@ Item {
     }
     // Workspaces worth showing: the one you are on, every one with a window, and every one you named (a named
     // workspace stays when it is empty: takumi window name).
-    readonly property var spaces: niri.workspacesOn(output).filter(w => w.is_active || w.active_window_id != null || !!w.name)
+    readonly property var spaces: niri.workspacesOn(output).filter(w => w.is_active || !!w.name
+        || (w.active_window_id != null && niri.windows.some(x => x.workspace_id === w.id && !minimisedIds.includes(x.id))))
+    // Windows put away with the yellow light on a floating window's handle (Core/Handle.qml): takumi window act
+    // minimise parks each on the empty workspace at the end of its screen and writes "id home" in this file. The
+    // workspace that holds only them is not shown as a slot; instead one mark says how many wait, names them
+    // above the capsule, and a press brings the last one back where it was. A window you went to yourself, or one
+    // that has closed, no longer counts.
+    property var minimisedLines: []
+    FileView {
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || (Quickshell.env("HOME") + "/.cache")) + "/takumi/minimised"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: rest.minimisedLines = text().split("\n").map(l => parseInt(l.split(" ")[0])).filter(n => !isNaN(n))
+        onLoadFailed: rest.minimisedLines = []
+    }
+    readonly property var minimised: minimisedLines.map(id => niri.windows.find(x => x.id === id)).filter(x => x && !x.is_focused)
+    readonly property var minimisedIds: minimised.map(x => x.id)
+    readonly property var minimisedOnScreen: minimised.filter(x => niri.workspacesOn(output).some(w => w.id === x.workspace_id))
     // Nothing open on this workspace: beside "Search", the apps you open most, so there is a place to start
     // without typing. Counted from the Palette's own record of what you opened (Core/Providers.qml), the
     // everyday apps first until you have one (as Open.qml's row of apps); read again whenever the workspace
@@ -433,6 +451,24 @@ Item {
                         onClicked: rest.niri.focusWorkspace(slot.modelData.idx)
                     }
                 }
+            }
+        }
+
+        // The windows you minimised on this screen: the minimise mark and how many, in the grey of the rest. Its
+        // word names them; a press brings back the last one put away.
+        Segment {
+            id: heldSeg
+            visible: rest.minimisedOnScreen.length > 0
+            pad: Style.space(8)
+            hint: Words.tr("Minimised") + ": " + rest.minimisedOnScreen.map(x => rest.nameFor(rest.appOf(x.app_id, x.title))).join(", ") + " · " + Words.tr("press to bring back the last")
+            onHoveredChanged: rest.hover(heldSeg, hovered)
+            onClicked: Quickshell.execDetached(["takumi", "window", "act", "restore"])
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "minus"; size: Style.restIcon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: String(rest.minimisedOnScreen.length)
+                font.family: Style.monoFamily; font.pixelSize: Style.restSmall
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
             }
         }
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="red" data-spark="accent">
+  <!-- Pulse: the processor's last minutes on the 64 grid, as the window draws them: two ribbons laid one on
+       the other, rising and falling together, and the line along their top in the spark: how busy the
+       computer is. Every shape is 3.5 units or more. Takumi's drawing (shell/apps/pulse.qml). -->
+  <defs>
+    <linearGradient id="pl-ink" x1="14" y1="24" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the ribbon above: everything else that was in use -->
+  <path d="M14 34 C24 34 26 24 32 24 C38 24 42 30 50 22 L50 36 C42 42 38 38 32 38 C26 38 24 44 14 44 Z" fill="{{ink-lo}}" fill-opacity="0.38"/>
+  <!-- the ribbon at the foot: the busiest program -->
+  <path d="M14 44 C24 44 26 38 32 38 C38 38 42 42 50 36 L50 47 Q50 50 47 50 L17 50 Q14 50 14 47 Z" fill="url(#pl-ink)"/>
+  <!-- the top of it all, and its shadow -->
+  <path d="M14 35.25 C24 35.25 26 25.25 32 25.25 C38 25.25 42 31.25 50 23.25" fill="none" stroke="{{tile-deep}}" stroke-opacity="0.3" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M14 34 C24 34 26 24 32 24 C38 24 42 30 50 22" fill="none" stroke="{{spark}}" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

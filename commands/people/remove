@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take a person out of People, by their id
+usage: <id>
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
+# The window asks before it runs this; the id is the one takumi people list gives. Exit status: 0 removed ·
+# 2 usage · 4 no such person · 6 the file is not a list of people · 1 it could not be written.
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi people remove <id>" >&2; exit 2; }
+rc=0; people_remove "$1" || rc=$?
+if (( rc != 0 )); then echo "$people_said" >&2; exit "$rc"; fi
+echo "$people_said"

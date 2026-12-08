@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a note at the top of Notes, or let it go back among the others
+usage: <id> [on|off]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_folder >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Notes needs jq" >&2; exit 1; }
+# What is pinned is a list of file names in ~/.config/takumi/notes/pinned: nothing is written into the note or
+# its name. Without on or off the pin is turned over. Exit status: 0 · 2 usage, or not a file name · 4 no such
+# note · 1 the list could not be written.
+(( $# >= 1 && $# <= 2 )) && notes_id_ok "$1" || { echo "usage: takumi notes pin <id> [on|off]" >&2; exit 2; }
+case "${2:-flip}" in on|off|flip) ;; *) echo "usage: takumi notes pin <id> [on|off]" >&2; exit 2 ;; esac
+rc=0; notes_pin "$1" "${2:-flip}" || rc=$?
+if (( rc != 0 )); then echo "$notes_said" >&2; exit "$rc"; fi
+echo "$notes_said"

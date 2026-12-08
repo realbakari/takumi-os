@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for what Vault keeps as JSON lines: a login's password or sign-in code, copied by name
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "bank" offers "Copy Example Bank's password" and, when it has one, "Copy Example Bank's code", for three
+# logins at most, then the codes kept on their own. A name is matched by its start or by the start of each word
+# typed. The rows hold names only: the secret is read when a row is chosen, by takumi vault copy, and comes off
+# the clipboard in 30 seconds. Nothing when Vault is empty. See docs/vault.md and docs/palette.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null || exit 0
+command -v jq >/dev/null || exit 0
+[[ -e "$vault_index" ]] || exit 0
+q=${1:-}; (( ${#q} >= 2 )) || exit 0
+list=$(vault_read) || exit 0
+Q=$q jq -c '
+  (env.Q | ascii_downcase | gsub("^\\s+|\\s+$"; "")) as $q | ($q | split(" ") | map(select(. != ""))) as $words
+  | def found: ascii_downcase as $k | ($k | startswith($q)) or all($words[]; . as $w | (" " + $k) | contains(" " + $w));
+  ([.logins[] | select(.name | found)] | .[0:3] | to_entries[] | .value as $l | (0.9 - .key * 0.05) as $s
+   | {id: ("vault:password:" + $l.id), title: ("Copy " + $l.name + "’s password"),
+      subtitle: ("Vault" + (if $l.username != "" then " · " + $l.username else "" end)), glyph: "lock", kind: "Vault",
+      keywords: ($l.name | ascii_downcase), run: ["takumi", "vault", "copy", $l.id, "password"], score: $s, steady: true},
+     (select($l.code == true) | {id: ("vault:code:" + $l.id), title: ("Copy " + $l.name + "’s code"), subtitle: "Vault · sign-in code",
+      glyph: "lock", kind: "Vault", keywords: ($l.name | ascii_downcase), run: ["takumi", "vault", "copy", $l.id, "code"], score: ($s - 0.02), steady: true})),
+  ([.codes[] | select((.issuer + " " + .account) | found)] | .[0:3] | to_entries[] | .value as $c
+   | {id: ("vault:code:" + $c.id), title: ("Copy the code for " + (if $c.issuer != "" then $c.issuer else $c.account end)),
+      subtitle: ("Vault" + (if $c.issuer != "" and $c.account != "" then " · " + $c.account else "" end)), glyph: "lock", kind: "Vault",
+      keywords: (($c.issuer + " " + $c.account) | ascii_downcase), run: ["takumi", "vault", "copy", $c.id, "code"], score: (0.85 - .key * 0.05), steady: true})
+' <<< "$list"

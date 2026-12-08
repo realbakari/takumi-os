@@ -7,6 +7,7 @@ mode = "dark"
 title = "Rosé Pine Moon"
 about = "Rosé Pine under a paler moon"
 credit = "Rosé Pine (https://rosepinetheme.com)"
+sky = "Stockholm water sunset. (Unsplash) by Anders Jildén, CC0 (https://commons.wikimedia.org/wiki/File:Stockholm_water_sunset._(Unsplash).jpg)"
 
 [palette]
 accent     = "#ea9a97"

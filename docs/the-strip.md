@@ -66,6 +66,59 @@ chose is kept in two lists of your own, `~/.config/takumi/workspaces` and
 `~/.config/takumi/places`, and both files are written whole from them
 (`lib/window.sh`).
 
+## Floating windows
+
+niri draws no title bars, and Takumi asks apps to leave theirs off
+(`prefer-no-csd` in `config/niri/takumi/defaults.kdl`): the strip is how a
+tiled window is moved, sized and put away. A floating window (a dialog, an
+app that opens floating, one lifted off the strip with `Super+Ctrl+Up` or
+from its menu in the Core) has no strip, so the shell gives the window you
+are in a **handle** (`shell/Core/Handle.qml`): a capsule in the surface's
+colour, in the gap above the window, never over what the app draws. It goes
+under the window when there is no room above, and inside the window's top
+edge when there is none below either (a tall window, or one that fills the
+screen). The Core's band is never room: the capsule would be drawn over it.
+
+- **The reading**: the app's name and the window's size in logical pixels,
+  in mono and dimmer than the name. While the pointer is on a control the
+  reading says what that control does instead, and it keeps the width of
+  its longest words, so the controls never move under the pointer.
+- **The three lights**, at the handle's left as on a Mac window: **Close**
+  in the theme's red, **Minimise** in its yellow, **Fill the screen** (and,
+  once filled, **Back to its size**) in its green. At rest they are three
+  plain points; their marks show while the pointer is over them. They are
+  the one place the handle uses colour, chosen to be read at a glance, and
+  they are the theme's own, so they sit in every palette. Close asks the
+  window to close, as its own button would, so an app with unsaved work
+  asks first.
+- **Put back on the strip**, grey, at the right.
+- **Drag the handle** to move the window. The handle follows the pointer and
+  niri is told where the window goes every 33 ms; after you let go, the
+  handle stays put for 0.4 s until niri says where the window is.
+
+Only the window you are in has one: a click on another floating window
+brings its handle. It fades in (140 ms) and out quicker (83 ms), and keeps
+the fade with reduced motion; it does not glide to its place, because the
+window does not wait for it. It hides while the overview or the Core is
+open, or a window is full screen. It takes clicks only on itself. Every
+action runs `takumi window act` (hidden): `tile`, `fill` (niri's
+`maximize-window-to-edges --id`), `close`, `minimise`, and `shift <id> <dx>
+<dy>` (`move-floating-window --id … --x=+dx --y=+dy`).
+
+niri has no minimise of its own. `takumi window act minimise <id>` parks the
+window on the empty workspace niri keeps at the end of its screen, without
+taking you there, and writes `id home-workspace` in
+`$XDG_RUNTIME_DIR/takumi/minimised`. That workspace is not shown as a slot in
+the Core at rest (`shell/Core/Rest.qml`); one grey mark, the minimise mark
+and a count, stands for every window waiting on that screen, its word above
+the capsule names them, and a press runs `takumi window act restore`, which
+brings the last one back to its own workspace and into focus (`restore
+<id>` brings a given one). Going to a minimised window yourself, or closing
+it, takes it off the list. Where the window is comes
+from niri's event stream (`Sources/Niri.qml`,
+`layout.tile_pos_in_workspace_view`, which niri gives floating windows
+only), as its [IPC docs](https://github.com/YaLTeR/niri/wiki/IPC) describe.
+
 ## Hot corners
 
 The pointer at the very top-left corner opens the overview, during a drag

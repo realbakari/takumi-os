@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Start an email to a person in the mail app, by their id
+usage: <id>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
+# Run by the window's Write and the Palette's "Email Ana". The address is read from People here and handed to
+# xdg-open as a mailto: link; nothing is sent. Exit status: 0 · 2 usage · 3 nothing opens links here · 4 no such
+# person, or no address that can go in a link · 6 the file is not a list of people.
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi people email <id>" >&2; exit 2; }
+rc=0; to=$(people_field "$1" email) || rc=$?
+case $rc in 0) ;; 6) people_unreadable >&2; exit 6 ;; *) words "That person is no longer in People" >&2; exit 4 ;; esac
+name=$(people_field "$1" name)
+people_address "$to" || { words "{name} has no email address to write to" name="$name" >&2; exit 4; }
+command -v xdg-open >/dev/null || { words "Nothing here opens an email" >&2; exit 3; }
+if command -v setsid >/dev/null; then setsid xdg-open "mailto:$to" </dev/null >/dev/null 2>&1 &
+else xdg-open "mailto:$to" </dev/null >/dev/null 2>&1 & fi
+words "An email to {name}" name="$name"

@@ -7,6 +7,7 @@ mode = "dark"
 title = "Catppuccin Mocha"
 about = "soothing pastels on a deep blue-grey"
 credit = "Catppuccin (https://catppuccin.com)"
+sky = "Nautical twilight over Isaac Lake (DSCF2518) by Trougnouf, CC BY 4.0 (https://commons.wikimedia.org/wiki/File:Nautical_twilight_over_Isaac_Lake_(DSCF2518).jpg)"
 
 [palette]
 accent     = "#cba6f7"

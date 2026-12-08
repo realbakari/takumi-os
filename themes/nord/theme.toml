@@ -7,6 +7,7 @@ mode = "dark"
 title = "Nord"
 about = "arctic frost blues on polar night"
 credit = "Nord by Arctic Ice Studio (https://www.nordtheme.com)"
+sky = "Frozen Crater Lake (Unsplash) by Stephen Daws, CC0 (https://commons.wikimedia.org/wiki/File:Frozen_Crater_Lake_(Unsplash).jpg)"
 
 [palette]
 accent     = "#88c0d0"

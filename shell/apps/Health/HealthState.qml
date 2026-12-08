@@ -11,12 +11,20 @@ Item {
     id: store
     visible: false
 
-    property var areas: []             // in the order the list shows them
+    property var areas: []             // as takumi health --json gives them
+    // The order the window draws them in, from outside the computer to inside it and out again: what comes in
+    // (updates), the case (security), the parts inside, what goes out (backups). An area not named here comes last.
+    readonly property var order: ["updates", "security", "load", "heat", "battery", "storage", "drives", "backups"]
+    readonly property var inside: ["load", "heat", "battery", "storage", "drives"]
+    readonly property var shown: {
+        const place = id => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+        return areas.slice().sort((a, b) => place(a.id) - place(b.id));
+    }
     property var byId: ({})
     property var summary: ({ summary: "", first: "", needs: 0, failed: 0 })
     property bool loaded: false
     property string selected: Quickshell.env("TAKUMI_HEALTH_AREA") || ""
-    readonly property var current: byId[selected] ?? (areas.length ? areas[0] : null)
+    readonly property var current: byId[selected] ?? (shown.length ? shown[0] : null)
     property var space: []             // what fills the disk, biggest first
     property bool spaceLoaded: false
     property real checkedAt: 0         // when every area was last read (ms)
@@ -93,10 +101,11 @@ Item {
 
     function select(id) { if (byId[id]) selected = id; }
     function step(by) {
-        if (!areas.length) return;
-        let i = areas.findIndex(a => a.id === selected);
-        i = Math.max(0, Math.min(areas.length - 1, (i < 0 ? 0 : i) + by));
-        selected = areas[i].id;
+        const list = shown;
+        if (!list.length) return;
+        let i = list.findIndex(a => a.id === selected);
+        i = Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + by));
+        selected = list[i].id;
     }
 
     // --- Doing ---

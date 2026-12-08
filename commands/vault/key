@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The key that opens a copy of your Vault: make it, show it, or bring it from another computer
+usage: [show|use]
+risk: 1
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# A copy made by "takumi vault export" opens only with this key: one line, post-quantum, kept in the keyring.
+#   takumi vault key        makes it when there is none, and says so; never prints it
+#   takumi vault key show   prints the line, to write down or keep somewhere that is not this computer
+#   takumi vault key use    takes a key on standard input (never as an argument), from the computer the copy came from
+# Exit status: 0 · 1 it could not be made or kept · 2 usage, or that is not a key.
+command -v age-keygen >/dev/null || core_fail 1 "A copy of Vault needs age, which is not installed"
+case "${1:-}" in
+  "") vault_key >/dev/null || { vault_key_make || core_fail 1 "The key could not be made"; }
+      core_done "Your Vault has a key. takumi vault key show prints it; keep that line somewhere that is not this computer" ;;
+  show) vault_key >/dev/null || vault_key_make || core_fail 1 "The key could not be made"
+        vault_key; echo ;;
+  use) IFS= read -r k || [[ -n "${k:-}" ]] || core_fail 2 "Give the key on standard input"
+       k=$(printf '%s' "$k" | tr -d ' \r\t'); vault_key_ok "$k" || core_fail 2 "That is not a Vault key: it is one line beginning AGE-SECRET-KEY-"
+       printf '%s' "$k" | age-keygen -y >/dev/null 2>&1 || core_fail 2 "That key does not read; check it letter by letter"
+       printf '%s' "$k" | vault_secret_store backup key >/dev/null || core_fail 1 "The key could not be kept"
+       core_done "This computer can now open copies made with that key" ;;
+  *) echo "usage: takumi vault key [show|use]" >&2; exit 2 ;;
+esac

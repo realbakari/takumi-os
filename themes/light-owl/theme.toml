@@ -7,6 +7,7 @@ mode = "light"
 title = "Light Owl"
 about = "Night Owl's daytime twin"
 credit = "Night Owl by Sarah Drasner (https://github.com/sdras/night-owl-vscode-theme)"
+sky = "Clouds in the stratosphere (Unsplash) by Kaushik Panchal, CC0 (https://commons.wikimedia.org/wiki/File:Clouds_in_the_stratosphere_(Unsplash).jpg)"
 
 [palette]
 accent     = "#288ed7"

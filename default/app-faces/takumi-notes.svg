@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="blue" data-spark="blue">
+  <!-- Notes: one sheet, tall on the 64 grid, its top corner turned down; on it the first line in the spark
+       (a note's first line is its title) and two lines of writing under it, the last one shorter.
+       Every shape is 3.5 units or more. Takumi's drawing (shell/apps/notes.qml). -->
+  <defs>
+    <linearGradient id="no-ink" x1="20" y1="16" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the sheet's shadow -->
+  <path d="M25.5 17.75h9.5l10 10v17.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-23a4.5 4.5 0 0 1 4.5-4.5z" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <!-- the sheet -->
+  <path d="M24.5 16h9.5l10 10v17.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-23a4.5 4.5 0 0 1 4.5-4.5z" fill="url(#no-ink)" stroke="url(#no-ink)" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- the corner, turned down -->
+  <path d="M34 16v6.5a3.5 3.5 0 0 0 3.5 3.5h6.5z" fill="{{tile-mid}}" stroke="{{tile-mid}}" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- the title, then the writing -->
+  <rect x="25" y="29" width="9" height="3.5" rx="1.75" fill="{{spark}}"/>
+  <rect x="25" y="35.5" width="14" height="3.5" rx="1.75" fill="{{tile-mid}}" fill-opacity="0.6"/>
+  <rect x="25" y="42" width="10" height="3.5" rx="1.75" fill="{{tile-mid}}" fill-opacity="0.6"/>
+</svg>

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+GenericName=World time, timer and stopwatch
+Comment=The time here and in other cities on a map of day and night, a timer and a stopwatch
+Exec=takumi clock open
+Icon=takumi-clock
+Terminal=false
+Categories=Utility;Clock;
+Keywords=clock;world time;timezone;timer;stopwatch;chronometer;cities;alarm;countdown;
+StartupNotify=false

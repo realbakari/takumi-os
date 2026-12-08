@@ -1,0 +1,395 @@
+// Radio's one page. One sentence at the top. Under it what is on air: the station, where it is and how far,
+// whether it is day or night there, what it says is on, the sound as it comes out and the stream as it
+// arrives; beside it the world, a line from here to where the stations listed broadcast from, the playing
+// one in the accent, night where it is night now. Across the page the tuner: every station listed on one
+// scale of distance from here (Tuner.qml). Under it two lists: yours (kept, then heard lately) and the
+// directory's (the most listened to near here, or what was searched for), with a line to type on. A narrow
+// window drops the world and puts the lists together. Every mark is a reading (RadioModel.qml). See
+// docs/radio.md.
+import QtQuick
+import "../Look"
+import "../Parts"
+import "../Look/Sun.js" as Sun
+
+Item {
+    id: page
+    property var store: null
+    readonly property bool wide: width >= Sizes.stackBelow
+    readonly property var station: store ? store.station : null
+    readonly property var now: store ? store.now : ({ playing: false })
+
+    function find() { input.forceActiveFocus(); input.selectAll(); }
+    function km(a, b) {
+        const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+        return Math.round(12742 * Math.asin(Math.min(1, Math.sqrt(h))));
+    }
+    function thousands(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+    // Day or night where the station is, from where the sun stands now.
+    function sky(s) {
+        if (!s || s.lat === null || s.lat === undefined) return "";
+        const h = Sun.sunHeight(s.lat, s.lon, Sun.subsolarPoint(Date.now() / 1000));
+        return h > 0 ? Words.tr("day there") : h > -0.1 ? Words.tr("dusk there") : Words.tr("night there");
+    }
+    // The distance alone, short, for a list's row.
+    function short(s) {
+        if (!s || !store || !store.here || s.lat === null || s.lat === undefined) return "";
+        const d = km(store.here, s);
+        return d < 50 ? Words.tr("near") : thousands(d) + " km";
+    }
+    function far(s) {
+        if (!s || !store.here || s.lat === null || s.lat === undefined) return "";
+        const d = km(store.here, s);
+        return d < 50 ? Words.tr("near here") : Words.tr("{n} km from here", { n: thousands(d) });
+    }
+    function said() {
+        if (!store) return "";
+        if (page.station) {
+            const parts = [Words.tr("{station} from {place}", { station: page.station.name, place: page.station.place || Words.tr("somewhere unsaid") })];
+            const d = far(page.station), k = sky(page.station);
+            if (d !== "") parts.push(k !== "" ? Words.tr("{far}, {sky}", { far: d, sky: k }) : d);
+            if (now.paused) parts.push(Words.tr("paused"));
+            return parts.join(" · ");
+        }
+        if (store.failed && store.listed.length === 0) return Words.tr("The station directory did not answer");
+        if (store.words !== "") return store.asking ? Words.tr("Looking for “{w}”", { w: store.words }) : Words.n(store.found.length, "{n} station for “{w}”", "{n} stations for “{w}”").replace("{w}", store.words);
+        return store.near.length ? Words.n(store.near.length, "Nothing is playing · {n} station most listened to near here", "Nothing is playing · {n} stations most listened to near here")
+                                 : Words.tr("Nothing is playing");
+    }
+    // Your stations: kept, then heard lately. The directory's: what was searched for, or near here.
+    readonly property var mine: {
+        if (!store) return [];
+        const out = [], seen = {};
+        for (const s of store.kept) if (!seen[s.id]) { seen[s.id] = 1; out.push({ s: s, part: "kept" }); }
+        for (const s of store.heard.slice(0, Sizes.heardShown)) if (!seen[s.id]) { seen[s.id] = 1; out.push({ s: s, part: "heard" }); }
+        return out;
+    }
+    readonly property var theirs: store ? (store.words !== "" ? store.found : store.near).map(s => ({ s: s, part: store.words !== "" ? "found" : "near" })) : []
+    // Narrow, one list: yours, then the directory's, each station once. Searching, only what was found.
+    readonly property var rows: {
+        if (!store) return [];
+        if (store.words !== "") return theirs;
+        const seen = {};
+        for (const r of mine) seen[r.s.id] = 1;
+        return mine.concat(theirs.filter(r => !seen[r.s.id]));
+    }
+    readonly property var keptIds: {
+        const o = {};
+        if (store) for (const s of store.kept) o[s.id] = true;
+        return o;
+    }
+    // How loud the last two seconds came out, in decibels.
+    readonly property string loud: {
+        const b = store ? store.beat : 0, p = store ? store.peaks.slice(-40) : [];
+        if (!store || !store.playing || p.length < 10) return "";
+        const m = p.reduce((a, v) => a + v, 0) / p.length;
+        return m <= 0.0001 ? Words.tr("silent") : Math.round(20 * Math.log(m) / Math.LN10) + " dB";
+    }
+    // The map's places: the countries of the stations shown, with how many; the playing one lit.
+    readonly property var spots: {
+        const by = {}, out = [];
+        for (const r of (page.wide ? theirs.concat(mine) : rows)) {
+            const s = r.s;
+            if (s.lat === null || s.lat === undefined) continue;
+            const key = s.cc || s.place;
+            if (!by[key]) { by[key] = { lat: s.lat, lon: s.lon, label: (s.place || "").replace(/^.*, /, ""), count: 0, lit: false }; out.push(by[key]); }
+            by[key].count++;
+        }
+        if (page.station && page.station.lat !== null && page.station.lat !== undefined) {
+            const key = page.station.cc || page.station.place;
+            if (by[key]) by[key].lit = true;
+            else out.push({ lat: page.station.lat, lon: page.station.lon, label: (page.station.place || "").replace(/^.*, /, ""), count: 1, lit: true });
+            for (const o of out) if (o.lit) o.label = page.station.name;
+        }
+        return out;
+    }
+
+    component Head: Label { micro: true; dim: Style.textMicro }
+    component Note: Label { font.pixelSize: Style.caption; dim: Style.textFaint; wrapMode: Text.WordWrap }
+    component Verb: Pressable {
+        id: verb
+        property string words: ""
+        property bool lit: false
+        width: verbWords.implicitWidth + Style.stepGroup * 2
+        height: Sizes.verb
+        radius: height / 2
+        raised: true
+        selected: lit
+        accessibleName: words
+        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accent : Theme.foreground }
+    }
+    component Reading: Column {
+        property string over: ""
+        property string words: ""
+        spacing: Style.stepHair
+        visible: words !== ""
+        Head { text: parent.over }
+        Roll { text: parent.words; pixelSize: Style.subtitle; weight: Font.DemiBold; family: Style.monoFamily }
+    }
+
+    // A list of stations, scrolled with the wheel, a heading over each part.
+    component StationList: Item {
+        id: list
+        property var entries: []
+        property bool heads: true
+        property string empty: ""
+        clip: true
+        property real offset: 0
+        readonly property real most: Math.max(0, listColumn.height - height)
+        WheelHandler { onWheel: event => list.offset = Math.max(0, Math.min(list.most, list.offset - event.angleDelta.y / 2)) }
+        Note { visible: list.entries.length === 0 && list.empty !== ""; width: parent.width; text: list.empty }
+        Column {
+            id: listColumn
+            y: -list.offset
+            width: parent.width
+            Repeater {
+                model: list.entries
+                Column {
+                    id: entry
+                    required property var modelData
+                    required property int index
+                    readonly property var s: modelData.s
+                    readonly property bool first: index === 0 || list.entries[index - 1].part !== modelData.part
+                    readonly property bool on: page.station !== null && page.station.id === s.id
+                    width: listColumn.width
+                    Head {
+                        visible: list.heads && entry.first
+                        topPadding: entry.index === 0 ? 0 : Style.stepGroup
+                        bottomPadding: Style.stepTight
+                        text: entry.modelData.part === "kept" ? Words.tr("Kept") : entry.modelData.part === "heard" ? Words.tr("Heard lately")
+                            : entry.modelData.part === "found" ? Words.tr("Found")
+                            : page.store.country !== "" ? Words.tr("Most listened to near here") : Words.tr("Most listened to in the world")
+                    }
+                    Pressable {
+                        width: parent.width
+                        height: Sizes.row
+                        radius: Style.rowRadius
+                        selected: entry.on
+                        accessibleName: entry.s.name
+                        onClicked: entry.on ? page.store.act(["pause"]) : page.store.play(entry.s.id)
+                        Rectangle { id: mark; x: Style.stepItem; anchors.verticalCenter: parent.verticalCenter; width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
+                                    color: entry.on ? Theme.accent : "transparent"; border.width: entry.on ? 0 : Style.hairline
+                                    border.color: page.store.starting === entry.s.id ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textFaint) }
+                        Label {
+                            id: stationName
+                            anchors { left: mark.right; leftMargin: Style.stepItem; right: distance.left; rightMargin: Style.stepGroup; top: parent.top; topMargin: Style.stepTight }
+                            text: entry.s.name
+                            font.pixelSize: Style.body
+                            font.weight: Font.Medium
+                            color: entry.on ? Theme.accent : Theme.foreground
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            anchors { left: stationName.left; right: stationName.right; top: stationName.bottom }
+                            text: [entry.s.place, entry.s.tags.slice(0, 3).join(", ")].filter(t => t !== "").join(" · ")
+                            font.pixelSize: Style.caption
+                            dim: Style.textFaint
+                            elide: Text.ElideRight
+                        }
+                        // How far, and how much was played today: the same two readings as the tuner's.
+                        Label {
+                            id: distance
+                            anchors { right: parent.right; rightMargin: Style.stepItem; baseline: stationName.baseline }
+                            text: page.short(entry.s)
+                            font.pixelSize: Style.caption
+                            font.family: Style.monoFamily
+                            dim: Style.textDim
+                        }
+                        Label {
+                            anchors { right: distance.right; top: distance.bottom }
+                            visible: entry.s.listeners > 0
+                            text: Words.tr("{n} today", { n: page.store.size(entry.s.listeners) })
+                            font.pixelSize: Style.micro
+                            font.family: Style.monoFamily
+                            dim: Style.textFaint
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- The name, and the sentence ---
+    Item {
+        id: header
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: title.implicitHeight
+        Label { id: title; text: Words.tr("Radio"); font.pixelSize: Style.heading; font.weight: Font.DemiBold; font.letterSpacing: Style.displayTracking }
+        Label {
+            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
+            text: page.said()
+            font.pixelSize: Style.body
+            dim: Style.textDim
+            elide: Text.ElideRight
+        }
+    }
+
+    // --- What is on air ---
+    // Wide, it stands as tall as the world beside it, and the sound takes what the words leave.
+    Item {
+        id: air
+        anchors { left: parent.left; top: header.bottom; topMargin: Style.stepRegion }
+        width: page.wide ? Math.round((page.width - Style.stepRegionWide) * Sizes.airShare) : page.width
+        readonly property real words: airTop.height + airFoot.height + Style.stepGroup * 2
+        readonly property real sound: page.station === null ? 0
+                                    : page.wide ? Math.max(Sizes.level, Math.min(Sizes.levelMost, world.height - words)) : Sizes.level
+        height: words + sound
+
+        Column {
+            id: airTop
+            width: parent.width
+            spacing: Style.stepGroup
+
+            Head { text: !page.station ? Words.tr("Off air") : now.paused ? Words.tr("Paused") : now.buffering || now.codec === "" ? Words.tr("Tuning in") : Words.tr("On air") }
+            Column {
+                width: parent.width
+                spacing: Style.stepHair
+                Label {
+                    width: parent.width
+                    text: page.station ? page.station.name : Words.tr("Nothing playing")
+                    font.pixelSize: Style.display
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: Style.displayTracking
+                    dim: page.station ? 1 : Style.textFaint
+                    elide: Text.ElideRight
+                }
+                Label {
+                    width: parent.width
+                    font.pixelSize: Style.body
+                    dim: Style.textDim
+                    elide: Text.ElideRight
+                    wrapMode: page.station ? Text.NoWrap : Text.WordWrap
+                    text: page.station ? [page.station.place, page.far(page.station), page.sky(page.station)].filter(t => t !== "").join(" · ")
+                                         + (page.station.placed === "country" ? Words.tr(" (its country’s middle)") : "")
+                                       : Words.tr("Choose a station on the tuner or in a list. It keeps playing with this window closed, and its volume is in the Audio Deck as Radio.")
+                }
+            }
+            // What the station says is on, when it says.
+            Column {
+                visible: page.station !== null && now.title !== undefined && now.title !== ""
+                width: parent.width
+                spacing: Style.stepHair
+                Head { text: Words.tr("Now") }
+                Label { width: parent.width; text: now.title ?? ""; font.pixelSize: Style.subtitle; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+            }
+        }
+        // The sound as it comes out.
+        Level { visible: page.station !== null; y: airTop.height + Style.stepGroup; width: parent.width; height: air.sound; store: page.store }
+        Column {
+            id: airFoot
+            anchors.bottom: parent.bottom
+            width: parent.width
+            spacing: Style.stepGroup
+            // The stream as it arrives, and the sound as it leaves.
+            Flow {
+                visible: page.station !== null
+                width: parent.width
+                spacing: Style.stepRegion
+                Reading { over: Words.tr("Arriving"); words: now.bitrate > 0 ? now.bitrate + " kbit/s" : "" }
+                Reading { over: Words.tr("Sound"); words: (now.codec ?? "").toUpperCase() }
+                Reading { over: Words.tr("Level"); words: now.paused ? "" : page.loud }
+                Reading { over: Words.tr("Played today"); words: page.station && page.station.listeners > 0 ? page.thousands(page.station.listeners) : "" }
+            }
+            Row {
+                visible: page.station !== null
+                spacing: Style.stepItem
+                Verb { words: now.paused ? Words.tr("Play") : Words.tr("Pause"); onClicked: page.store.act(["pause"]) }
+                Verb { words: Words.tr("Stop"); onClicked: page.store.act(["stop"]) }
+                Verb { words: page.store && page.store.isKept ? Words.tr("Kept") : Words.tr("Keep"); lit: page.store !== null && page.store.isKept
+                       onClicked: page.store.act(page.store.isKept ? ["keep", page.station.id, "--forget"] : ["keep", page.station.id]) }
+            }
+            Note {
+                width: parent.width
+                visible: page.station !== null && (page.station.tags.length > 0 || page.station.home !== "")
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+                text: [page.station ? page.station.tags.join(", ") : "", page.station ? page.station.home.replace(/^https?:\/\//, "").replace(/\/$/, "") : ""].filter(t => t !== "").join(" · ")
+            }
+        }
+    }
+
+    // --- The world, beside it ---
+    WorldMap {
+        id: world
+        visible: page.wide
+        anchors { right: parent.right; top: air.top }
+        width: page.width - air.width - Style.stepRegionWide
+        height: Math.max(Sizes.mapMin, Math.min(Sizes.mapMax, Math.round(width * shape), page.height * Sizes.mapShare))
+        here: page.store ? page.store.here : null
+        spots: page.spots
+        picking: page.station !== null
+    }
+
+    // --- The tuner, across ---
+    Tuner {
+        id: tune
+        anchors { left: parent.left; right: parent.right }
+        y: air.y + Math.max(air.height, page.wide ? world.height : 0) + Style.stepRegion
+        height: Sizes.tuner
+        here: page.store ? page.store.here : null
+        stations: page.wide ? page.theirs.concat(page.mine).map(r => r.s) : page.rows.map(r => r.s)
+        keptIds: page.keptIds
+        playingId: page.station ? page.station.id : ""
+        onPicked: id => page.store.play(id)
+    }
+
+    // --- The lists ---
+    StationList {
+        id: yours
+        visible: page.wide
+        anchors { left: parent.left; top: tune.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+        width: air.width
+        entries: page.mine
+        empty: Words.tr("Stations you keep gather here, and the last few you heard.")
+    }
+    Item {
+        id: directory
+        anchors { right: parent.right; top: tune.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+        width: page.wide ? world.width : page.width
+
+        // The line to type on.
+        Rectangle {
+            id: fieldBox
+            width: parent.width
+            height: Sizes.field
+            radius: height / 2
+            color: Theme.tint(input.activeFocus ? Style.fillSelected : Style.fillHover)
+            border.width: Style.hairline
+            border.color: input.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
+            Icon { id: lens; anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter } name: "search"; size: Style.icon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
+            Text {
+                anchors { left: lens.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                visible: input.text === ""
+                text: Words.tr("A station, a genre or a place")
+                color: Theme.withAlpha(Theme.foreground, Style.textFaint)
+                font.family: Style.uiFamily
+                font.pixelSize: Style.body
+                elide: Text.ElideRight
+            }
+            TextInput {
+                id: input
+                anchors { left: lens.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                clip: true
+                color: Theme.foreground
+                selectionColor: Theme.accentTint(Style.fillSelected)
+                selectedTextColor: Theme.foreground
+                selectByMouse: true
+                maximumLength: 80
+                font.family: Style.uiFamily
+                font.pixelSize: Style.body
+                onAccepted: page.store.search(text)
+                onTextChanged: if (text === "") page.store.search("")
+                Keys.onEscapePressed: { text = ""; focus = false; }
+            }
+        }
+        StationList {
+            anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepGroup; bottom: parent.bottom }
+            entries: page.wide ? page.theirs : page.rows
+            heads: page.store !== null && (page.store.words === "" || !page.wide)
+            empty: !page.store ? ""
+                 : page.store.asking ? Words.tr("Asking the station directory")
+                 : page.store.failed ? Words.tr("The station directory did not answer. Is this computer online?")
+                 : page.store.words !== "" ? Words.tr("No station is called that or plays it. Try a genre, like jazz, or a city.") : ""
+        }
+    }
+}

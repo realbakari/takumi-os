@@ -1,0 +1,67 @@
+# Notes
+
+Notes is somewhere to write a thing down in two seconds, kept as plain files
+that are yours. It is a window of its own (`shell/apps/notes.qml`, opened by
+`takumi notes open` or the Palette's **Notes** row), and every part of it is a
+command.
+
+## What it does
+
+**Writing.** The window opens on an empty note with the cursor in it. The
+first line is the note's title; nothing else about a note is asked for. In a
+wide window the list is at the left and the open note at the right; in a
+narrow one there is one of them at a time, with **All notes** to go back.
+
+**The note** is a column of plain text no wider than reads well (about 62
+letters), set a size larger than the shell's own words, in the middle of its
+pane. Above it, at the right, one quiet word says **Keeping…** or **Kept**.
+Under it: how many words it has, and **Read**, **Pin** (or **Unpin**),
+**Show in Files**, and **Take out**, which asks first, in place, and then
+moves the file to the Trash.
+
+**Read** (Ctrl+R, and **Write** to come back) shows the same note as its
+Markdown draws: headings as headings, lists and ticked boxes, what is marked
+strong as strong, quotes set in, code in the code face, and links in the
+accent, which open when pressed. The first line is drawn as the note's
+heading whether or not it was marked as one, and every line end is kept as
+one. Nothing is changed in the file: this is only how it is read
+(`asDrawn` in `shell/apps/Notes/NotesPage.qml`; `TAKUMI_NOTES_VIEW=read`
+opens the window that way).
+
+**The list.** A field to find with, **New note**, then the notes under small
+headings: **Pinned**, then **Today**, **Yesterday**, **This week**, **This
+month** and **Earlier**, by when each was last changed. A row is a note: its
+title, under it when it was last changed ("Today 14:05", "Yesterday",
+"3 December", with the year when it is another) and its next line. A small
+pin marks the pinned ones. The open note has the accent's rail. While words
+are being looked for there are no headings.
+
+
+## What it leaves out
+
+- **Formatting while you write.** While it is being written a note is the
+  text it is, in one size and weight (Qt's plain editor has no other); its
+  first line, the title, is in the full ink and the rest a little under it.
+  **Read** is where its Markdown is drawn. A box ticked in Read is not written
+  back to the file.
+- **Folders.** Folders inside the notes folder are not listed and not
+  touched. One folder, found through by typing.
+- **Sync.** Notes sends nothing anywhere. Point `notes.toml` at a folder that
+  something else syncs.
+- **Attachments.** A note is text. Pictures and other files in the folder are
+  left alone.
+- **Dates in other languages.** "Today" and "Yesterday" follow Takumi's
+  language; month names are English.
+- **Line height.** The writing has the font's own line spacing: the plain
+  text editor Qt gives has no setting for it.
+
+## Tests
+
+`test/notes` runs the commands in a home of its own against fake `gio`,
+`nautilus` and `xdg-user-dir`: notes from words and from standard input,
+names for awkward titles, the list's order and wording, renaming without loss
+and never over another note, a save refused when the file changed, finding
+with accents, pins, the Trash through `gio` and by hand, ids that try to
+leave the folder, another folder, what is not a note left alone, the
+Palette's rows, no text in any argument, and under node the order the window
+does things in.

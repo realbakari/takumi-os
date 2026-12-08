@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print the notes that hold every word given, in the title or the text, as one JSON line
+usage: [--] <words…>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_folder >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Notes needs jq" >&2; exit 1; }
+# What the Notes window's field asks as you type. Capitals and accents are no matter ("cafe" finds "Café"), and
+# each word must be in the note, anywhere in it. The answer is takumi notes list --json's, with the notes whose
+# title holds every word first and, as each excerpt, the first line after the title that holds one of them.
+# The words are what was typed to look for, never a note's text. Exit status: 0 · 2 usage · 6 the folder cannot
+# be read.
+[[ "${1:-}" == -- ]] && shift   # after --, every word is one to look for, "-h" too
+[[ -n "${*//[[:space:]]/}" ]] || { echo "usage: takumi notes find <words…>" >&2; exit 2; }
+notes_list_json "$@"

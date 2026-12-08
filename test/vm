@@ -82,7 +82,13 @@ case "$cmd" in
   shot)
     out=${1:?usage: test/vm shot <file.png>}; [[ "$out" == /* ]] || out="$PWD/$out"
     rm -f "$out"; mon "screendump $out -f png" >/dev/null
-    for _ in $(seq 1 50); do [[ -s "$out" ]] && break; sleep 0.1; done
+    # QEMU writes the picture as it goes: wait until it is there and has stopped growing.
+    last=-1
+    for _ in $(seq 1 100); do
+      now=$(stat -c %s "$out" 2>/dev/null || stat -f %z "$out" 2>/dev/null || echo 0)
+      (( now > 0 && now == last )) && break
+      last=$now; sleep 0.2
+    done
     [[ -s "$out" ]] || { echo "no screenshot written" >&2; exit 1; }
     echo "$out"; exit 0 ;;
   key)
@@ -143,8 +149,13 @@ esac
 # Retina screen (docs/vm.md). TAKUMI_VM_RES=WxH sets it.
 res=${TAKUMI_VM_RES:-}
 if [[ -z "$res" && "$(uname -s)" == Darwin ]]; then
+  # macOS writes the line two ways: "Resolution: 3456 x 2234 Retina" and "Resolution: Retina 4.5K (4480 x 2520)".
+  # The two numbers either side of the " x " are read wherever they stand; a line without them is passed over.
   res=$(system_profiler SPDisplaysDataType 2>/dev/null | awk '/Resolution:/ {
-    w = $2; h = $4; if ($5 == "Retina") { w = int(w / 2); h = int(h / 2) }
+    if (!match($0, /[0-9]+ x [0-9]+/)) next
+    split(substr($0, RSTART, RLENGTH), n, " x "); w = n[1] + 0; h = n[2] + 0
+    if (w < 8 || h < 8) next
+    if ($0 ~ /Retina/) { w = int(w / 2); h = int(h / 2) }
     if (w > 1920) { h = int(h * 1920 / w); w = 1920 }
     printf "%dx%d", w - w % 8, h - h % 8; exit }')
 fi

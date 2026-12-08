@@ -1,0 +1,6 @@
+singleton Sizes 1.0 Sizes.qml
+ClockModel 1.0 ClockModel.qml
+TerminatorMap 1.0 TerminatorMap.qml
+Dial 1.0 Dial.qml
+WeatherPage 1.0 WeatherPage.qml
+ClockPage 1.0 ClockPage.qml

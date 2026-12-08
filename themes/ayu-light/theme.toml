@@ -7,6 +7,7 @@ mode = "light"
 title = "Ayu Light"
 about = "Ayu's orange on clean white"
 credit = "Ayu by dempfi (https://github.com/ayu-theme/ayu-colors)"
+sky = "Mesquite Flat Sand Dunes - California1 by daveynin, CC BY 2.0 (https://commons.wikimedia.org/wiki/File:Mesquite_Flat_Sand_Dunes_-_California1.jpg)"
 
 [palette]
 accent     = "#d77935"

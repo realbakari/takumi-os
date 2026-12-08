@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open the Audio Deck: every app that plays, the output as it sounds now, and where it goes
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The window is shell/apps/deck.qml, a Quickshell window of its own: the checkout's tree first, then the
+# installed one. Its Palette row is its app entry (default/applications/takumi-deck.desktop). Open
+# already, it comes to the front; niri knows it by its title. Exit status: 0 open · 1 Quickshell or the
+# window is missing · 2 usage.
+here=$(dirname "$(readlink -f "$0")")
+[[ $# -eq 0 ]] || { echo "usage: takumi audio open" >&2; exit 2; }
+qml=""
+for c in "$here/../../shell/apps/deck.qml" /usr/share/takumi/shell/apps/deck.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/deck.qml; break; }; done
+[[ -n "$qml" ]] || { echo "The Audio Deck is not installed (shell/apps/deck.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "The Audio Deck needs Quickshell (qs)" >&2; exit 1; }
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Audio Deck") | .id) // empty' 2>/dev/null || true)
+  if [[ -n "$id" ]]; then
+    niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "The Audio Deck is open"
+    exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "The Audio Deck is open"

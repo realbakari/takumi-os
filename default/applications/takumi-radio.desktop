@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Radio
+GenericName=Live stations from everywhere
+Comment=Live radio from around the world on a map, found by name, genre or place; it keeps playing with the window closed
+Exec=takumi radio open
+Icon=takumi-radio
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=radio;internet radio;stations;stream;fm;music;news;jazz;world;listen;live;
+StartupNotify=false

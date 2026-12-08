@@ -28,4 +28,11 @@ Singleton {
     readonly property int refresh:      30000              // ms between readings of the routines while the page shows
     readonly property int shakeStep:    Style.reduceMotion ? 0 : 60   // ms, each of a refused Enter's three moves
     readonly property int settle:       250                // ms: a burst of transcript lines is read once
+    readonly property int modelLane:    Style.space(76)    // a model on the Models page: its name, its readings, its bar
+    readonly property int modelBar:     Style.space(6)     // the bar: the memory it holds, on the page's one scale
+    readonly property int modelsColumn: Style.space(820)   // the Models page is wider than a conversation: words, scale, actions
+    readonly property int modelWords:   Style.space(320)   // a model's name and readings, left of the scale
+    readonly property int modelActions: Style.space(132)   // its buttons, right of the scale, as wide on every lane
+    readonly property int modelsEvery:  4000               // ms between readings of the models while the page shows
+    readonly property int deleteWindow: 3000               // ms a pressed Delete waits for the second press
 }

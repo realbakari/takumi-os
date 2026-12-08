@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make a new random password
+usage: [length] [--no-symbols] [--json]
+example: takumi vault generate 24
+risk: 0
+title: Make a password
+words: password generate random new strong
+glyph: lock
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# 20 characters unless you say (8 to 64): letters and digits, and twelve signs unless --no-symbols. Every
+# character is drawn evenly from the kernel's random bytes. --json prints {value, bits} for the Vault window,
+# bits being how many guesses it would take, as a power of two. Exit status: 0 · 2 usage.
+n=20 symbols=yes json=no
+for a in "$@"; do
+  case "$a" in
+    --no-symbols) symbols=no ;;
+    --json) json=yes ;;
+    *) [[ "$a" =~ ^[0-9]+$ ]] && (( a >= 8 && a <= 64 )) || { echo "usage: takumi vault generate [length, 8 to 64] [--no-symbols] [--json]" >&2; exit 2; }; n=$a ;;
+  esac
+done
+value=$(vault_generate "$n" "$symbols")
+[[ ${#value} -eq $n ]] || { echo "No random bytes to make a password from" >&2; exit 1; }
+if [[ "$json" == yes ]]; then V=$value jq -cn --argjson bits "$(vault_bits "$n" "$symbols")" '{value: env.V, bits: $bits}'; else printf '%s\n' "$value"; fi

@@ -14,7 +14,7 @@ declare -F intent_set >/dev/null || { echo "takumi: the Takumi libraries are mis
 # goes back to the engine's own (claude-opus-5-5 for an Anthropic key, Claude Code's choice for Claude Code).
 # Exit status: 0 · 2 not a model name · 3 the assistant is not set up.
 engine=$(intent_engine)
-[[ -n "$engine" ]] || { echo "The assistant is not set up. Type assistant in the Palette to choose Claude or OpenAI." >&2; exit 3; }
+[[ -n "$engine" ]] || { echo "The assistant is not set up. Type assistant in the Palette to choose Claude, OpenAI or a model on this computer." >&2; exit 3; }
 own="the model Claude Code chooses"
 if (( $# == 0 )); then m=$(intent_model); echo "$engine: ${m:-$own}"; exit 0; fi
 id=$1; [[ "$id" == default ]] && id=""

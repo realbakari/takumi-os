@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Drop
+GenericName=Files to and from a phone, by a code
+Comment=A code a phone scans to take the files you offer or to send files back, on your own network, with nothing installed on the phone
+Exec=takumi drop open %F
+Icon=takumi-drop
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=drop;airdrop;send;share;phone;iphone;android;qr;code;scan;transfer;files;photos;nearby;wifi;
+StartupNotify=false

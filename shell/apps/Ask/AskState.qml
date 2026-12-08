@@ -39,7 +39,7 @@ Item {
         onFileChanged: reload()
         onLoaded: {
             const t = text();
-            const e = t.match(/^engine\s*=\s*"(claude|anthropic|openai)"/m);
+            const e = t.match(/^engine\s*=\s*"(claude|anthropic|openai|local)"/m);
             const m = t.match(/^model\s*=\s*"([^"]*)"/m);
             book.engine = e ? e[1] : "";
             book.model = m ? m[1] : "";
@@ -48,7 +48,8 @@ Item {
     }
     readonly property string engineWords: engine === "claude" ? "Claude Code" + (model ? " · " + model : "")  // words: an engine's name
         : engine === "anthropic" ? "Anthropic · " + (model || "claude-opus-5-5")  // words: an engine's name
-        : engine === "openai" ? "OpenAI · " + (model || "gpt-5") : ""  // words: an engine's name
+        : engine === "openai" ? "OpenAI · " + (model || "gpt-5")  // words: an engine's name
+        : engine === "local" ? Words.tr("This computer · {model}", { model: model }) : ""
 
     // --- The commands, once.
     Process {

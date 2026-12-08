@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="green">
+  <!-- Vault: a bold shield-lock silhouette on the 64 grid with a centred keyhole in the spark.
+       Every shape >= 3.5 units so it reads cleanly at 16 px. Takumi's drawing (shell/apps/vault.qml). -->
+  <defs>
+    <linearGradient id="va-ink" x1="18" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- shackle -->
+  <path d="M24 27v-5a8 8 0 0 1 16 0v5" fill="none" stroke="{{ink-lo}}" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- body shadow -->
+  <rect x="20" y="27.75" width="26" height="21" rx="5.5" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <!-- lock body -->
+  <rect x="19" y="26" width="26" height="21" rx="5.5" fill="url(#va-ink)"/>
+  <!-- keyhole spark -->
+  <circle cx="32" cy="34.5" r="3.5" fill="{{spark}}"/>
+  <rect x="30.25" y="36" width="3.5" height="6" rx="1.75" fill="{{spark}}"/>
+</svg>

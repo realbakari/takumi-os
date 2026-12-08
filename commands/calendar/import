@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Bring the events of a calendar file (.ics) into your own events; one that is here already is not doubled
+usage: [file.ics]
+example: takumi calendar import ~/Downloads/calendar.ics
+title: Bring events in from a calendar file
+words: calendar import ics icalendar events
+glyph: calendar
+risk: 1
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# Reads iCalendar (RFC 5545; docs/calendar.md says what of it is read). The events become yours: you can change
+# them and take them out. An event is known by its UID, so bringing the same file in twice adds nothing. A
+# conversation: with no file the Core asks for one. Exit status: 0 · 2 no such file · 3 an answer was needed and
+# none came · 4 nothing in the file was new · 5 not a calendar file · 6 your events cannot be read: nothing is
+# written.
+file=${1:-}
+if [[ -z "$file" ]]; then core_ask file "Which calendar file? ~/Downloads/calendar.ics" || core_fail 3 "Nothing was brought in"; fi
+case "$file" in "~/"*) file="$HOME/${file#"~/"}" ;; esac
+[[ -f "$file" && -r "$file" ]] || core_fail 2 "$(words "There is no file {file}" file="$file")"
+rc=0; out=$(calendar_engine import "$file" </dev/null) || rc=$?
+(( rc == 0 )) || core_fail "$rc" "$out"
+added=$(jq -r .added <<< "$out"); same=$(jq -r .same <<< "$out"); left=$(jq -r .left <<< "$out"); zones=$(jq -r '.zones | join(", ")' <<< "$out")
+said=""
+if (( added > 0 )); then words_n -v bit "$added" "Brought in {n} event" "Brought in {n} events"; said=$bit; fi
+if (( same > 0 )); then words_n -v bit "$same" "{n} was here already" "{n} were here already"; said+="${said:+ · }$bit"; fi
+if (( left > 0 )); then words_n -v bit "$left" "{n} left out: no start that could be read" "{n} left out: no start that could be read"; said+="${said:+ · }$bit"; fi
+if [[ -n "$zones" ]]; then words -v bit "shown at the time written where the file names a time zone this computer does not know ({zones})" zones="$zones"; said+="${said:+ · }$bit"; fi
+if (( added == 0 )); then
+  words -v bit "No new event was found in {file}" file="$(basename "$file")"
+  core_fail 4 "$bit${said:+ · $said}"
+fi
+calendar_arm >/dev/null 2>&1 || true
+core_done "$said"

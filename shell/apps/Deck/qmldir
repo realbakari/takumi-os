@@ -1,0 +1,5 @@
+singleton Sizes 1.0 Sizes.qml
+DeckModel 1.0 DeckModel.qml
+SoundTrace 1.0 SoundTrace.qml
+Fader 1.0 Fader.qml
+DeckPage 1.0 DeckPage.qml

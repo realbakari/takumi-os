@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Show a note in Files, selected in its folder; without one, the folder notes are in
+usage: [id]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_folder >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Notes needs jq" >&2; exit 1; }
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_show >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# The window's "Show in Files". Exit status: 0 · 2 usage, or not a file name · 4 no such note, or no folder yet.
+(( $# <= 1 )) || { echo "usage: takumi notes files [id]" >&2; exit 2; }
+folder=$(notes_folder)
+if (( $# == 0 )); then
+  [[ -d "$folder" ]] || { words "There are no notes yet" >&2; exit 4; }
+  files_open "$folder"; words "Files shows your notes"; exit 0
+fi
+notes_id_ok "$1" || { echo "usage: takumi notes files [id]" >&2; exit 2; }
+notes_is_note "$folder" "$1" || { words "That note is no longer in Notes" >&2; exit 4; }
+files_show "$folder/$1"
+words "Files shows the note"

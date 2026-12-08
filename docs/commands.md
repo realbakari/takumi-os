@@ -117,7 +117,7 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 | `switch` | Bluetooth, Wi-Fi, night light, do not disturb, the touchpad, the screen reader, pointer size, sticky keys, high contrast, zoom, animations ([accessibility.md](accessibility.md)), glass ([look.md](look.md)); `state` (hidden) is what Quick settings shows |
 | `wifi` | list, join, forget, share, sign in: [wifi.md](wifi.md) |
 | `bluetooth` | connect, disconnect, pair, forget (hidden: reached through the Palette's rows): [bluetooth.md](bluetooth.md) |
-| `audio` | output, input, volume, an app's volume, the microphone, which player the media keys control, quality, speaker tuning: [sound.md](sound.md) |
+| `audio` | output, input, volume, an app's volume, the microphone, which player the media keys control, quality, speaker tuning: [sound.md](sound.md); hidden: `open` the Audio Deck window, `deck` and `level` what it reads ([deck.md](deck.md)) |
 | `display` | brightness, size, turn, arrange (beside, above, below), the laptop screen off, mode, night light, text size: [display.md](display.md) |
 | `power` | shut down, restart, sleep, hibernate, the lid, the battery's charge limit, log out, profiles, idle times, staying awake: [power.md](power.md), [laptop-keys.md](laptop-keys.md) |
 | `screen` | screenshot, mark up, recording with sound, microphone and camera, colour, text, codes, remote help: [capture.md](capture.md); what a screen share in a call shows: [sharing.md](sharing.md) |
@@ -133,7 +133,8 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 | `language` | the language apps speak, and how dates and numbers are written: [languages.md](languages.md) |
 | `password` | your password, for logging in, the Lock and the encrypted disk at once: [security.md](security.md) |
 | `security` | unlocking with your finger, Secure Boot with this computer's own keys; `finger-ready` (hidden) guards the finger for sudo: [security.md](security.md) |
-| `intent` | the assistant on Claude or OpenAI: [intent.md](intent.md) |
+| `intent` | the assistant on Claude, OpenAI or a model on this computer: [intent.md](intent.md) |
+| `model` | models on this computer for the assistant: which fit its memory and card, `get`, `use`, `remove`: [intent.md](intent.md#a-model-on-this-computer) |
 | `doctor` | check the computer and fix what is safe, restart Wi-Fi, Bluetooth, sound or the desktop, test the internet's speed: [doctor.md](doctor.md) |
 | `firmware` | firmware through fwupd: [firmware.md](firmware.md) |
 | `settings` | `reset`: Takumi's settings back, all or one app's, keeping what you chose; `erase`: erase this computer and start like new ([setup.md](setup.md)) |
@@ -194,6 +195,14 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | Group | For |
 |---|---|
 | `focus` | a work session in one press: `start`, `quiet` (do not disturb for an hour), `end`; hidden: `open` the window, `pause`, `resume`, `note` (what you got done), `state` and `week` (JSON), `ring` (asked by `takumi remind fire`), `draft` (the assistant's line), `kind` (list, apps, save, remove): [focus.md](focus.md) |
+| `people` | the people you keep; hidden: `open` the window (at a person, or `--where` on the map), `list` (JSON), `save` (JSON on standard input), `remove`, `pin`, `export` and `import` (vCard), `email`, `copy`, `photo`: [people.md](people.md) |
+| `vault` | logins, sign-in codes and new passwords: `generate`, `key`, `export`, `import`; hidden: `open` the window, `list` and `codes` (JSON), `show`, `copy`, `save`, `add-code`, `remove`, `scan`, `clip`: [vault.md](vault.md) |
+| `calendar` | your days: `add` (an event in a sentence), `import` and `export` (iCalendar), `subscribe`, `unsubscribe`, `refresh` (the calendars you follow); hidden: `open` the window (on a page, at a day), `list` (JSON), `save` (JSON on standard input), `remove`, `arm` (alerts as reminders): [calendar.md](calendar.md) |
+| `notes` | somewhere to write a thing down, kept as plain files: `add` (the words after it, or what is piped in); hidden: `open` the window (at a note), `list` and `find` (JSON), `show`, `save` (JSON on standard input), `remove` (to the Trash), `pin`, `files`: [notes.md](notes.md) |
+| `connections` | where this computer is talking to right now, by program and country, and what on it is listening (`--json`); hidden: `open` the window |
+| `pulse` | what this computer is doing right now, program by program (`--json`); `quit <id> [--force]` asks a program to quit or ends it; hidden: `open` the window, `watch` what it reads: [pulse.md](pulse.md) |
+| `drop` | hand files to a phone that scans a code, and take files back, on your own network (`--minutes`); `stop` closes it; hidden: `open` the window, `serve` what it reads, `add` more files: [drop.md](drop.md) |
+| `radio` | live stations from everywhere: with words, find one by name or genre and play it; `find`, `near` (`--json`), `play <id>`, `pause`, `stop`, `keep <id> [--forget]`; hidden: `open` the window, `now` what it reads, `world`: [radio.md](radio.md) |
 
 <!-- Sketch -->
 ## Sketch

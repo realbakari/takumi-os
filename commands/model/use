@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make a model on this computer the assistant's model
+usage: <model>
+example: takumi model use gpt-oss:20b
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/models.sh" ]] && { . "$l/models.sh"; . "$l/intent.sh"; . "$l/core.sh"; break; }; done
+declare -F models_list >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Models need jq."
+command -v curl >/dev/null || core_fail 1 "Models need curl."
+# The model must be on this computer already (takumi model get). Exit status: 0 · 1 not on this computer · 2 usage.
+[[ $# -eq 1 && "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]] || core_fail 2 "usage: takumi model use <model>"
+models_installed | grep -qxF -- "$1" || core_fail 1 "$(words "{name} is not on this computer. takumi model get {name} downloads it." name="$1")"
+intent_set engine local; intent_set model "$1"
+title=$(models_one "$1" | jq -r '.title // empty'); title=${title:-$1}
+core_done "$(words "The assistant now uses {title}, on this computer." title="$title")"

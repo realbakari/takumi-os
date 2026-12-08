@@ -7,6 +7,7 @@ mode = "dark"
 title = "One Dark"
 about = "the editor classic: calm blues on charcoal"
 credit = "One Dark and One Light from Atom (https://github.com/atom/atom/tree/master/packages/one-dark-syntax)"
+sky = "Stars in a lake (Unsplash) by Wil Stewart, CC0 (https://commons.wikimedia.org/wiki/File:Stars_in_a_lake_(Unsplash).jpg)"
 
 [palette]
 accent     = "#61afef"

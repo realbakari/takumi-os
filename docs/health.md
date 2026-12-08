@@ -18,10 +18,31 @@ in the window and lists each step as it is taken; **Look again** when nothing
 does. **Health report** at the top right writes a text file to send to
 someone helping (below).
 
-Then the parts, one row each, with their state in a few words on the right.
-Grey means fine. A small amber dot and amber words mean it waits on you; red
-means something failed (a backup that did not finish, a disk that is
-failing), and nothing else is red. Choosing a row shows the part:
+Then the computer, drawn part by part, a row each: the drawing, a line to the
+part's name, and its state in a few words on the right. The rows run from
+outside the computer to inside it and out again. **Updates** is an arrow coming
+in, with a mark for each update that waits. **Security** is the lid of the
+case, with a stud for each check: full when on, hollow when off, a dash where
+the computer has none. Inside the case are **Memory and processor** (a cell per
+core with how busy it is risen inside, and a bar as full as memory),
+**Temperatures and fans** (a tube per sensor as full as its heat against its
+limit, a wheel per fan), **Battery** (a cell holding its charge, with a tick at
+what it holds against new), **Storage** (a bar as full as the disk) and
+**Drives** (a block per disk as wide as its size, a circle in one that spins).
+**Backups** is an arrow out to another disk. Every mark is a reading
+`takumi health --json` gave (`shell/apps/Health/Vessel.qml` runs nothing); a
+part that reports nothing, a backup never made and a disk never asked are drawn
+in dashes, never with a made-up level.
+
+In a wider or taller window the drawing grows, wider up to a limit and each row
+taller, and the words on the right stay one column a person can read; the
+chosen part's detail keeps to a measure and does not stretch.
+
+Grey means fine. Amber on a part's drawing, its line and its words (with a
+small dot) means it waits on you; red means something failed (a backup that did
+not finish, a disk that is failing), and nothing else is in colour. The case
+takes the colour security has. The figures of the chosen part roll to their new
+value a digit at a time (`shell/Parts/Roll.qml`). Choosing a row shows the part:
 
 | Part | Fine | Waits on you | Failed | What can be done |
 |---|---|---|---|---|

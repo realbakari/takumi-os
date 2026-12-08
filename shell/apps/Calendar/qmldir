@@ -1,0 +1,16 @@
+singleton Sizes 1.0 Sizes.qml
+CalendarModel 1.0 CalendarModel.qml
+CalendarPage 1.0 CalendarPage.qml
+MonthGrid 1.0 MonthGrid.qml
+WeekGrid 1.0 WeekGrid.qml
+YearGrid 1.0 YearGrid.qml
+DayPane 1.0 DayPane.qml
+ItemLine 1.0 ItemLine.qml
+EventForm 1.0 EventForm.qml
+AgendaPage 1.0 AgendaPage.qml
+RemindersPage 1.0 RemindersPage.qml
+Act 1.0 Act.qml
+Field 1.0 Field.qml
+Choice 1.0 Choice.qml
+Mark 1.0 Mark.qml
+Scroller 1.0 Scroller.qml

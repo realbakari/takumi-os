@@ -1,0 +1,53 @@
+// The Audio Deck: sound as it travels through this computer, left to right: the apps that play, the output as
+// it sounds now, and where it goes; under them the microphones, what the media keys control, and who hears the
+// microphone. Every mark is something the sound server said (lib/audio.sh); the trace is the output itself,
+// read while the window is open and never kept. A standalone Quickshell window (qs -p, started by
+// takumi audio open). See docs/deck.md.
+//
+//   qs -p <this file> ipc call deck front   reads again and brings the window forward
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "Look"
+import "Parts"
+import "Deck"
+
+ShellRoot {
+    id: root
+
+    DeckModel { id: sound }
+
+    IpcHandler {
+        target: "deck"
+        function front(): void {
+            win.visible = true;
+            sound.read();
+        }
+    }
+
+    FloatingWindow {
+        id: win
+        title: "Audio Deck"  // words: desktop entry Name, so the Core names it
+        implicitWidth: Sizes.windowWidth
+        implicitHeight: Sizes.windowHeight
+        color: Theme.background
+        // Closing the window ends the Audio Deck, and with it the level's reader.
+        onVisibleChanged: if (!visible) Qt.quit()
+
+        FocusScope {
+            anchors.fill: parent
+            focus: true
+            Keys.onPressed: event => {
+                const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+                if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
+                else if (event.key === Qt.Key_Space) { sound.act(["media", "play-pause"]); event.accepted = true; }
+                else if (event.key === Qt.Key_M && sound.out) { sound.act(["volume", sound.out.muted ? "unmute" : "mute"]); event.accepted = true; }
+            }
+            DeckPage {
+                anchors.fill: parent
+                anchors.margins: Sizes.pad
+                store: sound
+            }
+        }
+    }
+}

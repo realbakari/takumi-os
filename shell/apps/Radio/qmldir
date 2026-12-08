@@ -1,0 +1,5 @@
+singleton Sizes 1.0 Sizes.qml
+RadioModel 1.0 RadioModel.qml
+Level 1.0 Level.qml
+Tuner 1.0 Tuner.qml
+RadioPage 1.0 RadioPage.qml

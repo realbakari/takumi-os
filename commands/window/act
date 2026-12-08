@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Close one window, float it, put it back on the strip or move it to another workspace, by its id
-usage: <close|float|tile|move> <window-id> [workspace]
+summary: Close one window, float it, put it back on the strip, fill the screen with it, minimise it and bring it back, move it to another workspace, or shift a floating one, by its id
+usage: <close|float|tile|fill|minimise|restore|move|shift> <window-id> [workspace | dx dy]  (restore without an id: the last one minimised)
 example: takumi window act move 42 Work
 risk: 1
 hidden: yes
@@ -12,20 +12,74 @@ set -euo pipefail
 # close, as its own button would: an app with unsaved work asks first. A workspace is its name, or its number on
 # the window's screen; a move leaves you where you are. niri reads a workspace's number on the screen in use,
 # so the window is brought forward first and the number is read on its own screen.
-# Exit status: 0 done · 1 niri did not answer · 2 usage.
-usage() { echo "usage: takumi window act <close|float|tile|move> <window-id> [workspace]" >&2; exit 2; }
-verb=${1:-}; id=${2:-}; ref=${3:-}
+# Fill and shift are a floating window's handle (shell/Core/Handle.qml): fill is niri's maximize-window-to-edges, the
+# window as large as the screen, and asked again it goes back to its size; shift moves a floating window by dx and
+# dy logical pixels (move-floating-window), which is how a drag of the handle reaches niri.
+# Minimise: niri has none, so the window goes to the empty workspace niri keeps at the end of its screen, without
+# taking you there, and $XDG_RUNTIME_DIR/takumi/minimised notes where it came from ("<id> <workspace-id>", one a
+# line, the newest last). The capsule (shell/Core/Rest.qml) reads that file: it leaves the workspace holding only
+# minimised windows out of its numbers and shows a mark for them instead. Restore takes the window back to the
+# workspace it came from (or the one in use on its screen, when niri has let that one go) and brings you to it.
+# Exit status: 0 done · 1 niri did not answer · 2 usage · 3 nothing is minimised (restore without an id).
+usage() { echo "usage: takumi window act <close|float|tile|fill|minimise|restore|move|shift> <window-id> [workspace | dx dy]" >&2; exit 2; }
+verb=${1:-}; id=${2:-}; ref=${3:-}; dy=${4:-}
+held="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi/minimised"
+fail() { echo "niri did not answer; nothing changed"; exit 1; }
+if [[ "$verb" == restore && -z "$id" ]]; then
+  id=$(awk 'NF == 2 { last = $1 } END { print last }' "$held" 2>/dev/null || true)
+  [[ -n "$id" ]] || { echo "nothing is minimised"; exit 3; }
+fi
 [[ "$id" =~ ^[0-9]+$ ]] || usage
+forget() { [[ -f "$held" ]] || return 0; awk -v id="$1" '$1 != id' "$held" > "$held.tmp" && mv -f "$held.tmp" "$held"; }
 case "$verb" in
   close) args=(close-window --id "$id") ;;
   float) args=(move-window-to-floating --id "$id") ;;
   tile)  args=(move-window-to-tiling --id "$id") ;;
+  fill)  args=(maximize-window-to-edges --id "$id") ;;
+  shift)
+    [[ "$ref" =~ ^-?[0-9]+$ && "$dy" =~ ^-?[0-9]+$ ]] || usage
+    # Relative, so a + before a positive number; joined with = so a negative one is not read as a flag.
+    sx=$ref; [[ $ref == -* ]] || sx="+$ref"
+    sy=$dy; [[ $dy == -* ]] || sy="+$dy"
+    args=(move-floating-window --id "$id" "--x=$sx" "--y=$sy") ;;
+  minimise)
+    [[ -z "$ref" ]] || usage
+    wins=$(niri msg --json windows 2>/dev/null) || fail; spaces=$(niri msg --json workspaces 2>/dev/null) || fail
+    home=$(jq -r --argjson id "$id" '.[] | select(.id == $id) | .workspace_id // empty' <<< "$wins")
+    [[ -n "$home" ]] || { echo "no window $id"; exit 1; }
+    # The empty workspace at the end of the window's screen, by its number there.
+    last=$(jq -r --argjson ws "$home" '(.[] | select(.id == $ws) | .output) as $o | [.[] | select(.output == $o) | .idx] | max' <<< "$spaces")
+    niri msg action focus-window --id "$id" >/dev/null 2>&1 || fail
+    mkdir -p "${held%/*}"; forget "$id"; printf '%s %s\n' "$id" "$home" >> "$held"
+    args=(move-window-to-workspace --window-id "$id" --focus false "$last") ;;
+  restore)
+    [[ -z "$ref" ]] || usage
+    home=$(awk -v id="$id" '$1 == id { ws = $2 } END { print ws }' "$held" 2>/dev/null || true)
+    forget "$id"
+    # Read where things are before anything moves: going to the window first would leave the workspace you were
+    # on, and niri lets an empty workspace go. Its own workspace if that is still there, else the one in use on
+    # the window's screen; niri reads the number on the screen in use, so that screen is brought forward, not
+    # the window's workspace.
+    spaces=$(niri msg --json workspaces 2>/dev/null) || fail
+    wins=$(niri msg --json windows 2>/dev/null) || fail
+    now=$(jq -r --argjson id "$id" '[.[] | select(.id == $id) | .workspace_id] | first // empty' <<< "$wins")
+    [[ -n "$now" ]] || fail
+    screen=$(jq -r --argjson ws "$now" '.[] | select(.id == $ws) | .output' <<< "$spaces")
+    to=$(jq -r --arg ws "${home:-0}" --arg o "$screen" '([.[] | select(.id == ($ws | tonumber) and .output == $o) | .idx] | first) // empty' <<< "$spaces")
+    [[ -n "$to" ]] || to=$(jq -r --arg o "$screen" '[.[] | select(.output == $o and .is_active)] | first | .idx // empty' <<< "$spaces")
+    [[ -n "$to" ]] || exit 0
+    niri msg action focus-monitor "$screen" >/dev/null 2>&1 || fail
+    niri msg action move-window-to-workspace --window-id "$id" --focus true "$to" >/dev/null 2>&1 || fail
+    args=(focus-window --id "$id") ;;
   move)
     [[ -n "$ref" && "$ref" != -* ]] || usage
-    niri msg action focus-window --id "$id" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+    niri msg action focus-window --id "$id" >/dev/null 2>&1 || fail
     args=(move-window-to-workspace --window-id "$id" --focus false "$ref") ;;
   *) usage ;;
 esac
-[[ "$verb" == move || -z "$ref" ]] || usage
-niri msg action "${args[@]}" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+[[ "$verb" == move || "$verb" == shift || -z "$ref" ]] || usage
+[[ "$verb" == shift || -z "$dy" ]] || usage
+niri msg action "${args[@]}" >/dev/null 2>&1 || fail
+# A window closed is not waiting anywhere.
+[[ "$verb" == close ]] && forget "$id"
 exit 0

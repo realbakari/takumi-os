@@ -7,6 +7,7 @@ mode = "light"
 title = "Dayfox"
 about = "Nightfox's daylight sibling"
 credit = "Nightfox by EdenEast (https://github.com/EdenEast/nightfox.nvim)"
+sky = "Fog hanging over the white cliffs and water at Drakes Bay, Point Reyes California by Hu Nhu, CC0 (https://commons.wikimedia.org/wiki/File:Fog_hanging_over_the_white_cliffs_and_water_at_Drakes_Bay,_Point_Reyes_California.jpg)"
 
 [palette]
 accent     = "#2848a9"

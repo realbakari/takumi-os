@@ -126,7 +126,7 @@ ADDED
 check "the note: apps by name, other rules in ufw's words, nothing outgoing, routed or denied" '[[ "$(lib firewall_parse_added < "$t/added" | tr "\n" "|")" == "app LocalSend|app Steam Remote Play|app SSH|rule 8080/tcp|" ]]'
 # SSH's profile comes with ufw and KDEConnect's with the kdeconnect package; the rest are Takumi's own.
 check "every app Takumi knows has a profile: its own, ufw's or the app's" '[[ "$(lib firewall_catalog | cut -d"|" -f1 | grep -vE "^(SSH|KDEConnect)$" | tr "\n" "|")" == "$(sed -n "s/^\[\(.*\)\]$/\1/p" etc/ufw/applications.d/takumi | tr "\n" "|")" ]]'
-check "every profile Takumi ships has a title, a description and ports" '[[ "$(grep -c "^title=" etc/ufw/applications.d/takumi)" == 4 && "$(grep -c "^description=" etc/ufw/applications.d/takumi)" == 4 && "$(grep -c "^ports=" etc/ufw/applications.d/takumi)" == 4 ]]'
+check "every profile Takumi ships has a title, a description and ports" 'p=etc/ufw/applications.d/takumi; k=$(grep -c "^\[" $p); (( k > 0 )) && [[ "$(grep -c "^title=" $p)" == "$k" && "$(grep -c "^description=" $p)" == "$k" && "$(grep -c "^ports=" $p)" == "$k" ]]'
 
 # The rows.
 reset; turned_on

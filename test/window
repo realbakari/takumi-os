@@ -21,6 +21,7 @@ printf 'niri %s\n' "$*" >> "$FAKE/calls"
 case "$*" in
   "msg --json workspaces") cat "$FAKE/workspaces.json" ;;
   "msg --json focused-window") cat "$FAKE/focused.json" 2>/dev/null || echo null ;;
+  "msg --json windows") cat "$FAKE/windows.json" 2>/dev/null || echo '[]' ;;
   "msg --json casts") cat "$FAKE/casts.json" 2>/dev/null || echo '[]' ;;
   "msg --json outputs") cat "$FAKE/outputs.json" ;;
   "msg action set-workspace-name "*)
@@ -174,10 +175,29 @@ check "a config niri could not read is said once, by the Core, not twice" 'grep 
 reset
 check "close asks that window to close" '[[ "$(run window act close 42)" == "0|" ]] && grep -qx "niri msg action close-window --id 42" "$FAKE/calls"'
 check "float, and back to the strip" '[[ "$(run window act float 42)" == "0|" && "$(run window act tile 42)" == "0|" ]] && grep -qx "niri msg action move-window-to-floating --id 42" "$FAKE/calls" && grep -qx "niri msg action move-window-to-tiling --id 42" "$FAKE/calls"'
-: > "$FAKE/calls"
+reset
 check "a move brings the window forward, then sends it on and leaves you where you are" '[[ "$(run window act move 42 Chat)" == "0|" ]] && [[ "$(cat "$FAKE/calls")" == "niri msg action focus-window --id 42"$'"'"'\n'"'"'"niri msg action move-window-to-workspace --window-id 42 --focus false Chat" ]]'
 check "a move by number" '[[ "$(run window act move 42 3)" == "0|" ]] && grep -qx "niri msg action move-window-to-workspace --window-id 42 --focus false 3" "$FAKE/calls"'
+reset
+check "fill asks niri to fill the screen with that window, and asked again it goes back" '[[ "$(run window act fill 42)" == "0|" ]] && grep -qx "niri msg action maximize-window-to-edges --id 42" "$FAKE/calls"'
+reset
+check "shift moves a floating window by a signed amount, a negative one never read as a flag" '[[ "$(run window act shift 42 12 -7)" == "0|" ]] && grep -qx -- "niri msg action move-floating-window --id 42 --x=+12 --y=-7" "$FAKE/calls"'
+reset
+check "a shift without both amounts, or with a word, is usage and niri is not asked" '[[ "$(run window act shift 42 12)" == 2* && "$(run window act shift 42 a 3)" == 2* && "$(run window act fill 42 3)" == 2* && "$(run window act close 42 1 2)" == 2* && ! -s "$FAKE/calls" ]]'
+reset
+# Minimise: to the empty workspace at the end of the window's screen, noted; restore: back where it came from.
+reset; echo '[{"id":42,"workspace_id":1,"is_focused":true}]' > "$FAKE/windows.json"
+echo '[{"id":1,"idx":1,"name":null,"output":"eDP-1","is_active":true,"is_focused":true},{"id":5,"idx":2,"name":null,"output":"eDP-1","is_active":false,"is_focused":false},{"id":9,"idx":3,"name":null,"output":"eDP-1","is_active":false,"is_focused":false},{"id":12,"idx":1,"name":null,"output":"DP-1","is_active":true,"is_focused":false}]' > "$FAKE/workspaces.json"
+check "minimise sends the window to the empty workspace at the end of its screen, leaves you where you are, and notes where it came from" '[[ "$(run window act minimise 42)" == "0|" ]] && grep -qx "niri msg action move-window-to-workspace --window-id 42 --focus false 3" "$FAKE/calls" && [[ "$(cat "$XDG_RUNTIME_DIR/takumi/minimised")" == "42 1" ]]'
 : > "$FAKE/calls"
+check "restore without an id takes the last one minimised back to its workspace and brings you to it" '[[ "$(run window act restore)" == "0|" ]] && grep -qx "niri msg action move-window-to-workspace --window-id 42 --focus true 1" "$FAKE/calls" && [[ ! -s "$XDG_RUNTIME_DIR/takumi/minimised" ]]'
+check "restore with nothing minimised says so (3)" '[[ "$(run window act restore)" == "3|nothing is minimised" ]]'
+echo '[{"id":42,"workspace_id":9,"is_focused":false}]' > "$FAKE/windows.json"; printf "42 77\n" > "$XDG_RUNTIME_DIR/takumi/minimised"; : > "$FAKE/calls"
+check "restore to a workspace niri has let go brings the window to the one in use on its screen, without leaving it first" '[[ "$(run window act restore)" == "0|" ]] && grep -qx "niri msg action focus-monitor eDP-1" "$FAKE/calls" && grep -qx "niri msg action move-window-to-workspace --window-id 42 --focus true 1" "$FAKE/calls" && [[ "$(grep -n "focus-window" "$FAKE/calls" | head -1 | cut -d: -f1)" -gt "$(grep -n "move-window-to-workspace" "$FAKE/calls" | cut -d: -f1)" ]]'
+echo '[{"id":42,"workspace_id":1,"is_focused":true}]' > "$FAKE/windows.json"
+printf "42 1\n" > "$XDG_RUNTIME_DIR/takumi/minimised"
+check "closing a minimised window forgets it" '[[ "$(run window act close 42)" == "0|" && ! -s "$XDG_RUNTIME_DIR/takumi/minimised" ]]'
+reset
 check "no id, a word for an id, no workspace, a workspace where none belongs, a flag: usage, and niri is not asked" '[[ "$(run window act close)" == 2* && "$(run window act close abc)" == 2* && "$(run window act move 42)" == 2* && "$(run window act close 42 Chat)" == 2* && "$(run window act move 42 --focus)" == 2* && "$(run window act shrink 42)" == 2* && ! -s "$FAKE/calls" ]]'
 check "it is kept out of the Palette and the manifest" '! takumi --manifest | jq -e ".[] | select(.group == \"window\" and .name == \"act\")" >/dev/null'
 # The marks the menu belongs to: each niri action the shell sends is one niri 26.04 has, with the flags it takes.
@@ -185,6 +205,11 @@ sent=$(grep -ohE '"(focus-column-left|focus-column-right|focus-window|close-wind
 check "the marks scroll the strip and focus a window by niri's own actions ($sent)" '[[ "$sent" == "focus-column-left focus-column-right focus-window " ]]'
 check "a mark: a press focuses, the middle button closes, the right button opens the menu" 'grep -q "acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton" shell/Core/Rest.qml && grep -q "rest.act(\"close\", m, null)" shell/Core/Rest.qml && grep -q "rest.openMenu(m, mark)" shell/Core/Rest.qml'
 check "the menu teaches the keys only for the window you are in" 'grep -q "aside: menu.m?.focused ? \"Super+Q\" : \"Middle click\"" shell/Core/WindowMenu.qml && grep -q "Mod+Q { close-window; }" config/niri/takumi/defaults.kdl && grep -q "Mod+Ctrl+Up .*toggle-window-floating" config/niri/takumi/defaults.kdl'
+check "the handle shows only over the focused floating window, and acts only through takumi window act" 'grep -q "w.is_floating" shell/Core/Handle.qml && grep -q "niri.focusedWindowId" shell/Core/Handle.qml && grep -q "\"takumi\", \"window\", \"act\", verb" shell/Core/Handle.qml && grep -q "\"window\", \"act\", \"shift\"" shell/Core/Handle.qml && ! grep -q "\"niri\"" shell/Core/Handle.qml'
+check "the handle takes clicks only on itself, and is on every screen" 'grep -q "mask: Region { item: bar }" shell/Core/Handle.qml && grep -q "Handle { screen: perScreen.modelData" shell/shell.qml'
+check "the handle keeps its width while a hover changes its words, and nothing on it says failed" 'grep -q "longest.advanceWidth" shell/Core/Handle.qml && ! grep -q "Theme.danger" shell/Core/Handle.qml'
+check "the handle has three lights in the theme's red, yellow and green: close, minimise, fill" 'grep -q "ink: Theme.red; glyph: \"cross\"; word: \"Close\"; onPressed: win.act(\"close\")" shell/Core/Handle.qml && grep -q "ink: Theme.yellow; glyph: \"minus\"; word: \"Minimise\"; onPressed: win.act(\"minimise\")" shell/Core/Handle.qml && grep -q "ink: Theme.green" shell/Core/Handle.qml && ! grep -Eq "#[0-9a-fA-F]{6}" shell/Core/Handle.qml'
+check "the capsule hides a workspace of minimised windows, counts them, and a press restores the last" 'grep -q "/takumi/minimised" shell/Core/Rest.qml && grep -q "minimisedIds.includes" shell/Core/Rest.qml && grep -q "\"window\", \"act\", \"restore\"" shell/Core/Rest.qml'
 check "the menu acts only through takumi window act" 'grep -q "\"takumi\", \"window\", \"act\", verb" shell/Core/Rest.qml && ! grep -q "execDetached" shell/Core/WindowMenu.qml'
 check "the menu is inside the input mask of the Core, and never bound to itself" 'grep -q "Region { item: windowMenu.visible ? windowMenu : null }" shell/Core/Core.qml && grep -q "owner: rest" shell/Core/Core.qml'
 

@@ -117,11 +117,12 @@ PanelWindow {
         Behavior on width  { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
         Behavior on height { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
 
-        // Light: an accent glow around the capsule while it is open, asking or saying something, held still
-        // while a command works (the field's sweep or the ring at rest is the one thing that moves then);
-        // under it, the shadow that lifts it off the windows.
+        // Light: an accent glow around the capsule only while something matters: it asks for your password, says
+        // something, hears you, or a command works for you (held still then; the field's sweep or the ring at rest
+        // is the one thing that moves). Opening it is your own doing, so the open Core alone does not glow: quiet
+        // until it matters. Under it, the shadow that lifts it off the windows, deeper while open.
         // A conversation still working with the Core closed keeps it lit: something is being done for you.
-        readonly property bool lit: win.open || win.approving || win.noticing || win.voicing || pane.working
+        readonly property bool lit: win.approving || win.noticing || win.voicing || pane.working
         RectangularShadow {
             id: aura
             visible: Style.glow
@@ -137,7 +138,7 @@ PanelWindow {
         Elevation {
             anchors.fill: body
             radius: body.radius
-            level: capsule.lit ? 32 : 8
+            level: capsule.lit || win.open ? 32 : 8
         }
         // The contour: a dark ambient-occlusion hairline just outside the body (dual-stroke optical glass),
         // so the Core holds a crisp cut edge over a pale sky or a white window.

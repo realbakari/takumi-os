@@ -1,0 +1,13 @@
+singleton Sizes 1.0 Sizes.qml
+PeopleModel 1.0 PeopleModel.qml
+PeoplePage 1.0 PeoplePage.qml
+PersonRow 1.0 PersonRow.qml
+PersonView 1.0 PersonView.qml
+Whereabouts 1.0 Whereabouts.qml
+PersonEditor 1.0 PersonEditor.qml
+Portrait 1.0 Portrait.qml
+Fact 1.0 Fact.qml
+Field 1.0 Field.qml
+NoteField 1.0 NoteField.qml
+Verb 1.0 Verb.qml
+Scroller 1.0 Scroller.qml

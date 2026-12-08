@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Contract checks for Drop (lib/drop.sh, commands/drop/*, the window's files) with the page really opened on
+# this computer's own loopback: nothing answered without the key, only the files offered and only by number,
+# a file added while it is open, what arrives put in the folder under a safe name and never over another,
+# too much refused, what happens said line by line, closing when asked and when whoever opened it is gone,
+# and that the window runs nothing but takumi.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null && command -v curl >/dev/null || { echo "   (jq, python3 or curl not installed; drop checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-drop.XXXXXX"); trap 'XDG_RUNTIME_DIR=$t/run bin/takumi drop stop >/dev/null 2>&1 || true; rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+port=$(( 20000 + RANDOM % 20000 ))
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_DROP_ADDRESS=127.0.0.1 TAKUMI_DROP_PORT=$port TAKUMI_DROP_KEY=thekey TAKUMI_DROP_INTO=$t/into TAKUMI_DROP_MOST=1000
+mkdir -p "$t/bin" "$HOME" "$XDG_RUNTIME_DIR" "$t/files" "$t/commands/firewall"
+export PATH="$t/bin:$repo/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+get() { curl -s -m 5 -o "$t/got" -w '%{http_code}' "$@" || true; }
+printf 'the first file\n' > "$t/files/one.txt"; printf 'the second\n' > "$t/files/two words.txt"; printf 'never offered\n' > "$t/files/secret.txt"
+u=http://127.0.0.1:$port/thekey
+
+check "a file that is not there is refused (2)" 'rc=0; takumi drop "$t/files/none" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "minutes are a number from 1 to 120 (2)" 'rc=0; takumi drop --minutes 0 >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "add and stop say when no Drop is open (1)" 'rc=0; takumi drop add "$t/files/one.txt" >/dev/null 2>&1 || rc=$?; rd=0; takumi drop stop >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 ))'
+
+takumi drop serve --minutes 2 "$t/files/one.txt" > "$t/said" 2> "$t/err" &
+for _ in $(seq 50); do grep -q '"open"' "$t/said" 2>/dev/null && break; sleep 0.1; done
+check "it says it is open, with its address, when it closes and where things arrive" 'jq -e "select(.event == \"open\") | .url == \"$u/\" and .port == $port and (.until > 0) and .into == \"$t/into\" and (.code | type == \"array\")" "$t/said" >/dev/null'
+check "nothing is answered without the key" '[[ "$(get "http://127.0.0.1:$port/")" == 404 && "$(get "http://127.0.0.1:$port/wrong/")" == 404 && "$(get "http://127.0.0.1:$port/wrong/f/1")" == 404 ]]'
+check "the page lists what is offered" '[[ "$(get "$u/")" == 200 ]] && grep -q "one.txt" "$t/got" && ! grep -q "secret" "$t/got"'
+check "a file is given by its number" '[[ "$(get "$u/f/1")" == 200 && "$(cat "$t/got")" == "the first file" ]]'
+check "no number, no file; and never a path" '[[ "$(get "$u/f/2")" == 404 && "$(get --path-as-is "$u/f/../../files/secret.txt")" == 404 && "$(get "$u/f/1/../../secret.txt")" == 404 ]]'
+takumi drop add "$t/files/two words.txt" "$t/files/two words.txt"; sleep 1.2
+check "a file added while it is open is offered, once" '[[ "$(get "$u/f/2")" == 200 && "$(cat "$t/got")" == "the second" && "$(get "$u/f/3")" == 404 ]]'
+check "what arrives goes to the folder" '[[ "$(get -X POST --data-binary "from the phone" "$u/in/note.txt")" == 200 && "$(cat "$t/into/note.txt")" == "from the phone" ]]'
+check "a second of the same name does not replace the first" '[[ "$(get -X POST --data-binary "again" "$u/in/note.txt")" == 200 && "$(cat "$t/into/note.txt")" == "from the phone" && "$(cat "$t/into/note 2.txt")" == "again" ]]'
+check "a name cannot climb out of the folder or hide" '[[ "$(get -X POST --data-binary "x" "$u/in/..%2F..%2F.bashrc")" == 200 ]] && [[ -f "$t/into/bashrc" && ! -e "$t/.bashrc" && ! -e "$HOME/.bashrc" ]]'
+check "too much is refused" 'head -c 2000 /dev/zero > "$t/big"; [[ "$(get -X POST --data-binary @"$t/big" "$u/in/big.bin")" == 413 && ! -e "$t/into/big.bin" ]]'
+check "nothing arrives without the key" '[[ "$(get -X POST --data-binary "x" "http://127.0.0.1:$port/wrong/in/a.txt")" == 404 && ! -e "$t/into/a.txt" ]]'
+sleep 0.3
+check "what happened is said: the offer, a visit, a file taken, a file arrived" 'jq -e "select(.event == \"offer\") | .files | length == 2" "$t/said" >/dev/null && jq -e "select(.event == \"visit\")" "$t/said" >/dev/null && jq -e "select(.event == \"taken\" and .n == 1 and .name == \"one.txt\" and .size == 15)" "$t/said" >/dev/null && jq -e "select(.event == \"arrived\" and .name == \"note 2.txt\")" "$t/said" >/dev/null'
+check "a phone is named by what it says it is" '[[ "$(get -A "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)" "$u/")" == 200 ]] && sleep 0.2 && jq -e "select(.event == \"visit\" and .device == \"iPhone\")" "$t/said" >/dev/null'
+check "stop closes it" '[[ "$(takumi drop stop)" == "Drop is closed" ]] && sleep 1 && [[ "$(get "$u/")" == 000 ]] && jq -e "select(.event == \"closed\" and .why == \"stopped\")" "$t/said" >/dev/null'
+wait 2>/dev/null || true
+
+# Whoever opened it is gone: the page goes too.
+sleep 30 & gone=$!
+TAKUMI_DROP_WATCH=$gone takumi drop serve --minutes 2 > "$t/said2" 2>/dev/null &
+for _ in $(seq 50); do grep -q '"open"' "$t/said2" 2>/dev/null && break; sleep 0.1; done
+check "with nothing offered it still opens, to receive" '[[ "$(get "$u/")" == 200 ]] && grep -q "Nothing is offered" "$t/got"'
+kill $gone 2>/dev/null; wait $gone 2>/dev/null || true; sleep 1.5
+check "it closes when whoever opened it is gone" '[[ "$(get "$u/")" == 000 ]]'
+wait 2>/dev/null || true
+
+# The firewall, and the files.
+check "the firewall knows Drop and its port" 'grep -q "^Drop|" lib/firewall.sh && grep -A3 "^\[Drop\]" etc/ufw/applications.d/takumi | grep -qx "ports=53319/tcp"'
+check "the page is not sealed, and the doc says so" 'grep -qi "plain HTTP" docs/drop.md'
+w="shell/apps/drop.qml shell/apps/Drop"
+check "the window reads through takumi drop serve and runs nothing else" '! grep -rqE "FileView|\"sh\"|\"bash\"|python|curl|\"kill\"" $w && grep -rq "\[\"takumi\", \"drop\", \"serve\"" $w && [[ -z "$(grep -rhoE "execDetached\(\[\"[a-z]+\"" $w | grep -v "\"takumi\"")" ]]'
+check "the code is always dark on light" 'grep -q "lightGround ? Theme.background : Theme.foreground" shell/apps/Drop/Code.qml && grep -q "quietZone" shell/apps/Drop/Code.qml'
+check "the code carries the most correction, and the mark covers less than it can lose" 'grep -q "qrencode -l H" lib/drop.sh && awk "/markShare:/ { exit !(\$4 * \$4 < 0.3 * 0.5) }" shell/apps/Drop/Sizes.qml'
+check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
+check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
+check "its app entry opens it with the files it is given, and its icon is there" 'grep -qx "Exec=takumi drop open %F" default/applications/takumi-drop.desktop && [[ -f default/app-faces/takumi-drop.svg ]]'
+
+echo "   $n drop checks"
+exit $status

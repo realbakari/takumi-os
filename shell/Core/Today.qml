@@ -239,7 +239,7 @@ FocusScope {
                 Label {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     font.pixelSize: Style.caption; dim: Style.textDim
-                    text: Theme.phase.charAt(0).toUpperCase() + Theme.phase.slice(1) + " · " + Theme.name
+                    text: Theme.phase.charAt(0).toUpperCase() + Theme.phase.slice(1) + " · " + Theme.title
                 }
             }
             Canvas {
@@ -335,21 +335,15 @@ FocusScope {
                     radius: Style.rowRadius
                     accessibleName: modelData.city + " " + cityTime.text + ", " + modelData.diff
                     onClicked: today.core.search("clock")
-                    Label { id: cityName; x: Style.space(8); y: Style.space(6); width: parent.width - Style.space(16); micro: true; text: cityClock.modelData.city }
-                    Row {
-                        x: Style.space(8); anchors.top: cityName.bottom
-                        width: parent.width - Style.space(16)
-                        spacing: Style.space(6)
-                        Label {
-                            id: cityTime; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
-                            text: today.timeAt(cityClock.secs, cityClock.modelData.offset)
-                                  + (cityClock.dayDiff > 0 ? " +1" : cityClock.dayDiff < 0 ? " −1" : "")
-                        }
-                        Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(0, parent.width - cityTime.implicitWidth - parent.spacing)
-                            text: cityClock.modelData.diff; font.pixelSize: Style.caption; dim: Style.textDim
-                        }
+                    // The place and how far ahead it is on one line, its time under them: the difference never
+                    // has to share a line with the time, so neither is cut short.
+                    Label { id: cityName; x: Style.space(8); y: Style.space(6); width: parent.width - Style.space(16) - cityDiff.implicitWidth - Style.space(6); elide: Text.ElideRight; micro: true; text: cityClock.modelData.city }
+                    Label { id: cityDiff; anchors.right: parent.right; anchors.rightMargin: Style.space(8); anchors.baseline: cityName.baseline; micro: true; dim: Style.textFaint; text: cityClock.modelData.diff }
+                    Label {
+                        id: cityTime; x: Style.space(8); anchors.top: cityName.bottom
+                        width: parent.width - Style.space(16); elide: Text.ElideRight
+                        text: today.timeAt(cityClock.secs, cityClock.modelData.offset)
+                              + (cityClock.dayDiff > 0 ? " +1" : cityClock.dayDiff < 0 ? " −1" : "")
                     }
                 }
             }

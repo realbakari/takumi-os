@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy a password given on standard input, marked sensitive, and take it off the clipboard in 30 seconds
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# For the Vault window's new password, which is in no list yet. The same copy as takumi vault copy: the clipboard
+# history does not keep it, and it is cleared if it is still there after 30 seconds. Exit status: 0 · 1.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_copy >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+vault_copy || core_fail 1 "The password could not be copied"
+core_done "$(words "Password copied · off the clipboard in {n} seconds" n="$vault_clear_after")"

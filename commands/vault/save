@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a login in Vault, or change one, from JSON on standard input
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# Standard input, so that no password is in a command's arguments: {id, name, username, url, notes, password,
+# seed}. Without an id it is a new login. Anything left out stays as it was; a seed of "" takes the
+# sign-in code off the login; a seed may be the Base32 a site shows or its otpauth:// address. Prints the
+# login's id. Exit status: 0 · 1 it could not be kept · 2 a name is missing, or the seed is not one.
+in=$(cat); jq -e 'type == "object"' <<< "$in" >/dev/null 2>&1 || { echo "usage: takumi vault save < login.json" >&2; exit 2; }
+list=$(vault_read) || core_fail 1 "Vault's list cannot be read, so nothing was changed"
+field() { jq -r --arg k "$1" '.[$k] // "" | tostring | gsub("[\\n\\r]"; " ") | sub("^ +"; "") | sub(" +$"; "")' <<< "$in"; }
+id=$(field id); name=$(field name)
+[[ -n "$name" ]] || core_fail 2 "A login needs a name"
+if [[ -n "$id" ]]; then
+  vault_id_ok "$id" && I=$id jq -e 'any(.logins[]; .id == env.I)' <<< "$list" >/dev/null || core_fail 2 "Vault has no such login"
+else id=$(vault_id); fi
+had=$(I=$id jq -c 'first(.logins[] | select(.id == env.I)) // {}' <<< "$list")
+spec=$(jq -c '{code: (.code // false), period: (.period // 30), digits: (.digits // 6), algorithm: (.algorithm // "SHA1")}' <<< "$had")
+if jq -e 'has("seed")' <<< "$in" >/dev/null; then
+  raw=$(jq -r '.seed // ""' <<< "$in")
+  if [[ -z "${raw// /}" ]]; then
+    vault_secret_forget "$id" seed; spec='{"code":false,"period":30,"digits":6,"algorithm":"SHA1"}'
+  else
+    if [[ "$raw" == [oO][tT][pP][aA][uU][tT][hH]://* ]]; then
+      got=$(printf '%s\n' "$raw" | vault_otpauth) || core_fail 2 "That address is not a sign-in code's"
+      raw=$(jq -r .seed <<< "$got"); spec=$(jq -c '{code: true, period, digits, algorithm}' <<< "$got")
+    else spec='{"code":true,"period":30,"digits":6,"algorithm":"SHA1"}'; fi
+    seed=$(printf '%s\n' "$raw" | vault_seed_clean) || core_fail 2 "That is not a sign-in code's key: it is letters and the digits 2 to 7, sixteen or more"
+    printf '%s' "$seed" | vault_secret_store "$id" seed >/dev/null || core_fail 1 "The key could not be kept"
+  fi
+fi
+if jq -e '(.password // "") != ""' <<< "$in" >/dev/null; then
+  jq -e '.password | test("[\\n\\r]") | not' <<< "$in" >/dev/null || core_fail 2 "A password is one line"
+  jq -rj '.password' <<< "$in" | vault_secret_store "$id" password >/dev/null || core_fail 1 "The password could not be kept"
+fi
+said=$(jq -c 'del(.password, .seed, .id) | with_entries(select(.key == "username" or .key == "url" or .key == "notes"))
+  | map_values(tostring | gsub("\\r"; "") | sub("^\\s+"; "") | sub("\\s+$"; ""))' <<< "$in")   # what is not secret, and only what was said
+I=$id N=$name jq -c --argjson spec "$spec" --argjson had "$had" --argjson said "$said" '
+  ({username: "", url: "", notes: ""} + ($had | {username: (.username // ""), url: (.url // ""), notes: (.notes // "")}) + $said
+   + {id: env.I, name: env.N} + $spec | {id, name, username, url, notes, code, period, digits, algorithm}) as $new
+  | if any(.logins[]; .id == env.I) then .logins |= map(if .id == env.I then $new else . end) else .logins += [$new] end' <<< "$list" \
+  | vault_write || core_fail 1 "The login could not be kept"
+echo "$id"

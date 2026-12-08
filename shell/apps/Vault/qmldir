@@ -1,0 +1,4 @@
+singleton Sizes 1.0 Sizes.qml
+Ring 1.0 Ring.qml
+VaultModel 1.0 VaultModel.qml
+VaultPage 1.0 VaultPage.qml

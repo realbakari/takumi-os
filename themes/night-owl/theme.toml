@@ -7,6 +7,7 @@ mode = "dark"
 title = "Night Owl"
 about = "for those who code late into the night"
 credit = "Night Owl by Sarah Drasner (https://github.com/sdras/night-owl-vscode-theme)"
+sky = "Starry sky over a mountain and a lake (Unsplash) by Priscilla Du Preez, CC0 (https://commons.wikimedia.org/wiki/File:Starry_sky_over_a_mountain_and_a_lake_(Unsplash).jpg)"
 
 [palette]
 accent     = "#82aaff"

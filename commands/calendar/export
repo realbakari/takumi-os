@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Write your own events to a calendar file (.ics) that any calendar reads; in Documents unless you say
+usage: [--stdout] [file.ics]
+example: takumi calendar export
+title: Write your events to a calendar file
+words: calendar export ics icalendar backup copy
+glyph: calendar
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# iCalendar (RFC 5545): UTF-8, lines ended CRLF and folded at 75 octets, text escaped; an all-day event as dates,
+# a time in UTC with a Z and a time in a zone with the zone's name (TZID), repeats as RRULE with EXDATE, an alert
+# as a VALARM. Only your own events: the calendars you follow are someone else's. Without a name the file is
+# "Calendar <date>.ics" in Documents; a file is never written over ("… 2.ics", or with a name of yours, refused).
+# The file is yours alone to read. --stdout prints it instead. Exit status: 0 · 1 it could not be written, or a
+# file is there already · 2 usage · 4 you have no events · 6 your events cannot be read.
+out=file
+case "${1:-}" in --stdout) out=stdout; shift ;; esac
+(( $# <= 1 )) && [[ "${1:-}" != -* ]] || { echo "usage: takumi calendar export [--stdout] [file.ics]" >&2; exit 2; }
+if [[ $out == stdout ]]; then
+  (( $# == 0 )) || { echo "usage: takumi calendar export [--stdout] [file.ics]" >&2; exit 2; }
+  work=$(mktemp "${TMPDIR:-/tmp}/takumi-calendar.XXXXXX"); trap 'rm -f "$work"' EXIT
+  rc=0; calendar_engine export </dev/null > "$work" || rc=$?
+  (( rc == 0 )) || core_fail "$rc" "$(cat "$work")"
+  cat "$work"; exit 0
+fi
+to=${1:-}
+if [[ -n "$to" ]]; then
+  case "$to" in "~/"*) to="$HOME/${to#"~/"}" ;; esac
+  [[ ! -e "$to" ]] || core_fail 1 "$(words "There is a file at {file} already: nothing was written over" file="$to")"
+else
+  dir="$HOME/Documents"; base="Calendar $(clock_today)"; to="$dir/$base.ics"; n=2
+  while [[ -e "$to" ]]; do to="$dir/$base $n.ics"; n=$((n + 1)); done
+  mkdir -p "$dir"
+fi
+rc=0; ( umask 077; calendar_engine export </dev/null > "$to.new" ) || rc=$?
+if (( rc != 0 )); then said=$(cat "$to.new" 2>/dev/null || true); rm -f "$to.new"; core_fail "$rc" "${said:-The file could not be written}"; fi
+mv "$to.new" "$to" || { rm -f "$to.new"; core_fail 1 "The file could not be written"; }
+core_done "$(words "Your events are in {file}" file="$to")"

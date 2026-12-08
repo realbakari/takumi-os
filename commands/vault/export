@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Write a sealed copy of your whole Vault to one file, to keep or to carry to another computer
+usage: [file]
+risk: 1
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# Everything, passwords and sign-in keys too, sealed with age to your Vault key (takumi vault key); nothing
+# readable touches the disk. Without a file it is "Takumi Vault <date>.age" in Documents. Prints the file.
+# Exit status: 0 · 1 it could not be written · 2 usage.
+command -v age >/dev/null || core_fail 1 "A copy of Vault needs age, which is not installed"
+[[ $# -le 1 ]] || { echo "usage: takumi vault export [file]" >&2; exit 2; }
+out=${1:-$HOME/Documents/Takumi Vault $(date +%F).age}
+vault_key >/dev/null || vault_key_make || core_fail 1 "The key could not be made"
+to=$(vault_key | age-keygen -y 2>/dev/null) && [[ -n "$to" ]] || core_fail 1 "Your Vault key does not read"
+all=$(vault_everything) || core_fail 1 "Vault's list cannot be read"
+( umask 077; mkdir -p "$(dirname "$out")" && age -e -r "$to" -o "$out.new" <<< "$all" 2>/dev/null && mv "$out.new" "$out" ) \
+  || { rm -f "$out.new"; core_fail 1 "The copy could not be written"; }
+printf '%s\n' "$out"

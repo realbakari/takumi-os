@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Vault's logins and sign-in codes as JSON, without a single password or seed
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
+# Read by the Vault window (shell/apps/Vault/VaultModel.qml): {store: "keyring" or "file", logins: [{id, name,
+# username, url, notes, code}], codes: [{id, issuer, account, period, digits}]}, each by name. A list from before
+# the keyring is moved into it first. Exit status: 0 · 1 the list is there and cannot be read (nothing is changed).
+vault_migrate || { echo "Vault could not move its passwords into the keyring" >&2; exit 1; }
+list=$(vault_read) || { echo "Vault's list cannot be read: $vault_index" >&2; exit 1; }
+S=$(vault_store_kind) jq -c '{store: env.S, logins: (.logins | sort_by(.name | ascii_downcase)), codes: (.codes | sort_by((.issuer + " " + .account) | ascii_downcase))}' <<< "$list"

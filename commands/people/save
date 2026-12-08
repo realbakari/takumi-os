@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a person, new or changed, from a JSON object on standard input
+usage: [--json] < person.json
+example: echo '{"name": "Ana Silva", "email": "ana@example.com", "city": "Lisbon", "birthday": "14 March"}' | takumi people save
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
+# The person comes on standard input, never in arguments, so nothing of them shows in the list of processes:
+# {id, name, role, email, phone, handle, city, birthday, group, pinned, notes}. With an id that person is changed;
+# without one a new person is added. The city gives the time zone, from the zone table alone. --json answers
+# {"id", "said"} for the window. Exit status: 0 kept · 2 usage, or not a person · 4 no such person, or already
+# here · 5 no name, or not a birthday · 6 the file is not a list of people · 1 it could not be written.
+json=no
+case "${1:-}" in --json) json=yes; shift ;; esac
+(( $# == 0 )) || { echo "usage: takumi people save [--json] < person.json" >&2; exit 2; }
+rc=0; people_save || rc=$?
+if (( rc != 0 )); then echo "$people_said" >&2; exit "$rc"; fi
+if [[ $json == yes ]]; then I=$people_id S=$people_said jq -cn '{id: env.I, said: env.S}'; else echo "$people_said"; fi

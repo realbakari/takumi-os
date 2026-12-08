@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Stop following a calendar, by its name; its copy on this computer goes with it
+usage: [name]
+example: takumi calendar unsubscribe Holidays
+title: Stop following a calendar
+words: calendar unsubscribe unfollow remove ics feed
+glyph: calendar
+risk: 1
+converse: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/calendar.sh" ]] && { . "$l/core.sh"; . "$l/clock.sh"; . "$l/calendar.sh"; break; }; done
+declare -F calendar_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar needs jq and python3" >&2; exit 1; }
+# Your own events are not touched. A conversation: with no name the Core asks which. Exit status: 0 · 3 an
+# answer was needed and none came · 4 no calendar of that name is followed · 6 the list of calendars cannot be
+# read: nothing is written.
+list=$(calendar_subs_read) || core_fail 6 "The list of calendars you follow cannot be read, so nothing was changed"
+[[ "$(jq '.calendars | length' <<< "$list")" != 0 ]] || core_fail 4 "You follow no calendars"
+name=${1:-}
+if [[ -z "$name" ]]; then
+  core_ask name "$(words "Which one? {names}" names="$(jq -r '[.calendars[].name] | join(", ")' <<< "$list")")" || core_fail 3 "Nothing was changed"
+fi
+entry=$(N=$name jq -c 'first(.calendars[] | select((.name | ascii_downcase) == (env.N | ascii_downcase))) // empty' <<< "$list")
+[[ -n "$entry" ]] || core_fail 4 "$(words "You follow no calendar called {name}" name="$name")"
+name=$(jq -r .name <<< "$entry")
+N=$name jq -c '.calendars |= map(select(.name != env.N))' <<< "$list" | calendar_subs_write || core_fail 1 "The list of calendars could not be written"
+rm -f "$(calendar_sub_path "$(jq -r .file <<< "$entry")" "$(jq -r '.address // ""' <<< "$entry")")"
+core_done "$(words "No longer following {name}" name="$name")"

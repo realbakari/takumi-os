@@ -7,6 +7,7 @@ mode = "light"
 title = "Solarized Light"
 about = "Solarized on warm cream"
 credit = "Solarized by Ethan Schoonover (https://ethanschoonover.com/solarized/)"
+sky = "Focused sand beach (Unsplash) by MontyLov, CC0 (https://commons.wikimedia.org/wiki/File:Focused_sand_beach_(Unsplash).jpg)"
 
 [palette]
 accent     = "#268bd2"

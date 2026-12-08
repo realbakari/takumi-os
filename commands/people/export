@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Write people as a vCard file in Downloads: one person by id, or everyone
+usage: [--stdout] [id]
+example: takumi people export
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
+# vCard 4.0 (RFC 6350): UTF-8, lines ended CRLF and folded at 75 octets, text escaped. One person goes to
+# "Downloads/<their name>.vcf", everyone to "Downloads/People <date>.vcf", never over a file: a second one is
+# "… 2.vcf". --stdout prints the cards instead. Exit status: 0 written · 2 usage · 4 no such person, or nobody
+# to write · 6 the file is not a list of people · 1 it could not be written.
+out=file
+case "${1:-}" in --stdout) out=stdout; shift ;; esac
+(( $# <= 1 )) && [[ "${1:-}" != -* ]] || { echo "usage: takumi people export [--stdout] [id]" >&2; exit 2; }
+id=${1:-}
+rc=0; cards=$(people_vcards "$id"; r=$?; printf x; exit "$r") || rc=$?
+case $rc in
+  0) ;;
+  4) if [[ -n "$id" ]]; then words "That person is no longer in People" >&2; else words "There is no one in People to write" >&2; fi; exit 4 ;;
+  *) people_unreadable >&2; exit 6 ;;
+esac
+cards=${cards%x}
+if [[ $out == stdout ]]; then printf '%s' "$cards"; exit 0; fi
+if [[ -n "$id" ]]; then base=$(people_file_name "$(people_field "$id" name)"); else base="People $(clock_today)"; fi
+to=$(people_export_to "$base")
+printf '%s' "$cards" > "$to.new" && mv "$to.new" "$to" || { rm -f "$to.new"; words "The file could not be written in Downloads" >&2; exit 1; }
+words "Saved {file} in Downloads" file="$(basename "$to")"

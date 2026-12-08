@@ -58,3 +58,13 @@ separate settings app.
 Done along the way: **the boot** ([boot.md](boot.md)), the 匠 splash with a
 running light, no menu, a quiet kernel, the login screen arriving out of the
 splash, and a shutdown that never waits long on one service.
+
+## Built: controls on floating windows
+
+Way 2 of the proposal: the shell draws a handle over the floating window you
+are in. niri reports a floating window's place over IPC and sends
+`WindowLayoutsChanged` when it moves, and it has `maximize-window-to-edges
+--id` and `move-floating-window --id`. What the handle is and does is in
+[the-strip.md, Floating windows](the-strip.md#floating-windows). Still to
+check on real hardware: how far it trails a window dragged quickly with
+`Super`+drag, not by the handle.

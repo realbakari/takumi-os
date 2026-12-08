@@ -1,0 +1,19 @@
+# Models the assistant can run on this computer, through Ollama (https://ollama.com/library). Data, read by
+# lib/models.sh: a model is offered when it calls tools (Intent acts only through tools) and its size is known.
+# Change this list, not code, when better models come out (docs/intent.md, "A model on this computer").
+#
+# name          the Ollama name, model:tag
+# title         how Takumi names it
+# download_gb   what it downloads, from its library page
+# memory_gb     what it holds while it runs: the weights and a working context
+# active_b      billions of parameters used for each word: what sets its speed without a graphics card
+# context_k     the most it reads at once, in thousands of tokens
+# words         one line about it
+#
+# name	title	download_gb	memory_gb	active_b	context_k	words
+qwen3.5:4b	Qwen3.5 4B	3.4	5	4	256	Small and quick; for computers with 8 GB
+qwen3.5:9b	Qwen3.5 9B	6.6	9	9	256	A good all-round model for 16 GB
+gpt-oss:20b	gpt-oss 20B	14	16	3.6	128	Uses a few experts for each word, so it is quick even without a graphics card
+gemma4:26b	Gemma 4 26B	16	20	4	256	Uses a few experts for each word; reads long requests well
+qwen3.8:27b	Qwen3.8 27B	18	22	27	256	The newest of these, and the most careful; best on a graphics card
+gpt-oss:120b	gpt-oss 120B	65	70	5.1	128	The largest here; for computers with 96 GB or more

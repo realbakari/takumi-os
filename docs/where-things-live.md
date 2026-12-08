@@ -247,6 +247,22 @@ $XDG_RUNTIME_DIR/takumi-focus               the session now, for anything that s
 
 See [focus.md](focus.md).
 
+<!-- Vault -->
+## Vault
+
+```
+shell/apps/vault.qml, shell/apps/Vault/     /usr/share/takumi/shell/apps/   the window, run by takumi vault open (qs -p)
+default/applications/takumi-vault.desktop   /usr/share/applications/        its app entry: the Palette row "Vault"
+default/app-faces/takumi-vault.svg          /usr/share/takumi/app-faces/    its icon
+lib/vault.sh                                /usr/share/takumi/lib/          the list, the secrets, the codes, the sealed copy
+~/.config/takumi/vault/vault.json           your logins and codes, without a password or a key in it
+~/.config/takumi/vault/secrets/             passwords and keys as files only you read, when no keyring answers
+the login keyring (service takumi-vault)    every password, every code's key, the sealed copy's key
+~/Documents/Takumi Vault <date>.age         a sealed copy, when you write one
+```
+
+See [vault.md](vault.md).
+
 <!-- Sketch -->
 ## Sketch
 
@@ -260,3 +276,134 @@ $XDG_RUNTIME_DIR/takumi-sketch/stamp.png   a sketch's ink, handed to takumi pdf 
 ```
 
 See [sketch.md](sketch.md).
+
+<!-- People -->
+## People
+
+```
+shell/apps/people.qml, shell/apps/People/   /usr/share/takumi/shell/apps/   the window, run by takumi people open (qs -p)
+default/applications/takumi-people.desktop  /usr/share/applications/        its app entry: the Palette row "People"
+default/app-faces/takumi-people.svg         /usr/share/takumi/app-faces/    its icon
+lib/people.sh                               /usr/share/takumi/lib/          the people kept, the time where each is, birthdays, vCards in and out
+~/.config/takumi/people/people.json         the people you keep, yours alone (0600); moved here from ~/.local/share/takumi/people.json at its first reading
+~/.config/takumi/people/photos/<id>.jpg     a person's photo (.jpg, .png or .webp): a copy of the picture chosen, yours alone (0600), gone with the person
+~/Downloads/<name>.vcf                      a person saved as a vCard; People <date>.vcf for everyone
+```
+
+See [people.md](people.md).
+
+<!-- Calendar -->
+## Calendar
+
+```
+shell/apps/calendar.qml, shell/apps/Calendar/   /usr/share/takumi/shell/apps/   the window, run by takumi calendar open (qs -p)
+default/applications/takumi-calendar.desktop    /usr/share/applications/        its app entry: the Palette row "Calendar"
+default/app-faces/takumi-calendar.svg           /usr/share/takumi/app-faces/    its icon
+lib/calendar.sh                                 /usr/share/takumi/lib/          events, repeats, iCalendar in and out, the calendars followed, alerts
+default/systemd/user/takumi-calendar.timer, .service   /usr/lib/systemd/user/   takumi calendar arm after login and twice a day, while an alert waits
+~/.config/takumi/calendar/events.json           your events, yours alone (0600)
+~/.config/takumi/calendar/calendars.json        the calendars you follow: name, colour, address (0600)
+~/.config/takumi/calendar/brought/<id>.ics      a followed calendar copied from a file
+~/.cache/takumi/calendar/<id>.ics               a followed calendar fetched from its address
+~/.local/state/takumi/calendar/armed.tsv        the alerts set as reminders, and for which moment
+~/Documents/Calendar <date>.ics                 your events written out by takumi calendar export
+```
+
+See [calendar.md](calendar.md).
+
+<!-- Notes -->
+## Notes
+
+```
+shell/apps/notes.qml, shell/apps/Notes/     /usr/share/takumi/shell/apps/   the window, run by takumi notes open (qs -p)
+default/applications/takumi-notes.desktop   /usr/share/applications/        its app entry: the Palette row "Notes"
+default/app-faces/takumi-notes.svg          /usr/share/takumi/app-faces/    its icon
+lib/notes.sh                                /usr/share/takumi/lib/          the folder, names from titles, keeping without loss, finding, the Trash
+~/Documents/Notes/<title>.md                a note: one plain Markdown file, yours; .txt files there are notes too
+~/.config/takumi/notes.toml                 folder = "…" names another folder; not there unless you write it
+~/.config/takumi/notes/pinned               the notes kept at the top, one file name a line
+```
+
+See [notes.md](notes.md).
+
+<!-- Connections -->
+## Connections
+
+```
+shell/apps/connections.qml, shell/apps/Connections/   /usr/share/takumi/shell/apps/        the window, run by takumi connections open (qs -p)
+default/applications/takumi-connections.desktop       /usr/share/applications/             its app entry: the Palette row "Connections"
+default/app-faces/takumi-connections.svg              /usr/share/takumi/app-faces/         its icon
+default/connections/countries.tsv                     /usr/share/takumi/default/connections/   where each country is drawn on the map
+lib/connections.sh                                    /usr/share/takumi/lib/               sockets read into where they go and what they are for
+```
+
+It keeps no file: what it shows is read from this computer while the window is open. See [connections.md](connections.md).
+
+<!-- Audio Deck -->
+## Audio Deck
+
+```
+shell/apps/deck.qml, shell/apps/Deck/        /usr/share/takumi/shell/apps/        the window, run by takumi audio open (qs -p)
+default/applications/takumi-deck.desktop     /usr/share/applications/             its app entry: the Palette row "Audio Deck"
+default/app-faces/takumi-deck.svg            /usr/share/takumi/app-faces/         its icon
+```
+
+It keeps no file: what it shows is read from PipeWire and the players while the window is open. See [deck.md](deck.md).
+
+<!-- Pulse -->
+## Pulse
+
+```
+shell/apps/pulse.qml, shell/apps/Pulse/       /usr/share/takumi/shell/apps/        the window, run by takumi pulse open (qs -p)
+default/applications/takumi-pulse.desktop     /usr/share/applications/             its app entry: the Palette row "Pulse"
+default/app-faces/takumi-pulse.svg            /usr/share/takumi/app-faces/         its icon
+lib/pulse.sh                                  /usr/share/takumi/lib/               /proc read into programs
+```
+
+It keeps no file: what it shows is read from /proc while the window is open. See [pulse.md](pulse.md).
+
+<!-- Drop -->
+## Drop
+
+```
+shell/apps/drop.qml, shell/apps/Drop/         /usr/share/takumi/shell/apps/        the window, run by takumi drop open (qs -p)
+default/applications/takumi-drop.desktop      /usr/share/applications/             its app entry: the Palette row "Drop"
+default/app-faces/takumi-drop.svg             /usr/share/takumi/app-faces/         its icon
+lib/drop.sh                                   /usr/share/takumi/lib/               the page and its server
+$XDG_RUNTIME_DIR/takumi/drop/offer            the files offered while a Drop is open, a path a line; gone when it closes
+~/Downloads                                   what a phone sends back
+```
+
+See [drop.md](drop.md).
+
+<!-- Radio -->
+## Radio
+
+```
+shell/apps/radio.qml, shell/apps/Radio/       /usr/share/takumi/shell/apps/        the window, run by takumi radio open (qs -p)
+default/applications/takumi-radio.desktop     /usr/share/applications/             its app entry: the Palette row "Radio"
+default/app-faces/takumi-radio.svg            /usr/share/takumi/app-faces/         its icon
+lib/radio.sh                                  /usr/share/takumi/lib/               the directory, mpv, kept and heard
+~/.config/takumi/radio/kept.jsonl             kept stations, a station a line
+~/.local/state/takumi/radio/heard.jsonl       the last fifty stations heard
+~/.cache/takumi/radio/                        the directory's lists, kept an hour
+$XDG_RUNTIME_DIR/takumi/radio/                mpv's socket and pid, and the station playing
+```
+
+See [radio.md](radio.md).
+
+<!-- Models on this computer -->
+## Models on this computer
+
+```
+lib/models.sh                                 /usr/share/takumi/lib/               which models fit, getting one, the runtime
+default/intent/models.tsv                     /usr/share/takumi/default/intent/    the models offered, with their sizes
+default/systemd/user/takumi-models.service    /usr/lib/systemd/user/               Ollama on 127.0.0.1:11439, started when wanted
+shell/apps/Ask/ModelsPage.qml                 /usr/share/takumi/shell/apps/Ask/    Ask's Models page
+~/.local/share/takumi/models/                 the models downloaded
+~/.local/state/takumi/models.log              what installing the runtime said
+etc/systemd/user/session.slice.d/10-takumi.conf   /etc/systemd/user/session.slice.d/   the desktop never goes to swap and comes first
+```
+
+See [intent.md](intent.md#a-model-on-this-computer) and [tuning.md](tuning.md).
+

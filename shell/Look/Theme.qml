@@ -30,6 +30,7 @@ Singleton {
     property string mode:  "dark"
     property string phase: "day"
     property string name:  "ion"
+    property string title: "Ion"     // words: a theme's name, as its theme.toml gives it ([meta] title)
     property string previewWallpaper: ""
     // The phase you chose: "auto" while the sky follows the clock, or the phase you pinned (takumi phase set),
     // read from ~/.config/takumi/phase.toml's [override]. `phase` is the one showing now either way.
@@ -155,6 +156,7 @@ Singleton {
         if (next.phase && (!isPreview || previewingPhase !== "")) phase = next.phase;
         if (next.phase && !isPreview) phaseInUse = next.phase;
         if (next.name && !isPreview)  name = next.name;
+        if (!isPreview) title = next.title || next.name || title;
         revision++;
     }
 }

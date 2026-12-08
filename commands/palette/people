@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for the people you keep as JSON lines: a person by name, an email to them, their number
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "ana" offers Ana Silva (her page in People), "Email Ana Silva" and "Copy Ana Silva's number", for three people
+# at most; "birthdays" lists the ones in the next thirty days. A name is matched without accents or capitals, by
+# its start or by the start of each word typed. Nothing for a search that names nobody, and nothing at all when
+# no one is kept. See docs/people.md and docs/palette.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_rows >/dev/null || exit 0
+command -v jq >/dev/null || exit 0
+people_rows "${1:-}"

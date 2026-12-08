@@ -1,7 +1,7 @@
 # The assistant
 
 This page is about Intent, Takumi's assistant: what it is, how to set it
-up with Claude or OpenAI, how to type or talk to it, what it can and cannot
+up with Claude, OpenAI or a model on your own computer, how to type or talk to it, what it can and cannot
 do, what it asks before doing anything, and exactly what leaves your
 computer and when.
 
@@ -12,19 +12,19 @@ screen to 30", and Intent does it with Takumi's own commands, the same ones
 the Palette's rows run. It has no terminal of its own, cannot open your
 files and cannot browse the web.
 
-Intent needs a model to understand you, and the model runs on a service you
-sign in to or pay for: Claude, from Anthropic, or GPT, from OpenAI. Nothing
-runs on your own computer, and nothing is sent anywhere until you choose
-one.
+Intent needs a model to understand you. It can be a service you sign in to
+or pay for: Claude, from Anthropic, or GPT, from OpenAI. Or it can be a
+model on your own computer, where nothing you ask ever leaves it. Nothing is
+sent anywhere until you choose one.
 
 | | Mac | Windows | Takumi |
 |---|---|---|---|
 | Ask the computer to do something | Siri | Copilot | a sentence in the Palette, then Enter on "Ask Intent"; or hold `Super+Space` and say it |
-| Choose who answers | Apple | Microsoft | you: Claude or OpenAI, or none |
+| Choose who answers | Apple | Microsoft | you: Claude, OpenAI, a model on this computer, or none |
 
 ## Set it up
 
-Type `assistant` in the Palette. Three rows offer a choice; the one in use
+Type `assistant` in the Palette. Four rows offer a choice; the one in use
 says "In use". In the first week, the empty Palette also has a "Set up the
 assistant" row.
 
@@ -37,12 +37,20 @@ assistant" row.
   Anthropic account. Claude is then paid for by that key.
 - **Use OpenAI for the assistant** asks for an OpenAI API key and picks the
   newest general GPT model the key can use.
+- **Use a model on this computer for the assistant** picks the model that
+  suits your computer's memory and graphics card. It asks before it installs
+  Ollama, which runs it (that asks for your password), and before it
+  downloads the model, saying how big it is: a few gigabytes to tens. Then
+  nothing you ask leaves your computer. Ask's Models page (Ctrl+3) shows
+  every model against your computer's memory, so you can see which fit, get
+  another, switch, or delete one to get the space back.
 
 A key is checked by asking the service which models it can use, which costs
 nothing. A key that does not work makes the field shake, and Intent asks
 again.
 
-Second route: `takumi intent setup claude`, `anthropic` or `openai`.
+Second route: `takumi intent setup claude`, `anthropic`, `openai` or `local`;
+`takumi model` lists the models that fit this computer.
 `takumi intent model` shows the model in use, and `takumi intent model
 <name>` chooses another.
 

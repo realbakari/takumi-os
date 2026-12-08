@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open a Drop and say what happens as lines of JSON, until it closes
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drop.sh" ]] && { . "$l/drop.sh"; . "$l/core.sh"; break; }; done
+declare -F drop_serve >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Read by the Drop window (shell/apps/drop.qml). The lines are drop_serve's (lib/drop.sh); the first, "open",
+# also carries the code for a phone's camera as rows of 1 and 0. Stopped, it closes the page.
+# Exit status: 1 no network, no python3, or the port is taken · 2 usage.
+minutes=$drop_minutes_default; files=()
+while (( $# )); do
+  case "$1" in
+    --minutes) [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "usage: takumi drop serve [--minutes <n>] [file…]" >&2; exit 2; }; minutes=$2; shift ;;
+    -*) echo "usage: takumi drop serve [--minutes <n>] [file…]" >&2; exit 2 ;;
+    *) files+=("$1") ;;
+  esac
+  shift
+done
+command -v jq >/dev/null || { echo "Drop needs jq" >&2; exit 1; }
+export TAKUMI_DROP_WATCH=${TAKUMI_DROP_WATCH:-$PPID}   # the page closes when whoever ran this is gone
+trap 'drop_stop || true' TERM INT EXIT
+drop_serve "$minutes" ${files[@]+"${files[@]}"} | while IFS= read -r line; do
+  if [[ "$line" == '{"event": "open"'* ]]; then
+    jq -c --arg c "$(drop_code "$(jq -r .url <<< "$line")")" '. + {code: ($c | split("\n") | map(select(length > 0)))}' <<< "$line"
+  else printf '%s\n' "$line"; fi
+done

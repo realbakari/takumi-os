@@ -7,6 +7,7 @@ mode = "dark"
 title = "Nightfox"
 about = "a fox's night: teal and soft blue"
 credit = "Nightfox by EdenEast (https://github.com/EdenEast/nightfox.nvim)"
+sky = "Milky Way above trees 1 (Unsplash) by Andy Schneider, CC0 (https://commons.wikimedia.org/wiki/File:Milky_Way_above_trees_1_(Unsplash).jpg)"
 
 [palette]
 accent     = "#719cd6"

@@ -1,0 +1,53 @@
+// A line to type on, with what belongs there said faintly until you do, and a hairline under it that takes the
+// accent while it has the keys. Return says accepted; the up and down arrows say moved, for walking the list.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Item {
+    id: field
+    property alias text: input.text
+    property string hint: ""
+    readonly property bool active: input.activeFocus
+    signal accepted()
+    signal moved(int by)
+    function take() { input.forceActiveFocus(); }
+    function clear() { input.text = ""; }
+    implicitHeight: Sizes.field
+
+    Label {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        visible: input.text === ""
+        text: field.hint
+        dim: Style.textFaint
+    }
+    TextInput {
+        id: input
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        clip: true
+        color: Theme.foreground
+        selectionColor: Theme.accentTint(Style.fillTileOn)
+        selectedTextColor: Theme.foreground
+        selectByMouse: true
+        font.family: Style.uiFamily
+        font.pixelSize: Style.body
+        maximumLength: 200
+        Accessible.role: Accessible.EditableText
+        Accessible.name: field.hint
+        Keys.onReturnPressed: field.accepted()
+        Keys.onEnterPressed: field.accepted()
+        Keys.onUpPressed: field.moved(-1)
+        Keys.onDownPressed: field.moved(1)
+    }
+    Rectangle {
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: Style.hairline
+        color: input.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
+        Behavior on color { ColorAnimation { duration: Style.recolor } }
+    }
+}

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Close the Drop that is open
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drop.sh" ]] && { . "$l/drop.sh"; . "$l/core.sh"; break; }; done
+declare -F drop_serve >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Exit status: 0 closed · 1 none was open · 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi drop stop" >&2; exit 2; }
+drop_stop || core_fail 1 "No Drop is open"
+echo "Drop is closed"

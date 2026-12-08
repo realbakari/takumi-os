@@ -16,10 +16,12 @@ firewall_record="$firewall_etc/takumi/firewall"
 # while-on for one that opens the firewall itself only while it runs and is never offered to allow by hand).
 # LocalSend, the two game streamers and remote help are etc/ufw/applications.d/takumi; SSH is ufw's own
 # (ufw-loginserver). Remote help (takumi screen remote, docs/capture.md) lets itself in when it starts and goes
-# when it stops, so its row only shows while it is let in: "Block Remote help".
+# when it stops, so its row only shows while it is let in: "Block Remote help". Drop asks to be let in the first
+# time it opens (takumi drop, docs/drop.md), so its row too shows only once it is: "Block Drop".
 firewall_catalog() {
   cat <<'APPS'
 LocalSend|localsend airdrop share send files phone nearby|receives files from nearby devices|flatpak:org.localsend.localsend_app command:localsend command:localsend_app
+Drop|drop phone code qr hand files browser|hands files to a phone that scans its code, and takes files back|while-on
 KDEConnect|kde connect kdeconnect phone|connects your phone to this computer|command:kdeconnectd
 SSH|ssh remote login server terminal|lets other computers log in to this one|ssh
 Steam Remote Play|steam remote play games gaming streaming|streams your games to other devices on this network|flatpak:com.valvesoftware.Steam command:steam

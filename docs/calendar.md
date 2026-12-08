@@ -1,0 +1,260 @@
+# Calendar
+
+Calendar shows your days: the events you keep, the calendars you follow,
+your reminders and timers, and the birthdays of the people in People. It is a
+window of its own (`shell/apps/calendar.qml`, opened by
+`takumi calendar open` or the Palette's **Calendar** row), and every part of
+it is a command. What an event means (when it
+repeats, its time zone, its words) is the command's: the window lays out what
+`takumi calendar list` returns, and reads the clock only to draw now across the
+week, to lay a year's months out and to step from one week to the next.
+
+## What it does
+
+Week, Month and Year are the same days at three distances. They share one
+heading with three quiet words to move through them (before, **Today**,
+after; Left, Right and T do the same while no line is being typed on), and
+the line that adds an event in a sentence. The week starts on the day the
+language says (`locale first_weekday week-1stday`), on Monday when it does not
+say. What is yours has the strongest ink and the most room; the accent marks
+today, now and what is chosen, and nothing else, and no red is used for
+either: red is for what failed or takes something away.
+
+**Week.** Seven days by the hour. A thing sits where it starts and is as tall
+as it lasts, a faint wash of its calendar's colour with a rail; two at one
+time share the day's width; what lasts all day is in a strip under the days'
+names. What is over is dimmed, so what is still to come is what you see, and a
+line crosses today at this minute, with the minute in the margin. The week
+opens an hour before its first thing, or before now when that is earlier.
+Pressing a day chooses it; pressing an hour twice starts an event at that
+hour. Beside the month a sentence says how many things the week holds and how
+many of its hours they take; a thing with no end counts for half an hour, as
+it is drawn, and an all-day thing for none.
+
+**Month.** The month in whole weeks. A day shows its number (today's on the
+accent) and as many things as its cell has room for, a line each with a rail
+in its calendar's colour, then how many more; a cell with the width says when
+each starts.
+
+**Year.** Twelve months, each showing only its own days. A day with something
+on it is washed in the accent, stronger the fuller it is (one, two, three,
+four or more), so the full weeks and the open ones show before a number is
+read; beside the year a sentence says how much is on it and which month is
+fullest. Pressing a day opens its month on that day. The counts come from
+`takumi calendar list --from --to` for the year; reminders and timers are not
+counted.
+
+**The day chosen** is written out beside the week or the month in a wide
+window (a quarter of it, between 244 and 320) and under it in a narrow one,
+with everything on it in full: its time, its place, its note, how it repeats,
+when it alerts. An event of yours has **Change** and **Take out**, which asks
+first, in place; for an event that repeats it asks whether every time or only
+that day.
+
+**An event.** A title; all day or at a time; its day, and its last day when it
+runs over several; when it starts and ends; how it repeats (never, every day,
+week, 2 weeks, month or year) and until when; an alert (none, at the time, 10
+minutes, 1 hour or 1 day before); a place; a note. The form opens in the day's
+own place, not over it. Days and times are typed as you would say them
+("11 December", "tomorrow", "9:30", "3pm") and the command reads them, in the
+words `takumi remind` takes; what it cannot read it says, and nothing is kept.
+With no end, an event lasts an hour; an end before its start is the next day.
+
+**In a sentence.** The line at the top of Week, Month and Year, and `takumi calendar add`,
+take what and when together: "Lunch with Ana Friday 1pm". A day with no time
+is an all-day event.
+
+**Agenda.** The next 30 days that have anything on them, each under its
+heading ("Today", "Tomorrow", "Thursday 10 December"). Pressing a thing opens
+its day in the month.
+
+**Reminders.** What `takumi remind` holds ([time.md](time.md)), soonest first,
+each with when it rings and a word to cancel it, and one line to type a new
+one as you would to the Palette.
+
+**From the Palette.** "today", "tomorrow", "this week" and "calendar" list
+what is coming; a title finds the next time that event comes
+(`commands/palette/calendar`). Choosing a row opens Calendar at its day.
+
+## What it shows, and from where
+
+| What | From | Mark |
+|---|---|---|
+| Your events | `~/.config/takumi/calendar/events.json` | a dot in the accent |
+| A calendar you follow | its copy of an `.ics` file, read each time | a dot in its colour |
+| Reminders and timers | `remind_json` in `lib/clock.sh`, the list `takumi remind` keeps | a bell, a clock |
+| Birthdays | `takumi people list` ([people.md](people.md)) | a person; it opens `takumi people open <id>` |
+
+A birthday on 29 February is on 28 February in a year without one, as People
+has it. An event's own alert is a reminder (see Alerts) and is not shown a
+second time among the days; the Reminders page says that it is one.
+
+## Where things are kept
+
+| What | Where |
+|---|---|
+| Your events | `~/.config/takumi/calendar/events.json`, mode 600, its folder 700 |
+| The calendars you follow: name, colour, address | `~/.config/takumi/calendar/calendars.json`, mode 600 |
+| A followed calendar brought from a file | `~/.config/takumi/calendar/brought/<id>.ics`: the file may be gone tomorrow, so the copy is yours |
+| A followed calendar fetched from an address | `~/.cache/takumi/calendar/<id>.ics`: it can be fetched again |
+| The alerts set, and for which moment | `~/.local/state/takumi/calendar/armed.tsv` |
+| An export | `~/Documents/Calendar <date>.ics`, or the file you name; never written over |
+
+Nothing is kept in Takumi's own checkout (`~/.local/share/takumi`), which an
+update replaces. Every file is written beside itself and moved into place,
+with only you able to read it.
+
+**A file that does not read is never written over.** If `events.json` is there
+and is not a list of events (or one event in it has a start that is not a
+time), every command that would write refuses with a sentence and status 6,
+`list` still prints the other things with `problem` saying why, and the window
+shows that sentence and offers no way to add or change. The same holds for
+`calendars.json`. An empty file is no events.
+
+**An event's time is kept where it was made.** A timed event holds its start
+and end as the clock read there, and its zone's name: 09:00 in
+`Europe/Lisbon` stays 09:00 in Lisbon through the change to summer time, and
+is shown at its moment wherever the computer is. An event with no zone (a
+floating time from a calendar file) is that hour everywhere. An all-day event
+holds days and no zone.
+
+**Nothing personal is in an argument.** `save` takes the event as JSON on
+standard input and prints its id; the window sends the sentence for `add` the
+same way. A followed calendar's address, which is often its own secret, is
+handed to `curl` on its standard input (`-K -`) and is never printed by
+`list`. Reminders typed in the window go as `takumi remind`'s own words, as
+they do from the Palette.
+
+## Calendars you follow
+
+`takumi calendar subscribe <name> <file-or-address>` keeps a calendar beside
+yours, read-only, under its name and one of the theme's colours (blue, green,
+magenta, cyan, in turn; red and yellow are left to mean what they mean). A
+file is copied once. An address must be `https://` (`webcal://` is read as
+https; anything else is refused), is fetched when you subscribe, when you ask
+(`takumi calendar refresh`), and when the window opens if its copy is a day
+old (`refresh --stale`), never otherwise. An address that does not answer, or
+answers with something that is not a calendar, leaves the last copy in place
+and says so. `takumi calendar unsubscribe <name>` gives it up with its copy.
+The window shows each one's name and colour under the month.
+
+## iCalendar files
+
+`takumi calendar import <file.ics>` brings events into your own; an event
+whose `UID` is already there is not brought twice. `takumi calendar export
+[file]` writes yours out. Both follow
+[RFC 5545](https://www.rfc-editor.org/rfc/rfc5545).
+
+Read:
+
+- `VEVENT` with `UID`, `SUMMARY`, `LOCATION`, `DESCRIPTION`, `STATUS`
+  (a cancelled event is left out).
+- `DTSTART` and `DTEND` or `DURATION`: with `TZID`, in UTC (`Z`), floating,
+  and `VALUE=DATE` (all day; `DTEND` is the day after the last).
+- Lines folded at 75 octets, and the text escapes `\n`, `\,`, `\;`, `\\`.
+- `RRULE` with `FREQ` of `DAILY`, `WEEKLY`, `MONTHLY` or `YEARLY`, `INTERVAL`,
+  `COUNT`, `UNTIL`, `WKST`, and `BYDAY` for a weekly rule. `BYMONTHDAY` and
+  `BYMONTH` are read when they only say again what the start says.
+- `EXDATE`, and `RECURRENCE-ID`: one day of a series moved or reworded.
+- The first `VALARM`'s `TRIGGER`, when it is a length before the start: the
+  event's alert, for your own events only.
+
+Not read:
+
+- Any other part of a rule (`BYSETPOS`, a numbered `BYDAY` such as `1TU`,
+  `BYMONTHDAY` lists, `BYYEARDAY`, `BYWEEKNO`, `BYHOUR`, `SECONDLY` to
+  `HOURLY`) and `RDATE`. Such an event is shown **the first time it comes
+  only**, says so where it would say how it repeats, and keeps its rule as it
+  was written, so an export gives it back unchanged.
+- `VTIMEZONE`. A `TZID` is looked up in this computer's own zones; one it does
+  not know (a name from another system, such as "W. Europe Standard Time") is
+  shown at the time written, and the import says which.
+- `VTODO`, `VJOURNAL`, `VFREEBUSY`, attendees, attachments, and the alarms of
+  a calendar you follow.
+
+A rule is read as the RFC has it, not as some calendars bend it: every month
+on the 31st skips the months without one, and every year on 29 February comes
+in leap years only.
+
+Written: `VERSION:2.0`, CRLF line ends, lines folded at 75 octets and never
+inside a character, text escaped, `DTSTAMP`, `UID`, the rule and its
+exceptions, a moved day as its own `VEVENT` with `RECURRENCE-ID`, an alert as
+a `VALARM`. A time is written with its `TZID`, in UTC with `Z` when the event
+is kept in UTC, or floating. No `VTIMEZONE` is written: the file leans on the
+reader knowing the zone by its IANA name. The RFC asks for one (3.6.5), and a
+reader that insists on it may read those times as floating. The only reader
+the export is tested against is Calendar itself.
+
+## Alerts
+
+An alert is a reminder: `takumi calendar arm` adds one through `remind_add`
+(`lib/clock.sh`), so it rings in the Core like any other, shows in
+`takumi remind list`, and is put back at login by `takumi remind restore`.
+An all-day event's alert counts back from 09:00 on its day.
+
+`arm` sets **one** reminder per event, for the next time its alert comes, and
+writes down what it set (`armed.tsv`: the event, the day, the moment, the
+reminder's number, its words). It is safe to run any number of times: what is
+already set is left, what has moved or gone is cancelled and set again, and a
+reminder that is not an event's is never touched. It runs after `save`,
+`remove`, `import` and `add`, and when the window opens.
+
+A repeating event needs its next alert set after the last one rang, and
+nothing runs at that moment. So while any alert is waiting, `arm` turns on
+`takumi-calendar.timer` (`default/systemd/user/`), which runs `arm` after
+login and at 00:00 and 12:00 (and once at the next login, if one was missed
+while the computer was off), and turns it off when none is left. This is where it can fall short: **after an
+alert rings, the one for the event's next time is set at the following run,
+up to twelve hours later.** An event that repeats every day with an alert a
+day before is the case that can miss one. Opening Calendar sets them at once.
+An alert you cancel yourself stays cancelled for that time of the event.
+
+## The commands
+
+`takumi calendar add`, `import`, `export`, `subscribe`, `unsubscribe` and
+`refresh` are for the Palette and the terminal; asked without what they need,
+`add`, `import`, `subscribe` and `unsubscribe` ask for it in the Core. The rest are what the window runs:
+`open [week|month|year|agenda|reminders] [day]`, `list`, `save`, `remove <id> [--this
+<day>]`, `arm`.
+
+`list` prints one JSON line: `--from` and `--to` give `items`, each thing once
+with its `source`; `--month` gives the month laid out in weeks, the months
+beside it, and the day to show; `--agenda` the days ahead. Every time and date
+in it is already in words, in the clock's format (`clock.toml`), and the words
+of the form's choices come with it.
+
+Exit status, the same across them: 0 done · 1 something outside failed (a
+file in the way, an address that did not answer, systemd not taking a timer) ·
+2 usage · 4 nothing to do it to (no such event, calendar or day; nothing new
+in a file) · 5 what was given cannot be read (a title, a day, a time, a file
+that is no calendar) · 6 your events or calendars cannot be read, and nothing
+was written. The last line says it in words.
+
+## What it leaves out
+
+- **Accounts.** Calendar does not sign in to a calendar service or write to
+  one. A calendar you follow is read; your own events leave as a file.
+- **Invitations and replies.** Attendees are not read.
+- **Changing one day of a series** in the window. A day can be taken out;
+  a moved day in an imported file is shown and kept.
+- **Week and day views.** The day chosen is beside the month.
+- **Its words in other languages.** The window's own words go through
+  `Words`; the dates, times and sentences the commands write are English for
+  now, as the commands' other lines with a name or number in them are
+  ([languages.md](languages.md)).
+
+## Tests
+
+`test/calendar` runs the commands in a home of its own against fake systemd,
+curl, locale and Quickshell and a fake `takumi people list`: keeping and
+changing, all day and timed, each repeat across a month's end, 29 February,
+the 31st, until-dates, an event at its hour through the change to summer
+time, one day taken out, a hand-written calendar file in and an export back
+again, a calendar followed from a file and from an address, a file that does
+not read left untouched, reminders and birthdays among the days, an event in a
+sentence, alerts set, moved, cancelled and set again, the Palette's rows, and
+that the window asks only `takumi calendar`, `takumi remind` and
+`takumi people open` and works out no date itself. No Quickshell runs there,
+so no suite covers the window's layout, focus and keys: `test/qml` checks its
+tokens, icons and component names, and the rest is looked at in the VM
+([vm.md](vm.md)).

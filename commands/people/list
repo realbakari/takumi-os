@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print the people you keep as one JSON line: each with the time where they are and how far their birthday is
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
+# Read by shell/apps/people.qml when it opens, after every change and every few minutes: {format, offset, today,
+# people: [...], problem} (people_list_json in lib/people.sh says what each person carries). Nothing here asks
+# the network. Exit status: 0 · 6 the file is not a list of people; problem says so, and nobody is listed.
+people_list_json

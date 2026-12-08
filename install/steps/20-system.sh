@@ -24,6 +24,8 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system/user@.service.d/10-takumi.c
 # The desktop survives an app that eats the memory: systemd-oomd stops the app, not the desktop (docs/tuning.md).
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/oomd.conf.d/10-takumi.conf"        /etc/systemd/oomd.conf.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/app.slice.d/10-takumi.conf"   /etc/systemd/user/app.slice.d/10-takumi.conf
+# The desktop itself never goes to swap and comes first for the processor (docs/tuning.md).
+sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/session.slice.d/10-takumi.conf" /etc/systemd/user/session.slice.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/pam/takumi-lock"         /etc/pam.d/takumi-lock
 sudo mkdir -p /usr/share/takumi
 sudo rsync -a --delete "$TAKUMI_PATH/themes/"         /usr/share/takumi/themes/
@@ -43,6 +45,10 @@ sudo install -Dm644 "$TAKUMI_PATH/default/pipewire/balanced.conf" /usr/share/tak
 sudo rsync -a --delete "$TAKUMI_PATH/default/audio/" /usr/share/takumi/default/audio/   # /usr/share/takumi/default/audio/tunings/<name>.conf
 # This computer's fixes, as data (docs/hardware.md): every update applies them to the room it builds.
 sudo rsync -a --delete "$TAKUMI_PATH/default/hardware/" /usr/share/takumi/default/hardware/   # /usr/share/takumi/default/hardware/*.toml, read by takumi hardware
+sudo mkdir -p /usr/share/takumi/default/connections   # /usr/share/takumi/default/connections: where Connections draws each country
+sudo rsync -a --delete "$TAKUMI_PATH/default/connections/" /usr/share/takumi/default/connections/   # /usr/share/takumi/default/connections/countries.tsv, read by takumi connections
+sudo mkdir -p /usr/share/takumi/default/intent   # /usr/share/takumi/default/intent: the models the assistant can run here
+sudo rsync -a --delete "$TAKUMI_PATH/default/intent/" /usr/share/takumi/default/intent/   # /usr/share/takumi/default/intent/models.tsv, read by takumi model
 # Hibernating with an update waiting wakes the system that hibernated (docs/power.md).
 sudo install -Dm755 "$TAKUMI_PATH/default/systemd/system-sleep/takumi-rooms" /usr/lib/systemd/system-sleep/takumi-rooms   # /usr/lib/systemd/system-sleep/takumi-rooms
 # Printers on the network are found by their .local names (docs/printing.md).

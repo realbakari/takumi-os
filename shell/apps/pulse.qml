@@ -1,0 +1,51 @@
+// Pulse: what this computer is doing right now, program by program. The processor's last two minutes as
+// ribbons, one a program; the programs, busiest first; memory and who holds it; what is waiting, and for
+// what; and what is passing through the disk and the network. Every mark is a reading from /proc
+// (lib/pulse.sh), taken while the window is open and never kept. A standalone Quickshell window (qs -p,
+// started by takumi pulse open). See docs/pulse.md.
+//
+//   qs -p <this file> ipc call pulse front   brings the window forward
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "Look"
+import "Parts"
+import "Pulse"
+
+ShellRoot {
+    id: root
+
+    PulseModel { id: reading }
+
+    IpcHandler {
+        target: "pulse"
+        function front(): void { win.visible = true; }
+    }
+
+    FloatingWindow {
+        id: win
+        title: "Pulse"  // words: desktop entry Name, so the Core names it
+        implicitWidth: Sizes.windowWidth
+        implicitHeight: Sizes.windowHeight
+        color: Theme.background
+        // Closing the window ends Pulse, and with it the reader.
+        onVisibleChanged: if (!visible) Qt.quit()
+
+        FocusScope {
+            anchors.fill: parent
+            focus: true
+            Keys.onPressed: event => {
+                const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+                if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
+                else if (event.key === Qt.Key_Down) { reading.step(1); event.accepted = true; }
+                else if (event.key === Qt.Key_Up) { reading.step(-1); event.accepted = true; }
+                else if (event.key === Qt.Key_Escape) { reading.chosenId = -1; event.accepted = true; }
+            }
+            PulsePage {
+                anchors.fill: parent
+                anchors.margins: Sizes.pad
+                store: reading
+            }
+        }
+    }
+}

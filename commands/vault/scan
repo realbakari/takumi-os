@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a sign-in code in Vault from the QR code a site shows: draw around it on the screen
+risk: 1
+title: Add a sign-in code from a QR code on the screen
+words: qr code 2fa two-factor authenticator totp scan vault sign-in
+glyph: qr
+ABOUT
+set -euo pipefail
+# What the site's "set up an authenticator app" page shows is an otpauth:// address drawn as a QR code. You draw
+# an area around it (slurp), it is read on this computer (grim, zbarimg) and handed to takumi vault add-code on
+# standard input; the picture is never written to disk. Exit status: 0 kept, or you pressed Esc · 1 the tools
+# are missing · 4 no sign-in code was in the area.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done
+declare -F vault_read >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+for tool in slurp grim zbarimg jq; do command -v "$tool" >/dev/null || core_fail 1 "$(words "Reading a QR code needs {tool}" tool="$tool")"; done
+geo=$(slurp 2>/dev/null) || exit 0
+got=$(grim -g "$geo" - | zbarimg -q --raw - 2>/dev/null | grep -i -m 1 '^otpauth://' || true)
+[[ -n "$got" ]] || core_fail 4 "No sign-in code's QR code was in that area"
+id=$(printf '%s\n' "$got" | jq -Rc '{text: .}' | takumi vault add-code) || core_fail 4 "${id:-That QR code is not a sign-in code Vault can keep}"
+list=$(vault_read); name=$(I=$id jq -r 'first(.codes[] | select(.id == env.I) | [.issuer, .account] | map(select(. != "")) | join(" · ")) // ""' <<< "$list")
+core_done "$(words "{name} is in Vault" name="${name:-The code}")"

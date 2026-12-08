@@ -7,6 +7,7 @@ mode = "dark"
 title = "Everforest Dark"
 about = "soft greens of a forest at dusk"
 credit = "Everforest by sainnhe (https://github.com/sainnhe/everforest)"
+sky = "Forest under fog (Unsplash) by Carmine De Fazio, CC0 (https://commons.wikimedia.org/wiki/File:Forest_under_fog_(Unsplash).jpg)"
 
 [palette]
 accent     = "#a7c080"

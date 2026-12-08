@@ -50,6 +50,8 @@ Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (th
                       SignaturePad.qml (where a signature is drawn for a PDF, docs/documents.md),
                       Farewell.qml (the splash's picture over every screen before Restart, Shut down or Log out, docs/boot.md)
 Parts/LockFace.qml    the emblem, time, date and field the Lock and the login screen share
+Parts/WorldMap.qml    the world with places on it, lines from here to each, and night: Connections and People draw on it (land in Look/Land.js, the sun in Look/Sun.js, names placed by Look/Pins.js)
+Parts/Roll.qml        a figure that changes one digit at a time and keeps its width: Connections' counts, the times in People's map
 Parts/Arrival.qml     the login screen's first moment: the boot splash's picture, then the tile rising onto the emblem
 Lock/Lock.qml         session lock and PAM
 lock.qml              isolated standalone session Lock process (launched by `takumi lock`)
@@ -57,6 +59,10 @@ greeter.qml           the login screen (greetd, through commands/greeter/main in
 setup.qml, Setup/     the setup disc's screens ([setup.md](setup.md))
 apps/studio.qml, apps/Studio/   Capture Studio, a window of its own run by `qs -p` ([capture.md](capture.md#capture-studio))
 apps/health.qml, apps/Health/   Computer Health, a window of its own run by `qs -p` ([health.md](health.md))
+apps/deck.qml, apps/Deck/       the Audio Deck, a window of its own run by `qs -p` ([deck.md](deck.md))
+apps/pulse.qml, apps/Pulse/     Pulse, a window of its own run by `qs -p` ([pulse.md](pulse.md))
+apps/drop.qml, apps/Drop/       Drop, a window of its own run by `qs -p` ([drop.md](drop.md))
+apps/radio.qml, apps/Radio/     Radio, a window of its own run by `qs -p` ([radio.md](radio.md))
 ```
 
 ## The Core
@@ -76,7 +82,7 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 | **Talking** | the face opened into a wave that follows a voice, and beside it what it heard (quoted) and then its answer, with a line under them: "Let go to send", "Writing it down…", the step Intent is on; a light runs along the edge while Intent thinks ([voice.md](voice.md)). Over the capsule and its notices, under the Palette | as wide as its words, 560 at most, 46 tall |
 | **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait | as wide as the notice, 46 tall; 1.8 s for Takumi's own, 5 s for a message (8 with buttons) |
 | **Palette** | results stacked upward (with a soft top fade when scrolling), visual Theme Gallery, Emoji Grid, App Grid, Intent's plan, the field | 640 wide, as tall as its content (200 to 500) |
-| **Quick settings** | two rows of four disc switches (Wi-Fi, or Network on a computer with no Wi-Fi card that is on a cable, Bluetooth, do not disturb, night light, stay awake, microphone, power mode, Look): a disc fills with the accent while on and a ring leaves it when it changes; a press on the disc switches it, a press on its words opens its topic, a ninth switch, Mirror, when more than one screen is attached, sound and brightness levels (faint ticks at a quarter, a half and three quarters, as on an instrument), what is playing (click to focus player), capture tools, lock, and the four ways to stop; on a laptop the battery's words open what used it in place of the switches (the last day as a line, time on battery, screen on, percent used, average draw: [power.md](power.md)) | 420 wide, as tall as its content |
+| **Quick settings** | two rows of four disc switches (Wi-Fi, or Network on a computer with no Wi-Fi card that is on a cable, Bluetooth, do not disturb, night light, stay awake, microphone, power mode, Look): a disc takes a faint wash and a hairline of the accent while on (a cable is a fact, so Network on a cable stays unlit) and a ring leaves it when it changes; the switches are there at once, with no wave, because Quick settings opens many times a day; Look names the theme in use by its own title; a press on the disc switches it, a press on its words opens its topic, a ninth switch, Mirror, when more than one screen is attached, sound and brightness levels (faint ticks at a quarter, a half and three quarters, as on an instrument), what is playing (click to focus player), capture tools, lock, and the four ways to stop; on a laptop the battery's words open what used it in place of the switches (the last day as a line, time on battery, screen on, percent used, average draw: [power.md](power.md)) | 420 wide, as tall as its content |
 | **Today** | the day, the day's arc (the sun's path over the horizon from when dawn starts to when night does, and under it through the night, by the hours in `phase.toml`; the part already travelled in the accent; an orb where the clock is, a disc by day and a ring by night; an hour scale under the horizon, a tick every three hours and a longer one every six, lit up to now), the month in whole weeks (press a date to see what is set for it, with a dot on dates that have a reminder, and "Add reminder"), coming up, what apps said earlier and the way to Everything today | 372 wide, as tall as its content |
 | **Everything today** | every message apps sent since midnight, by app, newest first, with the buttons the app still offers, Reply typed in place, and Copy code | 460 wide, as tall as its content |
 | **Keys** | native themed shortcut cheat sheet (`Super+K` or `Super+Shift+/`) grouped by Core, Strip, Harmony, Apps/Capture and Sound | 680 wide, as tall as its content |
@@ -126,6 +132,7 @@ Rest details:
   `move-window-to-floating`/`-tiling --id`, and `move-window-to-workspace
   --window-id … --focus false` after `focus-window`, since niri reads a
   workspace's number on the screen in use). A move says where the window went.
+  A floating window's own handle is in [the-strip.md](the-strip.md#floating-windows).
 - **Apps to start** (`Core/RestApp.qml`, `Strip.favourites`): with nothing
   open on the workspace, five slots after "Search", each an app's icon at the
   strip's size and stepped back like a window you are not in; under the
@@ -291,8 +298,13 @@ Quick settings details:
   its result at once, and a read that started before the press is dropped.
 - A press switches a tile by running the same command a Palette row runs
   (`takumi switch wifi`, `takumi power awake 60`, `takumi power profile`…).
-  A tile's icon stands bare; on, the disc fills with the accent and the words
-  under it stay grey, so several switches on are not a row of accent. Armed,
+  A tile's icon stands bare; on, the disc takes a faint wash and a hairline
+  of the accent and its icon the accent, and the words under it stay grey,
+  so several switches on are not a row of solid colour. Names are regular
+  weight, not bold. The open Core itself does not glow: its accent glow and
+  lit rim are kept for when something matters (it asks for your password,
+  says something, hears you, or a command works for you), and opening it is
+  your own doing; open, it only lifts higher off the windows. Armed,
   one of the four ways to stop says "Press again" in amber. The arrow at a tile's end (shown while the pointer is on the tile),
   or the right button, opens the Palette on its
   topic: "wifi", "bluetooth", "night light", "power". Power mode steps

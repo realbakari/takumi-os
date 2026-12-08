@@ -1,0 +1,394 @@
+#!/usr/bin/env bash
+# Contract checks for Calendar (lib/calendar.sh, commands/calendar/*, commands/palette/calendar, the window's files)
+# in a home of its own, against fake systemd, curl, locale and Quickshell and a fake `takumi people list`: an event
+# kept from standard input into a file that is its owner's alone, changed without losing what was left out; all day
+# and timed; every repeat across a month's end, 29 February, the 31st, an until-date; an event that stays at its
+# hour through a change to summer time; one day of a series taken out; iCalendar in (RFC 5545: TZID, UTC, floating,
+# VALUE=DATE, folded lines, escapes, RRULE with EXDATE, RECURRENCE-ID, a rule it does not read) and out (CRLF, 75
+# octets) and back again; a calendar followed from a file and from an address that is never in an argument; a file
+# that is not a list of events never written over; reminders and birthdays among the days; an event added in a
+# sentence; alerts set once, moved, cancelled and set again; the Palette's rows; and that the window asks
+# `takumi calendar` for everything and reads no date out of an event itself.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; calendar checks skipped)"; exit 0; }
+command -v python3 >/dev/null || { echo "   (python3 not installed; calendar checks skipped)"; exit 0; }
+python3 -I -c 'import zoneinfo; zoneinfo.ZoneInfo("Europe/Lisbon"); zoneinfo.ZoneInfo("America/New_York")' 2>/dev/null \
+  || { echo "   (python3 has no time zones here; calendar checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-calendar.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run
+export TZ=Europe/Lisbon TAKUMI_NOW=1796810400 LC_ALL=C TAKUMI_LANGUAGE=en   # Wednesday 9 December 2026, 10:00 in Lisbon (UTC+0)
+unset LANG LC_TIME TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+cmd() { mkdir -p "$t/commands/$1"; printf '#!/usr/bin/env bash\n: <<'"'"'ABOUT'"'"'\nsummary: fake\nrisk: 0\nABOUT\n%s\n' "$3" > "$t/commands/$1/$2"; chmod +x "$t/commands/$1/$2"; }
+mode() { ls -ld "$1" | cut -c1-10; }
+keep() { printf '%s' "$1" | takumi calendar save; }                      # an event from standard input; prints its id
+on() { takumi calendar list --from "$1" --to "$2" | jq -c "$3"; }        # what is on those days, through a jq filter
+days() { on "$1" "$2" "[.items[] | select(.title == \"$3\") | .day]"; }  # the days an event of that title comes
+calls() { grep -c -- "$1" "$FAKE/calls" 2>/dev/null || true; }
+store=$HOME/.config/takumi/calendar/events.json
+armed=$HOME/.local/state/takumi/calendar/armed.tsv
+reminders=$HOME/.local/state/takumi/reminders.tsv
+
+# --- The fakes: each writes its arguments to $FAKE/calls ---
+fake systemd-run 'printf "systemd-run %s\n" "$*" >> "$FAKE/calls"; [[ ! -e "$FAKE/no-systemd" ]]'
+fake systemctl '
+printf "systemctl %s\n" "$*" >> "$FAKE/calls"
+case "$*" in
+  *is-active*) exit 1 ;;
+  *is-enabled*) [[ -e "$FAKE/enabled" ]]; exit ;;
+  *"enable --now takumi-calendar.timer"*) : > "$FAKE/enabled" ;;
+  *"disable --now takumi-calendar.timer"*) rm -f "$FAKE/enabled" ;;
+esac
+exit 0'
+fake notify-send 'printf "notify-send %s\n" "$*" >> "$FAKE/calls"'
+# curl: the address comes on standard input (-K -), never as an argument; what it serves is $FAKE/feed.ics
+fake curl '
+printf "curl %s\n" "$*" >> "$FAKE/calls"
+out=""; while (( $# )); do case "$1" in -o) out=$2; shift ;; esac; shift; done
+cat >> "$FAKE/curl-told"
+[[ -e "$FAKE/down" ]] && exit 22
+cp "$FAKE/feed.ics" "$out"'
+# glibc says the week by a number and a day it counts from: the United States starts it on Sunday
+fake locale 'case "$*" in *first_weekday*) printf "1\n19971130\n" ;; *) echo "%H:%M:%S" ;; esac'
+fake qs 'printf "qs %s page=%s day=%s\n" "$*" "${TAKUMI_CALENDAR_PAGE:-}" "${TAKUMI_CALENDAR_DAY:-}" >> "$FAKE/calls"'
+fake pgrep 'exit 1'
+cmd notice main 'printf "notice %s\n" "$*" >> "$FAKE/calls"'
+cmd people list 'cat "$FAKE/people.json" 2>/dev/null || echo "{\"people\":[]}"'
+cmd people open 'printf "people open %s\n" "$*" >> "$FAKE/calls"'
+
+# --- Nothing yet ---
+check "nothing kept: an empty stretch of days, the clock's format, today, and no file made" \
+  '[[ "$(on 2026-12-01 2026-12-31 "[.format, .today, .zone, .problem, (.items | length)]")" == "[\"24h\",\"2026-12-09\",\"Europe/Lisbon\",\"\",0]" && ! -e "$store" ]]'
+check "a month is whole weeks from Monday, with the months beside it and today to show" \
+  '[[ "$(takumi calendar list --month 2026-12 | jq -c ".month | [.name, .year, .prev, .next, .pick, (.weeks | length), .weeks[0].days[0].date, .weeks[4].days[6].date, .weekdays[0].initial]")" == "[\"December\",\"2026\",\"2026-11\",\"2027-01\",\"2026-12-09\",5,\"2026-11-30\",\"2027-01-03\",\"M\"]" ]]'
+check "a day says its number, whether it is in the month, whether it is today, and its date written out" \
+  '[[ "$(takumi calendar list --month 2026-12 | jq -c "[.month.weeks[0].days[0], .month.weeks[1].days[2]] | map([.number, .inside, .today, .long])")" == "[[\"30\",false,false,\"Monday 30 November 2026\"],[\"9\",true,true,\"Wednesday 9 December 2026\"]]" ]]'
+check "the week starts where the language says, when it says (Sunday in the United States)" \
+  '[[ "$(LC_ALL= LC_TIME=en_US.UTF-8 takumi calendar list --month 2026-12 2>/dev/null | jq -c ".month | [.weekdays[0].name, .weeks[0].days[0].date]")" == "[\"Sunday\",\"2026-11-29\"]" ]]'
+check "today is written out, and each day as the form takes it typed" \
+  '[[ "$(takumi calendar list --month 2026-12 | jq -c "[.today_long, .month.weeks[1].days[2].typed]")" == "[\"Wednesday 9 December 2026\",\"9 December 2026\"]" ]]'
+check "a month named by a day shows that day" '[[ "$(takumi calendar list --month 2027-02-14 | jq -r ".month | .key + \" \" + .pick")" == "2027-02 2027-02-14" ]]'
+check "a stretch that is not days is refused (2)" 'rc=0; takumi calendar list --from soon --to later >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+
+# --- Keeping and changing ---
+id=$(keep '{"title": "  Standup ", "day": "2026-12-07", "from": "9", "to": "9:30", "repeat": "weekly", "alert": "10", "place": "Room 4", "note": "Bring the board"}')
+check "a kept event gets an id" '[[ "$id" =~ ^[0-9a-f]{8}$ ]]'
+check "the file is yours alone, and so is its folder ($(mode "$store") $(mode "$HOME/.config/takumi/calendar"))" \
+  '[[ "$(mode "$store")" == "-rw-------"* && "$(mode "$HOME/.config/takumi/calendar")" == "drwx------"* ]]'
+check "written into a new file that took its place: nothing is left beside it" '[[ "$(ls "$HOME/.config/takumi/calendar")" == "events.json" ]]'
+check "nothing of Calendar's is inside Takumi's checkout" '[[ ! -e "$HOME/.local/share/takumi" ]]'
+check "kept with its time zone, its hour and its rule" \
+  '[[ "$(jq -c ".events[0] | [.title, .allday, .start, .end, .zone, .rule.freq, .alert, .uid]" "$store")" == "[\"Standup\",false,\"2026-12-07T09:00\",\"2026-12-07T09:30\",\"Europe/Lisbon\",\"weekly\",10,\"$id@takumi\"]" ]]'
+check "listed with its time, its source and its words" \
+  '[[ "$(on 2026-12-07 2026-12-07 ".items[0] | [.source, .title, .time, .place, .note, .repeat, .alert, .on, .colour]")" == "[\"event\",\"Standup\",\"09:00 – 09:30\",\"Room 4\",\"Bring the board\",\"Every week\",\"10 minutes before\",\"2026-12-07\",\"accent\"]" ]]'
+check "an event of yours carries its fields as they are typed, for the form" \
+  '[[ "$(on 2026-12-14 2026-12-14 ".items[0].form | [.id, .day, .from, .to, .last, .repeat, .alert]")" == "[\"$id\",\"7 December 2026\",\"09:00\",\"09:30\",\"\",\"weekly\",\"10\"]" ]]'
+keep "{\"id\": \"$id\", \"note\": \"Changed\"}" >/dev/null
+check "changing one thing keeps the rest" \
+  '[[ "$(jq -c ".events[0] | [.title, .start, .end, .place, .note, .rule.freq, .alert]" "$store")" == "[\"Standup\",\"2026-12-07T09:00\",\"2026-12-07T09:30\",\"Room 4\",\"Changed\",\"weekly\",10]" ]]'
+keep "{\"id\": \"$id\", \"from\": \"10:00\"}" >/dev/null
+check "moving its start alone keeps its length" '[[ "$(jq -r ".events[0] | .start + \" \" + .end" "$store")" == "2026-12-07T10:00 2026-12-07T10:30" ]]'
+keep "{\"id\": \"$id\", \"from\": \"9am\", \"to\": \"9.30am\"}" >/dev/null
+check "a time is read as takumi remind reads one" '[[ "$(jq -r ".events[0] | .start + \" \" + .end" "$store")" == "2026-12-07T09:00 2026-12-07T09:30" ]]'
+check "nothing of an event is taken from arguments" '! takumi calendar save "{\"title\": \"Eve\"}" </dev/null >/dev/null 2>&1 && [[ "$(jq ".events | length" "$store")" == 1 ]]'
+check "what is not an event is refused (2)" 'rc=0; printf "[1, 2]" | takumi calendar save >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "no title: refused in a sentence (5)" 'rc=0; out=$(keep "{\"title\": \"  \", \"day\": \"2026-12-10\", \"from\": \"9\"}") || rc=$?; (( rc == 5 )) && [[ "$out" == "An event needs a title" ]]'
+check "words that are not a time are named (5)" 'rc=0; out=$(keep "{\"title\": \"x\", \"day\": \"2026-12-10\", \"from\": \"soonish\"}") || rc=$?; (( rc == 5 )) && [[ "$out" == "soonish is not a time: write it like 9:00, 15:30 or 3pm" ]]'
+check "words that are not a day are named (5)" 'rc=0; out=$(keep "{\"title\": \"x\", \"day\": \"the 40th\", \"from\": \"9:00\"}") || rc=$?; (( rc == 5 )) && [[ "$out" == "the 40th is not a day: write it like 11 December 2026 or 2026-12-11" ]]'
+check "a change to an event that is not there is refused (4)" 'rc=0; keep "{\"id\": \"00000000\", \"title\": \"x\"}" >/dev/null || rc=$?; (( rc == 4 ))'
+check "nothing refused was kept" '[[ "$(jq ".events | length" "$store")" == 1 ]]'
+
+# --- All day, timed, and over several days ---
+keep '{"title": "Trip", "allday": true, "day": "11 December 2026", "last": "13 Dec 2026"}' >/dev/null
+check "an all-day event has days and no hour or zone" '[[ "$(jq -c ".events[1] | [.allday, .start, .end, .zone]" "$store")" == "[true,\"2026-12-11\",\"2026-12-13\",\"\"]" ]]'
+check "it is on each of its days, and says which" \
+  '[[ "$(takumi calendar list --month 2026-12 | jq -c "[.month.weeks[].days[] | select(.items | any(.title == \"Trip\")) | [.date, (.items[] | select(.title == \"Trip\") | .time)]]")" == "[[\"2026-12-11\",\"All day, day 1 of 3\"],[\"2026-12-12\",\"All day, day 2 of 3\"],[\"2026-12-13\",\"All day, day 3 of 3\"]]" ]]'
+check "and once in the list, with its whole stretch" '[[ "$(on 2026-12-01 2026-12-31 "[.items[] | select(.title == \"Trip\") | [.day, .time]]")" == "[[\"2026-12-11\",\"All day, 11 December – 13 December\"]]" ]]'
+keep '{"title": "Night train", "day": "tomorrow", "from": "22:00", "to": "1:15"}' >/dev/null
+check "a day said in words is read; an end before the start is the next day" '[[ "$(jq -r ".events[2] | .start + \" \" + .end" "$store")" == "2026-12-10T22:00 2026-12-11T01:15" ]]'
+check "it is on both days: from its hour, then until its end" \
+  '[[ "$(takumi calendar list --month 2026-12 | jq -c "[.month.weeks[].days[].items[] | select(.title == \"Night train\") | [.day, .time]]")" == "[[\"2026-12-10\",\"From 22:00\"],[\"2026-12-11\",\"Until 01:15\"]]" ]]'
+check "all-day things come first in a day, then by the hour" '[[ "$(takumi calendar list --month 2026-12 | jq -c "[.month.weeks[1].days[4].items[].title]")" == "[\"Trip\",\"Night train\"]" ]]'
+keep '{"title": "Tea", "day": "2026-12-09", "from": "15:00"}' >/dev/null
+check "with no end it lasts an hour" '[[ "$(on 2026-12-09 2026-12-09 ".items[0].time")" == "\"15:00 – 16:00\"" ]]'
+check "an end before the start, with its last day said, is refused (5)" 'rc=0; keep "{\"title\": \"x\", \"day\": \"2026-12-10\", \"last\": \"2026-12-10\", \"from\": \"9:00\", \"to\": \"8:00\"}" >/dev/null || rc=$?; (( rc == 5 ))'
+check "the 12-hour clock, when the clock is set to it" '[[ "$(mkdir -p "$HOME/.config/takumi"; echo "format = \"12h\"" > "$HOME/.config/takumi/clock.toml"; on 2026-12-09 2026-12-09 ".items[0].time"; rm "$HOME/.config/takumi/clock.toml")" == "\"3:00 PM – 4:00 PM\"" ]]'
+
+# --- Repeating, across the end of a month and a year ---
+export HOME=$t/repeat; mkdir -p "$HOME"; store=$HOME/.config/takumi/calendar/events.json
+keep '{"title": "Daily", "day": "2026-12-30", "from": "8:00", "repeat": "daily"}' >/dev/null
+keep '{"title": "Weekly", "day": "2026-12-28", "from": "8:00", "repeat": "weekly"}' >/dev/null
+keep '{"title": "Fortnight", "day": "2026-12-21", "from": "8:00", "repeat": "biweekly"}' >/dev/null
+keep '{"title": "Monthly", "day": "2026-12-15", "allday": true, "repeat": "monthly"}' >/dev/null
+keep '{"title": "Yearly", "day": "2026-12-25", "allday": true, "repeat": "yearly"}' >/dev/null
+check "every day" '[[ "$(days 2026-12-29 2027-01-02 Daily)" == "[\"2026-12-30\",\"2026-12-31\",\"2027-01-01\",\"2027-01-02\"]" ]]'
+check "every week" '[[ "$(days 2026-12-01 2027-01-12 Weekly)" == "[\"2026-12-28\",\"2027-01-04\",\"2027-01-11\"]" ]]'
+check "every 2 weeks" '[[ "$(days 2026-12-01 2027-01-31 Fortnight)" == "[\"2026-12-21\",\"2027-01-04\",\"2027-01-18\"]" ]]'
+check "every month" '[[ "$(days 2026-12-01 2027-02-28 Monthly)" == "[\"2026-12-15\",\"2027-01-15\",\"2027-02-15\"]" ]]'
+check "every year" '[[ "$(days 2026-12-01 2028-12-31 Yearly)" == "[\"2026-12-25\",\"2027-12-25\",\"2028-12-25\"]" ]]'
+check "a stretch years on is found without walking there day by day" '[[ "$(days 2046-03-01 2046-03-02 Daily)" == "[\"2046-03-01\",\"2046-03-02\"]" ]]'
+check "nothing comes before an event starts" '[[ "$(days 2026-11-01 2026-12-20 Weekly)" == "[]" ]]'
+keep '{"title": "Leap", "day": "2024-02-29", "allday": true, "repeat": "yearly"}' >/dev/null
+check "every year on 29 February comes in leap years only (RFC 5545)" '[[ "$(days 2025-01-01 2032-12-31 Leap)" == "[\"2028-02-29\",\"2032-02-29\"]" ]]'
+keep '{"title": "Thirty-first", "day": "2026-12-31", "allday": true, "repeat": "monthly"}' >/dev/null
+check "every month on the 31st skips the months without one" '[[ "$(days 2026-12-01 2027-05-31 Thirty-first)" == "[\"2026-12-31\",\"2027-01-31\",\"2027-03-31\",\"2027-05-31\"]" ]]'
+u=$(keep '{"title": "Course", "day": "2026-12-30", "from": "18:00", "repeat": "daily", "until": "1 January 2027"}')
+check "an until-date is the last day it comes" '[[ "$(days 2026-12-01 2027-01-31 Course)" == "[\"2026-12-30\",\"2026-12-31\",\"2027-01-01\"]" ]]'
+check "and is said with the rule" '[[ "$(on 2026-12-30 2026-12-30 ".items[] | select(.title == \"Course\") | .repeat")" == "\"Every day, until 1 January 2027\"" ]]'
+keep "{\"id\": \"$u\", \"until\": \"\"}" >/dev/null
+check "taking the until-date off lets it go on" '[[ "$(days 2027-01-02 2027-01-03 Course)" == "[\"2027-01-02\",\"2027-01-03\"]" ]]'
+check "an until-date before the start is refused (5)" 'rc=0; keep "{\"id\": \"$u\", \"until\": \"2026-12-01\"}" >/dev/null || rc=$?; (( rc == 5 ))'
+keep "{\"id\": \"$u\", \"repeat\": \"never\"}" >/dev/null
+check "never: it comes once" '[[ "$(days 2026-12-01 2027-01-31 Course)" == "[\"2026-12-30\"]" ]]'
+
+# --- Summer time: an event stays at its hour where it is kept ---
+keep '{"title": "Swim", "day": "2027-03-20", "from": "9:00", "to": "10:00", "repeat": "weekly"}' >/dev/null
+check "09:00 in Lisbon is 09:00 before and after the clocks change (28 March 2027)" \
+  '[[ "$(on 2027-03-27 2027-04-03 "[.items[] | select(.title == \"Swim\") | [.day, .time]]")" == "[[\"2027-03-27\",\"09:00 – 10:00\"],[\"2027-04-03\",\"09:00 – 10:00\"]]" ]]'
+check "seen from a clock that does not change, it moves by the hour Lisbon moved" \
+  '[[ "$(TZ=UTC on 2027-03-27 2027-04-03 "[.items[] | select(.title == \"Swim\") | [.day, .time]]")" == "[[\"2027-03-27\",\"09:00 – 10:00\"],[\"2027-04-03\",\"08:00 – 09:00\"]]" ]]'
+check "on a trip it is shown at its moment there, on that place's day" \
+  '[[ "$(TZ=Asia/Tokyo on 2027-03-27 2027-03-27 "[.items[] | select(.title == \"Swim\") | [.day, .time]]")" == "[[\"2027-03-27\",\"18:00 – 19:00\"]]" ]]'
+
+# --- Taking out: one day of a series, then all of it ---
+w=$(jq -r '.events[] | select(.title == "Weekly") | .id' "$store")
+check "one day of a series is taken out and said" '[[ "$(takumi calendar remove "$w" --this 2027-01-04)" == "Taken out of 4 January 2027: Weekly" ]]'
+check "the rest still comes" '[[ "$(days 2026-12-01 2027-01-12 Weekly)" == "[\"2026-12-28\",\"2027-01-11\"]" ]]'
+check "a day it does not come on is refused (4)" 'rc=0; takumi calendar remove "$w" --this 2027-01-05 >/dev/null || rc=$?; (( rc == 4 ))'
+check "one day of an event that does not repeat is refused (4)" 'rc=0; takumi calendar remove "$u" --this 2026-12-30 >/dev/null || rc=$?; (( rc == 4 ))'
+check "the whole event is taken out and said" '[[ "$(takumi calendar remove "$w")" == "Taken out of Calendar: Weekly" && "$(days 2026-12-01 2027-01-31 Weekly)" == "[]" ]]'
+check "what is not there cannot be taken out (4), and what is not an id is usage (2)" \
+  'rc=0; takumi calendar remove "$w" >/dev/null || rc=$?; r2=0; takumi calendar remove "../x" >/dev/null 2>&1 || r2=$?; (( rc == 4 && r2 == 2 ))'
+
+# --- iCalendar in (RFC 5545), hand-written ---
+export HOME=$t/ics; mkdir -p "$HOME"; store=$HOME/.config/takumi/calendar/events.json
+printf '%s\r\n' 'BEGIN:VCALENDAR' 'VERSION:2.0' 'PRODID:-//hand//written//EN' 'X-WR-CALNAME:Hand written' \
+  'BEGIN:VTIMEZONE' 'TZID:America/New_York' 'BEGIN:STANDARD' 'DTSTART:20071104T020000' 'TZOFFSETFROM:-0400' 'TZOFFSETTO:-0500' 'END:STANDARD' 'END:VTIMEZONE' \
+  'BEGIN:VEVENT' 'UID:zone@example' 'DTSTART;TZID=America/New_York:20261210T090000' 'DTEND;TZID=America/New_York:20261210T100000' \
+  'SUMMARY:Call\, with New York\; bring notes' 'LOCATION:Room 4\, second floor' \
+  'DESCRIPTION:First line\nSecond line with a backslash \\ and a long' '  sentence that is folded onto a second line by the rule of seventy-five o' ' ctets.' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:utc@example' 'DTSTART:20261211T180000Z' 'DURATION:PT90M' 'SUMMARY:UTC talk' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:floating@example' 'DTSTART:20261212T070000' 'DTEND:20261212T073000' 'SUMMARY:Run' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:allday@example' 'DTSTART;VALUE=DATE:20261224' 'DTEND;VALUE=DATE:20261227' 'SUMMARY:Holiday' \
+  'BEGIN:VALARM' 'ACTION:DISPLAY' 'DESCRIPTION:Not the event'"'"'s own words' 'TRIGGER:-PT15H' 'END:VALARM' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:series@example' 'DTSTART;TZID=Europe/Lisbon:20261207T100000' 'DTEND;TZID=Europe/Lisbon:20261207T110000' \
+  'RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=6' 'EXDATE;TZID=Europe/Lisbon:20261214T100000' 'SUMMARY:Class' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:series@example' 'RECURRENCE-ID;TZID=Europe/Lisbon:20261216T100000' 'DTSTART;TZID=Europe/Lisbon:20261217T150000' \
+  'DTEND;TZID=Europe/Lisbon:20261217T160000' 'SUMMARY:Class (moved)' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:rare@example' 'DTSTART;VALUE=DATE:20261201' 'RRULE:FREQ=MONTHLY;BYDAY=1TU;BYSETPOS=1' 'SUMMARY:Rare' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:plain@example' 'DTSTART;VALUE=DATE:20270314' 'RRULE:FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=14' 'SUMMARY:Pi day' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:odd@example' 'DTSTART;TZID=W. Europe Standard Time:20261215T120000' 'SUMMARY:Odd zone' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:nostart@example' 'SUMMARY:No start' 'END:VEVENT' 'END:VCALENDAR' > "$t/hand.ics"
+said=$(takumi calendar import "$t/hand.ics")
+check "a calendar file is brought in, and what was left out is counted ($said)" \
+  '[[ "$said" == "Brought in 8 events · 1 left out: no start that could be read · shown at the time written where the file names a time zone this computer does not know (W. Europe Standard Time)" ]]'
+all() { on 2026-11-01 2027-03-31 "$1"; }
+check "TZID: 09:00 in New York is 14:00 here; text without its escapes; a folded line joined" \
+  '[[ "$(all "[.items[] | select(.start == \"2026-12-10T14:00\") | [.title, .time, .place, .note]]")" == "[[\"Call, with New York; bring notes\",\"14:00 – 15:00\",\"Room 4, second floor\",\"First line\\nSecond line with a backslash \\\\ and a long sentence that is folded onto a second line by the rule of seventy-five octets.\"]]" ]]'
+check "it is kept in its own zone, at its own hour" '[[ "$(jq -c ".events[] | select(.uid == \"zone@example\") | [.zone, .start]" "$store")" == "[\"America/New_York\",\"2026-12-10T09:00\"]" ]]'
+check "UTC with a duration" '[[ "$(all "[.items[] | select(.title == \"UTC talk\") | [.day, .time]]")" == "[[\"2026-12-11\",\"18:00 – 19:30\"]]" && "$(TZ=Asia/Tokyo all "[.items[] | select(.title == \"UTC talk\") | [.day, .time]]")" == "[[\"2026-12-12\",\"03:00 – 04:30\"]]" ]]'
+check "a floating time is that hour wherever the computer is" '[[ "$(all "[.items[] | select(.title == \"Run\") | .time]")" == "[\"07:00 – 07:30\"]" && "$(TZ=Asia/Tokyo all "[.items[] | select(.title == \"Run\") | [.day, .time]]")" == "[[\"2026-12-12\",\"07:00 – 07:30\"]]" ]]'
+check "VALUE=DATE: all day, its DTEND the day after its last; its alarm an alert" \
+  '[[ "$(jq -c ".events[] | select(.uid == \"allday@example\") | [.allday, .start, .end, .alert]" "$store")" == "[true,\"2026-12-24\",\"2026-12-26\",1440]" ]]'
+check "RRULE with COUNT and BYDAY, EXDATE taken out, RECURRENCE-ID moved to its own day and words" \
+  '[[ "$(all "[.items[] | select(.title | startswith(\"Class\")) | [.day, .time, .title, .on]]")" == "[[\"2026-12-07\",\"10:00 – 11:00\",\"Class\",\"2026-12-07\"],[\"2026-12-09\",\"10:00 – 11:00\",\"Class\",\"2026-12-09\"],[\"2026-12-17\",\"15:00 – 16:00\",\"Class (moved)\",\"2026-12-16\"],[\"2026-12-21\",\"10:00 – 11:00\",\"Class\",\"2026-12-21\"],[\"2026-12-23\",\"10:00 – 11:00\",\"Class\",\"2026-12-23\"]]" ]]'
+check "its rule in words" '[[ "$(all "[.items[] | select(.title == \"Class\") | .repeat] | unique")" == "[\"Every week on Monday and Wednesday, 6 times\"]" ]]'
+check "a rule it does not read: the first time only, and it says so" \
+  '[[ "$(all "[.items[] | select(.title == \"Rare\") | [.day, .repeat]]")" == "[[\"2026-12-01\",\"Repeats in a way Calendar does not read: only its first time is shown\"]]" ]]'
+check "a rule that only says its start again is read" '[[ "$(on 2027-01-01 2029-12-31 "[.items[] | select(.title == \"Pi day\") | .day]")" == "[\"2027-03-14\",\"2028-03-14\",\"2029-03-14\"]" ]]'
+check "a time zone this computer does not know: the time as written" '[[ "$(all "[.items[] | select(.title == \"Odd zone\") | .time]")" == "[\"12:00\"]" ]]'
+rc=0; said=$(takumi calendar import "$t/hand.ics") || rc=$?
+check "the same file again doubles nothing (4: $said)" '(( rc == 4 )) && [[ "$said" == "No new event was found in hand.ics · 8 were here already"* && "$(jq ".events | length" "$store")" == 8 ]]'
+check "a file that is no calendar is refused (5), and one that is not there (2)" \
+  'echo hello > "$t/not.ics"; rc=0; takumi calendar import "$t/not.ics" >/dev/null || rc=$?; r2=0; takumi calendar import "$t/none.ics" >/dev/null || r2=$?; (( rc == 5 && r2 == 2 ))'
+c=$(jq -r '.events[] | select(.uid == "series@example") | .id' "$store")
+check "a day of an imported series is taken out like any other" 'takumi calendar remove "$c" --this 2026-12-16 >/dev/null && [[ "$(all "[.items[] | select(.title | startswith(\"Class\")) | .day]")" == "[\"2026-12-07\",\"2026-12-09\",\"2026-12-21\",\"2026-12-23\"]" ]]'
+
+# --- iCalendar out, and back again ---
+keep '{"title": "Dîner chez Zoë, rue de l’Université; apporter le vin — et le pain", "day": "2026-12-18", "from": "20:00", "to": "23:00", "alert": "60", "note": "Line one\nLine two"}' >/dev/null
+out=$(takumi calendar export "$t/out.ics")
+check "the events are written where asked, the file its owner's alone ($out)" '[[ "$out" == "Your events are in $t/out.ics" && "$(mode "$t/out.ics")" == "-rw-------"* ]]'
+check "a file is never written over (1)" 'rc=0; takumi calendar export "$t/out.ics" >/dev/null || rc=$?; (( rc == 1 ))'
+check "every line ends CRLF and none is over 75 octets" 'LC_ALL=C awk "!/\r\$/ || length(\$0) > 76 { bad = 1 } END { exit bad }" "$t/out.ics"'
+check "a long line is folded, never inside a letter: unfolded, the words are whole" 'tr -d "\r" < "$t/out.ics" | awk "/^ / { sub(/^ /, \"\"); l = l \$0; next } { if (l != \"\") print l; l = \$0 } END { print l }" > "$t/unfolded"; grep -qF "SUMMARY:Dîner chez Zoë\, rue de l’Université\; apporter le vin — et le pain" "$t/unfolded"'
+for line in 'BEGIN:VCALENDAR' 'VERSION:2.0' 'DTSTART;TZID=America/New_York:20261210T090000' 'DTSTART:20261211T180000Z' 'DTSTART:20261212T070000' \
+  'DTSTART;VALUE=DATE:20261224' 'DTEND;VALUE=DATE:20261227' 'RRULE:FREQ=WEEKLY;COUNT=6;BYDAY=MO,WE' 'EXDATE;TZID=Europe/Lisbon:20261214T100000' \
+  'EXDATE;TZID=Europe/Lisbon:20261216T100000' 'RRULE:FREQ=MONTHLY;BYDAY=1TU;BYSETPOS=1' 'SUMMARY:Call\, with New York\; bring notes' 'TRIGGER:-PT15H' 'TRIGGER:-PT1H' \
+  'DESCRIPTION:Line one\nLine two' 'DTSTAMP:20261209T100000Z' 'END:VCALENDAR'; do
+  check "the file says $line" 'grep -qxF "$line" "$t/unfolded"'
+done
+check "printed instead, the same" '[[ "$(takumi calendar export --stdout | cksum)" == "$(cksum < "$t/out.ics")" ]]'
+shown='[.items[] | [.title, .start, .end, .time, .place, .note, .repeat, .alert, .on]]'
+before=$(all "$shown")
+export HOME=$t/back; mkdir -p "$HOME"
+takumi calendar import "$t/out.ics" >/dev/null
+check "brought back into an empty Calendar, every event is as it was" '[[ -n "$before" && "$(all "$shown")" == "$before" ]]'
+check "and zone for zone" '[[ "$(jq -c "[.events[] | [.uid, .zone, .start, .end, .rule, .except, .alert]] | sort" "$HOME/.config/takumi/calendar/events.json")" == "$(jq -c "[.events[] | [.uid, .zone, .start, .end, .rule, .except, .alert]] | sort" "$t/ics/.config/takumi/calendar/events.json")" ]]'
+check "with no events there is nothing to write (4)" 'rc=0; HOME=$t/empty takumi calendar export --stdout >/dev/null || rc=$?; (( rc == 4 ))'
+check "with no name the file goes to Documents by its date, and a second beside it" \
+  'takumi calendar export >/dev/null && takumi calendar export >/dev/null && [[ -s "$HOME/Documents/Calendar 2026-12-09.ics" && -s "$HOME/Documents/Calendar 2026-12-09 2.ics" ]]'
+
+# --- Calendars you follow ---
+export HOME=$t/follow; mkdir -p "$HOME"; store=$HOME/.config/takumi/calendar/events.json
+keep '{"title": "Mine", "day": "2026-12-10", "from": "12:00"}' >/dev/null
+printf '%s\r\n' 'BEGIN:VCALENDAR' 'VERSION:2.0' 'BEGIN:VEVENT' 'UID:h1' 'DTSTART;VALUE=DATE:20261225' 'SUMMARY:Christmas Day' 'END:VEVENT' 'END:VCALENDAR' > "$t/holidays.ics"
+check "a calendar is followed from a file" '[[ "$(takumi calendar subscribe Holidays "$t/holidays.ics")" == "Following Holidays: 1 event" ]]'
+check "its events are beside yours, with its name and one of the theme's colours" \
+  '[[ "$(on 2026-12-01 2026-12-31 "[.items[] | [.source, .calendar, .colour, .title]]")" == "[[\"event\",\"\",\"accent\",\"Mine\"],[\"calendar\",\"Holidays\",\"blue\",\"Christmas Day\"]]" ]]'
+check "the copy is the person's own, with their settings, not in a cache that may be cleared" \
+  '[[ "$(ls "$HOME/.config/takumi/calendar/brought" | wc -l | tr -d " ")" == 1 && "$(mode "$HOME/.config/takumi/calendar/brought"/*.ics)" == "-rw-------"* && "$(mode "$HOME/.config/takumi/calendar/calendars.json")" == "-rw-------"* ]]'
+check "your own events are not touched by it" '[[ "$(jq ".events | length" "$store")" == 1 ]]'
+check "the same name twice is refused (4)" 'rc=0; takumi calendar subscribe holidays "$t/holidays.ics" >/dev/null || rc=$?; (( rc == 4 ))'
+check "what is not a calendar is refused (5) and leaves nothing behind" 'rc=0; takumi calendar subscribe Nothing "$t/not.ics" >/dev/null || rc=$?; (( rc == 5 )) && [[ "$(ls "$HOME/.config/takumi/calendar/brought" | wc -l | tr -d " ")" == 1 ]]'
+check "an address that is not https is refused (5), and nothing is fetched" 'rc=0; takumi calendar subscribe Open http://example.org/a.ics >/dev/null || rc=$?; (( rc == 5 )) && [[ "$(calls "^curl")" == 0 ]]'
+printf '%s\r\n' 'BEGIN:VCALENDAR' 'VERSION:2.0' 'BEGIN:VEVENT' 'UID:t1' 'DTSTART:20261216T150000Z' 'DTEND:20261216T160000Z' 'SUMMARY:Review' 'END:VEVENT' 'END:VCALENDAR' > "$FAKE/feed.ics"
+check "a calendar is followed from an https address, fetched once" '[[ "$(takumi calendar subscribe Team webcal://example.org/secret-token/team.ics | tail -n 1)" == "Following Team: 1 event" && "$(calls "^curl")" == 1 ]]'
+check "the address went to curl on its standard input, as https, and is in no argument" 'grep -qxF "url = \"https://example.org/secret-token/team.ics\"" "$FAKE/curl-told" && ! grep -q "secret-token" "$FAKE/calls"'
+check "curl is held to https, redirects too" 'grep -q "^curl .*--proto =https --proto-redir =https" "$FAKE/calls"'
+check "what was fetched is kept in the cache, the next colour given" \
+  '[[ "$(ls "$HOME/.cache/takumi/calendar" | wc -l | tr -d " ")" == 1 && "$(on 2026-12-16 2026-12-16 "[.items[] | [.calendar, .colour, .title, .time]]")" == "[[\"Team\",\"green\",\"Review\",\"15:00 – 16:00\"]]" ]]'
+check "the list of calendars says where each came from, never its address" '[[ "$(on 2026-12-16 2026-12-16 "[.calendars[] | [.name, .colour, .from, .here]]")" == "[[\"Holidays\",\"blue\",\"file\",true],[\"Team\",\"green\",\"address\",true]]" ]] && ! takumi calendar list --month today | grep -q "secret-token"'
+: > "$FAKE/calls"
+check "opened the same day, nothing is fetched and nothing is said" '[[ -z "$(takumi calendar refresh --stale)" && "$(calls "^curl")" == 0 ]]'
+printf '%s\r\n' 'BEGIN:VCALENDAR' 'VERSION:2.0' 'BEGIN:VEVENT' 'UID:t1' 'DTSTART:20261216T150000Z' 'DTEND:20261216T160000Z' 'SUMMARY:Review' 'END:VEVENT' \
+  'BEGIN:VEVENT' 'UID:t2' 'DTSTART:20261217T100000Z' 'SUMMARY:Retro' 'END:VEVENT' 'END:VCALENDAR' > "$FAKE/feed.ics"
+check "asked, it is fetched again, only the one with an address" '[[ "$(takumi calendar refresh)" == "Fetched 1 calendar" && "$(calls "^curl")" == 1 && "$(on 2026-12-17 2026-12-17 "[.items[].title]")" == "[\"Retro\"]" ]]'
+check "a day on, opening the window fetches it" 'TAKUMI_NOW=$((TAKUMI_NOW + 90000)) takumi calendar refresh --stale >/dev/null && [[ "$(calls "^curl")" == 2 ]]'
+: > "$FAKE/down"
+check "an address that does not answer keeps the copy from before (1)" 'rc=0; out=$(takumi calendar refresh) || rc=$?; (( rc == 1 )) && [[ "$out" == "Team did not answer: the copy from before is kept" && "$(on 2026-12-17 2026-12-17 "[.items[].title]")" == "[\"Retro\"]" ]]'
+echo "<html>not a calendar</html>" > "$FAKE/feed.ics"; rm "$FAKE/down"
+check "an answer that is not a calendar keeps it too (1)" 'rc=0; takumi calendar refresh >/dev/null || rc=$?; (( rc == 1 )) && [[ "$(on 2026-12-17 2026-12-17 "[.items[].title]")" == "[\"Retro\"]" ]]'
+check "a followed calendar is given up by name, its copy with it" '[[ "$(takumi calendar unsubscribe team)" == "No longer following Team" && "$(ls "$HOME/.cache/takumi/calendar" | wc -l | tr -d " ")" == 0 && "$(on 2026-12-01 2026-12-31 "[.calendars[].name]")" == "[\"Holidays\"]" ]]'
+check "one that is not followed cannot be given up (4)" 'rc=0; takumi calendar unsubscribe Team >/dev/null || rc=$?; (( rc == 4 ))'
+
+# --- A file that is not a list of events is never written over ---
+export HOME=$t/broken; mkdir -p "$HOME/.config/takumi/calendar"; store=$HOME/.config/takumi/calendar/events.json
+printf '[1, 2, {"all": "someone has"}]\n' > "$store"; cp "$store" "$t/broken.before"
+check "listing says so (6) and lists none of them" 'rc=0; out=$(takumi calendar list --month today) || rc=$?; (( rc == 6 )) && [[ "$(jq -r .problem <<< "$out")" == "Your events cannot be read: ~/.config/takumi/calendar/events.json is not a list of events."* ]]'
+check "keeping is refused (6)" 'rc=0; keep "{\"title\": \"x\", \"day\": \"2026-12-10\", \"from\": \"9:00\"}" >/dev/null || rc=$?; (( rc == 6 ))'
+check "adding in a sentence is refused (6)" 'rc=0; takumi calendar add Lunch tomorrow 1pm >/dev/null || rc=$?; (( rc == 6 ))'
+check "bringing a file in is refused (6)" 'rc=0; takumi calendar import "$t/hand.ics" >/dev/null || rc=$?; (( rc == 6 ))'
+check "taking out is refused (6), and so is setting alerts" 'rc=0; takumi calendar remove 0123abcd >/dev/null || rc=$?; r2=0; takumi calendar arm >/dev/null || r2=$?; (( rc == 6 && r2 == 6 ))'
+check "the file is byte for byte what it was, with nothing beside it" 'cmp -s "$store" "$t/broken.before" && [[ "$(ls "$HOME/.config/takumi/calendar")" == "events.json" ]]'
+printf '{"events": [{"id": "0123abcd", "title": "x", "allday": false, "start": "whenever", "end": "later"}]}\n' > "$store"; cp "$store" "$t/broken.before"
+check "an event whose start is not a time makes the file unread too, and it is left alone" 'rc=0; keep "{\"title\": \"y\", \"day\": \"2026-12-10\", \"from\": \"9:00\"}" >/dev/null || rc=$?; (( rc == 6 )) && cmp -s "$store" "$t/broken.before"'
+: > "$store"
+check "an empty file is no events, and is written to" 'keep "{\"title\": \"y\", \"day\": \"2026-12-10\", \"from\": \"9:00\"}" >/dev/null && [[ "$(jq ".events | length" "$store")" == 1 ]]'
+echo "not json" > "$HOME/.config/takumi/calendar/calendars.json"
+check "a list of calendars that does not read is said (6) and never written over" 'rc=0; takumi calendar subscribe Holidays "$t/holidays.ics" >/dev/null || rc=$?; r2=0; out=$(takumi calendar list --month today) || r2=$?; (( rc == 6 && r2 == 6 )) && [[ "$(cat "$HOME/.config/takumi/calendar/calendars.json")" == "not json" && "$(jq -r .problem <<< "$out")" == "The calendars you follow cannot be read"* ]]'
+
+# --- Reminders, timers and birthdays among the days ---
+export HOME=$t/around; mkdir -p "$HOME"; store=$HOME/.config/takumi/calendar/events.json
+reminders=$HOME/.local/state/takumi/reminders.tsv; armed=$HOME/.local/state/takumi/calendar/armed.tsv
+takumi remind call the bank tomorrow 9am >/dev/null
+takumi timer 20 tea >/dev/null
+takumi timer 5 >/dev/null
+check "a reminder from takumi remind is on its day, at its time" '[[ "$(on 2026-12-10 2026-12-10 "[.items[] | [.source, .mark, .title, .time, .id]]")" == "[[\"reminder\",\"bell\",\"call the bank\",\"09:00\",\"1\"]]" ]]'
+check "timers too, a nameless one by its length" '[[ "$(on 2026-12-09 2026-12-09 "[.items[] | [.source, .mark, .title, .time]]")" == "[[\"timer\",\"clock\",\"5 min timer\",\"10:05\"],[\"timer\",\"clock\",\"tea\",\"10:20\"]]" ]]'
+check "the reminders, soonest first, each with when it rings" '[[ "$(on 2026-12-09 2026-12-09 "[.reminders[] | [.id, .kind, .title, .when, .alert]]")" == "[[\"3\",\"timer\",\"5 min timer\",\"Today 10:05\",false],[\"2\",\"timer\",\"tea\",\"Today 10:20\",false],[\"1\",\"remind\",\"call the bank\",\"Tomorrow 09:00\",false]]" ]]'
+printf '%s\n' '{"format": "24h", "people": [{"id": "aaaa1111", "name": "Ana Silva", "born": {"year": 1990, "month": 12, "day": 12, "in": 3, "turns": 36}},
+  {"id": "bbbb2222", "name": "Leap", "born": {"year": 2000, "month": 2, "day": 29, "in": 81, "turns": 27}},
+  {"id": "cccc3333", "name": "No year", "born": {"year": null, "month": 12, "day": 12, "in": 3, "turns": null}},
+  {"id": "dddd4444", "name": "No birthday", "born": null}]}' > "$FAKE/people.json"
+check "a birthday from People is an all-day item that leads to the person" \
+  '[[ "$(on 2026-12-12 2026-12-12 "[.items[] | [.source, .mark, .title, .time, .note, .id]]")" == "[[\"birthday\",\"person\",\"Ana Silva’s birthday\",\"All day\",\"Turns 36\",\"aaaa1111\"],[\"birthday\",\"person\",\"No year’s birthday\",\"All day\",\"\",\"cccc3333\"]]" ]]'
+check "born on 29 February: 28 February in a year without one, as People has it" '[[ "$(on 2027-02-01 2028-03-01 "[.items[] | select(.id == \"bbbb2222\") | [.day, .title, .note]]")" == "[[\"2027-02-28\",\"Leap’s birthday\",\"Turns 27\"],[\"2028-02-29\",\"Leap’s birthday\",\"Turns 28\"]]" ]]'
+check "the days ahead, each under its heading, empty days left out" \
+  '[[ "$(takumi calendar list --agenda 30 | jq -c "[.agenda[] | [.heading, (.items | length)]]")" == "[[\"Today\",2],[\"Tomorrow\",1],[\"Saturday 12 December\",2]]" ]]'
+
+# --- An event in a sentence ---
+check "what and when, in the words takumi remind takes" '[[ "$(takumi calendar add Lunch with Ana Friday 1pm)" == "Added Lunch with Ana: Friday 11 December at 13:00" ]]'
+check "it lasts an hour, in the computer's zone" '[[ "$(jq -c ".events[0] | [.title, .start, .end, .zone, .allday]" "$store")" == "[\"Lunch with Ana\",\"2026-12-11T13:00\",\"2026-12-11T14:00\",\"Europe/Lisbon\",false]" ]]'
+check "the moment first works too" '[[ "$(takumi calendar add tomorrow 9:30 Dentist)" == "Added Dentist: Thursday 10 December at 09:30" ]]'
+check "a day with no time is all day" '[[ "$(takumi calendar add Rent on monday)" == "Added Rent: Monday 14 December, all day" && "$(jq -c ".events[2] | [.allday, .start, .end]" "$store")" == "[true,\"2026-12-14\",\"2026-12-14\"]" ]]'
+check "no day or time in it: said, and nothing added (4)" 'rc=0; out=$(takumi calendar add Buy milk) || rc=$?; (( rc == 4 )) && [[ "$out" == "There is no day or time in that: try Lunch with Ana Friday 1pm" && "$(jq ".events | length" "$store")" == 3 ]]'
+check "only a moment: an event needs a title (5)" 'rc=0; takumi calendar add tomorrow 3pm >/dev/null || rc=$?; (( rc == 5 ))'
+check "asked from the Core, it is a conversation" '[[ "$(echo "Call Rui tomorrow 4pm" | TAKUMI_CORE=1 takumi calendar add)" == "ask What, and when? Lunch with Ana Friday 1pm"$'"'"'\n'"'"'"done Added Call Rui: Thursday 10 December at 16:00" ]]'
+check "an hour earlier today is today, not tomorrow with today left in its name" 'mkdir -p "$t/past" && [[ "$(HOME=$t/past takumi calendar add Standup today 9:00)" == "Added Standup: Wednesday 9 December at 09:00" ]]'
+check "a reminder still cannot be set for earlier today" 'rc=0; HOME=$t/past takumi remind me today 9:00 standup </dev/null >/dev/null 2>&1 || rc=$?; (( rc != 0 ))'
+
+# --- Alerts: set once, moved, cancelled, set again ---
+export HOME=$t/alerts; mkdir -p "$HOME"; store=$HOME/.config/takumi/calendar/events.json
+reminders=$HOME/.local/state/takumi/reminders.tsv; armed=$HOME/.local/state/takumi/calendar/armed.tsv
+: > "$FAKE/calls"; rm -f "$FAKE/enabled"
+keep '{"title": "No alert", "day": "2026-12-10", "from": "9:00"}' >/dev/null
+check "an event without an alert sets nothing" '[[ "$(calls "^systemd-run")" == 0 && ! -s "$armed" && ! -e "$FAKE/enabled" ]]'
+a=$(keep '{"title": "Standup", "day": "2026-12-07", "from": "9:00", "to": "9:30", "repeat": "weekly", "alert": "10"}')
+check "keeping an event with an alert sets its next one as a reminder, ten minutes before" \
+  '[[ "$(calls "^systemd-run")" == 1 ]] && grep -q "^systemd-run .*--unit=takumi-remind-1 .*--on-calendar=2026-12-14 08:50:00 UTC .*remind fire 1$" "$FAKE/calls"'
+check "the reminder says what and when" '[[ "$(cut -f1,2,3,5 "$reminders")" == "1	remind	1797238200	Standup at 09:00" ]]'
+check "what was set is written down" '[[ "$(cat "$armed")" == "$a	2026-12-14	1797238200	1	Standup at 09:00" ]]'
+check "the timer that sets the one after is turned on" '[[ -e "$FAKE/enabled" && "$(calls "enable --now takumi-calendar.timer")" == 1 ]]'
+check "the event's own alert is not shown twice among the days, and is marked among the reminders" \
+  '[[ "$(on 2026-12-14 2026-12-14 "[.items[].source]")" == "[\"event\"]" && "$(on 2026-12-14 2026-12-14 "[.reminders[] | [.title, .when, .alert]]")" == "[[\"Standup at 09:00\",\"Monday 08:50\",true]]" ]]'
+check "run again, nothing changes" '[[ "$(takumi calendar arm)" == "1 alert is set" && "$(calls "^systemd-run")" == 1 && "$(wc -l < "$reminders" | tr -d " ")" == 1 && "$(calls "enable --now")" == 1 ]]'
+keep "{\"id\": \"$a\", \"from\": \"11:00\", \"to\": \"11:30\"}" >/dev/null
+check "the event moved: its old reminder is cancelled and one is set for the new time" \
+  '[[ "$(calls "stop takumi-remind-1.timer")" == 1 && "$(cut -f1,3,5 "$reminders")" == "2	1797245400	Standup at 11:00" ]] && grep -q "^systemd-run .*--on-calendar=2026-12-14 10:50:00 UTC" "$FAKE/calls"'
+takumi remind cancel 2 >/dev/null
+check "an alert you cancel yourself stays cancelled" 'takumi calendar arm >/dev/null && [[ ! -s "$reminders" && "$(calls "^systemd-run")" == 2 ]]'
+check "once its moment has passed, the one after is set (as the timer does twice a day)" \
+  'TAKUMI_NOW=1797246000 takumi calendar arm >/dev/null && [[ "$(cut -f1,3,5 "$reminders")" == "3	1797850200	Standup at 11:00" ]]'
+keep "{\"id\": \"$a\", \"alert\": \"none\"}" >/dev/null
+check "the alert taken off: its reminder goes, and the timer is turned off" '[[ ! -s "$reminders" && ! -s "$armed" && ! -e "$FAKE/enabled" && "$(calls "stop takumi-remind-3.timer")" == 1 ]]'
+keep "{\"id\": \"$a\", \"alert\": \"0\"}" >/dev/null
+check "at the time" '[[ "$(cut -f3,5 "$reminders")" == "1797246000	Standup at 11:00" ]]'
+takumi calendar remove "$a" --this 2026-12-14 >/dev/null
+check "one day taken out: the alert moves to the next time it comes" '[[ "$(cut -f3,5 "$reminders")" == "1797850800	Standup at 11:00" ]]'
+takumi calendar remove "$a" >/dev/null
+check "the event taken out: its reminder goes with it" '[[ ! -s "$reminders" && ! -s "$armed" ]]'
+keep '{"title": "Ana’s party", "allday": true, "day": "2026-12-20", "alert": "1440"}' >/dev/null
+check "an all-day event's alert counts back from 09:00: a day before is 09:00 the day before" '[[ "$(cut -f3,5 "$reminders")" == "1797670800	Ana’s party tomorrow" ]]'
+printf '9\tremind\t1799999999\t1796810400\tNot the calendar'"'"'s\n' >> "$reminders"
+keep '{"title": "Walk", "day": "2026-12-11", "from": "8:00", "alert": "60"}' >/dev/null
+check "a reminder that is not an event's alert is never touched" 'grep -q "^9	remind	1799999999	1796810400	Not the calendar" "$reminders" && [[ "$(wc -l < "$reminders" | tr -d " ")" == 3 ]]'
+: > "$FAKE/no-systemd"
+check "systemd not taking a timer is said (1), and the event is still kept" 'keep "{\"title\": \"Late\", \"day\": \"2026-12-12\", \"from\": \"8:00\", \"alert\": \"10\"}" >/dev/null && rc=0 && { takumi calendar arm >/dev/null || rc=$?; } && (( rc == 1 )) && [[ "$(jq "[.events[] | select(.title == \"Late\")] | length" "$store")" == 1 ]]'
+rm "$FAKE/no-systemd"
+check "and is set the next time" 'takumi calendar arm >/dev/null && grep -q "Late at 08:00$" "$reminders"'
+check "a unit sets alerts at login and twice a day" 'grep -q "^ExecStart=/usr/bin/takumi calendar arm$" default/systemd/user/takumi-calendar.service && grep -q "^OnCalendar=" default/systemd/user/takumi-calendar.timer && grep -q "^OnStartupSec=" default/systemd/user/takumi-calendar.timer'
+
+# --- The Palette ---
+export HOME=$t/around; store=$HOME/.config/takumi/calendar/events.json
+check "today: what is on, each row opening Calendar at that day" \
+  '[[ "$(takumi palette calendar today | jq -sc "map([.title, .subtitle, .kind, .glyph, .run])")" == "[[\"5 min timer\",\"Today · 10:05\",\"Calendar\",\"clock\",[\"takumi\",\"calendar\",\"open\",\"month\",\"2026-12-09\"]],[\"tea\",\"Today · 10:20\",\"Calendar\",\"clock\",[\"takumi\",\"calendar\",\"open\",\"month\",\"2026-12-09\"]]]" ]]'
+check "tomorrow" '[[ "$(takumi palette calendar Tomorrow | jq -sc "map([.title, .subtitle])")" == "[[\"call the bank\",\"Tomorrow · 09:00\"],[\"Dentist\",\"Tomorrow · 09:30 – 10:30\"],[\"Call Rui\",\"Tomorrow · 16:00 – 17:00\"]]" ]]'
+check "this week ends with the week" '[[ "$(takumi palette calendar "this week" | jq -sc "map(.title)")" == "[\"5 min timer\",\"tea\",\"call the bank\",\"Dentist\",\"Call Rui\",\"Lunch with Ana\"]" ]]'
+check "an event by its title: the next time it comes" '[[ "$(takumi palette calendar "lunch a" | jq -sc "map([.title, .subtitle, .run[4]])")" == "[[\"Lunch with Ana\",\"Friday 11 December · 13:00 – 14:00\",\"2026-12-11\"]]" ]]'
+check "every row has an id, a score and the glyph of a thing Icons.js draws" 'takumi palette calendar calendar | jq -se "length > 0 and all(.[]; (.id | startswith(\"calendar:\")) and .score > 0 and .steady == true and (.glyph | IN(\"calendar\", \"bell\", \"clock\", \"person\")))" >/dev/null'
+check "nothing for a title Calendar does not have, or for two letters" '[[ -z "$(takumi palette calendar zzzz)" && -z "$(takumi palette calendar lu)" ]]'
+check "a day with nothing on says so in one row" '[[ "$(HOME=$t/empty takumi palette calendar tomorrow | jq -sc "map([.title, .run[4]])")" == "[[\"Nothing tomorrow\",\"2026-12-10\"]]" ]]'
+check "with nothing kept, a title is not even looked for" '[[ -z "$(HOME=$t/empty takumi palette calendar lunch)" ]]'
+check "the Core asks for them" 'grep -q "\"takumi\", \"palette\", \"calendar\"" shell/Core/Providers.qml'
+
+# --- Opening the window ---
+: > "$FAKE/calls"
+check "opened on a page and at a day" '[[ "$(takumi calendar open agenda 2026-12-24)" == "Calendar is open" ]] && for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q "^qs " "$FAKE/calls" && break; sleep 0.2; done && grep -q "^qs -p $repo/shell/apps/calendar.qml page=agenda day=2026-12-24$" "$FAKE/calls"'
+check "week and year are pages too" 'takumi calendar open week >/dev/null && takumi calendar open year 2027-01-01 >/dev/null'
+check "a page it does not have, or a day that is not one, is usage (2)" 'rc=0; takumi calendar open decade >/dev/null 2>&1 || rc=$?; r2=0; takumi calendar open month tomorrow >/dev/null 2>&1 || r2=$?; (( rc == 2 && r2 == 2 ))'
+
+# --- The window ---
+w="shell/apps/calendar.qml shell/apps/Calendar/*.qml"
+# shellcheck disable=SC2086
+check "the window asks only takumi calendar, takumi remind and takumi people open" \
+  '[[ -z "$(grep -ohE "\"takumi\", ?\"[a-z-]+\"(, ?\"[a-z-]+\")?" $w | tr -d "\" " | sort -u | grep -vE "^takumi,calendar,(list|save|remove|add|arm|refresh)$|^takumi,remind(,cancel)?$|^takumi,people,open$")" ]] && grep -q "\"takumi\", \"calendar\", \"list\"" shell/apps/Calendar/CalendarModel.qml'
+# shellcheck disable=SC2086
+# What an event means (when it repeats, its zone, its words) is the command's. The window only places what it is
+# given: the week draws now from the clock, the year lays out its months, and the model steps a day along.
+check "it reads no date out of an event itself: only the week, the year and the model touch the clock" \
+  '! grep -nE "new Date|Date\.(now|parse|UTC)|\.get(Day|Date|Month|FullYear|Hours|Minutes|Time)\(|\.set(Date|Month|FullYear|Hours)\(|toLocale|Qt\.format(Date|Time)" $w | grep -vE "/(WeekGrid|YearGrid|CalendarModel)\.qml:"'
+# shellcheck disable=SC2086
+check "it has no file of its own and runs no script" '! grep -nE "python|events\.json|\"(sh|bash)\"" $w'
+check "an event goes to the command on its standard input, never in its arguments" 'grep -q "stdinEnabled: true" shell/apps/Calendar/CalendarModel.qml && ! grep -qE "\"save\", *(JSON|text|event)" shell/apps/Calendar/CalendarModel.qml'
+# shellcheck disable=SC2086
+check "no colour or size of its own: the theme's colours by name, sizes from Style" '! grep -nE "\"#[0-9a-fA-F]{3,8}\"|pixelSize: *[0-9]|Qt\.rgba\(" $w'
+check "it has an app entry and an icon" 'grep -q "^Exec=takumi calendar open$" default/applications/takumi-calendar.desktop && grep -q "^Icon=takumi-calendar$" default/applications/takumi-calendar.desktop && [[ -s default/app-faces/takumi-calendar.svg ]]'
+
+echo "   $n calendar checks"
+exit $status

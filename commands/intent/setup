@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Set up the assistant: Claude through Claude Code, an Anthropic API key, or OpenAI
-usage: [claude|anthropic|openai]
+summary: Set up the assistant: Claude through Claude Code, an Anthropic API key, OpenAI, or a model on this computer
+usage: [claude|anthropic|openai|local]
 example: takumi intent setup claude
 example: takumi intent setup openai
+example: takumi intent setup local
 risk: 1
 converse: yes
 title: Set up the assistant
-words: assistant ai intent claude anthropic openai gpt chatgpt key sign in
+words: assistant ai intent claude anthropic openai gpt chatgpt key sign in local offline private ollama
 glyph: quote
 ABOUT
 set -euo pipefail
@@ -19,9 +20,26 @@ declare -F intent_set >/dev/null && declare -F core_ask >/dev/null || { echo "ta
 # folder, no password) and signed in through the browser; anthropic and openai: a key, checked with one free
 # request (the list of models) and kept in the keyring. Exit status, for scripts: 0 set up · 2 not an engine ·
 # 3 an answer was needed and none came, or Claude Code is still missing or signed out · 4 the key did not work
-# · 5 the service could not be reached · 1 anything else. The last line says it in words.
+# · 5 the service could not be reached · 1 anything else. The last line says it in words. local: a model on this
+# computer, the one Takumi suggests for it, through takumi model get (lib/models.sh), which asks before anything
+# is installed or downloaded.
 engine=${1:-$(intent_engine)}; engine=${engine:-claude}
-case "$engine" in claude|anthropic|openai) ;; *) core_fail 2 "usage: takumi intent setup [claude|anthropic|openai]" ;; esac
+case "$engine" in claude|anthropic|openai|local) ;; *) core_fail 2 "usage: takumi intent setup [claude|anthropic|openai|local]" ;; esac
+if [[ $engine == local ]]; then
+  . "$(dirname "$(readlink -f "$0")")/../../lib/models.sh" 2>/dev/null || . /usr/share/takumi/lib/models.sh
+  m=$(intent_get model)
+  # Already on this computer: use it. Else get the one Takumi suggests, which becomes the assistant's model.
+  if [[ "$(intent_engine)" == local && -n "$m" ]] && models_installed | grep -qxF -- "$m"; then
+    core_done "$(words "The assistant already uses {m}, on this computer." m="$m")"; exit 0
+  fi
+  have=$(models_list | jq -r 'map(select(.installed and .fits != "no")) | max_by(.memory_gb) | .name // empty')
+  if [[ -n "$have" ]]; then
+    intent_set engine local; intent_set model "$have"
+    core_done "$(words "The assistant now uses {m}, on this computer. Nothing you ask it leaves this computer." m="$have")"; exit 0
+  fi
+  # takumi model get makes its model the assistant's once it is here; until then the assistant stays as it was.
+  TAKUMI_MODEL_USE=1 exec "$(dirname "$(readlink -f "$0")")/../model/get"
+fi
 command -v jq >/dev/null || core_fail 1 "The assistant needs jq."
 command -v curl >/dev/null || core_fail 1 "The assistant needs curl."
 intent_begin; trap intent_end EXIT; trap 'exit 143' TERM INT

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Vault
+GenericName=Passwords and sign-in codes
+Comment=Your logins, the codes a second step asks for, and new passwords
+Exec=takumi vault open
+Icon=takumi-vault
+Terminal=false
+Categories=Utility;Security;
+Keywords=vault;passwords;logins;authenticator;2fa;totp;otp;codes;secrets;generator;backup;
+StartupNotify=false

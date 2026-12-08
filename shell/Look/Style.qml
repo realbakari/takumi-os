@@ -82,6 +82,9 @@ Singleton {
     readonly property int plateSmall:     32
     readonly property int themeColumns:   3           // visual Theme gallery grid
     readonly property int themeCellH:     space(138)
+    readonly property int themeChip:      space(8)
+    readonly property int themeHead:      space(42)   // the gallery's filters over it
+    readonly property int themePill:      space(26)   // one filter: its word and its count    // one of a theme's four colours under its picture
     readonly property int emojiColumns:   9           // visual Emoji picker grid
     readonly property int emojiCell:      space(62)
     readonly property int emojiGlyph:     space(26)
@@ -107,6 +110,12 @@ Singleton {
     readonly property int restMarks:      7           // marks the capsule holds before the rest are counted at its ends
     readonly property int menuWidth:      space(232)  // a window's menu above its mark
     readonly property int menuRow:        space(32)
+    readonly property int handleHeight:   space(30)   // a floating window's handle, in the gap above it (Core/Handle.qml)
+    readonly property int handleControl:  space(24)   // its three controls: inset 3 px, so their curve matches the bar's
+    readonly property int handleWords:    space(220)
+    readonly property int handleLight:    space(12)   // one of its three lights: close, minimise, fill
+    readonly property int handleLightGap: space(8)
+    readonly property int handleLightMark: space(8)   // the mark a light shows while the pointer is over them  // the reading: the app and its size, or what a control does
     readonly property int messagesWidth:  space(460)  // Everything today: what apps said, by app
     readonly property int messageRow:     space(52)   // a message: its title and first line
     readonly property int emblemLock:     space(34)
@@ -251,6 +260,8 @@ Singleton {
     readonly property int calmFade:   gentle(140)
     readonly property real popFrom:   0.96         // a menu grows from its trigger from this scale (never from 0)
     readonly property int pointerYield: 500        // after an arrow key, a card the grid scrolls under the pointer does not take the selection for this long
+    readonly property int handlePace: 33           // a floating window being dragged by its handle is moved this often
+    readonly property int handleSettle: 400        // after a drag the handle stays where you let go until niri says where the window is
     readonly property int menuLinger: 700          // a window's menu stays this long after the pointer leaves it
     readonly property int codeKeep:   600000       // a one-time code is offered for copying ten minutes, then it has done its work
     readonly property int keptAlive:  30           // messages kept answerable after their notice left (Sources/Notices.qml)

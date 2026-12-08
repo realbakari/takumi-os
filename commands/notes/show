@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print one note as JSON: its text, and the mark that says whether its file has changed since
+usage: <id>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_folder >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Notes needs jq" >&2; exit 1; }
+# For the Notes window when a note is opened: {id, title, text, modified, seen, pinned, words}. The id is the
+# note's file name, as takumi notes list gives it. seen goes back with the text to takumi notes save, which
+# refuses to write over a file that no longer has that mark.
+# Exit status: 0 · 2 usage, or not a file name · 4 no such note · 6 the file is not plain text.
+(( $# == 1 )) && notes_id_ok "$1" || { echo "usage: takumi notes show <id>" >&2; exit 2; }
+rc=0; notes_show_json "$1" || rc=$?
+if (( rc != 0 )); then echo "$notes_said" >&2; exit "$rc"; fi

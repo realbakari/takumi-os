@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a station, so it is first in the window; --forget lets it go
+usage: <id> [--forget]
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
+declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Radio needs jq"
+# Kept stations are ~/.config/takumi/radio/kept.jsonl, a station a line. Exit status: 0 · 1 not found · 2 usage.
+id="" forget=no
+for a in "$@"; do case "$a" in --forget) forget=yes ;; -*) echo "usage: takumi radio keep <id> [--forget]" >&2; exit 2 ;; *) [[ -z "$id" ]] || { echo "usage: takumi radio keep <id> [--forget]" >&2; exit 2; }; id=$a ;; esac; done
+[[ "$id" =~ ^[A-Za-z0-9-]+$ ]] || { echo "usage: takumi radio keep <id> [--forget]" >&2; exit 2; }
+if [[ $forget == yes ]]; then radio_forget "$id" || core_fail 1 "That station is not kept"; echo "Let go"
+else radio_keep "$id" || core_fail 1 "No station has the id $id"; echo "Kept"; fi

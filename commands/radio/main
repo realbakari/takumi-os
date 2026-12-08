@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Live radio from everywhere: what is playing, or a station found by its name, genre or country and played
+usage: [words…]
+example: takumi radio jazz
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
+declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Radio needs jq"
+# With no words it says what is playing. With words it finds stations by name or genre in the open directory
+# Radio Browser keeps and plays the most listened to (lib/radio.sh). Exit status: 0 · 1 nothing found, no
+# network, or mpv is missing · 2 usage.
+if (( $# == 0 )); then
+  now=$(radio_now)
+  if jq -e .playing <<< "$now" >/dev/null; then
+    jq -r '"Playing \(.station.name)" + (if .station.place != "" then " from \(.station.place)" else "" end) + (if .paused then ", paused" else "" end) + (if .title != "" then "\n\(.title)" else "" end)' <<< "$now"
+  else echo "Nothing is playing. Type takumi radio and a name, a genre or a place."; fi
+  exit 0
+fi
+[[ "$1" != -* ]] || { echo "usage: takumi radio [words…]" >&2; exit 2; }
+found=$(radio_find "$*") || core_fail 1 "The station directory did not answer"
+id=$(jq -r '.[0].id // empty' <<< "$found")
+[[ -n "$id" ]] || core_fail 1 "No station is called \"$*\" or plays it"
+name=$(radio_play "$id") || core_fail 1 "The station did not start"
+echo "Playing $name"

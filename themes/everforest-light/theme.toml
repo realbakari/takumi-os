@@ -7,6 +7,7 @@ mode = "light"
 title = "Everforest Light"
 about = "forest greens on sunlit paper"
 credit = "Everforest by sainnhe (https://github.com/sainnhe/everforest)"
+sky = "Fog on a slope in Jesenice (Unsplash) by Ales Krivec, CC0 (https://commons.wikimedia.org/wiki/File:Fog_on_a_slope_in_Jesenice_(Unsplash).jpg)"
 
 [palette]
 accent     = "#859701"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+GenericName=Your days
+Comment=Your events, the calendars you follow, reminders and birthdays, month by month
+Exec=takumi calendar open
+Icon=takumi-calendar
+Terminal=false
+Categories=Office;Calendar;
+Keywords=calendar;events;month;agenda;schedule;appointment;meeting;birthday;reminders;ics;icalendar;
+StartupNotify=false

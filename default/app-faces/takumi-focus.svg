@@ -15,7 +15,7 @@
   <path d="M21 30h22l8.5 16h-39z" fill="url(#fo-beam)"/>
   <ellipse cx="32" cy="46.5" rx="19.5" ry="5" fill="{{spark}}"/>
   <!-- the lamp on its cord, with its shadow -->
-  <rect x="31" y="6.5" width="2" height="10" rx="1" fill="{{ink-lo}}"/>
-  <path d="M18 30a14 14 0 0 1 28 0z" transform="translate(1 1.75)" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <rect x="31" y="4.5" width="2" height="12.5" fill="{{ink-lo}}"/>
+  <path d="M18 30a14 14 0 0 1 28 0z" transform="translate(1.25 1)" fill="{{tile-deep}}" fill-opacity="0.3"/>
   <path d="M18.5 30a13.5 13.5 0 0 1 27 0z" fill="url(#fo-ink)" stroke="url(#fo-ink)" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>

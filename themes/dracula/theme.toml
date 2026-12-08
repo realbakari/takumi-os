@@ -7,6 +7,7 @@ mode = "dark"
 title = "Dracula"
 about = "vivid purples and pinks after midnight"
 credit = "Dracula by Zeno Rocha (https://draculatheme.com)"
+sky = "Purple Milky Way Silverthorne (Unsplash) by Nathan Anderson, CC0 (https://commons.wikimedia.org/wiki/File:Purple_Milky_Way_Silverthorne_(Unsplash).jpg)"
 
 [palette]
 accent     = "#bd93f9"

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Play a station by its id, as find and near give it
+usage: <id>
+example: takumi radio play 9617a958-0601-11e8-ae97-52543be04c81
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
+declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Radio needs jq"
+# It plays in mpv on its own, so it keeps playing with the window closed. Exit status: 0 · 1 not found or mpv is
+# missing · 2 usage.
+[[ $# -eq 1 && "$1" =~ ^[A-Za-z0-9-]+$ ]] || { echo "usage: takumi radio play <id>" >&2; exit 2; }
+name=$(radio_play "$1") || core_fail 1 "The station did not start"
+echo "Playing $name"

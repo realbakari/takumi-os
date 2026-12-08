@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Audio Deck
+GenericName=Sound, as it travels through this computer
+Comment=Every app that plays with its own fader, the output as it sounds now, where it goes, and who hears the microphone
+Exec=takumi audio open
+Icon=takumi-deck
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=audio;sound;mixer;volume;deck;fader;level;meter;output;speakers;headphones;microphone;media;what is playing;
+StartupNotify=false

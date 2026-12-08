@@ -281,6 +281,8 @@ screen "$d/card0-Virtual-1" connected 1280x832 325 211
 check "an ordinary screen at scale 1" '[[ "$(plan)" == "Virtual-1 1" ]]'
 : > "$d/card0-Virtual-1/edid"
 check "a screen that does not say its size at scale 1" '[[ "$(plan)" == "Virtual-1 1" ]]'
+echo 3840x2160 > "$d/card0-Virtual-1/modes"
+check "unless it is too wide to be anything but a dense screen's window: scale 2" '[[ "$(plan)" == "Virtual-1 2" ]]'
 screen "$d/card0-Virtual-2" disconnected 1920x1080 520 290
 check "a screen that is not connected is left alone" '[[ "$(plan | wc -l | tr -d " ")" == 1 ]]'
 

@@ -7,6 +7,7 @@ mode = "light"
 title = "Catppuccin Latte"
 about = "pastel ink on cool paper"
 credit = "Catppuccin (https://catppuccin.com)"
+sky = "Purple shoreline sunset. (Unsplash) by Mario Putra, CC0 (https://commons.wikimedia.org/wiki/File:Purple_shoreline_sunset._(Unsplash).jpg)"
 
 [palette]
 accent     = "#8839ef"

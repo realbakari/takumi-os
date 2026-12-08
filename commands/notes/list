@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print your notes as one JSON line: each with its title, its next line, when it was last changed and whether it is pinned
+usage: [--json]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/notes.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/notes.sh"; break; }; done
+declare -F notes_folder >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "Notes needs jq" >&2; exit 1; }
+# Read by the Notes window when it opens and after every change: {folder, total, query, notes: [{id, title,
+# excerpt, modified, when, pinned, words}], problem}, pinned notes first, then the newest (notes_list_json in
+# lib/notes.sh says what each carries). Without --json, one title a line, for a terminal.
+# Exit status: 0 · 2 usage · 6 the folder is there and cannot be read; problem says so, and nothing is listed.
+json=no
+case "${1:-}" in --json) json=yes; shift ;; esac
+(( $# == 0 )) || { echo "usage: takumi notes list [--json]" >&2; exit 2; }
+rc=0; out=$(notes_list_json) || rc=$?
+if [[ $json == yes ]]; then printf '%s\n' "$out"; exit "$rc"; fi
+if (( rc != 0 )); then jq -r '.problem' <<< "$out" >&2; exit "$rc"; fi
+jq -r '.notes[] | (if .pinned then "* " else "  " end) + .title + "  (" + .when + ")"' <<< "$out"

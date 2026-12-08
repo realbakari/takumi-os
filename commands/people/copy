@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy a person's email, number or handle to the clipboard, by their id
+usage: <id> email|phone|handle
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/people.sh" ]] && { . "$l/words.sh"; . "$l/clock.sh"; . "$l/people.sh"; break; }; done
+declare -F people_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "People needs jq" >&2; exit 1; }
+# Run by the window's Copy and the Palette's "Copy Ana's number". What is copied goes to wl-copy on its input,
+# never in arguments. Exit status: 0 copied · 1 wl-clipboard is missing · 2 usage · 4 no such person, or nothing
+# kept there · 6 the file is not a list of people.
+(( $# == 2 )) && [[ "$1" != -* ]] || { echo "usage: takumi people copy <id> email|phone|handle" >&2; exit 2; }
+case "$2" in email) what=$(words "email") ;; phone) what=$(words "number") ;; handle) what=$(words "handle") ;; *) echo "usage: takumi people copy <id> email|phone|handle" >&2; exit 2 ;; esac
+rc=0; v=$(people_field "$1" "$2") || rc=$?
+case $rc in 0) ;; 6) people_unreadable >&2; exit 6 ;; *) words "That person is no longer in People" >&2; exit 4 ;; esac
+name=$(people_field "$1" name)
+[[ -n "$v" ]] || { words "{name} has no {what}" name="$name" what="$what" >&2; exit 4; }
+command -v wl-copy >/dev/null || { words "Copying needs wl-clipboard" >&2; exit 1; }
+printf '%s' "$v" | wl-copy >/dev/null 2>&1 || { words "The clipboard did not take it" >&2; exit 1; }
+words "Copied {name}’s {what}" name="$name" what="$what"

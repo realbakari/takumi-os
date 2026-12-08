@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Contract checks for Pulse (lib/pulse.sh, commands/pulse/*, the window's files) against a fake /proc looked at
+# twice: processes gathered into the program that started them, what runs in a terminal kept as itself, the
+# share of the processor between two looks, memory, what is waiting, disk and network a second, names from
+# desktop entries and from Takumi's own windows, whose program may be asked to quit, and that the window runs
+# nothing but takumi.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; pulse checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-pulse.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export TAKUMI_PROC=$t/proc HOME=$t/home TMPDIR=$t/tmp TAKUMI_UID=1000 TAKUMI_APPLICATIONS=$t/apps TAKUMI_PULSE_GAP=0 TAKUMI_PULSE_FIRST=0 TAKUMI_PULSE_ONCE=1
+export TAKUMI_KILL="$t/bin/fakekill"
+mkdir -p "$t/bin" "$HOME" "$TMPDIR" "$TAKUMI_APPLICATIONS" "$TAKUMI_PROC/pressure" "$TAKUMI_PROC/net"
+export PATH="$t/bin:$repo/bin:$PATH"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+lib() { bash -c '. lib/pulse.sh; "$@"' _ "$@"; }
+printf '#!/bin/sh\necho "$*" >> "%s/killed"\n' "$t" > "$t/bin/fakekill"; chmod +x "$t/bin/fakekill"
+printf '#!/bin/sh\ncase "$1" in CLK_TCK) echo 100 ;; PAGESIZE) echo 4096 ;; esac\n' > "$t/bin/getconf"; chmod +x "$t/bin/getconf"
+printf '[Desktop Entry]\nName=Firefox\nExec=/usr/lib/firefox/firefox %%u\n\n[Desktop Action new]\nName=New Window\nExec=firefox --new-window\n' > "$TAKUMI_APPLICATIONS/firefox.desktop"
+printf 'FloatingWindow {\n    title: "Audio Deck"  // words\n}\n' > "$t/deck.qml"
+
+# proc <pid> <name> <parent> <ticks> <started, in ticks since boot> <pages held> <uid> [command line words]
+proc() {
+  local d=$TAKUMI_PROC/$1; mkdir -p "$d"
+  printf '%s (%s) S %s %s %s 0 -1 4194304 10 0 0 0 %s 0 0 0 20 0 1 0 %s 1000000 %s 18446744073709551615\n' "$1" "$2" "$3" "$1" "$1" "$4" "$5" "$6" > "$d/stat"
+  printf 'Name:\t%s\nUid:\t%s\t%s\t%s\t%s\n' "$2" "$7" "$7" "$7" "$7" > "$d/status"
+  printf '%s\n' "$2" > "$d/comm"
+  shift 7; if (( $# )); then printf '%s\0' "$@" > "$d/cmdline"; else : > "$d/cmdline"; fi
+}
+# A four-core computer: the session, a browser with two helpers, a terminal with a shell and an editor in it,
+# the desktop's Quickshell, a window of Takumi's, a system service, and the kernel.
+look() {   # $1 the browser's ticks, $2 the editor's, $3 the processor's "all" and $4 "idle", $5 disk sectors read, $6 net bytes in
+  rm -rf "${TAKUMI_PROC:?}"/[0-9]*
+  proc 1 systemd 0 50 1 1000 0
+  proc 2 kthreadd 0 0 1 0 0
+  proc 3 "kworker/0:1" 2 5 2 0 0
+  proc 500 sshd 1 3 300 500 0
+  proc 900 systemd 1 4 1000 2000 1000
+  proc 1000 niri 900 60 1100 30000 1000
+  proc 1100 firefox 900 "$1" 2000 100000 1000
+  proc 1101 "Web Content" 1100 20 2100 50000 1000
+  proc 1102 "Isolated Web Co" 1100 10 2200 50000 1000
+  proc 1200 foot 1000 7 3000 8000 1000
+  proc 1201 bash 1200 2 3100 1000 1000
+  proc 1202 vim 1201 "$2" 3200 4000 1000
+  proc 1300 qs 1000 30 1200 40000 1000 qs -c takumi
+  proc 1400 qs 900 9 4000 25000 1000 qs -p "$t/deck.qml"
+  printf 'cpu  %s 0 0 %s 0 0 0 0 0 0\ncpu0 1 0 0 1\ncpu1 1 0 0 1\ncpu2 1 0 0 1\ncpu3 1 0 0 1\nbtime 1796800000\n' "$(( $3 - $4 ))" "$4" > "$TAKUMI_PROC/stat"
+  printf 'MemTotal:       16000000 kB\nMemFree:         1000000 kB\nMemAvailable:    6000000 kB\nSwapTotal:       2000000 kB\nSwapFree:        1500000 kB\n' > "$TAKUMI_PROC/meminfo"
+  printf 'some avg10=1.50 avg60=0.00 avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$TAKUMI_PROC/pressure/cpu"
+  printf 'some avg10=12.00 avg60=0.00 avg300=0.00 total=1\n' > "$TAKUMI_PROC/pressure/memory"
+  printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n' > "$TAKUMI_PROC/pressure/io"
+  printf ' 259 0 nvme0n1 10 0 %s 0 20 0 4096 0 0 0 0\n 259 1 nvme0n1p1 10 0 999999 0 20 0 999999 0 0 0 0\n   7 0 loop0 1 0 888 0 0 0 0 0 0 0 0\n' "$5" > "$TAKUMI_PROC/diskstats"
+  printf 'Inter-|   Receive  |  Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n    lo: 999999 1 0 0 0 0 0 0 999999 1 0 0 0 0 0 0\n  eth0: %s 1 0 0 0 0 0 0 5000 1 0 0 0 0 0 0\n' "$6" > "$TAKUMI_PROC/net/dev"
+}
+look 1000 100 10000 8000 2048 100000;  TAKUMI_NOW=1796810400 lib pulse_look > "$t/a"
+look 1100 140 10800 8600 6144 300000;  TAKUMI_NOW=1796810402 lib pulse_look > "$t/b"
+r=$(lib pulse_read "$t/a" "$t/b")
+p() { jq -c ".programs[] | select(.name == \"$1\") | $2" <<< "$r"; }
+
+check "one line of JSON" '[[ $(wc -l <<< "$r") -eq 1 ]] && jq -e . <<< "$r" >/dev/null'
+check "the processor between two looks, every core together" '[[ "$(jq -c "[.cpu, .cores, .at, .processes]" <<< "$r")" == "[25,4,1796810402,14]" ]]'
+check "memory: what is not there to use, and swap" '[[ "$(jq -c .memory <<< "$r")" == "{\"total\":16384000000,\"used\":10240000000,\"swapTotal\":2048000000,\"swapUsed\":512000000}" ]]'
+check "what waited, of the last ten seconds" '[[ "$(jq -c .waiting <<< "$r")" == "{\"cpu\":1.5,\"memory\":12,\"disk\":0}" ]]'
+check "disk a second, whole disks only" '[[ "$(jq -c .disk <<< "$r")" == "{\"read\":1048576,\"write\":0}" ]]'
+check "network a second, not the loopback" '[[ "$(jq -c .net <<< "$r")" == "{\"in\":100000,\"out\":0}" ]]'
+check "a browser and its helpers are one program, named by its desktop entry" '[[ "$(p Firefox "[.id, .processes, .cpu, .memory, .kind]")" == "[1100,3,12.5,819200000,\"mine\"]" ]]'
+check "the actions of a desktop entry do not rename it" '[[ "$r" != *"New Window"* ]]'
+check "what runs in a terminal is itself" '[[ "$(p vim "[.id, .processes, .cpu, .kind]")" == "[1202,1,5,\"mine\"]" ]]'
+check "the shell belongs to its terminal" '[[ "$(p foot "[.id, .processes]")" == "[1200,2]" ]]'
+check "a Takumi window is named by its title" '[[ "$(p "Audio Deck" "[.id, .kind]")" == "[1400,\"mine\"]" ]]'
+check "the desktop is named and marked" '[[ "$(p Takumi "[.id, .kind]")" == "[1300,\"desktop\"]" && "$(p niri .kind)" == "\"desktop\"" ]]'
+check "the kernel is one line" '[[ "$(p Linux "[.id, .processes, .kind]")" == "[2,2,\"kernel\"]" ]]'
+check "a program of another person belongs to the system" '[[ "$(p sshd .kind)" == "\"system\"" ]]'
+check "busiest first" '[[ "$(jq -r ".programs[0].name + \" \" + .programs[1].name" <<< "$r")" == "Firefox vim" ]]'
+check "when a program started" '[[ "$(p Firefox .started)" == "1796800020" ]]'
+check "nothing left over with fewer than sixty" '[[ "$(jq -c .rest <<< "$r")" == "{\"programs\":0,\"cpu\":0,\"memory\":0}" ]]'
+check "a process that was not there at the first look took nothing" '[[ "$(sed "/^S 1202 /d" "$t/a" > "$t/a2"; lib pulse_read "$t/a2" "$t/b" | jq ".programs[] | select(.name == \"vim\") | .cpu")" == "0" ]]'
+said=$(lib pulse_said <<< "$r")
+check "the sentence" '[[ "$(head -n 1 <<< "$said")" == "Firefox is doing the most: 13% of the processor · memory is 63% full · programs are waiting for memory" ]]'
+check "a line a program that does something" 'grep -qx "vim  5%  16 MB" <<< "$said" && grep -q "^Firefox  12.5%  781 MB  3 processes$" <<< "$said"'
+
+# The commands.
+check "pulse says it" '[[ "$(takumi pulse | head -n 1)" == "The computer is resting · memory is 63% full · programs are waiting for memory" ]]'
+check "pulse --json is one reading" 'takumi pulse --json | jq -e ".programs | length == 10" >/dev/null'
+check "watch gives a line a reading" '[[ "$(takumi pulse watch | jq -r .cores)" == "4" ]]'
+check "pulse takes no other word (2)" 'rc=0; takumi pulse now >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "watch and open take no words (2)" 'rc=0; takumi pulse watch now >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse open now >/dev/null 2>&1 || rd=$?; (( rc == 2 && rd == 2 ))'
+check "quit needs an id (2)" 'rc=0; takumi pulse quit >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit firefox >/dev/null 2>&1 || rd=$?; (( rc == 2 && rd == 2 ))'
+: > "$t/killed"
+check "quit asks every process of the program" '[[ "$(takumi pulse quit 1100)" == "Asked firefox to quit (3 processes)" && "$(sort "$t/killed" | tr "\n" " ")" == "-TERM 1100 -TERM 1101 -TERM 1102 " ]]'
+: > "$t/killed"
+check "quit --force ends it" '[[ "$(takumi pulse quit 1202 --force)" == "Ended vim (1 processes)" && "$(cat "$t/killed")" == "-KILL 1202" ]]'
+: > "$t/killed"
+check "the desktop is not ended (1)" 'rc=0; takumi pulse quit 1000 >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 1300 >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'
+check "a Takumi window may be closed" 'takumi pulse quit 1400 >/dev/null && [[ "$(cat "$t/killed")" == "-TERM 1400" ]]'
+: > "$t/killed"
+check "no program of anyone else, nor the kernel (1)" 'rc=0; takumi pulse quit 500 >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 2 >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'
+mv "$TAKUMI_PROC/stat" "$TAKUMI_PROC/stat.away"
+check "without /proc it says so (1)" 'rc=0; out=$(takumi pulse 2>&1) || rc=$?; (( rc == 1 )) && grep -q "/proc" <<< "$out"'
+mv "$TAKUMI_PROC/stat.away" "$TAKUMI_PROC/stat"
+# The window.
+w="shell/apps/pulse.qml shell/apps/Pulse"
+check "the window reads through takumi pulse watch and runs nothing else" '[[ "$(grep -rhoE "command: \[[^]]*\]" $w | sort -u)" == "command: [\"takumi\", \"pulse\", \"watch\"]" ]] && ! grep -rqE "FileView|\"sh\"|\"bash\"|\"kill\"|pkill" $w'
+check "quitting is one takumi pulse quit" '[[ $(grep -rh "execDetached" $w | wc -l) -eq 1 ]] && grep -rq "execDetached(\[\"takumi\", \"pulse\", \"quit\"" $w'
+check "ending a program now is a held press" 'grep -q "held: true; onDone: page.store.quit(chosenBox.who.id, true)" shell/apps/Pulse/PulsePage.qml && grep -q "duration: Sizes.hold" shell/apps/Pulse/PulsePage.qml'
+check "only a program of yours has the buttons" 'grep -q "chosenBox.who.kind === \"mine\"" shell/apps/Pulse/PulsePage.qml'
+check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
+check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
+check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi pulse open" default/applications/takumi-pulse.desktop && [[ -f default/app-faces/takumi-pulse.svg ]]'
+check "it asks nobody anything" '! grep -qE "curl|wget|nc |ping" lib/pulse.sh commands/pulse/*'
+
+echo "   $n pulse checks"
+exit $status
