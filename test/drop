@@ -44,11 +44,11 @@ check "stop closes it" '[[ "$(takumi drop stop)" == "Drop is closed" ]] && sleep
 wait 2>/dev/null || true
 
 # Whoever opened it is gone: the page goes too.
-sleep 30 & gone=$!
+sleep 120 & gone=$!   # long enough for a slow runner to reach the kill below
 TAKUMI_DROP_WATCH=$gone takumi drop serve --minutes 2 > "$t/said2" 2>/dev/null &
 for _ in $(seq 200); do grep -q '"open"' "$t/said2" 2>/dev/null && break; sleep 0.1; done
 check "with nothing offered it still opens, to receive" '[[ "$(get "$u/")" == 200 ]] && grep -q "Nothing is offered" "$t/got"'
-kill $gone 2>/dev/null; wait $gone 2>/dev/null || true; sleep 1.5
+kill $gone 2>/dev/null || true; wait $gone 2>/dev/null || true; sleep 1.5
 check "it closes when whoever opened it is gone" '[[ "$(get "$u/")" == 000 ]]'
 wait 2>/dev/null || true
 
