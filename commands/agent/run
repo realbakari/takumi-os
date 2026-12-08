@@ -17,6 +17,10 @@ declare -F agents_write >/dev/null && declare -F apps_agent_bin >/dev/null || { 
 #   Codex         -c notify=… (its config's notify program, https://github.com/openai/codex/blob/main/docs/config.md):
 #                 each finished turn is idle
 #   OpenCode      no hooks yet: the Core shows it while it runs, working until it ends
+# Claude Code and Codex are also given Takumi's own MCP server (takumi mcp serve) beside their own, so they can
+# act on this computer through Takumi's commands and their rule: a command that only reads runs, one that
+# changes something answers with the exact takumi line for you to run or approve. TAKUMI_AGENT_TOOLS=off leaves
+# it out.
 # Exit status: whatever the agent's is · 2 not an agent · 1 it is not on this computer.
 a=${1:-}; shift || true
 apps_agent_ok "$a" || { echo "usage: takumi agent run <claude|codex|opencode> [arguments]" >&2; exit 2; }
@@ -36,7 +40,13 @@ case "$a" in
       UserPromptSubmit: [{hooks: [{type: "command", command: "takumi agent report working"}]}],
       Notification: [{hooks: [{type: "command", command: "takumi agent report waiting"}]}],
       Stop: [{hooks: [{type: "command", command: "takumi agent report idle"}]}]}}' > "$settings"
-    hooks=(--settings "$settings") ;;
-  codex) hooks=(-c 'notify=["takumi","agent","report","idle"]') ;;
+    hooks=(--settings "$settings")
+    if [[ "${TAKUMI_AGENT_TOOLS:-on}" != off ]]; then
+      printf '%s\n' '{"mcpServers": {"takumi": {"command": "takumi", "args": ["mcp", "serve"]}}}' > "$agents_dir/claude-mcp.json"
+      hooks+=(--mcp-config "$agents_dir/claude-mcp.json")
+    fi ;;
+  codex)
+    hooks=(-c 'notify=["takumi","agent","report","idle"]')
+    [[ "${TAKUMI_AGENT_TOOLS:-on}" == off ]] || hooks+=(-c 'mcp_servers.takumi.command="takumi"' -c 'mcp_servers.takumi.args=["mcp","serve"]') ;;
 esac
 exec "$bin" ${hooks[@]+"${hooks[@]}"} "$@"

@@ -110,6 +110,18 @@ one you are in, a notice says so once, and pressing it brings that window
 forward. `takumi agent list` says the same at a terminal. A session whose
 process has ended is dropped the next time anything is written.
 
+## Takumi's tools in every agent
+
+Claude Code and Codex opened here also get Takumi's own MCP server,
+`takumi mcp serve` ([intent.md](intent.md)), beside any of their own:
+Claude Code through `--mcp-config`, Codex through `-c mcp_servers.takumi…`
+([Codex's config](https://github.com/openai/codex/blob/main/docs/config.md)).
+They can then read this computer (the battery, the network, the theme)
+and act on it through Takumi's commands and their rule: a command that
+only reads runs, and one that changes something answers with the exact
+`takumi` line, for you to run or approve. `TAKUMI_AGENT_TOOLS=off` leaves
+the server out.
+
 ## Commands
 
 ```
@@ -135,9 +147,11 @@ came, or no · 1 anything else.
 - Databases in containers, ready to use (PostgreSQL, MySQL, Redis).
 - Each language's version chosen in the Core; mise's own commands choose
   them today (`mise use node@22`).
-- An agent opened here is not given Takumi's MCP server (`takumi mcp
-  serve`), which would let it change the system through Takumi's commands
-  and their approvals.
+- OpenCode is not given Takumi's MCP server or hooks: it reads neither
+  from its command line.
+- A change an agent asks for through Takumi's tools is answered with the
+  exact `takumi` line; it is not yet asked in the Core as one card you
+  approve.
 
 ## Testing
 

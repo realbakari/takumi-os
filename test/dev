@@ -189,8 +189,14 @@ FAKE
 agents=$XDG_RUNTIME_DIR/takumi/agents
 (cd "$HOME/Work/site" && TAKUMI_NOW=1000 takumi agent run claude --resume) >/dev/null 2>&1 || true
 sess=$(cat "$FAKE/session" 2>/dev/null || true)
-check "run: the agent gets its hooks and its own arguments" 'grep -qx "claude --settings $agents/claude-hooks.json --resume" "$FAKE/calls" && [[ "$(jq -r ".hooks.Notification[0].hooks[0].command" "$agents/claude-hooks.json")" == "takumi agent report waiting" ]]'
+check "run: the agent gets its hooks, Takumi's tools and its own arguments" 'grep -qx "claude --settings $agents/claude-hooks.json --mcp-config $agents/claude-mcp.json --resume" "$FAKE/calls" && [[ "$(jq -c .mcpServers.takumi "$agents/claude-mcp.json")" == "{\"command\":\"takumi\",\"args\":[\"mcp\",\"serve\"]}" ]] && [[ "$(jq -r ".hooks.Notification[0].hooks[0].command" "$agents/claude-hooks.json")" == "takumi agent report waiting" ]]'
 check "run: the session is written, working, in its folder ($sess)" '[[ "$sess" == claude-1000-* && "$(jq -r ".[0] | [.name, .state, .dir, .since] | join(\",\")" "$FAKE/agents-then.json")" == "Claude Code,working,$HOME/Work/site,1000" ]]'
+: > "$FAKE/calls"; (cd "$HOME/Work/site" && TAKUMI_AGENT_TOOLS=off takumi agent run claude) >/dev/null 2>&1 || true
+check "run: TAKUMI_AGENT_TOOLS=off leaves Takumi's tools out" 'grep -qx "claude --settings $agents/claude-hooks.json" "$FAKE/calls"'
+printf '#!/bin/sh\nprintf "codex %%s\\n" "$*" >> "$FAKE/calls"\n' | fake "$BIN/codex"; : > "$FAKE/calls"
+(cd "$HOME/Work/site" && takumi agent run codex) >/dev/null 2>&1 || true
+check "run: Codex is told to report each turn, and given Takumi's tools" 'grep -qxF "codex -c notify=[\"takumi\",\"agent\",\"report\",\"idle\"] -c mcp_servers.takumi.command=\"takumi\" -c mcp_servers.takumi.args=[\"mcp\",\"serve\"]" "$FAKE/calls"'
+rm -f "$BIN/codex"
 res=$(last takumi agent run emacs)
 check "run: not an agent: 2 ($res)" '[[ "${res%%|*}" == 2 ]]'
 # A session whose process is alive, in window 7.
