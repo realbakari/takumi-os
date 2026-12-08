@@ -240,6 +240,20 @@ changed. Files opens with it selected, and the Core says "Trimmed to 0:53,
 to start exactly at 0:12" when it was. What ffmpeg said is in
 `~/.local/state/takumi/video-trim.log`.
 
+## Saving a video from a link
+
+"Save a video from a link" (`takumi video save <link>`) keeps a video to
+watch without the internet: with no link, it offers the one you copied.
+[yt-dlp](https://github.com/yt-dlp/yt-dlp#readme), from Arch's packages and
+asked for the first time, fetches the best picture and sound that play
+everywhere, as one MP4, into `Videos/Saved`, named by the video's own title;
+`--sound` keeps only the sound, as M4A, in `Music/Saved`. Only the one video
+the link names is saved, never a whole playlist. The Core shows how far it
+has got, and Files opens with it selected. When the site gives nothing, the
+Core says what it said ("Video unavailable. This video is private"), and the
+rest is in `~/.local/state/takumi/video-save.log`. Only save what you may
+keep: what a site allows is up to the site.
+
 ## Colours, words and codes
 
 - **Pick a colour**: niri's own picker (`niri msg pick-color`). The hex code
@@ -409,6 +423,7 @@ takumi screen colour | text | code
 takumi screen remote <on|off|status>                          remote help: someone sees and uses this screen
 takumi video camera [stop]                                    record yourself; again, or stop, to stop
 takumi video trim [file] [start | "first 30 seconds" | "0:12 to 1:05"] [end]
+takumi video save [link] [--sound]                            a video from a link to Videos/Saved; --sound, its sound to Music
 takumi video look [brightness|warmth <0-100|auto>] | --json | --apply
 takumi studio open [file]                                     Capture Studio, on that file
 takumi studio blur [file] | find <file> | preview <file> | save <file> <x,y,w,h>...

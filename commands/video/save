@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Save a video from a link to Videos, or only its sound to Music, to watch or hear without the internet
+usage: [link] [--sound]
+example: takumi video save https://www.youtube.com/watch?v=…
+example: takumi video save https://vimeo.com/… --sound
+risk: 0
+converse: yes
+title: Save a video from a link
+words: save download video youtube vimeo link offline keep audio sound music podcast yt-dlp
+glyph: down
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/core.sh"; . "$l/files.sh"; break; }; done
+declare -F files_show >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# A conversation in the Core (lib/core.sh). Without a link it offers the one you copied, else asks for one. yt-dlp
+# (https://github.com/yt-dlp/yt-dlp#readme), from Arch's packages and asked for the first time, fetches it: the
+# best picture and sound that play everywhere, as one MP4, into Videos/Saved; with --sound, only the sound, as
+# M4A, into Music/Saved. Never a whole playlist, only the one video the link names. The name is the video's own
+# title. The Core shows how far it has got; Files opens with it selected. Only save what you may keep: what a
+# site allows is up to the site. Exit status: 0 saved · 1 it could not be saved · 2 usage, or not a web link ·
+# 3 no link, no answer, or yt-dlp is not installed. The last line says it in words.
+usage() { echo "usage: takumi video save [link] [--sound]" >&2; exit 2; }
+link="" sound=no
+for a in "$@"; do case "$a" in --sound) sound=yes ;; -*) usage ;; *) [[ -z "$link" ]] || usage; link=$a ;; esac; done
+asking=no; if core_in_core || core_at_tty; then asking=yes; fi
+
+if ! command -v yt-dlp >/dev/null || ! command -v ffmpeg >/dev/null; then
+  [[ $asking == yes ]] || core_fail 3 "Saving videos needs yt-dlp: run takumi video save in the Core to install it"
+  core_confirm "Saving videos needs yt-dlp and ffmpeg from Arch's packages. Install now? It asks for your password." ||
+    core_fail 3 "Nothing was saved. Saving videos needs yt-dlp."
+  core_note "Installing yt-dlp…"
+  # installs /usr/bin/yt-dlp and /usr/bin/ffmpeg
+  core_sudo "Installing what saves videos needs your password" pacman -S --needed --noconfirm yt-dlp ffmpeg >/dev/null 2>&1 ||
+    core_fail 3 "yt-dlp did not install."
+fi
+
+# --- Which link ---
+web() { [[ "$1" =~ ^https?://[^[:space:]]+$ ]]; }
+if [[ -z "$link" ]]; then
+  [[ $asking == yes ]] || usage
+  copied=$(wl-paste --no-newline --type text/plain 2>/dev/null | head -c 2048 || true)
+  if web "$copied" && core_confirm "$(words "Save the video at {link}, the link you copied?" link="${copied:0:80}")"; then link=$copied
+  else core_ask link "The video's link, such as https://www.youtube.com/watch?v=…" || core_fail 3 "No link, so nothing was saved"; fi
+fi
+link=$(printf '%s' "$link" | tr -d '[:space:]')
+web "$link" || core_fail 2 "$(words "{link} is not a web link. A video's link starts with https://" link="${link:0:80}")"
+
+# --- Where, and how ---
+if [[ $sound == yes ]]; then
+  base=$(xdg-user-dir MUSIC 2>/dev/null || true); [[ -n "$base" && "$base" != "$HOME" ]] || base="$HOME/Music"
+  how=(-f "ba[ext=m4a]/ba" -x --audio-format m4a)
+else
+  base=$(xdg-user-dir VIDEOS 2>/dev/null || true); [[ -n "$base" && "$base" != "$HOME" ]] || base="$HOME/Videos"
+  how=(-f "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b" --merge-output-format mp4)
+fi
+dir="$base/Saved"; mkdir -p "$dir"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/takumi"; mkdir -p "$state"; log="$state/video-save.log"
+
+core_note "$(words "Saving from {site}…" site="$(sed -E 's|^https?://([^/]+).*|\1|; s|^www\.||' <<< "$link")")"
+# yt-dlp says how far it has got a line at a time (--progress, since --print alone would keep it quiet), turned
+# here into the Core's progress; at the end, the file it wrote (--print after_move:filepath). The rest goes to the log.
+: > "$log"; out=""
+while IFS= read -r line; do
+  case "$line" in
+    "takumi-file "*) out=${line#takumi-file } ;;
+    "takumi-at "*) at=${line#takumi-at }; at=${at%%.*}; at=${at//[!0-9]/}; [[ -z "$at" ]] || core_progress "$at" 100 "Saving" ;;
+    *) printf '%s\n' "$line" >> "$log" ;;
+  esac
+done < <(yt-dlp --no-playlist --no-mtime --newline --no-colors --progress -P "$dir" -o "%(title).150B.%(ext)s" "${how[@]}" \
+  --progress-template "takumi-at %(progress._percent_str)s" --print "after_move:takumi-file %(filepath)s" -- "$link" 2>&1 || true)
+if [[ -z "$out" || ! -s "$out" ]]; then
+  why=$(grep -m1 '^ERROR:' "$log" 2>/dev/null | sed 's/^ERROR: *//; s/^\[[^]]*\] *[^:]*: *//' | cut -c1-140 || true)
+  core_fail 1 "$(words "Nothing was saved: {why}. What yt-dlp said is in {log}" why="${why:-the site did not give the video}" log="$log")"
+fi
+files_show "$out"
+if [[ $sound == yes ]]; then core_done "$(words "Saved the sound to Music: {file}" file="$(basename "$out")")"
+else core_done "$(words "Saved to Videos: {file}" file="$(basename "$out")")"; fi

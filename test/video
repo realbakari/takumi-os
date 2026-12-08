@@ -146,7 +146,7 @@ reset; printf 'x' > "$v/clip (trimmed).mp4"
 rows=$(commands/palette/files "trim clip")
 check "\"trim clip\": the video, not its trimmed copy" '[[ "$(jq -c "[.title, .run, .converse, .subtitle]" <<< "$rows")" == "[\"Trim clip.mp4\",[\"takumi\",\"video\",\"trim\",\"$v/clip.mp4\"],true,\"In Videos · the trimmed copy goes beside it\"]" ]]'
 check "\"cut old\" finds it in Downloads" '[[ "$(commands/palette/files "cut old" | jq -r .title)" == "Trim old.mov" ]]'
-check "the Trim a video, Record me and Camera look rows are in the manifest, the first two as conversations" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"video\") | [.name, .title, .converse]]")" == "[[\"camera\",\"Record me\",true],[\"look\",\"Camera look\",false],[\"trim\",\"Trim a video\",true]]" ]]'
+check "the Trim a video, Record me, Camera look and Save rows are in the manifest, all but the look as conversations" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"video\") | [.name, .title, .converse]]")" == "[[\"camera\",\"Record me\",true],[\"look\",\"Camera look\",false],[\"save\",\"Save a video from a link\",true],[\"trim\",\"Trim a video\",true]]" ]]'
 
 # --- The camera's look (takumi video look, lib/capture.sh): a fake camera and a fake v4l2-ctl that keeps its
 # controls in a file, as v4l2-ctl --list-ctrls prints them.
@@ -202,6 +202,34 @@ check "the bubble tunes: its IPC, the sliders sending to the command, and --appl
   'grep -q "function tune(): bool" shell/shell.qml && grep -q "\"takumi\", \"video\", \"look\", k, String" shell/Core/CameraBubble.qml && grep -q "\"takumi\", \"video\", \"look\", \"--apply\"" shell/Core/CameraBubble.qml'
 check "applied at login, and v4l-utils installed" 'grep -q "^takumi video look --apply" default/takumi-session && grep -q "^v4l-utils" install/packages/desktop.txt'
 unset TAKUMI_DEV
+
+# ---- Saving from a link (commands/video/save) against a fake yt-dlp.
+cat > "$t/bin/yt-dlp" <<'FAKE'
+#!/bin/sh
+{ printf 'yt-dlp'; for a; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE/calls"
+[ -e "$FAKE/yt-fail" ] && { echo "ERROR: [youtube] abc: Video unavailable. This video is private" >&2; exit 1; }
+dir=""; prev=""; for a; do [ "$prev" = -P ] && dir=$a; prev=$a; done
+ext=mp4; case "$*" in *"--audio-format m4a"*) ext=m4a ;; esac
+echo "[youtube] Extracting URL"
+printf 'takumi-at   3.5%%\ntakumi-at  61.0%%\ntakumi-at 100.0%%\n'
+printf 'saved' > "$dir/A walk by the sea.$ext"
+echo "takumi-file $dir/A walk by the sea.$ext"
+FAKE
+chmod +x "$t/bin/yt-dlp"; rm -rf "$FAKE"/* "$HOME/Videos"; : > "$FAKE/calls"
+said=$(TAKUMI_CORE=1 commands/video/save "https://www.youtube.com/watch?v=abc" < /dev/null 2>&1; echo "rc=$?")
+check "save: from the link to Videos/Saved, the Core told how far ($said)" '[[ "$said" == "note Saving from youtube.com…"*"progress 61 100 Saving"*"done Saved to Videos: A walk by the sea.mp4"*"rc=0" && -s "$HOME/Videos/Saved/A walk by the sea.mp4" ]]'
+check "save: one video, never the playlist, as one MP4 that plays everywhere" 'grep -q "\[--no-playlist\].*\[--merge-output-format\] \[mp4\]" "$FAKE/calls" && grep -q "\[--\] \[https://www.youtube.com/watch?v=abc\]$" "$FAKE/calls"'
+check "save: Files opens with it selected" 'grep -q "nautilus .*A walk by the sea.mp4" "$FAKE/calls"'
+said=$(TAKUMI_CORE=1 commands/video/save --sound "https://vimeo.com/42" < /dev/null 2>&1; echo "rc=$?")
+check "save --sound: only the sound, to Music/Saved ($said)" '[[ "$said" == *"done Saved the sound to Music: A walk by the sea.m4a"*"rc=0" ]] && grep -q "\[--audio-format\] \[m4a\]" "$FAKE/calls"'
+touch "$FAKE/yt-fail"; said=$(TAKUMI_CORE=1 commands/video/save "https://www.youtube.com/watch?v=abc" < /dev/null 2>&1; echo "rc=$?"); rm -f "$FAKE/yt-fail"
+check "save: what the site said, when it gives nothing: 1 ($said)" '[[ "$said" == *"Nothing was saved: Video unavailable. This video is private. What yt-dlp said is in"*"rc=1" ]]'
+said=$(TAKUMI_CORE=1 commands/video/save "ftp://example.com/x" < /dev/null 2>&1; echo "rc=$?")
+check "save: not a web link: 2 ($said)" '[[ "$said" == *"is not a web link"*"rc=2" ]]'
+printf '#!/bin/sh\nprintf "https://www.youtube.com/watch?v=copied"\n' > "$t/bin/wl-paste"; : > "$FAKE/calls"
+said=$(printf 'yes\n' | TAKUMI_CORE=1 commands/video/save 2>&1; echo "rc=$?")
+check "save: no link: the copied one is offered ($said)" '[[ "$said" == "confirm Save the video at https://www.youtube.com/watch?v=copied, the link you copied?"* ]] && grep -q "watch?v=copied\]$" "$FAKE/calls"'
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/wl-paste"; rm -f "$t/bin/yt-dlp"
 
 echo "   $n video checks against fake ffmpeg, ffprobe, Files and the chooser"
 exit $status
