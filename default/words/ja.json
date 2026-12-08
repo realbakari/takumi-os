@@ -603,8 +603,6 @@
   "Hold notices until you are ready": "準備ができるまで通知を保留",
   "Glass windows": "ガラスのウインドウ",
   "Glass: the terminal and apps let the sky show through, softly blurred, or stay solid": "ガラス:ターミナルとアプリの背景に空が柔らかくぼやけて透けるか、不透明のままにします",
-  "Show apps' own icons": "アプリ独自のアイコンを表示",
-  "Show apps' own icons: every app keeps its maker's icon on Takumi's tile, instead of Takumi's drawn faces": "アプリ独自のアイコンを表示:Takumi が描いたアイコンの代わりに、各アプリの作者のアイコンを Takumi のタイル上に表示します",
   "Animations": "アニメーション",
   "Turn animations off or on: windows, workspaces and the Core appear and move at once": "アニメーションをオフまたはオンにします:ウインドウ、ワークスペース、Core がすぐに表示され、移動します",
   "Warm the screen for the evening, or turn it back": "夜に向けて画面を暖色にする、または元に戻す",

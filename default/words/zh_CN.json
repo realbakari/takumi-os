@@ -605,8 +605,6 @@
   "Hold notices until you are ready": "暂缓通知，直到你准备好",
   "Glass windows": "玻璃窗口",
   "Glass: the terminal and apps let the sky show through, softly blurred, or stay solid": "玻璃：终端和应用透出柔和模糊的天空，或保持不透明",
-  "Show apps' own icons": "显示应用自己的图标",
-  "Show apps' own icons: every app keeps its maker's icon on Takumi's tile, instead of Takumi's drawn faces": "显示应用自己的图标：每个应用在 Takumi 的图块上保留开发者的图标，而不使用 Takumi 绘制的图标",
   "Animations": "动画",
   "Turn animations off or on: windows, workspaces and the Core appear and move at once": "关闭或打开动画：窗口、工作区和 Core 会立即出现和移动",
   "Warm the screen for the evening, or turn it back": "晚上让屏幕颜色变暖，或恢复原样",

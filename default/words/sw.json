@@ -44,7 +44,6 @@
     "Battery, sleep, profiles, the lid": "'wasifu' for power profiles",
     "Free up space: old downloaded packages, older systems, packages nothing uses, old logs, and the Trash if you say so": "'kumbukumbu' for logs clashes with memory; 'Tupio' for Trash",
     "Glass: the terminal and apps let the sky show through, softly blurred, or stay solid": "Glass windows metaphor may read stiffly",
-    "Show apps' own icons: every app keeps its maker's icon on Takumi's tile, instead of Takumi's drawn faces": "'kigae' for tile; 'nyuso' for drawn faces is literal",
     "Hold notices until you are ready": "'Shikilia arifa' for holding notifications",
     "Yours": "Heading meaning the person's own items; class agreement guessed (zako)",
     "Nearby": "Heading; 'Karibu nawe' could read as 'welcome'"
@@ -641,8 +640,6 @@
   "Hold notices until you are ready": "Shikilia arifa hadi uwe tayari",
   "Glass windows": "Madirisha ya kioo",
   "Glass: the terminal and apps let the sky show through, softly blurred, or stay solid": "Kioo: terminal na programu zinaruhusu anga lionekane, likiwa na ukungu kidogo, au zinabaki imara",
-  "Show apps' own icons": "Onyesha aikoni za programu zenyewe",
-  "Show apps' own icons: every app keeps its maker's icon on Takumi's tile, instead of Takumi's drawn faces": "Onyesha aikoni za programu zenyewe: kila programu inabaki na aikoni ya mtengenezaji wake kwenye kigae cha Takumi, badala ya nyuso zilizochorwa na Takumi",
   "Animations": "Mwendo",
   "Turn animations off or on: windows, workspaces and the Core appear and move at once": "Zima au washa mwendo: madirisha, nafasi za kazi na Core vinatokea na kusogea mara moja",
   "Warm the screen for the evening, or turn it back": "Pasha joto skrini kwa ajili ya jioni, au irudishe",
