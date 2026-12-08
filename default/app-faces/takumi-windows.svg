@@ -1,16 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="blue" data-spark="blue">
-  <!-- Windows, in a box of its own: a closed box, seen from above a corner (the one icon that needs its
-       volume), with a window open on its lit side. Never the four panes of anyone's logo. Takumi's drawing
+  <!-- Windows: your Windows apps, here. An app's window in front, with the minimise, maximise and close of
+       its title bar, and another behind it; one pane each, never the four of anyone's logo. Takumi's drawing
        (lib/apps.sh, apps_windows_entry). -->
-  <path d="M32 10l19 11v22l-19 11-19-11v-22z" transform="translate(1 1.75)" fill="{{tile-deep}}" fill-opacity="0.3" stroke="{{tile-deep}}" stroke-opacity="0.3" stroke-width="2.5" stroke-linejoin="round"/>
-  <!-- the box: its top in the light, its left side, its right side turned away -->
-  <path d="M32 10l19 11-19 11-19-11z" fill="{{ink-hi}}" stroke="{{ink-hi}}" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M13 21l19 11v22l-19-11z" fill="{{ink-md}}" stroke="{{ink-md}}" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M51 21l-19 11v22l19-11z" fill="{{ink-lo}}" stroke="{{ink-lo}}" stroke-width="2.5" stroke-linejoin="round"/>
-  <!-- the window on its lit side, drawn flat on that side -->
-  <g transform="matrix(1 0.5789 0 1 13 21)">
-    <rect x="3.5" y="4" width="12" height="14.5" rx="1.75" fill="{{spark}}"/>
-    <rect x="3.5" y="4" width="12" height="4" rx="1.75" fill="{{tile-deep}}" fill-opacity="0.4"/>
-    <rect x="3.5" y="6.5" width="12" height="1.5" fill="{{tile-deep}}" fill-opacity="0.4"/>
+  <defs>
+    <linearGradient id="wi-ink" x1="10" y1="22" x2="46" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- another app, behind -->
+  <rect x="20" y="10" width="34" height="27" rx="4.5" fill="{{tile-mid}}" fill-opacity="0.85"/>
+  <!-- the app in front, with its shadow -->
+  <rect x="11" y="22.75" width="36" height="29" rx="4.5" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <rect x="10" y="21" width="36" height="29" rx="4.5" fill="url(#wi-ink)"/>
+  <rect x="13.5" y="29.5" width="29" height="17" rx="1.5" fill="{{spark}}"/>
+  <!-- its title bar: minimise, maximise, close -->
+  <g fill="none" stroke="{{tile-mid}}" stroke-width="1.5" stroke-linecap="round">
+    <path d="M27.5 25.25h3.5"/>
+    <rect x="33.25" y="23.5" width="3.5" height="3.5" rx="0.5"/>
+    <path d="M39.25 23.5l3.5 3.5M42.75 23.5l-3.5 3.5"/>
   </g>
 </svg>

@@ -289,9 +289,9 @@ left.
 | Move in | an open moving box, flaps folded out, with what you bring going into it; yellow |
 | Phone | your phone upright, a message on its screen, the link to this computer reaching out; green |
 | Computer Health | a computer with a steady pulse across its screen; cyan |
-| Focus | a dial with most of its time still to run and a still point; on slate, the theme's quiet colour, the dial in the accent |
+| Focus | a lamp hung low and the pool of light it makes on the desk: the one place you are working; on slate, the theme's quiet colour, the light in the accent |
 | Sketch | on a sheet of the theme's paper (its text colour), a loose line and the pen just lifted off it, its shadow further away than anything else's |
-| Windows | a closed box seen from above a corner, a window open on its lit side: Windows in a box of its own, never anyone's logo |
+| Windows | an app's window in front, minimise, maximise and close on its title bar, another behind it: your Windows apps, here; one pane each, never anyone's logo; blue |
 
 **Colours from the theme.** `lib/theme.sh` (`theme_face_colours`) turns the
 theme's day palette into each icon's colours. A tile takes a role's hue and

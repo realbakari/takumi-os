@@ -34,7 +34,7 @@ desktop	zbar,imagemagick	plated	zbar,display-im7.q16hdri	tools used by takumi co
 desktop	niri,quickshell,greetd,plymouth,cage,xwayland-satellite,xdg-desktop-portal-gnome,xdg-desktop-portal-gtk,gnome-keyring,wlsunset,swayidle,swaylock,grim,slurp,wl-clipboard,cliphist,wf-recorder,tesseract,tesseract-data-eng,wtype,libqalculate,libheif,gvfs-mtp,gvfs-smb,xdg-terminal-exec,ttf-liberation,ttf-carlito,ttf-caladea,noto-fonts-cjk,cups-pk-helper,nss-mdns,power-profiles-daemon,upower,playerctl,libnotify,flatpak,qrencode,fwupd,bolt,ddcutil,ttf-jetbrains-mono,inter-font,noto-fonts,noto-fonts-emoji,papirus-icon-theme,breeze-cursors,libsecret,python-gobject,swh-plugins,fprintd,ffmpeg,qt6-multimedia,qt6-multimedia-ffmpeg,whisper-cpp,sound-theme-freedesktop,speech-dispatcher,espeak-ng,xdg-utils,zenity,restic,rclone,fuse2,udisks2,sane,sane-airscan,img2pdf,ipp-usb,exfatprogs,dosfstools,e2fsprogs,wl-mirror,qt5-wayland,python-pikepdf,python-pillow	none	-	the desktop itself, services, fonts and tools
 base	btop	plated	btop,utilities-system-monitor	the system monitor
 gaming	Steam	plated	steam,com.valvesoftware.Steam	games
-windows	Windows	takumi-windows	takumi-windows	Windows in a box of its own: a closed box with a window open on its lit side
+windows	Windows	takumi-windows	takumi-windows	Windows: your Windows apps, here: an app's window with its title bar in front, another behind
 shelf	Spotify	plated	com.spotify.Client,spotify,spotify-client,spotify-launcher	music
 shelf	Zoom	plated	us.zoom.Zoom,Zoom,zoom	video meetings
 shelf	Slack	plated	com.slack.Slack,slack	team chat
@@ -81,5 +81,5 @@ takumi	Ask	takumi-ask	takumi-ask	Ask: a conversation, your words in front with a
 takumi	Move in	takumi-movein	takumi-movein	Move in: an open moving box, with what you bring going into it
 takumi	Computer Health	takumi-health	takumi-health	Computer Health: a computer with a steady pulse across its screen
 takumi	Phone	takumi-phone	takumi-phone	Phone: your phone upright, a message on it, the link to this computer reaching out
-takumi	Focus	takumi-focus	takumi-focus	Focus: on the quiet tile, a dial with most of its time to run and a still point
+takumi	Focus	takumi-focus	takumi-focus	Focus: on the quiet tile, a lamp hung low and the pool of light it makes
 takumi	Sketch	takumi-sketch	takumi-sketch	Sketch: on a sheet of the theme's paper, a loose line and the pen just lifted off it
