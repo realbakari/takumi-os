@@ -106,6 +106,8 @@ Item {
                 text: tile.label; font.pixelSize: Style.caption; font.weight: Font.DemiBold
                 dim: !tile.available ? 0.45 : tile.overWords ? 1 : 0.92
                 width: Math.min(implicitWidth, tile.width - (tile.more ? Style.space(11) : 0))
+                // A longer word in another language ("Nicht stören") shrinks a point before it is cut short.
+                fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
             }
             Icon {
                 visible: tile.more
@@ -118,6 +120,7 @@ Item {
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: tile.detail; font.pixelSize: Style.caption
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
             // The lit disc already says on; the words under it stay grey, so several switches on is not a row of accent.
             color: Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : 0.35)
         }

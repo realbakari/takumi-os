@@ -10,7 +10,7 @@ ABOUT
 # find the row that goes back to setup (takumi setup resume). Nothing on an installed computer. See docs/iso.md.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in /usr/share/takumi/lib/setup.sh "$here/../../lib/setup.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
+for l in "$here/../../lib/setup.sh" /usr/share/takumi/lib/setup.sh; do [[ -f "$l" ]] && { . "$l"; break; }; done
 declare -F setup_is_live >/dev/null || exit 0
 setup_is_live || exit 0
 command -v jq >/dev/null || exit 0
@@ -22,5 +22,6 @@ for w in $q; do
   for k in $words; do [[ "$k" == "$w"* ]] && match=yes; done
 done
 [[ $match == yes ]] || exit 0
-jq -cn --arg w "$words" '{id: "setup:install", title: "Install Takumi", subtitle: "Back to setup, where you left off",
+words -v title "Install Takumi"; words -v sub "Back to setup, where you left off"
+jq -cn --arg w "$words" --arg t "$title" --arg s "$sub" '{id: "setup:install", title: $t, subtitle: $s,
   glyph: "down", kind: "Setup", keywords: $w, steady: true, converse: true, run: ["takumi", "setup", "resume"], score: 0.97}'

@@ -7,8 +7,8 @@ import "../Parts"
 Page {
     id: page
     key: "code"
-    title: "Keep your recovery code"
-    detail: "If you ever forget your password, this code opens the disk instead. Write it down or take a photo of it, and keep it away from this computer: whoever has it can read the disk."
+    title: Words.tr("Keep your recovery code")
+    detail: Words.tr("If you ever forget your password, this code opens the disk instead. Write it down or take a photo of it, and keep it away from this computer: whoever has it can read the disk.")
     back: ""
     readonly property string digits: page.setup.code.replace(/[^0-9]/g, "")
     readonly property var groups: page.setup.code.split("-")
@@ -66,7 +66,7 @@ Page {
         id: check
         width: parent.width
         mono: true
-        hint: "Type its last six digits to go on"
+        hint: Words.tr("Type its last six digits to go on")
         wrong: check.text.replace(/[^0-9]/g, "").length >= 6 && !page.canGo
         onAccepted: page.tryGo()
     }
@@ -74,7 +74,7 @@ Page {
         width: parent.width
         visible: check.wrong
         wrapMode: Text.WordWrap; elide: Text.ElideNone
-        text: "Those are not its last six digits. Check the last group above."
+        text: Words.tr("Those are not its last six digits. Check the last group above.")
         color: Theme.danger
         font.pixelSize: Style.caption
     }

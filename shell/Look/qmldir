@@ -1,2 +1,3 @@
 singleton Style 1.0 Style.qml
 singleton Theme 1.0 Theme.qml
+singleton Words 1.0 Words.qml

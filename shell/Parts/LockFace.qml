@@ -22,11 +22,11 @@ Item {
     readonly property var player: poll ? (Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values.find(p => (p.trackTitle ?? "") !== "") ?? null) : null
     property bool busy: false
     property bool failed: false
-    property string failText: ""           // what to say instead of "Try again" (the Lock: "Locked for 2 minutes")
+    property string failText: ""           // what to say instead of Words.tr("Try again") (the Lock: "Locked for 2 minutes")
     property bool fingerOn: false          // the sensor is listening (the Lock only)
     property bool fingerMissed: false      // that finger was not known
     property bool fingerDone: false        // three wrong fingers: only the password now
-    property string hint: fingerOn ? "Touch the sensor or type your password" : "Type your password"
+    property string hint: fingerOn ? Words.tr("Touch the sensor or type your password") : Words.tr("Type your password")
     property string typed: ""
     property string avatarPath: ""
     property bool shown: false             // the password is shown in letters, not dots (the eye)
@@ -120,9 +120,9 @@ Item {
         Label {
             anchors.verticalCenter: parent.verticalCenter
             micro: true
-            text: !face.poll ? "" : face.poll.link === "none" ? "Offline"
-                : (face.poll.link === "wifi" ? "Wi-Fi" : "Wired") + (face.poll.attention ? " · no internet" : "")
-                  + (face.poll.vpn ? " · through " + face.poll.vpn : "")
+            text: !face.poll ? "" : face.poll.link === "none" ? Words.tr("Offline")
+                : (face.poll.link === "wifi" ? Words.tr("Wi-Fi") : Words.tr("Wired")) + (face.poll.attention ? " · " + Words.tr("no internet") : "")
+                  + (face.poll.vpn ? " · " + Words.tr("through {vpn}", { vpn: face.poll.vpn }) : "")
         }
     }
 
@@ -247,7 +247,7 @@ Item {
         Item { width: 1; height: Style.space(12) }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: face.capsOn ? "Caps Lock is on" : face.user
+            text: face.capsOn ? Words.tr("Caps Lock is on") : face.user
             font.pixelSize: Style.subtitle; font.weight: Font.Medium
             color: face.capsOn ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.88)
         }
@@ -299,7 +299,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: Style.space(20)
                 width: eyeButton.x - x - Style.space(8)
-                text: face.busy ? "Checking…" : face.failed ? (face.failText || "Try again") : face.hint
+                text: face.busy ? Words.tr("Checking…") : face.failed ? (face.failText || Words.tr("Try again")) : face.hint
                 // After a wrong try the reason is what matters: brighter than the hint.
                 dim: face.failed && !face.busy ? Style.textDim : Style.textFaint; font.pixelSize: Style.caption
             }
@@ -310,7 +310,7 @@ Item {
                 anchors { right: parent.right; rightMargin: Style.space(5) + go.width + Style.space(6); verticalCenter: parent.verticalCenter }
                 width: Style.space(28); height: width
                 Accessible.role: Accessible.Button
-                Accessible.name: face.shown ? "Hide password" : "Show password"
+                Accessible.name: face.shown ? Words.tr("Hide password") : Words.tr("Show password")
                 Accessible.onPressAction: face.shown = !face.shown
                 // The eye, drawn as Icon.qml draws (a 24 grid, a 1.6 stroke, round ends) from Takumi's own path: open
                 // while the password shows, struck through while it is hidden. Kept in this file, not a new Part, so
@@ -352,7 +352,7 @@ Item {
                 color: goArea.pressed ? Theme.accentTint(0.9) : Theme.accent
                 scale: goArea.pressed ? Style.press : 1
                 Accessible.role: Accessible.Button
-                Accessible.name: "Unlock"
+                Accessible.name: Words.tr("Unlock")
                 Accessible.onPressAction: face.submit()
                 Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.background }
                 MouseArea { id: goArea; anchors.fill: parent; anchors.margins: -Style.space(5); cursorShape: Qt.PointingHandCursor; onClicked: face.submit() }
@@ -377,7 +377,7 @@ Item {
             Label {
                 anchors { top: fingerMark.bottom; topMargin: Style.space(4); horizontalCenter: parent.horizontalCenter }
                 visible: face.fingerMissed
-                text: "Not recognised"; font.pixelSize: Style.caption; color: Theme.danger
+                text: Words.tr("Not recognised"); font.pixelSize: Style.caption; color: Theme.danger
             }
         }
     }
@@ -448,7 +448,7 @@ Item {
         anchors { left: parent.left; bottom: parent.bottom; leftMargin: Style.space(40); bottomMargin: Style.space(30) }
         spacing: Style.space(8)
         Repeater {
-            model: [{ how: "restart", icon: "restart", label: "Restart" }, { how: "off", icon: "power", label: "Shut down" }]
+            model: [{ how: "restart", icon: "restart", label: Words.tr("Restart") }, { how: "off", icon: "power", label: Words.tr("Shut down") }]
             delegate: Pressable {
                 id: stop
                 required property var modelData

@@ -73,7 +73,7 @@ FocusScope {
         const d = new Date(at), f = twelve ? "h:mm AP" : "HH:mm";
         if (d.toDateString() === now.toDateString()) return Qt.formatTime(d, f);
         const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-        return (d.toDateString() === y.toDateString() ? "Yesterday " : Qt.formatDate(d, "d MMM ")) + Qt.formatTime(d, f);
+        return d.toDateString() === y.toDateString() ? Words.tr("Yesterday {time}", { time: Qt.formatTime(d, f) }) : Qt.formatDate(d, "d MMM ") + Qt.formatTime(d, f);
     }
 
     // The 12- or 24-hour clock: `format` in clock.toml (takumi clock format), else what takumi clock today
@@ -140,7 +140,7 @@ FocusScope {
     function moment(secs) {
         const d = dayOf(secs, info.offset ?? 0) - dayOf(nowMs / 1000, info.offset ?? 0), t = timeAt(secs, info.offset ?? 0);
         if (d === 0) return t;
-        if (d === 1) return "Tomorrow " + t;
+        if (d === 1) return Words.tr("Tomorrow {time}", { time: t });
         if (d > 1 && d < 7) return Qt.locale().dayName(((dayOf(secs, info.offset ?? 0) + 4) % 7 + 7) % 7, Locale.ShortFormat) + " " + t;
         return Qt.formatDate(new Date(secs * 1000), "d MMM ") + t;
     }
@@ -210,7 +210,7 @@ FocusScope {
                 text: today.now.getDate() + " " + Qt.locale().standaloneMonthName(today.now.getMonth(), Locale.LongFormat)
                 font.pixelSize: Style.space(26); font.weight: Font.Light; font.letterSpacing: -0.4
             }
-            Label { anchors { right: parent.right; baseline: date.baseline } text: "Week " + today.week(today.now); font.pixelSize: Style.caption; dim: Style.textFaint }
+            Label { anchors { right: parent.right; baseline: date.baseline } text: Words.tr("Week {n}", { n: today.week(today.now) }); font.pixelSize: Style.caption; dim: Style.textFaint }
         }
 
         // The day's arc: the sun's path over the horizon from dawn to nightfall and under it through the
@@ -221,7 +221,7 @@ FocusScope {
         Pressable {
             id: solarArc
             width: parent.width; height: Style.solarHeight; radius: Style.rowRadius; raised: true
-            accessibleName: "Phase " + Theme.phase + ". Open the themes"
+            accessibleName: Words.tr("Phase {phase}. Open the themes", { phase: Words.tr(Theme.phase) })
             color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
             onClicked: today.core.search("theme")
             readonly property int minute: today.now.getHours() * 60 + today.now.getMinutes()
@@ -235,7 +235,7 @@ FocusScope {
                 id: solarHead
                 anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Style.space(12); rightMargin: Style.space(12); topMargin: Style.space(9) }
                 height: Style.space(16)
-                Label { anchors { left: parent.left; verticalCenter: parent.verticalCenter } micro: true; text: "Today's light" }
+                Label { anchors { left: parent.left; verticalCenter: parent.verticalCenter } micro: true; text: Words.tr("Today's light") }
                 Label {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     font.pixelSize: Style.caption; dim: Style.textDim
@@ -303,7 +303,7 @@ FocusScope {
                 anchors { left: arc.left; right: arc.right; bottom: parent.bottom; bottomMargin: Style.space(8) }
                 height: Style.space(14)
                 Repeater {
-                    model: [{ word: "Dawn", m: solarArc.up, lit: Theme.phase === "dawn" }, { word: "Night", m: solarArc.down, lit: Theme.phase === "night" }]
+                    model: [{ word: Words.tr("Dawn"), m: solarArc.up, lit: Theme.phase === "dawn" }, { word: Words.tr("Night"), m: solarArc.down, lit: Theme.phase === "night" }]
                     delegate: Label {
                         required property var modelData
                         x: Math.max(0, Math.min(parent.width - implicitWidth, Math.round(parent.width * modelData.m / 1440 - implicitWidth / 2)))
@@ -371,19 +371,19 @@ FocusScope {
                 Pressable {
                     visible: today.offset !== 0 || today.selectedDayKey !== ""
                     width: back.implicitWidth + Style.space(18); height: Style.space(28); radius: height / 2
-                    accessibleName: "Back to today"
+                    accessibleName: Words.tr("Back to today")
                     onClicked: { today.offset = 0; today.selectedDayKey = ""; }
-                    Label { id: back; anchors.centerIn: parent; text: "Today"; font.pixelSize: Style.caption; dim: Style.textDim }
+                    Label { id: back; anchors.centerIn: parent; text: Words.tr("Today"); font.pixelSize: Style.caption; dim: Style.textDim }
                 }
                 Pressable {
                     width: Style.space(28); height: width; radius: width / 2
-                    accessibleName: "Previous month"
+                    accessibleName: Words.tr("Previous month")
                     onClicked: today.offset--
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; rotation: 180 }
                 }
                 Pressable {
                     width: Style.space(28); height: width; radius: width / 2
-                    accessibleName: "Next month"
+                    accessibleName: Words.tr("Next month")
                     onClicked: today.offset++
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall }
                 }
@@ -459,16 +459,16 @@ FocusScope {
                 text: {
                     const lbl = pickedBar.pickedDay ? pickedBar.pickedDay.label : "";
                     const ev = today.selectedDayEvents;
-                    return ev.length > 0 ? lbl + " · " + ev.map(e => e.text || "Timer").join(", ") : lbl + " · Nothing scheduled";
+                    return ev.length > 0 ? lbl + " · " + ev.map(e => e.text || Words.tr("Timer")).join(", ") : lbl + " · " + Words.tr("Nothing scheduled");
                 }
             }
             Pressable {
                 id: addRem
                 width: addRemLbl.implicitWidth + Style.space(16); height: Style.space(24); radius: height / 2
-                accessibleName: "Add reminder"
+                accessibleName: Words.tr("Add reminder")
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.accentTint(0.24) : Theme.accentTint(0.14)
                 onClicked: today.core.search("remind ")
-                Label { id: addRemLbl; anchors.centerIn: parent; text: "Add reminder"; font.pixelSize: Style.caption; color: Theme.accent }
+                Label { id: addRemLbl; anchors.centerIn: parent; text: Words.tr("Add reminder"); font.pixelSize: Style.caption; color: Theme.accent }
             }
         }
 
@@ -481,14 +481,14 @@ FocusScope {
             visible: today.coming.length > 0
             width: parent.width
             spacing: Style.space(4)
-            Label { micro: true; text: "Coming up" }
+            Label { micro: true; text: Words.tr("Coming up") }
             Repeater {
                 model: today.coming
                 delegate: Pressable {
                     id: soon
                     required property var modelData
                     readonly property bool isTimer: modelData.kind === "timer"
-                    readonly property string words: modelData.text !== "" ? modelData.text : "Timer"
+                    readonly property string words: modelData.text !== "" ? modelData.text : Words.tr("Timer")
                     width: comingCol.width; height: Style.space(30)
                     radius: Style.rowRadius
                     accessibleName: words + ", " + (isTimer ? today.remaining(modelData.at) + " left" : today.moment(modelData.at))
@@ -528,23 +528,23 @@ FocusScope {
             Item {
                 id: earlierLabel
                 width: parent.width; implicitHeight: Math.max(earlierWord.implicitHeight, Style.space(22)); height: implicitHeight
-                Label { id: earlierWord; anchors { left: parent.left; verticalCenter: parent.verticalCenter } micro: true; text: "Earlier" }
+                Label { id: earlierWord; anchors { left: parent.left; verticalCenter: parent.verticalCenter } micro: true; text: Words.tr("Earlier") }
                 Pressable {
                     visible: !earlierCol.none
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     width: allRow.implicitWidth + Style.space(14); height: Style.space(22); radius: height / 2
-                    accessibleName: "Everything today"
+                    accessibleName: Words.tr("Everything today")
                     onClicked: today.core.messages()
                     Row {
                         id: allRow
                         anchors.centerIn: parent
                         spacing: Style.space(2)
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: "Everything today"; font.pixelSize: Style.caption; dim: Style.textDim }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Everything today"); font.pixelSize: Style.caption; dim: Style.textDim }
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: "chevron"; size: Style.iconSmall }
                     }
                 }
             }
-            Label { visible: earlierCol.none; text: "Nothing from your apps yet"; font.pixelSize: Style.caption; dim: Style.textFaint }
+            Label { visible: earlierCol.none; text: Words.tr("Nothing from your apps yet"); font.pixelSize: Style.caption; dim: Style.textFaint }
             Repeater {
                 model: today.earlier
                 delegate: Item {

@@ -181,7 +181,7 @@ Item {
             width: widest.width
         }
         // "Your code is 482913": copy it without opening the app.
-        NoticeChip { id: codeChip; visible: notice.core.noticeCode !== ""; text: "Copy " + notice.core.noticeCode; onActivated: notice.core.copyCode() }
+        NoticeChip { id: codeChip; visible: notice.core.noticeCode !== ""; text: Words.tr("Copy {code}", { code: notice.core.noticeCode }); onActivated: notice.core.copyCode() }
         // The app's own buttons ("Reply", "Mark as read", "See why"), at most three. Only the first is in the
         // accent, and none when Copy is there: one action speaks.
         Row {
@@ -201,7 +201,7 @@ Item {
             }
         }
         // A link further down the message than the line on show.
-        NoticeChip { id: linkChip; visible: notice.hiddenLink !== ""; strong: false; text: "Open link"; onActivated: notice.openLink(notice.hiddenLink) }
+        NoticeChip { id: linkChip; visible: notice.hiddenLink !== ""; strong: false; text: Words.tr("Open link"); onActivated: notice.openLink(notice.hiddenLink) }
         // Others waiting behind this one: a press brings the next.
         NoticeChip { id: moreChip; visible: notice.core.noticeMore > 0; strong: false; text: notice.core.noticeMore + " more"; onActivated: notice.core.nextNotice() }
     }

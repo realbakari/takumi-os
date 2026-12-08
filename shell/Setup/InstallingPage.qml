@@ -7,8 +7,8 @@ import "../Parts"
 Page {
     id: page
     key: "installing"
-    title: page.setup.firstStart ? "Setting up your account" : "Installing Takumi"
-    detail: page.setup.stepText
+    title: page.setup.firstStart ? Words.tr("Setting up your account") : Words.tr("Installing Takumi")
+    detail: Words.tr(page.setup.stepText)
     back: ""
     next: ""
     Item {
@@ -26,10 +26,10 @@ Page {
     Item {
         width: parent.width
         height: Style.space(20)
-        Label { anchors.left: parent.left; text: page.setup.firstStart ? "Keep the computer on. It takes a moment." : "Keep the computer on. It takes a few minutes."; dim: Style.textDim; font.weight: Font.Normal }
+        Label { anchors.left: parent.left; text: page.setup.firstStart ? Words.tr("Keep the computer on. It takes a moment.") : Words.tr("Keep the computer on. It takes a few minutes."); dim: Style.textDim; font.weight: Font.Normal }
         Row {
             anchors.right: parent.right
-            Label { text: page.setup.progress; Accessible.name: page.setup.progress + " percent" }
+            Label { text: page.setup.progress; Accessible.name: Words.tr("{percent} percent", { percent: page.setup.progress }) }
             Label { text: "%"; dim: Style.textMicro }
         }
     }

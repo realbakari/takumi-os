@@ -32,6 +32,7 @@ sudo rsync -a --delete "$TAKUMI_PATH/default/app-icons/" /usr/share/takumi/app-i
 sudo rsync -a --delete "$TAKUMI_PATH/default/app-faces/" /usr/share/takumi/app-faces/   # /usr/share/takumi/app-faces: Takumi's app faces
 sudo rm -rf /usr/share/takumi/default/themed   # /usr/share/takumi/default/themed: where the templates lived before app-colours
 sudo rsync -a --delete "$TAKUMI_PATH/default/palette/" /usr/share/takumi/default/palette/   # /usr/share/takumi/default/palette/emoji.tsv
+sudo rsync -a --delete "$TAKUMI_PATH/default/words/" /usr/share/takumi/default/words/   # /usr/share/takumi/default/words/<code>.json: Takumi's own words in each language
 sudo rsync -a --delete "$TAKUMI_PATH/default/movein/" /usr/share/takumi/movein/   # /usr/share/takumi/movein/apps.tsv: Move in's apps you used, and what Takumi has for each
 sudo rsync -a --delete "$TAKUMI_PATH/default/coding-agents/" /usr/share/takumi/coding-agents/   # /usr/share/takumi/coding-agents/takumi/SKILL.md
 # Sound (docs/sound.md): Bluetooth headsets connect and take the sound; the two qualities; speaker tunings.

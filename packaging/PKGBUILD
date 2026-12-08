@@ -35,7 +35,7 @@ package_takumi-base() {
              "$pkgdir/usr/share/takumi/config" "$pkgdir/usr/share/takumi/migrations" \
              "$pkgdir/usr/share/takumi/packages" "$pkgdir/usr/share/takumi/app-colours" "$pkgdir/usr/share/takumi/app-icons" \
              "$pkgdir/usr/share/takumi/app-faces" \
-             "$pkgdir/usr/share/takumi/default/palette" "$pkgdir/usr/lib/systemd/system" \
+             "$pkgdir/usr/share/takumi/default/palette" "$pkgdir/usr/share/takumi/default/words" "$pkgdir/usr/lib/systemd/system" \
              "$pkgdir/usr/lib/systemd/user" "$pkgdir/etc/polkit-1/rules.d"
 
   cp -a "$_root/commands/." "$pkgdir/usr/lib/takumi/commands/"
@@ -47,6 +47,7 @@ package_takumi-base() {
   cp -a "$_root/default/app-icons/." "$pkgdir/usr/share/takumi/app-icons/"
   cp -a "$_root/default/app-faces/." "$pkgdir/usr/share/takumi/app-faces/"
   cp -a "$_root/default/palette/." "$pkgdir/usr/share/takumi/default/palette/"
+  cp -a "$_root/default/words/." "$pkgdir/usr/share/takumi/default/words/"
   cp -a "$_root/default/systemd/system/." "$pkgdir/usr/lib/systemd/system/"
   cp -a "$_root/default/systemd/user/." "$pkgdir/usr/lib/systemd/user/"
   cp -a "$_root/etc/polkit-1/rules.d/." "$pkgdir/etc/polkit-1/rules.d/"

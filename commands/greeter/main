@@ -74,6 +74,14 @@ if [[ ! -f /etc/takumi/vm ]]; then s=$(greeter_scale); [[ "$s" == 1 ]] || export
 # Straight to logind, and messages to the journal (journalctl -t takumi-greeter): greetd hands the greeter
 # the text console, where anything printed shows between the splash and the login screen.
 export LIBSEAT_BACKEND=logind
+# The login screen speaks the computer's language as /etc/locale.conf says it now, even before the service
+# manager has read a change (shell/Look/Words.qml reads LANG and LC_MESSAGES; docs/languages.md).
+if [[ -r /etc/locale.conf ]]; then
+  while IFS='=' read -r k v; do
+    v=${v//\"/}
+    case "$k" in LANG|LC_MESSAGES|LANGUAGE) [[ -n "$v" ]] && export "$k=$v" ;; esac
+  done < /etc/locale.conf
+fi
 if [[ -f /etc/takumi/vm ]]; then
   exec systemd-cat -t takumi-greeter -- cage -s -d -- sh -c 'takumi vm display --once; takumi vm display & exec qs -p /usr/share/takumi/shell/greeter.qml'
 fi

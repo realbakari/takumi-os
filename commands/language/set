@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: The language your apps speak, from your next login; Takumi's own words stay English for now
+summary: The language your apps and Takumi speak, from your next login
 usage: [<code>]
 example: takumi language set de_DE.UTF-8
 example: takumi language set pt-BR
@@ -25,14 +25,21 @@ if [[ -z "$want" ]]; then
   code=$LANGUAGE_PICKED
 else
   code=$(language_resolve "$want")
-  [[ -n "$code" ]] || core_fail 5 "This computer knows no language called $want"
+  [[ -n "$code" ]] || core_fail 5 "$(words "This computer knows no language called {want}" want="$want")"
 fi
 name=$(language_name "$code")
 packs=$(language_packs "$code")
-if [[ "$code" == "$(language_now)" && -z "$packs" ]]; then core_done "Your apps already speak $name."; exit 0; fi
+if [[ "$code" == "$(language_now)" && -z "$packs" ]]; then core_done "$(words "Your apps already speak {name}." name="$name")"; exit 0; fi
 language_apply "$code" "$(language_assign language "$code")" "$packs" "Changing the language needs your password"
-if [[ -n "$LANGUAGE_PACKS_FAILED" ]]; then
-  core_done "Your apps speak $name from your next login. Firefox and LibreOffice follow once this runs again with the internet. Takumi's own words stay in English for now."
+# Takumi follows where it has its own words in the language (default/words); elsewhere it stays English, and says so.
+if words_spoken "$code"; then
+  if [[ -n "$LANGUAGE_PACKS_FAILED" ]]; then
+    core_done "$(words "Your apps and Takumi speak {name} from your next login. Firefox and LibreOffice follow once this runs again with the internet." name="$name")"
+  else
+    core_done "$(words "Your apps and Takumi speak {name} from your next login." name="$name")"
+  fi
+elif [[ -n "$LANGUAGE_PACKS_FAILED" ]]; then
+  core_done "$(words "Your apps speak {name} from your next login. Firefox and LibreOffice follow once this runs again with the internet. Takumi's own words stay in English for now." name="$name")"
 else
-  core_done "Your apps speak $name from your next login. Takumi's own words stay in English for now."
+  core_done "$(words "Your apps speak {name} from your next login. Takumi's own words stay in English for now." name="$name")"
 fi

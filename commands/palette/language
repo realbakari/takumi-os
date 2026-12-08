@@ -9,8 +9,9 @@ set -euo pipefail
 # The language your apps speak and the formats they write in (docs/languages.md). "language" shows both and the
 # languages most people pick; a language's name, in English or in its own words, finds it ("german", "deutsch",
 # "日本語"); "formats" with a country finds that country's formats. Enter on the language or the formats asks for
-# a name, in the Core. Takumi's own words stay English, and the language row says so.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/language.sh" ]] && { . "$l/language.sh"; . "$l/palette.sh"; break; }; done
+# a name, in the Core. Where Takumi has no words of its own in the language (default/words), they stay English,
+# and the language row says so.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/language.sh" ]] && { . "$l/language.sh"; . "$l/palette.sh"; . "$l/words.sh"; break; }; done
 declare -F language_table >/dev/null || exit 0
 command -v jq >/dev/null || exit 0
 q=${1:-}
@@ -55,8 +56,9 @@ rows() {  # <kind language|formats> <first score> [most]: rows for the table's l
 
 {
   if [[ $topic == yes || $formats == yes ]]; then
-    N=$(language_name "$lang") jq -cn '{id: "language:now", title: ("Language: " + env.N), glyph: "globe", kind: "Language",
-      subtitle: "Enter to change · Takumi'"'"'s own words stay English for now",
+    if words_spoken "$lang"; then words -v said "Enter to change"; else words -v said "Enter to change · Takumi's own words stay English for now"; fi
+    N=$(language_name "$lang") S=$said jq -cn '{id: "language:now", title: ("Language: " + env.N), glyph: "globe", kind: "Language",
+      subtitle: env.S,
       keywords: "language languages locale translation translate apps", converse: true, run: ["takumi", "language", "set"], score: 0.96}'
     sample=""; language_ready "$fmt" && sample=$(language_sample "$fmt")
     P=$(language_place "$fmt") S=$sample jq -cn '{id: "language:formats", title: ("Formats: " + env.P), glyph: "globe", kind: "Language",

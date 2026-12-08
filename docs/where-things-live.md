@@ -32,6 +32,7 @@ default/app-colours/            /usr/share/takumi/app-colours/              temp
 default/app-icons/              /usr/share/takumi/app-icons/                the icons inside apps (home, back, search, trash): Hugeicons shapes, MIT
 default/app-faces/              /usr/share/takumi/app-faces/                Takumi's app faces: a glyph per app, the tile, apps.tsv (docs/look.md)
 default/palette/emoji.tsv       /usr/share/takumi/default/palette/          the Palette's emoji
+default/words/<code>.json       /usr/share/takumi/default/words/            Takumi's own words in each language (docs/languages.md)
 default/coding-agents/takumi/   /usr/share/takumi/coding-agents/takumi/     the skill Claude Code reads (linked into ~/.claude/skills)
 default/keyd/default.conf       /usr/share/takumi/default/keyd/             Harmony's layer, for turning it back on
 default/systemd/system/*        /usr/lib/systemd/system/                    a new room's health check and acceptance, the first start of a computer nobody owns yet, Wi-Fi following the time zone's country (takumi-wifi-country.path), the charge limit at each start (takumi-charge-limit) and back after charging to full once (takumi-charge-once)
@@ -122,6 +123,7 @@ such folder, an install step you can read sets it and says so.
   look/                         the drawn look: palette.toml, the app files, the sky picture
   migrations/<file>             one marker per migration this home has run
   migrate.log                   what the last login's migrations did
+~/.cache/takumi/words/<code>.sh the language's catalogue compiled for the commands, made again when it changes
   notices.jsonl                 what apps said, for Earlier and Today
   intent/transcript.jsonl       what Intent asked for and what you approved (never a key)
   intent/install.log            Claude Code's installer, when the assistant installed it

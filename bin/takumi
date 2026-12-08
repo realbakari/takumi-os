@@ -105,6 +105,22 @@ load_all() {
 
 json_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 
+# The manifest in the person's language (lib/words.sh): each title and summary its catalogue has, and the words a
+# row is found by in both languages, so "wlan" and "wifi" both find Wi-Fi in German. Without a catalogue, English.
+manifest_words() {
+  local lib=/usr/share/takumi/lib/words.sh i w
+  [[ -f "$TAKUMI_BIN_DIR/../lib/words.sh" ]] && lib=$TAKUMI_BIN_DIR/../lib/words.sh
+  [[ -f "$lib" ]] || return 0
+  . "$lib"
+  [[ -n "$(words_language)" ]] || return 0
+  for i in "${!KEYS[@]}"; do
+    words_as_is w "${SUMMARY[$i]}"; SUMMARY[$i]=$w   # bash 3.2's printf -v takes no array element
+    if [[ -n "${TITLE[$i]}" ]]; then words_as_is w "${TITLE[$i]}"; TITLE[$i]=$w; fi
+    if [[ -n "${WORDS[$i]}" ]]; then words_as_is w "${WORDS[$i]}"; [[ "$w" != "${WORDS[$i]}" ]] && WORDS[$i]="${WORDS[$i]} $w"; fi
+  done
+  return 0
+}
+
 print_manifest() {
   local i first=1
   printf '['
@@ -190,7 +206,7 @@ complete_words() {
 main() {
   case "${1:-}" in
     "" | -h | --help) load_all; print_groups; exit 0 ;;
-    --manifest) load_all; print_manifest; exit 0 ;;
+    --manifest) load_all; manifest_words; print_manifest; exit 0 ;;
     --complete) shift; complete_words "$@"; exit 0 ;;
     --version | -v) version_string; exit 0 ;;
   esac

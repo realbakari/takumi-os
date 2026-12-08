@@ -51,8 +51,8 @@ Scope {
         onPamMessage: {
             const m = String(this.message ?? "");
             const left = m.match(/\((\d+) minutes? left to unlock\)/);
-            if (left) root.lockout = "Locked for " + left[1] + (left[1] === "1" ? " minute" : " minutes");
-            else if (/account is locked/i.test(m) && root.lockout === "") root.lockout = "Too many wrong tries: wait a few minutes";
+            if (left) root.lockout = Words.n(Number(left[1]), "Locked for {n} minute", "Locked for {n} minutes");
+            else if (/account is locked/i.test(m) && root.lockout === "") root.lockout = Words.tr("Too many wrong tries: wait a few minutes");
             if (this.responseRequired) this.respond(root.secret);
         }
         onCompleted: result => {
@@ -105,7 +105,7 @@ Scope {
                 busy: root.busy
                 failed: root.failed
                 // What went wrong, in words: a lockout says how long; otherwise the password was not right.
-                failText: root.lockout || "Wrong password. Try again"
+                failText: root.lockout || Words.tr("Wrong password. Try again")
                 fingerOn: root.fingerOn
                 fingerMissed: root.fingerMissed
                 fingerDone: root.fingerMisses >= 3

@@ -60,7 +60,7 @@ if ! quiet takumi update check-space; then
   space=$(said | sed -n 's/.*only \([0-9]*\) GiB free on \/, need \([0-9]*\) GiB.*/Only \1 GB is free, and an update needs \2 GB./p')
   space=${space:-There is not enough space for an update.}
   free_up_space "$space"
-  core_fail 1 "$space Free up space, then update again."
+  core_fail 1 "$(words "{space} Free up space, then update again." space="$space")"
 fi
 
 if ! takumi room enabled; then
@@ -103,7 +103,7 @@ if ! takumi room enabled; then
           continue
         fi ;;
     esac
-    core_fail 1 "The update did not finish. $why_said"
+    core_fail 1 "$(words "The update did not finish. {why_said}" why_said="$why_said")"
   done
   if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
   quiet takumi migrate
@@ -125,7 +125,7 @@ fi
 # As yourself the boot partition may not be readable (bootctl wants root on some firmware), so a check that
 # fails only for that waits for the build, which runs as root and checks again before building anything.
 if ! boot=$(rooms_boot_ready 2>/dev/null) && [[ "$boot" != *ermission* ]] && [[ "$(id -u)" == 0 || -r "$(rooms_esp 2>/dev/null || echo /efi)" ]]; then
-  core_fail 1 "Updates cannot be prepared here: $boot. Nothing changed."
+  core_fail 1 "$(words "Updates cannot be prepared here: {boot}. Nothing changed." boot="$boot")"
 fi
 room=$(date -u +%Y%m%d-%H%M%S)
 core_note "Preparing a new system. The one you are using is not touched."

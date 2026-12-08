@@ -34,9 +34,9 @@ password_ok() {  # WPA wants 8 to 63 characters, or 64 hex digits; a work or sch
 }
 ask_password() {  # <why>: asks until the answer could be a password; exits 3 when none comes
   local wrong="Wi-Fi passwords have 8 to 63 characters" code=4
-  if [[ "$kind" == enterprise ]]; then wrong="$name needs your password"; code=3; fi
+  if [[ "$kind" == enterprise ]]; then words -v wrong "{name} needs your password" name="$name"; code=3; fi
   while :; do
-    core_secret secret "Password for $name" || core_fail 3 "$1"
+    core_secret secret "$(words "Password for {name}" name="$name")" || core_fail 3 "$1"
     [[ $hidden == yes && -z "$secret" ]] && return 0   # a hidden network with no password is open
     password_ok "$secret" && return 0
     core_wrong "$wrong"
@@ -46,19 +46,19 @@ ask_password() {  # <why>: asks until the answer could be a password; exits 3 wh
 ask_identity() {  # <why>: the username; when one is known, Enter keeps it
   local was=$identity answer
   while :; do
-    if [[ -n "$was" ]]; then core_ask answer "Username, or Enter to keep $was" || core_fail 3 "$1"
-    else core_ask answer "Username for $name" || core_fail 3 "$1"; fi
+    if [[ -n "$was" ]]; then core_ask answer "$(words "Username, or Enter to keep {was}" was="$was")" || core_fail 3 "$1"
+    else core_ask answer "$(words "Username for {name}" name="$name")" || core_fail 3 "$1"; fi
     [[ -n "$answer" ]] || answer=$was
     answer=$(printf '%s' "$answer" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
     [[ -z "$answer" ]] || { identity=$answer; return 0; }
-    core_wrong "$name needs your username"
-    [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 3 "$name needs your username"
+    core_wrong "$(words "{name} needs your username" name="$name")"
+    [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 3 "$(words "{name} needs your username" name="$name")"
   done
 }
 ask_domain() {  # <why> [the domain Enter takes]: the domain the server's certificate must belong to
   local offer=${2:-} answer
   while :; do
-    if [[ -n "$offer" ]]; then core_ask answer "Server domain, or Enter for $offer" || core_fail 3 "$1"
+    if [[ -n "$offer" ]]; then core_ask answer "$(words "Server domain, or Enter for {offer}" offer="$offer")" || core_fail 3 "$1"
     else core_ask answer "Server domain, from your IT department's Wi-Fi page" || core_fail 3 "$1"; fi
     [[ -n "$answer" ]] || answer=$offer
     answer=$(wifi_domain_clean "$answer")
@@ -85,7 +85,7 @@ up() {
 joined() {
   keep=yes
   nmcli connection modify uuid "$1" connection.autoconnect yes >/dev/null 2>&1 || true
-  core_done "Connected to $name"
+  core_done "$(words "Connected to {name}" name="$name")"
   exit 0
 }
 # Join with the profile's password; on a wrong one, ask again until it works or no answer comes.
@@ -94,11 +94,11 @@ join_with_password() {  # <uuid> <key>
   while :; do
     rc=0; up "$1" || rc=$?
     (( rc == 0 )) && joined "$1"
-    (( rc == 4 )) || core_fail 1 "Could not join $name${reason:+: $reason}"
+    (( rc == 4 )) || core_fail 1 "$(words "Could not join {name}" name="$name")${reason:+: $reason}"
     core_wrong "That password did not work"
     [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 4 "That password did not work"
     ask_password "That password did not work"
-    wifi_store_secret "$1" "$2" "$secret" || core_fail 4 "That password cannot be right for $name"
+    wifi_store_secret "$1" "$2" "$secret" || core_fail 4 "$(words "That password cannot be right for {name}" name="$name")"
   done
 }
 # A work or school network turned us away. wpa_supplicant's journal says whether the certificate was the trouble (a
@@ -110,29 +110,29 @@ enterprise_retry() {  # <uuid> <since, epoch seconds> <saved yes|no>
   while :; do
     round=$((round + 1))
     case "$(wifi_cert_problem "$since")" in
-      trust) core_fail 6 "$name's certificate is not from an authority this computer trusts: ask your IT department" ;;
+      trust) core_fail 6 "$(words "{name}'s certificate is not from an authority this computer trusts: ask your IT department" name="$name")" ;;
       domain)
-        core_wrong "$name's certificate is not for $domain"
-        [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 6 "$name's certificate is not for $domain"
-        ask_domain "$name's certificate is not for $domain"
-        LC_ALL=C nmcli connection modify uuid "$uuid" 802-1x.domain-suffix-match "$domain" >/dev/null 2>&1 || core_fail 1 "Could not change $name" ;;
+        core_wrong "$(words "{name}'s certificate is not for {domain}" name="$name" domain="$domain")"
+        [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 6 "$(words "{name}'s certificate is not for {domain}" name="$name" domain="$domain")"
+        ask_domain "$(words "{name}'s certificate is not for {domain}" name="$name" domain="$domain")"
+        LC_ALL=C nmcli connection modify uuid "$uuid" 802-1x.domain-suffix-match "$domain" >/dev/null 2>&1 || core_fail 1 "$(words "Could not change {name}" name="$name")" ;;
       *)
         why="That username or password did not work"
-        if [[ $saved == yes && $round == 1 ]]; then why="The saved password for $name did not work"; fi
+        if [[ $saved == yes && $round == 1 ]]; then words -v why "The saved password for {name} did not work" name="$name"; fi
         core_wrong "$why"
         [[ "${TAKUMI_CORE:-}" == 1 || ( $saved == yes && $round == 1 ) ]] || core_fail 4 "$why"
         was=$identity
         ask_identity "$why"
         ask_password "$why"
         if [[ "$identity" != "$was" ]]; then
-          LC_ALL=C nmcli connection modify uuid "$uuid" 802-1x.identity "$identity" >/dev/null 2>&1 || core_fail 1 "Could not change $name"
+          LC_ALL=C nmcli connection modify uuid "$uuid" 802-1x.identity "$identity" >/dev/null 2>&1 || core_fail 1 "$(words "Could not change {name}" name="$name")"
         fi
-        wifi_store_secret "$uuid" 802-1x.password "$secret" || core_fail 4 "That password cannot be right for $name" ;;
+        wifi_store_secret "$uuid" 802-1x.password "$secret" || core_fail 4 "$(words "That password cannot be right for {name}" name="$name")" ;;
     esac
-    core_note "Joining ${name}…"
+    core_note "$(words "Joining {name}…" name="$name")"
     since=$(date +%s); rc=0; up "$uuid" || rc=$?
     (( rc == 0 )) && joined "$uuid"
-    (( rc == 4 )) || core_fail 1 "Could not join $name${reason:+: $reason}"
+    (( rc == 4 )) || core_fail 1 "$(words "Could not join {name}" name="$name")${reason:+: $reason}"
   done
 }
 
@@ -142,7 +142,7 @@ if ! wifi_on; then nmcli radio wifi on >/dev/null 2>&1 || core_fail 1 "Wi-Fi cou
 
 kind=""
 if [[ $hidden == no ]]; then
-  [[ "$(wifi_current)" == "$name" ]] && { core_done "Already connected to $name"; exit 0; }
+  [[ "$(wifi_current)" == "$name" ]] && { core_done "$(words "Already connected to {name}" name="$name")"; exit 0; }
   kind_of() { wifi_scan "$1" | N="$name" awk -F '\t' '{ n = $0; sub(/^[^\t]*\t[^\t]*\t[^\t]*\t/, "", n) } n == ENVIRON["N"] { print $3; exit }'; }
   kind=$(kind_of auto)
   [[ -n "$kind" ]] || kind=$(kind_of yes)   # the list may be old: look once more
@@ -152,39 +152,39 @@ uuid=$(wifi_saved_uuids "$name" | head -n 1)
 
 # A saved network: its saved password, or a new one when that stopped working.
 if [[ -n "$uuid" ]]; then
-  [[ -n "$kind" || $hidden == yes ]] || core_fail 5 "$name is not nearby"
+  [[ -n "$kind" || $hidden == yes ]] || core_fail 5 "$(words "{name} is not nearby" name="$name")"
   key=$(wifi_secret_key "$kind")
-  core_note "Joining ${name}…"
+  core_note "$(words "Joining {name}…" name="$name")"
   since=$(date +%s); rc=0; up "$uuid" || rc=$?
   (( rc == 0 )) && joined "$uuid"
-  (( rc == 4 )) || core_fail 1 "Could not join $name${reason:+: $reason}"
+  (( rc == 4 )) || core_fail 1 "$(words "Could not join {name}" name="$name")${reason:+: $reason}"
   if [[ "$kind" == enterprise ]]; then
     identity=$(LC_ALL=C nmcli -e no -g 802-1x.identity connection show uuid "$uuid" 2>/dev/null || true)
     domain=$(LC_ALL=C nmcli -e no -g 802-1x.domain-suffix-match connection show uuid "$uuid" 2>/dev/null || true)
     enterprise_retry "$uuid" "$since" yes
   fi
-  core_wrong "The saved password for $name did not work"
-  ask_password "The saved password for $name did not work"
-  wifi_store_secret "$uuid" "$key" "$secret" || core_fail 4 "That password cannot be right for $name"
-  core_note "Joining ${name}…"
+  core_wrong "$(words "The saved password for {name} did not work" name="$name")"
+  ask_password "$(words "The saved password for {name} did not work" name="$name")"
+  wifi_store_secret "$uuid" "$key" "$secret" || core_fail 4 "$(words "That password cannot be right for {name}" name="$name")"
+  core_note "$(words "Joining {name}…" name="$name")"
   join_with_password "$uuid" "$key"
 fi
 
 # A new network.
 if [[ $hidden == yes ]]; then
-  ask_password "$name needs its password, or Enter if it has none"
+  ask_password "$(words "{name} needs its password, or Enter if it has none" name="$name")"
   [[ -n "$secret" ]] && kind=psk || kind=open
 elif [[ -z "$kind" ]]; then
-  core_fail 5 "$name is not nearby"
+  core_fail 5 "$(words "{name} is not nearby" name="$name")"
 fi
 if [[ "$kind" == enterprise ]]; then
-  [[ -r "$wifi_ca_bundle" ]] || core_fail 1 "This computer has no list of trusted certificates to check $name against"
-  ask_identity "$name needs your username"
-  ask_password "$name needs your password"
-  ask_domain "$name needs the domain of its server" "$(wifi_realm "$identity")"
+  [[ -r "$wifi_ca_bundle" ]] || core_fail 1 "$(words "This computer has no list of trusted certificates to check {name} against" name="$name")"
+  ask_identity "$(words "{name} needs your username" name="$name")"
+  ask_password "$(words "{name} needs your password" name="$name")"
+  ask_domain "$(words "{name} needs the domain of its server" name="$name")" "$(wifi_realm "$identity")"
 fi
-case "$kind" in psk|sae|wep) [[ -n "$secret" ]] || ask_password "$name needs a password" ;; esac
-core_note "Joining ${name}…"
+case "$kind" in psk|sae|wep) [[ -n "$secret" ]] || ask_password "$(words "{name} needs a password" name="$name")" ;; esac
+core_note "$(words "Joining {name}…" name="$name")"
 
 # Saved for everyone when this user may (an administrator at this computer), else just for this user.
 args=(type wifi con-name "$name" ssid "$name" connection.autoconnect no)
@@ -200,21 +200,21 @@ case "$kind" in
   enterprise) args+=(wifi-sec.key-mgmt wpa-eap 802-1x.eap "peap,ttls" 802-1x.phase2-auth mschapv2 802-1x.identity "$identity"
                      802-1x.ca-cert "$wifi_ca_bundle" 802-1x.domain-suffix-match "$domain") ;;
 esac
-out=$(LC_ALL=C nmcli connection add "${args[@]}" 2>&1) || core_fail 1 "Could not save $name: $(sed -n 's/^Error: //p' <<< "$out" | head -n 1)"
+out=$(LC_ALL=C nmcli connection add "${args[@]}" 2>&1) || core_fail 1 "$(words "Could not save {name}" name="$name"): $(sed -n 's/^Error: //p' <<< "$out" | head -n 1)"
 uuid=$(sed -n 's/.*(\([0-9a-f-]\{36\}\)).*/\1/p' <<< "$out" | head -n 1)
-[[ -n "$uuid" ]] || core_fail 1 "Could not save $name"
+[[ -n "$uuid" ]] || core_fail 1 "$(words "Could not save {name}" name="$name")"
 # A network that never joined is not kept, however it ends: no saved wrong password, no "Saved" in
 # the list. joined() is the one place that keeps it.
 keep=no
 trap '[[ $keep == yes ]] || nmcli connection delete uuid "$uuid" >/dev/null 2>&1 || true' EXIT
 key=$(wifi_secret_key "$kind")
-if [[ -n "$secret" ]]; then wifi_store_secret "$uuid" "$key" "$secret" || core_fail 4 "That password cannot be right for $name"; fi
+if [[ -n "$secret" ]]; then wifi_store_secret "$uuid" "$key" "$secret" || core_fail 4 "$(words "That password cannot be right for {name}" name="$name")"; fi
 since=$(date +%s); rc=0; up "$uuid" || rc=$?
 (( rc == 0 )) && joined "$uuid"
-(( rc == 4 )) || core_fail 1 "Could not join $name${reason:+: $reason}"
+(( rc == 4 )) || core_fail 1 "$(words "Could not join {name}" name="$name")${reason:+: $reason}"
 [[ "$kind" != enterprise ]] || enterprise_retry "$uuid" "$since" no
 core_wrong "That password did not work"
 [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 4 "That password did not work"
 ask_password "That password did not work"
-wifi_store_secret "$uuid" "$key" "$secret" || core_fail 4 "That password cannot be right for $name"
+wifi_store_secret "$uuid" "$key" "$secret" || core_fail 4 "$(words "That password cannot be right for {name}" name="$name")"
 join_with_password "$uuid" "$key"

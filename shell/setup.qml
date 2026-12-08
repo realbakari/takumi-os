@@ -113,7 +113,7 @@ ShellRoot {
         Label {
             anchors { left: parent.left; bottom: parent.bottom; leftMargin: Style.space(24); bottomMargin: Style.space(20) }
             micro: true
-            text: "Takumi " + (setupState.facts.version ?? "") + " setup"
+            text: Words.tr("Takumi {version} setup", { version: setupState.facts.version ?? "" })
         }
         Row {
             anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.space(24); bottomMargin: Style.space(18) }

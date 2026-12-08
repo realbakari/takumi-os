@@ -6,6 +6,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../Look"
 
 Item {
     id: setup
@@ -25,14 +26,15 @@ Item {
     property bool disksRead: false
 
     property string locale: "en_US.UTF-8"
-    property string localeName: "English (US)"
+    property string localeName: "English (US)"  // words: a name from glibc
+    property string localeOwn: ""           // its name in its own words: "Deutsch (Deutschland)"
     // A keyboard or a place the person chose stays when they choose a language after it.
     property bool keyboardChosen: false
     property bool zoneChosen: false
     property bool forOther: false           // set up for someone else: no account yet, a password for now
     property string layout: "us"
     property string variant: ""
-    property string layoutName: "English (US)"
+    property string layoutName: "English (US)"  // words: a name from xkeyboard-config
     property string zone: "UTC"
     property string zoneCity: "UTC"
     property var here: ({ time: "", day: "", phase: "night" })
@@ -92,14 +94,18 @@ Item {
         command: ["takumi", "language", "list", "--json"]
         stdout: StdioCollector { onStreamFinished: { setup.languages = setup.lines(this.text); setup.nameLocale(); } }
     }
+    // The setup's own words follow the language as it is picked (shell/Look/Words.qml): spoken is whether
+    // Takumi has words in it, or it is English.
+    readonly property bool spoken: Words.code !== "" || /^(en|C|POSIX)([_.@]|$)/.test(locale)
+    onLocaleChanged: Words.language = locale
     function nameLocale() {
         const l = languages.find(l => l.code === locale);
-        if (l) localeName = l.name;
+        if (l) { localeName = l.name; localeOwn = l.own || ""; }
     }
     // A language says where its people mostly are: the keyboard and the place start there, unless the
     // person already chose them (takumi setup facts --for).
     function pickLanguage(l) {
-        locale = l.code; localeName = l.name;
+        locale = l.code; localeName = l.name; localeOwn = l.own || "";
         const cc = (l.code.split("_")[1] || "").slice(0, 2);
         if (cc.length !== 2 || (keyboardChosen && zoneChosen)) return;
         guessProc.command = ["takumi", "setup", "facts", "--for", cc];
@@ -202,7 +208,7 @@ Item {
         run(["sudo", "-n", "/usr/lib/takumi/commands/setup/owner", "apply"], answers, password);
     }
     function run(command, answers, password) {
-        stepText = "Starting"; progress = 0; failure = ""; failureLog = []; code = ""; codeRows = [];
+        stepText = "Starting"; progress = 0; failure = ""; failureLog = []; code = ""; codeRows = [];  // words: Starting is a step, said through Words where it shows
         pending = JSON.stringify(answers) + "\n" + password + "\n";
         page = "installing";
         installProc.command = command;
@@ -228,7 +234,7 @@ Item {
             if (code === 0 && setup.code !== "") { setup.drawCode(); setup.page = "code"; }
             else if (code === 0 && (setup.forOther || setup.firstStart)) setup.page = "ready";
             else {
-                if (!setup.failure) setup.failure = setup.stepText || "Starting";
+                if (!setup.failure) setup.failure = setup.stepText || "Starting";  // words: said through Words where it shows
                 logProc.running = true;
                 setup.page = "failed";
             }
@@ -282,7 +288,7 @@ Item {
         stderr: SplitParser { onRead: line => { if (line.trim() !== "") lookProc.why = line.trim(); } }
         // On success niri quits and the desktop follows (takumi setup start); this screen ends with it.
         onExited: (code, status) => {
-            if (code !== 0) setup.looking = lookProc.why || "Takumi could not start from the disc";
+            if (code !== 0) setup.looking = lookProc.why || "Takumi could not start from the disc";  // words: said through Words where it shows
             lookProc.why = "";
         }
     }

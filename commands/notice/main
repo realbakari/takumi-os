@@ -8,15 +8,20 @@ ABOUT
 set -euo pipefail
 # The Core widens, says one thing, and settles back. Silent when the shell is not running. With --open,
 # pressing the notice opens that file or link (a recording, a scanned link). An icon written as a colour
-# ("#5ad7ff") shows that colour.
+# ("#5ad7ff") shows that colour. A fixed title or detail is said in the person's language when lib/words.sh
+# has it whole ("Update ready"); one with a name in it is put in words by the command that sends it.
 command -v qs >/dev/null || exit 0
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
+said() { if declare -F words_as_is >/dev/null; then words_as_is "$1" "$2"; else printf -v "$1" '%s' "$2"; fi; }
+open=""
 if [[ "${1:-}" == --open ]]; then
   open=${2:?usage: takumi notice --open <file or link> <icon> <title> [detail] [value] [seconds]}; shift 2
-  qs -c takumi ipc --any-display call core offer "${1:-cmd}" "${2:-}" "${3:-}" "$open" "${5:-5}" >/dev/null 2>&1 || true
-  exit 0
 fi
-if [[ -n "${5:-}" ]]; then
-  qs -c takumi ipc --any-display call core announce "${1:-cmd}" "${2:-}" "${3:-}" "$5" >/dev/null 2>&1 || true
+said title "${2:-}"; said detail "${3:-}"
+if [[ -n "$open" ]]; then
+  qs -c takumi ipc --any-display call core offer "${1:-cmd}" "$title" "$detail" "$open" "${5:-5}" >/dev/null 2>&1 || true
+elif [[ -n "${5:-}" ]]; then
+  qs -c takumi ipc --any-display call core announce "${1:-cmd}" "$title" "$detail" "$5" >/dev/null 2>&1 || true
 else
-  qs -c takumi ipc --any-display call core notice "${1:-cmd}" "${2:-}" "${3:-}" "${4:--1}" >/dev/null 2>&1 || true
+  qs -c takumi ipc --any-display call core notice "${1:-cmd}" "$title" "$detail" "${4:--1}" >/dev/null 2>&1 || true
 fi

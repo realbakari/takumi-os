@@ -1,4 +1,4 @@
-// The Core at rest, while looking around on the setup disc: a small, quiet "Install" that leads back to setup
+// The Core at rest, while looking around on the setup disc: a small, quiet Words.tr("Install") that leads back to setup
 // (the Palette's "Install Takumi" row: takumi setup rows, then takumi setup resume). It shows only where
 // /etc/takumi/live is, so never on an installed computer. Core/Rest.qml places it, drawn as its segments are
 // (Core/Segment.qml); see docs/iso.md.
@@ -10,7 +10,7 @@ import "../Parts"
 Pressable {
     id: mark
     property bool live: false
-    property string hint: "Install Takumi on this computer"
+    property string hint: Words.tr("Install Takumi on this computer")
     accessibleName: hint
     visible: live
     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
@@ -23,6 +23,6 @@ Pressable {
         anchors.centerIn: parent
         spacing: Style.space(6)
         Icon { anchors.verticalCenter: parent.verticalCenter; name: "down"; size: Style.restIcon }
-        Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: "Install"; dim: Style.textDim }
+        Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: Words.tr("Install"); dim: Style.textDim }
     }
 }

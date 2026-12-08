@@ -22,10 +22,10 @@ if [[ -z "$want" ]]; then
   code=$LANGUAGE_PICKED
 else
   code=$(language_resolve "$want")
-  [[ -n "$code" ]] || core_fail 5 "This computer knows no formats called $want"
+  [[ -n "$code" ]] || core_fail 5 "$(words "This computer knows no formats called {want}" want="$want")"
 fi
 place=$(language_place "$code")
-if [[ "$code" == "$(language_formats_now)" ]]; then core_done "Dates, numbers and paper are already written as in $place."; exit 0; fi
+if [[ "$code" == "$(language_formats_now)" ]]; then core_done "$(words "Dates, numbers and paper are already written as in {place}." place="$place")"; exit 0; fi
 language_apply "$code" "$(language_assign formats "$code")" "" "Changing the formats needs your password"
 if [[ "$code" == "$(language_now)" ]]; then core_done "Dates, numbers and paper follow the language again from your next login."
-else core_done "Dates, numbers and paper as in $place from your next login."; fi
+else core_done "$(words "Dates, numbers and paper as in {place} from your next login." place="$place")"; fi

@@ -14,7 +14,7 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F bt_valid >/dev/null || { echo "takumi: the Bluetooth library is missing" >&2; exit 1; }
 mac=${1:-}; bt_valid "$mac" || core_fail 2 "usage: takumi bluetooth pair <address>"
 name=$(bt_field "$mac" Name); name=${name:-$mac}
-core_note "Pairing with ${name}…"
+core_note "$(words "Pairing with {name}…" name="$name")"
 
 dir=$(mktemp -d "${TMPDIR:-/tmp}/takumi-bt.XXXXXX"); mkfifo "$dir/in" "$dir/out"
 LC_ALL=C bluetoothctl < "$dir/in" > "$dir/out" 2>&1 &
@@ -47,12 +47,12 @@ while (( $(date +%s) < end )); do
   case "$line" in
     *"Confirm passkey "*)
       code=$(code_in "$line")
-      if core_confirm "Does $name show ${code:-the same code}?"; then say yes; else say no; result=refused; break; fi ;;
+      if if [[ -n "$code" ]]; then core_confirm "$(words "Does {name} show {code}?" name="$name" code="$code")"; else core_confirm "$(words "Does {name} show the same code?" name="$name")"; fi; then say yes; else say no; result=refused; break; fi ;;
     *"Enter PIN code"*)
-      if core_ask pin "The PIN for $name (often 0000)"; then say "$pin"; else result=refused; break; fi ;;
+      if core_ask pin "$(words "The PIN for {name} (often 0000)" name="$name")"; then say "$pin"; else result=refused; break; fi ;;
     *"Enter passkey"*)
-      if core_ask pin "The code $name shows"; then say "$pin"; else result=refused; break; fi ;;
-    *"Passkey: "*) core_note "Type $(code_in "$line") on $name, then press its Enter key" ;;
+      if core_ask pin "$(words "The code {name} shows" name="$name")"; then say "$pin"; else result=refused; break; fi ;;
+    *"Passkey: "*) core_note "$(words "Type {code} on {name}, then press its Enter key" code="$(code_in "$line")" name="$name")" ;;
     *"Authorize service"*) say yes ;;
     *"Pairing successful"*) result=paired; break ;;
     *"not available"*) result=gone; break ;;
@@ -67,12 +67,12 @@ case "$result" in
     while (( $(date +%s) < end )); do
       heard 2 || continue
       case "$line" in
-        *"Connection successful"*) takumi notice bt "Connected to $name" "" -1; core_done "Paired and connected to $name"; exit 0 ;;
+        *"Connection successful"*) takumi notice bt "Connected to $name" "" -1; core_done "$(words "Paired and connected to {name}" name="$name")"; exit 0 ;;
         *"Failed to connect"*) break ;;
       esac
     done
-    core_done "Paired with $name; it connects whenever it is on and nearby"; exit 0 ;;
+    core_done "$(words "Paired with {name}; it connects whenever it is on and nearby" name="$name")"; exit 0 ;;
   refused) core_fail 1 "Not paired: the codes did not match, or you said no" ;;
-  gone)    core_fail 1 "$name is no longer nearby" ;;
-  *)       core_fail 1 "$name did not pair: put it in pairing mode and try again" ;;
+  gone)    core_fail 1 "$(words "{name} is no longer nearby" name="$name")" ;;
+  *)       core_fail 1 "$(words "{name} did not pair: put it in pairing mode and try again" name="$name")" ;;
 esac

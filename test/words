@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Takumi's own words in other languages (lib/words.sh, shell/Look/Words.js, default/words/*.json): a sentence
+# looked up, English when the catalogue lacks it, placeholders filled, plurals by each language's rule, the
+# language read from the locale, the compiled copy kept and remade; the shell's rules giving the same answers
+# under node; and every shipped catalogue: well formed, each key a sentence the code still says, its
+# placeholders the same as the English. It also counts the sentences still only in English, by place:
+# TAKUMI_WORDS_LIST=1 test/words lists them, so the rest can follow. See docs/languages.md.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; words checks skipped)"; exit 0; }
+repo=$PWD; status=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-words.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export HOME=$t/home; mkdir -p "$HOME"
+unset XDG_CACHE_HOME LANGUAGE LC_ALL LC_MESSAGES LANG TAKUMI_LANGUAGE TAKUMI_WORDS
+check() { if eval "$2"; then :; else echo "words: $1"; status=1; fi; }
+
+# ---- The lookup, against a catalogue of our own.
+w=$t/words; mkdir -p "$w"
+cat > "$w/de.json" <<'JSON'
+{
+  "_review": { "Connected to {name}": "Is Verbunden right here?" },
+  "Connected to {name}": "Verbunden mit {name}",
+  "{n} updates wait": { "one": "{n} Update wartet", "other": "{n} Updates warten" },
+  "It's on": "Es ist an: & \\ \"gut\" 'so'",
+  "Search": "Suchen"
+}
+JSON
+printf '%s\n' '{ "{n} updates wait": { "one": "{n} mise à jour attend", "other": "{n} mises à jour attendent" } }' > "$w/fr.json"
+printf '%s\n' '{ "{n} updates wait": { "other": "{n} 件の更新" } }' > "$w/ja.json"
+printf '%s\n' '{ "Search": "Pesquisar" }' > "$w/pt.json"
+printf '%s\n' '{ "Search": "Buscar" }' > "$w/pt_BR.json"
+say() { TAKUMI_WORDS=$w bash -c '. lib/words.sh; "$@"' _ "$@"; }
+in_lang() { local l=$1; shift; LANG=$l say "$@"; }
+
+check "a sentence in the language" '[[ "$(in_lang de_DE.UTF-8 words Search)" == Suchen ]]'
+check "a placeholder filled, its value as it is (& \\ {n} *)" '[[ "$(in_lang de_DE.UTF-8 words "Connected to {name}" "name=Café & \\ {n} *")" == "Verbunden mit Café & \\ {n} *" ]]'
+check "quotes and backslashes in a translation" '[[ "$(in_lang de_DE.UTF-8 words "It'"'"'s on")" == "Es ist an: & \\ \"gut\" '"'"'so'"'"'" ]]'
+check "a sentence the catalogue lacks stays English, filled" '[[ "$(in_lang de_DE.UTF-8 words "Joining {name}…" name=Home)" == "Joining Home…" ]]'
+check "English needs no catalogue" '[[ "$(in_lang en_GB.UTF-8 words Search)" == Search && "$(in_lang C words Search)" == Search && "$(say words Search)" == Search ]]'
+check "a language with no catalogue is English" '[[ "$(in_lang nl_NL.UTF-8 words Search)" == Search && -z "$(in_lang nl_NL.UTF-8 words_language)" ]]'
+check "pt_BR before pt; pt_PT finds pt" '[[ "$(in_lang pt_BR.UTF-8 words Search)" == Buscar && "$(in_lang pt_PT.UTF-8 words Search)" == Pesquisar ]]'
+check "LANGUAGE first, then LC_ALL, LC_MESSAGES and LANG" '[[ "$(LANGUAGE=de:fr LANG=fr_FR.UTF-8 say words Search)" == Suchen && "$(LC_MESSAGES=de_DE LANG=en_US.UTF-8 say words Search)" == Suchen && "$(LC_ALL=en_US.UTF-8 LANG=de_DE say words Search)" == Search ]]'
+check "TAKUMI_LANGUAGE over the locale" '[[ "$(TAKUMI_LANGUAGE=de LANG=en_US.UTF-8 say words Search)" == Suchen && "$(TAKUMI_LANGUAGE=en LANG=de_DE.UTF-8 say words Search)" == Search ]]'
+check "words -v sets a variable and prints nothing" '[[ "$(in_lang de_DE.UTF-8 bash -c ". lib/words.sh; words -v x Search; printf %s \"\$x\"")" == Suchen ]]'
+check "words -v, without a process (no subshell)" '[[ "$(LANG=de_DE TAKUMI_WORDS=$w bash -c ". lib/words.sh; words -v x Search; echo \"\$x \$BASH_SUBSHELL\"")" == "Suchen 0" ]]'
+check "plurals in English" '[[ "$(say words_n 1 "{n} update waits" "{n} updates wait")|$(say words_n 0 "{n} update waits" "{n} updates wait")|$(say words_n 12 "{n} update waits" "{n} updates wait")" == "1 update waits|0 updates wait|12 updates wait" ]]'
+check "plurals in German" '[[ "$(in_lang de_DE words_n 1 "{n} update waits" "{n} updates wait")|$(in_lang de_DE words_n 0 "{n} update waits" "{n} updates wait")" == "1 Update wartet|0 Updates warten" ]]'
+check "plurals in French: 0 and 1 are one" '[[ "$(in_lang fr_FR words_n 0 "{n} update waits" "{n} updates wait")|$(in_lang fr_FR words_n 2 "{n} update waits" "{n} updates wait")" == "0 mise à jour attend|2 mises à jour attendent" ]]'
+check "plurals in Japanese: one form" '[[ "$(in_lang ja_JP.UTF-8 words_n 1 "{n} update waits" "{n} updates wait")" == "1 件の更新" ]]'
+check "a plural the catalogue lacks is English" '[[ "$(in_lang de_DE words_n 1 "{n} file left" "{n} files left")" == "1 file left" ]]'
+check "a sentence filled already, translated whole or kept" '[[ "$(in_lang de_DE bash -c ". lib/words.sh; words_as_is a Search; words_as_is b \"Search now\"; echo \"\$a|\$b\"")" == "Suchen|Search now" ]]'
+check "whether Takumi speaks a language" 'TAKUMI_WORDS=$w bash -c ". lib/words.sh; words_spoken de_DE.UTF-8 && words_spoken en_US.UTF-8 && words_spoken C && ! words_spoken nl_NL.UTF-8"'
+# The compiled copy: written once, read after, made again when the catalogue changes.
+cache=$HOME/.cache/takumi/words/de.sh
+check "the compiled copy is kept" '[[ -f "$cache" ]] && grep -q "Verbunden mit" "$cache"'
+printf '# a copy changed by hand\n__words_find() { case $1 in Search) __w_s=Kept ;; *) return 1 ;; esac; }\n' > "$cache"; touch -t 203001010000 "$cache"
+check "the copy is read, not made again" '[[ "$(in_lang de_DE words Search)" == Kept ]]'
+touch -t 203101010000 "$w/de.json"
+check "a changed catalogue is compiled again" '[[ "$(in_lang de_DE words Search)" == Suchen ]] && grep -q "Verbunden mit" "$cache"'
+check "no home to keep a copy in: still translated" '[[ "$(HOME=/nonexistent LANG=de_DE say words Search)" == Suchen ]]'
+check "Core lines are said in the language" '[[ "$(LANG=de_DE TAKUMI_WORDS=$w TAKUMI_CORE=1 bash -c ". lib/core.sh; core_note Search; core_done \"\$(words \"Connected to {name}\" name=Home)\"")" == "note Suchen"$'"'"'\n'"'"'"done Verbunden mit Home" ]]'
+check "Core lines stay English in English" '[[ "$(TAKUMI_WORDS=$w TAKUMI_CORE=1 bash -c ". lib/core.sh; core_note Search")" == "note Search" ]]'
+check "the manifest in the language: titles, summaries, and words in both" 'TAKUMI_WORDS=$w LANG=de_DE bin/takumi --manifest | jq -e "length > 0" >/dev/null'
+
+# The shell's rules (shell/Look/Words.js) give the same answers as the commands'.
+if command -v node >/dev/null; then
+  sed '/^\.pragma/d' shell/Look/Words.js > "$t/words.js"
+  cat >> "$t/words.js" <<'JS'
+const fs = require("fs"), dir = process.argv[2], out = [];
+const cat = c => JSON.parse(fs.readFileSync(dir + "/" + c + ".json", "utf8"));
+const de = cat("de"), fr = cat("fr"), ja = cat("ja");
+out.push(tr(de, "Search"), tr(de, "Connected to {name}", { name: "Café & {n} $1" }), tr(de, "Joining {name}…", { name: "Home" }), tr({}, "Search"));
+out.push(plural(de, "de", 1, "{n} update waits", "{n} updates wait"), plural(de, "de", 0, "{n} update waits", "{n} updates wait"));
+out.push(plural(fr, "fr", 0, "{n} update waits", "{n} updates wait"), plural(ja, "ja", 1, "{n} update waits", "{n} updates wait"));
+out.push(plural({}, "", 1, "{n} file left", "{n} files left"), plural({}, "", 3, "{n} file left", "{n} files left"));
+out.push(codes("pt_BR.UTF-8").join(","), codes("en_US.UTF-8").length, codes("C").length, codes("de-AT").join(","));
+out.push(fromEnv("", "de:fr", "", "", "en_US"), fromEnv("ja", "de", "", "", ""), fromEnv("", "", "", "fr_FR", "en_US"));
+console.log(out.join("|"));
+JS
+  # Placeholders the shell fills: the same braces, values taken as they are (no $1 or & meaning).
+  want="Suchen|Verbunden mit Café & {n} \$1|Joining Home…|Search|1 Update wartet|0 Updates warten|0 mise à jour attend|1 件の更新|1 file left|3 files left|pt_BR,pt|0|0|de_AT,de|de|ja|fr_FR"
+  got=$(node "$t/words.js" "$w")
+  check "the shell's rules match the commands' ($got)" '[[ "$got" == "$want" ]]'
+  check "the commands fill like the shell" '[[ "$(in_lang de_DE words "Connected to {name}" "name=Café & {n} \$1")" == "Verbunden mit Café & {n} \$1" ]]'
+fi
+
+# ---- The shipped catalogues.
+src=$t/source.txt
+cat commands/*/* lib/*.sh bin/takumi $(find shell -name '*.qml' -o -name '*.js') > "$src"
+# The English sentences the code marks for translation: Words.tr("…") and Words.n(…, "…", "…") in the shell;
+# words "…", words -v x "…", words_n n "…" "…" and the Core's lines (lib/core.sh) with a fixed sentence in the
+# commands. The key of a sentence with a number is its "other" form.
+str='"(([^"\\]|\\.)*)"'
+unq() { sed -e 's/\\"/"/g' -e 's/\\\$/$/g' -e 's/\\\\/\\/g'; }
+marked() (  # a block that finds none is no failure
+  set +o pipefail
+  { find shell -name '*.qml' | xargs grep -ohE "Words\.tr\($str" | sed -E 's/^Words\.tr\("//; s/"$//'
+    find shell -name '*.qml' | xargs grep -ohE "Words\.n\([^,\"]*, *$str, *$str" | sed -E "s/^.*, *$str, *$str\$/\\3/"
+    cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v [a-z_]+)? $str" | sed -E "s/^.*words( -v [a-z_]+)? $str\$/\\2/"
+    cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "words_n( -v [a-z_]+)? [^ ]+ $str $str" | sed -E "s/^.* $str $str\$/\\3/"
+    cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' \
+      | grep -ohE "core_(note|wrong|done|confirm|decide|fail [0-9]+|ask [a-z_]+|secret [a-z_]+) $str" | sed -E "s/^core_[a-z]+( [a-z0-9_]+)? $str\$/\\2/"
+  } | unq | grep -v '[$`]' | grep -vE '^\{[a-z_]+\}$' | grep -v '^$' | LC_ALL=C sort -u
+)
+marked > "$t/marked"
+ph='def ph: [scan("\\{[A-Za-z_][A-Za-z0-9_]*\\}")] | unique;'
+n_cat=0
+for f in default/words/*.json; do
+  [[ -f "$f" ]] || continue
+  n_cat=$((n_cat + 1)); code=$(basename "$f" .json)
+  jq -e 'type == "object"' "$f" >/dev/null 2>&1 || { echo "words: $f is not a JSON object"; status=1; continue; }
+  # Each value a sentence, or the forms of one with a number: only "one" and "other", "other" always there.
+  bad=$(jq -r "$ph"'
+    to_entries[] | select(.key | startswith("_") | not) | .key as $k | ($k | ph) as $kp | .value as $v
+    | if ($v | type) == "string" then
+        (if $v == "" then "\($k): empty" else empty end),
+        (if ($v | ph) != $kp then "\($k): placeholders \($v | ph) are not the English \($kp)" else empty end)
+      elif ($v | type) == "object" then
+        (($v | keys) - ["one", "other"] | if length > 0 then "\($k): forms other than one and other: \(.)" else empty end),
+        (if ($v.other | type) != "string" or $v.other == "" then "\($k): no other form" else empty end),
+        ($v | to_entries[] | select((.value | type) != "string" or .value == "") | "\($k): its \(.key) form is not a sentence"),
+        ($v | to_entries[] | select((.value | type) == "string") | select(((.value | ph) - $kp) | length > 0)
+           | "\($k): its \(.key) form has placeholders the English has not"),
+        (if ($v.other | type) == "string" and ($v.other | ph) != $kp then "\($k): its other form has placeholders \($v.other | ph), the English \($kp)" else empty end)
+      else "\($k): neither a sentence nor forms" end' "$f")
+  [[ -z "$bad" ]] || { printf 'words: %s: %s\n' "$code" "${bad//$'\n'/$'\n'"words: $code: "}"; status=1; }
+  # A sentence to review names a key the catalogue has; its note says why.
+  stray=$(jq -r '. as $c | (._review // {}) | to_entries[] | select((.value | type) != "string" or ($c | has(.key) | not)) | .key' "$f")
+  [[ -z "$stray" ]] || { echo "words: $code: to review, but not in the catalogue: $stray"; status=1; }
+  # Every key is a sentence the code still says: it is somewhere in the commands, the libraries or the shell.
+  jq -r 'keys[] | select(startswith("_") | not)' "$f" > "$t/keys"
+  gone=$(LC_ALL=C awk 'NR == FNR { s = s $0 "\n"; next } index(s, $0) == 0' "$src" "$t/keys")
+  [[ -z "$gone" ]] || { echo "words: $code has sentences the code no longer says:"; sed 's/^/words:   /' <<< "$gone"; status=1; }
+  missing=$(LC_ALL=C comm -23 "$t/marked" <(LC_ALL=C sort -u "$t/keys") | wc -l | tr -d ' ')
+  review=$(jq -r '(._review // {}) | length' "$f")
+  printf '   %-6s %4s sentences, %s marked for a native speaker to review, %s marked in the code not yet translated\n' \
+    "$code" "$(wc -l < "$t/keys" | tr -d ' ')" "$review" "$missing"
+  if [[ "${TAKUMI_WORDS_LIST:-}" == 1 && $missing != 0 ]]; then LC_ALL=C comm -23 "$t/marked" <(LC_ALL=C sort -u "$t/keys") | sed "s/^/     $code lacks: /"; fi
+done
+check "seven catalogues ship" '(( n_cat >= 7 ))'
+for c in es fr de pt_BR ja zh_CN sw; do check "a catalogue for $c" '[[ -f default/words/$c.json ]]'; done
+
+# ---- What a person sees first is never English-only in another language: the setup screen, the login screen
+# and the Lock say every word through Words. A line the code means to keep English says so: "// words: English only".
+raw() {  # <file>: lines with a sentence written out, not passed through Words
+  grep -nE '"[A-Z][a-z]+[^"]*"' "$1" | grep -v '// words: ' \
+    | sed -E 's#Words\.(tr|n)\([^"]*"([^"\\]|\\.)*"(, *"([^"\\]|\\.)*")?##g' \
+    | grep -vE '^[0-9]+:[[:space:]]*(//|import )' \
+    | sed -E 's#//.*$##; s#(===|!==) *"[^"]*"##g; s#\[("[A-Za-z]+", *)+"[A-Za-z]+"\]##g; s#(^|[^.A-Za-z])(case|kind|how|icon|name|id|key|glyph|mode|page|holds|link|phase): *"[^"]*"#\1#g' \
+    | grep -E '"[A-Z][a-z]+[^"]*"' || true
+}
+first="shell/setup.qml $(ls shell/Setup/*.qml | tr '\n' ' ') shell/greeter.qml shell/lock.qml shell/Lock/Lock.qml shell/Parts/LockFace.qml"
+for f in $first; do
+  left=$(raw "$f")
+  [[ -z "$left" ]] || { echo "words: $f writes a sentence out instead of through Words:"; sed 's/^/words:   /' <<< "$left"; status=1; }
+done
+
+# ---- Still only in English, counted so the rest can follow (TAKUMI_WORDS_LIST=1 lists them).
+qml_left=$t/qml-left; : > "$qml_left"
+for f in $(find shell -name '*.qml' | sort); do raw "$f" | sed "s#^#$f:#" >> "$qml_left"; done
+sh_left=$t/sh-left
+grep -nE "core_(note|wrong|done|confirm|decide|fail +[0-9\"\$a-z]+|ask +[a-z_]+|secret +[a-z_]+) +\"[^\"]*\\\$[^(]" commands/*/* lib/*.sh 2>/dev/null \
+  | grep -v '\$(words ' | grep -vE ':[[:space:]]*#' > "$sh_left" || true
+about_left=$t/about-left; : > "$about_left"
+if ls default/words/*.json >/dev/null 2>&1; then
+  jq -rs 'map(keys[]) | .[]' default/words/*.json | LC_ALL=C sort -u > "$t/one"
+  bin/takumi --manifest | jq -r '.[] | (if .title != "" then .title else empty end), .summary' | LC_ALL=C sort -u \
+    | LC_ALL=C comm -23 - "$t/one" > "$about_left"
+fi
+printf '   still in English: %s lines in the shell, %s conversation lines with a name or number in the commands, %s Palette titles and summaries\n' \
+  "$(wc -l < "$qml_left" | tr -d ' ')" "$(wc -l < "$sh_left" | tr -d ' ')" "$(wc -l < "$about_left" | tr -d ' ')"
+if [[ "${TAKUMI_WORDS_LIST:-}" == 1 ]]; then
+  sed 's/^/     shell: /' "$qml_left"; sed 's/^/     commands: /' "$sh_left"; sed 's/^/     palette: /' "$about_left"
+fi
+exit $status

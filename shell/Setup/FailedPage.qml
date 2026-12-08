@@ -7,12 +7,12 @@ import "../Parts"
 Page {
     id: page
     key: "failed"
-    title: page.setup.firstStart ? "Your account could not be set up" : "Takumi could not be installed"
-    readonly property string where: page.setup.failure !== "" ? "It stopped at “" + page.setup.failure + "”." : "It stopped before it finished."
-    detail: page.setup.firstStart ? page.where + " Nothing on this computer was lost. Trying again starts over."
-          : page.where + " The disk may be partly erased; nothing else on this computer changed. Trying again starts over."
-    back: "Turn off"
-    next: "Try again"
+    title: page.setup.firstStart ? Words.tr("Your account could not be set up") : Words.tr("Takumi could not be installed")
+    readonly property string where: page.setup.failure !== "" ? Words.tr("It stopped at “{step}”.", { step: Words.tr(page.setup.failure) }) : Words.tr("It stopped before it finished.")
+    detail: page.where + " " + (page.setup.firstStart ? Words.tr("Nothing on this computer was lost. Trying again starts over.")
+          : Words.tr("The disk may be partly erased; nothing else on this computer changed. Trying again starts over."))
+    back: Words.tr("Turn off")
+    next: Words.tr("Try again")
     Rectangle {
         width: parent.width
         height: log.implicitHeight + Style.space(24)

@@ -10,9 +10,9 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F bt_valid >/dev/null || { echo "takumi: the Bluetooth library is missing" >&2; exit 1; }
 mac=${1:-}; bt_valid "$mac" || core_fail 2 "usage: takumi bluetooth connect <address>"
 name=$(bt_field "$mac" Name); name=${name:-$mac}
-core_note "Connecting to ${name}…"
+core_note "$(words "Connecting to {name}…" name="$name")"
 if [[ "$(bluetoothctl --timeout 20 connect "$mac" 2>/dev/null || true)" == *"Connection successful"* ]]; then
   takumi notice bt "Connected to $name" "" -1
-  core_done "Connected to $name"; exit 0
+  core_done "$(words "Connected to {name}" name="$name")"; exit 0
 fi
-core_fail 1 "$name did not connect: is it on, nearby and not in use by another device?"
+core_fail 1 "$(words "{name} did not connect: is it on, nearby and not in use by another device?" name="$name")"

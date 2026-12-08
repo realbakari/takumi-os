@@ -172,26 +172,26 @@ Item {
         return ps.find(p => p.isPlaying) ?? ps.find(p => (p.trackTitle ?? "") !== "") ?? null;
     }
     // The network in words, only when something is in the way.
-    readonly property string netWords: poll.link === "none" ? "Offline"
-        : poll.connectivity === "portal" ? "Sign in"
-        : (poll.connectivity === "limited" || poll.connectivity === "none") ? "No internet" : ""
+    readonly property string netWords: poll.link === "none" ? Words.tr("Offline")
+        : poll.connectivity === "portal" ? Words.tr("Sign in")
+        : (poll.connectivity === "limited" || poll.connectivity === "none") ? Words.tr("No internet") : ""
     // The same, all of it in words, for the word above the status marks.
     readonly property string statusWords: {
         const parts = [];
-        if (poll.dnd) parts.push("Do not disturb" + (core && core.noticesHeld > 0 ? " · " + core.noticesHeld + " held" : ""));
-        if (poll.updateReady) parts.push("Update ready, restart to use it");
+        if (poll.dnd) parts.push(Words.tr("Do not disturb") + (core && core.noticesHeld > 0 ? " · " + Words.tr("{n} held", { n: core.noticesHeld }) : ""));
+        if (poll.updateReady) parts.push(Words.tr("Update ready, restart to use it"));
         else if (poll.updates > 0) parts.push(poll.updates + (poll.updates === 1 ? " update" : " updates") + " waiting");
-        if (poll.micMuted) parts.push("Microphone off");
-        if (poll.awake) parts.push("Staying awake");
-        if (poll.nightLight) parts.push("Night light");
-        if (poll.remote > 0) parts.push(poll.remote > 1 ? "Someone is using this screen" : "Remote help on");
+        if (poll.micMuted) parts.push(Words.tr("Microphone off"));
+        if (poll.awake) parts.push(Words.tr("Staying awake"));
+        if (poll.nightLight) parts.push(Words.tr("Night light"));
+        if (poll.remote > 0) parts.push(poll.remote > 1 ? Words.tr("Someone is using this screen") : Words.tr("Remote help on"));
         else if (niri.sharing) parts.push(niri.shareWords);
-        if (poll.link === "wifi") parts.push("Wi-Fi " + (netWords ? "· " + netWords.toLowerCase() : ["weak", "good", "strong"][Math.max(0, poll.bars - 1)]));
-        else if (poll.link === "wired") parts.push("Wired" + (netWords ? " · " + netWords.toLowerCase() : ""));
-        else parts.push("Offline");
-        if (poll.vpn) parts.push((poll.vpnConnecting ? "Connecting VPN " : "VPN ") + poll.vpn);
-        if (poll.battery >= 0) parts.push((poll.charging ? "Charging " : "Battery ") + poll.battery + "%");
-        if (poll.volume >= 0) parts.push(poll.muted ? "Muted" : "Sound " + poll.volume + "%");
+        if (poll.link === "wifi") parts.push(Words.tr("Wi-Fi") + " " + (netWords ? "· " + netWords.toLowerCase() : [Words.tr("weak"), Words.tr("good"), Words.tr("strong")][Math.max(0, poll.bars - 1)]));
+        else if (poll.link === "wired") parts.push(Words.tr("Wired") + (netWords ? " · " + netWords.toLowerCase() : ""));
+        else parts.push(Words.tr("Offline"));
+        if (poll.vpn) parts.push(poll.vpnConnecting ? Words.tr("Connecting VPN {name}", { name: poll.vpn }) : Words.tr("VPN {name}", { name: poll.vpn }));
+        if (poll.battery >= 0) parts.push(poll.charging ? Words.tr("Charging {percent}%", { percent: poll.battery }) : Words.tr("Battery {percent}%", { percent: poll.battery }));
+        if (poll.volume >= 0) parts.push(poll.muted ? Words.tr("Muted") : Words.tr("Sound {percent}%", { percent: poll.volume }));
         return parts.join(" · ");
     }
 
@@ -241,7 +241,7 @@ Item {
             }
             MouseArea {
                 id: emblemArea
-                property string hint: "Search apps, settings and files"
+                property string hint: Words.tr("Search apps, settings and files")
                 anchors.fill: parent; anchors.margins: -Style.space(4)
                 hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: rest.openRequested()
@@ -259,7 +259,7 @@ Item {
             readonly property var mark: rest.window ? (rest.marks.find(m => m.windowId === rest.window.id) ?? null) : null
             readonly property bool menuOn: rest.menuMark !== null && mark !== null && rest.menuMark.windowId === mark.windowId
             visible: rest.window !== null
-            hint: "Search " + rest.appName + " · right-click for this window"
+            hint: Words.tr("Search {app} · right-click for this window", { app: rest.appName })
             onHoveredChanged: { if (menuOn) rest.menuHover(hovered); else rest.hover(appSeg, hovered); }
             onClicked: { rest.closeMenu(); rest.searchRequested(rest.appName); }
             onRightClicked: if (mark) rest.openMenu(mark, appSeg)
@@ -375,11 +375,11 @@ Item {
         Segment {
             id: searchSeg
             visible: rest.window === null
-            hint: "Search apps, settings and files"
+            hint: Words.tr("Search apps, settings and files")
             onHoveredChanged: rest.hover(searchSeg, hovered)
             onClicked: rest.openRequested()
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "search"; size: Style.restIcon }
-            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: "Search"; dim: Style.textDim }
+            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: Words.tr("Search"); dim: Style.textDim }
         }
         // Nothing open: the apps you open most, a mark each, as quiet as the strip's marks. A press opens one.
         Row {
@@ -448,7 +448,7 @@ Item {
         Segment {
             id: mediaSeg
             visible: rest.player !== null
-            hint: (rest.player?.identity || "Music") + (rest.player?.isPlaying ? " · press to pause" : " · press to play")
+            hint: (rest.player?.identity || Words.tr("Music")) + " · " + (rest.player?.isPlaying ? Words.tr("press to pause") : Words.tr("press to play"))
             onHoveredChanged: rest.hover(mediaSeg, hovered)
             onClicked: if (rest.player?.canTogglePlaying) rest.player.togglePlaying()
             Item {
@@ -532,14 +532,14 @@ Item {
             onHoveredChanged: rest.hover(shareSeg, hovered)
             onClicked: rest.searchRequested("screen sharing")
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.waiting }
-            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; color: Theme.waiting; text: "Sharing" }
+            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; color: Theme.waiting; text: Words.tr("Sharing") }
         }
         // A recording in progress: an amber mark that breathes and how long it has run. A press stops it.
         Segment {
             id: recSeg
             visible: rest.poll.recording
             pad: Style.space(10)
-            hint: "Recording the screen · press to stop"
+            hint: Words.tr("Recording the screen · press to stop")
             onHoveredChanged: rest.hover(recSeg, hovered)
             onClicked: Quickshell.execDetached(["takumi", "screen", "record", "stop"])
             Rectangle {
@@ -568,7 +568,7 @@ Item {
             id: remoteSeg
             visible: rest.poll.remote > 0
             pad: Style.space(9)
-            hint: rest.poll.remote > 1 ? "Someone is seeing and using this screen · press to stop" : "Remote help is on · press to stop"
+            hint: rest.poll.remote > 1 ? Words.tr("Someone is seeing and using this screen · press to stop") : Words.tr("Remote help is on · press to stop")
             onHoveredChanged: rest.hover(remoteSeg, hovered)
             onClicked: rest.searchRequested("stop remote help")
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "person"; size: Style.restIcon
@@ -604,7 +604,7 @@ Item {
             id: dictSeg
             visible: rest.poll.dictating
             pad: Style.space(9)
-            hint: "Listening · press, or Super+H, to stop and type it"
+            hint: Words.tr("Listening · press, or Super+H, to stop and type it")
             onHoveredChanged: rest.hover(dictSeg, hovered)
             onClicked: Quickshell.execDetached(["takumi", "voice", "stop"])
             Icon {
@@ -640,7 +640,7 @@ Item {
             id: timerSeg
             visible: timerLeft.secs > 0
             pad: Style.space(9)
-            hint: "Timer · rings at " + Style.formatTime(new Date(rest.poll.timerAt * 1000)) + " · press for Today"
+            hint: Words.tr("Timer · rings at {time} · press for Today", { time: Style.formatTime(new Date(rest.poll.timerAt * 1000)) })
             onHoveredChanged: rest.hover(timerSeg, hovered)
             onClicked: rest.todayRequested()
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: Style.restIcon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
@@ -661,7 +661,7 @@ Item {
             id: privacySeg
             visible: rest.poll.cameraInUse || (rest.poll.micInUse && !rest.poll.dictating)
             pad: Style.space(8)
-            hint: rest.poll.cameraInUse && rest.poll.micInUse ? "Camera and microphone in use" : rest.poll.cameraInUse ? "Camera in use" : "Microphone in use"
+            hint: rest.poll.cameraInUse && rest.poll.micInUse ? Words.tr("Camera and microphone in use") : rest.poll.cameraInUse ? Words.tr("Camera in use") : Words.tr("Microphone in use")
             onHoveredChanged: rest.hover(privacySeg, hovered)
             onClicked: rest.searchRequested("microphone")
             Icon { visible: rest.poll.cameraInUse; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: Theme.accent }

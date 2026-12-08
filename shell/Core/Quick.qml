@@ -60,20 +60,20 @@ FocusScope {
         settle.restart();
     }
 
-    readonly property var profileNames: ({ "power-saver": "Power saver", "balanced": "Balanced", "performance": "Performance" })
+    readonly property var profileNames: ({ "power-saver": Words.tr("Power saver"), "balanced": Words.tr("Balanced"), "performance": Words.tr("Performance") })
     function nextProfile() {
         const order = ["balanced", "power-saver", "performance"].filter(p => (st.profiles ?? []).includes(p));
         if (!order.length) return "";
         return order[(order.indexOf(st.profile) + 1) % order.length];
     }
     function inHour() { const d = new Date(Date.now() + 3600 * 1000); return Qt.formatTime(d, "HH:mm"); }
-    function duration(m) { const h = Math.floor(m / 60), r = m % 60; return h > 0 ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; }
+    function duration(m) { const h = Math.floor(m / 60), r = m % 60; return h > 0 ? Words.tr("{h} h", { h: h }) + (r ? " " + Words.tr("{m} min", { m: r }) : "") : Words.tr("{m} min", { m: r }); }
     readonly property string powerWords: {
         const b = poll.battery;
         if (b < 0) return "";
-        if (poll.charging) return "Charging · " + b + "%";
-        if (st.charge === "full") return "Full · plugged in";
-        return b + "%" + ((st.left ?? -1) > 0 ? " · about " + duration(st.left) + " left" : " on battery");
+        if (poll.charging) return Words.tr("Charging · {percent}%", { percent: b });
+        if (st.charge === "full") return Words.tr("Full · plugged in");
+        return (st.left ?? -1) > 0 ? Words.tr("{percent}% · about {time} left", { percent: b, time: duration(st.left) }) : Words.tr("{percent}% on battery", { percent: b });
     }
 
     // The sound and brightness follow a drag at most every 60 ms.
@@ -120,8 +120,8 @@ FocusScope {
             Column {
                 anchors { left: parent.left; right: headActions.left; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
                 spacing: Style.space(2)
-                Label { width: parent.width; text: quick.stopping ? "Stop for now" : quick.history ? "Battery" : "Quick settings"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
-                Label { width: parent.width; text: quick.stopping ? "Open apps are asked to close first" : quick.powerWords; visible: text !== ""; font.pixelSize: Style.caption; dim: Style.textDim }
+                Label { width: parent.width; text: quick.stopping ? Words.tr("Stop for now") : quick.history ? Words.tr("Battery") : Words.tr("Quick settings"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+                Label { width: parent.width; text: quick.stopping ? Words.tr("Open apps are asked to close first") : quick.powerWords; visible: text !== ""; font.pixelSize: Style.caption; dim: Style.textDim }
             }
             // The battery's words open what used it; a chevron says they can.
             MouseArea {
@@ -129,7 +129,7 @@ FocusScope {
                 x: 0; y: parent.height / 2; width: headActions.x - Style.space(10); height: parent.height / 2
                 hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 Accessible.role: Accessible.Button
-                Accessible.name: quick.history ? "Back to Quick settings" : "What used the battery"
+                Accessible.name: quick.history ? Words.tr("Back to Quick settings") : Words.tr("What used the battery")
                 Accessible.onPressAction: quick.history = !quick.history
                 onClicked: quick.history = !quick.history
                 Icon {
@@ -145,21 +145,21 @@ FocusScope {
                 spacing: Style.space(6)
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
-                    accessibleName: "Intent Cockpit"; raised: true
+                    accessibleName: Words.tr("Intent Cockpit"); raised: true
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                     onClicked: quick.core.cockpit()
                     Icon { anchors.centerIn: parent; name: "quote"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
                 }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
-                    accessibleName: "Lock"; raised: true
+                    accessibleName: Words.tr("Lock"); raised: true
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                     onClicked: { Quickshell.execDetached(["takumi", "lock"]); quick.core.close(); }
                     Icon { anchors.centerIn: parent; name: "lock"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
                 }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
-                    accessibleName: quick.stopping ? "Back to Quick settings" : "Sleep, restart, shut down or log out"; raised: true
+                    accessibleName: quick.stopping ? Words.tr("Back to Quick settings") : Words.tr("Sleep, restart, shut down or log out"); raised: true
                     color: quick.stopping ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                     onClicked: { quick.stopping = !quick.stopping; quick.history = false; quick.armed = ""; }
                     Icon { anchors.centerIn: parent; name: quick.stopping ? "cross" : "power"; size: Style.iconSmall; color: quick.stopping ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.85) }
@@ -179,75 +179,75 @@ FocusScope {
                 width: parent.cell
                 // A computer with no Wi-Fi card on a cable: the tile is the network, and a press opens Connections.
                 readonly property bool cabled: quick.st.wifi === "" && quick.poll.link === "wired"
-                icon: cabled ? "wired" : quick.st.wifi === "off" ? "wifiOff" : "wifi"; label: cabled ? "Network" : "Wi-Fi"
+                icon: cabled ? "wired" : quick.st.wifi === "off" ? "wifiOff" : "wifi"; label: cabled ? Words.tr("Network") : Words.tr("Wi-Fi")
                 available: quick.st.wifi !== "" || cabled
                 on: cabled || quick.st.wifi === "on"
-                detail: cabled ? "Wired" : quick.st.wifi === undefined ? "" : !available ? "Not available" : quick.st.wifi === "off" ? "Off" : (quick.st.ssid || "Not connected")
+                detail: cabled ? Words.tr("Wired") : quick.st.wifi === undefined ? "" : !available ? Words.tr("Not available") : quick.st.wifi === "off" ? Words.tr("Off") : (quick.st.ssid || Words.tr("Not connected"))
                 more: true
                 onToggled: cabled ? quick.core.network() : quick.change({ wifi: on ? "off" : "on", ssid: on ? "" : quick.st.ssid }, ["takumi", "switch", "wifi"])
                 onMoreRequested: quick.core.network()
             }
             Tile {
                 width: parent.cell
-                icon: "bt"; label: "Bluetooth"
+                icon: "bt"; label: Words.tr("Bluetooth")
                 available: quick.st.bt !== ""
                 on: quick.st.bt === "on"
-                detail: quick.st.bt === undefined ? "" : !available ? "Not available" : quick.st.bt === "off" ? "Off"
-                      : (quick.st.btCount ?? 0) > 1 ? quick.st.btDevice + " and " + (quick.st.btCount - 1) + " more" : (quick.st.btDevice || "On")
+                detail: quick.st.bt === undefined ? "" : !available ? Words.tr("Not available") : quick.st.bt === "off" ? Words.tr("Off")
+                      : (quick.st.btCount ?? 0) > 1 ? Words.tr("{name} and {n} more", { name: quick.st.btDevice, n: quick.st.btCount - 1 }) : (quick.st.btDevice || Words.tr("On"))
                 more: available
                 onToggled: quick.change({ bt: on ? "off" : "on" }, ["takumi", "switch", "bluetooth"])
                 onMoreRequested: quick.core.network()
             }
             Tile {
                 width: parent.cell
-                icon: quick.st.dnd ? "bellOff" : "bell"; label: "Do not disturb"
+                icon: quick.st.dnd ? "bellOff" : "bell"; label: Words.tr("Do not disturb")
                 on: quick.st.dnd === true
-                detail: quick.st.dnd === undefined ? "" : !on ? "Off"
-                      : (quick.core.noticesHeld ?? 0) > 0 ? quick.core.noticesHeld + " held" : "Urgent only"
+                detail: quick.st.dnd === undefined ? "" : !on ? Words.tr("Off")
+                      : (quick.core.noticesHeld ?? 0) > 0 ? Words.tr("{n} held", { n: quick.core.noticesHeld }) : Words.tr("Urgent only")
                 onToggled: quick.change({ dnd: !on }, ["takumi", "switch", "dnd"])
             }
             Tile {
                 width: parent.cell
-                icon: "moon"; label: "Night light"
+                icon: "moon"; label: Words.tr("Night light")
                 on: quick.st.night === true
-                detail: quick.st.night === undefined ? "" : !on ? "Off" : quick.st.nightMode === "schedule" ? "Dusk to dawn" : "All day"
+                detail: quick.st.night === undefined ? "" : !on ? Words.tr("Off") : quick.st.nightMode === "schedule" ? Words.tr("Dusk to dawn") : Words.tr("All day")
                 more: true
                 onToggled: quick.change({ night: !on, nightMode: on ? "off" : "on" }, ["takumi", "switch", "nightlight"])
                 onMoreRequested: quick.core.search("night light")
             }
             Tile {
                 width: parent.cell
-                icon: "cup"; label: "Stay awake"
+                icon: "cup"; label: Words.tr("Stay awake")
                 on: !!quick.st.awake
-                detail: quick.st.awake === undefined ? "" : on ? "Until " + quick.st.awake : "Off"
+                detail: quick.st.awake === undefined ? "" : on ? Words.tr("Until {time}", { time: quick.st.awake }) : Words.tr("Off")
                 more: true
                 onToggled: quick.change({ awake: on ? "" : quick.inHour() }, on ? ["takumi", "power", "awake", "stop"] : ["takumi", "power", "awake", "60"])
                 onMoreRequested: quick.core.search("power")
             }
             Tile {
                 width: parent.cell
-                icon: quick.poll.micMuted ? "micOff" : "mic"; label: "Microphone"
+                icon: quick.poll.micMuted ? "micOff" : "mic"; label: Words.tr("Microphone")
                 on: !quick.poll.micMuted
-                detail: quick.poll.micMuted ? "Muted" : quick.poll.micInUse ? "In use" : "On"
+                detail: quick.poll.micMuted ? Words.tr("Muted") : quick.poll.micInUse ? Words.tr("In use") : Words.tr("On")
                 more: true
                 onToggled: { Quickshell.execDetached(["takumi", "audio", "mic", "toggle"]); pollSoon.restart(); }
                 onMoreRequested: quick.core.search("microphone")
             }
             Tile {
                 width: parent.cell
-                icon: quick.st.profile === "power-saver" ? "leaf" : "bolt"; label: "Power mode"
+                icon: quick.st.profile === "power-saver" ? "leaf" : "bolt"; label: Words.tr("Power mode")
                 available: quick.st.profiles === undefined || quick.st.profiles.length > 0
                 on: !!quick.st.profile && quick.st.profile !== "balanced"
-                detail: quick.st.profiles === undefined ? "" : !available ? "Not available" : (quick.profileNames[quick.st.profile] ?? "")
+                detail: quick.st.profiles === undefined ? "" : !available ? Words.tr("Not available") : (quick.profileNames[quick.st.profile] ?? "")
                 more: available
                 onToggled: { const p = quick.nextProfile(); if (p) quick.change({ profile: p }, ["takumi", "power", "profile", p]); }
                 onMoreRequested: quick.core.search("power")
             }
             Tile {
                 width: parent.cell
-                icon: "sun"; label: "Look"
+                icon: "sun"; label: Words.tr("Look")
                 on: false
-                detail: (Theme.name ? Theme.name.charAt(0).toUpperCase() + Theme.name.slice(1) : "Ion") + " · " + Theme.phase
+                detail: (Theme.name ? Theme.name.charAt(0).toUpperCase() + Theme.name.slice(1) : "Ion") + " · " + Words.tr(Theme.phase)
                 more: true
                 onToggled: quick.core.search("theme")
                 onMoreRequested: quick.core.search("theme")
@@ -256,9 +256,9 @@ FocusScope {
             Tile {
                 visible: (quick.st.screens ?? 1) > 1
                 width: parent.cell
-                icon: "display"; label: "Mirror"
+                icon: "display"; label: Words.tr("Mirror")
                 on: quick.st.mirror === "on"
-                detail: on ? "This screen" : "Off"
+                detail: on ? Words.tr("This screen") : Words.tr("Off")
                 more: true
                 onToggled: quick.change({ mirror: on ? "off" : "on" }, ["takumi", "display", "mirror", "toggle"])
                 onMoreRequested: quick.core.display()
@@ -277,16 +277,16 @@ FocusScope {
                     width: parent.width - soundMore.width - parent.spacing
                     icon: quick.poll.muted || quick.poll.volume === 0 ? "mute" : "vol"
                     iconAction: true
-                    label: "Volume"
+                    label: Words.tr("Volume")
                     value: quick.poll.volume
-                    detail: quick.poll.muted ? "Muted" : (quick.st.output ?? "")
+                    detail: quick.poll.muted ? Words.tr("Muted") : (quick.st.output ?? "")
                     onMoved: v => { quick.wantVolume = v; if (!levelTimer.running) levelTimer.start(); }
                     onIconClicked: { Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]); pollSoon.restart(); }
                 }
                 Pressable {
                     id: soundMore
                     width: Style.levelHeight; height: Style.levelHeight; radius: height / 2
-                    accessibleName: "Sound outputs and app volumes"; raised: true
+                    accessibleName: Words.tr("Sound outputs and app volumes"); raised: true
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                     onClicked: quick.core.sound()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
@@ -296,7 +296,7 @@ FocusScope {
                 width: parent.width
                 visible: (quick.st.brightness ?? -1) >= 0
                 icon: "sun"
-                label: "Brightness"
+                label: Words.tr("Brightness")
                 value: quick.st.brightness ?? 0
                 onMoved: v => { quick.wantBright = v; if (!levelTimer.running) levelTimer.start(); }
             }
@@ -326,17 +326,17 @@ FocusScope {
             spacing: Style.rowGap
             Repeater {
                 model: [
-                    { id: "sleep",   icon: "moon",    title: "Sleep",     detail: "Lock, then sleep; everything stays open", run: ["takumi", "power", "sleep"],   asks: false },
-                    { id: "restart", icon: "restart", title: "Restart",   detail: "Close every app and start again",           run: ["takumi", "power", "restart"], asks: true },
-                    { id: "off",     icon: "power",   title: "Shut down", detail: "Close every app and turn off",              run: ["takumi", "power", "off"],     asks: true },
-                    { id: "logout",  icon: "logout",  title: "Log out",   detail: "Close every app and end the session",       run: ["takumi", "power", "logout"],  asks: true }
+                    { id: "sleep",   icon: "moon",    title: Words.tr("Sleep"),     detail: Words.tr("Lock, then sleep; everything stays open"), again: "", run: ["takumi", "power", "sleep"],   asks: false },
+                    { id: "restart", icon: "restart", title: Words.tr("Restart"),   detail: Words.tr("Close every app and start again"), again: Words.tr("Press again to restart"), run: ["takumi", "power", "restart"], asks: true },
+                    { id: "off",     icon: "power",   title: Words.tr("Shut down"), detail: Words.tr("Close every app and turn off"), again: Words.tr("Press again to shut down"), run: ["takumi", "power", "off"],     asks: true },
+                    { id: "logout",  icon: "logout",  title: Words.tr("Log out"),   detail: Words.tr("Close every app and end the session"), again: Words.tr("Press again to log out"), run: ["takumi", "power", "logout"],  asks: true }
                 ]
                 delegate: Pressable {
                     id: way
                     required property var modelData
                     readonly property bool isArmed: quick.armed === modelData.id
                     width: parent.width; height: Style.rowHeight
-                    accessibleName: modelData.title + ". " + (isArmed ? "Press again to " + modelData.title.toLowerCase() : modelData.detail)
+                    accessibleName: modelData.title + ". " + (isArmed ? modelData.again : modelData.detail)
                     activeFocusOnTab: true
                     selected: isArmed || activeFocus
                     onClicked: way.go()
@@ -360,7 +360,7 @@ FocusScope {
                         Label { width: parent.width; text: way.modelData.title; font.pixelSize: Style.subtitle }
                         Label {
                             width: parent.width; font.pixelSize: Style.caption
-                            text: way.isArmed ? "Press again to " + way.modelData.title.toLowerCase() : way.modelData.detail
+                            text: way.isArmed ? way.modelData.again : way.modelData.detail
                             color: way.isArmed ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
                         }
                     }
@@ -370,27 +370,29 @@ FocusScope {
 
         // Capture: a screenshot, a recording (Stop while one runs), a colour, the words in an area.
         Row {
+            id: capRow
             visible: !quick.aside
+            readonly property var labels: [Words.tr("Screenshot"), quick.poll.recording ? Words.tr("Stop") : Words.tr("Record"), Words.tr("Colour"), Words.tr("Text")]
             width: parent.width
             spacing: Style.tileGap
             Repeater {
                 model: [
-                    { icon: "shot",  label: "Screenshot", run: ["takumi", "screen", "shot"] },
-                    { icon: "video", label: quick.poll.recording ? "Stop" : "Record", run: ["takumi", "screen", "record"] },
-                    { icon: "drop",  label: "Colour", run: ["takumi", "screen", "colour"] },
-                    { icon: "quote", label: "Text", run: ["takumi", "screen", "text"] }
+                    { icon: "shot",  label: Words.tr("Screenshot"), run: ["takumi", "screen", "shot"] },
+                    { icon: "video", label: quick.poll.recording ? Words.tr("Stop") : Words.tr("Record"), stop: quick.poll.recording, run: ["takumi", "screen", "record"] },
+                    { icon: "drop",  label: Words.tr("Colour"), run: ["takumi", "screen", "colour"] },
+                    { icon: "quote", label: Words.tr("Text"), run: ["takumi", "screen", "text"] }
                 ]
                 delegate: Pressable {
                     id: cap
                     required property var modelData
-                    readonly property bool stop: modelData.label === "Stop"
+                    readonly property bool stop: modelData.stop === true
                     // A capsule, as the levels above it are: the panel is discs and capsules throughout.
-                    // Each as wide as its word asks: "Screenshot" is longer than "Text".
+                    // Each as wide as its word asks, in the language it is in: "Screenshot" is longer than "Text".
                     readonly property real share: (modelData.label.length + 6) / shares
-                    readonly property real shares: ["Screenshot", quick.poll.recording ? "Stop" : "Record", "Colour", "Text"].reduce((n, w) => n + w.length + 6, 0)
+                    readonly property real shares: capRow.labels.reduce((n, w) => n + w.length + 6, 0)
                     width: (parent.width - Style.tileGap * 3) * share; height: Style.space(38)
                     radius: height / 2
-                    accessibleName: stop ? "Stop recording" : modelData.label; raised: true
+                    accessibleName: stop ? Words.tr("Stop recording") : modelData.label; raised: true
                     activeFocusOnTab: true
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                     onClicked: stop ? Quickshell.execDetached(["takumi", "screen", "record", "stop"]) : quick.capture(modelData.run)
@@ -403,7 +405,13 @@ FocusScope {
                         anchors.centerIn: parent
                         spacing: Style.space(5)
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: cap.modelData.icon; size: Style.iconSmall; color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.85) }
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: cap.modelData.label; font.pixelSize: Style.caption; elide: Text.ElideNone; color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim) }
+                        // A long word (German's "Bildschirmfoto") shrinks a little to its capsule rather than spill out of it.
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter; text: cap.modelData.label; font.pixelSize: Style.caption
+                            width: Math.min(implicitWidth, cap.width - Style.iconSmall - Style.space(5) - Style.space(16))
+                            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
+                            color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
+                        }
                     }
                 }
             }

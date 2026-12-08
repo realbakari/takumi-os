@@ -11,12 +11,12 @@ Page {
     key: "you"
     readonly property bool owner: page.setup.firstStart
     readonly property bool other: !owner && page.setup.forOther
-    title: owner ? "Whose computer is this?" : "Who is this computer for?"
-    detail: owner && !page.setup.encrypted ? "Your name, and the password you will log in with."
-          : owner ? "Your name, and a password you will type when the computer starts. It replaces the one it started with today, and locks the disk: without it, nobody can read what is on it."
-          : other ? "Choose a password for now. Its owner types it once, when the computer first starts, and then picks their own name, password and keyboard."
-          : "Your name, and a password you will type when the computer starts. It also locks the disk: without it, nobody can read what is on it."
-    next: owner ? "Set up" : "Continue"
+    title: owner ? Words.tr("Whose computer is this?") : Words.tr("Who is this computer for?")
+    detail: owner && !page.setup.encrypted ? Words.tr("Your name, and the password you will log in with.")
+          : owner ? Words.tr("Your name, and a password you will type when the computer starts. It replaces the one it started with today, and locks the disk: without it, nobody can read what is on it.")
+          : other ? Words.tr("Choose a password for now. Its owner types it once, when the computer first starts, and then picks their own name, password and keyboard.")
+          : Words.tr("Your name, and a password you will type when the computer starts. It also locks the disk: without it, nobody can read what is on it.")
+    next: owner ? Words.tr("Set up") : Words.tr("Continue")
     readonly property alias password: pw.text
     readonly property bool tooShort: pw.text.length > 0 && pw.text.length < 6
     readonly property bool differ: again.text.length > 0 && again.text !== pw.text && (again.text.length >= pw.text.length || !pw.text.startsWith(again.text))
@@ -32,15 +32,15 @@ Page {
         visible: !page.owner
         Choice {
             width: parent.width
-            title: "For me"
-            detail: "Set it up as yours now"
+            title: Words.tr("For me")
+            detail: Words.tr("Set it up as yours now")
             chosen: !page.other
             onClicked: { page.setup.forOther = false; page.clear(); page.focusFirst(); }
         }
         Choice {
             width: parent.width
-            title: "For someone else"
-            detail: "They choose their name and password when it first starts"
+            title: Words.tr("For someone else")
+            detail: Words.tr("They choose their name and password when it first starts")
             chosen: page.other
             onClicked: { page.setup.forOther = true; page.clear(); page.focusFirst(); }
         }
@@ -49,7 +49,7 @@ Page {
         id: name
         width: parent.width
         visible: !page.other
-        hint: "Your name"
+        hint: Words.tr("Your name")
         onTextChanged: page.setup.name = text
         onAccepted: pw.input.forceActiveFocus()
         onEscaped: page.goBack()
@@ -57,7 +57,7 @@ Page {
     Label {
         width: parent.width
         visible: !page.other
-        text: page.setup.account ? "Your account: " + page.setup.account + "      This computer: " + page.setup.host : " "
+        text: page.setup.account ? Words.tr("Your account: {account}", { account: page.setup.account }) + "      " + Words.tr("This computer: {host}", { host: page.setup.host }) : " "
         dim: Style.textMicro
         font.pixelSize: Style.caption
     }
@@ -65,7 +65,7 @@ Page {
         id: pw
         width: parent.width
         secret: true
-        hint: page.other ? "A password for now" : "Choose a password"
+        hint: page.other ? Words.tr("A password for now") : Words.tr("Choose a password")
         wrong: page.tooShort && !pw.input.activeFocus
         onAccepted: again.input.forceActiveFocus()
         onEscaped: page.goBack()
@@ -75,7 +75,7 @@ Page {
         width: parent.width
         secret: true
         reveal: pw.reveal
-        hint: "Type it again"
+        hint: Words.tr("Type it again")
         wrong: page.differ
         onAccepted: page.tryGo()
         onEscaped: page.goBack()
@@ -83,9 +83,9 @@ Page {
     Label {
         width: parent.width
         wrapMode: Text.WordWrap; elide: Text.ElideNone
-        text: page.differ ? "The second password is not the same as the first."
-            : page.tooShort && !pw.input.activeFocus ? "Use at least six characters: this one has " + pw.text.length + "."
-            : "At least six characters."
+        text: page.differ ? Words.tr("The second password is not the same as the first.")
+            : page.tooShort && !pw.input.activeFocus ? Words.tr("Use at least six characters: this one has {n}.", { n: pw.text.length })
+            : Words.tr("At least six characters.")
         color: page.differ || (page.tooShort && !pw.input.activeFocus) ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
         font.pixelSize: Style.caption
     }

@@ -46,7 +46,11 @@ write() {  # <count> <important as JSON> <checked>
 }
 # "Firefox and Linux among them"
 among() {
-  jq -r 'if length == 0 then "" elif length == 1 then .[0] + " among them" else (.[0:-1] | join(", ")) + " and " + .[-1] + " among them" end' <<< "$1"
+  local n names last
+  n=$(jq -r 'length' <<< "$1")
+  if (( n == 0 )); then return 0
+  elif (( n == 1 )); then words "{name} among them" name="$(jq -r '.[0]' <<< "$1")"
+  else names=$(jq -r '.[0:-1] | join(", ")' <<< "$1"); last=$(jq -r '.[-1]' <<< "$1"); words "{names} and {last} among them" names="$names" last="$last"; fi
 }
 count=$(updates_get count); count=${count:-0}
 checked=$(updates_get checked); checked=${checked:-0}
@@ -88,8 +92,7 @@ if [[ $mode == manual ]]; then
   w=$(among "$imp"); w=${w:+, $w}
   if [[ $ready == true ]]; then core_done "An update is ready: restart to use it"
   elif (( n == 0 )); then core_done "Takumi is up to date"
-  elif (( n == 1 )); then core_done "1 update is waiting$w"
-  else core_done "$n updates are waiting$w"; fi
+  else core_done "$(words_n "$n" "{n} update is waiting" "{n} updates are waiting")$w"; fi
   exit 0
 fi
 # Once a day at most, and not when a new system is already staged (prepare says that itself).

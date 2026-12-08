@@ -58,15 +58,15 @@ ShellRoot {
         function onAuthMessage(message, error, responseRequired, echoResponse) {
             // Only read for the words on screen: "(2 minutes left to unlock)" from pam_faillock.
             const left = String(message ?? "").match(/\((\d+) minutes? left to unlock\)/);
-            if (left) root.lockout = "Locked for " + left[1] + (left[1] === "1" ? " minute" : " minutes");
-            else if (/account is locked/i.test(String(message ?? "")) && root.lockout === "") root.lockout = "Too many wrong tries: wait a few minutes";
+            if (left) root.lockout = Words.n(Number(left[1]), "Locked for {n} minute", "Locked for {n} minutes");
+            else if (/account is locked/i.test(String(message ?? "")) && root.lockout === "") root.lockout = Words.tr("Too many wrong tries: wait a few minutes");
             root.asking = false;
             if (!responseRequired) return;
             root.prompted = true;
             if (root.busy) { root.prompted = false; Greetd.respond(root.secret); }
         }
         function onAuthFailure(message) {
-            root.failText = root.lockout || "Wrong password. Try again"; root.lockout = "";
+            root.failText = root.lockout || Words.tr("Wrong password. Try again"); root.lockout = "";
             root.busy = false; root.failed = true; root.secret = "";
             root.asking = false;
             Greetd.cancelSession();
@@ -75,7 +75,7 @@ ShellRoot {
         function onReadyToLaunch() { root.secret = ""; Greetd.launch(["takumi", "session", "start"]); }
         function onError(error) {
             console.warn("greetd:", error);
-            root.failText = "Could not reach the login service. Try again"; root.busy = false; root.failed = true;
+            root.failText = Words.tr("Could not reach the login service. Try again"); root.busy = false; root.failed = true;
             root.asking = false; root.prompted = false; root.secret = "";
             // Start over cleanly, so the next try has a session to answer.
             Greetd.cancelSession();
@@ -96,7 +96,7 @@ ShellRoot {
             command: ["systemctl", root.stopping === "restart" ? "reboot" : "poweroff"]
             onExited: code => {
                 if (code === 0) return;
-                root.stopNote = root.stopping === "restart" ? "This computer could not restart" : "This computer could not shut down";
+                root.stopNote = root.stopping === "restart" ? Words.tr("This computer could not restart") : Words.tr("This computer could not shut down");
                 root.stopping = "";
                 arrival.stay();
             }
@@ -108,7 +108,7 @@ ShellRoot {
             busy: root.busy
             failed: root.failed
             failText: root.failText
-            hint: root.stopNote || "Password"
+            hint: root.stopNote || Words.tr("Password")
             horizon: sky.horizonY
             ridgeTop: sky.ridgeTop
             emblemShown: arrival.landed

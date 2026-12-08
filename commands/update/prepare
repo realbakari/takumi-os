@@ -119,7 +119,7 @@ build() {
 case "${1:-}" in
   on)
     takumi room enabled >/dev/null 2>&1 || core_fail 1 "This computer updates in place, so nothing can be prepared beside it"
-    can_build || core_fail 1 "This computer cannot prepare updates by itself yet: $build_unit is not installed"
+    can_build || core_fail 1 "$(words "This computer cannot prepare updates by itself yet: {build_unit} is not installed" build_unit="$build_unit")"
     systemctl --user enable --now "$timer" >/dev/null 2>&1 || core_fail 1 "The half-hourly look did not start"
     note "turned on"
     core_done "Updates are prepared on the charger from now on · yours is not touched until you restart" ;;

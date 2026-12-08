@@ -9,8 +9,8 @@ import "../Parts"
 Page {
     id: page
     key: "keyboard"
-    title: "Which keyboard is this?"
-    detail: "Type a language or a country to find yours. It works at once, so try it below."
+    title: Words.tr("Which keyboard is this?")
+    detail: Words.tr("Type a language or a country to find yours. It works at once, so try it below.")
     // Best first: a whole word of the name, then the layout's code or a word that starts one, then anywhere,
     // and a base layout before its variants ("english us" finds English (US) before English (Dvorak)).
     function score(words, name, code, base) {
@@ -53,7 +53,7 @@ Page {
     Field {
         id: search
         width: parent.width
-        hint: "Search keyboards"
+        hint: Words.tr("Search keyboards")
         onAccepted: page.pick()
         onEscaped: page.goBack()
         onUp: list.currentIndex = Math.max(0, list.currentIndex - 1)
@@ -80,9 +80,9 @@ Page {
         Label {
             anchors.centerIn: parent
             visible: page.found.length === 0 && page.setup.keyboards.length > 0
-            text: "No keyboard by that name"
+            text: Words.tr("No keyboard by that name")
             dim: Style.textDim
         }
     }
-    Field { id: tryit; width: parent.width; hint: "Try it here"; onAccepted: page.tryGo(); onEscaped: search.input.forceActiveFocus() }
+    Field { id: tryit; width: parent.width; hint: Words.tr("Try it here"); onAccepted: page.tryGo(); onEscaped: search.input.forceActiveFocus() }
 }

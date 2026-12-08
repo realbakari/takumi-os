@@ -18,13 +18,27 @@
 #
 # At a terminal (stdin is a tty) the same calls prompt there, on stderr, and hide secrets. Fed by a
 # pipe (a script, a test) they read answers one line at a time and return 1 when the lines run out.
+#
+# Every prompt and line is said in the person's language when lib/words.sh has the sentence whole: a fixed
+# sentence needs nothing more. One with a name or a number in it is written with words, so the catalogue
+# holds it with its placeholder: core_done "$(words "Connected to {name}" name="$ssid")".
+
+__core_lib=${BASH_SOURCE[0]%/*}; [[ "$__core_lib" == "${BASH_SOURCE[0]}" ]] && __core_lib=.
+[[ -f "$__core_lib/words.sh" ]] && . "$__core_lib/words.sh"
+declare -F words_as_is >/dev/null || words_as_is() { printf -v "$1" '%s' "$2"; }
+declare -F words >/dev/null || words() {
+  local __var=""; if [[ "${1:-}" == -v ]]; then __var=$2; shift 2; fi
+  local __t=$1 __p; shift
+  for __p in "$@"; do __t=${__t//"{${__p%%=*}}"/${__p#*=}}; done
+  if [[ -n "$__var" ]]; then printf -v "$__var" '%s' "$__t"; else printf '%s\n' "$__t"; fi
+}
 
 core_in_core() { [[ "${TAKUMI_CORE:-}" == 1 ]]; }
 core_at_tty() { [[ -t 0 ]]; }
 
 # core_ask <variable> <prompt>: a line of text. Returns 1 when no answer comes.
 core_ask() {
-  local __var=$1 __prompt=$2 __answer
+  local __var=$1 __prompt __answer; words_as_is __prompt "$2"
   if core_in_core; then printf 'ask %s\n' "$__prompt"; IFS= read -r __answer || return 1
   elif core_at_tty; then IFS= read -r -p "$__prompt: " __answer || return 1
   else IFS= read -r __answer || return 1; fi
@@ -33,7 +47,7 @@ core_ask() {
 
 # core_secret <variable> <prompt>: a password. Never echoed at a terminal.
 core_secret() {
-  local __var=$1 __prompt=$2 __answer
+  local __var=$1 __prompt __answer; words_as_is __prompt "$2"
   if core_in_core; then printf 'secret %s\n' "$__prompt"; IFS= read -r __answer || return 1
   elif core_at_tty; then IFS= read -rs -p "$__prompt: " __answer || { echo; return 1; }; echo
   else IFS= read -r __answer || return 1; fi
@@ -42,9 +56,9 @@ core_secret() {
 
 # core_confirm <prompt>: true for yes.
 core_confirm() {
-  local __answer
-  if core_in_core; then printf 'confirm %s\n' "$1"; IFS= read -r __answer || return 1
-  elif core_at_tty; then IFS= read -r -p "$1 [Y/n] " __answer || return 1; [[ -z "$__answer" ]] && __answer=yes
+  local __answer __q; words_as_is __q "$1"
+  if core_in_core; then printf 'confirm %s\n' "$__q"; IFS= read -r __answer || return 1
+  elif core_at_tty; then IFS= read -r -p "$__q [Y/n] " __answer || return 1; [[ -z "$__answer" ]] && __answer=yes
   else IFS= read -r __answer || return 1; fi
   case "$__answer" in y|Y|yes|Yes|YES) return 0 ;; *) return 1 ;; esac
 }
@@ -54,38 +68,38 @@ core_confirm() {
 # empty answer is no. Big commands ask only the question that
 # destroys or replaces something this way ("Erase …?", "Go back to …?"); their other questions use core_confirm.
 core_decide() {
-  local __answer
-  if core_in_core; then printf 'decide %s\n' "$1"; IFS= read -r __answer || return 1
-  elif core_at_tty; then IFS= read -r -p "$1 [y/N] " __answer || return 1
+  local __answer __q; words_as_is __q "$1"
+  if core_in_core; then printf 'decide %s\n' "$__q"; IFS= read -r __answer || return 1
+  elif core_at_tty; then IFS= read -r -p "$__q [y/N] " __answer || return 1
   else IFS= read -r __answer || return 1; fi
   case "$__answer" in y|Y|yes|Yes|YES) return 0 ;; *) return 1 ;; esac
 }
 
-core_note()  { if core_in_core; then printf 'note %s\n' "$*"; else printf '%s\n' "$*"; fi; }
-core_wrong() { if core_in_core; then printf 'wrong %s\n' "$*"; else printf '%s\n' "$*"; fi; }
+core_note()  { local __t; words_as_is __t "$*"; if core_in_core; then printf 'note %s\n' "$__t"; else printf '%s\n' "$__t"; fi; }
+core_wrong() { local __t; words_as_is __t "$*"; if core_in_core; then printf 'wrong %s\n' "$__t"; else printf '%s\n' "$__t"; fi; }
 # core_done <text>: the last word. The caller exits 0 after it.
-core_done()  { if core_in_core; then printf 'done %s\n' "$*"; else printf '%s\n' "$*"; fi; }
+core_done()  { local __t; words_as_is __t "$*"; if core_in_core; then printf 'done %s\n' "$__t"; else printf '%s\n' "$__t"; fi; }
 # core_card <json>: the last word is a card, {kicker, title, detail, secretLabel, secret, qr}: the Core
 # shows it (the secret only when asked); at a terminal, its title, detail and secret.
 core_card()  { if core_in_core; then printf 'card %s\n' "$1"; else jq -r '.title, .detail, .secret' <<< "$1"; fi; }
 # core_progress <n> <of> <words>: how far along something taken in several tries is. At a terminal, the words and
 # the try you are on: "Touch the sensor · 3 of 8".
 core_progress() {
-  local __n=$1 __of=$2 __at; shift 2
+  local __n=$1 __of=$2 __at __w; shift 2; words_as_is __w "$*"; set -- "$__w"
   if core_in_core; then printf 'progress %s %s %s\n' "$__n" "$__of" "$*"; return 0; fi
   if (( __of > 0 )); then __at=$(( __n + 1 )); (( __at <= __of )) || __at=$__of; printf '%s · %s of %s\n' "$*" "$__at" "$__of"
   else printf '%s\n' "$*"; fi
 }
 # core_fail <code> <text>: say why, in words, and exit.
-core_fail()  { local __code=$1; shift; printf '%s\n' "$*"; exit "$__code"; }
+core_fail()  { local __code=$1 __t; shift; words_as_is __t "$*"; printf '%s\n' "$__t"; exit "$__code"; }
 
 # core_confirm_within <seconds> <prompt>: like core_confirm, but silence is an answer. Returns 0 for
 # yes, 1 for no, 2 when the time ran out (a changed screen goes back by itself). Whole seconds only:
 # bash 3.2 rejects fractions. The Core draws the countdown and stops taking the answer at the deadline.
 core_confirm_within() {
-  local __answer
-  if core_in_core; then printf 'confirm %s %s\n' "$1" "$2"; IFS= read -r -t "$1" __answer || return 2
-  elif core_at_tty; then IFS= read -r -t "$1" -p "$2 It goes back in $1 seconds. [Y/n] " __answer || { echo; return 2; }; [[ -z "$__answer" ]] && __answer=yes
+  local __answer __q; words_as_is __q "$2"
+  if core_in_core; then printf 'confirm %s %s\n' "$1" "$__q"; IFS= read -r -t "$1" __answer || return 2
+  elif core_at_tty; then IFS= read -r -t "$1" -p "$__q $(words "It goes back in {n} seconds." n="$1") [Y/n] " __answer || { echo; return 2; }; [[ -z "$__answer" ]] && __answer=yes
   else IFS= read -r __answer || return 2; fi
   case "$__answer" in y|Y|yes|Yes|YES) return 0 ;; *) return 1 ;; esac
 }
@@ -94,7 +108,7 @@ core_confirm_within() {
 # runs `sudo -A`, and takumi approve askpass shows <why> ("Updating Takumi needs your password") with one field;
 # at a terminal it is plain sudo.
 core_sudo() {
-  local __why=$1; shift
+  local __why; words_as_is __why "$1"; shift
   if core_in_core; then TAKUMI_SUDO_WHY=$__why SUDO_ASKPASS=${SUDO_ASKPASS:-/usr/lib/takumi/commands/approve/askpass} sudo -A "$@"
   else sudo "$@"; fi
 }

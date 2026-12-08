@@ -145,12 +145,13 @@ Item {
         const hasReal = rows.some(r => r.kind !== "Intent");
         const clean = hasReal && providers.plan.length === 0 ? rows.filter(r => r.kind !== "Intent") : rows;
         if (clean.length < 2) return clean;
-        const name = r => sectionNames[r.kind] ?? (r.kind || "More");
+        // The names are said in the person's language (Words), as every word they read.
+        const name = r => Words.tr(sectionNames[r.kind] ?? (r.kind || "More"));
         const head = t => ({ header: true, id: "section:" + t, title: t });
         const out = [];
         let rest = clean;
         if (field.text.trim() !== "") {
-            out.push(Object.assign({}, clean[0], { kindShown: true }), head("Best match"));
+            out.push(Object.assign({}, clean[0], { kindShown: true }), head(Words.tr("Best match")));
             rest = clean.slice(1);
         }
         const order = [], byName = {};
@@ -160,21 +161,21 @@ Item {
     }
     // What a conversation is doing, in a line, for the Core at rest while it works with the Core closed.
     readonly property string workingLine: !talk || talk.ended || talk.finished ? "" : talk.step ? talk.step.prompt
-                                        : (talk.note || (talk.progress ? talk.progress.words : "") || "Working…")
+                                        : (talk.note || (talk.progress ? talk.progress.words : "") || Words.tr("Working…"))
     readonly property string workingTitle: talk ? (talk.row.kind === "Intent" ? "Intent" : (talk.row.title ?? "")) : ""
     readonly property string workingIcon: talk ? (talk.row.icon ?? "cmd") : "cmd"
     readonly property int sectionCount: shownRows.filter(r => r.header).length
     property int secondsLeft: 0
     function talkLine() {
         const t = talk;
-        if (t.finished) return t.done || "Done";
+        if (t.finished) return t.done || Words.tr("Done");
         if (t.note) return t.note;
-        if (t.ended) return "That did not work";
-        if (t.progress && !t.step) return t.progress.words || "Working…";
-        if (!t.step) return "Working…";
-        if (t.step.kind !== "confirm") return "Type it, then press Enter";
-        if (t.step.careful) return t.step.prompt + " · A big change";
-        return t.step.deadline ? t.step.prompt + " · Goes back in " + secondsLeft + " s" : t.step.prompt;
+        if (t.ended) return Words.tr("That did not work");
+        if (t.progress && !t.step) return t.progress.words || Words.tr("Working…");
+        if (!t.step) return Words.tr("Working…");
+        if (t.step.kind !== "confirm") return Words.tr("Type it, then press Enter");
+        if (t.step.careful) return t.step.prompt + " · " + Words.tr("A big change");
+        return t.step.deadline ? t.step.prompt + " · " + Words.tr("Goes back in {n} s", { n: secondsLeft }) : t.step.prompt;
     }
     Timer {
         id: countdown
@@ -425,7 +426,7 @@ Item {
         // Spoken to: the companion answers, in the capsule and aloud when spoken replies are on.
         if (t.row.voice && companion) {
             const spoke = /^(ask|secret|confirm|note|wrong|done|progress) /.test(t.lastLine);
-            const said = ok ? (t.done || "Done.") : (t.lastLine && !spoke ? t.lastLine : (t.note || "That did not work"));
+            const said = ok ? (t.done || Words.tr("Done.")) : (t.lastLine && !spoke ? t.lastLine : (t.note || Words.tr("That did not work")));
             talk = null; answer.text = "";
             if (active) pane.core.close();
             companion.answer(said, "", ok ? "happy" : t.declined ? "" : "sad", true);
@@ -440,7 +441,7 @@ Item {
             return;
         }
         const spoke = /^(ask|secret|confirm|note|wrong|done|progress) /.test(t.lastLine);
-        const said = t.lastLine && !spoke ? t.lastLine : (t.note || "That did not work");
+        const said = t.lastLine && !spoke ? t.lastLine : (t.note || Words.tr("That did not work"));
         if (!active) { pane.core.notice(t.row.icon ?? "cmd", t.row.title, said, -1); talk = null; return; }
         talk = Object.assign({}, t, { step: null, note: said, tone: t.declined ? "" : "error", ended: true });
     }
@@ -566,11 +567,11 @@ Item {
         height: Style.space(34)
         Label {
             anchors { left: parent.left; bottom: parent.bottom; bottomMargin: Style.space(4) }
-            micro: true; text: "All apps · " + pane.apps.length; color: Theme.accent
+            micro: true; text: Words.tr("All apps") + " · " + pane.apps.length; color: Theme.accent
         }
         Label {
             anchors { right: parent.right; bottom: parent.bottom; bottomMargin: Style.space(4) }
-            font.pixelSize: Style.caption; dim: Style.textFaint; text: "Type an app's name to get a new one"
+            font.pixelSize: Style.caption; dim: Style.textFaint; text: Words.tr("Type an app's name to get a new one")
         }
     }
     AppGrid {
@@ -593,12 +594,12 @@ Item {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             spacing: Style.space(4)
             Repeater {
-                model: [{ id: "all", label: "All" }, { id: "dark", label: "Dark" }, { id: "light", label: "Light" }]
+                model: [{ id: "all", label: Words.tr("All") }, { id: "dark", label: Words.tr("Dark") }, { id: "light", label: Words.tr("Light") }]
                 delegate: Pressable {
                     required property var modelData
                     readonly property bool activePill: pane.galleryMode === modelData.id
                     width: modeLbl.implicitWidth + Style.space(16); height: Style.space(24); radius: height / 2
-                    accessibleName: "Show " + modelData.label + " themes"
+                    accessibleName: modelData.id === "all" ? Words.tr("Show all themes") : modelData.id === "dark" ? Words.tr("Show dark themes") : Words.tr("Show light themes")
                     color: activePill ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
                     onClicked: pane.pickMode(modelData.id)
                     Label { id: modeLbl; anchors.centerIn: parent; text: modelData.label; font.pixelSize: Style.caption
@@ -617,11 +618,11 @@ Item {
                     id: phasePill
                     required property string modelData
                     readonly property bool chosen: modelData === Theme.phasePin
-                    readonly property string word: modelData.charAt(0).toUpperCase() + modelData.slice(1)
-                    readonly property string nowWord: Theme.phaseInUse.charAt(0).toUpperCase() + Theme.phaseInUse.slice(1)
+                    readonly property string word: Words.tr(modelData.charAt(0).toUpperCase() + modelData.slice(1))
+                    readonly property string nowWord: Words.tr(Theme.phaseInUse.charAt(0).toUpperCase() + Theme.phaseInUse.slice(1))
                     width: phLbl.implicitWidth + Style.space(14); height: Style.space(24); radius: height / 2
-                    accessibleName: modelData === "auto" ? "Follow the clock" + (chosen ? ", in use, " + nowWord + " now" : "")
-                                                         : "Keep it " + word + (chosen ? ", in use" : "")
+                    accessibleName: modelData === "auto" ? (chosen ? Words.tr("Follow the clock, in use, {phase} now", { phase: nowWord }) : Words.tr("Follow the clock"))
+                                                         : (chosen ? Words.tr("Keep it {phase}, in use", { phase: word }) : Words.tr("Keep it {phase}", { phase: word }))
                     color: chosen ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
                     onHoveredChanged: {
                         if (!pane.active || !pane.browsingThemes || modelData === "auto") return;
@@ -629,7 +630,7 @@ Item {
                     }
                     onClicked: { Theme.endPhasePreview(); pane.launch(["takumi", "phase", "set", modelData]); }
                     Label { id: phLbl; anchors.centerIn: parent; font.pixelSize: Style.caption
-                        text: phasePill.modelData === "auto" && phasePill.chosen ? "Auto · " + phasePill.nowWord : phasePill.word
+                        text: phasePill.modelData === "auto" && phasePill.chosen ? Words.tr("Auto") + " · " + phasePill.nowWord : phasePill.word
                         color: phasePill.chosen ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro) }
                 }
             }
@@ -662,12 +663,12 @@ Item {
         Label {
             anchors { left: parent.left; bottom: parent.bottom; bottomMargin: Style.space(4) }
             micro: true; color: Theme.accent
-            text: emojiHead.curEmoji ? emojiHead.curEmoji.title : "Emoji"
+            text: emojiHead.curEmoji ? emojiHead.curEmoji.title : Words.tr("Emoji")
         }
         Label {
             anchors { right: parent.right; bottom: parent.bottom; bottomMargin: Style.space(4) }
             font.pixelSize: Style.caption; dim: Style.textFaint
-            text: "Enter types where you were & copies"
+            text: Words.tr("Enter types where you were & copies")
         }
     }
     EmojiGrid {
@@ -703,9 +704,9 @@ Item {
         visible: list.count === 0 && !pane.card && !pane.browsing && !pane.browsingThemes && !pane.browsingEmoji && (pane.searching || !pane.showStrip)
         spacing: Style.space(6)
         Label { anchors.horizontalCenter: parent.horizontalCenter; dim: 0.72; width: Math.min(implicitWidth, pane.width - Style.space(48))
-            text: pane.searching ? "No matches for “" + field.text.trim() + "”" : "Type an app, a setting or a question" }
+            text: pane.searching ? Words.tr("No matches for “{query}”", { query: field.text.trim() }) : Words.tr("Type an app, a setting or a question") }
         Label { anchors.horizontalCenter: parent.horizontalCenter; dim: Style.textFaint; font.pixelSize: Style.caption
-            text: pane.searching ? "Press Enter to ask Intent instead" : "Try “wifi”, “theme” or “keys”" }
+            text: pane.searching ? Words.tr("Press Enter to ask Intent instead") : Words.tr("Try “wifi”, “theme” or “keys”") }
     }
 
     // Intent's plan, shown before you press Enter: the exact commands it would run.
@@ -717,7 +718,7 @@ Item {
         height: visible ? Style.planRow : 0
         visible: providers.plan.length > 0 && !pane.talk && !pane.card
         spacing: Style.space(6)
-        Label { micro: true; text: "Will run"; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+        Label { micro: true; text: Words.tr("Will run"); color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
         Repeater {
             model: providers.plan
             delegate: Rectangle {
@@ -761,7 +762,7 @@ Item {
             cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: field.cursorVisible }
             clip: true
             onTextChanged: { pane.armed = ""; pane.pinnedId = ""; pane.card = null; pane.stripIndex = -1; }
-            Label { anchors.fill: parent; text: "Search, or ask anything"; dim: Style.textFaint; visible: !field.text; font.pixelSize: Style.title }
+            Label { anchors.fill: parent; text: Words.tr("Search, or ask anything"); dim: Style.textFaint; visible: !field.text; font.pixelSize: Style.title }
             // A key let go or typed: the press of Super+Space that opened the Palette is over, so the next one is
             // new, not the key held to talk (Sources/Companion.qml).
             Keys.onReleased: event => { if (event.key === Qt.Key_Alt) pane.altHeld = false; if (pane.companion) pane.companion.keySeen(); }
@@ -850,12 +851,12 @@ Item {
                 text: {
                     const t = pane.talk;
                     if (!t) return "";
-                    if (t.finished) return "Enter locks the screen so you can try it · Esc closes";
-                    if (t.ended) return t.declined ? "Press Enter to start again" : "Press Enter to try again";
-                    if (t.progress && !t.step) return t.progress.words || "Working…";
-                    if (!t.step) return t.note || "Working…";
-                    if (t.step.kind === "confirm" && t.step.careful) return "Shift+Enter to go ahead · Esc to keep things as they are";
-                    return t.step.kind === "confirm" ? "Enter for yes · Esc for no" : t.step.prompt;
+                    if (t.finished) return Words.tr("Enter locks the screen so you can try it · Esc closes");
+                    if (t.ended) return t.declined ? Words.tr("Press Enter to start again") : Words.tr("Press Enter to try again");
+                    if (t.progress && !t.step) return t.progress.words || Words.tr("Working…");
+                    if (!t.step) return t.note || Words.tr("Working…");
+                    if (t.step.kind === "confirm" && t.step.careful) return Words.tr("Shift+Enter to go ahead · Esc to keep things as they are");
+                    return t.step.kind === "confirm" ? Words.tr("Enter for yes · Esc for no") : t.step.prompt;
                 }
             }
             Keys.onPressed: event => {
@@ -876,7 +877,7 @@ Item {
             radius: Style.space(5); color: "transparent"
             border.width: 1; border.color: esc.showHide ? Theme.accentTint(0.45) : Theme.tint(0.16)
             Label { id: escLabel; anchors.centerIn: parent; micro: true
-                text: esc.showHide ? (pane.reveal ? "Hide" : "Show") : "Esc"; color: esc.showHide ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro) }
+                text: esc.showHide ? (pane.reveal ? Words.tr("Hide") : Words.tr("Show")) : "Esc"; color: esc.showHide ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro) }
             MouseArea {
                 anchors.fill: parent; anchors.margins: -Style.space(6)
                 enabled: esc.showHide; cursorShape: Qt.PointingHandCursor

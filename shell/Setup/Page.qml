@@ -10,10 +10,10 @@ FocusScope {
     property string key: ""
     property string title: ""
     property string detail: ""
-    property string next: "Continue"
+    property string next: Words.tr("Continue")
     property bool canGo: true
     property bool warn: false
-    property string back: "Back"      // "" hides it
+    property string back: Words.tr("Back")      // "" hides it
     property string other: ""         // a quiet third way (Turn off)
     readonly property bool current: setup.page === key
     default property alias content: body.data
