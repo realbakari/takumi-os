@@ -125,7 +125,7 @@ QtObject {
     function reply(entry, text) {
         const e = recent.find(x => x.key === entry.key), n = e ? e.n : null, words = String(text ?? "").trim();
         if (!n || !n.hasInlineReply || !words) return false;
-        noted(e, "Replied");
+        noted(e, Words.tr("Replied"));
         n.sendInlineReply(words);
         return true;
     }
@@ -135,7 +135,7 @@ QtObject {
         copier.running = false;
         copier.environment = { TAKUMI_COPY: e.code };
         copier.running = true;
-        noted(e, "Code copied");
+        noted(e, Words.tr("Code copied"));
         return true;
     }
     // Through wl-copy's input, never a command line.

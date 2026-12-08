@@ -66,12 +66,12 @@ FocusScope {
         let n = null;
         try { n = r.n ?? null; } catch (e) { n = null; }
         if (n) {
-            if (n.hasInlineReply === true) out.push({ id: "inline-reply", text: "Reply" });
+            if (n.hasInlineReply === true) out.push({ id: "inline-reply", text: Words.tr("Reply") });
             const own = core.listOf(n.actions).map(a => ({ id: String(a.identifier ?? ""), text: core.plain(a.text) }))
                 .filter(a => a.id !== "default" && a.id !== "inline-reply" && a.text !== "").slice(0, 3);
             for (const a of own) out.push(a);
         }
-        if (Messages.copyable(r, nowMs, Style.codeKeep)) out.push({ id: "copy", text: "Copy code" });
+        if (Messages.copyable(r, nowMs, Style.codeKeep)) out.push({ id: "copy", text: Words.tr("Copy code") });
         return out;
     }
     function press(r, b) {
@@ -127,23 +127,24 @@ FocusScope {
             id: back
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             width: backRow.implicitWidth + Style.space(14); height: Style.space(28); radius: height / 2
-            accessibleName: "Back to Today"
+            accessibleName: Words.tr("Back to Today")
             onClicked: view.core.today()
             Row {
                 id: backRow
                 anchors.centerIn: parent
                 spacing: Style.space(2)
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: "chevron"; size: Style.iconSmall; rotation: 180 }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: "Today"; font.pixelSize: Style.caption; dim: Style.textDim }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Today"); font.pixelSize: Style.caption; dim: Style.textDim }
             }
         }
         Label {
-            anchors { left: back.right; leftMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-            text: "Everything today"; font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
+            anchors { left: back.right; leftMargin: Style.space(8); right: countLabel.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
+            text: Words.tr("Everything today"); font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
         }
         Label {
+            id: countLabel
             anchors { right: parent.right; rightMargin: Style.space(4); verticalCenter: parent.verticalCenter }
-            text: view.all.length === 1 ? "1 message" : view.all.length + " messages"
+            text: Words.n(view.all.length, "1 message", "{n} messages"); elide: Text.ElideNone
             font.pixelSize: Style.caption; dim: Style.textDim
         }
     }
@@ -152,7 +153,7 @@ FocusScope {
     Label {
         anchors { top: rule.bottom; topMargin: Style.space(14); horizontalCenter: parent.horizontalCenter }
         visible: view.all.length === 0
-        text: "Nothing from your apps today"; dim: Style.textFaint; font.pixelSize: Style.caption
+        text: Words.tr("Nothing from your apps today"); dim: Style.textFaint; font.pixelSize: Style.caption
     }
 
     ListView {
@@ -307,7 +308,7 @@ FocusScope {
                         Label {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: field.text === ""
-                            text: (item.r?.n?.inlineReplyPlaceholder || "Reply to " + (item.r ? item.r.app : "")) + " · Enter sends"
+                            text: Words.tr("{prompt} · Enter sends", { prompt: item.r?.n?.inlineReplyPlaceholder || Words.tr("Reply to {app}", { app: item.r ? item.r.app : "" }) })
                             font.pixelSize: Style.body; dim: Style.textFaint
                         }
                         Keys.onPressed: event => {

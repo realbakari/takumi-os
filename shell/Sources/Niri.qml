@@ -2,6 +2,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../Look"
 
 QtObject {
     id: niri
@@ -28,7 +29,7 @@ QtObject {
         if (!shares.length) return "";
         const c = shares.find(x => x.is_dynamic_target) ?? shares[0];
         const t = c.target ?? {};
-        return t.Window ? "Sharing one window" : t.Output ? "Sharing the screen" : "Sharing nothing yet";
+        return t.Window ? Words.tr("Sharing one window") : t.Output ? Words.tr("Sharing the screen") : Words.tr("Sharing nothing yet");
     }
 
     readonly property string focusedOutput: workspaces.find(w => w.is_focused)?.output ?? ""

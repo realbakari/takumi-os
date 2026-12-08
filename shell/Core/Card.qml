@@ -58,7 +58,7 @@ Item {
         }
         spacing: Style.space(6)
         Label { micro: true; text: card.info?.kicker ?? ""; visible: text !== "" }   // a kind, in the small labels' ink: the accent is kept for the one action
-        Label { micro: true; text: "Your screen is shared · Enter shows the code"; color: Theme.waiting; visible: card.codeHidden }   // waits on you, not a failure
+        Label { micro: true; text: Words.tr("Your screen is shared · Enter shows the code"); color: Theme.waiting; visible: card.codeHidden }   // waits on you, not a failure
         Label { width: parent.width; text: card.info?.title ?? ""; font.pixelSize: Style.title; font.weight: Font.DemiBold }
         Label {
             width: parent.width; text: card.info?.detail ?? ""; dim: Style.textDim
@@ -74,7 +74,7 @@ Item {
             text: card.showing ? card.secret : "••••••••••"
             font.family: Style.monoFamily; font.pixelSize: Style.subtitle; font.weight: Font.Normal
             Accessible.role: Accessible.Button
-            Accessible.name: card.showing ? "Hide the password" : "Show the password"
+            Accessible.name: card.showing ? Words.tr("Hide the password") : Words.tr("Show the password")
             Accessible.onPressAction: card.tapped = !card.tapped
             MouseArea {
                 width: Math.min(parent.width, parent.contentWidth + Style.space(8)); height: parent.height
@@ -84,7 +84,8 @@ Item {
         }
         Label {
             visible: card.secret !== ""
-            text: card.showing ? "Enter or a press hides it" : card.sharing ? "Your screen is shared · Enter or a press shows it" : "Enter or a press shows it"
+            width: parent.width; wrapMode: Text.WordWrap
+            text: card.showing ? Words.tr("Enter or a press hides it") : card.sharing ? Words.tr("Your screen is shared · Enter or a press shows it") : Words.tr("Enter or a press shows it")
             dim: Style.textFaint; font.pixelSize: Style.caption
         }
         // Facts, name and value in two columns (About this computer).
@@ -98,6 +99,7 @@ Item {
                     required property int index
                     readonly property var fact: card.facts[Math.floor(index / 2)] ?? ["", ""]
                     text: index % 2 === 0 ? (fact[0] ?? "") : (fact[1] ?? "")
+                    wrapMode: index % 2 === 0 ? Text.WordWrap : Text.NoWrap   // a long name in another language wraps in its column
                     dim: index % 2 === 0 ? Style.textMicro : 1
                     font.pixelSize: Style.caption
                     width: index % 2 === 0 ? Style.space(96) : Math.min(implicitWidth, words.width - Style.space(112))
@@ -111,24 +113,24 @@ Item {
             id: copyButton
             visible: (card.info?.copy ?? "") !== "" && card.secret === ""
             raised: true
-            readonly property string word: card.info?.copyLabel || "Copy"
+            readonly property string word: card.info?.copyLabel || Words.tr("Copy")
             width: Style.iconSmall + Style.space(6) + Math.max(wordWidth.width, copiedWidth.width) + Style.space(28)
             height: Style.space(30); radius: height / 2
-            accessibleName: card.copied ? "Copied" : word
+            accessibleName: card.copied ? Words.tr("Copied") : word
             color: pressed ? Theme.accentTint(0.3) : Theme.accentTint(card.copied ? 0.26 : hovered ? 0.2 : 0.15)
             onClicked: card.copyRequested()
             TextMetrics { id: wordWidth; font: copyLabel.font; text: copyButton.word }
-            TextMetrics { id: copiedWidth; font: copyLabel.font; text: "Copied" }
+            TextMetrics { id: copiedWidth; font: copyLabel.font; text: Words.tr("Copied") }
             Row {
                 anchors.centerIn: parent
                 spacing: Style.space(6)
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: card.copied ? "check" : "doc"; size: Style.iconSmall; color: Theme.accent }
                 Label { id: copyLabel; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; font.pixelSize: Style.caption; color: Theme.accent
-                    text: card.copied ? "Copied" : copyButton.word }
+                    text: card.copied ? Words.tr("Copied") : copyButton.word }
             }
             Label {
                 anchors { left: parent.right; leftMargin: Style.space(10); verticalCenter: parent.verticalCenter }
-                text: "Enter"; font.pixelSize: Style.caption; dim: Style.textFaint; visible: !card.copied
+                text: "Enter"; font.pixelSize: Style.caption; dim: Style.textFaint; visible: !card.copied   // words: the key's name, as printed on it
             }
         }
     }

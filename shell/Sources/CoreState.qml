@@ -94,10 +94,10 @@ QtObject {
     // niri saved a screenshot: show it, a press away from opening. Buttons for it go in actions as
     // { id, text, run }: pressing one runs its command.
     function shot(path) {
-        if (!path) { showFlash({ icon: "shot", title: "Screenshot copied", detail: "Paste it anywhere" }, 3000); return; }
-        showFlash({ icon: "shot", title: "Screenshot copied", detail: "Saved in Pictures · press to open", open: path, thumb: true,
+        if (!path) { showFlash({ icon: "shot", title: Words.tr("Screenshot copied"), detail: Words.tr("Paste it anywhere") }, 3000); return; }
+        showFlash({ icon: "shot", title: Words.tr("Screenshot copied"), detail: Words.tr("Saved in Pictures · press to open"), open: path, thumb: true,
                     image: "file://" + path.split("/").map(encodeURIComponent).join("/"),
-                    actions: [{ id: "markup", text: "Mark up", run: ["takumi", "screen", "markup", path] }] }, 6000);
+                    actions: [{ id: "markup", text: Words.tr("Mark up"), run: ["takumi", "screen", "markup", path] }] }, 6000);
     }
     function showFlash(f, ms) {
         const icon = f.icon || "cmd", title = f.title || "", detail = f.detail || "";
@@ -136,7 +136,7 @@ QtObject {
         }
         let actions = listOf(n.actions).map(a => ({ id: String(a.identifier ?? ""), text: plain(a.text) }));
         // An app that takes an answer typed in place gets Reply, which opens Everything today on it.
-        if (n.hasInlineReply === true) actions = [{ id: "inline-reply", text: "Reply" }].concat(actions.filter(a => a.id !== "inline-reply"));
+        if (n.hasInlineReply === true) actions = [{ id: "inline-reply", text: Words.tr("Reply") }].concat(actions.filter(a => a.id !== "inline-reply"));
         const item = { n: n, summary: String(n.summary ?? ""), body: String(n.body ?? ""), code: codeIn(n), actions: actions, at: Date.now() };
         const left = urgent ? Infinity : actions.some(a => a.id !== "default" && a.text !== "") ? 8000 : 5000;
         const old = queue.find(e => e.key === app) ?? null;
@@ -287,7 +287,7 @@ QtObject {
         copier.running = false;
         copier.environment = { TAKUMI_COPY: code };
         copier.running = true;
-        showFlash({ icon: "check", title: "Copied " + code }, 1500);
+        showFlash({ icon: "check", title: Words.tr("Copied {code}", { code: code }) }, 1500);
     }
     // Do not disturb went off: one notice says how many came in, and a press lists them.
     onQuietChanged: {
@@ -295,12 +295,12 @@ QtObject {
         const count = noticesHeld, from = heldFrom;
         noticesHeld = 0;
         heldFrom = [];
-        showFlash({ icon: "bell", title: count === 1 ? "A message came in" : count + " messages came in",
-                    detail: "From " + inWords(from) + " · press to see them", act: () => state.search("earlier") }, 6000);
+        showFlash({ icon: "bell", title: Words.n(count, "A message came in", "{n} messages came in"),
+                    detail: Words.tr("From {apps} · press to see them", { apps: inWords(from) }), act: () => state.search("earlier") }, 6000);
     }
 
     function listOf(l) { const out = []; if (l) for (let k = 0; k < l.length; k++) out.push(l[k]); return out; }
-    function appOf(n) { return String(n.appName || n.desktopEntry || "An app"); }
+    function appOf(n) { return String(n.appName || n.desktopEntry || Words.tr("An app")); }
     // A message from an app named in letThrough, or whose title names someone there as a whole word ("Mum" in
     // "Mum: are you free?", not in "Mumbai"), comes through do not disturb (docs/focus.md).
     function letsThrough(n) {
@@ -343,9 +343,9 @@ QtObject {
         return m ? m[1] : "";
     }
     function inWords(names) {
-        if (!names.length) return "your apps";
+        if (!names.length) return Words.tr("your apps");
         if (names.length === 1) return names[0];
-        return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+        return Words.tr("{list} and {last}", { list: names.slice(0, -1).join(", "), last: names[names.length - 1] });
     }
 
     property Timer flashTimer: Timer { interval: Style.noticeHold; onTriggered: state.endFlash() }

@@ -42,7 +42,7 @@ Rectangle {
     }
 
     Accessible.role: Accessible.PopupMenu
-    Accessible.name: appName + " window"
+    Accessible.name: Words.tr("{app} window", { app: appName })
     HoverHandler { onHoveredChanged: menu.owner.menuHover(hovered) }
 
     component Choice: Pressable {
@@ -52,10 +52,19 @@ Rectangle {
         width: parent ? parent.width : 0; height: Style.menuRow
         radius: Style.slotRadius
         accessibleName: word
-        Label { anchors { left: parent.left; leftMargin: Style.space(10); verticalCenter: parent.verticalCenter } text: choice.word }
+        // The quicker way, in the language ("Middle click"; a key stays as it is), and its width, so a longer word
+        // beside it shrinks rather than runs under it.
+        readonly property string asideSaid: aside === "" ? "" : Words.tr(aside)
+        readonly property TextMetrics asideMetrics: TextMetrics { font.family: Style.uiFamily; font.pixelSize: Style.caption; text: choice.asideSaid }
+        Label {
+            anchors { left: parent.left; leftMargin: Style.space(10); verticalCenter: parent.verticalCenter }
+            width: parent.width - Style.space(20) - (choice.asideSaid !== "" ? choice.asideMetrics.advanceWidth + Style.space(8) : 0)
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption
+            text: choice.word
+        }
         Label {
             anchors { right: parent.right; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
-            visible: text !== ""; text: choice.aside; font.pixelSize: Style.caption; dim: Style.textFaint
+            visible: text !== ""; text: choice.asideSaid; font.pixelSize: Style.caption; dim: Style.textFaint
         }
     }
 
@@ -82,7 +91,7 @@ Rectangle {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: body.width - Style.space(28) - (head.visible ? head.width + Style.space(8) : 0)
-                Label { width: parent.width; text: menu.appName || "A window"; font.weight: Font.DemiBold }
+                Label { width: parent.width; text: menu.appName || Words.tr("A window"); font.weight: Font.DemiBold }
                 Label { width: parent.width; visible: text !== ""; text: menu.title; font.pixelSize: Style.caption; dim: Style.textDim }
             }
         }
@@ -90,15 +99,15 @@ Rectangle {
 
         // Beside each choice, the quicker way to it: a key when this is the window you are in (the keys act on
         // that one, defaults.kdl), else what the pointer can do on its mark.
-        Choice { word: "Close window"; aside: menu.m?.focused ? "Super+Q" : "Middle click"; onClicked: menu.owner.act("close", menu.m, null) }
+        Choice { word: Words.tr("Close window"); aside: menu.m?.focused ? "Super+Q" : "Middle click"; onClicked: menu.owner.act("close", menu.m, null) }   // words: the aside is said through Words in Choice
         Choice {
-            word: menu.m?.floating ? "Back to the strip" : "Float"
+            word: menu.m?.floating ? Words.tr("Back to the strip") : Words.tr("Float")
             aside: menu.m?.focused ? "Super+Ctrl+↑" : ""
             onClicked: menu.owner.act(menu.m?.floating ? "tile" : "float", menu.m, null)
         }
 
         // Another workspace on this screen: by name, else by number; "New" is the empty one niri keeps last.
-        Label { leftPadding: Style.space(10); topPadding: Style.space(6); micro: true; text: "Move to"; visible: dests.count > 0 }
+        Label { leftPadding: Style.space(10); topPadding: Style.space(6); micro: true; text: Words.tr("Move to"); visible: dests.count > 0 }
         Flow {
             width: body.width
             leftPadding: Style.space(6); rightPadding: Style.space(6); bottomPadding: Style.space(4)
@@ -112,9 +121,9 @@ Rectangle {
                     width: Math.max(Style.restSlot + Style.space(6), destWord.implicitWidth + Style.space(18)); height: Style.restSlot + Style.space(4)
                     radius: height / 2
                     raised: true
-                    accessibleName: modelData.label === "New" ? "Move to a new workspace" : "Move to workspace " + modelData.label
+                    accessibleName: modelData.label === "New" ? Words.tr("Move to a new workspace") : Words.tr("Move to workspace {name}", { name: modelData.label })
                     onClicked: menu.owner.act("move", menu.m, modelData)
-                    Label { id: destWord; anchors.centerIn: parent; text: dest.modelData.label; font.pixelSize: Style.caption; font.weight: Font.DemiBold; dim: Style.textDim }
+                    Label { id: destWord; anchors.centerIn: parent; text: dest.modelData.label === "New" ? Words.tr("New") : dest.modelData.label; font.pixelSize: Style.caption; font.weight: Font.DemiBold; dim: Style.textDim }
                 }
             }
         }

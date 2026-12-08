@@ -8,10 +8,12 @@ Item {
     id: fig
     property string what: ""
     property var figures: []
-    implicitHeight: Style.body + Style.stepTight
+    // Words longer in another language wrap onto a second line rather than run under the number.
+    implicitHeight: Math.max(Style.body + Style.stepTight, whatLabel.implicitHeight)
     Label {
+        id: whatLabel
         anchors { left: parent.left; right: row.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-        text: fig.what; font.pixelSize: Style.caption; dim: Style.textDim
+        text: fig.what; font.pixelSize: Style.caption; dim: Style.textDim; wrapMode: Text.WordWrap
     }
     Row {
         id: row

@@ -137,7 +137,7 @@ PanelWindow {
         anchors.fill: parent
         clip: true
         Accessible.role: Accessible.Graphic
-        Accessible.name: "Zoom, " + zoom.level + " times"
+        Accessible.name: Words.tr("Zoom, {n} times", { n: zoom.level })
         ScreencopyView {
             id: view
             captureSource: zoom.shown ? zoom.screen : null

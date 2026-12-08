@@ -181,7 +181,8 @@ const grab = name => { const i = src.findIndex(l => l.startsWith("    function "
   for (let j = i; j < src.length; j++) { out.push(src[j]); d += (src[j].match(/\{/g) || []).length - (src[j].match(/\}/g) || []).length; if (d === 0) break; }
   return out.join("\n").replace(/^    function (\w+)\(/, "function $1("); };
 const s = { letThrough: ["Mum", "Signal"] };
-const f = new Function("state", "with (state) { " + ["appOf", "plain", "letsThrough"].map(grab).join("\n") + " return letsThrough; }")(s);
+const Words = { tr: t => t };  // shell/Look/Words.qml, in English
+const f = new Function("state", "Words", "with (state) { " + ["appOf", "plain", "letsThrough"].map(grab).join("\n") + " return letsThrough; }")(s, Words);
 const m = (app, summary) => ({ appName: app, summary });
 const bad = [];
 if (!f(m("Messages", "Mum: are you free?"))) bad.push("a message from Mum");

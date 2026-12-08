@@ -63,7 +63,7 @@ Item {
                 clip: true
                 Label {
                     anchors.fill: parent; dim: Style.textFaint; visible: !secret.text; font.pixelSize: Style.title
-                    text: face.approvals.busy ? "Checking…" : face.approvals.failed ? "That was not it. Try again" : "Your password"
+                    text: face.approvals.busy ? Words.tr("Checking…") : face.approvals.failed ? Words.tr("That was not it. Try again") : Words.tr("Your password")
                 }
                 Keys.onPressed: event => {
                     switch (event.key) {
@@ -83,7 +83,7 @@ Item {
                 radius: Style.space(5); color: "transparent"
                 border.width: 1; border.color: Theme.tint(0.16)
                 Label { id: chipLabel; anchors.centerIn: parent; micro: true
-                    text: face.reveal ? "Hide" : "Show" }
+                    text: face.reveal ? Words.tr("Hide") : Words.tr("Show") }
                 MouseArea { anchors.fill: parent; anchors.margins: -Style.space(6); cursorShape: Qt.PointingHandCursor
                     onClicked: { face.reveal = !face.reveal; secret.forceActiveFocus(); } }
             }

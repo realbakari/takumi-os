@@ -247,7 +247,7 @@ FocusScope {
                 width: parent.cell
                 icon: "sun"; label: Words.tr("Look")
                 on: false
-                detail: (Theme.name ? Theme.name.charAt(0).toUpperCase() + Theme.name.slice(1) : "Ion") + " · " + Words.tr(Theme.phase)
+                detail: (Theme.name ? Theme.name.charAt(0).toUpperCase() + Theme.name.slice(1) : "Ion") + " · " + Words.tr(Theme.phase)   // words: a theme's name
                 more: true
                 onToggled: quick.core.search("theme")
                 onMoreRequested: quick.core.search("theme")

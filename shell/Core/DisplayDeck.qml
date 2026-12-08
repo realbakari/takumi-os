@@ -69,7 +69,7 @@ FocusScope {
                         const mode = (o.modes ?? [])[o.current_mode ?? 0] ?? null;
                         return {
                             name: o.name ?? "",
-                            label: String(o.name ?? "").startsWith("eDP") ? "Built-in" : (o.model || o.name || "Display"),
+                            label: String(o.name ?? "").startsWith("eDP") ? Words.tr("Built-in") : (o.model || o.name || Words.tr("Display")),
                             x: o.logical.x ?? 0, y: o.logical.y ?? 0,
                             w: o.logical.width ?? 1920, h: o.logical.height ?? 1080,
                             scale: Math.round((o.logical.scale ?? 1) * 100),
@@ -139,9 +139,19 @@ FocusScope {
         dragging = ""; landing = null;
         if (!g || (g.x === o.x && g.y === o.y)) return;
         placing = o.name;
-        const words = g.side === "right" ? "on the right" : g.side === "left" ? "on the left" : g.side;
-        core.converse({ id: "display:place:" + o.name, title: o.label + " " + words, subtitle: "Drag on the map", icon: "display",
+        const s = { screen: o.label };
+        const title = g.side === "right" ? Words.tr("{screen} on the right", s) : g.side === "left" ? Words.tr("{screen} on the left", s)
+            : g.side === "above" ? Words.tr("{screen} above", s) : g.side === "below" ? Words.tr("{screen} below", s) : o.label + " " + g.side;
+        core.converse({ id: "display:place:" + o.name, title: title, subtitle: Words.tr("Drag on the map"), icon: "display",
                         kind: "Display", converse: true, run: ["takumi", "display", "arrange", "at", String(g.x), String(g.y), o.name] });
+    }
+    // A screen placed on a side, as a title ("DELL left") or as what a button does ("Place DELL left").
+    function sideWords(side, screen, place) {
+        const s = { screen: screen };
+        if (side === "left") return place ? Words.tr("Place {screen} left", s) : Words.tr("{screen} left", s);
+        if (side === "right") return place ? Words.tr("Place {screen} right", s) : Words.tr("{screen} right", s);
+        if (side === "above") return place ? Words.tr("Place {screen} above", s) : Words.tr("{screen} above", s);
+        return place ? Words.tr("Place {screen} below", s) : Words.tr("{screen} below", s);
     }
     function setMirror(on) {
         if ((mirror === "on") === on) return;
@@ -172,20 +182,20 @@ FocusScope {
                 spacing: Style.space(10)
                 Pressable {
                     width: Style.space(30); height: width; radius: width / 2
-                    accessibleName: "Back to Quick settings"; raised: true
+                    accessibleName: Words.tr("Back to Quick settings"); raised: true
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                     onClicked: studio.core.quick()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; rotation: 180 }
                 }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: "Displays"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Displays"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
             }
             Pressable {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: moreLbl.implicitWidth + Style.space(18); height: Style.space(26); radius: height / 2
-                accessibleName: "All display settings"
+                accessibleName: Words.tr("All display settings")
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover * 2) : Theme.tint(Style.fillTile)
                 onClicked: studio.core.search("display")
-                Label { id: moreLbl; anchors.centerIn: parent; text: "Resolutions"; font.pixelSize: Style.caption; color: Theme.accent }
+                Label { id: moreLbl; anchors.centerIn: parent; text: Words.tr("Resolutions"); font.pixelSize: Style.caption; color: Theme.accent }
             }
         }
 
@@ -195,8 +205,8 @@ FocusScope {
             width: parent.width; spacing: Style.space(6)
             Repeater {
                 model: [
-                    { on: false, label: "Extend", hint: "Each screen shows its own windows" },
-                    { on: true,  label: "Mirror", hint: "The other screens show the built-in one" }
+                    { on: false, label: Words.tr("Extend"), hint: Words.tr("Each screen shows its own windows") },
+                    { on: true,  label: Words.tr("Mirror"), hint: Words.tr("The other screens show the built-in one") }
                 ]
                 delegate: Pressable {
                     required property var modelData
@@ -205,7 +215,8 @@ FocusScope {
                     accessibleName: modelData.label + ". " + modelData.hint
                     color: inUse ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                     onClicked: studio.setMirror(modelData.on)
-                    Label { anchors.centerIn: parent; text: modelData.label; font.pixelSize: Style.caption; color: parent.inUse ? Theme.accent : Theme.foreground }
+                    Label { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Style.space(16)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
+                            text: modelData.label; font.pixelSize: Style.caption; color: parent.inUse ? Theme.accent : Theme.foreground }
                 }
             }
         }
@@ -264,7 +275,8 @@ FocusScope {
                     color: cur || held ? Theme.accentTint(Style.fillTileOn) : area.containsMouse ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                     Behavior on color { ColorAnimation { duration: Style.recolor } }
                     Accessible.role: Accessible.Button
-                    Accessible.name: modelData.label + ", " + modelData.scale + "%" + (copy ? ", shows the built-in screen" : "")
+                    Accessible.name: copy ? Words.tr("{screen}, {scale}%, shows the built-in screen", { screen: modelData.label, scale: modelData.scale })
+                                         : Words.tr("{screen}, {scale}%", { screen: modelData.label, scale: modelData.scale })
                     Bevel { radius: parent.radius; down: area.pressed; lit: mon.cur }
                     Column {
                         anchors.centerIn: parent; width: parent.width - Style.space(8); spacing: Style.space(2)
@@ -272,7 +284,7 @@ FocusScope {
                         Label {
                             width: parent.width; horizontalAlignment: Text.AlignHCenter
                             visible: mon.height > Style.space(44)
-                            text: mon.copy ? "Shows the built-in" : mon.modelData.scale + "% · " + mon.modelData.hz + " Hz"
+                            text: mon.copy ? Words.tr("Shows the built-in") : mon.modelData.scale + "% · " + mon.modelData.hz + " Hz"
                             font.pixelSize: Style.micro; dim: Style.textDim
                         }
                     }
@@ -311,7 +323,8 @@ FocusScope {
         Label {
             visible: studio.outputs.length > 1
             width: parent.width; horizontalAlignment: Text.AlignHCenter
-            text: studio.canArrange ? "Drag a screen to where it stands on your desk" : "Screens are placed while each shows its own"
+            wrapMode: Text.WordWrap
+            text: studio.canArrange ? Words.tr("Drag a screen to where it stands on your desk") : Words.tr("Screens are placed while each shows its own")
             font.pixelSize: Style.caption; dim: Style.textMicro
         }
 
@@ -328,7 +341,7 @@ FocusScope {
                 width: parent.width
                 visible: studio.bright >= 0
                 icon: "sun"
-                label: studio.selectedOut ? "Brightness of " + studio.selectedOut.label : "Brightness"
+                label: studio.selectedOut ? Words.tr("Brightness of {screen}", { screen: studio.selectedOut.label }) : Words.tr("Brightness")
                 value: Math.max(0, studio.bright)
                 onMoved: v => studio.setBright(v)
             }
@@ -338,7 +351,7 @@ FocusScope {
         Column {
             visible: studio.selectedOut !== null
             width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: "Scale" }
+            Label { micro: true; text: Words.tr("Scale") }
             Row {
                 width: parent.width; spacing: Style.space(6)
                 Repeater {
@@ -347,13 +360,13 @@ FocusScope {
                         required property int modelData
                         readonly property bool activeScale: studio.selectedOut && studio.selectedOut.scale === modelData
                         width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: Style.rowRadius; raised: activeScale
-                        accessibleName: "Scale " + modelData + "%"
+                        accessibleName: Words.tr("Scale {n}%", { n: modelData })
                         color: activeScale ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         // Through takumi display scale, in the Core: the screen changes, then "Keep this?" with a
                         // countdown, and it goes back by itself unless kept, as every size change does.
                         onClicked: {
                             if (!studio.selectedOut) return;
-                            studio.core.converse({ id: "display:scale:" + modelData, title: "Make everything " + modelData + "%",
+                            studio.core.converse({ id: "display:scale:" + modelData, title: Words.tr("Make everything {n}%", { n: modelData }),
                                                    subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
                                                    run: ["takumi", "display", "scale", String(modelData), studio.selectedOut.name] });
                         }
@@ -368,7 +381,7 @@ FocusScope {
         Column {
             visible: studio.selectedOut !== null && studio.selectedOut.rates.length > 1
             width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: "Refresh rate" }
+            Label { micro: true; text: Words.tr("Refresh rate") }
             Row {
                 width: parent.width; spacing: Style.space(6)
                 Repeater {
@@ -377,18 +390,18 @@ FocusScope {
                         required property int modelData
                         readonly property bool inUse: studio.selectedOut && studio.selectedOut.hz === modelData
                         width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: Style.rowRadius; raised: inUse
-                        accessibleName: modelData + " hertz"
+                        accessibleName: Words.tr("{n} hertz", { n: modelData })
                         color: inUse ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         onClicked: {
                             if (!studio.selectedOut || inUse) return;
-                            studio.core.converse({ id: "display:hz:" + modelData, title: "Refresh " + modelData + " times a second",
+                            studio.core.converse({ id: "display:hz:" + modelData, title: Words.tr("Refresh {n} times a second", { n: modelData }),
                                                    subtitle: studio.selectedOut.label, icon: "display", kind: "Display", converse: true,
                                                    run: ["takumi", "display", "mode", studio.selectedOut.size + "@" + modelData, studio.selectedOut.name] });
                         }
                         Row {
                             anchors.centerIn: parent; spacing: Style.stepHair
                             Label { text: String(modelData); font.pixelSize: Style.caption; elide: Text.ElideNone; color: parent.parent.inUse ? Theme.accent : Theme.foreground }
-                            Label { text: "Hz"; font.pixelSize: Style.caption; elide: Text.ElideNone; dim: Style.textMicro }
+                            Label { text: "Hz"; font.pixelSize: Style.caption; elide: Text.ElideNone; dim: Style.textMicro }   // words: the unit, the same everywhere
                         }
                     }
                 }
@@ -401,30 +414,31 @@ FocusScope {
             visible: studio.canArrange
             width: parent.width; spacing: Style.space(6)
             readonly property var target: studio.selectedIndex > 0 ? studio.selectedOut : (studio.outputs[1] ?? null)
-            Label { micro: true; text: parent.target ? "Place · " + parent.target.label : "Place" }
+            Label { micro: true; text: parent.target ? Words.tr("Place · {screen}", { screen: parent.target.label }) : Words.tr("Place") }
             Row {
                 id: sides
                 width: parent.width; spacing: Style.space(6)
                 Repeater {
                     model: [
-                        { id: "left", label: "Left" },
-                        { id: "right", label: "Right" },
-                        { id: "above", label: "Above" },
-                        { id: "below", label: "Below" }
+                        { id: "left", label: Words.tr("Left") },
+                        { id: "right", label: Words.tr("Right") },
+                        { id: "above", label: Words.tr("Above") },
+                        { id: "below", label: Words.tr("Below") }
                     ]
                     delegate: Pressable {
                         required property var modelData
                         width: (parent.width - Style.space(6) * 3) / 4; height: Style.space(32); radius: Style.rowRadius; raised: true
-                        accessibleName: "Place " + (sides.parent.target ? sides.parent.target.label : "the second screen") + " " + modelData.label.toLowerCase()
+                        accessibleName: studio.sideWords(modelData.id, sides.parent.target ? sides.parent.target.label : Words.tr("the second screen"), true)
                         color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         onClicked: {
                             const t = sides.parent.target;
                             if (!t) return;
-                            studio.core.converse({ id: "display:arrange:" + modelData.id, title: t.label + " " + modelData.label.toLowerCase(),
+                            studio.core.converse({ id: "display:arrange:" + modelData.id, title: studio.sideWords(modelData.id, t.label, false),
                                                    icon: "display", kind: "Display", converse: true,
                                                    run: ["takumi", "display", "arrange", modelData.id, t.name] });
                         }
-                        Label { anchors.centerIn: parent; text: modelData.label; font.pixelSize: Style.caption }
+                        Label { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Style.space(8)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
+                                text: modelData.label; font.pixelSize: Style.caption }
                     }
                 }
             }

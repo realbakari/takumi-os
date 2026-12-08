@@ -335,6 +335,9 @@ const Quickshell = { execDetached: a => log.push("run " + a.join(" ")), iconPath
 const DesktopEntries = { byId: () => null };
 const NotificationUrgency = { Low: 0, Normal: 1, Critical: 2 };
 const Style = { noticeHold: 1800 };
+// Words (shell/Look/Words.qml) in English: the sentence as it is, its placeholders filled.
+const fill = (t, a) => String(t).replace(/\{(\w+)\}/g, (all, k) => a && a[k] !== undefined ? String(a[k]) : all);
+const Words = { tr: fill, n: (c, one, other, a) => fill(c === 1 ? one : other, Object.assign({ n: c }, a)) };
 const state = Object.assign({ niri: { focusedOutput: "DP-1" }, openOn: "", query: "", view: "" }, props);
 state.flashTimer = { interval: 0, running: false, restart() { this.running = true; }, stop() { this.running = false; } };
 state.copier = { running: false, environment: null };
@@ -342,8 +345,8 @@ for (const [name, expr] of bindings) {
   const f = new Function("state", "Quickshell", "with (state) { return (" + expr + "); }");
   Object.defineProperty(state, name, { get: () => f(state, Quickshell) });
 }
-const make = new Function("state", "Quickshell", "DesktopEntries", "NotificationUrgency", "Style", "with (state) { return {\n" + funcs.join(",\n") + "\n}; }");
-Object.assign(state, make(state, Quickshell, DesktopEntries, NotificationUrgency, Style));
+const make = new Function("state", "Quickshell", "DesktopEntries", "NotificationUrgency", "Style", "Words", "with (state) { return {\n" + funcs.join(",\n") + "\n}; }");
+Object.assign(state, make(state, Quickshell, DesktopEntries, NotificationUrgency, Style, Words));
 const setQuiet = v => { state.quiet = v; state.onQuietChanged(); };
 function note(app, summary, body, o = {}) {
   const n = { appName: app, appIcon: o.icon ?? app.toLowerCase(), summary, body, urgency: o.urgent ? 2 : 1, transient: !!o.transient, desktopEntry: "", image: "",

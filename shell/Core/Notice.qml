@@ -72,8 +72,8 @@ Item {
     height: implicitHeight
 
     Accessible.role: Accessible.AlertMessage
-    Accessible.name: [core.noticeTitle, core.noticeDetail, core.noticeGroup > 1 ? core.noticeGroup + " messages" : "",
-                      core.noticeMore > 0 ? core.noticeMore + " more" : ""].filter(s => s !== "").join(", ")
+    Accessible.name: [core.noticeTitle, core.noticeDetail, core.noticeGroup > 1 ? Words.n(core.noticeGroup, "{n} message", "{n} messages") : "",
+                      core.noticeMore > 0 ? Words.tr("{n} more", { n: core.noticeMore }) : ""].filter(s => s !== "").join(", ")
     // A screen reader says each new notice (Qt's announcements, from Qt 6.8; before that it says nothing more).
     function speak() {
         const words = notice.Accessible.name;
@@ -203,7 +203,7 @@ Item {
         // A link further down the message than the line on show.
         NoticeChip { id: linkChip; visible: notice.hiddenLink !== ""; strong: false; text: Words.tr("Open link"); onActivated: notice.openLink(notice.hiddenLink) }
         // Others waiting behind this one: a press brings the next.
-        NoticeChip { id: moreChip; visible: notice.core.noticeMore > 0; strong: false; text: notice.core.noticeMore + " more"; onActivated: notice.core.nextNotice() }
+        NoticeChip { id: moreChip; visible: notice.core.noticeMore > 0; strong: false; text: Words.tr("{n} more", { n: notice.core.noticeMore }); onActivated: notice.core.nextNotice() }
     }
 
     // The pointer resting anywhere on the notice keeps it. On top and taking no button, so presses reach the

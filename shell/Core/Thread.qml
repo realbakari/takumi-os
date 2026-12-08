@@ -36,7 +36,7 @@ Item {
                 required property int index
                 width: thread.width; height: Style.threadRow
                 Accessible.role: Accessible.StaticText
-                Accessible.name: "Done: " + modelData
+                Accessible.name: Words.tr("Done: {step}", { step: modelData })
                 // A step arrives from below, where it was the row's own line a moment ago.
                 opacity: 0
                 transform: Translate { id: rise; y: Style.space(6) }

@@ -169,9 +169,10 @@ Pressable {
         Label { width: parent.width; text: row.titleMarkup; textFormat: Text.StyledText; font.pixelSize: Style.subtitle }
         Label {
             width: parent.width
-            // Only the first letter goes lower case: "shut down", "get LocalSend".
+            // Only the first letter goes lower case: "shut down", "get LocalSend". German keeps it: its nouns are capitals.
             readonly property string what: String(row.modelData.title ?? "")
-            text: row.armed ? ((row.modelData.risk ?? 0) >= 2 ? "A big change. Press Shift+Enter to " : "Press Enter again to ") + what.charAt(0).toLowerCase() + what.slice(1) : (row.modelData.subtitle ?? "")
+            readonly property string lowered: /^de(_|$)/.test(Words.code) ? what : what.charAt(0).toLowerCase() + what.slice(1)
+            text: row.armed ? ((row.modelData.risk ?? 0) >= 2 ? Words.tr("A big change. Press Shift+Enter to {what}", { what: lowered }) : Words.tr("Press Enter again to {what}", { what: lowered })) : (row.modelData.subtitle ?? "")
             color: row.armed ? Theme.waiting : row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
             font.pixelSize: row.wrap ? Style.body : Style.caption; visible: text !== "" && (row.detailed || row.wrap)
             font.family: row.modelData.font ?? Style.uiFamily
@@ -186,14 +187,14 @@ Pressable {
         anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
         spacing: Style.space(10)
         // A command that asks before it changes anything says so in a word, not a badge.
-        Label { anchors.verticalCenter: parent.verticalCenter; micro: true; visible: (row.modelData.risk ?? 0) > 0; text: "Asks first" }
+        Label { anchors.verticalCenter: parent.verticalCenter; micro: true; visible: (row.modelData.risk ?? 0) > 0; text: Words.tr("Asks first") }
         Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: row.modelData.kind ?? ""; visible: row.modelData.kindShown ?? true }
         Rectangle {
             visible: row.showKey && row.ordinal < 9
             anchors.verticalCenter: parent.verticalCenter
             width: keyLabel.implicitWidth + Style.space(10); height: Style.space(18); radius: Style.space(5)
             color: "transparent"; border.width: 1; border.color: Theme.tint(0.16)
-            Label { id: keyLabel; anchors.centerIn: parent; text: "Alt " + (row.ordinal + 1); font.pixelSize: Style.caption; dim: Style.textDim }
+            Label { id: keyLabel; anchors.centerIn: parent; text: "Alt " + (row.ordinal + 1); font.pixelSize: Style.caption; dim: Style.textDim }   // words: the key's name, as printed on it
         }
     }
 }

@@ -13,7 +13,7 @@ Rectangle {
     readonly property var entry: owner ? owner.entryOf(modelData) : null
     readonly property string name: owner ? owner.nameFor(modelData, entry) : modelData
     readonly property string source: owner ? owner.iconFor(modelData, entry) : ""
-    readonly property string hint: "Open " + (name || "this app")
+    readonly property string hint: Words.tr("Open {name}", { name: name || Words.tr("this app") })
     Accessible.role: Accessible.Button
     Accessible.name: hint
     Accessible.onPressAction: if (owner) owner.launch(modelData)

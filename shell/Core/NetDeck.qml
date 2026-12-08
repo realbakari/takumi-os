@@ -61,12 +61,12 @@ FocusScope {
                 spacing: Style.space(10)
                 Pressable {
                     width: Style.space(30); height: width; radius: width / 2
-                    accessibleName: "Back to Quick settings"; raised: true
+                    accessibleName: Words.tr("Back to Quick settings"); raised: true
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                     onClicked: net.core.quick()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; rotation: 180 }
                 }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: "Connections"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Connections"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
             }
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -74,14 +74,14 @@ FocusScope {
                 Pressable {
                     visible: net.poll.link === "wifi"
                     width: qrLbl.implicitWidth + Style.space(16); height: Style.space(26); radius: height / 2
-                    accessibleName: "Share Wi-Fi QR code"
+                    accessibleName: Words.tr("Share Wi-Fi QR code")
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.accentTint(0.24) : Theme.accentTint(0.14)
                     onClicked: net.core.search("share wifi")
-                    Label { id: qrLbl; anchors.centerIn: parent; text: "Share Wi-Fi"; font.pixelSize: Style.caption; color: Theme.accent }
+                    Label { id: qrLbl; anchors.centerIn: parent; text: Words.tr("Share Wi-Fi"); font.pixelSize: Style.caption; color: Theme.accent }
                 }
                 Pressable {
                     width: vpnLbl.implicitWidth + Style.space(16); height: Style.space(26); radius: height / 2
-                    accessibleName: "VPN settings"
+                    accessibleName: Words.tr("VPN settings")
                     color: net.poll.vpn !== "" ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover * 2) : Theme.tint(Style.fillTile)
                     onClicked: net.core.search("vpn")
                     Label { id: vpnLbl; anchors.centerIn: parent; text: net.poll.vpn !== "" ? net.poll.vpn : "VPN"; font.pixelSize: Style.caption
@@ -94,14 +94,14 @@ FocusScope {
         Column {
             visible: net.wifiRows.length > 0
             width: parent.width; spacing: Style.space(4)
-            Label { micro: true; text: "Wi-Fi" }
+            Label { micro: true; text: Words.tr("Wi-Fi") }
             Repeater {
                 model: net.wifiRows
                 delegate: Pressable {
                     id: wRow
                     required property var modelData
                     readonly property bool none: modelData.id === "wifi:none"   // no Wi-Fi card: a line of words, not a network
-                    readonly property bool isOn: !none && String(modelData.subtitle ?? "").startsWith("Connected")
+                    readonly property bool isOn: !none && String(modelData.subtitle ?? "").startsWith("Connected")   // words: reads the Palette row's English, not shown
                     width: parent.width; height: Style.rowHeight
                     radius: Style.rowRadius; raised: isOn
                     accessibleName: (modelData.title ?? "") + ". " + (modelData.subtitle ?? "")
@@ -130,13 +130,13 @@ FocusScope {
         Column {
             visible: net.btRows.length > 0
             width: parent.width; spacing: Style.space(4)
-            Label { micro: true; text: "Bluetooth" }
+            Label { micro: true; text: Words.tr("Bluetooth") }
             Repeater {
                 model: net.btRows
                 delegate: Pressable {
                     id: bRow
                     required property var modelData
-                    readonly property bool isOn: String(modelData.subtitle ?? "").startsWith("Connected")
+                    readonly property bool isOn: String(modelData.subtitle ?? "").startsWith("Connected")   // words: reads the Palette row's English, not shown
                     width: parent.width; height: Style.rowHeight
                     radius: Style.rowRadius; raised: isOn
                     accessibleName: (modelData.title ?? "") + ". " + (modelData.subtitle ?? "")
