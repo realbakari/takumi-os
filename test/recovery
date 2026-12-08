@@ -232,6 +232,74 @@ rm -f "$t/bin/install" "$FAKE/install-fails"
 rooms rooms_delete "$w" >/dev/null 2>&1 || true
 check "a deleted room leaves no entry and no files" '[[ ! -e "$e/takumi/$w" ]] && ! ls "$e/loader/entries/takumi-$w"* >/dev/null 2>&1'
 
+# Secure Boot (docs/security.md): each room starts as one signed unified kernel image, built by ukify from the
+# room's own kernel, initramfs and options, and signed with this computer's key. Fake ukify writes what it was
+# given into the image; fake sbctl signs only with the key there, and says so on the image's last line.
+export TAKUMI_SBCTL_DIR=$t/sbctl TAKUMI_SECURE_BOOT_MARK=$t/secure-boot
+fake ukify 'printf "ukify %s\n" "$*" >> "$FAKE/calls"; out=""; for a; do case "$a" in --output=*) out=${a#--output=} ;; esac; done
+[ -f "$FAKE/ukify-fails" ] && exit 1; printf "%s\n" "$@" > "$out"'
+fake sbctl 'printf "sbctl %s\n" "$*" >> "$FAKE/calls"; [ -f "$TAKUMI_SBCTL_DIR/keys/db/db.key" ] || exit 1; [ "$1" = sign ] && echo "signed with db.key" >> "$2"; exit 0'
+fake btrfs 'printf "btrfs %s\n" "$*" >> "$FAKE/calls"; [ "$1 $2" = "subvolume delete" ] && rm -rf "$3"; exit 0'
+fake mountpoint 'exit 0'
+fake sed 'if [[ "$1" == -i ]] && ! /usr/bin/sed --version >/dev/null 2>&1; then shift; exec /usr/bin/sed -i "" "$@"; fi; exec /usr/bin/sed "$@"'
+uki_of() { sed -n "s|^uki  *|$e|p" "$1"; }
+mkroom() {  # <room> <status>: a room with its own kernel, initramfs and options, and its state
+  mkdir -p "$TAKUMI_TOP/@rooms/$1/boot" "$TAKUMI_TOP/@rooms/$1/etc/kernel"
+  echo "kernel of $1" > "$TAKUMI_TOP/@rooms/$1/boot/vmlinuz-linux"; echo "initramfs of $1" > "$TAKUMI_TOP/@rooms/$1/boot/initramfs-linux.img"
+  echo "root=/dev/mapper/takumi rw quiet rd.luks.name=1111=takumi resume=UUID=2222 rootflags=subvol=/@rooms/someone-else" > "$TAKUMI_TOP/@rooms/$1/etc/kernel/cmdline"
+  printf 'status=%s\n' "$2" > "$TAKUMI_STATE/$1"
+}
+rm -rf "$e" "$TAKUMI_TOP" "$TAKUMI_STATE" "$t/sbctl"; mkdir -p "$e/loader/entries" "$TAKUMI_STATE" "$t/sbctl/keys/db"; : > "$t/sbctl/keys/db/db.key"
+for r in 20261101-000000 20261105-000000 20261108-000000 20261109-000000 20261110-000000; do mkroom "$r" good; done
+echo 20261110-000000 > "$FAKE/current"; : > "$FAKE/calls"
+rc=0; rooms rooms_write_entry 20261109-000000 "" >/dev/null 2>&1 || rc=$?
+ent=$e/loader/entries/takumi-20261109-000000.conf
+check "with this computer's key: the room's entry names one signed image and nothing else to start" \
+  '[[ $rc -eq 0 ]] && grep -qx "uki        /takumi/20261109-000000/b/takumi-20261109-000000.efi" "$ent" && ! grep -qE "^(linux|initrd|options)" "$ent" && [[ "$(tail -n 1 "$(uki_of "$ent")")" == "signed with db.key" ]] && rooms rooms_bootable 20261109-000000 >/dev/null'
+check "the image carries its own subvolume, disk and resume options, and not another room's" \
+  'grep -qx -- "--cmdline=root=/dev/mapper/takumi rw quiet rd.luks.name=1111=takumi resume=UUID=2222 rootflags=subvol=/@rooms/20261109-000000" "$(uki_of "$ent")" && ! grep -q someone-else "$(uki_of "$ent")"'
+check "built from the room's own kernel and initramfs, with nothing but what Takumi gives ukify" \
+  'grep -qx -- "--linux=$TAKUMI_TOP/@rooms/20261109-000000/boot/vmlinuz-linux" "$(uki_of "$ent")" && grep -qx -- "--initrd=$TAKUMI_TOP/@rooms/20261109-000000/boot/initramfs-linux.img" "$(uki_of "$ent")" && grep -qx -- "--config=/dev/null" "$(uki_of "$ent")"'
+: > "$FAKE/calls"; rc=0; rooms rooms_write_entry 20261109-000000 3 >/dev/null 2>&1 || rc=$?
+check "written again (staged, 3 tries): slot c, slot b untouched until the entry moved, then gone; never slot a, which an older room's code empties first" \
+  '[[ $rc -eq 0 && ! -e "$e/takumi/20261109-000000/b" && ! -e "$ent" ]] && grep -qx "uki        /takumi/20261109-000000/c/takumi-20261109-000000.efi" "$e/loader/entries/takumi-20261109-000000+3.conf" && ! grep -q "/b/" "$FAKE/calls" && ! grep -q "/a/" "$FAKE/calls"'
+touch "$FAKE/ukify-fails"; rc=0; rooms rooms_write_entry 20261109-000000 "" >/dev/null 2>&1 || rc=$?; rm -f "$FAKE/ukify-fails"
+check "an image that cannot be built: the entry and the image it names are as they were" \
+  '[[ $rc -ne 0 ]] && grep -qx "uki        /takumi/20261109-000000/c/takumi-20261109-000000.efi" "$e/loader/entries/takumi-20261109-000000+3.conf" && rooms rooms_bootable 20261109-000000 >/dev/null'
+# Going back: rollback chooses the previous good room (20261109 failed its try) through takumi room use, which
+# writes that room's own image.
+rooms state_set 20261109-000000 status failed
+mkdir -p "$t/rootcmds/room"; ln -sfn "$repo/lib" "$t/lib"
+for c in use prune; do sed '/EUID -eq 0/d' "commands/room/$c" > "$t/rootcmds/room/$c"; chmod +x "$t/rootcmds/room/$c"; done
+: > "$FAKE/calls"
+out=$(printf 'yes\nno\n' | TAKUMI_CORE=1 TAKUMI_COMMANDS="$t/rootcmds:$TAKUMI_COMMANDS" takumi rollback 2>&1) || true
+prev=$e/loader/entries/takumi-20261108-000000.conf
+check "rollback picks the previous room, and its own signed image starts next ($(tail -n 1 <<< "$out"))" \
+  'grep -qx "bootctl set-default takumi-20261108-000000.conf" "$FAKE/calls" && grep -qx "uki        /takumi/20261108-000000/b/takumi-20261108-000000.efi" "$prev" && grep -q -- "--cmdline=.*rootflags=subvol=/@rooms/20261108-000000$" "$(uki_of "$prev")" && [[ "$(rooms state_get 20261110-000000 status)" == left ]]'
+# Pruning removes a room's image with its entry.
+rooms rooms_write_entry 20261101-000000 "" >/dev/null 2>&1; old_img=$(uki_of "$e/loader/entries/takumi-20261101-000000.conf")
+rooms state_set 20261110-000000 status good
+TAKUMI_ROOMS_KEEP=2 bash "$t/rootcmds/room/prune" --auto >/dev/null 2>&1 || true
+check "prune deletes the oldest room: its image and its entry go with it, newer ones stay" \
+  '[[ -n "$old_img" && ! -e "$old_img" && ! -e "$e/takumi/20261101-000000" && ! -e "$e/loader/entries/takumi-20261101-000000.conf" && ! -d "$TAKUMI_TOP/@rooms/20261101-000000" && -f "$(uki_of "$prev")" ]]'
+# Nothing is signed with a key that is not here: once Secure Boot is set up, a room with no key is not written.
+before=$(cat "$prev"); rm -f "$t/sbctl/keys/db/db.key"; touch "$TAKUMI_SECURE_BOOT_MARK"; : > "$FAKE/calls"
+rc=0; err=$(rooms rooms_write_entry 20261108-000000 "" 2>&1 >/dev/null) || rc=$?
+check "Secure Boot set up, the key missing: nothing built, nothing signed, the entry as it was ($err)" \
+  '[[ $rc -ne 0 && "$err" == *"cannot be signed for Secure Boot: this computer'"'"'s key ($t/sbctl/keys/db/db.key) is not here" && "$(cat "$prev")" == "$before" ]] && ! grep -qE "^(ukify|sbctl)" "$FAKE/calls"'
+rm -f "$TAKUMI_SECURE_BOOT_MARK"; : > "$FAKE/calls"; rc=0; rooms rooms_write_entry 20261108-000000 "" >/dev/null 2>&1 || rc=$?
+check "never set up, no key: the kernel and initramfs as before, nothing built or signed" \
+  '[[ $rc -eq 0 ]] && grep -qx "linux      /takumi/20261108-000000/a/linux" "$prev" && grep -qx "options    root=/dev/mapper/takumi rw quiet rd.luks.name=1111=takumi resume=UUID=2222 rootflags=subvol=/@rooms/20261108-000000" "$prev" && ! grep -qE "^(ukify|sbctl)" "$FAKE/calls"'
+: > "$t/sbctl/keys/db/db.key"; : > "$FAKE/calls"; mkdir -p "$TAKUMI_TOP/@rooms/20261105-000000/usr/lib/systemd/boot/efi"
+touch "$TAKUMI_TOP/@rooms/20261105-000000/boot/intel-ucode.img" "$TAKUMI_TOP/@rooms/20261105-000000/usr/lib/systemd/boot/efi/linuxx64.efi.stub" "$TAKUMI_TOP/@rooms/20261105-000000/usr/lib/systemd/boot/efi/linuxaa64.efi.stub"
+rooms rooms_write_entry 20261105-000000 "" >/dev/null 2>&1; img=$(uki_of "$e/loader/entries/takumi-20261105-000000.conf")
+check "microcode goes in before the initramfs, and the room's own systemd-stub is used" \
+  '[[ $(grep -n -- "--initrd=.*intel-ucode.img" "$img" | cut -d: -f1) -lt $(grep -n -- "--initrd=.*initramfs-linux.img" "$img" | cut -d: -f1) ]] && grep -q -- "--stub=$TAKUMI_TOP/@rooms/20261105-000000/usr/lib/systemd/boot/efi/linux" "$img"'
+rm -f "$t/bin/ukify"; hash -r; rc=0; out=$(rooms rooms_boot_ready) || rc=$?
+check "Secure Boot without ukify: no update is built, and why ($out)" '[[ $rc -eq 1 && "$out" == "ukify (systemd-ukify), which makes each system one signed image for Secure Boot, is not installed" ]]'
+rm -f "$t/bin/ukify" "$t/bin/sbctl" "$t/bin/btrfs" "$t/bin/mountpoint" "$t/bin/sed"; rm -rf "$TAKUMI_TOP" "$e" "$t/sbctl"; mkdir -p "$e/loader/entries"; hash -r
+rm -rf "$TAKUMI_STATE"; mkdir -p "$TAKUMI_STATE"; rm -f "$FAKE/current"
+
 # At every start, a room still staged from before it had its one try: marked failed, so updates go on.
 mkdir -p "$t/proc"; echo "btime $(( $(date +%s) - 60 ))" > "$t/proc/stat"
 rm -rf "$TAKUMI_STATE"; mkdir -p "$TAKUMI_STATE"; echo 20261101-000000 > "$FAKE/current"

@@ -39,7 +39,7 @@ Press Esc during the splash to see the messages behind it.
 | Its images | drawn by `install/plymouth/render.qml` the way the shell draws the emblem |
 | Initramfs | `etc/mkinitcpio.conf.d/takumi-plymouth.conf` puts plymouth right after `systemd` (or `udev`) |
 | No menu | `timeout 0` in `<esp>/loader/loader.conf` |
-| Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry |
+| Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry, or into its signed image with Secure Boot ([security.md](security.md#secure-boot)) |
 | The arrival, and leaving from the login screen | `commands/greeter/main`, `shell/Parts/Arrival.qml` (`leave()`, `stay()`) and `shell/greeter.qml` |
 | Leaving from the desktop | `commands/power/off`, `restart`, `logout` through `power_go` in `lib/power.sh`, which calls `qs -c takumi ipc call core farewell` (and `core stay <words> <reason>` after a refusal); `shell/Core/Farewell.qml` shows `Arrival.qml`'s `leave()` over each screen. Without a shell that answers, the command acts at once |
 | Shutting down | `etc/systemd/system.conf.d/10-takumi.conf`, `etc/systemd/user.conf.d/10-takumi.conf`, `etc/systemd/system/user@.service.d/10-takumi.conf` |

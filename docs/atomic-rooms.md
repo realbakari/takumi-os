@@ -26,6 +26,13 @@ systemd-boot entry for it with that room's own kernel options
 (`/etc/kernel/cmdline` inside the room). Going back to a room brings back
 that room's kernel too.
 
+With Secure Boot set up ([security.md](security.md#secure-boot)) a room is
+one file instead: a signed unified kernel image,
+`/efi/takumi/<room>/b/takumi-<room>.efi` (or `c/`), holding the room's
+kernel, microcode, initramfs and kernel options, and the entry names it with
+`uki` and carries no options of its own. The entry, its name, its tries and
+everything below are the same either way.
+
 Room state lives outside the rooms, in `/var/lib/takumi/state/<room>`
 (`status=`, `parent=`, `pinned=`, times, and `reason=` for a failure), so a
 new room never inherits it. The states are `building`, `staged`, `good`,
@@ -104,7 +111,10 @@ empty."). `takumi update` then deletes the room.
 `takumi room use` and the kernel hook's `takumi room kernel-sync`) never
 writes over a file the room's entry names now. The kernel, initramfs and
 microcode go into whichever of two slots, `/efi/takumi/<room>/a/` or `b/`,
-the entry does not name. The new entry is written as
+the entry does not name; a signed image goes into `b/` or `c/`, never `a/`,
+which the rooms code inside a room made before images empties first, so
+choosing a room from such an older one never removes an image an entry
+still names. The new entry is written as
 `takumi-<room>.conf.new` (systemd-boot reads only names ending in `.conf`),
 then renamed over the old one. Only then do the other slot and any entry under
 another number of tries go. Each step is synced to the boot partition before
@@ -126,7 +136,8 @@ checked by a model ([models/README.md](models/README.md)).
 **No build without working boot tooling.** Before anything is built,
 `takumi update` and `takumi update prepare build` check `rooms_boot_ready`:
 `bootctl` is installed and `bootctl --print-esp-path` finds the ESP (this
-needs no root), and the ESP is mounted at `/efi` or `/boot`. If not, the
+needs no root), and the ESP is mounted at `/efi` or `/boot`; with Secure
+Boot set up, `ukify` and `sbctl` are there to make and sign the room. If not, the
 update ends at once: "Updates cannot be prepared here: bootctl cannot find the
 boot partition. Nothing changed."
 ([bootctl](https://www.freedesktop.org/software/systemd/man/latest/bootctl.html))
@@ -255,3 +266,4 @@ so at the end.
 | Encryption with a recovery code | roadmap |
 | The order of stage, start, accept, fall back, prune and migrate, with a power cut at any step | checked in a TLA+ model ([models/README.md](models/README.md)) |
 | Kernels in slots and entries renamed into place; a staged room whose try is over marked failed | written; tested with fakes (`test/recovery`), not yet in the VM |
+| Each room as one signed unified kernel image (Secure Boot) | written; tested with fakes (`test/recovery`, `test/security`); in the VM (no Secure Boot in its firmware): rooms built, signed with sbctl, started from their images to the login screen, staged, tried once and accepted, gone back to, and chosen from a room made before images |

@@ -127,21 +127,23 @@ closed, before the reader answers after a wake, or when no finger is known.
 ## Secure Boot
 
 With Secure Boot on, the firmware starts only what this computer's own keys
-signed: systemd-boot, then the kernel of the room it starts. Something that
-changed them on the boot partition, or a program that tries to start before
-Takumi, does not start.
+signed: systemd-boot, then the room it starts, as one signed file holding the
+room's kernel, its initramfs, microcode and kernel options. Something that
+changed any of them on the boot partition, or a program that tries to start
+before Takumi, does not start.
 
-- **On**: the row says so, and every new room's kernel is signed as the room
-  is made.
+- **On**: the row says so, and every new room is built and signed as it is
+  made.
 - **Off, with the maker's keys**: Takumi cannot add keys until the firmware
   forgets its own. The row says how: in the firmware's settings, under
   Secure Boot, choose "Reset to Setup Mode" or "Clear All Keys", keep Secure
   Boot on, then come back. It offers to restart straight into those
   settings.
 - **Ready for keys** (setup mode): one question, then Takumi makes this
-  computer's own keys, signs systemd-boot, fwupd's firmware program and
-  every room's kernel with them, and puts the keys in the firmware with
-  Microsoft's beside them. Microsoft's stay because Windows, graphics cards
+  computer's own keys, signs systemd-boot and fwupd's firmware program, makes
+  every room still kept into one signed image (rooms made long before
+  included, so going back never meets a system the firmware refuses), and
+  puts the keys in the firmware with Microsoft's beside them. Microsoft's stay because Windows, graphics cards
   and other add-in cards carry programs only Microsoft signed. With Windows
   on the computer the row says first that BitLocker, if Windows uses it,
   asks for its recovery key once.
@@ -287,11 +289,71 @@ UEFI program are signed beside themselves as `.signed` files and kept in
 sbctl's list: `bootctl` copies the signed systemd-boot
 ([bootctl](https://www.freedesktop.org/software/systemd/man/latest/bootctl.html)),
 and sbctl's own pacman hook signs each new version, inside a room an update
-builds too. The copies on the boot partitions and each room's kernel are
-signed where they are, and each new room's kernel as `rooms_write_entry`
-copies it (`lib/rooms.sh`). With this computer's own keys, fwupd starts its
-own signed program for a firmware update instead of shim
-(`DisableShimForSecureBoot=true` in `/etc/fwupd/fwupd.conf`).
+builds too. The copies on the boot partition are signed where they are. With
+this computer's own keys, fwupd starts its own signed program for a firmware
+update instead of shim (`DisableShimForSecureBoot=true` in
+`/etc/fwupd/fwupd.conf`).
+
+**Each room is one signed image.** Once this computer has its own keys (sbctl's
+`db.key`), or Secure Boot was set up with them (`/var/lib/takumi/secure-boot`,
+shared by every room), `rooms_write_entry` (`lib/rooms.sh`) builds the room
+as a unified kernel image with
+[ukify](https://www.freedesktop.org/software/systemd/man/latest/ukify.html):
+the room's own kernel, its microcode first, its initramfs, its own
+`/etc/kernel/cmdline` with its own subvolume (`rootflags=subvol=/@rooms/<room>`,
+the disk's `rd.luks.*` options and `resume=` among them), its own
+systemd-stub and os-release, and nothing from a ukify configuration
+(`--config=/dev/null`). sbctl signs it, and the room's entry names it with
+`uki` and no `options`: [systemd-stub](https://www.freedesktop.org/software/systemd/man/latest/systemd-stub.html)
+starts the kernel with the options inside the signed image, so nobody can
+change them at the boot menu. It is the room's same entry,
+`takumi-<room>.conf`, so a try, its tries, accepting, `bootctl set-default`,
+going back and pruning work exactly as before
+([atomic-rooms.md](atomic-rooms.md)); deleting a room deletes its image with
+its entry. Setting Secure Boot up writes every room that has an entry again
+as an image (`rooms_sign_all`), keeping its tries; a restore point gets its
+image when it is chosen. Nothing is ever signed with a key that is not here:
+once Secure Boot was set up, a room is not written at all while
+`db.key`, sbctl or ukify is missing, and the command that wrote it says why
+("rooms: room … cannot be signed for Secure Boot: this computer's key … is not
+here"); its entry stays as it was.
+
+Images are made only with Secure Boot. Without it nothing changes: a room
+starts as its kernel and initramfs side by side, as it always has. Building
+images always would be one path instead of two, but it would put ukify and
+Python in front of every kernel update on computers that gain nothing from
+it, and the two paths share everything but the copy (slots, the rename, the
+proof before a room is chosen).
+
+**Rooms made before.** Setting Secure Boot up copies the keys (`/var/lib/sbctl`)
+and the DKMS setting (below) into every other room still kept, and every
+update carries them into the new room. A room carries its own Takumi, so one
+made before images, once you go back to it, writes entries the older way:
+`pacman -Syu` there, or choosing another room from it, writes a kernel signed
+with these keys beside an initramfs that is not signed. That still starts
+with Secure Boot on; the next room built from a current Takumi is an image
+again.
+
+**Modules built on this computer.** Modules DKMS builds (NVIDIA's on some
+computers, Broadcom's Wi-Fi) are signed with this computer's own `db` key:
+setting Secure Boot up writes
+`/etc/dkms/framework.conf.d/takumi-secure-boot.conf` with `mok_signing_key`
+and `mok_certificate` pointing at sbctl's `db.key` and `db.pem`
+([dkms(8)](https://man.archlinux.org/man/dkms.8)), and DKMS's own pacman hook
+signs what it builds, inside a room an update builds too. The file is written
+only while both exist: where the named key is missing, DKMS makes one of its
+own there. What it does not do is make the kernel trust them. The kernel
+checks a module's signature against the key it was built with (and, through
+shim, a machine owner's keys), never against the firmware's `db`. Arch's
+kernel does not insist (`CONFIG_MODULE_SIG_FORCE` off, lockdown off unless
+asked for on the command line), so these modules load, signed or not. If the
+kernel is made to insist (`module.sig_enforce=1`, or `lockdown=`), a module
+built here cannot load, and Takumi cannot sign for the kernel's own key.
+`takumi doctor` says which of these is true here: Secure Boot on, the modules
+built on this computer by name, whether they are signed, and, when the kernel
+insists, that they do not load. A kernel built without module signing (Arch
+Linux ARM's) gives DKMS nothing to sign with, and the doctor says they are not
+signed.
 
 The code: `lib/security.sh`, `commands/password/main`,
 `commands/security/*`, `commands/palette/security`, `default/pam/` and
@@ -299,13 +361,18 @@ The code: `lib/security.sh`, `commands/password/main`,
 
 ## Not done
 
-- **The initramfs is not signed.** Secure Boot checks systemd-boot and each
-  room's kernel; the initramfs and the kernel options beside them on the
-  boot partition are not checked. Signed unified kernel images, one file per
-  room, would close that.
-- **A room made before Secure Boot was set up** has no keys inside it. Going
-  back to it works, but a kernel installed in place inside it (`pacman -Syu`
-  there) is not signed, and the firmware refuses it.
+- **Not yet on a real computer.** The images, signing and starting from them
+  are proven in the VM, whose firmware has no Secure Boot; that a real
+  firmware with these keys enrolled starts them, and refuses a changed one,
+  is not.
+- **The kernel does not trust modules built here** (above): Secure Boot with a
+  kernel that insists on signed modules and NVIDIA's DKMS driver cannot work
+  together without shim and a machine owner key, which Takumi does not use.
+- **A room made before images**, gone back to, writes its entries the older way
+  (above): signed kernel, unsigned initramfs.
+- **The entries are not signed.** An entry can only name an image this
+  computer signed; someone at the boot partition could point one room's entry
+  at another room's image, which starts an older system, not a foreign one.
 - **Security keys (FIDO2)** for approvals, and a finger at the login screen.
 - **An account without administrator rights** cannot change its password
   from the Core yet.
@@ -318,15 +385,26 @@ The code: `lib/security.sh`, `commands/password/main`,
 
 `test/security` runs on any machine with fake sudo, `unix_chkpwd`,
 `chpasswd`, cryptsetup, systemd-cryptenroll, fprintd, busctl and sbctl, and
-fake firmware variables and a fake python3 for the keyring: every
+fake firmware variables, ukify, modinfo, a fake boot partition and rooms, and a fake python3 for the keyring: every
 conversation's lines in the Core (a fake fprintd-enroll's stages as
 `progress` lines, touches that did not count, a reader of five, of eight and
 one that does not say), every exit code, the key slots and the
 login keyring before and after, the PAM files with and without Takumi's
 lines (the rest of each file unchanged), faillock.conf from pam's own text, the order sbctl signs and
-enrolls in, and that no password reaches any command's arguments.
+enrolls in, every kept room made into one signed image with its own options before the keys go in (a room
+made before Secure Boot too, its tries kept, a restore point left until chosen), the keys and DKMS setting
+copied into the other rooms, a room that cannot be built stopping it before the firmware is touched, what the
+doctor says about modules built here, and that no password reaches any command's arguments. `test/recovery`
+checks the images themselves: a room's own subvolume in its image, slots and the rename, rollback starting the
+previous room's image, prune deleting it, and nothing signed or built when the key is missing.
 
-The VM has no fingerprint reader, no TPM and firmware without Secure Boot,
-so there it checks what each command says when the hardware is missing, and
-changing the password, which needs no hardware. A reader, a TPM and Secure
-Boot need a real computer.
+The VM has no fingerprint reader, no TPM and firmware without Secure Boot
+(QEMU's aarch64 firmware on a Mac exposes no `SecureBoot` variable, and
+`bootctl status` says "disabled (unsupported)"), so there it checks what each
+command says when the hardware is missing, and changing the password, which
+needs no hardware. With keys made by sbctl (not enrolled), the VM built and
+signed each room's image (`sbctl verify` and `sbverify` accept them), started
+from them to the login screen (`bootctl status`: systemd-stub, the image
+under `/takumi/<room>/`), tried a staged room once and accepted it, went back
+to an older room's image, and chose a room from one made before images. A
+reader, a TPM and Secure Boot enforced need a real computer.

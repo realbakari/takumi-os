@@ -137,6 +137,7 @@ such folder, an install step you can read sets it and says so.
   rooms/                        the systems you can start ([atomic-rooms.md](atomic-rooms.md))
   greeter/                      the login screen's copy of your look
   charge-limit                  the battery's charge limit, for every room
+  secure-boot                   Secure Boot was set up with this computer's own keys: every room starts as one signed image
   wifi-country                  the country Takumi last gave the Wi-Fi card, from the time zone
   update-build.log              what the last update prepared on the charger did
   first-start                   a computer nobody owns yet: the setup screen asks its owner at the next start (root's alone)

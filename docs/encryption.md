@@ -131,13 +131,17 @@ password did not work.
   starts. It opens the first time you unlock the Lock with your password;
   before that, an app that keeps a password there asks for it once
   ([security.md](security.md)).
-- **The chip trusts more than it checks.** It checks Secure Boot's state and
-  keys, which cover systemd-boot and each room's kernel, but not the
-  initramfs or the kernel options on the boot partition. Someone with the
-  laptop in hand, a USB stick Microsoft signed and the skill to change those
-  files could still reach the disk while it opens by itself. Signed unified
-  kernel images per room would close that; until then the password at every
-  start is the stronger choice.
+- **The chip trusts what Secure Boot trusts.** It checks Secure Boot's state
+  and keys (PCR 7). With Takumi's own keys each room starts as one signed
+  image, its initramfs and kernel options inside it
+  ([security.md](security.md#secure-boot)), so changing them on the boot
+  partition stops the start. Two things it does not see: which signed room
+  starts (someone at the boot partition could start an older room's image,
+  which opens the disk as well), and anything Microsoft signed, since its keys
+  stay for dual boot and add-in cards. A room made before images, gone back to
+  and updated in place there, starts with an initramfs that is not signed.
+  The password at every start is still the stronger choice. None of this has
+  been tried on a real computer with a TPM yet.
 - **Encrypting an existing install**: only the setup disc makes encrypted
   disks.
 

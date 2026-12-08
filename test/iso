@@ -80,6 +80,14 @@ grep -q 'append_partition 2 C12A7328-F81F-11D2-BA4B-00A0C93EC93B' install/iso/bu
 grep -q -- '-e --interval:appended_partition_2:all::' install/iso/build.sh && ok || bad "a CD drive would not see a boot image"
 for f in install/iso/build.sh install/iso/root/usr/lib/initcpio/install/takumi-live; do bash -n "$f" && ok || bad "syntax: $f"; done
 
+# Secure Boot (docs/iso.md): with a key given, systemd-boot and the setup system as one image are signed with it.
+grep -q '"$sbsign" sign --private-key="$sign_key" --certificate="$sign_cert"' "$b" && ok || bad "a signed disc's systemd-boot is not signed"
+grep -q 'ukify build --config=/dev/null --linux="$root/boot/$kimage" --initrd="$root/boot/takumi-live.img" --cmdline="$opts"' "$b" && grep -q -- '--signtool=systemd-sbsign --secureboot-private-key="$sign_key" --secureboot-certificate="$sign_cert"' "$b" \
+  && ok || bad "a signed disc's kernel, initramfs and options are not one signed image"
+grep -q "uki      /takumi/takumi.efi" "$b" && ok || bad "a signed disc's entry does not start its image"
+[[ $(grep -n 'signing needs both' "$b" | cut -d: -f1) -lt $(grep -n '^pacstrap' "$b" | cut -d: -f1) ]] && ok || bad "a half-given key is found only after the build has begun"
+grep -q 'die "signing needs systemd-sbsign' "$b" && grep -q 'die "the signing key or certificate cannot be read' "$b" && ok || bad "a disc meant to be signed could be made unsigned"
+
 # The installed system's hooks on an encrypted disk: sd-encrypt after block, the keyboard before autodetect.
 hooks() { bash -c 'HOOKS=('"$1"'); . etc/mkinitcpio.conf.d/takumi-encrypt.conf; . etc/mkinitcpio.conf.d/takumi-encrypt.conf; echo "${HOOKS[*]}"'; }
 got=$(hooks 'base systemd autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck')

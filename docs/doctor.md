@@ -19,6 +19,7 @@ lines.
 | Clock | "The clock is right" | set to follow the network (asks for the password) | |
 | Battery | "The battery holds 80% of what it did when new" (each one, "The first battery…", when there are two) | | under 70%: it lasts less and can be replaced |
 | This computer | "Takumi's fixes for this computer are in place, and no firmware is missing" | | fixes this room lacks ("update" sets them up), firmware the kernel looked for ([hardware.md](hardware.md)) |
+| Secure Boot (only when it is on, or was set up here) | "Secure Boot is on: each system starts as one image signed with this computer's own key"; the modules built on this computer by name, signed or not, and that the kernel loads them | | set up here but off in the firmware; a kernel that loads only modules signed with its own key, so the ones built here do not load ([security.md](security.md#secure-boot)) |
 
 The sentence is "All fine: …", "Fixed 1; the rest is fine", or "2 need you:"
 and the first of them. The report is kept in `~/.local/state/takumi/doctor.txt`
