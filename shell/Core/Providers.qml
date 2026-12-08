@@ -70,6 +70,8 @@ QtObject {
           accept: (q, l) => q.length >= 3 && hasAny(l, ["language", "locale", "region", "english", "japanese", "french", "german", "spanish", "chinese", "korean", "translate"]) },
         { kind: "Hardware",  weight: 0.85, icon: "chip",   cmd: q => ["takumi", "palette", "hardware", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["hardware", "about", "computer", "spec", "cpu", "gpu", "ram", "memory", "model", "quirk", "laptop", "thunderbolt", "dock"]) },
+        { kind: "Focus",     weight: 0.95, icon: "leaf",   cmd: q => ["takumi", "palette", "focus", q],
+          accept: (q, l) => q.length >= 3 && hasAny(l, ["focus", "deep work", "concentrate", "pomodoro", "do not disturb", "dnd", "quiet"]) },
         { kind: "Time",      weight: 0.9,  icon: "clock",  cmd: q => ["takumi", "palette", "time", q],
           accept: (q, l) => q.length >= 2 && hasAny(l, ["time", "clock", "zone", "timezone", "city", "weather", "timer", "remind", "reminder", "alarm", "12", "24", "hour"]) },
         { kind: "Defaults",  weight: 0.85, icon: "globe",  cmd: q => ["takumi", "palette", "defaults", q],
