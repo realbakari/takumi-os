@@ -44,6 +44,9 @@ Item {
         return kind === "desktop" ? Words.tr("the desktop") : kind === "system" ? Words.tr("the system") : kind === "kernel" ? Words.tr("the kernel") : "";
     }
     // The programs listed: the busiest first, then by what they hold, as many as fit; the chosen one always.
+    // A row's bar is measured against the band's scale, or the busiest row when one reads above it (a
+    // program's last second can pass the band's two-minute top), so the bars always differ as the figures do.
+    readonly property real shareTop: listed.reduce((m, p) => Math.max(m, p.cpu), store ? store.ceiling : 1)
     readonly property var listed: {
         if (!now) return [];
         const fit = Math.max(1, Math.floor(rows.height / Sizes.row)), list = now.programs.slice(0, fit);
@@ -268,7 +271,7 @@ Item {
                             color: Theme.tint(Style.fillHover)
                             Rectangle {
                                 visible: line.modelData.cpu >= 0.05
-                                width: Math.max(parent.height, Math.round(parent.width * Math.min(1, line.modelData.cpu / page.store.ceiling)))
+                                width: Math.max(parent.height, Math.round(parent.width * Math.min(1, line.modelData.cpu / page.shareTop)))
                                 height: parent.height
                                 radius: parent.radius
                                 color: line.selected ? Theme.accent : Theme.tint(0.3)
