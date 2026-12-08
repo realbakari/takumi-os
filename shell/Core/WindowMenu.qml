@@ -1,6 +1,6 @@
 // A window's menu: the right button on one of the strip's marks in the Core at rest (Core/Rest.qml). What the
 // window is, then what can be done to it: close it, float it or put it back on the strip, and move it to
-// another workspace on this screen. It grows up out of its mark and leaves a little quicker; with reduced
+// another workspace on this screen. It grows out of its mark (up, or down when the Core rests at the top) and leaves a little quicker; with reduced
 // motion it only fades. Every choice goes through takumi window act (commands/window/act). See docs/shell.md.
 import QtQuick
 import Quickshell.Widgets
@@ -23,6 +23,7 @@ Rectangle {
     }
     // Where its mark is, in the menu's own coordinates: the point it grows from.
     property real originX: width / 2
+    property bool below: false                         // under the capsule, when the Core rests at the top
 
     width: Style.menuWidth
     height: body.implicitHeight + Style.space(12)
@@ -36,7 +37,7 @@ Rectangle {
     // The fade stays under reduced motion (it explains, it does not move); the growth does not.
     Behavior on opacity { NumberAnimation { duration: menu.shown ? Style.calmFade : Math.round(Style.calmFade * 0.8); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     transform: Scale {
-        origin.x: menu.originX; origin.y: menu.height
+        origin.x: menu.originX; origin.y: menu.below ? 0 : menu.height
         xScale: menu.shown ? 1 : Style.popFrom; yScale: xScale
         Behavior on xScale { NumberAnimation { duration: menu.shown ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     }

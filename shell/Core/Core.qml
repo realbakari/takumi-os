@@ -1,5 +1,6 @@
-// The Core: the only shell object. At rest it is a capsule of status at the bottom centre. A notice
-// widens it for a moment. Super+Space grows it upward into the Palette; its status marks grow it into
+// The Core: the only shell object. At rest it is a capsule of status at the bottom centre, or the top centre
+// (Style.coreTop: takumi switch capsule). A notice widens it for a moment. Super+Space grows it into the
+// Palette, upward from the bottom or downward from the top; its status marks grow it into
 // Quick settings, its clock into Today. When the system needs your password it becomes the question
 // (Approval.qml), above everything else. One shape, many states.
 // The surface is tall enough for the open state, transparent, and masked to the capsule, so clicks
@@ -49,7 +50,10 @@ PanelWindow {
         return !!size && size[0] >= width - Style.niriGap * 2 - 1;
     }
 
-    anchors { left: true; right: true; bottom: true }
+    // Where it rests: every shape grows away from this edge, and the room it keeps for itself is on it, so niri
+    // lays the windows out on the other side.
+    readonly property bool atTop: Style.coreTop
+    anchors { left: true; right: true; top: win.atTop; bottom: !win.atTop }
     implicitHeight: Style.coreSurface + Style.gap * 3
     exclusiveZone: hidden ? 0 : Style.coreHeight + Style.gap
     color: "transparent"
@@ -69,8 +73,13 @@ PanelWindow {
     Item {
         id: capsule
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: win.hidden ? -(height + Style.gap * 3) : Style.gap
+        // Hidden, it slides past the edge it rests on.
+        readonly property real edgeMargin: win.hidden ? -(height + Style.gap * 3) : Style.gap
+        anchors.top: win.atTop ? parent.top : undefined
+        anchors.bottom: win.atTop ? undefined : parent.bottom
+        anchors.topMargin: edgeMargin
+        anchors.bottomMargin: edgeMargin
+        Behavior on anchors.topMargin { NumberAnimation { duration: Style.slide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Style.slide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
 
         width: Math.min(win.width - Style.gap * 2,
@@ -158,7 +167,8 @@ PanelWindow {
                 id: rest
                 niri: win.niri; poll: win.poll; output: win.output; screenWidth: win.width; core: win.core
                 working: pane.workingLine; workingTitle: pane.workingTitle; workingIcon: pane.workingIcon
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: !win.open && !win.noticing && !win.approving && !win.voicing ? 1 : 0
                 visible: opacity > 0
@@ -172,7 +182,8 @@ PanelWindow {
                 id: voiceView
                 companion: win.companion
                 screenWidth: win.width
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.voicing ? 1 : 0
                 visible: opacity > 0 && !!win.companion
@@ -181,7 +192,8 @@ PanelWindow {
             Notice {
                 id: notice
                 core: win.core
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.noticing ? 1 : 0
                 visible: opacity > 0
@@ -190,7 +202,8 @@ PanelWindow {
             Approval {
                 id: approval
                 approvals: win.approvals
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.approving ? 1 : 0
                 visible: opacity > 0
@@ -208,7 +221,8 @@ PanelWindow {
                 id: quick
                 core: win.core; poll: win.poll; niri: win.niri
                 active: win.view === "quick"
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -219,7 +233,8 @@ PanelWindow {
                 id: today
                 core: win.core; notices: win.notices
                 active: win.view === "today"
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -230,7 +245,8 @@ PanelWindow {
                 id: keysSheet
                 core: win.core
                 active: win.view === "keys"
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -241,7 +257,8 @@ PanelWindow {
                 id: soundDeck
                 core: win.core; poll: win.poll; niri: win.niri
                 active: win.view === "sound"
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -252,7 +269,8 @@ PanelWindow {
                 id: displayDeck
                 core: win.core
                 active: win.view === "display"
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -263,7 +281,8 @@ PanelWindow {
                 id: netDeck
                 core: win.core; poll: win.poll
                 active: win.view === "network"
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -274,7 +293,8 @@ PanelWindow {
                 id: cockpitView
                 core: win.core
                 active: win.view === "cockpit"
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -285,7 +305,8 @@ PanelWindow {
                 id: messagesView
                 core: win.core; notices: win.notices
                 active: win.view === "messages"
-                anchors.bottom: parent.bottom
+                anchors.top: win.atTop ? parent.top : undefined
+                anchors.bottom: win.atTop ? undefined : parent.bottom
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: implicitWidth; height: implicitHeight
                 opacity: active ? 1 : 0
@@ -351,16 +372,21 @@ PanelWindow {
             radius: body.radius
             running: pane.thinking || (win.voicing && win.companion.mode === "asking")
         }
-        // Opening: the horizon's light runs out along the top edge (Parts/Trace.qml).
+        // Opening: the horizon's light runs out along the edge that faces the screen (Parts/Trace.qml): the top
+        // edge at the bottom, the bottom edge at the top.
         Trace {
             id: trace
-            anchors { left: body.left; right: body.right; top: body.top }
+            anchors.left: body.left
+            anchors.right: body.right
+            anchors.top: win.atTop ? undefined : body.top
+            anchors.bottom: win.atTop ? body.bottom : undefined
             radius: body.radius
+            below: win.atTop
         }
     }
 
     // A word for what is under the pointer, after a short rest on it: the Core at rest says in a line what
-    // a mark means. It sits above the capsule, outside its input mask, so it never takes a click.
+    // a mark means. It sits above the capsule (below it at the top), outside its input mask, so it never takes a click.
     Rectangle {
         id: peek
         readonly property bool want: rest.peekText !== "" && !win.open && !win.noticing && !win.approving && !win.hidden && !windowMenu.shown
@@ -377,12 +403,12 @@ PanelWindow {
         border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
         Elevation { anchors.fill: parent; radius: parent.radius; level: 16; z: -1 }
         x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, capsule.x + rest.x + rest.peekX - width / 2))
-        y: capsule.y - height - Style.space(8)
+        y: win.atTop ? capsule.y + capsule.height + Style.space(8) : capsule.y - height - Style.space(8)
         Behavior on x { enabled: peek.shown; NumberAnimation { duration: Style.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
         Label { id: peekLabel; anchors.centerIn: parent; text: rest.peekText; font.pixelSize: Style.caption }
     }
 
-    // The right button on one of the strip's marks: that window's menu, above its mark. Anything else taking
+    // The right button on one of the strip's marks: that window's menu, above its mark (below it at the top). Anything else taking
     // the capsule (the Core opening, a notice, a question) puts it away.
     readonly property bool resting: !win.open && !win.noticing && !win.approving && !win.voicing && !win.hidden
     onRestingChanged: if (!resting) rest.closeMenu()
@@ -392,7 +418,8 @@ PanelWindow {
         allowed: win.resting
         readonly property real markX: capsule.x + rest.x + rest.menuX
         x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, markX - width / 2))
-        y: capsule.y - height - Style.space(8)
+        y: win.atTop ? capsule.y + capsule.height + Style.space(8) : capsule.y - height - Style.space(8)
         originX: markX - x
+        below: win.atTop
     }
 }

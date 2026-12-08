@@ -261,6 +261,10 @@ Singleton {
     readonly property var easeOut:    easeEnter
     readonly property var spring:     [0.3, 1.25, 0.4, 1.0, 1.0, 1.0]
 
+    // Where the Core rests: the bottom centre, or the top centre (shell.toml: core_place = "top", takumi switch
+    // capsule). At the top everything it opens grows down from it, the field nearest the capsule.
+    property bool coreTop: false
+
     // Intent shows its plan while you type. Off when the endpoint is hosted and you would rather not pay per keystroke.
     property bool intentPreview: true
 
@@ -327,6 +331,8 @@ Singleton {
             if (ip) intentPreview = ip[1] === "true";
             const gt = text.match(/^glass_tint\s*=\s*"(adaptive|tinted|clear)"/m);
             glassTint = gt ? gt[1] : "adaptive";
+            const cp = text.match(/^core_place\s*=\s*"(top|bottom)"/m);
+            coreTop = !!cp && cp[1] === "top";
         } catch (e) { console.warn("shell.toml:", e); }
     }
 }
