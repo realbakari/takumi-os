@@ -3079,5 +3079,37 @@
   "Removed old downloaded packages": "Vifurushi vya zamani vilivyopakuliwa vimeondolewa",
   "Trimmed the system's logs": "Kumbukumbu za mfumo zimepunguzwa",
   "No disk here reports its health": "Hakuna diski hapa inayoripoti hali yake",
-  "Middle click": "Bofya katikati"
+  "Middle click": "Bofya katikati",
+  "Calculator": "Kikokotoo",
+  "Graph": "Grafu",
+  "Keypad": "Vitufe",
+  "Copied {value}": "{value} imenakiliwa",
+  "Nothing worked out yet": "Bado hakuna kilichohesabiwa",
+  "{n} answers": {
+    "one": "jibu {n}",
+    "other": "majibu {n}"
+  },
+  "Return keeps a line with its answer and starts the next. The wheel over a number changes it.": "Enter inahifadhi mstari pamoja na jibu lake na kuanza unaofuata. Gurudumu juu ya namba huibadilisha.",
+  "Try 340 * 1.15, 120 km in mi or sin(x)": "Jaribu 340 * 1.15, 120 km in mi au sin(x)",
+  "Notes": "Madokezo",
+  "{n} words": {
+    "one": "neno {n}",
+    "other": "maneno {n}"
+  },
+  "{n} notes": {
+    "one": "dokezo {n}",
+    "other": "madokezo {n}"
+  },
+  "No notes yet": "Bado hakuna madokezo",
+  "All notes": "Madokezo yote",
+  "Kept": "Imehifadhiwa",
+  "Logins": "Kuingia",
+  "Codes": "Misimbo",
+  "Backup": "Nakala rudufu",
+  "People": "Watu",
+  "{n} people": {
+    "one": "mtu {n}",
+    "other": "watu {n}"
+  },
+  "{found} of {all}": "{found} kati ya {all}"
 }

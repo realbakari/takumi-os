@@ -3013,5 +3013,37 @@
   "Removed old downloaded packages": "Se quitaron los paquetes descargados antiguos",
   "Trimmed the system's logs": "Se recortaron los registros del sistema",
   "No disk here reports its health": "Ningún disco de este ordenador informa de su estado",
-  "Middle click": "Clic central"
+  "Middle click": "Clic central",
+  "Calculator": "Calculadora",
+  "Graph": "Gráfica",
+  "Keypad": "Teclado",
+  "Copied {value}": "Copiado: {value}",
+  "Nothing worked out yet": "Aún no hay nada calculado",
+  "{n} answers": {
+    "one": "{n} resultado",
+    "other": "{n} resultados"
+  },
+  "Return keeps a line with its answer and starts the next. The wheel over a number changes it.": "Intro guarda una línea con su resultado y empieza la siguiente. La rueda sobre un número lo cambia.",
+  "Try 340 * 1.15, 120 km in mi or sin(x)": "Prueba 340 * 1.15, 120 km in mi o sin(x)",
+  "Notes": "Notas",
+  "{n} words": {
+    "one": "{n} palabra",
+    "other": "{n} palabras"
+  },
+  "{n} notes": {
+    "one": "{n} nota",
+    "other": "{n} notas"
+  },
+  "No notes yet": "Aún no hay notas",
+  "All notes": "Todas las notas",
+  "Kept": "Guardada",
+  "Logins": "Inicios de sesión",
+  "Codes": "Códigos",
+  "Backup": "Copia de seguridad",
+  "People": "Personas",
+  "{n} people": {
+    "one": "{n} persona",
+    "other": "{n} personas"
+  },
+  "{found} of {all}": "{found} de {all}"
 }
