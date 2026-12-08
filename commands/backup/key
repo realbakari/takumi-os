@@ -18,13 +18,13 @@ command -v jq >/dev/null || core_fail 1 "Backups need jq."
 backup_load
 [[ -n "$place_kind" ]] || core_fail 2 "Backups are not set up yet. Type backup in the Core to set them up."
 backup_key_have || core_fail 1 "This computer does not have the backup key. Set up backups again and type the key from your card."
-core_note "Opening the backups on ${place_name}…"
+core_note "$(words "Opening the backups on {place}…" place="$place_name")"
 rc=0; backup_locate ask || rc=$?
-(( rc != 3 )) || core_fail 3 "Plug in $place_name first."
-(( rc == 0 )) || core_fail 1 "$place_name could not be opened."
+(( rc != 3 )) || core_fail 3 "$(words "Plug in {place} first." place="$place_name")"
+(( rc == 0 )) || core_fail 1 "$(words "{place} could not be opened." place="$place_name")"
 trap '[[ $backup_we_mounted == yes ]] && backup_unmount "$place_disk"; true' EXIT
 old=$(backup_restic key list --json 2>/dev/null | jq -r 'map(select(.current)) | first | .id // empty' 2>/dev/null || true)
-[[ -n "$old" ]] || core_fail 1 "The key in your keyring does not open the backups on $place_name."
+[[ -n "$old" ]] || core_fail 1 "$(words "The key in your keyring does not open the backups on {place}." place="$place_name")"
 core_note "Making a new key…"
 key=$(backup_new_key)
 backup_restic key add --new-password-file <(printf '%s' "$key") >/dev/null 2>&1 || core_fail 1 "restic did not add a new key; the old one still works."

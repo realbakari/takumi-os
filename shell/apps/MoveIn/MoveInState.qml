@@ -3,6 +3,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../Look"
 
 Item {
     id: move
@@ -18,9 +19,9 @@ Item {
     }
     // "41.2" and "GB": decimal, as Files says it. Under 10 a decimal, else whole.
     function human(b) {
-        const units = [[1e12, "TB"], [1e9, "GB"], [1e6, "MB"], [1e3, "kB"]];
+        const units = [[1e12, Words.tr("TB")], [1e9, Words.tr("GB")], [1e6, Words.tr("MB")], [1e3, Words.tr("kB")]];
         for (const u of units) if (b >= u[0]) { const x = b / u[0]; return [x < 10 ? x.toFixed(1).replace(/\.0$/, "") : String(Math.round(x)), u[1]]; }
-        return [String(Math.max(0, Math.round(b))), b === 1 ? "byte" : "bytes"];
+        return [String(Math.max(0, Math.round(b))), Words.n(Math.round(b), "byte", "bytes")];
     }
     function humanText(b) { const h = human(b); return h[0] + " " + h[1]; }
     function count(n) { return Number(n).toLocaleString(Qt.locale(), "f", 0); }
@@ -96,7 +97,7 @@ Item {
                 // drive is not there, which waits on you to wake it or plug it in: amber.
                 move.reachFailed = code !== 5 && code !== 3;
                 move.reachWrong = code === 4;
-                move.reachError = reachProc.said || "It could not be opened";
+                move.reachError = reachProc.said || Words.tr("It could not be opened");
             }
             reachProc.said = "";
         }
@@ -145,10 +146,10 @@ Item {
         }
         onExited: (code, status) => {
             move.looking = false;
-            if (code !== 0) { move.reachError = "The old computer's folder could not be read"; return; }
+            if (code !== 0) { move.reachError = Words.tr("The old computer's folder could not be read"); return; }
             // A whole disk with several accounts: ask whose.
             if (move.page !== "what" && move.homes.length > 1) move.page = "whose";
-            else if (move.page !== "what") move.reachError = "Nothing to bring was found there";
+            else if (move.page !== "what") move.reachError = Words.tr("Nothing to bring was found there");
         }
     }
     function toggle(what) {
@@ -297,7 +298,7 @@ Item {
         startBring();
     }
     function startBring() {
-        bringState = "looking"; stepText = "Looking at what is there"; summary = null; goneText = "";
+        bringState = "looking"; stepText = "Looking at what is there"; summary = null; goneText = "";  // words: the step as takumi movein bring says it; the page says it through Words
         bytesDone = 0; bytesTotal = 0; filesDone = 0; filesTotal = 0; currentFile = ""; startedAt = 0;
         page = "bring";
         bringProc.command = bringArgs;
@@ -337,9 +338,9 @@ Item {
         const spent = (now - startedAt) / 1000, moved = bytesDone - startedBytes;
         if (bringState !== "copying" || startedAt === 0 || spent < 8 || moved <= 0) return "";
         const s = (bytesTotal - bytesDone) / (moved / spent);
-        if (s < 60) return "Less than a minute left";
-        if (s < 3600) { const m = Math.round(s / 60); return "About " + m + (m === 1 ? " minute left" : " minutes left"); }
-        const h = s / 3600; return "About " + (h < 10 ? h.toFixed(1) : Math.round(h)) + " hours left";
+        if (s < 60) return Words.tr("Less than a minute left");
+        if (s < 3600) { const m = Math.round(s / 60); return Words.n(m, "About {n} minute left", "About {n} minutes left"); }
+        const h = s / 3600; return Words.tr("About {n} hours left", { n: h < 10 ? h.toFixed(1) : Math.round(h) });
     }
 
     function openFiles() { Quickshell.execDetached(["takumi", "app", "open", "files", Quickshell.env("HOME")]); }

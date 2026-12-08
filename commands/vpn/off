@@ -12,8 +12,8 @@ declare -F vpn_down >/dev/null && declare -F core_done >/dev/null || { echo "tak
 # Exit status: 0 disconnected, or it was not connected · 5 no VPN by that name · 1 it did not disconnect.
 name=${1:-}; [[ -n "$name" ]] || { echo "usage: takumi vpn off <name>" >&2; exit 2; }
 command -v nmcli >/dev/null || core_fail 1 "NetworkManager is not installed"
-uuid=$(vpn_uuid "$name"); [[ -n "$uuid" ]] || core_fail 5 "There is no VPN called $name"
-[[ "$(vpn_state "$uuid")" != off ]] || { core_done "VPN $name is not connected"; exit 0; }
-core_note "Disconnecting from VPN ${name}…"
-vpn_down "$uuid" || core_fail 1 "VPN $name did not disconnect"
-core_done "Disconnected from VPN $name"
+uuid=$(vpn_uuid "$name"); [[ -n "$uuid" ]] || core_fail 5 "$(words "There is no VPN called {name}" name="$name")"
+[[ "$(vpn_state "$uuid")" != off ]] || { core_done "$(words "VPN {name} is not connected" name="$name")"; exit 0; }
+core_note "$(words "Disconnecting from VPN {name}…" name="$name")"
+vpn_down "$uuid" || core_fail 1 "$(words "VPN {name} did not disconnect" name="$name")"
+core_done "$(words "Disconnected from VPN {name}" name="$name")"

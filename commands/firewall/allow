@@ -16,10 +16,10 @@ declare -F firewall_find >/dev/null && declare -F core_confirm >/dev/null || { e
 # said no, or the firewall would not take it) · 2 usage · 5 no app by that name.
 word=${1:-}; [[ -n "$word" ]] || { echo "usage: takumi firewall allow <app>" >&2; exit 2; }
 firewall_installed || core_fail 1 "The firewall is not set up: takumi firewall on sets it up"
-app=$(firewall_find "$word") || core_fail 5 "The firewall knows no app called $word"
-grep -qxF -- "$app" <<< "$(firewall_profiles)" || core_fail 1 "The firewall does not know $app on this computer yet"
-core_confirm "$app $(firewall_what "$app"). Allow it?" || core_fail 1 "Nothing changed"
-core_note "Letting $app in…"
+app=$(firewall_find "$word") || core_fail 5 "$(words "The firewall knows no app called {name}" name="$word")"
+grep -qxF -- "$app" <<< "$(firewall_profiles)" || core_fail 1 "$(words "The firewall does not know {app} on this computer yet" app="$app")"
+core_confirm "$(words "{app} {what}. Allow it?" app="$app" what="$(firewall_what "$app")")" || core_fail 1 "Nothing changed"
+core_note "$(words "Letting {app} in…" app="$app")"
 out=$(core_sudo "Changing the firewall needs your password" takumi firewall apply allow "$app" 2>&1) ||   # /etc/ufw/user.rules, /etc/ufw/user6.rules, /etc/takumi/firewall
-  core_fail 1 "$app is still blocked: $(sed -e 's/^ERROR: //' -e 's/^sudo: //' <<< "$out" | sed '/^[[:space:]]*$/d' | tail -n 1)"
-core_done "$app may be reached through the firewall now"
+  core_fail 1 "$(words "{app} is still blocked: {why}" app="$app" why="$(sed -e 's/^ERROR: //' -e 's/^sudo: //' <<< "$out" | sed '/^[[:space:]]*$/d' | tail -n 1)")"
+core_done "$(words "{app} may be reached through the firewall now" app="$app")"

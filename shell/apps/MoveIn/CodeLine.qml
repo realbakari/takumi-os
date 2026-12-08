@@ -37,7 +37,7 @@ Rectangle {
         anchors.rightMargin: Style.stepTight
         anchors.verticalCenter: parent.verticalCenter
         small: true
-        text: box.copied ? "Copied" : "Copy"
+        text: box.copied ? Words.tr("Copied") : Words.tr("Copy")
         onClicked: { Quickshell.execDetached(["wl-copy", box.line]); box.copied = true; }
     }
 }

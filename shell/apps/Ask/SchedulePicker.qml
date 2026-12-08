@@ -15,9 +15,10 @@ Column {
     readonly property string time: { const m = value.match(/(\d{2}:\d{2})$/); return m ? m[1] : "08:00"; }
     readonly property string weekday: { const m = value.match(/^weekly (\w{3}) /); return m ? m[1] : "mon"; }
     readonly property var kinds: [
-        { id: "on demand", text: "On demand" }, { id: "daily", text: "Every day" }, { id: "weekly", text: "Every week" },
-        { id: "login", text: "At login" }, { id: "plugged in", text: "When plugged in" }, { id: "drive", text: "When a drive is connected" }]
-    readonly property var days: [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]]
+        { id: "on demand", text: Words.tr("On demand") }, { id: "daily", text: Words.tr("Every day") }, { id: "weekly", text: Words.tr("Every week") },
+        { id: "login", text: Words.tr("At login") }, { id: "plugged in", text: Words.tr("When plugged in") }, { id: "drive", text: Words.tr("When a drive is connected") }]
+    readonly property var days: [["mon", Words.tr("Mon")], ["tue", Words.tr("Tue")], ["wed", Words.tr("Wed")], ["thu", Words.tr("Thu")],
+        ["fri", Words.tr("Fri")], ["sat", Words.tr("Sat")], ["sun", Words.tr("Sun")]]
     function compose(kind, day, at) {
         if (kind === "daily") return "daily " + at;
         if (kind === "weekly") return "weekly " + day + " " + at;
@@ -48,7 +49,7 @@ Column {
     Row {
         visible: picker.kind === "daily" || picker.kind === "weekly"
         spacing: Style.stepItem
-        Label { anchors.verticalCenter: parent.verticalCenter; text: "At"; dim: Style.textDim }
+        Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("At"); dim: Style.textDim }
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             id: timeBox
@@ -71,7 +72,7 @@ Column {
                 selectionColor: Theme.accentTint(0.35)
                 maximumLength: 5
                 Accessible.role: Accessible.EditableText
-                Accessible.name: "Time, hours and minutes"
+                Accessible.name: Words.tr("Time, hours and minutes")
                 function commit() {
                     const t = picker.readTime(text);
                     timeBox.bad = t === "";
@@ -85,7 +86,7 @@ Column {
         Label {
             anchors.verticalCenter: parent.verticalCenter
             visible: timeBox.bad
-            text: "A time like 07:30"
+            text: Words.tr("A time like {time}", { time: "07:30" })
             color: Theme.danger
             font.pixelSize: Style.caption
         }

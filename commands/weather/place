@@ -16,21 +16,21 @@ declare -F weather_find >/dev/null && declare -F core_ask >/dev/null || { echo "
 # Open-Meteo.
 here=$(clock_city "$(clock_zone)")
 place="$*"
-if [[ -z "$place" ]]; then core_ask place "Which place? A city, or here for $here" || core_fail 3 "Nothing changed"; fi
+if [[ -z "$place" ]]; then core_ask place "$(words "Which place? A city, or here for {city}" city="$here")" || core_fail 3 "Nothing changed"; fi
 while :; do
   case "$(clock_fold "$place")" in
     here|"$(clock_fold "$here")") keep=""; shown=$here; break ;;
   esac
-  core_note "Looking for $place on Open-Meteo…"
+  core_note "$(words "Looking for {place} on Open-Meteo…" place="$place")"
   if found=$(weather_find "$place"); then
     IFS=$'\t' read -r name country _ <<< "$found"
     keep="$name${country:+, $country}"; shown=$name; break
   fi
-  why="Open-Meteo knows no place called $place"
+  words -v why "Open-Meteo knows no place called {place}" place="$place"
   core_wrong "$why"
   [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 4 "$why"
-  core_ask place "Which place? A city, or here for $here" || core_fail 3 "Nothing changed"
+  core_ask place "$(words "Which place? A city, or here for {city}" city="$here")" || core_fail 3 "Nothing changed"
 done
 weather_save true "$keep" "$(weather_setting units)"
-if out=$(weather_fetch "" yes); then core_done "Today's weather is for $shown: $(jq -r '.line' <<< "$out")"
-else core_done "Today's weather is for $shown, once Open-Meteo answers"; fi
+if out=$(weather_fetch "" yes); then core_done "$(words "Today's weather is for {place}: {weather}" place="$shown" weather="$(jq -r '.line' <<< "$out")")"
+else core_done "$(words "Today's weather is for {place}, once Open-Meteo answers" place="$shown")"; fi

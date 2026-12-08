@@ -491,7 +491,7 @@ FocusScope {
                     readonly property string words: modelData.text !== "" ? modelData.text : Words.tr("Timer")
                     width: comingCol.width; height: Style.space(30)
                     radius: Style.rowRadius
-                    accessibleName: words + ", " + (isTimer ? today.remaining(modelData.at) + " left" : today.moment(modelData.at))
+                    accessibleName: words + ", " + (isTimer ? Words.tr("{time} left", { time: today.remaining(modelData.at) }) : today.moment(modelData.at))
                     onClicked: today.core.search(isTimer ? "timer" : "reminders")
                     Icon { id: soonIcon; x: Style.space(6); anchors.verticalCenter: parent.verticalCenter; name: soon.isTimer ? "clock" : "bell"; size: Style.iconSmall }
                     Label {

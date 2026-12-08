@@ -12,7 +12,7 @@ Pressable {
     property bool current: false
     radius: Sizes.tileRadius
     color: Theme.tint(Style.fillField)
-    accessibleName: (photo.video ? "Video " : "Photo ") + (photo.name || "") + (picked ? ", picked" : "")
+    accessibleName: photo.video ? (picked ? Words.tr("Video {name}, picked", { name: photo.name || "" }) : Words.tr("Video {name}", { name: photo.name || "" })) : (picked ? Words.tr("Photo {name}, picked", { name: photo.name || "" }) : Words.tr("Photo {name}", { name: photo.name || "" }))
 
     Image {
         id: picture

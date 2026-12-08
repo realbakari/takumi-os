@@ -46,20 +46,20 @@ backup_signin() {
   [[ -z "$csettings" ]] || read -r -a settings <<< "$csettings"
   PATH="$shim:$PATH" rclone config create "$remote" "$ctype" ${settings[@]+"${settings[@]}"} > "$shim/out" 2>&1 &
   backup_signin_pid=$!
-  core_note "Opening $name in your browser…"
+  core_note "$(words "Opening {name} in your browser…" name="$name")"
   url="" start=$(date +%s) told=no
   while kill -0 "$backup_signin_pid" 2>/dev/null; do
     [[ -n "$url" ]] || url=$(grep -m 1 -oE 'http://127\.0\.0\.1:[0-9]+/auth\?state=[A-Za-z0-9_-]+' "$shim/out" 2>/dev/null || true)
-    if [[ -n "$url" && $told == no ]]; then core_note "Sign in to $name in your browser, then allow rclone"; told=yes; fi
-    if [[ -n "$url" && $told == yes ]] && (( $(date +%s) - start > 20 )); then core_note "Waiting for $name. No browser? Open $url"; told=late; fi
-    if (( $(date +%s) - start > 600 )); then core_fail 6 "Signing in to $name took too long. Choose it again to try once more."; fi
+    if [[ -n "$url" && $told == no ]]; then core_note "$(words "Sign in to {name} in your browser, then allow rclone" name="$name")"; told=yes; fi
+    if [[ -n "$url" && $told == yes ]] && (( $(date +%s) - start > 20 )); then core_note "$(words "Waiting for {name}. No browser? Open {url}" name="$name" url="$url")"; told=late; fi
+    if (( $(date +%s) - start > 600 )); then core_fail 6 "$(words "Signing in to {name} took too long. Choose it again to try once more." name="$name")"; fi
     sleep 1
   done
   rc=0; wait "$backup_signin_pid" || rc=$?; backup_signin_pid=""
   cat "$shim/out" >> "$log" 2>/dev/null || true
   rm -rf "$shim"
-  (( rc == 0 )) || core_fail 6 "Signing in to $name did not finish. Choose it again to try once more."
-  rclone lsd "$remote:" --max-depth 1 >/dev/null 2>> "$log" || core_fail 6 "$name did not answer after signing in. Choose it again to try once more."
+  (( rc == 0 )) || core_fail 6 "$(words "Signing in to {name} did not finish. Choose it again to try once more." name="$name")"
+  rclone lsd "$remote:" --max-depth 1 >/dev/null 2>> "$log" || core_fail 6 "$(words "{name} did not answer after signing in. Choose it again to try once more." name="$name")"
 }
 
 # --- backup.toml: [place] is where backups go, written by takumi backup setup; [skip] is the person's own list ---

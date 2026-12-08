@@ -34,7 +34,7 @@ elif (( ${#words[@]} > 1 )) && m=$(focus_minutes "${words[0]} ${words[1]}"); the
 intention=$(focus_line "${words[*]:-}")
 file=""
 if [[ -n "$kind" ]]; then
-  file=$(focus_kind_file "$kind") || core_fail 5 "There is no kind of focus called $kind"
+  file=$(focus_kind_file "$kind") || core_fail 5 "$(words "There is no kind of focus called {kind}" kind="$kind")"
   [[ -n "$mins" ]] || mins=$(focus_kind_get "$file" minutes)
   [[ -n "$intention" ]] || intention=$(focus_kind_get "$file" name)
 fi
@@ -45,7 +45,10 @@ if [[ -z "$intention" ]] && core_in_core; then
 fi
 rc=0; focus_start "$mins" "$intention" "$file" no || rc=$?
 (( rc == 0 )) || core_fail "$rc" "$focus_why"
-detail="do not disturb until $(clock_hm "$f_ends")"
-[[ -e "$focus_dnd" ]] || detail="ends at $(clock_hm "$f_ends")"
-core_in_core || takumi notice leaf "Focusing for $(clock_length $(( mins * 60 )))" "${intention:+$intention · }$detail" >/dev/null 2>&1 || true
-core_done "Focusing for $(clock_length $(( mins * 60 )))${intention:+ on $intention} · $detail"
+words -v detail "do not disturb until {time}" time="$(clock_hm "$f_ends")"
+[[ -e "$focus_dnd" ]] || words -v detail "ends at {time}" time="$(clock_hm "$f_ends")"
+length=$(clock_length $(( mins * 60 )))
+words -v title "Focusing for {length}" length="$length"
+core_in_core || takumi notice leaf "$title" "${intention:+$intention · }$detail" >/dev/null 2>&1 || true
+[[ -z "$intention" ]] || words -v title "Focusing for {length} on {intention}" length="$length" intention="$intention"
+core_done "$title · $detail"

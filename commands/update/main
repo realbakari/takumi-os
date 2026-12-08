@@ -38,6 +38,11 @@ yes_or_no() {
   local a; read -r -p "$1 [y/N] " a; [[ "$a" == [yY] ]]
 }
 said() { tail -n 1 "$log" 2>/dev/null | sed 's/^:: //'; }
+# not_prepared: the update stopped before the new system was ready; says why when it is known.
+not_prepared() {
+  if [[ -n "$why_said" ]]; then core_fail 1 "$(words "The update could not be prepared. {why} Nothing changed; your system is as it was." why="$why_said")"
+  else core_fail 1 "The update could not be prepared. Nothing changed; your system is as it was."; fi
+}
 # A failure, said in one sentence (lib/update.sh reads pacman's words since line $1 of the log): the cause, and
 # the fix offered when there is one. Sets why_kind, why_text (the cause) and why_said (the cause, and the next
 # step when trying again is not it) for the caller.
@@ -91,7 +96,7 @@ if ! takumi room enabled; then
           quiet admin rm -f /var/lib/pacman/db.lck && continue   # pacman's lock, /var/lib/pacman/db.lck
         fi ;;
       *)
-        if update_retryable "$why_kind" && (( tries < 3 )) && yes_or_no "$why_text Try again?"; then
+        if update_retryable "$why_kind" && (( tries < 3 )) && yes_or_no "$(words "{why} Try again?" why="$why_text")"; then
           # The keys first, from the keyring packages (pacman's database and /etc/pacman.d/gnupg).
           if [[ "$why_kind" == keyring ]]; then
             keyrings=$(pacman -Qq archlinux-keyring archlinuxarm-keyring 2>/dev/null || true)
@@ -134,7 +139,7 @@ start=$(lines)
 if ! quiet admin takumi room snapshot "$room"; then
   explain "$start"
   [[ "$why_kind" == space ]] && free_up_space "$why_text"
-  core_fail 1 "The new system could not be started. ${why_said:-$(said)}"
+  core_fail 1 "$(words "The new system could not be started. {why}" why="${why_said:-$(said)}")"
 fi
 core_note "Downloading and installing the updates in the new system…"
 tries=0
@@ -143,12 +148,12 @@ while true; do
   quiet admin takumi room upgrade "$room" && break
   explain "$start"; tries=$((tries + 1))
   # Trying again needs no new room: what failed (a download, the keys) stopped before anything was installed.
-  if [[ -n "$why_kind" ]] && update_retryable "$why_kind" && (( tries < 3 )) && yes_or_no "$why_text Try again?"; then
+  if [[ -n "$why_kind" ]] && update_retryable "$why_kind" && (( tries < 3 )) && yes_or_no "$(words "{why} Try again?" why="$why_text")"; then
     core_note "Trying again…"; continue
   fi
   quiet admin takumi room discard "$room" || true
   [[ "$why_kind" == space ]] && free_up_space "$why_text"
-  core_fail 1 "The update could not be prepared.${why_said:+ $why_said} Nothing changed; your system is as it was."
+  not_prepared
 done
 if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
 core_note "Getting the new system ready to start…"
@@ -157,7 +162,7 @@ start=$(lines)
 if ! quiet admin takumi room stage "$room"; then
   explain "$start"
   quiet admin takumi room discard "$room" || true
-  core_fail 1 "The update could not be prepared.${why_said:+ $why_said} Nothing changed; your system is as it was."
+  not_prepared
 fi
 quiet takumi migrate --stage
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; quiet hooks_run update-ready "$room"; break; }; done

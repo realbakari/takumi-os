@@ -37,7 +37,7 @@ ShellRoot {
 
     FloatingWindow {
         id: win
-        title: "Sketch"
+        title: "Sketch"  // words: the window's title is the app entry's name, which the Core matches to its face
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.codePaper
@@ -111,20 +111,20 @@ ShellRoot {
                 Mark { anchors.horizontalCenter: parent.horizontalCenter; glyph: "pen"; size: Style.space(28); color: Theme.withAlpha(Theme.codeInk, 0.3) }
                 Label {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter
-                    text: "Draw anywhere"
+                    text: Words.tr("Draw anywhere")
                     color: Theme.withAlpha(Theme.codeInk, 0.72)
                     font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
                 }
                 Label {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap; elide: Text.ElideNone
-                    text: "With a pen, a finger or the mouse. Hold still at the end of a line, a box or a circle to straighten it. Each sketch keeps itself in Pictures › Sketches."
+                    text: Words.tr("With a pen, a finger or the mouse. Hold still at the end of a line, a box or a circle to straighten it. Each sketch keeps itself in Pictures › Sketches.")
                     color: Theme.withAlpha(Theme.codeInk, 0.5)
                     font.pixelSize: Style.caption
                 }
             }
 
-            Words {
+            Writing {
                 id: wordsField
                 paper: board
                 model: store
@@ -144,9 +144,9 @@ ShellRoot {
             Capsule {
                 id: leftBar
                 anchors { left: parent.left; top: parent.top; margins: Sizes.edge }
-                Tool { glyph: "plus"; words: "New sketch"; keys: "Super N"; tips: tip; onClicked: { root.closeAll(); wordsField.keep(); store.fresh(); } }
+                Tool { glyph: "plus"; words: Words.tr("New sketch"); keys: "Super N"; tips: tip; onClicked: { root.closeAll(); wordsField.keep(); store.fresh(); } }  // words: key names stay as printed on the keys
                 Tool {
-                    glyph: "history"; words: "Recent sketches"; tips: tip
+                    glyph: "history"; words: Words.tr("Recent sketches"); tips: tip
                     selected: recent.open
                     onClicked: { const o = !recent.open; root.closeAll(); recent.open = o; if (o) store.refresh(); }
                 }
@@ -155,11 +155,11 @@ ShellRoot {
             Capsule {
                 id: tools
                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Sizes.edge }
-                Tool { glyph: "pen"; words: "Pen"; keys: "P"; tips: tip; selected: store.tool === "pen"; onClicked: root.choose("pen") }
-                Tool { glyph: "marker"; words: "Highlighter"; keys: "H"; tips: tip; selected: store.tool === "highlighter"; onClicked: root.choose("highlighter") }
-                Tool { glyph: "eraser"; words: "Eraser: takes away what it touches"; keys: "E"; tips: tip; selected: store.tool === "eraser"; onClicked: root.choose("eraser") }
-                Tool { glyph: "shapes"; words: "Shapes: lines, arrows, boxes, circles"; keys: "S"; tips: tip; selected: store.tool === "shapes"; onClicked: root.choose("shapes") }
-                Tool { glyph: "type"; words: "Words"; keys: "T"; tips: tip; selected: store.tool === "text"; onClicked: root.choose("text") }
+                Tool { glyph: "pen"; words: Words.tr("Pen"); keys: "P"; tips: tip; selected: store.tool === "pen"; onClicked: root.choose("pen") }
+                Tool { glyph: "marker"; words: Words.tr("Highlighter"); keys: "H"; tips: tip; selected: store.tool === "highlighter"; onClicked: root.choose("highlighter") }
+                Tool { glyph: "eraser"; words: Words.tr("Eraser: takes away what it touches"); keys: "E"; tips: tip; selected: store.tool === "eraser"; onClicked: root.choose("eraser") }
+                Tool { glyph: "shapes"; words: Words.tr("Shapes: lines, arrows, boxes, circles"); keys: "S"; tips: tip; selected: store.tool === "shapes"; onClicked: root.choose("shapes") }
+                Tool { glyph: "type"; words: Words.tr("Words"); keys: "T"; tips: tip; selected: store.tool === "text"; onClicked: root.choose("text") }
                 Item {
                     width: Style.stepGroup; height: Sizes.tool
                     Rectangle { anchors.centerIn: parent; width: Style.hairline; height: Sizes.tool / 2; color: Theme.tint(Style.lineHair) }
@@ -181,8 +181,8 @@ ShellRoot {
                     width: Style.stepGroup; height: Sizes.tool
                     Rectangle { anchors.centerIn: parent; width: Style.hairline; height: Sizes.tool / 2; color: Theme.tint(Style.lineHair) }
                 }
-                Tool { glyph: "undo"; words: "Undo"; keys: "Super Z"; tips: tip; why: store.canUndo ? "" : "Nothing to undo"; onClicked: store.undo() }
-                Tool { glyph: "redo"; words: "Redo"; keys: "Super Shift Z"; tips: tip; why: store.canRedo ? "" : "Nothing to redo"; onClicked: store.redo() }
+                Tool { glyph: "undo"; words: Words.tr("Undo"); keys: "Super Z"; tips: tip; why: store.canUndo ? "" : Words.tr("Nothing to undo"); onClicked: store.undo() }  // words: key names stay as printed on the keys
+                Tool { glyph: "redo"; words: Words.tr("Redo"); keys: "Super Shift Z"; tips: tip; why: store.canRedo ? "" : Words.tr("Nothing to redo"); onClicked: store.redo() }  // words: key names stay as printed on the keys
             }
 
             Capsule {
@@ -194,13 +194,13 @@ ShellRoot {
                     height: Sizes.tool
                     radius: height / 2
                     selected: useMenu.open
-                    accessibleName: "Use it: copy, save, send, put into a PDF, make it your signature"
+                    accessibleName: Words.tr("Use it: copy, save, send, put into a PDF, make it your signature")
                     onClicked: { const o = !useMenu.open; root.closeAll(); wordsField.keep(); useMenu.open = o; }
                     Row {
                         id: useRow
                         anchors.centerIn: parent
                         spacing: Style.stepTight
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: "Use it"; font.pixelSize: Style.body }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Use it"); font.pixelSize: Style.body }
                         Mark { anchors.verticalCenter: parent.verticalCenter; glyph: "chevronDown"; size: Style.iconSmall }
                     }
                 }
@@ -236,9 +236,9 @@ ShellRoot {
                     width: zoomWords.implicitWidth + Style.stepBlock * 2
                     height: Sizes.tool
                     radius: height / 2
-                    accessibleName: "Show the whole sketch, at 100% when it fits"
+                    accessibleName: Words.tr("Show the whole sketch, at 100% when it fits")
                     onClicked: board.fit()
-                    Label { id: zoomWords; anchors.centerIn: parent; text: board.zoomPercent + "%  ·  Show all"; font.pixelSize: Style.caption; dim: Style.textDim }
+                    Label { id: zoomWords; anchors.centerIn: parent; text: Words.tr("{percent}%  ·  Show all", { percent: board.zoomPercent }); font.pixelSize: Style.caption; dim: Style.textDim }
                 }
             }
 

@@ -110,13 +110,13 @@ Rectangle {
                 id: stateWords
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 micro: true
-                text: card.waiting ? "Waits for you"
-                    : card.failed ? "Did not work"
-                    : card.st === "skipped" ? "Skipped"
-                    : card.st === "queued" ? (card.risk > 0 ? "Asks before it runs" : "Next")
-                    : card.st === "approved" ? "Approved"
-                    : card.st === "running" ? "Running"
-                    : card.risk === 2 ? "Big change" : card.risk === 1 ? "Asked first" : "Ran at once"
+                text: card.waiting ? Words.tr("Waits for you")
+                    : card.failed ? Words.tr("Did not work")
+                    : card.st === "skipped" ? Words.tr("Skipped")
+                    : card.st === "queued" ? (card.risk > 0 ? Words.tr("Asks before it runs") : Words.tr("Next"))
+                    : card.st === "approved" ? Words.tr("Approved")
+                    : card.st === "running" ? Words.tr("Running")
+                    : card.risk === 2 ? Words.tr("Big change") : card.risk === 1 ? Words.tr("Asked first") : Words.tr("Ran at once")
                 color: card.waiting ? Theme.waiting : card.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
             }
         }
@@ -138,20 +138,23 @@ Rectangle {
         // Approve or skip, when this is the question open now.
         Item {
             width: parent.width
-            height: AskStyle.button
+            height: Math.max(AskStyle.button, howWords.implicitHeight)
             visible: card.waiting && card.answerable
             Label {
+                id: howWords
                 anchors { left: parent.left; leftMargin: AskStyle.slot + Style.stepItem; right: buttons.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                text: card.risk >= 2 ? "A big change: Approve with a press, or Shift+Enter" : card.risk === 1 ? "Changes the system; it may ask for your password" : "Enter approves, Esc skips"
+                text: card.risk >= 2 ? Words.tr("A big change: Approve with a press, or Shift+Enter") : card.risk === 1 ? Words.tr("Changes the system; it may ask for your password") : Words.tr("Enter approves, Esc skips")
                 font.pixelSize: Style.caption
                 dim: Style.textMicro
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
             }
             Row {
                 id: buttons
                 anchors.right: parent.right
                 spacing: Style.stepSnug
-                AskButton { text: "Skip"; onClicked: card.skip() }
-                AskButton { text: "Approve"; primary: true; onClicked: card.approve() }
+                AskButton { text: Words.tr("Skip"); onClicked: card.skip() }
+                AskButton { text: Words.tr("Approve"); primary: true; onClicked: card.approve() }
             }
         }
     }

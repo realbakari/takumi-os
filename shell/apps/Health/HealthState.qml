@@ -73,8 +73,8 @@ Item {
         summary = {
             needs: need.length,
             failed: list.filter(a => a.status === "failed").length,
-            summary: need.length === 0 ? "All good" : need.length === 1 ? "1 thing needs you" : need.length + " things need you",
-            first: need.length ? (String(need[0].line ?? "").toLowerCase().startsWith(String(need[0].title ?? "").toLowerCase()) ? need[0].line : need[0].title + ": " + need[0].line) : ""
+            summary: need.length === 0 ? Words.tr("All good") : Words.n(need.length, "{n} thing needs you", "{n} things need you"),
+            first: need.length ? (String(need[0].line ?? "").toLowerCase().startsWith(String(need[0].title ?? "").toLowerCase()) ? need[0].line : Words.tr(need[0].title) + ": " + need[0].line) : ""
         };
         if (whole) { checkedAt = Date.now(); now = checkedAt; }
         if (!byId[selected]) selected = need.length ? need[0].id : (list.length ? list[0].id : "");
@@ -104,10 +104,10 @@ Item {
     // A verb: a conversation runs in the window (steps, questions, the last word), anything else starts on its own.
     function run(verb) {
         if (!verb || !verb.run || !verb.run.length) return;
-        if (verb.talk) talker.start(verb.run, verb.text);
+        if (verb.talk) talker.start(verb.run, Words.tr(verb.text));
         else Quickshell.execDetached(verb.run);
     }
-    function fixSafe() { talker.start(["takumi", "doctor"], "Fixing what is safe"); }
+    function fixSafe() { talker.start(["takumi", "doctor"], Words.tr("Fixing what is safe")); }
     function open(path) { Quickshell.execDetached(["gio", "open", path]); }
 
     Talk {
@@ -124,9 +124,9 @@ Item {
     function checkedWords(now) {
         if (!checkedAt) return "";
         const s = Math.round((now - checkedAt) / 1000);
-        if (s < 60) return "Looked just now";
+        if (s < 60) return Words.tr("Looked just now");
         const m = Math.round(s / 60);
-        return "Looked " + m + " min ago";
+        return Words.tr("Looked {n} min ago", { n: m });
     }
 
     Component.onCompleted: { refresh(); refreshSpace(); }

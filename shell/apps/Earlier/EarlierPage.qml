@@ -71,7 +71,8 @@ FocusScope {
         Column {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             spacing: Style.space(1)
-            Label { text: page.info.title ?? ""; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+            // "Today" and "Yesterday" come in English from takumi earlier day; a weekday comes in the formats' language.
+            Label { text: Words.tr(page.info.title ?? ""); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
             Label { text: page.info.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
         }
         Row {
@@ -79,12 +80,12 @@ FocusScope {
             spacing: Style.space(6)
             ActionButton {
                 visible: !!page.info.prev
-                text: "Go to " + (page.info.prev === undefined ? "" : (page.info.title === "Today" ? "yesterday" : page.info.prevName))
+                text: page.info.title === "Today" ? Words.tr("Go to yesterday") : Words.tr("Go to {day}", { day: page.info.prevName ?? "" })
                 onClicked: page.earlier.goDay(page.info.prev)
             }
             ActionButton {
                 visible: !!page.info.next
-                text: page.info.nextName === "Today" ? "Back to today" : "Go to " + (page.info.nextName ?? "")
+                text: page.info.nextName === "Today" ? Words.tr("Back to today") : Words.tr("Go to {day}", { day: page.info.nextName ?? "" })
                 onClicked: page.earlier.goDay(page.info.next)
             }
         }
@@ -107,7 +108,7 @@ FocusScope {
                 font.pixelSize: Style.body
                 clip: true
                 Accessible.role: Accessible.EditableText
-                Accessible.name: "Search this day"
+                Accessible.name: Words.tr("Search this day")
                 onTextChanged: if (page.earlier) page.earlier.query = text
                 // Enter acts on the moment chosen, as it does outside the field.
                 Keys.onReturnPressed: page.earlier.act(page.earlier.current, page.earlier.action)
@@ -116,7 +117,7 @@ FocusScope {
             Label {
                 anchors { left: search.left; verticalCenter: parent.verticalCenter }
                 visible: search.text === ""
-                text: "Search this day"
+                text: Words.tr("Search this day")
                 dim: Style.textFaint
             }
         }
@@ -139,13 +140,14 @@ FocusScope {
                 radius: height / 2
                 // The kind on show is the foreground's wash, never the accent: the accent is the moment and the line.
                 color: pressed ? Theme.tint(Style.fillPressed) : picked ? Theme.tint(Style.fillCurrent) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-                accessibleName: "Show " + modelData.label.toLowerCase() + ", Alt+" + (index + 1)
+                // German keeps a noun's capital: only English lowers the kind's word.
+                accessibleName: Words.tr("Show {kind}, Alt+{n}", { kind: Words.code === "" ? modelData.label.toLowerCase() : Words.tr(modelData.label), n: index + 1 })
                 onClicked: page.earlier.filter = modelData.id
                 Row {
                     id: chipRow
                     anchors.centerIn: parent
                     spacing: Style.space(6)
-                    Label { text: chip.modelData.label; font.pixelSize: Style.caption; dim: chip.picked ? 1 : Style.textDim; font.weight: chip.picked ? Font.DemiBold : Font.Medium }
+                    Label { text: Words.tr(chip.modelData.label); font.pixelSize: Style.caption; dim: chip.picked ? 1 : Style.textDim; font.weight: chip.picked ? Font.DemiBold : Font.Medium }
                     Label { text: String(page.earlier.counts[chip.modelData.id] ?? 0); font.pixelSize: Style.caption; dim: Style.textFaint }
                 }
             }
@@ -209,8 +211,8 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 font.pixelSize: Style.caption
                 dim: Style.textMicro
-                text: page.earlier && page.earlier.indexing && page.sources.backups === "on" ? "Reading the backups on " + page.sources.place + "…"
-                    : page.sources.backups === "off" ? "Backups are off: files show from their own times"
+                text: page.earlier && page.earlier.indexing && page.sources.backups === "on" ? Words.tr("Reading the backups on {place}…", { place: page.sources.place })
+                    : page.sources.backups === "off" ? Words.tr("Backups are off: files show from their own times")
                     : (page.sources.backupWords ?? "")
             }
             Label {
@@ -223,14 +225,14 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 font.pixelSize: Style.caption
                 dim: Style.textMicro
-                text: page.sources.apps === "off" ? "App history is off" : "App history stays on this computer"
+                text: page.sources.apps === "off" ? Words.tr("App history is off") : Words.tr("App history stays on this computer")
             }
             ActionButton {
                 anchors.verticalCenter: parent.verticalCenter
                 quiet: true
                 visible: page.sources.apps !== undefined
-                text: page.sources.apps === "off" ? "Turn on" : "Turn off"
-                accessibleName: page.sources.apps === "off" ? "Turn on app history" : "Turn off app history"
+                text: page.sources.apps === "off" ? Words.tr("Turn on") : Words.tr("Turn off")
+                accessibleName: page.sources.apps === "off" ? Words.tr("Turn on app history") : Words.tr("Turn off app history")
                 onClicked: page.earlier.run(["takumi", "earlier", "apps", page.sources.apps === "off" ? "on" : "off"])
             }
         }
@@ -238,7 +240,7 @@ FocusScope {
             anchors { right: parent.right; rightMargin: page.pad; verticalCenter: parent.verticalCenter }
             font.pixelSize: Style.caption
             dim: Style.textFaint
-            text: "↑↓ moments · ←→ hours · PgUp PgDn days · Tab, Enter act"
+            text: Words.tr("↑↓ moments · ←→ hours · PgUp PgDn days · Tab, Enter act")
             // The keys only where there is room beside where the sources stand: never drawn over them.
             visible: footRow.x + footRow.width + Style.space(24) + implicitWidth + page.pad <= foot.width
         }

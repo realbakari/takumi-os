@@ -57,7 +57,7 @@ fi
 # One run of a routine at a time.
 lock="$routine_run_dir/takumi-routine-$slug.lock"
 mkdir -p "$routine_run_dir"
-mkdir "$lock" 2>/dev/null || core_fail 1 "$title is already running."
+mkdir "$lock" 2>/dev/null || core_fail 1 "$(words "{name} is already running." name="$title")"
 intent_begin; trap 'intent_end; rmdir "$lock" 2>/dev/null || true' EXIT; trap 'exit 143' TERM INT
 intent_step_run
 intent_log "$(jq -cn --arg n "$title" --argjson s "$([[ $scheduled == yes ]] && echo true || echo false)" '{via: "routine", routine: $n, scheduled: $s}')"
@@ -66,8 +66,8 @@ present=no
 if [[ $scheduled == no ]] && { core_in_core || core_at_tty; }; then present=yes; fi
 
 total=$(jq '.steps | length' <<< "$r")
-(( total > 0 )) || core_fail 1 "$title has no steps."
-(( from <= total )) || core_fail 2 "$title has $total steps."
+(( total > 0 )) || core_fail 1 "$(words "{name} has no steps." name="$title")"
+(( from <= total )) || core_fail 2 "$(words "{name} has {n} steps." name="$title" n="$total")"
 calls=() n=0
 while IFS= read -r s; do
   n=$((n + 1))

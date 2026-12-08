@@ -28,13 +28,16 @@ Item {
                 spacing: Style.stepTight
                 Label {
                     visible: detail.status !== "none"
-                    text: detail.status === "failed" ? "Something failed" : detail.status === "waits" ? "Needs you" : "Fine"
+                    text: detail.status === "failed" ? Words.tr("Something failed") : detail.status === "waits" ? Words.tr("Needs you") : Words.tr("Fine")
                     micro: true
                     color: detail.status === "failed" ? Theme.danger : detail.status === "waits" ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
                 }
                 Label {
-                    text: detail.area ? detail.area.title : ""
+                    text: detail.area ? Words.tr(detail.area.title) : ""
+                    width: parent.width
                     font.pixelSize: Style.heading
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
                     font.weight: Font.DemiBold
                 }
                 Label {
@@ -53,7 +56,7 @@ Item {
                 spacing: Style.stepRegion
                 Repeater {
                     model: detail.area ? (detail.area.figures ?? []) : []
-                    Figure { label: modelData.label; value: modelData.value; unit: modelData.unit }
+                    Figure { label: Words.tr(modelData.label); value: modelData.value; unit: modelData.unit }
                 }
             }
 
@@ -87,10 +90,10 @@ Item {
             Column {
                 width: parent.width
                 visible: detail.kind === "storage"
-                Label { text: "What fills it"; micro: true; bottomPadding: Style.stepTight }
+                Label { text: Words.tr("What fills it"); micro: true; bottomPadding: Style.stepTight }
                 Label {
                     visible: detail.health && !detail.health.spaceLoaded
-                    text: "Measuring your folders…"
+                    text: Words.tr("Measuring your folders…")
                     font.pixelSize: Style.caption
                     dim: Style.textDim
                 }
@@ -100,7 +103,7 @@ Item {
                         what: modelData.what
                         value: String(modelData.size).split(" ")[0]
                         unit: String(modelData.size).split(" ")[1] ?? ""
-                        verb: ({ text: "Open", glyph: "folder", talk: false, run: ["gio", "open", modelData.path] })
+                        verb: ({ text: Words.tr("Open"), glyph: "folder", talk: false, run: ["gio", "open", modelData.path] })
                         onAct: v => detail.health.run(v)
                     }
                 }
@@ -119,7 +122,7 @@ Item {
                 width: Math.min(parent.width, Sizes.readable * 1.4)
                 visible: detail.kind === "updates" && (detail.area.goBack ?? "") !== ""
                 spacing: Style.stepTight
-                Label { text: "Going back"; micro: true }
+                Label { text: Words.tr("Going back"); micro: true }
                 Label {
                     width: parent.width
                     text: detail.kind === "updates" ? (detail.area.goBack ?? "") : ""
@@ -165,7 +168,7 @@ Item {
                     model: detail.kind === "heat" ? (detail.area.sensors ?? []) : []
                     LineRow {
                         what: modelData.what
-                        words: modelData.limit > 0 ? "Its limit is " + modelData.limit + " °C" : ""
+                        words: modelData.limit > 0 ? Words.tr("Its limit is {n} °C", { n: modelData.limit }) : ""
                         value: String(modelData.c)
                         unit: "°C"
                         tone: modelData.hot ? "waits" : ""
@@ -175,7 +178,7 @@ Item {
                     model: detail.kind === "heat" ? (detail.area.fans ?? []) : []
                     LineRow {
                         what: modelData.what
-                        words: modelData.rpm === 0 ? "Resting" : ""
+                        words: modelData.rpm === 0 ? Words.tr("Resting") : ""
                         value: String(modelData.rpm)
                         unit: "rpm"
                     }
@@ -186,7 +189,7 @@ Item {
             Column {
                 width: parent.width
                 visible: detail.kind === "load" && (detail.area.busy ?? []).length > 0
-                Label { text: "Busiest right now"; micro: true; bottomPadding: Style.stepTight }
+                Label { text: Words.tr("Busiest right now"); micro: true; bottomPadding: Style.stepTight }
                 Repeater {
                     model: detail.kind === "load" ? (detail.area.busy ?? []) : []
                     LineRow { what: modelData.what; value: modelData.value; unit: modelData.unit }
@@ -195,7 +198,7 @@ Item {
             Column {
                 width: parent.width
                 visible: detail.kind === "load" && (detail.area.big ?? []).length > 0
-                Label { text: "Using the most memory"; micro: true; bottomPadding: Style.stepTight }
+                Label { text: Words.tr("Using the most memory"); micro: true; bottomPadding: Style.stepTight }
                 Repeater {
                     model: detail.kind === "load" ? (detail.area.big ?? []) : []
                     LineRow { what: modelData.what; value: modelData.value; unit: modelData.unit }
@@ -210,7 +213,7 @@ Item {
                     model: detail.kind === "drives" ? (detail.area.disks ?? []) : []
                     LineRow {
                         what: (modelData.model || modelData.device) + " · " + modelData.size
-                        words: modelData.said ? modelData.said.line : "Not asked yet"
+                        words: modelData.said ? modelData.said.line : Words.tr("Not asked yet")
                         tone: modelData.said && modelData.said.verdict === "failing" ? "failed"
                             : modelData.said && modelData.said.verdict === "worn" ? "waits" : ""
                     }
@@ -226,9 +229,9 @@ Item {
                 Repeater {
                     model: detail.kind !== "security" && detail.area ? (detail.area.verbs ?? []) : []
                     Verb {
-                        text: modelData.text
+                        text: Words.tr(modelData.text)
                         glyph: modelData.glyph
-                        why: detail.health && detail.health.talk.live ? "one thing at a time" : ""
+                        why: detail.health && detail.health.talk.live ? Words.tr("one thing at a time") : ""
                         onClicked: detail.health.run(modelData)
                     }
                 }

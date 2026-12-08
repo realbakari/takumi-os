@@ -130,7 +130,7 @@ PanelWindow {
                 if (!bubble.shown) return;
                 if (bubble.filming) { bubble.filmEnded("failed"); return; }   // takumi video camera says so
                 bubble.shown = false;
-                Quickshell.execDetached(["takumi", "notice", "warn", "The camera did not start", "another app may be using it"]);
+                Quickshell.execDetached(["takumi", "notice", "warn", Words.tr("The camera did not start"), Words.tr("another app may be using it")]);
             }
         }
         videoOutput: video

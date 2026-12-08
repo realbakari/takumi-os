@@ -76,8 +76,8 @@ up() {
   if out=$(LC_ALL=C nmcli --wait 60 connection up uuid "$1" </dev/null 2>&1); then return 0; fi
   case "$out" in
     *"Secrets were required"*) return 4 ;;      # what a wrong password looks like, WPA2, WPA3 and work or school alike
-    *"Timeout expired"*) reason="it did not answer in time" ;;
-    *"IP configuration"*) reason="it gave this computer no address" ;;
+    *"Timeout expired"*) words -v reason "it did not answer in time" ;;
+    *"IP configuration"*) words -v reason "it gave this computer no address" ;;
     *) reason=$(sed -n 's/^Error: //p' <<< "$out" | sed 's/^Connection activation failed: //; s/^([0-9]*) //' | head -n 1) ;;
   esac
   return 1

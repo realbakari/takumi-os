@@ -17,8 +17,8 @@ admin() { core_sudo "Turning the firewall on needs your password" "$@"; }
 run() { if core_in_core; then "$@" >> "$log" 2>&1; else "$@"; fi; }
 if ! firewall_installed; then
   core_note "Installing the firewall…"
-  run admin pacman -S --needed --noconfirm ufw || core_fail 1 "The firewall did not install: $log"   # pacman
+  run admin pacman -S --needed --noconfirm ufw || core_fail 1 "$(words "The firewall did not install: {log}" log="$log")"   # pacman
 fi
 core_note "Turning the firewall on…"
-run admin takumi firewall apply on || core_fail 1 "The firewall did not turn on: $log"   # /etc/default/ufw, /etc/ufw/ufw.conf, /etc/systemd/system/multi-user.target.wants/ufw.service, /etc/takumi/firewall
+run admin takumi firewall apply on || core_fail 1 "$(words "The firewall did not turn on: {log}" log="$log")"   # /etc/default/ufw, /etc/ufw/ufw.conf, /etc/systemd/system/multi-user.target.wants/ufw.service, /etc/takumi/firewall
 core_done "The firewall is on: other devices cannot connect unless you allow an app"

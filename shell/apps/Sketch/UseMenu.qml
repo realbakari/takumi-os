@@ -10,7 +10,10 @@ Item {
     property var model
     property bool open: false
     signal chosen()
-    width: Sizes.menuWidth
+    // As wide as its longest verb needs, never narrower than the usual width: longer words (German, French) widen
+    // the menu rather than being cut short.
+    width: Math.max(Sizes.menuWidth, copyRow.implicitWidth, pngRow.implicitWidth, pdfRow.implicitWidth, phoneRow.implicitWidth,
+                    nearbyRow.implicitWidth, stampRow.implicitWidth, signRow.implicitWidth, replaceRow.implicitWidth, keepRow.implicitWidth) + Style.stepSnug * 2
     height: body.implicitHeight + Style.stepSnug * 2
     visible: opacity > 0
     opacity: open ? 1 : 0
@@ -41,8 +44,10 @@ Item {
             visible: menu.model.empty
             width: parent.width
             leftPadding: Style.stepGroup; rightPadding: Style.stepGroup
-            height: Sizes.menuRow
-            text: "Draw something first: these use what you draw"
+            height: Math.max(Sizes.menuRow, implicitHeight)
+            topPadding: Style.stepItem; bottomPadding: Style.stepItem
+            wrapMode: Text.WordWrap; elide: Text.ElideNone
+            text: Words.tr("Draw something first: these use what you draw")
             dim: Style.textDim; font.pixelSize: Style.caption
         }
 
@@ -50,17 +55,17 @@ Item {
         Column {
             visible: menu.model.asking === ""
             width: parent.width
-            UseRow { glyph: "copy"; text: "Copy as image"; keys: "Super C"; enabled: !menu.model.empty; onClicked: menu.use("copy") }
-            UseRow { glyph: "picture"; text: "Save as PNG…"; keys: "Super S"; enabled: !menu.model.empty; onClicked: menu.use("png") }
-            UseRow { glyph: "doc"; text: "Save as PDF…"; keys: "Super Shift S"; enabled: !menu.model.empty; onClicked: menu.use("pdf") }
+            UseRow { id: copyRow; glyph: "copy"; text: Words.tr("Copy as image"); keys: "Super C"; enabled: !menu.model.empty; onClicked: menu.use("copy") }  // words: key names stay as printed on the keys
+            UseRow { id: pngRow; glyph: "picture"; text: Words.tr("Save as PNG…"); keys: "Super S"; enabled: !menu.model.empty; onClicked: menu.use("png") }  // words: key names stay as printed on the keys
+            UseRow { id: pdfRow; glyph: "doc"; text: Words.tr("Save as PDF…"); keys: "Super Shift S"; enabled: !menu.model.empty; onClicked: menu.use("pdf") }  // words: key names stay as printed on the keys
             Rectangle { width: parent.width; height: Style.stepItem + Style.hairline; color: "transparent"
                 Rectangle { anchors.centerIn: parent; width: parent.width - Style.stepGroup * 2; height: Style.hairline; color: Theme.tint(Style.lineHair) } }
-            UseRow { glyph: "phone"; text: "Send to phone"; enabled: !menu.model.empty; onClicked: menu.use("phone") }
-            UseRow { glyph: "send"; text: "Share nearby"; enabled: !menu.model.empty; onClicked: menu.use("nearby") }
+            UseRow { id: phoneRow; glyph: "phone"; text: Words.tr("Send to phone"); enabled: !menu.model.empty; onClicked: menu.use("phone") }
+            UseRow { id: nearbyRow; glyph: "send"; text: Words.tr("Share nearby"); enabled: !menu.model.empty; onClicked: menu.use("nearby") }
             Rectangle { width: parent.width; height: Style.stepItem + Style.hairline; color: "transparent"
                 Rectangle { anchors.centerIn: parent; width: parent.width - Style.stepGroup * 2; height: Style.hairline; color: Theme.tint(Style.lineHair) } }
-            UseRow { glyph: "intoPdf"; text: "Put into a PDF…"; enabled: !menu.model.empty; onClicked: menu.use("stamp") }
-            UseRow { glyph: "signature"; text: "Make this my signature"; enabled: !menu.model.empty; onClicked: menu.use("signature") }
+            UseRow { id: stampRow; glyph: "intoPdf"; text: Words.tr("Put into a PDF…"); enabled: !menu.model.empty; onClicked: menu.use("stamp") }
+            UseRow { id: signRow; glyph: "signature"; text: Words.tr("Make this my signature"); enabled: !menu.model.empty; onClicked: menu.use("signature") }
         }
 
         Column {
@@ -76,12 +81,12 @@ Item {
                 Label {
                     width: parent.width - Style.space(16)
                     wrapMode: Text.WordWrap; elide: Text.ElideNone
-                    text: "You have a saved signature. Put this sketch in its place? The old one cannot be brought back."
+                    text: Words.tr("You have a saved signature. Put this sketch in its place? The old one cannot be brought back.")
                     font.pixelSize: Style.caption
                 }
             }
-            UseRow { glyph: ""; text: "Replace my signature"; danger: true; onClicked: { menu.model.signature(true); menu.chosen(); } }
-            UseRow { glyph: ""; text: "Keep the old one"; onClicked: menu.model.asking = "" }
+            UseRow { id: replaceRow; glyph: ""; text: Words.tr("Replace my signature"); danger: true; onClicked: { menu.model.signature(true); menu.chosen(); } }
+            UseRow { id: keepRow; glyph: ""; text: Words.tr("Keep the old one"); onClicked: menu.model.asking = "" }
         }
     }
 }

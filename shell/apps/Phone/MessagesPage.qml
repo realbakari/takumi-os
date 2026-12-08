@@ -31,8 +31,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        title: "Messages"
-        note: page.ready ? (page.ps.threads.length === 1 ? "1 conversation" : page.ps.threads.length + " conversations") : ""
+        title: Words.tr("Messages")
+        note: page.ready ? Words.n(page.ps.threads.length, "{n} conversation", "{n} conversations") : ""
     }
 
     // --- When there is nothing to show ---
@@ -44,16 +44,16 @@ Item {
         anchors.bottom: parent.bottom
         visible: !page.ready
         glyph: "quote"
-        title: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected ? "Texts are not shared here" : page.ps.name + " is not connected")
-             : page.ps.threadsState === "failed" ? page.ps.name + " did not send its texts"
-             : page.ps.threadsState === "ok" ? "No texts on " + page.ps.name + " yet"
-             : "Asking " + page.ps.name + " for its texts…"
+        title: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected ? Words.tr("Texts are not shared here") : Words.tr("{name} is not connected", { name: page.ps.name }))
+             : page.ps.threadsState === "failed" ? Words.tr("{name} did not send its texts", { name: page.ps.name })
+             : page.ps.threadsState === "ok" ? Words.tr("No texts on {name} yet", { name: page.ps.name })
+             : Words.tr("Asking {name} for its texts…", { name: page.ps.name })
         detail: !page.ps ? "" : page.blocked !== "" ? page.blocked
-              : page.ps.threadsState === "failed" ? "It may be locked, or busy. Unlock it, and look again."
-              : page.ps.threadsState === "ok" ? "Conversations show here once the phone has some. A new text also comes into the Core as it arrives."
-              : "The first time can take a few seconds while the phone gathers them."
-        verb: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected && page.ps.feature("texts") === "off" ? "Turn on texts" : "")
-            : page.ps.threadsState === "failed" ? "Look again" : ""
+              : page.ps.threadsState === "failed" ? Words.tr("It may be locked, or busy. Unlock it, and look again.")
+              : page.ps.threadsState === "ok" ? Words.tr("Conversations show here once the phone has some. A new text also comes into the Core as it arrives.")
+              : Words.tr("The first time can take a few seconds while the phone gathers them.")
+        verb: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected && page.ps.feature("texts") === "off" ? Words.tr("Turn on texts") : "")
+            : page.ps.threadsState === "failed" ? Words.tr("Look again") : ""
         verbGlyph: page.blocked !== "" ? "toggle" : "restart"
         onAct: page.blocked !== "" ? page.ps.turnOn("texts") : page.ps.loadThreads(true)
     }
@@ -121,7 +121,7 @@ Item {
         Label {
             anchors.centerIn: lines
             visible: !!page.ps && page.ps.messagesLoading
-            text: "Asking " + (page.ps ? page.ps.name : "") + " for this conversation…"
+            text: Words.tr("Asking {name} for this conversation…", { name: page.ps ? page.ps.name : "" })
             dim: Style.textFaint
             font.pixelSize: Style.body
         }
@@ -168,7 +168,7 @@ Item {
             Field {
                 id: answer
                 width: answerRow.width - sendButton.width - answerRow.spacing
-                hint: page.ps && page.ps.current ? "Answer " + page.ps.current.who + " from " + page.ps.name : ""
+                hint: page.ps && page.ps.current ? Words.tr("Answer {who} from {name}", { who: page.ps.current.who, name: page.ps.name }) : ""
                 onSubmitted: words => { if (page.ps.reply(words)) answer.value = ""; }
             }
             Button {
@@ -176,7 +176,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 primary: answer.value.trim() !== ""
                 glyph: "send"
-                text: "Send"
+                text: Words.tr("Send")
                 onClicked: { if (answer.value.trim() === "") { answer.take(); return; } if (page.ps.reply(answer.value)) answer.value = ""; }
             }
         }

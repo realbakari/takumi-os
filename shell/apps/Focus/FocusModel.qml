@@ -3,6 +3,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../Look"
 
 Scope {
     id: store
@@ -129,12 +130,12 @@ Scope {
         busy = "";
         if (what === "draft") {
             if (ok && out !== "") { draft = out; draftWhy = ""; }
-            else draftWhy = err || out || "The assistant could not write it";
+            else draftWhy = err || out || Words.tr("The assistant could not write it");
         } else if (ok) {
             said = (what === "note" || what === "start") ? "" : out;
             failed = false;
         } else {
-            said = out || err || "That did not work";
+            said = out || err || Words.tr("That did not work");
             failed = true;
         }
         if (what === "kind" || what === "remove") readKinds();
@@ -188,21 +189,21 @@ Scope {
     }
     function names(list) {
         const l = list ?? [];
-        return l.length <= 1 ? (l[0] ?? "") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1];
+        return l.length <= 1 ? (l[0] ?? "") : Words.tr("{names} and {last}", { names: l.slice(0, -1).join(", "), last: l[l.length - 1] });
     }
     // Who gets through do not disturb, in a sentence.
     function through(allow) {
         const l = allow ?? [];
-        return l.length === 0 ? "urgent messages and alarms still come"
-             : names(l) + (l.length === 1 ? " still gets" : " still get") + " through, and alarms";
+        return l.length === 0 ? Words.tr("urgent messages and alarms still come")
+             : Words.n(l.length, "{names} still gets through, and alarms", "{names} still get through, and alarms", { names: names(l) });
     }
     // A kind in one line: its length, what it opens, its look, who gets through.
     function kindWords(k) {
         const bits = [minutesWords(k.minutes)];
-        if (k.apps && k.apps.length) bits.push("opens " + names(k.apps.map(a => a.name)));
-        const look = [k.phase ? k.phase.charAt(0).toUpperCase() + k.phase.slice(1) : "", k.theme ?? ""].filter(s => s !== "" && s !== "Auto");
+        if (k.apps && k.apps.length) bits.push(Words.tr("opens {apps}", { apps: names(k.apps.map(a => a.name)) }));
+        const look = [k.phase ? Words.tr(k.phase.charAt(0).toUpperCase() + k.phase.slice(1)) : "", k.theme ?? ""].filter(s => s !== "" && s !== "Auto");
         if (look.length) bits.push(look.join(", "));
-        bits.push(!k.dnd ? "messages as usual" : k.allow && k.allow.length ? "quiet but " + names(k.allow) : "do not disturb");
+        bits.push(!k.dnd ? Words.tr("messages as usual") : k.allow && k.allow.length ? Words.tr("quiet but {names}", { names: names(k.allow) }) : Words.tr("do not disturb"));
         return bits.join(" · ");
     }
 }

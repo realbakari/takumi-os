@@ -39,11 +39,16 @@ case "$state" in
     if [[ $incoming == allow ]]; then first="The firewall is on, but it lets every connection in."
     elif [[ -n "$names$others" ]]; then first="The firewall is on: other devices cannot connect to this computer, except as below."
     else first="The firewall is on: other devices cannot connect to this computer."; fi
-    short="The firewall is on"
-    [[ -n "$names" ]] && short+="; $names may be reached"
-    if [[ $state == restart ]]; then first+=" It is off again after a restart: takumi firewall on keeps it on."; short+=", until the computer restarts"; fi ;;
+    if [[ $state == restart ]]; then first+=" It is off again after a restart: takumi firewall on keeps it on."; fi ;;
 esac
-if core_in_core; then core_done "$short"; exit 0; fi
+if core_in_core; then
+  if [[ $state == none || $state == off ]]; then core_done "$short"
+  elif [[ -n "$names" && $state == restart ]]; then core_done "$(words "The firewall is on; {names} may be reached, until the computer restarts" names="$names")"
+  elif [[ -n "$names" ]]; then core_done "$(words "The firewall is on; {names} may be reached" names="$names")"
+  elif [[ $state == restart ]]; then core_done "The firewall is on, until the computer restarts"
+  else core_done "The firewall is on"; fi
+  exit 0
+fi
 printf '%s\n' "$first"
 [[ "$state" == none || -z "$described" ]] || printf 'Allowed: %s.\n' "$described"
 [[ "$state" == none || -z "$others" ]] || printf 'Also let in: %s.\n' "$others"

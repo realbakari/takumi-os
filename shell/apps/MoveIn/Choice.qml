@@ -16,7 +16,8 @@ Pressable {
     property bool opens: false
     property bool compact: false
     width: parent ? parent.width : implicitWidth
-    height: compact ? Style.rowHeightCompact : (detail !== "" ? Style.space(56) : Style.rowHeight)
+    // A longer language wraps the detail onto a second line, and the row grows with it rather than cut it short.
+    height: compact ? Style.rowHeightCompact : Math.max(detail !== "" ? Style.space(56) : Style.rowHeight, textCol.implicitHeight + Style.stepBlock * 2)
     selected: chosen
     opacity: enabled ? 1 : 0.5
     accessibleName: detail ? title + ", " + detail : title
@@ -41,6 +42,7 @@ Pressable {
         anchors.verticalCenter: parent.verticalCenter
     }
     Column {
+        id: textCol
         anchors.left: glyph.visible ? glyph.right : parent.left
         anchors.leftMargin: Style.stepGroup
         anchors.right: end.left
@@ -52,6 +54,8 @@ Pressable {
             width: parent.width
             visible: text !== ""
             text: row.detail
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             dim: Style.textDim
             font.pixelSize: Style.caption
             font.weight: Font.Normal
@@ -65,8 +69,12 @@ Pressable {
         spacing: Style.stepItem
         Label {
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, row.width * 0.4)
             visible: text !== ""
             text: row.tag
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
+            horizontalAlignment: Text.AlignRight
             color: row.tagFails ? Theme.danger : row.tagWaits ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
             font.pixelSize: Style.caption
         }

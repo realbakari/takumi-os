@@ -42,7 +42,7 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: Style.stepBlock
                 anchors.verticalCenter: parent.verticalCenter
-                text: (bubble.message.body || "") !== "" ? bubble.message.body : (bubble.message.attachments > 0 ? "A picture or a file, on the phone" : "")
+                text: (bubble.message.body || "") !== "" ? bubble.message.body : (bubble.message.attachments > 0 ? Words.tr("A picture or a file, on the phone") : "")
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
                 font.pixelSize: Style.body
@@ -58,7 +58,7 @@ Item {
             anchors.left: bubble.mine ? undefined : parent.left
             leftPadding: Style.stepGroup
             rightPadding: Style.stepGroup
-            text: bubble.message.failed ? "Not sent" : bubble.pending ? "Sending…" : bubble.when
+            text: bubble.message.failed ? Words.tr("Not sent") : bubble.pending ? Words.tr("Sending…") : bubble.when
             color: bubble.message.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textFaint)
             font.pixelSize: Style.caption
         }

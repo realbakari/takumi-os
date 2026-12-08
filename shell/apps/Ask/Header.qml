@@ -18,7 +18,7 @@ Rectangle {
         anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
         spacing: Style.stepTight
         Repeater {
-            model: [{ id: "ask", text: "Ask" }, { id: "routines", text: "Routines" }]
+            model: [{ id: "ask", text: Words.tr("Ask") }, { id: "routines", text: Words.tr("Routines") }]
             delegate: Pressable {
                 id: tab
                 required property var modelData
@@ -27,7 +27,7 @@ Rectangle {
                 height: AskStyle.tab
                 radius: height / 2
                 color: current ? Theme.tint(Style.fillCurrent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-                accessibleName: modelData.text + (current ? ", shown" : "")
+                accessibleName: current ? Words.tr("{page}, shown", { page: modelData.text }) : modelData.text
                 Accessible.role: Accessible.PageTab
                 onClicked: header.pick(modelData.id)
                 Row {

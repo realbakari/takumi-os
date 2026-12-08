@@ -20,21 +20,21 @@ command -v timedatectl >/dev/null || core_fail 1 "The time zone is kept by syste
 place="$*"
 if [[ -z "$place" ]]; then core_ask place "Which city?" || core_fail 3 "Nothing changed"; fi
 while :; do
-  [[ -n "$(clock_find "$place")" ]] || core_note "Looking for $place on Open-Meteo…"
+  [[ -n "$(clock_find "$place")" ]] || core_note "$(words "Looking for {place} on Open-Meteo…" place="$place")"
   rc=0; found=$(clock_place "$place") || rc=$?
   (( rc == 0 )) && break
-  if (( rc == 4 )); then why="$place has several time zones: try $(clock_several "$found")"; else why="No time zone found for $place"; fi
+  if (( rc == 4 )); then words -v why "{place} has several time zones: try {zones}" place="$place" zones="$(clock_several "$found")"; else words -v why "No time zone found for {place}" place="$place"; fi
   core_wrong "$why"
   [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 4 "$why"
   core_ask place "Which city?" || core_fail 3 "Nothing changed"
 done
 IFS=$'\t' read -r zone city _ <<< "$found"
 now=$(clock_now)
-if [[ "$zone" == "$(clock_zone)" ]]; then core_done "The time zone is already $city's: $(clock_hm "$now" "$zone")"; exit 0; fi
+if [[ "$zone" == "$(clock_zone)" ]]; then core_done "$(words "The time zone is already {city}'s: {time}" city="$city" time="$(clock_hm "$now" "$zone")")"; exit 0; fi
 if ! clock_set_zone "$zone"; then
   core_sudo "Changing the time zone needs your password" timedatectl set-timezone "$zone" >/dev/null 2>&1 \
     || core_fail 1 "The time zone did not change"   # /etc/localtime
 fi
-said="Time zone: $city · $(clock_hm "$now" "$zone")"
+words -v said "Time zone: {city} · {time}" city="$city" time="$(clock_hm "$now" "$zone")"
 core_in_core || takumi notice clock "Time zone: $city" "the clock says $(clock_hm "$now" "$zone")" >/dev/null 2>&1 || true
 core_done "$said"

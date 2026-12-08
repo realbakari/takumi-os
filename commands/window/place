@@ -23,14 +23,14 @@ if [[ -z "$app" ]]; then
   app=$(jq -r '.app_id // ""' <<< "$win" 2>/dev/null || true)
   [[ -n "$app" ]] || core_fail 3 "No window is in use; open the app first"
 fi
-window_app_ok "$app" || core_fail 4 "$app is not an app id a rule can name"
+window_app_ok "$app" || core_fail 4 "$(words "{app} is not an app id a rule can name" app="$app")"
 
 if [[ "$where" == --off ]]; then
   had=$(window_place_of "$app")
-  [[ -n "$had" ]] || { core_done "$app opens where you are already"; exit 0; }
+  [[ -n "$had" ]] || { core_done "$(words "{app} opens where you are already" app="$app")"; exit 0; }
   window_places | awk -F '\t' -v a="$app" '$1 != a' | window_render_places
   window_reload
-  core_done "$app opens where you are now, not on $had"
+  core_done "$(words "{app} opens where you are now, not on {workspace}" app="$app" workspace="$had")"
   exit 0
 fi
 [[ "$where" == -* ]] && { echo "usage: takumi window place [app-id] [workspace|--off]" >&2; exit 2; }
@@ -39,7 +39,7 @@ names=$(window_names)
 [[ -n "$names" ]] || core_fail 3 "Name a workspace first: go to it and type name workspace"
 while :; do
   if [[ -z "$where" ]]; then
-    core_ask where "Open $app on which workspace? $(printf '%s' "$names" | paste -sd, - | sed 's/,/, /g')" || core_fail 3 "Nothing changed"
+    core_ask where "$(words "Open {app} on which workspace? {names}" app="$app" names="$(printf '%s' "$names" | paste -sd, - | sed 's/,/, /g')")" || core_fail 3 "Nothing changed"
     where=$(window_trim "$where")
   fi
   if window_has_name "$where"; then
@@ -48,10 +48,10 @@ while :; do
     where=$(while IFS= read -r n; do [[ "$(printf '%s' "$n" | tr '[:upper:]' '[:lower:]')" == "$lw" ]] && { printf '%s' "$n"; break; }; done <<< "$names")
     break
   fi
-  core_in_core || core_fail 4 "No workspace is called $where"
-  core_wrong "No workspace is called $where"
+  core_in_core || core_fail 4 "$(words "No workspace is called {name}" name="$where")"
+  core_wrong "$(words "No workspace is called {name}" name="$where")"
   where=""
 done
 { window_places | awk -F '\t' -v a="$app" '$1 != a'; printf '%s\t%s\n' "$app" "$where"; } | window_render_places
 window_reload
-core_done "$app opens on $where from now on"
+core_done "$(words "{app} opens on {workspace} from now on" app="$app" workspace="$where")"

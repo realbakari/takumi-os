@@ -55,7 +55,7 @@ scrub() {
 } 2>&1 | scrub > "$out"
 
 shown=${out/#$HOME/\~}
-core_note "The report is in $shown. Nothing was sent anywhere."
+core_note "$(words "The report is in {path}. Nothing was sent anywhere." path="$shown")"
 if core_confirm "Enter copies its path"; then
   if command -v wl-copy >/dev/null && printf '%s' "$out" | wl-copy; then core_done "Path copied"; exit 0; fi
   core_done "$out"; exit 0

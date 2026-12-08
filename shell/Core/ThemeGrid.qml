@@ -126,7 +126,7 @@ GridView {
             Label {
                 id: modeTag
                 // The theme you have says so in words: the accent is the selection's colour, not "yours".
-                text: (card.inUse ? "In use · " : "") + (card.isLight ? "Light" : "Dark")
+                text: card.inUse ? (card.isLight ? Words.tr("In use · Light") : Words.tr("In use · Dark")) : card.isLight ? Words.tr("Light") : Words.tr("Dark")
                 font.pixelSize: Style.micro; dim: Style.textFaint
             }
         }

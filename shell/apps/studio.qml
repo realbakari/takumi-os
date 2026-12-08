@@ -24,7 +24,7 @@ ShellRoot {
 
     FloatingWindow {
         id: win
-        title: "Capture Studio"
+        title: "Capture Studio"    // words: commands/studio/open finds the window by this title
         // Out of the way while a capture is taken, then back on what was taken (Studio/Library.qml, take()).
         visible: !store.away
         implicitWidth: Sizes.windowWidth
@@ -86,13 +86,13 @@ ShellRoot {
                     height: Sizes.header
                     Label {
                         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        text: "Capture Studio"
+                        text: Words.tr("Capture Studio")
                         font.pixelSize: Style.heading; font.weight: Font.DemiBold
                     }
                     Label {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         visible: store.captures.length > 0
-                        text: store.captures.length + (store.captures.length === 1 ? " capture" : " captures") + "  ·  " + store.bytesWord(store.totalBytes)
+                        text: Words.n(store.captures.length, "{n} capture", "{n} captures") + "  ·  " + store.bytesWord(store.totalBytes)
                         dim: Style.textFaint; font.pixelSize: Style.caption
                     }
                 }
@@ -102,12 +102,12 @@ ShellRoot {
                     id: takes
                     anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Style.stepTight }
                     spacing: Style.stepItem
-                    TakeButton { glyph: "display"; text: "Take the screen"; onClicked: store.take("screen") }
-                    TakeButton { glyph: "area"; text: "Take an area"; onClicked: store.take("area") }
-                    TakeButton { glyph: "window"; text: "Take a window"; onClicked: store.take("window") }
-                    TakeButton { glyph: "record"; text: "Record the screen"; onClicked: store.take("record") }
-                    TakeButton { glyph: "person"; text: "Record me"; onClicked: store.take("camera") }
-                    TakeButton { glyph: "quote"; text: "Copy text on screen"; onClicked: store.take("text") }
+                    TakeButton { glyph: "display"; text: Words.tr("Take the screen"); onClicked: store.take("screen") }
+                    TakeButton { glyph: "area"; text: Words.tr("Take an area"); onClicked: store.take("area") }
+                    TakeButton { glyph: "window"; text: Words.tr("Take a window"); onClicked: store.take("window") }
+                    TakeButton { glyph: "record"; text: Words.tr("Record the screen"); onClicked: store.take("record") }
+                    TakeButton { glyph: "person"; text: Words.tr("Record me"); onClicked: store.take("camera") }
+                    TakeButton { glyph: "quote"; text: Words.tr("Copy text on screen"); onClicked: store.take("text") }
                 }
 
                 ListView {

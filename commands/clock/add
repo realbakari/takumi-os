@@ -14,10 +14,10 @@ declare -F clock_place >/dev/null && declare -F weather_find >/dev/null && decla
 place="$*"
 if [[ -z "$place" ]]; then core_ask place "Which city?" || core_fail 3 "No clock was added"; fi
 while :; do
-  [[ -n "$(clock_find "$place")" ]] || core_note "Looking for $place on Open-Meteo…"
+  [[ -n "$(clock_find "$place")" ]] || core_note "$(words "Looking for {place} on Open-Meteo…" place="$place")"
   rc=0; found=$(clock_place "$place") || rc=$?
   (( rc == 0 )) && break
-  if (( rc == 4 )); then why="$place has several time zones: try $(clock_several "$found")"; else why="No time zone found for $place"; fi
+  if (( rc == 4 )); then words -v why "{place} has several time zones: try {zones}" place="$place" zones="$(clock_several "$found")"; else words -v why "No time zone found for {place}" place="$place"; fi
   core_wrong "$why"
   [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 4 "$why"
   core_ask place "Which city?" || core_fail 3 "No clock was added"
@@ -26,4 +26,4 @@ IFS=$'\t' read -r zone city _ <<< "$found"
 [[ $(clock_cities | grep -c . || true) -lt 3 ]] || core_fail 4 "Today has three clocks already: take one out first"
 now=$(clock_now)
 said="$city · $(clock_hm "$now" "$zone") · $(clock_diff $(( $(clock_offset "$zone") - $(clock_offset) )))"
-if clock_city_add "$city" "$zone"; then core_done "$said · in Today"; else core_done "$city is in Today already"; fi
+if clock_city_add "$city" "$zone"; then core_done "$(words "{clock} · in Today" clock="$said")"; else core_done "$(words "{city} is in Today already" city="$city")"; fi

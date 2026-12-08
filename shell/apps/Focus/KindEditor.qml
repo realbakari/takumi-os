@@ -66,17 +66,19 @@ Item {
             Label {
                 width: parent.width
                 font.pixelSize: Style.heading
-                text: editor.was === "" ? "A new kind of focus" : "Change " + editor.was
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                text: editor.was === "" ? Words.tr("A new kind of focus") : Words.tr("Change {kind}", { kind: editor.was })
             }
 
             Column {
                 width: parent.width
                 spacing: Style.stepItem
-                Label { micro: true; text: "Name" }
+                Label { micro: true; text: Words.tr("Name") }
                 FocusField {
                     id: nameField
                     width: parent.width
-                    hint: "Writing, Studying, Admin…"
+                    hint: Words.tr("Writing, Studying, Admin…")
                     maxLength: 60
                     onAccepted: editor.save()
                 }
@@ -85,7 +87,7 @@ Item {
             Column {
                 width: parent.width
                 spacing: Style.stepItem
-                Label { micro: true; text: "How long" }
+                Label { micro: true; text: Words.tr("How long") }
                 Flow {
                     width: parent.width
                     spacing: Style.stepItem
@@ -100,7 +102,7 @@ Item {
                         }
                     }
                     Chip {
-                        word: "Your own"
+                        word: Words.tr("Your own")
                         visible: !editor.own
                         onClicked: { editor.own = true; ownField.text = String(editor.minutes); ownField.take(); }
                     }
@@ -128,14 +130,17 @@ Item {
                     Label {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
+                        anchors.right: addApp.left
+                        anchors.rightMargin: Style.stepItem
                         micro: true
-                        text: "Opens, on a workspace of its own"
+                        text: Words.tr("Opens, on a workspace of its own")
                     }
                     Verb {
+                        id: addApp
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         small: true
-                        text: editor.adding ? "Done adding" : "Add an app"
+                        text: editor.adding ? Words.tr("Done adding") : Words.tr("Add an app")
                         onClicked: { editor.adding = !editor.adding; if (editor.adding) { editor.store.readChoices(); picker.take(); } }
                     }
                 }
@@ -144,7 +149,7 @@ Item {
                     visible: editor.apps.length === 0 && !editor.adding
                     font.pixelSize: Style.caption
                     dim: Style.textDim
-                    text: "No apps: it opens nothing"
+                    text: Words.tr("No apps: it opens nothing")
                 }
                 Repeater {
                     model: editor.apps
@@ -165,7 +170,7 @@ Item {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             small: true
-                            text: "Take out"
+                            text: Words.tr("Take out")
                             onClicked: editor.apps = editor.apps.filter((a, i) => i !== index)
                         }
                     }
@@ -184,13 +189,13 @@ Item {
             Column {
                 width: parent.width
                 spacing: Style.stepItem
-                Label { micro: true; text: "Look, while it lasts" }
+                Label { micro: true; text: Words.tr("Look, while it lasts") }
                 Flow {
                     width: parent.width
                     spacing: Style.stepItem
                     Repeater {
-                        model: [{ id: "", word: "As it is" }, { id: "dawn", word: "Dawn" }, { id: "day", word: "Day" },
-                                { id: "dusk", word: "Dusk" }, { id: "night", word: "Night" }]
+                        model: [{ id: "", word: Words.tr("As it is") }, { id: "dawn", word: Words.tr("Dawn") }, { id: "day", word: Words.tr("Day") },
+                                { id: "dusk", word: Words.tr("Dusk") }, { id: "night", word: Words.tr("Night") }]
                         delegate: Chip {
                             required property var modelData
                             word: modelData.word
@@ -203,7 +208,7 @@ Item {
                     width: parent.width
                     spacing: Style.stepItem
                     Chip {
-                        word: "Theme as it is"
+                        word: Words.tr("Theme as it is")
                         selected: editor.theme === ""
                         onClicked: editor.theme = ""
                     }
@@ -217,7 +222,7 @@ Item {
                         width: Style.space(180)
                         height: Sizes.chip
                         radius: height / 2
-                        hint: "Find a theme"
+                        hint: Words.tr("Find a theme")
                         maxLength: 40
                     }
                 }
@@ -243,7 +248,7 @@ Item {
                 Pressable {
                     width: parent.width
                     height: Sizes.kindRow
-                    accessibleName: "Do not disturb, " + (editor.dnd ? "on" : "off")
+                    accessibleName: editor.dnd ? Words.tr("Do not disturb, on") : Words.tr("Do not disturb, off")
                     Accessible.checkable: true
                     Accessible.checked: editor.dnd
                     onClicked: editor.dnd = !editor.dnd
@@ -254,12 +259,14 @@ Item {
                         anchors.rightMargin: Style.space(12)
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: Style.space(2)
-                        Label { width: parent.width; text: "Do not disturb"; font.pixelSize: Style.subtitle }
+                        Label { width: parent.width; text: Words.tr("Do not disturb"); font.pixelSize: Style.subtitle }
                         Label {
                             width: parent.width
                             font.pixelSize: Style.caption
                             dim: Style.textDim
-                            text: editor.dnd ? "On while it lasts, then back as it was" : "Messages come in as usual"
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            text: editor.dnd ? Words.tr("On while it lasts, then back as it was") : Words.tr("Messages come in as usual")
                         }
                     }
                     Rectangle {
@@ -287,7 +294,7 @@ Item {
                     width: parent.width
                     spacing: Style.stepItem
                     visible: editor.dnd
-                    Label { micro: true; text: "Who may still reach you" }
+                    Label { micro: true; text: Words.tr("Who may still reach you") }
                     Flow {
                         width: parent.width
                         spacing: Style.stepTight
@@ -297,7 +304,7 @@ Item {
                             delegate: Chip {
                                 required property var modelData
                                 word: modelData + "  ×"
-                                accessibleName: "Take " + modelData + " out"
+                                accessibleName: Words.tr("Take {name} out", { name: modelData })
                                 onClicked: editor.allow = editor.allow.filter(p => p !== modelData)
                             }
                         }
@@ -308,14 +315,14 @@ Item {
                         FocusField {
                             id: personField
                             width: parent.width - addPersonVerb.width - Style.stepItem
-                            hint: "A name, or an app"
+                            hint: Words.tr("A name, or an app")
                             maxLength: 60
                             onAccepted: editor.addPerson()
                         }
                         Verb {
                             id: addPersonVerb
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Let through"
+                            text: Words.tr("Let through")
                             enabled: personField.text.trim() !== ""
                             onClicked: editor.addPerson()
                         }
@@ -325,7 +332,7 @@ Item {
                         wrapMode: Text.Wrap
                         font.pixelSize: Style.caption
                         dim: Style.textDim
-                        text: "A message gets through when it comes from an app named here, or its title names the person. Alarms, timers and urgent messages always do."
+                        text: Words.tr("A message gets through when it comes from an app named here, or its title names the person. Alarms, timers and urgent messages always do.")
                     }
                 }
             }
@@ -337,12 +344,12 @@ Item {
                     spacing: Style.stepItem
                     Verb {
                         primary: true
-                        text: editor.store && editor.store.busy === "kind" ? "Saving…" : "Save kind"
+                        text: editor.store && editor.store.busy === "kind" ? Words.tr("Saving…") : Words.tr("Save kind")
                         enabled: editor.ready
                         onClicked: editor.save()
                     }
                     Verb {
-                        text: "Cancel"
+                        text: Words.tr("Cancel")
                         onClicked: editor.closed()
                     }
                 }
@@ -353,14 +360,14 @@ Item {
                     color: editor.store && editor.store.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
                     visible: text !== ""
                     text: editor.store && editor.store.failed ? editor.store.said
-                        : nameField.text.trim() === "" ? "Give it a name to save it"
-                        : editor.length < 1 || editor.length > Sizes.maxMinutes ? "A session is 1 to " + Sizes.maxMinutes + " minutes" : ""
+                        : nameField.text.trim() === "" ? Words.tr("Give it a name to save it")
+                        : editor.length < 1 || editor.length > Sizes.maxMinutes ? Words.tr("A session is 1 to {n} minutes", { n: Sizes.maxMinutes }) : ""
                 }
                 Verb {
                     visible: editor.was !== ""
                     small: true
                     danger: true
-                    text: "Remove " + editor.was
+                    text: Words.tr("Remove {kind}", { kind: editor.was })
                     enabled: editor.store && editor.store.busy === ""
                     onClicked: editor.store.removeKind(editor.was)
                 }

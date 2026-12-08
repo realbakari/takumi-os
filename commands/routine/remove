@@ -18,7 +18,7 @@ command -v jq >/dev/null || core_fail 1 "Routines need jq."
 file=$(routine_file "$*") || core_fail 3 "$routine_why"
 slug=$(basename "$file" .toml)
 title=$(jq -r --arg s "$slug" 'if .name == "" then $s else .name end' <<< "$(routine_read "$file")")
-if ! core_confirm "Delete the routine $title? Its schedule stops too."; then core_done "Nothing changed: $title is kept."; exit 0; fi
+if ! core_confirm "$(words "Delete the routine {name}? Its schedule stops too." name="$title")"; then core_done "$(words "Nothing changed: {name} is kept." name="$title")"; exit 0; fi
 routine_units_remove "$slug"
 rm -f "$file" "$routine_state/$slug.json"
-core_done "Deleted $title."
+core_done "$(words "Deleted {name}." name="$title")"

@@ -40,7 +40,7 @@ if command -v wpctl >/dev/null; then
   if ! wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1; then
     systemctl --user restart wireplumber pipewire pipewire-pulse >/dev/null 2>&1 || true; sleep "${TAKUMI_DOCTOR_WAIT:-2}"
     if wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1; then fix "Sound had stopped; it is running again"
-    else need "No sound output: plug in speakers or headphones, or choose one with \"sound\""; fi
+    else need 'No sound output: plug in speakers or headphones, or choose one with "sound"'; fi
   elif [[ "$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)" == *MUTED* ]]; then
     need "Sound works but is muted: the speaker mark in the Core, right button"
   else ok "Sound works"; fi
@@ -51,13 +51,13 @@ free_gib() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { printf "%d", $4 / 1048576 
 free=$(free_gib /); free=${free:-0}
 if (( free < 5 )); then
   if core_sudo "Making room on the disk needs your password" pacman -Sc --noconfirm >/dev/null 2>&1; then
-    after=$(free_gib /); fix "Space was short; old downloaded packages were removed (${after:-$free} GB free now)"
+    after=$(free_gib /); fix "$(words "Space was short; old downloaded packages were removed ({n} GB free now)" n="${after:-$free}")"
     free=${after:-$free}
   fi
   if (( free < 5 )); then
-    need "Only $free GB free: \"Free up space\" removes old downloads, older systems and old logs, and empties the Trash if you say so"
+    need "$(words 'Only {n} GB free: "Free up space" removes old downloads, older systems and old logs, and empties the Trash if you say so' n="$free")"
   fi
-else ok "$free GB free"; fi
+else ok "$(words "{n} GB free" n="$free")"; fi
 
 # The last update.
 log=${TAKUMI_PACMAN_LOG:-/var/log/pacman.log}
@@ -69,17 +69,17 @@ if [[ -r "$log" ]]; then
     today=$(date +%Y-%m-%d)
     now_s=$(date -d "$today 00:00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$today 00:00:00" +%s)
     days=$(( (now_s - then_s + 43200) / 86400 ))
-    if (( then_s > 0 && days > 30 )); then need "Last updated $days days ago: \"update\" brings it up to date, in a new room"
+    if (( then_s > 0 && days > 30 )); then need "$(words 'Last updated {n} days ago: "update" brings it up to date, in a new room' n="$days")"
     elif (( then_s > 0 && days == 0 )); then ok "Updated today"
     elif (( then_s > 0 && days == 1 )); then ok "Updated yesterday"
-    elif (( then_s > 0 )); then ok "Updated $days days ago"; fi
+    elif (( then_s > 0 )); then ok "$(words "Updated {n} days ago" n="$days")"; fi
   fi
 fi
 
 # Services that failed.
 failed=$( { systemctl --failed --plain --no-legend 2>/dev/null; systemctl --user --failed --plain --no-legend 2>/dev/null; } | awk '{print $1}' | sed 's/\.service$//' | sort -u | paste -sd ' ' - || true)
 if [[ -n "$failed" ]]; then
-  need "These stopped working: $failed (journalctl -u <name> says why)"
+  need "$(words "These stopped working: {names} (journalctl -u <name> says why)" names="$failed")"
 else ok "Every service is running"; fi
 
 # The clock.
@@ -103,10 +103,23 @@ for b in ${bats[@]+"${bats[@]}"}; do
   full=$(cat "$b/energy_full" 2>/dev/null || cat "$b/charge_full"); design=$(cat "$b/energy_full_design" 2>/dev/null || cat "$b/charge_full_design")
   (( design > 0 )) || continue
   health=$(( full * 100 / design ))
-  which="The battery"
-  if (( ${#bats[@]} > 1 )); then if (( nth == 1 )); then which="The first battery"; else which="The second battery"; fi; fi
-  if (( health < 70 )); then need "$which holds $health% of what it did when new: it lasts less, and can be replaced"
-  else ok "$which holds $health% of what it did when new"; fi
+  which=one
+  if (( ${#bats[@]} > 1 )); then if (( nth == 1 )); then which=first; else which=second; fi; fi
+  if (( health < 70 )); then
+    case $which in
+      one) words -v said "The battery holds {percent}% of what it did when new: it lasts less, and can be replaced" percent="$health" ;;
+      first) words -v said "The first battery holds {percent}% of what it did when new: it lasts less, and can be replaced" percent="$health" ;;
+      *) words -v said "The second battery holds {percent}% of what it did when new: it lasts less, and can be replaced" percent="$health" ;;
+    esac
+    need "$said"
+  else
+    case $which in
+      one) words -v said "The battery holds {percent}% of what it did when new" percent="$health" ;;
+      first) words -v said "The first battery holds {percent}% of what it did when new" percent="$health" ;;
+      *) words -v said "The second battery holds {percent}% of what it did when new" percent="$health" ;;
+    esac
+    ok "$said"
+  fi
 done
 
 # Unmerged package configuration files (*.pacnew / *.pacsave) left behind by pacman updates.
@@ -115,7 +128,7 @@ if [[ -d "$etc_dir" ]]; then
   # find fails on the folders in /etc only root may read; that must not end the check (pipefail).
   pac_count=$( (find "$etc_dir" -maxdepth 4 \( -name '*.pacnew' -o -name '*.pacsave' \) 2>/dev/null || true) | wc -l | tr -d ' ')
   if (( pac_count > 0 )); then
-    need "$pac_count system settings file(s) updated (*.pacnew): review with pacdiff"
+    need "$(words_n "$pac_count" "{n} system settings file(s) updated (*.pacnew): review with pacdiff" "{n} system settings file(s) updated (*.pacnew): review with pacdiff")"
   fi
 fi
 
@@ -131,11 +144,11 @@ fi
 
 { printf 'takumi doctor, %s\n' "$(date '+%Y-%m-%d %H:%M')"; printf '%s\n' "${lines[@]}"; } > "$report"
 summary="All fine"
-(( ${#fixed[@]} )) && summary="Fixed ${#fixed[@]}"
 if (( ${#needs[@]} )); then
   first=${needs[0]}
-  if (( ${#fixed[@]} )); then summary="$summary; ${#needs[@]} need you: $first"; else summary="${#needs[@]} need you: $first"; fi
-elif (( ${#fixed[@]} )); then summary="$summary; the rest is fine"
+  if (( ${#fixed[@]} )); then words_n -v summary "${#needs[@]}" "Fixed {fixed}; {n} need you: {first}" "Fixed {fixed}; {n} need you: {first}" fixed="${#fixed[@]}" first="$first"
+  else words_n -v summary "${#needs[@]}" "{n} need you: {first}" "{n} need you: {first}" first="$first"; fi
+elif (( ${#fixed[@]} )); then words -v summary "Fixed {n}; the rest is fine" n="${#fixed[@]}"
 else summary="All fine: online, sound, space, updates, services and the clock"; fi
 core_done "$summary"
 exit 0

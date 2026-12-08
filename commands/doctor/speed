@@ -32,7 +32,7 @@ for _ in 1 2 3 4 5; do
   ms=$(awk -v w="$w" 'BEGIN { split(w, a, " "); printf "%d", (a[2] - a[1]) * 1000 + 0.5 }')
   [[ -z "$ping" || "$ms" -lt "$ping" ]] && ping=$ms
 done
-[[ -n "$ping" ]] || core_fail 1 "The speed test did not answer: check that you are online (\"something is wrong\")"
+[[ -n "$ping" ]] || core_fail 1 'The speed test did not answer: check that you are online ("something is wrong")'
 (( ping > 0 )) || ping=1
 
 # measure <down|up>: bytes a second, over requests of 25 MB one after another until $secs seconds have
@@ -58,16 +58,16 @@ measure() {
 
 core_note "Measuring the download"
 w=$(measure down)
-(( w > 0 )) || core_fail 1 "The download did not start: check that you are online (\"something is wrong\")"
+(( w > 0 )) || core_fail 1 'The download did not start: check that you are online ("something is wrong")'
 down=$(mbit "$w")
-core_note "Download $down Mbit/s"
+core_note "$(words "Download {speed} Mbit/s" speed="$down")"
 
 core_note "Measuring the upload"
 w=$(measure up)
-(( w > 0 )) || core_fail 1 "Download $down Mbit/s, but the upload did not start"
+(( w > 0 )) || core_fail 1 "$(words "Download {speed} Mbit/s, but the upload did not start" speed="$down")"
 up=$(mbit "$w")
 
-said="Download $down Mbit/s · Upload $up Mbit/s · $ping ms"
+words -v said "Download {down} Mbit/s · Upload {up} Mbit/s · {ping} ms" down="$down" up="$up" ping="$ping"
 printf '%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$said" > "$state"
 core_done "$said"
 exit 0

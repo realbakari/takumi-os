@@ -12,18 +12,19 @@ Page {
     key: "bring"
     readonly property string st: move.bringState
     readonly property bool working: st === "looking" || st === "copying"
-    title: st === "looking" ? "Getting ready" : st === "copying" ? "Bringing your files"
-        : st === "stopped" ? "Paused" : st === "gone" ? "The old computer went away"
-        : st === "full" ? "Not enough space here" : st === "failed" ? "The copy stopped" : "Bringing your files"
-    detail: st === "looking" ? "Counting what to bring from " + (move.home.name || move.placeLabel || "the old computer") + "."
-        : st === "copying" ? "You can keep working, or close this: carrying on later picks up where it stopped."
-        : st === "stopped" ? "Nothing copied is lost. Carry on now or later; Move in offers it when it opens."
-        : st === "gone" ? move.goneText
-        : st === "full" ? "It needs " + move.humanText(move.needBytes) + " and " + move.humanText(move.free) + " is free. Leave some folders out, or make room, then carry on."
-        : st === "failed" ? "The details are in ~/.local/state/takumi/movein/bring.log." : ""
-    back: working ? "" : "Back"
-    next: working ? "" : st === "full" ? "Choose again" : "Carry on"
-    other: working ? "Pause" : ""
+    readonly property string from: move.home.name || move.placeLabel || ""
+    title: st === "looking" ? Words.tr("Getting ready") : st === "copying" ? Words.tr("Bringing your files")
+        : st === "stopped" ? Words.tr("Paused") : st === "gone" ? Words.tr("The old computer went away")
+        : st === "full" ? Words.tr("Not enough space here") : st === "failed" ? Words.tr("The copy stopped") : Words.tr("Bringing your files")
+    detail: st === "looking" ? (from !== "" ? Words.tr("Counting what to bring from {place}.", { place: from }) : Words.tr("Counting what to bring from the old computer."))
+        : st === "copying" ? Words.tr("You can keep working, or close this: carrying on later picks up where it stopped.")
+        : st === "stopped" ? Words.tr("Nothing copied is lost. Carry on now or later; Move in offers it when it opens.")
+        : st === "gone" ? Words.tr(move.goneText)
+        : st === "full" ? Words.tr("It needs {need} and {free} is free. Leave some folders out, or make room, then carry on.", { need: move.humanText(move.needBytes), free: move.humanText(move.free) })
+        : st === "failed" ? Words.tr("The details are in {log}.", { log: "~/.local/state/takumi/movein/bring.log" }) : ""
+    back: working ? "" : Words.tr("Back")
+    next: working ? "" : st === "full" ? Words.tr("Choose again") : Words.tr("Carry on")
+    other: working ? Words.tr("Pause") : ""
     onGoOther: move.stop()
     // Back to the choices when this window made them; a move carried on from before goes back to the start.
     onGoBack: move.page = move.folders.length ? "what" : "where"
@@ -70,14 +71,14 @@ Page {
         Item { width: 1; height: Style.stepTight }
         Label {
             visible: move.filesTotal > 0
-            text: move.count(move.filesDone) + " of " + move.count(move.filesTotal) + " files  ·  "
-                + move.humanText(move.bytesDone) + " of " + move.humanText(move.bytesTotal)
+            text: Words.tr("{done} of {total} files  ·  {copied} of {size}", { done: move.count(move.filesDone), total: move.count(move.filesTotal),
+                                                                           copied: move.humanText(move.bytesDone), size: move.humanText(move.bytesTotal) })
             font.pixelSize: Style.body
             dim: Style.textDim
         }
         Label {
             visible: text !== ""
-            text: page.st === "copying" ? move.timeLeft : page.st === "looking" ? move.stepText : ""
+            text: page.st === "copying" ? move.timeLeft : page.st === "looking" ? Words.tr(move.stepText) : ""
             font.pixelSize: Style.body
             font.weight: Font.Normal
             dim: Style.textDim
@@ -85,7 +86,7 @@ Page {
         Label {
             width: parent.width
             visible: page.working && move.currentFile !== ""
-            text: (move.stepText === "Copying" ? "Copied " : "") + move.currentFile
+            text: move.stepText === "Copying" ? Words.tr("Copied {file}", { file: move.currentFile }) : move.currentFile
             font.pixelSize: Style.caption
             font.weight: Font.Normal
             dim: Style.textFaint
@@ -93,7 +94,7 @@ Page {
         }
         Label {
             visible: page.working && move.stepText !== "Copying" && move.stepText !== "Looking at what is there" && move.stepText !== ""
-            text: move.stepText
+            text: Words.tr(move.stepText)
             font.pixelSize: Style.caption
             dim: Style.textFaint
         }

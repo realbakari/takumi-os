@@ -19,8 +19,10 @@ Column {
         Label {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
+            anchors.right: total.visible ? total.left : nothingYet.left
+            anchors.rightMargin: Style.stepItem
             micro: true
-            text: "This week"
+            text: Words.tr("This week")
         }
         Amount {
             id: total
@@ -30,10 +32,11 @@ Column {
             size: Style.subtitle
         }
         Label {
+            id: nothingYet
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: !total.visible
-            text: "Nothing yet"
+            text: Words.tr("Nothing yet")
             font.pixelSize: Style.caption
             dim: Style.textDim
         }
@@ -48,8 +51,8 @@ Column {
                 width: bars.cell
                 height: Sizes.barArea + Style.space(40)
                 Accessible.role: Accessible.StaticText
-                Accessible.name: modelData.name + ", " + (modelData.minutes > 0 ? bars.store.minutesWords(modelData.minutes) : "nothing")
-                    + (modelData.today ? ", today" : "")
+                Accessible.name: (modelData.today ? Words.tr("{day}, {length}, today", { day: Words.tr(modelData.name), length: modelData.minutes > 0 ? bars.store.minutesWords(modelData.minutes) : Words.tr("nothing") })
+                    : Words.tr("{day}, {length}", { day: Words.tr(modelData.name), length: modelData.minutes > 0 ? bars.store.minutesWords(modelData.minutes) : Words.tr("nothing") }))
 
                 Amount {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -77,7 +80,7 @@ Column {
                     id: dayName
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    text: modelData.name
+                    text: Words.tr(modelData.name)
                     font.pixelSize: Style.caption
                     dim: modelData.today ? 1 : Style.textMicro
                     font.weight: modelData.today ? Font.DemiBold : Font.Medium

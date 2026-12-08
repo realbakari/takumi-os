@@ -66,7 +66,7 @@ Item {
         Label {
             visible: hist.reading !== null && hist.points.length < 2
             width: parent.width; wrapMode: Text.WordWrap
-            text: "The history starts now: a reading every two minutes while the computer is awake."
+            text: Words.tr("The history starts now: a reading every two minutes while the computer is awake.")
             font.pixelSize: Style.caption; dim: Style.textDim
         }
 
@@ -102,13 +102,13 @@ Item {
         Item {
             visible: chart.visible
             width: parent.width; height: Style.micro + Style.stepTight
-            Label { anchors.left: parent.left; text: "24 h ago"; micro: true; dim: Style.textFaint }
-            Label { anchors.right: parent.right; text: "Now"; micro: true; dim: Style.textFaint }
+            Label { anchors.left: parent.left; text: Words.tr("24 h ago"); micro: true; dim: Style.textFaint }
+            Label { anchors.right: parent.right; text: Words.tr("Now"); micro: true; dim: Style.textFaint }
         }
 
         Label {
             visible: hist.reading !== null && hist.points.length >= 2 && hist.stretch === null
-            width: parent.width; text: "Not on battery in the last day"
+            width: parent.width; text: Words.tr("Not on battery in the last day")
             font.pixelSize: Style.caption; dim: Style.textDim
         }
 
@@ -119,12 +119,12 @@ Item {
             spacing: Style.stepSnug
             Repeater {
                 model: hist.stretch === null ? [] : [
-                    { what: hist.stretch.current ? "On battery since " + hist.clock(hist.stretch.since)
-                                                 : "On battery " + hist.clock(hist.stretch.since) + " to " + hist.clock(hist.stretch.until),
+                    { what: hist.stretch.current ? Words.tr("On battery since {time}", { time: hist.clock(hist.stretch.since) })
+                                                 : Words.tr("On battery {from} to {until}", { from: hist.clock(hist.stretch.since), until: hist.clock(hist.stretch.until) }),
                       value: hist.span(hist.stretch.battery) },
-                    { what: "Screen on", value: hist.span(hist.stretch.screen) },
-                    { what: "Used", value: [[hist.stretch.used, "%"]] },
-                    { what: "Average draw", value: hist.stretch.watts >= 0 ? [[hist.stretch.watts.toFixed(1), "W"]] : [] }
+                    { what: Words.tr("Screen on"), value: hist.span(hist.stretch.screen) },
+                    { what: Words.tr("Used"), value: [[hist.stretch.used, "%"]] },
+                    { what: Words.tr("Average draw"), value: hist.stretch.watts >= 0 ? [[hist.stretch.watts.toFixed(1), "W"]] : [] }
                 ].filter(f => f.value.length > 0)
                 delegate: Figure {
                     required property var modelData
@@ -141,13 +141,13 @@ Item {
             spacing: Style.stepSnug
             Figure {
                 width: parent.width
-                what: hist.slept ? "Asleep or off " + hist.clock(hist.slept.from) + " to " + hist.clock(hist.slept.until) : ""
+                what: hist.slept ? Words.tr("Asleep or off {from} to {until}", { from: hist.clock(hist.slept.from), until: hist.clock(hist.slept.until) }) : ""
                 figures: hist.slept ? hist.span(hist.slept.minutes) : []
             }
             Figure {
                 visible: hist.slept !== null
                 width: parent.width
-                what: hist.slept && hist.slept.used < 0 ? "On the charger meanwhile" : "Used while asleep"
+                what: hist.slept && hist.slept.used < 0 ? Words.tr("On the charger meanwhile") : Words.tr("Used while asleep")
                 figures: hist.slept && hist.slept.used >= 0 ? [[hist.slept.used, "%"]] : []
             }
         }
@@ -161,13 +161,13 @@ Item {
             Figure {
                 visible: hist.cell !== null && hist.cell.health >= 0
                 width: parent.width
-                what: hist.cell && hist.cell.wh >= 0 ? "Health · holds " + hist.cell.wh.toFixed(1) + " of " + hist.cell.design.toFixed(1) + " Wh" : "Health"
+                what: hist.cell && hist.cell.wh >= 0 ? Words.tr("Health · holds {now} of {design} Wh", { now: hist.cell.wh.toFixed(1), design: hist.cell.design.toFixed(1) }) : Words.tr("Health")
                 figures: hist.cell ? [[hist.cell.health, "%"]] : []
             }
             Figure {
                 visible: hist.cell !== null && hist.cell.cycles >= 0
                 width: parent.width
-                what: "Charge cycles"
+                what: Words.tr("Charge cycles")
                 figures: hist.cell ? [[hist.cell.cycles, ""]] : []
             }
         }
@@ -190,12 +190,13 @@ Item {
                 anchors { left: parent.left; right: limitButton.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                 Label {
                     width: parent.width; font.pixelSize: Style.caption
-                    text: limit.once ? "Charging to 100% this once" : limit.held ? "Charging stops at " + hist.cell.limit + "%" : "Charges to 100%"
+                    wrapMode: Text.WordWrap
+                    text: limit.once ? Words.tr("Charging to 100% this once") : limit.held ? Words.tr("Charging stops at {percent}%", { percent: hist.cell.limit }) : Words.tr("Charges to 100%")
                 }
                 Label {
                     width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: Style.caption; dim: Style.textMicro
-                    text: limit.once ? "Back to " + limit.kept + "% when you unplug"
-                        : limit.held ? "So the battery lasts more years" : "Stopping at 80% makes the battery last more years"
+                    text: limit.once ? Words.tr("Back to {percent}% when you unplug", { percent: limit.kept })
+                        : limit.held ? Words.tr("So the battery lasts more years") : Words.tr("Stopping at 80% makes the battery last more years")
                 }
             }
             Pressable {
@@ -208,13 +209,13 @@ Item {
                     if (!hist.core) return;
                     const w = limit.want;
                     hist.core.converse({ id: "power:charge:" + w,
-                                         title: w === "once" ? "Charge the battery to full once" : "Keep the battery at " + w + "%",
-                                         subtitle: w === "once" ? "For a long day away · back to " + limit.kept + "% when you unplug" : "So it lasts more years",
+                                         title: w === "once" ? Words.tr("Charge the battery to full once") : Words.tr("Keep the battery at {percent}%", { percent: w }),
+                                         subtitle: w === "once" ? Words.tr("For a long day away · back to {percent}% when you unplug", { percent: limit.kept }) : Words.tr("So it lasts more years"),
                                          icon: "battery", kind: "Power", converse: true, run: ["takumi", "power", "charge-limit", w] });
                 }
                 Label {
                     id: limitLabel; anchors.centerIn: parent; font.pixelSize: Style.caption; elide: Text.ElideNone
-                    text: limit.once ? "Keep at " + limit.kept + "% now" : limit.held ? "Charge to full once" : "Stop at 80%"
+                    text: limit.once ? Words.tr("Keep at {percent}% now", { percent: limit.kept }) : limit.held ? Words.tr("Charge to full once") : Words.tr("Stop at 80%")
                 }
             }
         }

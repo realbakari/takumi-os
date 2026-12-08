@@ -18,9 +18,9 @@ Singleton {
     // 14, a row's title 15, the field 18, a heading 20, a title 28), never under 12 and never bold: weight 600
     // carries emphasis, in sentence case, as Windows' type ramp does for legibility
     // (https://learn.microsoft.com/windows/apps/design/signature-experiences/typography).
-    property string uiFamily: "Inter"            // shell.toml font_ui (takumi font set ui)
-    property string monoFamily: "JetBrains Mono" // shell.toml font_mono
-    readonly property string cjkFamily:  "Noto Sans CJK JP"   // the emblem's one glyph
+    property string uiFamily: "Inter"            // words: a font. shell.toml font_ui (takumi font set ui)
+    property string monoFamily: "JetBrains Mono" // words: a font. shell.toml font_mono
+    readonly property string cjkFamily:  "Noto Sans CJK JP"   // words: a font. The emblem's one glyph
     readonly property int micro:    space(12)     // small labels: kinds, sections, keys
     readonly property int caption:  space(12)
     readonly property int body:     space(14)
@@ -325,8 +325,8 @@ Singleton {
             if (fs) fontBase = Math.max(10, Math.min(20, Number(fs[1])));
             const rm = text.match(/^reduce_motion\s*=\s*(true|false)/m);
             if (rm) reduceMotion = rm[1] === "true";
-            const fu = text.match(/^font_ui\s*=\s*"([^"]+)"/m); uiFamily = fu ? fu[1] : "Inter";
-            const fm = text.match(/^font_mono\s*=\s*"([^"]+)"/m); monoFamily = fm ? fm[1] : "JetBrains Mono";
+            const fu = text.match(/^font_ui\s*=\s*"([^"]+)"/m); uiFamily = fu ? fu[1] : "Inter";   // words: a font
+            const fm = text.match(/^font_mono\s*=\s*"([^"]+)"/m); monoFamily = fm ? fm[1] : "JetBrains Mono";   // words: a font
             const ip = text.match(/^intent_preview\s*=\s*(true|false)/m);
             if (ip) intentPreview = ip[1] === "true";
             const gt = text.match(/^glass_tint\s*=\s*"(adaptive|tinted|clear)"/m);

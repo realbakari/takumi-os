@@ -11,14 +11,21 @@ declare -F power_save >/dev/null && declare -F core_ask >/dev/null || { echo "ta
 what=${1:-}; mins=${2:-}; src=${3:-$(power_source)}
 case "$what" in lock|sleep) ;; *) echo "usage: takumi power when <lock|sleep> [minutes] [battery|power]" >&2; exit 2 ;; esac
 case "$src" in battery|power) ;; *) echo "usage: takumi power when <lock|sleep> [minutes] [battery|power]" >&2; exit 2 ;; esac
-verb=$([[ $what == lock ]] && echo "Lock the screen" || echo "Sleep")
-where=$([[ $src == battery ]] && echo "on battery" || echo "when plugged in")
 # Without minutes it is a conversation: ask until the answer is a number.
 while ! [[ "$mins" =~ ^[0-9]+$ ]]; do
   [[ -z "$mins" ]] || core_wrong "That is not a number of minutes"
-  core_ask mins "Minutes $where, 0 for never" || core_fail 3 "Nothing changed"
+  if [[ $src == battery ]]; then words -v q "Minutes on battery, 0 for never"; else words -v q "Minutes when plugged in, 0 for never"; fi
+  core_ask mins "$q" || core_fail 3 "Nothing changed"
 done
 power_save "$src.$what" "$mins"
 systemctl --user restart takumi-idle.service >/dev/null 2>&1 || true
-if (( mins == 0 )); then said="$verb: never $where"; else said="$verb after $mins min $where"; fi
-core_done "$said"
+case "$what $src $(( 10#$mins ))" in
+  "lock battery 0") core_done "Lock the screen: never on battery" ;;
+  "lock power 0") core_done "Lock the screen: never when plugged in" ;;
+  "sleep battery 0") core_done "Sleep: never on battery" ;;
+  "sleep power 0") core_done "Sleep: never when plugged in" ;;
+  "lock battery "*) core_done "$(words "Lock the screen after {n} min on battery" n="$mins")" ;;
+  "lock power "*) core_done "$(words "Lock the screen after {n} min when plugged in" n="$mins")" ;;
+  "sleep battery "*) core_done "$(words "Sleep after {n} min on battery" n="$mins")" ;;
+  *) core_done "$(words "Sleep after {n} min when plugged in" n="$mins")" ;;
+esac

@@ -130,14 +130,14 @@ Item {
             visible: !!row.said && row.said.saved !== ""
             anchors.verticalCenter: parent.verticalCenter
             quiet: true
-            text: "Open the copy"
+            text: Words.tr("Open the copy")
             onClicked: row.chore(["takumi", "earlier", "file", row.said.saved])
         }
         ActionButton {
             visible: !!row.said && row.said.saved !== ""
             anchors.verticalCenter: parent.verticalCenter
             quiet: true
-            text: "Show in Files"
+            text: Words.tr("Show in Files")
             onClicked: row.chore(["takumi", "earlier", "file", "--show", row.said.saved])
         }
     }

@@ -30,7 +30,7 @@ if [[ -z "$file" ]]; then
     file=${file/#\~/$HOME}
   fi
 fi
-[[ -f "$file" && -r "$file" ]] || core_fail 1 "Takumi cannot read $file"
+[[ -f "$file" && -r "$file" ]] || core_fail 1 "$(words "Takumi cannot read {file}" file="$file")"
 
 base=${file##*/}; name=${base%.*}; [[ -n "$name" ]] || name=VPN
 case "$(printf '%s' "${base##*.}" | tr '[:upper:]' '[:lower:]')" in
@@ -39,9 +39,9 @@ case "$(printf '%s' "${base##*.}" | tr '[:upper:]' '[:lower:]')" in
   *)
     if grep -q '^\[Interface\]' "$file"; then type=wireguard
     elif grep -qE '^[[:space:]]*(client|remote)([[:space:]]|$)' "$file"; then type=openvpn
-    else core_fail 1 "Takumi adds WireGuard (.conf) and OpenVPN (.ovpn) files; $base is neither"; fi ;;
+    else core_fail 1 "$(words "Takumi adds WireGuard (.conf) and OpenVPN (.ovpn) files; {file} is neither" file="$base")"; fi ;;
 esac
-core_note "Adding VPN ${name}…"
+core_note "$(words "Adding VPN {name}…" name="$name")"
 
 # NetworkManager names a WireGuard connection's interface after its file, which must then be a valid interface
 # name (at most 15 letters, digits and ._=+-). Any other name goes through a private copy with a short one, and the
@@ -60,10 +60,10 @@ ok=yes; out=$(LC_ALL=C nmcli connection import type "$type" file "$src" 2>&1) ||
 [[ -z "${tmp:-}" ]] || rm -rf "${tmp:?}"   # the private copy goes at once: the key is in the profile now
 if [[ $ok == no ]]; then
   [[ $type == openvpn && "$out" == *[Pp]lugin* ]] && core_fail 1 "OpenVPN is not installed on this computer (networkmanager-openvpn)"
-  core_fail 1 "Could not add $name: $(sed -n 's/^Error: //p' <<< "$out" | head -n 1)"
+  core_fail 1 "$(words "Could not add {name}: {why}" name="$name" why="$(sed -n 's/^Error: //p' <<< "$out" | head -n 1)")"
 fi
 uuid=$(sed -n 's/.*(\([0-9a-f-]\{36\}\)).*/\1/p' <<< "$out" | head -n 1)
-[[ -n "$uuid" ]] || core_fail 1 "Could not add $name"
+[[ -n "$uuid" ]] || core_fail 1 "$(words "Could not add {name}" name="$name")"
 # Imported, a WireGuard profile would join by itself at every start: a VPN here connects when you say so.
 LC_ALL=C nmcli connection modify uuid "$uuid" connection.autoconnect no >/dev/null 2>&1 || true
 
@@ -77,7 +77,7 @@ if [[ "$(LC_ALL=C nmcli -e no -g connection.id connection show uuid "$uuid" 2>/d
 fi
 name=$want
 
-[[ -z "$(vpn_needs "$uuid")" ]] || vpn_ask "$uuid" "$name" no "VPN $name is added; it asks for its password when you connect"
-if core_confirm "Connect to VPN $name now?"; then exec takumi vpn on "$name"; fi
+[[ -z "$(vpn_needs "$uuid")" ]] || vpn_ask "$uuid" "$name" no "$(words "VPN {name} is added; it asks for its password when you connect" name="$name")"
+if core_confirm "$(words "Connect to VPN {name} now?" name="$name")"; then exec takumi vpn on "$name"; fi
 [[ "$(vpn_state "$uuid")" == off ]] || vpn_down "$uuid" || true
-core_done "Added VPN $name. Type vpn to connect"
+core_done "$(words "Added VPN {name}. Type vpn to connect" name="$name")"

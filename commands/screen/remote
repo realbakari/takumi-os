@@ -106,7 +106,7 @@ done
 if [[ -z "$pid" ]]; then
   systemctl --user stop "$unit.service" >/dev/null 2>&1 || true
   rm -rf "$dir"
-  core_fail 1 "Remote help would not start: journalctl --user -u $unit says why"
+  core_fail 1 "$(words "Remote help would not start: journalctl --user -u {unit} says why" unit="$unit")"
 fi
 printf '%s %s\n' "$pid" "$(date +%s)" > "$marker"
 

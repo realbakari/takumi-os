@@ -46,10 +46,10 @@ if backup_restore_open && opened; then
 fi
 shut   # nothing left over from a folder that did not close cleanly
 
-core_note "Opening the backups on ${place_name}…"
+core_note "$(words "Opening the backups on {place}…" place="$place_name")"
 rc=0; backup_locate ask || rc=$?
-(( rc != 3 )) || core_fail 3 "Plug in $place_name to see your backups."
-(( rc == 0 )) || core_fail 1 "$place_name could not be opened."
+(( rc != 3 )) || core_fail 3 "$(words "Plug in {place} to see your backups." place="$place_name")"
+(( rc == 0 )) || core_fail 1 "$(words "{place} could not be opened." place="$place_name")"
 if ! backup_key_have; then
   # The keyring lost the key (a new install, a new keyring): the card's copy opens them, and the keyring keeps it again.
   tries=0
@@ -81,7 +81,7 @@ for _ in $(seq 1 60); do
 done
 if ! opened; then
   shut
-  core_fail 1 "Your backups could not be opened; the reason is in the journal of $backup_restore_unit."
+  core_fail 1 "$(words "Your backups could not be opened; the reason is in the journal of {unit}." unit="$backup_restore_unit")"
 fi
 gio open "$backup_open" >/dev/null 2>&1 || true
 core_done "Your backups are open in Files, by date. Copy back what you need; they close by themselves in four hours."

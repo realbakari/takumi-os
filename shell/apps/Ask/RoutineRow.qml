@@ -30,8 +30,11 @@ Rectangle {
     function stamp(s) {
         const d = History.local(s);
         if (!d) return "";
-        const day = History.day(d, new Date());
-        return (day === "Today" ? "today at " : day === "Tomorrow" ? "tomorrow at " : day === "Yesterday" ? "yesterday at " : day + " at ") + Style.formatTime(d);
+        const day = History.day(d, new Date()), time = Style.formatTime(d);
+        return day === "Today" ? Words.tr("today at {time}", { time: time })
+            : day === "Tomorrow" ? Words.tr("tomorrow at {time}", { time: time })
+            : day === "Yesterday" ? Words.tr("yesterday at {time}", { time: time })
+            : Words.tr("{day} at {time}", { day: Qt.formatDate(d, "ddd d MMM"), time: time });
     }
     function act(argv) { doer.command = argv; doer.running = true; }
 
@@ -58,15 +61,17 @@ Rectangle {
         Label {
             id: whenWords
             width: parent.width
-            text: (row.routine.paused ? "Paused · " : "") + (row.routine.when ?? "On demand")
-                + " · " + (row.routine.steps ?? []).length + ((row.routine.steps ?? []).length === 1 ? " step" : " steps")
-                + (row.routine.next && !row.routine.paused ? " · next " + row.stamp(row.routine.next) : "")
+            text: (row.routine.paused ? Words.tr("Paused") + " · " : "") + (row.routine.when ?? Words.tr("On demand"))
+                + " · " + Words.n((row.routine.steps ?? []).length, "{n} step", "{n} steps")
+                + (row.routine.next && !row.routine.paused ? " · " + Words.tr("next {when}", { when: row.stamp(row.routine.next) }) : "")
             dim: Style.textDim
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
         }
         Label {
             width: parent.width
-            text: !row.last ? "Not run yet"
-                : "Last run " + row.stamp(row.last.at) + ": " + (row.last.said || row.last.result)
+            text: !row.last ? Words.tr("Not run yet")
+                : Words.tr("Last run {when}: {result}", { when: row.stamp(row.last.at), result: row.last.said || row.last.result })
             color: row.result === "failed" ? Theme.danger : row.result === "waiting" ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
             font.pixelSize: Style.caption
             wrapMode: Text.WordWrap
@@ -90,35 +95,37 @@ Rectangle {
                 id: answers
                 anchors.right: parent.right
                 spacing: Style.stepSnug
-                AskButton { text: "Keep it"; onClicked: remover.reply("no") }
-                AskButton { text: "Delete"; primary: true; onClicked: remover.reply("yes") }
+                AskButton { text: Words.tr("Keep it"); onClicked: remover.reply("no") }
+                AskButton { text: Words.tr("Delete"); primary: true; onClicked: remover.reply("yes") }
             }
         }
 
-        Row {
+        // Flow, not Row: in a longer language the buttons go on to a second line rather than past the card.
+        Flow {
+            width: parent.width
             spacing: Style.stepSnug
             visible: remover.question === null
             AskButton {
                 visible: row.result === "waiting"
-                text: "Go on from step " + (row.last ? row.last.step || 1 : 1)
+                text: Words.tr("Go on from step {n}", { n: row.last ? row.last.step || 1 : 1 })
                 primary: true
                 onClicked: row.runIt(row.routine.id, row.routine.name, row.last.step || 1)
             }
-            AskButton { text: "Run now"; icon: "play"; onClicked: row.runIt(row.routine.id, row.routine.name, 1) }
+            AskButton { text: Words.tr("Run now"); icon: "play"; onClicked: row.runIt(row.routine.id, row.routine.name, 1) }
             AskButton {
                 visible: (row.routine.schedule ?? "on demand") !== "on demand"
-                text: row.routine.paused ? "Resume" : "Pause"
+                text: row.routine.paused ? Words.tr("Resume") : Words.tr("Pause")
                 icon: row.routine.paused ? "play" : "pause"
                 enabled: !doer.running
                 onClicked: row.act(["takumi", "routine", row.routine.paused ? "resume" : "pause", row.routine.id])
             }
             AskButton {
-                text: row.editing ? "Done" : "Edit"
+                text: row.editing ? Words.tr("Done") : Words.tr("Edit")
                 icon: row.editing ? "check" : "edit"
                 onClicked: { row.editing = !row.editing; row.draft = row.routine.schedule ?? "on demand"; }
             }
             AskButton {
-                text: "Delete"
+                text: Words.tr("Delete")
                 enabled: !remover.live
                 onClicked: remover.start(["takumi", "routine", "remove", row.routine.id], { kind: "remove" })
             }
@@ -142,26 +149,31 @@ Rectangle {
             opacity: row.editing ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
 
-            Label { text: "Runs"; micro: true }
+            Label { text: Words.tr("Runs"); micro: true }
             SchedulePicker { width: parent.width; value: row.draft; onPicked: v => row.draft = v }
             Row {
+                width: parent.width
                 spacing: Style.stepSnug
                 AskButton {
-                    text: "Save schedule"
+                    id: saveSchedule
+                    text: Words.tr("Save schedule")
                     primary: true
                     enabled: row.draft !== (row.routine.schedule ?? "") && !doer.running
                     onClicked: row.act(["takumi", "routine", "schedule", row.routine.id, row.draft])
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - saveSchedule.width - parent.spacing
                     visible: row.draft === (row.routine.schedule ?? "")
-                    text: "Choose another time to save it"
+                    text: Words.tr("Choose another time to save it")
                     font.pixelSize: Style.caption
                     dim: Style.textFaint
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
                 }
             }
 
-            Label { text: "Steps"; micro: true }
+            Label { text: Words.tr("Steps"); micro: true }
             Repeater {
                 model: row.routine.steps ?? []
                 delegate: Column {
@@ -185,7 +197,7 @@ Rectangle {
                             }
                             Label {
                                 width: parent.width
-                                text: stepItem.modelData.broken ? stepItem.modelData.run + ": not a command Takumi can run any more" : stepItem.modelData.run
+                                text: stepItem.modelData.broken ? Words.tr("{command}: not a command Takumi can run any more", { command: stepItem.modelData.run }) : stepItem.modelData.run
                                 font.family: Style.monoFamily
                                 font.pixelSize: Style.caption
                                 dim: Style.textMicro
@@ -197,7 +209,7 @@ Rectangle {
                             id: removeStep
                             anchors.right: parent.right
                             visible: (row.routine.steps ?? []).length > 1
-                            text: "Remove"
+                            text: Words.tr("Remove")
                             enabled: !doer.running
                             onClicked: row.act(["takumi", "routine", "step", row.routine.id, String(stepItem.index + 1), "remove"])
                         }
@@ -206,8 +218,8 @@ Rectangle {
                         width: parent.width
                         locked: stepItem.modelData.locked
                         checked: stepItem.modelData.ask
-                        text: "Ask before it runs, every time"
-                        detail: stepItem.modelData.locked ? "It changes the system, so it always asks." : ""
+                        text: Words.tr("Ask before it runs, every time")
+                        detail: stepItem.modelData.locked ? Words.tr("It changes the system, so it always asks.") : ""
                         onToggled: row.act(["takumi", "routine", "step", row.routine.id, String(stepItem.index + 1), stepItem.modelData.ask ? "auto" : "ask"])
                     }
                 }
@@ -224,7 +236,7 @@ Rectangle {
         stdout: SplitParser { onRead: line => { if (line.trim()) doer.last = line.trim(); } }
         stderr: SplitParser { onRead: line => { if (line.trim()) doer.last = line.trim(); } }
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) doer.problem = doer.last || "That did not work.";
+            if (exitCode !== 0) doer.problem = doer.last || Words.tr("That did not work.");
             if (row.store) row.store.readRoutines();
         }
     }

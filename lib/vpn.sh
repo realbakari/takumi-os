@@ -86,20 +86,20 @@ vpn_ask() {
   user=$(vpn_data "$uuid" username)
   if [[ -z "$user" ]]; then
     while :; do
-      core_ask u "Username for VPN $name" || core_fail 3 "$why"
+      core_ask u "$(words "Username for VPN {name}" name="$name")" || core_fail 3 "$why"
       [[ -n "$u" ]] && break
-      core_wrong "VPN $name needs your username"; core_in_core || core_fail 3 "VPN $name needs your username"
+      core_wrong "$(words "VPN {name} needs your username" name="$name")"; core_in_core || core_fail 3 "$(words "VPN {name} needs your username" name="$name")"
     done
   elif [[ $again == yes ]]; then
-    core_ask u "Username, or Enter to keep $user" || core_fail 3 "$why"
+    core_ask u "$(words "Username, or Enter to keep {name}" name="$user")" || core_fail 3 "$why"
     [[ "$u" != "$user" ]] || u=""
   fi
   while :; do
-    core_secret p "Password for VPN $name" || core_fail 3 "$why"
+    core_secret p "$(words "Password for VPN {name}" name="$name")" || core_fail 3 "$why"
     [[ -n "$p" ]] && break
-    core_wrong "VPN $name needs your password"; core_in_core || core_fail 3 "VPN $name needs your password"
+    core_wrong "$(words "VPN {name} needs your password" name="$name")"; core_in_core || core_fail 3 "$(words "VPN {name} needs your password" name="$name")"
   done
-  vpn_store "$uuid" "$u" "$p" || core_fail 1 "The password could not be kept for VPN $name"
+  vpn_store "$uuid" "$u" "$p" || core_fail 1 "$(words "The password could not be kept for VPN {name}" name="$name")"
 }
 
 # vpn_up <uuid>: connect with nobody standing by to answer for secrets, so a wrong password fails at once instead of

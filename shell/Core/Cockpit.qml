@@ -77,27 +77,29 @@ FocusScope {
         spacing: Style.space(14)
 
         Item {
-            width: parent.width; height: Style.space(38)
+            width: parent.width; height: Math.max(Style.space(38), headWords.implicitHeight)
             Column {
+                id: headWords
                 anchors { left: parent.left; right: cfgBtn.left; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
                 spacing: Style.space(2)
-                Label { width: parent.width; text: "Intent Cockpit"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+                Label { width: parent.width; text: Words.tr("Intent Cockpit"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
                 Label {
                     width: parent.width
                     font.pixelSize: Style.caption; dim: Style.textDim
                     text: cockpit.engine
-                        ? (cockpit.engine.charAt(0).toUpperCase() + cockpit.engine.slice(1) + (cockpit.modelName ? " · " + cockpit.modelName : "") + " · Typed commands only")
-                        : "Not configured · Nothing leaves this computer until you choose an engine"
+                        ? Words.tr("{engine} · Typed commands only", { engine: cockpit.engine.charAt(0).toUpperCase() + cockpit.engine.slice(1) + (cockpit.modelName ? " · " + cockpit.modelName : "") })
+                        : Words.tr("Not configured · Nothing leaves this computer until you choose an engine")
+                    wrapMode: Text.WordWrap
                 }
             }
             Pressable {
                 id: cfgBtn
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: cfgLbl.implicitWidth + Style.space(18); height: Style.space(28); radius: height / 2
-                raised: true; accessibleName: "Configure assistant engine"
+                raised: true; accessibleName: Words.tr("Configure assistant engine")
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                 onClicked: cockpit.core.search("assistant")
-                Label { id: cfgLbl; anchors.centerIn: parent; text: cockpit.engine ? "Switch engine" : "Set up"; font.pixelSize: Style.caption
+                Label { id: cfgLbl; anchors.centerIn: parent; text: cockpit.engine ? Words.tr("Switch engine") : Words.tr("Set up"); font.pixelSize: Style.caption
                     color: cockpit.engine ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.accent }   // the accent only while setting up is what waits
             }
         }
@@ -105,10 +107,10 @@ FocusScope {
         // Audited transcript entries
         Column {
             width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: "Recent activity" }
+            Label { micro: true; text: Words.tr("Recent activity") }
             Label {
                 visible: cockpit.entries.length === 0
-                text: "No Intent actions recorded yet. Press Super+Space and type a sentence."
+                text: Words.tr("No Intent actions recorded yet. Press Super+Space and type a sentence.")
                 font.pixelSize: Style.caption; dim: Style.textFaint
                 wrapMode: Text.WordWrap; width: parent.width
             }
@@ -124,7 +126,7 @@ FocusScope {
                     Column {
                         anchors { left: ic.right; leftMargin: Style.space(10); right: badge.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
                         spacing: Style.space(2)
-                        Label { width: parent.width; text: modelData.request || modelData.prompt || "Action"; font.weight: Font.DemiBold }
+                        Label { width: parent.width; text: modelData.request || modelData.prompt || Words.tr("Action"); font.weight: Font.DemiBold }
                         Label {
                             width: parent.width; font.pixelSize: Style.caption; dim: Style.textDim; font.family: Style.monoFamily
                             text: Array.isArray(modelData.commands) ? modelData.commands.join(" · ") : (modelData.line || modelData.command || "")
@@ -135,7 +137,7 @@ FocusScope {
                         id: badge
                         anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
                         micro: true
-                        text: modelData.status || "Done"
+                        text: modelData.status || Words.tr("Done")
                         // Only a failure gets a colour: done and declined are history, in the small labels' ink.
                         color: modelData.status === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
                     }
@@ -148,17 +150,17 @@ FocusScope {
         Column {
             visible: cockpit.agents.length > 0
             width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: "Coding agents" }
+            Label { micro: true; text: Words.tr("Coding agents") }
             Repeater {
                 model: cockpit.agents
                 delegate: Pressable {
                     id: agentRow
                     required property var modelData
                     width: parent.width; height: Style.rowHeight; radius: Style.rowRadius; raised: true
-                    accessibleName: (modelData.here ? "Open " : "Install ") + modelData.name
+                    accessibleName: modelData.here ? Words.tr("Open {name}", { name: modelData.name }) : Words.tr("Install {name}", { name: modelData.name })
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                    onClicked: cockpit.core.converse({ id: "agent:open:" + modelData.id, title: (modelData.here ? "Open " : "Install ") + modelData.name,
-                                                       subtitle: modelData.here ? "In a terminal, in ~/Work" : "Then open it in ~/Work",
+                    onClicked: cockpit.core.converse({ id: "agent:open:" + modelData.id, title: modelData.here ? Words.tr("Open {name}", { name: modelData.name }) : Words.tr("Install {name}", { name: modelData.name }),
+                                                       subtitle: modelData.here ? Words.tr("In a terminal, in ~/Work") : Words.tr("Then open it in ~/Work"),
                                                        icon: "term", kind: "Agent", converse: true, run: ["takumi", "agent", "open", modelData.id] })
                     Icon { id: agentIcon; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: "term"; size: Style.iconSmall
                            color: Theme.withAlpha(Theme.foreground, agentRow.modelData.here ? 0.85 : Style.textFaint) }
@@ -170,7 +172,7 @@ FocusScope {
                     Label {
                         id: agentState
                         anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                        text: agentRow.modelData.here ? "Open" : "Install"
+                        text: agentRow.modelData.here ? Words.tr("Open") : Words.tr("Install")
                         font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideNone
                     }
                 }
@@ -181,9 +183,9 @@ FocusScope {
             width: parent.width; spacing: Style.tileGap
             Repeater {
                 model: [
-                    { icon: "quote", label: "Ask Intent", action: "open" },
-                    { icon: "shield", label: "MCP server", action: "mcp" },
-                    { icon: "pulse", label: "Doctor", action: "doctor" }
+                    { icon: "quote", label: Words.tr("Ask Intent"), action: "open" },
+                    { icon: "shield", label: Words.tr("MCP server"), action: "mcp" },
+                    { icon: "pulse", label: Words.tr("Doctor"), action: "doctor" }
                 ]
                 delegate: Pressable {
                     required property var modelData
@@ -199,7 +201,9 @@ FocusScope {
                         // Ask Intent is the panel's one main action: its mark alone is in the accent.
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: modelData.icon; size: Style.iconSmall
                                color: modelData.action === "open" ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim) }
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.pixelSize: Style.caption }
+                        // A longer word in another language shrinks to fit the tile rather than run past it.
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.pixelSize: Style.caption
+                                width: Math.min(implicitWidth, parent.parent.width - Style.iconSmall - Style.space(24)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro }
                     }
                 }
             }

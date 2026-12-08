@@ -16,52 +16,52 @@ FocusScope {
 
     readonly property var groups: [
         {
-            name: "The Core",
+            name: Words.tr("The Core"),
             items: [
-                { k: "Super Space", d: "Open Palette" },
-                { k: "Hold Super Space", d: "Talk to Takumi" },
-                { k: "Super I", d: "Quick settings" },
-                { k: "Super K", d: "Shortcut sheet" },
-                { k: "Super P", d: "Clipboard history" },
-                { k: "Super .", d: "Emoji & symbols" },
-                { k: "Super Shift Space", d: "Act on notice" },
-                { k: "Super Esc", d: "Clear notices" }
+                { key: "Super Space", d: Words.tr("Open Palette") },
+                { key: Words.tr("Hold Super Space"), d: Words.tr("Talk to Takumi") },
+                { key: "Super I", d: Words.tr("Quick settings") },
+                { key: "Super K", d: Words.tr("Shortcut sheet") },
+                { key: "Super P", d: Words.tr("Clipboard history") },
+                { key: "Super .", d: Words.tr("Emoji & symbols") },
+                { key: "Super Shift Space", d: Words.tr("Act on notice") },
+                { key: "Super Esc", d: Words.tr("Clear notices") }
             ]
         },
         {
-            name: "The Strip",
+            name: Words.tr("The Strip"),
             items: [
-                { k: "Super ← →", d: "Move along strip" },
-                { k: "Super ↑ ↓", d: "Column or workspace" },
-                { k: "Super 1…9", d: "Go to workspace" },
-                { k: "Super R", d: "Cycle column width" },
-                { k: "Super M", d: "Maximize column" },
-                { k: "Super G", d: "Column as tabs" },
-                { k: "Super O", d: "Overview" },
-                { k: "Super Tab", d: "Recent windows" },
-                { k: "Super Ctrl ↑", d: "Float window" }
+                { key: "Super ← →", d: Words.tr("Move along strip") },
+                { key: "Super ↑ ↓", d: Words.tr("Column or workspace") },
+                { key: "Super 1…9", d: Words.tr("Go to workspace") },
+                { key: "Super R", d: Words.tr("Cycle column width") },
+                { key: "Super M", d: Words.tr("Maximize column") },
+                { key: "Super G", d: Words.tr("Column as tabs") },
+                { key: "Super O", d: Words.tr("Overview") },
+                { key: "Super Tab", d: Words.tr("Recent windows") },
+                { key: "Super Ctrl ↑", d: Words.tr("Float window") }
             ]
         },
         {
-            name: "Harmony (every app)",
+            name: Words.tr("Harmony (every app)"),
             items: [
-                { k: "Super C · V · X", d: "Copy, paste, cut" },
-                { k: "Super Z · Shift Z", d: "Undo, redo" },
-                { k: "Super A · S · F", d: "Select all, save, find" },
-                { k: "Super W · T · N", d: "Close tab, new tab, window" },
-                { k: "Super Q", d: "Close window" }
+                { key: "Super C · V · X", d: Words.tr("Copy, paste, cut") },
+                { key: "Super Z · Shift Z", d: Words.tr("Undo, redo") },
+                { key: "Super A · S · F", d: Words.tr("Select all, save, find") },
+                { key: "Super W · T · N", d: Words.tr("Close tab, new tab, window") },
+                { key: "Super Q", d: Words.tr("Close window") }
             ]
         },
         {
-            name: "Apps, capture & sound",
+            name: Words.tr("Apps, capture & sound"),
             items: [
-                { k: "Super Return", d: "Terminal" },
-                { k: "Super B · E", d: "Browser, Files" },
-                { k: "Super Shift 3 · 4 · 5", d: "Screen, area, window shot" },
-                { k: "Super Shift 6 · 7", d: "Record · Shot & mark up" },
-                { k: "Super H", d: "Voice dictation" },
-                { k: "Super L", d: "Lock screen" },
-                { k: "Shift Mute · Alt Mute", d: "Next output · Mute mic" }
+                { key: "Super Return", d: Words.tr("Terminal") },
+                { key: "Super B · E", d: Words.tr("Browser, Files") },
+                { key: "Super Shift 3 · 4 · 5", d: Words.tr("Screen, area, window shot") },
+                { key: "Super Shift 6 · 7", d: Words.tr("Record · Shot & mark up") },
+                { key: "Super H", d: Words.tr("Voice dictation") },
+                { key: "Super L", d: Words.tr("Lock screen") },
+                { key: "Shift Mute · Alt Mute", d: Words.tr("Next output · Mute mic") }
             ]
         }
     ]
@@ -81,20 +81,22 @@ FocusScope {
         spacing: Style.space(14)
 
         Item {
-            width: parent.width; height: Style.space(36)
+            width: parent.width; height: Math.max(Style.space(36), headWords.implicitHeight)
             Column {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                id: headWords
+                anchors { left: parent.left; right: searchAll.left; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
                 spacing: Style.space(2)
-                Label { text: "Keys"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
-                Label { text: "Super works like Command in every app · Type anything to search"; font.pixelSize: Style.caption; dim: Style.textDim }
+                Label { width: parent.width; text: Words.tr("Keys"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+                Label { width: parent.width; wrapMode: Text.WordWrap; text: Words.tr("Super works like Command in every app · Type anything to search"); font.pixelSize: Style.caption; dim: Style.textDim }
             }
             Pressable {
+                id: searchAll
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: searchLbl.implicitWidth + Style.space(20); height: Style.space(30); radius: height / 2
-                raised: true; accessibleName: "Search all shortcuts"
+                raised: true; accessibleName: Words.tr("Search all shortcuts")
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                 onClicked: sheet.core.search("keys")
-                Label { id: searchLbl; anchors.centerIn: parent; text: "Search all"; font.pixelSize: Style.caption; color: Theme.accent }
+                Label { id: searchLbl; anchors.centerIn: parent; text: Words.tr("Search all"); font.pixelSize: Style.caption; color: Theme.accent }
             }
         }
 
@@ -116,10 +118,12 @@ FocusScope {
                         model: modelData.items
                         delegate: Item {
                             required property var modelData
-                            width: parent.width; height: Style.space(24)
+                            width: parent.width; height: Math.max(Style.space(24), doesLabel.implicitHeight + Style.space(4))
+                            // What a key does wraps when the language says it longer; the key itself stays on one line.
                             Label {
+                                id: doesLabel
                                 anchors { left: parent.left; right: keyPill.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-                                text: modelData.d
+                                text: modelData.d; wrapMode: Text.WordWrap
                                 font.pixelSize: Style.caption; dim: Style.textDim
                             }
                             Rectangle {
@@ -132,7 +136,7 @@ FocusScope {
                                 Label {
                                     id: keyText
                                     anchors.centerIn: parent
-                                    text: modelData.k
+                                    text: modelData.key
                                     font.family: Style.monoFamily; font.pixelSize: Style.micro; font.weight: Font.Medium
                                     color: Theme.foreground
                                 }

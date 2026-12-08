@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Polkit
+import "../Look"
 
 QtObject {
     id: approvals
@@ -22,34 +23,38 @@ QtObject {
     readonly property bool failed: kind === "polkit" ? !!flow.failed : askFailed
     readonly property bool busy: kind === "polkit" && !flow.isResponseRequired && !flow.isCompleted
     readonly property bool echo: kind === "polkit" && !!flow.responseVisible
-    readonly property string title: kind === "askpass" ? (askWhy || "Your password, to change the system") : kind === "polkit" ? titleFor(flow.actionId) : ""
-    readonly property string detail: kind === "polkit" && titleFor(flow.actionId) === "Your password is needed" ? plain(flow.message) : ""
+    readonly property string title: kind === "askpass" ? (askWhy ? Words.tr(askWhy) : Words.tr("Your password, to change the system"))
+        : kind === "polkit" ? titleFor(flow.actionId) : ""
+    // An action with no words of its own: polkit's message says what it is.
+    readonly property string detail: kind === "polkit" && !hitFor(flow.actionId) ? plain(flow.message) : ""
 
     // What the system is asking for, in words, by polkit action.
     readonly property var titles: [
-        ["org.freedesktop.bolt.", "Allowing a dock needs your password"],
-        ["org.freedesktop.udisks2.modify-device", "Erasing a drive needs your password"],
-        ["org.freedesktop.udisks2.", "Opening a disk needs your password"],
-        ["org.freedesktop.NetworkManager.", "Changing the network needs your password"],
-        ["org.freedesktop.Flatpak.", "Installing an app needs your password"],
-        ["org.freedesktop.packagekit.", "Installing software needs your password"],
-        ["org.freedesktop.login1.", "Shutting down needs your password"],
-        ["org.freedesktop.timedate1.", "Changing the time needs your password"],
-        ["org.freedesktop.hostname1.", "Renaming the computer needs your password"],
-        ["org.freedesktop.locale1.set-keyboard", "Changing the keyboard needs your password"],
-        ["org.freedesktop.locale1.", "Changing the language needs your password"],
-        ["org.freedesktop.systemd1.", "Changing a system service needs your password"],
-        ["org.opensuse.cupspkhelper.", "Changing a printer needs your password"],
-        ["org.freedesktop.fwupd.", "Updating firmware needs your password"],
-        ["org.freedesktop.UPower.PowerProfiles.", "Changing the power mode needs your password"],
-        ["org.freedesktop.accounts.", "Changing an account needs your password"]
+        ["org.freedesktop.bolt.", Words.tr("Allowing a dock needs your password")],
+        ["org.freedesktop.udisks2.modify-device", Words.tr("Erasing a drive needs your password")],
+        ["org.freedesktop.udisks2.", Words.tr("Opening a disk needs your password")],
+        ["org.freedesktop.NetworkManager.", Words.tr("Changing the network needs your password")],
+        ["org.freedesktop.Flatpak.", Words.tr("Installing an app needs your password")],
+        ["org.freedesktop.packagekit.", Words.tr("Installing software needs your password")],
+        ["org.freedesktop.login1.", Words.tr("Shutting down needs your password")],
+        ["org.freedesktop.timedate1.", Words.tr("Changing the time needs your password")],
+        ["org.freedesktop.hostname1.", Words.tr("Renaming the computer needs your password")],
+        ["org.freedesktop.locale1.set-keyboard", Words.tr("Changing the keyboard needs your password")],
+        ["org.freedesktop.locale1.", Words.tr("Changing the language needs your password")],
+        ["org.freedesktop.systemd1.", Words.tr("Changing a system service needs your password")],
+        ["org.opensuse.cupspkhelper.", Words.tr("Changing a printer needs your password")],
+        ["org.freedesktop.fwupd.", Words.tr("Updating firmware needs your password")],
+        ["org.freedesktop.UPower.PowerProfiles.", Words.tr("Changing the power mode needs your password")],
+        ["org.freedesktop.accounts.", Words.tr("Changing an account needs your password")]
     ]
+    function hitFor(id) { return titles.find(t => String(id ?? "").startsWith(t[0])); }
     function titleFor(id) {
-        const hit = titles.find(t => String(id ?? "").startsWith(t[0]));
-        return hit ? hit[1] : "Your password is needed";
+        const hit = hitFor(id);
+        return hit ? hit[1] : Words.tr("Your password is needed");
     }
+    // polkit's own message, made plainer; polkit says it in the person's language, so only its English is reworded.
     function plain(m) {
-        return String(m ?? "").replace(/[`']/g, "").replace(/^Authentication is (needed|required) to /, "To ")
+        return String(m ?? "").replace(/[`']/g, "").replace(/^Authentication is (needed|required) to /, "To ") // words: rewords polkit's English
             .replace(/ as the super ?user\.?$/, " with administrator rights").trim();
     }
 

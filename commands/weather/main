@@ -35,9 +35,9 @@ if [[ -z "$place" || "$(clock_fold "$place")" == "$(clock_fold "$mine")" ]]; the
     out=$(weather_fetch "" yes) || core_fail 1 "Open-Meteo did not answer: no weather for now"
   fi
 else
-  core_note "Asking Open-Meteo about ${place}…"
+  core_note "$(words "Asking Open-Meteo about {place}…" place="$place")"
   if ! out=$(weather_fetch "$place" no); then
-    weather_find "$place" >/dev/null || core_fail 4 "Open-Meteo knows no place called $place"
+    weather_find "$place" >/dev/null || core_fail 4 "$(words "Open-Meteo knows no place called {place}" place="$place")"
     core_fail 1 "Open-Meteo did not answer: no weather for now"
   fi
 fi

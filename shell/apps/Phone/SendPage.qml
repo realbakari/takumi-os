@@ -18,8 +18,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        title: "Send"
-        note: page.blocked === "" && page.ps ? "Files land in the phone's Downloads" : ""
+        title: Words.tr("Send")
+        note: page.blocked === "" && page.ps ? Words.tr("Files land in the phone's Downloads") : ""
     }
 
     Why {
@@ -29,9 +29,9 @@ Item {
         anchors.bottom: parent.bottom
         visible: page.blocked !== ""
         glyph: "send"
-        title: !page.ps ? "" : page.ps.connected ? "Sending is not shared here" : page.ps.name + " is not connected"
+        title: !page.ps ? "" : page.ps.connected ? Words.tr("Sending is not shared here") : Words.tr("{name} is not connected", { name: page.ps.name })
         detail: page.blocked
-        verb: page.ps && page.ps.connected && page.ps.feature("send") === "off" ? "Turn on sending" : ""
+        verb: page.ps && page.ps.connected && page.ps.feature("send") === "off" ? Words.tr("Turn on sending") : ""
         verbGlyph: "toggle"
         onAct: page.ps.turnOn("send")
     }
@@ -77,14 +77,14 @@ Item {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: drop.containsDrag ? "Let go to send to " + (page.ps ? page.ps.name : "")
-                        : "Drop files here to send them to " + (page.ps ? page.ps.name : "")
+                    text: drop.containsDrag ? Words.tr("Let go to send to {name}", { name: page.ps ? page.ps.name : "" })
+                        : Words.tr("Drop files here to send them to {name}", { name: page.ps ? page.ps.name : "" })
                     font.pixelSize: Style.title
                 }
                 Button {
                     anchors.horizontalCenter: parent.horizontalCenter
                     glyph: "folder"
-                    text: "Choose files…"
+                    text: Words.tr("Choose files…")
                     onClicked: page.ps.chooseFiles()
                 }
             }
@@ -94,7 +94,7 @@ Item {
         Column {
             width: parent.width
             spacing: Style.stepItem
-            Label { text: "What you copied"; micro: true }
+            Label { text: Words.tr("What you copied"); micro: true }
             Item {
                 width: parent.width
                 height: Sizes.buttonBig
@@ -103,11 +103,13 @@ Item {
                     anchors.right: copiedButton.left
                     anchors.rightMargin: Style.stepBlock
                     anchors.verticalCenter: parent.verticalCenter
-                    text: page.copiedCount === 0 ? "No files copied. Copy some in Files with Super+C and they show here."
+                    text: page.copiedCount === 0 ? Words.tr("No files copied. Copy some in Files with Super+C and they show here.")
                         : page.copiedCount === 1 ? page.ps.copied[0].split("/").pop()
-                        : page.copiedCount + " files copied in Files"
+                        : Words.n(page.copiedCount, "{n} file copied in Files", "{n} files copied in Files")
                     dim: page.copiedCount ? 1 : Style.textFaint
                     font.pixelSize: Style.body
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
                 }
                 Button {
                     id: copiedButton
@@ -115,7 +117,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: page.copiedCount > 0
                     glyph: "send"
-                    text: page.copiedCount === 1 ? "Send it" : "Send them"
+                    text: page.copiedCount === 1 ? Words.tr("Send it") : Words.tr("Send them")
                     onClicked: page.ps.sendCopied()
                 }
             }
@@ -127,8 +129,8 @@ Item {
                     anchors.right: clipButton.visible ? clipButton.left : parent.right
                     anchors.rightMargin: Style.stepBlock
                     anchors.verticalCenter: parent.verticalCenter
-                    text: !page.ps ? "" : page.ps.can("clipboard") ? "Text or a link you copied, ready to paste on " + page.ps.name
-                        : "The clipboard: " + page.ps.why("clipboard")
+                    text: !page.ps ? "" : page.ps.can("clipboard") ? Words.tr("Text or a link you copied, ready to paste on {name}", { name: page.ps.name })
+                        : Words.tr("The clipboard: {why}", { why: page.ps.why("clipboard") })
                     dim: page.ps && page.ps.can("clipboard") ? 1 : Style.textFaint
                     font.pixelSize: Style.body
                     wrapMode: Text.Wrap
@@ -140,7 +142,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!page.ps && page.ps.can("clipboard")
                     glyph: "edit"
-                    text: "Send the clipboard"
+                    text: Words.tr("Send the clipboard")
                     onClicked: page.ps.sendClipboard()
                 }
             }

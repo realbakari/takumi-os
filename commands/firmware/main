@@ -25,12 +25,12 @@ fwupdmgr refresh >/dev/null 2>&1 || true
 json=$(fwupdmgr get-updates --json 2>/dev/null || true)
 names=$(jq -r '[.Devices[]? | select((.Releases // []) | length > 0) | .Name] | join(", ")' <<< "${json:-{\}}" 2>/dev/null || true)
 [[ -n "$names" ]] || { core_done "The firmware is up to date."; exit 0; }
-core_confirm "Update the firmware of $names? Keep the computer on and plugged in until it is done." || core_fail 1 "Nothing changed."
+core_confirm "$(words "Update the firmware of {names}? Keep the computer on and plugged in until it is done." names="$names")" || core_fail 1 "Nothing changed."
 core_note "Updating firmware. Keep the computer on and plugged in…"
 log="$HOME/.local/state/takumi/firmware.log"; mkdir -p "${log%/*}"
 if fwupdmgr update --assume-yes --no-reboot-check > "$log" 2>&1; then
   if grep -qiE 'restart|reboot' "$log"; then core_done "Firmware updated. Restart when it suits you to finish."
-  else core_done "Firmware updated: $names."; fi
+  else core_done "$(words "Firmware updated: {names}." names="$names")"; fi
   exit 0
 fi
-core_fail 1 "The firmware update did not finish; the devices keep the firmware they had. Details: $log"
+core_fail 1 "$(words "The firmware update did not finish; the devices keep the firmware they had. Details: {log}" log="$log")"

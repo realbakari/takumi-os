@@ -77,10 +77,10 @@ case "$rc" in
   *) core_fail 1 "Secure Boot was not set up." ;;
 esac
 after=""
-disk_opens_by_itself && after=" The disk asks for your password once; then turn on Open the disk by itself again."
+disk_opens_by_itself && after=" $(words "The disk asks for your password once; then turn on Open the disk by itself again.")"
 if core_confirm "The keys are in place. Restart now?"; then
   systemctl reboot >/dev/null 2>&1 || true
-  core_done "Restarting.$after"
+  core_done "$(words "Restarting.")$after"
   exit 0
 fi
-core_done "The keys are in place. Secure Boot is on from the next start; if the firmware still says it is off, turn it on there.$after"
+core_done "$(words "The keys are in place. Secure Boot is on from the next start; if the firmware still says it is off, turn it on there.")$after"

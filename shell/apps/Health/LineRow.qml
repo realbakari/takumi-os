@@ -63,7 +63,7 @@ Item {
         id: button
         visible: line.verb !== null
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        text: line.verb ? line.verb.text : ""
+        text: line.verb ? Words.tr(line.verb.text) : ""
         glyph: line.verb ? line.verb.glyph : ""
         onClicked: line.act(line.verb)
     }

@@ -62,10 +62,10 @@ if [[ -z "$file" ]]; then
   fi
 fi
 case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
-[[ -f "$file" ]] || core_fail 2 "$(basename "$file") is not there"
+[[ -f "$file" ]] || core_fail 2 "$(words "{name} is not there" name="$(basename "$file")")"
 name=$(basename "$file")
 dur=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$file" 2>/dev/null | head -n 1) || true
-[[ "$dur" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v d="$dur" 'BEGIN { exit !(d > 0.2) }' || core_fail 2 "$name is not a video Takumi can read"
+[[ "$dur" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v d="$dur" 'BEGIN { exit !(d > 0.2) }' || core_fail 2 "$(words "{name} is not a video Takumi can read" name="$name")"
 long=$(files_clock "$dur")
 
 # --- What to keep ---
@@ -73,10 +73,10 @@ long=$(files_clock "$dur")
 before() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 < b + 0) }'; }
 # fits <start> <end>: nothing when the stretch fits the video, else why not, in words.
 fits() {
-  if ! before "$1" "$dur"; then echo "That is past the end: $name runs $long"
-  elif ! before "$1" "$2"; then echo "The end comes before the start"
-  elif before "$(awk -v d="$dur" 'BEGIN { print d + 0.5 }')" "$2"; then echo "$name runs $long, so it cannot end after that"
-  elif ! before 0.05 "$1" && ! before "$2" "$(awk -v d="$dur" 'BEGIN { print d - 0.05 }')"; then echo "That keeps the whole video: say a later start or an earlier end"
+  if ! before "$1" "$dur"; then words "That is past the end: {name} runs {length}" name="$name" length="$long"
+  elif ! before "$1" "$2"; then words "The end comes before the start"
+  elif before "$(awk -v d="$dur" 'BEGIN { print d + 0.5 }')" "$2"; then words "{name} runs {length}, so it cannot end after that" name="$name" length="$long"
+  elif ! before 0.05 "$1" && ! before "$2" "$(awk -v d="$dur" 'BEGIN { print d - 0.05 }')"; then words "That keeps the whole video: say a later start or an earlier end"
   fi
   return 0
 }
@@ -85,10 +85,10 @@ start="" end=""
 if [[ -n "$said_start" ]]; then
   if r=$(files_range "$said_start" "$dur"); then read -r start end <<< "$r"
   else
-    start=$(files_seconds "$said_start") && [[ "$start" != end ]] || core_fail 2 "\"$said_start\" is not a time: say 0:12, 1:02:03 or \"first 30 seconds\""
+    start=$(files_seconds "$said_start") && [[ "$start" != end ]] || core_fail 2 "$(words '"{time}" is not a time: say 0:12, 1:02:03 or "first 30 seconds"' time="$said_start")"
     end=$dur
     if [[ -n "$said_end" ]]; then
-      end=$(files_seconds "$said_end") || core_fail 2 "\"$said_end\" is not a time: say 1:05, or end"
+      end=$(files_seconds "$said_end") || core_fail 2 "$(words '"{time}" is not a time: say 1:05, or end' time="$said_end")"
       [[ "$end" != end ]] || end=$dur
     fi
   fi
@@ -96,14 +96,14 @@ if [[ -n "$said_start" ]]; then
 elif [[ $asking == no ]]; then usage
 else
   while :; do
-    core_ask a "Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · $name runs $long" || core_fail 3 "Nothing was trimmed"
+    core_ask a "$(words "Keep from when? Like 0:12, 0:12 to 1:05, or first 30 seconds · {name} runs {length}" name="$name" length="$long")" || core_fail 3 "Nothing was trimmed"
     if r=$(files_range "$a" "$dur"); then
       read -r start end <<< "$r"
       why=$(fits "$start" "$end"); [[ -z "$why" ]] && break
       core_wrong "$why"; continue
     fi
     if ! start=$(files_seconds "$a") || [[ "$start" == end ]]; then core_wrong "Say a time like 0:12 or 1:02:03, or first 30 seconds"; continue; fi
-    if ! before "$start" "$dur"; then core_wrong "That is past the end: $name runs $long"; continue; fi
+    if ! before "$start" "$dur"; then core_wrong "$(words "That is past the end: {name} runs {length}" name="$name" length="$long")"; continue; fi
     while :; do
       core_ask b "Until when? Like 1:05, or Enter for the end" || core_fail 3 "Nothing was trimmed"
       if [[ -z "$(printf '%s' "$b" | tr -d ' ')" ]]; then end=$dur
@@ -151,25 +151,30 @@ encode() {
   while IFS= read -r line; do
     case "$line" in out_time_us=[0-9]*) us=${line#out_time_us=} ;; *) continue ;; esac
     p=$(awk -v u="$us" -v d="$length" 'BEGIN { if (d > 0) printf "%d", u / 10000 / d; else print 0 }')
-    if (( p >= last + 10 && p < 100 )); then last=$(( p / 10 * 10 )); core_note "Trimming $name · $last%"; fi
+    if (( p >= last + 10 && p < 100 )); then last=$(( p / 10 * 10 )); core_note "$(words "Trimming {name} · {percent}%" name="$name" percent="$last")"; fi
   done
   return "${PIPESTATUS[0]}"
 }
 
 how=""
 if [[ $exact == yes ]]; then
-  core_note "Trimming $name without re-encoding…"
+  core_note "$(words "Trimming {name} without re-encoding…" name="$name")"
   if ! copy || [[ ! -s "$out" ]]; then
     rm -f "$out"; exact=no
-    core_note "$name cannot be cut as it is, so it is re-encoded. This takes a little longer…"
-    how=", re-encoded because it could not be cut as it was"
+    core_note "$(words "{name} cannot be cut as it is, so it is re-encoded. This takes a little longer…" name="$name")"
+    how=uncut
   fi
 else
-  core_note "$(files_clock "$start") is between keyframes, so $name is re-encoded to start exactly there. This takes a little longer…"
-  how=", re-encoded to start exactly at $(files_clock "$start")"
+  core_note "$(words "{time} is between keyframes, so {name} is re-encoded to start exactly there. This takes a little longer…" time="$(files_clock "$start")" name="$name")"
+  how=keyframe
 fi
 if [[ $exact == no ]]; then
-  if ! encode || [[ ! -s "$out" ]]; then rm -f "$out"; core_fail 1 "$name could not be trimmed. What ffmpeg said is in $log"; fi
+  if ! encode || [[ ! -s "$out" ]]; then rm -f "$out"; core_fail 1 "$(words "{name} could not be trimmed. What ffmpeg said is in {log}" name="$name" log="$log")"; fi
 fi
 files_show "$out"
-core_done "Trimmed to $(files_clock "$length"), $(files_clock "$start") to $(files_clock "$end")$how: $(basename "$out"), beside the original"
+set -- length="$(files_clock "$length")" start="$(files_clock "$start")" end="$(files_clock "$end")" file="$(basename "$out")"
+case "$how" in
+  uncut) core_done "$(words "Trimmed to {length}, {start} to {end}, re-encoded because it could not be cut as it was: {file}, beside the original" "$@")" ;;
+  keyframe) core_done "$(words "Trimmed to {length}, {start} to {end}, re-encoded to start exactly at {start}: {file}, beside the original" "$@")" ;;
+  *) core_done "$(words "Trimmed to {length}, {start} to {end}: {file}, beside the original" "$@")" ;;
+esac

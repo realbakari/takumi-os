@@ -156,9 +156,9 @@ if [[ $what == on ]]; then
   # What it takes: a file the size of the memory, less one kept from before, and 8 GB left over for updates.
   need=$(( gib > have ? gib - have : 0 ))
   if (( free < need + 8 )); then
-    core_fail 4 "Hibernation needs $need GB of the disk for what is in memory, with 8 GB left over for updates; $free GB is free"
+    core_fail 4 "$(words "Hibernation needs {need} GB of the disk for what is in memory, with 8 GB left over for updates; {free} GB is free" need="$need" free="$free")"
   fi
-  core_note "Making room for hibernation: $gib GB of the disk…"
+  core_note "$(words "Making room for hibernation: {n} GB of the disk…" n="$gib")"
   as_root on "$gib"
   core_done "Hibernation is on"
   exit 0
@@ -172,4 +172,4 @@ if ! power_swap_active && [[ ! -e "$power_swapfile" && ! -d "$TAKUMI_TOP/@swap" 
 fi
 core_note "Giving the disk space back…"
 as_root off
-if (( gib > 0 )); then core_done "Hibernation is off; $gib GB of the disk is free again"; else core_done "Hibernation is off"; fi
+if (( gib > 0 )); then core_done "$(words "Hibernation is off; {n} GB of the disk is free again" n="$gib")"; else core_done "Hibernation is off"; fi

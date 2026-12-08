@@ -31,11 +31,15 @@ if [[ "$conf" != "$(cat "$power_lid_conf" 2>/dev/null || true)" ]]; then
   printf '%s\n' "$conf" | admin tee "$power_lid_conf" >/dev/null || core_fail 1 "What the lid does could not be changed"   # /etc/systemd/logind.conf.d/takumi-lid.conf
   admin systemctl kill -s HUP systemd-logind.service >/dev/null 2>&1 || true   # logind reads /etc/systemd/logind.conf.d/takumi-lid.conf again
 fi
-case "$want" in
-  sleep) said="the computer sleeps" ;;
-  hibernate) said="the computer hibernates" ;;
-  nothing) said="the computer keeps running and the screen locks" ;;
+if [[ -n "$where" ]]; then on=power; elif [[ -n "$c" && "$c" != "$want" ]]; then on=battery; else on=both; fi
+case "$on $want" in
+  "power sleep") core_done "Plugged in, when the lid closes the computer sleeps" ;;
+  "power hibernate") core_done "Plugged in, when the lid closes the computer hibernates" ;;
+  "power nothing") core_done "Plugged in, when the lid closes the computer keeps running and the screen locks" ;;
+  "battery sleep") core_done "On battery, when the lid closes the computer sleeps" ;;
+  "battery hibernate") core_done "On battery, when the lid closes the computer hibernates" ;;
+  "battery nothing") core_done "On battery, when the lid closes the computer keeps running and the screen locks" ;;
+  "both sleep") core_done "When the lid closes the computer sleeps" ;;
+  "both hibernate") core_done "When the lid closes the computer hibernates" ;;
+  *) core_done "When the lid closes the computer keeps running and the screen locks" ;;
 esac
-if [[ -n "$where" ]]; then core_done "Plugged in, when the lid closes $said"
-elif [[ -n "$c" && "$c" != "$want" ]]; then core_done "On battery, when the lid closes $said"
-else core_done "When the lid closes $said"; fi

@@ -22,20 +22,20 @@ command -v jq >/dev/null || core_fail 1 "Routines need jq."
 file=$(routine_file "$name") || core_fail 3 "$routine_why"
 r=$(routine_read "$file")
 total=$(jq '.steps | length' <<< "$r")
-(( n <= total )) || core_fail 3 "$(jq -r .name <<< "$r") has $total step$([[ $total == 1 ]] || echo s)."
+(( n <= total )) || core_fail 3 "$(words_n "$total" "{name} has {n} step." "{name} has {n} steps." name="$(jq -r .name <<< "$r")")"
 case "$what" in
   remove)
     (( total > 1 )) || core_fail 4 "That is its only step. Delete the routine instead."
     routine_write "$file" "$(jq -c --argjson i "$((n - 1))" 'del(.steps[$i])' <<< "$r")"
-    core_done "Step $n is gone." ;;
+    core_done "$(words "Step {n} is gone." n="$n")" ;;
   ask)
     routine_write "$file" "$(jq -c --argjson i "$((n - 1))" '.steps[$i].ask = true' <<< "$r")"
-    core_done "Step $n asks before it runs, every time." ;;
+    core_done "$(words "Step {n} asks before it runs, every time." n="$n")" ;;
   auto)
     call=$(routine_call "$(intent_manifest)" "$(jq -r --argjson i "$((n - 1))" '.steps[$i].run' <<< "$r")")
     [[ -z "$(jq -r '.why // ""' <<< "$call")" ]] || core_fail 3 "$(jq -r .why <<< "$call")"
     risk=$(jq -r '.risk // 0' <<< "$call")
-    (( risk == 0 )) || core_fail 4 "Step $n changes the system (risk $risk), so it asks every time."
+    (( risk == 0 )) || core_fail 4 "$(words "Step {n} changes the system (risk {risk}), so it asks every time." n="$n" risk="$risk")"
     routine_write "$file" "$(jq -c --argjson i "$((n - 1))" '.steps[$i].ask = false' <<< "$r")"
-    core_done "Step $n runs by itself." ;;
+    core_done "$(words "Step {n} runs by itself." n="$n")" ;;
 esac

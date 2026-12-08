@@ -20,11 +20,12 @@ yes_or_no() {
 takumi room enabled || core_fail 1 "This computer is not using rooms, so there is nothing to go back to."
 cur=$(rooms_current); target=$(rooms_previous)
 [[ -n "$target" ]] || core_fail 1 "There is no earlier system to go back to."
-core_note "Your files stay as they are; the system you use now is kept, and takumi room use $cur brings it back."
+core_note "$(words "Your files stay as they are; the system you use now is kept, and takumi room use {room} brings it back." room="$cur")"
 # Going back is a big change: in the Core it has no default (core_decide); at a terminal yes_or_no's default is no.
-if core_in_core; then core_decide "Go back to the system from $(rooms_label "$target")?" || core_fail 1 "Nothing changed."
-else yes_or_no "Go back to the system from $(rooms_label "$target")?" || core_fail 1 "Nothing changed."; fi
+words -v q "Go back to the system from {date}?" date="$(rooms_label "$target")"
+if core_in_core; then core_decide "$q" || core_fail 1 "Nothing changed."
+else yes_or_no "$q" || core_fail 1 "Nothing changed."; fi
 core_sudo "Going back to an earlier system needs your password" takumi room use "$target" >/dev/null || core_fail 1 "It could not be chosen; nothing changed."
 if yes_or_no "Done. Restart now to start it?"; then systemctl reboot; fi
-core_done "The system from $(rooms_label "$target") starts the next time you restart."
+core_done "$(words "The system from {date} starts the next time you restart." date="$(rooms_label "$target")")"
 exit 0

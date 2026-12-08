@@ -30,13 +30,13 @@ wifi() {
     for h in "$sys/$dev/device/driver/module/holders"/*; do [[ -e "$h" ]] && holders+=("${h##*/}"); done
   fi
   if [[ -n "$mod" ]]; then
-    core_note "Reloading the Wi-Fi driver ($mod)"
+    core_note "$(words "Reloading the Wi-Fi driver ({name})" name="$mod")"
     # sudo: modprobe removes, then loads, the kernel modules $mod and its holders (/lib/modules/<kernel>/…/$mod.ko*)
     if core_sudo "Restarting Wi-Fi needs your password" modprobe -r ${holders[@]+"${holders[@]}"} "$mod" >/dev/null 2>&1; then
       # sudo: modprobe loads the kernel modules $mod and its holders again (/lib/modules/<kernel>/…/$mod.ko*)
       core_sudo "Restarting Wi-Fi needs your password" modprobe -a "$mod" ${holders[@]+"${holders[@]}"} >/dev/null 2>&1 \
-        || core_fail 1 "The Wi-Fi driver ($mod) did not load again: restart the computer"
-      how="its driver was reloaded"
+        || core_fail 1 "$(words "The Wi-Fi driver ({name}) did not load again: restart the computer" name="$mod")"
+      how=driver
     else
       mod=""   # busy, or not ours to unload: the network service instead
     fi
@@ -46,15 +46,19 @@ wifi() {
     # sudo: systemctl restarts NetworkManager.service (/usr/lib/systemd/system/NetworkManager.service)
     core_sudo "Restarting Wi-Fi needs your password" systemctl restart NetworkManager.service >/dev/null 2>&1 \
       || core_fail 1 "Wi-Fi could not be restarted: the network service did not restart (journalctl -u NetworkManager says why)"
-    how="the network service was restarted"
+    how=service
   fi
   nm_up() { [[ "$(LC_ALL=C nmcli -t -f RUNNING general 2>/dev/null)" == running ]]; }
   up_to "$wait_s" nm_up || true
   nmcli radio wifi on >/dev/null 2>&1 || true
   core_note "Wi-Fi is on; joining your network"
   joined() { net=$(LC_ALL=C nmcli -g GENERAL.STATE,GENERAL.CONNECTION device show "$dev" 2>/dev/null | sed 's/\\:/:/g' | tr '\n' '|'); [[ "$net" == 100* ]]; }
-  if up_to "$wait_s" joined; then net=${net#*|}; net=${net%|}; core_done "Wi-Fi restarted ($how) and joined ${net:-your network}"
-  else core_done "Wi-Fi restarted ($how); choose a network in Quick settings, Wi-Fi"; fi
+  if up_to "$wait_s" joined; then
+    net=${net#*|}; net=${net%|}; [[ -n "$net" ]] || words -v net "your network"
+    if [[ $how == driver ]]; then core_done "$(words "Wi-Fi restarted (its driver was reloaded) and joined {name}" name="$net")"
+    else core_done "$(words "Wi-Fi restarted (the network service was restarted) and joined {name}" name="$net")"; fi
+  elif [[ $how == driver ]]; then core_done "Wi-Fi restarted (its driver was reloaded); choose a network in Quick settings, Wi-Fi"
+  else core_done "Wi-Fi restarted (the network service was restarted); choose a network in Quick settings, Wi-Fi"; fi
 }
 
 bluetooth() {
@@ -68,19 +72,19 @@ bluetooth() {
   local back=() missed=() addr name
   while IFS=$'\t' read -r addr name; do
     [[ -n "$addr" && "$(bt_field "$addr" Trusted)" == yes ]] || continue
-    bt_named "$addr" "$name" || name="a device"
-    core_note "Connecting $name"
+    bt_named "$addr" "$name" || words -v name "a device"
+    core_note "$(words "Connecting {name}" name="$name")"
     if TAKUMI_BT_WAIT=${TAKUMI_BT_CONNECT_WAIT:-10} bt_ctl connect "$addr" >/dev/null 2>&1 \
        && [[ "$(bt_field "$addr" Connected)" == yes ]]; then back+=("$name"); else missed+=("$name"); fi
   done < <(bt_devices Paired)
-  local said="Bluetooth restarted"
-  if (( ${#back[@]} )); then said="$said; $(join "${back[@]}") connected again"; fi
-  if (( ${#missed[@]} )); then said="$said; $(join "${missed[@]}") did not answer (turn it on, or hold it near)"; fi
-  (( ${#back[@]} + ${#missed[@]} )) || said="$said; no paired device to connect"
-  core_done "$said"
+  if (( ${#back[@]} && ${#missed[@]} )); then
+    core_done "$(words "Bluetooth restarted; {back} connected again; {missed} did not answer (turn it on, or hold it near)" back="$(join "${back[@]}")" missed="$(join "${missed[@]}")")"
+  elif (( ${#back[@]} )); then core_done "$(words "Bluetooth restarted; {back} connected again" back="$(join "${back[@]}")")"
+  elif (( ${#missed[@]} )); then core_done "$(words "Bluetooth restarted; {missed} did not answer (turn it on, or hold it near)" missed="$(join "${missed[@]}")")"
+  else core_done "Bluetooth restarted; no paired device to connect"; fi
 }
 # join a b c: "a, b and c".
-join() { local out=$1; shift; while (( $# > 1 )); do out="$out, $1"; shift; done; (( $# )) && out="$out and $1"; printf '%s\n' "$out"; }
+join() { local out=$1; shift; while (( $# > 1 )); do out="$out, $1"; shift; done; (( $# )) && words -v out "{list} and {last}" list="$out" last="$1"; printf '%s\n' "$out"; }
 
 sound() {
   core_note "Restarting sound"
@@ -90,9 +94,10 @@ sound() {
   sink() { out=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null) && [[ -n "$out" ]]; }
   if command -v wpctl >/dev/null && up_to "$wait_s" sink; then
     local name; name=$(sed -n 's/.*node\.description = "\(.*\)"/\1/p' <<< "$out" | head -n 1)
-    core_done "Sound restarted and plays on ${name:-the default output}; an app that was playing may need to start again"
+    if [[ -n "$name" ]]; then core_done "$(words "Sound restarted and plays on {name}; an app that was playing may need to start again" name="$name")"
+    else core_done "Sound restarted and plays on the default output; an app that was playing may need to start again"; fi
   else
-    core_done "Sound restarted, but there is no output to play on: plug in speakers or headphones, or choose one with \"sound\""
+    core_done 'Sound restarted, but there is no output to play on: plug in speakers or headphones, or choose one with "sound"'
   fi
 }
 

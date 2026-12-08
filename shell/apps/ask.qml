@@ -60,7 +60,7 @@ ShellRoot {
 
     FloatingWindow {
         id: win
-        title: "Ask"
+        title: "Ask"  // words: the window's title is its desktop entry's Name, so the Core names it
         implicitWidth: AskStyle.windowWidth
         implicitHeight: AskStyle.windowHeight
         color: Theme.background

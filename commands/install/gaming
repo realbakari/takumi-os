@@ -18,7 +18,7 @@ declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are m
 # computer · 1 anything else. The last line says it in words.
 arch=$(uname -m)
 [[ $arch == x86_64 ]] ||
-  core_fail 5 "Steam runs only on Intel and AMD computers (x86_64), and this one is $arch. RetroArch and Moonlight run here: type their names in the Core."
+  core_fail 5 "$(words "Steam runs only on Intel and AMD computers (x86_64), and this one is {arch}. RetroArch and Moonlight run here: type their names in the Core." arch="$arch")"
 command -v pacman >/dev/null || core_fail 1 "Steam needs pacman, Arch's package manager"
 log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
 admin() { core_sudo "Getting Steam needs your password" "$@"; }
@@ -45,16 +45,18 @@ for v in $(gpus | sort -u); do
 done
 if (( ${#makers[@]} == 0 )); then
   # No graphics chip Steam knows (a virtual machine): games draw on the processor.
-  want+=(vulkan-swrast lib32-vulkan-swrast lib32-mesa); drivers="drivers that draw on the processor"
+  want+=(vulkan-swrast lib32-vulkan-swrast lib32-mesa)
+  words -v get "Get Steam, with drivers that draw on the processor for 32-bit games, game mode and the performance overlay? It needs your password and brings the system's packages up to date first."
 else
-  drivers="the $(printf '%s\n' "${makers[@]}" | awk '!seen[$0]++' | paste -sd '/' - | sed 's#/# and #g') graphics drivers"
+  words -v get "Get Steam, with the {makers} graphics drivers for 32-bit games, game mode and the performance overlay? It needs your password and brings the system's packages up to date first." \
+    makers="$(printf '%s\n' "${makers[@]}" | awk '!seen[$0]++' | paste -sd '/' - | sed 's#/# and #g')"
 fi
 pkgs=(); while IFS= read -r p; do pkgs+=("$p"); done < <(printf '%s\n' "${want[@]}" | awk '!seen[$0]++')
 
 if pacman -Q steam >/dev/null 2>&1 && pacman -Q "${pkgs[@]}" >/dev/null 2>&1; then
   core_done "Steam is already here: find it in the Core"; exit 0
 fi
-core_confirm "Get Steam, with $drivers for 32-bit games, game mode and the performance overlay? It needs your password and brings the system's packages up to date first." ||
+core_confirm "$get" ||
   core_fail 3 "Nothing changed"
 
 repos=$(pacman-conf --repo-list 2>/dev/null || true)
@@ -62,22 +64,22 @@ if ! grep -qx multilib <<< "$repos"; then
   core_note "Turning on Arch's 32-bit packages…"
   if grep -q '^#\[multilib\]' /etc/pacman.conf 2>/dev/null; then
     # /etc/pacman.conf: uncomments the [multilib] section Arch ships commented out
-    run admin sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' /etc/pacman.conf || core_fail 1 "The 32-bit packages could not be turned on. What happened is in $log"
+    run admin sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' /etc/pacman.conf || core_fail 1 "$(words "The 32-bit packages could not be turned on. What happened is in {log}" log="$log")"
   else
     # /etc/pacman.conf: adds the [multilib] section
     printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' | run admin tee -a /etc/pacman.conf >/dev/null ||
-      core_fail 1 "The 32-bit packages could not be turned on. What happened is in $log"
+      core_fail 1 "$(words "The 32-bit packages could not be turned on. What happened is in {log}" log="$log")"
   fi
 fi
 core_note "Getting Steam and the drivers…"
 # pacman: multilib's list is new, and Arch never installs onto an older list, so every package is brought up
 # to date (-Syu) as Steam and the drivers go in under /usr
-run admin pacman -Syu --needed --noconfirm "${pkgs[@]}" || core_fail 1 "Steam did not install. What happened is in $log"
+run admin pacman -Syu --needed --noconfirm "${pkgs[@]}" || core_fail 1 "$(words "Steam did not install. What happened is in {log}" log="$log")"
 
-said="Steam is ready: find it in the Core."
+words -v said "Steam is ready: find it in the Core."
 groups=" $(id -nG 2>/dev/null) "
 if getent group gamemode >/dev/null 2>&1 && [[ "$groups" != *" gamemode "* ]]; then
   # usermod: adds you to the gamemode group in /etc/group, which lets game mode raise a game's priority
-  if run admin usermod -aG gamemode "$(id -un)"; then said="Steam is ready: find it in the Core. Game mode works fully after you next log in."; fi
+  if run admin usermod -aG gamemode "$(id -un)"; then words -v said "Steam is ready: find it in the Core. Game mode works fully after you next log in."; fi
 fi
 core_done "$said"

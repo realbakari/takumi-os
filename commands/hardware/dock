@@ -88,12 +88,12 @@ out=$(waiting)
 allowed=0
 # The list comes on fd 3, so the answers keep stdin.
 while IFS=$'\t' read -r uid name stored <&3; do
-  core_confirm "Allow $name? A dock reaches deep into the computer: allow only one you know" || continue
+  core_confirm "$(words "Allow {name}? A dock reaches deep into the computer: allow only one you know" name="$name")" || continue
   rc=0
   if [[ "$stored" == true ]]; then boltctl authorize "$uid" >/dev/null 2>&1 || rc=$?
   else boltctl enroll --policy auto "$uid" >/dev/null 2>&1 || rc=$?; fi
-  if (( rc == 0 )); then allowed=$((allowed + 1)); core_note "$name is allowed"
-  else core_wrong "$name was not allowed"; fi
+  if (( rc == 0 )); then allowed=$((allowed + 1)); core_note "$(words "{name} is allowed" name="$name")"
+  else core_wrong "$(words "{name} was not allowed" name="$name")"; fi
 done 3< <(printf '%s\n' "$out")
 (( allowed > 0 )) || core_fail 3 "Nothing was allowed."
 core_done "Allowed, now and whenever it is plugged in again"

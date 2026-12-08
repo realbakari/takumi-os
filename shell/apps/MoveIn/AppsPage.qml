@@ -8,15 +8,15 @@ import "../Parts"
 Page {
     id: page
     key: "apps"
-    title: "Your apps"
+    title: Words.tr("Your apps")
     property string from: move.home.os === "mac" ? "mac" : "windows"
     readonly property bool none: move.appsRead && move.appsHelp !== null
     readonly property int remaining: move.toGet.length
     readonly property bool working: Object.keys(move.getting).some(k => move.getting[k] === "getting" || move.getting[k] === "waiting")
-    detail: !move.appsRead ? "Reading the apps the old computer had"
-        : none ? "Takumi reads a list of them. Make it on the old computer with this line, then look again."
-        : "Each app you used, and what does the same here. Apps come from Flathub just for you, with no password."
-    next: none ? "Look again" : working ? "Getting apps" : remaining === 0 ? "Done" : remaining === 1 ? "Get 1 app" : "Get " + remaining + " apps"
+    detail: !move.appsRead ? Words.tr("Reading the apps the old computer had")
+        : none ? Words.tr("Takumi reads a list of them. Make it on the old computer with this line, then look again.")
+        : Words.tr("Each app you used, and what does the same here. Apps come from Flathub just for you, with no password.")
+    next: none ? Words.tr("Look again") : working ? Words.tr("Getting apps") : remaining === 0 ? Words.tr("Done") : Words.n(remaining, "Get {n} app", "Get {n} apps")
     canGo: move.appsRead && !working
     onGoBack: move.page = "what"
     onGo: {
@@ -33,7 +33,7 @@ Page {
         Row {
             spacing: Style.stepTight
             Repeater {
-                model: [{ key: "windows", name: "From Windows" }, { key: "mac", name: "From a Mac" }]
+                model: [{ key: "windows", name: Words.tr("From Windows") }, { key: "mac", name: Words.tr("From a Mac") }]
                 delegate: Pressable {
                     required property var modelData
                     width: tabLabel.implicitWidth + Style.space(24)
@@ -55,8 +55,8 @@ Page {
         Label {
             width: parent.width
             text: page.from === "windows"
-                ? "On the PC, right-click Start, open Terminal, paste this and press Enter. It writes apps-for-takumi.txt to the Desktop."
-                : "On the Mac, open Terminal, paste this and press Enter. It writes apps-for-takumi.txt to the Desktop. When the Mac's own disk is here, nothing is needed: its Applications folder is read."
+                ? Words.tr("On the PC, right-click Start, open Terminal, paste this and press Enter. It writes apps-for-takumi.txt to the Desktop.")
+                : Words.tr("On the Mac, open Terminal, paste this and press Enter. It writes apps-for-takumi.txt to the Desktop. When the Mac's own disk is here, nothing is needed: its Applications folder is read.")
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             font.pixelSize: Style.body
@@ -90,7 +90,7 @@ Page {
                 spacing: Style.stepHair
                 Label {
                     width: parent.width
-                    text: "You used " + app.modelData.used
+                    text: Words.tr("You used {app}", { app: app.modelData.used })
                     micro: true
                 }
                 Label {
@@ -112,7 +112,7 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
                     small: true
                     visible: !app.here && app.got === "" && app.modelData.how !== "none"
-                    text: app.modelData.how === "palette" ? "Set up" : "Get"
+                    text: app.modelData.how === "palette" ? Words.tr("Set up") : Words.tr("Get")
                     onClicked: app.modelData.how === "palette" ? move.search(app.modelData.what) : move.queue(app.modelData)
                 }
                 Label {
@@ -120,8 +120,8 @@ Page {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !getButton.visible
-                    text: app.got === "failed" ? "Could not get it" : app.got === "getting" ? "Getting" : app.got === "waiting" ? "Next"
-                        : app.modelData.how === "ships" ? "Here already" : app.here && app.modelData.how !== "none" ? "Here" : ""
+                    text: app.got === "failed" ? Words.tr("Could not get it") : app.got === "getting" ? Words.tr("Getting") : app.got === "waiting" ? Words.tr("Next")
+                        : app.modelData.how === "ships" ? Words.tr("Here already") : app.here && app.modelData.how !== "none" ? Words.tr("Here") : ""
                     color: app.got === "failed" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.pixelSize: Style.caption
                 }
@@ -134,8 +134,10 @@ Page {
         anchors.top: list.bottom
         anchors.topMargin: Style.stepGroup
         width: parent.width
-        text: (move.others.length === 1 ? "1 more has nothing like it here: " : move.others.length + " more have nothing like them here: ") + move.others.slice(0, 12).join(", ")
-            + (move.others.length > 12 ? ", and " + (move.others.length - 12) + " more" : "") + ". Windows ones may run in Windows in a box: type windows in the Palette."
+        text: Words.n(move.others.length, "{n} more has nothing like it here: {apps}. Windows ones may run in Windows in a box: type windows in the Palette.",
+                "{n} more have nothing like them here: {apps}. Windows ones may run in Windows in a box: type windows in the Palette.",
+                { apps: move.others.length > 12 ? Words.tr("{apps}, and {n} more", { apps: move.others.slice(0, 12).join(", "), n: move.others.length - 12 })
+                                                 : move.others.join(", ") })
         wrapMode: Text.WordWrap
         elide: Text.ElideNone
         maximumLineCount: 4

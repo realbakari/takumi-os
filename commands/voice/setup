@@ -32,17 +32,17 @@ if ! command -v whisper-cli >/dev/null; then
   log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
   # sudo: pacman installs the whisper-cpp package, /usr/bin/whisper-cli and its libraries under /usr/lib
   core_sudo "Installing whisper-cpp needs your password" pacman -S --needed --noconfirm whisper-cpp >> "$log" 2>&1 ||
-    core_fail 1 "whisper-cpp did not install. What happened is in $log"
-  command -v whisper-cli >/dev/null || core_fail 1 "whisper-cpp did not install. What happened is in $log"
+    core_fail 1 "$(words "whisper-cpp did not install. What happened is in {log}" log="$log")"
+  command -v whisper-cli >/dev/null || core_fail 1 "$(words "whisper-cpp did not install. What happened is in {log}" log="$log")"
 fi
 
 file="$voice_dir/ggml-$name.bin"
 if [[ ! -s "$file" ]]; then
   mb=$(voice_mb "$name")
-  core_confirm "Download the speech model, $mb MB? It stays on this computer, and so does your voice." || core_fail 3 "Nothing was downloaded"
+  core_confirm "$(words "Download the speech model, {size} MB? It stays on this computer, and so does your voice." size="$mb")" || core_fail 3 "Nothing was downloaded"
   mkdir -p "$voice_dir"
   free=$(df -Pk "$voice_dir" 2>/dev/null | awk 'NR == 2 { print $4 }' || true)
-  (( ${free:-0} > mb * 1100 )) || core_fail 1 "There is not enough free space: the model needs $mb MB"
+  (( ${free:-0} > mb * 1100 )) || core_fail 1 "$(words "There is not enough free space: the model needs {size} MB" size="$mb")"
   part="$file.part"
   core_note "Downloading the speech model…"
   curl -q -fsSL --retry 3 -C - -o "$part" "$voice_url/ggml-$name.bin" </dev/null &
@@ -52,7 +52,7 @@ if [[ ! -s "$file" ]]; then
   while kill -0 "$dl" 2>/dev/null; do
     have=0; [[ -f "$part" ]] && have=$(wc -c < "$part" | tr -d ' ')
     pct=$(( have * 100 / total )); (( pct <= 99 )) || pct=99
-    if (( pct != shown )); then core_note "Downloading the speech model… $pct%"; shown=$pct; fi
+    if (( pct != shown )); then core_note "$(words "Downloading the speech model… {percent}%" percent="$pct")"; shown=$pct; fi
     sleep 1
   done
   rc=0; wait "$dl" || rc=$?

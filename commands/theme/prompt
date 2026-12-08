@@ -60,7 +60,7 @@ if ! command -v starship >/dev/null; then
   core_note "Getting starship…"
   log="$HOME/.local/state/takumi/install.log"; mkdir -p "${log%/*}"
   # sudo: pacman installs starship (/usr/bin/starship) from Arch's extra repository.
-  if core_in_core; then core_sudo "Getting the prompt needs your password" pacman -S --needed --noconfirm starship >> "$log" 2>&1 || core_fail 1 "starship did not install: $log"
+  if core_in_core; then core_sudo "Getting the prompt needs your password" pacman -S --needed --noconfirm starship >> "$log" 2>&1 || core_fail 1 "$(words "starship did not install: {log}" log="$log")"
   else sudo pacman -S --needed starship || core_fail 1 "starship did not install"; fi
 fi
 if [[ ! -f "$look" ]]; then

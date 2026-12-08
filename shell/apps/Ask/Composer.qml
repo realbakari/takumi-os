@@ -66,9 +66,9 @@ Column {
             elide: Text.ElideNone
             maximumLineCount: 4
             readonly property int secondsLeft: composer.question && composer.question.deadline > 0 ? Math.max(0, Math.ceil((composer.question.deadline - clock.now) / 1000)) : 0
-            text: composer.question ? composer.question.prompt + (secondsLeft > 0 ? "  Goes back in " + secondsLeft + " s" : "")
-                : composer.ear && composer.ear.mode === "listening" ? "Listening… let go to send"
-                : composer.ear && composer.ear.mode === "writing" ? "Writing it down on this computer…"
+            text: composer.question ? composer.question.prompt + (secondsLeft > 0 ? "  " + Words.tr("Goes back in {n} s", { n: secondsLeft }) : "")
+                : composer.ear && composer.ear.mode === "listening" ? Words.tr("Listening… let go to send")
+                : composer.ear && composer.ear.mode === "writing" ? Words.tr("Writing it down on this computer…")
                 : composer.ear && composer.ear.problem ? composer.ear.problem
                 : composer.talk && composer.talk.wrong ? composer.talk.note : ""
             color: composer.talk && composer.talk.wrong && !composer.question ? Theme.danger : Theme.foreground
@@ -100,7 +100,7 @@ Column {
             raised: true
             enabled: composer.ready && !(composer.talk && composer.talk.live)
             opacity: enabled ? 1 : Style.textFaint
-            accessibleName: "Hold to talk"
+            accessibleName: Words.tr("Hold to talk")
             property real downAt: 0
             onPressedChanged: {
                 if (!composer.ear) return;
@@ -176,13 +176,16 @@ Column {
                     id: hint
                     anchors.fill: parent
                     visible: !input.text && !input.preeditText
-                    text: !composer.ready ? "Set up the assistant to ask it something"
-                        : composer.waitingCard ? ((composer.waitingCard.risk ?? 0) >= 2 ? "Shift+Enter approves the big change · Esc skips it" : "Enter approves · Esc skips")
-                        : composer.question && composer.question.kind === "confirm" ? (composer.question.careful ? "Shift+Enter for yes · Esc for no" : "Enter for yes · Esc for no")
-                        : composer.question ? (composer.question.kind === "secret" ? "Type it; it is never shown or sent to the assistant" : "Type the answer, then Enter")
-                        : composer.working ? "Working on it…"
-                        : "Ask for something, or hold the microphone and say it"
+                    text: !composer.ready ? Words.tr("Set up the assistant to ask it something")
+                        : composer.waitingCard ? ((composer.waitingCard.risk ?? 0) >= 2 ? Words.tr("Shift+Enter approves the big change · Esc skips it") : Words.tr("Enter approves · Esc skips"))
+                        : composer.question && composer.question.kind === "confirm" ? (composer.question.careful ? Words.tr("Shift+Enter for yes · Esc for no") : Words.tr("Enter for yes · Esc for no"))
+                        : composer.question ? (composer.question.kind === "secret" ? Words.tr("Type it; it is never shown or sent to the assistant") : Words.tr("Type the answer, then Enter"))
+                        : composer.working ? Words.tr("Working on it…")
+                        : Words.tr("Ask for something, or hold the microphone and say it")
                     dim: Style.textFaint
+                    // A longer language shrinks the hint to the field rather than cut it off.
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: Style.caption
                     font.pixelSize: input.font.pixelSize
                     font.weight: Font.Normal
                 }
@@ -202,7 +205,7 @@ Column {
             enabled: composer.working || sendable
             color: sendable ? Theme.accent : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
             opacity: enabled ? 1 : Style.textFaint
-            accessibleName: composer.working ? "Stop" : "Send"
+            accessibleName: composer.working ? Words.tr("Stop") : Words.tr("Send")
             onClicked: { if (composer.working) composer.talk.stop(); else composer.submit(false); }
             Icon {
                 anchors.centerIn: parent
@@ -215,7 +218,7 @@ Column {
                 id: stopWord
                 anchors.centerIn: parent
                 visible: composer.working
-                text: "Stop"
+                text: Words.tr("Stop")
                 font.weight: Font.DemiBold
             }
         }
@@ -226,7 +229,7 @@ Column {
         anchors.right: parent.right
         spacing: Style.stepSnug
         visible: composer.question !== null && composer.question.kind === "confirm"
-        AskButton { text: "Not now"; onClicked: composer.talk.reply("no") }
-        AskButton { text: "Go ahead"; primary: true; onClicked: composer.talk.reply("yes") }
+        AskButton { text: Words.tr("Not now"); onClicked: composer.talk.reply("no") }
+        AskButton { text: Words.tr("Go ahead"); primary: true; onClicked: composer.talk.reply("yes") }
     }
 }

@@ -80,10 +80,10 @@ PanelWindow {
             Column {
                 width: parent.width
                 spacing: Style.space(2)
-                Label { text: "Sign here"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+                Label { width: parent.width; text: Words.tr("Sign here"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
                 Label {
                     width: parent.width
-                    text: "With the mouse, the touchpad or a pen. Takumi keeps it for the next PDF you sign."
+                    text: Words.tr("With the mouse, the touchpad or a pen. Takumi keeps it for the next PDF you sign."); wrapMode: Text.WordWrap
                     dim: Style.textDim; font.pixelSize: Style.caption
                 }
             }
@@ -111,7 +111,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     visible: !pad.inked
-                    text: "Sign above the line"
+                    text: Words.tr("Sign above the line")
                     color: Theme.withAlpha(Theme.codeInk, 0.38)
                     font.family: Style.uiFamily; font.pixelSize: Style.body
                 }
@@ -175,20 +175,20 @@ PanelWindow {
                     raised: true
                     width: clearLabel.implicitWidth + Style.space(28); height: Style.space(36)
                     radius: Style.space(10)
-                    accessibleName: "Clear"
+                    accessibleName: Words.tr("Clear")
                     onClicked: { pad.clear(); sheet.forceActiveFocus(); }
-                    Label { id: clearLabel; anchors.centerIn: parent; text: "Clear"; dim: pad.inked ? 1 : Style.textFaint }
+                    Label { id: clearLabel; anchors.centerIn: parent; text: Words.tr("Clear"); dim: pad.inked ? 1 : Style.textFaint }
                 }
                 Pressable {
                     width: useLabel.implicitWidth + Style.space(28); height: Style.space(36)
                     radius: Style.space(10)
                     color: !pad.inked ? Theme.tint(Style.fillField) : Theme.accent
-                    accessibleName: "Use this signature"
+                    accessibleName: Words.tr("Use this signature")
                     onClicked: pad.use()
                     Label {
                         id: useLabel
                         anchors.centerIn: parent
-                        text: "Use this signature"
+                        text: Words.tr("Use this signature")
                         color: pad.inked ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textFaint)
                     }
                 }

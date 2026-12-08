@@ -18,12 +18,12 @@ ShellRoot {
     Talk {
         id: setup
         consented: true
-        onFinished: c => { phone.say(c === 0 ? "sshfs is installed" : setup.said, c !== 0 && !setup.stopped); phone.loadPhotos(); }
+        onFinished: c => { phone.say(c === 0 ? Words.tr("sshfs is installed") : setup.said, c !== 0 && !setup.stopped); phone.loadPhotos(); }
     }
 
     FloatingWindow {
         id: win
-        title: "Phone"
+        title: "Phone"             // words: commands/phone/open finds the window by this title
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
@@ -134,7 +134,7 @@ ShellRoot {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     height: Style.rowHeightCompact
-                    text: setup.live ? (setup.note || "Installing sshfs…") : phone.said
+                    text: setup.live ? (setup.note || Words.tr("Installing sshfs…")) : phone.said
                     color: phone.saidBad && !setup.live ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
                     font.pixelSize: Style.body
                 }

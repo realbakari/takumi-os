@@ -31,7 +31,7 @@ done < <(set +e; takumi drive health --json; echo "takumi-rc $?")
 [[ "$rc" =~ ^[0-9]+$ ]] || rc=1
 if [[ -z "$answers" ]]; then
   # No disk answered: a virtual machine's, or the password was not given. Nothing kept is changed.
-  if (( rc == 0 )); then core_done "${said:-No disk here reports its health}"; exit 0; fi
+  if (( rc == 0 )); then [[ -n "$said" ]] || words -v said "No disk here reports its health"; core_done "$said"; exit 0; fi
   exit "$rc"
 fi
 mkdir -p "$(dirname "$health_drives_file")"
@@ -41,5 +41,5 @@ bad=$(jq -r 'select(.verdict == "failing" or .verdict == "worn") | .line' <<< "$
 n=$(grep -c . <<< "$answers")
 if [[ -n "$bad" ]]; then core_done "$bad"
 elif (( n == 1 )); then core_done "$(jq -r .line <<< "$answers")"
-else core_done "All $n disks that report their health are healthy"; fi
+else core_done "$(words "All {n} disks that report their health are healthy" n="$n")"; fi
 exit "$rc"

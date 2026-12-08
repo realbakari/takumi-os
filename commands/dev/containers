@@ -26,16 +26,16 @@ command -v docker-compose >/dev/null || need+=(docker-compose)
 if (( ${#need[@]} )); then
   core_note "Installing Podman, the docker command and Compose…"
   # pacman: the packages' files under /usr and their entries in /var/lib/pacman
-  run admin pacman -S --needed --noconfirm "${need[@]}" || core_fail 1 "Podman did not install. What happened is in $log"
+  run admin pacman -S --needed --noconfirm "${need[@]}" || core_fail 1 "$(words "Podman did not install. What happened is in {log}" log="$log")"
 fi
 if ! apps_subids_have; then
   range=$(apps_subids_range)
   # usermod: adds the range to /etc/subuid and /etc/subgid
-  run admin usermod --add-subuids "$range" --add-subgids "$range" "$(id -un)" || core_fail 1 "Containers could not be set up for you. What happened is in $log"
+  run admin usermod --add-subuids "$range" --add-subgids "$range" "$(id -un)" || core_fail 1 "$(words "Containers could not be set up for you. What happened is in {log}" log="$log")"
   run podman system migrate || true
 fi
 core_note "Starting Podman's socket…"
-run systemctl --user enable --now podman.socket || core_fail 1 "Podman's socket did not start. What happened is in $log"
+run systemctl --user enable --now podman.socket || core_fail 1 "$(words "Podman's socket did not start. What happened is in {log}" log="$log")"
 envd="$apps_config/environment.d/60-takumi-containers.conf"
 if [[ ! -f "$envd" ]]; then
   mkdir -p "$(dirname "$envd")"

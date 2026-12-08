@@ -70,38 +70,38 @@ case "$verb" in
     cloud_of "$which"
     if running && drive_mounted "$folder"; then
       drive_bookmark_add "$folder" "$name"
-      core_done "$name is already a folder in your home"; exit 0
+      core_done "$(words "{name} is already a folder in your home" name="$name")"; exit 0
     fi
     # Mounting over files would hide them: the folder must be empty, or be the cloud already.
     if [[ -d "$folder" ]] && ! drive_mounted "$folder" && [[ -n "$(ls -A "$folder" 2>/dev/null)" ]]; then
       # shellcheck disable=SC2088
-      core_fail 4 "~/$name already holds files. Move them somewhere else, then add $name again"
+      core_fail 4 "$(words "~/{name} already holds files. Move them somewhere else, then add {name} again" name="$name")"
     fi
     need=()
     command -v rclone >/dev/null || need+=(rclone)
     command -v fusermount3 >/dev/null || need+=(fuse3)
     if (( ${#need[@]} )); then
-      core_confirm "$name as a folder needs ${need[*]} from Arch's packages. Install now? It asks for your password." ||
-        core_fail 3 "Nothing changed. $name needs ${need[*]}."
-      core_note "Installing ${need[*]}…"
+      core_confirm "$(words "{name} as a folder needs {packages} from Arch's packages. Install now? It asks for your password." name="$name" packages="${need[*]}")" ||
+        core_fail 3 "$(words "Nothing changed. {name} needs {packages}." name="$name" packages="${need[*]}")"
+      core_note "$(words "Installing {packages}…" packages="${need[*]}")"
       # installs /usr/bin/rclone and /usr/bin/fusermount3 (the packages named in need)
-      core_sudo "Installing what $name needs asks for your password" pacman -S --needed --noconfirm "${need[@]}" >> "$log" 2>&1 ||
-        core_fail 1 "${need[*]} did not install. What happened is in $log"
+      core_sudo "$(words "Installing what {name} needs asks for your password" name="$name")" pacman -S --needed --noconfirm "${need[@]}" >> "$log" 2>&1 ||
+        core_fail 1 "$(words "{packages} did not install. What happened is in {log}" packages="${need[*]}" log="$log")"
     fi
     trap 'if [[ -n "$backup_signin_pid" ]]; then kill "$backup_signin_pid" 2>/dev/null || true; fi; rm -rf "$backup_run/signin-$remote"' EXIT
     trap 'exit 143' TERM INT
     if ! signed_in || ! rclone lsd "$remote:" --max-depth 1 >/dev/null 2>> "$log"; then
       backup_signin "$remote" "$ctype" "$name" "$settings" "$log"
     fi
-    core_note "Connecting ${name}…"
+    core_note "$(words "Connecting {name}…" name="$name")"
     mkdir -p "$folder"
     systemctl --user daemon-reload >/dev/null 2>&1 || true
-    systemctl --user enable --now "$unit" >> "$log" 2>&1 || core_fail 1 "$name did not connect. What happened is in $log"
+    systemctl --user enable --now "$unit" >> "$log" 2>&1 || core_fail 1 "$(words "{name} did not connect. What happened is in {log}" name="$name" log="$log")"
     for _ in $(seq 1 "${TAKUMI_CLOUD_WAIT:-20}"); do drive_mounted "$folder" && break; sleep 1; done
-    drive_mounted "$folder" || core_fail 1 "$name did not connect. What happened is in $log and journalctl --user -u $unit"
+    drive_mounted "$folder" || core_fail 1 "$(words "{name} did not connect. What happened is in {log} and journalctl --user -u {unit}" name="$name" log="$log" unit="$unit")"
     drive_bookmark_add "$folder" "$name"
     gio open "$folder" >/dev/null 2>&1 || true
-    core_done "$name is a folder in your home and in Files' sidebar. Files come down as you open them" ;;
+    core_done "$(words "{name} is a folder in your home and in Files' sidebar. Files come down as you open them" name="$name")" ;;
 
   # --- Disconnecting ---
   remove)
@@ -109,24 +109,24 @@ case "$verb" in
     cloud_of "$which"
     known=no
     { running || drive_mounted "$folder" || signed_in || systemctl --user is-enabled --quiet "$unit" 2>/dev/null; } && known=yes
-    [[ $known == yes ]] || { drive_bookmark_remove "$folder"; core_done "$name is not added"; exit 0; }
-    core_note "Disconnecting ${name}…"
+    [[ $known == yes ]] || { drive_bookmark_remove "$folder"; core_done "$(words "{name} is not added" name="$name")"; exit 0; }
+    core_note "$(words "Disconnecting {name}…" name="$name")"
     systemctl --user disable --now "$unit" >> "$log" 2>&1 || true
     if drive_mounted "$folder"; then fusermount3 -u "$folder" 2>> "$log" || fusermount3 -uz "$folder" 2>> "$log" || true; fi
-    drive_mounted "$folder" && core_fail 1 "Something is still using ~/$name. Close what is open from it, then disconnect again"
+    drive_mounted "$folder" && core_fail 1 "$(words "Something is still using ~/{name}. Close what is open from it, then disconnect again" name="$name")"
     drive_bookmark_remove "$folder"
     rmdir "$folder" 2>/dev/null || true    # empty once unmounted; never a folder with files of yours in it
     kept=$(size_of "$cache"); kept=${kept:-0}
     if signed_in || (( kept > 0 )); then
-      what="sign out"; (( kept > 0 )) && what="sign out and free the $(drive_human "$kept") kept on this computer"
-      if core_confirm "$name is disconnected. Also $what? Changes not sent to $name yet are lost"; then
+      words -v q "{name} is disconnected. Also sign out? Changes not sent to {name} yet are lost" name="$name"; (( kept == 0 )) || words -v q "{name} is disconnected. Also sign out and free the {size} kept on this computer? Changes not sent to {name} yet are lost" name="$name" size="$(drive_human "$kept")"
+      if core_confirm "$q"; then
         command -v rclone >/dev/null && rclone config delete "$remote" >/dev/null 2>&1 || true
         rm -rf "${cache:?}"
-        core_done "$name is disconnected and signed out"; exit 0
+        core_done "$(words "{name} is disconnected and signed out" name="$name")"; exit 0
       fi
-      core_done "$name is disconnected. Adding it again picks up where it was"; exit 0
+      core_done "$(words "{name} is disconnected. Adding it again picks up where it was" name="$name")"; exit 0
     fi
-    core_done "$name is disconnected" ;;
+    core_done "$(words "{name} is disconnected" name="$name")" ;;
 
   *) echo "$usage" >&2; exit 2 ;;
 esac

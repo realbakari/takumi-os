@@ -59,7 +59,7 @@ change() {
     core_note "Changing the keyboards…"
     if ! out=$(LC_ALL=C localectl set-x11-keymap --no-convert "$L" "$M" "$V" "$O" 2>&1); then
       case "$out" in *"Access denied"*|*uthenticat*) core_fail 3 "Nothing changed: the password was not given" ;; esac
-      core_fail 1 "The keyboards did not change: $(printf '%s' "$out" | sed 's/^Failed to [^:]*: //' | head -n 1)"
+      core_fail 1 "$(words "The keyboards did not change: {why}" why="$(printf '%s' "$out" | sed 's/^Failed to [^:]*: //' | head -n 1)")"
     fi
   else
     # The console keymap too, and with an encrypted disk the initramfs whose prompt opens it: one password for
@@ -69,16 +69,16 @@ change() {
     mkdir -p "${log%/*}"
     core_note "Changing the keyboards…"
     admin localectl set-x11-keymap --no-convert "$L" "$M" "$V" "$O" >> "$log" 2>&1 \
-      || core_fail 1 "The keyboards did not change: $log"            # /etc/vconsole.conf, /etc/X11/xorg.conf.d/00-keyboard.conf
+      || core_fail 1 "$(words "The keyboards did not change: {why}" why="$log")"            # /etc/vconsole.conf, /etc/X11/xorg.conf.d/00-keyboard.conf
     admin localectl set-keymap --no-convert "$keymap" >> "$log" 2>&1 \
-      || core_fail 1 "The text console kept its old keyboard: $log"  # /etc/vconsole.conf
+      || core_fail 1 "$(words "The text console kept its old keyboard: {log}" log="$log")"  # /etc/vconsole.conf
     if rooms_encrypted; then
       core_note "Teaching the disk's password prompt the new keyboard…"
       admin mkinitcpio -P >> "$log" 2>&1 \
-        || core_fail 1 "The disk's password prompt still types with the old keyboard: $log"   # /boot/initramfs-*.img
+        || core_fail 1 "$(words "The disk's password prompt still types with the old keyboard: {log}" log="$log")"   # /boot/initramfs-*.img
       if [[ -n "$(rooms_current)" ]]; then
         admin takumi room kernel-sync >> "$log" 2>&1 \
-          || core_fail 1 "The disk's password prompt still types with the old keyboard: $log" # this room's kernel and entry on /efi
+          || core_fail 1 "$(words "The disk's password prompt still types with the old keyboard: {log}" log="$log")" # this room's kernel and entry on /efi
       fi
     fi
   fi
@@ -92,7 +92,7 @@ case "$action" in
   next)
     niri msg action switch-layout next >/dev/null 2>&1 || core_fail 1 "Switching keyboards works inside the desktop"
     now=$(niri msg --json keyboard-layouts 2>/dev/null | jq -r '.names[.current_idx] // empty' 2>/dev/null || true)
-    core_done "${now:-The next keyboard}"
+    if [[ -n "$now" ]]; then core_done "$now"; else core_done "The next keyboard"; fi
     exit 0 ;;
   add|remove) ;;
   *) usage ;;
@@ -112,13 +112,13 @@ if [[ $action == add && -z "$want_l" ]]; then
       one"$tab"*)
         rest=${pick#one"$tab"}; want_l=${rest%%"$tab"*}; rest=${rest#*"$tab"}; want_v=${rest%%"$tab"*}
         break ;;
-      several"$tab"*) words="$words $answer"; core_wrong "Several keyboards match: ${pick#several"$tab"}. Type more of its name" ;;
-      *) words=""; core_wrong "No keyboard is called $answer" ;;
+      several"$tab"*) words="$words $answer"; core_wrong "$(words "Several keyboards match: {names}. Type more of its name" names="${pick#several"$tab"}")" ;;
+      *) words=""; core_wrong "$(words "No keyboard is called {name}" name="$answer")" ;;
     esac
   done
 fi
 [[ -n "$want_l" ]] || usage
-[[ "$want_l" =~ ^[a-z]{2,8}$ && "$want_v" =~ ^[A-Za-z0-9_-]*$ ]] || core_fail 2 "Not a keyboard layout: $want_l $want_v"
+[[ "$want_l" =~ ^[a-z]{2,8}$ && "$want_v" =~ ^[A-Za-z0-9_-]*$ ]] || core_fail 2 "$(words "Not a keyboard layout: {layout}" layout="$want_l $want_v")"
 keys_load || core_fail 1 "The keyboard settings are not answering (systemd-localed)"
 keys_all >/dev/null
 name=$(keys_name "$want_l" "$want_v")
@@ -126,15 +126,15 @@ old=$(keys_pairs "$KEYS_LAYOUTS" "$KEYS_VARIANTS")
 count=$(grep -c . <<< "$old" || true)
 
 if [[ $action == add ]]; then
-  keys_known "$want_l" "$want_v" || core_fail 5 "This computer knows no keyboard called $want_l${want_v:+ ($want_v)}"
-  if grep -qxF "$want_l$tab$want_v" <<< "$old"; then core_done "$name is already one of your keyboards"; exit 0; fi
+  keys_known "$want_l" "$want_v" || core_fail 5 "$(words "This computer knows no keyboard called {name}" name="$want_l${want_v:+ ($want_v)}")"
+  if grep -qxF "$want_l$tab$want_v" <<< "$old"; then core_done "$(words "{name} is already one of your keyboards" name="$name")"; exit 0; fi
   (( count < 4 )) || core_fail 4 "Four keyboards is the most one computer switches between: remove one first"
-  change "$old" "$(printf '%s\n%s\t%s' "$old" "$want_l" "$want_v")" "Added $name. The keyboard mark in the Core switches between your keyboards."
+  change "$old" "$(printf '%s\n%s\t%s' "$old" "$want_l" "$want_v")" "$(words "Added {name}. The keyboard mark in the Core switches between your keyboards." name="$name")"
 fi
 
-grep -qxF "$want_l$tab$want_v" <<< "$old" || core_fail 5 "$name is not one of your keyboards"
-(( count > 1 )) || core_fail 4 "$name is your only keyboard: add another before removing it"
+grep -qxF "$want_l$tab$want_v" <<< "$old" || core_fail 5 "$(words "{name} is not one of your keyboards" name="$name")"
+(( count > 1 )) || core_fail 4 "$(words "{name} is your only keyboard: add another before removing it" name="$name")"
 new=$(grep -vxF "$want_l$tab$want_v" <<< "$old")
-if (( count == 2 )); then said="Removed $name. You type with $(keys_names <<< "$new")."
-else said="Removed $name. Your keyboards: $(keys_names <<< "$new")."; fi
+if (( count == 2 )); then words -v said "Removed {name}. You type with {keyboard}." name="$name" keyboard="$(keys_names <<< "$new")"
+else words -v said "Removed {name}. Your keyboards: {names}." name="$name" names="$(keys_names <<< "$new")"; fi
 change "$old" "$new" "$said"

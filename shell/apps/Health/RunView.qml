@@ -25,7 +25,7 @@ Item {
             width: scroller.width
             spacing: Style.stepGroup
             Label {
-                text: run.talk && run.talk.live ? "Working" : "Finished"
+                text: run.talk && run.talk.live ? Words.tr("Working") : Words.tr("Finished")
                 micro: true
             }
             Label {
@@ -77,8 +77,8 @@ Item {
                 Row {
                     visible: run.talk && run.talk.question && run.talk.question.kind === "confirm"
                     spacing: Style.stepItem
-                    Verb { text: "Yes, go ahead"; primary: true; onClicked: if (run.talk.ready()) run.talk.reply("yes") }
-                    Verb { text: "No"; onClicked: run.talk.reply("no") }
+                    Verb { text: Words.tr("Yes, go ahead"); primary: true; onClicked: if (run.talk.ready()) run.talk.reply("yes") }
+                    Verb { text: Words.tr("No"); onClicked: run.talk.reply("no") }
                 }
                 Rectangle {
                     visible: run.talk && run.talk.question && run.talk.question.kind !== "confirm"
@@ -116,13 +116,13 @@ Item {
         spacing: Style.stepItem
         Verb {
             visible: run.talk && run.talk.ended
-            text: "Done"
+            text: Words.tr("Done")
             glyph: "check"
             onClicked: run.closed()
         }
         Verb {
             visible: run.talk && run.talk.live
-            text: "Stop"
+            text: Words.tr("Stop")
             glyph: "cross"
             onClicked: run.talk.stop()
         }

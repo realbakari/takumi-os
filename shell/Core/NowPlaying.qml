@@ -108,7 +108,7 @@ Rectangle {
         spacing: Style.space(2)
         Label {
             width: parent.width
-            text: card.player?.trackTitle || card.player?.identity || "Playing"
+            text: card.player?.trackTitle || card.player?.identity || Words.tr("Playing")
             font.pixelSize: Style.body; font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
@@ -127,7 +127,7 @@ Rectangle {
         spacing: Style.space(3)
         Pressable {
             width: Style.space(32); height: width; radius: width / 2
-            accessibleName: "Previous"
+            accessibleName: Words.tr("Previous")
             enabled: !!card.player?.canGoPrevious
             opacity: enabled ? 1 : 0.35
             color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.1) : "transparent"
@@ -136,7 +136,7 @@ Rectangle {
         }
         Pressable {
             width: Style.space(36); height: width; radius: width / 2
-            accessibleName: card.player?.isPlaying ? "Pause" : "Play"
+            accessibleName: card.player?.isPlaying ? Words.tr("Pause") : Words.tr("Play")
             enabled: !!card.player?.canTogglePlaying
             color: pressed ? Qt.darker(Theme.accent, 1.15) : Theme.accent
             onClicked: card.player.togglePlaying()
@@ -144,7 +144,7 @@ Rectangle {
         }
         Pressable {
             width: Style.space(32); height: width; radius: width / 2
-            accessibleName: "Next"
+            accessibleName: Words.tr("Next")
             enabled: !!card.player?.canGoNext
             opacity: enabled ? 1 : 0.35
             color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.1) : "transparent"

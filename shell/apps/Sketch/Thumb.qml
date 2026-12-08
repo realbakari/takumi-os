@@ -11,7 +11,7 @@ Pressable {
     width: Sizes.thumbWidth
     height: Sizes.thumbHeight + Style.space(22)
     radius: Sizes.thumbRadius
-    accessibleName: "Open the sketch from " + words
+    accessibleName: Words.tr("Open the sketch from {when}", { when: words })
     color: "transparent"
 
     Rectangle {

@@ -26,7 +26,8 @@ Item {
     height: side + Style.stepGroup + tryIt.height
 
     Accessible.role: Accessible.Graphic
-    Accessible.name: finished ? "Fingerprint saved" : needed > 0 ? "Fingerprint, " + taken + " of " + needed + " touches" : "Fingerprint, " + taken + " touches"
+    Accessible.name: finished ? Words.tr("Fingerprint saved") : needed > 0 ? Words.tr("Fingerprint, {n} of {needed} touches", { n: taken, needed: needed })
+                                                         : Words.n(taken, "Fingerprint, {n} touch", "Fingerprint, {n} touches")
 
     // Ridge i of n as an SVG arc in a 100 grid scaled by k: an oval round (50, 52), open at the bottom.
     function ridge(i, n, k) {
@@ -82,7 +83,7 @@ Item {
         anchors { horizontalCenter: parent.horizontalCenter; top: drawing.bottom; topMargin: Style.stepGroup }
         spacing: Style.stepTight
         Label { text: String(tip.taken); font.pixelSize: Style.caption }
-        Label { text: "of " + tip.needed; font.pixelSize: Style.caption; dim: Style.textFaint }
+        Label { text: Words.tr("of {n}", { n: tip.needed }); font.pixelSize: Style.caption; dim: Style.textFaint }
     }
     Pressable {
         id: tryIt
@@ -92,6 +93,6 @@ Item {
         raised: true; accessibleName: tryLabel.text
         color: pressed ? Theme.accentTint(Style.fillPressed) : hovered ? Theme.accentTint(Style.fillTileOn + Style.fillHover) : Theme.accentTint(Style.fillTileOn)
         onClicked: tip.tried()
-        Label { id: tryLabel; anchors.centerIn: parent; text: "Lock and try it"; font.pixelSize: Style.caption; color: Theme.accent; elide: Text.ElideNone }
+        Label { id: tryLabel; anchors.centerIn: parent; text: Words.tr("Lock and try it"); font.pixelSize: Style.caption; color: Theme.accent; elide: Text.ElideNone }
     }
 }

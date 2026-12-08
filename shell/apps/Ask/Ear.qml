@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../Look"
 
 Item {
     id: ear
@@ -46,9 +47,9 @@ Item {
             if (wasCancelled) return;
             if (exitCode === 0 && ear.heardWords !== "") { ear.heard(ear.heardWords); return; }
             ear.needsSetup = exitCode === 3;
-            ear.problem = exitCode === 4 ? "Nothing heard. Hold the microphone and speak, then let go."
-                : exitCode === 3 ? "Talking needs dictation's speech model on this computer first."
-                : (proc.last || "The microphone did not work.");
+            ear.problem = exitCode === 4 ? Words.tr("Nothing heard. Hold the microphone and speak, then let go.")
+                : exitCode === 3 ? Words.tr("Talking needs dictation's speech model on this computer first.")
+                : (proc.last || Words.tr("The microphone did not work."));
         }
     }
 }

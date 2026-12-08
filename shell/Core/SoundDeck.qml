@@ -64,20 +64,20 @@ FocusScope {
                 spacing: Style.space(10)
                 Pressable {
                     width: Style.space(30); height: width; radius: width / 2
-                    accessibleName: "Back to Quick settings"; raised: true
+                    accessibleName: Words.tr("Back to Quick settings"); raised: true
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                     onClicked: deck.core.quick()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; rotation: 180 }
                 }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: "Sound"; font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Sound"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
             }
             Pressable {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: moreLbl.implicitWidth + Style.space(18); height: Style.space(26); radius: height / 2
-                accessibleName: "All sound settings"
+                accessibleName: Words.tr("All sound settings")
                 color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover * 2) : Theme.tint(Style.fillTile)
                 onClicked: deck.core.search("sound")
-                Label { id: moreLbl; anchors.centerIn: parent; text: "Quality & tuning"; font.pixelSize: Style.caption; color: Theme.accent }
+                Label { id: moreLbl; anchors.centerIn: parent; text: Words.tr("Quality & tuning"); font.pixelSize: Style.caption; color: Theme.accent }
             }
         }
 
@@ -85,7 +85,7 @@ FocusScope {
         Column {
             visible: (deck.audio.outputs ?? []).length > 0
             width: parent.width; spacing: Style.space(4)
-            Label { micro: true; text: "Output" }
+            Label { micro: true; text: Words.tr("Output") }
             Repeater {
                 model: (deck.audio.outputs ?? []).slice(0, 4)
                 delegate: Pressable {
@@ -117,7 +117,7 @@ FocusScope {
         Column {
             visible: (deck.audio.streams ?? []).length > 0
             width: parent.width; spacing: Style.space(6)
-            Label { micro: true; text: "App volumes" }
+            Label { micro: true; text: Words.tr("App volumes") }
             Repeater {
                 model: (deck.audio.streams ?? []).slice(0, 4)
                 delegate: Level {
@@ -125,8 +125,8 @@ FocusScope {
                     width: parent.width
                     icon: modelData.muted ? "mute" : "vol"
                     iconAction: true
-                    label: modelData.app ?? "App"
-                    detail: modelData.app ?? "App"
+                    label: modelData.app ?? Words.tr("App")
+                    detail: modelData.app ?? Words.tr("App")
                     value: modelData.percent ?? 100
                     onMoved: v => { deck.wantAppId = modelData.id; deck.wantAppVol = v; if (!appVolTimer.running) appVolTimer.start(); }
                     onIconClicked: { Quickshell.execDetached(["takumi", "audio", "app", String(modelData.id), modelData.muted ? "unmute" : "mute"]); settle.restart(); }
@@ -138,7 +138,7 @@ FocusScope {
         Column {
             visible: (deck.audio.inputs ?? []).length > 0
             width: parent.width; spacing: Style.space(4)
-            Label { micro: true; text: "Microphone" }
+            Label { micro: true; text: Words.tr("Microphone") }
             Repeater {
                 model: (deck.audio.inputs ?? []).slice(0, 3)
                 delegate: Pressable {

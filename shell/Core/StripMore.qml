@@ -13,7 +13,7 @@ Rectangle {
     visible: count > 0
     width: moreWord.implicitWidth + Style.space(10); height: Style.restMark; radius: Style.slotRadius
     color: moreArea.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
-    readonly property string hint: count + (count === 1 ? " more window" : " more windows") + " this way"
+    readonly property string hint: Words.n(count, "{n} more window this way", "{n} more windows this way")
     Accessible.role: Accessible.Button
     Accessible.name: hint
     Label { id: moreWord; anchors.centerIn: parent; text: "+" + more.count; font.pixelSize: Style.restSmall; dim: Style.textMicro }

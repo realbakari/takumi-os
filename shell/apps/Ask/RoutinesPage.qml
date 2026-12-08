@@ -44,19 +44,19 @@ Item {
         spacing: Style.stepGroup
         Label {
             width: parent.width
-            text: "No routines yet"
+            text: Words.tr("No routines yet")
             font.pixelSize: Style.heading
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
         }
         Label {
             width: parent.width
-            text: "After Ask does something for you, Keep as a routine saves its steps to run again: when you choose, every day or every week at a time, at login, when you plug in, or when a drive is connected. Each run leaves a notice saying what happened."
+            text: Words.tr("After Ask does something for you, Keep as a routine saves its steps to run again: when you choose, every day or every week at a time, at login, when you plug in, or when a drive is connected. Each run leaves a notice saying what happened.")
             dim: Style.textDim
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             horizontalAlignment: Text.AlignHCenter
         }
-        AskButton { anchors.horizontalCenter: parent.horizontalCenter; text: "Ask for something"; onClicked: page.ask() }
+        AskButton { anchors.horizontalCenter: parent.horizontalCenter; text: Words.tr("Ask for something"); onClicked: page.ask() }
     }
 }

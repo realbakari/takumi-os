@@ -39,7 +39,7 @@ fi
 
 queues=$(printer_queues)
 here=$(awk -F "$printer_sep" -v u="$uri" '$6 == u { print $1; exit }' <<< "$queues")
-[[ -z "$here" ]] || { core_done "$name is already set up"; exit 0; }
+[[ -z "$here" ]] || { core_done "$(words "{name} is already set up" name="$name")"; exit 0; }
 queue=$(printer_queue_name "$name")
 why="Adding a printer needs your password"
 # Keep trying when the printer is off rather than stopping the queue, and do not share it on the network.
@@ -48,17 +48,18 @@ opts=(-o printer-error-policy=retry-job -o printer-is-shared=false)
 added() {
   local more=""
   if [[ -z "$(printer_default)" ]]; then lpoptions -d "$queue" >/dev/null 2>&1 && more=", and apps print to it"; fi
-  core_in_core || takumi notice printer "$name is ready" "${more:+apps print to it unless you choose another}" -1 >/dev/null 2>&1 || true
-  core_done "$name is ready to print$more"
+  core_in_core || takumi notice printer "$(words "{name} is ready" name="$name")" "${more:+apps print to it unless you choose another}" -1 >/dev/null 2>&1 || true
+  if [[ -n "$more" ]]; then core_done "$(words "{name} is ready to print, and apps print to it" name="$name")"
+  else core_done "$(words "{name} is ready to print" name="$name")"; fi
   exit 0
 }
 failed() {  # <the tool's words>
-  printer_unanswered "$1" && core_fail 3 "Without the password, $name was not set up"
+  printer_unanswered "$1" && core_fail 3 "$(words "Without the password, {name} was not set up" name="$name")"
   printer_refused "$1" && core_fail 6 "Only an administrator of this computer can add printers"
-  core_fail 1 "Could not set up $name: $(printer_said "$1")"
+  core_fail 1 "$(words "Could not set up {name}: {why}" name="$name" why="$(printer_said "$1")")"
 }
 
-core_note "Setting up ${name}…"
+core_note "$(words "Setting up {name}…" name="$name")"
 case "$uri" in usb://*|socket://*|lpd://*) driverless=no ;; *) driverless=yes ;; esac
 if [[ $driverless == yes ]]; then
   if out=$(printer_admin "$why" lpadmin -p "$queue" -D "$name" -E -v "$uri" -m everywhere "${opts[@]}"); then added; fi
@@ -66,7 +67,7 @@ if [[ $driverless == yes ]]; then
   case "$out" in
     *"nable to create PPD"*|*"does not support"*|*"requires an IPP"*|*"ot supported"*) ;;   # it answered, but wants a driver
     *"nable to resolve"*|*"nable to connect"*|*"nable to query"*|*"refused"*|*"timed out"*|*"No route"*|*"Host is down"*)
-      core_fail 5 "$name did not answer. Is it on, and on this network?" ;;
+      core_fail 5 "$(words "{name} did not answer. Is it on, and on this network?" name="$name")" ;;
     *"ot found"*|*"ot-found"*) core_fail 5 "Nothing at that address answers as a printer" ;;
     *) failed "$out" ;;
   esac
@@ -74,12 +75,12 @@ fi
 
 # A driver: the closest ones CUPS has for this make and model, one question each.
 drivers=$(printer_drivers "${mm:-$name}" "$devid")
-[[ -n "$drivers" ]] || core_fail 4 "$name needs a driver this computer does not have"
+[[ -n "$drivers" ]] || core_fail 4 "$(words "{name} needs a driver this computer does not have" name="$name")"
 while IFS="$printer_sep" read -r -u 3 ppd desc; do
   [[ -n "$ppd" ]] || continue
-  core_confirm "$name needs a driver. Use “${desc}”?" || continue
-  core_note "Setting up ${name}…"
+  core_confirm "$(words "{name} needs a driver. Use “{driver}”?" name="$name" driver="$desc")" || continue
+  core_note "$(words "Setting up {name}…" name="$name")"
   if out=$(printer_admin "$why" lpadmin -p "$queue" -D "$name" -E -v "$uri" -m "$ppd" "${opts[@]}"); then added; fi
   failed "$out"
 done 3<<< "$drivers"
-core_fail 3 "No driver was chosen, so $name was not set up"
+core_fail 3 "$(words "No driver was chosen, so {name} was not set up" name="$name")"

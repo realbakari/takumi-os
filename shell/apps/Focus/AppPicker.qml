@@ -19,7 +19,7 @@ Column {
     FocusField {
         id: search
         width: parent.width
-        hint: picker.apps.length ? "Find an app by its name" : "Reading your apps…"
+        hint: picker.apps.length ? Words.tr("Find an app by its name") : Words.tr("Reading your apps…")
         onAccepted: if (picker.matches.length) { picker.picked(picker.matches[0]); search.clear(); }
     }
     Repeater {
@@ -28,7 +28,7 @@ Column {
             required property var modelData
             width: picker.width
             height: Sizes.appRow
-            accessibleName: "Add " + modelData.name
+            accessibleName: Words.tr("Add {app}", { app: modelData.name })
             onClicked: { picker.picked(modelData); search.clear(); }
             Label {
                 anchors.left: parent.left
@@ -42,7 +42,7 @@ Column {
                 anchors.right: parent.right
                 anchors.rightMargin: Style.space(14)
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Add"
+                text: Words.tr("Add")
                 font.pixelSize: Style.caption
                 dim: Style.textDim
             }

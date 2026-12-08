@@ -51,7 +51,7 @@ ShellRoot {
         target: niriService
         function onConfigFailedChanged() {
             if (niriService.configFailed)
-                coreState.announce("warn", "Window settings not read", "niri kept the ones before · niri validate, in a terminal, shows the mistake", 10);
+                coreState.announce("warn", Words.tr("Window settings not read"), Words.tr("niri kept the ones before · niri validate, in a terminal, shows the mistake"), 10);
         }
     }
 
@@ -128,7 +128,7 @@ ShellRoot {
     // Your camera in a corner while a recording runs (takumi screen record --camera). Loaded lazily, so a
     // computer without Qt Multimedia keeps its shell: place() then answers false and the recording goes on.
     // (place, not "show": qs ipc reads that word as its own and never passes it on.)
-    LazyLoader { id: cameraBubble; loading: true; source: "Core/CameraBubble.qml" }
+    LazyLoader { id: cameraBubble; loading: true; source: "Core/CameraBubble.qml" }   // words: a file, not a sentence
     IpcHandler {
         target: "camera"
         function place(x: int, y: int, width: int, height: int): bool {
@@ -148,7 +148,7 @@ ShellRoot {
     }
     // The pad a signature is drawn on (takumi pdf sign): draw shows it on the named screen (or the first) and saves
     // the ink to path as a PNG when it is used; progress answers idle, drawing, done or cancelled.
-    LazyLoader { id: signaturePad; loading: true; source: "Core/SignaturePad.qml" }
+    LazyLoader { id: signaturePad; loading: true; source: "Core/SignaturePad.qml" }   // words: a file, not a sentence
     IpcHandler {
         target: "signature"
         function draw(path: string, output: string): bool {

@@ -20,7 +20,7 @@ Rectangle {
     scale: hit.pressed ? Style.press : 1
     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     Accessible.role: Accessible.Button
-    Accessible.name: area ? area.title + ", " + area.word + (status === "waits" ? ", needs you" : status === "failed" ? ", failed" : "") : ""
+    Accessible.name: area ? Words.tr(area.title) + ", " + area.word + (status === "waits" ? ", " + Words.tr("needs you") : status === "failed" ? ", " + Words.tr("failed") : "") : ""
     Accessible.onPressAction: row.clicked()
 
     Rectangle {
@@ -39,8 +39,11 @@ Rectangle {
     }
     Label {
         anchors { left: glyphMark.right; leftMargin: Style.stepGroup; right: dotMark.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-        text: row.area ? row.area.title : ""
+        text: row.area ? Words.tr(row.area.title) : ""
         font.pixelSize: Style.subtitle
+        // A longer name in another language shrinks a little before it is cut short.
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: Style.body
     }
     Rectangle {
         id: dotMark

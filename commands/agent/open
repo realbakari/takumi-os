@@ -33,15 +33,15 @@ log="$apps_state/agents.log"; mkdir -p "$apps_state"
 run() { if core_in_core; then "$@" >> "$log" 2>&1; else "$@"; fi; }
 
 if ! bin=$(apps_agent_bin "$a"); then
-  if [[ $a == claude ]]; then ask="$label is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed."
-  else ask="$label is not on this computer. Install it from Arch's packages? It needs your password."; fi
+  if [[ $a == claude ]]; then words -v ask "{name} is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed." name="$label"
+  else words -v ask "{name} is not on this computer. Install it from Arch's packages? It needs your password." name="$label"; fi
   core_confirm "$ask" || core_fail 3 "Nothing changed"
-  core_note "Installing ${label}…"
-  run apps_agent_install "$a" || core_fail 1 "$label did not install. What happened is in $log"
-  bin=$(apps_agent_bin "$a") || core_fail 1 "$label did not install. What happened is in $log"
+  core_note "$(words "Installing {name}…" name="$label")"
+  run apps_agent_install "$a" || core_fail 1 "$(words "{name} did not install. What happened is in {log}" name="$label" log="$log")"
+  bin=$(apps_agent_bin "$a") || core_fail 1 "$(words "{name} did not install. What happened is in {log}" name="$label" log="$log")"
 fi
 work="$HOME/Work"; mkdir -p "$work"
 if ! core_in_core && [[ -t 0 && -t 1 ]]; then cd "$work"; exec "$bin"; fi
 if command -v setsid >/dev/null; then (cd "$work" && exec setsid takumi app open terminal "$bin") </dev/null >/dev/null 2>&1 &
 else (cd "$work" && exec takumi app open terminal "$bin") </dev/null >/dev/null 2>&1 & fi
-core_done "$label is open in ~/Work"
+core_done "$(words "{name} is open in ~/Work" name="$label")"

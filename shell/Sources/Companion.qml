@@ -108,14 +108,14 @@ QtObject {
         byKey = !!held;
         core.close();
         mode = "listening"; words = ""; level = 0;
-        detail = held ? "Let go to send" : "Listening…";
+        detail = held ? Words.tr("Let go to send") : Words.tr("Listening…");
         ear.command = held ? ["takumi", "voice", "listen"] : ["takumi", "voice", "listen", "--until-quiet"];
         ear.running = true;
     }
     function stop() {
         if (!hearing) return;
         letGo.stop();
-        mode = "writing"; detail = "Writing it down…"; level = 0;
+        mode = "writing"; detail = Words.tr("Writing it down…"); level = 0;
         if (ear.running) ear.write("stop\n");
     }
     // Esc while it listens or writes down: nothing is written down or sent.
@@ -149,15 +149,15 @@ QtObject {
                 companion.core.search("set up dictation");
                 return;
             }
-            companion.answer(code === 4 ? "Nothing heard" : (last || "That did not work"),
-                             code === 4 ? "speak a little closer, then try again" : "", code === 4 ? "puzzled" : "sad", false);
+            companion.answer(code === 4 ? Words.tr("Nothing heard") : (last || Words.tr("That did not work")),
+                             code === 4 ? Words.tr("speak a little closer, then try again") : "", code === 4 ? "puzzled" : "sad", false);
         }
     }
 
     // --- Asking: the words go to Intent as a conversation in the Core, as typed words would ---
     function ask(text) {
-        mode = "asking"; words = text; detail = "Thinking…"; level = 0;
-        core.ask({ id: "intent:" + text, title: text, subtitle: "Ask Intent", icon: "mic", kind: "Intent", converse: true,
+        mode = "asking"; words = text; detail = Words.tr("Thinking…"); level = 0;
+        core.ask({ id: "intent:" + text, title: text, subtitle: Words.tr("Ask Intent"), icon: "mic", kind: "Intent", converse: true,
                    voice: true, run: ["takumi", "intent", "ask", text] });
     }
     // The conversation's step, from Open.qml: what Intent is doing now.

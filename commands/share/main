@@ -64,7 +64,8 @@ if command -v setsid >/dev/null; then setsid takumi share receive ${args[@]+"${a
 else nohup takumi share receive ${args[@]+"${args[@]}"} </dev/null >/dev/null 2>&1 & fi
 if [[ $receive == yes ]]; then
   name=$(share_alias)
-  core_done "Ready to receive${name:+: this computer shows as $name in LocalSend nearby}."
-elif (( ${#files[@]} == 1 )); then core_done "LocalSend is open with $(basename "${files[0]}"): choose who gets it."
-elif (( ${#files[@]} > 1 )); then core_done "LocalSend is open with ${#files[@]} files: choose who gets them."
+  if [[ -n "$name" ]]; then core_done "$(words "Ready to receive: this computer shows as {name} in LocalSend nearby." name="$name")"
+  else core_done "Ready to receive."; fi
+elif (( ${#files[@]} == 1 )); then core_done "$(words "LocalSend is open with {name}: choose who gets it." name="$(basename "${files[0]}")")"
+elif (( ${#files[@]} > 1 )); then core_done "$(words "LocalSend is open with {n} files: choose who gets them." n="${#files[@]}")"
 else core_done "LocalSend is open: choose what to send, then who gets it."; fi
