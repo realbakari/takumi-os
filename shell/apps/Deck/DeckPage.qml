@@ -23,7 +23,9 @@ Item {
         return Words.n(apps.length - 1, "{a} and {n} other", "{a} and {n} others").replace("{a}", apps[0]);
     }
     function said() {
-        if (!store || !store.loaded) return "";
+        if (!store) return "";
+        if (store.failed !== "") return store.failed;
+        if (!store.loaded) return "";
         if (!store.running) return Words.tr("Sound is not running on this computer");
         const out = store.out, apps = store.sounding, parts = [];
         const many = apps.length > 0 && names(apps) !== apps[0].app;
@@ -199,10 +201,7 @@ Item {
         Rectangle {
             id: well
             anchors { top: traceHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right; bottom: figures.top; bottomMargin: Style.stepItem }
-            color: Theme.tint(0.02)
-            radius: Style.rowRadius
-            border.width: Style.hairline
-            border.color: Theme.tint(Style.lineHair)
+            color: "transparent"
             SoundTrace {
                 id: trace
                 anchors.fill: parent
@@ -236,15 +235,19 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: Sizes.band
             spacing: Style.stepRegion
+            // Twelve seconds of silence are said once, in one figure; sound gives the peak and the loudest.
+            readonly property bool hushed: page.store !== null && page.store.metered && page.store.quiet
             Column {
                 id: peakFigure
                 width: Math.max(peakHead.implicitWidth, Style.space(96))
                 spacing: Style.stepHair
-                Head { id: peakHead; text: Words.tr("Peak") }
-                Roll { text: page.store && page.store.metered ? page.store.dbWords(page.store.peak) : "–"; pixelSize: Style.title; weight: Font.DemiBold }
+                Head { id: peakHead; text: figures.hushed ? Words.tr("Level") : Words.tr("Peak") }
+                Roll { text: figures.hushed ? Words.tr("Silent") : page.store && page.store.metered ? page.store.dbWords(page.store.peak) : "–"; pixelSize: Style.title; weight: Font.DemiBold
+                       color: Theme.withAlpha(Theme.foreground, figures.hushed ? Style.textDim : 1) }
             }
             Column {
                 id: loudFigure
+                visible: !figures.hushed
                 width: Math.max(loudHead.implicitWidth, Style.space(96))
                 spacing: Style.stepHair
                 Head { id: loudHead; text: Words.tr("Loudest here") }
@@ -252,7 +255,7 @@ Item {
             }
             // The output's own fader.
             Column {
-                width: parent.width - peakFigure.width - loudFigure.width - parent.spacing * 2
+                width: parent.width - peakFigure.width - (loudFigure.visible ? loudFigure.width + parent.spacing : 0) - parent.spacing
                 spacing: Style.stepHair
                 visible: page.store && page.store.out !== null
                 Head { text: page.store && page.store.out ? page.store.out.plain : "" }
@@ -299,7 +302,7 @@ Item {
             anchors { top: outHead.bottom; topMargin: Style.stepItem }
             width: parent.width
             visible: page.store && page.store.loaded && page.store.outputs.length === 0
-            text: Words.tr("No output: nothing to play through")
+            text: Words.tr("No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.")
         }
         Column {
             id: outColumn
@@ -394,7 +397,7 @@ Item {
             anchors { top: micHead.bottom; topMargin: Style.stepItem }
             width: parent.width
             visible: page.store && page.store.loaded && page.store.inputs.length === 0
-            text: Words.tr("No microphone is plugged in")
+            text: Words.tr("No microphone. One you plug in or connect shows here, with its mute.")
         }
         Column {
             id: micColumn
@@ -445,7 +448,7 @@ Item {
             anchors { top: playerHead.bottom; topMargin: Style.stepItem }
             width: parent.width
             visible: page.store && page.store.loaded && playerBox.now === null
-            text: Words.tr("Nothing to play or pause")
+            text: Words.tr("Nothing for them to play or pause. An app that plays music or video shows here.")
         }
         Column {
             anchors { top: playerHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right }
@@ -487,7 +490,7 @@ Item {
             anchors { top: earHead.bottom; topMargin: Style.stepItem }
             width: parent.width
             visible: page.store && page.store.loaded && page.store.listening.length === 0
-            text: Words.tr("Nothing hears the microphone")
+            text: Words.tr("No app is listening. One that uses a microphone shows here while it does.")
         }
         Column {
             anchors { top: earHead.bottom; topMargin: Style.stepItem; left: parent.left; right: parent.right }

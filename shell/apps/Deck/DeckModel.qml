@@ -14,6 +14,7 @@ Item {
 
     property bool loaded: false
     property bool running: false       // the sound server answers
+    property string failed: ""         // why the last reading gave nothing, in words; "" when it worked
     property var outputs: []
     property var inputs: []
     property var playing: []           // apps with a stream out: { id, app, what, percent, muted, running, to }
@@ -36,17 +37,27 @@ Item {
     function db(v) { return v > 0 ? Math.max(Sizes.floor * 2, 20 * Math.log(v) / Math.LN10) : -Infinity; }
     function dbWords(v) { return v > 0.00002 ? (Math.round(db(v)) + " dB").replace("-", "−") : Words.tr("silence"); }
 
-    function read() { if (!deck.running) deck.running = true; }
+    function read() { if (!deck.running) { deck.running = true; stuck.restart(); } }
     function act(words) { Quickshell.execDetached(["takumi", "audio"].concat(words)); again.restart(); }
 
     Process {
         id: deck
         command: ["takumi", "audio", "deck"]
         stdout: StdioCollector { id: deckOut }
+        stderr: StdioCollector { id: deckErr }
         onExited: code => {
-            if (code !== 0) return;
+            stuck.stop();
             let j = null;
-            try { j = JSON.parse(deckOut.text); } catch (e) { return; }
+            try { j = code === 0 ? JSON.parse(deckOut.text) : null; } catch (e) {}
+            if (!j) {
+                const said = deckErr.text.trim().split("\n").pop();
+                store.failed = stuck.gaveUp ? Words.tr("The sound server did not answer")
+                             : said !== "" ? said : Words.tr("The sound server gave nothing to show");
+                stuck.gaveUp = false;
+                return;
+            }
+            store.failed = "";
+            stuck.gaveUp = false;
             store.running = j.running === true;
             store.outputs = j.outputs ?? [];
             store.inputs = j.inputs ?? [];
@@ -58,6 +69,13 @@ Item {
     }
     Timer { interval: Sizes.every; running: true; repeat: true; onTriggered: store.read() }
     Timer { id: again; interval: 350; onTriggered: store.read() }
+    // A reading that has not ended in this long is stopped, and said, so the window never waits on it unseen.
+    Timer {
+        id: stuck
+        interval: Sizes.patience
+        property bool gaveUp: false
+        onTriggered: { gaveUp = true; deck.running = false; }
+    }
 
     Process {
         id: meter
