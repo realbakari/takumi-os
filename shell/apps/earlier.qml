@@ -30,7 +30,7 @@ ShellRoot {
 
     FloatingWindow {
         id: win
-        title: "Earlier"
+        title: Words.tr("Earlier")
         implicitWidth: Style.space(900)
         implicitHeight: Style.space(640)
         color: Theme.background

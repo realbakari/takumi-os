@@ -6,13 +6,13 @@ import "../Parts"
 Page {
     id: page
     key: "whose"
-    title: "Whose files are these?"
-    detail: move.placeLabel !== "" ? move.placeLabel + " has more than one account." : "The old computer has more than one account."
+    title: Words.tr("Whose files are these?")
+    detail: move.placeLabel !== "" ? Words.tr("{place} has more than one account.", { place: move.placeLabel }) : Words.tr("The old computer has more than one account.")
     property string picked: ""
     readonly property var chosenHome: move.homes.find(h => h.path === picked) ?? null
-    next: "Continue"
+    next: Words.tr("Continue")
     canGo: chosenHome !== null && !move.looking
-    reason: chosenHome === null ? "Choose one" : ""
+    reason: chosenHome === null ? Words.tr("Choose one") : ""
     onGoBack: move.page = "where"
     onGo: move.chooseHome(chosenHome)
 
@@ -25,7 +25,7 @@ Page {
                 required property var modelData
                 icon: "person"
                 title: modelData.name
-                detail: modelData.os === "windows" ? "A Windows account" : modelData.os === "mac" ? "A Mac account" : ""
+                detail: modelData.os === "windows" ? Words.tr("A Windows account") : modelData.os === "mac" ? Words.tr("A Mac account") : ""
                 chosen: page.picked === modelData.path
                 onClicked: page.picked = modelData.path
             }

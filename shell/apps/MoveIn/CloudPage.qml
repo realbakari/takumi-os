@@ -8,14 +8,14 @@ import "../Parts"
 Page {
     id: page
     key: "cloud"
-    title: "Choose the cloud folder"
-    detail: "Files the old computer kept in OneDrive, Google Drive or Dropbox are in its folder here already. Moving them in copies them into your home, so they are on this computer even offline."
+    title: Words.tr("Choose the cloud folder")
+    detail: Words.tr("Files the old computer kept in OneDrive, Google Drive or Dropbox are in its folder here already. Moving them in copies them into your home, so they are on this computer even offline.")
     property string picked: ""
     readonly property var cloud: move.clouds.find(c => c.id === picked) ?? null
-    next: move.looking ? "Opening" : "Continue"
+    next: move.looking ? Words.tr("Opening") : Words.tr("Continue")
     canGo: cloud !== null && !move.looking
-    reason: move.reachError !== "" ? move.reachError : cloud === null ? (move.clouds.length ? "Choose the folder" : "Set up a cloud folder first") : ""
-    other: move.placesRead && move.clouds.length === 0 ? "Set one up" : ""
+    reason: move.reachError !== "" ? move.reachError : cloud === null ? (move.clouds.length ? Words.tr("Choose the folder") : Words.tr("Set up a cloud folder first")) : ""
+    other: move.placesRead && move.clouds.length === 0 ? Words.tr("Set one up") : ""
     onGoOther: move.search("cloud")
     onGoBack: { move.reachError = ""; move.page = "where"; }
     onGo: move.reach(cloud, "", "")
@@ -27,7 +27,7 @@ Page {
         Label {
             visible: move.placesRead && move.clouds.length === 0
             width: parent.width
-            text: "No cloud folder is set up on this computer yet. Set one up opens the Core on OneDrive, Google Drive and Dropbox; you sign in in your browser."
+            text: Words.tr("No cloud folder is set up on this computer yet. Set one up opens the Core on OneDrive, Google Drive and Dropbox; you sign in in your browser.")
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             dim: Style.textFaint

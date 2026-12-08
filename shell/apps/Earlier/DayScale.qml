@@ -37,7 +37,7 @@ Item {
     readonly property int most: Math.max(1, ...counts)
 
     Accessible.role: Accessible.Slider
-    Accessible.name: "Where you are in the day"
+    Accessible.name: Words.tr("Where you are in the day")
     Accessible.description: earlier && earlier.playhead > 0 ? Style.formatTime(new Date(earlier.playhead * 1000)) : ""
 
     // How much happened, a quarter of an hour at a time.

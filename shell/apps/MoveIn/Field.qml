@@ -59,12 +59,12 @@ Rectangle {
         anchors.right: parent.right
         anchors.rightMargin: Style.stepBlock
         anchors.verticalCenter: parent.verticalCenter
-        text: field.reveal ? "Hide" : "Show"
+        text: field.reveal ? Words.tr("Hide") : Words.tr("Show")
         dim: Style.textDim
         font.pixelSize: Style.caption
         font.weight: Font.DemiBold
         Accessible.role: Accessible.Button
-        Accessible.name: field.reveal ? "Hide the password" : "Show the password"
+        Accessible.name: field.reveal ? Words.tr("Hide the password") : Words.tr("Show the password")
         Accessible.onPressAction: field.reveal = !field.reveal
         MouseArea { anchors.fill: parent; anchors.margins: -Style.stepItem; cursorShape: Qt.PointingHandCursor; onClicked: field.reveal = !field.reveal }
     }

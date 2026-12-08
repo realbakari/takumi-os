@@ -8,13 +8,13 @@ import "../Parts"
 Page {
     id: page
     key: "network"
-    title: "Share your folder on the old computer"
+    title: Words.tr("Share your folder on the old computer")
     detail: ""
     property string from: "windows"       // or "mac": which steps are shown
     readonly property bool busy: move.reaching !== "" || move.looking
-    next: busy ? "Connecting" : "Connect"
+    next: busy ? Words.tr("Connecting") : Words.tr("Connect")
     canGo: !busy && computer.text.trim() !== "" && user.text.trim() !== "" && password.text !== ""
-    reason: move.reachError !== "" ? move.reachError : (canGo || busy ? "" : "Type the computer's name, your user name and password")
+    reason: move.reachError !== "" ? move.reachError : (canGo || busy ? "" : Words.tr("Type the computer's name, your user name and password"))
     reasonWaits: move.reachError !== "" && !move.reachFailed
     reasonFails: move.reachError !== "" && move.reachFailed
     onGoBack: { move.reachError = ""; move.page = "where"; }
@@ -33,7 +33,7 @@ Page {
         Row {
             spacing: Style.stepTight
             Repeater {
-                model: [{ key: "windows", name: "From Windows" }, { key: "mac", name: "From a Mac" }]
+                model: [{ key: "windows", name: Words.tr("From Windows") }, { key: "mac", name: Words.tr("From a Mac") }]
                 delegate: Pressable {
                     required property var modelData
                     width: tabLabel.implicitWidth + Style.space(24)
@@ -54,13 +54,13 @@ Page {
         }
         Repeater {
             model: page.from === "windows" ? [
-                "On the PC, open File Explorer and go to C:\\Users. Right-click your folder, choose Properties, then the Sharing tab, Share…, and Share. If Windows asks, turn on file sharing for private networks.",
-                "Its name is in Settings › System › About, as Device name.",
-                "Below, sign in as you do on the PC: your user name, or the email of your Microsoft account with its password (not the PIN)."
+                Words.tr("On the PC, open File Explorer and go to {folder}. Right-click your folder, choose Properties, then the Sharing tab, Share…, and Share. If Windows asks, turn on file sharing for private networks.", { folder: "C:\\Users" }),
+                Words.tr("Its name is in Settings › System › About, as Device name."),
+                Words.tr("Below, sign in as you do on the PC: your user name, or the email of your Microsoft account with its password (not the PIN).")
             ] : [
-                "On the Mac, open System Settings › General › Sharing and turn on File Sharing.",
-                "Press ⓘ beside it, then Options…, and turn on your account under Windows File Sharing.",
-                "Its name is shown there under File Sharing, and Macs that share are listed below. Sign in with the Mac's user name and password."
+                Words.tr("On the Mac, open System Settings › General › Sharing and turn on File Sharing."),
+                Words.tr("Press ⓘ beside it, then Options…, and turn on your account under Windows File Sharing."),
+                Words.tr("Its name is shown there under File Sharing, and Macs that share are listed below. Sign in with the Mac's user name and password.")
             ]
             delegate: Row {
                 required property string modelData
@@ -98,7 +98,7 @@ Page {
                     compact: true
                     icon: "laptop"
                     title: modelData.label
-                    tag: modelData.state === "open" ? "Open" : "Use this"
+                    tag: modelData.state !== "open" ? Words.tr("Use this") : Words.code !== "" ? Words.tr("Already open") : "Open"  // words: English says Open; others say Already open
                     chosen: modelData.state !== "open" && computer.text === modelData.host
                     onClicked: {
                         if (modelData.state === "open") move.reach(modelData, "", "");
@@ -107,8 +107,8 @@ Page {
                 }
             }
         }
-        Field { id: computer; hint: "The computer's name, like DESKTOP-4KQ2 or Miras-MacBook.local" }
-        Field { id: user; hint: "Your user name on it" }
-        Field { id: password; hint: "Its password"; secret: true }
+        Field { id: computer; hint: Words.tr("The computer's name, like DESKTOP-4KQ2 or Miras-MacBook.local") }
+        Field { id: user; hint: Words.tr("Your user name on it") }
+        Field { id: password; hint: Words.tr("Its password"); secret: true }
     }
 }

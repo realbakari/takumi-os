@@ -14,8 +14,8 @@ Pressable {
     property bool measuring: false
     signal toggled()
     width: parent ? parent.width : implicitWidth
-    height: detail !== "" ? Style.space(52) : Style.rowHeightCompact
-    accessibleName: title + (taken ? ", chosen" : ", not chosen") + (value ? ", " + value + " " + unit : "")
+    height: Math.max(detail !== "" ? Style.space(52) : Style.rowHeightCompact, textCol.implicitHeight + Style.stepBlock * 2)
+    accessibleName: (taken ? Words.tr("{name}, chosen", { name: title }) : Words.tr("{name}, not chosen", { name: title })) + (value ? ", " + value + " " + unit : "")
     Accessible.role: Accessible.CheckBox
     Accessible.checked: taken
     activeFocusOnTab: true
@@ -44,6 +44,7 @@ Pressable {
         Icon { anchors.centerIn: parent; visible: row.taken; name: "check"; size: Style.iconSmall; color: Theme.background }
     }
     Column {
+        id: textCol
         anchors.left: box.right
         anchors.leftMargin: Style.stepGroup
         anchors.right: sizeSlot.left
@@ -55,6 +56,8 @@ Pressable {
             width: parent.width
             visible: text !== ""
             text: row.detail
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             dim: Style.textFaint
             font.pixelSize: Style.caption
             font.weight: Font.Normal
@@ -93,7 +96,7 @@ Pressable {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: row.measuring
-            text: "Measuring"
+            text: Words.tr("Measuring")
             font.pixelSize: Style.caption
             dim: Style.textFaint
         }

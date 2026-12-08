@@ -7,20 +7,20 @@ import "../Parts"
 Page {
     id: page
     key: "where"
-    title: "Where is your old computer?"
-    detail: "Move in copies your files from a Mac or a Windows PC, and helps with your bookmarks, Wi-Fi networks and apps. Nothing on the old computer changes."
+    title: Words.tr("Where is your old computer?")
+    detail: Words.tr("Move in copies your files from a Mac or a Windows PC, and helps with your bookmarks, Wi-Fi networks and apps. Nothing on the old computer changes.")
     back: ""
-    next: move.way === "resume" ? "Carry on" : "Continue"
+    next: move.way === "resume" ? Words.tr("Carry on") : Words.tr("Continue")
     canGo: move.way !== ""
-    reason: move.way === "" ? "Choose one to go on" : ""
+    reason: move.way === "" ? Words.tr("Choose one to go on") : ""
     onGo: {
         if (move.way === "resume") move.carryOn();
         else move.page = move.way;
     }
     readonly property var ways: [
-        { way: "network", icon: "laptop", title: "On this network", detail: "It shares its folder with this computer; nothing to install on it" },
-        { way: "drive", icon: "drive", title: "On a USB drive or disk", detail: "A drive you copied your files to, its own disk in a case, or Windows beside Takumi" },
-        { way: "cloud", icon: "folder", title: "In a cloud folder", detail: "OneDrive, Google Drive or Dropbox, already set up on this computer" }
+        { way: "network", icon: "laptop", title: Words.tr("On this network"), detail: Words.tr("It shares its folder with this computer; nothing to install on it") },
+        { way: "drive", icon: "drive", title: Words.tr("On a USB drive or disk"), detail: Words.tr("A drive you copied your files to, its own disk in a case, or Windows beside Takumi") },
+        { way: "cloud", icon: "folder", title: Words.tr("In a cloud folder"), detail: Words.tr("OneDrive, Google Drive or Dropbox, already set up on this computer") }
     ]
     Keys.onUpPressed: page.stepWay(-1)
     Keys.onDownPressed: page.stepWay(1)
@@ -37,9 +37,9 @@ Page {
         Choice {
             visible: move.canResume
             icon: "history"
-            title: "Carry on from " + (move.last.place || "your old computer")
-            detail: move.last.status === "full" ? "It stopped because this computer was full; nothing copied is lost"
-                : "Stopped at " + Math.round(100 * (move.last.done || 0) / Math.max(1, move.last.total || 1)) + "%; nothing copied is lost"
+            title: move.last.place ? Words.tr("Carry on from {place}", { place: move.last.place }) : Words.tr("Carry on from your old computer")
+            detail: move.last.status === "full" ? Words.tr("It stopped because this computer was full; nothing copied is lost")
+                : Words.tr("Stopped at {percent}%; nothing copied is lost", { percent: Math.round(100 * (move.last.done || 0) / Math.max(1, move.last.total || 1)) })
             chosen: move.way === "resume"
             onClicked: move.way = "resume"
         }

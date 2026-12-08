@@ -10,7 +10,7 @@ Row {
     readonly property var names: ["Where", "What", "Bring"]
     spacing: Style.stepItem
     Accessible.role: Accessible.StaticText
-    Accessible.name: "Step " + (at + 1) + " of 3: " + names[at]
+    Accessible.name: Words.tr("Step {n} of 3: {name}", { n: at + 1, name: Words.tr(names[at]) })
     Repeater {
         model: steps.names
         delegate: Row {
@@ -19,7 +19,7 @@ Row {
             required property int index
             spacing: Style.stepItem
             Label {
-                text: (step.index + 1) + "  " + step.modelData
+                text: (step.index + 1) + "  " + Words.tr(step.modelData)
                 micro: true
                 dim: step.index === steps.at ? 1 : step.index < steps.at ? Style.textDim : Style.textFaint
             }

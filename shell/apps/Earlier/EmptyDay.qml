@@ -10,7 +10,19 @@ Item {
     readonly property var info: earlier ? earlier.info : ({})
     readonly property var sources: info.sources ?? ({})
     readonly property bool narrowed: !!earlier && (earlier.query.trim() !== "" || earlier.filter !== "all") && earlier.moments.length > 0
-    readonly property string dayWords: info.today ? "today" : (info.title === "Yesterday" ? "yesterday" : "on " + (info.subtitle ?? ""))
+    // Each heading whole, so a language can put the day where it belongs.
+    readonly property string heading: {
+        const q = earlier ? earlier.query.trim() : "", day = info.subtitle ?? "", yesterday = info.title === "Yesterday";
+        if (narrowed && q !== "")
+            return info.today ? Words.tr("Nothing today matches “{query}”", { query: q })
+                : yesterday ? Words.tr("Nothing yesterday matches “{query}”", { query: q })
+                : Words.tr("Nothing on {day} matches “{query}”", { day: day, query: q });
+        if (narrowed)
+            return info.today ? Words.tr("Nothing of that kind today") : yesterday ? Words.tr("Nothing of that kind yesterday")
+                : Words.tr("Nothing of that kind on {day}", { day: day });
+        return info.today ? Words.tr("Earlier fills in as you work") : yesterday ? Words.tr("Nothing kept from yesterday")
+            : day !== "" ? Words.tr("Nothing kept from {day}", { day: day }) : Words.tr("Nothing kept from this day");
+    }
     readonly property int listWidth: Style.space(440)
     readonly property string shellName: "takumi"       // the running shell, asked to open the Palette on backups
     signal chore(var argv)
@@ -28,10 +40,8 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Style.title
-                text: empty.narrowed
-                    ? (empty.earlier.query.trim() !== "" ? "Nothing " + empty.dayWords + " matches “" + empty.earlier.query.trim() + "”"
-                                                         : "Nothing of that kind " + empty.dayWords)
-                    : empty.info.today ? "Earlier fills in as you work" : "Nothing kept from " + (empty.info.title === "Yesterday" ? "yesterday" : (empty.info.subtitle ?? "this day"))
+                wrapMode: Text.Wrap
+                text: empty.heading
             }
             Label {
                 width: parent.width
@@ -40,14 +50,14 @@ Item {
                 font.pixelSize: Style.body
                 dim: Style.textDim
                 visible: !empty.narrowed
-                text: empty.info.today ? "What you change, copy, read and use today shows here, hour by hour. It is read from what this computer already keeps:"
-                                       : "Backups keep every hour for a day and every day for a month; app history keeps 14 days. Here is what each keeps:"
+                text: empty.info.today ? Words.tr("What you change, copy, read and use today shows here, hour by hour. It is read from what this computer already keeps:")
+                                       : Words.tr("Backups keep every hour for a day and every day for a month; app history keeps 14 days. Here is what each keeps:")
             }
         }
         ActionButton {
             visible: empty.narrowed
             anchors.horizontalCenter: parent.horizontalCenter
-            text: empty.earlier && empty.earlier.query.trim() !== "" ? "Clear the search" : "Show everything"
+            text: empty.earlier && empty.earlier.query.trim() !== "" ? Words.tr("Clear the search") : Words.tr("Show everything")
             onClicked: { empty.earlier.query = ""; empty.earlier.filter = "all"; }
         }
 
@@ -58,18 +68,19 @@ Item {
             spacing: Style.space(4)
             Repeater {
                 model: [
-                    { glyph: "doc", name: "Files you change",
-                      detail: empty.sources.backups === "off" ? "Their own times only, until backups are on; then every version the hourly backups keep"
-                            : "Every version the hourly backups keep on " + (empty.sources.place || "your backup disk"),
-                      verb: empty.sources.backups === "off" ? "Set up backups" : "",
+                    { glyph: "doc", name: Words.tr("Files you change"),
+                      detail: empty.sources.backups === "off" ? Words.tr("Their own times only, until backups are on; then every version the hourly backups keep")
+                            : empty.sources.place ? Words.tr("Every version the hourly backups keep on {place}", { place: empty.sources.place })
+                            : Words.tr("Every version the hourly backups keep on your backup disk"),
+                      verb: empty.sources.backups === "off" ? Words.tr("Set up backups") : "",
                       run: ["qs", "-c", empty.shellName, "ipc", "--any-display", "call", "core", "search", "backup"] },
-                    { glyph: "edit", name: "What you copy",
-                      detail: empty.sources.clipboard === "on" ? "Text and pictures, from the clipboard history; never a password manager's copies" : "Once the clipboard history is running",
+                    { glyph: "edit", name: Words.tr("What you copy"),
+                      detail: empty.sources.clipboard === "on" ? Words.tr("Text and pictures, from the clipboard history; never a password manager's copies") : Words.tr("Once the clipboard history is running"),
                       verb: "", run: [] },
-                    { glyph: "bell", name: "What apps said", detail: "Their messages, as they left the Core", verb: "", run: [] },
-                    { glyph: "apps", name: "The apps you use",
-                      detail: empty.sources.apps === "off" ? "Off: nothing is noted" : "The app and window in front each minute, kept 14 days on this computer only, never sent anywhere",
-                      verb: empty.sources.apps === "off" ? "Turn on app history" : "",
+                    { glyph: "bell", name: Words.tr("What apps said"), detail: Words.tr("Their messages, as they left the Core"), verb: "", run: [] },
+                    { glyph: "apps", name: Words.tr("The apps you use"),
+                      detail: empty.sources.apps === "off" ? Words.tr("Off: nothing is noted") : Words.tr("The app and window in front each minute, kept 14 days on this computer only, never sent anywhere"),
+                      verb: empty.sources.apps === "off" ? Words.tr("Turn on app history") : "",
                       run: ["takumi", "earlier", "apps", "on"] }
                 ]
                 delegate: Item {
@@ -82,7 +93,7 @@ Item {
                         anchors { left: mark.right; leftMargin: Style.space(12); right: turn.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
                         spacing: Style.space(1)
                         Label { width: parent.width; text: modelData.name; font.pixelSize: Style.subtitle }
-                        Label { width: parent.width; text: modelData.detail; font.pixelSize: Style.caption; dim: Style.textDim; wrapMode: Text.Wrap; maximumLineCount: 2 }
+                        Label { width: parent.width; text: modelData.detail; font.pixelSize: Style.caption; dim: Style.textDim; wrapMode: Text.Wrap; maximumLineCount: 3 }
                     }
                     ActionButton {
                         id: turn

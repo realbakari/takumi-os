@@ -4,6 +4,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../Look"
 
 Scope {
     id: store
@@ -25,11 +26,11 @@ Scope {
 
     readonly property var current: selected >= 0 && selected < shown.length ? shown[selected] : null
     readonly property var filters: [
-        { id: "all",      label: "Everything", kinds: [] },
-        { id: "files",    label: "Files",      kinds: ["version", "file"] },
-        { id: "copies",   label: "Copied",     kinds: ["copy"] },
-        { id: "messages", label: "Messages",   kinds: ["notice"] },
-        { id: "apps",     label: "Apps",       kinds: ["app"] }
+        { id: "all",      label: "Everything", kinds: [] },  // words: said through Words where it is shown
+        { id: "files",    label: "Files",      kinds: ["version", "file"] },  // words: said through Words where it is shown
+        { id: "copies",   label: "Copied",     kinds: ["copy"] },  // words: said through Words where it is shown
+        { id: "messages", label: "Messages",   kinds: ["notice"] },  // words: said through Words where it is shown
+        { id: "apps",     label: "Apps",       kinds: ["app"] }  // words: said through Words where it is shown
     ]
     readonly property var counts: {
         const c = {};
@@ -186,7 +187,7 @@ Scope {
             catch (e) { out.words = s; }
         } else {
             out.state = runCode === 3 ? "waits" : "failed";
-            out.words = lastLine(complained.text) || "That did not work";
+            out.words = lastLine(complained.text) || Words.tr("That did not work");
         }
         tell(runKey, out);
         busy = "";
@@ -203,7 +204,7 @@ Scope {
         runHeard = 0;
         const restoring = a.run.length > 2 && a.run[2] === "restore";
         const place = info.sources?.place ?? "";
-        tell(runKey, { state: "working", words: restoring ? "Getting it back from " + (place || "the backups") + "…" : "", saved: "" });
+        tell(runKey, { state: "working", words: !restoring ? "" : place ? Words.tr("Getting it back from {place}…", { place: place }) : Words.tr("Getting it back from the backups…"), saved: "" });
         runner.command = a.run;
         runner.running = true;
     }

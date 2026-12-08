@@ -11,12 +11,12 @@ FocusScope {
     property string key: ""
     property string title: ""
     property string detail: ""
-    property string next: "Continue"      // "" hides it
+    property string next: Words.tr("Continue")      // "" hides it
     property bool canGo: true
     property string reason: ""            // said beside the action: why it waits, or what it will do
     property bool reasonWaits: false      // amber: it waits on you (not enough space, the old computer went away)
     property bool reasonFails: false      // red: what was tried failed (a wrong password)
-    property string back: "Back"          // "" hides it
+    property string back: Words.tr("Back")          // "" hides it
     property string other: ""             // a quiet second way, beside the action
     readonly property bool current: move.page === key
     default property alias content: body.data
@@ -93,6 +93,9 @@ FocusScope {
                 width: Math.min(implicitWidth, foot.width * 0.45)
                 visible: text !== ""
                 text: page.reason
+                // A longer language takes two lines rather than cut the reason short.
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
                 color: page.reasonFails ? Theme.danger : page.reasonWaits ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
                 font.pixelSize: Style.caption
                 font.weight: Font.Normal
