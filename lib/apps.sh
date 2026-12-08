@@ -153,6 +153,25 @@ apps_takumi_default() {
     files) echo org.gnome.Nautilus.desktop ;; esac
 }
 
+# Webmail for email links: the compose page each service registers for mailto: links in a browser (its own
+# navigator.registerProtocolHandler address), the whole link given to it, encoded; and its inbox, for Mail
+# opened with no link. key|name|inbox|compose address.
+apps_webmail="gmail|Gmail|https://mail.google.com/|https://mail.google.com/mail/?extsrc=mailto&url=
+outlook|Outlook|https://outlook.office.com/mail/|https://outlook.office.com/mail/deeplink/compose?mailtouri=
+fastmail|Fastmail|https://app.fastmail.com/|https://app.fastmail.com/action/compose/?mailto="
+apps_webmail_row() { local w; w=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]'); awk -F '|' -v w="$w" '$1 == w || tolower($2) == w' <<< "$apps_webmail"; }
+# apps_webmail_entry <key>: the hidden entry that hands email links to that service, written in your home;
+# prints its desktop ID. It shows nowhere but as the Mail default.
+apps_webmail_entry() {
+  local row key name id
+  row=$(apps_webmail_row "$1"); [[ -n "$row" ]] || return 4
+  key=${row%%|*}; name=$(cut -d '|' -f2 <<< "$row"); id="takumi-mailto-$key.desktop"
+  mkdir -p "$apps_data/applications"
+  printf '[Desktop Entry]\nType=Application\nName=%s\nComment=Email links open %s in the browser\nExec=takumi app mailto %s %%u\nIcon=mail-send\nTerminal=false\nNoDisplay=true\nCategories=Network;Email;\nMimeType=x-scheme-handler/mailto;\n' \
+    "$name" "$name" "$key" > "$apps_data/applications/$id"
+  printf '%s\n' "$id"
+}
+
 # apps_candidates <kind> [table]: the apps that can be a kind's default, id <tab> name, by name. A table
 # from apps_table, when given, saves reading every entry again.
 apps_candidates() {

@@ -37,6 +37,15 @@ the types the app declares, without the apps that make such files rather
 than show them: a browser is not offered for pictures, a drawing app not for
 PDFs. Hidden entries never show.
 
+Mail can also be a webmail: "Gmail in the browser", "Outlook in the
+browser" and "Fastmail in the browser" are offered beside the mail apps
+(`takumi app default mail gmail`). Choosing one writes a hidden entry in
+your home, `~/.local/share/applications/takumi-mailto-<service>.desktop`,
+that runs `takumi app mailto`: an email link clicked anywhere opens that
+service's compose page in your browser with the link in it, the address
+each service gives browsers for email links; Mail opened from the Palette
+opens its inbox. Nothing is sent until you send it there.
+
 Super+B, Super+E and Super+Return run `takumi app open browser`, `files`
 and `terminal`, so they open what you chose.
 
@@ -259,7 +268,7 @@ The code: `lib/apps.sh`, `commands/app/*`, `commands/install/windows`,
 
 ## Not yet
 
-- A web app as the mail app, so mailto links open Gmail or Outlook.
+- Proton Mail and other webmails with no address for email links.
 - Windows was written against dockur/windows' documented settings and has
   not run yet: the VM has no `/dev/kvm`, so there it shows the message for a
   computer without virtualization.

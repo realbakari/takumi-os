@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open an email link in a webmail's compose page, for Mail set to Gmail, Outlook or Fastmail
+usage: <gmail|outlook|fastmail> [mailto:link]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+declare -F apps_webmail_row >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
+
+# What the hidden entry takumi app default mail <webmail> writes runs, for each email link clicked anywhere: the
+# service's compose page with the link in it, encoded, opened in the default browser. Nothing is sent: the page
+# shows the message to write. With no link (Mail opened from the Palette), the inbox. Exit status: 0 · 2 usage.
+row=$(apps_webmail_row "${1:-}")
+[[ -n "$row" && $# -le 2 && ( $# -eq 1 || "${2:-}" == mailto:* ) ]] || { echo "usage: takumi app mailto <gmail|outlook|fastmail> [mailto:link]" >&2; exit 2; }
+if (( $# == 1 )); then url=$(cut -d '|' -f3 <<< "$row")
+else url="${row##*|}$(jq -rn --arg u "$2" '$u | @uri')"; fi
+if command -v gio >/dev/null; then exec gio open "$url"; else exec xdg-open "$url"; fi

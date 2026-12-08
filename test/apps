@@ -206,6 +206,19 @@ check "choosing a terminal writes xdg-terminals.list ($res)" '[[ "$res" == "0|Te
 check "then the terminal comes from xdg-terminal-exec, with the command" 'grep -qx "xdg-terminal-exec btop" "$FAKE/calls"'
 res=$(last commands/app/open mail)
 check "no mail app: 3, and how to choose one ($res)" '[[ "$res" == "3|No app opens email links. Type default in the Core to choose one." ]]'
+# Mail as a webmail: email links open its compose page in the browser.
+check "mail offers the webmails beside the apps" '[[ "$(commands/app/default mail | tr -s " " | grep -c "in the browser")" -eq 3 ]]'
+res=$(last commands/app/default mail gmail)
+e=$HOME/.local/share/applications/takumi-mailto-gmail.desktop
+check "mail: Gmail, through a hidden entry in your home ($res)" '[[ "$res" == "0|Mail: Gmail" ]] && grep -qx "Exec=takumi app mailto gmail %u" "$e" && grep -qx "NoDisplay=true" "$e" && grep -q "^xdg-mime default takumi-mailto-gmail.desktop x-scheme-handler/mailto" "$FAKE/calls"'
+: > "$FAKE/calls"; commands/app/mailto gmail "mailto:ada@example.com?subject=Tea & cake"
+check "an email link opens Gmail's compose page with the link in it, encoded" 'grep -qx "gio open https://mail.google.com/mail/?extsrc=mailto&url=mailto%3Aada%40example.com%3Fsubject%3DTea%20%26%20cake" "$FAKE/calls"'
+: > "$FAKE/calls"; commands/app/mailto Outlook "mailto:bob@example.org"
+check "Outlook by its name, too" 'grep -qx "gio open https://outlook.office.com/mail/deeplink/compose?mailtouri=mailto%3Abob%40example.org" "$FAKE/calls"'
+: > "$FAKE/calls"; commands/app/mailto fastmail
+check "no link: the inbox" 'grep -qx "gio open https://app.fastmail.com/" "$FAKE/calls"'
+res=$(last commands/app/mailto gmail "https://example.com")
+check "only email links: 2" '[[ "${res%%|*}" == 2 ]]'
 
 # The defaults rows.
 reset
