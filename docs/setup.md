@@ -24,7 +24,9 @@ charger, a BitLocker key), red only a mistake to fix or a disk being erased.
    (France)); typing finds a language or a country. A pick turns the next
    two questions to where its people mostly are (`takumi setup facts --for
    FR`: the French keyboard, Paris), unless the person chose them already.
-   The setup screen itself stays in English, and says so. On the setup
+   The setup's own words change to the language as it is picked, where
+   Takumi speaks it ([languages.md](languages.md), "Takumi's own words"),
+   and stay English, saying so, where it does not. On the setup
    disc, **Look around first** sits quietly beside **Continue**: Takumi's
    whole desktop runs from the disc, in memory, in the language, keyboard and
    place chosen so far, and changes nothing on the computer. **Install
@@ -234,7 +236,9 @@ changed, and the page says so before anything happens.
   own Core.
 - A screen reader during setup: the pages carry accessible names, but the
   disc starts no screen reader.
-- Languages other than English for the words on the screen.
+- The setup's words in a language Takumi has no catalogue for, or in a
+  right-to-left language; the names of keyboards and cities, which come
+  from xkeyboard-config and the time zone database in English.
 - Input methods (Chinese, Japanese, Korean) on the setup screen: they are
   set up after, with `takumi keys input` ([harmony-keys.md](harmony-keys.md)).
 - An erase that destroys deleted files: see "What it does not erase".

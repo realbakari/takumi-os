@@ -5,9 +5,12 @@ Palette shows the language in use, the way dates and numbers are written,
 and the languages most people choose. A language's name finds it, in English
 or in its own words: "german", "deutsch", "日本語".
 
-Takumi's own words stay English for now: the Core, the Lock, the setup
-screens and what the commands say. The language row says so, and the last
-part of this page says how that changes.
+Takumi speaks eight languages of its own: English, Spanish, French, German,
+Portuguese (Brazil), Japanese, Chinese (Simplified) and Swahili. In those,
+the setup screens, the login screen, the Lock, Quick settings, Today, the
+Palette's own words and the Core's conversations follow the language too.
+In any other, Takumi's own words stay English, and the language row says so.
+"Takumi's own words", below, says how they work and how to add a language.
 
 Keyboards and typing Japanese, Korean or Chinese are in
 [harmony-keys.md](harmony-keys.md), "Layouts and input methods".
@@ -16,7 +19,7 @@ Keyboards and typing Japanese, Korean or Chinese are in
 
 | Row | Says | Enter |
 |---|---|---|
-| Language: English (US) | Enter to change · Takumi's own words stay English for now | asks "Which language?" in the Core |
+| Language: English (US) | Enter to change; for a language Takumi does not speak, "Enter to change · Takumi's own words stay English for now" | asks "Which language?" in the Core |
 | Formats: United States | 12/31/2026 · 1,234.56 · Letter paper · Enter to change | asks "Formats of which place?" |
 | English (UK), Portuguese (Brazil), … | its own name, "português (Brasil)", or "In use" | uses it from your next login |
 | Formats like the language, English (US) | only while the formats are set apart | puts them back with the language |
@@ -42,8 +45,10 @@ Then it asks for your password once, in the Core, and:
    (`firefox-i18n-pt-br`, `libreoffice-fresh-pt-br`; the language's own
    pack when its country has none, `firefox-i18n-de`).
 
-The Core says "Your apps speak Portuguese (Brazil) from your next login.
-Takumi's own words stay in English for now." Apps read the language when
+The Core says "Your apps and Takumi speak Portuguese (Brazil) from your next
+login." For a language Takumi has no words in, it says "Your apps speak Dutch
+(Netherlands) from your next login. Takumi's own words stay in English for
+now." Apps read the language when
 they start, so the open ones keep theirs until you log out. Without the
 internet the packs cannot come: the language changes all the same, and the
 Core says Firefox and LibreOffice follow once it runs again online.
@@ -114,37 +119,112 @@ so quickly that the last session's manager is still running.
 
 ## Takumi's own words
 
-They stay English for now. This is how a language for them plugs in later,
-without changing how any command or screen is built:
+What Takumi itself says, in the shell and in the commands, comes from one
+catalogue per language, read the same way by both.
 
-1. **One catalog per language**, `words/<code>.po`, in GNU gettext's format
-   ([the manual](https://www.gnu.org/software/gettext/manual/gettext.html)).
-   Each `msgid` is a sentence exactly as the code writes it ("Connected to
-   %s"), each `msgctxt` the file it comes from.
-2. **Built at install.** An install step compiles each catalog with `msgfmt`
-   to `/usr/share/locale/<code>/LC_MESSAGES/takumi.mo` for the commands, and
-   to `/usr/share/takumi/words/<code>.json` for the shell.
-3. **Commands.** `lib/words.sh` gives one function, `words "Connected to %s"
-   "$name"`: `gettext -d takumi` finds the sentence, `printf` fills it in.
-   `core_note`, `core_wrong`, `core_done` and the rows the providers print
-   pass every sentence through it. The router passes each ABOUT block's
-   `title`, `summary` and `words` through it with "group name" as the
-   context, so the Palette and Intent's manifest read in the language.
-4. **The shell.** `shell/Look/Words.qml`, a singleton, loads the JSON for
-   `Qt.locale().name` and answers `Words.t("Search")`; every `text:` passes
-   through it. A sentence with no translation stays English. Arabic and
-   Hebrew turn the shell's layouts around with Qt's `LayoutMirroring`.
-5. **Which language.** `LANG`, the same as the apps, which the session
-   already hands the shell.
-6. **The setup disc** asks for the language first, before the keyboard, uses
-   the same catalogs on its screens, and writes `LANG` into the new
-   computer's `/etc/locale.conf`.
-7. **Checks.** A test fails when a `msgid` no longer appears in the code, or
-   when a translation's `%s` placeholders differ from the English ones.
+**The catalogues.** `default/words/<code>.json`, installed in
+`/usr/share/takumi/default/words/`. The key is the English sentence exactly
+as the code writes it; the value is the translation:
+
+```json
+{
+  "_review": { "Mirror": "Quick settings label: mirror the screen, or a verb?" },
+  "Connected to {name}": "Verbunden mit {name}",
+  "Locked for {n} minutes": { "one": "{n} Minute gesperrt", "other": "{n} Minuten gesperrt" }
+}
+```
+
+- English needs no file: it is the keys. A sentence a catalogue lacks, or a
+  language with no catalogue, is said in English.
+- `{name}`, `{n}`, `{percent}` are filled in by the code, with the same
+  braces in bash and QML. A translation keeps every placeholder of its key
+  and adds none.
+- A sentence with a number is kept under its English "other" form, as
+  `one` and `other`. One is n = 1, except French and Portuguese (Brazil),
+  where 0 is one too, as in [CLDR's plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html);
+  Japanese and Chinese have only `other`.
+- `_review` names sentences a native speaker should check, and why. Keys
+  that start with `_` are notes, never words.
+
+**Which language.** `LANGUAGE` (its first), `LC_ALL`, `LC_MESSAGES`, then
+`LANG`, the order gettext reads them in; the session gets them from
+`/etc/locale.conf` ([above](#how-it-works)), the login screen reads them from
+there when it starts. `pt_BR.UTF-8` finds `pt_BR.json`, then `pt.json`; none,
+English. `TAKUMI_LANGUAGE` comes before them all (the tests set it to `en`).
+The language is the computer's; there is no per-account choice yet.
+
+**Commands.** `lib/words.sh` (`lib/core.sh` reads it in):
+
+```bash
+words "Connected to {name}" name="$ssid"             # a line, in the language
+words -v line "Joining {name}…" name="$ssid"          # into $line, no process
+words_n "$n" "{n} update is waiting" "{n} updates are waiting"
+```
+
+Every Core line (`core_note`, `core_done`, `core_ask`, `core_confirm`, …),
+every `takumi notice` title and detail, and every ABOUT block's `title` and
+`summary` in `takumi --manifest` is looked up whole, so a fixed sentence
+needs nothing more; one with a name or a number in it is written with
+`words`. The first lookup in a process reads the catalogue from a copy
+compiled for bash (`~/.cache/takumi/words/<code>.sh`, a `case` that `jq`
+writes when the catalogue is newer), so a lookup starts no process: Palette
+providers run on every key. In English nothing is read at all.
+
+**The shell.** `shell/Look/Words.qml`, a singleton beside Style and Theme
+(apps reach it through their `Look` link), reads the catalogue once with a
+`FileView` and answers `Words.tr("Search languages")`,
+`Words.tr("Takumi starts in {language}.", { language: name })` and
+`Words.n(count, "Locked for {n} minute", "Locked for {n} minutes")`. Its rules
+are `shell/Look/Words.js`, plain JavaScript that `test/words` runs under
+node against the same cases as the bash. A binding that calls `tr` follows
+the catalogue, so setting `Words.language` changes every word on the screen
+at once, without starting the shell again.
+
+**The setup disc.** The language page sets `Words.language` as a language is
+picked, so the setup's own words change at once; for a language Takumi does
+not speak they stay English and the page says so. The installer's steps
+("Copying Takumi") are sent in English and said through `Words` on the
+screen. The first guess, from the firmware's language, already speaks it.
+
+**Words that get longer.** German and French run a third longer than
+English. Labels in fixed places shrink a little rather than overlap: Quick
+settings' names and details under their discs, and the capture row, whose
+capsules share the width by the length of each word in the language. The
+setup's titles, lines and buttons wrap.
+
+### Adding a language, or a sentence
+
+1. Copy a catalogue to `default/words/<code>.json` (glibc's code: `it`,
+   `nl`, `ko`, `zh_TW`), translate each value, and keep each `{placeholder}`.
+   Plurals take the forms the language has; `lib/words.sh`'s `__words_one`
+   and `Words.js`'s `isOne` say which numbers are "one", and a language with
+   other rules (Russian, Polish: one, few, many) is added to both first.
+2. Put what you are unsure of in `_review`.
+3. Run `./test/run words`: it fails on a key the code no longer says, a
+   placeholder that differs, or an empty value, and counts what each
+   catalogue still lacks (`TAKUMI_WORDS_LIST=1` lists it).
+
+A new sentence in the shell is written `Words.tr("…")`; in a command, a
+fixed one in a Core line needs nothing, one with a value is
+`words "… {name} …" name="$value"`. The English stays byte for byte what it
+was, so the tests that read it keep passing. A sentence with no translation
+yet is said in English until a catalogue has it.
+
+`test/words` also keeps the first screens whole: the setup screens, the login
+screen and the Lock may not write a sentence out instead of through `Words`
+(a line the code means to keep, such as a name from glibc, says
+`// words: …` and why).
 
 ## Not yet
 
-- Takumi's own words in any language but English (above).
+- Takumi's own words in a language with no catalogue, and in right-to-left
+  languages (Arabic, Hebrew, Persian, Urdu): the shell's layouts do not turn
+  around yet, so they get no catalogue until they do.
+- Every sentence: the commands' less common conversations, the apps in
+  `shell/apps`, and most Palette providers' rows are still English
+  (`TAKUMI_WORDS_LIST=1 test/words` lists them).
+- Search words in the language: a Palette row is found by its translated
+  title and summary, and by its English words.
 - A language for one account only: the language is the computer's.
 - Spelling dictionaries for LibreOffice and Firefox (`hunspell-*`).
 - Apps from Flathub keep the languages they were installed with until
@@ -157,6 +237,8 @@ without changing how any command or screen is built:
 too), a language picked from what is typed, codes in every usual spelling,
 the locale made first when it must be, with one password, the language
 packs, the formats kept apart, every exit code, the conversation's lines,
-and the rows. Changing the language for real is checked in the VM: the
-password in the Core, `locale -a`, `/etc/locale.conf`, and an app in the new
-language after logging out and in.
+and the rows. `test/words` checks Takumi's own words and every catalogue
+(above). Changing the language for real is checked in the VM: the password
+in the Core, `locale -a`, `/etc/locale.conf`, an app and the Core in the new
+language after logging out and in, and the setup disc switching its words
+as a language is picked.

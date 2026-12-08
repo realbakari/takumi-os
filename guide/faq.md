@@ -106,7 +106,9 @@ apps. See [Installing Takumi](installing.md).
 ## Can I use Takumi in my own language?
 
 Apps can, and so can the dates and the keyboard. Takumi's own words, in the
-capsule and the lock screen, are in English for now. See
+capsule, setup and the lock screen, follow it in English, Spanish, French,
+German, Portuguese (Brazil), Japanese, Chinese (Simplified) and Swahili, and
+stay English in other languages for now. See
 [Languages and typing](languages-and-typing.md).
 
 ## Something does not work. Where do I start?

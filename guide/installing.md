@@ -43,7 +43,8 @@ hibernating, and the screen lock (there is no password yet).
 
 1. **Which language?** The language your apps and desktop will speak. Setup
    guesses from the computer's own language; type a language or a country to
-   find yours. Setup itself stays in English.
+   find yours. Setup changes to it as you pick it, in the eight languages
+   Takumi speaks; in others it stays in English and says so.
 2. **Which keyboard is this?** It starts on the keyboard most people who
    speak your language use. Type a language or a country to find yours, press
    Enter to pick it, and try it in the field under the list. Enter again goes

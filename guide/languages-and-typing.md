@@ -27,8 +27,13 @@ the apps already open keep theirs until then.
 The language belongs to the computer, so the login screen and every account
 follow it.
 
-Takumi's own words stay in English for now: the Palette, Quick settings, the
-lock screen, setup and what the commands say. The language row says so too.
+Takumi speaks English, Spanish, French, German, Portuguese (Brazil),
+Japanese, Chinese (Simplified) and Swahili. Choose one of those and the
+Palette, Quick settings, the lock screen, the login screen and what Takumi
+says in the Core follow it from your next login. Setup already speaks the
+language you pick on its first page. For any other language your apps
+follow, and Takumi's own words stay in English; the language row says so.
+Some less common messages are still in English in every language.
 
 ## Dates, numbers and paper
 
