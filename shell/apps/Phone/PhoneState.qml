@@ -30,18 +30,40 @@ Item {
     // Why the phone cannot do it, in words; "" when it can.
     function why(f) {
         if (!phone) return "";
-        if (!connected) return name + " is not connected. Open KDE Connect on it, on the same Wi-Fi as this computer.";
+        const a = { name: name };
+        if (!connected) return Words.tr("{name} is not connected. Open KDE Connect on it, on the same Wi-Fi as this computer.", a);
         const v = feature(f);
         if (v === "ok") return "";
-        const what = { texts: "Texts", notifications: "Notifications", photos: "Browsing its photos", ring: "Ringing it",
-                       send: "Sending files to it", clipboard: "Sharing the clipboard" }[f] ?? f;
-        if (v === "off") return what + " is turned off for " + name + " in KDE Connect.";
-        if (f === "texts") return name + " does not share its texts. On Android, open KDE Connect there and allow it to read and send SMS. An iPhone never shares its texts with a computer.";
-        if (f === "notifications") return name + " does not share its notifications. On Android, allow KDE Connect to read notifications when it asks. An iPhone keeps them to itself.";
-        if (f === "photos") return name + " does not open its folders here. On Android, allow KDE Connect to reach files in the phone's settings, under Apps › KDE Connect › Permissions. An iPhone does not open its folders.";
-        return name + " does not offer that. Its KDE Connect app may be older than this computer's.";
+        if (v === "off") return ({
+            texts: Words.tr("Texts is turned off for {name} in KDE Connect.", a),
+            notifications: Words.tr("Notifications is turned off for {name} in KDE Connect.", a),
+            photos: Words.tr("Browsing its photos is turned off for {name} in KDE Connect.", a),
+            ring: Words.tr("Ringing it is turned off for {name} in KDE Connect.", a),
+            send: Words.tr("Sending files to it is turned off for {name} in KDE Connect.", a),
+            clipboard: Words.tr("Sharing the clipboard is turned off for {name} in KDE Connect.", a) })[f] ?? Words.tr("{what} is turned off for {name} in KDE Connect.", { what: f, name: name });
+        if (f === "texts") return Words.tr("{name} does not share its texts. On Android, open KDE Connect there and allow it to read and send SMS. An iPhone never shares its texts with a computer.", a);
+        if (f === "notifications") return Words.tr("{name} does not share its notifications. On Android, allow KDE Connect to read notifications when it asks. An iPhone keeps them to itself.", a);
+        if (f === "photos") return Words.tr("{name} does not open its folders here. On Android, allow KDE Connect to reach files in the phone's settings, under Apps › KDE Connect › Permissions. An iPhone does not open its folders.", a);
+        return Words.tr("{name} does not offer that. Its KDE Connect app may be older than this computer's.", a);
     }
-    function featureWord(f) { return { texts: "texts", notifications: "notifications", photos: "photos", ring: "ringing", send: "sending", clipboard: "the clipboard" }[f] ?? f; }
+    // Turning a feature on, while it runs and once it is on: whole sentences, so each language says them its way.
+    function turningOn(f) {
+        return ({ texts: Words.tr("Turning on texts…"), notifications: Words.tr("Turning on notifications…"), photos: Words.tr("Turning on photos…"),
+                  ring: Words.tr("Turning on ringing…"), send: Words.tr("Turning on sending…"), clipboard: Words.tr("Turning on the clipboard…") })[f]
+            ?? Words.tr("Turning on {what}…", { what: f });
+    }
+    function turnedOn(f) {
+        const a = { name: name };
+        return ({ texts: Words.tr("Turned on texts for {name}", a), notifications: Words.tr("Turned on notifications for {name}", a),
+                  photos: Words.tr("Turned on photos for {name}", a), ring: Words.tr("Turned on ringing for {name}", a),
+                  send: Words.tr("Turned on sending for {name}", a), clipboard: Words.tr("Turned on the clipboard for {name}", a) })[f]
+            ?? Words.tr("Turned on {what} for {name}", { what: f, name: name });
+    }
+    // "One thing at a time: ringing pixel first": what runs, lowercased in English only (German nouns keep their capital).
+    function oneAtATime() {
+        const doing = busy.replace(/…$/, "");
+        return Words.tr("One thing at a time: {doing} first", { doing: Words.code === "" ? doing.toLowerCase() : doing });
+    }
 
     function refresh() { if (!reader.running) reader.running = true; }
     Process {
@@ -113,34 +135,34 @@ Item {
     }
     // act <doing> <argv> <then>: one verb at a time, said while it runs.
     function act(doing, argv, then) {
-        if (busy) { say("One thing at a time: " + busy.replace(/…$/, "").toLowerCase() + " first"); return; }
+        if (busy) { say(oneAtATime()); return; }
         busy = doing; said = doing; saidBad = false; saidTimer.stop();
-        run(argv, (code, out, err) => { busy = ""; if (then) then(code, out, err); else say(told(code, out, err, "Done"), code !== 0); });
+        run(argv, (code, out, err) => { busy = ""; if (then) then(code, out, err); else say(told(code, out, err, Words.tr("Done")), code !== 0); });
     }
 
     function ring() {
         if (!can("ring")) { say(why("ring")); return; }
-        act("Ringing " + name + "…", ["takumi", "phone", "ring"].concat(phoneArgs), (code, out, err) => {
-            if (code === 0) say(name + " is ringing, even on silent. Stop it on the phone");
-            else say(told(code, out, err, name + " did not ring. Try once more"), true);
+        act(Words.tr("Ringing {name}…", { name: name }), ["takumi", "phone", "ring"].concat(phoneArgs), (code, out, err) => {
+            if (code === 0) say(Words.tr("{name} is ringing, even on silent. Stop it on the phone", { name: name }));
+            else say(told(code, out, err, Words.tr("{name} did not ring. Try once more", { name: name })), true);
         });
     }
     function setBoth(on) {
-        act(on ? "Sharing the clipboard…" : "Keeping copies here…", ["takumi", "phone", "clipboard"].concat(phoneArgs, ["both-ways", on ? "on" : "off"]),
+        act(on ? Words.tr("Sharing the clipboard…") : Words.tr("Keeping copies here…"), ["takumi", "phone", "clipboard"].concat(phoneArgs, ["both-ways", on ? "on" : "off"]),
             (code, out, err) => { say(told(code, out, err, ""), code !== 0); refresh(); });
     }
     function sendClipboard() {
-        act("Sending the clipboard…", ["takumi", "phone", "clipboard"].concat(phoneArgs), (code, out, err) => say(told(code, out, err, "Sent"), code !== 0));
+        act(Words.tr("Sending the clipboard…"), ["takumi", "phone", "clipboard"].concat(phoneArgs), (code, out, err) => say(told(code, out, err, Words.tr("Sent")), code !== 0));
     }
     function turnOn(f) {
-        act("Turning on " + featureWord(f) + "…", ["takumi", "phone", "feature", f, "on"].concat(phoneArgs), (code, out, err) => {
-            say(code === 0 ? "Turned on " + featureWord(f) + " for " + name : told(code, out, err, "KDE Connect did not answer"), code !== 0);
+        act(turningOn(f), ["takumi", "phone", "feature", f, "on"].concat(phoneArgs), (code, out, err) => {
+            say(code === 0 ? turnedOn(f) : told(code, out, err, Words.tr("KDE Connect did not answer")), code !== 0);
             refresh();
         });
     }
     function forget() {
-        act("Forgetting " + name + "…", ["takumi", "phone", "forget"].concat(phoneArgs), (code, out, err) => {
-            say(told(code, out, err, "Forgot " + name), code !== 0);
+        act(Words.tr("Forgetting {name}…", { name: name }), ["takumi", "phone", "forget"].concat(phoneArgs), (code, out, err) => {
+            say(told(code, out, err, Words.tr("Forgot {name}", { name: name })), code !== 0);
             chosen = "";
             refresh();
         });
@@ -161,7 +183,7 @@ Item {
         if (!threads.length) threadsState = "loading";
         threadsJob = run(["takumi", "phone", "texts", "--json"].concat(fresh ? ["--refresh"] : [], phoneArgs), (code, out, err) => {
             threadsJob = null;
-            if (code !== 0) { threadsState = threads.length ? "ok" : "failed"; threadsWhy = told(code, out, err, name + " did not answer"); return; }
+            if (code !== 0) { threadsState = threads.length ? "ok" : "failed"; threadsWhy = told(code, out, err, Words.tr("{name} did not answer", { name: name })); return; }
             const list = [];
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
             threads = list;
@@ -197,11 +219,11 @@ Item {
     function reply(text) {
         const t = text.trim();
         if (!t || !openThread) return false;
-        if (busy) { say("One thing at a time: " + busy.replace(/…$/, "").toLowerCase() + " first"); return false; }
+        if (busy) { say(oneAtATime()); return false; }
         sending = t;
-        act("Sending…", ["takumi", "phone", "reply", openThread, t].concat(phoneArgs), (code, out, err) => {
-            if (code === 0) { say("Sent from " + name); loadMessages(); loadThreads(false); }
-            else { sending = ""; say(told(code, out, err, name + " did not take the text. Try once more"), true); }
+        act(Words.tr("Sending…"), ["takumi", "phone", "reply", openThread, t].concat(phoneArgs), (code, out, err) => {
+            if (code === 0) { say(Words.tr("Sent from {name}", { name: name })); loadMessages(); loadThreads(false); }
+            else { sending = ""; say(told(code, out, err, Words.tr("{name} did not take the text. Try once more", { name: name })), true); }
         });
         return true;
     }
@@ -236,10 +258,10 @@ Item {
     function dismiss(id) {
         // Gone from the list at once; the phone is told, and the next read says if it kept it.
         notes = notes.filter(n => n.id !== id);
-        run(["takumi", "phone", "notifications", "--dismiss", id].concat(phoneArgs), (code, out, err) => { if (code !== 0) { say(told(code, out, err, "The phone kept it"), true); loadNotes(); } });
+        run(["takumi", "phone", "notifications", "--dismiss", id].concat(phoneArgs), (code, out, err) => { if (code !== 0) { say(told(code, out, err, Words.tr("The phone kept it")), true); loadNotes(); } });
     }
     function dismissAll() {
-        act("Dismissing…", ["takumi", "phone", "notifications", "--dismiss-all"].concat(phoneArgs), (code, out, err) => { say(told(code, out, err, "Dismissed"), code !== 0); loadNotes(); });
+        act(Words.tr("Dismissing…"), ["takumi", "phone", "notifications", "--dismiss-all"].concat(phoneArgs), (code, out, err) => { say(told(code, out, err, Words.tr("Dismissed")), code !== 0); loadNotes(); });
     }
     Timer {
         interval: Sizes.pollOpen; repeat: true
@@ -262,7 +284,7 @@ Item {
         photosJob = run(["takumi", "phone", "photos", "--json"].concat(phoneArgs), (code, out, err) => {
             photosJob = null;
             if (code === 5) { photosState = "sshfs"; return; }
-            if (code !== 0) { photosState = "failed"; photosWhy = told(code, out, err, name + " did not open its folders"); return; }
+            if (code !== 0) { photosState = "failed"; photosWhy = told(code, out, err, Words.tr("{name} did not open its folders", { name: name })); return; }
             const list = [];
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
             photos = list;
@@ -280,10 +302,10 @@ Item {
     function copyPicked() {
         const files = photos.filter(p => picked[p.path]).map(p => p.path);
         if (!files.length) return;
-        act("Copying " + (files.length === 1 ? "1 photo" : files.length + " photos") + "…", ["takumi", "phone", "copy"].concat(files, phoneArgs), (code, out, err) => {
+        act(Words.n(files.length, "Copying {n} photo…", "Copying {n} photos…"), ["takumi", "phone", "copy"].concat(files, phoneArgs), (code, out, err) => {
             const n = out.filter(l => l.trim()).length;
-            if (code === 0) { say("Copied " + (n === 1 ? "1" : n) + " to Pictures › " + name + ". Nothing there was replaced"); picked = ({}); }
-            else say(told(code, out, err, "Some did not copy. Is " + name + " still connected?"), true);
+            if (code === 0) { say(Words.tr("Copied {n} to Pictures › {name}. Nothing there was replaced", { n: n, name: name })); picked = ({}); }
+            else say(told(code, out, err, Words.tr("Some did not copy. Is {name} still connected?", { name: name })), true);
         });
     }
 
@@ -296,14 +318,14 @@ Item {
     function sendFiles(files) {
         const list = files.filter(f => f);
         if (!list.length) return;
-        const n = list.length === 1 ? list[0].split("/").pop() : list.length + " files";
-        act("Sending " + n + "…", ["takumi", "phone", "send"].concat(phoneArgs, list), (code, out, err) => say(told(code, out, err, "Sent"), code !== 0));
+        const doing = list.length === 1 ? Words.tr("Sending {name}…", { name: list[0].split("/").pop() }) : Words.n(list.length, "Sending {n} file…", "Sending {n} files…");
+        act(doing, ["takumi", "phone", "send"].concat(phoneArgs, list), (code, out, err) => say(told(code, out, err, Words.tr("Sent")), code !== 0));
     }
     function sendCopied() {
-        act("Sending what you copied…", ["takumi", "phone", "send"].concat(phoneArgs), (code, out, err) => say(told(code, out, err, "Sent"), code !== 0));
+        act(Words.tr("Sending what you copied…"), ["takumi", "phone", "send"].concat(phoneArgs), (code, out, err) => say(told(code, out, err, Words.tr("Sent")), code !== 0));
     }
     function chooseFiles() {
-        run(["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Send to " + name], (code, out, err) => {
+        run(["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=" + Words.tr("Send to {name}", { name: name })], (code, out, err) => {
             if (code === 0) sendFiles(out.filter(l => l.trim()));
         });
     }
@@ -316,7 +338,7 @@ Item {
         const start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
         const days = Math.round((start(now) - start(d)) / 86400000);
         if (days === 0) return Style.formatTime(d);
-        if (days === 1) return "Yesterday";
+        if (days === 1) return Words.tr("Yesterday");
         if (days > 1 && days < 7) return Qt.locale().dayName(d.getDay(), Locale.ShortFormat);
         return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy");
     }

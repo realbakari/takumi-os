@@ -35,7 +35,7 @@ Pressable {
                 anchors.left: parent.left
                 anchors.right: stamp.left
                 anchors.rightMargin: Style.stepItem
-                text: row.thread.who || "Someone"
+                text: row.thread.who || Words.tr("Someone")
                 font.pixelSize: Style.subtitle
                 font.weight: row.unread ? Font.DemiBold : Font.Medium
             }
@@ -50,8 +50,8 @@ Pressable {
         }
         Label {
             width: parent.width
-            text: row.thread.failed ? "Not sent: " + (row.thread.last || "")
-                : (row.thread.mine ? "You: " : "") + (row.thread.last || (row.thread.attachments > 0 ? "A picture" : ""))
+            text: row.thread.failed ? Words.tr("Not sent: {text}", { text: row.thread.last || "" })
+                : (row.thread.mine ? Words.tr("You: {text}", { text: row.thread.last || (row.thread.attachments > 0 ? Words.tr("A picture") : "") }) : (row.thread.last || (row.thread.attachments > 0 ? Words.tr("A picture") : "")))
             color: row.thread.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
             font.pixelSize: Style.body
             maximumLineCount: 1

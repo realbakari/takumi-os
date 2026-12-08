@@ -36,18 +36,24 @@ Item {
     }
     function toggle(i) { if (i >= 0 && i < regions.count) { regions.setProperty(i, "hiding", !regions.get(i).hiding); count(); } }
     function word(kind) {
-        return { face: "Face", number: "Number", email: "Email address", card: "Card number", yours: "Your box" }[kind] ?? "Part";
+        return { face: Words.tr("Face"), number: Words.tr("Number"), email: Words.tr("Email address"), card: Words.tr("Card number"),
+                 yours: Words.tr("Your box") }[kind] ?? Words.tr("Part");
     }
     function summary() {
-        if (finding) return "Looking for faces and numbers…";
+        if (finding) return Words.tr("Looking for faces and numbers…");
         const n = {};
         for (let i = 0; i < regions.count; i++) { const k = regions.get(i).kind; n[k] = (n[k] ?? 0) + 1; }
-        const said = [["face", "face", "faces"], ["number", "number", "numbers"], ["card", "card number", "card numbers"],
-                      ["email", "email address", "email addresses"], ["yours", "box of yours", "boxes of yours"]]
-            .filter(w => n[w[0]]).map(w => n[w[0]] + " " + (n[w[0]] === 1 ? w[1] : w[2]));
-        if (!said.length) return "Nothing found to hide. Drag over the picture to hide anything.";
-        const list = said.length > 1 ? said.slice(0, -1).join(", ") + " and " + said[said.length - 1] : said[0];
-        return "Found " + list + ". Press one to leave it showing.";
+        const counted = {
+            face: c => Words.n(c, "{n} face", "{n} faces"),
+            number: c => Words.n(c, "{n} number", "{n} numbers"),
+            card: c => Words.n(c, "{n} card number", "{n} card numbers"),
+            email: c => Words.n(c, "{n} email address", "{n} email addresses"),
+            yours: c => Words.n(c, "{n} box of yours", "{n} boxes of yours")
+        };
+        const said = ["face", "number", "card", "email", "yours"].filter(k => n[k]).map(k => counted[k](n[k]));
+        if (!said.length) return Words.tr("Nothing found to hide. Drag over the picture to hide anything.");
+        const list = said.length > 1 ? Words.tr("{list} and {last}", { list: said.slice(0, -1).join(", "), last: said[said.length - 1] }) : said[0];
+        return Words.tr("Found {list}. Press one to leave it showing.", { list: list });
     }
     function save() {
         if (!hidingCount || library.busy) return;
@@ -56,14 +62,14 @@ Item {
             const r = regions.get(i);
             if (r.hiding) boxes.push([Math.round(r.rx), Math.round(r.ry), Math.max(1, Math.round(r.rw)), Math.max(1, Math.round(r.rh))].join(","));
         }
-        library.run("Saving a blurred copy…", ["takumi", "studio", "blur", "save", path].concat(boxes), (code, out, err) => {
+        library.run(Words.tr("Saving a blurred copy…"), ["takumi", "studio", "blur", "save", path].concat(boxes), (code, out, err) => {
             const got = out.filter(l => l.startsWith("/")).pop();
             if (code === 0 && got) {
                 library.wanted = got;
-                library.say("Saved a blurred copy beside the original. The original is unchanged");
+                library.say(Words.tr("Saved a blurred copy beside the original. The original is unchanged"));
                 library.refresh();
                 sheet.done();
-            } else library.say(library.told(code, out, err, "The blurred copy could not be saved"), true);
+            } else library.say(library.told(code, out, err, Words.tr("The blurred copy could not be saved")), true);
         });
     }
 
@@ -171,7 +177,8 @@ Item {
             spacing: Style.stepSnug
             Label {
                 width: parent.width
-                text: "Blur faces and numbers"
+                text: Words.tr("Blur faces and numbers")
+                wrapMode: Text.WordWrap; elide: Text.ElideNone
                 font.pixelSize: Style.heading; font.weight: Font.DemiBold
             }
             Label {
@@ -184,14 +191,14 @@ Item {
                 width: parent.width
                 visible: !sheet.finding && !sheet.facesLooked
                 wrapMode: Text.WordWrap; elide: Text.ElideNone
-                text: "Faces are not looked for until the face finder is installed. Drag over a face to hide it now."
+                text: Words.tr("Faces are not looked for until the face finder is installed. Drag over a face to hide it now.")
                 dim: Style.textDim; font.pixelSize: Style.caption
             }
             Label {
                 width: parent.width
                 visible: !sheet.finding && !sheet.wordsLooked
                 wrapMode: Text.WordWrap; elide: Text.ElideNone
-                text: "Numbers are not looked for: reading words needs tesseract."
+                text: Words.tr("Numbers are not looked for: reading words needs tesseract.")
                 dim: Style.textDim; font.pixelSize: Style.caption
             }
             Column {
@@ -199,10 +206,10 @@ Item {
                 spacing: Style.rowGap
                 visible: !sheet.finding && !sheet.facesLooked
                 Verb {
-                    glyph: "person"; text: "Get the face finder"
+                    glyph: "person"; text: Words.tr("Get the face finder")
                     onClicked: sheet.library.detached(["takumi", "studio", "faces"])
                 }
-                Verb { glyph: "search"; text: "Look again"; onClicked: sheet.look() }
+                Verb { glyph: "search"; text: Words.tr("Look again"); onClicked: sheet.look() }
             }
         }
 
@@ -222,7 +229,7 @@ Item {
                 width: found.width
                 height: Sizes.regionRow
                 selected: sheet.hot === index
-                accessibleName: sheet.word(kind) + (words ? ", " + words : "") + (hiding ? ", hidden" : ", showing")
+                accessibleName: hiding ? Words.tr("{name}, hidden", { name: sheet.word(kind) + (words ? ", " + words : "") }) : Words.tr("{name}, showing", { name: sheet.word(kind) + (words ? ", " + words : "") })
                 onClicked: sheet.toggle(index)
                 onHoveredChanged: sheet.hot = hovered ? index : (sheet.hot === index ? -1 : sheet.hot)
                 Rectangle {
@@ -256,8 +263,8 @@ Item {
             Label {
                 width: parent.width
                 wrapMode: Text.WordWrap; elide: Text.ElideNone
-                text: sheet.hidingCount ? "The copy goes beside the original, which stays as it is."
-                    : sheet.finding ? "" : "Turn on a part, or drag over one, to save a copy."
+                text: sheet.hidingCount ? Words.tr("The copy goes beside the original, which stays as it is.")
+                    : sheet.finding ? "" : Words.tr("Turn on a part, or drag over one, to save a copy.")
                 dim: Style.textFaint; font.pixelSize: Style.caption
             }
             Verb {
@@ -265,10 +272,10 @@ Item {
                 primary: true
                 enabled: sheet.hidingCount > 0 && !sheet.library.busy
                 opacity: enabled ? 1 : 0.4
-                text: sheet.library.busy ? sheet.library.busy : "Save a blurred copy"
+                text: sheet.library.busy ? sheet.library.busy : Words.tr("Save a blurred copy")
                 onClicked: sheet.save()
             }
-            Verb { width: parent.width; glyph: "cross"; text: "Cancel"; keys: "Esc"; onClicked: sheet.done() }
+            Verb { width: parent.width; glyph: "cross"; text: Words.tr("Cancel"); keys: "Esc"; onClicked: sheet.done() }   // words: keys, as printed on them
         }
     }
 }

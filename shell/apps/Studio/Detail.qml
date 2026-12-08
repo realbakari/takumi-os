@@ -22,13 +22,13 @@ Item {
         Mark { anchors.horizontalCenter: parent.horizontalCenter; glyph: "shot"; size: Style.space(28); color: Theme.tint(Style.textFaint) }
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
-            text: "Nothing captured yet"
+            text: Words.tr("Nothing captured yet")
             font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
         }
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap; elide: Text.ElideNone
-            text: "Take an area with Super+Shift+4, or press a button above. Screenshots and recordings land here, newest first."
+            text: Words.tr("Take an area with Super+Shift+4, or press a button above. Screenshots and recordings land here, newest first.")
             dim: Style.textDim; font.pixelSize: Style.caption
         }
     }
@@ -61,7 +61,7 @@ Item {
                 anchors.centerIn: parent
                 width: Style.space(48); height: width; radius: width / 2
                 color: pressed ? Qt.rgba(0, 0, 0, 0.7) : Qt.rgba(0, 0, 0, Sizes.scrimChip)
-                accessibleName: "Play"
+                accessibleName: Words.tr("Play")
                 onClicked: pane.library.act("open")
                 Mark { anchors.centerIn: parent; glyph: "play"; size: Style.icon; color: "white" }
             }
@@ -110,16 +110,16 @@ Item {
             width: parent.width
             spacing: Style.rowGap
             visible: pane.library && pane.library.asking === ""
-            Verb { visible: pane.picture; glyph: "edit"; text: "Mark up"; onClicked: pane.library.act("markup") }
-            Verb { visible: !pane.picture; glyph: "play"; text: "Play"; keys: "Enter"; onClicked: pane.library.act("open") }
-            Verb { glyph: "copy"; text: "Copy"; keys: "Super C"; onClicked: pane.library.act("copy") }
-            Verb { visible: pane.picture; glyph: "quote"; text: "Copy text"; onClicked: pane.library.act("text") }
-            Verb { visible: pane.picture; glyph: "blur"; text: "Blur faces and numbers"; keys: "B"; onClicked: pane.blur() }
-            Verb { visible: !pane.picture; glyph: "trim"; text: "Trim"; onClicked: pane.library.act("trim") }
-            Verb { glyph: "smaller"; text: "Make smaller"; onClicked: pane.library.act("smaller") }
-            Verb { glyph: "send"; text: "Share nearby"; onClicked: pane.library.act("share") }
-            Verb { glyph: "folder"; text: "Show in Files"; onClicked: pane.library.act("show") }
-            Verb { glyph: "trash"; text: "Move to Trash"; keys: "Delete"; onClicked: pane.library.asking = "delete" }
+            Verb { visible: pane.picture; glyph: "edit"; text: Words.tr("Mark up"); onClicked: pane.library.act("markup") }
+            Verb { visible: !pane.picture; glyph: "play"; text: Words.tr("Play"); keys: "Enter"; onClicked: pane.library.act("open") }   // words: keys, as printed on them
+            Verb { glyph: "copy"; text: Words.tr("Copy"); keys: "Super C"; onClicked: pane.library.act("copy") }   // words: keys, as printed on them
+            Verb { visible: pane.picture; glyph: "quote"; text: Words.tr("Copy text"); onClicked: pane.library.act("text") }
+            Verb { visible: pane.picture; glyph: "blur"; text: Words.tr("Blur faces and numbers"); keys: "B"; onClicked: pane.blur() }
+            Verb { visible: !pane.picture; glyph: "trim"; text: Words.tr("Trim"); onClicked: pane.library.act("trim") }
+            Verb { glyph: "smaller"; text: Words.tr("Make smaller"); onClicked: pane.library.act("smaller") }
+            Verb { glyph: "send"; text: Words.tr("Share nearby"); onClicked: pane.library.act("share") }
+            Verb { glyph: "folder"; text: Words.tr("Show in Files"); onClicked: pane.library.act("show") }
+            Verb { glyph: "trash"; text: Words.tr("Move to Trash"); keys: "Delete"; onClicked: pane.library.asking = "delete" }   // words: keys, as printed on them
         }
 
         // Moving to the Trash, asked in place of the verbs. The red is for the verb that takes it away.
@@ -130,11 +130,11 @@ Item {
             Label {
                 width: parent.width
                 wrapMode: Text.WordWrap; elide: Text.ElideNone
-                text: pane.capture ? "Move “" + pane.library.name(pane.capture.path) + "” to the Trash? Files can put it back." : ""
+                text: pane.capture ? Words.tr("Move “{name}” to the Trash? Files can put it back.", { name: pane.library.name(pane.capture.path) }) : ""
                 font.pixelSize: Style.body
             }
-            Verb { glyph: "trash"; text: "Move to Trash"; keys: "Enter"; danger: true; onClicked: pane.library.act("delete") }
-            Verb { glyph: "cross"; text: "Keep it"; keys: "Esc"; onClicked: pane.library.asking = "" }
+            Verb { glyph: "trash"; text: Words.tr("Move to Trash"); keys: "Enter"; danger: true; onClicked: pane.library.act("delete") }   // words: keys, as printed on them
+            Verb { glyph: "cross"; text: Words.tr("Keep it"); keys: "Esc"; onClicked: pane.library.asking = "" }   // words: keys, as printed on them
         }
 
         // What the last verb said, under the verbs, so it never covers one.

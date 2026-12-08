@@ -58,8 +58,8 @@ Item {
             talk.live = false;
             talk.ended = true;
             talk.question = null;
-            if (talk.stopped) talk.said = "Stopped. Nothing changed.";
-            else if (exitCode !== 0 && talk.said === "") talk.said = talk.lastLine || talk.note || "That did not work.";
+            if (talk.stopped) talk.said = Words.tr("Stopped. Nothing changed.");
+            else if (exitCode !== 0 && talk.said === "") talk.said = talk.lastLine || talk.note || Words.tr("That did not work.");
             talk.finished(exitCode);
         }
     }

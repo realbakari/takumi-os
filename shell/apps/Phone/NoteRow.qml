@@ -51,14 +51,14 @@ Pressable {
             id: dismiss
             visible: !!row.note.dismissable
             glyph: "cross"
-            text: "Dismiss"
+            text: Words.tr("Dismiss")
             onClicked: row.dismissed()
         }
         Label {
             id: kept
             visible: !row.note.dismissable
             anchors.verticalCenter: parent.verticalCenter
-            text: "The phone keeps it"
+            text: Words.tr("The phone keeps it")
             dim: Style.textFaint
             font.pixelSize: Style.caption
         }

@@ -30,8 +30,8 @@ Item {
         anchors.left: parent.left
         anchors.right: dismissAll.visible ? dismissAll.left : parent.right
         anchors.top: parent.top
-        title: "Notifications"
-        note: page.ready ? (page.ps.notes.length === 1 ? "1 on the phone" : page.ps.notes.length + " on the phone") : ""
+        title: Words.tr("Notifications")
+        note: page.ready ? Words.n(page.ps.notes.length, "{n} on the phone", "{n} on the phone") : ""
     }
     Button {
         id: dismissAll
@@ -40,7 +40,7 @@ Item {
         anchors.leftMargin: Style.stepBlock
         visible: page.ready && page.ps.notes.filter(n => n.dismissable).length > 1
         glyph: "cross"
-        text: "Dismiss all"
+        text: Words.tr("Dismiss all")
         onClicked: page.ps.dismissAll()
     }
 
@@ -51,15 +51,15 @@ Item {
         anchors.bottom: parent.bottom
         visible: !page.ready
         glyph: "bell"
-        title: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected ? "Notifications are not shared here" : page.ps.name + " is not connected")
-             : page.ps.notesState === "failed" ? page.ps.name + " did not answer"
-             : page.ps.notesState === "ok" ? "Nothing on " + page.ps.name + " right now"
-             : "Asking " + page.ps.name + "…"
+        title: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected ? Words.tr("Notifications are not shared here") : Words.tr("{name} is not connected", { name: page.ps.name }))
+             : page.ps.notesState === "failed" ? Words.tr("{name} did not answer", { name: page.ps.name })
+             : page.ps.notesState === "ok" ? Words.tr("Nothing on {name} right now", { name: page.ps.name })
+             : Words.tr("Asking {name}…", { name: page.ps.name })
         detail: !page.ps ? "" : page.blocked !== "" ? page.blocked
-              : page.ps.notesState === "ok" ? "New ones come into the Core as they arrive, like any app's, and wait here until you or the phone dismiss them."
+              : page.ps.notesState === "ok" ? Words.tr("New ones come into the Core as they arrive, like any app's, and wait here until you or the phone dismiss them.")
               : ""
-        verb: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected && page.ps.feature("notifications") === "off" ? "Turn on notifications" : "")
-            : page.ps.notesState === "failed" ? "Look again" : ""
+        verb: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected && page.ps.feature("notifications") === "off" ? Words.tr("Turn on notifications") : "")
+            : page.ps.notesState === "failed" ? Words.tr("Look again") : ""
         verbGlyph: page.blocked !== "" ? "toggle" : "restart"
         onAct: page.blocked !== "" ? page.ps.turnOn("notifications") : page.ps.loadNotes()
     }

@@ -103,8 +103,8 @@ Item {
         const d = new Date(epoch * 1000), now = new Date();
         const start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
         const ago = Math.round((start(now) - start(d)) / 86400000);
-        if (ago === 0) return "Today";
-        if (ago === 1) return "Yesterday";
+        if (ago === 0) return Words.tr("Today");
+        if (ago === 1) return Words.tr("Yesterday");
         if (ago > 1 && ago < 7) return Qt.locale().dayName(d.getDay(), Locale.LongFormat);
         return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "d MMMM" : "d MMMM yyyy");
     }
@@ -141,11 +141,11 @@ Item {
 
     function kindWord(c) {
         if (!c) return "";
-        const base = c.kind === "shot" ? "Screenshot" : c.kind === "camera" ? "Recording of you" : "Screen recording";
+        const base = c.kind === "shot" ? Words.tr("Screenshot") : c.kind === "camera" ? Words.tr("Recording of you") : Words.tr("Screen recording");
         const n = name(c.path);
-        const made = / marked\.[a-z]+$/i.test(n) ? "marked up" : / \(blurred( \d+)?\)\./.test(n) ? "blurred copy"
-                   : / \(trimmed( \d+)?\)\./.test(n) ? "trimmed" : / \(small( \d+)?\)\./.test(n) ? "smaller copy" : "";
-        return made ? base + ", " + made : base;
+        const made = / marked\.[a-z]+$/i.test(n) ? Words.tr("marked up") : / \(blurred( \d+)?\)\./.test(n) ? Words.tr("blurred copy")
+                   : / \(trimmed( \d+)?\)\./.test(n) ? Words.tr("trimmed") : / \(small( \d+)?\)\./.test(n) ? Words.tr("smaller copy") : "";
+        return made ? Words.tr("{kind}, {how}", { kind: base, how: made }) : base;
     }
     function name(path) { return String(path).split("/").pop(); }
     function isPicture(c) { return !!c && c.kind === "shot"; }
@@ -161,7 +161,7 @@ Item {
     }
     function facts(c) {
         if (!c) return "";
-        const when = dayLabel(c.epoch) + " at " + Style.formatTime(new Date(c.epoch * 1000));
+        const when = Words.tr("{day} at {time}", { day: dayLabel(c.epoch), time: Style.formatTime(new Date(c.epoch * 1000)) });
         const parts = [when];
         if (c.seconds >= 0) parts.push(clock(c.seconds));
         if (c.w > 0) parts.push(c.w + " × " + c.h);
@@ -189,7 +189,7 @@ Item {
     }
     // run <what it is doing, said meanwhile> <argv> <then(code, out, err)>: one at a time.
     function run(doing, argv, then) {
-        if (worker.running) { say("One thing at a time: " + busy.replace(/…$/, "").toLowerCase() + " first"); return false; }
+        if (worker.running) { const doing = busy.replace(/…$/, ""); say(Words.tr("One thing at a time: {doing} first", { doing: Words.code === "" ? doing.toLowerCase() : doing })); return false; }
         worker.lines = []; worker.errs = []; worker.then = then;
         busy = doing; said = doing; saidBad = false; saidTimer.stop();
         worker.command = ["env", "TAKUMI_STUDIO=1"].concat(argv);
@@ -211,46 +211,46 @@ Item {
         switch (verb) {
         case "open":
             Quickshell.execDetached(["xdg-open", p]);
-            say(isPicture(c) ? "Opened in Image Viewer" : "Playing in the video player");
+            say(isPicture(c) ? Words.tr("Opened in Image Viewer") : Words.tr("Playing in the video player"));
             break;
         case "markup":
             watchNew = true;
             detached(["takumi", "screen", "markup", p]);
-            say("Mark up opened. Enter keeps a marked-up copy beside this one, and copies it");
+            say(Words.tr("Mark up opened. Enter keeps a marked-up copy beside this one, and copies it"));
             break;
         case "copy":
-            run("Copying…", ["takumi", "studio", "copy", p], (code, out, err) => say(told(code, out, err, "Copied"), code !== 0));
+            run(Words.tr("Copying…"), ["takumi", "studio", "copy", p], (code, out, err) => say(told(code, out, err, Words.tr("Copied")), code !== 0));
             break;
         case "text":
-            run("Reading the words…", ["takumi", "studio", "text", p], (code, out, err) => {
+            run(Words.tr("Reading the words…"), ["takumi", "studio", "text", p], (code, out, err) => {
                 if (code === 0) {
                     const first = out.join(" ").replace(/\s+/g, " ").trim();
-                    say("Copied the text: “" + (first.length > 48 ? first.slice(0, 48) + "…" : first) + "”");
-                } else say(told(code, out, err, "No words found"), code !== 3);
+                    say(Words.tr("Copied the text: “{text}”", { text: first.length > 48 ? first.slice(0, 48) + "…" : first }));
+                } else say(told(code, out, err, Words.tr("No words found")), code !== 3);
             });
             break;
         case "trim":
-            run("Opening the Core…", ["takumi", "studio", "trim", p], (code, out, err) => {
-                if (code === 0) { watchNew = true; say("The Core asks which part to keep. Press Enter there"); }
-                else say(told(code, out, err, "The Core is not running"), true);
+            run(Words.tr("Opening the Core…"), ["takumi", "studio", "trim", p], (code, out, err) => {
+                if (code === 0) { watchNew = true; say(Words.tr("The Core asks which part to keep. Press Enter there")); }
+                else say(told(code, out, err, Words.tr("The Core is not running")), true);
             });
             break;
         case "smaller":
             watchNew = true;
             detached(["takumi", "share", "shrink", p]);
-            say("Making a smaller copy beside it. The Core says when it is ready");
+            say(Words.tr("Making a smaller copy beside it. The Core says when it is ready"));
             break;
         case "share":
             detached(["takumi", "share", p]);
-            say("LocalSend opens with " + n + ": choose who gets it");
+            say(Words.tr("LocalSend opens with {name}: choose who gets it", { name: n }));
             break;
         case "show":
-            run("Opening Files…", ["takumi", "studio", "show", p], (code, out, err) => say(told(code, out, err, "Files shows it"), code !== 0));
+            run(Words.tr("Opening Files…"), ["takumi", "studio", "show", p], (code, out, err) => say(told(code, out, err, Words.tr("Files shows it")), code !== 0));
             break;
         case "delete":
             asking = "";
-            run("Moving to the Trash…", ["takumi", "studio", "delete", p], (code, out, err) => {
-                say(told(code, out, err, "Moved to the Trash"), code !== 0);
+            run(Words.tr("Moving to the Trash…"), ["takumi", "studio", "delete", p], (code, out, err) => {
+                say(told(code, out, err, Words.tr("Moved to the Trash")), code !== 0);
                 if (code === 0) {
                     const i = captures.findIndex(x => x.path === p);
                     const next = captures[i + 1] ?? captures[i - 1];
@@ -282,17 +282,17 @@ Item {
         onTriggered: {
             const w = lib.awayFor;
             if (w === "area" || w === "window" || w === "screen") {
-                lib.run("Taking a screenshot…", ["takumi", "screen", "shot", w, "--wait"], (code, out, err) => {
+                lib.run(Words.tr("Taking a screenshot…"), ["takumi", "screen", "shot", w, "--wait"], (code, out, err) => {
                     const got = out.filter(l => l.startsWith("/")).pop();
-                    if (code === 0 && got) { lib.wanted = got; lib.say("Taken, and copied"); }
-                    else if (code !== 3) lib.say(lib.told(code, out, err, "niri did not take the screenshot"), true);
+                    if (code === 0 && got) { lib.wanted = got; lib.say(Words.tr("Taken, and copied")); }
+                    else if (code !== 3) lib.say(lib.told(code, out, err, Words.tr("niri did not take the screenshot")), true);
                     lib.comeBack();
                 });
             } else if (w === "text") {
-                lib.run("Reading the screen…", ["takumi", "screen", "text"], (code, out, err) => {
+                lib.run(Words.tr("Reading the screen…"), ["takumi", "screen", "text"], (code, out, err) => {
                     const words = out.join(" ").replace(/\s+/g, " ").trim();
-                    if (code === 0 && words) lib.say("Copied the text: “" + (words.length > 48 ? words.slice(0, 48) + "…" : words) + "”");
-                    else if (code !== 0) lib.say(lib.told(code, out, err, "Copying text needs tesseract"), true);
+                    if (code === 0 && words) lib.say(Words.tr("Copied the text: “{text}”", { text: words.length > 48 ? words.slice(0, 48) + "…" : words }));
+                    else if (code !== 0) lib.say(lib.told(code, out, err, Words.tr("Copying text needs tesseract")), true);
                     lib.comeBack();
                 });
             } else if (w === "record") {

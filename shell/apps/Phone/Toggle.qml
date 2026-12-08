@@ -11,7 +11,7 @@ Pressable {
     property string detail: ""
     signal toggled(bool checked)
     height: Math.max(Style.rowHeight, words.implicitHeight + Style.stepGroup * 2)
-    accessibleName: title + (checked ? ", on" : ", off")
+    accessibleName: checked ? Words.tr("{name}, on", { name: title }) : Words.tr("{name}, off", { name: title })
     Accessible.role: Accessible.CheckBox
     Accessible.checked: checked
     Accessible.checkable: true
@@ -25,7 +25,7 @@ Pressable {
         anchors.rightMargin: Style.stepGroup
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.stepHair
-        Label { width: parent.width; text: toggle.title; font.pixelSize: Style.body }
+        Label { width: parent.width; text: toggle.title; font.pixelSize: Style.body; wrapMode: Text.Wrap; maximumLineCount: 2 }
         Label {
             width: parent.width
             visible: text !== ""
