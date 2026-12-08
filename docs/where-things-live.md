@@ -395,6 +395,17 @@ $XDG_RUNTIME_DIR/takumi/radio/                mpv's socket and pid, and the stat
 
 See [radio.md](radio.md).
 
+### Agents report back
+
+```
+lib/agents.sh                                 /usr/share/takumi/lib/               sessions written, ended ones dropped, an agent's window found
+$XDG_RUNTIME_DIR/takumi/agents/<session>.json one running agent: who, where, since when, working, waiting or idle, its window
+$XDG_RUNTIME_DIR/takumi/agents/claude-hooks.json  the hooks Claude Code is started with (takumi agent run)
+$XDG_RUNTIME_DIR/takumi/agents.json           every running agent, newest first, for the rings in the Core at rest
+```
+
+See [development.md](development.md#agents-report-back).
+
 <!-- Models on this computer -->
 ## Models on this computer
 

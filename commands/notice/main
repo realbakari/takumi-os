@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Show a notice in the Core: icon, title, detail, 0-100 or -1, seconds to hold
-usage: [--open <file or link>] <icon> <title> [detail] [value] [seconds]
+usage: [--open <file, link or window:id>] <icon> <title> [detail] [value] [seconds]
 risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
 # The Core widens, says one thing, and settles back. Silent when the shell is not running. With --open,
-# pressing the notice opens that file or link (a recording, a scanned link). An icon written as a colour
+# pressing the notice opens that file or link (a recording, a scanned link), and window:<id> brings that niri
+# window forward (an agent waiting for you, takumi agent report). An icon written as a colour
 # ("#5ad7ff") shows that colour. A fixed title or detail is said in the person's language when lib/words.sh
 # has it whole ("Update ready"); one with a name in it is put in words by the command that sends it.
 command -v qs >/dev/null || exit 0

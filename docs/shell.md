@@ -157,7 +157,9 @@ takumi notice sun Theme ember
 Volume, brightness, theme, phase and the toggles already do. A notice shows
 on the focused screen and never interrupts an open Core. A fifth argument
 holds it longer, for something worth reading: `takumi notice restart "Update
-undone" "…" -1 10`.
+undone" "…" -1 10`. `--open <file, link or window:<id>>` before the
+icon makes a press open it, or bring that niri window forward (an agent
+waiting for you: [development.md](development.md#agents-report-back)).
 
 **Messages from apps.** The shell is the desktop's notification server. A
 message widens the Core with the app's own icon, the summary and the first

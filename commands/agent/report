@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What a coding agent is doing now, from its own hooks: working, waiting for you, or idle
+usage: <working|waiting|idle> [what the agent sent]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/words.sh"; break; }; done
+declare -F agents_write >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# Called by the agent's hooks (takumi agent run), in the agent's session: TAKUMI_AGENT_SESSION names it. The
+# state is written and the Core at rest follows it. When the agent stops to ask you something, or finishes a
+# turn that took a while, and its window is not the one you are in, the Core says so once; a press on that
+# notice brings its window forward. A short turn you watched says nothing. What the agent sends after the
+# word (Codex's turn, Claude's hook input on stdin) is not read: only that it happened. Always exits 0, so an
+# agent is never held up by Takumi.
+state=${1:-}
+case "$state" in working|waiting|idle) ;; *) echo "usage: takumi agent report <working|waiting|idle>" >&2; exit 0 ;; esac
+session=${TAKUMI_AGENT_SESSION:-}
+[[ -n "$session" && -f "$agents_dir/$session.json" ]] || exit 0
+
+f="$agents_dir/$session.json"
+old=$(cat "$f"); now=$(agents_now)
+was=$(jq -r .state <<< "$old"); changed=$(jq -r .changed <<< "$old"); pid=$(jq -r .pid <<< "$old")
+window=$(jq -r '.window // empty' <<< "$old")
+[[ -n "$window" ]] || window=$(agents_window "$pid")
+agents_write "$session" "$(jq -c --arg s "$state" --argjson t "$now" --arg w "$window" \
+  '.changed = (if .state == $s then .changed else $t end) | .state = $s | .window = (if $w == "" then null else ($w | tonumber) end)' <<< "$old")"
+
+[[ "$state" != "$was" ]] || exit 0
+name=$(jq -r .name <<< "$old"); where=$(agents_where "$(jq -r .dir <<< "$old")")
+took=$(( now - changed ))
+agents_focused "$window" && exit 0
+open=(); [[ -z "$window" ]] || open=(--open "window:$window")
+case "$state" in
+  waiting)
+    takumi notice ${open[@]+"${open[@]}"} term "$(words "{name} waits for you" name="$name")" "$(words "in {where} · press to go to it" where="$where")" -1 8 >/dev/null 2>&1 || true ;;
+  idle)
+    # A turn under a minute was watched, or close enough: only a long one is worth a word.
+    if [[ "$was" == working ]] && (( took >= ${TAKUMI_AGENT_LONG:-60} )); then
+      takumi notice ${open[@]+"${open[@]}"} term "$(words "{name} finished" name="$name")" "$(words "{took} in {where} · press to go to it" took="$(agents_since "$took")" where="$where")" -1 8 >/dev/null 2>&1 || true
+    fi ;;
+esac
+exit 0

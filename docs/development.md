@@ -87,6 +87,29 @@ Cockpit lists the three, each "Open" or "Install" by whether it is here
 Core. How much of an agent's plan is left is not shown: no agent says so
 in a form the computer can read.
 
+## Agents report back
+
+An agent opened here runs through `takumi agent run`, which notes the
+session in `$XDG_RUNTIME_DIR/takumi/agents/` and hands the agent hooks that
+call `takumi agent report` as it works. None of the agent's own settings
+are changed, and nothing leaves the computer.
+
+| Agent | How it reports | States |
+|---|---|---|
+| Claude Code | `--settings` with [hooks](https://code.claude.com/docs/en/hooks): a prompt sent, a notification, a stop | working, waiting, idle |
+| Codex | `-c notify=…`, its [notify program](https://github.com/openai/codex/blob/main/docs/config.md) | idle after each turn |
+| OpenCode | no hooks yet | working while it runs |
+
+The Core at rest shows one ring for each running agent: a quiet grey ring
+while it works, a faint one when it has finished its turn, and a filled ring
+in the colour of what waits on you when it asked you something. Its word
+names the agent, what it is doing, the folder and for how long; a press goes
+to its window. When an agent asks you something, or finishes a turn of a
+minute or more (`TAKUMI_AGENT_LONG`, in seconds), and its window is not the
+one you are in, a notice says so once, and pressing it brings that window
+forward. `takumi agent list` says the same at a terminal. A session whose
+process has ended is dropped the next time anything is written.
+
 ## Commands
 
 ```
@@ -96,6 +119,7 @@ takumi dev git
 takumi agent open <claude|codex|opencode>
 takumi agent open --list                    each agent and whether it is here
 takumi agent claude | codex | opencode      the same, as rows of their own
+takumi agent list [--json]                  the agents running now
 takumi install agents
 takumi install docker                       takumi dev containers
 ```
@@ -122,7 +146,10 @@ came, or no · 1 anything else.
 what it asks, the hook written once, PHP from Arch, containers that never
 touch the docker group, a name and an email asked again when wrong, the
 one-time code as a card and the notice when you are signed in, and each
-agent installed its own way and opened in `~/Work`.
+agent installed its own way and opened in `~/Work` through `takumi agent
+run`; the session written, each state reported, a notice only when it is
+worth one and never in the agent's own window, ended sessions dropped, and
+the list.
 
-The code: `commands/dev/*`, `commands/agent/*`, and the agents' part of
-`lib/apps.sh`.
+The code: `commands/dev/*`, `commands/agent/*`, `lib/agents.sh`, the
+agents' part of `lib/apps.sh`, and the rings in `shell/Core/Rest.qml`.

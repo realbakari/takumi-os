@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Run a coding agent here with its report-back hooks, as takumi agent open does in its terminal
+usage: <claude|codex|opencode> [the agent's own arguments]
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/apps.sh"; . "$l/agents.sh"; break; }; done
+declare -F agents_write >/dev/null && declare -F apps_agent_bin >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# What runs in the agent's terminal (takumi agent open). It notes the session, then becomes the agent, so the
+# session's process is the agent's own: when it ends, the session ends. The agent is told to call
+# takumi agent report as it works, each its own way, and none of its own settings are touched:
+#   Claude Code   --settings with hooks (https://code.claude.com/docs/en/hooks): a prompt sent is working,
+#                 Notification (a question, or waiting for input) is waiting, Stop is idle
+#   Codex         -c notify=… (its config's notify program, https://github.com/openai/codex/blob/main/docs/config.md):
+#                 each finished turn is idle
+#   OpenCode      no hooks yet: the Core shows it while it runs, working until it ends
+# Exit status: whatever the agent's is · 2 not an agent · 1 it is not on this computer.
+a=${1:-}; shift || true
+apps_agent_ok "$a" || { echo "usage: takumi agent run <claude|codex|opencode> [arguments]" >&2; exit 2; }
+bin=$(apps_agent_bin "$a") || { echo "$(apps_agent_label "$a") is not on this computer: takumi agent open $a installs it" >&2; exit 1; }
+
+session="$a-$(agents_now)-$$"
+export TAKUMI_AGENT=$a TAKUMI_AGENT_SESSION=$session
+now=$(agents_now)
+agents_write "$session" "$(jq -cn --arg s "$session" --arg a "$a" --arg n "$(agents_label "$a")" --arg d "$PWD" \
+  --argjson p $$ --argjson t "$now" '{session: $s, agent: $a, name: $n, pid: $p, dir: $d, since: $t, state: "working", changed: $t, window: null}')"
+
+hooks=()
+case "$a" in
+  claude)
+    settings="$agents_dir/claude-hooks.json"
+    jq -n '{hooks: {
+      UserPromptSubmit: [{hooks: [{type: "command", command: "takumi agent report working"}]}],
+      Notification: [{hooks: [{type: "command", command: "takumi agent report waiting"}]}],
+      Stop: [{hooks: [{type: "command", command: "takumi agent report idle"}]}]}}' > "$settings"
+    hooks=(--settings "$settings") ;;
+  codex) hooks=(-c 'notify=["takumi","agent","report","idle"]') ;;
+esac
+exec "$bin" ${hooks[@]+"${hooks[@]}"} "$@"

@@ -164,20 +164,67 @@ check "not an agent: 2" '[[ "${res%%|*}" == 2 ]]'
 said=$(talk 'yes\n' commands/agent/open claude)
 check "Claude Code is asked for, then installed from Anthropic into your home ($said)" '[[ "$said" == "confirm Claude Code is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed."*"done Claude Code is open in ~/Work"*"rc=0" ]] && grep -qx "curl https://claude.ai/install.sh" "$FAKE/calls"'
 waitfor "^foot" "$FAKE/calls" || true
-check "it opens in a terminal, in ~/Work" 'grep -qx "foot $HOME/.local/bin/claude in $HOME/Work" "$FAKE/calls"'
+check "it opens in a terminal, in ~/Work, through takumi agent run" 'grep -qx "foot takumi agent run claude in $HOME/Work" "$FAKE/calls"'
 : > "$FAKE/calls"; said=$(talk 'no\n' commands/agent/codex)
 check "no: 3, nothing installed ($said)" '[[ "$said" == "confirm Codex is not on this computer. Install it from Arch'"'"'s packages? It needs your password."*"Nothing changed"*"rc=3" ]] && ! grep -q "^sudo" "$FAKE/calls"'
 said=$(talk 'yes\n' commands/agent/codex)
 check "Codex from Arch's packages" 'grep -qx "sudo -A pacman -S --needed --noconfirm openai-codex" "$FAKE/calls" && [[ "$said" == *"done Codex is open in ~/Work"* ]]'
-waitfor "/codex in " "$FAKE/calls" || true   # its launch is detached: let it land before the log is cleared
+waitfor "run codex in " "$FAKE/calls" || true   # its launch is detached: let it land before the log is cleared
 mkdir -p "$HOME/.config"; echo kitty.desktop > "$HOME/.config/xdg-terminals.list"; : > "$FAKE/calls"
 said=$(talk '' commands/agent/claude)
-waitfor "^xdg-terminal-exec $HOME/.local/bin/claude" "$FAKE/calls" || true
-check "installed: no question; your own terminal" '[[ "$said" == "done Claude Code is open in ~/Work"$'"'"'\n'"'"'"rc=0" ]] && grep -qx "xdg-terminal-exec $HOME/.local/bin/claude in $HOME/Work" "$FAKE/calls"'
+waitfor "^xdg-terminal-exec takumi agent run claude" "$FAKE/calls" || true
+check "installed: no question; your own terminal" '[[ "$said" == "done Claude Code is open in ~/Work"$'"'"'\n'"'"'"rc=0" ]] && grep -qx "xdg-terminal-exec takumi agent run claude in $HOME/Work" "$FAKE/calls"'
 check "--list: each agent, its name, and whether it is here, for the Cockpit" '[[ "$(commands/agent/open --list | grep -E "^(claude|codex)" | tr "\t\n" ",;")" == "claude,Claude Code,yes;codex,Codex,yes;" ]]'
 reset
 said=$(talk '' commands/install/main agents)
 check "takumi install agents: the three, each its own way ($said)" 'grep -qx "curl https://claude.ai/install.sh" "$FAKE/calls" && grep -qx "sudo -A pacman -S --needed --noconfirm openai-codex" "$FAKE/calls" && grep -qx "sudo -A pacman -S --needed --noconfirm opencode" "$FAKE/calls" && [[ "$said" == *"done Claude Code, Codex and OpenCode are installed."*"rc=0" ]]'
+
+# Agents report back (commands/agent/run, report, list; lib/agents.sh).
+reset; mkdir -p "$HOME/.local/bin" "$HOME/Work/site"
+fake "$HOME/.local/bin/claude" <<'FAKE'
+#!/bin/sh
+printf 'claude %s\n' "$*" >> "$FAKE/calls"; printf '%s\n' "$TAKUMI_AGENT_SESSION" > "$FAKE/session"
+cp "$XDG_RUNTIME_DIR/takumi/agents.json" "$FAKE/agents-then.json"
+FAKE
+agents=$XDG_RUNTIME_DIR/takumi/agents
+(cd "$HOME/Work/site" && TAKUMI_NOW=1000 takumi agent run claude --resume) >/dev/null 2>&1 || true
+sess=$(cat "$FAKE/session" 2>/dev/null || true)
+check "run: the agent gets its hooks and its own arguments" 'grep -qx "claude --settings $agents/claude-hooks.json --resume" "$FAKE/calls" && [[ "$(jq -r ".hooks.Notification[0].hooks[0].command" "$agents/claude-hooks.json")" == "takumi agent report waiting" ]]'
+check "run: the session is written, working, in its folder ($sess)" '[[ "$sess" == claude-1000-* && "$(jq -r ".[0] | [.name, .state, .dir, .since] | join(\",\")" "$FAKE/agents-then.json")" == "Claude Code,working,$HOME/Work/site,1000" ]]'
+res=$(last takumi agent run emacs)
+check "run: not an agent: 2 ($res)" '[[ "${res%%|*}" == 2 ]]'
+# A session whose process is alive, in window 7.
+sleep 30 & live=$!
+mkdir -p "$agents"; rm -f "$agents"/*.json
+printf '{"session":"s1","agent":"claude","name":"Claude Code","pid":%s,"dir":"%s","since":1000,"state":"working","changed":1000,"window":7}\n' "$live" "$HOME/Work/site" > "$agents/s1.json"
+printf '{"session":"s0","agent":"codex","name":"Codex","pid":999999,"dir":"%s","since":900,"state":"idle","changed":900,"window":null}\n' "$HOME" > "$agents/s0.json"
+fake "$BIN/niri" <<'FAKE'
+#!/bin/sh
+[ "$3" = focused-window ] && echo "{\"id\":${FOCUSED:-3}}"
+exit 0
+FAKE
+: > "$FAKE/notices"
+TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1010 takumi agent report waiting </dev/null
+check "report: waiting is written and the Core says so, a press going to its window" '[[ "$(jq -r .state "$agents/s1.json")" == waiting && "$(jq -r .changed "$agents/s1.json")" == 1010 ]] && grep -qx -- "--open|window:7|term|Claude Code waits for you|in ~/Work/site · press to go to it|-1|8|" "$FAKE/notices"'
+check "report: a session that ended is dropped" '[[ ! -e "$agents/s0.json" && "$(jq length "$XDG_RUNTIME_DIR/takumi/agents.json")" == 1 ]]'
+TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1020 takumi agent report working </dev/null
+: > "$FAKE/notices"; TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1050 takumi agent report idle </dev/null
+check "report: a short turn says nothing" '[[ ! -s "$FAKE/notices" && "$(jq -r .state "$agents/s1.json")" == idle ]]'
+TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1100 takumi agent report working </dev/null
+TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1400 takumi agent report idle </dev/null
+check "report: a long one says it finished, and how long it took" 'grep -qx -- "--open|window:7|term|Claude Code finished|5 min in ~/Work/site · press to go to it|-1|8|" "$FAKE/notices"'
+TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1500 takumi agent report working </dev/null
+: > "$FAKE/notices"; TAKUMI_AGENT_SESSION=s1 TAKUMI_NOW=1600 FOCUSED=7 takumi agent report waiting </dev/null
+check "report: nothing said when you are in its window" '[[ ! -s "$FAKE/notices" ]]'
+res=$(last takumi agent report shouting); res2=$(TAKUMI_AGENT_SESSION=gone last takumi agent report idle)
+check "report: never holds the agent up: 0 for a wrong word or an unknown session ($res, $res2)" '[[ "${res%%|*}" == 0 && "${res2%%|*}" == 0 ]]'
+res=$(TAKUMI_NOW=1780 last takumi agent list)
+check "list: who, what, where and for how long ($res)" '[[ "$res" == "0|Claude Code waits for you in ~/Work/site, for 3 min" ]]'
+check "list --json: the sessions as the Core reads them" '[[ "$(takumi agent list --json | jq -r .session)" == s1 ]]'
+kill "$live" 2>/dev/null; wait "$live" 2>/dev/null || true
+res=$(last takumi agent list)
+check "list: none running ($res)" '[[ "$res" == "0|No agent is running. takumi agent open claude starts one" ]]'
+rm -f "$BIN/niri"
 
 echo "   $(grep -c '^check ' "$0") developer checks against fake mise, git, gh, pacman and terminals"
 exit $status

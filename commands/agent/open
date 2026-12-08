@@ -41,9 +41,11 @@ if ! bin=$(apps_agent_bin "$a"); then
   bin=$(apps_agent_bin "$a") || core_fail 1 "$(words "{name} did not install. What happened is in {log}" name="$label" log="$log")"
 fi
 work="$HOME/Work"; mkdir -p "$work"
-# The agent's own processes carry its name, so a password it asks for says who asks (takumi approve askpass).
+# It runs through takumi agent run, which notes the session and gives the agent its report-back hooks, so the
+# Core at rest shows it working or waiting for you (docs/development.md). Its own processes carry its name,
+# so a password it asks for says who asks (takumi approve askpass).
 export TAKUMI_AGENT=$a
-if ! core_in_core && [[ -t 0 && -t 1 ]]; then cd "$work"; exec "$bin"; fi
-if command -v setsid >/dev/null; then (cd "$work" && exec setsid takumi app open terminal "$bin") </dev/null >/dev/null 2>&1 &
-else (cd "$work" && exec takumi app open terminal "$bin") </dev/null >/dev/null 2>&1 & fi
+if ! core_in_core && [[ -t 0 && -t 1 ]]; then cd "$work"; exec takumi agent run "$a"; fi
+if command -v setsid >/dev/null; then (cd "$work" && exec setsid takumi app open terminal takumi agent run "$a") </dev/null >/dev/null 2>&1 &
+else (cd "$work" && exec takumi app open terminal takumi agent run "$a") </dev/null >/dev/null 2>&1 & fi
 core_done "$(words "{name} is open in ~/Work" name="$label")"

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The coding agents running now, what each is doing and for how long
+usage: [--json]
+example: takumi agent list
+risk: 0
+title: Agents running now
+words: agents running claude codex opencode working waiting busy status coding
+glyph: term
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/words.sh"; break; }; done
+declare -F agents_sum >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# Every agent takumi agent open started that is still running (lib/agents.sh): one a line, "Claude Code
+# waits for you in ~/Work/site, for 3 min"; --json, the sessions as the Core reads them. Ended ones are
+# dropped first. Exit status: 0, also when none runs · 2 usage.
+case "${1:-}" in '') json=no ;; --json) json=yes ;; *) echo "usage: takumi agent list [--json]" >&2; exit 2 ;; esac
+agents_sum
+if [[ $json == yes ]]; then jq -c '.[]' "$agents_summary"; exit 0; fi
+n=$(jq length "$agents_summary")
+(( n > 0 )) || { echo "No agent is running. takumi agent open claude starts one"; exit 0; }
+now=$(agents_now)
+while IFS=$'\t' read -r name state dir changed; do
+  w=$(agents_where "$dir"); f=$(agents_since $(( now - changed )))
+  case "$state" in
+    working) words "{name} is working in {where}, for {for}" name="$name" where="$w" for="$f" ;;
+    waiting) words "{name} waits for you in {where}, for {for}" name="$name" where="$w" for="$f" ;;
+    *) words "{name} is done for now in {where}, for {for}" name="$name" where="$w" for="$f" ;;
+  esac
+done < <(jq -r '.[] | [.name, .state, .dir, .changed] | @tsv' "$agents_summary")

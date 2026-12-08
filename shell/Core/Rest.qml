@@ -150,6 +150,23 @@ Item {
     readonly property var minimised: minimisedLines.map(id => niri.windows.find(x => x.id === id)).filter(x => x && !x.is_focused)
     readonly property var minimisedIds: minimised.map(x => x.id)
     readonly property var minimisedOnScreen: minimised.filter(x => niri.workspacesOn(output).some(w => w.id === x.workspace_id))
+    // Coding agents Takumi opened, newest first (lib/agents.sh writes the file as each one's state changes).
+    property var agents: []
+    property int agentNow: 0
+    FileView {
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || (Quickshell.env("HOME") + "/.cache")) + "/takumi/agents.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { const a = JSON.parse(text()); rest.agents = Array.isArray(a) ? a : []; } catch (e) { rest.agents = []; } }
+        onLoadFailed: rest.agents = []
+    }
+    function homeShort(d) { const h = Quickshell.env("HOME"); return h && d.startsWith(h) ? "~" + d.slice(h.length) : d; }
+    function agentFor(s) {
+        if (s < 60) return Words.tr("under a minute");
+        if (s < 3600) return Math.floor(s / 60) + " min";
+        return Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min";
+    }
     // Nothing open on this workspace: beside "Search", the apps you open most, so there is a place to start
     // without typing. Counted from the Palette's own record of what you opened (Core/Providers.qml), the
     // everyday apps first until you have one (as Open.qml's row of apps); read again whenever the workspace
@@ -471,6 +488,33 @@ Item {
                 text: String(rest.minimisedOnScreen.length)
                 font.family: Style.monoFamily; font.pixelSize: Style.restSmall
                 color: Theme.withAlpha(Theme.foreground, Style.textDim)
+            }
+        }
+
+        // Coding agents Takumi opened (takumi agent run): one ring each. A working agent is a quiet grey ring, one
+        // that finished its turn a faint one, and one that asked you something a ring in the colour of what waits
+        // on you, filled. Its word says who, what, where and for how long; a press goes to its window.
+        Repeater {
+            model: rest.agents
+            delegate: Segment {
+                id: agentSeg
+                required property var modelData
+                readonly property bool waits: modelData.state === "waiting"
+                pad: Style.space(6)
+                hint: (modelData.name || modelData.agent) + " · "
+                    + (waits ? Words.tr("waits for you") : modelData.state === "idle" ? Words.tr("finished") : Words.tr("working"))
+                    + (modelData.dir ? " · " + rest.homeShort(modelData.dir) : "")
+                    + " · " + rest.agentFor(rest.agentNow - (modelData.changed || modelData.since || rest.agentNow))
+                    + (modelData.window ? " · " + Words.tr("press to go to it") : "")
+                onHoveredChanged: { if (hovered) rest.agentNow = Math.floor(Date.now() / 1000); rest.hover(agentSeg, hovered); }
+                onClicked: if (modelData.window) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(modelData.window)])
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Style.space(8); height: width; radius: width / 2
+                    color: agentSeg.waits ? Theme.waiting : "transparent"
+                    border.width: agentSeg.waits ? 0 : Style.space(1.5)
+                    border.color: Theme.withAlpha(Theme.foreground, agentSeg.modelData.state === "idle" ? Style.textFaint : Style.textDim)
+                }
             }
         }
 
