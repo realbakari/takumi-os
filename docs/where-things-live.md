@@ -117,7 +117,7 @@ such folder, an install step you can read sets it and says so.
 ~/.config/rclone/rclone.conf    the clouds you signed in to (backups, and OneDrive, Google Drive, Dropbox as folders)
 ~/.config/gtk-3.0/bookmarks     Files' sidebar; the cloud folders are added here
 ~/.cache/takumi/cloud/<cloud>   what a cloud folder keeps on this computer
-~/.local/share/nautilus/scripts/   Files' right-click scripts: Send to, Send to phone, Make smaller to send, Write to a USB stick
+~/.local/share/nautilus/scripts/   the right-click acts Files offers when they are there: Send to…, Send to phone, Make smaller to send, Write to a USB stick
 ~/.local/share/takumi/voice/    dictation's speech model
 ~/.local/share/takumi/signature.png   your signature for PDFs, drawn or typed once (docs/documents.md)
 ~/.claude/skills/takumi         a link to Takumi's skill, when Claude is the assistant
@@ -394,6 +394,21 @@ $XDG_RUNTIME_DIR/takumi/music/                mpv's socket and pid, the queue, a
 ```
 
 See [music.md](music.md).
+
+<!-- Files -->
+## Files
+
+```
+shell/apps/files.qml, shell/apps/Files/       /usr/share/takumi/shell/apps/        the window, run by takumi files (qs -p)
+default/applications/takumi-files.desktop     /usr/share/applications/             its app entry, the inode/directory default
+default/app-faces/takumi-files.svg            /usr/share/takumi/app-faces/         its icon
+lib/files.sh                                  /usr/share/takumi/lib/               listing, the Trash, copying, moving, renaming
+~/.local/share/Trash/                         what was put in the Trash, and info/ records of where it was
+~/.config/gtk-3.0/bookmarks                   the folders kept down the side
+$XDG_RUNTIME_DIR/takumi-files/peek/           a PDF's page or a video's frame being peeked at
+```
+
+See [files.md](files.md).
 
 <!-- Radio -->
 ## Radio

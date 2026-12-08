@@ -75,3 +75,4 @@ drop	Drop: hand files to a phone that scans a code, and take files back, with no
 music	Music: the songs in your Music folder, by album and artist, played with the window closed
 radio	Radio: live stations from everywhere, on a dial of distance from here, found by name, genre or country
 dns	Who turns names into addresses: each network, or a provider you choose
+files	Files: your folders in a window of its own, and copying, moving, renaming and the Trash from the command line

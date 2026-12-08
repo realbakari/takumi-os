@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Keep a folder down the side of Files, or with --remove no longer
+usage: [--remove] <folder>
+example: takumi files keep ~/Projects
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# A line in GTK's bookmarks (~/.config/gtk-3.0/bookmarks), which the file chooser reads too; the cloud folders
+# are kept there the same way (docs/drives.md). Prints {"path", "kept"}. Exit status: 0 · 2 usage · 4 no such folder.
+how=""; dir=""
+for a in "$@"; do case "$a" in --remove) how=--remove ;; -*) echo "usage: takumi files keep [--remove] <folder>" >&2; exit 2 ;; *) dir=$a ;; esac; done
+[[ -n "$dir" ]] || { echo "usage: takumi files keep [--remove] <folder>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+files_keep "$dir" "$how"

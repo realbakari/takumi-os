@@ -134,6 +134,7 @@ printf '%s\n' "[Desktop Action new-window]" "Name=New Window" "Exec=/usr/lib/fir
 entry "$SYS" chromium.desktop Name=Chromium "Exec=/usr/bin/chromium %U" "Categories=Network;WebBrowser;" \
   "MimeType=application/pdf;image/png;image/jpeg;text/html;x-scheme-handler/http;x-scheme-handler/https;"
 entry "$SYS" org.gnome.Nautilus.desktop Name=Files "Exec=nautilus --new-window %U" "Categories=GNOME;GTK;Utility;Core;FileManager;" "MimeType=inode/directory;"
+entry "$SYS" takumi-files.desktop Name=Files "Exec=takumi files %U" "Categories=System;FileTools;FileManager;Utility;" "MimeType=inode/directory;"
 entry "$SYS" foot.desktop Name=Foot Exec=foot "Categories=System;TerminalEmulator;"
 entry "$SYS" foot-server.desktop Name="Foot Server" "Exec=foot --server" NoDisplay=true "Categories=System;TerminalEmulator;"
 entry "$SYS" kitty.desktop Name=kitty Exec=kitty "Categories=System;TerminalEmulator;"
@@ -175,10 +176,10 @@ check "browsers: the web browsers, by name" '[[ "$(lib apps_candidates browser |
 check "terminals: the terminal emulators a person can see" '[[ "$(lib apps_candidates terminal | names)" == "Foot|kitty|" ]]'
 check "PDFs: viewers and browsers, not a drawing app" '[[ "$(lib apps_candidates pdf | names)" == "Chromium|Firefox|Papers|" ]]'
 check "images: image apps, not a browser" '[[ "$(lib apps_candidates images | names)" == "GNU Image Manipulation Program|Image Viewer|" ]]'
-check "editors and files" '[[ "$(lib apps_candidates editor | names)" == "Text Editor|Visual Studio Code|" && "$(lib apps_candidates files | names)" == "Files|" ]]'
+check "editors and files" '[[ "$(lib apps_candidates editor | names)" == "Text Editor|Visual Studio Code|" && "$(lib apps_candidates files | names)" == "Files|GNOME Files|" ]]'
 check "a name comes from the main entry, not an action" '[[ "$(lib apps_name firefox.desktop)" == Firefox && "$(lib apps_name firefox)" == Firefox ]]'
 list=$(commands/app/default)
-check "the defaults a new home has (config/mimeapps.list)" '[[ "$(tr -s " " <<< "$list" | tr "\n" "|")" == "Browser Firefox (firefox.desktop)|Mail none chosen|Terminal Foot (foot.desktop)|Editor Text Editor (org.gnome.TextEditor.desktop)|PDFs Papers (org.gnome.Papers.desktop)|Images Image Viewer (org.gnome.Loupe.desktop)|Video Celluloid (io.github.celluloid_player.Celluloid.desktop)|Music Celluloid (io.github.celluloid_player.Celluloid.desktop)|Files Files (org.gnome.Nautilus.desktop)|" ]]'
+check "the defaults a new home has (config/mimeapps.list)" '[[ "$(tr -s " " <<< "$list" | tr "\n" "|")" == "Browser Firefox (firefox.desktop)|Mail none chosen|Terminal Foot (foot.desktop)|Editor Text Editor (org.gnome.TextEditor.desktop)|PDFs Papers (org.gnome.Papers.desktop)|Images Image Viewer (org.gnome.Loupe.desktop)|Video Celluloid (io.github.celluloid_player.Celluloid.desktop)|Music Celluloid (io.github.celluloid_player.Celluloid.desktop)|Files Files (takumi-files.desktop)|" ]]'
 check "the defaults as JSON" '[[ "$(commands/app/default --json | jq -sc "map(.kind + \"=\" + .id) | .[0:2]")" == "[\"browser=firefox.desktop\",\"mail=\"]" ]]'
 check "a kind lists its apps, the one in use marked" '[[ "$(commands/app/default browser | tr -s " " | tr "\n" "|")" == " Chromium chromium.desktop| * Firefox firefox.desktop|" ]]'
 res=$(last commands/app/default browser chromium)
@@ -197,7 +198,7 @@ check "not a kind: 2" '[[ "${res%%|*}" == 2 ]]'
 : > "$FAKE/calls"; commands/app/open browser
 check "Super+B opens the browser chosen" 'grep -qx "gio launch $SYS/chromium.desktop" "$FAKE/calls"'
 commands/app/open files
-check "Super+E opens the file manager" 'grep -qx "gio launch $SYS/org.gnome.Nautilus.desktop" "$FAKE/calls"'
+check "Super+E opens the file manager" 'grep -qx "gio launch $SYS/takumi-files.desktop" "$FAKE/calls"'
 : > "$FAKE/calls"; commands/app/open terminal
 check "Super+Return: Takumi's terminal while none is chosen" 'grep -qx "foot " "$FAKE/calls"'
 res=$(last commands/app/default terminal kitty)

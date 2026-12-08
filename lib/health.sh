@@ -440,7 +440,7 @@ health_load() {
               "RDD Process": "Firefox", "Socket Process": "Firefox", "Utility Process": "Firefox", "firefox": "Firefox",
               "chromium": "Chromium", "chrome": "Chrome", "qs": "Takumi desktop", "quickshell": "Takumi desktop",
               "niri": "Windows (niri)", "Xwayland": "Older apps (Xwayland)", "pipewire": "Sound", "wireplumber": "Sound",
-              "pipewire-pulse": "Sound", "nautilus": "Files", "foot": "Terminal", "code": "Visual Studio Code",
+              "pipewire-pulse": "Sound", "nautilus": "Open and save dialogs", "foot": "Terminal", "code": "Visual Studio Code",
               "electron": "An Electron app", "thunderbird": "Thunderbird", "soffice.bin": "LibreOffice", "baloo_file": "File search"}[.] // .;
     [split("\n")[] | select(length > 0) | split("\t") | {name: (.[1] | fix), ticks: (.[2] | tonumber), mem: (.[3] | tonumber)}]
     | group_by(.name) | map({name: .[0].name, cpu: (if $ticks > 0 then ((map(.ticks) | add) * 100 / $ticks) else 0 end), mem: (map(.mem) | add)}) as $apps

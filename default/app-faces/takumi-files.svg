@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="blue" data-spark="accent">
+  <!-- Files: on the 64 grid, a folder seen straight on, its back with the tab, a sheet in the spark standing
+       in it, and the front leaf over the sheet's foot: what is kept, and one thing in it. Wide, 34 by 28;
+       every shape is 3.5 units or more. Takumi's drawing (shell/apps/files.qml). -->
+  <defs>
+    <linearGradient id="fi-ink" x1="15" y1="30" x2="49" y2="47" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the back, with its tab -->
+  <path d="M18 19h7.5a3 3 0 0 1 2.4 1.2l1.6 2.1h16.5a3 3 0 0 1 3 3V44a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3V22a3 3 0 0 1 3-3Z" fill="{{ink-lo}}"/>
+  <!-- the sheet, in the spark -->
+  <path d="M22 24.5h20a2 2 0 0 1 2 2V38H20V26.5a2 2 0 0 1 2-2Z" fill="{{spark}}"/>
+  <!-- the front leaf's shadow on the sheet, then the leaf -->
+  <path d="M18.25 31.25h29a2.5 2.5 0 0 1 2.5 2.5V45a3 3 0 0 1-3 3h-28.5a3 3 0 0 1-3-3V33.75a2.5 2.5 0 0 1 2.5-2.5Z" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <path d="M17.5 30h29a2.5 2.5 0 0 1 2.5 2.5V44a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3V32.5a2.5 2.5 0 0 1 2.5-2.5Z" fill="url(#fi-ink)"/>
+</svg>

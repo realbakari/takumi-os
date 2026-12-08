@@ -84,5 +84,5 @@ teamviewer	TeamViewer	Remote help	palette:remote help	Someone you trust sees thi
 chatgpt	ChatGPT	ChatGPT	shelf	ChatGPT on the web
 claude	Claude	Claude	shelf	Claude on the web
 figma	Figma	Figma	shelf	Figma on the web
-7-zip|winrar|winzip|the unarchiver|keka	Archives	Files	ships:org.gnome.Nautilus	Here already: Files opens zip and 7z archives
+7-zip|winrar|winzip|the unarchiver|keka	Archives	Files	ships:takumi-files	Here already: Files takes zip, 7z, rar and tar archives apart, and makes zips
 ccleaner|malwarebytes|norton|mcafee|avast|avg |kaspersky|bitdefender|windows security	Cleaners and antivirus	Nothing to install	none	Takumi updates itself, an update can be undone, and Windows viruses do not run here

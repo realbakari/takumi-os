@@ -65,7 +65,7 @@ puts an installer or a Raspberry Pi system on a stick or a memory card: a
 `.img` or `.iso`, also compressed as `.img.xz`, `.img.zst` or `.img.gz`,
 which is opened as it is written. The image is the one you name, or one
 copied in Files (the row then reads "Write raspios.img.xz to a USB stick"),
-or one picked in Files with right-click › Scripts › Write to a USB stick,
+or one picked in Files with right-click › Write to a USB stick,
 else the newest in Downloads, which the Core asks about.
 
 Only USB drives and memory cards are offered, never a disk this computer runs

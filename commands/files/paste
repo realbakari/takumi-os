@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy the files on the clipboard into a folder
+usage: [--json] <folder>
+example: takumi files paste ~/Documents
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# The files copied in Files or another app (text/uri-list) are copied in, as takumi files copy does, and say
+# the same lines. Exit status: 0 · 2 usage · 3 some did not copy · 4 no such folder · 6 the clipboard holds no files.
+json=no; dir=""
+for a in "$@"; do case "$a" in --json) json=yes ;; *) [[ -z "$dir" ]] || { echo "usage: takumi files paste [--json] <folder>" >&2; exit 2; }; dir=$a ;; esac; done
+[[ -n "$dir" ]] || { echo "usage: takumi files paste [--json] <folder>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+list=()
+while IFS= read -r p; do [[ -n "$p" ]] && list+=("$p"); done < <(files_clipped)
+(( ${#list[@]} )) || { echo "The clipboard holds no files" >&2; exit 6; }
+files_transfer copy "$json" "$dir" "${list[@]}"

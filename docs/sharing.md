@@ -49,7 +49,7 @@ phone scans ([drop.md](drop.md)).
 ## Send to…
 
 "Send to…" (type "send", "share" or "airdrop") sends the files you copied in
-Files (`Super+C`), or right-click selected files in Files › Scripts › Send
+Files (`Super+C`), or right-click selected files in Files › Send
 to… LocalSend opens on its Send page with them, and every phone or computer
 nearby with LocalSend open shows there; you pick who gets them. Without files,
 LocalSend opens for you to choose.
@@ -65,7 +65,7 @@ then asks to let it in: others reach LocalSend on port 53317, TCP and UDP.
 A photo from an iPhone is a HEIC that half the world cannot open, and a minute
 of 4K video is too big for mail. With photos or videos copied in Files
 (`Super+C`), typing "shrink", "smaller" or "email" offers **Shrink 3 photos for
-email**; right-click them in Files › Scripts › Make smaller to send does the
+email**; right-click them in Files › Make smaller to send does the
 same without the Core. Each gets a copy next to it, the original untouched:
 
 - a photo becomes a JPEG at most 2560 pixels on its long side, turned the
@@ -113,7 +113,7 @@ Then, under "phone":
 | Pixel 8 · Connected · battery 82%, charging | how it is; Enter opens Phone ([phone.md](phone.md)) |
 | Find my phone | it rings loudly, even on silent, and Phone opens (`takumi phone open ring`) |
 | Texts from Pixel 8 | with "texts", "sms" or "messages" in the words: Phone, on Messages; "texts" alone finds the command row **Texts from your phone** |
-| Send to Pixel 8 · The 2 files you copied | sends them (`takumi phone send`); Files has right-click › Scripts › Send to phone |
+| Send to Pixel 8 · The 2 files you copied | sends them (`takumi phone send`); Files has right-click › Send to phone |
 | Send the clipboard to Pixel 8 | what you copied, ready to paste there (`takumi phone clipboard`) |
 | Pixel 8 is not connected | open KDE Connect on it, on the same Wi-Fi |
 | Forget Pixel 8 | asks first ("forget phone"); the last one forgotten stops KDE Connect |
@@ -173,9 +173,10 @@ wherever they are; a LocalSend already open takes them over from a second
 start and shows its window. `takumi share receive`, run by `takumi share`,
 follows the list of what LocalSend received (`flutter.ls_receive_history` in
 its `shared_preferences.json`) for as long as LocalSend runs and says each new
-entry in the Core with `takumi notice --open`. The right-click scripts are
-`~/.local/share/nautilus/scripts/Send to…` and `Send to phone`; each hands
-the selected files' full paths to a `takumi` command.
+entry in the Core with `takumi notice --open`. The right-click acts are
+scripts, `~/.local/share/nautilus/scripts/Send to…` and `Send to phone`, each
+handing the files' full paths to a `takumi` command; Files offers each one
+that is there in its menu, running the same command ([files.md](files.md)).
 
 **Shrinking** is [ImageMagick](https://imagemagick.org/)'s `magick
 "<photo>[0]" -auto-orient -resize '2560x2560>' -background white -flatten

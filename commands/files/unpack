@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take out what an archive holds (zip, 7z, rar, tar, a disk image), beside it, never over what is there
+usage: <archive…>
+example: takumi files unpack ~/Downloads/photos.zip
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# One thing at an archive's top comes out as itself, more in a folder named after it (lib/files.sh,
+# files_unpack). One line of JSON each: {"from", "into", "count"}. Exit status: 0 · 1 bsdtar is missing ·
+# 2 usage · 3 the folder is not yours · 4 there is no such file · 5 not an archive that can be read.
+(( $# )) || { echo "usage: takumi files unpack <archive…>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+rc=0
+for f in "$@"; do files_unpack "$f" || rc=$?; done
+exit $rc

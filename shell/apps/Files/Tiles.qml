@@ -1,0 +1,118 @@
+// The grid lens: the folder as what is in it looks. A picture is itself, small, in the shape it has; any other
+// file a sheet with its ending; a folder its mark. Under each its name and one reading: a file's size, a
+// folder's count. The same choice, the same item under the keys, as the list.
+import QtQuick
+import "../Look"
+import "../Parts"
+
+Item {
+    id: tiles
+    property var store: null
+    signal menu(real x, real y)
+    readonly property int columns: Math.max(1, Math.floor(width / Sizes.tile))
+
+    GridView {
+        id: grid
+        anchors.fill: parent
+        clip: true
+        cellWidth: Math.floor(width / tiles.columns)
+        cellHeight: Sizes.tileHeight
+        model: tiles.store ? tiles.store.view : []
+        currentIndex: tiles.store ? tiles.store.current : -1
+        boundsBehavior: Flickable.StopAtBounds
+        keyNavigationEnabled: false
+        highlightFollowsCurrentItem: false
+        cacheBuffer: Sizes.tileHeight * 4
+        property real keepY: 0
+        property string keepFolder: ""
+        onContentYChanged: if (count > 0) keepY = contentY
+        onModelChanged: {
+            const y = keepY, same = keepFolder === tiles.store.folder;
+            keepFolder = tiles.store.folder;
+            Qt.callLater(() => { grid.contentY = same ? Math.min(y, Math.max(0, grid.contentHeight - grid.height)) : 0; });
+        }
+
+        delegate: Item {
+            id: cell
+            required property var modelData
+            required property int index
+            readonly property bool chosen: tiles.store.chosen[modelData.name] === true
+            readonly property bool here: tiles.store.current === index
+            width: grid.cellWidth
+            height: grid.cellHeight
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: Style.stepTight
+                radius: Style.tileRadius
+                color: grip.taking ? Theme.accentTint(Style.fillTileOn) : cell.chosen ? Theme.accentTint(Style.fillSelected) : grip.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
+                border.width: cell.here ? Style.hairline : 0
+                border.color: Theme.accent
+            }
+            Kind {
+                id: face
+                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Style.stepGroup }
+                item: cell.modelData
+                path: tiles.store.pathOf(cell.modelData)
+                side: Sizes.thumb
+                chosen: cell.chosen
+                opacity: cell.modelData.hidden ? Style.textFaint : 1
+            }
+            Label {
+                id: cellName
+                anchors { left: parent.left; right: parent.right; top: face.bottom; topMargin: Style.stepSnug; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
+                visible: tiles.store.renaming !== cell.modelData.name
+                text: cell.modelData.name
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                maximumLineCount: 2
+                elide: Text.ElideRight  // Qt elides wrapped text only at its end; the ending is on the sheet above
+                font.pixelSize: Style.caption
+                dim: cell.modelData.hidden ? Style.textFaint : 1
+            }
+            Rename {
+                anchors { left: cellName.left; right: cellName.right; top: cellName.top }
+                store: tiles.store
+                item: cell.modelData
+                centred: true
+            }
+            Label {
+                anchors { horizontalCenter: parent.horizontalCenter; top: cellName.bottom; topMargin: Style.stepHair }
+                text: cell.modelData.kind === "folder" ? tiles.store.count(cell.modelData) : cell.modelData.kind === "link" ? tiles.store.kindWords("link") : tiles.store.size(cell.modelData.size)
+                font.family: Style.monoFamily
+                font.pixelSize: Style.caption
+                dim: Style.textFaint
+            }
+            Grip {
+                id: grip
+                store: tiles.store
+                index: cell.index
+                item: cell.modelData
+                enabled: tiles.store.renaming !== cell.modelData.name
+                onMenu: (x, y) => tiles.menu(x, y)
+            }
+        }
+
+        MouseArea {
+            z: -1
+            width: grid.width
+            height: Math.max(grid.height, grid.contentHeight)
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: m => {
+                tiles.store.chosen = ({});
+                if (m.button === Qt.RightButton) { const p = mapToItem(null, m.x, m.y); tiles.menu(p.x, p.y); }
+            }
+        }
+    }
+
+    function show(i) { if (i >= 0) grid.positionViewAtIndex(i, GridView.Contain); }
+    // Where the menu for the item under the keys opens: under its name, in the window.
+    function pointOf(i) {
+        const it = i >= 0 ? grid.itemAtIndex(i) : null;
+        return it ? it.mapToItem(null, Style.stepRegionWide, it.height) : grid.mapToItem(null, Style.stepRegion, Style.stepRegion);
+    }
+    Connections {
+        target: tiles.store
+        function onCurrentChanged() { tiles.show(tiles.store.current); }
+    }
+}

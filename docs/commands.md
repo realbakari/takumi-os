@@ -203,6 +203,7 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | `connections` | where this computer is talking to right now, by program and country, and what on it is listening (`--json`); hidden: `open` the window |
 | `pulse` | what this computer is doing right now, program by program (`--json`); `quit <id> [--force]` asks a program to quit or ends it; hidden: `open` the window, `watch` what it reads: [pulse.md](pulse.md) |
 | `drop` | hand files to a phone that scans a code, and take files back, on your own network (`--minutes`); `stop` closes it; hidden: `open` the window, `serve` what it reads, `add` more files: [drop.md](drop.md) |
+| `files` | your folders in a window of Takumi's own (`takumi files [folder or file]`), and from the command line `list` (JSON), `open` (`--with` another app), `trash`, `restore`, `rename`, `folder`, `copy` and `move` (`--json`), `paste`, `keep`, `unpack` and `zip` (archives), `empty --yes` (the Trash, for good); hidden: `watch`, `places`, `peek`, `with` what the window reads, `clip`: [files.md](files.md) |
 | `radio` | live stations from everywhere: with words, find one by name or genre and play it; `find`, `near` (`--json`), `play <id>`, `pause`, `stop`, `keep <id> [--forget]`; hidden: `open` the window, `now` what it reads, `world`: [radio.md](radio.md) |
 
 <!-- Sketch -->

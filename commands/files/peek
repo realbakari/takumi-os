@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: A file's preview, as JSON: its first lines, a PDF's first page, a video's frame, how long, how many pages
+usage: <file>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# What Space shows in Files. One object: path, kind, size, modified, and as the kind has them: text (the first
+# 16 KB, whole lines), whole, lines; pages, title and image (the first page, drawn by pdftoppm); seconds,
+# width, height, title, artist, album, and image (a frame a tenth of the way in, by ffmpeg); a folder's count
+# and first names. Pictures are shown by the window itself. Images are kept in $XDG_RUNTIME_DIR/takumi-files/peek.
+# Exit status: 0 · 2 usage · 3 it cannot be read · 4 there is no such file.
+(( $# == 1 )) || { echo "usage: takumi files peek <file>" >&2; exit 2; }
+files_peek "$1"

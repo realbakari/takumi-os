@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Files: your folders in a window of Takumi's own, to look through, open, rename, copy, move and put in the Trash
+usage: [folder or file]
+example: takumi files ~/Downloads
+example: takumi files ~/Pictures/ticket.png
+risk: 0
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# The window is shell/apps/files.qml, a Quickshell window of its own: the checkout's tree first, then the
+# installed one. A folder opens on it; a file opens on its folder with the file chosen. Open already, the
+# window goes there and comes to the front. Its app entry (default/applications/takumi-files.desktop) hands
+# it file:// addresses, which are read as paths. Exit status: 0 open · 1 Quickshell or the window is missing
+# · 2 usage · 4 no such folder or file.
+(( $# <= 1 )) || { echo "usage: takumi files [folder or file]" >&2; exit 2; }
+target=${1:-$HOME}
+case "$target" in file://*) target=$(files_unuri "${target#file://}"); target=${target#localhost} ;; -*) echo "usage: takumi files [folder or file]" >&2; exit 2 ;; esac
+[[ -e "$target" ]] || { echo "There is no $target" >&2; exit 4; }
+target=$(files_abs "$target")
+if [[ -d "$target" ]]; then folder=$target; select=""; else folder=$(dirname "$target"); select=$(basename "$target"); fi
+qml=""
+for c in "$here/../../shell/apps/files.qml" /usr/share/takumi/shell/apps/files.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/files.qml; break; }; done
+[[ -n "$qml" ]] || { echo "Files is not installed (shell/apps/files.qml)" >&2; exit 1; }
+command -v qs >/dev/null || { echo "Files needs Quickshell (qs)" >&2; exit 1; }
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  if qs -p "$qml" ipc call files go "$folder" "$select" >/dev/null 2>&1; then
+    id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Files") | .id) // empty' 2>/dev/null || true)
+    [[ -z "$id" ]] || niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
+    echo "Files is open at $folder"; exit 0
+  fi
+  pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
+  sleep 0.3
+fi
+export TAKUMI_FILES_START=$folder TAKUMI_FILES_SELECT=$select
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+echo "Files is open at $folder"

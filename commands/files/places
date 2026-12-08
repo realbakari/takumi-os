@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The places down the side of Files, as JSON: your folders, kept folders, drives, the Trash and the disk
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# One object: places [{name, path, kind: home desktop documents downloads pictures music videos kept}],
+# drives (takumi drive --json, one a volume), trash {path, count} and disk {size, free, mount} of the home
+# folder, in bytes. Read by the Files window.
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+files_places

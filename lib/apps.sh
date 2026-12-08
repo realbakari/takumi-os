@@ -58,14 +58,15 @@ apps_name() {
 }
 
 # Every app a person can see, once: id <tab> name <tab> ;categories; <tab> ;mime types;. Entries marked
-# NoDisplay or Hidden, and anything that is not an application, are left out.
+# NoDisplay or Hidden, and anything that is not an application, are left out. Two apps of one name are told
+# apart: GNOME's own (org.gnome.*) is called by the name GNOME gives it, "GNOME Files" beside Takumi's Files.
 apps_table() {
   local files=() id f list
   list=$(apps_list)
   while IFS=$'\t' read -r id f; do [[ -z "$f" ]] || files+=("$f"); done <<< "$list"
   [[ ${#files[@]} -gt 0 ]] || return 0
   awk '
-    function flush(   n, p) { if (file != "" && type == "Application" && nd != "true" && hid != "true" && name != "") { n = split(file, p, "/"); print p[n] "\t" name "\t;" cats ";\t;" mimes ";" } }
+    function flush(   n, p) { if (file != "" && type == "Application" && nd != "true" && hid != "true" && name != "") { n = split(file, p, "/"); rows++; id[rows] = p[n]; nm[rows] = name; rest[rows] = ";" cats ";\t;" mimes ";"; seen[name]++ } }
     FNR == 1 { flush(); file = FILENAME; g = 0; name = ""; cats = ""; mimes = ""; nd = ""; hid = ""; type = "" }
     /^\[/ { g = ($0 == "[Desktop Entry]"); next }
     g && /^Name=/ && name == "" { name = substr($0, 6) }
@@ -74,7 +75,7 @@ apps_table() {
     g && /^NoDisplay=/ { nd = substr($0, 11) }
     g && /^Hidden=/ { hid = substr($0, 8) }
     g && /^Type=/ { type = substr($0, 6) }
-    END { flush() }' "${files[@]}"
+    END { flush(); for (i = 1; i <= rows; i++) { n = nm[i]; if (seen[n] > 1 && id[i] ~ /^org\.gnome\./) n = "GNOME " n; print id[i] "\t" n "\t" rest[i] } }' "${files[@]}"
 }
 
 # apps_exec_of <file>: the command an entry runs, one word per line, without its %u-style codes. A Flatpak
@@ -150,7 +151,7 @@ apps_kind_rule() {
 apps_takumi_default() {
   case "$1" in browser) echo firefox.desktop ;; terminal) echo foot.desktop ;; editor) echo org.gnome.TextEditor.desktop ;;
     pdf) echo org.gnome.Papers.desktop ;; images) echo org.gnome.Loupe.desktop ;; video|music) echo io.github.celluloid_player.Celluloid.desktop ;;
-    files) echo org.gnome.Nautilus.desktop ;; esac
+    files) echo takumi-files.desktop ;; esac
 }
 
 # Webmail for email links: the compose page each service registers for mailto: links in a browser (its own

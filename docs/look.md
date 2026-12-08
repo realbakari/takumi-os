@@ -182,7 +182,8 @@ python3 test/sheet/show.py
 Change the theme (`takumi theme set washi`) to judge light and dark; a new
 control or state goes on the sheet first, then in the skin.
 
-**Files.** The rendered `gtk.css` ends with a skin for Files (Nautilus), in the
+**Open and save dialogs.** The rendered `gtk.css` ends with a skin for Nautilus, which draws
+every app's open and save dialog for the desktop portal (Takumi's own Files is its own window), in the
 Core's shapes and under Files' own class names: the path is a capsule, a file
 in the grid is a tile with a 14 px corner, a row in the list is a pill 40 px
 tall, a chosen one takes the accent's tint and a hairline of it, the column
@@ -266,8 +267,8 @@ escape sequences it answers to) and reloads running Kitty and Ghostty.
 Two kinds of app share one grid. **Takumi's own apps** (Ask, Earlier, Capture
 Studio, Move in, Phone, Computer Health, Focus, Sketch, Windows, Notes,
 Calendar, Clock, Calculator, People, Vault, Connections, Audio Deck, Pulse,
-Drop and Radio) wear icons
-Takumi drew for them. **Every other app** (Firefox, Files, Steam, Spotify,
+Drop, Radio and Files) wear icons
+Takumi drew for them. **Every other app** (Firefox, Steam, Spotify,
 VS Code, LibreOffice, anything from the Shelf, Flathub or the web) keeps its
 maker's icon exactly as made: never redrawn, recoloured, masked or swapped for
 a generic mark. What Takumi gives it is the plate it stands on.
@@ -307,6 +308,7 @@ left.
 | Audio Deck | three faders side by side, each a track and a handle at its own height, the highest handle in the spark; magenta |
 | Pulse | two ribbons laid one on the other, rising and falling together, and the line along their top in the spark; red |
 | Drop | three corners of a code a camera reads, and a sheet with its corner turned down in the spark where the fourth would be; green |
+| Files | a folder seen straight on, a sheet in the spark standing in it, the front leaf over its foot; blue |
 | Radio | a curve of the earth low across the tile, a short mast on it with the station in the spark at its top, and two arcs of signal going out to each side; blue |
 | Clock | a dial with its two hands in the spark, pointing forward, and a fainter disc round it; yellow |
 | Calculator | the instrument: a readout, four keys, and the equals key tall in the spark; cyan |
