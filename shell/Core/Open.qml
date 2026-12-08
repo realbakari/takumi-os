@@ -28,7 +28,6 @@ Item {
     // condition changes after the shell starts (where the capsule rests is read a moment later), and an item
     // anchored at both ends ends up with a height below zero.
     states: State {
-        name: "top"
         when: pane.fromTop
         AnchorChanges { target: fieldBox; anchors.bottom: undefined; anchors.top: pane.top }
         AnchorChanges { target: planRow; anchors.bottom: undefined; anchors.top: fieldBox.bottom }
