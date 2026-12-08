@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Record a voice memo from the microphone into Music, Voice memos; run it again, or press the red mark, to stop
+usage: [stop]
+example: takumi voice memo
+example: takumi voice memo stop
+risk: 0
+title: Record a voice memo
+words: voice memo note record audio microphone sound recorder dictaphone memo recording interview lecture
+glyph: mic
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; . "$l/core.sh"; break; }; done
+declare -F capture_running >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# One recording at a time, the same as takumi screen record and takumi video camera (lib/capture.sh, docs/capture.md):
+# the Core shows its red mark and time, and pressing the mark, Super+Shift+6, "Stop recording" in the Palette or
+# this command again stops it through takumi screen record stop, which evens out the sound and offers the file.
+# ffmpeg records the microphone in use (the default input) as AAC, one channel, into
+# "~/Music/Voice memos/Voice memo <date> <time>.m4a", which every phone and computer plays.
+# Exit status: 0 recording, or stopped and saved · 1 it could not record · 2 usage · 3 no microphone.
+usage() { echo "usage: takumi voice memo [stop]" >&2; exit 2; }
+(( $# <= 1 )) || usage
+case "${1:-}" in "" | stop) ;; *) usage ;; esac
+
+# Recording already, anything: this stops it, as the red mark does.
+if capture_running; then exec takumi screen record stop; fi
+[[ "${1:-}" == stop ]] && { core_done "Nothing is recording"; exit 0; }
+command -v ffmpeg >/dev/null || core_fail 1 "Voice memos need ffmpeg, which Takumi's desktop packages include"
+mic=$(capture_mic)
+if [[ -z "$mic" ]]; then
+  capture_notice warn "No microphone found" "plug one in, or choose one in Sound" -1
+  core_fail 3 "No microphone found, so nothing is recording"
+fi
+rm -f "$capture_marker" "$capture_parts"
+
+music=$(xdg-user-dir MUSIC 2>/dev/null || true); [[ -n "$music" && "$music" != "$HOME" ]] || music="$HOME/Music"
+dir="$music/Voice memos"; mkdir -p "$dir" "$capture_run"
+stamp=$(date '+%Y-%m-%d %H-%M-%S'); file="$dir/Voice memo $stamp.m4a"; n=2
+while [[ -e "$file" ]]; do file="$dir/Voice memo $stamp $n.m4a"; n=$((n + 1)); done
+
+capture_spawn "$capture_log" ffmpeg -nostdin -hide_banner -loglevel warning -f pulse -i "$mic" -ac 1 -c:a aac -b:a 96k -movflags +faststart "$file"
+sleep 0.5
+kill -0 "$capture_pid" 2>/dev/null || core_fail 1 "$(words "The microphone did not start; ffmpeg said why in {log}" log="$capture_log")"
+printf '%s %s %s\n' "$capture_pid" "$(date +%s)" "$file" > "$capture_marker"
+printf 'sound mic\ncamera no\n' > "$capture_parts"
+core_in_core || capture_notice mic "Recording a voice memo" "press the red mark in the Core to stop" -1 5
+core_done "Recording a voice memo · press the red mark in the Core, or run this again, to stop"

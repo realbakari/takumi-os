@@ -82,6 +82,11 @@ case "$*" in *"-f v4l2"*)
   trap 'echo "ffmpeg stopped" >> "$FAKE/calls"; exit 0' TERM
   while :; do sleep 0.1; done ;;
 esac
+# A voice memo: the microphone alone, until SIGINT (perl, which can catch what a background shell ignores).
+case "$*" in *"-f pulse -i "*" -ac 1 "*)
+  for last; do :; done
+  exec perl -e 'open(my $o, ">", $ARGV[0]) or die; print $o "voice"; close $o; $SIG{INT} = sub { open(my $c, ">>", "$ENV{FAKE}/calls"); print $c "ffmpeg stopped\n"; exit 0 }; sleep 1 while 1;' "$last" ;;
+esac
 case "$*" in
   *print_format=json*)
     i=-27.10; [ -e "$FAKE/silent" ] && i=-inf
@@ -113,7 +118,7 @@ if [ -e "$FAKE/satty-keeps" ]; then
 fi
 exit 0
 FAKE
-printf '#!/bin/sh\necho "$HOME/Videos"\n' > "$t/bin/xdg-user-dir"
+printf '#!/bin/sh\ncase "$1" in MUSIC) echo "$HOME/Music" ;; *) echo "$HOME/Videos" ;; esac\n' > "$t/bin/xdg-user-dir"
 printf '#!/bin/sh\ncat > /dev/null\n' > "$t/bin/wl-copy"
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
 chmod +x "$t/bin/"* "$t/commands/notice/main"
@@ -359,6 +364,20 @@ run record stop >/dev/null
 reset; camera; : > "$FAKE/qs-false"; : > "$FAKE/v4l2-fail"
 res=$(cam)
 check "a camera that will not start: 1, said ($res)" '[[ "$res" == "1|The camera did not start; ffmpeg said why in "* ]] && ! marked && grep -q "^warn|The camera did not start|" "$FAKE/notices"'
+
+# A voice memo (commands/voice/memo): the microphone into Music, Voice memos, stopped as any recording is.
+quiet; reset
+memo() { local out rc=0; out=$(commands/voice/memo "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+rm -f "$FAKE/source"; res=$(memo)
+check "memo: no microphone: 3, said ($res)" '[[ "$res" == "3|No microphone found, so nothing is recording" ]] && ! marked'
+echo alsa_input.pci.analog-stereo > "$FAKE/source"; res=$(memo)
+read -r pid _ file < "$XDG_RUNTIME_DIR/takumi-recording" || true
+check "memo: the microphone, one channel of AAC, into Music/Voice memos ($res)" '[[ "$res" == "0|Recording a voice memo"* && "$file" == "$HOME/Music/Voice memos/Voice memo "*.m4a ]] && grep -q "^ffmpeg -nostdin -hide_banner -loglevel warning -f pulse -i alsa_input.pci.analog-stereo -ac 1 -c:a aac -b:a 96k -movflags +faststart $file$" "$FAKE/calls" && kill -0 "$pid" && marked'
+res=$(memo)
+check "memo again: it stops, evened out, and the Core offers it from Music ($res)" '[[ "$res" == "0|Saved $file"* ]] && grep -qx "ffmpeg stopped" "$FAKE/calls" && ! marked && grep -q "^--open|$file|mic|Voice memo saved|0:0[0-9] · in Music, Voice memos · press to play|-1|6|" "$FAKE/notices"'
+res=$(memo stop)
+check "memo stop with nothing recording ($res)" '[[ "$res" == "0|Nothing is recording" ]]'
+quiet
 
 echo "   $(grep -c '^check ' "$0") capture checks against fake recorders, sound, camera, niri and satty"
 exit $status

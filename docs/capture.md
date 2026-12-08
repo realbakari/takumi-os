@@ -182,6 +182,16 @@ it to ffmpeg, straight from the devices: the camera through
 sound server's [pulse](https://ffmpeg.org/ffmpeg-devices.html#pulse) input.
 There is nothing to see yourself in then, and the Core says so.
 
+## Voice memos
+
+"Record a voice memo" (`takumi voice memo`) records the microphone in use,
+as AAC in one channel, into `Music/Voice memos/Voice memo <date> <time>.m4a`,
+which every phone and computer plays. It is a recording like the others:
+the Core shows the red mark and the time, and pressing the mark,
+Super+Shift+6, "Stop recording" or the command again stops it. The sound is
+evened out, and a notice offers the memo from Music. Without a microphone it
+says so and records nothing.
+
 ## The camera's look
 
 "Camera look" in the Palette (`takumi video look`) shows the camera in the
@@ -423,6 +433,7 @@ takumi screen colour | text | code
 takumi screen remote <on|off|status>                          remote help: someone sees and uses this screen
 takumi video camera [stop]                                    record yourself; again, or stop, to stop
 takumi video trim [file] [start | "first 30 seconds" | "0:12 to 1:05"] [end]
+takumi voice memo [stop]                                      a voice memo from the microphone into Music; again, or stop, to stop
 takumi video save [link] [--sound]                            a video from a link to Videos/Saved; --sound, its sound to Music
 takumi video look [brightness|warmth <0-100|auto>] | --json | --apply
 takumi studio open [file]                                     Capture Studio, on that file

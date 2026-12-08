@@ -65,7 +65,9 @@ stop() {
     capture_loudness "$file" || true
   fi
   where="in Videos, Recordings"; [[ "${file%/*}" == "$(capture_videos)" ]] || where="in Videos"
-  capture_notice --open "$file" video "Recording saved" "$len · $where · press to open" -1 6
+  # A voice memo (takumi voice memo) is sound alone, kept in Music.
+  if [[ "$file" == *.m4a ]]; then capture_notice --open "$file" mic "Voice memo saved" "$len · in Music, Voice memos · press to play" -1 6
+  else capture_notice --open "$file" video "Recording saved" "$len · $where · press to open" -1 6; fi
   core_in_core || echo "Saved $file ($len)"
 }
 
