@@ -279,7 +279,7 @@ green=$(lib theme_face_colours <<< "$(lib theme_merged themes/ion/theme.toml day
 check "an icon of your own wins over Takumi's, on the tile, in the colour it names" 'grep -q "id=\"mine\"" "$icons/scalable/apps/takumi-ask.svg" && grep -q "rx=\"15\"" "$icons/scalable/apps/takumi-ask.svg" && grep -q "$green" "$icons/scalable/apps/takumi-ask.svg" && ! grep -q "a voice" "$icons/scalable/apps/takumi-ask.svg"'
 check "a stroke glyph of the old kind is drawn larger, in ink, on the accent" 'grep -q "id=\"old\"" "$icons/scalable/apps/takumi-focus.svg" && grep -q "scale(1.5)" "$icons/scalable/apps/takumi-focus.svg" && grep -q "stroke=\"#0b0f14\"" "$icons/scalable/apps/takumi-focus.svg"'
 rm -rf "$HOME/.config/takumi/app-faces"
-check "Show apps' own icons is gone: every other app already keeps its own" '[[ ! -e commands/switch/icons ]] && [[ "$(run takumi switch icons)" != 0\|* ]]'
+check "Show apps' own icons is gone: every other app already keeps its own" '[[ ! -e commands/switch/icons && ! -e "$HOME/.config/takumi/own-icons" ]]'
 rm -rf "$HOME/.local/share/applications"
 echo "'Yaru'" > "$FAKE/icon-theme"; : > "$FAKE/calls"; takumi theme set kiln >/dev/null
 check "a light theme, and an icon theme you chose yourself is left alone" 'grep -qx "Inherits=Papirus-Light,Papirus,hicolor" "$icons/index.theme" && ! grep -q "icon-theme Takumi" "$FAKE/calls"'
