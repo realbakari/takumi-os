@@ -108,7 +108,7 @@ fits any computer Takumi runs on (they are `any` packages):
 ## Apps in the theme
 
 **Icons and folders.** Whenever the theme changes, Takumi builds a small icon
-theme of its own, `~/.local/share/icons/Takumi`: its app faces (below), Papirus
+theme of its own, `~/.local/share/icons/Takumi`: its own apps' icons (below), Papirus
 folders in the colour nearest the theme's accent (folders, their Documents,
 Downloads and other faces, and the home folder), and the icons inside apps,
 inheriting everything else from Papirus dark or light with the theme. GTK uses
@@ -254,60 +254,76 @@ present), **Lazygit** (`lazygit.yml`) and **Tmux** (`tmux.conf`).
 config only when it starts, so the colours are sent to each terminal as the
 escape sequences it answers to) and reloads running Kitty and Ghostty.
 
-## Takumi's app faces
+## Takumi's app icons
 
-Every app Takumi ships or offers wears a face of Takumi's own: one stroke
-glyph, in the stroke the Core draws with, on a tile in the theme's colours.
-The same apps look like one family in All apps, in Open With, and anywhere an
-app shows its icon, and they change with the theme.
+Two kinds of app share one grid. **Takumi's own apps** (Ask, Earlier, Capture
+Studio, Move in, Phone, Computer Health, Focus, Sketch and Windows) wear icons
+Takumi drew for them. **Every other app** (Firefox, Files, Steam, Spotify,
+VS Code, LibreOffice, anything from the Shelf, Flathub or the web) keeps its
+maker's icon exactly as made: never redrawn, recoloured, masked or swapped for
+a generic mark. What Takumi gives it is the plate it stands on.
 
-- **The tile** is the theme's surface fading into its background, with a
-  faint wash of the accent from the top (10%) and a hairline of the text
-  colour: the same plate the Palette sets any other app's icon on, at the same
-  size, so a drawn face and a plated icon sit side by side as equals.
-- **The glyph** is one mark that says what the app is for, never its maker's
-  logo: a globe for the browser, a folder for Files, a waveform for Audacity, a
-  cube for Blender. The shapes are Hugeicons' free Stroke Rounded set (MIT,
-  `default/app-faces/LICENSE.md` lists each one), drawn at the Core's stroke
-  weight (1.6 on a 24 grid).
-- **The ink** is the accent, moved lighter on a dark theme or darker on a
-  light one, never to another hue, until it reads at 3:1 or better on every
-  part of the tile. Most themes keep their accent as it is; a few soft light
-  ones darken it a little.
+**The plate** (`shell/Parts/AppIcon.qml`) is the one way the shell draws an
+app's icon: in the Palette's grid and rows, on the capsule's marks and the
+apps it offers when nothing is open, in a window's menu, in Today and in
+Messages. It has the same box as Takumi's own tiles (a margin of 4 and a
+corner of 15 on a 64 grid), the theme's surface fading into its background
+with a faint wash of the accent and a hairline, and the same small lift toward
+the bottom right. The maker's icon is set on it whole, its own canvas and
+margins included, at two thirds of the box (a little more under 32 pixels),
+in its own proportions. Makers draw their icons to keylines on their canvas,
+so this gives every logo the same optical size without touching it. An app
+with no icon gets the plate with its name's first letter.
 
-Some apps keep their maker's icon on Takumi's plate on purpose, where a drawn
-mark would make two of a kind and only the maker tells them apart: the other
-browsers beside Firefox's globe, Gmail and Outlook beside Thunderbird's
-envelope, Microsoft 365 beside LibreOffice's page, table and slides, the
-assistants on the web (their mark would read as Takumi's own assistant), and
-game stores and cloud gaming beside Steam. Any app Takumi does not know does
-the same. `default/app-faces/apps.tsv` lists every app, its face or the
-reason it has none, and the other icon names its entry may give (an app from
-Flathub, from pacman or made as a web app wears the same face). An app
-with no icon at all, or one the icon theme lacks, gets the same plate with its
-name's first letter on it, so no tile in the grid of apps drops out of the
-set (`shell/Core/AppGrid.qml`).
+**Takumi's own icons** (`default/app-faces`) are drawn to the rules in
+[design-language.md](design-language.md#app-icons): the emblem's tile in a
+colour from the theme, one subject in the ground colour (as 匠 is drawn on
+the emblem), a layer behind it and one spark of colour, one light from the top
+left.
 
-**Show apps' own icons** (`takumi switch icons`, "icons" in the Palette)
-leaves the faces out: every app keeps its maker's icon, set on the same plate
-in the Palette. Choosing it again brings the faces back. The choice is kept in
-`~/.config/takumi/own-icons`.
+| Icon | What it shows, and its tile |
+|---|---|
+| Ask | a conversation: your words in front with a voice in them, the answer behind; on the accent, the emblem's own tile |
+| Earlier | now in front, a clock whose hands have turned back, the moments before stacked behind it, fainter further back; blue |
+| Capture Studio | the area you chose, held by its four corners, and a lens over it with the dot that says it records; magenta, the dot red |
+| Move in | an open moving box, flaps folded out, with what you bring going into it; yellow |
+| Phone | your phone upright, a message on its screen, the link to this computer reaching out; green |
+| Computer Health | a computer with a steady pulse across its screen; cyan |
+| Focus | a dial with most of its time still to run and a still point; on slate, the theme's quiet colour, the dial in the accent |
+| Sketch | on a sheet of the theme's paper (its text colour), a loose line and the pen just lifted off it, its shadow further away than anything else's |
+| Windows | a closed box seen from above a corner, a window open on its lit side: Windows in a box of its own, never anyone's logo |
 
-The faces are data, rendered like the app colours:
+**Colours from the theme.** `lib/theme.sh` (`theme_face_colours`) turns the
+theme's day palette into each icon's colours. A tile takes a role's hue and
+saturation (the accent, yellow, green, cyan, blue, magenta, red, or the two
+neutrals, paper and slate) and its lightness is moved until it stands from
+the ground as far as the accent does, between 5:1 and 9:1, so every tile
+weighs the same and the set reads as one family of glazes, not a rainbow. Its
+lighter step is where the light falls, its deeper step away from it; the
+object is the ground colour lifted a little toward the tile on its lit side.
+`test/themes` holds every icon to 3:1 or better in every theme and phase: the
+tile on the ground, the object on its tile, the spark on the object.
+
+**The files** are data, rendered like the app colours:
 
 | File | What it is |
 |---|---|
-| `default/app-faces/<icon-name>.svg` | a face: the glyph on a 24 grid, its strokes in `{{ink}}`, named as the app's `Icon=`; its `<svg>` tag on one line, and what is inside it goes on the tile |
-| `default/app-faces/tile.svg` | the tile, with `{{surface}}`, `{{background}}`, `{{accent}}`, `{{foreground}}` and `{{ink}}`; the face goes where its `{{glyph}}` line is |
-| `default/app-faces/apps.tsv` | every app Takumi ships or offers, with its face, or `plated`, `hidden` or `none` and why |
-| `~/.config/takumi/app-faces/` | yours: a face (or the tile) here wins over Takumi's of the same name |
+| `default/app-faces/<icon-name>.svg` | an icon's layers on the 64 grid, named as the app's `Icon=`. Its first line is its `<svg>` tag naming its tile's colour and its spark's: `data-tile="blue" data-spark="red"`. Shapes and gradients only: Qt draws these as SVG Tiny |
+| `default/app-faces/tile.svg` | the tile every icon stands on; the icon goes where its `{{glyph}}` line is |
+| `default/app-faces/apps.tsv` | every app Takumi ships or offers: its icon if Takumi makes it, else `plated`, `hidden` or `none`, and why |
+| `~/.config/takumi/app-faces/` | yours: an icon (or the tile) here wins over Takumi's of the same name |
 
-`lib/theme.sh` (`theme_faces`) wraps each face in the tile and fills in the
-tokens with the same sed program as every template in `default/app-colours`
-(`theme_sed_tokens`), from the theme's day palette. The Palette is handed a
-face as its file under `icons/Takumi` (`takumi palette index apps`), which is
-how the grid knows not to plate it (`shell/Look/Icons.js`, `isOwnApp`). A
-face is shapes only: no scripts, styles, pictures or links (`test/themes`).
+The colours an icon can use: `{{ink}}` (the ground), `{{ink-hi}}`, `{{ink-md}}`
+and `{{ink-lo}}` (an object in ink on its lit side, between, and turned away),
+`{{tile}}`, `{{tile-hi}}`, `{{tile-lo}}`, `{{tile-deep}}` (its shadow colour)
+and `{{tile-mid}}` (halfway to the ink, for a layer behind), and `{{spark}}`,
+`{{spark-hi}}` and `{{spark-lo}}` in the spark's colour. `theme_faces` wraps
+each icon in the tile and fills in the colours with the same sed program as
+every template in `default/app-colours`. A glyph of the older kind (strokes on
+a 24 grid in `{{ink}}`) is still drawn, larger, on the accent. The Palette is
+handed one of Takumi's icons as its file under `icons/Takumi` (`takumi
+palette index apps`), which is how the shell knows to draw it whole
+(`shell/Look/Icons.js`, `isOwnApp`); any other app's icon goes by its name.
 
 ## About this computer
 
@@ -351,7 +367,6 @@ takumi font get <family>                              a family from Arch's repos
 takumi font list [ui|mono]                            the fonts in use and the families here
 takumi about [--json|--card]                          About this computer
 takumi switch glass [on|off]                          glass windows, or solid
-takumi switch icons [on|off]                          Show apps' own icons, or Takumi's app faces
 ```
 
 For scripts, each says how it ended in its exit status and its last line:
@@ -366,7 +381,7 @@ For scripts, each says how it ended in its exit status and its last line:
 | `font size` | 0 set · 2 usage |
 | `font get` | 0 here now, or already · 1 it did not install · 3 a family Takumi does not know, or several match |
 | `about` | 0 · 2 usage |
-| `switch glass`, `switch icons` | 0 done · 2 usage |
+| `switch glass` | 0 done · 2 usage |
 
 ## Not yet
 
@@ -380,10 +395,12 @@ For scripts, each says how it ended in its exit status and its last line:
   at once.
 - Chromium's colour is set when you choose the row, not at each theme change,
   because its policy needs your password.
-- The app faces are drawn from the theme's day palette, as the folders are:
-  they change with the theme, not with the phase. A theme cannot bring faces
-  of its own (a theme folder holds its colours and pictures only); yours go in
-  `~/.config/takumi/app-faces`.
+- Takumi's app icons are drawn from the theme's day palette, as the folders
+  are: they change with the theme, not with the phase. A theme cannot bring
+  icons of its own (a theme folder holds its colours and pictures only); yours
+  go in `~/.config/takumi/app-faces`.
+- Another maker's icon is set on the plate at one size; one drawn edge to edge
+  (some web apps' icons) stands on it as a tile of its own, not masked to it.
 - Video backgrounds, several pictures per theme, and themes shared between
   computers.
 
@@ -396,15 +413,18 @@ yellow and blue) and checks each phase against the contrast rules, then
 checks the folder a theme is written to, its name and sky, the Core opened
 on it, the chooser, fonts chosen and fetched as a conversation, the Palette's
 font rows, the browsers coloured and given back, the prompt, the folder
-icons for a dark and a light theme, the app faces (drawn, linked under the
-other names an entry gives, one of yours winning, handed to the Palette as
-files, and left out by Show apps' own icons), and About this computer for a Framework,
+icons for a dark and a light theme, Takumi's app icons (drawn on their tile
+in the theme, none under another maker's names, one of yours winning, an
+older stroke glyph still drawn, handed to the Palette as files), and About this computer for a Framework,
 a Lenovo and a computer whose firmware says nothing. `test/templates` checks
 that glass and your fonts reach foot, GTK and fontconfig, and that qt6ct's
 and qt5ct's settings and kdeglobals are written and yours kept; `test/themes`
 checks that every shipped theme's text reads at 4.5:1 or better in every
 phase, that its Qt and KDE colours are well formed with selected text
 and body text at 4.5:1, that every app in `install/packages/desktop.txt` and
-`install/shelf.tsv` has a row in `default/app-faces/apps.tsv`, that each face
-is shapes on the 24 grid and nothing else, and that every face renders to
-well-formed SVG in every theme and phase with its ink at 3:1 on its tile.
+`install/shelf.tsv` has a row in `default/app-faces/apps.tsv`, that only
+Takumi's own apps have a drawn icon and no plated app's names lead to one,
+that each icon is shapes and gradients on the 64 grid and nothing else, and
+that every icon renders to well-formed SVG in every theme and phase, its tile,
+object and spark at 3:1. `test/qml` checks that every place the shell draws an
+app's icon uses `Parts/AppIcon.qml` and that it never paints over a logo.

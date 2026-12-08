@@ -194,7 +194,7 @@ shell/apps/Earlier/                    EarlierModel (the day, the choice, the ac
                                        MomentRow, ActionButton, EmptyDay
 lib/earlier.sh                         the sources, words for a time, the index, a day as JSON
 commands/earlier/                      the commands above
-default/applications/takumi-earlier.desktop, default/app-faces/takumi-earlier.svg   the app and its face
+default/applications/takumi-earlier.desktop, default/app-faces/takumi-earlier.svg   the app and its icon
 default/systemd/user/takumi-activity.service   app history, started by takumi-session
 ~/.local/state/takumi/earlier/         snapshots.tsv, backups.tsv, indexed: the backups as read
 ~/.local/state/takumi/activity.tsv     app history

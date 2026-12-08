@@ -29,7 +29,7 @@ sudo mkdir -p /usr/share/takumi
 sudo rsync -a --delete "$TAKUMI_PATH/themes/"         /usr/share/takumi/themes/
 sudo rsync -a --delete "$TAKUMI_PATH/default/app-colours/" /usr/share/takumi/app-colours/
 sudo rsync -a --delete "$TAKUMI_PATH/default/app-icons/" /usr/share/takumi/app-icons/   # /usr/share/takumi/app-icons: the icons inside apps
-sudo rsync -a --delete "$TAKUMI_PATH/default/app-faces/" /usr/share/takumi/app-faces/   # /usr/share/takumi/app-faces: Takumi's app faces
+sudo rsync -a --delete "$TAKUMI_PATH/default/app-faces/" /usr/share/takumi/app-faces/   # /usr/share/takumi/app-faces: Takumi's own app icons
 sudo rm -rf /usr/share/takumi/default/themed   # /usr/share/takumi/default/themed: where the templates lived before app-colours
 sudo rsync -a --delete "$TAKUMI_PATH/default/palette/" /usr/share/takumi/default/palette/   # /usr/share/takumi/default/palette/emoji.tsv
 sudo rsync -a --delete "$TAKUMI_PATH/default/movein/" /usr/share/takumi/movein/   # /usr/share/takumi/movein/apps.tsv: Move in's apps you used, and what Takumi has for each

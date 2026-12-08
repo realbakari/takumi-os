@@ -34,7 +34,7 @@ Sources/Poll.qml      battery, volume, network (link, signal, sign-in pages), th
 Sources/CoreState.qml where the Core is open, its starting query, and its notices: Takumi's own and the queue of apps' messages
 Sources/Notices.qml   the notification server: apps' messages, written to notices.jsonl; do not disturb
 Sources/Companion.qml talking to Takumi: the held key, the Core's ear, the words handed to Intent, the answer said aloud (docs/voice.md)
-Parts/                Label, Icon, SignalIcon, Emblem, Pressable, Arrival, Trace (the light along the Core's top edge as it opens),
+Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Arrival, Trace (the light along the Core's top edge as it opens),
                       Face (the emblem as the companion's face: its breath, its wave, its moods), Shimmer (the light along the edge while Intent thinks)
 Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting)
 Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,

@@ -158,7 +158,7 @@ keeping what you chose. See [migrations.md](migrations.md).
 ```
 shell/apps/earlier.qml, shell/apps/Earlier/      /usr/share/takumi/shell/apps/    Earlier's window, a Quickshell process of its own
 default/applications/takumi-earlier.desktop      /usr/share/applications/         Earlier among the apps
-default/app-faces/takumi-earlier.svg             /usr/share/takumi/app-faces/     its face
+default/app-faces/takumi-earlier.svg             /usr/share/takumi/app-faces/     its icon
 default/systemd/user/takumi-activity.service     /usr/lib/systemd/user/           app history, once a minute
 ~/.local/state/takumi/activity.tsv               app history: the app and window in front each minute, 14 days, yours alone, never backed up
 ~/.local/state/takumi/clipboard-times.tsv        when each copy was kept
@@ -172,7 +172,7 @@ default/systemd/user/takumi-activity.service     /usr/lib/systemd/user/         
 ```
 shell/apps/studio.qml, shell/apps/Studio/   /usr/share/takumi/shell/apps/      the window, run by takumi studio open (qs -p)
 default/applications/takumi-studio.desktop  /usr/share/applications/           its app entry: the Palette row "Capture Studio"
-default/app-faces/takumi-studio.svg         /usr/share/takumi/app-faces/       its face
+default/app-faces/takumi-studio.svg         /usr/share/takumi/app-faces/       its icon
 ~/.cache/takumi/capture/                    small pictures and measures of each capture, by its path, time and size
 $XDG_RUNTIME_DIR/takumi-studio.select       a capture for the open window to select (takumi studio open <file>)
 ~/Pictures/Screenshots/<name> (blurred).png a screenshot with faces and numbers hidden, beside it
@@ -206,7 +206,7 @@ $XDG_RUNTIME_DIR/takumi-movein/             a passwords file on its way to Firef
 ```
 shell/apps/health.qml, shell/apps/Health/   /usr/share/takumi/shell/apps/   the window, run by takumi health open (qs -p)
 default/applications/takumi-health.desktop  /usr/share/applications/        its app entry: the Palette row "Computer Health"
-default/app-faces/takumi-health.svg         /usr/share/takumi/app-faces/    its face
+default/app-faces/takumi-health.svg         /usr/share/takumi/app-faces/    its icon
 ~/.local/state/takumi/battery-health.tsv    what the battery holds full, once a day, two years (takumi power battery)
 ~/.local/state/takumi/health/drives.json    what the disks said of their health when last asked (takumi health disks)
 ~/Documents/Computer health <date>.txt      a health report, written when asked
@@ -221,7 +221,7 @@ See [health.md](health.md).
 ```
 shell/apps/phone.qml, shell/apps/Phone/     /usr/share/takumi/shell/apps/   the window, run by takumi phone open (qs -p)
 default/applications/takumi-phone.desktop  /usr/share/applications/        its app entry: the Palette row "Phone"
-default/app-faces/takumi-phone.svg         /usr/share/takumi/app-faces/    its face
+default/app-faces/takumi-phone.svg         /usr/share/takumi/app-faces/    its icon
 lib/phone.sh                               /usr/share/takumi/lib/          texts, notifications, the camera, the clipboard both ways, over KDE Connect's D-Bus
 ~/Pictures/<phone>/                        photos copied from the phone, never over a file
 $XDG_RUNTIME_DIR/takumi-phone.section      the section takumi phone open asked for
@@ -235,7 +235,7 @@ See [phone.md](phone.md).
 ```
 shell/apps/focus.qml, shell/apps/Focus/     /usr/share/takumi/shell/apps/   the window, run by takumi focus open (qs -p)
 default/applications/takumi-focus.desktop   /usr/share/applications/        its app entry: the Palette row "Focus"
-default/app-faces/takumi-focus.svg          /usr/share/takumi/app-faces/    its face
+default/app-faces/takumi-focus.svg          /usr/share/takumi/app-faces/    its icon
 lib/focus.sh                                /usr/share/takumi/lib/          sessions, kinds, the record, the week, the assistant's line
 ~/.config/takumi/focus/<kind>.toml          your kinds of focus: length, apps, look, do not disturb, who gets through
 ~/.local/state/takumi/focus/                the session and what it changed, to put back (kept through a restart)
@@ -251,7 +251,7 @@ See [focus.md](focus.md).
 ```
 shell/apps/sketch.qml, shell/apps/Sketch/   /usr/share/takumi/shell/apps/   the window, run by takumi sketch open (qs -p)
 default/applications/takumi-sketch.desktop /usr/share/applications/        its app entry: the Palette's sketch, draw, whiteboard, note, signature
-default/app-faces/takumi-sketch.svg        /usr/share/takumi/app-faces/    its face
+default/app-faces/takumi-sketch.svg        /usr/share/takumi/app-faces/    its icon
 lib/sketch.sh                              /usr/share/takumi/lib/          where sketches live; their picture drawn with Pillow
 ~/Pictures/Sketches/<date time>.json, .png a sketch's parts (it reopens editable) and its picture beside them
 $XDG_RUNTIME_DIR/takumi-sketch/stamp.png   a sketch's ink, handed to takumi pdf stamp
