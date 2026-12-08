@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Sign a PDF with your signature, drawn or typed once and kept; the signed copy goes beside the original
-usage: [file] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left] [--new-signature] [--type <name>]
+usage: [file] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left] [--new-signature] [--type <name>] [--stamp <picture.png>]
 example: takumi pdf sign ~/Downloads/lease.pdf
 example: takumi pdf sign contract.pdf --page 3 --corner bottom-left
 example: takumi pdf sign form.pdf --type "Aiko Tanaka"
+example: takumi pdf sign form.pdf --stamp ~/Pictures/Sketches/plan.png
 risk: 0
 title: Sign a PDF
 words: sign signature pdf document contract form lease agreement autograph initial esign fill
@@ -22,8 +23,10 @@ declare -F pdf_stamp >/dev/null && declare -F files_beside >/dev/null && declare
 # "<name> (signed).pdf" beside the original, which is never changed, and it opens to look at. Exit status:
 # 0 signed · 1 it could not be signed · 2 usage, or not a PDF · 3 nothing chosen, no signature, or what it needs
 # was not installed · 4 the PDF is locked with a password. The last line says it in words.
-usage() { echo "usage: takumi pdf sign [file] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left] [--new-signature] [--type <name>]" >&2; exit 2; }
-file="" page="" corner="" fresh=no typed=""
+# --stamp puts a picture there instead of your signature (a drawing from Sketch, takumi pdf stamp): the same
+# questions, a little larger on the page, the copy "<name> (with drawing).pdf", and your signature left as it is.
+usage() { echo "usage: takumi pdf sign [file] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left] [--new-signature] [--type <name>] [--stamp <picture.png>]" >&2; exit 2; }
+file="" page="" corner="" fresh=no typed="" stamp=""
 while (( $# )); do
   case "$1" in
     --page) (( $# > 1 )) || usage; page=$2; shift ;;
@@ -33,6 +36,8 @@ while (( $# )); do
     --new-signature) fresh=yes ;;
     --type) (( $# > 1 )) || usage; typed=$2; shift ;;
     --type=*) typed=${1#--type=} ;;
+    --stamp) (( $# > 1 )) || usage; stamp=$2; shift ;;
+    --stamp=*) stamp=${1#--stamp=} ;;
     -*) usage ;;
     *) [[ -z "$file" ]] || usage; file=$1 ;;
   esac
@@ -40,7 +45,16 @@ while (( $# )); do
 done
 case "$page" in "" | last | [1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9]) ;; *) usage ;; esac
 case "$corner" in "" | bottom-right | bottom-left | top-right | top-left) ;; *) usage ;; esac
+[[ -z "$stamp" || ( -z "$typed" && $fresh == no ) ]] || usage
 asking=no; if core_in_core || core_at_tty; then asking=yes; fi
+if [[ -n "$stamp" ]]; then
+  case "$stamp" in /*) ;; *) stamp="$PWD/$stamp" ;; esac
+  [[ -s "$stamp" ]] || core_fail 2 "$(basename "$stamp") is not there"
+  [[ "$(head -c 4 "$stamp" | tail -c 3)" == PNG ]] || core_fail 2 "$(basename "$stamp") is not a PNG picture"
+  doing="Put the drawing on" word="with drawing" choose="Choose the PDF to put the drawing on"
+else
+  doing="Sign" word=signed choose="Choose the PDF to sign"
+fi
 
 # --- Which PDF ---
 
@@ -48,10 +62,10 @@ if [[ -z "$file" ]]; then
   [[ $asking == yes ]] || usage
   c=$(files_copied pdf)
   n=$(files_newest pdf "$HOME/Downloads")
-  if [[ -n "$c" ]] && core_confirm "Sign $(basename "$c"), the PDF you copied?"; then file=$c
-  elif [[ -n "$n" && "$n" != "$c" ]] && core_confirm "Sign $(basename "$n"), the newest PDF in Downloads?"; then file=$n
+  if [[ -n "$c" ]] && core_confirm "$doing $(basename "$c"), the PDF you copied?"; then file=$c
+  elif [[ -n "$n" && "$n" != "$c" ]] && core_confirm "$doing $(basename "$n"), the newest PDF in Downloads?"; then file=$n
   else
-    rc=0; file=$(files_choose "Choose the PDF to sign" "$HOME/Downloads" "PDFs" pdf) || rc=$?
+    rc=0; file=$(files_choose "$choose" "$HOME/Downloads" "PDFs" pdf) || rc=$?
     if (( rc == 1 )); then core_fail 3 "No PDF was chosen, so nothing was signed"
     elif (( rc == 2 )); then
       core_ask file "Where the PDF is, such as ~/Downloads/lease.pdf" || core_fail 3 "No PDF was chosen, so nothing was signed"
@@ -113,7 +127,8 @@ make_signature() {
   done
   make_typed "$who"
 }
-if [[ -n "$typed" ]]; then make_typed "$typed"
+if [[ -n "$stamp" ]]; then pdf_signature=$stamp   # the picture for this copy alone; the saved signature is not touched
+elif [[ -n "$typed" ]]; then make_typed "$typed"
 elif [[ $fresh == yes || ! -s "$pdf_signature" ]]; then make_signature
 elif [[ $asking == yes ]] && ! core_confirm "Use your saved signature?"; then make_signature
 fi
@@ -143,10 +158,15 @@ page=${page:-last}; corner=${corner:-bottom-right}
 
 # --- Signing ---
 
-out=$(files_beside "$file" signed pdf)
-core_note "Signing ${name}…"
-rc=0; pdf_stamp "$file" "$out" "$pdf_signature" "$page" "$corner" || rc=$?
-if (( rc != 0 )) || [[ ! -s "$out" ]]; then rm -f "$out"; core_fail 1 "$name could not be signed"; fi
+out=$(files_beside "$file" "$word" pdf)
+if [[ -n "$stamp" ]]; then core_note "Putting the drawing on ${name}…"; else core_note "Signing ${name}…"; fi
+rc=0; pdf_stamp "$file" "$out" "$pdf_signature" "$page" "$corner" ${stamp:+stamp} || rc=$?
+if (( rc != 0 )) || [[ ! -s "$out" ]]; then
+  rm -f "$out"
+  if [[ -n "$stamp" ]]; then core_fail 1 "The drawing could not be put on $name"; fi
+  core_fail 1 "$name could not be signed"
+fi
 files_open "$out"
 where="page $page"; (( pages == 1 )) && where="the page"
+if [[ -n "$stamp" ]]; then core_done "Put the drawing at the $(pdf_corner_words "$corner") of $where: $(basename "$out"), beside the original"; exit 0; fi
 core_done "Signed at the $(pdf_corner_words "$corner") of $where: $(basename "$out"), beside the original"

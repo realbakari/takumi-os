@@ -150,3 +150,36 @@ Palette, and none needs a terminal.
 - **Open Claude Code**, **Open Codex** and **Open OpenCode**: a coding agent
   in a terminal, in the `Work` folder. The first time, Takumi asks before
   installing it.
+
+## Sketch
+
+For a quick note, a diagram to explain something, or your signature. Type
+`sketch`, `draw`, `whiteboard` or `note` in the Palette.
+
+The window is a sheet of paper. Draw on it with a pen, a finger or the mouse;
+a pen draws thinner when you press lightly, and its other end rubs out. The
+row at the top holds the pen, a highlighter, an eraser, shapes and words,
+four inks, and undo and redo.
+
+- **Straight lines, boxes and circles**: draw one roughly and hold still for a
+  moment at the end. It straightens. A line with a little hook at its end
+  becomes an arrow. The Shapes tool straightens everything you draw.
+- **Words**: choose Words, press where they go, type, and press Enter.
+- **More room**: move the paper with two fingers, or hold Space and drag.
+  Pinch, or hold Ctrl and turn the wheel, to bring it closer. Ctrl+0 shows it
+  all.
+- **Undo**: `Super+Z`, as everywhere.
+
+You never save a sketch: each one keeps itself in Pictures › Sketches as you
+draw. **Recent**, at the top left, opens the last ones again, still editable.
+**New** starts another.
+
+**Use it**, at the top right, does something with it:
+
+- **Copy as image**, to paste into a message or a document.
+- **Save as PNG** or **Save as PDF**, somewhere you choose.
+- **Send to phone**, or **Share nearby** with LocalSend.
+- **Put into a PDF**: the Core asks which PDF, which page and which corner,
+  as signing does, and puts the drawing there in a copy beside the original.
+- **Make this my signature**: Sign a PDF uses it from then on. If you already
+  have one, Sketch asks before replacing it.

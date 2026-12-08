@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sketch
+GenericName=Quick notes and drawings
+Comment=A canvas for quick notes, diagrams and signatures, with a pen, a finger or the mouse
+Exec=takumi sketch open
+Icon=takumi-sketch
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=sketch;draw;drawing;whiteboard;note;notes;quick note;signature;draw my signature;doodle;diagram;scribble;handwriting;pen;
+StartupNotify=false

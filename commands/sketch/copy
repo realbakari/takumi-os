@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Copy a sketch as a picture, to paste in a message or a document
+usage: <sketch.json>
+example: takumi sketch copy "~/Pictures/Sketches/2026-12-08 14.02.31.json"
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The picture beside it (drawn again when the sketch is newer), on white paper so it reads in a dark chat too; wl-copy
+# holds it until something else is copied. Exit status: 0 copied · 1 wl-copy is missing, or it could not be drawn
+# · 2 usage or no such sketch · 3 nothing drawn yet. See docs/sketch.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+declare -F sketch_png >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi sketch copy <sketch.json>" >&2; exit 2; }
+json=$(sketch_json "$1") || { echo "$(basename "$1") is not a sketch" >&2; exit 2; }
+command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1; }
+rc=0; png=$(sketch_png "$json") || rc=$?
+(( rc == 0 )) || { sketch_said "$rc" >&2; (( rc == 3 || rc == 4 )) && exit 3; exit 1; }
+wl-copy --type image/png < "$png"
+echo "Copied the sketch: paste it in a message or a document"

@@ -1,0 +1,13 @@
+singleton Sizes 1.0 Sizes.qml
+SketchModel 1.0 SketchModel.qml
+Board 1.0 Board.qml
+Capsule 1.0 Capsule.qml
+Tool 1.0 Tool.qml
+Swatch 1.0 Swatch.qml
+Tip 1.0 Tip.qml
+UseMenu 1.0 UseMenu.qml
+UseRow 1.0 UseRow.qml
+Recent 1.0 Recent.qml
+Thumb 1.0 Thumb.qml
+Words 1.0 Words.qml
+Mark 1.0 Mark.qml

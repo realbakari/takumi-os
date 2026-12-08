@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# Contract checks for Sketch (commands/sketch/*, lib/sketch.sh, shell/apps/Sketch/Ink.js) against fake tools: the
+# clipboard (wl-copy), the file chooser (zenity), the shell (qs), and takumi's own phone send and share. A sketch's
+# parts drawn as a picture and a PDF by Pillow where Python has it (white paper or none, cut to the ink, highlighters
+# under the ink), the recent sketches, copy, save as, send, the signature asked before it is replaced, the drawing
+# handed to takumi pdf stamp, the window opened, its entry and face. The ink's own judgements run under node
+# (test/sketch.js).
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; sketch checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+real_py=""
+if command -v python3 >/dev/null && python3 -c 'import PIL' 2>/dev/null; then real_py=$(command -v python3); fi
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-sketch.XXXXXX"); trap 'rm -rf "${t:?}" 2>/dev/null || true' EXIT
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run WAYLAND_DISPLAY=wayland-test REAL_PY=$real_py
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
+export PATH="$t/bin:$repo/bin:$PATH"
+export TAKUMI_COMMANDS="$repo/commands"
+unset TAKUMI_CORE
+
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+waitfor() { local i=30; until eval "$1"; do i=$((i - 1)); (( i > 0 )) || return 1; sleep 0.1; done; }
+# run <command> [args]: what it said and its status, as "status|last line".
+run() { local out rc=0; out=$("$repo/commands/sketch/$1" "${@:2}" </dev/null 2>&1) || rc=$?; printf '%s|%s\n' "$rc" "$(tail -n 1 <<< "$out")"; }
+
+if command -v node >/dev/null; then node test/sketch.js || status=1; else echo "   (node not installed; the ink's judgements not checked)"; fi
+
+# Python: Pillow's drawing where a real Python has it; else a stand-in that writes a picture of nothing.
+cat > "$t/bin/python3" <<'FAKE'
+#!/bin/sh
+printf 'python %s\n' "$*" >> "$FAKE/calls"
+[ -e "$FAKE/no-pillow" ] && { cat > /dev/null; exit 4; }
+[ -n "$REAL_PY" ] && exec "$REAL_PY" "$@"
+cat > /dev/null
+printf 'png' > "$4"
+FAKE
+cat > "$t/bin/wl-copy" <<'FAKE'
+#!/bin/sh
+printf 'wl-copy %s\n' "$*" >> "$FAKE/calls"
+cat > "$FAKE/clipboard"
+FAKE
+cat > "$t/bin/zenity" <<'FAKE'
+#!/bin/sh
+{ printf 'zenity'; for a; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE/calls"
+[ -s "$FAKE/chosen" ] || exit 1
+cat "$FAKE/chosen"
+FAKE
+cat > "$t/bin/qs" <<'FAKE'
+#!/bin/sh
+printf 'qs %s\n' "$*" >> "$FAKE/calls"
+[ -e "$FAKE/qs-fail" ] && exit 1
+exit 0
+FAKE
+# takumi itself, for what Sketch hands on: phone send, share and pdf stamp.
+cat > "$t/bin/takumi" <<'FAKE'
+#!/bin/sh
+printf 'takumi %s\n' "$*" >> "$FAKE/calls"
+case "$1 $2" in
+  "phone send") echo "Sent $(basename "$3") to Pixel 8" ;;
+  "share "*) echo "LocalSend is open with $(basename "$2")" ;;
+  "pdf stamp") echo "done Put the drawing at the bottom right of page 1" ;;
+esac
+FAKE
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/fc-match"
+printf '#!/bin/sh\nprintf "pgrep %%s\\n" "$*" >> "$FAKE/calls"\nexit 1\n' > "$t/bin/pgrep"
+printf '#!/bin/sh\nprintf "setsid %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/setsid"
+chmod +x "$t/bin/"*
+
+dir="$HOME/Pictures/Sketches"
+mkdir -p "$dir"
+# A sketch of every kind of part: a highlighter under a pen line, an arrow, a box, an ellipse, words.
+every='[{"kind":"pen","color":"#14161b","width":3,"points":[[0,40,0.4],[60,40,0.8],[120,40,1]]},
+ {"kind":"highlighter","color":"#ffd166","width":16,"points":[[0,40],[120,40]]},
+ {"kind":"arrow","color":"#2255aa","width":2,"from":[0,80],"to":[120,80]},
+ {"kind":"rect","color":"#226633","width":2,"from":[10,100],"to":[70,140]},
+ {"kind":"ellipse","color":"#883388","width":2,"from":[80,100],"to":[140,140]},
+ {"kind":"text","color":"#14161b","size":20,"at":[0,150],"text":"Plan A"}]'
+sketch() {  # <name> [items json]
+  printf '{"takumi":"sketch","version":1,"items":%s}\n' "${2:-$every}" > "$dir/$1.json"
+}
+lib() { bash -c '. lib/sketch.sh; . lib/pdf.sh; "$@"' _ "$@"; }
+reset() { rm -rf "${FAKE:?}"/* "${dir:?}"/* "$HOME/.local" "${XDG_RUNTIME_DIR:?}"/*; : > "$FAKE/calls"; }
+
+# --- What a sketch is ---
+reset; sketch "2026-12-08 14.02.31"
+s="$dir/2026-12-08 14.02.31.json"
+check "a sketch is known by its parts, or by its picture beside them" '[[ "$(lib sketch_json "$s")" == "$s" && "$(lib sketch_json "${s%.json}.png")" == "$s" ]]'
+printf '{"items":[]}' > "$t/other.json"
+check "a .json that is no sketch is not one" '! lib sketch_json "$t/other.json" >/dev/null && ! lib sketch_json "$t/none.json" >/dev/null'
+check "its name in words" '[[ "$(lib sketch_name "$s")" == "Sketch 2026-12-08 14.02.31" ]]'
+
+# --- Drawn as a picture ---
+res=$(run render "$s")
+check "render: its picture beside it, its path said ($res)" '[[ "$res" == "0|${s%.json}.png" && -s "${s%.json}.png" ]]'
+check "render: Pillow draws it, with no font of its own when fontconfig has none" 'grep -q "^python -I - $s .*/\.2026-12-08 14\.02\.31\.png\.part no 2  png$" "$FAKE/calls"'
+check "render: nothing half-written is left beside it" '[[ -z "$(ls -A "$dir" | grep "\.part$" || true)" ]]'
+check "render: into a PDF where asked; only into the home folder" '[[ "$(run render "$s" "$HOME/Documents/plan.pdf")" == "0|$HOME/Documents/plan.pdf" && "$(run render "$s" /tmp/x.png)" == "2|Only into your home folder: /tmp/x.png" ]]'
+check "render: usage and no sketch are 2" '[[ "$(run render)" == 2\|usage:* && "$(run render "$s" out.gif)" == 2\|usage:* && "$(run render "$t/other.json")" == "2|other.json is not a sketch" && "$(run render "$s" --scale 9)" == 2\|usage:* ]]'
+: > "$FAKE/no-pillow"
+check "render: without Pillow, 3, and said" '[[ "$(run render "$s" "$HOME/x.png")" == "3|Drawing the picture needs python-pillow" && ! -e "$HOME/x.png" ]]'
+rm -f "$FAKE/no-pillow"
+
+if [[ -n "$real_py" ]]; then
+  pix() { "$real_py" - "$@" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGBA")
+if len(sys.argv) == 2:
+    print("%dx%d" % im.size)
+else:
+    x, y = float(sys.argv[2]), float(sys.argv[3])
+    print("%d,%d,%d,%d" % im.getpixel((round(x * (im.size[0] - 1)), round(y * (im.size[1] - 1)))))
+PY
+  }
+  png="${s%.json}.png"
+  # The ink spans -8..148 by 32..175 (the highlighter's round end, an ellipse's width, the words' box): with 24 of
+  # margin, twice the size.
+  check "real: cut to the ink with a margin, twice its size ($(pix "$png"))" '[[ "$(pix "$png")" == 408x382 ]]'
+  check "real: on white paper" '[[ "$(pix "$png" 0 0)" == "255,255,255,255" ]]'
+  # Where the highlighter crosses the pen, the pen is on top: dark, not yellow.
+  hx=$(awk 'BEGIN { printf "%.4f", (60 + 8 + 24) / 204 }'); hy=$(awk 'BEGIN { printf "%.4f", (40 - 32 + 24) / 191 }')
+  check "real: the highlighter under the ink ($(pix "$png" "$hx" "$hy"))" 'c=$(pix "$png" "$hx" "$hy"); r=${c%%,*}; (( r < 90 ))'
+  run render "$s" "$HOME/clear.png" --transparent >/dev/null
+  check "real: --transparent leaves nothing behind the ink" '[[ "$(pix "$HOME/clear.png" 0 0)" == *",0" ]]'
+  run render "$s" "$HOME/plan.pdf" >/dev/null
+  check "real: a PDF page" '[[ "$(head -c 5 "$HOME/plan.pdf")" == "%PDF-" ]]'
+  sketch "empty" "[]"; : > "$dir/empty.png"
+  check "real: nothing drawn is 3, and an old picture of it goes" '[[ "$(run render "$dir/empty.json")" == "3|Nothing is drawn yet" && ! -e "$dir/empty.png" ]]'
+else
+  echo "   (Python without Pillow; the real pictures are not checked here)"
+fi
+
+# --- The recent sketches ---
+reset
+sketch "a"; sketch "b"; sketch "c"; sketch "none" "[]"
+touch -t 202612080900 "$dir/a.json"; touch -t 202612081100 "$dir/b.json"; touch -t 202612081000 "$dir/c.json"; printf 'x' > "$dir/notes.json"
+out=$("$repo/commands/sketch/list")
+check "list: the last changed first; empty ones and other files left out ($(cut -f 1 <<< "$out" | xargs -n 1 basename | tr '\n' ' '))" '[[ "$(cut -f 1 <<< "$out" | xargs -n 1 basename | tr "\n" " ")" == "b.json c.json a.json " ]]'
+check "list: its picture, when, how many parts" '[[ "$(head -n 1 <<< "$out" | cut -f 2,4)" == "$dir/b.png	6" ]] && [[ "$(head -n 1 <<< "$out" | cut -f 3)" =~ ^[0-9]+$ ]]'
+check "list: --limit, and usage" '[[ "$("$repo/commands/sketch/list" --limit 1 | wc -l | tr -d " ")" == 1 && "$(run list --limit x)" == 2\|usage:* ]]'
+check "the newest, for pdf stamp" '[[ "$(lib sketch_newest)" == "$dir/b.json" ]]'
+
+# --- Copy, save, send ---
+reset; sketch "s"; s="$dir/s.json"
+check "copy: the picture, as a picture" '[[ "$(run copy "$s")" == "0|Copied the sketch: paste it in a message or a document" ]] && grep -qx "wl-copy --type image/png" "$FAKE/calls" && cmp -s "$FAKE/clipboard" "$dir/s.png"'
+: > "$FAKE/calls"; run copy "$s" >/dev/null
+check "copy again: the picture is not drawn again when the sketch has not changed" '! grep -q "^python" "$FAKE/calls"'
+sleep 1; touch "$s"; : > "$FAKE/calls"; run copy "$s" >/dev/null
+check "copy after a change: drawn again" 'grep -q "^python" "$FAKE/calls"'
+check "copy: usage, no sketch" '[[ "$(run copy)" == 2\|usage:* && "$(run copy "$t/other.json")" == 2\|* ]]'
+
+echo "$HOME/Documents/plan" > "$FAKE/chosen"
+res=$(run save "$s" png)
+check "save: the chooser starts in Pictures with its name; .png added ($res)" '[[ "$res" == "0|Saved plan.png in ~/Documents" && -s "$HOME/Documents/plan.png" ]] && grep -qF "zenity [--file-selection] [--save] [--confirm-overwrite] [--title=Save the sketch as PNG] [--filename=$HOME/Pictures/Sketch s.png] [--file-filter=PNG | *.png]" "$FAKE/calls"'
+rm -f "$FAKE/chosen"
+check "save: nothing chosen is 3, and said" '[[ "$(run save "$s" pdf)" == "3|Not saved: no place was chosen" ]]'
+check "save: a place outside the home folder is 2" '[[ "$(run save "$s" pdf /tmp/plan.pdf)" == "2|Only into your home folder: /tmp/plan.pdf" ]]'
+mv "$t/bin/zenity" "$t/zenity"
+res1=$(run save "$s" pdf); res2=$(run save "$s" pdf)
+check "save without a chooser: Pictures, never over a file ($res2)" '[[ "$res1" == "0|Saved Sketch s.pdf in ~/Pictures" && "$res2" == "0|Saved Sketch s 2.pdf in ~/Pictures" ]]'
+mv "$t/zenity" "$t/bin/zenity"
+sketch "blank" "[]"
+check "save: nothing drawn is 3" '[[ "$(run save "$dir/blank.json" png "$HOME/x.png")" == "3|Nothing is drawn yet" ]]'
+check "save: usage" '[[ "$(run save "$s")" == 2\|usage:* && "$(run save "$s" gif)" == 2\|usage:* ]]'
+
+: > "$FAKE/calls"
+check "send to phone: its picture, through takumi phone send" '[[ "$(run send "$s" phone)" == "0|Sent s.png to Pixel 8" ]] && grep -qx "takumi phone send $dir/s.png" "$FAKE/calls"'
+check "share nearby: through takumi share" '[[ "$(run send "$s" nearby)" == "0|LocalSend is open with s.png" ]] && grep -qx "takumi share $dir/s.png" "$FAKE/calls"'
+check "send: usage" '[[ "$(run send "$s" email)" == 2\|usage:* && "$(run send "$s")" == 2\|usage:* ]]'
+
+# --- Your signature ---
+sig="$HOME/.local/share/takumi/signature.png"
+check "signature: none yet, this one is kept, on nothing" '[[ "$(run signature "$s")" == "0|This sketch is your signature now: Sign a PDF puts it on a page" && -s "$sig" ]] && grep -q "^python -I - $s .*signature\.new\.png\.part yes 2" "$FAKE/calls"'
+printf 'old' > "$sig"
+check "signature: one already kept is never replaced without asking: 4" '[[ "$(run signature "$s")" == "4|You have a saved signature already: --replace puts this sketch in its place" && "$(cat "$sig")" == old ]]'
+check "signature: --replace puts it in its place" '[[ "$(run signature "$s" --replace)" == 0\|* && "$(cat "$sig")" != old && ! -e "${sig%.png}.new.png" ]]'
+check "signature: nothing drawn is 3, the old one kept" 'cp "$sig" "$t/kept"; [[ "$(run signature "$dir/blank.json" --replace)" == 3\|* ]] && cmp -s "$sig" "$t/kept" || [[ -z "$real_py" ]]'
+
+# --- Into a PDF ---
+: > "$FAKE/calls"
+check "stamp from the window: the ink handed over, the Core opens on its row" '[[ "$(run stamp "$s")" == "0|The Core asks which PDF. Press Enter there" && -s "$XDG_RUNTIME_DIR/takumi-sketch/stamp.png" ]] && grep -qx "qs -c takumi ipc --any-display call core search Put a drawing into a PDF" "$FAKE/calls" && grep -q "^python -I - $s .*stamp\.png\.part yes 2" "$FAKE/calls"'
+: > "$FAKE/calls"
+TAKUMI_CORE=1 "$repo/commands/sketch/stamp" "$s" </dev/null >/dev/null
+check "stamp in the Core: takumi pdf stamp itself, with the drawing" 'grep -qx "takumi pdf stamp $XDG_RUNTIME_DIR/takumi-sketch/stamp.png" "$FAKE/calls"'
+: > "$FAKE/qs-fail"
+check "stamp: no Core, 1, said" '[[ "$(run stamp "$s")" == "1|The Core is not running" ]]'
+rm -f "$FAKE/qs-fail"
+
+# --- The window ---
+: > "$FAKE/calls"
+res=$(run open "$s")
+check "open: the checkout's window, by qs, on the sketch" '[[ "$res" == "0|Sketch is open" ]] && waitfor "grep -qx \"setsid qs -p $repo/shell/apps/sketch.qml\" \"$FAKE/calls\""'
+check "open: something that is no sketch is 2" '[[ "$(run open "$t/other.json")" == "2|other.json is not a sketch" && "$(run open a b)" == 2\|usage:* ]]'
+check "the window's title is the entry's name, so the Core finds its face" 'grep -q "title: \"Sketch\"" shell/apps/sketch.qml && grep -qx "Name=Sketch" default/applications/takumi-sketch.desktop && grep -q "	Sketch	takumi-sketch	takumi-sketch	" default/app-faces/apps.tsv && [[ -s default/app-faces/takumi-sketch.svg ]]'
+kw=";$(sed -n 's/^Keywords=//p' default/applications/takumi-sketch.desktop)"
+check "sketch, draw, whiteboard, note and signature find it" 'for w in sketch draw whiteboard note signature; do [[ "$kw" == *";$w;"* ]] || exit 1; done'
+check "the window opens what takumi sketch open names, and keeps its sketch with the commands" 'grep -q "TAKUMI_SKETCH_OPEN" shell/apps/sketch.qml && grep -q "\"takumi\", \"sketch\", \"render\"" shell/apps/Sketch/SketchModel.qml'
+check "the app's parts reach the shell's look through its own links" '! grep -l "\.\./\.\./Look\|\.\./\.\./Parts" shell/apps/Sketch/*.qml >/dev/null 2>&1 && [[ -L shell/apps/Look && -L shell/apps/Parts ]]'
+check "Pillow draws as the window draws: the same highlighter and arrow" 'grep -q "highlighterAlpha = 0.32" shell/apps/Sketch/Ink.js && grep -q "ALPHA = 0.32" lib/sketch.sh && grep -q "barbAngle = 0.5" shell/apps/Sketch/Ink.js && grep -q "BARB = 0.5" lib/sketch.sh'
+
+echo "   $n sketch checks against fake tools"
+exit $status

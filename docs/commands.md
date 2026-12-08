@@ -194,3 +194,10 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | Group | For |
 |---|---|
 | `focus` | a work session in one press: `start`, `quiet` (do not disturb for an hour), `end`; hidden: `open` the window, `pause`, `resume`, `note` (what you got done), `state` and `week` (JSON), `ring` (asked by `takumi remind fire`), `draft` (the assistant's line), `kind` (list, apps, save, remove): [focus.md](focus.md) |
+
+<!-- Sketch -->
+## Sketch
+
+| Group | For |
+|---|---|
+| `sketch` | Sketch, a canvas for quick notes, diagrams and signatures; all hidden, the window is the way in: `open` (on a sketch), `list`, `render` (a picture or a PDF, `--transparent`), `copy`, `save` (png or pdf), `send` (phone or nearby), `stamp` (into a PDF through the Core), `signature` (`--replace`): [sketch.md](sketch.md). `pdf stamp` puts a drawing into a PDF: [documents.md](documents.md#a-drawing-instead-of-the-signature) |

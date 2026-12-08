@@ -245,3 +245,17 @@ $XDG_RUNTIME_DIR/takumi-focus               the session now, for anything that s
 ```
 
 See [focus.md](focus.md).
+
+<!-- Sketch -->
+## Sketch
+
+```
+shell/apps/sketch.qml, shell/apps/Sketch/   /usr/share/takumi/shell/apps/   the window, run by takumi sketch open (qs -p)
+default/applications/takumi-sketch.desktop /usr/share/applications/        its app entry: the Palette's sketch, draw, whiteboard, note, signature
+default/app-faces/takumi-sketch.svg        /usr/share/takumi/app-faces/    its face
+lib/sketch.sh                              /usr/share/takumi/lib/          where sketches live; their picture drawn with Pillow
+~/Pictures/Sketches/<date time>.json, .png a sketch's parts (it reopens editable) and its picture beside them
+$XDG_RUNTIME_DIR/takumi-sketch/stamp.png   a sketch's ink, handed to takumi pdf stamp
+```
+
+See [sketch.md](sketch.md).

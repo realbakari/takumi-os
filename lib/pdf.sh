@@ -16,9 +16,9 @@ pdf_ready() { python3 -c 'import pikepdf, PIL' >/dev/null 2>&1; }
 # pdf_pages <file>: how many pages it has. Returns 4 when it is locked with a password, 1 when it is no PDF.
 pdf_pages() { pdf_python pages "$1"; }
 
-# pdf_stamp <in> <out> <signature.png> <page: a number or "last"> <corner: bottom-right|bottom-left|top-right|top-left>:
-# the signature on that page, as the page is seen (a turned page included), in the corner, a little in from the
-# edge, about 6 cm wide at most. Writes <out> only; returns 4 when the PDF is locked with a password, 5 when there
+# pdf_stamp <in> <out> <signature.png> <page: a number or "last"> <corner: bottom-right|bottom-left|top-right|top-left>
+# [size: signature|stamp]: the signature on that page, as the page is seen (a turned page included), in the corner, a
+# little in from the edge, about 6 cm wide at most; a stamp (a drawing from Sketch) up to 9 cm wide and 7 cm tall. Writes <out> only; returns 4 when the PDF is locked with a password, 5 when there
 # is no such page, 1 otherwise.
 pdf_stamp() { pdf_python stamp "$@"; }
 
@@ -48,6 +48,7 @@ if mode == "pages":
     sys.exit(0)
 
 out, png, which, corner = sys.argv[3:7]
+stamp = len(sys.argv) > 7 and sys.argv[7] == "stamp"
 count = len(pdf.pages)
 index = count - 1 if which == "last" else int(which) - 1
 if not 0 <= index < count:
@@ -73,10 +74,11 @@ W, H = (x1 - x0, y1 - y0) if turn in (0, 180) else (y1 - y0, x1 - x0)
 
 im = Image.open(png).convert("RGBA")
 iw, ih = im.size
-w = min(W * 0.32, 170.0)          # 170 pt is 6 cm
+most_w, most_h = (255.0, 200.0) if stamp else (170.0, 64.0)   # 170 pt is 6 cm
+w = min(W * (0.45 if stamp else 0.32), most_w)
 h = w * ih / iw
-if h > 64.0:
-    h = 64.0
+if h > min(most_h, H * 0.4):
+    h = min(most_h, H * 0.4)
     w = h * iw / ih
 m = min(36.0, W * 0.06, H * 0.06)  # half an inch in from the edges, less on a small page
 u0 = W - m - w if "right" in corner else m

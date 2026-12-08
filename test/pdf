@@ -20,6 +20,8 @@ unset TAKUMI_CORE
 cat > "$t/bin/python3" <<'FAKE'
 #!/bin/sh
 if [ "$1" = -c ]; then [ ! -e "$FAKE/no-pikepdf" ]; exit; fi
+# lib/sketch.sh drawing a sketch's ink for takumi pdf stamp.
+if [ "$1" = -I ]; then cat > /dev/null; printf 'python render %s %s\n' "$3" "$5" >> "$FAKE/calls"; printf '\211PNG drawn' > "$4"; exit 0; fi
 cat > /dev/null
 shift
 printf 'python %s\n' "$*" >> "$FAKE/calls"
@@ -171,6 +173,34 @@ check "\"sign\" alone and other words are not this provider's" '[[ -z "$(command
 check "the Sign a PDF row is in the manifest, as a conversation" '[[ "$(takumi --manifest | jq -c ".[] | select(.group == \"pdf\" and .name == \"sign\") | [.title, .converse]")" == "[\"Sign a PDF\",true]" ]]'
 check "the Palette asks this provider for \"sign …\" and \"trim …\"" 'grep -q "\"takumi\", \"palette\", \"files\", q" shell/Core/Providers.qml'
 
+# --- A drawing in place of the signature (--stamp, takumi pdf stamp, Sketch) ---
+reset; mkdir -p "$HOME/.local/share/takumi"; printf 'ink' > "$sig"
+printf '\211PNG drawing' > "$t/drawing.png"
+out=$(talk 'yes\nyes\n' --stamp "$t/drawing.png")
+want=$(said "confirm Put the drawing on lease.pdf, the newest PDF in Downloads?" "confirm Put it at the bottom right of the last page, page 3?" \
+  "note Putting the drawing on lease.pdf…" "done Put the drawing at the bottom right of page 3: lease (with drawing).pdf, beside the original" "rc=0")
+check "--stamp: the same questions, in its own words, and no signature asked for ($out)" '[[ "$out" == "$want" ]]'
+check "--stamp: the drawing, a little larger, into (with drawing)" '[[ "$(stamped)" == "python stamp $HOME/Downloads/lease.pdf $HOME/Downloads/lease (with drawing).pdf $t/drawing.png 3 bottom-right stamp" ]]'
+check "--stamp: the saved signature is left as it was" '[[ "$(cat "$sig")" == ink ]] && ! grep -q "signature draw" "$FAKE/calls"'
+printf 'GIF89a' > "$t/drawing.gif.png"
+check "--stamp: not a PNG, or not there, is 2" '[[ "$(commands/pdf/sign "$HOME/Downloads/lease.pdf" --stamp "$t/drawing.gif.png" </dev/null 2>&1; echo "rc=$?")" == "$(said "drawing.gif.png is not a PNG picture" "rc=2")" && "$(commands/pdf/sign "$HOME/Downloads/lease.pdf" --stamp "$t/gone.png" </dev/null 2>&1 | tail -n 1)" == "gone.png is not there" ]]'
+check "--stamp with a typed or new signature is usage" '[[ "$(commands/pdf/sign a.pdf --stamp "$t/drawing.png" --type Ken 2>&1; echo "rc=$?")" == "usage:"*"rc=2" && "$(commands/pdf/sign a.pdf --stamp "$t/drawing.png" --new-signature 2>&1; echo "rc=$?")" == "usage:"*"rc=2" ]]'
+res=$(commands/pdf/sign "$HOME/Downloads/lease.pdf" --stamp "$t/drawing.png" --page 1 --corner top-left </dev/null 2>&1; echo "rc=$?")
+check "--stamp from a command line: asked nothing ($res)" '[[ "$res" == "$(said "Putting the drawing on lease.pdf…" "Put the drawing at the top left of page 1: lease (with drawing 2).pdf, beside the original" "rc=0")" ]]'
+
+# takumi pdf stamp: the drawing Sketch handed over, else the newest sketch's ink, else nothing to put.
+reset
+check "pdf stamp: no drawing and no sketch is 3, and said" '[[ "$(commands/pdf/stamp "$HOME/Downloads/lease.pdf" </dev/null 2>&1; echo "rc=$?")" == "$(said "No drawing yet: draw one in Sketch first" "rc=3")" ]]'
+mkdir -p "$HOME/Pictures/Sketches"; printf '{"takumi":"sketch","version":1,"items":[{"kind":"line","color":"#000000","width":2,"from":[0,0],"to":[9,9]}]}' > "$HOME/Pictures/Sketches/plan.json"
+res=$(commands/pdf/stamp "$HOME/Downloads/lease.pdf" </dev/null 2>&1; echo "rc=$?")
+check "pdf stamp: the newest sketch, its ink alone, put on the last page ($res)" '[[ "$res" == *"rc=0" ]] && grep -q "^python render $HOME/Pictures/Sketches/plan.json yes$" "$FAKE/calls" && [[ "$(stamped)" == *"$XDG_RUNTIME_DIR/takumi-sketch/stamp.png 3 bottom-right stamp" ]]'
+sleep 1; printf '\211PNG handed' > "$XDG_RUNTIME_DIR/takumi-sketch/stamp.png"; : > "$FAKE/calls"
+commands/pdf/stamp "$HOME/Downloads/lease.pdf" --corner top-right </dev/null >/dev/null 2>&1
+check "pdf stamp: what Sketch handed over, newer than any sketch, as it is" '! grep -q "^python render" "$FAKE/calls" && [[ "$(stamped)" == *"stamp.png 3 top-right stamp" && "$(cat "$XDG_RUNTIME_DIR/takumi-sketch/stamp.png")" == *handed ]]'
+commands/pdf/stamp "$t/drawing.png" "$HOME/Downloads/lease.pdf" </dev/null >/dev/null 2>&1
+check "pdf stamp: a picture named is the drawing" '[[ "$(stamped)" == *" $t/drawing.png 3 bottom-right stamp" ]]'
+check "the Put a drawing into a PDF row is in the manifest, as a conversation" '[[ "$(takumi --manifest | jq -c ".[] | select(.group == \"pdf\" and .name == \"stamp\") | [.title, .converse]")" == "[\"Put a drawing into a PDF\",true]" ]]'
+
 # --- The real stamp, where Python has pikepdf and Pillow: the picture lands on the right page, upright as seen.
 if [[ -n "$real_python" ]] && "$real_python" -c 'import pikepdf, PIL' 2>/dev/null; then
   mkdir -p "$t/real"
@@ -208,6 +238,8 @@ PY
   check "real: a page turned a quarter: top left as seen, upright" '[[ "$(where "$t/real/b.pdf" 2)" == "0 170 -57 0 93 36 1 q" ]]'
   pyreal pdf_stamp "$t/real/in.pdf" "$t/real/c.pdf" "$t/real/sig.png" last bottom-right
   check "real: \"last\" is the last page; the others are untouched" '[[ "$(where "$t/real/c.pdf" 4)" == "0 -170 57 0 36 206 1 q" && "$(where "$t/real/c.pdf" 1)" == "none 0 20" ]]'
+  pyreal pdf_stamp "$t/real/in.pdf" "$t/real/e.pdf" "$t/real/sig.png" 1 bottom-right stamp
+  check "real: a drawing goes larger than a signature, up to 9 cm wide" '[[ "$(where "$t/real/e.pdf" 1)" == "255 0 0 85 321 36 1 q" ]]'
   rc=0; pyreal pdf_stamp "$t/real/in.pdf" "$t/real/d.pdf" "$t/real/sig.png" 9 top-left || rc=$?
   check "real: a page it does not have is 5, and nothing is written" '[[ $rc == 5 && ! -e "$t/real/d.pdf" ]]'
 else

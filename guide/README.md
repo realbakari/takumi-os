@@ -102,3 +102,9 @@ morning, a message, the app you had open.
 
 - [Focus](focus.md): a work session in one press, messages kept away while
   it lasts, kinds of focus that open your apps, and your week.
+
+## Sketch
+
+- [Sketch](apps.md#sketch): a quick note, a diagram or your signature, drawn
+  with a pen, a finger or the mouse, then copied, sent to your phone, put
+  into a PDF or kept as your signature.
