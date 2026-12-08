@@ -190,9 +190,9 @@ FocusScope {
                 x: Style.space(8); anchors.bottom: parent.bottom; anchors.bottomMargin: Style.space(4)
                 spacing: Style.space(8)
                 Item {
-                    width: Style.iconSmall; height: width
+                    width: group.path !== "" ? Style.restMarkFace : Style.iconSmall; height: width
                     anchors.verticalCenter: parent.verticalCenter
-                    IconImage { anchors.fill: parent; source: group.path; visible: group.path !== "" }
+                    AppIcon { size: parent.width; source: group.path; name: group.r ? group.r.app : ""; visible: group.path !== "" }
                     Icon { anchors.centerIn: parent; visible: group.path === ""; name: "bell"; size: Style.iconSmall }
                 }
                 Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: group.r ? group.r.app : "" }

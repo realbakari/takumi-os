@@ -556,7 +556,7 @@ FocusScope {
                         id: mark
                         width: Style.space(26); height: width
                         anchors.verticalCenter: parent.verticalCenter
-                        IconImage { anchors.fill: parent; source: said.path; visible: said.path !== "" }
+                        AppIcon { size: parent.width; source: said.path; name: said.modelData.app ?? ""; visible: said.path !== "" }
                         Icon { anchors.centerIn: parent; visible: said.path === ""; name: "bell"; size: Style.iconSmall }
                     }
                     Column {

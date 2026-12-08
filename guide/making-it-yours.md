@@ -107,20 +107,14 @@ them solid again. High contrast always stays solid, for reading.
 
 ## App icons
 
-The apps that come with Takumi, and the ones it offers when you type an app's
-name, wear icons drawn for Takumi: one simple mark on a rounded tile, in your
-theme's colours. A globe is the browser, a folder is Files, a waveform is
-Audacity. Change the theme and they change with it.
+Every app keeps its own icon: Firefox looks like Firefox, Spotify like
+Spotify, and an app you get from the Shelf or the web like itself. Takumi
+sets each one on the same rounded plate, in your theme's colours, so a screen
+of apps from many makers still looks like one set.
 
-A few apps keep their own icon on the same tile, on purpose: the other
-browsers next to Firefox, Gmail and Outlook next to Thunderbird, Microsoft
-365 next to LibreOffice, and game stores next to Steam. Two look-alike marks
-would leave you guessing which is which. Apps Takumi does not know keep their
-own icon on the tile too.
-
-If you would rather see every app's own icon, type `icons` and choose **Show
-apps' own icons**. Choose it again to bring Takumi's back. From a terminal,
-`takumi switch icons on` and `takumi switch icons off`.
+Takumi's own apps (Ask, Earlier, Capture Studio, Move in, Phone, Computer
+Health, Focus, Sketch and Windows) wear icons drawn for Takumi, on tiles in
+your theme's colours. Change the theme and they change with it.
 
 ## Going further
 
@@ -170,16 +164,19 @@ theme is only colours and pictures, never a program.
 
 ### An app icon of your own
 
-To draw one app's icon yourself, put a file in `~/.config/takumi/app-faces`
-named after the icon its app asks for (Firefox's is `firefox.svg`; the list
-is `/usr/share/takumi/app-faces/apps.tsv`). Draw it on a 24 by 24 grid as
-lines, the way Takumi's are, and write `{{ink}}` where a colour goes:
+To draw an icon for one of Takumi's apps yourself, put a file in
+`~/.config/takumi/app-faces` named after the icon the app asks for (Focus's
+is `takumi-focus.svg`; the list is `/usr/share/takumi/app-faces/apps.tsv`).
+Draw it on a 64 by 64 grid, name the colours of its tile and its one bright
+detail from your theme, and write `{{ink}}` for the colour of its subject:
 
 ```
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{{ink}}">
-  <path d="M4 12h16M12 4v16"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="accent">
+  <circle cx="32" cy="32" r="14" fill="{{ink}}"/>
+  <circle cx="32" cy="32" r="5" fill="{{spark}}"/>
 </svg>
 ```
 
-Takumi sets it on the same tile, in your theme's colours, the next time the
-theme changes (or type `theme` and choose the one you have).
+Takumi sets it on its tile, in your theme's colours, the next time the
+theme changes (or type `theme` and choose the one you have). The other colours
+you can use are in the developers' notes (`docs/look.md`).

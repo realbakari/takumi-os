@@ -1,4 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{{ink}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Ask: something said that became done, a bubble holding a check. Takumi's drawing (shell/apps/ask.qml) -->
-  <path d="M7 3.5h10a4 4 0 0 1 4 4v5.5a4 4 0 0 1-4 4h-4.5l-4.5 3.5v-3.5H7a4 4 0 0 1-4-4V7.5a4 4 0 0 1 4-4zM8.5 10.5l2.5 2.5 4.5-4.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="accent" data-spark="accent">
+  <!-- Ask: a conversation. Your words in front, a voice moving in them; the answer behind, already on its
+       way. On the accent, the emblem's own tile: Ask is Takumi speaking. Takumi's drawing (shell/apps/ask.qml). -->
+  <defs>
+    <linearGradient id="ask-ink" x1="13" y1="24" x2="43" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the answer, behind -->
+  <path d="M36.5 12h6a9 9 0 0 1 9 9v1a9 9 0 0 1-6.2 8.55l2.2 4.95-7.6-4.5h-3.4a9 9 0 0 1-9-9v-1a9 9 0 0 1 9-9z" fill="{{tile-mid}}" fill-opacity="0.85"/>
+  <!-- what you said, in front, with its shadow on the answer and the tile -->
+  <path d="M25 25.5h6a12 12 0 0 1 12 12v.5a12 12 0 0 1-12 12h-7.5l-8.5 4.5 2.4-6.4a12 12 0 0 1-3.4-8.6v-2a12 12 0 0 1 12-12z" transform="translate(1 1.75)" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <path d="M25 25.5h6a12 12 0 0 1 12 12v.5a12 12 0 0 1-12 12h-7.5l-8.5 4.5 2.4-6.4a12 12 0 0 1-3.4-8.6v-2a12 12 0 0 1 12-12z" fill="url(#ask-ink)"/>
+  <!-- a voice -->
+  <g fill="{{spark}}">
+    <rect x="17.5" y="35.25" width="3" height="5" rx="1.5"/>
+    <rect x="22.5" y="32" width="3" height="11.5" rx="1.5"/>
+    <rect x="27.5" y="29.5" width="3" height="16.5" rx="1.5"/>
+    <rect x="32.5" y="33" width="3" height="9.5" rx="1.5"/>
+    <rect x="37.5" y="35.25" width="3" height="5" rx="1.5"/>
+  </g>
 </svg>

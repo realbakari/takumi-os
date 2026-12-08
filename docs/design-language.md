@@ -11,8 +11,8 @@ is a pixel your work does not get, so the shell earns each one.
 ## One theme recolours everything
 
 A theme is not a wallpaper and an accent. It is the terminal, the editor's
-syntax, the system monitor's graphs, the faces Takumi draws for every app it
-ships or offers, the file manager's folders, GTK chrome and controls, Firefox
+syntax, the system monitor's graphs, the icons of Takumi's own apps and the
+plate every other app's icon stands on, the file manager's folders, GTK chrome and controls, Firefox
 tabs and address bar, the focus ring and the sky, all from one `theme.toml`,
 all changing together. When something does not follow the theme, that is a
 bug.
@@ -42,6 +42,70 @@ login screen as the boot splash's tile rises onto it, and at the end of an
 install. In the Core it is also a face: it breathes at rest, opens into a
 wave that follows a voice when you talk to Takumi, and answers with small
 moods ([voice.md](voice.md)). It never leaves the capsule.
+
+## App icons
+
+Two rules, then a grid. Another maker's app keeps its maker's icon, untouched:
+its brand is its own, and the rule from
+[Fluent](https://fluent2.microsoft.design/iconography) holds: never change
+the colour of a product's icon. Takumi gives it a plate, as Windows plates an
+icon that brings no theme of its own
+([app icon construction](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-construction)),
+so a grid of apps from many makers reads as one family
+([look.md](look.md#takumis-app-icons)). Takumi's own apps get icons drawn for
+them, and these are the rules they are drawn to. Each comes from Apple's
+[App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons)
+or Microsoft's
+[Windows app icons](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-design),
+and is made Takumi's here.
+
+- **The emblem's tile.** 匠 is the ground colour on a tile of the accent;
+  every icon of Takumi's is an object in the ground colour on a tile of a
+  colour from the theme. Ask, which is Takumi speaking, has the accent itself.
+- **One grid.** 64 units, an 8 by 8 grid of 8. The tile runs from 4 to 60
+  with a corner of 15, the same box as the plate. The subject sits in the
+  middle: a round one about 30 across, a square one about 26, a tall one 24 by
+  32, a wide one 34 by 24, so they weigh the same; nothing that matters
+  falls outside the keyline circle that is 80% of the tile. Outer corners
+  round by about 2.5, inner ones by 1.5, and no sharp points (Apple: avoid
+  thin lines and sharp corners; Microsoft: 2 px outer, 1 px inner on 48).
+- **One metaphor, literal.** What the app is for, in one or two familiar
+  things, recognisable without its name; no letters (Microsoft: Metaphor;
+  Apple: text only when essential). A clock turned back, a moving box, a
+  phone, a pen lifting off paper.
+- **A silhouette of its own.** Few shapes with few corners, no extremes of
+  thick and thin, so each reads by its outline alone at 16 pixels, where one
+  unit is a quarter of a pixel and nothing finer than 3 units survives
+  (Microsoft: Silhouette, Detail; Fluent: simplify below 48).
+- **Layers, back to front.** The tile, at most one layer behind the subject,
+  the subject, and at most one spark of another colour on it (Apple: a
+  background and one to three foreground layers, at most four groups).
+  Filled, overlapping shapes with clear edges, and translucency where one
+  layer shows through another (Apple: Design, Layer design). Flat layers seen
+  straight on; only a thing whose volume is the point is drawn from above a
+  corner, like the Windows box (Microsoft: Perspective).
+- **One light, from the top left.** The tile turns from its lighter step
+  there to its deeper one in about two steps along 120 degrees, never a
+  reflection (Microsoft: Colour and gradients). A catch of light runs along
+  its upper edge, a one-pixel edge holds it on a pale ground (Microsoft:
+  Layering, a 1 px contour at every height). A subject casts a shadow only on
+  the layers under it, down and right, in the tile's own shadow colour;
+  shadows from light onto dark (Microsoft: Layering and shadow). No glows,
+  bevels or blurs (Apple: Visual effects).
+- **Colour from the theme, weighed the same.** A tile takes a role's hue and
+  saturation from the theme and its lightness is moved until it stands from
+  the ground as far as the accent does, so nine tiles read as one set of
+  glazes and no hue shouts (Microsoft: a monochrome lane per icon, light,
+  base and dark; yellow must darken toward brown on light themes and red is
+  hard on dark ones, so only lightness moves, never hue). Red is a spark only
+  where it means recording.
+- **Readable everywhere.** Dark, medium and light values in each icon; the
+  tile at 3:1 or better on the ground, the subject at 3:1 on its tile, the
+  spark at 3:1 on the subject, in every theme and every phase (Microsoft:
+  Colour contrast; Apple: Accessibility). Themes and phases are Takumi's
+  appearances: the shapes never change, only the colours (Apple: Appearances).
+- **Data, never code.** Shapes and gradients in SVG, nothing Qt's SVG Tiny
+  renderer cannot draw; colours are tokens the theme fills in.
 
 ## Hierarchy through type
 
@@ -110,7 +174,8 @@ off` stills niri's too.
 
 ## What we avoid
 
-- Glow blobs, gradient app tiles, rainbow accents, glassmorphism stacks.
+- Glow blobs, rainbow accents, glassmorphism stacks.
+- Redrawing, recolouring or replacing another maker's logo.
 - Placeholder art. Shipped native themes carry bespoke visual identity; procedural skies are generated per theme from its palette and name.
 - Icons from a patched font. Strokes, or the app's own icon.
 - Anything on screen that is not either your work or the one object.

@@ -13,7 +13,7 @@ file first, else `/usr/share/takumi/shell/apps/ask.qml`). It is one window:
 a second `open` brings the first forward through its IPC (`qs -p <file> ipc
 call ask page ask|routines`, `... request <words>`) and niri's
 `focus-window`. The Palette finds it as the app **Ask**
-(`default/applications/takumi-ask.desktop`, its face
+(`default/applications/takumi-ask.desktop`, its icon
 `default/app-faces/takumi-ask.svg`) and the **Routines** row (`takumi
 routine open`, found by "routine", "every morning", "at login"…).
 

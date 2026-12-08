@@ -142,7 +142,7 @@ command rows (`commands/palette/index`): "texts" reaches no other phone row.
 ```
 shell/apps/phone.qml, shell/apps/Phone/          /usr/share/takumi/shell/apps/   the window
 default/applications/takumi-phone.desktop       /usr/share/applications/        its app entry: the Palette row "Phone"
-default/app-faces/takumi-phone.svg              /usr/share/takumi/app-faces/    its face
+default/app-faces/takumi-phone.svg              /usr/share/takumi/app-faces/    its icon
 lib/phone.sh                                    /usr/share/takumi/lib/          the work
 ~/Pictures/<phone>/                             photos copied from the phone
 ~/.config/kdeconnect/<phone>/kdeconnect_clipboard/config   the clipboard both ways (KDE Connect's own file)
@@ -169,7 +169,7 @@ why it cannot, texts newest first and one conversation heard on the bus, names
 from the phone's contacts, answering (and the older daemon's way),
 notifications listed and dismissed, the camera newest first, copies that never
 replace a file, the clipboard's setting, the sections `open` writes, the
-Palette's rows, and the window's own files: its entry, its face, its title,
+Palette's rows, and the window's own files: its entry, its icon, its title,
 its folder's imports, and red and amber only where they belong.
 
 What needs a real phone, on a running Takumi: pairing from the window with the

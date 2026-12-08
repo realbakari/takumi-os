@@ -22,21 +22,13 @@ Rectangle {
     color: faceArea.pressed ? Theme.tint(Style.fillPressed) : faceArea.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
     scale: faceArea.pressed ? Style.press : 1
     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-    IconImage {
-        id: faceIcon
+    // Its icon on its plate (Parts/AppIcon.qml), the same as the marks of windows beside it.
+    AppIcon {
         anchors.centerIn: parent
-        implicitSize: Style.restMarkIcon
+        size: Style.restMarkFace
         source: face.source
-        visible: face.source !== ""
+        name: face.name
         opacity: faceArea.containsMouse ? 1 : Style.markRest
-    }
-    // No icon anywhere: the app's first letter, as quiet as an icon would be.
-    Label {
-        anchors.centerIn: parent
-        visible: !faceIcon.visible
-        text: (face.name || "?").charAt(0).toUpperCase()
-        font.pixelSize: Style.restSmall; font.weight: Font.DemiBold
-        dim: Style.textMicro
     }
     MouseArea {
         id: faceArea

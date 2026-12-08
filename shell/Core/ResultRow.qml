@@ -125,14 +125,12 @@ Pressable {
             sourceSize: Qt.size(Style.previewSlotWidth * 2, Style.iconSlot * 2)
             asynchronous: true
         }
-        Image {
+        AppIcon {
             visible: row.appPath !== ""
             anchors.centerIn: parent
-            width: Style.space(26); height: width
+            size: Style.space(26)
             source: row.appPath
-            sourceSize: Qt.size(width * 2, height * 2)
-            cache: !row.appPath.startsWith("file://")
-            asynchronous: true
+            name: row.modelData.title ?? ""
         }
         Label {
             visible: !!row.modelData.char

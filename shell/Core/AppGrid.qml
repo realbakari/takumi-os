@@ -4,7 +4,6 @@
 import QtQuick
 import Quickshell
 import "../Look"
-import "../Look/Icons.js" as Icons
 import "../Parts"
 
 GridView {
@@ -63,54 +62,18 @@ GridView {
             // It gives when pressed, and only then: the selection's wash says which tile is current.
             scale: tile.pressed ? Style.press : 1
             Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-            // Takumi's app faces come with their tile drawn in (default/app-faces/tile.svg). Any other app, and
-            // every app with "Show apps' own icons" on, keeps its maker's icon, untouched, set on the same tile:
-            // same plate, same wash, same rim, same size.
-            readonly property bool plated: tile.iconPath !== "" && !Icons.isOwnApp(String(tile.modelData.icon ?? ""))
-            // An app with no icon, or one the icon theme does not have, keeps the same plate with its first
-            // letter on it, so no tile in the grid drops out of the set. Only a glyph tile (All apps) differs.
-            // (Not while a picture is still loading: the letter would flash before the icon.)
-            readonly property bool lettered: !tile.modelData.glyph && (tile.iconPath === "" || picture.status === Image.Error)
-            Rectangle {
-                visible: (face.plated && picture.status === Image.Ready) || face.lettered
-                anchors.fill: parent; anchors.margins: parent.width * Style.platePad
-                radius: parent.width * Style.plateRadius
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.surface }
-                    GradientStop { position: 1; color: Theme.background }
-                }
-                border.width: Style.hairline; border.color: Theme.tint(0.16)
-                Rectangle {
-                    anchors.fill: parent; radius: parent.radius
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: Theme.accentTint(0.1) }
-                        GradientStop { position: 0.6; color: Theme.accentTint(0) }
-                    }
-                }
-            }
-            Image {
-                id: picture
-                anchors.fill: parent
-                anchors.margins: face.plated ? parent.width * Style.plateInset : 0
-                visible: tile.iconPath !== "" && status === Image.Ready
+            // Takumi's own apps wear their icon; every other app its maker's, on Takumi's plate (Parts/AppIcon.qml).
+            AppIcon {
+                visible: !tile.modelData.glyph
+                size: Style.appIcon
                 source: tile.iconPath
-                fillMode: Image.PreserveAspectFit
-                sourceSize: Qt.size(width * 2, height * 2)
-                cache: !tile.iconPath.startsWith("file://")
-                asynchronous: true
-                smooth: true
-            }
-            Label {
-                visible: face.lettered
-                anchors.centerIn: parent
-                text: String(tile.modelData.title ?? "?").trim().charAt(0).toUpperCase()
-                font.pixelSize: Style.heading; font.weight: Font.Medium
-                color: tile.current ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
+                name: tile.modelData.title ?? ""
+                lit: tile.current
             }
             // A glyph tile such as All apps: the stroke icon on a soft square.
             Rectangle {
                 anchors.fill: parent
-                visible: !picture.visible && !face.lettered
+                visible: !!tile.modelData.glyph
                 radius: Style.slotRadius * 1.4
                 color: tile.current ? Theme.accentTint(Style.fillSlotCurrent) : Theme.tint(0.07)
                 border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)

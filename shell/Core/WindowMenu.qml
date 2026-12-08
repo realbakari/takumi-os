@@ -70,12 +70,14 @@ Rectangle {
             leftPadding: Style.space(10); topPadding: Style.space(6); bottomPadding: Style.space(6)
             spacing: Style.space(8)
             width: body.width
-            IconImage {
+            AppIcon {
                 id: head
+                readonly property string path: menu.m ? menu.owner.iconFor(menu.m.appId) : ""
                 anchors.verticalCenter: parent.verticalCenter
-                implicitSize: Style.restMarkIcon
-                source: menu.m ? menu.owner.iconFor(menu.m.appId) : ""
-                visible: source != ""
+                size: Style.restMarkFace
+                source: path
+                name: menu.appName
+                visible: path !== ""
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter

@@ -71,11 +71,15 @@ Singleton {
     readonly property int appCell:        space(106)  // an app tile on the empty Palette and in the grid of every app
     readonly property int appIcon:        space(44)
     readonly property int appColumns:     6
-    // Another maker's icon on Takumi's squircle: the plate's margin, its corner and how far in the icon
-    // sits, as shares of the icon's box. The plate matches the one drawn into Takumi's own app icons.
+    // Another maker's icon on Takumi's plate (Parts/AppIcon.qml): the plate's margin and corner, the same box as
+    // Takumi's own tiles (default/app-faces/tile.svg: 4 and 15 on the 64 grid), and how far in the maker's
+    // canvas sits, as shares of the icon's box: two thirds of it, about the 80% keyline of the plate once the
+    // maker's own margins are counted; a little more under plateSmall, where every pixel of the logo counts.
     readonly property real platePad:      0.0625
     readonly property real plateRadius:   0.234
-    readonly property real plateInset:    0.23
+    readonly property real plateInset:    0.17
+    readonly property real plateInsetSmall: 0.12
+    readonly property int plateSmall:     32
     readonly property int themeColumns:   3           // visual Theme gallery grid
     readonly property int themeCellH:     space(138)
     readonly property int emojiColumns:   9           // visual Emoji picker grid
@@ -99,6 +103,7 @@ Singleton {
     readonly property int restMedia:      space(240)
     readonly property int restMark:       space(26)   // a window's mark on the strip: its slot
     readonly property int restMarkIcon:   space(16)   // and the app's icon in it, smaller than the app you are in
+    readonly property int restMarkFace:   space(20)   // the same icon on its plate (Parts/AppIcon.qml): the logo stays 16
     readonly property int restMarks:      7           // marks the capsule holds before the rest are counted at its ends
     readonly property int menuWidth:      space(232)  // a window's menu above its mark
     readonly property int menuRow:        space(32)

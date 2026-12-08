@@ -263,11 +263,12 @@ Item {
             onHoveredChanged: { if (menuOn) rest.menuHover(hovered); else rest.hover(appSeg, hovered); }
             onClicked: { rest.closeMenu(); rest.searchRequested(rest.appName); }
             onRightClicked: if (mark) rest.openMenu(mark, appSeg)
-            IconImage {
+            AppIcon {
                 anchors.verticalCenter: parent.verticalCenter
-                implicitSize: Style.restAppIcon
+                size: Style.restAppIcon
                 source: rest.appIconSource
-                visible: source != ""
+                name: rest.appName
+                visible: rest.appIconSource !== ""
             }
             Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: rest.appName; font.weight: Font.DemiBold }
             Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText;
@@ -335,22 +336,14 @@ Item {
                              : markArea.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
                         scale: markArea.pressed ? Style.press : 1
                         Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-                        IconImage {
-                            id: markIcon
+                        // The app's icon on its plate (Parts/AppIcon.qml), or the plate with its first letter.
+                        AppIcon {
                             anchors.centerIn: parent
-                            implicitSize: Style.restMarkIcon
+                            size: Style.restMarkFace
                             source: mark.source
-                            visible: mark.source !== ""
+                            name: mark.name
                             // The windows you are not in step back a little; the one you are in is whole.
                             opacity: markCell.mk.focused || markArea.containsMouse ? 1 : Style.markRest
-                        }
-                        // No icon anywhere: the app's first letter, as quiet as an icon would be.
-                        Label {
-                            anchors.centerIn: parent
-                            visible: !markIcon.visible
-                            text: (mark.name || "?").charAt(0).toUpperCase()
-                            font.pixelSize: Style.restSmall; font.weight: Font.DemiBold
-                            dim: markCell.mk.focused ? 0.92 : Style.textMicro
                         }
                         MouseArea {
                             id: markArea

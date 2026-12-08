@@ -185,7 +185,7 @@ commands/focus/*                            start, quiet, end (in the Palette); 
 commands/palette/focus                      the Palette's focus rows
 shell/apps/focus.qml, shell/apps/Focus/     the window (qs -p); Look and Parts through shell/apps' links
 default/applications/takumi-focus.desktop   its app entry: the Palette row "Focus"
-default/app-faces/takumi-focus.svg          its face
+default/app-faces/takumi-focus.svg          its icon
 ~/.config/takumi/focus/<kind>.toml          your kinds
 ~/.local/state/takumi/focus/session         the session (key=value), kept through a restart
 ~/.local/state/takumi/focus/before          what it changed and what was there
