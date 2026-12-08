@@ -15,7 +15,7 @@ takumi connections open       the window (hidden: its way in is the Palette row 
 **The sentence.** "14 connections · 5 programs · 6 countries", or "Nothing is connected right now". It is
 counted from the sockets, at the top of the window and on the command's first line.
 
-**The map.** The world from one edge of the window to the other, with a line arching from here to each
+**The map.** The world across the page's column, inset like everything else, with a line arching from here to each
 country a connection goes to: thicker with more connections, the country's name and its count tied to the
 far end by a short line. Each line is the shortest way over the globe, so on the flat map it bends toward
 the poles and, across the Pacific, leaves by one edge and comes back by the other. Here is the city this
@@ -23,10 +23,12 @@ computer's time zone is named for, ringed in the accent. Night lies over the map
 Longitudes are written along the foot. The map draws again only when a place or a count changes. Pressing a program turns its lines to the accent and dims the rest.
 
 **The counts.** The world, this network, this computer, listening: four numbers under the map, and beside
-them how the number of connections has gone over the last five minutes. The line stands on zero.
+them how the number of connections has gone over the last five minutes, with the most it reached. The line
+stands on zero, a faint wash under it, the newest reading a dot at its right end.
 
-**Programs.** The busiest first, each with where it reaches, what it is doing in the ports' words, and a
-line along its foot for its part of the busiest program's count. Pressing one lists its connections: where, the
+**Programs.** The busiest first, each a row: its name and, under it, where it reaches; a short bar, the
+same length in every row, for its part of the busiest program's count; and the count, right-aligned.
+Pressing one lists its connections: where, the
 address and port, and what the port is for in words ("the web, sealed", "fetching mail"). Up and Down move
 the pick; Escape lets it go, and then closes the window.
 
