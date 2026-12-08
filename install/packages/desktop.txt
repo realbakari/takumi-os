@@ -97,6 +97,7 @@ dosfstools
 e2fsprogs
 wl-mirror          # the built-in screen on a projector (takumi display mirror)
 baobab             # what fills the disk
+gnome-disk-utility # Disks: name a drive, check it, partitions, a speed test (docs/drives.md)
 imagemagick        # a theme from a picture (takumi theme from), a typed signature (takumi pdf sign)
 python-pikepdf     # signing a PDF: the signature stamped on a page (takumi pdf sign, https://pikepdf.readthedocs.io/)
 python-pillow      # and the signature's picture read for it (https://pillow.readthedocs.io/)

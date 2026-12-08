@@ -51,13 +51,17 @@ for:
 |---|---|
 | Get Outlook, Get Word, Get Excel, Get PowerPoint, Get Teams | Microsoft 365 ("office" or "microsoft" lists all five) |
 | Get WhatsApp | web.whatsapp.com |
-| Get Gmail, Get Google Calendar | Google |
+| Get Gmail, Get Google Calendar, Get Google Maps, Get Google Photos, Get Google Messages, Get Google Drive | Google |
+| Get YouTube, Get Netflix | youtube.com, netflix.com |
+| Get GitHub | github.com |
 | Get Notion, Get Figma | notion.so, figma.com |
 | Get Discord (web) | discord.com, beside the Discord app |
-| Get ChatGPT, Get Claude | chatgpt.com, claude.ai |
+| Get ChatGPT, Get Claude, Get Gemini, Get Grok, Get Perplexity | chatgpt.com, claude.ai, gemini.google.com, grok.com, perplexity.ai |
 | Get GeForce NOW, Get Xbox Cloud Gaming | play.geforcenow.com, xbox.com/play: games streamed from the cloud, in the browser the makers support |
 
-Enter makes it in a second or two, and its row leaves the Shelf.
+Enter makes it in a second or two, and its row leaves the Shelf. From
+Flathub the Shelf also offers Zed (a code editor), Foliate (books), Pinta
+(crop, resize and draw on a picture) and Podcasts.
 `takumi app web <address> [name]` makes one from any site; without a name it
 takes the site's own short name (its application-name or og:site_name, else
 its title when that is short), else one from the address.

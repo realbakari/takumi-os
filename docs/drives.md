@@ -217,7 +217,8 @@ shown only when it is installed. Free space is `df` on `/`.
 - The notice offers one thing, opening; ejecting is a row in the Palette.
 - CDs and DVDs: udisks powers off USB drives and cards, it does not open a
   tray.
-- Naming a drive, checking a filesystem for errors, partitions, and a speed test.
+- Naming a drive, checking a filesystem for errors, partitions, and a speed test
+  are in Disks (GNOME's, shipped), not yet in Takumi's own commands.
 - iCloud Drive: rclone has no way in that Apple allows for it.
 - A cloud's files kept on this computer even when not opened ("always keep
   on this device"): rclone mount fetches on open.
