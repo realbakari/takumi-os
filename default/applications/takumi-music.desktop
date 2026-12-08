@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Music
+GenericName=Your songs, by album
+Comment=The songs in your Music folder, by album and artist; it keeps playing with the window closed
+Exec=takumi music open
+Icon=takumi-music
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;songs;albums;artists;library;player;play;shuffle;mp3;flac;listen;
+StartupNotify=false

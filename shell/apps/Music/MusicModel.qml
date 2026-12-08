@@ -1,0 +1,67 @@
+// What Music knows: the library (`takumi music list --json`, read when the window opens and when asked: albums,
+// their songs and pictures) and what plays (`takumi music now`, every second: the song, where it is, what comes
+// next). Every change is a `takumi music` command. See docs/music.md.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../Look"
+
+Item {
+    id: store
+    visible: false
+
+    property var albums: []
+    property int songs: 0
+    property int seconds: 0
+    property string root: ""
+    property bool reading: true        // the library is being read
+    property var now: ({ playing: false })
+    readonly property bool playing: now.playing === true
+    readonly property var song: playing ? now.song : null
+
+    function read() { if (!asking.running) asking.running = true; }
+    function look() { reading = true; if (!library.running) library.running = true; }
+    function act(words) { Quickshell.execDetached(["takumi", "music"].concat(words)); again.restart(); }
+    function playAlbum(id, from) { act(["play", "--album", id, "--from", String(from || 0)]); }
+    function shuffleAlbum(id) { act(["play", "--shuffle", "--album", id]); }
+    // 4:05, or 1:02:09 past an hour.
+    function clock(s) {
+        s = Math.max(0, Math.floor(s || 0));
+        const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = String(s % 60).padStart(2, "0");
+        return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + r : m + ":" + r;
+    }
+    // 41 min, or 2 h 14 min.
+    function span(s) {
+        const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60);
+        return h > 0 ? Words.tr("{h} h {m} min", { h: h, m: m }) : Words.tr("{m} min", { m: m });
+    }
+
+    Component.onCompleted: { read(); look(); }
+    Timer { interval: Sizes.every; running: true; repeat: true; onTriggered: store.read() }
+    Timer { id: again; interval: 400; onTriggered: store.read() }
+
+    Process {
+        id: asking
+        command: ["takumi", "music", "now"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { store.now = JSON.parse(text); } catch (e) {} }
+        }
+    }
+    Process {
+        id: library
+        command: ["takumi", "music", "list", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const j = JSON.parse(text);
+                    store.albums = j.albums ?? [];
+                    store.songs = j.songs ?? 0;
+                    store.seconds = j.seconds ?? 0;
+                    store.root = j.root ?? "";
+                } catch (e) {}
+                store.reading = false;
+            }
+        }
+        onExited: store.reading = false
+    }
+}

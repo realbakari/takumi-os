@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="magenta" data-spark="accent">
+  <!-- Music: on the 64 grid, three albums stood one behind the other, the front one whole, a disc sliding out of
+       it with its middle in the spark: the one playing. Every shape is 3.5 units or more. Takumi's drawing
+       (shell/apps/music.qml). -->
+  <defs>
+    <linearGradient id="mu-ink" x1="12" y1="14" x2="44" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the two albums behind, fainter the further back -->
+  <rect x="20" y="10" width="28" height="28" rx="4" fill="{{ink-lo}}" fill-opacity="0.35"/>
+  <rect x="16" y="14" width="30" height="30" rx="4" fill="{{ink-lo}}" fill-opacity="0.6"/>
+  <!-- the disc, sliding out to the right -->
+  <circle cx="40" cy="36" r="14" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <circle cx="39" cy="35" r="14" fill="{{ink-hi}}" fill-opacity="0.85"/>
+  <!-- the album in front -->
+  <rect x="10" y="20" width="32" height="32" rx="4.5" fill="url(#mu-ink)"/>
+  <!-- the disc's middle, in the spark: what plays -->
+  <circle cx="47" cy="35" r="4" fill="{{spark}}"/>
+</svg>

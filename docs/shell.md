@@ -62,6 +62,7 @@ apps/health.qml, apps/Health/   Computer Health, a window of its own run by `qs 
 apps/deck.qml, apps/Deck/       the Audio Deck, a window of its own run by `qs -p` ([deck.md](deck.md))
 apps/pulse.qml, apps/Pulse/     Pulse, a window of its own run by `qs -p` ([pulse.md](pulse.md))
 apps/drop.qml, apps/Drop/       Drop, a window of its own run by `qs -p` ([drop.md](drop.md))
+apps/music.qml, apps/Music/     Music, a window of its own run by `qs -p` ([music.md](music.md))
 apps/radio.qml, apps/Radio/     Radio, a window of its own run by `qs -p` ([radio.md](radio.md))
 ```
 

@@ -380,6 +380,21 @@ $XDG_RUNTIME_DIR/takumi/drop/offer            the files offered while a Drop is 
 
 See [drop.md](drop.md).
 
+<!-- Music -->
+## Music
+
+```
+shell/apps/music.qml, shell/apps/Music/       /usr/share/takumi/shell/apps/        the window, run by takumi music open (qs -p)
+default/applications/takumi-music.desktop     /usr/share/applications/             its app entry: the Palette row "Music"
+default/app-faces/takumi-music.svg            /usr/share/takumi/app-faces/         its icon
+lib/music.sh                                  /usr/share/takumi/lib/               the library, its pictures, and mpv
+~/.cache/takumi/music/index.jsonl             the library, a song a line, read from the songs' tags
+~/.cache/takumi/music/covers/                 each album's picture, a 480 pixel square
+$XDG_RUNTIME_DIR/takumi/music/                mpv's socket and pid, the queue, and whether it is shuffled
+```
+
+See [music.md](music.md).
+
 <!-- Radio -->
 ## Radio
 

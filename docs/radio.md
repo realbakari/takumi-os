@@ -2,7 +2,8 @@
 
 Live stations from everywhere, found in the open directory [Radio Browser](https://api.radio-browser.info/)
 keeps and played by [mpv](https://mpv.io/manual/stable/). A station plays on its own, so it keeps playing
-with the window closed, and its volume is in the Audio Deck as "Radio" ([deck.md](deck.md)).
+with the window closed, and its volume is in the Audio Deck as "Radio" ([deck.md](deck.md)). Radio and
+[Music](music.md) take turns: one starting stops the other.
 
 ## What it does
 

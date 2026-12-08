@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Play your music: an album, an artist, a song or anything that matches the words; nothing named, everything shuffled
+usage: [--shuffle] [--album <id> [--from <n>] | --artist <name> | file… | words…]
+example: takumi music play kind of blue
+example: takumi music play --shuffle --artist "Nina Simone"
+risk: 0
+title: Play music
+words: music play song album artist songs library shuffle listen
+glyph: play
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; . "$l/core.sh"; break; }; done
+declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Music needs jq"
+# A queue of songs from the index (lib/music.sh), played by mpv on its own: it keeps playing with Music closed.
+# Words find, in this order, an album by its name, an artist, then a song (it plays on through the rest of its
+# album). Run with nothing while paused, it plays on. Exit status: 0 playing · 1 mpv missing, or nothing
+# matched · 2 usage · 3 no songs in the Music folder.
+usage() { echo "usage: takumi music play [--shuffle] [--album <id> [--from <n>] | --artist <name> | file… | words…]" >&2; exit 2; }
+shuffle=""; album=""; from=0; artist=""; files=(); words=()
+while (( $# )); do
+  case "$1" in
+    --shuffle) shuffle=shuffle; shift ;;
+    --album) [[ -n "${2:-}" ]] || usage; album=$2; shift 2 ;;
+    --from) [[ "${2:-}" =~ ^[0-9]+$ ]] || usage; from=$((10#$2)); shift 2 ;;
+    --artist) [[ -n "${2:-}" ]] || usage; artist=$2; shift 2 ;;
+    -*) usage ;;
+    *) if [[ -f "$1" ]]; then files+=("$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"); else words+=("$1"); fi; shift ;;
+  esac
+done
+if [[ -z "$album$artist$shuffle" && ${#files[@]} -eq 0 && ${#words[@]} -eq 0 ]] && music_running; then
+  if [[ "$(music_ask '[["get_property","pause"]]' | jq -c '.[0]' 2>/dev/null)" == true ]]; then
+    music_ask '[["set_property","pause",false]]' >/dev/null || true
+    core_done "Playing on"; exit 0
+  fi
+fi
+queue="$music_room/queue.txt"; mkdir -p "$music_room"
+if (( ${#files[@]} )); then
+  printf '%s\n' "${files[@]}" > "$queue"
+  music_play "$queue" 0 "$shuffle" || core_fail 1 "Music needs mpv"
+  if (( ${#files[@]} == 1 )); then core_done "$(words "Playing {song}" song="$(basename "${files[0]}")")"; else core_done "$(words "Playing {n} songs" n="${#files[@]}")"; fi
+  exit 0
+fi
+[[ -s "$music_index" ]] || music_scan >/dev/null
+lib=$(music_library)
+[[ "$(jq '.songs' <<< "$lib")" != 0 ]] || core_fail 3 "$(words "No songs in {dir} yet" dir="$(music_root)")"
+w="${words[*]:-}"
+# chosen: {what, title, start, paths}
+chosen=$(jq -c --arg album "$album" --arg artist "$artist" --arg w "$w" --argjson from "$from" '
+  def low: ascii_downcase;
+  # Every song by an artist: theirs on their albums, and theirs on other albums.
+  def by($a; $n): [$a[] | (.artist | low) as $aa | .songs[] | select($aa == $n or (.a | low) == $n) | .p];
+  .albums as $a
+  | if $album != "" then ($a | map(select(.id == $album)) | first) as $x
+      | if $x then {what: "album", title: $x.title, by: $x.artist, start: $from, paths: [$x.songs[].p]} else null end
+    elif $artist != "" then by($a; $artist | low) as $ps
+      | ([$a[] | .artist, (.songs[] | .a)] | map(select(low == ($artist | low))) | first // $artist) as $name
+      | if ($ps | length) > 0 then {what: "artist", title: $name, start: 0, paths: $ps} else null end
+    elif $w == "" then {what: "all", title: "", start: 0, paths: [$a[] | .songs[] | .p]}
+    else ($w | low) as $q
+      | (($a | map(select((.title | low) == $q)) | first) // ($a | map(select(.title | low | contains($q))) | first)) as $x
+      | if $x then {what: "album", title: $x.title, by: $x.artist, start: 0, paths: [$x.songs[].p]}
+        else ([$a[] | .artist, (.songs[] | .a)] | map(select(. != "" and (low | contains($q)))) | first) as $who
+        | if $who then {what: "artist", title: $who, start: 0, paths: by($a; $who | low)}
+          else ([$a[] | . as $al | .songs | to_entries[] | select(.value.t | low | contains($q)) | {al: $al, i: .key, t: .value.t}] | first) as $s
+          | if $s then {what: "song", title: $s.t, by: $s.al.artist, start: $s.i, paths: [$s.al.songs[].p]} else null end end end end' <<< "$lib")
+[[ -n "$chosen" && "$chosen" != null ]] || core_fail 1 "$(words "Nothing in your music is called {w}" w="${w:-$album$artist}")"
+jq -r '.paths[]' <<< "$chosen" > "$queue"
+start=$(jq -r '.start' <<< "$chosen"); (( start < $(wc -l < "$queue") )) || start=0
+[[ "$(jq -r .what <<< "$chosen")" == all && -z "$shuffle" && ${#words[@]} -eq 0 ]] && shuffle=shuffle
+music_play "$queue" "$start" "$shuffle" || core_fail 1 "Music needs mpv"
+what=$(jq -r .what <<< "$chosen"); title=$(jq -r .title <<< "$chosen"); by=$(jq -r '.by // ""' <<< "$chosen")
+case "$what" in
+  all) core_done "$(words "Playing all {n} songs, shuffled" n="$(wc -l < "$queue" | tr -d ' ')")" ;;
+  artist) core_done "$(words "Playing {artist}" artist="$title")${shuffle:+, shuffled}" ;;
+  *) if [[ -n "$by" ]]; then core_done "$(words "Playing {title} by {artist}" title="$title" artist="$by")${shuffle:+, shuffled}"
+     else core_done "$(words "Playing {title}" title="$title")${shuffle:+, shuffled}"; fi ;;
+esac

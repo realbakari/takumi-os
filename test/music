@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Contract checks for Music (lib/music.sh, commands/music/*, the window's files) against a fake ffprobe that reads
+# a song's tags from a file beside it, a fake ffmpeg that makes pictures, and a fake mpv that answers on its
+# socket: songs are read from their tags, or from their file and folder names; hidden folders and other files
+# are left out; albums get their pictures; a second look reads only what changed; words play an album, an
+# artist or a song; what plays is read back; pause, next, back and stop; the radio stops when music starts;
+# and the window runs nothing but takumi.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null && command -v python3 >/dev/null || { echo "   (jq or python3 not installed; music checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+# A short folder: mpv's socket path must fit in a Unix socket's name.
+t=$(mktemp -d /tmp/tkm.XXXXXX); t=$(cd "$t" && pwd -P)
+export HOME=$t/h XDG_RUNTIME_DIR=$t/r XDG_CACHE_HOME=$t/c XDG_CONFIG_HOME=$t/g XDG_STATE_HOME=$t/s FAKE=$t/f
+export TAKUMI_MPV=$t/b/mpv TAKUMI_MUSIC_VOLUME=0
+mkdir -p "$t/b" "$HOME" "$XDG_RUNTIME_DIR" "$FAKE"
+export PATH="$t/b:$repo/bin:$PATH"
+stopall() { [[ -f "$XDG_RUNTIME_DIR/takumi/music/mpv.pid" ]] && kill "$(cat "$XDG_RUNTIME_DIR/takumi/music/mpv.pid")" 2>/dev/null; [[ -n "${radio:-}" ]] && kill "$radio" 2>/dev/null; return 0; }
+trap 'stopall; rm -rf "${t:?}"' EXIT
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+# mpv's arguments as the newest mpv gave them: plays clear them first (said), args waits for them.
+args() { local _; for _ in $(seq 30); do [[ -s "$FAKE/mpv-args" ]] && break; sleep 0.1; done; grep -qx -- "$1" "$FAKE/mpv-args"; }
+# A play waits for its mpv's socket, which the fake makes after it wrote its arguments.
+said() {
+  rm -f "$FAKE/mpv-args"; local out rc=0 _; out=$("$@" 2>&1) || rc=$?
+  if (( rc == 0 )) && [[ "$*" == "takumi music play"* ]]; then for _ in $(seq 30); do [[ -S "$XDG_RUNTIME_DIR/takumi/music/mpv.sock" ]] && break; sleep 0.1; done; fi
+  printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"
+}
+
+printf '#!/bin/sh\necho "$HOME/Music"\n' > "$t/b/xdg-user-dir"
+# ffprobe: the tags in "<song>.tags" beside it, else only a length.
+cat > "$t/b/ffprobe" <<'FAKE'
+#!/bin/sh
+for last; do :; done
+echo "$last" >> "$FAKE/probed"
+if [ -f "$last.tags" ]; then cat "$last.tags"; else echo '{"format":{"duration":"201.4"}}'; fi
+FAKE
+# ffmpeg: a picture from a folder's image, or from a song unless its name says it has none.
+cat > "$t/b/ffmpeg" <<'FAKE'
+#!/bin/sh
+for last; do :; done
+src=""; prev=""; for a; do [ "$prev" = -i ] && src=$a; prev=$a; done
+echo "ffmpeg $src" >> "$FAKE/calls"
+case "$src" in *nopic*) exit 1 ;; esac
+printf 'jpg' > "$last"
+FAKE
+# mpv: says how it was started, and answers on its socket like mpv's JSON IPC, a request_id an answer.
+cat > "$t/b/mpv" <<'PY'
+#!/usr/bin/env python3
+import json, os, socket, sys
+arg = lambda k: next((a.split("=", 1)[1] for a in sys.argv if a.startswith(k + "=")), None)
+fake = os.environ["FAKE"]
+open(os.path.join(fake, "mpv-args"), "w").write("\n".join(sys.argv[1:]) + "\n")
+songs = [l.rstrip("\n") for l in open(arg("--playlist")) if l.strip()]
+props = {"pause": False, "time-pos": 10.5, "duration": 562.0, "playlist-pos": int(arg("--playlist-start") or 0)}
+s = socket.socket(socket.AF_UNIX); s.bind(arg("--input-ipc-server")); s.listen(4)
+def log(x): open(os.path.join(fake, "mpv-log"), "a").write(x + "\n")
+while True:
+    c, _ = s.accept()
+    for line in c.makefile():
+        m = json.loads(line); cmd, rid = m["command"], m.get("request_id", 0)
+        out = {"error": "success", "request_id": rid}
+        if cmd[0] == "get_property":
+            if cmd[1] == "playlist": out["data"] = [{"filename": f} for f in songs]
+            else: out["data"] = props.get(cmd[1])
+        elif cmd[0] == "set_property": props[cmd[1]] = cmd[2]
+        elif cmd == ["cycle", "pause"]: props["pause"] = not props["pause"]
+        elif cmd[0] == "playlist-next": props["playlist-pos"] += 1; log("next")
+        elif cmd[0] == "playlist-prev": props["playlist-pos"] -= 1; log("prev")
+        elif cmd[0] == "seek": props["time-pos"] = 0; log("seek " + str(cmd[1]))
+        c.sendall((json.dumps({"event": "noise"}) + "\n" + json.dumps(out) + "\n").encode())
+    c.close()
+PY
+chmod +x "$t/b/"*
+
+# The library: an album with tags and a cover in its folder, an album without tags, a song with its tags in the
+# stream and no picture, a hidden folder and a file that is no song.
+m="$HOME/Music"; kob="$m/Miles Davis/Kind of Blue"; pb="$m/Nina Simone/Pastel Blues"
+mkdir -p "$kob" "$pb" "$m/.trash"
+: > "$kob/01 So What.flac"; : > "$kob/02 Freddie Freeloader.flac"; : > "$kob/cover.jpg"
+echo '{"format":{"duration":"562.1","tags":{"title":"So What","artist":"Miles Davis","album":"Kind of Blue","track":"1/5","date":"1959-08-17"}}}' > "$kob/01 So What.flac.tags"
+echo '{"format":{"duration":"586.0","tags":{"TITLE":"Freddie Freeloader","ARTIST":"Miles Davis","ALBUM":"Kind of Blue","track":"2","DATE":"1959"}}}' > "$kob/02 Freddie Freeloader.flac.tags"
+: > "$pb/03 - Sinnerman.mp3"; : > "$pb/01 - Be My Husband.mp3"
+: > "$m/nopic-loose.opus"
+echo '{"format":{"duration":"120"},"streams":[{"tags":{"TITLE":"Loose One","ARTIST":"Someone"}}]}' > "$m/nopic-loose.opus.tags"
+: > "$m/.trash/gone.mp3"; : > "$m/notes.txt"
+
+lib=$(takumi music list --json)
+check "three albums, five songs: hidden folders and other files left out" '[[ "$(jq -c "[(.albums | length), .songs]" <<< "$lib")" == "[3,5]" ]] && ! grep -q "trash\|notes" "$FAKE/probed"'
+check "albums by artist: Miles Davis, Nina Simone, then Someone" '[[ "$(jq -r "[.albums[] | .artist + \"/\" + .title] | join(\"|\")" <<< "$lib")" == "Miles Davis/Kind of Blue|Nina Simone/Pastel Blues|Someone/Songs" ]]'
+check "tags read, any case: titles, the track, the year from a date, lengths" '[[ "$(jq -c ".albums[0] | [.year, .seconds, [.songs[] | [.n, .t, .s]]]" <<< "$lib")" == "[1959,1148,[[1,\"So What\",562],[2,\"Freddie Freeloader\",586]]]" ]]'
+check "no tags: the name and track from the file, the album and artist from its folders" '[[ "$(jq -c ".albums[1] | [.artist, .title, [.songs[] | [.n, .t, .a]]]" <<< "$lib")" == "[\"Nina Simone\",\"Pastel Blues\",[[1,\"Be My Husband\",\"Nina Simone\"],[3,\"Sinnerman\",\"Nina Simone\"]]]" ]]'
+check "tags in the stream are read too" '[[ "$(jq -c ".albums[2].songs[0] | [.t, .a]" <<< "$lib")" == "[\"Loose One\",\"Someone\"]" ]]'
+check "pictures: the folder cover for one, the first song's for another, none where there is none" 'grep -qx "ffmpeg $kob/cover.jpg" "$FAKE/calls" && grep -qx "ffmpeg $pb/01 - Be My Husband.mp3" "$FAKE/calls" && [[ "$(jq -c "[.albums[] | .cover != \"\"]" <<< "$lib")" == "[true,true,false]" ]] && [[ -s "$(jq -r .albums[0].cover <<< "$lib")" ]]'
+check "each album's picture is made once" '[[ "$(grep -c "ffmpeg $pb/" "$FAKE/calls")" == 1 ]]'
+: > "$FAKE/probed"; takumi music list >/dev/null
+check "looking again reads nothing that did not change" '[[ ! -s "$FAKE/probed" ]]'
+echo more >> "$pb/03 - Sinnerman.mp3"; rm "$kob/02 Freddie Freeloader.flac"; out=$(takumi music list)
+check "a changed song is read again, a song gone leaves the library ($(tail -n 1 <<< "$out"))" '[[ "$(cat "$FAKE/probed")" == "$pb/03 - Sinnerman.mp3" && "$(tail -n 1 <<< "$out")" == "3 albums, 4 songs, 0 h 18 min" ]] && grep -qx "Miles Davis — Kind of Blue (1959) · 1 songs" <<< "$out"'
+: > "$kob/02 Freddie Freeloader.flac"; takumi music list >/dev/null
+
+# Playing.
+check "nothing plays before something is played" '[[ "$(takumi music now)" == "{\"playing\":false}" && "$(said takumi music)" == "0|No music is playing. Type takumi music and an album, an artist or a song." ]]'
+check "words that match nothing: 1, said" '[[ "$(said takumi music play bossa nova)" == "1|Nothing in your music is called bossa nova" ]]'
+check "anything else: usage" '[[ "$(said takumi music play --loud)" == 2\|usage:* && "$(said takumi music list --all)" == 2\|usage:* ]]'
+# The radio plays; music starting stops it.
+mkdir -p "$XDG_RUNTIME_DIR/takumi/radio"; sleep 60 & radio=$!; disown "$radio"; echo "$radio" > "$XDG_RUNTIME_DIR/takumi/radio/mpv.pid"
+check "an album by its name: the album in order, from the first song, as Music" '[[ "$(said takumi music play kind of blue)" == "0|Playing Kind of Blue by Miles Davis" ]] && args --audio-client-name=Music && args --playlist-start=0 && [[ "$(cat "$XDG_RUNTIME_DIR/takumi/music/queue.txt")" == "$kob/01 So What.flac"$'"'"'\n'"'"'"$kob/02 Freddie Freeloader.flac" ]]'
+check "the radio stopped for it" '! kill -0 "$radio" 2>/dev/null && [[ ! -e "$XDG_RUNTIME_DIR/takumi/radio/mpv.pid" ]]'
+for _ in $(seq 30); do [[ -S "$XDG_RUNTIME_DIR/takumi/music/mpv.sock" ]] && break; sleep 0.1; done
+now=$(takumi music now)
+check "what plays, read back: the song, its album and picture, where it is, what comes next" '[[ "$(jq -c "[.playing, .paused, .at, .length, .place, .count, .song.t, .song.b, (.song.cover | length > 0), [.next[].t]]" <<< "$now")" == "[true,false,10,562,0,2,\"So What\",\"Kind of Blue\",true,[\"Freddie Freeloader\"]]" ]]'
+check "takumi music says it in words" '[[ "$(takumi music)" == "Playing So What by Miles Davis, from Kind of Blue" ]]'
+check "pause, and pause again plays on" '[[ "$(takumi music pause)" == "Paused" && "$(takumi music now | jq .paused)" == true && "$(takumi music pause)" == "Playing on" ]]'
+check "next" '[[ "$(takumi music next)" == "Next song" ]] && grep -qx next "$FAKE/mpv-log" && [[ "$(takumi music now | jq -r .song.t)" == "Freddie Freeloader" ]]'
+check "back, ten seconds in: the song from its start" '[[ "$(takumi music back)" == "From the start" ]] && grep -qx "seek 0" "$FAKE/mpv-log"'
+check "back, at its start: the song before" '[[ "$(takumi music back)" == "Previous song" ]] && grep -qx prev "$FAKE/mpv-log"'
+takumi music pause >/dev/null
+check "play with nothing named while paused plays on" '[[ "$(takumi music play)" == "Playing on" ]]'
+check "a song by its name: its album, from that song" '[[ "$(said takumi music play sinnerman)" == "0|Playing Sinnerman by Nina Simone" ]] && args --playlist-start=1'
+check "an artist by part of the name, every song of theirs" '[[ "$(said takumi music play nina)" == "0|Playing Nina Simone" ]] && [[ $(wc -l < "$XDG_RUNTIME_DIR/takumi/music/queue.txt") -eq 2 ]]'
+check "--artist and --shuffle" '[[ "$(said takumi music play --shuffle --artist "miles davis")" == "0|Playing Miles Davis, shuffled" ]] && args --shuffle'
+takumi music stop >/dev/null
+check "everything, shuffled, when nothing is named" '[[ "$(said takumi music play)" == "0|Playing all 5 songs, shuffled" ]] && args --shuffle && [[ "$(takumi music now | jq .shuffle)" == true ]]'
+check "a file by its path" '[[ "$(said takumi music play "$pb/03 - Sinnerman.mp3")" == "0|Playing 03 - Sinnerman.mp3" ]]'
+check "stop stops" '[[ "$(takumi music stop)" == "The music is off" ]] && sleep 0.3 && [[ "$(takumi music now)" == "{\"playing\":false}" ]] && [[ ! -e "$XDG_RUNTIME_DIR/takumi/music/mpv.sock" ]]'
+check "pause and next with nothing playing: 1" '[[ "$(said takumi music pause)" == "1|No music is playing" && "$(said takumi music next)" == "1|No music is playing" ]]'
+mv "$m" "$t/away"; rm -rf "$XDG_CACHE_HOME/takumi/music"
+check "an empty Music folder: 3, said" '[[ "$(said takumi music play)" == "3|No songs in $m yet" ]]'
+mv "$t/away" "$m"
+
+# The window, and the files.
+w="shell/apps/music.qml shell/apps/Music"
+check "the window runs nothing but takumi" '! grep -rqE "FileView|\"sh\"|\"bash\"|python|curl|\"mpv\"" $w && [[ -z "$(grep -rhoE "(execDetached|command:) *\[\"[a-z]+\"" $w | grep -v "\"takumi\"")" ]]'
+check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
+check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
+check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi music open" default/applications/takumi-music.desktop && [[ -f default/app-faces/takumi-music.svg ]] && grep -qE "^takumi[[:space:]]+Music[[:space:]]+takumi-music" default/app-faces/apps.tsv'
+
+echo "   $n music checks"
+exit $status

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Your music library: albums, artists and songs, read again where files changed
+usage: [--json]
+example: takumi music list
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; . "$l/core.sh"; break; }; done
+declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Music needs jq"
+# Brings the index up to date (lib/music.sh) and prints the albums, a line each, or, with --json, the whole
+# library as one object for the Music window. Exit status: 0 · 2 usage.
+json=no
+case "${1:-}" in "") ;; --json) json=yes ;; *) echo "usage: takumi music list [--json]" >&2; exit 2 ;; esac
+(( $# <= 1 )) || { echo "usage: takumi music list [--json]" >&2; exit 2; }
+command -v ffprobe >/dev/null || [[ -s "$music_index" ]] || core_fail 1 "Music reads songs with ffprobe, from ffmpeg"
+music_scan >/dev/null
+lib=$(music_library)
+if [[ $json == yes ]]; then jq -c --arg root "$(music_root)" '. + {root: $root}' <<< "$lib"; exit 0; fi
+jq -r '.albums[] | "\(.artist // "") — \(.title)\(if .year then " (\(.year))" else "" end) · \(.songs | length) songs"' <<< "$lib"
+jq -r '"\(.albums | length) albums, \(.songs) songs, \(.seconds / 3600 | floor) h \(.seconds % 3600 / 60 | floor) min"' <<< "$lib"

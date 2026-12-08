@@ -159,6 +159,9 @@ radio_play() {
   url=$(jq -r '.url // empty' <<< "$said" 2>/dev/null || true)
   [[ "$url" =~ ^https?:// ]] || url=$(jq -r .url <<< "$st")
   radio_stop >/dev/null 2>&1 || true
+  # Music and the radio take turns (lib/music.sh): one sound at a time.
+  local music_pid; music_pid=$(cat "${radio_room%/*}/music/mpv.pid" 2>/dev/null || true)
+  if [[ "$music_pid" =~ ^[0-9]+$ ]]; then kill "$music_pid" 2>/dev/null || true; rm -f "${radio_room%/*}/music/mpv.pid" "${radio_room%/*}/music/mpv.sock"; fi
   mkdir -p "$radio_room" "$(dirname "$radio_heard")"; chmod 700 "$radio_room" 2>/dev/null || true
   jq -c --argjson at "$(date +%s)" '. + {since: $at}' <<< "$st" > "$radio_room/playing.json"
   setsid "${TAKUMI_MPV:-mpv}" --no-video --no-terminal --idle=no --force-window=no --cache=yes --demuxer-max-bytes=4MiB \

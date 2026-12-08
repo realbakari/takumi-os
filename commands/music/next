@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The next song
+risk: 0
+title: Next song
+words: music next skip song forward
+glyph: next
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; . "$l/core.sh"; break; }; done
+declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Music needs jq"
+# Exit status: 0 · 1 nothing is playing, or it was the last · 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi music next" >&2; exit 2; }
+music_running || core_fail 1 "No music is playing"
+music_ask '[["playlist-next","weak"]]' >/dev/null || core_fail 1 "No music is playing"
+core_done "Next song"

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What the music is playing now, as JSON
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; . "$l/core.sh"; break; }; done
+declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Music needs jq"
+# Read by the Music window every second: {playing, paused, at, length, place, count, shuffle, song, next}
+# (lib/music.sh). Asks nobody but mpv. Exit status: 0 · 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi music now" >&2; exit 2; }
+music_now

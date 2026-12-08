@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Your music: what is playing, or play an album, an artist or a song by its name
+usage: [words…]
+example: takumi music
+example: takumi music blue in green
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; . "$l/core.sh"; break; }; done
+declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Music needs jq"
+# With no words it says what is playing; with words it plays what they name (takumi music play). Exit status:
+# as takumi music play.
+if (( $# == 0 )); then
+  now=$(music_now)
+  if jq -e .playing <<< "$now" >/dev/null; then
+    jq -r 'if .song then "Playing \(.song.t)" + (if .song.a != "" then " by \(.song.a)" else "" end) + (if .song.b != "" then ", from \(.song.b)" else "" end) else "Playing" end
+           + (if .paused then ", paused" else "" end)' <<< "$now"
+  else echo "No music is playing. Type takumi music and an album, an artist or a song."; fi
+  exit 0
+fi
+[[ "$1" != -* ]] || { echo "usage: takumi music [words…]" >&2; exit 2; }
+exec takumi music play "$@"

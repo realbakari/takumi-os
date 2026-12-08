@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Back to the start of the song, or to the one before when it has only just begun
+risk: 0
+title: Previous song
+words: music back previous song restart rewind
+glyph: prev
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; . "$l/core.sh"; break; }; done
+declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Music needs jq"
+# As a player's back button: past the first three seconds, the song starts again. Exit status: 0 · 1 nothing is
+# playing · 2 usage.
+[[ $# -eq 0 ]] || { echo "usage: takumi music back" >&2; exit 2; }
+music_running || core_fail 1 "No music is playing"
+at=$(music_ask '[["get_property","time-pos"]]' | jq -r '.[0] // 0 | floor' 2>/dev/null || echo 0)
+if (( at > 3 )); then music_ask '[["seek",0,"absolute"]]' >/dev/null || true; core_done "From the start"
+else music_ask '[["playlist-prev","weak"]]' >/dev/null || true; core_done "Previous song"; fi
