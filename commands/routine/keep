@@ -34,13 +34,13 @@ command -v jq >/dev/null || core_fail 1 "Routines need jq."
 name=$(intent_say "$name"); name=${name:0:60}
 slug=$(routine_slug "$name") || core_fail 2 "A routine's name needs a letter or a digit."
 schedule="on demand"
-if [[ $have_when == yes ]]; then schedule=$(routine_schedule "$when") || core_fail 5 "Not a schedule: $when. Try daily 07:30, weekly mon 07:30, login, plugged in or drive."; fi
-[[ ! -f "$routine_dir/$slug.toml" ]] || core_fail 4 "There is already a routine called $name."
+if [[ $have_when == yes ]]; then schedule=$(routine_schedule "$when") || core_fail 5 "$(words "Not a schedule: {when}. Try daily 07:30, weekly mon 07:30, login, plugged in or drive." when="$when")"; fi
+[[ ! -f "$routine_dir/$slug.toml" ]] || core_fail 4 "$(words "There is already a routine called {name}." name="$name")"
 
 transcript="$intent_state/transcript.jsonl"
-[[ -f "$transcript" ]] || core_fail 3 "There is no conversation $id."
+[[ -f "$transcript" ]] || core_fail 3 "$(words "There is no conversation {id}." id="$id")"
 run=$(jq -c --arg id "$id" 'select(.id == $id)' "$transcript" 2>/dev/null | jq -sc .)
-[[ "$(jq length <<< "$run")" != 0 ]] || core_fail 3 "There is no conversation $id."
+[[ "$(jq length <<< "$run")" != 0 ]] || core_fail 3 "$(words "There is no conversation {id}." id="$id")"
 request=$(jq -r 'map(.request // empty) | first // ""' <<< "$run")
 lines=$(jq -c --arg only "$only" '[.[] | select(.ran and .status == 0) | .ran]
   | to_entries | map({n: (.key + 1), run: .value})
@@ -60,6 +60,6 @@ done < <(jq -c '.[]' <<< "$lines")
 routine=$(printf '%s\n' "${steps[@]}" | jq -sc --arg name "$name" --arg req "$(intent_say "$request")" --arg sched "$schedule" \
   '{name: $name, request: $req, schedule: $sched, paused: false, steps: .}')
 routine_write "$routine_dir/$slug.toml" "$routine"
-routine_units_write "$slug" "$schedule" false || core_fail 1 "Kept $name, but its schedule did not start: $routine_why"
+routine_units_write "$slug" "$schedule" false || core_fail 1 "$(words "Kept {name}, but its schedule did not start: {why}" name="$name" why="$routine_why")"
 n=${#steps[@]}
-core_done "Kept $name, $n step$([[ $n == 1 ]] || echo s). $(routine_schedule_words "$schedule")."
+core_done "$(words_n "$n" "Kept {name}, {n} step. {when}." "Kept {name}, {n} steps. {when}." name="$name" when="$(routine_schedule_words "$schedule")")"

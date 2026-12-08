@@ -19,11 +19,11 @@ name=${1:-}
 [[ -n "$name" ]] || { echo "usage: takumi drive open <name>" >&2; exit 2; }
 command -v udisksctl >/dev/null || core_fail 1 "Drives need udisks (the udisks2 package)"
 found=$(drive_find "$name" | awk -F "$drive_sep" '$6 != "unlocked"')
-[[ -n "$found" ]] || core_fail 5 "No drive called $name is plugged in"
+[[ -n "$found" ]] || core_fail 5 "$(words "No drive called {name} is plugged in" name="$name")"
 if [[ $(grep -c . <<< "$found") -gt 1 ]]; then
   which=$(awk -F "$drive_sep" '{ d = $1; sub(/^\/dev\//, "", d); w[NR] = ($4 != "" ? $4 " (" d ")" : d) }
     END { for (i = 1; i <= NR; i++) printf "%s%s", (i == 1 ? "" : (i == NR ? " or " : ", ")), w[i] }' <<< "$found")
-  core_fail 1 "$name has $(grep -c . <<< "$found") parts; say which: $which"
+  core_fail 1 "$(words "{name} has {n} parts; say which: {which}" name="$name" n="$(grep -c . <<< "$found")" which="$which")"
 fi
 drive_read "$found"
 vname=$d_name
@@ -31,8 +31,8 @@ vname=$d_name
 # A locked drive: its password, then its open contents are what we open.
 if [[ $d_state == locked ]]; then
   while :; do
-    core_secret pw "Password for $vname" || core_fail 3 "$vname needs its password"
-    core_note "Unlocking ${vname}…"
+    core_secret pw "$(words "Password for {name}" name="$vname")" || core_fail 3 "$(words "{name} needs its password" name="$vname")"
+    core_note "$(words "Unlocking {name}…" name="$vname")"
     rc=0; out=$(LC_ALL=C udisksctl unlock -b "$d_dev" --key-file <(printf '%s' "$pw") 2>&1) || rc=$?
     pw=""
     (( rc == 0 )) && break
@@ -40,23 +40,23 @@ if [[ $d_state == locked ]]; then
       *assphrase*|*"No key available"*|*"ncorrect"*|*"rong password"*)
         core_wrong "That password did not work"
         [[ "${TAKUMI_CORE:-}" == 1 ]] || core_fail 4 "That password did not work" ;;
-      *) core_fail 1 "$vname could not be unlocked: $(drive_why "$out" "$d_type")" ;;
+      *) core_fail 1 "$(words "{name} could not be unlocked: {why}" name="$vname" why="$(drive_why "$out" "$d_type")")" ;;
     esac
   done
   inner=$(sed -n 's/^Unlocked .* as \(.*\)\.$/\1/p' <<< "$out" | head -n 1)
   [[ -n "$inner" ]] || inner=$(drive_volumes | awk -F "$drive_sep" -v d="$d_dev" '$1 == d { print $14; exit }')
-  [[ -n "$inner" ]] || core_fail 1 "$vname is unlocked, but what is inside could not be found"
+  [[ -n "$inner" ]] || core_fail 1 "$(words "{name} is unlocked, but what is inside could not be found" name="$vname")"
   line=$(drive_volumes | awk -F "$drive_sep" -v d="$inner" '$1 == d { print; exit }')
-  [[ -n "$line" ]] || core_fail 1 "$vname is unlocked, but Takumi cannot read what is inside"
+  [[ -n "$line" ]] || core_fail 1 "$(words "{name} is unlocked, but Takumi cannot read what is inside" name="$vname")"
   drive_read "$line"
 fi
-[[ $d_state != blank ]] || core_fail 1 "$vname has nothing Takumi can read; formatting it makes it usable"
+[[ $d_state != blank ]] || core_fail 1 "$(words "{name} has nothing Takumi can read; formatting it makes it usable" name="$vname")"
 
 mp=$d_mount
 if [[ -z "$mp" ]]; then
-  core_note "Opening ${vname}…"
-  mp=$(drive_mount "$d_dev") || core_fail 1 "$vname could not be opened: $(drive_why "$mp" "$d_type")"
-  [[ -n "$mp" ]] || core_fail 1 "$vname could not be opened"
+  core_note "$(words "Opening {name}…" name="$vname")"
+  mp=$(drive_mount "$d_dev") || core_fail 1 "$(words "{name} could not be opened: {why}" name="$vname" why="$(drive_why "$mp" "$d_type")")"
+  [[ -n "$mp" ]] || core_fail 1 "$(words "{name} could not be opened" name="$vname")"
 fi
 gio open "$mp" >/dev/null 2>&1 || xdg-open "$mp" >/dev/null 2>&1 || true
-core_done "Opened $vname"
+core_done "$(words "Opened {name}" name="$vname")"

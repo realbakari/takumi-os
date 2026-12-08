@@ -226,8 +226,8 @@ language_ask() {
     pick=$(language_pick "$1" "${words:+$words }$answer")
     case "$pick" in
       one"$tab"*) rest=${pick#one"$tab"}; LANGUAGE_PICKED=${rest%%"$tab"*}; return 0 ;;
-      several"$tab"*) words="${words:+$words }$answer"; core_wrong "Several match: ${pick#several"$tab"}. Type more, like a country" ;;
-      *) words=""; core_wrong "Nothing here is called $answer" ;;
+      several"$tab"*) words="${words:+$words }$answer"; core_wrong "$(words "Several match: {names}. Type more, like a country" names="${pick#several"$tab"}")" ;;
+      *) words=""; core_wrong "$(words "Nothing here is called {name}" name="$answer")" ;;
     esac
   done
 }
@@ -244,7 +244,7 @@ language_apply() {
     core_note "Changing the language…"
     if ! out=$(LC_ALL=C localectl set-locale "${args[@]}" 2>&1); then
       case "$out" in *"Access denied"*|*uthenticat*) core_fail 3 "Nothing changed: the password was not given" ;; esac
-      core_fail 1 "Nothing changed: $(printf '%s' "$out" | sed 's/^Failed to [^:]*: //' | head -n 1)"
+      core_fail 1 "$(words "Nothing changed: {why}" why="$(printf '%s' "$out" | sed 's/^Failed to [^:]*: //' | head -n 1)")"
     fi
     return 0
   fi
@@ -252,13 +252,13 @@ language_apply() {
   admin -v 2>/dev/null || core_fail 3 "Nothing changed: the password was not given"
   mkdir -p "${log%/*}"
   if ! language_ready "$code"; then
-    core_note "Making $(language_name "$code") ready…"
+    core_note "$(words "Making {language} ready…" language="$(language_name "$code")")"
     language_gen_with "$code" | admin tee "$language_gen" >/dev/null \
-      || core_fail 1 "Nothing changed: $language_gen could not be written"           # /etc/locale.gen
+      || core_fail 1 "$(words "Nothing changed: {file} could not be written" file="$language_gen")"           # /etc/locale.gen
     admin locale-gen >> "$log" 2>&1 \
-      || core_fail 1 "Nothing changed: $(language_name "$code") could not be made: $log"   # /usr/lib/locale/locale-archive
+      || core_fail 1 "$(words "Nothing changed: {language} could not be made: {log}" language="$(language_name "$code")" log="$log")"   # /usr/lib/locale/locale-archive
   fi
-  admin localectl set-locale "${args[@]}" >> "$log" 2>&1 || core_fail 1 "Nothing changed: $log"   # /etc/locale.conf
+  admin localectl set-locale "${args[@]}" >> "$log" 2>&1 || core_fail 1 "$(words "Nothing changed: {log}" log="$log")"   # /etc/locale.conf
   if [[ -n "$3" ]]; then
     core_note "Getting Firefox and LibreOffice in $(language_name "$code")…"
     # shellcheck disable=SC2086

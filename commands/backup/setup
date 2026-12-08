@@ -55,12 +55,12 @@ if [[ -z "$want" ]]; then
   disks=$(usable_disks)
   if [[ "$(jq length <<< "$disks")" == 1 ]]; then
     d=$(jq -c '.[0]' <<< "$disks")
-    if core_confirm "Back up to $(jq -r .name <<< "$d") ($(backup_disk_words "$d"))? Esc for a cloud instead"; then want="disk:$(jq -r .uuid <<< "$d")"; fi
+    if core_confirm "$(words "Back up to {name} ({about})? Esc for a cloud instead" name="$(jq -r .name <<< "$d")" about="$(backup_disk_words "$d")")"; then want="disk:$(jq -r .uuid <<< "$d")"; fi
   fi
   while [[ -z "$want" ]]; do
     disks=$(usable_disks); n=$(jq length <<< "$disks")
-    if (( n > 1 )); then prompt="Which disk: $(jq -r 'map(.name) | join(", ")' <<< "$disks"); or a cloud: $(clouds_said)"
-    else prompt="Back up to $(clouds_said)? Or plug in a USB disk, then type disk"; fi
+    if (( n > 1 )); then words -v prompt "Which disk: {disks}; or a cloud: {clouds}" disks="$(jq -r 'map(.name) | join(", ")' <<< "$disks")" clouds="$(clouds_said)"
+    else words -v prompt "Back up to {clouds}? Or plug in a USB disk, then type disk" clouds="$(clouds_said)"; fi
     core_ask answer "$prompt" || core_fail 3 "Nothing changed."
     case "$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')" in
       disk*|usb*)
@@ -90,12 +90,12 @@ command -v fusermount >/dev/null || need+=(fuse2)          # takumi backup resto
 if [[ $kind == disk ]]; then command -v udisksctl >/dev/null || need+=(udisks2); fi
 if [[ $kind == cloud ]]; then command -v rclone >/dev/null || need+=(rclone); fi
 if (( ${#need[@]} )); then
-  core_confirm "Backups need ${need[*]} from Arch's packages. Install now? It asks for your password." ||
-    core_fail 3 "Nothing changed. Backups need ${need[*]}."
-  core_note "Installing ${need[*]}…"
+  core_confirm "$(words "Backups need {packages} from Arch's packages. Install now? It asks for your password." packages="${need[*]}")" ||
+    core_fail 3 "$(words "Nothing changed. Backups need {packages}." packages="${need[*]}")"
+  core_note "$(words "Installing {packages}…" packages="${need[*]}")"
   # /usr/bin/restic, secret-tool, fusermount, udisksctl or rclone, with the rest of the packages named in need.
   core_sudo "Installing the backup tools needs your password" pacman -S --needed --noconfirm "${need[@]}" >> "$log" 2>&1 ||
-    core_fail 1 "${need[*]} did not install. What happened is in $log"
+    core_fail 1 "$(words "{packages} did not install. What happened is in {log}" packages="${need[*]}" log="$log")"
 fi
 
 # --- The place ---
@@ -104,9 +104,9 @@ if [[ $kind == disk ]]; then
   d=$(backup_disk "$uuid")
   [[ -n "$d" ]] || core_fail 5 "That disk is not plugged in."
   name=$(jq -r .name <<< "$d")
-  [[ "$(jq -r .ok <<< "$d")" == true ]] || core_fail 5 "$name cannot hold backups. $(jq -r .why <<< "$d")."
-  core_note "Opening ${name}…"
-  backup_mount "$uuid" ask || core_fail 5 "$name could not be opened."
+  [[ "$(jq -r .ok <<< "$d")" == true ]] || core_fail 5 "$(words "{name} cannot hold backups. {why}." name="$name" why="$(jq -r .why <<< "$d")")"
+  core_note "$(words "Opening {name}…" name="$name")"
+  backup_mount "$uuid" ask || core_fail 5 "$(words "{name} could not be opened." name="$name")"
   base="$backup_mountpoint/$backup_dir_name"
 else
   if [[ -n "$ctype" ]]; then
@@ -114,7 +114,7 @@ else
       backup_signin "$remote" "$ctype" "$name" "$csettings" "$log"   # in the browser, rclone's own way (lib/backup.sh)
     fi
   else
-    [[ -n "$(backup_rclone_type "$remote")" ]] || core_fail 2 "rclone has no remote called $remote. Set it up with rclone config, then choose it here."
+    [[ -n "$(backup_rclone_type "$remote")" ]] || core_fail 2 "$(words "rclone has no remote called {name}. Set it up with rclone config, then choose it here." name="$remote")"
     name=$remote
   fi
   base="rclone:$remote:$backup_dir_name"
@@ -132,7 +132,7 @@ existing() {  # the computers whose backups are already here, one folder name pe
   fi
   return 0
 }
-core_note "Looking for backups on ${name}…"
+core_note "$(words "Looking for backups on {name}…" name="$name")"
 me=$(backup_host)
 folders=$(existing)
 folder="" adopted=no newkey=no
@@ -148,10 +148,10 @@ fi
 if [[ -z "$folder" && -n "$folders" ]]; then
   use=""
   if [[ "$(grep -c . <<< "$folders")" == 1 ]]; then
-    if core_confirm "$name holds the backups of $folders. Go on with them here? You need their backup key."; then use=$folders; fi
+    if core_confirm "$(words "{name} holds the backups of {computer}. Go on with them here? You need their backup key." name="$name" computer="$folders")"; then use=$folders; fi
   else
     while [[ -z "$use" ]]; do
-      core_ask answer "$name holds backups of $(paste -sd, - <<< "$folders" | sed 's/,/, /g'). Type one to go on with it, or Enter for new backups" ||
+      core_ask answer "$(words "{name} holds backups of {computers}. Type one to go on with it, or Enter for new backups" name="$name" computers="$(paste -sd, - <<< "$folders" | sed 's/,/, /g')")" ||
         core_fail 3 "Nothing changed."
       [[ -z "$answer" ]] && break
       use=$(grep -ix -m 1 -F -- "$answer" <<< "$folders" || true)
@@ -162,12 +162,12 @@ if [[ -z "$folder" && -n "$folders" ]]; then
     backup_repo=$(repo_of "$use")
     tries=0
     while [[ -z "$folder" ]]; do
-      core_secret typed "The backup key for $use" || core_fail 3 "Nothing changed."
+      core_secret typed "$(words "The backup key for {computer}" computer="$use")" || core_fail 3 "Nothing changed."
       key=$(backup_key_typed "$typed"); typed=""
       core_note "Checking the key…"
       if backup_restic_typed "$key" cat config >/dev/null 2>> "$log"; then folder=$use; break; fi
       tries=$((tries + 1))
-      (( tries < 3 )) || core_fail 4 "That key does not open the backups of $use."
+      (( tries < 3 )) || core_fail 4 "$(words "That key does not open the backups of {computer}." computer="$use")"
       again "That key does not open these backups" 4
     done
     printf '%s' "$key" | backup_key_store || core_fail 1 "The keyring did not keep the key. Log out and back in, then try again."
@@ -184,11 +184,11 @@ if [[ -z "$folder" ]]; then
       core_fail 1 "Backups keep their key in your login keyring, and it did not answer. Log out and back in, then try again."
   fi
   backup_repo=$(repo_of "$folder")
-  core_note "Preparing $name for backups…"
+  core_note "$(words "Preparing {name} for backups…" name="$name")"
   [[ $kind == disk ]] && mkdir -p "$base"
   if ! backup_restic init >> "$log" 2>&1; then
     [[ $newkey == yes ]] && backup_key_forget
-    core_fail 1 "Backups could not be prepared on $name. What happened is in $log"
+    core_fail 1 "$(words "Backups could not be prepared on {name}. What happened is in {log}" name="$name" log="$log")"
   fi
 fi
 
@@ -210,5 +210,5 @@ if [[ $newkey == yes ]]; then
   key=""
   exit 0
 fi
-if [[ $adopted == yes ]]; then core_done "Backups go on to $name, with the backups of $folder, every hour on the charger."
-else core_done "Backups go to $name every hour on the charger, with the backup key you already have."; fi
+if [[ $adopted == yes ]]; then core_done "$(words "Backups go on to {name}, with the backups of {computer}, every hour on the charger." name="$name" computer="$folder")"
+else core_done "$(words "Backups go to {name} every hour on the charger, with the backup key you already have." name="$name")"; fi

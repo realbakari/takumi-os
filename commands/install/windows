@@ -46,16 +46,16 @@ kvm=${TAKUMI_KVM:-/dev/kvm}   # the tests point this at a file of their own
 total=$(free -m 2>/dev/null | awk '/^Mem:/ { print int(($2 + 1023) / 1024) }'); total=${total:-0}
 cpus=$(nproc 2>/dev/null || echo 2)
 space=$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }'); space=${space:-0}
-(( total >= 8 )) || core_fail 5 "Windows needs 4 GB of memory of its own, and this computer has $total GB in all"
+(( total >= 8 )) || core_fail 5 "$(words "Windows needs 4 GB of memory of its own, and this computer has {n} GB in all" n="$total")"
 if [[ -z "$mem" ]]; then mem=$(( total / 2 )); if (( mem > 8 )); then mem=8; fi; fi
 if [[ -z "$cores" ]]; then cores=$(( cpus / 2 )); if (( cores > 8 )); then cores=8; fi; if (( cores < 2 )); then cores=2; fi; fi
 [[ -n "$disk" ]] || disk=64
-(( mem >= 4 && mem < total )) || core_fail 2 "Give Windows at least 4 GB of memory, and less than this computer's $total GB"
-(( cores >= 1 && cores <= cpus )) || core_fail 2 "Give Windows between 1 and $cpus cores"
+(( mem >= 4 && mem < total )) || core_fail 2 "$(words "Give Windows at least 4 GB of memory, and less than this computer's {n} GB" n="$total")"
+(( cores >= 1 && cores <= cpus )) || core_fail 2 "$(words "Give Windows between 1 and {n} cores" n="$cpus")"
 (( disk >= 32 )) || core_fail 2 "Windows needs a disk of at least 32 GB"
-(( space >= 40 )) || core_fail 5 "Windows needs about 40 GB free, and your home folder has $space GB"
+(( space >= 40 )) || core_fail 5 "$(words "Windows needs about 40 GB free, and your home folder has {n} GB" n="$space")"
 
-core_confirm "Set up $label with $mem GB of memory, $cores cores and a $disk GB disk? It downloads about 7 GB from Microsoft, then installs itself, which takes 20 to 40 minutes." ||
+core_confirm "$(words "Set up {name} with {memory} GB of memory, {cores} cores and a {disk} GB disk? It downloads about 7 GB from Microsoft, then installs itself, which takes 20 to 40 minutes." name="$label" memory="$mem" cores="$cores" disk="$disk")" ||
   core_fail 3 "Nothing changed"
 
 # Podman runs the container as you; FreeRDP shows Windows. One password for both, asked in the Core.
@@ -64,9 +64,9 @@ if ! command -v podman >/dev/null; then need+=(podman); names+=(Podman); fi
 if ! apps_freerdp >/dev/null; then need+=(freerdp); names+=(FreeRDP); fi
 if (( ${#need[@]} )); then
   said=$(printf '%s\n' "${names[@]}" | paste -sd '/' - | sed 's#/# and #g')
-  core_note "Installing ${said}…"
+  core_note "$(words "Installing {name}…" name="$said")"
   # pacman: the packages' files under /usr and their entries in /var/lib/pacman
-  run admin pacman -S --needed --noconfirm "${need[@]}" || core_fail 1 "$said did not install. What happened is in $log"
+  run admin pacman -S --needed --noconfirm "${need[@]}" || core_fail 1 "$(words "{name} did not install. What happened is in {log}" name="$said" log="$log")"
 fi
 # Rootless containers need a range of user IDs of your own.
 user=$(id -un)
@@ -74,7 +74,7 @@ if ! apps_subids_have; then
   range=$(apps_subids_range)
   # usermod: adds the range to /etc/subuid and /etc/subgid
   run admin usermod --add-subuids "$range" --add-subgids "$range" "$user" ||
-    core_fail 1 "Containers could not be set up for you. What happened is in $log"
+    core_fail 1 "$(words "Containers could not be set up for you. What happened is in {log}" log="$log")"
   run podman system migrate || true
 fi
 
@@ -101,14 +101,14 @@ mv "$apps_windows_env.new" "$apps_windows_env"
 mkdir -p "$apps_windows_disk" "$apps_windows_share"
 chattr +C "$apps_windows_disk" >/dev/null 2>&1 || true   # Btrfs: no copy-on-write for a disk that changes in place
 core_note "Getting the Windows helper…"
-run podman pull "$image" || core_fail 1 "The Windows helper did not download. What happened is in $log"
+run podman pull "$image" || core_fail 1 "$(words "The Windows helper did not download. What happened is in {log}" log="$log")"
 run podman create --name "$apps_windows_name" --env-file "$apps_windows_env" \
   --device /dev/kvm --device /dev/net/tun --cap-add NET_ADMIN \
   -p 127.0.0.1:8006:8006 -p 127.0.0.1:3389:3389/tcp -p 127.0.0.1:3389:3389/udp \
   -v "$apps_windows_disk:/storage" -v "$apps_windows_share:/shared" --stop-timeout 120 "$image" ||
-  core_fail 1 "Windows could not be set up. What happened is in $log"
+  core_fail 1 "$(words "Windows could not be set up. What happened is in {log}" log="$log")"
 apps_windows_entry
-run podman start "$apps_windows_name" || core_fail 1 "Windows did not start. What happened is in $log"
+run podman start "$apps_windows_name" || core_fail 1 "$(words "Windows did not start. What happened is in {log}" log="$log")"
 
 # Follow it: the download's progress from the container's log, then Windows installing itself, until it lets
 # the account in. Closing the Core leaves it working; the Core then says how it ended. Two hours at most.
@@ -116,23 +116,23 @@ n=0 last="" phase=download
 while :; do
   n=$((n + 1))
   if ! apps_windows_running; then
-    core_fail 1 "Windows stopped while setting up: $(podman logs --tail 1 "$apps_windows_name" 2>&1 | sed 's/^[^A-Za-z]*//'). What happened is in $log"
+    core_fail 1 "$(words "Windows stopped while setting up: {why}. What happened is in {log}" why="$(podman logs --tail 1 "$apps_windows_name" 2>&1 | sed 's/^[^A-Za-z]*//')" log="$log")"
   fi
   out=$(podman logs --tail 40 "$apps_windows_name" 2>&1 || true)
   case "$out" in *"Booting Windows"* | *"started successfully"*) phase=install ;; esac
   if [[ $phase == download ]]; then
     pct=$(printf '%s\n' "$out" | grep -o '[0-9]\{1,3\}\([.][0-9]\)\{0,1\}%' | tail -n 1 || true)
-    line="Downloading $label from Microsoft…${pct:+ $pct}"
+    words -v line "Downloading {name} from Microsoft…" name="$label"; line+=${pct:+ $pct}
   else
-    line="$label is installing itself, which takes 15 to 30 minutes. You can close this: the Core says when it is ready."
+    words -v line "{name} is installing itself, which takes 15 to 30 minutes. You can close this: the Core says when it is ready." name="$label"
   fi
   if [[ "$line" != "$last" ]]; then core_note "$line"; last=$line; fi
   # Whatever the log says, Windows is ready once it lets the account in; asked every half minute.
   if (( n % 6 == 0 )) && apps_windows_answers; then break; fi
-  (( n < 1440 )) || core_fail 1 "$label is still setting up. Type Windows in the Core later to open it."
+  (( n < 1440 )) || core_fail 1 "$(words "{name} is still setting up. Type Windows in the Core later to open it." name="$label")"
   sleep 5
 done
 touch "$apps_windows_conf/ready"
-core_note "$label is ready. Shutting it down until you open it…"
+core_note "$(words "{name} is ready. Shutting it down until you open it…" name="$label")"
 podman stop -t 120 "$apps_windows_name" >/dev/null 2>&1 || true
-core_done "$label is ready: type Windows in the Core to open it"
+core_done "$(words "{name} is ready: type Windows in the Core to open it" name="$label")"

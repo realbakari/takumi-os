@@ -25,7 +25,7 @@ case "$name" in
   backup)
     core_note "Installing restic…"
     # pacman: restic's files under /usr
-    run admin pacman -S --needed --noconfirm restic || core_fail 1 "restic did not install: $log"
+    run admin pacman -S --needed --noconfirm restic || core_fail 1 "$(words "restic did not install: {log}" log="$log")"
     core_done "Installed restic." ;;
   agents)
     # Claude Code, Codex and OpenCode, each the way takumi agent open gets it (docs/development.md).
@@ -33,14 +33,14 @@ case "$name" in
     for a in $apps_agents; do apps_agent_bin "$a" >/dev/null || missing+=("$a"); done
     if (( ${#missing[@]} == 0 )); then core_done "Claude Code, Codex and OpenCode are already here. Type claude, codex or opencode in the Core to open one."; exit 0; fi
     for a in "${missing[@]}"; do
-      core_note "Installing $(apps_agent_label "$a")…"
-      run apps_agent_install "$a" || core_fail 1 "$(apps_agent_label "$a") did not install. What happened is in $log"
+      core_note "$(words "Installing {name}…" name="$(apps_agent_label "$a")")"
+      run apps_agent_install "$a" || core_fail 1 "$(words "{name} did not install. What happened is in {log}" name="$(apps_agent_label "$a")" log="$log")"
     done
     core_done "Claude Code, Codex and OpenCode are installed. Type claude, codex or opencode in the Core to open one." ;;
   *)
-    core_note "Installing ${name}…"
+    core_note "$(words "Installing {name}…" name="$name")"
     # pacman: the package's files under /usr and its entry in /var/lib/pacman
-    if core_in_core; then run admin pacman -S --needed --noconfirm "$name" || core_fail 1 "$name did not install; is that its package name? $log"
+    if core_in_core; then run admin pacman -S --needed --noconfirm "$name" || core_fail 1 "$(words "{name} did not install; is that its package name? {log}" name="$name" log="$log")"
     else sudo pacman -S --needed "$name"; fi
-    core_done "Installed $name." ;;
+    core_done "$(words "Installed {name}." name="$name")" ;;
 esac

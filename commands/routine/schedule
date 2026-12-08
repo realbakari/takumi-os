@@ -19,11 +19,11 @@ usage="usage: takumi routine schedule <name> <on demand|daily HH:MM|weekly <day>
 command -v jq >/dev/null || core_fail 1 "Routines need jq."
 file=$(routine_file "$1") || core_fail 3 "$routine_why"
 shift
-schedule=$(routine_schedule "$*") || core_fail 2 "Not a schedule: $*. Try on demand, daily 07:30, weekly mon 07:30, login, plugged in or drive."
+schedule=$(routine_schedule "$*") || core_fail 2 "$(words "Not a schedule: {when}. Try on demand, daily 07:30, weekly mon 07:30, login, plugged in or drive." when="$*")"
 slug=$(basename "$file" .toml)
 r=$(routine_read "$file")
 routine_write "$file" "$(jq -c --arg s "$schedule" '.schedule = $s' <<< "$r")"
 routine_units_write "$slug" "$schedule" "$(jq -r .paused <<< "$r")" || core_fail 1 "$routine_why"
 title=$(jq -r --arg s "$slug" 'if .name == "" then $s else .name end' <<< "$r")
-if [[ "$(jq -r .paused <<< "$r")" == true ]]; then core_done "$title: $(routine_schedule_words "$schedule"), once you resume it."
-else core_done "$title: $(routine_schedule_words "$schedule")."; fi
+if [[ "$(jq -r .paused <<< "$r")" == true ]]; then core_done "$(words "{name}: {when}, once you resume it." name="$title" when="$(routine_schedule_words "$schedule")")"
+else core_done "$(words "{name}: {when}." name="$title" when="$(routine_schedule_words "$schedule")")"; fi

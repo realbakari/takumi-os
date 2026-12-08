@@ -29,7 +29,7 @@ if ! command -v smartctl >/dev/null; then
   core_note "Installing smartmontools…"
   # installs /usr/bin/smartctl (the smartmontools package)
   core_sudo "Installing smartmontools needs your password" pacman -S --needed --noconfirm smartmontools >> "$log" 2>&1 ||
-    core_fail 1 "smartmontools did not install. What happened is in $log"
+    core_fail 1 "$(words "smartmontools did not install. What happened is in {log}" log="$log")"
 fi
 
 # The disks smartctl finds, with the way it talks to each (sat for a SATA disk, nvme, a USB bridge's own).
@@ -37,7 +37,7 @@ disks=$(smartctl --scan -j 2>>"$log" | jq -r '.devices[]? | [.name, (.type // "a
 if [[ -n "$want" ]]; then
   w=${want#/dev/}
   disks=$(awk -F '\t' -v w="$w" '{ d = $1; sub(/^\/dev\//, "", d) } d == w || index(w, d) == 1 && w ~ /^nvme[0-9]+n[0-9]+$/' <<< "$disks")
-  [[ -n "$disks" ]] || core_fail 5 "There is no disk called $want"
+  [[ -n "$disks" ]] || core_fail 5 "$(words "There is no disk called {name}" name="$want")"
 fi
 [[ -n "$disks" ]] || { core_done "No disk here reports its health (the disks of a virtual machine do not)"; exit 0; }
 devs=(); while IFS=$'\t' read -r d ty; do [[ -n "$d" ]] && devs+=("$d" "$ty"); done <<< "$disks"
@@ -45,9 +45,9 @@ devs=(); while IFS=$'\t' read -r d ty; do [[ -n "$d" ]] && devs+=("$d" "$ty"); d
 [[ $json == yes ]] || core_note "Asking the disks…"
 # reads /dev/sda, /dev/nvme0 and the other disks named in devs (their SMART data); writes nothing
 out=$(core_sudo "Checking the disks' health needs your password" sh -c 'while [ $# -gt 1 ]; do smartctl -j -a -d "$2" "$1"; shift 2; done; exit 0' sh "${devs[@]}" 2>>"$log") ||
-  core_fail 1 "The disks could not be asked. What happened is in $log"
+  core_fail 1 "$(words "The disks could not be asked. What happened is in {log}" log="$log")"
 lines=$(jq -c 'select(type == "object" and .device != null)' <<< "$out" 2>/dev/null | drive_health_words) || lines=""
-[[ -n "$lines" ]] || core_fail 1 "The disks did not answer. What happened is in $log"
+[[ -n "$lines" ]] || core_fail 1 "$(words "The disks did not answer. What happened is in {log}" log="$log")"
 
 if [[ $json == yes ]]; then
   while IFS=$'\t' read -r d n v l; do
@@ -62,8 +62,8 @@ else
     if [[ -n "$bad" ]]; then core_done "$(head -n 1 <<< "$bad" | cut -f4)"
     else
       healthy=$(awk -F '\t' '$3 == "healthy"' <<< "$lines" | grep -c . || true)
-      if (( healthy == count )); then core_done "All $count disks are healthy"
-      elif (( healthy == 0 )); then core_done "None of the $count disks reports its health"
+      if (( healthy == count )); then core_done "$(words "All {n} disks are healthy" n="$count")"
+      elif (( healthy == 0 )); then core_done "$(words "None of the {n} disks reports its health" n="$count")"
       else core_done "Every disk that reports its health is healthy"; fi
     fi
   fi

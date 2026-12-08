@@ -18,11 +18,11 @@ name=${1:-}
 [[ -n "$name" ]] || { echo "usage: takumi drive eject <name>" >&2; exit 2; }
 command -v udisksctl >/dev/null || core_fail 1 "Drives need udisks (the udisks2 package)"
 found=$(drive_find "$name")
-[[ -n "$found" ]] || core_fail 5 "No drive called $name is plugged in"
+[[ -n "$found" ]] || core_fail 5 "$(words "No drive called {name} is plugged in" name="$name")"
 drive_read "$(head -n 1 <<< "$found")"
 whole=$d_whole dname=$d_dname short=$d_short poweroff=$d_poweroff
 all=$(drive_volumes | awk -F "$drive_sep" -v w="$whole" '$10 == w')
-core_note "Ejecting ${dname}…"
+core_note "$(words "Ejecting {name}…" name="$dname")"
 # Open contents first, then the encrypted parts that hold them.
 while IFS= read -r -u 3 v; do
   [[ -n "$v" ]] || continue
@@ -30,9 +30,9 @@ while IFS= read -r -u 3 v; do
   [[ $d_state == open ]] || continue
   if ! out=$(LC_ALL=C udisksctl unmount -b "$d_dev" 2>&1); then
     case "$out" in
-      *[Bb]usy*) core_fail 4 "Something is still using $dname. Close what is open from it, then eject again" ;;
+      *[Bb]usy*) core_fail 4 "$(words "Something is still using {name}. Close what is open from it, then eject again" name="$dname")" ;;
       *NotMounted*|*"not mounted"*) ;;
-      *) core_fail 1 "$dname could not be ejected: $(drive_why "$out" "$d_type")" ;;
+      *) core_fail 1 "$(words "{name} could not be ejected: {why}" name="$dname" why="$(drive_why "$out" "$d_type")")" ;;
     esac
   fi
   drive_forget "$d_dev"
@@ -41,9 +41,9 @@ while IFS= read -r -u 3 v; do
   [[ -n "$v" ]] || continue
   drive_read "$v"
   [[ $d_state == unlocked ]] || continue
-  out=$(LC_ALL=C udisksctl lock -b "$d_dev" 2>&1) || core_fail 1 "$dname could not be locked again: $(drive_why "$out" "$d_type")"
+  out=$(LC_ALL=C udisksctl lock -b "$d_dev" 2>&1) || core_fail 1 "$(words "{name} could not be locked again: {why}" name="$dname" why="$(drive_why "$out" "$d_type")")"
 done 3<<< "$all"
 # Powering off is the last step, and a reader that cannot be powered off is safe to pull now anyway.
 if [[ $poweroff == yes ]]; then LC_ALL=C udisksctl power-off -b "$whole" >/dev/null 2>&1 || true; fi
-core_in_core || takumi notice usb "You can take out $short" "" -1 >/dev/null 2>&1 || true
-core_done "You can take out $short"
+core_in_core || takumi notice usb "$(words "You can take out {name}" name="$short")" "" -1 >/dev/null 2>&1 || true
+core_done "$(words "You can take out {name}" name="$short")"
