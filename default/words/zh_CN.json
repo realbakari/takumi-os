@@ -2955,5 +2955,21 @@
   "Removed old downloaded packages": "已删除旧的已下载软件包",
   "Trimmed the system's logs": "已精简系统日志",
   "No disk here reports its health": "这里没有能报告健康状况的磁盘",
-  "Middle click": "中键单击"
+  "Middle click": "中键单击",
+  "The sound server gave nothing to show": "声音服务器没有给出可显示的内容",
+  "The sound server did not answer": "声音服务器没有响应",
+  "No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.": "没有扬声器或耳机。插上或通过蓝牙连接后，它们会显示在这里。",
+  "No microphone. One you plug in or connect shows here, with its mute.": "没有麦克风。插上或连接后，它会连同静音开关显示在这里。",
+  "Nothing for them to play or pause. An app that plays music or video shows here.": "没有可播放或暂停的内容。播放音乐或视频的应用会显示在这里。",
+  "No app is listening. One that uses a microphone shows here while it does.": "没有应用在收听。使用麦克风的应用在使用期间会显示在这里。",
+  "Level": "电平",
+  "Silent": "无声",
+  "Opening a page on this network": "正在此网络上打开页面",
+  "Drop did not open in time. Try again, or run takumi drop in a terminal to see why.": "Drop 没有及时打开。请重试，或在终端中运行 takumi drop 查看原因。",
+  "Offer files": "提供文件",
+  "Nothing offered yet. Choose files, or let them go on this window, and a phone that scans the code can take them. What a phone sends back goes to {folder}.": "还没有提供任何文件。选择文件，或把文件拖放到此窗口，扫描二维码的手机就能取走。手机发回的文件会放进 {folder}。",
+  "The page could not be opened.": "无法打开页面。",
+  "Your Music folder has no songs yet": "你的音乐文件夹里还没有歌曲",
+  "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "音乐会播放你音乐文件夹里的歌曲，按专辑和艺人排列，信息读自歌曲标签。把歌曲或整张专辑复制进去，它们就会显示在这里。",
+  "Open the Music folder": "打开音乐文件夹"
 }

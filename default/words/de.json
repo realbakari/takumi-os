@@ -3026,5 +3026,21 @@
   "Removed old downloaded packages": "Alte heruntergeladene Pakete entfernt",
   "Trimmed the system's logs": "Systemprotokolle gekürzt",
   "No disk here reports its health": "Keine Festplatte hier meldet ihren Zustand",
-  "Middle click": "Mittelklick"
+  "Middle click": "Mittelklick",
+  "The sound server gave nothing to show": "Der Soundserver lieferte nichts zum Anzeigen",
+  "The sound server did not answer": "Der Soundserver hat nicht geantwortet",
+  "No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.": "Keine Lautsprecher oder Kopfhörer. Stecke welche an oder verbinde sie über Bluetooth, dann erscheinen sie hier.",
+  "No microphone. One you plug in or connect shows here, with its mute.": "Kein Mikrofon. Eines, das du ansteckst oder verbindest, erscheint hier, mit seiner Stummschaltung.",
+  "Nothing for them to play or pause. An app that plays music or video shows here.": "Nichts zum Abspielen oder Pausieren. Eine App, die Musik oder Video abspielt, erscheint hier.",
+  "No app is listening. One that uses a microphone shows here while it does.": "Keine App hört zu. Eine App, die ein Mikrofon nutzt, erscheint hier, solange sie es tut.",
+  "Level": "Pegel",
+  "Silent": "Stille",
+  "Opening a page on this network": "Eine Seite in diesem Netzwerk wird geöffnet",
+  "Drop did not open in time. Try again, or run takumi drop in a terminal to see why.": "Drop hat sich nicht rechtzeitig geöffnet. Versuche es erneut, oder führe takumi drop in einem Terminal aus, um den Grund zu sehen.",
+  "Offer files": "Dateien anbieten",
+  "Nothing offered yet. Choose files, or let them go on this window, and a phone that scans the code can take them. What a phone sends back goes to {folder}.": "Noch nichts angeboten. Wähle Dateien aus oder lass sie auf diesem Fenster los, dann kann ein Telefon, das den Code scannt, sie nehmen. Was ein Telefon zurückschickt, landet in {folder}.",
+  "The page could not be opened.": "Die Seite konnte nicht geöffnet werden.",
+  "Your Music folder has no songs yet": "Dein Musik-Ordner hat noch keine Songs",
+  "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "Musik spielt die Songs in deinem Musik-Ordner, nach Album und Künstler, gelesen aus ihren Tags. Kopiere Songs oder ganze Alben hinein, dann erscheinen sie hier.",
+  "Open the Music folder": "Musik-Ordner öffnen"
 }

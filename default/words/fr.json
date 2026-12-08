@@ -3009,5 +3009,21 @@
   "Removed old downloaded packages": "Anciens paquets téléchargés supprimés",
   "Trimmed the system's logs": "Journaux du système réduits",
   "No disk here reports its health": "Aucun disque ici n'indique son état",
-  "Middle click": "Clic du milieu"
+  "Middle click": "Clic du milieu",
+  "The sound server gave nothing to show": "Le serveur de son n'a rien donné à afficher",
+  "The sound server did not answer": "Le serveur de son n'a pas répondu",
+  "No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.": "Aucun haut-parleur ni casque. Branchez-en, ou connectez-les en Bluetooth, et ils apparaîtront ici.",
+  "No microphone. One you plug in or connect shows here, with its mute.": "Aucun micro. Celui que vous branchez ou connectez apparaît ici, avec sa coupure.",
+  "Nothing for them to play or pause. An app that plays music or video shows here.": "Rien à lire ou à mettre en pause. Une app qui lit de la musique ou une vidéo apparaît ici.",
+  "No app is listening. One that uses a microphone shows here while it does.": "Aucune app n'écoute. Celle qui utilise un micro apparaît ici tant qu'elle le fait.",
+  "Level": "Niveau",
+  "Silent": "Silence",
+  "Opening a page on this network": "Ouverture d'une page sur ce réseau",
+  "Drop did not open in time. Try again, or run takumi drop in a terminal to see why.": "Drop ne s'est pas ouvert à temps. Réessayez, ou lancez takumi drop dans un terminal pour savoir pourquoi.",
+  "Offer files": "Proposer des fichiers",
+  "Nothing offered yet. Choose files, or let them go on this window, and a phone that scans the code can take them. What a phone sends back goes to {folder}.": "Rien n'est encore proposé. Choisissez des fichiers, ou lâchez-les sur cette fenêtre, et un téléphone qui scanne le code pourra les prendre. Ce qu'un téléphone renvoie va dans {folder}.",
+  "The page could not be opened.": "La page n'a pas pu être ouverte.",
+  "Your Music folder has no songs yet": "Votre dossier Musique n'a pas encore de morceaux",
+  "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "Musique lit les morceaux de votre dossier Musique, par album et par artiste, d'après leurs étiquettes. Copiez-y des morceaux ou des albums entiers et ils apparaîtront ici.",
+  "Open the Music folder": "Ouvrir le dossier Musique"
 }
