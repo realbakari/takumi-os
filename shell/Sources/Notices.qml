@@ -41,6 +41,7 @@ QtObject {
             n.tracked = true;
             n.closed.connect(() => notices.ended(n));
             notices.heard(n);
+            if (notices.dnd) notices.core.letThrough = notices.allowed();
             notices.core.message(n);
         }
     }
@@ -163,6 +164,17 @@ QtObject {
             notices.dnd = code === 0;
             if (notices.probeAgain) { notices.probeAgain = false; Qt.callLater(notices.refreshDnd); }
         }
+    }
+    // Who still gets through: "allow<tab>name" lines Focus writes into the flag (docs/focus.md), read as a message
+    // comes in while it is on; a flag touched by takumi switch dnd has none.
+    property FileView allowFile: FileView {
+        path: Quickshell.env("HOME") + "/.local/state/takumi/dnd"
+        blockAllReads: true
+        printErrors: false
+    }
+    function allowed() {
+        allowFile.reload();
+        return String(allowFile.text() ?? "").split("\n").filter(l => l.startsWith("allow\t")).map(l => l.slice(6).trim()).filter(w => w !== "");
     }
     function refreshDnd() { if (probe.running) probeAgain = true; else probe.running = true; }
 

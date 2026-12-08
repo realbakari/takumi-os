@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: End the focus session now: do not disturb and the look go back, and Focus asks what you got done
+risk: 0
+title: End focus
+words: focus stop finish done end session deep work quiet
+glyph: check
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The minutes focused so far are kept in focus.tsv; the window asks "What did you get done?" (takumi focus note).
+# Exit status: 0 ended · 4 no session is on.
+if ! focus_load || [[ "$f_state" != running && "$f_state" != paused ]]; then echo "No focus session is on"; exit 4; fi
+quiet=$f_quiet
+said=$(focus_finish early)
+if [[ "$quiet" != yes ]]; then takumi notice check "$said" "what did you get done? Focus asks" >/dev/null 2>&1 || true; fi
+echo "$said"

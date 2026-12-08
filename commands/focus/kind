@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The kinds of focus you made: list them, save one (its length, apps, look, who gets through) or remove one
+usage: list | apps | save --name <name> [--minutes n] [--app id]... [--theme name] [--phase p] [--dnd on|off] [--allow who]... [--was name] | remove <name>
+example: takumi focus kind save --name Writing --minutes 50 --app org.gnome.TextEditor --phase dusk --allow Mum
+example: takumi focus kind remove Writing
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# One file a kind, ~/.config/takumi/focus/<name>.toml, yours to read and change. list and apps print JSON for the
+# window: the kinds, and every app a kind can open (their desktop entries, Takumi's own left out). --was renames:
+# the old file goes. Exit status: 0 · 2 usage · 4 no such kind · 5 not a theme, phase or length.
+usage() { echo "usage: takumi focus kind list | apps | save --name <name> [...] | remove <name>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Focus needs jq" >&2; exit 1; }
+case "${1:-}" in
+  list) focus_kinds_json ;;
+  apps)
+    apps_table | awk -F '\t' '$1 !~ /^takumi-/' |
+      jq -R -s -c 'split("\n") | map(select(. != "") | split("\t") | {id: (.[0] | sub("\\.desktop$"; "")), name: .[1]})
+        | unique_by(.id) | sort_by(.name | ascii_downcase)' ;;
+  save)
+    shift; name="" mins=25 theme="" phase="" dnd=on was="" apps="" allow=""
+    while (( $# )); do
+      case "$1" in
+        --name) name=$(focus_line "${2:-}"); shift 2 ;;
+        --minutes) mins=$(focus_minutes "${2:-}") || { echo "That is not a length of time" >&2; exit 5; }; shift 2 ;;
+        --app) apps+="${2:-}"$'\n'; shift 2 ;;
+        --theme) theme=${2:-}; shift 2 ;;
+        --phase) phase=${2:-}; shift 2 ;;
+        --dnd) dnd=${2:-on}; shift 2 ;;
+        --allow) allow+="${2:-}"$'\n'; shift 2 ;;
+        --was) was=${2:-}; shift 2 ;;
+        *) usage ;;
+      esac
+    done
+    [[ -n "$name" && -n "$(focus_slug "$name")" ]] || usage
+    case "$phase" in ""|dawn|day|dusk|night|auto) ;; *) echo "A phase is dawn, day, dusk, night or auto" >&2; exit 5 ;; esac
+    case "$dnd" in on|off) ;; *) usage ;; esac
+    if [[ -n "$theme" ]]; then
+      themes=$(takumi theme list 2>/dev/null || true)
+      grep -qxF -- "$theme" <<< "$themes" || { echo "There is no theme called $theme" >&2; exit 5; }
+    fi
+    mkdir -p "$focus_kinds"
+    target="$focus_kinds/$(focus_slug "$name").toml"
+    if [[ -n "$was" ]] && old=$(focus_kind_file "$was") && [[ "$old" != "$target" ]]; then rm -f "$old"; fi
+    {
+      echo "# A kind of focus (takumi focus kind, docs/focus.md). Change it here or in Focus."
+      printf 'name = %s\n' "$(focus_toml_str "$name")"
+      printf 'minutes = %s\n' "$mins"
+      printf 'apps = %s\n' "$(focus_toml_list "${apps%$'\n'}")"
+      printf 'theme = %s\n' "$(focus_toml_str "$theme")"
+      printf 'phase = %s\n' "$(focus_toml_str "$phase")"
+      printf 'dnd = %s\n' "$([[ $dnd == on ]] && echo true || echo false)"
+      printf 'allow = %s\n' "$(focus_toml_list "${allow%$'\n'}")"
+    } > "$target"
+    echo "Saved $name" ;;
+  remove)
+    f=$(focus_kind_file "${2:-}") || { echo "There is no kind of focus called ${2:-}"; exit 4; }
+    rm -f "$f"; echo "Removed ${2:-}" ;;
+  *) usage ;;
+esac

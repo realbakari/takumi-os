@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Focus
+GenericName=A work session in one press
+Comment=Do not disturb, the time left in the Core, and a line on what you got done
+Exec=takumi focus open
+Icon=takumi-focus
+Terminal=false
+Categories=Utility;
+Keywords=focus;deep work;concentrate;pomodoro;session;do not disturb;quiet;study;
+StartupNotify=false

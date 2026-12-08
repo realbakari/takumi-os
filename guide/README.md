@@ -97,3 +97,8 @@ morning, a message, the app you had open.
 - [The Phone app](bluetooth-and-phones.md#the-phone-app): your phone's
   texts, notifications and photos on the computer, sending it files, and
   ringing it when it is lost.
+
+## Focus
+
+- [Focus](focus.md): a work session in one press, messages kept away while
+  it lasts, kinds of focus that open your apps, and your week.

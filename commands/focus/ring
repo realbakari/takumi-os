@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: End the focus session whose timer this is, with a soft sound and a message (asked by takumi remind fire)
+usage: <timer number>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# takumi remind fire asks this first for a timer while a session is kept: exit 0 when the timer was the session's
+# (it ended here), 1 when it was another timer, which then rings as timers do.
+id=${1:-}
+[[ "$id" =~ ^[0-9]+$ ]] || { echo "usage: takumi focus ring <timer number>" >&2; exit 2; }
+focus_load || exit 1
+[[ "$f_state" == running && "$f_timer" == "$id" ]] || exit 1
+quiet=$f_quiet
+focus_finish "done" >/dev/null
+[[ "$quiet" == yes ]] && exit 0
+focus_ring
+exit 0

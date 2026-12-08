@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+# Contract checks for Focus (lib/focus.sh, commands/focus/*, the Palette's focus rows, the window's files) against
+# fake systemd, niri, notify-send, gio, qs and Claude Code, and fake theme, phase, notice and earlier commands: a
+# session starts with its timer (what the Core at rest shows), do not disturb goes on and back exactly as it was
+# (also when it was on before, and never over a change you made yourself), a kind's apps open on the empty
+# workspace, its look goes and comes back, pause and resume keep the time, the end rings once through takumi remind
+# fire and asks what you did, the outcome lands in focus.tsv, the week adds up, the assistant's draft is sent only
+# the session's own apps and windows, and the shell lets a chosen person through do not disturb.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; focus checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-focus.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+t=$(cd "$t" && pwd -P)
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TZ=UTC LC_ALL=C
+export TAKUMI_NOW=1796810400   # Wednesday 9 December 2026, 10:00 UTC
+mkdir -p "$t/bin" "$FAKE" "$HOME/.config/takumi" "$HOME/.local/state/takumi" "$XDG_RUNTIME_DIR" "$t/apps"
+jqdir=$(dirname "$(command -v jq)")
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir"
+export TAKUMI_COMMANDS="$t/commands:$repo/commands" TAKUMI_APPS_DIRS=$t/apps
+unset TAKUMI_CORE XDG_CONFIG_HOME XDG_DATA_HOME
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
+cmd() { mkdir -p "$t/commands/$1"; printf '#!/usr/bin/env bash\n: <<'"'"'ABOUT'"'"'\nsummary: fake\nrisk: 0\nABOUT\n%s\n' "$3" > "$t/commands/$1/$2"; chmod +x "$t/commands/$1/$2"; }
+
+# --- The fakes ---
+fake systemd-run 'printf "systemd-run %s\n" "$*" >> "$FAKE/calls"'
+fake systemctl 'printf "systemctl %s\n" "$*" >> "$FAKE/calls"; case "$*" in *is-active*) exit 1 ;; esac; exit 0'
+fake niri '
+printf "niri %s\n" "$*" >> "$FAKE/calls"
+case "$*" in
+  "msg --json workspaces") echo "[{\"idx\":1,\"output\":\"eDP-1\",\"is_focused\":true,\"active_window_id\":7},{\"idx\":2,\"output\":\"eDP-1\",\"is_focused\":false,\"active_window_id\":null},{\"idx\":1,\"output\":\"HDMI-1\",\"is_focused\":false,\"active_window_id\":null}]" ;;
+esac'
+fake gio 'printf "gio %s\n" "$*" >> "$FAKE/calls"'
+fake qs 'printf "qs %s\n" "$*" >> "$FAKE/calls"'
+fake pgrep 'exit 1'
+fake notify-send 'printf "notify-send %s\n" "$*" >> "$FAKE/calls"; cat "$FAKE/act" 2>/dev/null || true'
+fake claude '
+cat > "$FAKE/claude-in"; printf "%s\n" "$*" > "$FAKE/claude-args"
+[[ "$1" == auth ]] && exit 0
+printf "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Wrote the intro and fixed two references\"}\n"'
+cmd notice main 'printf "notice %s\n" "$*" >> "$FAKE/calls"'
+cmd theme set 'printf "theme set %s\n" "$1" >> "$FAKE/calls"; printf "%s\n" "$1" > "$HOME/.config/takumi/theme"'
+cmd theme list 'printf "%s\n" ion washi kuro'
+cmd phase set 'printf "phase set %s\n" "$1" >> "$FAKE/calls"; printf "[override]\nphase = \"%s\"\n" "$1" > "$HOME/.config/takumi/phase.toml"'
+cmd earlier day 'cat "$FAKE/earlier-$1.json" 2>/dev/null || echo "{\"moments\":[]}"'
+printf '[Desktop Entry]\nType=Application\nName=Text Editor\nExec=gnome-text-editor\n' > "$t/apps/org.gnome.TextEditor.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox\n' > "$t/apps/firefox.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Earlier\nExec=takumi earlier open\n' > "$t/apps/takumi-earlier.desktop"
+echo ion > "$HOME/.config/takumi/theme"
+printf '[schedule]\nday = "08:00"\n\n[override]\n# phase = "night"\n' > "$HOME/.config/takumi/phase.toml"
+dnd=$HOME/.local/state/takumi/dnd; rem=$HOME/.local/state/takumi/reminders.tsv; log=$HOME/.local/state/takumi/focus.tsv
+state() { takumi focus state | jq -r "$1"; }
+# shellcheck source=lib/clock.sh
+. "$repo/lib/clock.sh"
+
+# --- Nothing on ---
+check "no session: none" '[[ "$(state .state)" == none ]]'
+check "an empty week: seven days from Monday, today marked, nothing focused" '[[ "$(takumi focus week | jq -r "[(.days | length), .days[0].day, .days[0].name, (.days[] | select(.today) | .day), .total] | map(tostring) | join(\"|\")")" == "7|2026-12-07|Mon|2026-12-09|0" ]]'
+check "ending with nothing on says so" 'out=$(takumi focus end) && false || [[ "$(takumi focus end)" == "No focus session is on" ]]'
+
+# --- A plain session: 50 minutes, do not disturb was off ---
+: > "$FAKE/calls"
+out=$(takumi focus start 50 Draft the intro)
+check "started: said, with when do not disturb ends ($out)" '[[ "$out" == "Focusing for 50 min on Draft the intro · do not disturb until 10:50" ]]'
+check "its time is a Takumi timer at the end, the Core's timer mark reads it" '[[ "$(awk -F "\t" "\$2 == \"timer\" { print \$3 \"|\" \$5 }" "$rem")" == "1796813400|Focus · Draft the intro" ]] && grep -q "^systemd-run .*--unit=takumi-timer-1 .*takumi remind fire 1$" "$FAKE/calls"'
+check "the session in its state and its mode file" '[[ "$(state "[.state, .intention, .minutes, .ends, .dnd] | map(tostring) | join(\"|\")")" == "running|Draft the intro|50|1796813400|true" ]] && grep -qx "state=running" "$XDG_RUNTIME_DIR/takumi-focus"'
+check "do not disturb on, with nobody let through, and the shell told" '[[ -f "$dnd" ]] && ! grep -q "^allow" "$dnd" && grep -q "qs -c takumi ipc --any-display call notices dnd" "$FAKE/calls"'
+check "a notice says it started" 'grep -q "^notice leaf Focusing for 50 min Draft the intro · do not disturb until 10:50" "$FAKE/calls"'
+check "no look changed without a kind" '! grep -qE "theme set|phase set" "$FAKE/calls"'
+check "a second one waits for the first" 'rc=0; takumi focus start 25 >/dev/null || rc=$?; [[ $rc == 4 ]]'
+
+# Paused at 10:20: 30 minutes left; the timer goes; resumed at 10:30, it ends at 11:00.
+export TAKUMI_NOW=$((1796810400 + 1200))
+check "paused: the time left kept, the timer gone" '[[ "$(takumi focus pause)" == "Paused with 30 min left" ]] && [[ ! -s "$rem" ]] && [[ "$(state "[.state, .left] | map(tostring) | join(\"|\")")" == "paused|1800" ]]'
+check "do not disturb stays on while paused" '[[ -f "$dnd" ]]'
+export TAKUMI_NOW=$((1796810400 + 1800))
+check "resumed: a new timer for the rest" '[[ "$(takumi focus resume)" == "Focusing again until 11:00" ]] && [[ "$(awk -F "\t" "{ print \$1 \"|\" \$3 }" "$rem")" == "2|1796814000" ]]'
+
+# The end, through the timer's own path: takumi remind fire asks Focus first.
+export TAKUMI_NOW=1796814000
+: > "$FAKE/calls"; echo default > "$FAKE/act"
+takumi remind fire 2
+check "the end rings once, as Focus: a message that waits, whose press opens the window" 'grep -q "^notify-send -a Focus -u critical -i takumi-focus -A default=Write what you did Time is up: Draft the intro 50 min of focus" "$FAKE/calls" && [[ $(grep -c "^notify-send" "$FAKE/calls") -eq 1 ]]'
+check "the timer is gone" '[[ ! -s "$rem" ]]'
+check "do not disturb is off again, as it was, and the shell told" '[[ ! -e "$dnd" ]] && grep -q "call notices dnd" "$FAKE/calls"'
+check "the session waits for what you did; its minutes are what was focused, the pause left out" '[[ "$(state "[.state, .focused] | map(tostring) | join(\"|\")")" == "ended|3000" ]]'
+check "a line in focus.tsv: when, minutes, intention, an outcome to come" '[[ "$(cat "$log")" == "2026-12-09 10:00	50	Draft the intro		"*"	1796810400" ]]'
+check "no assistant set up: no draft offered" '[[ "$(state .assistant)" == "" ]]'
+check "a draft without an assistant says how to set one up" 'rc=0; takumi focus draft 2>"$t/err" || rc=$?; [[ $rc == 3 ]] && grep -q "not set up" "$t/err"'
+
+# The assistant: Claude Code; only this session's apps and windows go to it.
+printf 'engine = "claude"\n' > "$HOME/.config/takumi/intent.toml"
+jq -n '{moments: [
+  {t: 1796806800, end: 1796808600, kind: "app", title: "Bank statement", detail: "Firefox · 30 min"},
+  {t: 1796810400, end: 1796812200, kind: "app", title: "intro.md", detail: "Text Editor · 30 min"},
+  {t: 1796812800, end: 1796814000, kind: "app", title: "References", detail: "Firefox · 20 min"},
+  {t: 1796810500, kind: "copy", title: "secret copied text"}]}' > "$FAKE/earlier-2026-12-09.json"
+check "with Claude Code set up, the draft is offered" '[[ "$(state .assistant)" == "Claude" ]]'
+out=$(takumi focus draft)
+check "the draft is one line ($out)" '[[ "$out" == "Wrote the intro and fixed two references" ]]'
+check "sent: the intention, the minutes, the session's own windows; nothing from before it, no copies" 'grep -q "Intention: Draft the intro" "$FAKE/claude-in" && grep -q "Minutes focused: 50" "$FAKE/claude-in" && grep -q "30 min · Text Editor · intro.md" "$FAKE/claude-in" && grep -q "20 min · Firefox · References" "$FAKE/claude-in" && ! grep -q "Bank statement" "$FAKE/claude-in" && ! grep -q "secret" "$FAKE/claude-in"'
+check "Claude Code runs without tools or a kept session" 'grep -q -- "--tools  --system-prompt-file" "$FAKE/claude-args" || grep -q -- "--no-session-persistence" "$FAKE/claude-args"'
+check "nothing is kept until the person keeps it" '[[ "$(cut -f4 "$log")" == "" ]]'
+check "kept: the outcome in its line, the session closed" '[[ "$(takumi focus note "Wrote the intro")" == Kept ]] && [[ "$(cut -f4 "$log")" == "Wrote the intro" ]] && [[ "$(state .state)" == none ]] && [[ ! -e "$XDG_RUNTIME_DIR/takumi-focus" ]]'
+check "the week counts it on Wednesday" '[[ "$(takumi focus week | jq -r "[(.days[2].minutes), .total, .recent[0].outcome] | map(tostring) | join(\"|\")")" == "50|50|Wrote the intro" ]]'
+rm -f "$HOME/.config/takumi/intent.toml"
+
+# --- A kind: its apps on the empty workspace, its look, who gets through; do not disturb was on before ---
+check "a kind saved, as a file of its own" '[[ "$(takumi focus kind save --name Writing --minutes 90 --app org.gnome.TextEditor --app firefox --theme washi --phase dusk --allow Mum --allow Signal)" == "Saved Writing" ]] && [[ -f "$HOME/.config/takumi/focus/writing.toml" ]]'
+check "a theme that is not there is refused" 'rc=0; takumi focus kind save --name X --theme nope 2>/dev/null || rc=$?; [[ $rc == 5 ]]'
+check "the kinds, with their apps by name" '[[ "$(takumi focus kind list | jq -r ".[0] | [.name, .minutes, (.apps | map(.name) | join(\",\")), .phase, (.allow | join(\",\")), .dnd] | map(tostring) | join(\"|\")")" == "Writing|90|Text Editor,Firefox|dusk|Mum,Signal|true" ]]'
+check "the apps a kind can open, Takumi's own left out" '[[ "$(takumi focus kind apps | jq -r "map(.name) | join(\",\")")" == "Firefox,Text Editor" ]]'
+printf 'mine\n' > "$dnd"
+export TAKUMI_NOW=1796817600   # 12:00
+: > "$FAKE/calls"
+out=$(takumi focus start --kind writing)
+check "a kind starts with its own length, and its name as the intention ($out)" '[[ "$out" == "Focusing for 1 h 30 min on Writing · do not disturb until 13:30" ]]'
+check "its apps open on the empty workspace of the screen in front" 'grep -q "^niri msg action focus-workspace 2$" "$FAKE/calls" && grep -q "^gio launch $t/apps/org.gnome.TextEditor.desktop$" "$FAKE/calls" && grep -q "^gio launch $t/apps/firefox.desktop$" "$FAKE/calls"'
+check "its look: the theme and the phase" 'grep -q "^theme set washi$" "$FAKE/calls" && grep -q "^phase set dusk$" "$FAKE/calls"'
+check "who gets through is in the flag the shell reads" '[[ "$(grep "^allow" "$dnd" | cut -f2 | tr "\n" ",")" == "Mum,Signal," ]] && [[ "$(state ".allow | join(\",\")")" == "Mum,Signal" ]]'
+export TAKUMI_NOW=1796818800   # 12:20
+: > "$FAKE/calls"
+check "ended early: said with the minutes" '[[ "$(takumi focus end)" == "Ended after 20 min of 1 h 30 min" ]]'
+check "do not disturb back exactly as it was: on, as you left it" '[[ "$(cat "$dnd")" == mine ]]'
+check "the look back: the theme and the phase you had" 'grep -q "^theme set ion$" "$FAKE/calls" && grep -q "^phase set auto$" "$FAKE/calls"'
+check "the line names its kind" '[[ "$(tail -n 1 "$log" | cut -f2,3,5)" == "20	Writing	Writing" ]]'
+check "a new session lets the waiting outcome go" 'takumi focus start 25 >/dev/null && [[ "$(state .state)" == running ]]'
+
+# --- A change you made yourself during the session is yours ---
+rm -f "$dnd"
+takumi focus end >/dev/null; takumi focus note >/dev/null
+check "do not disturb you turned off during a session stays off" '[[ ! -e "$dnd" ]]'
+takumi focus start --kind Writing >/dev/null
+echo kuro > "$HOME/.config/takumi/theme"
+: > "$FAKE/calls"; takumi focus end >/dev/null; takumi focus note >/dev/null
+check "a theme you chose during a session stays" '! grep -q "^theme set" "$FAKE/calls" && [[ "$(cat "$HOME/.config/takumi/theme")" == kuro ]]'
+echo ion > "$HOME/.config/takumi/theme"
+
+# --- takumi timer stop takes a session's timer: Focus hears it the next time it is read ---
+takumi focus start 25 Read >/dev/null
+takumi timer stop >/dev/null
+check "a session whose timer was stopped ends early, do not disturb off" '[[ "$(state .state)" == ended ]] && [[ ! -e "$dnd" ]]'
+takumi focus note >/dev/null
+
+# --- A quiet hour ---
+: > "$FAKE/calls"
+check "do not disturb for an hour: said, a timer, no question at the end" '[[ "$(takumi focus quiet)" == "Do not disturb until 13:20" ]] && [[ "$(cut -f5 "$rem")" == "Do not disturb" ]] && [[ -f "$dnd" ]]'
+id=$(cut -f1 "$rem"); lines=$(wc -l < "$log")
+export TAKUMI_NOW=1796822400
+takumi remind fire "$id"
+check "at its end it goes off, without a message or a line in focus.tsv" '[[ ! -e "$dnd" ]] && ! grep -q "^notify-send" "$FAKE/calls" && [[ $(wc -l < "$log") -eq $lines ]] && [[ "$(state .state)" == none ]]'
+check "another timer still rings as a timer" 'takumi timer 5 tea >/dev/null && takumi remind fire "$(cut -f1 "$rem")" && grep -q "^notify-send -a Timer" "$FAKE/calls"'
+
+# --- Words for a length ---
+# shellcheck source=lib/focus.sh
+. "$repo/lib/focus.sh"
+for w in "50:50" "50m:50" "50 min:50" "1h:60" "1 h 30:90" "90 minutes:90" "2 hours:120"; do
+  check "\"${w%%:*}\" is ${w##*:} minutes" '[[ "$(focus_minutes "${w%%:*}")" == "${w##*:}" ]]'
+done
+check "nothing, zero and a whole day are not lengths" '! focus_minutes "" && ! focus_minutes 0 && ! focus_minutes 2000 && ! focus_minutes tea'
+
+# --- The Palette's rows ---
+rows() { takumi palette focus "$1" | jq -r '.title' | tr '\n' '|'; }
+check "focus: your kinds, then 25, 50 and 90 minutes" '[[ "$(rows focus)" == "Focus: Writing|Focus for 25 min|Focus for 50 min|Focus for 90 min|" ]]'
+check "focus 50 the intro: one row that starts it" '[[ "$(rows "focus 50 the intro")" == "Focus for 50 min: the intro|" ]] && [[ "$(takumi palette focus "focus 50 the intro" | jq -c .run)" == "[\"takumi\",\"focus\",\"start\",\"50\",\"the intro\"]" ]]'
+check "focus 45 min: a length alone" '[[ "$(rows "focus 45 min")" == "Focus for 45 min|" ]]'
+check "deep work: 90 minutes" '[[ "$(rows "deep work")" == "Deep work for 90 min|" ]]'
+check "do not disturb for an hour" '[[ "$(rows "do not disturb for an hour")" == "Do not disturb for an hour|" ]] && [[ "$(takumi palette focus "dnd for 30 min" | jq -c .run)" == "[\"takumi\",\"focus\",\"quiet\",\"30\"]" ]]'
+check "other words: nothing" '[[ -z "$(takumi palette focus "firefox")" ]]'
+takumi focus start 25 Read >/dev/null
+check "while on: End and Pause first, nothing to start" '[[ "$(rows focus)" == "End focus|Pause focus|" ]]'
+takumi focus end >/dev/null; takumi focus note >/dev/null
+check "a kind removed" '[[ "$(takumi focus kind remove writing)" == "Removed writing" ]] && [[ "$(takumi focus kind list)" == "[]" ]]'
+
+# --- The shell lets the chosen through (shell/Sources/CoreState.qml letsThrough), under node ---
+if command -v node >/dev/null; then
+  cat > "$t/let.js" <<'JS'
+const src = require("fs").readFileSync(process.argv[2], "utf8").split("\n");
+const grab = name => { const i = src.findIndex(l => l.startsWith("    function " + name + "(")); let d = 0, out = [];
+  for (let j = i; j < src.length; j++) { out.push(src[j]); d += (src[j].match(/\{/g) || []).length - (src[j].match(/\}/g) || []).length; if (d === 0) break; }
+  return out.join("\n").replace(/^    function (\w+)\(/, "function $1("); };
+const s = { letThrough: ["Mum", "Signal"] };
+const f = new Function("state", "with (state) { " + ["appOf", "plain", "letsThrough"].map(grab).join("\n") + " return letsThrough; }")(s);
+const m = (app, summary) => ({ appName: app, summary });
+const bad = [];
+if (!f(m("Messages", "Mum: are you free?"))) bad.push("a message from Mum");
+if (!f(m("Signal", "Ana"))) bad.push("any message from Signal");
+if (f(m("News", "Mumbai rain"))) bad.push("Mumbai is not Mum");
+if (f(m("Slack", "standup"))) bad.push("Slack is held");
+s.letThrough = [];
+if (f(m("Messages", "Mum"))) bad.push("nobody named: nobody through");
+if (bad.length) { console.log(bad.join(", ")); process.exit(1); }
+JS
+  check "do not disturb lets a chosen person or app through, and nobody else" 'node "$t/let.js" shell/Sources/CoreState.qml'
+fi
+check "the place where it is held asks first" 'grep -q "if (quiet && !urgent && !letsThrough(n))" shell/Sources/CoreState.qml && grep -q "notices.core.letThrough = notices.allowed()" shell/Sources/Notices.qml'
+
+# --- The window ---
+check "the window's title is its entry's name, so the Core names it" 'grep -q "^Name=Focus$" default/applications/takumi-focus.desktop && grep -q "title: \"Focus\"" shell/apps/focus.qml'
+check "its face is listed once" '[[ $(grep -c "takumi-focus" default/app-faces/apps.tsv) -eq 1 ]] && [[ -f default/app-faces/takumi-focus.svg ]]'
+check "its parts import Look and Parts through shell/apps' own links" '! grep -rq "\.\./\.\./Look\|\.\./\.\./Parts" shell/apps/Focus && [[ -L shell/apps/Look && -L shell/apps/Parts ]]'
+check "no IPC function named show or listen" '! grep -qE "function (show|listen)\(" shell/apps/focus.qml'
+check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" shell/apps/focus.qml shell/apps/Focus | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
+check "it reads only what the commands print" 'grep -q "\"takumi\", \"focus\", \"state\"" shell/apps/Focus/FocusModel.qml && ! grep -q "focus.tsv\|activity.tsv" shell/apps/Focus/*.qml'
+check "the summary button shows only with an assistant" 'grep -q "session.assistant" shell/apps/Focus/EndPage.qml'
+
+echo "   $n focus checks"
+exit $status

@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for Focus as JSON lines: a session of a length, a kind, a quiet hour, the one that is on
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "focus" lists 25, 50 and 90 minutes and your kinds; "focus 50 the intro" is one row that starts it; "deep work"
+# is 90 minutes; "do not disturb for an hour" (or "dnd 30 min", "quiet for 2 hours") is a quiet hour. While a
+# session is on, its End, Pause or Resume row comes first. See docs/focus.md and docs/palette.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || exit 0
+command -v jq >/dev/null || exit 0
+q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | sed 's/^ *//; s/ *$//; s/  */ /g')
+[[ -n "$q" ]] || exit 0
+row() { jq -cn "$@"; }
+
+topic=no; rest=""
+case "$q" in
+  focus|focus\ *) topic=yes; rest=${q#focus}; rest=${rest# } ;;
+  deep\ work*|concentrate*|pomodoro*) topic=deep ;;
+  foc|focu) topic=yes ;;
+esac
+quiet=no; qlen=60
+if [[ "$q" =~ ^(do\ not\ disturb|dnd|quiet)\ (for\ )?(an\ hour|one\ hour|a\ while|([0-9]+\ ?(h|hr|hrs|hour|hours|m|min|mins|minutes)))$ ]]; then
+  quiet=yes
+  case "${BASH_REMATCH[3]}" in "an hour"|"one hour"|"a while") ;; *) qlen=$(focus_minutes "${BASH_REMATCH[3]}") || quiet=no ;; esac
+elif [[ "$q" == "do not disturb for"* || "$q" == "dnd for"* || "$q" == "quiet hour"* ]]; then quiet=yes; fi
+[[ $topic != no || $quiet == yes ]] || exit 0
+
+focus_settle >/dev/null 2>&1 || true
+if focus_load; then
+  case "$f_state" in
+    running)
+      left=$(( f_ends - $(clock_now) )); (( left > 0 )) || left=0
+      what=${f_intention:-$([[ "$f_quiet" == yes ]] && echo "Do not disturb" || echo "Focus")}
+      L=$(clock_length $(( (left + 59) / 60 * 60 ))) W=$what row '{id: "focus:end", title: "End focus", subtitle: (env.W + " · " + env.L + " left"),
+        glyph: "check", kind: "Focus", keywords: "focus end stop finish", run: ["takumi", "focus", "end"], score: 1.0, steady: true}'
+      [[ "$f_quiet" == yes ]] || L=$(clock_length $(( (left + 59) / 60 * 60 ))) row '{id: "focus:pause", title: "Pause focus", subtitle: (env.L + " left; it waits for you"),
+        glyph: "pause", kind: "Focus", keywords: "focus pause break", run: ["takumi", "focus", "pause"], score: 0.95, steady: true}'
+      exit 0 ;;
+    paused)
+      L=$(clock_length "${f_left:-0}") W=${f_intention:-Focus} row '{id: "focus:resume", title: "Resume focus", subtitle: (env.W + " · " + env.L + " left"),
+        glyph: "play", kind: "Focus", keywords: "focus resume continue", run: ["takumi", "focus", "resume"], score: 1.0, steady: true}'
+      row '{id: "focus:end", title: "End focus", subtitle: "Paused; the minutes so far are kept", glyph: "check", kind: "Focus",
+        keywords: "focus end stop", run: ["takumi", "focus", "end"], score: 0.9, steady: true}'
+      exit 0 ;;
+    ended)
+      row '{id: "focus:open", title: "What did you get done?", subtitle: "Focus · the session that ended waits for a line", glyph: "leaf",
+        kind: "Focus", keywords: "focus note done", run: ["takumi", "focus", "open"], score: 1.0, steady: true}' ;;
+  esac
+fi
+
+if [[ $quiet == yes ]]; then
+  L=$(clock_length $(( qlen * 60 ))) T=$(clock_hm $(( $(clock_now) + qlen * 60 ))) M=$qlen Q=$q row '{id: "focus:quiet",
+    title: ("Do not disturb for " + (if env.L == "1 h" then "an hour" else env.L end)), subtitle: ("Until " + env.T + ", then back as it was · urgent messages and alarms still come"),
+    glyph: "bellOff", kind: "Focus", keywords: env.Q, run: ["takumi", "focus", "quiet", env.M], score: 1.0}'
+  exit 0
+fi
+
+if [[ $topic == deep ]]; then
+  T=$(clock_hm $(( $(clock_now) + 5400 ))) row '{id: "focus:deep", title: "Deep work for 90 min", subtitle: ("Do not disturb until " + env.T + " · asks what you are focusing on"),
+    glyph: "leaf", kind: "Focus", keywords: "deep work concentrate focus pomodoro", converse: true, run: ["takumi", "focus", "start", "90"], score: 1.0}'
+  exit 0
+fi
+
+# "focus 50 the intro": the length first, then what it is for.
+words=()
+[[ -z "$rest" ]] || read -r -a words <<< "$rest"
+if (( ${#words[@]} )) && m=$(focus_minutes "${words[0]}"); then
+  skip=3
+  case "${words[1]:-}" in m|min|mins|minute|minutes|h|hr|hrs|hour|hours) m=$(focus_minutes "${words[0]} ${words[1]}") && skip=4 ;; esac
+  intention=$(printf '%s' "${1:-}" | sed 's/^ *//; s/  */ /g' | cut -d ' ' -f "$skip"-)
+  [[ "${#words[@]}" -ge $(( skip - 1 )) ]] || intention=""
+  T=$(clock_hm $(( $(clock_now) + m * 60 ))) L=$(clock_length $(( m * 60 ))) M=$m I=$intention row '{id: "focus:new",
+    title: ("Focus for " + env.L + (if env.I == "" then "" else ": " + env.I end)), subtitle: ("Do not disturb until " + env.T + " · the time left shows in the Core"),
+    glyph: "leaf", kind: "Focus", keywords: "focus", converse: true,
+    run: (["takumi", "focus", "start", env.M] + (if env.I == "" then [] else [env.I] end)), score: 1.0}'
+  exit 0
+fi
+
+# Your kinds, then the three lengths, then the window.
+kinds=$(focus_kinds_json)
+jq -c --arg r "$rest" '.[] | select($r == "" or (.name | ascii_downcase | contains($r)))
+  | {id: ("focus:kind:" + .name), title: ("Focus: " + .name),
+     subtitle: ((.minutes | tostring) + " min" + (if (.apps | length) > 0 then " · opens " + ([.apps[].name] | join(", ")) else "" end)
+                + (if .dnd then " · do not disturb" else "" end)),
+     glyph: "leaf", kind: "Focus", keywords: ("focus " + (.name | ascii_downcase)), converse: true,
+     run: ["takumi", "focus", "start", "--kind", .name], score: 0.98}' <<< "$kinds"
+[[ -n "$rest" ]] && exit 0
+n=0
+for m in $focus_lengths; do
+  T=$(clock_hm $(( $(clock_now) + m * 60 ))) M=$m S=$(awk -v n="$n" 'BEGIN { print 0.96 - n * 0.01 }') row '{id: ("focus:" + env.M),
+    title: ("Focus for " + env.M + " min"), subtitle: ("Do not disturb until " + env.T + " · asks what you are focusing on"),
+    glyph: "leaf", kind: "Focus", keywords: "focus session pomodoro", converse: true, run: ["takumi", "focus", "start", env.M], score: (env.S | tonumber), steady: true}'
+  n=$((n + 1))
+done

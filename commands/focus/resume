@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Go on with a paused focus session
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && { . "$l/clock.sh"; . "$l/apps.sh"; . "$l/core.sh"; . "$l/focus.sh"; break; }; done
+declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Exit status: 0 · 4 not paused · 1 systemd would not keep the timer.
+rc=0; focus_resume || rc=$?
+(( rc == 0 )) || { echo "$focus_why"; exit "$rc"; }
+echo "Focusing again until $(clock_hm "$f_ends")"
