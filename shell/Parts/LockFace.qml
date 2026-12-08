@@ -299,7 +299,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: Style.space(20)
                 width: eyeButton.x - x - Style.space(8)
-                text: face.busy ? Words.tr("Checking…") : face.failed ? (face.failText || Words.tr("Try again")) : face.hint
+                text: face.busy ? Words.tr("Checking…") : face.failed ? Words.tr(face.failText || "Try again") : face.hint
                 // After a wrong try the reason is what matters: brighter than the hint.
                 dim: face.failed && !face.busy ? Style.textDim : Style.textFaint; font.pixelSize: Style.caption
             }
@@ -310,7 +310,7 @@ Item {
                 anchors { right: parent.right; rightMargin: Style.space(5) + go.width + Style.space(6); verticalCenter: parent.verticalCenter }
                 width: Style.space(28); height: width
                 Accessible.role: Accessible.Button
-                Accessible.name: face.shown ? Words.tr("Hide password") : Words.tr("Show password")
+                Accessible.name: Words.tr(face.shown ? "Hide password" : "Show password")  // words: both said through Words
                 Accessible.onPressAction: face.shown = !face.shown
                 // The eye, drawn as Icon.qml draws (a 24 grid, a 1.6 stroke, round ends) from Takumi's own path: open
                 // while the password shows, struck through while it is hidden. Kept in this file, not a new Part, so
