@@ -101,7 +101,9 @@ FocusScope {
         }
     }
 
-    // A line to type on, with what belongs there said faintly until you do. secret: dots, and a Show.
+    // A line to type on, with what belongs there said faintly until you do. secret: dots, and a Show. find: the
+    // line that looks through a list, drawn as every app's find field is (a faint capsule with a lens). The accent
+    // marks the line only while it has the keys in the window you are in.
     component Field: Item {
         id: field
         property alias text: input.text
@@ -109,21 +111,42 @@ FocusScope {
         property bool secret: false
         property bool plain: false
         property bool mono: false
+        property bool find: false
+        readonly property bool typing: input.activeFocus && Window.active
+        readonly property int inset: find ? Style.stepGroup + Style.icon + Style.stepItem : 0
         signal accepted()
         function take() { input.forceActiveFocus(); }
         implicitHeight: Sizes.fieldHeight
+        Rectangle {
+            visible: field.find
+            anchors.fill: parent
+            radius: height / 2
+            color: Theme.tint(field.typing ? Style.fillSelected : Style.fillHover)
+            border.width: Style.hairline
+            border.color: field.typing ? Theme.accent : Theme.tint(Style.lineHair)
+            Behavior on border.color { ColorAnimation { duration: Style.recolor } }
+            Icon {
+                anchors.left: parent.left; anchors.leftMargin: Style.stepGroup
+                anchors.verticalCenter: parent.verticalCenter
+                name: "search"
+                size: Style.icon
+            }
+        }
         Text {
-            anchors.left: parent.left; anchors.right: input.right; anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left; anchors.leftMargin: field.inset
+            anchors.right: input.right; anchors.verticalCenter: parent.verticalCenter
             visible: input.text === ""
             text: field.hint
-            color: Theme.muted
+            color: Theme.withAlpha(Theme.foreground, Style.textFaint)
             elide: Text.ElideRight
             font.family: Style.uiFamily
             font.pixelSize: Style.body
         }
         TextInput {
             id: input
-            anchors.left: parent.left; anchors.right: peek.visible ? peek.left : parent.right; anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left; anchors.leftMargin: field.inset
+            anchors.right: peek.visible ? peek.left : parent.right; anchors.rightMargin: field.find ? Style.stepGroup : 0
+            anchors.verticalCenter: parent.verticalCenter
             enabled: field.visible
             clip: true
             color: Theme.foreground
@@ -142,9 +165,11 @@ FocusScope {
             onClicked: field.plain = !field.plain
         }
         Rectangle {
+            visible: !field.find
             anchors.bottom: parent.bottom
             width: parent.width; height: Style.hairline
-            color: input.activeFocus ? Theme.accent : Theme.tint(0.14)
+            color: field.typing ? Theme.accent : Theme.tint(Style.lineHair)
+            Behavior on color { ColorAnimation { duration: Style.recolor } }
         }
     }
 
@@ -180,13 +205,13 @@ FocusScope {
 
     Item {
         id: frame
-        // The column grows with the window, so a full screen does not hold a strip in its middle.
-        width: Math.min(page.width - Sizes.pad * 2, Math.max(Sizes.columnMax, Math.min(Sizes.columnMost, Math.round(page.width * Sizes.columnShare))))
+        // The window's margin on every side and the whole width between, as the other apps keep it.
+        width: page.width - Sizes.pad * 2
         height: page.height - Sizes.pad * 2
-        x: Math.round((page.width - width) / 2)
+        x: Sizes.pad
         y: Sizes.pad
 
-        // The three pages, and what just happened at the right
+        // The four pages, and what just happened at the right
         Item {
             id: head
             width: parent.width
@@ -195,7 +220,7 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.stepRegion
                 Repeater {
-                    model: [{ id: "logins", label: "Logins" }, { id: "codes", label: "Codes" }, { id: "make", label: "New password" }, { id: "copy", label: "A copy" }]
+                    model: [{ id: "logins", label: Words.tr("Logins") }, { id: "codes", label: Words.tr("Codes") }, { id: "make", label: Words.tr("New password") }, { id: "copy", label: Words.tr("Backup") }]
                     delegate: Item {
                         id: tab
                         required property var modelData
@@ -265,6 +290,7 @@ FocusScope {
                 height: Sizes.fieldHeight
                 Field {
                     id: search
+                    find: true
                     anchors.left: parent.left; anchors.right: addAct.left; anchors.rightMargin: Style.stepGroup
                     hint: page.mode === "codes" ? "Find a code" : "Find a login"
                     // Enter takes the first one found: a login opens, a code is copied
@@ -653,7 +679,7 @@ FocusScope {
             }
         }
 
-        // ---- A copy to keep or carry
+        // ---- A backup: one sealed file to keep or carry
         Column {
             visible: page.mode === "copy" && page.store.problem === ""
             anchors.top: head.bottom; anchors.topMargin: Style.stepBlock

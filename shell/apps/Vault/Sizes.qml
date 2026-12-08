@@ -7,9 +7,6 @@ import "../Look"
 Singleton {
     readonly property int windowWidth:  Style.space(560)
     readonly property int windowHeight: Style.space(720)
-    readonly property int columnMax:    Style.space(560)
-    readonly property int columnMost:   Style.space(880)   // in a screen-wide window
-    readonly property real columnShare: 0.46               // of the window, between the two
     readonly property int pad:          Style.stepRegionWide
     readonly property int headerHeight: Style.space(40)
     readonly property int fieldHeight:  Style.space(40)
