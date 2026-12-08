@@ -61,7 +61,8 @@ apps/health.qml, apps/Health/   Computer Health, a window of its own run by `qs 
 
 ## The Core
 
-One capsule per screen, bottom centre, floating one gap above the edge and
+One capsule per screen, bottom centre (or top centre: [Capsule at the
+top](#capsule-at-the-top)), floating one gap from the edge and
 reserving its height plus that gap. It is a single shape with five states,
 and it moves between them by morphing (width and height on a 300 ms spring,
 the radius easing from half its height to 22). Each time it opens, a line of
@@ -354,6 +355,43 @@ capsule, so clicks elsewhere reach your windows. Its exclusive zone is the rest 
 it takes exclusive keyboard focus, and a separate full-screen scrim on the
 top layer dims the windows and closes the Core on click. The shadow is drawn
 by the shell, so niri's layer shadows are off for `takumi-*` namespaces.
+
+### Capsule at the top
+
+`takumi switch capsule top` (the Palette's **Capsule at the top**; `bottom`
+puts it back, and no word switches over) writes `core_place = "top"` in
+`~/.config/takumi/shell.toml`, and the shell, which watches that file, moves
+the Core at once (`Style.coreTop`). The bottom is where it starts: no line, or
+`core_place = "bottom"`. It is not a Quick settings switch: Quick settings
+holds what changes many times a day, and where the capsule rests is chosen
+once.
+
+At the top everything is the same Core turned to face down the screen:
+
+- The surface anchors to the top edge and its exclusive zone (the rest height
+  plus one gap) is kept there, so niri lays the windows out under the capsule
+  instead of over it. Hidden behind a window that fills the strip, it slides
+  up past the edge.
+- Every shape (Quick settings, Today, Everything today, the decks, Keys, a
+  notice, the companion's words, a password asked for) holds to the capsule's
+  top edge while it grows, so it opens downward.
+- The Palette's field leads at the top and the rows run downward from it, best
+  match nearest the field; a group's name comes before its rows, so it still
+  sits over them. Up and Down keep their meaning: Down goes away from the
+  field, Up towards it, and from the nearest row Up reaches the row of apps,
+  which sits between the field and the rows. Intent's plan and a card go
+  under the field; the grids of apps, themes and emoji keep their headings and
+  arrows as drawn, under the field. A conversation keeps its row last, under
+  the steps it took, so it still reads down into what it is doing now. Rows
+  and tiles come in from the field's side (down a few points instead of up).
+- The light that runs as it opens (`Parts/Trace.qml`, `below`) runs along the
+  bottom edge, the one that faces the screen, and spills upward into the glass.
+  The rim's highlight and the shadow stay where light from above puts them.
+- The word under the pointer and a window's menu open under the capsule, the
+  menu growing down from its mark (`WindowMenu.qml`, `below`).
+- The hot corner stays niri's, at the top left; the capsule is centred, so the
+  two never meet. Zoom docks at the top too: both keep their room there, and
+  niri stacks the zones in the order the two surfaces came.
 
 ## The Sky
 

@@ -52,6 +52,21 @@ a topic shows everything in it. Typing "preferences", "control panel" or
 Some rows change something big. Those ask in place first: the first Enter
 arms the row, the second runs it.
 
+## Use the app you are in
+
+Takumi has no menu bar along the top of the screen. Instead, the Palette
+knows which app you were in when you opened it, and shows that app's own
+commands under its name: Firefox's **New Private Window**, a new window of
+Files. Type what you want to do, such as `private` or `export`, and the
+command is there with every other result.
+
+Some apps share their whole menu. Then a **Menu** row shows too: press Enter
+on it, or type `menu`, to see every command the app has, with where it sits
+in the app's menu ("File › Export"). Many apps keep their menu inside their
+own window instead; for them, the Palette shows only the few commands their
+maker lists for the app (the same ones a Mac shows when you right-click an
+app in the Dock).
+
 ## Work out a sum
 
 Type it with numbers and `+ - * / ^ ( )`: `3 * 7.5`, `(120 + 80) / 4`. The

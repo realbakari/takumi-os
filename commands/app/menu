@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The commands of the app you are in, from its .desktop file and the menu it shares on the session bus, as Palette rows; or use one of them
+usage: rows <app-id> [<pid>] | do desktop <app-id> <action> | do gtk <bus-name> <object-path> <action> [<type> <value>] | do dbusmenu <bus-name> <object-path> <item-id>
+example: takumi app menu rows org.gnome.TextEditor 4242
+example: takumi app menu do desktop firefox new-private-window
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+# Takumi has no menu bar: the Palette shows the focused app's own commands instead, under the app's name, found by
+# typing like any other row (shell/Core/Providers.qml asks for them once per window and keeps them; docs/palette.md,
+# "The app you are in"). Two places hold them:
+#
+#   - the app's .desktop file: the [Desktop Action …] groups its Actions= line names (New Window, New Private
+#     Window), each run with its own Exec line
+#     (https://specifications.freedesktop.org/desktop-entry-spec/latest/extra-actions.html);
+#   - its menu on the session bus. A GTK app built on GtkApplication shares its menu bar as a GMenuModel
+#     (org.gtk.Menus at <its path>/menus/menubar) and the actions behind it (org.gtk.Actions: app.* at its path,
+#     win.* at <its path>/window/<n>) (https://wiki.gnome.org/Projects/GLib/GApplication/DBusAPI). An app that
+#     shares a com.canonical.dbusmenu tree (/MenuBar/<n>, Qt's and libdbusmenu's) is read too.
+#
+# The app is found on the bus by the name it owns (a GTK app owns its app id, a Flatpak app too, whose process sits
+# behind a proxy) or by the process niri says owns the window. niri does not speak GTK's or KDE's protocols that
+# tell a compositor where a window's menu is, so a GTK app's window actions are offered only while it has one
+# window, and Qt apps, which share their menu only when something on the bus collects menus for a menu bar, keep
+# it in their window. Nothing that only a menu bar would want is claimed here (docs/palette.md says which apps show
+# what).
+#
+# rows prints one JSON line per command: the actions first, then the menu in its order, then a Menu row ("menu"
+# lists them all) when the bus gave any. do runs one. Exit status: 0 done (rows: also when the app has none) ·
+# 1 it could not be done · 2 usage · 4 no such app or action.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/words.sh"; break; }; done
+declare -F apps_path >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
+usage() { echo "usage: takumi app menu rows <app-id> [<pid>] | do desktop|gtk|dbusmenu …" >&2; exit 2; }
+wait_secs=${TAKUMI_MENU_WAIT:-2}
+
+# busctl on the session bus, never waiting long on an app that does not answer.
+bus() {
+  if command -v timeout >/dev/null; then timeout "$wait_secs" busctl --user "$@"; else busctl --user "$@"; fi
+}
+
+# entry_for <app id>: the app's .desktop file: by its id, the id in lower case, or the window class it names.
+entry_for() {
+  local id=$1 lc f list files=()
+  [[ -n "$id" ]] || return 1
+  f=$(apps_path "$id" 2>/dev/null) && { printf '%s\n' "$f"; return 0; }
+  lc=$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')
+  f=$(apps_path "$lc" 2>/dev/null) && { printf '%s\n' "$f"; return 0; }
+  list=$(apps_list)
+  while IFS=$'\t' read -r _ f; do [[ -z "$f" ]] || files+=("$f"); done <<< "$list"
+  (( ${#files[@]} )) || return 1
+  f=$(awk -v want="$lc" 'FNR == 1 { g = 0 } /^\[/ { g = ($0 == "[Desktop Entry]"); next }
+    g && /^StartupWMClass=/ && tolower(substr($0, 16)) == want { print FILENAME; exit }' "${files[@]}")
+  [[ -n "$f" ]] && printf '%s\n' "$f"
+}
+
+# The language an action's name is read in: Name[de_DE], then Name[de], then Name.
+lang=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}; lang=${lang%%.*}; lang=${lang%%@*}
+case "$lang" in C | POSIX) lang="" ;; esac
+
+# actions_of <file>: each action its Actions= line names and has an Exec for: id <tab> name <tab> exec.
+actions_of() {
+  awk -v l1="$lang" -v l2="${lang%%_*}" '
+    /^\[/ { sec = $0; a = ""; if (index(sec, "[Desktop Action ") == 1) a = substr(sec, 17, length(sec) - 17); next }
+    sec == "[Desktop Entry]" && index($0, "Actions=") == 1 { acts = substr($0, 9) }
+    a != "" && index($0, "Name=") == 1 && !(a in nm) { nm[a] = substr($0, 6) }
+    a != "" && l1 != "" && index($0, "Name[" l1 "]=") == 1 { n1[a] = substr($0, length(l1) + 8) }
+    a != "" && l2 != "" && index($0, "Name[" l2 "]=") == 1 { n2[a] = substr($0, length(l2) + 8) }
+    a != "" && index($0, "Exec=") == 1 { ex[a] = substr($0, 6) }
+    END {
+      n = split(acts, list, ";")
+      for (i = 1; i <= n; i++) {
+        a = list[i]; if (a == "" || !(a in ex)) continue
+        name = (a in n1) ? n1[a] : (a in n2) ? n2[a] : nm[a]
+        if (name != "") printf "%s\t%s\t%s\n", a, name, ex[a]
+      }
+    }' "$1"
+}
+
+# exec_words <exec line>: its arguments, one a line, as the desktop entry spec reads them: words split at spaces,
+# "double quotes" holding spaces and \-escapes, the field codes (%u, %F, …) and Flatpak's @@ markers left out, %%
+# a percent sign.
+exec_words() {
+  local s=$1 n=${#1} i c word="" inq=0 have=0
+  for (( i = 0; i < n; i++ )); do
+    c=${s:i:1}
+    if (( inq )); then
+      if [[ "$c" == "\\" ]] && (( i + 1 < n )); then i=$((i + 1)); word+=${s:i:1}
+      elif [[ "$c" == '"' ]]; then inq=0
+      else word+=$c; fi
+    else
+      case "$c" in
+        '"') inq=1; have=1 ;;
+        ' ' | $'\t') if (( have )); then exec_word "$word"; fi; word=""; have=0 ;;
+        *) word+=$c; have=1 ;;
+      esac
+    fi
+  done
+  if (( have )); then exec_word "$word"; fi
+}
+exec_word() {
+  case "$1" in %[fFuUdDnNickvm] | @@ | @@[a-z]) return 0 ;; esac
+  printf '%s\n' "${1//%%/%}"
+}
+
+# --- do: one command, as its row runs it.
+if [[ "${1:-}" == "do" ]]; then
+  shift
+  case "${1:-}" in
+    desktop)
+      (( $# == 3 )) || usage
+      f=$(entry_for "$2") || { echo "No app named $2" >&2; exit 4; }
+      line=$(actions_of "$f" | awk -F'\t' -v a="$3" '$1 == a { print $3; exit }')
+      [[ -n "$line" ]] || { echo "$2 has no action named $3" >&2; exit 4; }
+      argv=()
+      while IFS= read -r w; do argv+=("$w"); done <<< "$(exec_words "$line")"
+      [[ ${#argv[@]} -gt 0 && -n "${argv[0]}" ]] || { echo "$2's action $3 runs nothing" >&2; exit 1; }
+      exec "${argv[@]}"
+      ;;
+    gtk)
+      (( $# == 4 || $# == 6 )) || usage
+      command -v busctl >/dev/null || { echo "busctl is missing" >&2; exit 1; }
+      # Activate(name, parameter, platform data): no parameter, or the one the menu item gives.
+      if (( $# == 6 )); then
+        case "$5" in s | b | y | n | q | i | u | x | t | d) ;; *) usage ;; esac
+        bus call "$2" "$3" org.gtk.Actions Activate 'sava{sv}' "$4" 1 "$5" "$6" 0 >/dev/null || { echo "The app did not take it" >&2; exit 1; }
+      else
+        bus call "$2" "$3" org.gtk.Actions Activate 'sava{sv}' "$4" 0 0 >/dev/null || { echo "The app did not take it" >&2; exit 1; }
+      fi
+      exit 0
+      ;;
+    dbusmenu)
+      (( $# == 4 )) && [[ "$4" =~ ^[0-9]+$ ]] || usage
+      command -v busctl >/dev/null || { echo "busctl is missing" >&2; exit 1; }
+      bus call "$2" "$3" com.canonical.dbusmenu Event isvu "$4" clicked i 0 "$(date +%s)" >/dev/null || { echo "The app did not take it" >&2; exit 1; }
+      exit 0
+      ;;
+    *) usage ;;
+  esac
+fi
+
+[[ "${1:-}" == rows && $# -ge 2 && $# -le 3 ]] || usage
+command -v jq >/dev/null || exit 0
+app=$2; pid=${3:-0}
+[[ "$pid" =~ ^[0-9]+$ ]] || pid=0
+[[ -n "$app" ]] || exit 0
+
+file=$(entry_for "$app" || true)
+name="" icon="" id="$app"
+if [[ -n "$file" ]]; then
+  id=${file##*/}; id=${id%.desktop}
+  name=$(apps_key "$file" Name); icon=$(apps_key "$file" Icon)
+fi
+case "$app" in foot | footclient) name=Terminal ;; esac
+name=${name:-$app}
+
+# The .desktop file's actions.
+if [[ -n "$file" ]]; then
+  actions_of "$file" | awk -F'\t' 'NR <= 12 { print $1 "\t" $2 }' |
+    A=$id N=$name I=$icon jq -R -c --slurp '
+      split("\n") | map(select(. != "") | split("\t")) | to_entries[]
+      | {id: ("menu:" + env.A + ":action:" + .value[0]), title: .value[1], subtitle: env.N, group: env.N, kind: "Menu",
+         icon: env.I, glyph: "cmd", keywords: ("menu " + env.N + " " + (.value[0] | gsub("-"; " "))),
+         run: ["takumi", "app", "menu", "do", "desktop", env.A, .value[0]], score: (0.9 - .key * 0.001)}'
+fi
+
+# The menu on the session bus.
+command -v busctl >/dev/null || exit 0
+names=$(bus --json=short list 2>/dev/null | jq -r -s --arg app "$app" --argjson pid "$pid" '
+  [.[] | if type == "array" then .[] else . end | select(type == "object" and (.name | type) == "string")]
+  | map(select(.name == $app or ($pid > 1 and .pid == $pid))) as $mine
+  | ($mine | map(select(.name == $app))) + ($mine | map(select(.name != $app and (.name | startswith(":") | not))))
+    + ($mine | map(select(.name | startswith(":"))))
+  | .[].name' 2>/dev/null | awk '!seen[$0]++' | head -n 4 || true)
+[[ -n "$names" ]] || exit 0
+
+menu="" dest="" paths=""
+while IFS= read -r n; do
+  [[ -n "$n" ]] || continue
+  paths=$(bus tree --list "$n" 2>/dev/null || true)
+  menu=$(grep -E '/menus/menubar$' <<< "$paths" | head -n 1 || true)
+  [[ -n "$menu" ]] || menu=$(grep -E '/menus/appmenu$' <<< "$paths" | head -n 1 || true)
+  [[ -n "$menu" ]] || menu=$(grep -E '^/MenuBar/[0-9]+$|^/com/canonical/menu/' <<< "$paths" | head -n 1 || true)
+  [[ -n "$menu" ]] && { dest=$n; break; }
+done <<< "$names"
+[[ -n "$menu" ]] || exit 0
+
+# A label as the app writes it: "_File" underlines F for a key it does not have here.
+jq_label='def clean: gsub("__"; "\u0001") | gsub("_"; "") | gsub("\u0001"; "_") | gsub("^\\s+|\\s+$"; "");'
+items=""
+case "$menu" in
+  */menus/*)
+    # The menu model comes in groups: ask for the first, then for each group a section or submenu points to.
+    have='{}' want=0 asked=" "
+    for _ in 1 2 3 4 5 6 7 8; do
+      [[ -n "$want" ]] || break
+      # shellcheck disable=SC2086 # group numbers
+      set -- $want
+      out=$(bus --json=short call "$dest" "$menu" org.gtk.Menus Start au "$#" "$@" 2>/dev/null) || break
+      asked="$asked$want "
+      have=$(jq -c --argjson have "$have" '$have + ([.data[0][] | {key: "\(.[0]):\(.[1])", value: .[2]}] | from_entries)' <<< "$out" 2>/dev/null) || break
+      want=$(jq -r --arg asked "$asked" '[.[][] | (.[":section"], .[":submenu"]) | select(. != null) | .data[0] | tostring]
+        | unique | map(select(. as $g | $asked | contains(" " + $g + " ") | not)) | join(" ")' <<< "$have")
+    done
+    groups=$(printf '%s' "$asked" | wc -w | tr -d ' ')
+    # shellcheck disable=SC2086 # group numbers
+    if (( groups > 0 )); then bus call "$dest" "$menu" org.gtk.Menus End au "$groups" $asked >/dev/null 2>&1 || true; fi
+    # The actions behind the items, and whether each can be used now: the app's, and its window's when it has one.
+    base=${menu%/menus/*}
+    appacts=$(bus --json=short call "$dest" "$base" org.gtk.Actions DescribeAll 2>/dev/null | jq -c '.data[0] // {}' 2>/dev/null || true)
+    wins=$(grep -E "^$base/window/[0-9]+$" <<< "$paths" || true)
+    winpath="" winacts=""
+    if [[ -n "$wins" && $(grep -c . <<< "$wins") -eq 1 ]]; then
+      winpath=$wins
+      winacts=$(bus --json=short call "$dest" "$winpath" org.gtk.Actions DescribeAll 2>/dev/null | jq -c '.data[0] // {}' 2>/dev/null || true)
+    fi
+    [[ -n "$appacts" ]] || appacts='{}'
+    [[ -n "$winacts" ]] || winacts='{}'
+    items=$(jq -c --argjson appacts "$appacts" --argjson winacts "$winacts" --arg dest "$dest" \
+      --arg base "$base" --arg winpath "$winpath" "$jq_label"'
+      . as $menus
+      | def menu_walk($g; $trail; $depth):
+          if $depth > 8 then empty else
+          ($menus[$g] // [])[] as $it
+          | (($it.label.data // "") | clean) as $label
+          | if $it[":submenu"] then menu_walk("\($it[":submenu"].data[0]):\($it[":submenu"].data[1])"; $trail + [$label]; $depth + 1)
+            elif $it[":section"] then menu_walk("\($it[":section"].data[0]):\($it[":section"].data[1])"; $trail; $depth + 1)
+            elif ($it.action.data // "") != "" and $label != "" then {label: $label, trail: $trail, action: $it.action.data, target: $it.target}
+            else empty end end;
+      [menu_walk("0:0"; []; 0)][]
+      | (.action | split(".")) as $a
+      | ($a[0]) as $scope | ($a[1:] | join(".")) as $act
+      | (if $scope == "app" then {path: $base, acts: $appacts} elif $scope == "win" and $winpath != "" then {path: $winpath, acts: $winacts} else null end) as $on
+      | select($on != null and ($on.acts[$act] // null) != null and $on.acts[$act][0] == true)
+      | select(.target == null or (.target.type | IN("s", "b", "y", "n", "q", "i", "u", "x", "t", "d")))
+      | {label, trail, key: (.action + (if .target then "=" + (.target.data | tostring) else "" end)),
+         run: (["takumi", "app", "menu", "do", "gtk", $dest, $on.path, $act]
+               + (if .target then [.target.type, (.target.data | tostring)] else [] end))}' <<< "$have" 2>/dev/null || true)
+    ;;
+  *)
+    out=$(bus --json=short call "$dest" "$menu" com.canonical.dbusmenu GetLayout iias 0 -1 0 2>/dev/null || true)
+    if [[ -n "$out" ]]; then items=$(jq -c --arg dest "$dest" --arg path "$menu" "$jq_label"'
+      def items($trail; $depth):
+        if $depth > 8 then empty else
+        .[0] as $id | .[1] as $p | (.[2] // []) as $kids
+        | (($p.label.data // "") | clean) as $label
+        | if $p.visible.data == false or ($p.type.data // "") == "separator" then empty
+          elif ($kids | length) > 0 then ($kids[] | .data | items(if $label == "" then $trail else $trail + [$label] end; $depth + 1))
+          elif $label != "" and $p.enabled.data != false then
+            {label: $label, trail: $trail, key: ("item=" + ($id | tostring)), run: ["takumi", "app", "menu", "do", "dbusmenu", $dest, $path, ($id | tostring)]}
+          else empty end end;
+      .data[1] | items([]; 0)' <<< "$out" 2>/dev/null || true); fi
+    ;;
+esac
+[[ -n "$items" ]] || exit 0
+
+words -v menu_title "Menu"
+words -v menu_line "Every command in {app}'s menu" app="$name"
+head -n 300 <<< "$items" | A=$id N=$name I=$icon jq -c -s --arg mt "$menu_title" --arg ml "$menu_line" '
+  (to_entries[] | .key as $i | .value
+   | {id: ("menu:" + env.A + ":" + .key), title: .label,
+      subtitle: (if (.trail | length) > 0 then (.trail | join(" › ")) else env.N end), group: env.N, kind: "Menu",
+      icon: env.I, glyph: "cmd", keywords: ("menu " + env.N + " " + (.trail | join(" "))), run: .run, score: (0.8 - $i * 0.0005)}),
+  {id: ("menu:" + env.A + ":all"), title: $mt, subtitle: $ml, group: env.N, kind: "Menu", icon: env.I, glyph: "apps",
+   keywords: "menu menubar menu bar commands", search: "menu", run: ["true"], score: 0.89}'

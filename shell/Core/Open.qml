@@ -1,5 +1,7 @@
-// The open Core: the Palette. Results stack upward from the field, best match nearest your hands.
-// It is only as tall as what it holds. Keyboard: Up/Down, Enter, Alt+1..9, Esc clears then closes.
+// The open Core: the Palette. Results stack away from the field, best match nearest it: upward from the field at
+// the bottom of the Core, downward from it when the Core rests at the top (fromTop), so the field is always the
+// part nearest the capsule. It is only as tall as what it holds. Keyboard: Up/Down (away from or towards the
+// field), Enter, Alt+1..9, Esc clears then closes.
 // Two moments borrow it. A conversation: a row marked converse runs its command here, the Core draws
 // what the command says (lib/core.sh: ask, secret, confirm, note, wrong, done, card, progress) and types the answers
 // back on its stdin, so a password or a yes never reaches the providers or a command line. A card
@@ -19,6 +21,8 @@ Item {
     required property var core
     required property string output
     property bool active: false
+    // The Core rests at the top (takumi switch capsule): the field leads at the top and everything follows below it.
+    readonly property bool fromTop: Style.coreTop
 
     // The conversation: { row, step: null | { kind: "ask" | "secret" | "confirm", prompt, deadline }, note,
     // tone, done, lastLine, ended, progress, finished }. While step is set the command waits for an answer; a
@@ -130,8 +134,10 @@ Item {
 
     readonly property var shownRows: talk ? [Object.assign({}, talk.row, { subtitle: talkLine(), tone: talk.tone, risk: 0 })] : grouped(providers.rows)
     // Rows in groups, each under its name: for a search, the best match, then every kind together, the kind
-    // with the better row first; for the empty Palette, the groups the providers gave. Results stack upward,
-    // so a group's name comes after its rows in this list and shows above them. Names are not selectable.
+    // with the better row first; for the empty Palette, the groups the providers gave. Results stack upward at the
+    // bottom, so a group's name comes after its rows in this list and shows above them; at the top they run
+    // downward, so the name comes first. Names are not selectable. A row's group (the app you are in, for its own
+    // commands: takumi app menu) names it instead of its kind.
     readonly property var sectionNames: ({
         App: "Apps", Command: "Commands", Setting: "Settings", Theme: "Themes", Calc: "Answer", Key: "Keys",
         Get: "Get apps", "Wi-Fi": "Wi-Fi networks", Bluetooth: "Bluetooth", Sound: "Sound", Display: "Displays",
@@ -148,17 +154,22 @@ Item {
         const clean = hasReal && providers.plan.length === 0 ? rows.filter(r => r.kind !== "Intent") : rows;
         if (clean.length < 2) return clean;
         // The names are said in the person's language (Words), as every word they read.
-        const name = r => Words.tr(sectionNames[r.kind] ?? (r.kind || "More"));
+        const name = r => r.group ? String(r.group) : Words.tr(sectionNames[r.kind] ?? (r.kind || "More"));
         const head = t => ({ header: true, id: "section:" + t, title: t });
         const out = [];
         let rest = clean;
+        const group = (title, rows) => {
+            if (fromTop) out.push(head(title));
+            for (const r of rows) out.push(r);
+            if (!fromTop) out.push(head(title));
+        };
         if (field.text.trim() !== "") {
-            out.push(Object.assign({}, clean[0], { kindShown: true }), head(Words.tr("Best match")));
+            group(Words.tr("Best match"), [Object.assign({}, clean[0], { kindShown: true })]);
             rest = clean.slice(1);
         }
         const order = [], byName = {};
         for (const r of rest) { const n = name(r); if (!(n in byName)) { byName[n] = []; order.push(n); } byName[n].push(r); }
-        for (const n of order) { for (const r of byName[n]) out.push(Object.assign({}, r, { kindShown: false })); out.push(head(n)); }
+        for (const n of order) group(n, byName[n].map(r => Object.assign({}, r, { kindShown: false })));
         return out;
     }
     // What a conversation is doing, in a line, for the Core at rest while it works with the Core closed.
@@ -239,11 +250,12 @@ Item {
             opening = true; openingDone.restart();
             field.text = pane.core.query; pane.core.query = "";
             providers.warmCache();
+            providers.readMenu(pane.niri.focusedWindow());
             providers.refresh();
             armed = ""; card = null; pinnedId = ""; altHeld = false; stripIndex = -1; themeModeFilter = "all";
             appsReader.running = true;
             if (!talker.running) { talk = null; answer.text = ""; }
-            list.currentIndex = 0;
+            home();
             const asked = pane.core.converseRow;
             if (asked) { pane.core.converseRow = null; beginTalk(asked); }
             Qt.callLater(() => (pane.talk ? answer : field).forceActiveFocus());
@@ -265,6 +277,9 @@ Item {
             if (i >= 0) Qt.callLater(() => { list.currentIndex = i; });
         }
     }
+    // The row nearest the field: the first that is not a group's name (at the top a name leads the list).
+    function home() { list.currentIndex = Math.max(0, nth(0)); }
+    onShownRowsChanged: if (fromTop) Qt.callLater(() => { if (pane.shownRows[list.currentIndex]?.header) pane.home(); })
     function move(i) {
         // A group's name is passed over, in the direction of travel.
         const step = i < list.currentIndex ? -1 : 1;
@@ -286,7 +301,7 @@ Item {
         const row = shownRows[i];
         if (row && row.header) return;
         if (!row) { if (field.text.trim()) runIntent(field.text.trim()); return; }
-        if (row.search) { providers.remember(row.id); field.text = row.search; field.cursorPosition = field.text.length; list.currentIndex = 0; return; }
+        if (row.search) { providers.remember(row.id); field.text = row.search; field.cursorPosition = field.text.length; home(); return; }
         if (row.view) { providers.remember(row.id); pane.core.open_(row.view); return; }
         if (row.converse) { beginTalk(row); return; }
         if (row.card) { openCard(row); return; }
@@ -485,10 +500,16 @@ Item {
     ListView {
         id: list
         visible: !pane.card && !pane.browsing && !pane.browsingThemes && !pane.browsingEmoji
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: pane.showStrip ? strip.top : planRow.top }
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: pane.fromTop ? (pane.showStrip ? strip.bottom : planRow.bottom) : parent.top
+        anchors.bottom: pane.fromTop ? parent.bottom : (pane.showStrip ? strip.top : planRow.top)
         anchors.margins: Style.space(10)
-        anchors.bottomMargin: Style.space(6)
-        verticalLayoutDirection: ListView.BottomToTop
+        anchors.topMargin: pane.fromTop ? Style.space(6) : Style.space(10)
+        anchors.bottomMargin: pane.fromTop ? Style.space(10) : Style.space(6)
+        // Away from the field. A conversation keeps its row at the list's foot either way, the steps it took above
+        // it (Thread.qml), so at the top the story still reads down into what it is doing now.
+        verticalLayoutDirection: pane.fromTop && !pane.talk ? ListView.TopToBottom : ListView.BottomToTop
         spacing: Style.rowGap
         clip: true
         model: pane.shownRows
@@ -497,7 +518,7 @@ Item {
         // row with no glide: the arrows are pressed many times a minute, and motion there reads as lag.
         highlight: Rectangle {
             radius: Style.rowRadius
-            visible: pane.stripIndex < 0
+            visible: pane.stripIndex < 0 && !(pane.shownRows[list.currentIndex]?.header ?? false)
             color: Theme.tint(Style.fillCurrent)
             Rectangle { x: Style.space(3); anchors.verticalCenter: parent.verticalCenter; width: 2; height: Math.max(Style.space(14), parent.height - Style.space(22)); radius: 1; color: Theme.accent }
         }
@@ -551,7 +572,14 @@ Item {
     AppGrid {
         id: strip
         visible: pane.showStrip
-        anchors { left: parent.left; right: parent.right; bottom: planRow.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(6) }
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: pane.fromTop ? planRow.bottom : undefined
+        anchors.bottom: pane.fromTop ? undefined : planRow.top
+        anchors.leftMargin: Style.space(10)
+        anchors.rightMargin: Style.space(10)
+        anchors.topMargin: Style.space(6)
+        anchors.bottomMargin: Style.space(6)
         height: visible ? Style.appCell : 0
         interactive: false
         apps: pane.stripApps
@@ -565,7 +593,7 @@ Item {
     Item {
         id: browseHead
         visible: pane.browsing
-        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Style.space(22); rightMargin: Style.space(22) }
+        anchors { left: parent.left; right: parent.right; top: pane.fromTop ? fieldBox.bottom : parent.top; leftMargin: Style.space(22); rightMargin: Style.space(22) }
         height: Style.space(34)
         Label {
             anchors { left: parent.left; bottom: parent.bottom; bottomMargin: Style.space(4) }
@@ -579,7 +607,7 @@ Item {
     AppGrid {
         id: browse
         visible: pane.browsing
-        anchors { left: parent.left; right: parent.right; top: browseHead.bottom; bottom: fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(6) }
+        anchors { left: parent.left; right: parent.right; top: browseHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         apps: pane.browsing ? pane.apps : []
         entering: true
         onOpened: app => pane.openApp(app)
@@ -590,7 +618,7 @@ Item {
     Item {
         id: themeHead
         visible: pane.browsingThemes
-        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Style.space(18); rightMargin: Style.space(18) }
+        anchors { left: parent.left; right: parent.right; top: pane.fromTop ? fieldBox.bottom : parent.top; leftMargin: Style.space(18); rightMargin: Style.space(18) }
         height: Style.space(42)
         Row {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -641,7 +669,7 @@ Item {
     ThemeGrid {
         id: themeGrid
         visible: pane.browsingThemes
-        anchors { left: parent.left; right: parent.right; top: themeHead.bottom; bottom: fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(6) }
+        anchors { left: parent.left; right: parent.right; top: themeHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         themes: pane.galleryThemes
         entering: true
         onThemesChanged: currentIndex = themes.length ? 0 : -1
@@ -659,7 +687,7 @@ Item {
     Item {
         id: emojiHead
         visible: pane.browsingEmoji
-        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Style.space(22); rightMargin: Style.space(22) }
+        anchors { left: parent.left; right: parent.right; top: pane.fromTop ? fieldBox.bottom : parent.top; leftMargin: Style.space(22); rightMargin: Style.space(22) }
         height: Style.space(34)
         readonly property var curEmoji: pane.emojiItems[emojiGrid.currentIndex] ?? pane.emojiItems[0] ?? null
         Label {
@@ -676,7 +704,7 @@ Item {
     EmojiGrid {
         id: emojiGrid
         visible: pane.browsingEmoji
-        anchors { left: parent.left; right: parent.right; top: emojiHead.bottom; bottom: fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(6) }
+        anchors { left: parent.left; right: parent.right; top: emojiHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         items: pane.emojiItems
         onItemsChanged: currentIndex = items.length ? 0 : -1
         onChosen: row => {
@@ -694,7 +722,11 @@ Item {
         reveal: pane.cardReveal
         sharing: pane.niri.sharing === true
         onCopyRequested: if (pane.card && pane.card.copy && !pane.card.secret) pane.copyCard()
-        anchors { left: parent.left; right: parent.right; bottom: fieldBox.top; margins: Style.space(10) }
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: pane.fromTop ? fieldBox.bottom : undefined
+        anchors.bottom: pane.fromTop ? undefined : fieldBox.top
+        anchors.margins: Style.space(10)
         height: implicitHeight
     }
 
@@ -714,7 +746,8 @@ Item {
     // Intent's plan, shown before you press Enter: the exact commands it would run.
     Row {
         id: planRow
-        anchors.bottom: fieldBox.top
+        anchors.top: pane.fromTop ? fieldBox.bottom : undefined
+        anchors.bottom: pane.fromTop ? undefined : fieldBox.top
         anchors.left: parent.left
         anchors.leftMargin: Style.space(18)
         height: visible ? Style.planRow : 0
@@ -736,7 +769,11 @@ Item {
 
     Rectangle {
         id: fieldBox
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.space(10) }
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: pane.fromTop ? parent.top : undefined
+        anchors.bottom: pane.fromTop ? undefined : parent.bottom
+        anchors.margins: Style.space(10)
         height: Style.field
         radius: Style.fieldRadius
         color: Theme.tint(Style.fillField)
@@ -773,9 +810,15 @@ Item {
                 const alt = event.modifiers & Qt.AltModifier, ctrl = event.modifiers & Qt.ControlModifier;
                 if (pane.companion && !event.isAutoRepeat) pane.companion.keySeen();
                 if (event.key === Qt.Key_Alt) { pane.altHeld = true; return; }
-                switch (event.key) {
+                // The rows' Up and Down mean away from and towards the field: at the top the list runs downward, so
+                // the keys turn round with it. The grids keep the arrows as drawn.
+                let key = event.key;
+                if (pane.fromTop && !pane.browsing && !pane.browsingThemes && !pane.browsingEmoji)
+                    key = key === Qt.Key_Up ? Qt.Key_Down : key === Qt.Key_Down ? Qt.Key_Up
+                        : key === Qt.Key_PageUp ? Qt.Key_PageDown : key === Qt.Key_PageDown ? Qt.Key_PageUp : key;
+                switch (key) {
                 case Qt.Key_Escape: if (pane.card) pane.card = null; else if (field.text) field.text = ""; else pane.core.close(); break;
-                case Qt.Key_Up:                                                                  // results stack upward
+                case Qt.Key_Up:                                                                  // away from the field
                     if (pane.browsing) browse.moveCurrentIndexUp();
                     else if (pane.browsingThemes) themeGrid.moveCurrentIndexUp();
                     else if (pane.browsingEmoji) emojiGrid.moveCurrentIndexUp();
@@ -786,7 +829,7 @@ Item {
                     if (pane.browsing) browse.moveCurrentIndexDown();
                     else if (pane.browsingThemes) themeGrid.moveCurrentIndexDown();
                     else if (pane.browsingEmoji) emojiGrid.moveCurrentIndexDown();
-                    else if (pane.showStrip && pane.stripIndex < 0 && list.currentIndex <= 0) pane.stripIndex = 0;   // from the nearest row to the apps
+                    else if (pane.showStrip && pane.stripIndex < 0 && list.currentIndex <= Math.max(0, pane.nth(0))) pane.stripIndex = 0;   // from the nearest row to the apps
                     else if (!pane.card && pane.stripIndex < 0) pane.move(list.currentIndex - 1);
                     break;
                 case Qt.Key_Left:

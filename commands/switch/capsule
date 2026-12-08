@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put the Core's capsule at the top centre of the screen, or back at the bottom; the Palette and everything it opens then grow down from it
+usage: [top|bottom]
+example: takumi switch capsule top
+risk: 0
+title: Capsule at the top
+words: core capsule top bottom place position move up down edge screen palette bar panel status above below
+glyph: display
+ABOUT
+set -euo pipefail
+# The shell reads core_place from ~/.config/takumi/shell.toml, watched, so the Core moves at once
+# (shell/Look/Style.qml, docs/shell.md "Capsule at the top"). Its surface then sits on the top edge, keeps its room
+# there, and niri lays the windows out under it instead of above it. The bottom is the default: no line, or
+# core_place = "bottom". Without a word it switches over. Exit status: 0 done · 2 usage.
+shell_toml="$HOME/.config/takumi/shell.toml"
+now=bottom
+grep -qE '^core_place[[:space:]]*=[[:space:]]*"top"' "$shell_toml" 2>/dev/null && now=top
+case "${1:-}" in
+  top | bottom) want=$1 ;;
+  "") if [[ $now == top ]]; then want=bottom; else want=top; fi ;;
+  *) echo "usage: takumi switch capsule [top|bottom]" >&2; exit 2 ;;
+esac
+mkdir -p "${shell_toml%/*}"
+# Only the core_place line changes; the rest of the file is yours. "bottom" is written, not left out: the shell
+# keeps the last value it read when the line goes.
+tmp=$(mktemp "$shell_toml.XXXXXX")
+grep -v '^core_place[[:space:]]*=' "$shell_toml" > "$tmp" 2>/dev/null || true
+printf 'core_place = "%s"\n' "$want" >> "$tmp"
+mv "$tmp" "$shell_toml"
+if [[ $want == top ]]; then
+  takumi notice display "Capsule at the top" "the Palette now opens downward" >/dev/null 2>&1 || true
+  echo "Capsule at the top: the Palette now opens downward"
+else
+  takumi notice display "Capsule at the bottom" >/dev/null 2>&1 || true
+  echo "Capsule at the bottom"
+fi

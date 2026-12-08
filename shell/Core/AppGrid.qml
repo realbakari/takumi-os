@@ -59,7 +59,7 @@ GridView {
         }
         opacity: 1
         transform: Translate { id: rise }
-        Component.onCompleted: if (grid.entering && !Style.reduceMotion && index < 12) { opacity = 0; rise.y = Style.space(6); appear.start(); }
+        Component.onCompleted: if (grid.entering && !Style.reduceMotion && index < 12) { opacity = 0; rise.y = Style.coreTop ? -Style.space(6) : Style.space(6); appear.start(); }
         SequentialAnimation {
             id: appear
             PauseAnimation { duration: tile.index * Style.stagger * 0.6 }

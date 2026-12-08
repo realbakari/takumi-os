@@ -1,5 +1,6 @@
 {
   "_review": {
+    "Capsule at the top": "\"Kapsuli\" for the Core's capsule; check it reads naturally for the shape at the edge of the screen.",
     "Earlier": "Name of the app and a heading; 'Awali' chosen, check it reads well as an app name",
     "Look": "Quick settings label for theme/appearance; 'Mwonekano' chosen",
     "Mirror": "Mirror the screen; 'Kioo' may read as glass/mirror object",
@@ -712,5 +713,11 @@
   "{n} updates are waiting": {
     "one": "Sasisho {n} linasubiri",
     "other": "Masasisho {n} yanasubiri"
-  }
+  },
+  "Capsule at the top": "Kapsuli juu",
+  "Capsule at the bottom": "Kapsuli chini",
+  "the Palette now opens downward": "Palette sasa inafunguka kuelekea chini",
+  "Put the Core's capsule at the top centre of the screen, or back at the bottom; the Palette and everything it opens then grow down from it": "Weka kapsuli ya Core juu katikati ya skrini, au irudishe chini; Palette na kila kitu inachofungua kisha hukua kuelekea chini kutoka kwayo",
+  "Menu": "Menyu",
+  "Every command in {app}'s menu": "Amri zote katika menyu ya {app}"
 }

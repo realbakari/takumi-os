@@ -20,6 +20,7 @@ plus two answered inside the shell:
 |---|---|---|
 | `apps` | installed `.desktop` entries, Flatpak apps included | 1.0 |
 | windows | open windows, by title and app (from niri, in the shell) | 1.0 |
+| menu | the app you are in: its `.desktop` actions and the menu it shares on the session bus, under its name (`takumi app menu rows`, read by the shell once per window; [below](#the-app-you-are-in)) | 1.0 |
 | `commands` | every `takumi` command in plain words: power, toggles, update, rollback; the settings by topic and Help (below) | 0.8 |
 | `keys` | the keys worth knowing: "screenshot" shows `Super+Shift+3` | 0.75 |
 | `shelf` | apps you can get by name from Flathub ("Get Spotify"), web apps ("Get Outlook") and what you can remove: `takumi app shelf` | 0.7 |
@@ -56,6 +57,7 @@ Fields a row can carry:
 | `card` | `run` prints a card to show in place of the rows |
 | `search` | words Enter types into the field instead of running `run` (Settings and its topics); `run` does the same through the shell's IPC, for a shell that does not know `search` |
 | `refresh` | seconds; the provider runs again that often while its rows are on show |
+| `group` | the heading the row goes under instead of its kind's (the app you are in, by name) |
 
 ## Settings by topic, and Help
 
@@ -78,6 +80,66 @@ with a small converter of its own for what the guide uses (headings,
 paragraphs, lists, tables, code, bold, links between its pages), so opening
 it needs nothing beyond the browser. In a checkout without an install, Help
 opens `guide/README.md`.
+
+## The app you are in
+
+Takumi has no menu bar. Its place is taken by the Palette: when it opens, it
+knows the window you were in and shows that app's own commands, under a
+heading with the app's name, as rows like any other. Typing finds them by
+their words ("new private", "export", "undo"), whatever menu they live in.
+
+- **Its actions.** The `[Desktop Action …]` groups the app's `.desktop`
+  file names on its `Actions=` line
+  ([the desktop entry spec](https://specifications.freedesktop.org/desktop-entry-spec/latest/extra-actions.html)):
+  Firefox's New Window and New Private Window, Chromium's New Incognito
+  Window, Files' New Window. Each runs its own `Exec` line (quotes kept whole,
+  field codes and Flatpak's `@@` markers left out), in its own scope like any
+  app the Palette opens. Their names follow the language when the file has
+  one (`Name[de]`). The empty Palette shows them.
+- **Its menu.** An app that shares its menu on the session bus. A GTK app built
+  on GtkApplication shares its menu bar as a menu model (`org.gtk.Menus`, at
+  `<its path>/menus/menubar`) and the actions behind it (`org.gtk.Actions`:
+  `app.*` at its path, `win.*` at `<its path>/window/<n>`), as
+  [GLib's D-Bus API](https://wiki.gnome.org/Projects/GLib/GApplication/DBusAPI)
+  describes. An app that shares a `com.canonical.dbusmenu` tree (`/MenuBar/<n>`)
+  is read too. Every item becomes a row: its label without the underline mark
+  ("_File" is File), where it sits ("File › Recent") under it, disabled,
+  hidden and separator items left out. While an app shares a menu, the
+  empty Palette shows a **Menu** row; it types `menu` into the field, which
+  lists every command of the app, in its menu's order.
+
+`takumi app menu rows <app id> <pid>` finds the app (its `.desktop` file by
+id, the id in lower case, or the window class its file names; on the bus, the
+name it owns, which a GTK app and a Flatpak app make its app id, or a name the
+window's process owns) and prints the rows. `takumi app menu do desktop|gtk|dbusmenu …`
+runs one: an action's `Exec`, `org.gtk.Actions.Activate` with the item's
+parameter, or a dbusmenu `Event … clicked`. The shell asks once per window
+(`Providers.qml`, `readMenu`), keeps the rows, and asks again each time the
+Core opens on that window, showing the kept rows meanwhile; nothing waits on
+the bus while you type. Each `busctl` call gives up after two seconds.
+
+**What shows on niri, honestly:**
+
+| Apps | Rows |
+|---|---|
+| Any app whose `.desktop` file has actions: Firefox, Chromium and Chrome, Files, Text Editor, VS Code, Thunderbird, LibreOffice | its actions |
+| GTK apps that give GtkApplication a menu bar (GTK 3 apps with a classic menu bar; GTK 4 apps that set one) | every item of the menu bar, and Menu |
+| GNOME's libadwaita apps (Text Editor, Files, Calculator, …) | their actions only: they keep their commands in a menu inside the window (its "primary menu"), which is not shared on the bus, and they set no menu bar |
+| Qt and KDE apps | their actions only: Qt shares a menu bar on the bus only when something there collects menus for a global menu bar (`com.canonical.AppMenu.Registrar`) or the compositor speaks KDE's appmenu protocol, and niri does neither. Takumi does not claim that name: a Qt app would then take the menu bar out of its window, and niri cannot say which window a menu belongs to |
+| Electron and Chromium-based apps (VS Code, Discord, Slack) | their actions only: they share a menu over dbusmenu on X11 only |
+| Firefox, Thunderbird | their actions only: their menus are drawn by themselves |
+| Takumi's own apps, the terminal | none |
+
+A GTK app's window actions (`win.*`) are offered only while the app has one
+window: niri does not speak GTK's protocol that names a window's object path
+(`gtk_shell1`), so with two windows Takumi cannot know which one an action
+would reach, and offers the app's own actions alone.
+
+`test/appmenu` checks the rows and the calls against fake `.desktop` files
+and a fake `busctl` answering as GLib and libdbusmenu do. Which apps on a
+real Takumi share what is to be confirmed app by app on a running session:
+`takumi app menu rows <app id> <pid>` (`niri msg --json focused-window` gives
+both) prints exactly what the Palette will show.
 
 ## Clipboard history and emoji
 
@@ -170,7 +232,7 @@ entry of the same name, and `Hidden=true` there removes it.
 | `Enter` | Run the selected row (a row that asks: the first Enter arms it, the second runs it) |
 | `Shift+Enter` | Run an armed row that makes a big change (risk 2); Enter alone does not |
 | `Ctrl+Enter` | Run and keep the Palette open |
-| `Up` / `Down` | Move away from / towards the field; results stack upward. From the nearest row, `Down` reaches the app row |
+| `Up` / `Down` | Move away from / towards the field; results stack upward. From the nearest row, `Down` reaches the app row. With the capsule at the top the rows run downward from the field, so `Down` moves away from it and `Up` towards it and to the app row ([shell.md](shell.md#capsule-at-the-top)) |
 | `Left` / `Right` | Move along the app row, or through the grid of every app |
 | `PageUp` / `PageDown` | Six rows at a time |
 | `Alt+1..9` | Run the nth row (`Super+1..9` stays with niri's workspaces) |

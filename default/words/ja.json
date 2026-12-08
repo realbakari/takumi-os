@@ -1,5 +1,6 @@
 {
   "_review": {
+    "Capsule at the top": "A setting's title as \"カプセルを上に\" (put the capsule at the top); check it reads as a setting, not an order.",
     "Phase {phase}. Open the themes": "\"Phase\" rendered as 現在は{phase}; check it reads well with phase names",
     "This computer is not using rooms, so the update happens in place and cannot be undone.": "\"rooms\" kept as ルーム; no settled Japanese term",
     "Takumi's version and room, the model, processor, memory, disk, graphics, kernel and time up": "\"room\" as ルーム; check it matches the product term",
@@ -674,5 +675,11 @@
   "Pick a look": "外観を選ぶ",
   "{n} updates are waiting": {
     "other": "{n} 件のアップデートがあります"
-  }
+  },
+  "Capsule at the top": "カプセルを上に",
+  "Capsule at the bottom": "カプセルを下に",
+  "the Palette now opens downward": "パレットは下に向かって開きます",
+  "Put the Core's capsule at the top centre of the screen, or back at the bottom; the Palette and everything it opens then grow down from it": "Core のカプセルを画面の上中央に置く、または下に戻します。パレットとそこから開くものはすべて、カプセルから下へ広がります",
+  "Menu": "メニュー",
+  "Every command in {app}'s menu": "{app} のメニューのすべてのコマンド"
 }

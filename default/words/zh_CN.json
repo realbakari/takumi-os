@@ -1,5 +1,6 @@
 {
   "_review": {
+    "Capsule at the top": "\"胶囊\" for the Core's capsule, kept literal; check it is understood as the shape on screen.",
     "Try “wifi”, “theme” or “keys”": "Search examples kept as the English terms the Palette matches; Chinese terms may be better if search finds them",
     "{n} held": "Guess: count of notices held back by Do not disturb",
     "Intent Cockpit": "“Cockpit” rendered as 控制台 (console)",
@@ -676,5 +677,11 @@
   "Pick a look": "选择外观",
   "{n} updates are waiting": {
     "other": "{n} 个更新正在等待"
-  }
+  },
+  "Capsule at the top": "胶囊在顶部",
+  "Capsule at the bottom": "胶囊在底部",
+  "the Palette now opens downward": "Palette 现在向下展开",
+  "Put the Core's capsule at the top centre of the screen, or back at the bottom; the Palette and everything it opens then grow down from it": "将 Core 的胶囊放到屏幕顶部中央，或放回底部；Palette 及其打开的一切随后从胶囊向下展开",
+  "Menu": "菜单",
+  "Every command in {app}'s menu": "{app} 菜单中的所有命令"
 }

@@ -14,11 +14,11 @@ Pressable {
     required property int index
     property bool current: false
     property bool armed: false
-    property bool entering: false            // the Core just opened: come in after the rows below
+    property bool entering: false            // the Core just opened: come in from the field's side (up at the bottom, down at the top)
     property bool showKey: false             // Alt is held: show this row's Alt+number
     opacity: 1
     transform: Translate { id: rise }
-    Component.onCompleted: if (entering && !Style.reduceMotion && index < 9) { opacity = 0; rise.y = Style.space(8); appear.start(); }
+    Component.onCompleted: if (entering && !Style.reduceMotion && index < 9) { opacity = 0; rise.y = Style.coreTop ? -Style.space(8) : Style.space(8); appear.start(); }
     SequentialAnimation {
         id: appear
         PauseAnimation { duration: row.index * Style.stagger }
