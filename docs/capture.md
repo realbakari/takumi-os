@@ -16,6 +16,7 @@ Afterwards, everything captured is in one window, [Capture Studio](#capture-stud
 | mark up the last picture | Mark up, on the screenshot's notice | "Mark up the last screenshot" | |
 | record, or stop | `Super+Shift+6` | "Record the screen" | Record, then Stop |
 | record yourself with the camera | | "Record me", "webcam" | |
+| take a photo with the camera | | "Take a photo", "selfie" | |
 | stop any recording | `Super+Shift+6` | "Stop recording", or the red mark | Stop |
 | trim a video | | "Trim a video", "trim holiday" | |
 | copy a colour | | "Pick a colour" | Colour |
@@ -191,6 +192,19 @@ the Core shows the red mark and the time, and pressing the mark,
 Super+Shift+6, "Stop recording" or the command again stops it. The sound is
 evened out, and a notice offers the memo from Music. Without a microphone it
 says so and records nothing.
+
+## Photos
+
+"Take a photo" in the Palette (`takumi video photo`) takes one picture with
+the camera into `Pictures/Camera/Photo <date> <time>.jpg`. The Core closes,
+counts three, two, one so you can look up, and then says "Photo saved";
+pressing that shows it. `--in <seconds>` changes the count (0 to 30; 0 takes it
+at once). ffmpeg reads the camera through
+[v4l2](https://ffmpeg.org/ffmpeg-devices.html#video4linux2_002c-v4l2), at
+1280×720 in MJPEG where the camera offers it, else as it comes, and lets
+twenty pictures pass first: a camera just opened is still finding its light.
+While "Record me" holds the camera, it says so and takes nothing; a screen
+recording does not stop it. Without a camera it says "No camera found".
 
 ## The camera's look
 
@@ -432,6 +446,7 @@ takumi screen record [area|screen|stop] [--sound none|computer|mic|both] [--came
 takumi screen colour | text | code
 takumi screen remote <on|off|status>                          remote help: someone sees and uses this screen
 takumi video camera [stop]                                    record yourself; again, or stop, to stop
+takumi video photo [--in <seconds>]                           a photo with the camera into Pictures/Camera, after a count
 takumi video trim [file] [start | "first 30 seconds" | "0:12 to 1:05"] [end]
 takumi voice memo [stop]                                      a voice memo from the microphone into Music; again, or stop, to stop
 takumi video save [link] [--sound]                            a video from a link to Videos/Saved; --sound, its sound to Music
@@ -454,6 +469,7 @@ stops.
 | `shot` | 0 taken, or nothing chosen · 1 niri did not take it · 2 usage · 3 with `--wait`, nothing was taken |
 | `remote` | 0 on (the card), or stopped · 1 it would not start · 2 usage · 3 no password · 4 you said no |
 | `video camera` | 0 recording, or stopped and saved · 1 it could not record · 2 usage · 3 no camera |
+| `video photo` | 0 saved · 1 the camera gave no picture · 2 usage · 3 no camera, or it is recording you |
 | `video look` | 0 done · 1 the camera has no such control, or v4l-utils is missing · 2 usage · 3 no camera (`--apply` is quiet then) |
 | `video trim` | 0 trimmed · 1 ffmpeg could not trim it · 2 usage, not a video, or times that do not fit it · 3 nothing chosen, no answer, or ffmpeg is not installed |
 | `studio blur` | 0 saved (or found, or the look made) · 1 ImageMagick missing or failing · 2 usage · 3 not a picture, no screenshot, or nothing found to hide |

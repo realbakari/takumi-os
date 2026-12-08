@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Take a photo with the camera into Pictures, Camera, after a three second count you can change
+usage: [--in <seconds>]
+example: takumi video photo
+example: takumi video photo --in 0
+risk: 0
+title: Take a photo
+words: photo picture snap selfie camera webcam portrait headshot still capture take
+glyph: shot
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; . "$l/core.sh"; break; }; done
+declare -F capture_camera_device >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# One picture from the camera (lib/capture.sh finds it, as takumi video camera does), saved as a JPEG in
+# "~/Pictures/Camera/Photo <date> <time>.jpg". A count of three seconds first, said by the Core, so you can look
+# up; then ffmpeg opens the camera, lets twenty pictures pass while it settles its light and colour, and keeps the
+# next one. Asked from the Core, the Core closes first, so it is not in the picture's light.
+# Exit status: 0 saved · 1 the camera would not give a picture · 2 usage · 3 no camera, or it is recording.
+usage() { echo "usage: takumi video photo [--in <seconds>]" >&2; exit 2; }
+wait_for=3
+while (( $# )); do
+  case "$1" in
+    --in) [[ "${2:-}" =~ ^[0-9]+$ ]] && (( 10#$2 <= 30 )) || usage; wait_for=$((10#$2)); shift 2 ;;
+    --now) shift; now=yes ;;
+    *) usage ;;
+  esac
+done
+command -v ffmpeg >/dev/null || core_fail 1 "Photos need ffmpeg, which Takumi's desktop packages include"
+device=$(capture_camera_device) || {
+  capture_notice warn "No camera found" "plug one in, or turn it on if it has a switch" -1
+  core_fail 3 "No camera found, so no photo"
+}
+# A recording of you holds the camera; the screen alone does not.
+if capture_running && grep -qx 'camera film' "$capture_parts" 2>/dev/null; then
+  core_fail 3 "The camera is recording you; stop that first, with the red mark in the Core"
+fi
+
+# From its row in the Core: the count starts once the Core has closed.
+if [[ -z "${now:-}" ]] && core_in_core; then
+  capture_detach 0.6 takumi video photo --now --in "$wait_for"
+  core_done "A photo in $wait_for · look at the camera"
+fi
+
+pics=$(xdg-user-dir PICTURES 2>/dev/null || true); [[ -n "$pics" && "$pics" != "$HOME" ]] || pics="$HOME/Pictures"
+dir="$pics/Camera"; mkdir -p "$dir"
+stamp=$(date '+%Y-%m-%d %H-%M-%S'); file="$dir/Photo $stamp.jpg"; n=2
+while [[ -e "$file" ]]; do file="$dir/Photo $stamp $n.jpg"; n=$((n + 1)); done
+
+for ((s = wait_for; s > 0; s--)); do
+  capture_notice shot "$s" "a photo, look at the camera" 1 1
+  sleep 1
+done
+
+log="${XDG_STATE_HOME:-$HOME/.local/state}/takumi/video-photo.log"; mkdir -p "${log%/*}"
+# A camera that hangs is given fifteen seconds, where timeout is here.
+limit=(); command -v timeout >/dev/null && limit=(timeout 15)
+snap() {
+  ${limit[@]+"${limit[@]}"} ffmpeg -nostdin -hide_banner -loglevel warning -f v4l2 "$@" -i "$device" \
+    -vf 'select=gte(n\,20)' -frames:v 1 -q:v 2 -y "$file" >>"$log" 2>&1
+}
+if ! { snap -input_format mjpeg -video_size 1280x720 || snap; } || [[ ! -s "$file" ]]; then
+  rm -f "$file"
+  capture_notice warn "The camera did not give a picture" "ffmpeg said why in $log" -1
+  core_fail 1 "$(words "The camera did not give a picture; ffmpeg said why in {log}" log="$log")"
+fi
+capture_notice --open "$file" shot "Photo saved" "in Pictures, Camera · press to see it" -1 6
+core_done "Saved $file"

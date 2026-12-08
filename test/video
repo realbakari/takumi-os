@@ -146,7 +146,7 @@ reset; printf 'x' > "$v/clip (trimmed).mp4"
 rows=$(commands/palette/files "trim clip")
 check "\"trim clip\": the video, not its trimmed copy" '[[ "$(jq -c "[.title, .run, .converse, .subtitle]" <<< "$rows")" == "[\"Trim clip.mp4\",[\"takumi\",\"video\",\"trim\",\"$v/clip.mp4\"],true,\"In Videos · the trimmed copy goes beside it\"]" ]]'
 check "\"cut old\" finds it in Downloads" '[[ "$(commands/palette/files "cut old" | jq -r .title)" == "Trim old.mov" ]]'
-check "the Trim a video, Record me, Camera look and Save rows are in the manifest, all but the look as conversations" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"video\") | [.name, .title, .converse]]")" == "[[\"camera\",\"Record me\",true],[\"look\",\"Camera look\",false],[\"save\",\"Save a video from a link\",true],[\"trim\",\"Trim a video\",true]]" ]]'
+check "the Trim a video, Record me, Camera look, Take a photo and Save rows are in the manifest, all but the look and the photo as conversations" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"video\") | [.name, .title, .converse]]")" == "[[\"camera\",\"Record me\",true],[\"look\",\"Camera look\",false],[\"photo\",\"Take a photo\",false],[\"save\",\"Save a video from a link\",true],[\"trim\",\"Trim a video\",true]]" ]]'
 
 # --- The camera's look (takumi video look, lib/capture.sh): a fake camera and a fake v4l2-ctl that keeps its
 # controls in a file, as v4l2-ctl --list-ctrls prints them.

@@ -74,6 +74,12 @@ FAKE
 cat > "$t/bin/ffmpeg" <<'FAKE'
 #!/bin/sh
 printf 'ffmpeg %s\n' "$*" >> "$FAKE/calls"
+# One picture from the camera: written, and done.
+case "$*" in *"-frames:v 1"*)
+  [ -e "$FAKE/v4l2-fail" ] && exit 1
+  case "$*" in *mjpeg*) [ -e "$FAKE/no-mjpeg" ] && exit 1 ;; esac
+  for last; do :; done; printf 'jpeg' > "$last"; exit 0 ;;
+esac
 # Recording the camera: runs until SIGTERM, which ends the file.
 case "$*" in *"-f v4l2"*)
   [ -e "$FAKE/v4l2-fail" ] && exit 1
@@ -118,7 +124,7 @@ if [ -e "$FAKE/satty-keeps" ]; then
 fi
 exit 0
 FAKE
-printf '#!/bin/sh\ncase "$1" in MUSIC) echo "$HOME/Music" ;; *) echo "$HOME/Videos" ;; esac\n' > "$t/bin/xdg-user-dir"
+printf '#!/bin/sh\ncase "$1" in MUSIC) echo "$HOME/Music" ;; PICTURES) echo "$HOME/Pictures" ;; *) echo "$HOME/Videos" ;; esac\n' > "$t/bin/xdg-user-dir"
 printf '#!/bin/sh\ncat > /dev/null\n' > "$t/bin/wl-copy"
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
 chmod +x "$t/bin/"* "$t/commands/notice/main"
@@ -377,6 +383,20 @@ res=$(memo)
 check "memo again: it stops, evened out, and the Core offers it from Music ($res)" '[[ "$res" == "0|Saved $file"* ]] && grep -qx "ffmpeg stopped" "$FAKE/calls" && ! marked && grep -q "^--open|$file|mic|Voice memo saved|0:0[0-9] · in Music, Voice memos · press to play|-1|6|" "$FAKE/notices"'
 res=$(memo stop)
 check "memo stop with nothing recording ($res)" '[[ "$res" == "0|Nothing is recording" ]]'
+# A photo (commands/video/photo): one picture from the camera into Pictures, Camera.
+quiet; reset
+photo() { local out rc=0; out=$(commands/video/photo "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+res=$(photo --in 0)
+check "photo: no camera: 3, said ($res)" '[[ "$res" == "3|No camera found, so no photo" ]] && grep -q "^warn|No camera found|" "$FAKE/notices"'
+camera; : > "$FAKE/notices"; res=$(photo --in 0); file=${res#0|Saved }
+check "photo: settled MJPEG at 720p, one picture into Pictures/Camera ($res)" '[[ "$file" == "$HOME/Pictures/Camera/Photo "*.jpg && "$(cat "$file")" == jpeg ]] && grep -q "^ffmpeg -nostdin -hide_banner -loglevel warning -f v4l2 -input_format mjpeg -video_size 1280x720 -i $TAKUMI_DEV/video0 -vf select=gte(n\\\\,20) -frames:v 1 -q:v 2 -y $file$" "$FAKE/calls"'
+check "photo: the Core offers it" 'grep -q "^--open|$file|shot|Photo saved|in Pictures, Camera · press to see it|-1|6|" "$FAKE/notices"'
+: > "$FAKE/calls"; : > "$FAKE/no-mjpeg"; res=$(photo --in 0)
+check "photo: a camera without MJPEG at 720p: as it comes ($res)" '[[ "$res" == "0|Saved "*.jpg ]] && [[ "$(grep -c "^ffmpeg .*-f v4l2" "$FAKE/calls")" -eq 2 ]]'
+: > "$FAKE/v4l2-fail"; res=$(photo --in 0)
+check "photo: a camera that gives nothing: 1, said ($res)" '[[ "$res" == "1|The camera did not give a picture; ffmpeg said why in "* ]] && grep -q "^warn|The camera did not give a picture|" "$FAKE/notices"'
+check "photo: a wrong count is usage" '[[ "$(photo --in soon)" == 2\|usage:* && "$(photo --in 99)" == 2\|usage:* ]]'
+
 quiet
 
 echo "   $(grep -c '^check ' "$0") capture checks against fake recorders, sound, camera, niri and satty"
