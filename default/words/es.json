@@ -678,5 +678,11 @@
   "{n} updates are waiting": {
     "one": "Hay {n} actualización esperando",
     "other": "Hay {n} actualizaciones esperando"
-  }
+  },
+  "Capsule at the top": "Cápsula arriba",
+  "Capsule at the bottom": "Cápsula abajo",
+  "the Palette now opens downward": "la Paleta ahora se abre hacia abajo",
+  "Put the Core's capsule at the top centre of the screen, or back at the bottom; the Palette and everything it opens then grow down from it": "Poner la cápsula del Core arriba en el centro de la pantalla, o de nuevo abajo; la Paleta y todo lo que abre crecen entonces hacia abajo desde ella",
+  "Menu": "Menú",
+  "Every command in {app}'s menu": "Todos los comandos del menú de {app}"
 }
