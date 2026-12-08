@@ -215,7 +215,7 @@ printf 'takumi-at   3.5%%\ntakumi-at  61.0%%\ntakumi-at 100.0%%\n'
 printf 'saved' > "$dir/A walk by the sea.$ext"
 echo "takumi-file $dir/A walk by the sea.$ext"
 FAKE
-chmod +x "$t/bin/yt-dlp"; rm -rf "$FAKE"/* "$HOME/Videos"; : > "$FAKE/calls"
+chmod +x "$t/bin/yt-dlp"; rm -rf "${FAKE:?}"/* "$HOME/Videos"; : > "$FAKE/calls"
 said=$(TAKUMI_CORE=1 commands/video/save "https://www.youtube.com/watch?v=abc" < /dev/null 2>&1; echo "rc=$?")
 check "save: from the link to Videos/Saved, the Core told how far ($said)" '[[ "$said" == "note Saving from youtube.com…"*"progress 61 100 Saving"*"done Saved to Videos: A walk by the sea.mp4"*"rc=0" && -s "$HOME/Videos/Saved/A walk by the sea.mp4" ]]'
 check "save: one video, never the playlist, as one MP4 that plays everywhere" 'grep -q "\[--no-playlist\].*\[--merge-output-format\] \[mp4\]" "$FAKE/calls" && grep -q "\[--\] \[https://www.youtube.com/watch?v=abc\]$" "$FAKE/calls"'
