@@ -11,7 +11,7 @@ Item {
     readonly property var session: store ? store.session : ({})
     readonly property bool paused: session.state === "paused"
     readonly property bool compact: height < Sizes.compactBelow
-    readonly property string what: session.quiet ? "Do not disturb" : (session.intention || "Focus")
+    readonly property string what: session.quiet ? Words.tr("Do not disturb") : (session.intention || Words.tr("Focus"))
 
     Column {
         anchors.centerIn: parent
@@ -44,8 +44,8 @@ Item {
                 font.pixelSize: Style.caption
                 color: view.paused ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
                 text: !view.store ? ""
-                    : view.paused ? "Paused · the time waits for you"
-                    : "left of " + view.store.minutesWords(view.session.minutes ?? 0) + " · ends at " + view.store.hm(view.session.ends ?? 0)
+                    : view.paused ? Words.tr("Paused · the time waits for you")
+                    : Words.tr("left of {length} · ends at {time}", { length: view.store.minutesWords(view.session.minutes ?? 0), time: view.store.hm(view.session.ends ?? 0) })
             }
         }
 
@@ -63,8 +63,10 @@ Item {
                 width: Math.min(implicitWidth, Sizes.column - Style.space(24))
                 font.pixelSize: Style.caption
                 dim: Style.textDim
-                text: !view.store ? "" : view.session.dnd ? "Do not disturb · " + view.store.through(view.session.allow)
-                                                         : "Messages come in as usual"
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                text: !view.store ? "" : view.session.dnd ? Words.tr("Do not disturb · {who}", { who: view.store.through(view.session.allow) })
+                                                         : Words.tr("Messages come in as usual")
             }
         }
 
@@ -73,12 +75,12 @@ Item {
             spacing: Style.stepItem
             Verb {
                 visible: !view.session.quiet
-                text: view.paused ? "Resume" : "Pause"
+                text: view.paused ? Words.tr("Resume") : Words.tr("Pause")
                 enabled: view.store && view.store.busy === ""
                 onClicked: view.paused ? view.store.resume() : view.store.pause()
             }
             Verb {
-                text: view.session.quiet ? "Turn do not disturb off" : "End early"
+                text: view.session.quiet ? Words.tr("Turn do not disturb off") : Words.tr("End early")
                 enabled: view.store && view.store.busy === ""
                 onClicked: view.store.end()
             }

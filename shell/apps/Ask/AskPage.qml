@@ -82,14 +82,14 @@ Item {
         spacing: Style.stepGroup
         Label {
             width: parent.width
-            text: "Ask your computer to do something"
+            text: Words.tr("Ask your computer to do something")
             font.pixelSize: Style.heading
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
         }
         Label {
             width: parent.width
-            text: "Each step shows here before it runs. Anything that changes the system waits for your Approve. What worked can be kept as a routine, to run again every morning, at login, or when you plug in."
+            text: Words.tr("Each step shows here before it runs. Anything that changes the system waits for your Approve. What worked can be kept as a routine, to run again every morning, at login, or when you plug in.")
             dim: Style.textDim
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
@@ -99,15 +99,25 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: Style.stepTight
             Repeater {
-                model: ["Turn on the night light and dim the screen to 40", "Make everything a little bigger", "Install Docker"]
+                model: [Words.tr("Turn on the night light and dim the screen to 40"), Words.tr("Make everything a little bigger"), Words.tr("Install Docker")]
                 delegate: Pressable {
                     required property string modelData
-                    width: example.implicitWidth + Style.stepRegion
-                    height: AskStyle.button
-                    radius: height / 2
-                    accessibleName: "Ask: " + modelData
+                    // A long example in a longer language wraps inside the page's width rather than run past it.
+                    width: Math.min(example.implicitWidth + Style.stepRegion, page.measure)
+                    height: Math.max(AskStyle.button, example.height + Style.stepTight * 2)
+                    radius: AskStyle.button / 2
+                    accessibleName: Words.tr("Ask: {request}", { request: modelData })
                     onClicked: page.ask(modelData)
-                    Label { id: example; anchors.centerIn: parent; text: "“" + parent.modelData + "”"; dim: Style.textDim }
+                    Label {
+                        id: example
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, page.measure - Style.stepRegion)
+                        text: Words.tr("“{request}”", { request: parent.modelData })
+                        dim: Style.textDim
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideNone
+                        horizontalAlignment: Text.AlignHCenter
+                    }
                 }
             }
         }

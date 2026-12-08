@@ -50,12 +50,15 @@ Column {
             micro: true
             text: {
                 const parts = [];
-                if (view.isRoutine) parts.push("Routine");
-                else if (!view.fromHere) parts.push("From the Core");
+                if (view.isRoutine) parts.push(Words.tr("Routine"));
+                else if (!view.fromHere) parts.push(Words.tr("From the Core"));
                 const at = view.run.at ? new Date(view.run.at) : null;
                 if (at && !isNaN(at)) {
-                    const d = History.day(at, new Date());
-                    parts.push((d === "Today" ? "" : d + " ") + Style.formatTime(at));
+                    const d = History.day(at, new Date()), time = Style.formatTime(at);
+                    parts.push(d === "Today" ? time
+                        : d === "Yesterday" ? Words.tr("Yesterday {time}", { time: time })
+                        : d === "Tomorrow" ? Words.tr("Tomorrow {time}", { time: time })
+                        : Qt.formatDate(at, "ddd d MMM") + " " + time);
                 }
                 return parts.join(" · ");
             }
@@ -87,7 +90,7 @@ Column {
         Item { width: AskStyle.slot; height: AskStyle.slot; Ring { anchors.centerIn: parent } }
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            text: view.talk ? (view.talk.note || "Thinking…") : ""
+            text: view.talk ? (view.talk.note || Words.tr("Thinking…")) : ""
             dim: Style.textDim
         }
     }
@@ -106,29 +109,33 @@ Column {
         elide: Text.ElideNone
     }
 
-    // What to do next with it.
-    Row {
+    // What to do next with it. A Flow, so longer words go on to a second line rather than past the window.
+    Flow {
+        width: view.width
         spacing: Style.stepSnug
         visible: !view.live && !view.keeping
         AskButton {
             visible: !view.isRoutine && view.run.id !== undefined && (view.run.kept ?? []).length > 0 && view.keptWords === ""
-            text: "Keep as a routine"
+            text: Words.tr("Keep as a routine")
             icon: "history"
             onClicked: { view.keeping = true; Qt.callLater(() => sheet.reset()); }
         }
         AskButton {
             visible: view.waitingAt > 0
-            text: "Go on from step " + view.waitingAt
+            text: Words.tr("Go on from step {n}", { n: view.waitingAt })
             primary: true
             onClicked: view.goOn(view.run.routine, view.waitingAt)
         }
         Label {
             visible: view.keptWords !== ""
-            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, view.width)
+            height: Math.max(AskStyle.button, implicitHeight)
             text: view.keptWords
             dim: Style.textDim
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
         }
-        AskButton { visible: view.keptWords !== ""; text: "See routines"; onClicked: view.openRoutines() }
+        AskButton { visible: view.keptWords !== ""; text: Words.tr("See routines"); onClicked: view.openRoutines() }
     }
 
     // Keep as a routine, in place under the conversation it keeps.

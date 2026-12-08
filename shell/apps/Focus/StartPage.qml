@@ -44,7 +44,7 @@ Item {
                 id: intent
                 width: parent.width
                 size: Style.title
-                hint: "What are you focusing on?"
+                hint: Words.tr("What are you focusing on?")
                 onAccepted: page.begin()
             }
 
@@ -52,7 +52,7 @@ Item {
             Column {
                 width: parent.width
                 spacing: Style.stepItem
-                Label { micro: true; text: "How long" }
+                Label { micro: true; text: Words.tr("How long") }
                 Flow {
                     width: parent.width
                     spacing: Style.stepItem
@@ -67,7 +67,7 @@ Item {
                         }
                     }
                     Chip {
-                        word: "Your own"
+                        word: Words.tr("Your own")
                         visible: !page.own
                         onClicked: { page.own = true; ownField.text = String(page.minutes); ownField.take(); }
                     }
@@ -96,14 +96,17 @@ Item {
                     Label {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
+                        anchors.right: makeKind.left
+                        anchors.rightMargin: Style.stepItem
                         micro: true
-                        text: "Kinds of focus"
+                        text: Words.tr("Kinds of focus")
                     }
                     Verb {
+                        id: makeKind
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         small: true
-                        text: "Make a kind"
+                        text: Words.tr("Make a kind")
                         onClicked: page.editKind(null)
                     }
                 }
@@ -113,7 +116,7 @@ Item {
                     wrapMode: Text.Wrap
                     font.pixelSize: Style.caption
                     dim: Style.textDim
-                    text: "A kind remembers a way of working: the apps it opens on a workspace of their own, a calmer look, and who may still reach you."
+                    text: Words.tr("A kind remembers a way of working: the apps it opens on a workspace of their own, a calmer look, and who may still reach you.")
                 }
                 Repeater {
                     model: page.store ? page.store.kinds : []
@@ -137,10 +140,10 @@ Item {
                     width: parent.width
                     primary: true
                     enabled: page.ready
-                    text: !page.store ? "Start"
-                        : page.store.busy === "start" ? "Starting…"
-                        : page.length >= 1 && page.length <= Sizes.maxMinutes ? "Start " + page.store.minutesWords(page.length)
-                        : "Start"
+                    text: !page.store ? Words.tr("Start")
+                        : page.store.busy === "start" ? Words.tr("Starting…")
+                        : page.length >= 1 && page.length <= Sizes.maxMinutes ? Words.tr("Start {length}", { length: page.store.minutesWords(page.length) })
+                        : Words.tr("Start")
                     onClicked: page.begin()
                 }
                 Label {
@@ -151,10 +154,10 @@ Item {
                     color: page.store && page.store.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
                     text: !page.store ? ""
                         : page.store.failed ? page.store.said
-                        : page.length < 1 || page.length > Sizes.maxMinutes ? "A session is 1 to " + Sizes.maxMinutes + " minutes"
-                        : page.chosen && !page.chosen.dnd ? "Ends at " + page.store.hm(page.store.clock + page.length * 60) + " · do not disturb stays as it is"
-                        : "Do not disturb until " + page.store.hm(page.store.clock + page.length * 60) + " · "
-                          + page.store.through(page.chosen ? page.chosen.allow : [])
+                        : page.length < 1 || page.length > Sizes.maxMinutes ? Words.tr("A session is 1 to {n} minutes", { n: Sizes.maxMinutes })
+                        : page.chosen && !page.chosen.dnd ? Words.tr("Ends at {time} · do not disturb stays as it is", { time: page.store.hm(page.store.clock + page.length * 60) })
+                        : Words.tr("Do not disturb until {time} · {who}", { time: page.store.hm(page.store.clock + page.length * 60),
+                                                                         who: page.store.through(page.chosen ? page.chosen.allow : []) })
                 }
             }
 
@@ -168,7 +171,7 @@ Item {
                 width: parent.width
                 spacing: Style.stepItem
                 visible: page.store && (page.store.week.recent ?? []).length > 0
-                Label { micro: true; text: "Lately" }
+                Label { micro: true; text: Words.tr("Lately") }
                 Repeater {
                     model: page.store ? (page.store.week.recent ?? []) : []
                     delegate: Column {
@@ -183,7 +186,7 @@ Item {
                                 anchors.left: parent.left
                                 anchors.right: howLong.left
                                 anchors.rightMargin: Style.space(12)
-                                text: modelData.intention || "Focus"
+                                text: modelData.intention || Words.tr("Focus")
                             }
                             Amount {
                                 id: howLong

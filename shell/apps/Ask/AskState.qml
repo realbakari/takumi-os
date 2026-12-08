@@ -46,9 +46,9 @@ Item {
         }
         onLoadFailed: { book.engine = ""; book.model = ""; }
     }
-    readonly property string engineWords: engine === "claude" ? "Claude Code" + (model ? " · " + model : "")
-        : engine === "anthropic" ? "Anthropic · " + (model || "claude-opus-5-5")
-        : engine === "openai" ? "OpenAI · " + (model || "gpt-5") : ""
+    readonly property string engineWords: engine === "claude" ? "Claude Code" + (model ? " · " + model : "")  // words: an engine's name
+        : engine === "anthropic" ? "Anthropic · " + (model || "claude-opus-5-5")  // words: an engine's name
+        : engine === "openai" ? "OpenAI · " + (model || "gpt-5") : ""  // words: an engine's name
 
     // --- The commands, once.
     Process {

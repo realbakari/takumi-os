@@ -51,7 +51,7 @@ Pressable {
         anchors.rightMargin: Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
         small: true
-        text: "Edit"
+        text: Words.tr("Edit")
         opacity: row.hovered || row.selected || hovered ? 1 : 0
         onClicked: row.edit()
     }

@@ -15,14 +15,16 @@ Column {
 
     Label {
         width: panel.width
-        text: "Set up the assistant first"
+        text: Words.tr("Set up the assistant first")
+        wrapMode: Text.WordWrap
+        elide: Text.ElideNone
         font.pixelSize: Style.heading
         font.weight: Font.DemiBold
         horizontalAlignment: Text.AlignHCenter
     }
     Label {
         width: panel.width
-        text: panel.why || "Ask runs on Claude, with your Claude account through Claude Code, or on an Anthropic or OpenAI key. Nothing you say or type is sent anywhere until you choose."
+        text: panel.why || Words.tr("Ask runs on Claude, with your Claude account through Claude Code, or on an Anthropic or OpenAI key. Nothing you say or type is sent anywhere until you choose.")
         dim: Style.textDim
         wrapMode: Text.WordWrap
         elide: Text.ElideNone
@@ -30,16 +32,19 @@ Column {
     }
     AskButton {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: "Set up the assistant"
+        text: Words.tr("Set up the assistant")
         primary: true
         enabled: !(panel.talk && panel.talk.live)
         onClicked: panel.setUp("")
     }
-    Row {
+    // Side by side when they fit; one above the other when a longer language makes them wider than the panel.
+    Grid {
         anchors.horizontalCenter: parent.horizontalCenter
+        columns: anthropicKey.width + openaiKey.width + spacing > panel.width ? 1 : 2
         spacing: Style.stepSnug
-        AskButton { text: "Use an Anthropic key"; enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("anthropic") }
-        AskButton { text: "Use an OpenAI key"; enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("openai") }
+        horizontalItemAlignment: Grid.AlignHCenter
+        AskButton { id: anthropicKey; text: Words.tr("Use an Anthropic key"); enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("anthropic") }
+        AskButton { id: openaiKey; text: Words.tr("Use an OpenAI key"); enabled: !(panel.talk && panel.talk.live); onClicked: panel.setUp("openai") }
     }
     Label {
         width: panel.width

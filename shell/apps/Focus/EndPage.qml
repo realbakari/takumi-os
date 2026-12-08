@@ -40,14 +40,16 @@ Item {
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 font.pixelSize: Style.subtitle
-                text: (page.session.intention ?? "") !== "" ? "on " + page.session.intention : "of focus"
+                text: (page.session.intention ?? "") !== "" ? Words.tr("on {intention}", { intention: page.session.intention }) : Words.tr("of focus")
             }
             Label {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: Style.caption
                 dim: Style.textDim
-                text: page.session.dnd ? "Do not disturb is on, as it was before" : "Do not disturb is off; what came in is in Today"
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                text: page.session.dnd ? Words.tr("Do not disturb is on, as it was before") : Words.tr("Do not disturb is off; what came in is in Today")
             }
         }
 
@@ -57,12 +59,14 @@ Item {
             Label {
                 width: parent.width
                 font.pixelSize: Style.title
-                text: "What did you get done?"
+                text: Words.tr("What did you get done?")
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
             }
             FocusField {
                 id: answer
                 width: parent.width
-                hint: "One line, if you like"
+                hint: Words.tr("One line, if you like")
                 onAccepted: page.keep()
             }
             // Only with an engine set up; it says what leaves the computer before the press.
@@ -76,7 +80,7 @@ Item {
                     spacing: Style.stepTight
                     Verb {
                         small: true
-                        text: page.asking ? "Summarising…" : "Summarise my session"
+                        text: page.asking ? Words.tr("Summarising…") : Words.tr("Summarise my session")
                         enabled: page.store && page.store.busy === ""
                         onClicked: page.store.summarise()
                     }
@@ -86,9 +90,8 @@ Item {
                         font.pixelSize: Style.caption
                         color: page.store && page.store.draftWhy !== "" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
                         text: page.store && page.store.draftWhy !== "" ? page.store.draftWhy
-                            : page.asking ? "Asking " + page.session.assistant + "…"
-                            : "Sends what you meant to do and the windows in front during these " + Math.max(1, page.mins)
-                              + " minutes to " + page.session.assistant + ". Nothing is kept until you keep it."
+                            : page.asking ? Words.tr("Asking {name}…", { name: page.session.assistant })
+                            : Words.n(Math.max(1, page.mins), "Sends what you meant to do and the windows in front during this minute to {assistant}. Nothing is kept until you keep it.", "Sends what you meant to do and the windows in front during these {n} minutes to {assistant}. Nothing is kept until you keep it.", { assistant: page.session.assistant })
                     }
                 }
             }
@@ -99,7 +102,7 @@ Item {
             spacing: Style.stepItem
             Verb {
                 primary: true
-                text: answer.text.trim() !== "" ? "Keep it" : "Done"
+                text: answer.text.trim() !== "" ? Words.tr("Keep it") : Words.tr("Done")
                 enabled: page.store && page.store.busy === ""
                 onClicked: page.keep()
             }
