@@ -248,6 +248,7 @@ Item {
             opening = true; openingDone.restart();
             field.text = pane.core.query; pane.core.query = "";
             providers.warmCache();
+            providers.readMenu(pane.niri.focusedWindow());
             providers.refresh();
             armed = ""; card = null; pinnedId = ""; altHeld = false; stripIndex = -1; themeModeFilter = "all";
             appsReader.running = true;

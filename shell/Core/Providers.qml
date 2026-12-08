@@ -1,7 +1,8 @@
 // Runs providers for the query, debounced, and merges rows by weighted score. Fast static catalogues
 // (apps, commands, keys, themes) are cached once per Core session and filtered synchronously in JS for
 // zero-latency typing; dynamic topic providers are gated by query relevance so keystrokes never fan out
-// into dozens of redundant processes. A generation counter drops late results. See docs/palette.md.
+// into dozens of redundant processes. A generation counter drops late results. The app you are in brings its own
+// commands (readMenu): read once per window, kept, and filtered like the catalogues. See docs/palette.md.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -106,6 +107,61 @@ QtObject {
           accept: (q, l) => q.length >= 2 }
     ]
 
+    // The app you are in: its own commands, under its name (takumi app menu rows: its .desktop file's actions and
+    // the menu it shares on the session bus). Asked for once per window and kept; asked again each time the Core
+    // opens on that window, the kept rows showing meanwhile, so a menu that changed is right a moment later. The
+    // empty Palette shows its actions and, when it shares a menu, a Menu row; "menu" lists every command; any
+    // other search finds them by their words like any row.
+    readonly property var menuProvider: ({ kind: "Menu", weight: 1.0, icon: "cmd", appIcons: true })
+    readonly property var menuWords: ["menu", "menus", "menu bar", "menubar", "app menu"]
+    property var menuCache: ({})
+    property var menuRows: []
+    property int menuWindow: -1
+    function readMenu(w) {
+        menuWindow = w ? w.id : -1;
+        menuRows = w ? (menuCache[w.id] ?? []) : [];
+        // Windows that closed take their rows with them.
+        const kept = {};
+        for (const x of niri.windows) if (menuCache[x.id]) kept[x.id] = menuCache[x.id];
+        menuCache = kept;
+        if (!w || !w.app_id) return;
+        menuProc.running = false;
+        menuProc.win = w.id;
+        menuProc.command = ["takumi", "app", "menu", "rows", String(w.app_id), String(w.pid ?? 0)];
+        menuProc.running = true;
+    }
+    property Process menuProc: Process {
+        property int win: -1
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = [], win = providers.menuProc.win;
+                for (const line of this.text.split("\n")) {
+                    if (!line) continue;
+                    try { out.push(providers.shaped(providers.menuProvider, JSON.parse(line))); } catch (e) {}
+                }
+                const next = Object.assign({}, providers.menuCache);
+                next[win] = out;
+                providers.menuCache = next;
+                if (win !== providers.menuWindow) return;
+                providers.menuRows = out;
+                // In place of the kept rows, without asking the other providers again.
+                const q = providers.query.trim(), l = providers.fold(q);
+                if (providers.menuOnly(l)) { providers.refresh(); return; }
+                providers.acc = providers.acc.filter(r => r.provider !== "Menu").concat(providers.menuFor(q));
+                providers.rows = providers.rank(providers.acc);
+            }
+        }
+    }
+    function isAction(r) { return String(r.id ?? "").indexOf(":action:") > 0; }
+    // "menu" alone, while the app shares one: its commands and nothing else.
+    function menuOnly(l) { return menuWords.includes(l) && menuRows.some(r => !!r.search); }
+    // The app's rows for a query: its actions and the Menu row when nothing is typed, else the commands it matches.
+    function menuFor(q) {
+        if (q === "") return menuRows.filter(r => isAction(r) || !!r.search);
+        if (menuOnly(fold(q))) return menuRows.filter(r => !r.search);
+        return menuRows.filter(r => !r.search && matchesQuery(r, q));
+    }
+
     property var history: ({})
     readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/palette/history"
 
@@ -136,7 +192,8 @@ QtObject {
         const q = query.trim(), gen = generation, l = fold(q);
         // Empty: the first week's "Start here" rows, if any, and what apps said today.
         if (q === "") {
-            rows = []; acc = [];
+            // The app you are in: its actions and the way to its menu, under its name.
+            acc = menuFor(""); rows = rank(acc);
             const keep = r => { acc = acc.concat(r); rows = rank(acc); };
             start({ kind: "Start", weight: 1.0, icon: "cmd" }, ["takumi", "palette", "index", "start", ""], gen, keep);
             start({ kind: "Earlier", weight: 0.85, icon: "bell", appIcons: true }, ["takumi", "palette", "earlier", ""], gen, keep);
@@ -149,7 +206,9 @@ QtObject {
             if (prov) start(prov, prov.cmd(q), gen, r => { acc = r; rows = rank(acc); });
             return;
         }
-        let first = [];
+        // "menu": every command of the app you are in, in its menu's order, when it shares a menu.
+        if (menuOnly(l)) { acc = menuFor(q); rows = rank(acc); return; }
+        let first = menuFor(q);
         // Windows: answered from the niri service, no process, with spatial workspace & column badge.
         for (const w of niri.windows) {
             if (!fold((w.title ?? "") + " " + (w.app_id ?? "")).includes(l)) continue;
@@ -212,18 +271,21 @@ QtObject {
     function start(prov, cmd, gen, done) {
         const proc = procComponent.createObject(providers, { command: cmd });
         proc.exited.connect(() => {
-            if (gen === -1 || gen === generation)
-                done(proc.buf.map(r => Object.assign({}, r, {
-                    provider: prov.kind,
-                    kind: r.kind ?? prov.kind,
-                    terminal: r.terminal ?? false,
-                    icon: r.glyph ?? prov.icon ?? "cmd",
-                    appIcon: prov.appIcons ? (r.icon ?? "") : "",
-                    score: (r.score ?? 0.5) * prov.weight
-                })));
+            if (gen === -1 || gen === generation) done(proc.buf.map(r => shaped(prov, r)));
             proc.destroy();
         });
         proc.running = true;
+    }
+    // A provider's row as the Palette draws it: its kind, its stroke icon or its app's, its score by the weight.
+    function shaped(prov, r) {
+        return Object.assign({}, r, {
+            provider: prov.kind,
+            kind: r.kind ?? prov.kind,
+            terminal: r.terminal ?? false,
+            icon: r.glyph ?? prov.icon ?? "cmd",
+            appIcon: prov.appIcons ? (r.icon ?? "") : "",
+            score: (r.score ?? 0.5) * prov.weight
+        });
     }
     property Component procComponent: Component {
         Process { property var buf: []; stdout: SplitParser { onRead: line => { try { buf.push(JSON.parse(line)); } catch (e) {} } } }
