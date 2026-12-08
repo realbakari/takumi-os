@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: This computer's name, as phones, other computers and the network see it: say it, or give it a new one
+usage: [new name]
+example: takumi about name
+example: takumi about name "Ada's laptop"
+risk: 1
+converse: yes
+title: Rename this computer
+words: rename computer name hostname device name network name call this computer laptop name
+glyph: laptop
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# Two names, as systemd-hostnamed keeps them (https://www.freedesktop.org/software/systemd/man/latest/hostnamectl.html):
+# the one you give, as you wrote it ("Ada's MacBook-free laptop"), which LocalSend, KDE Connect and Bluetooth show;
+# and the network's, made from it: lower case, letters, digits and dashes, at most 63 ("adas-laptop"), which
+# Move in, ssh and the router see. Through polkit: the Core asks for the password. Without a word, it says both.
+# Exit status: 0 done, or nothing to do · 2 usage, or a name with no letter or digit in it · 3 the password was
+# needed and none came · 1 anything else.
+usage() { echo "usage: takumi about name [new name]" >&2; exit 2; }
+(( $# <= 1 )) || usage
+command -v hostnamectl >/dev/null || core_fail 1 "This computer's names are kept by systemd-hostnamed, which is not here"
+
+pretty=$(hostnamectl --pretty 2>/dev/null || true)
+static=$(hostnamectl --static 2>/dev/null || hostname 2>/dev/null || true)
+
+if (( $# == 0 )); then
+  if [[ -n "$pretty" && "$pretty" != "$static" ]]; then core_done "$(words "This computer is {name}, {host} on the network" name="$pretty" host="$static")"
+  else core_done "$(words "This computer is {host}" host="$static")"; fi
+  exit 0
+fi
+
+want=$(printf '%s' "$1" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
+[[ -n "$want" && "$want" != -* ]] || usage
+# The network's name: accents dropped where iconv can, then anything else becomes a dash, once, never at an end.
+host=$( { iconv -f UTF-8 -t ASCII//TRANSLIT 2>/dev/null <<< "$want" || printf '%s\n' "$want"; } | tr '[:upper:]' '[:lower:]' \
+  | tr -d "'\"\`" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-63 | sed -E 's/-+$//')
+[[ -n "$host" ]] || core_fail 2 "$(words "{name} has no letter or digit for the network to use. Try a name with one" name="$want")"
+if [[ "$want" == "$pretty" && "$host" == "$static" ]] || [[ -z "$pretty" && "$want" == "$host" && "$host" == "$static" ]]; then
+  core_done "$(words "This computer is already called {name}" name="$want")"; exit 0
+fi
+
+core_note "Renaming this computer…"
+name_set() {  # <--static|--pretty> <name>
+  local out
+  out=$(LC_ALL=C hostnamectl hostname "$1" "$2" 2>&1) && return 0
+  case "$out" in *"Access denied"*|*uthenticat*) core_fail 3 "Nothing changed: the password was not given" ;; esac
+  core_fail 1 "$(words "The name did not change: {why}" why="$(printf '%s' "$out" | sed 's/^Could not [^:]*: //' | head -n 1)")"
+}
+name_set --static "$host"
+# The name as written, only when it says more than the network's; otherwise none, and the network's is shown.
+if [[ "$want" == "$host" ]]; then name_set --pretty ""; else name_set --pretty "$want"; fi
+if [[ "$want" == "$host" ]]; then core_done "$(words "This computer is {host} now" host="$host")"
+else core_done "$(words "This computer is {name} now, {host} on the network" name="$want" host="$host")"; fi

@@ -327,6 +327,33 @@ narrow=$(COLUMNS=60 NO_COLOR=1 TAKUMI_LOOK=$t/look about --screen)
 check "a narrow terminal: the facts alone" '[[ "$narrow" != *"██"* && "$narrow" == *"Model"* ]]'
 unset TAKUMI_SYSFS TAKUMI_PROCFS
 
+# The computer's name: the one you give, and the network's made from it (takumi about name).
+cat > "$BIN/hostnamectl" <<'FAKE'
+#!/bin/sh
+f="$FAKE/names"; touch "$f"
+case "$1" in
+  --static) sed -n 's/^static=//p' "$f" | grep . || echo takumi ;;
+  --pretty) sed -n 's/^pretty=//p' "$f" ;;
+  hostname) [ -f "$FAKE/no-password" ] && { echo "Could not set static hostname: Access denied" >&2; exit 1; }
+    k=${2#--}; grep -v "^$k=" "$f" > "$f.new"; echo "$k=$3" >> "$f.new"; mv "$f.new" "$f"; echo "hostnamectl $*" >> "$FAKE/calls" ;;
+esac
+FAKE
+chmod +x "$BIN/hostnamectl"; rm -f "$FAKE/names"; : > "$FAKE/calls"
+check "name: what it is called now" '[[ "$(run takumi about name)" == "0|This computer is takumi" ]]'
+res=$(run takumi about name "Ada's  Laptop ")
+check "name: as written for people, made fit for the network ($res)" '[[ "$res" == "0|This computer is Ada'"'"'s Laptop now, adas-laptop on the network" ]] && grep -qx "static=adas-laptop" "$FAKE/names" && grep -qx "pretty=Ada'"'"'s Laptop" "$FAKE/names"'
+check "name: both said after" '[[ "$(run takumi about name)" == "0|This computer is Ada'"'"'s Laptop, adas-laptop on the network" ]]'
+: > "$FAKE/calls"; res=$(run takumi about name "Ada's Laptop")
+check "name: the same name again changes nothing ($res)" '[[ "$res" == "0|This computer is already called Ada'"'"'s Laptop" && ! -s "$FAKE/calls" ]]'
+res=$(run takumi about name studio)
+check "name: a plain one needs no second name ($res)" '[[ "$res" == "0|This computer is studio now" ]] && grep -qx "pretty=" "$FAKE/names"'
+res=$(run takumi about name "!!!")
+check "name: nothing the network can use: 2 ($res)" '[[ "$res" == "2|!!! has no letter or digit for the network to use. Try a name with one" ]]'
+touch "$FAKE/no-password"; res=$(run takumi about name "Kitchen PC"); rm -f "$FAKE/no-password"
+check "name: no password, nothing changed: 3 ($res)" '[[ "$res" == "3|Nothing changed: the password was not given" ]] && grep -qx "static=studio" "$FAKE/names"'
+check "name: a usage of more than one word: 2" '[[ "$(run takumi about name a b)" == 2\|* ]]'
+rm -f "$BIN/hostnamectl"
+
 # The capsule at the top: one line in shell.toml, the rest of the file kept; the shell reads it (docs/shell.md).
 reset
 toml=$HOME/.config/takumi/shell.toml

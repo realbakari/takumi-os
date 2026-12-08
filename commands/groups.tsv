@@ -51,7 +51,7 @@ vpn	VPNs and Tailscale: import, connect, forget, exit nodes
 drive	USB drives and memory cards: open, eject, erase
 printer	Printers: set up, the default, a test page, remove
 scan	Scan a page into Documents
-about	About this computer: the model, memory, disk, graphics and room
+about	About this computer: the model, memory, disk, graphics, room and its name
 font	Fonts: the interface, code and text size; more from Arch
 window	Windows and workspaces: tabs, names, where an app opens, the hot corners
 pdf	PDFs: sign one with your signature, drawn or typed once

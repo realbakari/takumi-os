@@ -395,6 +395,16 @@ as its maker counts it (1 TB, not 931 GiB). Graphics are lspci's product
 names, or each card's driver without lspci. The room is the one the computer
 started ([atomic-rooms.md](atomic-rooms.md)), at the time it was made.
 
+**Its name.** `takumi about name` says what the computer is called, and
+`takumi about name "Ada's laptop"` renames it, with your password. It has two
+names, as systemd-hostnamed keeps them
+([hostnamectl](https://www.freedesktop.org/software/systemd/man/latest/hostnamectl.html)):
+the one you give, as you wrote it, which LocalSend, KDE Connect and
+Bluetooth show; and the network's, made from it (`adas-laptop`: lower case,
+letters, digits and dashes, accents dropped), which Move in, ssh and the
+router see. A name that is already fit for the network is kept as the only
+one.
+
 ## Commands
 
 ```
@@ -408,6 +418,7 @@ takumi font size <10-20|bigger|smaller>               the text size everywhere
 takumi font get <family>                              a family from Arch's repositories; none: the list
 takumi font list [ui|mono]                            the fonts in use and the families here
 takumi about [--screen|--json|--card]                 About this computer
+takumi about name [new name]                          its name; with one, rename it
 takumi switch glass [on|off]                          glass windows, or solid
 ```
 
