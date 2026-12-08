@@ -17,9 +17,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Tools on Linux (shellcheck, jq)
+      # bsdtar: Files makes and opens archives with it (lib/files.sh); Arch has it in libarchive, Ubuntu apart.
+      - name: Tools on Linux (shellcheck, jq, bsdtar)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y shellcheck jq
+        run: sudo apt-get update && sudo apt-get install -y shellcheck jq libarchive-tools
       # Takumi's commands call timeout, which every Arch system has (coreutils) and this macOS does not. Only
       # timeout is added, as a link to coreutils' gtimeout; sed, date and the rest stay the BSD ones.
       - name: Tools on macOS (jq, timeout; bash stays the shipped 3.2)
