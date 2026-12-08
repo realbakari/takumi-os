@@ -21,4 +21,6 @@ Singleton {
     readonly property int number:       Style.space(28)        // a song's number, before its name
     readonly property int nextShown:    5                      // songs shown under "Up next"
     readonly property int every:        1000                   // milliseconds between two readings of what plays
+    readonly property int recheck:      5000                   // milliseconds between two looks at an empty library
+    readonly property int measure:      Style.space(460)       // the width the words of an empty library keep to
 }

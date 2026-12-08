@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open your Music folder in Files, made first if it is not there yet
+example: takumi music folder
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; break; }; done
+declare -F music_root >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The Music window's "Open the Music folder", for a library with no songs yet: songs copied in show there.
+# The folder is XDG's, else ~/Music (lib/music.sh), always in your home. Exit status: 0 · 1 it could not be
+# made · 2 usage · 3 no app opens folders (takumi app open).
+[[ $# -eq 0 ]] || { echo "usage: takumi music folder" >&2; exit 2; }
+dir=$(music_root)
+mkdir -p -- "$dir" || { echo "The Music folder could not be made at $dir" >&2; exit 1; }
+exec takumi app open files "$dir"

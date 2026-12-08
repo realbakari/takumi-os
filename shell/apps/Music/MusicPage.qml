@@ -2,8 +2,8 @@
 // who and from what, where it is in the song (a hairline that fills, and the two times), the four verbs, and what
 // comes next. On the right, a line to type on over your albums, each its picture, name and artist; pressing one
 // opens its songs, Esc or "All albums" goes back. A song pressed plays its album from there. A narrow window puts
-// what plays above the albums, without the picture and what comes next. Every mark is a reading
-// (MusicModel.qml). See docs/music.md.
+// what plays above the albums, without the picture and what comes next. With no songs at all, one block says
+// where songs come from and opens the Music folder. Every mark is a reading (MusicModel.qml). See docs/music.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -16,6 +16,8 @@ Item {
     readonly property bool wide: width >= Sizes.stackBelow
     readonly property var now: store ? store.now : ({ playing: false })
     readonly property var song: store ? store.song : null
+    // The Music folder has no songs (read, not still reading): the page says where songs come from instead.
+    readonly property bool bare: store !== null && !store.reading && store.albums.length === 0
 
     function find() { input.forceActiveFocus(); input.selectAll(); }
     readonly property var shown: {
@@ -94,6 +96,7 @@ Item {
     // --- What plays ---
     Column {
         id: playing
+        visible: !page.bare || page.song !== null
         anchors { left: parent.left; top: header.bottom; topMargin: Style.stepRegion }
         width: page.wide ? Math.round((page.width - Style.stepRegionWide) * Sizes.playingShare) : page.width
         spacing: Style.stepGroup
@@ -197,11 +200,40 @@ Item {
     }
 
     // --- Your albums, or one album's songs ---
+    // No songs yet: where they come from, and the way there.
+    Column {
+        id: noSongs
+        visible: page.bare && page.song === null
+        anchors { left: parent.left; top: header.bottom; topMargin: Style.stepRegionWide }
+        width: Math.min(page.width, Sizes.measure)
+        spacing: Style.stepGroup
+        Label {
+            width: parent.width
+            text: Words.tr("Your Music folder has no songs yet")
+            font.pixelSize: Style.title
+            font.weight: Font.DemiBold
+            wrapMode: Text.WordWrap
+        }
+        Label {
+            width: parent.width
+            bottomPadding: Style.stepTight
+            text: Words.tr("Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.")
+            font.pixelSize: Style.body
+            dim: Style.textDim
+            wrapMode: Text.WordWrap
+        }
+        Verb { words: Words.tr("Open the Music folder"); onClicked: page.store.act(["folder"]) }
+    }
+
+    // The shelf runs from under what plays (beside it, when wide) to the page's foot, so the line to type on
+    // keeps inside the window's margin.
     Item {
         id: shelf
-        anchors { right: parent.right; bottom: parent.bottom }
+        visible: !page.bare
+        anchors.right: parent.right
         y: page.wide ? playing.y : playing.y + playing.height + Style.stepRegion
         width: page.wide ? page.width - playing.width - Style.stepRegionWide : page.width
+        height: page.height - y
 
         // The line to type on.
         Rectangle {
@@ -244,8 +276,7 @@ Item {
             visible: page.store !== null && page.shown.length === 0 && page.open === null
             text: !page.store ? ""
                 : page.store.reading ? Words.tr("Reading your Music folder. The first time takes a while; after that only new songs are read.")
-                : page.words !== "" ? Words.tr("Nothing in your music is called that.")
-                : Words.tr("Songs you put in {dir} show here, by album. Saved sounds and voice memos go there too.", { dir: page.store.root || "Music" })
+                : Words.tr("Nothing in your music is called that.")
         }
 
         // Every album: its picture, its name, its artist.
