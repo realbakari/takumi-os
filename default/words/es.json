@@ -3013,5 +3013,6 @@
   "Removed old downloaded packages": "Se quitaron los paquetes descargados antiguos",
   "Trimmed the system's logs": "Se recortaron los registros del sistema",
   "No disk here reports its health": "Ningún disco de este ordenador informa de su estado",
-  "Middle click": "Clic central"
+  "Middle click": "Clic central",
+  "Choose a program to follow it here": "Elige un programa para seguirlo aquí"
 }

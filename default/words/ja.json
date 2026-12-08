@@ -2961,5 +2961,6 @@
   "Removed old downloaded packages": "古いダウンロード済みパッケージを削除しました",
   "Trimmed the system's logs": "システムのログを縮小しました",
   "No disk here reports its health": "このコンピュータには状態を報告するディスクがありません",
-  "Middle click": "中クリック"
+  "Middle click": "中クリック",
+  "Choose a program to follow it here": "プログラムを選ぶと、ここで追えます"
 }
