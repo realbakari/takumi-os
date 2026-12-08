@@ -316,6 +316,15 @@ printf 'To Be Filled By O.E.M.\n' > "$t/sys/class/dmi/id/sys_vendor"; printf 'To
 printf '#!/bin/sh\necho rw,relatime\n' > "$t/about/findmnt"
 check "placeholders in the firmware, and no rooms: said plainly" '[[ "$(about | sed -n "s/^Computer *//p")" == "This computer" && "$(about | sed -n "s/^Takumi *//p")" == "$(cat version), updates happen in place" ]]'
 check "usage: 2" '[[ "$(run takumi about --everything)" == 2\|* ]]'
+# The screen: the emblem beside the facts in three parts, in the theme's colours; facts alone when narrow.
+mkdir -p "$t/look"; printf '[look]\naccent = "#cba6f7"\nbackground = "#1e1e2e"\nforeground = "#cdd6f4"\nmuted = "#7f849c"\nred = "#f38ba8"\ntitle = "Catppuccin Mocha"\n' > "$t/look/palette.toml"
+scr=$(COLUMNS=120 TAKUMI_LOOK=$t/look about --screen)
+check "the screen: the emblem in the accent's wash, the glyph in the accent, the facts in parts" '[[ "$scr" == *$'"'"'\e[48;2;203;166;247m'"'"'* && "$scr" == *$'"'"'\e[48;2;55;50;72m'"'"'* && "$scr" == *"THIS COMPUTER"* && "$scr" == *"TAKUMI"* && "$scr" == *"Catppuccin Mocha"* && "$scr" == *"Framework Laptop 13"* ]]'
+check "a unit is dimmer than its number" '[[ "$scr" == *"32 "$'"'"'\e[38;2;127;132;156m'"'"'"GB"* ]]'
+plain=$(COLUMNS=120 NO_COLOR=1 TAKUMI_LOOK=$t/look about --screen)
+check "NO_COLOR: no colour at all, the glyph drawn in blocks, sixteen rows of it" '[[ "$plain" != *$'"'"'\e'"'"'* && $(grep -c "██" <<< "$plain") -ge 10 ]]'
+narrow=$(COLUMNS=60 NO_COLOR=1 TAKUMI_LOOK=$t/look about --screen)
+check "a narrow terminal: the facts alone" '[[ "$narrow" != *"██"* && "$narrow" == *"Model"* ]]'
 unset TAKUMI_SYSFS TAKUMI_PROCFS
 
 # The capsule at the top: one line in shell.toml, the rest of the file kept; the shell reads it (docs/shell.md).

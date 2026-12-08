@@ -455,14 +455,15 @@ Item {
         }
 
         // The windows you minimised on this screen: the minimise mark and how many, in the grey of the rest. Its
-        // word names them; a press brings back the last one put away.
+        // word names them; a press brings back the last one put away on this screen.
         Segment {
             id: heldSeg
             visible: rest.minimisedOnScreen.length > 0
             pad: Style.space(8)
             hint: Words.tr("Minimised") + ": " + rest.minimisedOnScreen.map(x => rest.nameFor(rest.appOf(x.app_id, x.title))).join(", ") + " · " + Words.tr("press to bring back the last")
             onHoveredChanged: rest.hover(heldSeg, hovered)
-            onClicked: Quickshell.execDetached(["takumi", "window", "act", "restore"])
+            // The last one put away on this screen, by its id: the file may hold windows of another screen.
+            onClicked: Quickshell.execDetached(["takumi", "window", "act", "restore", String(rest.minimisedOnScreen[rest.minimisedOnScreen.length - 1].id)])
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "minus"; size: Style.restIcon; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
             Label {
                 anchors.verticalCenter: parent.verticalCenter

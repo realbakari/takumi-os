@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Takumi's version and room, the model, processor, memory, disk, graphics, kernel and time up
-usage: [--json|--card]
+usage: [--screen|--json|--card]
 example: takumi about
+example: takumi about --screen
 risk: 0
 title: About this computer
-words: about computer system information specs specifications model processor cpu memory ram disk storage space graphics gpu kernel version room uptime
+words: about computer system information specs specifications model processor cpu memory ram disk storage space graphics gpu kernel version room uptime fetch fastfetch neofetch screen theme packages
 glyph: info
 converse: yes
 ABOUT
@@ -15,11 +16,16 @@ for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { 
 declare -F core_card >/dev/null && declare -F rooms_current >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # Read from the kernel's own files (/sys, /proc), df, lsblk and lspci; nothing needs a password. In the Core
-# (a conversation) it ends on a card; --card prints that card's JSON, --json the facts, and at a terminal
-# it prints one fact a line. Exit status: 0 · 2 usage.
+# (a conversation) it ends on a card; --card prints that card's JSON, --json the facts. At a terminal it draws
+# the screen (--screen asks for it anywhere): Takumi's emblem in the theme's accent beside the facts, in three
+# parts; sent on to another command, one fact a line. Exit status: 0 · 2 usage.
 sys=${TAKUMI_SYSFS:-/sys}; proc=${TAKUMI_PROCFS:-/proc}
 out=text
-case "${1:-}" in '') core_in_core && out=card ;; --json) out=json ;; --card) out=card ;; *) echo "usage: takumi about [--json|--card]" >&2; exit 2 ;; esac
+case "${1:-}" in
+  '') if core_in_core; then out=card; elif [[ -t 1 ]]; then out=screen; fi ;;
+  --screen) out=screen ;; --json) out=json ;; --card) out=card ;;
+  *) echo "usage: takumi about [--screen|--json|--card]" >&2; exit 2 ;;
+esac
 read1() { local v=""; [[ -r "$1" ]] && v=$(tr -d '\000' < "$1" 2>/dev/null | head -n 1); v=${v#"${v%%[![:space:]]*}"}; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
 # Firmware tables often hold placeholders instead of names.
 real() { case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in ''|*"to be filled"*|*"system product name"*|*"system manufacturer"*|"default string"|"not applicable"|none|"not specified"|invalid|"o.e.m."|0123456789|"type1productconfigid") return 1 ;; esac; }
@@ -62,6 +68,11 @@ else computer=$(printf '%s %s' "$vendor" "$model" | sed 's/^ *//; s/ *$//'); fi
 # The processor, without the trade marks and clock speed it carries, and its cores.
 cpu=$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' "$proc/cpuinfo" 2>/dev/null | head -n 1 || true)
 [[ -n "$cpu" ]] || cpu=$(LC_ALL=C lscpu 2>/dev/null | sed -n 's/^Model name:[[:space:]]*//p' | head -n 1 || true)
+# ARM chips often have no model name ("-"): the maker's, then (Apple, Ampere, Qualcomm).
+if [[ -z "$cpu" || "$cpu" == - ]]; then
+  cpu=$(LC_ALL=C lscpu 2>/dev/null | sed -n 's/^Vendor ID:[[:space:]]*//p' | head -n 1 || true)
+  if [[ -z "$cpu" || "$cpu" == - ]]; then cpu=""; else cpu="$cpu processor"; fi
+fi
 cpu=$(printf '%s' "$cpu" | sed -E 's/\((R|r|TM|tm)\)//g; s/ (CPU|Processor)//g; s/ @ .*$//; s/ (with|w\/) .*$//; s/ [0-9]+-Core//; s/  +/ /g; s/^ //; s/ $//')
 cores=$(sed -n 's/^cpu cores[[:space:]]*:[[:space:]]*//p' "$proc/cpuinfo" 2>/dev/null | head -n 1 || true)
 [[ -n "$cores" ]] || cores=$(grep -c '^processor' "$proc/cpuinfo" 2>/dev/null || true)
@@ -108,8 +119,122 @@ kernel="Linux $(uname -r)"
 up=$(awk '{ s = int($1); d = int(s / 86400); h = int(s % 86400 / 3600); m = int(s % 3600 / 60)
   if (d > 0) printf "%d %s, %d h", d, (d == 1 ? "day" : "days"), h; else if (h > 0) printf "%d h %d min", h, m; else printf "%d min", m }' "$proc/uptime" 2>/dev/null || true)
 
+# ---- The screen: what a person reads at a terminal, in the theme's own colours (docs/look.md).
+screen() {
+  local look="${TAKUMI_LOOK:-$HOME/.local/state/takumi/look}/palette.toml" v
+  # The palette as name=value lines (bash 3.2 has no maps), Ion's colours until a theme has been rendered.
+  local pal="accent=#7aa2f7
+background=#1a1b26
+foreground=#c0caf5
+muted=#565f89"
+  if [[ -r "$look" ]]; then
+    pal="$(sed -n 's/^\([a-z_]*\) *= *"\(.*\)"$/\1=\2/p' "$look")
+$pal"
+  fi
+  col() { awk -F '=' -v k="$1" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' <<< "$pal"; }
+  local plain=""; [[ -z "${NO_COLOR:-}" ]] || plain=1
+  # A colour as the terminal takes it: 38 for the ink, 48 for the cell behind it.
+  ink() { [[ -n "$plain" ]] && return; local h=${2#\#}; printf '\e[%s;2;%d;%d;%dm' "$1" "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"; }
+  local off=""; [[ -n "$plain" ]] || off=$'\e[0m'
+  local fg dim faint; fg=$(ink 38 "$(col foreground)"); dim=$(ink 38 "$(col muted)")
+  # mix <a> <b> <share of a>: two colours as one, for the faint inks a terminal cannot blend itself.
+  # Hex read digit by digit: GNU awk takes "0xcb" as 0.
+  mix() { awk -v a="$1" -v b="$2" -v t="$3" 'function d(c) { return index("0123456789abcdef", tolower(c)) - 1 }
+    function h(s, i) { return d(substr(s, i, 1)) * 16 + d(substr(s, i + 1, 1)) }
+    function m(i) { return int(h(a,i) * t + h(b,i) * (1 - t) + 0.5) }
+    BEGIN { printf "#%02x%02x%02x", m(2), m(4), m(6) }'; }
+  faint=$(ink 38 "$(mix "$(col muted)" "$(col background)" 0.75)")
+
+  # The emblem: 匠, takumi, cut from a tile of the accent, as the shell draws it (shell/Parts/Emblem.qml). Sixteen
+  # squares a side, each two cells wide so they are square; its corners rounded. . the tile, # the glyph.
+  local rows=(
+    "   ..........   " " .............. " "................" "...##########..." "...#............"
+    "...#.....###...." "...#..###......." "...#..#........." "...#..######...." "...#..#...#....."
+    "...#.##...#....." "...#......#....." "...##########..." "................" " .............. "
+    "   ..........   ")
+  # Worn quietly, as on the Lock: the tile a faint wash of the accent, the glyph in the accent itself. The facts
+  # are what this screen is for; the emblem only says whose it is.
+  local tile glyph emblem=() r line i ch
+  tile=$(ink 48 "$(mix "$(col accent)" "$(col background)" 0.14)"); glyph=$(ink 48 "$(col accent)")
+  for r in "${rows[@]}"; do
+    line=""
+    for (( i = 0; i < ${#r}; i++ )); do
+      ch=${r:i:1}
+      case "$ch" in
+        .) if [[ -n "$plain" ]]; then line+="  "; else line+="$tile  "; fi ;;
+        \#) if [[ -n "$plain" ]]; then line+="██"; else line+="$glyph  "; fi ;;
+        *) line+="$off  " ;;
+      esac
+    done
+    emblem+=("$line$off")
+  done
+
+  # What the screen says beyond the facts above: the screen in use, memory taken, the desktop, how many
+  # packages, the theme, and how old this computer's Takumi is. Each is left out when it cannot be read.
+  local screens="" inuse="" desktop="" pkgs="" host="" born="" since="" updated="" plog=/var/log/pacman.log
+  if command -v niri >/dev/null && [[ -n "${NIRI_SOCKET:-}" ]]; then
+    screens=$(niri msg --json outputs 2>/dev/null | jq -r '[.[] | select(.current_mode != null) | .modes[.current_mode] as $m
+      | "\($m.width) × \($m.height) at \(($m.refresh_rate / 1000 + 0.5) | floor) Hz"] | join(" and ")' 2>/dev/null || true)
+  fi
+  inuse=$(awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 } END { if (t && a) printf "%.1f GB in use", (t - a) / 1048576 }' "$proc/meminfo" 2>/dev/null || true)
+  ! command -v niri >/dev/null || desktop=$(niri --version 2>/dev/null | awk '{ print $1, $2; exit }' || true)
+  ! command -v pacman >/dev/null || pkgs=$(pacman -Qq 2>/dev/null | grep -c . || true)
+  host=$(cat /etc/hostname 2>/dev/null || hostname 2>/dev/null || true)
+  if [[ -r "$plog" ]]; then
+    born=$(head -n 1 "$plog" | sed -n 's/^\[\([0-9T:-]*\).*/\1/p')
+    updated=$(grep 'starting full system upgrade' "$plog" | tail -n 1 | sed -n 's/^\[\([0-9T:-]*\).*/\1/p' || true)
+  fi
+  if [[ -n "$born" ]]; then
+    local days=$(( ( $(date +%s) - $(date -d "${born%%T*}" +%s 2>/dev/null || date +%s) ) / 86400 ))
+    case $days in 0) since="today" ;; 1) since="1 day ago" ;; *) since="$days days ago" ;; esac
+    since="$(date -d "${born%%T*}" '+%-d %b %Y' 2>/dev/null), $since"
+  fi
+  [[ -z "$updated" ]] || updated=$(date -d "${updated/T/ }" '+%a %-d %b, %H:%M' 2>/dev/null || true)
+  local dots="" n
+  for n in red yellow green cyan blue magenta; do v=$(col "$n"); [[ -z "$v" ]] || dots+="$(ink 38 "$v")●$off "; done
+  [[ -z "$plain" ]] || dots=""
+  local theme; theme=$(col title); [[ -z "$theme" ]] || theme="$theme  $dots"
+
+  # The three parts, each under a quiet heading; a label in the muted ink, its value in the text's.
+  # A heading waits for its first fact, so a part with nothing to say is not drawn at all.
+  local right=() w=10 heading=""
+  part() { heading=$1; }
+  fact() {
+    [[ -n "$2" ]] || return 0
+    if [[ -n "$heading" ]]; then (( ${#right[@]} == 0 )) || right+=(""); right+=("$faint$heading$off"); heading=""; fi
+    # A unit is dimmer than its number: "32 GB", the GB in the label's ink.
+    local value=$2
+    [[ -n "$plain" ]] || value=$(printf '%s' "$value" | sed -E "s/([0-9]) (GB|TB|MB|Hz|cores|h|min)\b/\1 $dim\2$fg/g")
+    right+=("$(printf '%s%-*s%s %s%s%s' "$dim" "$w" "$1" "$off" "$fg" "$value" "$off")")
+  }
+  part "THIS COMPUTER"
+  fact Model "$computer"; fact Processor "$cpu"; fact Graphics "$graphics"; fact Screen "$screens"
+  fact Memory "$memory${inuse:+, $inuse}"; fact Disk "$disk"
+  part "TAKUMI"
+  fact Version "$takumi"; fact Desktop "$desktop"; fact Kernel "$kernel"; fact Packages "$pkgs"; fact Theme "$theme"; fact Name "$host"
+  part "TIME"
+  fact Installed "$since"; fact Up "$up"; fact Updated "$updated"
+
+  # Beside each other when the terminal is wide enough for both, else the facts alone.
+  local cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 100)} gap="    " top
+  echo
+  if (( cols >= 32 + 4 + 56 )); then
+    top=$(( (${#right[@]} - ${#emblem[@]}) / 2 )); (( top < 0 )) && top=0
+    local total=$(( ${#right[@]} > ${#emblem[@]} + top ? ${#right[@]} : ${#emblem[@]} + top ))
+    for (( i = 0; i < total; i++ )); do
+      local e="${emblem[i - top]:-}"; (( i < top )) && e=""
+      [[ -n "$e" ]] || e=$(printf '%32s' "")
+      printf '  %s%s%s\n' "$e" "$gap" "${right[i]:-}"
+    done
+  else
+    printf '  %s\n' "${right[@]}"
+  fi
+  echo
+}
+
 facts=$(printf '%s\t%s\n' Takumi "$takumi" Computer "$computer" Processor "$cpu" Memory "$memory" Disk "$disk" Graphics "$graphics" Kernel "$kernel" Up "$up" | awk -F '\t' '$2 != ""')
 case "$out" in
+  screen) screen ;;
   text) awk -F '\t' '{ printf "%-10s %s\n", $1, $2 }' <<< "$facts" ;;
   json) jq -Rn '[inputs | split("\t") | {key: (.[0] | ascii_downcase), value: .[1]}] | from_entries' <<< "$facts" ;;
   card)

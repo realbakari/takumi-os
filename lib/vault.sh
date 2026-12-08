@@ -71,9 +71,10 @@ vault_migrate() {
   jq -e 'type == "object"' "$from" >/dev/null 2>&1 || return 1
   while IFS=$'\t' read -r id kind value; do
     [[ -n "$id" && -n "$value" ]] || continue
+    value=$(printf '%s' "$value" | base64 -d) || return 1     # as base64, so a backslash or a tab survives
     printf '%s' "$value" | vault_secret_store "$id" "$kind" >/dev/null || return 1
   done < <(jq -r '(.logins[]? | [.id, "password", (.password // "")], [.id, "seed", (.totpSecret // "")]),
-                  (.totp[]? | [.id, "seed", (.secret // "")]) | select(.[0] != null and .[2] != "") | @tsv' "$from")
+                  (.totp[]? | [.id, "seed", (.secret // "")]) | select(.[0] != null and .[2] != "") | .[2] |= @base64 | @tsv' "$from")
   jq -c '{logins: [.logins[]? | {id, name: (.name // ""), username: (.username // ""), url: (.url // ""), notes: (.notes // ""),
                                  code: ((.totpSecret // "") != "" or (.code // false)),
                                  period: (.period // 30), digits: (.digits // 6), algorithm: (.algorithm // "SHA1")}],
@@ -191,11 +192,13 @@ vault_take_in() {
   local in list id kind value n
   in=$(cat); jq -e '.takumi_vault == 1 and (.logins | type) == "array" and (.codes | type) == "array"' <<< "$in" >/dev/null 2>&1 || return 2
   list=$(vault_read) || return 1
+  # Each value as base64, so a backslash or a tab in a password comes back as it was (@tsv would escape them).
   while IFS=$'\t' read -r id kind value; do
     vault_id_ok "$id" && [[ -n "$value" ]] || continue
+    value=$(printf '%s' "$value" | base64 -d) || return 1
     printf '%s' "$value" | vault_secret_store "$id" "$kind" >/dev/null || return 1
   done < <(jq -r '(.logins[] | [.id, "password", (.password // "")], [.id, "seed", (.seed // "")]),
-                  (.codes[] | [.id, "seed", (.seed // "")]) | select(.[2] != "") | @tsv' <<< "$in")
+                  (.codes[] | [.id, "seed", (.seed // "")]) | select(.[2] != "") | .[2] |= @base64 | @tsv' <<< "$in")
   jq -c --slurpfile in <(jq -c '{logins: [.logins[] | del(.password, .seed)], codes: [.codes[] | del(.seed)]}' <<< "$in") '
     def join($new): ($new | map(.id)) as $ids | map(select(.id as $i | $ids | index($i) | not)) + $new;
     {logins: (.logins | join($in[0].logins)), codes: (.codes | join($in[0].codes))}' <<< "$list" | vault_write || return 1

@@ -349,8 +349,30 @@ palette index apps`), which is how the shell knows to draw it whole
 
 "About this computer" opens a card in the Core: the model as its title, then
 Takumi's version and the room in use, the processor, memory, graphics, the
-disk, the kernel and how long the computer has been on. `takumi about`
-prints the same, one fact a line:
+disk, the kernel and how long the computer has been on.
+
+At a terminal, `takumi about` draws a screen (`--screen` asks for it
+anywhere). On the left is Takumi's emblem, 匠 cut into a rounded tile as the
+shell draws it (`shell/Parts/Emblem.qml`), sixteen squares a side, each two
+cells wide so they are square. It is worn quietly, as on the Lock: the tile
+is a faint wash of the theme's accent and the glyph is the accent itself, so
+the facts stay what the screen is for. On the right are the facts in three
+parts, each under a quiet heading:
+
+- **This computer**: model, processor, graphics, the screens in use and
+  their refresh rate (niri), memory and how much is in use, the disk.
+- **Takumi**: the version and room, the desktop (niri's version), the
+  kernel, how many packages (pacman), the theme by its title with a dot in
+  each of its six colours, and the computer's name.
+- **Time**: when Takumi was put on (pacman's log begins then), how long it
+  has been on, and the last full update (pacman's log).
+
+Labels are in the theme's muted ink, values in its text colour, and a unit
+is dimmer than its number. Colours come from the rendered palette
+(`~/.local/state/takumi/look/palette.toml`), as true colour. A heading with
+nothing under it is left out. A terminal narrower than 92 columns gets the
+facts alone, and `NO_COLOR` draws the glyph in plain blocks. Sent on to
+another command, `takumi about` prints one fact a line instead:
 
 ```
 Takumi     0.1.0, room from 8 Nov 2026, 09:30
@@ -385,7 +407,7 @@ takumi font set <ui|mono> <family>                    the interface or the code 
 takumi font size <10-20|bigger|smaller>               the text size everywhere
 takumi font get <family>                              a family from Arch's repositories; none: the list
 takumi font list [ui|mono]                            the fonts in use and the families here
-takumi about [--json|--card]                          About this computer
+takumi about [--screen|--json|--card]                 About this computer
 takumi switch glass [on|off]                          glass windows, or solid
 ```
 

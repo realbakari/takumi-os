@@ -72,6 +72,9 @@ fake gio <<'FAKE'
 #!/usr/bin/env bash
 printf 'gio %s\n' "$*" >> "$FAKE/calls"
 url=${2:-}; rest=${url#smb://}; host=${rest%%/*}; share=${rest#*/}; share=${share%/}
+# A computer's network name is the same in any case, as SMB has it; its folder here is in lower case (on a Mac's
+# disk, which ignores case, this passed without it, and failed on Linux).
+host=$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]')
 case "$1" in
   mount)
     IFS= read -r user; IFS= read -r domain; IFS= read -r pw

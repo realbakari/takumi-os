@@ -13,7 +13,7 @@ command -v curl >/dev/null || core_fail 1 "Models need curl."
 # It can be downloaded again (takumi model get). When the assistant used it, the assistant is no longer set up.
 # Exit status: 0 · 1 not on this computer, or the runtime is missing · 2 usage.
 [[ $# -eq 1 && "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]*$ ]] || core_fail 2 "usage: takumi model remove <model>"
-models_installed | grep -qxF -- "$1" || core_fail 1 "$(words "{name} is not on this computer." name="$1")"
+grep -qxF -- "$1" <<< "$(models_installed)" || core_fail 1 "$(words "{name} is not on this computer." name="$1")"
 models_has_runtime && models_start || core_fail 1 "The runtime is missing or did not start."
 models_remove "$1" || core_fail 1 "$(words "{name} could not be deleted." name="$1")"
 if [[ "$(intent_engine)" == local && "$(intent_get model)" == "$1" ]]; then

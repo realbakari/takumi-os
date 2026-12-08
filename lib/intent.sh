@@ -336,7 +336,7 @@ intent_local_ready() {
   if [[ -z "$m" ]]; then intent_why="The assistant has no model on this computer yet. Choose Use a model on this computer for the assistant in the Palette."; return 1; fi
   if ! models_has_runtime; then intent_why="Ollama, which runs models, is not on this computer. Choose Use a model on this computer for the assistant in the Palette."; return 1; fi
   if ! models_start; then intent_why="The model runtime did not start. journalctl --user -u takumi-models says why."; return 1; fi
-  if ! models_installed | grep -qxF -- "$m"; then intent_why="$m is not on this computer any more. takumi model get $m downloads it again."; return 1; fi
+  if ! grep -qxF -- "$m" <<< "$(models_installed)"; then intent_why="$m is not on this computer any more. takumi model get $m downloads it again."; return 1; fi
 }
 
 # --- HTTP: the key goes to curl on stdin (curl -K -), never on a command line ---

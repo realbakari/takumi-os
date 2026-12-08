@@ -51,11 +51,13 @@ done
 
 # Macs that share files say so on the network (_smb._tcp). avahi-browse -p prints
 # "=;eth0;IPv4;Mira’s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;192.168.1.20;445;...", its names
-# escaped as \DDD. This computer's own name is left out.
+# escaped as \DDD, each a byte of the UTF-8 name. awk reads them in the C locale, so sprintf("%c") gives that
+# byte: under a UTF-8 locale GNU awk gives a whole character instead, and "’" comes out as three wrong ones.
+# This computer's own name is left out.
 if command -v avahi-browse >/dev/null; then
   me=$(hostname 2>/dev/null || echo "")
   limit=(); command -v timeout >/dev/null && limit=(timeout 4)
-  { ${limit[@]+"${limit[@]}"} avahi-browse -rpt _smb._tcp 2>/dev/null || true; } | awk -F ';' -v me="$me" '
+  { ${limit[@]+"${limit[@]}"} avahi-browse -rpt _smb._tcp 2>/dev/null || true; } | LC_ALL=C awk -F ';' -v me="$me" '
     function un(s,   out, i, c) {
       out = ""
       for (i = 1; i <= length(s); i++) {

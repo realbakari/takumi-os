@@ -44,7 +44,7 @@ if [[ "$mode" == e ]]; then { echo "sealed $to"; base64 | tr -d "\n"; echo; } > 
 else read -r k; [[ "$(head -1 "$in")" == "sealed age1pq1public${k: -6}" ]] || exit 1; tail -n +2 "$in" | base64 -d; fi'
 
 index=$HOME/.config/takumi/vault/vault.json
-pw='corr3ct h0rse-battery'; seed=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ   # RFC 6238's test seed, "12345678901234567890"
+pw=$'corr3ct\\h0rse\tbattery'; seed=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ   # RFC 6238's test seed, "12345678901234567890"
 secrets() { ! grep -q -e "$pw" -e "$seed" -e 'n3w-pass' "$@" 2>/dev/null; }   # true when none of them is in the files
 
 # --- Keeping, changing, listing ---
@@ -110,7 +110,9 @@ check "and moved, its secrets to the keyring" '[[ ! -e "$HOME/.local/share/takum
 check "its code still works" '[[ "$(TAKUMI_NOW=59 takumi vault show aaaaaaaa code)" == 287082 ]]'
 
 # --- With no keyring: files only their owner reads ---
-export HOME=$t/bare; mkdir -p "$HOME"; rm -f "$t/bin/secret-tool"
+# No keyring: a secret-tool that answers nothing, so a real one on this computer (a desktop has one) is not used,
+# and nothing of the test goes into it.
+export HOME=$t/bare; mkdir -p "$HOME"; printf '#!/bin/sh\nexit 1\n' > "$t/bin/secret-tool"; chmod +x "$t/bin/secret-tool"
 bid=$(jq -cn --arg p "$pw" '{name: "No ring", password: $p}' | takumi vault save)
 f=$HOME/.config/takumi/vault/secrets/$bid.password
 check "without a keyring the password is a file only its owner reads" '[[ "$(cat "$f")" == "$pw" && "$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f")" == 600 ]]'

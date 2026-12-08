@@ -29,7 +29,7 @@ if [[ $engine == local ]]; then
   . "$(dirname "$(readlink -f "$0")")/../../lib/models.sh" 2>/dev/null || . /usr/share/takumi/lib/models.sh
   m=$(intent_get model)
   # Already on this computer: use it. Else get the one Takumi suggests, which becomes the assistant's model.
-  if [[ "$(intent_engine)" == local && -n "$m" ]] && models_installed | grep -qxF -- "$m"; then
+  if [[ "$(intent_engine)" == local && -n "$m" ]] && grep -qxF -- "$m" <<< "$(models_installed)"; then
     core_done "$(words "The assistant already uses {m}, on this computer." m="$m")"; exit 0
   fi
   have=$(models_list | jq -r 'map(select(.installed and .fits != "no")) | max_by(.memory_gb) | .name // empty')

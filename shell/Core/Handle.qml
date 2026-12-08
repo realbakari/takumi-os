@@ -156,6 +156,10 @@ PanelWindow {
                     property color ink
                     property string glyph: ""
                     property string word: ""
+                    // What it put in the reading, so it takes back its own words even after they changed under the
+                    // pointer (green says "Back to its size" once the window fills), and says the new ones at once.
+                    property string said: ""
+                    onWordChanged: if (said !== "" && win.hint === said) { said = Words.tr(word); win.hint = said; }
                     signal pressed()
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                     width: Style.handleLight; height: width; radius: width / 2
@@ -178,7 +182,10 @@ PanelWindow {
                         id: lightArea
                         anchors.fill: parent; anchors.margins: -Style.stepHair
                         hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onContainsMouseChanged: win.hint = containsMouse ? Words.tr(light.word) : (win.hint === Words.tr(light.word) ? "" : win.hint)
+                        onContainsMouseChanged: {
+                            if (containsMouse) { light.said = Words.tr(light.word); win.hint = light.said; }
+                            else { if (win.hint === light.said) win.hint = ""; light.said = ""; }
+                        }
                         onClicked: light.pressed()
                     }
                 }

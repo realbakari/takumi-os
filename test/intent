@@ -148,7 +148,7 @@ reset
 rc=0; out=$("$repo/commands/intent/main" --plan "turn off bluetooth" 2>/dev/null) || rc=$?
 check "plan before setup: 3 and no output ($rc)" '[[ $rc == 3 && -z "$out" ]]'
 rc=0; out=$("$repo/commands/intent/ask" "turn off bluetooth" 2>&1) || rc=$?
-check "ask before setup: 3 and what to do ($rc)" '[[ $rc == 3 && "$(said "$out")" == "The assistant is not set up. Type assistant in the Palette to choose Claude or OpenAI." ]]'
+check "ask before setup: 3 and what to do ($rc)" '[[ $rc == 3 && "$(said "$out")" == "The assistant is not set up. Type assistant in the Palette to choose Claude, OpenAI or a model on this computer." ]]'
 check "nothing was sent anywhere" '[[ ! -f "$FAKE/curl.args" && ! -f "$FAKE/claude.args" ]]'
 
 # --- An Anthropic key, in the Core: a wrong one asked again, then kept in the keyring.
