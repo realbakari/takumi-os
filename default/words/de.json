@@ -3027,5 +3027,6 @@
   "Trimmed the system's logs": "Systemprotokolle gekürzt",
   "No disk here reports its health": "Keine Festplatte hier meldet ihren Zustand",
   "Middle click": "Mittelklick",
-  "Choose a program to follow it here": "Wähle ein Programm, um es hier zu verfolgen"
+  "Choose a program to follow it here": "Wähle ein Programm, um es hier zu verfolgen",
+  "Play {station}": "{station} abspielen"
 }

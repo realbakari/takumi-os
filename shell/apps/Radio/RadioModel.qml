@@ -42,6 +42,13 @@ Item {
         finder.command = ["takumi", "radio", "find", "--json"].concat(words.split(/\s+/));
         finder.running = true;
     }
+    // Asks the directory again, after it did not answer: what was searched for, or the stations near here.
+    function retry() {
+        if (words !== "") { search(words); return; }
+        failed = false;
+        asking = true;
+        nearby.running = true;
+    }
     function size(n) { return n >= 1000 ? (Math.round(n / 100) / 10) + "k" : String(n); }
 
     Component.onCompleted: { read(); asking = true; nearby.running = true; }

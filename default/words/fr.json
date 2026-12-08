@@ -3010,5 +3010,6 @@
   "Trimmed the system's logs": "Journaux du système réduits",
   "No disk here reports its health": "Aucun disque ici n'indique son état",
   "Middle click": "Clic du milieu",
-  "Choose a program to follow it here": "Choisissez un programme pour le suivre ici"
+  "Choose a program to follow it here": "Choisissez un programme pour le suivre ici",
+  "Play {station}": "Écouter {station}"
 }
