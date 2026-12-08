@@ -38,6 +38,8 @@ Item {
         const k = store.named.indexOf(id);
         return k < 0 ? "transparent" : Theme.withAlpha(Theme.foreground, Sizes.inks[k] ?? Sizes.restInk);
     }
+    // A mark on the band's scale: whole numbers as they are, halves with their one decimal.
+    function scale(v) { return (Number.isInteger(v) ? String(v) : v.toFixed(1)) + "%"; }
     function kindWords(kind) {
         return kind === "desktop" ? Words.tr("the desktop") : kind === "system" ? Words.tr("the system") : kind === "kernel" ? Words.tr("the kernel") : "";
     }
@@ -141,11 +143,20 @@ Item {
             width: parent.width - (page.wide ? Sizes.names : 0)
             store: page.store
         }
-        // The scale: what the band's full height is, and the processor now.
+        // The scale, written on its two upper lines: the band's full height and half of it. The foot is zero.
         Label {
             anchors { left: band.left; top: band.top; leftMargin: Style.stepTight; topMargin: Style.stepHair }
-            visible: page.store && page.store.loaded
-            text: page.store ? page.store.ceiling + "%" : ""
+            visible: page.store !== null && page.store.loaded
+            text: page.store ? page.scale(page.store.ceiling) : ""
+            micro: true
+            font.family: Style.monoFamily
+            dim: Style.textFaint
+        }
+        Label {
+            anchors { left: band.left; leftMargin: Style.stepTight }
+            y: band.y + Math.round(band.height / 2) + Style.stepHair
+            visible: page.store !== null && page.store.loaded
+            text: page.store ? page.scale(page.store.ceiling / 2) : ""
             micro: true
             font.family: Style.monoFamily
             dim: Style.textFaint
@@ -222,12 +233,13 @@ Item {
                         selected: modelData.id === page.store.chosenId
                         accessibleName: modelData.name
                         onClicked: page.store.chosenId = selected ? -1 : modelData.id
+                        // The key to its ribbon: a dot in the ribbon's ink, only for the programs the band names.
                         Rectangle { id: swatch; x: Style.stepItem; anchors.verticalCenter: parent.verticalCenter; width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
-                                    color: page.ink(line.modelData.id); border.width: color.a > 0 ? 0 : Style.hairline; border.color: Theme.tint(Style.lineHair) }
+                                    color: page.ink(line.modelData.id) }
                         Label {
                             id: lineName
                             anchors { left: swatch.right; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                            width: Math.min(implicitWidth, lineCpu.x - x - lineKind.width - Style.stepGroup)
+                            width: Math.max(0, Math.min(implicitWidth, shareTrack.x - x - lineKind.width - Style.stepItem - Style.stepGroup))
                             text: line.modelData.name
                             font.pixelSize: Style.body
                             font.weight: line.modelData.cpu >= Sizes.quietBelow ? Font.Medium : Font.Normal
@@ -245,15 +257,23 @@ Item {
                                color: Theme.withAlpha(Theme.foreground, line.modelData.cpu >= Sizes.quietBelow ? 1 : Style.textFaint) }
                         Label { id: lineMem; anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter } width: Sizes.figure; horizontalAlignment: Text.AlignRight
                                 text: page.store.size(line.modelData.memory); font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim }
-                        // Its share now, on the band's scale: the row is the band's full height laid flat.
+                        // Its share now, on the band's scale: a short track, the band's full height laid flat, the
+                        // same length in every row and just before the figure it draws.
                         Rectangle {
-                            x: lineName.x
-                            anchors { bottom: parent.bottom; bottomMargin: Style.stepHair }
-                            width: Math.round((parent.width - x - Style.stepItem) * Math.min(1, line.modelData.cpu / page.store.ceiling))
-                            height: Style.hairline * 2
+                            id: shareTrack
+                            anchors { right: lineMem.left; rightMargin: Style.stepItem + Sizes.figure + Style.stepGroup; verticalCenter: parent.verticalCenter }
+                            width: Sizes.share
+                            height: Sizes.bar - Style.stepHair
                             radius: height / 2
-                            color: line.selected ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
-                            Behavior on width { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+                            color: Theme.tint(Style.fillHover)
+                            Rectangle {
+                                visible: line.modelData.cpu >= 0.05
+                                width: Math.max(parent.height, Math.round(parent.width * Math.min(1, line.modelData.cpu / page.store.ceiling)))
+                                height: parent.height
+                                radius: parent.radius
+                                color: line.selected ? Theme.accent : Theme.tint(0.3)
+                                Behavior on width { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+                            }
                         }
                     }
                 }
@@ -274,7 +294,7 @@ Item {
         id: sideBox
         x: page.wide ? listBox.width + page.gap : 0
         y: page.wide ? listBox.y : listBox.y + listBox.height + Style.stepRegion
-        width: Math.min(Sizes.sideMax, page.wide ? page.width - x : page.width)
+        width: page.wide ? page.width - x : page.width   // to the column's right edge, as the band above it
         height: page.height - y
         clip: true
         visible: now !== null
@@ -282,17 +302,28 @@ Item {
             width: parent.width
             spacing: Style.stepRegion
 
-            // The chosen program.
+            // The chosen program. With none chosen, a line saying how to choose one: the one doing the most is
+            // already said at the top of the window.
+            Note {
+                visible: page.store !== null && page.store.chosen === null
+                width: parent.width
+                text: Words.tr("Choose a program to follow it here")
+            }
             Column {
                 id: chosenBox
-                // The chosen program; with none chosen, the one doing the most, when one is doing anything.
-                readonly property bool picked: page.store !== null && page.store.chosen !== null
-                readonly property var who: picked ? page.store.chosen : (now && now.programs.length && now.programs[0].cpu >= Sizes.quietBelow ? now.programs[0] : null)
+                readonly property var who: page.store !== null ? page.store.chosen : null
                 visible: who !== null
                 width: parent.width
                 spacing: Style.stepTight
-                Head { text: chosenBox.picked ? Words.tr("Chosen") : Words.tr("Doing the most") }
+                Head { text: Words.tr("Chosen") }
                 Label { text: chosenBox.who ? chosenBox.who.name : ""; font.pixelSize: Style.subtitle; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
+                // Whose it is, when it is not yours, said under its name: why it has no buttons.
+                Note {
+                    visible: chosenBox.who !== null && chosenBox.who.kind !== "mine"
+                    width: parent.width
+                    text: !chosenBox.who ? "" : chosenBox.who.kind === "desktop" ? Words.tr("Part of the desktop: ending it would end your session")
+                        : chosenBox.who.kind === "kernel" ? Words.tr("The kernel: the computer itself") : Words.tr("Belongs to the system, not to you")
+                }
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
@@ -301,19 +332,13 @@ Item {
                     text: !chosenBox.who ? "" : [Words.n(chosenBox.who.processes, "{n} process", "{n} processes"), page.store.since(chosenBox.who.started),
                                                 Words.tr("{n} of the processor", { n: page.store.share(chosenBox.who.cpu) }), Words.tr("{size} in memory", { size: page.store.size(chosenBox.who.memory) })].join(" · ")
                 }
-                Trail { width: parent.width; height: Sizes.trail; store: page.store; programId: chosenBox.who ? chosenBox.who.id : -1; lit: chosenBox.picked }
+                Trail { width: parent.width; height: Sizes.trail; store: page.store; programId: chosenBox.who ? chosenBox.who.id : -1; lit: true }
                 Row {
                     visible: chosenBox.who !== null && chosenBox.who.kind === "mine"
                     spacing: Style.stepItem
                     topPadding: Style.stepTight
                     Verb { words: Words.tr("Ask it to quit"); onDone: page.store.quit(chosenBox.who.id, false) }
                     Verb { words: Words.tr("Hold to end it now"); held: true; onDone: page.store.quit(chosenBox.who.id, true) }
-                }
-                Note {
-                    visible: chosenBox.who !== null && chosenBox.who.kind !== "mine"
-                    width: parent.width
-                    text: !chosenBox.who ? "" : chosenBox.who.kind === "desktop" ? Words.tr("Part of the desktop: ending it would end your session")
-                        : chosenBox.who.kind === "kernel" ? Words.tr("The kernel: the computer itself") : Words.tr("Belongs to the system, not to you")
                 }
             }
 

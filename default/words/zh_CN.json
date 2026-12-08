@@ -2983,5 +2983,10 @@
   "{n} people": {
     "other": "{n} 人"
   },
-  "{found} of {all}": "{all}中的 {found} 个"
+  "{found} of {all}": "{all}中的 {found} 个",
+  "Choose a program to follow it here": "选择一个程序，在这里跟踪它",
+  "Play {station}": "播放 {station}",
+  "+ Add city": "+ 添加城市",
+  "Add a city": "添加城市",
+  "No other cities yet. Add one to see its time and where it is in the day.": "还没有其他城市。添加一个，即可看到它的时间以及它正处在一天中的哪个时段。"
 }

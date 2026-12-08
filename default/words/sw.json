@@ -3111,5 +3111,10 @@
     "one": "mtu {n}",
     "other": "watu {n}"
   },
-  "{found} of {all}": "{found} kati ya {all}"
+  "{found} of {all}": "{found} kati ya {all}",
+  "Choose a program to follow it here": "Chagua programu ili uifuatilie hapa",
+  "Play {station}": "Cheza {station}",
+  "+ Add city": "+ Ongeza jiji",
+  "Add a city": "Ongeza jiji",
+  "No other cities yet. Add one to see its time and where it is in the day.": "Bado hakuna miji mingine. Ongeza mmoja uone saa yake na mahali ulipo katika siku."
 }

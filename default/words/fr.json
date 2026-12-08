@@ -3041,5 +3041,10 @@
     "one": "{n} personne",
     "other": "{n} personnes"
   },
-  "{found} of {all}": "{found} sur {all}"
+  "{found} of {all}": "{found} sur {all}",
+  "Choose a program to follow it here": "Choisissez un programme pour le suivre ici",
+  "Play {station}": "Écouter {station}",
+  "+ Add city": "+ Ajouter une ville",
+  "Add a city": "Ajouter une ville",
+  "No other cities yet. Add one to see its time and where it is in the day.": "Pas encore d'autres villes. Ajoutez-en une pour voir son heure et où elle en est dans la journée."
 }

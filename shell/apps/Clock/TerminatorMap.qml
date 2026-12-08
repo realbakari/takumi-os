@@ -1,6 +1,6 @@
 // The world, lit as it is now: land from Look/Land.js on a plain equirectangular grid, 78° north to 58° south,
 // and night laid over it from the sun's real height at every place, fading through twilight (12° under the
-// horizon is dark). The sun is a disc where it stands overhead; each city is a dot tied to its name and time. Drag
+// horizon is dark). The sun is drawn as a sun, a disc and its rays, where it stands overhead; each city is a dot tied to its name and time. Drag
 // sideways, or scroll, to move the hour; a double press comes back to now. It paints when the minute
 // changes, not every second.
 import QtQuick
@@ -51,10 +51,10 @@ Item {
             ctx.roundedRect(0, 0, w, h, Style.fieldRadius, Style.fieldRadius);
             ctx.clip();
 
-            // The sea by day, a faint wash; the land on it.
-            ctx.fillStyle = Theme.tint(0.035);
+            // The sea by day, a faint wash, so the night has something to darken; the land on it.
+            ctx.fillStyle = Theme.tint(0.07);
             ctx.fillRect(0, 0, w, h);
-            ctx.fillStyle = Theme.tint(0.20);
+            ctx.fillStyle = Theme.tint(0.22);
             ctx.beginPath();
             for (var r = 0; r < Land.RINGS.length; r++) {
                 var ring = Land.RINGS[r];
@@ -75,7 +75,7 @@ Item {
                 b.push(Math.cos(lat) * Math.cos(sub.lat * rad));
             }
             var shade = [];
-            for (var s = 1; s <= steps; s++) shade.push(Theme.withAlpha(Theme.background, 0.72 * s / steps));
+            for (var s = 1; s <= steps; s++) shade.push(Theme.withAlpha(Theme.background, 0.86 * s / steps));
             for (var x = 0; x < w; x += cell) {
                 var c = Math.cos(((x + cell / 2) / w * 360 - 180 - sub.lon) * rad);
                 var from = 0, level = -1;
@@ -93,10 +93,21 @@ Item {
             }
             ctx.restore();
 
-            // The sun, where it is overhead.
-            var sx = px(sub.lon), sy = py(sub.lat);
-            ctx.fillStyle = Theme.yellow;
-            ctx.beginPath(); ctx.arc(sx, sy, Style.space(4), 0, Math.PI * 2); ctx.fill();
+            // The sun, where it is overhead: a disc and eight short rays, in the foreground's ink. Colour here would
+            // be a signal, and the sun is not waiting on anyone.
+            var sx = px(sub.lon), sy = py(sub.lat), core = Style.spaceReal(3.5), rayFrom = Style.spaceReal(6), rayTo = Style.spaceReal(9);
+            ctx.fillStyle = Theme.tint(0.85);
+            ctx.beginPath(); ctx.arc(sx, sy, core, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = Theme.tint(0.7);
+            ctx.lineWidth = Style.spaceReal(1.25);
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            for (var ray = 0; ray < 8; ray++) {
+                var turn = ray * Math.PI / 4;
+                ctx.moveTo(sx + Math.cos(turn) * rayFrom, sy + Math.sin(turn) * rayFrom);
+                ctx.lineTo(sx + Math.cos(turn) * rayTo, sy + Math.sin(turn) * rayTo);
+            }
+            ctx.stroke();
 
             // Cities: a dot and, tied to it, the name and the time there at the hour shown (Look/Pins.js).
             // A name with no room anywhere near its dot is left out; the dot stays.

@@ -23,19 +23,23 @@ waiting", or "The computer is resting · …". It heads the window and is the co
 The four programs that took the most of those two minutes each have a ribbon, the busiest at the foot and
 the strongest in ink; everything else is one faint ribbon on top; the line along the top is how busy the
 processor was. Each ribbon is named where it ends, with what it takes now. The height is a share of the
-whole processor, every core together, and the full height is the smallest of 5, 10, 25, 50 and 100% that
-holds the busiest moment kept; it is written at the top left. The window's own opening is not drawn.
+whole processor, every core together, and the full height is the smallest of 1, 2, 5, 10, 25, 50 and 100%
+that holds the busiest moment kept, so a resting computer still fills its band; the full height and half of
+it are written on their lines at the left. The window's own opening is not drawn.
 
 **Programs.** The busiest first, then by what they hold, as many as fit: a name, whose it is when it is not
 yours (the desktop, the system, the kernel), how many processes it is, its share of the processor and its
-memory. The line under a name is its share now on the band's scale. What does not fit is counted in one
+memory. A short bar before the figure, the same length in every row, is its share now on the band's scale;
+a dot before the name, in its ribbon's ink, is there for the programs the band names. What does not fit is counted in one
 line at the foot. Pressing a program chooses it: its ribbon, its row and its part of memory turn to the
 accent. Up and Down move the choice, Escape lets go.
 
-**Chosen, or doing the most.** With no program chosen, this is the one doing the most, when one is doing
-anything. How many processes, when it started, what it takes, and its own two minutes on the band's scale. A program of yours has two buttons: **Ask it
-to quit**, which lets it save and close, and **Hold to end it now**, which must be kept pressed until it
-fills. The desktop, the system and the kernel have neither, and say why.
+**Chosen.** With no program chosen, one line says how to choose one; the one doing the most is already in
+the sentence at the top. Chosen: its name, and under it whose it is when it is not yours; how many
+processes, when it started, what it takes, and its own two minutes on the band's scale. A program of yours
+has two buttons: **Ask it to quit**, which lets it save and close, and **Hold to end it now**, which must be
+kept pressed until it fills. The desktop, the system and the kernel have neither, and say why under their
+name.
 
 **Memory.** A bar as full as memory is, with the four largest holders marked in it, and their names under
 it. What has been moved out to the disk is said when there is any.

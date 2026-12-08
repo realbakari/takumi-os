@@ -1,5 +1,5 @@
-// Connections' one page. At the top its name and the picture in a sentence; then the map, from one edge of
-// the window to the other; then the counts
+// Connections' one page. At the top its name and the picture in a sentence; then the map, in the page's
+// column like everything else; then the counts
 // (the world, this network, this computer, listening) and how the number has gone over five minutes; then
 // the programs, the busiest first, beside what is listening and what has changed since the window opened.
 // Pressing a program picks it: its lines turn to the accent on the map and its connections are listed under
@@ -90,41 +90,42 @@ Item {
             id: head
             anchors.left: parent.left; anchors.right: parent.right
             height: Sizes.titleRow
-            Row {
+            // The name, the sentence and the time it was read share one baseline; the button is centred on it.
+            Text {
+                id: titleWord
                 anchors.left: parent.left
-                anchors.right: hold.left; anchors.rightMargin: Style.stepItem
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepGroup
-                clip: true
-                Text {
-                    text: Words.tr("Connections")
-                    color: Theme.foreground
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.display
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: Style.display * Style.displayTracking
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: Style.stepTight
-                    text: !page.store || !page.store.loaded ? "" : page.store.failed ? Words.tr("This computer's sockets could not be read") : page.said()
-                    color: Theme.muted
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.body
-                    font.features: { "tnum": 1 }
-                }
+                text: Words.tr("Connections")
+                color: Theme.foreground
+                font.family: Style.uiFamily
+                font.pixelSize: Style.display
+                font.weight: Font.DemiBold
+                font.letterSpacing: Style.display * Style.displayTracking
             }
-            Row {
+            Text {
+                anchors.left: titleWord.right; anchors.leftMargin: Style.stepGroup
+                anchors.right: readAt.left; anchors.rightMargin: Style.stepGroup
+                anchors.baseline: titleWord.baseline
+                text: !page.store || !page.store.loaded ? "" : page.store.failed ? Words.tr("This computer's sockets could not be read") : page.said()
+                color: Theme.muted
+                font.family: Style.uiFamily
+                font.pixelSize: Style.body
+                font.features: { "tnum": 1 }
+                elide: Text.ElideRight
+            }
+            Fixed {
+                id: readAt
+                anchors.right: hold.left; anchors.rightMargin: Style.stepGroup
+                anchors.baseline: titleWord.baseline
+                visible: page.ready
+                text: page.store ? (page.store.held ? Words.tr("held at {time}", { time: page.store.readAt }) : Words.tr("read {time}", { time: page.store.readAt })) : ""
+                color: page.store && page.store.held ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
+            }
+            Item {
                 id: hold
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepGroup
-                Fixed {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: page.ready
-                    text: page.store ? (page.store.held ? Words.tr("held at {time}", { time: page.store.readAt }) : Words.tr("read {time}", { time: page.store.readAt })) : ""
-                    color: page.store && page.store.held ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
-                }
+                anchors.verticalCenter: titleWord.verticalCenter
+                width: holder.width; height: holder.height
                 Pressable {
                     id: holder
                     width: holdWord.implicitWidth + Style.stepGroup * 2
@@ -151,9 +152,8 @@ Item {
         WorldMap {
             id: map
             anchors.top: head.bottom; anchors.topMargin: Style.stepItem
-            x: -Sizes.pad
-            width: page.width                 // edge to edge: the map is the page's ground, not a picture on it
-            height: Math.min(Math.round(page.width * shape), Math.round(page.height * Sizes.mapShare))
+            anchors.left: parent.left; anchors.right: parent.right   // in the column: its edges are the page's edges
+            height: Math.min(Math.round(width * shape), Math.round(page.height * Sizes.mapShare))
             here: page.ready ? page.store.here : null
             picking: page.ready && page.store.chosen !== "\n"
             spots: !page.ready ? [] : page.store.spots.map(s => ({ lat: s.lat, lon: s.lon, count: s.count, label: s.country + "  " + s.count,
@@ -197,12 +197,21 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.stepTight
                 visible: width > Sizes.readout
+                // Its name gives way to the figure: a long name is cut short, never laid over the number.
                 Item {
                     width: parent.width; height: trendName.implicitHeight
-                    Label { id: trendName; micro: true; text: Words.tr("The last five minutes") }
                     Label {
+                        id: trendName
+                        anchors.left: parent.left
+                        anchors.right: trendMost.left; anchors.rightMargin: Style.stepItem
+                        micro: true
+                        text: Words.tr("The last five minutes")
+                    }
+                    Label {
+                        id: trendMost
                         anchors.right: parent.right
                         micro: true
+                        dim: Style.textFaint
                         text: page.ready ? Words.tr("most {n}", { n: trend.most }) : ""
                     }
                 }
@@ -256,9 +265,11 @@ Item {
                             selected: entry.open
                             accessibleName: page.store.named(entry.modelData.name)
                             onClicked: page.pick(entry.modelData.name)
+                            // Its name, and one detail under it: where it reaches. What each connection is for is
+                            // said when the program is opened, one line each.
                             Column {
                                 anchors.left: parent.left; anchors.leftMargin: Style.stepGroup
-                                anchors.right: doing.left; anchors.rightMargin: Style.stepGroup
+                                anchors.right: share.left; anchors.rightMargin: Style.stepBlock
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Style.stepHair
                                 Label {
@@ -273,30 +284,29 @@ Item {
                                     text: entry.modelData.far.join(" · ")
                                 }
                             }
-                            // What it is doing, in the ports' words.
-                            Label {
-                                id: doing
-                                anchors.right: tally.left; anchors.rightMargin: Style.stepBlock
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, Math.round(parent.width * 0.42))
-                                horizontalAlignment: Text.AlignRight
-                                font.pixelSize: Style.caption
-                                dim: Style.textMicro
-                                text: entry.modelData.what.join(" · ")
-                            }
-                            // Its part of the busiest program's count, as a line along the foot.
+                            // Its part of the busiest program's count: a short bar on a faint track, the same
+                            // length for every row, so the bars read against one another and not as rules.
                             Rectangle {
-                                anchors.left: parent.left; anchors.leftMargin: Style.stepGroup
-                                anchors.bottom: parent.bottom
+                                id: share
+                                anchors.right: tally.left; anchors.rightMargin: Style.stepGroup
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Sizes.shareWidth
                                 height: Sizes.shareBar
                                 radius: height / 2
-                                width: Math.round((parent.width - Style.stepGroup * 2) * entry.modelData.count / Math.max(1, page.store.most))
-                                color: entry.open ? Theme.accent : Theme.tint(0.16)
+                                color: Theme.tint(0.06)
+                                Rectangle {
+                                    height: parent.height
+                                    radius: parent.radius
+                                    width: Math.max(parent.height, Math.round(parent.width * entry.modelData.count / Math.max(1, page.store.most)))
+                                    color: entry.open ? Theme.accent : Theme.tint(0.28)
+                                }
                             }
                             Text {
                                 id: tally
                                 anchors.right: parent.right; anchors.rightMargin: Style.stepGroup
                                 anchors.verticalCenter: parent.verticalCenter
+                                width: Sizes.tally
+                                horizontalAlignment: Text.AlignRight
                                 text: entry.modelData.count
                                 color: entry.open ? Theme.accent : Theme.foreground
                                 font.family: Style.uiFamily
