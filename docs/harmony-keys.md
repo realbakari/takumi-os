@@ -200,9 +200,21 @@ session also points the apps the shell opens at it: X11 apps through
 `XMODIFIERS`, Qt 6.7 and later through `QT_IM_MODULES` (Wayland's text input
 first), Qt 5 through `QT_IM_MODULE`.
 
+### Accented letters
+
+A compose key types é, ñ, ü, ß, € and — on any keyboard, in every app,
+without switching layouts. Press it, then two keys that look like the letter
+you want: `'` then `e` is é, `"` then `u` is ü, `s` then `s` is ß, `-` `-` `-`
+is —. `takumi keys compose right-alt` makes Right Alt the key (Option on a Mac
+keyboard); `menu`, `caps` and `right-ctrl` are the others, and `off` takes it
+away. Without a word it says which key it is. It is one xkb option of the
+same settings as the keyboards above (`compose:ralt` and so on), changed
+through polkit; every other option is kept.
+
 ### Commands
 
 ```
+takumi keys compose [right-alt|menu|caps|right-ctrl|off]   the key that starts an accented letter
 takumi keys layout [--json]                     your keyboards, the one in use marked
 takumi keys layout add [<layout> [variant]]     add one at the end; without a name it asks which
 takumi keys layout remove <layout> [variant]    remove one, never the last
@@ -218,6 +230,7 @@ or nothing to do; 2 usage; 3 an answer or the password was needed and none
 came, nothing changed; 4 it would leave no keyboard, or make a fifth; 5 not a
 keyboard this computer knows, or not one of yours; 1 anything else.
 `takumi keys input` answers 0, 2, 3, 1, and 5 for one that is not set up.
+`takumi keys compose` answers 0, 2, 3 and 1.
 
 ### How it works
 

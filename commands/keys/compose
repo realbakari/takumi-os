@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Type é, ñ, ü, ß, € and — on any keyboard: choose the key that starts a letter, or none
+usage: [right-alt|menu|caps|right-ctrl|off]
+example: takumi keys compose
+example: takumi keys compose right-alt
+example: takumi keys compose off
+risk: 1
+converse: yes
+title: Type accented letters
+words: compose accent accented letters dead keys umlaut tilde cedilla eszett euro em dash special characters symbols option key
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/keys.sh" ]] && { . "$l/core.sh"; . "$l/setup.sh"; . "$l/keys.sh"; break; }; done
+declare -F keys_load >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# A compose key: press it, then two keys that look like the letter you want, and that letter is typed (' then e
+# is é, " then u is ü, s then s is ß, - - - is —). It works the same in every app, on every keyboard layout,
+# without switching layouts. The key is one xkb option of the system's keyboard settings (systemd-localed),
+# as xkeyboard-config names them (https://xkbcommon.org/doc/current/keymap-text-format-v1.html): niri and the
+# login screen read the same settings, and every other option is kept as it was. Through polkit, as
+# takumi keys layout adds a keyboard: the Core asks for the password. Without a word, it says which key it is.
+# Exit status: 0 done, or nothing to do · 2 usage · 3 the password was needed and none came · 1 anything else.
+usage() { echo "usage: takumi keys compose [right-alt|menu|caps|right-ctrl|off]" >&2; exit 2; }
+(( $# <= 1 )) || usage
+keys_load || core_fail 1 "The keyboard settings are not answering (systemd-localed)"
+
+name() { case "$1" in compose:ralt) echo "Right Alt" ;; compose:menu) echo "the Menu key" ;; compose:caps) echo "Caps Lock" ;;
+  compose:rctrl) echo "Right Ctrl" ;; *) echo "" ;; esac; }
+now=$(tr ',' '\n' <<< "$KEYS_OPTIONS" | grep '^compose:' | head -n 1 || true)
+
+if (( $# == 0 )); then
+  if [[ -n "$now" ]]; then core_done "$(words "{key} starts an accented letter: press it, then ' and e for é" key="$(name "$now")")"
+  else core_done "No key starts accented letters. takumi keys compose right-alt makes it Right Alt (Option on a Mac keyboard)"; fi
+  exit 0
+fi
+case "$1" in
+  right-alt) want=compose:ralt ;; menu) want=compose:menu ;; caps) want=compose:caps ;; right-ctrl) want=compose:rctrl ;; off) want="" ;;
+  *) usage ;;
+esac
+[[ "$want" != "$now" ]] || { if [[ -n "$want" ]]; then core_done "$(words "{key} already starts accented letters" key="$(name "$want")")"; else core_done "No key starts accented letters"; fi; exit 0; }
+
+# Every other option kept, in its order; the compose one replaced or taken out.
+options=$( { tr ',' '\n' <<< "$KEYS_OPTIONS" | grep -v '^compose:' | grep . || true; [[ -z "$want" ]] || echo "$want"; } | paste -sd ',' -)
+layouts=${KEYS_LAYOUTS:-us}
+core_note "Changing the keyboard…"
+if ! out=$(LC_ALL=C localectl set-x11-keymap --no-convert "$layouts" "${KEYS_MODEL:-pc105}" "$KEYS_VARIANTS" "$options" 2>&1); then
+  case "$out" in *"Access denied"*|*uthenticat*) core_fail 3 "Nothing changed: the password was not given" ;; esac
+  core_fail 1 "$(words "The keyboard did not change: {why}" why="$(printf '%s' "$out" | sed 's/^Failed to [^:]*: //' | head -n 1)")"
+fi
+if [[ -n "$want" ]]; then
+  core_done "$(words "{key} now starts accented letters: press it, then ' and e for é, \" and u for ü, s and s for ß" key="$(name "$want")")"
+else
+  core_done "No key starts accented letters now"
+fi

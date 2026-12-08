@@ -436,5 +436,25 @@ check "nothing open: said, nothing asked" '[[ "$res" == *"done No windows are op
 kill -9 $calm $stubborn 2>/dev/null || true
 unset TAKUMI_APPS_DIRS TAKUMI_QUIT_WAIT TAKUMI_CLOSE_WAIT
 
+# --- accented letters: one xkb option, the rest kept
+reset; localed "us,de" pc105 "" "terminate:ctrl_alt_bksp" us
+compose() { local out rc=0; out=$(commands/keys/compose "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+res=$(compose)
+check "compose: none yet, and how to have one ($res)" '[[ "$res" == "0|No key starts accented letters. takumi keys compose right-alt"* && -z "$(calls localectl)" ]]'
+res=$(compose right-alt)
+check "compose right-alt: one localectl call, the other option kept ($res)" '[[ "$res" == "0|Right Alt now starts accented letters"* && "$(calls localectl)" == "localectl set-x11-keymap --no-convert us,de pc105  terminate:ctrl_alt_bksp,compose:ralt" && -z "$(calls sudo)" ]]'
+: > "$FAKE/calls"; res=$(compose)
+check "and it says which key it is ($res)" '[[ "$res" == "0|Right Alt starts an accented letter"* ]]'
+res=$(compose right-alt)
+check "the same key again: nothing to do ($res)" '[[ "$res" == "0|Right Alt already starts accented letters" && -z "$(calls localectl)" ]]'
+res=$(compose caps)
+check "another key replaces it, never two ($res)" '[[ "$(sed -n 4p "$FAKE/localed")" == "terminate:ctrl_alt_bksp,compose:caps" ]]'
+res=$(compose off)
+check "off: taken out, the rest kept ($res)" '[[ "$res" == "0|No key starts accented letters now" && "$(sed -n 4p "$FAKE/localed")" == "terminate:ctrl_alt_bksp" ]]'
+touch "$FAKE/localectl-refuse"; res=$(compose menu); rm -f "$FAKE/localectl-refuse"
+check "the password not given: 3, nothing changed ($res)" '[[ "$res" == "3|Nothing changed: the password was not given" ]]'
+res=$(compose super)
+check "a key it does not know: usage, 2" '[[ "$res" == 2* ]]'
+
 echo "   $(grep -c '^check ' "$0") keyboard checks against a fake localed, sudo, niri and fcitx5"
 exit $status
