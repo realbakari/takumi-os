@@ -3081,5 +3081,8 @@
   "No disk here reports its health": "Hakuna diski hapa inayoripoti hali yake",
   "Middle click": "Bofya katikati",
   "Choose a program to follow it here": "Chagua programu ili uifuatilie hapa",
-  "Play {station}": "Cheza {station}"
+  "Play {station}": "Cheza {station}",
+  "+ Add city": "+ Ongeza jiji",
+  "Add a city": "Ongeza jiji",
+  "No other cities yet. Add one to see its time and where it is in the day.": "Bado hakuna miji mingine. Ongeza mmoja uone saa yake na mahali ulipo katika siku."
 }

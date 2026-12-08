@@ -2963,5 +2963,8 @@
   "No disk here reports its health": "このコンピュータには状態を報告するディスクがありません",
   "Middle click": "中クリック",
   "Choose a program to follow it here": "プログラムを選ぶと、ここで追えます",
-  "Play {station}": "{station} を再生"
+  "Play {station}": "{station} を再生",
+  "+ Add city": "+ 都市を追加",
+  "Add a city": "都市を追加",
+  "No other cities yet. Add one to see its time and where it is in the day.": "ほかの都市はまだありません。追加すると、その時刻と一日のどのあたりにいるかが分かります。"
 }

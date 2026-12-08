@@ -3007,5 +3007,8 @@
   "No disk here reports its health": "Nenhum disco aqui informa a própria saúde",
   "Middle click": "Clique do meio",
   "Choose a program to follow it here": "Escolha um programa para acompanhá-lo aqui",
-  "Play {station}": "Reproduzir {station}"
+  "Play {station}": "Reproduzir {station}",
+  "+ Add city": "+ Adicionar cidade",
+  "Add a city": "Adicionar uma cidade",
+  "No other cities yet. Add one to see its time and where it is in the day.": "Nenhuma outra cidade ainda. Adicione uma para ver a hora dela e em que parte do dia ela está."
 }

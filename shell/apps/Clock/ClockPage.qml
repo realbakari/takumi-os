@@ -171,10 +171,11 @@ FocusScope {
         }
     }
 
-    // Responsive centered optical column
+    // The column: inset from the window's edge by the same margin as every other app's; only a wide window
+    // keeps a measure, centred, so a full screen is not one long line.
     Item {
         id: frame
-        width: Math.min(page.width - Sizes.pad * 2, page.wide ? page.measure : Sizes.columnMax)
+        width: page.wide ? Math.min(page.width - Sizes.pad * 2, page.measure) : page.width - Sizes.pad * 2
         height: page.height - Sizes.pad * 2
         x: Math.round((page.width - width) / 2)
         y: Sizes.pad
@@ -265,7 +266,7 @@ FocusScope {
             anchors.topMargin: Style.stepBlock
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(parent.width, page.wide ? page.measure : Sizes.columnMax)
+            width: parent.width
             store: page.store
         }
 
@@ -379,9 +380,11 @@ FocusScope {
                             }
                         }
 
+                        // With no cities yet, the action stands beside the empty line under the map instead.
                         Text {
+                            visible: page.addingCity || page.cityEntries.length > 0
                             anchors.right: parent.right
-                            text: page.addingCity ? "Done" : "+ Add city"
+                            text: page.addingCity ? Words.tr("Done") : Words.tr("+ Add city")
                             color: page.addingCity ? Theme.accent : (addToggleMa.containsMouse ? Theme.foreground : Theme.muted)
                             font.family: Style.uiFamily
                             font.pixelSize: Style.caption
@@ -525,16 +528,36 @@ FocusScope {
                 }
             }
 
-            // Scrollable hairline-divided world cities table (handles any number of cities cleanly)
-            Text {
+            // No cities yet: the sentence, and the way to add one beside it (under it, when there is no room).
+            Flow {
                 visible: page.cityEntries.length === 0 && !page.addingCity
                 anchors.top: topBlock.bottom
                 anchors.topMargin: Style.stepRegion
                 anchors.left: parent.left
-                text: "No other cities yet. Add one to see its time and where it is in the day."
-                color: Theme.muted
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
+                anchors.right: parent.right
+                spacing: Style.stepGroup
+                Label {
+                    width: Math.min(implicitWidth, parent.width)
+                    height: Math.max(Sizes.chipHeight, implicitHeight)
+                    text: Words.tr("No other cities yet. Add one to see its time and where it is in the day.")
+                    color: Theme.muted
+                    wrapMode: Text.WordWrap
+                    font.weight: Font.Normal
+                }
+                Pressable {
+                    width: addFirstWords.implicitWidth + Style.stepGroup * 2
+                    height: Sizes.chipHeight
+                    radius: height / 2
+                    raised: true
+                    accessibleName: addFirstWords.text
+                    onClicked: { page.addingCity = true; cityInput.forceActiveFocus(); }
+                    Label {
+                        id: addFirstWords
+                        anchors.centerIn: parent
+                        text: Words.tr("Add a city")
+                        font.pixelSize: Style.caption
+                    }
+                }
             }
 
             // The cities, a hairline between them

@@ -3028,5 +3028,8 @@
   "No disk here reports its health": "Keine Festplatte hier meldet ihren Zustand",
   "Middle click": "Mittelklick",
   "Choose a program to follow it here": "Wähle ein Programm, um es hier zu verfolgen",
-  "Play {station}": "{station} abspielen"
+  "Play {station}": "{station} abspielen",
+  "+ Add city": "+ Stadt hinzufügen",
+  "Add a city": "Eine Stadt hinzufügen",
+  "No other cities yet. Add one to see its time and where it is in the day.": "Noch keine anderen Städte. Füge eine hinzu, um ihre Uhrzeit zu sehen und wo sie im Tag steht."
 }

@@ -3015,5 +3015,8 @@
   "No disk here reports its health": "Ningún disco de este ordenador informa de su estado",
   "Middle click": "Clic central",
   "Choose a program to follow it here": "Elige un programa para seguirlo aquí",
-  "Play {station}": "Reproducir {station}"
+  "Play {station}": "Reproducir {station}",
+  "+ Add city": "+ Añadir ciudad",
+  "Add a city": "Añadir una ciudad",
+  "No other cities yet. Add one to see its time and where it is in the day.": "Aún no hay otras ciudades. Añade una para ver su hora y en qué momento del día está."
 }
