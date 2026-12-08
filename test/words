@@ -125,7 +125,7 @@ for f in default/words/*.json; do
       else "\($k): neither a sentence nor forms" end' "$f")
   [[ -z "$bad" ]] || { printf 'words: %s: %s\n' "$code" "${bad//$'\n'/$'\n'"words: $code: "}"; status=1; }
   # A sentence to review names a key the catalogue has; its note says why.
-  stray=$(jq -r '. as $c | (._review // {}) | to_entries[] | select((.value | type) != "string" or ($c | has(.key) | not)) | .key' "$f")
+  stray=$(jq -r '. as $c | (._review // {}) | to_entries[] | .key as $k | select((.value | type) != "string" or ($c | has($k) | not)) | .key' "$f")
   [[ -z "$stray" ]] || { echo "words: $code: to review, but not in the catalogue: $stray"; status=1; }
   # Every key is a sentence the code still says: it is somewhere in the commands, the libraries or the shell.
   jq -r 'keys[] | select(startswith("_") | not)' "$f" > "$t/keys"

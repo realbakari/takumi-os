@@ -120,14 +120,14 @@ check "a sample of the formats" '[[ "$(lib language_sample de_DE.UTF-8)" == "31.
 
 # --- takumi language
 reset
-check "what is in use" '[[ "$(commands/language/main | sed "s/  */ /g" | tr "\n" "|")" == "Language English (US) en_US.UTF-8|Formats United States en_US.UTF-8, like the language|Takumi'"'"'s own words stay in English for now.|" ]]'
+check "what is in use" '[[ "$(commands/language/main | sed "s/  */ /g" | tr "\n" "|")" == "Language English (US) en_US.UTF-8|Formats United States en_US.UTF-8, like the language|Takumi speaks it too.|" ]]'
 check "  and as JSON" '[[ "$(commands/language/main --json | jq -c "[.language, .name, .formats, .apart]")" == "[\"en_US.UTF-8\",\"English (US)\",\"en_US.UTF-8\",false]" ]]'
 check "list: English says its name once" '[[ "$(commands/language/list english | sed "s/  */ /g" | tr "\n" "|")" == "en_US.UTF-8 English (US)|en_GB.UTF-8 English (UK)|" ]]'
 check "list: by name, in its own words" '[[ "$(commands/language/list portuguese | sed "s/  */ /g" | tr "\n" "|")" == "pt_BR.UTF-8 Portuguese (Brazil) · português (Brasil)|pt_PT.UTF-8 Portuguese (Portugal) · português (Portugal)|" ]]'
 
 # --- set: through polkit when the locale is made and nothing is to be installed
 res=$(run set de_DE.UTF-8)
-check "set a made language: one localectl call as you, no sudo ($res)" '[[ "$res" == "0|Your apps speak German (Germany) from your next login. Takumi'"'"'s own words stay in English for now." ]] && [[ "$(calls localectl)" == "localectl set-locale LANG=de_DE.UTF-8" && -z "$(calls sudo)" ]]'
+check "set a made language: one localectl call as you, no sudo, and Takumi speaks it too ($res)" '[[ "$res" == "0|Your apps and Takumi speak German (Germany) from your next login." ]] && [[ "$(calls localectl)" == "localectl set-locale LANG=de_DE.UTF-8" && -z "$(calls sudo)" ]]'
 reset
 res=$(run set fr)
 check "set one not made: one password, locale.gen, locale-gen, then localectl ($res)" '[[ "$res" == 0* ]] && [[ "$(calls sudo | sed "s/^sudo -A /sudo /" | tr "\n" "|")" == "sudo -v|sudo tee $TAKUMI_LOCALE_GEN|sudo locale-gen|sudo localectl set-locale LANG=fr_FR.UTF-8|" ]] && grep -q "^fr_FR.UTF-8 UTF-8" "$TAKUMI_LOCALE_GEN" && grep -q "^#de_AT.UTF-8 UTF-8" "$TAKUMI_LOCALE_GEN" && grep -qx "LANG=fr_FR.UTF-8" "$TAKUMI_LOCALE_CONF"'
@@ -141,7 +141,7 @@ res=$(run set pt-BR)
 check "set what is in use, packs and all: nothing to do ($res)" '[[ "$res" == "0|Your apps already speak Portuguese (Brazil)." ]]'
 reset; printf '%s\n' firefox libreoffice-fresh > "$FAKE/installed"; touch "$FAKE/pacman-fail"
 res=$(run set de)
-check "no network for the packs: the language changes all the same, and says how to finish ($res)" '[[ "$res" == "0|Your apps speak German (Germany) from your next login. Firefox and LibreOffice follow once this runs again with the internet. Takumi'"'"'s own words stay in English for now." ]] && grep -qx "LANG=de_DE.UTF-8" "$TAKUMI_LOCALE_CONF"'
+check "no network for the packs: the language changes all the same, and says how to finish ($res)" '[[ "$res" == "0|Your apps and Takumi speak German (Germany) from your next login. Firefox and LibreOffice follow once this runs again with the internet." ]] && grep -qx "LANG=de_DE.UTF-8" "$TAKUMI_LOCALE_CONF"'
 reset
 res=$(run set klingon)
 check "a language this computer does not know: 5 ($res)" '[[ "$res" == "5|This computer knows no language called klingon" && -z "$(calls localectl)" ]]'
@@ -155,10 +155,10 @@ res=$(run set fr)
 check "the password not given to sudo: 3, locale.gen untouched ($res)" '[[ "$res" == "3|Nothing changed: the password was not given" ]] && cmp -s "$TAKUMI_LOCALE_GEN" "$t/gen-before" && [[ -z "$(calls localectl)" ]]'
 reset
 said=$(talk 'portuguese\nbrazil\n' commands/language/set)
-check "which language: asked, narrowed, done ($said)" '[[ "$said" == *"ask Which language? Its name, like German or Deutsch"*"wrong Several match: Portuguese (Brazil), Portuguese (Portugal). Type more, like a country"*"done Your apps speak Portuguese (Brazil) from your next login."*"rc=0" ]]'
+check "which language: asked, narrowed, done ($said)" '[[ "$said" == *"ask Which language? Its name, like German or Deutsch"*"wrong Several match: Portuguese (Brazil), Portuguese (Portugal). Type more, like a country"*"done Your apps and Takumi speak Portuguese (Brazil) from your next login."*"rc=0" ]]'
 reset
 said=$(talk 'klingon\n日本語\n' commands/language/set)
-check "which language: none, then in its own words" '[[ "$said" == *"wrong Nothing here is called klingon"*"done Your apps speak Japanese (Japan) from your next login."*"rc=0" ]]'
+check "which language: none, then in its own words" '[[ "$said" == *"wrong Nothing here is called klingon"*"done Your apps and Takumi speak Japanese (Japan) from your next login."*"rc=0" ]]'
 said=$(talk '' commands/language/set)
 check "which language: no answer is 3" '[[ "$said" == *"rc=3" ]]'
 
@@ -177,7 +177,7 @@ check "which place: a country, its own language's formats" '[[ "$said" == *"ask 
 reset
 r=$(rows language)
 check "rows are JSON with an id, a title and a kind" '[[ -n "$r" ]] && jq -e "select(.id and .title and .kind) | true" <<< "$r" >/dev/null'
-check "the language: Enter changes it in the Core, and Takumi's own words say they stay English" '[[ "$(jq -c "select(.id == \"language:now\") | [.title, .subtitle, .converse, .run]" <<< "$r")" == "[\"Language: English (US)\",\"Enter to change · Takumi'"'"'s own words stay English for now\",true,[\"takumi\",\"language\",\"set\"]]" ]]'
+check "the language: Enter changes it in the Core" '[[ "$(jq -c "select(.id == \"language:now\") | [.title, .subtitle, .converse, .run]" <<< "$r")" == "[\"Language: English (US)\",\"Enter to change\",true,[\"takumi\",\"language\",\"set\"]]" ]]'
 check "the formats, with how they write" '[[ "$(jq -c "select(.id == \"language:formats\") | [.title, .subtitle, .run]" <<< "$r")" == "[\"Formats: United States\",\"12/31/2026 · 1,234.56 · Letter paper · Enter to change\",[\"takumi\",\"language\",\"formats\"]]" ]]'
 check "the popular languages, in their order, the one in use says so" '[[ "$(jq -r "select(.id | startswith(\"language:set:\")) | .title + \"/\" + .subtitle" <<< "$r" | head -n 3 | tr "\n" "|")" == "English (US)/In use|English (UK)/Enter to use it from your next login|Portuguese (Brazil)/português (Brasil) · Enter to use it from your next login|" ]]'
 r=$(rows german)
