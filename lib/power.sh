@@ -115,6 +115,127 @@ power_awake_until() {
 }
 power_clock() { date -d "@$1" +%H:%M 2>/dev/null || date -r "$1" +%H:%M; }
 
+# --- Kept awake by an app ---------------------------------------------------------------------------------------
+# Apps that play video or give a presentation ask the session not to blank the screen through
+# org.freedesktop.ScreenSaver's Inhibit and UnInhibit (https://specifications.freedesktop.org/idle-inhibition-spec/latest/).
+# takumi-screensaver.service owns that name (takumi power screensaver, below) and keeps who holds the screen awake
+# in $XDG_RUNTIME_DIR/takumi-held, one line each: "<cookie><TAB><app><TAB><why>". A hold ends when the app lets go
+# or leaves the bus. While anything holds it, the idle watcher keeps no timeouts, so the screen neither locks nor
+# sleeps after no use, but it still locks before sleep and when logind asks (the lid). Apps that use the Wayland
+# idle-inhibit protocol instead (Firefox, mpv) are honoured by niri and swayidle directly.
+power_held_file="$power_run/takumi-held"
+
+# power_held: "<app><TAB><why>" for each app holding the screen awake now, once per app and reason.
+power_held() {
+  [[ -s "$power_held_file" ]] || return 0
+  awk -F '\t' 'NF >= 2 && $2 != "" && !seen[$2 FS $3]++ { print $2 "\t" $3 }' "$power_held_file"
+}
+
+# power_held_words: who keeps the screen awake, in words: "Firefox", "Firefox and Steam", "Firefox and 2 more";
+# nothing when no app does.
+power_held_words() {
+  power_held | awk -F '\t' '!seen[$1]++ { a[++n] = $1 }
+    END { if (n == 1) print a[1]; else if (n == 2) print a[1] " and " a[2]; else if (n > 2) print a[1] " and " n - 1 " more" }'
+}
+
+# The service itself: bash cannot hold a D-Bus name, so python3 with GObject does (as lib/security.sh does for the
+# keyring). Argument: the file to keep the holds in. Each change of "held or not" restarts the idle watcher (which
+# reads the file) and asks the shell to read its marks again. Exit 3: another program owns the name.
+read -r -d '' power_screensaver_py <<'PY' || true
+import os, signal, subprocess, sys
+from gi.repository import Gio, GLib
+path = sys.argv[1]
+XML = """<node><interface name="org.freedesktop.ScreenSaver">
+ <method name="Inhibit"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="u" direction="out"/></method>
+ <method name="UnInhibit"><arg type="u" direction="in"/></method>
+ <method name="GetActive"><arg type="b" direction="out"/></method>
+ <method name="GetActiveTime"><arg type="u" direction="out"/></method>
+ <method name="GetSessionIdleTime"><arg type="u" direction="out"/></method>
+ <method name="SimulateUserActivity"/>
+ <signal name="ActiveChanged"><arg type="b"/></signal>
+</interface></node>"""
+SHELL_CONFIG = "takumi"   # the Quickshell config the Core runs as
+held = {}
+last = [0]
+def clean(s, fallback):
+    s = " ".join(str(s).replace("\t", " ").split())[:80]
+    return s or fallback
+def told():
+    tmp = path + ".new"
+    with open(tmp, "w") as f:
+        for c in sorted(held):
+            f.write("%d\t%s\t%s\n" % (c, held[c][1], held[c][2]))
+    os.replace(tmp, path)
+def run(argv):
+    try:
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+def changed(before):
+    told()
+    if bool(held) != before:
+        run(["systemctl", "--user", "restart", "--no-block", "takumi-idle.service"])
+    run(["qs", "-c", SHELL_CONFIG, "ipc", "--any-display", "call", "poll", "refresh"])
+def call(conn, sender, obj, iface, method, params, inv):
+    before = bool(held)
+    if method == "Inhibit":
+        app, why = params.unpack()
+        last[0] += 1
+        held[last[0]] = (sender, clean(app, "An app"), clean(why, ""))
+        changed(before)
+        inv.return_value(GLib.Variant("(u)", (last[0],)))
+    elif method == "UnInhibit":
+        (c,) = params.unpack()
+        if c in held and held[c][0] == sender:
+            del held[c]
+            changed(before)
+        inv.return_value(None)
+    elif method == "GetActive":
+        inv.return_value(GLib.Variant("(b)", (False,)))
+    elif method in ("GetActiveTime", "GetSessionIdleTime"):
+        inv.return_value(GLib.Variant("(u)", (0,)))
+    else:
+        inv.return_value(None)
+def gone(conn, sender, obj, iface, sig, params):
+    name, old, new = params.unpack()
+    if new or not name.startswith(":"):
+        return
+    before = bool(held)
+    for c in [c for c in held if held[c][0] == name]:
+        del held[c]
+    if bool(held) != before:
+        changed(before)
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+info = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
+for p in ("/org/freedesktop/ScreenSaver", "/ScreenSaver"):
+    try:
+        bus.register_object_with_closures(p, info, call, None, None)
+    except (AttributeError, TypeError):
+        bus.register_object(p, info, call, None, None)
+bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged", "/org/freedesktop/DBus",
+                     None, Gio.DBusSignalFlags.NONE, gone)
+told()
+got = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                    GLib.Variant("(su)", ("org.freedesktop.ScreenSaver", 4)), GLib.VariantType("(u)"),
+                    Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+if got not in (1, 4):
+    sys.stderr.write("another program already answers for the screen saver\n")
+    sys.exit(3)
+loop = GLib.MainLoop()
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+loop.run()
+was = bool(held)
+held.clear()
+try:
+    os.remove(path)
+except OSError:
+    pass
+if was:
+    run(["systemctl", "--user", "restart", "--no-block", "takumi-idle.service"])
+PY
+
+
 # --- What used the battery ------------------------------------------------------------------------------------
 # takumi power battery, every two minutes while the computer is awake, writes one line to the history:
 #   <epoch seconds> <percent> <charging|discharging|full|unknown> <screen on|off|-> <watts drawn or ->
@@ -518,6 +639,21 @@ power_go() {
   if [[ $farewell == yes ]]; then qs -c takumi ipc --any-display call core stay "$words" "$out" >/dev/null 2>&1 || true; fi
   echo "$words${out:+: $out}" >&2
   exit "$rc"
+}
+
+# power_firmware_setup: 0 when this computer can restart into its firmware's settings (UEFI setup), the way
+# `systemctl reboot --firmware-setup` asks it to. logind says so when it is asked (CanRebootToFirmwareSetup,
+# https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html); without an answer,
+# the firmware's own OsIndicationsSupported variable: 4 bytes of attributes, then the bits, bit 0 being "boot
+# to firmware UI" (UEFI spec, 8.5.4). TAKUMI_EFIVARS stands in for /sys/firmware/efi/efivars in tests.
+power_firmware_setup() {
+  local can f b
+  can=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanRebootToFirmwareSetup 2>/dev/null || true)
+  case "$can" in 's "yes"' | 's "challenge"') return 0 ;; 's "no"' | 's "na"') return 1 ;; esac
+  f="${TAKUMI_EFIVARS:-/sys/firmware/efi/efivars}/OsIndicationsSupported-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+  [[ -r "$f" ]] || return 1
+  b=$(od -An -tu1 -j4 -N1 "$f" 2>/dev/null | tr -d ' ') || return 1
+  [[ -n "$b" ]] && (( b & 1 ))
 }
 
 # power_hold_awake <why>: while the calling script runs, the computer does not go to sleep by itself: a logind

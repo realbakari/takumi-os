@@ -183,6 +183,7 @@ Item {
         else if (poll.updates > 0) parts.push(poll.updates + (poll.updates === 1 ? " update" : " updates") + " waiting");
         if (poll.micMuted) parts.push(Words.tr("Microphone off"));
         if (poll.awake) parts.push(Words.tr("Staying awake"));
+        else if (poll.heldBy.length) parts.push(Words.tr("Kept awake by {app}", { app: poll.heldBy.length > 2 ? Words.tr("{app} and {n} more", { app: poll.heldBy[0], n: poll.heldBy.length - 1 }) : poll.heldBy.length === 2 ? Words.tr("{a} and {b}", { a: poll.heldBy[0], b: poll.heldBy[1] }) : poll.heldBy[0] }));
         if (poll.nightLight) parts.push(Words.tr("Night light"));
         if (poll.remote > 0) parts.push(poll.remote > 1 ? Words.tr("Someone is using this screen") : Words.tr("Remote help on"));
         else if (niri.sharing) parts.push(niri.shareWords);
@@ -728,7 +729,8 @@ Item {
                     onStopped: vpnMark.opacity = 1
                 }
             }
-            Icon { visible: rest.poll.awake; anchors.verticalCenter: parent.verticalCenter; name: "cup"; size: Style.restIcon }
+            // Kept awake: by you (takumi power awake), or by an app that asked (a video, a presentation).
+            Icon { visible: rest.poll.awake || rest.poll.heldBy.length > 0; anchors.verticalCenter: parent.verticalCenter; name: "cup"; size: Style.restIcon }
             Icon { visible: rest.poll.nightLight; anchors.verticalCenter: parent.verticalCenter; name: "moon"; size: Style.restIcon }
             WheelHandler {
                 property real acc: 0

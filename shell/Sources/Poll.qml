@@ -20,6 +20,7 @@ QtObject {
     // Modes you turned on that change how the computer behaves: each shows a mark in the Core at rest.
     property bool dnd: false          // ~/.local/state/takumi/dnd (takumi switch dnd)
     property bool awake: false        // takumi power awake: no lock, no sleep
+    property var heldBy: []           // apps holding the screen awake (takumi power screensaver), by name
     property bool nightLight: false   // the night light's wlsunset is running
     property real recordingSince: 0   // takumi screen record: when it started (epoch seconds), 0 when not
     property bool micMuted: false     // the microphone is muted (takumi audio mic)
@@ -67,11 +68,14 @@ QtObject {
             "o=$(head -n 1 \"$r/takumi-drives-open\" 2>/dev/null | tr -d '|'); " +
             "vo=no; read -r vp _ 2>/dev/null < \"$r/takumi-voice\" && kill -0 \"$vp\" 2>/dev/null && vo=yes; " +
             "ti=$(awk -F '\\t' -v now=\"$(date +%s)\" '$2 == \"timer\" && $3 > now && (m == \"\" || $3 < m) { m = $3 } END { print m + 0 }' \"$HOME/.local/state/takumi/reminders.tsv\" 2>/dev/null); " +
+            "hb=$(cut -f2 \"$r/takumi-held\" 2>/dev/null | tr -d '|' | awk 'NF && !s[$0]++' | paste -sd '\\t' -); " +
             "re=0; read -r rp _ 2>/dev/null < \"$r/takumi-remote\" && kill -0 \"$rp\" 2>/dev/null && { re=1; c=$(wayvncctl -S \"$r/takumi-remote.d/ctl\" -j client-list 2>/dev/null | jq 'if type == \"array\" then length else (.clients // [] | length) end' 2>/dev/null); [ \"${c:-0}\" -gt 0 ] 2>/dev/null && re=2; }; " +
-            "printf '%s|%s|%s|%s|%s|%s|%s|%s %s %s %s %s|%s|%s|%s|%s %s %s\\n' \"${b:--1}\" \"${s:-}\" \"${v:-}\" \"${n:-connected:unknown}\" \"$l\" \"${g:-0}\" \"${p:-no no no}\" \"$m\" \"$a\" \"$t\" \"$k\" \"$kq\" \"$w\" \"${u:-0 false}\" \"$o\" \"$vo\" \"${ti:-0}\" \"$re\""]
+            "printf '%s|%s|%s|%s|%s|%s|%s|%s %s %s %s %s|%s|%s|%s|%s %s %s|%s\\n' \"${b:--1}\" \"${s:-}\" \"${v:-}\" \"${n:-connected:unknown}\" \"$l\" \"${g:-0}\" \"${p:-no no no}\" \"$m\" \"$a\" \"$t\" \"$k\" \"$kq\" \"$w\" \"${u:-0 false}\" \"$o\" \"$vo\" \"${ti:-0}\" \"$re\" \"$hb\""]
         stdout: SplitParser {
             onRead: line => {
-                const [b, s, v, n, l, g, p, modes, w, u, o, x] = line.split("|");
+                const [b, s, v, n, l, g, p, modes, w, u, o, x, h] = line.split("|");
+                const held = (h ?? "").split("\t").filter(a => a !== "");
+                if (held.join("\t") !== poll.heldBy.join("\t")) poll.heldBy = held;
                 const more = (x ?? "no 0 0").trim().split(" ");
                 poll.dictating = more[0] === "yes"; poll.timerAt = Number(more[1]) || 0; poll.remote = Number(more[2]) || 0;
                 const marks = (p ?? "no no no").split(" ");

@@ -380,5 +380,23 @@ reset; echo "00:01.0 0300: 1234:1111" > "$FAKE/lspci"
 said=$(talk 'no\n' commands/install/gaming)
 check "a virtual machine: drawing on the processor; no: 3 ($said)" '[[ "$said" == *"drivers that draw on the processor"*"rc=3" ]] && ! grep -q "pacman -Syu" "$FAKE/calls"'
 
+# ---- Browser video on the graphics chip (apps_video, takumi app video, its migration)
+rm -rf "$HOME/.config" "$HOME/.var"; mkdir -p "$HOME/.config"
+printf -- '--force-dark-mode\n--enable-features=TouchpadOverscrollHistoryNavigation\n' > "$HOME/.config/brave-flags.conf"
+bash migrations/20261208150000-browser-video-graphics-chip.sh
+vf=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder
+check "the migration: Chromium's flags ask for the graphics chip" '[[ "$(cat "$HOME/.config/chromium-flags.conf")" == "--enable-features=$vf" ]]'
+check "and Chrome's, and Flathub's Chromium and Brave in their own folders" '[[ "$(cat "$HOME/.config/chrome-flags.conf")" == "--enable-features=$vf" && "$(cat "$HOME/.var/app/org.chromium.Chromium/config/chromium-flags.conf")" == "--enable-features=$vf" && -f "$HOME/.var/app/com.brave.Browser/config/brave-flags.conf" ]]'
+check "a file with features of yours: one line, yours first, the rest of the file kept" '[[ "$(cat "$HOME/.config/brave-flags.conf")" == "--force-dark-mode"$'"'"'\n'"'"'"--enable-features=TouchpadOverscrollHistoryNavigation,$vf" ]]'
+bash migrations/20261208150000-browser-video-graphics-chip.sh
+check "run twice: nothing doubled" '[[ "$(grep -c AcceleratedVideoEncoder "$HOME/.config/brave-flags.conf")" == 1 && "$(wc -l < "$HOME/.config/chromium-flags.conf" | tr -d " ")" == 1 ]]'
+check "takumi app video says on" '[[ "$(takumi app video)" == on ]]'
+out=$(takumi app video off)
+check "off: ours go, yours stay, an empty file goes ($out)" '[[ "$out" == "Browser video uses the processor, from the browser'"'"'s next start" && ! -e "$HOME/.config/chromium-flags.conf" && "$(cat "$HOME/.config/brave-flags.conf")" == "--force-dark-mode"$'"'"'\n'"'"'"--enable-features=TouchpadOverscrollHistoryNavigation" && "$(takumi app video)" == off ]]'
+takumi app video on >/dev/null
+check "on again" '[[ "$(takumi app video)" == on ]]'
+rc=0; takumi app video maybe >/dev/null 2>&1 || rc=$?
+check "usage: 2" '[[ $rc == 2 ]]'
+
 echo "   $(grep -c '^check ' "$0") app checks against fake xdg-mime, flatpak, pacman, podman and FreeRDP"
 exit $status

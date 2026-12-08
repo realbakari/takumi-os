@@ -7,7 +7,10 @@
 # When a network comes up or the internet appears, ask the session of each person here who turned on the
 # time zone by location (takumi clock auto on) to look once: `takumi clock auto check --network` runs in
 # their own systemd, as them, so the lookup and the notice are theirs. Nobody who left it off is asked
-# anything. NetworkManager runs this as root with the interface and the event (NetworkManager-dispatcher(8));
+# anything. The same sessions whose Today shows the weather (weather.toml: show = true) fetch it again when
+# what they hold is ten minutes old or more, so a laptop opened on a train shows the weather of now, not of
+# before it slept (takumi weather --refresh, which asks Open-Meteo only while Today shows the weather).
+# NetworkManager runs this as root with the interface and the event (NetworkManager-dispatcher(8));
 # Takumi installs it in /usr/lib/NetworkManager/dispatcher.d. See docs/time.md.
 set -euo pipefail
 case "${2:-}" in
@@ -22,8 +25,15 @@ while read -r uid user _; do
   [[ "$uid" =~ ^[0-9]+$ && -n "$user" ]] || continue
   [[ "$(loginctl show-user "$uid" -p State --value 2>/dev/null || true)" == active ]] || continue
   home=$(getent passwd "$user" | cut -d: -f6)
-  grep -qsE '^auto[[:space:]]*=[[:space:]]*true' "$home/.config/takumi/clock.toml" || continue
-  systemd-run --machine="$user@.host" --user --quiet --collect --no-block --unit="takumi-clock-auto-$$-$uid" \
-    /usr/bin/takumi clock auto check --network >/dev/null 2>&1 || true
+  [[ -n "$home" ]] || continue
+  if grep -qsE '^auto[[:space:]]*=[[:space:]]*true' "$home/.config/takumi/clock.toml"; then
+    systemd-run --machine="$user@.host" --user --quiet --collect --no-block --unit="takumi-clock-auto-$$-$uid" \
+      /usr/bin/takumi clock auto check --network >/dev/null 2>&1 || true
+  fi
+  if grep -qsE '^show[[:space:]]*=[[:space:]]*true' "$home/.config/takumi/weather.toml" &&
+     [[ -z "$(find "$home/.cache/takumi/weather.json" -mmin -10 2>/dev/null || true)" ]]; then
+    systemd-run --machine="$user@.host" --user --quiet --collect --no-block --unit="takumi-weather-$$-$uid" \
+      /usr/bin/takumi weather --refresh >/dev/null 2>&1 || true
+  fi
 done <<< "$users"
 exit 0

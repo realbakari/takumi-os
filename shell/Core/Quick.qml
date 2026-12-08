@@ -26,6 +26,13 @@ FocusScope {
     property bool stopping: false          // the four ways to stop, in place of the tiles
     property string armed: ""              // a way to stop waiting for its second press
     property bool history: false           // what used the battery, in place of the tiles
+    // Alt held over the ways to stop: Restart becomes a restart into the firmware's settings (UEFI setup),
+    // when this computer can (takumi power restart --can-firmware, asked as they open).
+    property bool altHeld: false
+    property bool firmwareOffered: false
+    Process { id: canFirmware; command: ["takumi", "power", "restart", "--can-firmware"]; onExited: code => quick.firmwareOffered = code === 0 }
+    onStoppingChanged: { altHeld = false; if (stopping && !canFirmware.running) canFirmware.running = true; }
+    Keys.onReleased: event => { if (event.key === Qt.Key_Alt) altHeld = false; }
     readonly property bool aside: stopping || history
 
     onActiveChanged: {
@@ -99,8 +106,9 @@ FocusScope {
     Timer { id: captureTimer; interval: 350; onTriggered: Quickshell.execDetached(quick.captureArgv) }
 
     Keys.onPressed: event => {
+        if (event.key === Qt.Key_Alt) { if (stopping && firmwareOffered) { altHeld = true; if (armed === "restart") armed = ""; } return; }
         if (event.key === Qt.Key_Escape) {
-            if (stopping || history) { stopping = false; history = false; armed = ""; } else core.close();
+            if (stopping || history) { stopping = false; history = false; armed = ""; altHeld = false; } else core.close();
             event.accepted = true;
         } else if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             core.search(event.text);
@@ -319,7 +327,8 @@ FocusScope {
             width: parent.width
         }
 
-        // The four ways to stop. The three that close your apps ask for a second press.
+        // The four ways to stop. The three that close your apps ask for a second press. Alt held turns Restart
+        // into a restart into the firmware's settings, where the computer offers one.
         Column {
             visible: quick.stopping
             width: parent.width
@@ -327,7 +336,9 @@ FocusScope {
             Repeater {
                 model: [
                     { id: "sleep",   icon: "moon",    title: Words.tr("Sleep"),     detail: Words.tr("Lock, then sleep; everything stays open"), again: "", run: ["takumi", "power", "sleep"],   asks: false },
-                    { id: "restart", icon: "restart", title: Words.tr("Restart"),   detail: Words.tr("Close every app and start again"), again: Words.tr("Press again to restart"), run: ["takumi", "power", "restart"], asks: true },
+                    quick.altHeld
+                        ? { id: "firmware", icon: "restart", title: Words.tr("Restart into firmware settings"), detail: Words.tr("Close every app and start in this computer's own setup"), again: Words.tr("Press again to restart into firmware settings"), run: ["takumi", "power", "restart", "firmware"], asks: true }
+                        : { id: "restart", icon: "restart", title: Words.tr("Restart"),   detail: Words.tr("Close every app and start again"), again: Words.tr("Press again to restart"), run: ["takumi", "power", "restart"], asks: true },
                     { id: "off",     icon: "power",   title: Words.tr("Shut down"), detail: Words.tr("Close every app and turn off"), again: Words.tr("Press again to shut down"), run: ["takumi", "power", "off"],     asks: true },
                     { id: "logout",  icon: "logout",  title: Words.tr("Log out"),   detail: Words.tr("Close every app and end the session"), again: Words.tr("Press again to log out"), run: ["takumi", "power", "logout"],  asks: true }
                 ]

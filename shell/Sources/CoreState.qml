@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import "../Look"
+import "../Look/Messages.js" as Messages
 
 QtObject {
     id: state
@@ -83,6 +84,7 @@ QtObject {
     readonly property var noticeSource: flash ? null : headItem ? headItem.n : null           // the app's notification
     readonly property var noticeActions: (flash ? flash.actions : headItem ? headItem.actions : []).filter(a => a.id !== "default" && a.text !== "").slice(0, 3)
     readonly property int noticeGroup: !flash && head ? head.items.length : 1      // messages in the entry on show
+    readonly property int noticeTimes: !flash && headItem ? (headItem.times || 1) : 1   // the same message, said this many times
     readonly property int noticeMore: !flash && head ? queue.length - 1 : 0        // other entries waiting behind it
 
     // Takumi's own notices: the calls every command, key and surface already makes.
@@ -140,7 +142,14 @@ QtObject {
         const item = { n: n, summary: String(n.summary ?? ""), body: String(n.body ?? ""), code: codeIn(n), actions: actions, at: Date.now() };
         const left = urgent ? Infinity : actions.some(a => a.id !== "default" && a.text !== "") ? 8000 : 5000;
         const old = queue.find(e => e.key === app) ?? null;
-        const entry = old ? { key: app, image: iconOf(n) || old.image, urgent: old.urgent || urgent, left: Math.max(old.left, left), items: [item].concat(old.items).slice(0, 20) }
+        // The same words again from the same app within ten minutes: one card that counts, not another card.
+        // The one said before is put away; the new one keeps the buttons (Look/Messages.js same).
+        const prev = old ? old.items[0] : null;
+        const twin = prev && Messages.same({ app: app, summary: prev.summary, body: prev.body, at: prev.since || prev.at },
+                                           { app: app, summary: item.summary, body: item.body, at: item.at }, Messages.twinWindow);
+        if (twin) { item.times = (prev.times || 1) + 1; item.since = prev.since || prev.at; closeMessage(prev.n, "expire"); }
+        const rest = old ? (twin ? old.items.slice(1) : old.items) : [];
+        const entry = old ? { key: app, image: iconOf(n) || old.image, urgent: old.urgent || urgent, left: Math.max(old.left, left), items: [item].concat(rest).slice(0, 20) }
                           : { key: app, image: iconOf(n), urgent: urgent, left: left, items: [item] };
         let next = [entry].concat(queue.filter(e => e !== old));
         // A dozen apps at once: the oldest ordinary ones make room.
@@ -216,7 +225,8 @@ QtObject {
     }
 
     // A press on the notice: a flash opens what it is about; a message runs its app's default action (the app
-    // comes forward) or, with none, is put away.
+    // comes forward) or, with none, the app's own window comes forward when it has one (Look/Messages.js
+    // senderWindow); either way the notice is put away.
     function activateNotice() {
         if (flash) {
             const f = flash;
@@ -229,7 +239,10 @@ QtObject {
         if (!e) return;
         const a = action(e.items[0], "default");
         drop(e, a ? e.items[0].n : null);
-        if (a) a.invoke();
+        if (a) { a.invoke(); return; }
+        const src = e.items[0].n;
+        const w = Messages.senderWindow(niri ? niri.windows : [], src ? src.appName : e.key, src ? src.desktopEntry : "");
+        if (w) niri.focusWindow(w.id);
     }
     // The key for the notice on show (Super+Shift+Space): copy its code when it has one, else what a press does.
     function actNotice() {

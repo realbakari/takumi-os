@@ -245,3 +245,89 @@ capture_markup() {
   [[ "$after" != "$before" ]] || return 1
   printf '%s\n' "$out"
 }
+
+# ---- The camera's look: brightness and warmth, set on the camera itself (V4L2 controls through v4l2-ctl,
+# https://www.linuxtv.org/downloads/v4l-dvb-apis/userspace-api/v4l/control.html), so every app that opens it
+# (a call in the browser, the bubble, Record me) sees the same picture. Both are said from 0 to 100, mapped onto
+# the camera's own range; warmth is the white balance's colour temperature, warmer as it rises, or "auto" (the
+# camera's own white balance). Brightness "auto" is the camera's default. What you chose is kept in
+# ~/.config/takumi/camera.toml and put back at login and whenever the bubble starts the camera: a camera forgets
+# its controls when it is unplugged or the computer sleeps.
+capture_look_file="$HOME/.config/takumi/camera.toml"
+
+# capture_look_ctrls <device>: the camera's controls, one "<name> <min> <max> <default> <value>" per line
+# (bool controls: 0 1 <default> <value>), from v4l2-ctl --list-ctrls.
+capture_look_ctrls() {
+  v4l2-ctl -d "$1" --list-ctrls 2>/dev/null | awk '
+    $2 ~ /^0x/ && ($3 == "(int)" || $3 == "(bool)") {
+      mn = 0; mx = 1; df = ""; v = ""
+      for (i = 4; i <= NF; i++) {
+        split($i, kv, "=")
+        if (kv[1] == "min") mn = kv[2]; else if (kv[1] == "max") mx = kv[2]
+        else if (kv[1] == "default") df = kv[2]; else if (kv[1] == "value") v = kv[2]
+      }
+      if (v != "") print $1, mn, mx, (df == "" ? v : df), v
+    }'
+}
+# The control that switches the camera's own white balance: its name changed in Linux 5.15.
+capture_look_autowb() { awk '$1 == "white_balance_automatic" || $1 == "white_balance_temperature_auto" { print $1; exit }' <<< "$1"; }
+# capture_look_pct <min> <max> <value> | capture_look_raw <min> <max> <percent>: between the two scales, rounded.
+capture_look_pct() { awk -v a="$1" -v b="$2" -v v="$3" 'BEGIN { if (b <= a) { print 50; exit } printf "%d\n", (v - a) * 100 / (b - a) + 0.5 }'; }
+capture_look_raw() { awk -v a="$1" -v b="$2" -v p="$3" 'BEGIN { printf "%d\n", a + (b - a) * p / 100 + (b >= a ? 0.5 : -0.5) }'; }
+capture_look_saved() { [[ -r "$capture_look_file" ]] && sed -n "s/^$1[[:space:]]*=[[:space:]]*\"*\([a-z0-9]*\)\"*.*/\1/p" "$capture_look_file" | tail -n 1; }
+
+# capture_look_json <device>: {"brightness": 0-100 or null, "warmth": 0-100, "auto" or null}, null where the
+# camera has no such control.
+capture_look_json() {
+  local ctrls b w auto bj=null wj=null
+  ctrls=$(capture_look_ctrls "$1")
+  b=$(awk '$1 == "brightness"' <<< "$ctrls"); w=$(awk '$1 == "white_balance_temperature"' <<< "$ctrls")
+  auto=$(capture_look_autowb "$ctrls")
+  [[ -n "$b" ]] && { set -- $b; bj=$(capture_look_pct "$2" "$3" "$5"); }
+  if [[ -n "$w" ]]; then
+    set -- $w; wj=$(capture_look_pct "$2" "$3" "$5")
+    [[ -n "$auto" && "$(awk -v n="$auto" '$1 == n { print $5 }' <<< "$ctrls")" == 1 ]] && wj='"auto"'
+  fi
+  printf '{"brightness":%s,"warmth":%s}\n' "$bj" "$wj"
+}
+
+# capture_look_set <device> <brightness|warmth> <0-100|auto>: on the camera now. 1 when it has no such control.
+capture_look_set() {
+  local d=$1 what=$2 to=$3 ctrls c auto
+  ctrls=$(capture_look_ctrls "$d")
+  case "$what" in
+    brightness)
+      c=$(awk '$1 == "brightness"' <<< "$ctrls"); [[ -n "$c" ]] || return 1
+      set -- $c
+      if [[ $to == auto ]]; then to=$4; else to=$(capture_look_raw "$2" "$3" "$to"); fi
+      v4l2-ctl -d "$d" -c "brightness=$to" ;;
+    warmth)
+      c=$(awk '$1 == "white_balance_temperature"' <<< "$ctrls"); auto=$(capture_look_autowb "$ctrls")
+      [[ -n "$c" ]] || return 1
+      if [[ $to == auto ]]; then [[ -n "$auto" ]] || return 1; v4l2-ctl -d "$d" -c "$auto=1"; return; fi
+      set -- $c
+      # The temperature is taken only while the camera's own white balance is off.
+      [[ -z "$auto" ]] || v4l2-ctl -d "$d" -c "$auto=0"
+      v4l2-ctl -d "$d" -c "white_balance_temperature=$(capture_look_raw "$2" "$3" "$to")" ;;
+    *) return 2 ;;
+  esac
+}
+
+# capture_look_keep <brightness|warmth> <0-100|auto>: remembered for the next time the camera comes back.
+capture_look_keep() {
+  local tmp
+  mkdir -p "${capture_look_file%/*}"
+  tmp=$(mktemp "$capture_look_file.XXXXXX")
+  { [[ -r "$capture_look_file" ]] && grep -v "^$1[[:space:]]*=" "$capture_look_file"
+    if [[ $2 == auto ]]; then printf '%s = "auto"\n' "$1"; else printf '%s = %s\n' "$1" "$2"; fi; } > "$tmp" || true
+  mv "$tmp" "$capture_look_file"
+}
+
+# capture_look_apply <device>: what was kept, put back on the camera.
+capture_look_apply() {
+  local k v
+  for k in brightness warmth; do
+    v=$(capture_look_saved "$k")
+    [[ -n "$v" ]] && capture_look_set "$1" "$k" "$v" >/dev/null 2>&1 || true
+  done
+}

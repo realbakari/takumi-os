@@ -308,5 +308,29 @@ reset "$(jq '[.[] | select(.name == "eDP-1")]' <<< "$two")"
 rc=0; out=$(commands/display/mirror on 2>&1) || rc=$?
 check "mirror with one screen: 1, said in words, and no row" '[[ $rc -eq 1 && "$out" == "There is only one screen" && -z "$(commands/palette/display projector)" ]]'
 
+# ---- A refresh rate that follows the game (takumi display vrr, display_vrr)
+vrr='[{"name":"DP-1","make":"Dell Inc.","model":"DELL S2721DGF","serial":"7X1","vrr_supported":true,"vrr_enabled":false,"logical":{"x":1536,"y":0,"width":2560,"height":1440,"scale":1.0,"transform":"Normal"}},
+      {"name":"eDP-1","make":"BOE","model":"0x0BCA","vrr_supported":false,"logical":{"x":0,"y":0,"width":1536,"height":960,"scale":1.25,"transform":"Normal"}},
+      {"name":"HDMI-A-1","make":"LG","model":"27GL850","vrr_supported":true,"logical":null}]'
+reset "$vrr"
+out=$(commands/display/vrr)
+o=$HOME/.config/niri/takumi/outputs.kdl
+check "a screen that can vary its rate gets on-demand, in a block of its own, and niri reloads ($out)" '[[ "$out" == "Games can vary the refresh rate of: Dell Inc. DELL S2721DGF 7X1" ]] && [[ "$(grep -v "^//" "$o")" == "$(printf "%s\n" "output \"Dell Inc. DELL S2721DGF 7X1\" {" "    variable-refresh-rate on-demand=true" "}")" ]] && grep -qx "niri msg action load-config-file" "$FAKE/calls"'
+check "one that cannot, and one that is off, are left alone" '! grep -q "eDP-1\|LG" "$o"'
+: > "$FAKE/calls"; out=$(commands/display/vrr)
+check "again: nothing to change, no reload ($out)" '[[ "$out" == "Nothing to change" ]] && ! grep -q load-config-file "$FAKE/calls"'
+printf '%s\n' 'output "Dell Inc. DELL S2721DGF 7X1" {' '    scale 1.25' '}' > "$o"
+commands/display/vrr >/dev/null
+check "a block of yours without it: the line joins, your settings stay" '[[ "$(cat "$o")" == "$(printf "%s\n" "output \"Dell Inc. DELL S2721DGF 7X1\" {" "    variable-refresh-rate on-demand=true" "    scale 1.25" "}")" ]]'
+printf '%s\n' 'output "Dell Inc. DELL S2721DGF 7X1" {' '    variable-refresh-rate' '}' > "$o"
+commands/display/vrr >/dev/null
+check "a block that already says it (always on) is yours" '[[ "$(grep -c variable-refresh-rate "$o")" == 1 ]] && grep -qx "    variable-refresh-rate" "$o"'
+rm -f "$o"; said=$(talk 'yes\n' commands/display/scale bigger DP-1)
+check "keeping screens from the Core keeps on-demand too" 'grep -q "scale 1.25" "$o" && grep -qx "    variable-refresh-rate on-demand=true" "$o"'
+d=config/niri/takumi/defaults.kdl
+check "the games' rule in niri's defaults: Steam's Proton games, gamescope, RetroArch, Moonlight" 'r=$(grep -B5 "variable-refresh-rate true" "$d"); [[ "$r" == *"steam_app_[0-9]+"* && "$r" == *"^gamescope\$"* && "$r" == *RetroArch* && "$r" == *Moonlight* ]]'
+check "and nothing else varies the rate: on-demand only, never on for every window" '[[ "$(grep -c "variable-refresh-rate" "$d")" == 1 ]]'
+check "login marks the screens; the migration refreshes the defaults" 'grep -q "^takumi display vrr" default/takumi-session && grep -q "takumi display vrr" migrations/20261208151000-niri-games-refresh-lid-open.sh'
+
 echo "   $(grep -c '^check ' "$0") display checks against a fake niri"
 exit $status

@@ -333,5 +333,9 @@ reset; printf '%s\n' "device \`test:0' is a Noname frontend-tester virtual devic
 said=$(TAKUMI_CORE=1 commands/scan/main </dev/null; echo "rc=$?")
 check "in the Core: what it does, then no last sentence, so the offer stays ($said)" '[[ "$said" == "$(printf "%s\n" "note Looking for the scanner…" "note Scanning on Noname frontend-tester…" "rc=0")" ]]'
 
+# The filter chain a driverless printer needs: CUPS (which brings cups-filters on Arch) and Ghostscript, its renderer.
+pk() { sed 's/#.*//' install/packages/desktop.txt | awk 'NF { print $1 }'; }
+check "CUPS and Ghostscript come with the desktop, so a printer that takes page pictures prints" 'pk | grep -qx cups && pk | grep -qx ghostscript'
+
 echo "   $(grep -c '^check ' "$0") printer and scanner checks against fake CUPS and SANE"
 exit $status

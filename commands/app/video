@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Chromium, Chrome and Brave play and record video with the graphics chip, not the processor (on from the start)
+usage: [on|off]
+example: takumi app video off
+risk: 0
+title: Browser video on the graphics chip
+words: hardware video decode decoding acceleration vaapi va-api gpu chromium chrome brave battery smooth youtube
+glyph: video
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+declare -F apps_video >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Writes the browsers' start flags (lib/apps.sh, apps_video; docs/apps.md): a browser that is open takes them at
+# its next start. No argument: on or off, as Chromium's flags say. Exit status: 0 done · 2 usage.
+case "${1:-}" in
+  "") if apps_video_on; then echo on; else echo off; fi; exit 0 ;;
+  on|off) ;;
+  *) echo "usage: takumi app video [on|off]" >&2; exit 2 ;;
+esac
+apps_video "$1"
+if [[ "$1" == on ]]; then msg="Browser video uses the graphics chip"; else msg="Browser video uses the processor"; fi
+takumi notice video "$msg" "from the browser's next start" >/dev/null 2>&1 || true
+echo "$msg, from the browser's next start"

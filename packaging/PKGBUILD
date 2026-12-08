@@ -47,6 +47,7 @@ package_takumi-base() {
   cp -a "$_root/default/app-icons/." "$pkgdir/usr/share/takumi/app-icons/"
   cp -a "$_root/default/app-faces/." "$pkgdir/usr/share/takumi/app-faces/"
   cp -a "$_root/default/palette/." "$pkgdir/usr/share/takumi/default/palette/"
+  install -Dm644 -t "$pkgdir/usr/share/takumi/default/shell" "$_root"/default/shell/title.bash "$_root"/default/shell/title.zsh
   cp -a "$_root/default/words/." "$pkgdir/usr/share/takumi/default/words/"
   cp -a "$_root/default/systemd/system/." "$pkgdir/usr/lib/systemd/system/"
   cp -a "$_root/default/systemd/user/." "$pkgdir/usr/lib/systemd/user/"

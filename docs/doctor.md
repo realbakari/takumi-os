@@ -40,22 +40,24 @@ battery under 70% of new all wait on you in both.
 ## Restarting one thing
 
 When one thing stops working, a row restarts just that, in the Core, and
-says what it did in one sentence. "fix" or "restart" lists all four; "no
-sound", "wifi not working" or "bluetooth not working" finds the one.
+says what it did in one sentence. "fix" or "restart" lists all five; "no
+sound", "wifi not working", "bluetooth not working" or "touchpad stuck" finds
+the one.
 
 | Row | What happens | Said |
 |---|---|---|
 | Restart Wi-Fi | the wireless card's driver module, found through `/sys/class/net/<card>/device/driver/module`, is unloaded and loaded again with the modules that hold it (iwlmvm on iwlwifi) through `modprobe`, then `nmcli radio wifi on`; a driver built into the kernel, or one too busy to unload, restarts NetworkManager instead. Asks for the password | "Wi-Fi restarted (its driver was reloaded) and joined Corner Café" |
 | Restart Bluetooth | `bluetooth.service` is restarted (asks for the password), then each paired device you trusted is connected again | "Bluetooth restarted; AirPods connected again" |
 | Restart sound | your `pipewire`, `pipewire-pulse` and `wireplumber` services | "Sound restarted and plays on Built-in Audio; an app that was playing may need to start again" |
+| Restart the touchpad | the touchpad (the input device named so, else the first pointer moved on a surface that is not a mouse) is let go by its own driver and taken again: its device's name written to `/sys/bus/<bus>/drivers/<driver>/unbind`, then `bind` ([sysfs: binding](https://docs.kernel.org/driver-api/driver-model/binding.html)). Only that device: a keyboard, a touchscreen or another device on the same driver (`hid-multitouch`, `psmouse`) is not touched, as unloading the module would. Asks for the password | "The touchpad restarted (hid-multitouch); the keyboard and the rest were left as they were" |
 | Restart the desktop | `takumi-shell.service`, the Core, the Sky and the Lock, without ending the session; apps stay open | "The desktop is restarting; it is back in a moment, with your apps still open" (said first: the Core is what restarts) |
 
 ```
-takumi doctor restart <wifi|bluetooth|sound|desktop>
+takumi doctor restart <wifi|bluetooth|sound|touchpad|desktop>
 ```
 
 Exit status: 0 done · 2 usage · 3 nothing here to restart (no Wi-Fi card,
-Bluetooth not set up, no takumi-shell.service) · 1 it did not come back.
+Bluetooth not set up, no touchpad, no takumi-shell.service) · 1 it did not come back.
 
 ## The internet's speed
 

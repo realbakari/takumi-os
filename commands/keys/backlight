@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: The keyboard's light: brighter, dimmer, round its steps to off, or back as you left it before sleep
-usage: <up|down|cycle|restore>
+summary: The keyboard's light: brighter, dimmer, round its steps to off, back as you left it before sleep, or its colour
+usage: <up|down|cycle|restore> | colour [theme|#rrggbb]
+example: takumi keys backlight colour
 example: takumi keys backlight cycle
 risk: 0
 ABOUT
@@ -10,14 +11,56 @@ set -euo pipefail
 # changes it through logind, which lets the person at the computer do it without a password. The level chosen here
 # is kept for the session, and restore, which the idle watcher runs after the computer wakes, puts it back: some
 # laptops wake with the light off. A laptop that changes the light itself never sends these keys, and restore then
-# has nothing to do. Exit status: 0 done · 2 usage · 3 this keyboard has no light · 1 the light did not change.
+# has nothing to do.
+#
+# colour: a keyboard whose light has colours (the kernel's multicolour LED class: multi_index names the channels,
+# multi_intensity sets them, https://docs.kernel.org/leds/leds-class-multicolor.html) takes the theme's accent
+# as the phase has it now (theme, the default: ~/.local/state/takumi/look/palette.toml), or a colour given. The
+# theme does it whenever it changes (takumi theme apply), and restore after waking: a keyboard that forgets its
+# colour gets it back. A udev rule (default/udev/70-takumi-kbd-colour.rules) lets the wheel group write
+# multi_intensity, so no password is asked. A keyboard of one colour has nothing to do, quietly, for the theme.
+# Exit status: 0 done · 2 usage · 3 this keyboard has no light (colour: no light of colours) · 1 the light did
+# not change.
+look="$HOME/.local/state/takumi/look/palette.toml"
 leds=${TAKUMI_LEDS:-/sys/class/leds}
 mark="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}/takumi-kbd-backlight"
 what=${1:-}
-case "$what" in up | down | cycle | restore) ;; *) echo "usage: takumi keys backlight <up|down|cycle|restore>" >&2; exit 2 ;; esac
+usage() { echo "usage: takumi keys backlight <up|down|cycle|restore> | colour [theme|#rrggbb]" >&2; exit 2; }
+case "$what" in up | down | cycle | restore) (( $# == 1 )) || usage ;; colour | color) (( $# <= 2 )) || usage ;; *) usage ;; esac
 dev=""
 for d in "$leds"/*::kbd_backlight; do if [[ -r "$d/max_brightness" ]]; then dev=$d; break; fi; done
 max=0; [[ -z "$dev" ]] || max=$(cat "$dev/max_brightness")
+# colour [theme|#rrggbb] onto a light of colours: each channel its share of the colour, in multi_index's order.
+colour() {
+  local want=${1:-theme} hex idx out="" ch v cmax
+  [[ -n "$dev" && -e "$dev/multi_intensity" && -r "$dev/multi_index" ]] || return 3
+  if [[ $want == theme ]]; then
+    hex=$(sed -n 's/^accent[[:space:]]*=[[:space:]]*"\(#[0-9a-fA-F]\{6\}\)".*/\1/p' "$look" 2>/dev/null | head -n 1)
+    [[ -n "$hex" ]] || return 4
+  else hex=$want; fi
+  [[ "$hex" =~ ^#[0-9a-fA-F]{6}$ ]] || return 2
+  cmax=$max; (( cmax > 0 )) || cmax=255
+  read -r -a idx < "$dev/multi_index"
+  for ch in "${idx[@]}"; do
+    case "$ch" in
+      red) v=$((16#${hex:1:2})) ;; green) v=$((16#${hex:3:2})) ;; blue) v=$((16#${hex:5:2})) ;;
+      *) v=0 ;;   # a channel Takumi has no share for (white, amber) stays dark
+    esac
+    out+="${out:+ }$(( (v * cmax + 127) / 255 ))"
+  done
+  printf '%s\n' "$out" > "$dev/multi_intensity" 2>/dev/null || return 1
+}
+if [[ $what == colour || $what == color ]]; then
+  rc=0; colour "${2:-theme}" || rc=$?
+  case $rc in
+    0) [[ "${2:-theme}" == theme ]] && echo "The keyboard light takes the theme's colour" || echo "The keyboard light is ${2}" ;;
+    2) usage ;;
+    3) [[ "${2:-theme}" == theme ]] && exit 0; echo "This keyboard's light has one colour"; exit 3 ;;
+    4) echo "The theme has not been drawn yet"; exit 1 ;;
+    *) echo "The keyboard light did not change"; exit 1 ;;
+  esac
+  exit 0
+fi
 if (( max <= 0 )); then
   [[ $what != restore ]] || exit 0
   echo "This keyboard has no light"; exit 3
@@ -35,6 +78,7 @@ case "$what" in
       for l in $(( (max + 1) / 3 )) $(( (2 * max + 1) / 3 )) "$max"; do if (( l > now )); then new=$l; break; fi; done
     fi ;;
   restore)
+    colour theme >/dev/null 2>&1 || true
     kept_name="" kept=""
     if [[ -r "$mark" ]]; then read -r kept_name kept < "$mark" || true; fi
     [[ "$kept_name" == "$name" && "$kept" =~ ^[0-9]+$ && "$kept" != "$now" ]] || exit 0

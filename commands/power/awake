@@ -10,9 +10,10 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F power_awake_until >/dev/null || { echo "takumi: the power library is missing" >&2; exit 1; }
 stop() {
   local pid until
-  if [[ -r "$power_awake_marker" ]] && read -r pid until < "$power_awake_marker"; then kill "$pid" 2>/dev/null || true; fi
+  [[ -r "$power_awake_marker" ]] || return 0
+  if read -r pid until < "$power_awake_marker"; then kill "$pid" 2>/dev/null || true; fi
   rm -f "$power_awake_marker"
-  systemctl --user start takumi-idle.service >/dev/null 2>&1 || true
+  systemctl --user restart takumi-idle.service >/dev/null 2>&1 || true
 }
 case "${1:-}" in
   stop) stop; takumi notice clock "Back to normal" "the screen locks and sleeps as usual" >/dev/null 2>&1 || true; echo "Back to normal"; exit 0 ;;
@@ -21,12 +22,14 @@ esac
 stop
 end=$(( $(date +%s) + $1 * 60 ))
 mkdir -p "$power_run"
-# The job stops the idle watcher, holds a sleep inhibitor for the time, then puts the watcher back.
-job='systemctl --user stop takumi-idle.service >/dev/null 2>&1
-systemd-inhibit --what=sleep:idle --who=Takumi --why="Stay awake" --mode=block sleep "$1"
-systemctl --user start takumi-idle.service >/dev/null 2>&1; rm -f "$2"'
+# The job holds a sleep inhibitor for the time, then takes the marker away and gives the idle watcher its timeouts
+# back. With the marker written, the watcher is restarted without them (takumi power idle): it still locks the
+# screen before sleep and when logind asks.
+job='systemd-inhibit --what=sleep:idle --who=Takumi --why="Stay awake" --mode=block sleep "$1"
+rm -f "$2"; systemctl --user restart takumi-idle.service >/dev/null 2>&1'
 if command -v setsid >/dev/null; then setsid bash -c "$job" _ "$(( $1 * 60 ))" "$power_awake_marker" </dev/null >/dev/null 2>&1 &
 else bash -c "$job" _ "$(( $1 * 60 ))" "$power_awake_marker" </dev/null >/dev/null 2>&1 & fi
 echo "$! $end" > "$power_awake_marker"
+systemctl --user restart takumi-idle.service >/dev/null 2>&1 || true
 takumi notice clock "Awake until $(power_clock "$end")" "no lock, no sleep" >/dev/null 2>&1 || true
 echo "Awake until $(power_clock "$end")"

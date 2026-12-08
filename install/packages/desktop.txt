@@ -18,6 +18,7 @@ grim
 slurp
 wl-clipboard
 cliphist
+wl-clip-persist    # a copy outlives the app it came from (takumi-clipboard-hold.service, docs/palette.md)
 wf-recorder        # takumi screen record
 tesseract          # takumi screen text: the words in an area of the screen
 tesseract-data-eng
@@ -43,6 +44,7 @@ ttf-caladea
 noto-fonts-cjk
 # Printing, power and media keys.
 cups
+ghostscript        # driverless printers that take pictures of pages (PWG raster, URF): cups-filters draws them with it (docs/printing.md)
 cups-pk-helper
 avahi
 nss-mdns
@@ -72,6 +74,7 @@ satty              # mark up a screenshot: arrows, boxes, words, blur (takumi sc
 ffmpeg             # a recording's loudness, evened out after Stop; trimming a video (takumi video trim)
 qt6-multimedia     # your camera in a bubble while recording, and recording yourself (shell/Core/CameraBubble.qml)
 qt6-multimedia-ffmpeg
+v4l-utils          # the camera's brightness and warmth, for every app (takumi video look)
 whisper-cpp        # dictation on this computer (takumi voice); x86_64 only, skipped where a repo lacks it
 sound-theme-freedesktop   # the sound a timer or a reminder rings with
 orca               # the screen reader (takumi switch reader)

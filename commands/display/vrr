@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Let games use the refresh rate of a screen that can vary it (FreeSync, G-Sync Compatible); the desktop keeps a steady one
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Run at each login (takumi-session) and whenever screens are kept from the Core (display_persist): each screen
+# that is on and can vary its refresh rate gets `variable-refresh-rate on-demand=true` in outputs.kdl, and niri
+# varies it only while a game's window is on it (the rule in defaults.kdl). Says what it did; exit 0 either way.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; break; }; done
+declare -F display_vrr >/dev/null || { echo "takumi: the display library is missing" >&2; exit 1; }
+command -v niri >/dev/null && command -v jq >/dev/null || exit 0
+if display_vrr; then
+  niri msg action load-config-file >/dev/null 2>&1 || true
+  echo "Games can vary the refresh rate of: $(display_vrr_keys | paste -sd ',' - | sed 's/,/, /g')"
+else
+  echo "Nothing to change"
+fi

@@ -12,8 +12,10 @@ export XDG_RUNTIME_DIR=$t/run FAKE=$t/state PATH="$t/bin:$repo/bin:$PATH"; mkdir
 cat > "$t/bin/qs" <<'FAKE'
 #!/usr/bin/env bash
 [[ -f "$FAKE/down" ]] && exit 1
-while [[ $# -gt 0 && "$1" != ask && "$1" != gone ]]; do shift; done
+while [[ $# -gt 0 && "$1" != ask && "$1" != askFrom && "$1" != gone ]]; do shift; done
 [[ "${1:-}" == gone ]] && { printf '%s\n' "${2:-}" >> "$FAKE/gone"; exit 0; }
+[[ "${1:-}" == askFrom && -f "$FAKE/old-shell" ]] && exit 1
+[[ "${1:-}" == askFrom ]] && printf '%s|%s\n' "${4:-}" "${5:-}" > "$FAKE/who" || rm -f "$FAKE/who"
 fifo=${2:-}; why=${3:-}
 printf '%s\n' "$why" > "$FAKE/why"
 stat -f %Lp "$fifo" 2>/dev/null > "$FAKE/mode" || stat -c %a "$fifo" > "$FAKE/mode"
@@ -62,5 +64,47 @@ rm -f "$XDG_RUNTIME_DIR/takumi-askpass.plain"
 touch "$FAKE/down"
 out=$(ask) && rc=0 || rc=$?
 check "no shell and no terminal fails instead of waiting" '[[ $rc -ne 0 ]]'
+# An AI agent ran the sudo: the Core names it and what it wants to run. A fake /proc: the sudo (500) under a
+# shell (400) under the agent (300) under a terminal (200).
+rm -f "$FAKE/down"; P=$t/proc
+mkproc() { mkdir -p "$P/$1"; printf '%s\n' "$2" > "$P/$1/comm"; printf 'Name:\t%s\nPPid:\t%s\n' "$2" "$3" > "$P/$1/status"; }
+cmd() { local pid=$1; shift; printf '%s\0' "$@" > "$P/$pid/cmdline"; }
+tree() {
+  rm -rf "$P"
+  mkproc 500 sudo 400; cmd 500 sudo -A -u root -- tee /etc/hosts
+  mkproc 400 bash 300; cmd 400 /bin/bash -c "sudo -A tee /etc/hosts"
+  mkproc 300 "$1" 200; cmd 300 "${@:2}"
+  mkproc 200 foot 1; cmd 200 foot
+}
+agent_ask() { TAKUMI_PROC=$P TAKUMI_ASKPASS_FROM=500 TAKUMI_SUDO_WHY=${1:-} takumi approve askpass < /dev/null 2>/dev/null; }
+printf 'pw' > "$FAKE/answer"
+tree claude node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js
+out=$(agent_ask) && rc=0 || rc=$?
+check "Claude Code ran the sudo: named, with what it runs, options dropped ($(cat "$FAKE/who" 2>/dev/null))" '[[ $rc -eq 0 && "$out" == pw && "$(cat "$FAKE/who")" == "Claude Code|tee /etc/hosts" ]]'
+tree node node /home/me/.local/bin/codex
+agent_ask >/dev/null || true
+check "an agent found by its program's name under node (Codex)" '[[ "$(cut -d"|" -f1 "$FAKE/who")" == Codex ]]'
+tree opencode /usr/bin/opencode
+printf 'PATH=/usr/bin\0TAKUMI_AGENT=codex\0' > "$P/400/environ"
+agent_ask >/dev/null || true
+check "TAKUMI_AGENT (takumi agent open) is read first, nearest the sudo" '[[ "$(cut -d"|" -f1 "$FAKE/who")" == Codex ]]'
+tree bash bash /usr/bin/takumi mcp serve
+agent_ask >/dev/null || true
+check "Takumi's MCP server with no agent above it: an AI agent" '[[ "$(cut -d"|" -f1 "$FAKE/who")" == "An AI agent" ]]'
+tree bash /bin/bash
+agent_ask >/dev/null || true
+check "no agent above the sudo: asked as before, nobody named" '[[ ! -e "$FAKE/who" ]]'
+tree claude claude
+cmd 500 sudo -A sh -c "$(printf 'echo a\033]2;x\a%.0s' 1 2 3 4 5 6 7 8 9 10)"
+agent_ask >/dev/null || true
+w=$(cut -d"|" -f2 "$FAKE/who"); wb=${w%…}
+check "what it runs: control characters dropped, cut at 80 ($w)" '[[ ${#wb} -eq 79 && "$w" == "sh -c echo a]2;x"* && "$w" == *… && "$w" != *$'"'"'\033'"'"'* ]]'
+touch "$FAKE/old-shell"
+out=$(agent_ask) && rc=0 || rc=$?
+check "a shell from before askFrom: asked the old way, still answered" '[[ $rc -eq 0 && "$out" == pw && ! -e "$FAKE/who" ]]'
+rm -f "$FAKE/old-shell"
+check "the Core's title and detail name the agent" 'grep -q "{agent} asks for your password" shell/Sources/Approvals.qml && grep -q "To run {command}" shell/Sources/Approvals.qml && grep -q "function askFrom(fifo: string, why: string, who: string, what: string)" shell/shell.qml'
+check "takumi agent open gives the agent its name" 'grep -q "^export TAKUMI_AGENT=\$a" commands/agent/open'
+
 echo "   $n approval checks against a fake shell"
 exit $status

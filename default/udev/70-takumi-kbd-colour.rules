@@ -1,0 +1,4 @@
+# Takumi: a keyboard light of colours follows the theme's accent (takumi keys backlight colour, docs/laptop-keys.md).
+# People in the wheel group, which everyone Takumi's setup makes is in, may set its colour: this makes
+# /sys/class/leds/<name>::kbd_backlight/multi_intensity writable by that group, on lights that have one.
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*::kbd_backlight", TEST=="multi_intensity", RUN+="/usr/bin/chgrp wheel /sys%p/multi_intensity", RUN+="/usr/bin/chmod g+w /sys%p/multi_intensity"

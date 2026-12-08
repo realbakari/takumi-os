@@ -113,6 +113,34 @@ the apps. An app another app needs stays too, and the Core says so. A Flatpak
 app installed for everyone is removed through polkit, so the Core asks for
 your password.
 
+## Video in the browser
+
+Chromium, Google Chrome and Brave play video (and record a camera for a call)
+with the graphics chip, as Firefox already does, so a film costs less battery
+and fewer dropped frames. Out of the box Chromium on Linux decodes on the
+processor; Takumi turns its VA-API features on
+([Chromium: VA-API](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/gpu/vaapi.md)):
+
+```
+--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder
+```
+
+in each browser's flags file: `~/.config/chromium-flags.conf`,
+`chrome-flags.conf` and `brave-flags.conf` (read by Arch's packages at start),
+and the same files in `~/.var/app/org.chromium.Chromium/config/` and
+`~/.var/app/com.brave.Browser/config/` for Flathub's. Chromium reads only the
+last `--enable-features` line, so the features join that line, after any of
+yours; nothing else in the file changes (dark mode's `--force-dark-mode` stays
+the theme's, [look.md](look.md)). A migration turns it on in every home; a
+browser that is open takes it at its next start. "Browser video on the
+graphics chip" in the Palette, or `takumi app video off`, takes the features
+out again, and leaves yours.
+
+The drivers are already there: Mesa's VA-API driver for AMD comes in `mesa`,
+and `intel-media-driver` and `libva-nvidia-driver` come with this computer's
+fixes for Intel and NVIDIA graphics ([hardware.md](hardware.md)). A chip
+without one (a virtual machine) is left to the processor by Chromium itself.
+
 ## Windows programs
 
 "windows" finds "Set up Windows": Windows 11 in a window, for the programs
@@ -165,6 +193,7 @@ takumi install windows [--memory GB] [--cores N] [--disk GB]
 takumi app windows [open|stop]                  what the Windows app runs (hidden)
 takumi app shelf [query]                        the Shelf's rows (hidden)
 takumi app login [<app> on|off]                 the apps that open at login; with an app, change it
+takumi app video [on|off]                       Chromium-family browsers' video on the graphics chip; alone, on or off
 ```
 
 **Open at login.** In the Palette, "login" or "startup" lists the apps that
@@ -184,6 +213,7 @@ says it for scripts:
 | `app default` | 0 · 2 not a kind · 4 no such app, or more than one matches · 5 xdg-utils is missing |
 | `app open` | 0 · 2 not a kind · 3 no app for it |
 | `app login` | 0 · 2 usage · 4 no app by that name |
+| `app video` | 0 · 2 usage |
 | `app web` | 0 · 2 not a web address · 3 no answer, or no · 5 no browser can open it as an app |
 | `app web-remove` | 0 · 2 · 4 no such web app |
 | `app remove` | 0 · 2 · 3 no answer, or no · 4 nothing by that name · 6 it comes with Takumi |
@@ -242,5 +272,7 @@ The code: `lib/apps.sh`, `commands/app/*`, `commands/install/windows`,
 apps can be which default, what choosing one writes, the defaults rows, web
 apps (the Exec line, quoting, the icon from each source, the name, the
 browser, Chromium offered when only Firefox is there), the Shelf's rows,
-removing each kind of app, Windows set up in the Core and opened, and that
-Windows' password reaches no command's arguments.
+removing each kind of app, Windows set up in the Core and opened, that
+Windows' password reaches no command's arguments, and the browsers' video
+features written into every flags file once, beside your own, and taken out
+again leaving yours.

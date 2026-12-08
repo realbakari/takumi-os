@@ -50,6 +50,14 @@ limit=$(power_charge_limit_now)
     jq -cn '{id: "power:awake", title: "Stay awake for an hour", subtitle: "No lock, no sleep, then back to normal", glyph: "cup", kind: "Power",
       keywords: "power awake caffeine stay keep on screen sleep lock presentation movie", run: ["takumi", "power", "awake", "60"], score: 0.8}'
   fi
+  # Apps holding the screen awake through org.freedesktop.ScreenSaver (takumi power screensaver): who, and why
+  # the first of them said.
+  held=$(power_held_words)
+  if [[ -n "$held" ]]; then
+    H=$held WHY=$(power_held | head -n 1 | cut -f2) jq -cn '{id: "power:held", title: ("Kept awake by " + env.H), glyph: "cup", kind: "Power", steady: true,
+      subtitle: ((if env.WHY != "" then env.WHY + " · " else "" end) + "the screen does not lock or sleep while they ask"),
+      keywords: "power awake kept keep screen sleep lock video inhibit app holding why", run: ["true"], score: 0.96}'
+  fi
   for what in lock sleep; do
     if [[ $what == lock ]]; then m=$(power_lock_after "$src"); else m=$(power_sleep_after "$src"); fi
     WHAT=$what M=$m WHERE=$where jq -cn '

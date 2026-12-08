@@ -194,6 +194,18 @@ printf '#!/usr/bin/env bash\n[[ "$2" == alice ]] && echo "alice:x:1000:1000::%s:
 d=default/networkmanager/dispatcher.d/90-takumi-clock
 CONNECTIVITY_STATE=FULL "$d" "" connectivity-change
 check "the dispatcher asks only the session of the one who turned it on" '[[ $(grep -c "^systemd-run" "$FAKE/calls") -eq 1 ]] && grep -q "^systemd-run --machine=alice@.host --user --quiet --collect --no-block --unit=takumi-clock-auto-[0-9]*-1000 /usr/bin/takumi clock auto check --network$" "$FAKE/calls"'
+# The weather: fetched again in each session whose Today shows it, when what it holds is ten minutes old.
+mkdir -p "$t/bob/.config/takumi" "$t/bob/.cache/takumi" "$t/alice/.cache/takumi"
+printf 'show = true\n' > "$t/bob/.config/takumi/weather.toml"; printf 'show = false\n' > "$t/alice/.config/takumi/weather.toml"
+echo '{}' > "$t/bob/.cache/takumi/weather.json"; touch -t 202001010000 "$t/bob/.cache/takumi/weather.json"
+: > "$FAKE/calls"; "$d" wlan0 up
+check "the network back: the weather fetched again for the one whose Today shows it, not the other" \
+  '[[ $(grep -c "takumi weather" "$FAKE/calls") -eq 1 ]] && grep -q "^systemd-run --machine=bob@.host --user --quiet --collect --no-block --unit=takumi-weather-[0-9]*-1001 /usr/bin/takumi weather --refresh$" "$FAKE/calls"'
+touch "$t/bob/.cache/takumi/weather.json"; : > "$FAKE/calls"; "$d" wlan0 up
+check "a forecast fetched in the last ten minutes: not asked again" '! grep -q "takumi weather" "$FAKE/calls"'
+rm -f "$t/bob/.cache/takumi/weather.json"; : > "$FAKE/calls"; "$d" wlan0 up
+check "no forecast kept yet: fetched" 'grep -q "unit=takumi-weather-[0-9]*-1001 /usr/bin/takumi weather --refresh$" "$FAKE/calls"'
+rm -rf "$t/bob/.config" "$t/bob/.cache" "$t/alice/.config/takumi/weather.toml" "$t/alice/.cache"
 : > "$FAKE/calls"; CONNECTIVITY_STATE=LIMITED "$d" "" connectivity-change; "$d" wlan0 down
 check "no internet yet, or a network going: nothing" '! grep -q "^systemd-run" "$FAKE/calls" && ! grep -q timesyncd "$FAKE/calls"'
 : > "$FAKE/calls"; "$d" wlan0 up

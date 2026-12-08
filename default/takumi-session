@@ -19,7 +19,7 @@ fi
 # Japanese, Korean or Chinese through an input method, when one is set up (takumi keys input): before the shell,
 # so the shell and the apps it opens find it.
 takumi keys input start >/dev/null 2>&1 || true
-systemctl --user start takumi-shell.service takumi-phase.timer takumi-idle.service takumi-battery.timer takumi-clipboard.service \
+systemctl --user start takumi-shell.service takumi-phase.timer takumi-idle.service takumi-screensaver.service takumi-battery.timer takumi-clipboard.service takumi-clipboard-hold.service \
   takumi-tuning.service takumi-micled.service pipewire-pulse.service takumi-crash.service takumi-update-check.timer \
   takumi-printer.service takumi-drives.service takumi-docks.service
 # The apps you chose to open at login (takumi app login, docs/apps.md): niri-session starts them through
@@ -37,5 +37,9 @@ systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null && systemct
 (sleep 8; takumi room report) >/dev/null 2>&1 &
 takumi phase tick || true
 takumi display nightlight --restore >/dev/null 2>&1 || true
+# Screens that can vary their refresh rate do so for games, and only for them (takumi display vrr, docs/gaming.md).
+takumi display vrr >/dev/null 2>&1 || true
+# The camera's brightness and warmth as you chose them (takumi video look, docs/capture.md).
+takumi video look --apply >/dev/null 2>&1 || true
 # App history for Earlier, unless you turned it off (takumi earlier apps, docs/earlier.md): on this computer only.
 systemctl --user start takumi-activity.service >/dev/null 2>&1 || true

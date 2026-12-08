@@ -99,7 +99,9 @@ ShellRoot {
     // gone: askpass ended without an answer, so the Core stops asking (not "show" or "listen": qs keeps those).
     IpcHandler {
         target: "approvals"
-        function ask(fifo: string, why: string): void { approvalsService.ask(fifo, why); }
+        function ask(fifo: string, why: string): void { approvalsService.ask(fifo, why, "", ""); }
+        // askFrom: an AI agent ran the sudo; who it is and what it wants to run, in the Core's words.
+        function askFrom(fifo: string, why: string, who: string, what: string): void { approvalsService.ask(fifo, why, who, what); }
         function gone(fifo: string): void { approvalsService.gone(fifo); }
     }
     // qs -c takumi ipc call notices dnd | act | clear | next | previous (docs/notifications.md)
@@ -142,6 +144,12 @@ ShellRoot {
         function record(x: int, y: int, width: int, height: int, path: string, mic: bool): bool {
             if (!cameraBubble.item) return false;
             return cameraBubble.item.filmIn(x, y, width, height, path, mic);
+        }
+        // The camera's look (takumi video look): the camera in the middle of the screen in front, with its sliders.
+        function tune(): bool {
+            if (!cameraBubble.item) return false;
+            const s = Quickshell.screens.find(o => o.name === niriService.focusedOutput) ?? Quickshell.screens[0];
+            return cameraBubble.item.tune(s);
         }
         function finish(): string { return cameraBubble.item ? cameraBubble.item.finishFilm() : "idle"; }
         function progress(): string { return cameraBubble.item ? cameraBubble.item.film : "idle"; }

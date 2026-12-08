@@ -26,8 +26,29 @@ function today(recent, lines, started, now, cap) {
     return mine.concat(older).sort((a, b) => b.at - a.at);
 }
 
-// One group per app, the app that spoke last first; each group newest first. "An app" for a message that
-// gave no name.
+// The same message again: same app, same words, the newer within `within` ms of the older. An app that says
+// "Backup failed" every five minutes takes one card with a count, not a column of them.
+function same(a, b, within) {
+    if (!a || !b || !(a.summary || a.body)) return false;
+    return (a.app || "") === (b.app || "") && (a.summary || "") === (b.summary || "") && (a.body || "") === (b.body || "")
+        && Math.abs((a.at || 0) - (b.at || 0)) <= within;
+}
+// A newest-first list with each run of the same message folded into its newest: `times` says how many, `since`
+// when the first came. The newest keeps its buttons; the ones folded in are said already.
+function collapse(items, within) {
+    const out = [];
+    for (const e of items || []) {
+        const top = out.length ? out[out.length - 1] : null;
+        if (top && same(top, e, within) && (top.since || top.at) - e.at <= within) {
+            out[out.length - 1] = Object.assign({}, top, { times: (top.times || 1) + (e.times || 1), since: e.since || e.at });
+        } else out.push(e);
+    }
+    return out;
+}
+const twinWindow = 10 * 60 * 1000;
+
+// One group per app, the app that spoke last first; each group newest first, the same message said again folded
+// into one (collapse). "An app" for a message that gave no name.
 function groups(list) {
     const by = {}, order = [];
     for (const e of list || []) {
@@ -38,7 +59,7 @@ function groups(list) {
         if (e.at > g.newest) g.newest = e.at;
         if (!g.icon && e.icon) g.icon = e.icon;
     }
-    for (const g of order) g.items.sort((a, b) => b.at - a.at);
+    for (const g of order) { g.items.sort((a, b) => b.at - a.at); g.items = collapse(g.items, twinWindow); }
     return order.sort((a, b) => b.newest - a.newest);
 }
 
@@ -61,7 +82,35 @@ function step(rs, at, dir) {
 function first(rs) { for (let k = 0; k < (rs || []).length; k++) if (!rs[k].head) return k; return -1; }
 function last(rs) { for (let k = (rs || []).length - 1; k >= 0; k--) if (!rs[k].head) return k; return -1; }
 
+// The window of the app that sent a message, for a press on a message that has no action of its own: the
+// window whose app id is the message's desktop entry, else one whose id ends as the entry's last part
+// ("org.gnome.Nautilus" for "nautilus"), else one whose id is the app's name. Among several, the one used last.
+// windows: niri's Window objects. null when the app has no window open.
+function senderWindow(windows, app, entry) {
+    const norm = s => String(s || "").toLowerCase().replace(/\.desktop$/, "");
+    const tail = s => s.split(".").pop();
+    const e = norm(entry), a = norm(app).replace(/\s+/g, "");
+    const fit = w => {
+        const id = norm(w.app_id);
+        if (!id) return 0;
+        if (e && id === e) return 3;
+        if (e && tail(id) === tail(e)) return 2;
+        if (a && (id === a || tail(id) === a)) return 1;
+        return 0;
+    };
+    let best = null, bestFit = 0;
+    for (const w of windows || []) {
+        if (!w) continue;
+        const f = fit(w);
+        if (!f) continue;
+        const used = w.focus_timestamp ? Number(w.focus_timestamp.secs || 0) * 1e9 + Number(w.focus_timestamp.nanos || 0) : 0;
+        const bestUsed = best && best.focus_timestamp ? Number(best.focus_timestamp.secs || 0) * 1e9 + Number(best.focus_timestamp.nanos || 0) : 0;
+        if (f > bestFit || (f === bestFit && used > bestUsed)) { best = w; bestFit = f; }
+    }
+    return best;
+}
+
 // A one-time code is offered for copying only while it can still work: `keep` ms after it came.
 function copyable(e, now, keep) { return !!(e && e.code) && now - e.at < keep; }
 
-if (typeof module !== "undefined") module.exports = { dayStart: dayStart, today: today, groups: groups, rows: rows, step: step, first: first, last: last, copyable: copyable };
+if (typeof module !== "undefined") module.exports = { dayStart: dayStart, today: today, groups: groups, rows: rows, step: step, first: first, last: last, copyable: copyable, same: same, collapse: collapse, senderWindow: senderWindow, twinWindow: twinWindow };

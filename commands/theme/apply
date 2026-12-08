@@ -58,6 +58,8 @@ fi
 pkill -SIGUSR1 -x kitty 2>/dev/null || true
 pkill -SIGUSR2 -x ghostty 2>/dev/null || true
 command -v qs >/dev/null && qs -c takumi ipc --any-display call theme reload >/dev/null 2>&1 || true
+# A keyboard light of colours takes the accent (takumi keys backlight colour; quiet on one of a single colour).
+takumi keys backlight colour >/dev/null 2>&1 || true
 theme_toml_file=""
 if declare -F theme_find >/dev/null && dir=$(theme_find "$name"); then theme_toml_file="$dir/theme.toml"; fi
 # Takumi's icon theme, from the theme's day palette: Papirus folders in the colour nearest the accent and

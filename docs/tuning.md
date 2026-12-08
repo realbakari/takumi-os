@@ -13,6 +13,8 @@ They are installed by `install/steps/20-system.sh` and `30-boot.sh`.
 | `fs.inotify.max_user_watches = 524288` | `etc/sysctl.d/90-takumi.conf` | editors, file sync and build tools watch many files |
 | Services stop within 10 s | `etc/systemd/*.conf.d/10-takumi.conf` | shutting down never waits a minute and a half on one service ([boot.md](boot.md)) |
 | Open files: 524288 for every service and app | `etc/systemd/system.conf.d/10-takumi.conf`, `etc/systemd/user.conf.d/10-takumi.conf` (`DefaultLimitNOFILE`) | games through Wine and Proton (esync), build tools and file sync open thousands of files at once; systemd's own soft limit is 1024; apps niri starts while it runs outside systemd (a VM, drawing on the CPU) keep the login's 1024 |
+| The journal: at most 1 GB on the disk, 100 MB in memory | `etc/systemd/journald.conf.d/10-takumi.conf` (`SystemMaxUse`, `RuntimeMaxUse`) | systemd's own limit is a tenth of the disk, up to 4 GB, of logs nobody reads; the newest are kept ([journald.conf](https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html)) |
+| Huge pages only when a program asks (`madvise`) | `etc/tmpfiles.d/takumi-hugepages.conf`, written at each start | Arch's kernel gives every program 2 MB pages ("always"), which wastes memory on small programs and pauses the desktop while the kernel gathers them; databases, virtual machines and games that want them still ask ([transhuge](https://docs.kernel.org/admin-guide/mm/transhuge.html)) |
 | Out-of-memory: the app goes, not the desktop | `etc/systemd/oomd.conf.d/10-takumi.conf`, `etc/systemd/user/app.slice.d/10-takumi.conf` | below |
 
 ## When the memory runs out

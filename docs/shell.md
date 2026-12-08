@@ -308,7 +308,8 @@ Quick settings details:
   the song, who made it and the player, with back, play or pause and next,
   and a hairline along its bottom for how far along it is (`NowPlaying.qml`).
 - The power button turns the switches into Sleep, Restart, Shut down and Log
-  out; the three that close your apps ask for a second press.
+  out; the three that close your apps ask for a second press. Alt held turns
+  Restart into a restart into the firmware's settings where the computer offers one ([power.md](power.md)).
 - Tab moves between switches and levels, Space or Enter switches, Right opens
   a switch's topic, Esc closes. Typing anything opens the Palette with what
   you typed.

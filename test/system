@@ -28,6 +28,12 @@ check "a program the kernel stops for memory leaves its app running (a terminal 
 check "open files: half a million for the system's services and for yours, beside the stop timeout" 'for f in etc/systemd/system.conf.d/10-takumi.conf etc/systemd/user.conf.d/10-takumi.conf; do grep -qx "DefaultLimitNOFILE=524288" "$f" && grep -qx "DefaultTimeoutStopSec=10s" "$f" || exit 1; done'
 check "20-system.sh installs oomd's settings and the slice's, and turns oomd on" 'grep -q "/etc/systemd/oomd.conf.d/10-takumi.conf$" install/steps/20-system.sh && grep -q "/etc/systemd/user/app.slice.d/10-takumi.conf$" install/steps/20-system.sh && grep -q "takumi-room-carry.service systemd-oomd.service " install/steps/20-system.sh'
 
+check "the journal: 1 GB on the disk, 100 MB in memory, installed by 20-system.sh" '[[ "$(grep -v "^#" etc/systemd/journald.conf.d/10-takumi.conf)" == "$(printf "%s\n" "[Journal]" "SystemMaxUse=1G" "RuntimeMaxUse=100M")" ]] && grep -q "/etc/systemd/journald.conf.d/10-takumi.conf$" install/steps/20-system.sh'
+check "huge pages only when asked, written at each start and at install" '[[ "$(grep -v "^#" etc/tmpfiles.d/takumi-hugepages.conf)" == "w- /sys/kernel/mm/transparent_hugepage/enabled - - - - madvise" ]] && grep -q "/etc/tmpfiles.d/takumi-hugepages.conf$" install/steps/20-system.sh && grep -q "systemd-tmpfiles --create /etc/tmpfiles.d/takumi-hugepages.conf" install/steps/20-system.sh'
+
+u=default/systemd/user/takumi-clipboard-hold.service
+check "a copy outlives its app: wl-clip-persist on the clipboard only, never a password manager's copy, 32 MB at most, started at login, in the packages" 'grep -qx "ExecStart=/usr/bin/wl-clip-persist --clipboard regular --all-mime-type-regex '"'"'^(?!x-kde-passwordManagerHint).+'"'"' --selection-size-limit 33554432" "$u" && grep -q "takumi-clipboard-hold.service" default/takumi-session && sed "s/#.*//" install/packages/desktop.txt | grep -qw wl-clip-persist'
+
 # --- Wi-Fi power saving follows the charger.
 wp=default/networkmanager/dispatcher.d/80-takumi-wifi-power
 export TAKUMI_POWER_SUPPLY=$t/supply TAKUMI_NET=$t/net
