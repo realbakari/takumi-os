@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Contract checks for the app you are in, in the Palette (commands/app/menu, shell/Core/Providers.qml, docs/palette.md
+# "The app you are in"): a .desktop file's actions, a GTK app's menu bar and actions on the session bus, a dbusmenu
+# tree, and running each, against fake .desktop files and a fake busctl that answers as GLib and libdbusmenu do.
+# Runs on bash 3.2 with jq.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; app menu checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-appmenu.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export HOME=$t/home FAKE=$t/state PATH="$t/bin:$repo/bin:$PATH" TAKUMI_APPS_DIRS=$t/apps
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$t/apps"
+unset LC_ALL LC_MESSAGES; export LANG=C
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+menu() { commands/app/menu "$@"; }
+
+# --- Apps: Firefox with three actions (one named in German too), one with a window class, one with none.
+cat > "$t/apps/firefox.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Firefox
+Icon=firefox
+Exec=firefox %u
+Actions=new-window;new-private-window;missing;
+
+[Desktop Action new-window]
+Name=New Window
+Name[de]=Neues Fenster
+Exec=recorder --new-window %u
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec=recorder --private-window "two words" %U @@u @@ 100%%
+
+[Desktop Action profile-manager]
+Name=Profile Manager
+Exec=recorder -P
+EOF
+printf '[Desktop Entry]\nType=Application\nName=Chromium\nIcon=chromium\nStartupWMClass=chromium-browser\nExec=chromium\nActions=new-window;\n\n[Desktop Action new-window]\nName=New Window\nExec=recorder --chromium\n' > "$t/apps/chromium.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Text Editor\nIcon=org.gnome.TextEditor\nExec=gnome-text-editor\n' > "$t/apps/org.gnome.TextEditor.desktop"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$FAKE/argv"\n' > "$t/bin/recorder"; chmod +x "$t/bin/recorder"
+
+# --- No bus at first: the .desktop file alone.
+rows=$(menu rows firefox)
+check "Firefox's actions, in the order its Actions line gives, and none it names without a group" \
+  '[[ "$(jq -r .title <<< "$rows" | tr "\n" "|")" == "New Window|New Private Window|" ]]'
+check "each under Firefox, as a Menu row run by takumi app menu do desktop" \
+  '[[ "$(jq -c "select(.title == \"New Window\") | [.group, .kind, .icon, .subtitle, .run]" <<< "$rows")" == "[\"Firefox\",\"Menu\",\"firefox\",\"Firefox\",[\"takumi\",\"app\",\"menu\",\"do\",\"desktop\",\"firefox\",\"new-window\"]]" ]]'
+check "found by their words, ids stable, the first a little higher" \
+  '[[ "$(jq -r "select(.title == \"New Private Window\") | .keywords" <<< "$rows")" == "menu Firefox new private window" && "$(jq -r .id <<< "$rows" | head -n 1)" == menu:firefox:action:new-window ]] && jq -s -e ".[0].score > .[1].score" <<< "$rows" >/dev/null'
+check "no Menu row without a menu on the bus" '! jq -e "select(.search == \"menu\")" <<< "$rows" >/dev/null'
+check "the language's own name for an action" '[[ "$(LANG=de_DE.UTF-8 commands/app/menu rows firefox | jq -r .title | head -n 1)" == "Neues Fenster" ]]'
+check "an app found by the window class its .desktop file names" '[[ "$(menu rows chromium-browser | jq -c "[.title, .group, .run[5]]")" == "[\"New Window\",\"Chromium\",\"chromium\"]" ]]'
+check "an app in lower case, and one with nothing: no rows, no failure" '[[ "$(menu rows Firefox | jq -s length)" == 2 && -z "$(menu rows org.example.Nothing)" ]]'
+check "usage: 2" 'rc=0; menu rows >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]] && { rc=0; menu do nothing >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]]; }'
+
+menu "do" desktop firefox new-private-window
+check "an action runs its own Exec: quotes kept whole, field codes and Flatpak's markers gone, %% a percent sign" \
+  '[[ "$(tr "\n" "|" < "$FAKE/argv")" == "--private-window|two words|100%|" ]]'
+check "an action the app does not have: 4" 'rc=0; menu do desktop firefox profile-manager >/dev/null 2>&1 || rc=$?; [[ $rc == 4 ]]'
+check "an app that is not there: 4" 'rc=0; menu do desktop nothing new-window >/dev/null 2>&1 || rc=$?; [[ $rc == 4 ]]'
+
+# --- The session bus: GNOME Text Editor sharing its menu bar (org.gtk.Menus) and actions (org.gtk.Actions), as GLib
+# answers busctl's --json=short; Kate sharing a dbusmenu tree from its process.
+cat > "$t/bin/busctl" <<'FAKE'
+#!/usr/bin/env bash
+[[ "$1" == --user ]] && shift
+[[ "$1" == --json=short ]] && shift
+printf '%s\n' "$*" >> "$FAKE/bus"
+te=/org/gnome/TextEditor
+case "$*" in
+  list) printf '%s' '[{"name":"org.freedesktop.DBus","pid":1},{"name":"org.gnome.TextEditor","pid":4242},{"name":":1.42","pid":4242},{"name":":1.9","pid":777},{"name":":1.10","pid":888}]' ;;
+  "tree --list org.gnome.TextEditor") printf '%s\n' / /org /org/gnome "$te" "$te/menus/menubar" "$te/window/1"; cat "$FAKE/more-windows" 2>/dev/null || true ;;
+  "tree --list :1.9") printf '%s\n' / /MenuBar /MenuBar/1 ;;
+  "tree --list :1.10") printf '%s\n' / /org/example ;;
+  "call org.gnome.TextEditor $te/menus/menubar org.gtk.Menus Start au 1 0")
+    printf '%s' '{"type":"a(uuaa{sv})","data":[[[0,0,[{"label":{"type":"s","data":"_File"},":submenu":{"type":"(uu)","data":[1,0]}},{"label":{"type":"s","data":"_Edit"},":submenu":{"type":"(uu)","data":[1,1]}}]]]]}' ;;
+  "call org.gnome.TextEditor $te/menus/menubar org.gtk.Menus Start au 1 1")
+    printf '%s' '{"type":"a(uuaa{sv})","data":[[[1,0,[{"label":{"type":"s","data":"_New Window"},"action":{"type":"s","data":"app.new-window"}},{":section":{"type":"(uu)","data":[2,0]}}]],[1,1,[{"label":{"type":"s","data":"_Undo"},"action":{"type":"s","data":"win.undo"}},{"label":{"type":"s","data":"Not now"},"action":{"type":"s","data":"app.nope"}},{"label":{"type":"s","data":"Zoom 150%"},"action":{"type":"s","data":"win.zoom"},"target":{"type":"s","data":"1.5"}},{"label":{"type":"s","data":"Fancy"},"action":{"type":"s","data":"win.fancy"},"target":{"type":"(ii)","data":[1,2]}}]]]]}' ;;
+  "call org.gnome.TextEditor $te/menus/menubar org.gtk.Menus Start au 1 2")
+    printf '%s' '{"type":"a(uuaa{sv})","data":[[[2,0,[{"label":{"type":"s","data":"_Export as PDF…"},"action":{"type":"s","data":"win.export"}},{"label":{"type":"s","data":"Save__As"},"action":{"type":"s","data":"win.save-as"}},{"label":{"type":"s","data":"_Quit"},"action":{"type":"s","data":"app.quit"}}]]]]}' ;;
+  "call org.gnome.TextEditor $te/menus/menubar org.gtk.Menus End "*) ;;
+  "call org.gnome.TextEditor $te org.gtk.Actions DescribeAll")
+    printf '%s' '{"type":"a{s(bgav)}","data":[{"new-window":[true,"",[]],"quit":[true,"",[]],"nope":[false,"",[]]}]}' ;;
+  "call org.gnome.TextEditor $te/window/1 org.gtk.Actions DescribeAll")
+    printf '%s' '{"type":"a{s(bgav)}","data":[{"undo":[true,"",[]],"export":[true,"",[]],"save-as":[true,"",[]],"zoom":[true,"s",[]],"fancy":[true,"(ii)",[]]}]}' ;;
+  "call :1.9 /MenuBar/1 com.canonical.dbusmenu GetLayout iias 0 -1 0")
+    printf '%s' '{"type":"u(ia{sv}av)","data":[3,[0,{"children-display":{"type":"s","data":"submenu"}},[{"type":"(ia{sv}av)","data":[1,{"label":{"type":"s","data":"_File"}},[{"type":"(ia{sv}av)","data":[2,{"label":{"type":"s","data":"_Open…"}},[]]},{"type":"(ia{sv}av)","data":[3,{"type":{"type":"s","data":"separator"}},[]]},{"type":"(ia{sv}av)","data":[4,{"label":{"type":"s","data":"Print"},"enabled":{"type":"b","data":false}},[]]},{"type":"(ia{sv}av)","data":[5,{"label":{"type":"s","data":"Hidden"},"visible":{"type":"b","data":false}},[]]}]]},{"type":"(ia{sv}av)","data":[6,{"label":{"type":"s","data":"Settings"}},[{"type":"(ia{sv}av)","data":[7,{"label":{"type":"s","data":"Configure Kate…"}},[]]}]]}]]]}' ;;
+  "call "*" Activate "* | "call "*" Event "*) printf '%s\n' "$*" >> "$FAKE/activated" ;;
+  *) exit 1 ;;
+esac
+FAKE
+chmod +x "$t/bin/busctl"
+
+rows=$(menu rows org.gnome.TextEditor 4242)
+check "Text Editor's menu, in its order, labels without their underlines" \
+  '[[ "$(jq -r "select(.search == null) | .title" <<< "$rows" | tr "\n" "|")" == "New Window|Export as PDF…|Save_As|Quit|Undo|Zoom 150%|" ]]'
+check "where each sits in the menu says it, under the app's name" \
+  '[[ "$(jq -r "select(.title == \"Export as PDF…\") | [.subtitle, .group, .kind, .keywords] | join(\"|\")" <<< "$rows")" == "File|Text Editor|Menu|menu Text Editor File" ]]'
+check "a disabled action, and an item whose parameter is not a plain value, are left out" '! grep -q "Not now\|Fancy" <<< "$rows"'
+check "app actions on the app's path, window actions on its one window's, a parameter carried along" \
+  '[[ "$(jq -c "select(.title == \"Quit\") | .run" <<< "$rows")" == "[\"takumi\",\"app\",\"menu\",\"do\",\"gtk\",\"org.gnome.TextEditor\",\"/org/gnome/TextEditor\",\"quit\"]" && "$(jq -c "select(.title == \"Zoom 150%\") | .run[6:]" <<< "$rows")" == "[\"/org/gnome/TextEditor/window/1\",\"zoom\",\"s\",\"1.5\"]" ]]'
+check "a Menu row last, which types menu into the field" \
+  '[[ "$(jq -c "select(.search) | [.title, .subtitle, .search, .group, .glyph]" <<< "$rows")" == "[\"Menu\",\"Every command in Text Editor'"'"'s menu\",\"menu\",\"Text Editor\",\"apps\"]" ]]'
+check "the groups it subscribed to are let go" 'grep -q "org.gtk.Menus End au 3 0 1 2" "$FAKE/bus"'
+printf '%s\n' /org/gnome/TextEditor/window/2 > "$FAKE/more-windows"
+check "with two windows, which one a window action is for cannot be known: only the app's are offered" \
+  '[[ "$(menu rows org.gnome.TextEditor 4242 | jq -r "select(.search == null) | .title" | tr "\n" "|")" == "New Window|Quit|" ]]'
+rm -f "$FAKE/more-windows"
+
+menu "do" gtk org.gnome.TextEditor /org/gnome/TextEditor/window/1 zoom s 1.5
+menu "do" gtk org.gnome.TextEditor /org/gnome/TextEditor quit
+check "using one activates its action, with its parameter or none" \
+  '[[ "$(sed -n 1p "$FAKE/activated")" == "call org.gnome.TextEditor /org/gnome/TextEditor/window/1 org.gtk.Actions Activate sava{sv} zoom 1 s 1.5 0" && "$(sed -n 2p "$FAKE/activated")" == "call org.gnome.TextEditor /org/gnome/TextEditor org.gtk.Actions Activate sava{sv} quit 0 0" ]]'
+check "a parameter of a type it cannot write: 2" 'rc=0; menu do gtk a /b c "(ii)" x >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]]'
+
+rows=$(menu rows org.kde.kate 777)
+check "a dbusmenu tree, found by the window's process: items with their place, separators, disabled and hidden ones left out" \
+  '[[ "$(jq -r "select(.search == null) | [.title, .subtitle] | join(\"@\")" <<< "$rows" | tr "\n" "|")" == "Open…@File|Configure Kate…@Settings|" ]]'
+check "each runs takumi app menu do dbusmenu with its id" '[[ "$(jq -c "select(.title == \"Open…\") | .run" <<< "$rows")" == "[\"takumi\",\"app\",\"menu\",\"do\",\"dbusmenu\",\":1.9\",\"/MenuBar/1\",\"2\"]" ]]'
+menu "do" dbusmenu :1.9 /MenuBar/1 7
+check "using one sends it a click" 'grep -q "^call :1.9 /MenuBar/1 com.canonical.dbusmenu Event isvu 7 clicked i 0 [0-9]*$" "$FAKE/activated"'
+check "a process with no menu on the bus: no rows" '[[ -z "$(menu rows org.example.App 888)" ]]'
+
+# --- The shell: asked once per window, kept, filtered like the other catalogues, under the app's name.
+p=shell/Core/Providers.qml
+check "the Palette asks for the focused window's app and process, and keeps the rows per window" \
+  'grep -q "\"takumi\", \"app\", \"menu\", \"rows\"" "$p" && grep -q "menuCache\[" "$p" && grep -q "providers.readMenu(pane.niri.focusedWindow())" shell/Core/Open.qml'
+check "a row's group names its heading" 'grep -q "r.group ? String(r.group)" shell/Core/Open.qml'
+
+echo "   $n app menu checks"
+exit $status
