@@ -307,8 +307,9 @@ theme_sed_tokens() {
 # they sit on, apps.tsv every app Takumi ships or offers and what it wears. Yours in ~/.config/takumi/app-faces
 # win, an icon or the tile at a time.
 theme_face_dirs() { printf '%s\n' "$HOME/.config/takumi/app-faces" "$theme_lib_dir/../default/app-faces" /usr/share/takumi/app-faces; }
-# The colours a tile can take: the theme's own, and two neutrals, paper (its text colour) and slate (its quiet one).
-theme_face_roles="accent yellow green cyan blue magenta red paper slate"
+# The colours a tile can take: the theme's own, two neutrals, paper (its text colour) and slate (its quiet one), and
+# indigo, the hue halfway from the theme's blue to its magenta, for an icon that must not share blue's tile.
+theme_face_roles="accent yellow green cyan blue magenta red paper slate indigo"
 
 # theme_face_colours: from key=value palette lines on stdin, every colour an icon is drawn in, as key=value
 # lines. ink is the ground (the background, as 匠 is drawn on the emblem). For each role (theme_face_roles):
@@ -341,6 +342,12 @@ theme_face_colours() {
         src = role == "paper" ? c["foreground"] : role == "slate" ? c["muted"] : c[role]
         if (src == "") src = c["accent"]
         tohsl(src); h = H; s = S
+        if (role == "indigo") {   # halfway round the colour wheel from the theme blue to the theme magenta
+          tohsl(c["blue"] != "" ? c["blue"] : c["accent"]); hb = H; sb = S
+          tohsl(c["magenta"] != "" ? c["magenta"] : c["accent"]); hm = H
+          if (hm - hb > 180) hm -= 360; else if (hb - hm > 180) hm += 360
+          h = (hb + hm) / 2; if (h < 0) h += 360; s = sb
+        }
         if (role == "accent") tile = away(src, 5)
         else if (role == "paper") tile = away(fit(h, s, L, ink, t, dir), 5)
         else {
