@@ -12,6 +12,7 @@ import "Find.js" as Find
 
 Item {
     id: view
+    property int lead: Sizes.pad             // the room over the map: none under the window's header
     property var store: null                 // PeopleModel
     property var people: []                  // those on show (the list as it is found)
     signal picked(string id)
@@ -49,7 +50,7 @@ Item {
     Item {
         id: frame
         anchors.fill: parent
-        anchors.topMargin: Sizes.pad
+        anchors.topMargin: view.lead
         anchors.bottomMargin: Sizes.pad
 
         Column {

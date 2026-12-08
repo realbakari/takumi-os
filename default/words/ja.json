@@ -2961,5 +2961,54 @@
   "Removed old downloaded packages": "古いダウンロード済みパッケージを削除しました",
   "Trimmed the system's logs": "システムのログを縮小しました",
   "No disk here reports its health": "このコンピュータには状態を報告するディスクがありません",
-  "Middle click": "中クリック"
+  "Middle click": "中クリック",
+  "Calculator": "電卓",
+  "Graph": "グラフ",
+  "Keypad": "キーパッド",
+  "Copied {value}": "{value} をコピーしました",
+  "Nothing worked out yet": "まだ計算していません",
+  "{n} answers": {
+    "other": "{n} 件の答え"
+  },
+  "Return keeps a line with its answer and starts the next. The wheel over a number changes it.": "Return で行を答えと一緒に残し、次の行に進みます。数字の上でホイールを回すと値が変わります。",
+  "Try 340 * 1.15, 120 km in mi or sin(x)": "例: 340 * 1.15、120 km in mi、sin(x)",
+  "Notes": "メモ",
+  "{n} words": {
+    "other": "{n} 語"
+  },
+  "{n} notes": {
+    "other": "{n} 件のメモ"
+  },
+  "No notes yet": "メモはまだありません",
+  "All notes": "すべてのメモ",
+  "Kept": "保存済み",
+  "Logins": "ログイン",
+  "Codes": "コード",
+  "Backup": "バックアップ",
+  "People": "連絡先",
+  "{n} people": {
+    "other": "{n} 人"
+  },
+  "{found} of {all}": "{all}中 {found}",
+  "Choose a program to follow it here": "プログラムを選ぶと、ここで追えます",
+  "Play {station}": "{station} を再生",
+  "+ Add city": "+ 都市を追加",
+  "Add a city": "都市を追加",
+  "No other cities yet. Add one to see its time and where it is in the day.": "ほかの都市はまだありません。追加すると、その時刻と一日のどのあたりにいるかが分かります。",
+  "The sound server gave nothing to show": "サウンドサーバーから表示できるものが届きませんでした",
+  "The sound server did not answer": "サウンドサーバーが応答しませんでした",
+  "No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.": "スピーカーもヘッドホンもありません。差し込むか Bluetooth でつなぐと、ここに表示されます。",
+  "No microphone. One you plug in or connect shows here, with its mute.": "マイクがありません。差し込むかつなぐと、ミュートと一緒にここに表示されます。",
+  "Nothing for them to play or pause. An app that plays music or video shows here.": "再生や一時停止するものがありません。音楽や動画を再生するアプリがここに表示されます。",
+  "No app is listening. One that uses a microphone shows here while it does.": "聞いているアプリはありません。マイクを使うアプリは、使っている間ここに表示されます。",
+  "Level": "レベル",
+  "Silent": "無音",
+  "Opening a page on this network": "このネットワークにページを開いています",
+  "Drop did not open in time. Try again, or run takumi drop in a terminal to see why.": "Drop が時間内に開きませんでした。もう一度試すか、端末で takumi drop を実行して理由を確かめてください。",
+  "Offer files": "ファイルを差し出す",
+  "Nothing offered yet. Choose files, or let them go on this window, and a phone that scans the code can take them. What a phone sends back goes to {folder}.": "まだ何も差し出していません。ファイルを選ぶか、このウィンドウにドロップすると、コードを読み取った電話が受け取れます。電話から送られたものは {folder} に入ります。",
+  "The page could not be opened.": "ページを開けませんでした。",
+  "Your Music folder has no songs yet": "ミュージックフォルダにはまだ曲がありません",
+  "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "ミュージックは、ミュージックフォルダの曲をタグから読み取り、アルバムとアーティスト別に再生します。曲やアルバムをそこにコピーすると、ここに表示されます。",
+  "Open the Music folder": "ミュージックフォルダを開く"
 }

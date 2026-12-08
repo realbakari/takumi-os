@@ -12,10 +12,11 @@ first line is the note's title; nothing else about a note is asked for. In a
 wide window the list is at the left and the open note at the right; in a
 narrow one there is one of them at a time, with **All notes** to go back.
 
-**The note** is a column of plain text no wider than reads well (about 62
-letters), set a size larger than the shell's own words, in the middle of its
-pane. Above it, at the right, one quiet word says **Keeping…** or **Kept**.
-Under it: how many words it has, and **Read**, **Pin** (or **Unpin**),
+**The note** is plain text no wider than reads well (about 62 letters), set a
+size larger than the shell's own words, from the window's margin as in every
+Takumi app. The header over it says **Notes** and, quietly, how many words the
+note has and **Keeping…** or **Kept** (with no note open, how many notes there
+are). Under the note: **Read**, **Pin** (or **Unpin**),
 **Show in Files**, and **Take out**, which asks first, in place, and then
 moves the file to the Trash.
 

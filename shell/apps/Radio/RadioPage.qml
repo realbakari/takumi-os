@@ -51,7 +51,6 @@ Item {
             if (now.paused) parts.push(Words.tr("paused"));
             return parts.join(" · ");
         }
-        if (store.failed && store.listed.length === 0) return Words.tr("The station directory did not answer");
         if (store.words !== "") return store.asking ? Words.tr("Looking for “{w}”", { w: store.words }) : Words.n(store.found.length, "{n} station for “{w}”", "{n} stations for “{w}”").replace("{w}", store.words);
         return store.near.length ? Words.n(store.near.length, "Nothing is playing · {n} station most listened to near here", "Nothing is playing · {n} stations most listened to near here")
                                  : Words.tr("Nothing is playing");
@@ -73,6 +72,8 @@ Item {
         for (const r of mine) seen[r.s.id] = 1;
         return mine.concat(theirs.filter(r => !seen[r.s.id]));
     }
+    // With nothing playing, the station to start again with: the last heard, or else the first kept.
+    readonly property var again: !store || page.station ? null : (store.heard.length ? store.heard[0] : store.kept.length ? store.kept[0] : null)
     readonly property var keptIds: {
         const o = {};
         if (store) for (const s of store.kept) o[s.id] = true;
@@ -133,11 +134,18 @@ Item {
         property var entries: []
         property bool heads: true
         property string empty: ""
+        property bool again: false       // the empty line is a failure that asking again may mend
         clip: true
         property real offset: 0
         readonly property real most: Math.max(0, listColumn.height - height)
         WheelHandler { onWheel: event => list.offset = Math.max(0, Math.min(list.most, list.offset - event.angleDelta.y / 2)) }
-        Note { visible: list.entries.length === 0 && list.empty !== ""; width: parent.width; text: list.empty }
+        Column {
+            visible: list.entries.length === 0 && list.empty !== ""
+            width: parent.width
+            spacing: Style.stepItem
+            Note { width: parent.width; text: list.empty }
+            Verb { visible: list.again; words: Words.tr("Try again"); onClicked: page.store.retry() }
+        }
         Column {
             id: listColumn
             y: -list.offset
@@ -244,13 +252,15 @@ Item {
             Column {
                 width: parent.width
                 spacing: Style.stepHair
+                // The station, large. Off air there is no name to make large: the heading above says so, and
+                // the line under it says what to do.
                 Label {
+                    visible: page.station !== null
                     width: parent.width
-                    text: page.station ? page.station.name : Words.tr("Nothing playing")
+                    text: page.station ? page.station.name : ""
                     font.pixelSize: Style.display
                     font.weight: Font.DemiBold
                     font.letterSpacing: Style.displayTracking
-                    dim: page.station ? 1 : Style.textFaint
                     elide: Text.ElideRight
                 }
                 Label {
@@ -263,6 +273,12 @@ Item {
                                          + (page.station.placed === "country" ? Words.tr(" (its country’s middle)") : "")
                                        : Words.tr("Choose a station on the tuner or in a list. It keeps playing with this window closed, and its volume is in the Audio Deck as Radio.")
                 }
+            }
+            // Off air, the station you last listened to, one press away.
+            Verb {
+                visible: page.again !== null
+                words: page.again ? Words.tr("Play {station}", { station: page.again.name }) : ""
+                onClicked: page.store.play(page.again.id)
             }
             // What the station says is on, when it says.
             Column {
@@ -321,11 +337,14 @@ Item {
     }
 
     // --- The tuner, across ---
+    // Its scale's line and words start at the column's edge: the dial's own margin, kept for the marks'
+    // round ends, lies outside it. With no station placed on it yet it is not drawn: a scale of nothing.
     Tuner {
         id: tune
-        anchors { left: parent.left; right: parent.right }
-        y: air.y + Math.max(air.height, page.wide ? world.height : 0) + Style.stepRegion
-        height: Sizes.tuner
+        anchors { left: parent.left; leftMargin: -tune.pad; right: parent.right; rightMargin: -tune.pad }
+        y: air.y + Math.max(air.height, page.wide ? world.height : 0) + (visible ? Style.stepRegion : 0)
+        visible: marks.length > 0
+        height: visible ? Sizes.tuner : 0
         here: page.store ? page.store.here : null
         stations: page.wide ? page.theirs.concat(page.mine).map(r => r.s) : page.rows.map(r => r.s)
         keptIds: page.keptIds
@@ -390,6 +409,7 @@ Item {
                  : page.store.asking ? Words.tr("Asking the station directory")
                  : page.store.failed ? Words.tr("The station directory did not answer. Is this computer online?")
                  : page.store.words !== "" ? Words.tr("No station is called that or plays it. Try a genre, like jazz, or a city.") : ""
+            again: page.store !== null && page.store.failed && !page.store.asking
         }
     }
 }

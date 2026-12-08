@@ -1,7 +1,8 @@
 // Drop's one page. One sentence at the top. On the left the code a phone's camera reads, the address it
 // stands for, and how long the page stays open, as a line that runs down. On the right what is offered, each
 // file with whoever is taking it and how far it has gone; then what has arrived, and where it was put. Files
-// let go anywhere on the page are offered. A narrow window puts the code on top. Every mark is something the
+// let go anywhere on the page, or picked with "Choose files…", are offered; with none, the list says what Drop
+// does. A narrow window puts the code on top. Every mark is something the
 // page said (DropModel.qml); what has not happened is not drawn. See docs/drop.md.
 import QtQuick
 import "../Look"
@@ -19,8 +20,9 @@ Item {
     function time(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
     function said() {
         if (!store) return "";
-        if (store.trouble !== "" && !store.opened) return store.trouble;
-        if (!store.opened) return Words.tr("Opening");
+        if (!store.opened) return store.trouble !== "" ? store.trouble
+                                : store.closed ? Words.tr("The page could not be opened.")
+                                : Words.tr("Opening a page on this network");
         if (store.closed) return Words.tr("Closed: nothing can be taken or sent now");
         const n = store.offered.length, parts = [];
         parts.push(n === 0 ? Words.tr("Open to take files from a phone on this network")
@@ -93,7 +95,8 @@ Item {
         x: Math.round(spare / 2) + Sizes.ringGap
         y: header.height + Style.stepRegion + Sizes.ringGap + Math.round(slack / 3)
         width: page.side
-        height: page.live ? page.side + Sizes.ringGap + Style.stepGroup + under.implicitHeight : Sizes.codeMin
+        // Opening, it takes no room: what Drop does, under Offered, is the first thing read.
+        height: page.live ? page.side + Sizes.ringGap + Style.stepGroup + under.implicitHeight : shut.visible ? shut.implicitHeight : 0
         Code {
             id: face
             width: page.side
@@ -105,11 +108,12 @@ Item {
         }
         // Not open: no square is drawn, only what happened and the way back.
         Column {
+            id: shut
             visible: page.store !== null && page.store.closed
             width: parent.width
             spacing: Style.stepGroup
             Note { width: parent.width; dim: Style.textDim
-                   text: page.store && page.store.trouble !== "" && !page.store.opened ? Words.tr("The page could not be opened.") : Words.tr("The page is closed. Nothing on this computer is reachable through it now.") }
+                   text: page.store && !page.store.opened ? Words.tr("The page could not be opened.") : Words.tr("The page is closed. Nothing on this computer is reachable through it now.") }
             Verb { words: Words.tr("Open again"); onClicked: page.store.start() }
         }
         // No code to draw: the address is typed instead, and the square says why.
@@ -172,7 +176,7 @@ Item {
     Item {
         id: lists
         x: page.wide ? codeBox.x + codeBox.width + Sizes.ringGap + Style.stepRegionWide : 0
-        y: page.wide ? codeBox.y : codeBox.y + codeBox.height + Style.stepRegion
+        y: page.wide ? codeBox.y : codeBox.height > 0 ? codeBox.y + codeBox.height + Style.stepRegion : header.height + Style.stepRegion
         width: Math.min(Sizes.listMax, page.width - x)
         height: page.height - y
         clip: true
@@ -183,10 +187,16 @@ Item {
             Column {
                 width: parent.width
                 Head { text: Words.tr("Offered"); bottomPadding: Style.stepTight }
-                Note {
+                // Nothing offered: what Drop does, said where the eye lands, with the way to start.
+                Label {
                     visible: page.store !== null && page.store.offered.length === 0
                     width: parent.width
-                    text: Words.tr("Nothing yet. Let files go on this window to offer them.")
+                    bottomPadding: Style.stepItem
+                    text: Words.tr("Nothing offered yet. Choose files, or let them go on this window, and a phone that scans the code can take them. What a phone sends back goes to {folder}.",
+                                   { folder: page.store && page.store.into !== "" ? page.store.into.replace(/^.*\//, "") : Words.tr("Downloads") })
+                    font.pixelSize: Style.body
+                    dim: Style.textDim
+                    wrapMode: Text.WordWrap
                 }
                 Repeater {
                     model: page.store ? page.store.offered : []
@@ -232,6 +242,12 @@ Item {
                             }
                         }
                     }
+                }
+                Item { width: 1; height: Style.stepItem; visible: page.store !== null && page.store.offered.length > 0 }
+                Verb {
+                    visible: page.store !== null && !page.store.closed
+                    words: Words.tr("Choose files…")
+                    onClicked: page.store.choose()
                 }
             }
 

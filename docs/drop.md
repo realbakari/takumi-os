@@ -30,12 +30,16 @@ camera will not do, and what the page is doing: "Waiting for a phone to scan it"
 
 **Offered.** Each file with its size. A device that takes one is tied to it: "going to iPhone at
 192.168.1.20" with a line for how far it has gone, then "taken by …". Files let go anywhere on the window
-are offered at once, under the same code.
+are offered at once, under the same code, and so are files picked with "Choose files…" under the list (the
+file chooser is zenity's). With nothing offered, the list says what Drop does in one sentence instead: files
+chosen or let go are taken by a phone that scans the code, and what a phone sends goes to Downloads.
 
 **Arrived.** What a phone sent back: the name, its size, who it came from and the folder it is in. Pressing
 one opens that folder.
 
-**The sentence.** "2 files are offered to this network · 1 taken · 1 arrived".
+**The sentence.** "2 files are offered to this network · 1 taken · 1 arrived". Before the page is open
+it says "Opening a page on this network", and the code takes no room yet. A page that has not given its
+address in twenty seconds is stopped, and the sentence says so, with "Open again" where the code would be.
 
 On the phone the page lists what is offered, each a press to keep it, and has one control to choose files to
 send back. It is a page of Takumi's own, with nothing fetched from anywhere else.

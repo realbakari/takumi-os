@@ -9,6 +9,7 @@ import "../Parts"
 
 Item {
     id: editor
+    property int lead: Sizes.pad             // the room over the form: none under the window's header
     property var store: null                 // PeopleModel
     property string was: ""                  // the person's id; "" for someone new
     property string wasName: ""
@@ -53,7 +54,7 @@ Item {
             id: form
             width: Math.min(editor.width - Sizes.pad * 2, Sizes.column)
             x: Sizes.pad
-            y: Sizes.pad
+            y: editor.lead
             spacing: Style.stepBlock
             readonly property int half: Math.floor((width - Style.stepGroup) / 2)
 

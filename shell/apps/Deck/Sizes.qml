@@ -27,6 +27,7 @@ Singleton {
     readonly property int dot:          Style.space(6)
     readonly property int kept:         240                    // readings the trace holds: twelve seconds at twenty a second
     readonly property int every:        2000                   // the apps and devices are read again this often (ms)
+    readonly property int patience:     8000                   // a reading not done by then is stopped and said (ms)
     readonly property real floor:       -48                    // the quietest the trace's scale shows (dB)
     readonly property var marks:        [-6, -12, -24]         // the lines across the trace (dB)
 }

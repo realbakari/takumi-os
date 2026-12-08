@@ -32,17 +32,20 @@ the decibel scale, the last second in the accent, a dotted line where the loudes
 readings: the stream as it arrives (kbit/s), its codec, how loud the last two seconds came out (dB), and
 how many times the station was played in the last day. Pause, Stop and Keep. Beside it, the world: a line
 from here to the country of every station listed, thicker with more of them, the playing one in the accent,
-and night lying where it is night now.
+and night lying where it is night now. Off air there is no large name: a line says how to choose a
+station, and the one you last heard (or else the first you kept) is one press away.
 
 **The tuner.** Across the window, Radio's dial. Every station listed is a mark on one scale of distance from
 here, from 10 km to the far side of the world, ten times as far for each step of the scale. A mark is as
 tall as the station is played; a kept station's mark is in the accent's tint; the station playing has the
 needle and its name over it. Stations that do not give their own place stand at their country's middle,
 side by side and fainter, because their distance is a guess. Pointing at a mark names it, pressing plays it.
+Until a station is placed on it, the tuner is not drawn.
 
 **The lists.** Yours, on the left: kept stations, then the last few heard. The directory's, on the right: the
 most listened to near here, or what a search found, with the line to type a name, a genre or a place on.
-Each row gives its distance and how many plays it had today. Pressing the station playing pauses it.
+Each row gives its distance and how many plays it had today. Pressing the station playing pauses it. When
+the directory does not answer, its list says so once, with **Try again**.
 
 A narrow window drops the world and puts the two lists together under the tuner.
 

@@ -1,6 +1,7 @@
 // The window's page. In a wide window the list is at the left and the open note at the right; in a narrow one
-// there is one of them at a time. The note is the page: a column of writing no wider than reads well, the word
-// at its top right saying whether it is kept, and under it, quietly, its length and what can be done with it.
+// there is one of them at a time, under a header: the name, and one quiet line saying how long the open note is
+// and whether it is kept. The note is the page: writing no wider than reads well, from the window's margin, and
+// under it, quietly, what can be done with it.
 // It keeps itself: a moment after typing stops, and whenever the note is left, the window loses the keys or
 // closes. The list is found through as you type (takumi notes find), the arrows walk it and Return opens the
 // note. Esc steps back: out of a question, then what was typed to find, then the window closes.
@@ -189,14 +190,69 @@ FocusScope {
         }
     }
 
+    // What the header says beside the name. With a note open: how long it is and whether it is kept; otherwise how
+    // many notes there are. What the last action said, when it did not fail, comes first.
+    function said() {
+        if (!store || broken) return "";
+        if (store.said !== "" && !store.failed) return store.said;
+        if (noteShown && (store.openId !== "" || !bare)) {
+            const kept = store.clash || store.failed || bare ? ""
+                       : unkept || store.keeping ? Words.tr("Keeping…") : store.openId !== "" ? Words.tr("Kept") : "";
+            return [store.openId !== "" ? Words.n(store.words, "{n} word", "{n} words") : "", kept].filter(t => t !== "").join(" · ");
+        }
+        if (!ready) return "";
+        return store.total === 0 ? Words.tr("No notes yet") : Words.n(store.total, "{n} note", "{n} notes");
+    }
+
+    // --- The name, and one quiet sentence; in a narrow window with a note open, the way back to the list ---
+    Item {
+        id: header
+        x: Sizes.pad
+        y: Sizes.pad
+        width: page.width - Sizes.pad * 2
+        height: Math.max(title.implicitHeight, Sizes.act)
+        visible: !page.broken
+        Label {
+            id: title
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            text: Words.tr("Notes")
+            font.pixelSize: Style.heading
+            font.weight: Font.DemiBold
+            font.letterSpacing: Style.displayTracking
+        }
+        Label {
+            anchors.left: title.right
+            anchors.leftMargin: Style.stepGroup
+            anchors.right: back.visible ? back.left : parent.right
+            anchors.rightMargin: back.visible ? Style.stepItem : 0
+            anchors.baseline: title.baseline
+            text: page.said()
+            font.pixelSize: Style.body
+            dim: Style.textDim
+            elide: Text.ElideRight
+        }
+        Act {
+            id: back
+            anchors.right: parent.right
+            anchors.rightMargin: -Style.stepGroup
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !page.wide && page.noteShown
+            text: Words.tr("All notes")
+            onClicked: page.look()
+        }
+    }
+
     // --- The list ---
     Item {
         id: listPane
         visible: page.listShown
-        anchors.top: parent.top
+        anchors.top: header.bottom
+        anchors.topMargin: Style.stepRegion
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: Sizes.pad
         anchors.left: parent.left
-        anchors.margins: Sizes.pad
+        anchors.leftMargin: Sizes.pad
         width: page.wide ? Sizes.listWidth : parent.width - Sizes.pad * 2
 
         Act {
@@ -283,10 +339,8 @@ FocusScope {
     Rectangle {
         id: divide
         visible: page.wide && page.listShown
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.topMargin: Sizes.pad
-        anchors.bottomMargin: Sizes.pad
+        anchors.top: listPane.top
+        anchors.bottom: listPane.bottom
         x: Sizes.pad + Sizes.listWidth + Style.stepRegion
         width: Style.hairline
         color: Theme.tint(Sizes.rule)
@@ -296,49 +350,22 @@ FocusScope {
     Item {
         id: notePane
         visible: page.noteShown
-        anchors.top: parent.top
+        anchors.top: header.bottom
+        anchors.topMargin: Style.stepRegion
         anchors.bottom: parent.bottom
         x: page.wide ? divide.x + divide.width : 0
         width: parent.width - x
-        // Everything in the pane keeps to one column: the writing's measure, in the middle when there is room.
-        readonly property int column: Math.max(0, Math.min(width - Sizes.pad * 2, Sizes.measure))
-        readonly property int columnX: Math.round((width - column) / 2)
-
-        // Over the note: the way back to the list in a narrow window, and whether the note is kept.
-        Item {
-            id: bar
-            x: notePane.columnX
-            y: Sizes.pad
-            width: notePane.column
-            height: Sizes.field
-            Act {
-                anchors.left: parent.left
-                anchors.leftMargin: -Style.stepGroup
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !page.wide
-                text: Words.tr("All notes")
-                onClicked: page.look()
-            }
-            Label {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, parent.width * 0.7)
-                horizontalAlignment: Text.AlignRight
-                font.pixelSize: Style.caption
-                dim: Style.textFaint
-                text: !page.store || page.store.failed || page.store.clash ? ""
-                    : page.store.said !== "" ? page.store.said
-                    : page.bare ? ""
-                    : page.unkept || page.store.keeping ? Words.tr("Keeping…")
-                    : page.store.openId !== "" ? Words.tr("Kept") : ""
-            }
-        }
+        // Everything in the pane keeps to one column from the window's margin (or the line's gap) to the margin at
+        // the right; the writing in it keeps to its measure, so a line never runs longer than reads well.
+        readonly property int columnX: page.wide ? Style.stepRegion : Sizes.pad
+        readonly property int column: Math.max(0, width - columnX - Sizes.pad)
+        readonly property int measure: Math.min(column, Sizes.measure)
 
         // What needs the person: the file changed underneath, or the note could not be written.
         Column {
             id: notice
             x: notePane.columnX
-            anchors.top: bar.bottom
+            anchors.top: parent.top
             width: notePane.column
             spacing: Style.stepSnug
             Label {
@@ -399,9 +426,9 @@ FocusScope {
                 function take() { forceActiveFocus(); }
                 x: notePane.columnX
                 y: -sheet.offset
-                width: notePane.column
+                width: notePane.measure
                 height: Math.max(sheet.height, implicitHeight)
-                topPadding: Style.stepGroup
+                topPadding: 0
                 bottomPadding: Style.stepRegionWide
                 readOnly: page.store !== null && page.store.moving
                 textFormat: TextEdit.PlainText
@@ -438,8 +465,8 @@ FocusScope {
                 visible: page.drawn
                 x: notePane.columnX
                 y: -sheet.offset
-                width: notePane.column
-                topPadding: Style.stepGroup
+                width: notePane.measure
+                topPadding: 0
                 bottomPadding: Style.stepRegionWide
                 textFormat: Text.MarkdownText
                 text: page.drawn ? page.asDrawn(edit.text) : ""
@@ -472,7 +499,8 @@ FocusScope {
             }
         }
 
-        // Under the note, quietly: how long it is, and what can be done with it. Taking it out asks here first.
+        // Under a kept note, quietly, what can be done with it; its length and whether it is kept are in the header.
+        // Taking it out asks here first. A note not kept yet has nothing here, so nothing is drawn.
         Column {
             id: foot
             x: notePane.columnX
@@ -481,30 +509,15 @@ FocusScope {
             width: notePane.column
             spacing: Style.stepSnug
 
-            Rectangle {
-                width: parent.width
-                height: Style.hairline
-                color: Theme.tint(Sizes.rule)
-            }
             Item {
                 width: parent.width
                 height: Sizes.act
-                visible: !page.asking
-                Label {
-                    anchors.left: parent.left
-                    anchors.right: verbs.left
-                    anchors.rightMargin: Style.stepItem
-                    anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: Style.caption
-                    dim: Style.textFaint
-                    text: page.store && page.store.openId !== "" ? Words.n(page.store.words, "{n} word", "{n} words") : ""
-                }
+                visible: !page.asking && page.store !== null && page.store.openId !== ""
                 Row {
                     id: verbs
-                    anchors.right: parent.right
-                    anchors.rightMargin: -Style.stepGroup
+                    anchors.left: parent.left
+                    anchors.leftMargin: -Style.stepGroup   // the words line up with the writing, their wash in the margin
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: page.store !== null && page.store.openId !== ""
                     spacing: Style.stepTight
                     Act {
                         text: page.drawn ? Words.tr("Write") : Words.tr("Read")

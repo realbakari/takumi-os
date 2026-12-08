@@ -1,8 +1,8 @@
-// The window's page. In a wide window the list is at the left and the person chosen at the right; in a narrow one
-// there is one of them at a time. The list is found through as you type: the field at its top has the keys when
-// the window opens, the arrows walk the list and Return opens the person. Adding or changing someone takes the
-// person's place. With nobody kept there is one calm page that says what People is for; with a file it cannot
-// read, one that says so. Esc steps back: out of a question, the form, a person, then what was typed.
+// The window's page. Under a header (the name, and how many people are kept) the list is at the left and the
+// person chosen at the right in a wide window; in a narrow one there is one of them at a time. The list is found
+// through as you type: the field at its top has the keys when the window opens, the arrows walk the list and
+// Return opens the person. Adding or changing someone takes the person's place. With nobody kept there is one
+// calm page that says what People is for; with a file it cannot read, one that says so. Esc steps back: out of a question, the form, a person, then what was typed.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -166,14 +166,48 @@ Item {
         }
     }
 
+    // What the header says beside the name: how many people are kept, and how many of them the field finds.
+    function said() {
+        if (!store) return "";
+        const all = store.people.length;
+        if (search.text.trim() !== "") return Words.tr("{found} of {all}", { found: found.length, all: Words.n(all, "{n} person", "{n} people") });
+        return Words.n(all, "{n} person", "{n} people");
+    }
+
+    // --- The name, and one quiet sentence, over the list and the person ---
+    Item {
+        id: header
+        visible: page.panes
+        x: Sizes.pad
+        y: Sizes.pad
+        width: page.width - Sizes.pad * 2
+        height: title.implicitHeight
+        Label {
+            id: title
+            text: Words.tr("People")
+            font.pixelSize: Style.heading
+            font.weight: Font.DemiBold
+            font.letterSpacing: Style.displayTracking
+        }
+        Label {
+            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
+            text: page.said()
+            font.pixelSize: Style.body
+            dim: Style.textDim
+            elide: Text.ElideRight
+        }
+    }
+
     // --- The list ---
     Item {
         id: listPane
         visible: page.listShown
-        anchors.top: parent.top
+        anchors.top: header.bottom
+        anchors.topMargin: Style.stepRegion
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: Sizes.pad
         anchors.left: parent.left
-        anchors.margins: Sizes.pad
+        anchors.leftMargin: Sizes.pad
         width: page.wide ? Sizes.listWidth : parent.width - Sizes.pad * 2
 
         Verb {
@@ -272,26 +306,26 @@ Item {
     Rectangle {
         id: divide
         visible: page.wide && page.listShown
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.topMargin: Sizes.pad
-        anchors.bottomMargin: Sizes.pad
+        anchors.top: listPane.top
+        anchors.bottom: listPane.bottom
         x: Sizes.pad + Sizes.listWidth + Style.stepRegion
         width: Style.hairline
         color: Theme.tint(Style.lineHair)
     }
 
-    // --- The person, or the form ---
+    // --- The person, or the form: under the header, which gives them the room above ---
     Item {
         id: sidePane
         visible: page.sideShown
-        anchors.top: parent.top
+        anchors.top: header.bottom
+        anchors.topMargin: Style.stepRegion
         anchors.bottom: parent.bottom
         x: page.wide && page.listShown ? divide.x + divide.width : 0
         width: parent.width - x
 
         PersonView {
             id: personView
+            lead: 0
             anchors { top: parent.top; bottom: parent.bottom; left: parent.left }
             width: page.roomy ? Sizes.personPane : parent.width
             visible: !page.editing && (!page.mapped || page.roomy)
@@ -302,6 +336,7 @@ Item {
             onLeave: { page.opened = false; page.later(); }
         }
         Whereabouts {
+            lead: 0
             anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
             width: page.roomy ? parent.width - Sizes.personPane : parent.width
             visible: (page.mapped || page.roomy) && !page.editing
@@ -311,6 +346,7 @@ Item {
         }
         PersonEditor {
             id: editor
+            lead: 0
             anchors.fill: parent
             visible: page.editing
             store: page.store

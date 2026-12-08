@@ -3005,5 +3005,58 @@
   "Removed old downloaded packages": "Pacotes baixados antigos removidos",
   "Trimmed the system's logs": "Registros do sistema reduzidos",
   "No disk here reports its health": "Nenhum disco aqui informa a própria saúde",
-  "Middle click": "Clique do meio"
+  "Middle click": "Clique do meio",
+  "Calculator": "Calculadora",
+  "Graph": "Gráfico",
+  "Keypad": "Teclado",
+  "Copied {value}": "Copiado: {value}",
+  "Nothing worked out yet": "Nada calculado ainda",
+  "{n} answers": {
+    "one": "{n} resultado",
+    "other": "{n} resultados"
+  },
+  "Return keeps a line with its answer and starts the next. The wheel over a number changes it.": "Enter guarda uma linha com o resultado e começa a próxima. A roda sobre um número o altera.",
+  "Try 340 * 1.15, 120 km in mi or sin(x)": "Experimente 340 * 1.15, 120 km in mi ou sin(x)",
+  "Notes": "Notas",
+  "{n} words": {
+    "one": "{n} palavra",
+    "other": "{n} palavras"
+  },
+  "{n} notes": {
+    "one": "{n} nota",
+    "other": "{n} notas"
+  },
+  "No notes yet": "Nenhuma nota ainda",
+  "All notes": "Todas as notas",
+  "Kept": "Guardada",
+  "Logins": "Logins",
+  "Codes": "Códigos",
+  "Backup": "Backup",
+  "People": "Pessoas",
+  "{n} people": {
+    "one": "{n} pessoa",
+    "other": "{n} pessoas"
+  },
+  "{found} of {all}": "{found} de {all}",
+  "Choose a program to follow it here": "Escolha um programa para acompanhá-lo aqui",
+  "Play {station}": "Reproduzir {station}",
+  "+ Add city": "+ Adicionar cidade",
+  "Add a city": "Adicionar uma cidade",
+  "No other cities yet. Add one to see its time and where it is in the day.": "Nenhuma outra cidade ainda. Adicione uma para ver a hora dela e em que parte do dia ela está.",
+  "The sound server gave nothing to show": "O servidor de som não deu nada para mostrar",
+  "The sound server did not answer": "O servidor de som não respondeu",
+  "No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.": "Nenhum alto-falante ou fone de ouvido. Conecte um, por cabo ou por Bluetooth, e ele aparece aqui.",
+  "No microphone. One you plug in or connect shows here, with its mute.": "Nenhum microfone. O que você conectar aparece aqui, com o botão de silenciar.",
+  "Nothing for them to play or pause. An app that plays music or video shows here.": "Nada para tocar ou pausar. Um app que toque música ou vídeo aparece aqui.",
+  "No app is listening. One that uses a microphone shows here while it does.": "Nenhum app está ouvindo. Um app que use um microfone aparece aqui enquanto o usa.",
+  "Level": "Nível",
+  "Silent": "Silêncio",
+  "Opening a page on this network": "Abrindo uma página nesta rede",
+  "Drop did not open in time. Try again, or run takumi drop in a terminal to see why.": "O Drop não abriu a tempo. Tente de novo, ou rode takumi drop em um terminal para ver por quê.",
+  "Offer files": "Oferecer arquivos",
+  "Nothing offered yet. Choose files, or let them go on this window, and a phone that scans the code can take them. What a phone sends back goes to {folder}.": "Nada oferecido ainda. Escolha arquivos, ou solte-os nesta janela, e um celular que ler o código poderá pegá-los. O que um celular enviar de volta vai para {folder}.",
+  "The page could not be opened.": "Não foi possível abrir a página.",
+  "Your Music folder has no songs yet": "Sua pasta Música ainda não tem músicas",
+  "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "O Música toca as músicas da sua pasta Música, por álbum e artista, lidas das suas etiquetas. Copie músicas ou álbuns inteiros para lá e eles aparecem aqui.",
+  "Open the Music folder": "Abrir a pasta Música"
 }
