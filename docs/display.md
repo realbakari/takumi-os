@@ -83,7 +83,10 @@ on that port does not inherit them. The built-in screen, a monitor that does
 not say what it is, and two monitors that say the same are kept under their
 port. What was kept for a monitor that is not plugged in stays in the file,
 word for word, until it is back. niri turns the built-in screen off by itself
-when the lid closes.
+when the lid closes, and wakes the screens when it opens ([power.md](power.md)).
+A screen that can vary its refresh rate is marked `variable-refresh-rate
+on-demand=true` in its block, so it varies only for a game
+([gaming.md](gaming.md#a-refresh-rate-that-follows-the-game)).
 
 The laptop screen off by hand is `niri msg output eDP-1 off` (the built-in
 screen is the output named `eDP`, `LVDS` or `DSI`), refused unless another
@@ -189,8 +192,9 @@ together.
 state: the keep-or-go-back conversation answered yes, no and with silence,
 what is written for next time, text size, the night light, arranging above
 and below, a screen dropped on the map (where it comes to rest, with the map's
-`Place.js` held to the same answers under node), the laptop screen off and the guard that brings it back, and fine
-brightness steps. In the VM,
+`Place.js` held to the same answers under node), the laptop screen off and the guard that brings it back, fine
+brightness steps, and the screens that can vary their refresh rate marked
+on-demand. In the VM,
 niri runs nested with one output, `winit`, whose scale can change; see
 [vm.md](vm.md).
 

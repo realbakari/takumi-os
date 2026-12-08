@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Restart Wi-Fi, Bluetooth, sound or the desktop when one stops working, and say what was done
-usage: <wifi|bluetooth|sound|desktop>
+summary: Restart Wi-Fi, Bluetooth, sound, the touchpad or the desktop when one stops working, and say what was done
+usage: <wifi|bluetooth|sound|touchpad|desktop>
 example: takumi doctor restart wifi
 risk: 1
 glyph: restart
@@ -11,7 +11,9 @@ set -euo pipefail
 # The Palette's fix-it rows (commands/palette/doctor, docs/doctor.md), each a conversation in the Core that
 # ends in one sentence. Wi-Fi: the wireless card's driver is unloaded and loaded again, then the radio is
 # switched on; without a driver module, NetworkManager is restarted. Bluetooth: the Bluetooth service is
-# restarted and paired, trusted devices are connected again. Sound: the user's PipeWire. The desktop:
+# restarted and paired, trusted devices are connected again. Sound: the user's PipeWire. The touchpad: its own
+# device is let go by its driver and taken again (the driver's unbind and bind), so the keyboard, a touchscreen or
+# another device on the same driver are not touched. The desktop:
 # takumi-shell.service, without ending the session; apps stay open.
 # Exit status: 0 done · 2 usage · 3 nothing here to restart · 1 it did not come back.
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; . "$l/bluetooth.sh"; break; }; done
@@ -101,6 +103,38 @@ sound() {
   fi
 }
 
+touchpad() {
+  local sys=${TAKUMI_INPUT_SYS:-/sys/class/input} i name="" dev="" drv="" id mod
+  # The touchpad: an input device that says so by name, else the first that is a pointer moved on a surface
+  # (INPUT_PROP_POINTER, the lowest bit of its properties) and is not a mouse.
+  for i in "$sys"/input*; do
+    [[ -r "$i/name" ]] || continue
+    if grep -qiE 'touchpad|trackpad|clickpad' "$i/name"; then name=$(cat "$i/name"); dev=$i; break; fi
+  done
+  if [[ -z "$dev" ]]; then
+    for i in "$sys"/input*; do
+      [[ -r "$i/properties" ]] || continue
+      (( (16#$(tr -dc '0-9a-fA-F' < "$i/properties" | tail -c 2) & 1) == 1 )) 2>/dev/null || continue
+      grep -qi mouse "$i/name" 2>/dev/null && continue
+      name=$(cat "$i/name" 2>/dev/null || echo touchpad); dev=$i; break
+    done
+  fi
+  [[ -n "$dev" ]] || core_fail 3 "This computer has no touchpad to restart"
+  dev=$(readlink -f "$dev/device")
+  [[ -e "$dev/driver" ]] || core_fail 3 "$(words "The touchpad ({name}) has no driver of its own to restart" name="$name")"
+  drv=$(readlink -f "$dev/driver"); id=${dev##*/}; mod=${drv##*/}
+  core_note "$(words "Restarting the touchpad ({name}) on its driver, {driver}" name="$name" driver="$mod")"
+  # sudo: tee writes the touchpad's device name into its driver's unbind file, /sys/bus/<bus>/drivers/<driver>/unbind
+  printf '%s\n' "$id" | core_sudo "Restarting the touchpad needs your password" tee "$drv/unbind" >/dev/null 2>&1 \
+    || core_fail 1 "The touchpad could not be let go by its driver: restart the computer"
+  # sudo: tee writes it into the driver's bind file, /sys/bus/<bus>/drivers/<driver>/bind, so the driver takes it again
+  printf '%s\n' "$id" | core_sudo "Restarting the touchpad needs your password" tee "$drv/bind" >/dev/null 2>&1 \
+    || core_fail 1 "$(words "The touchpad's driver ({driver}) did not take it back: restart the computer" driver="$mod")"
+  back() { local j; for j in "$sys"/input*; do [[ "$(cat "$j/name" 2>/dev/null)" == "$name" ]] && return 0; done; return 1; }
+  up_to "$wait_s" back || core_fail 1 "$(words "The touchpad's driver ({driver}) took it back, but it has not come back yet: restart the computer if it stays still" driver="$mod")"
+  core_done "$(words "The touchpad restarted ({driver}); the keyboard and the rest were left as they were" driver="$mod")"
+}
+
 desktop() {
   systemctl --user cat takumi-shell.service >/dev/null 2>&1 || core_fail 3 "The desktop does not run as takumi-shell.service here, so there is nothing to restart"
   # The Core is the desktop: say it first, then ask systemd without waiting, since restarting it ends this
@@ -113,7 +147,8 @@ case "${1:-}" in
   wifi | wi-fi) wifi ;;
   bluetooth) bluetooth ;;
   sound) sound ;;
+  touchpad | trackpad) touchpad ;;
   desktop | shell) desktop ;;
-  *) echo "usage: takumi doctor restart <wifi|bluetooth|sound|desktop>" >&2; exit 2 ;;
+  *) echo "usage: takumi doctor restart <wifi|bluetooth|sound|touchpad|desktop>" >&2; exit 2 ;;
 esac
 exit 0

@@ -38,6 +38,8 @@ fi
 
 awake=""
 if declare -F power_awake_until >/dev/null && until=$(power_awake_until); then awake=$(power_clock "$until"); fi
+held=""   # the apps holding the screen awake, in words (takumi power screensaver)
+if declare -F power_held_words >/dev/null; then held=$(power_held_words); fi
 
 profile="" profiles=""
 if declare -F power_profiles >/dev/null; then
@@ -71,10 +73,10 @@ fi
 
 jq -cn --arg wifi "$wifi" --arg ssid "$ssid" --arg bt "$bt" --arg btdev "$btdev" --argjson btcount "${btcount:-0}" \
   --argjson screens "$screens" --arg mirror "${mirror:-off}" \
-  --arg dnd "$dnd" --arg night "$night" --arg nightmode "$nightmode" --arg awake "$awake" \
+  --arg dnd "$dnd" --arg night "$night" --arg nightmode "$nightmode" --arg awake "$awake" --arg held "$held" \
   --arg profile "$profile" --arg profiles "$profiles" --argjson bright "$bright" \
   --argjson battery "${cap:--1}" --arg charge "$charge" --argjson left "${mins:--1}" --arg output "$output" \
   '{wifi: $wifi, ssid: $ssid, bt: $bt, btDevice: $btdev, btCount: $btcount, dnd: ($dnd == "on"),
-    night: ($night == "on"), nightMode: $nightmode, awake: $awake, profile: $profile,
+    night: ($night == "on"), nightMode: $nightmode, awake: $awake, held: $held, profile: $profile,
     profiles: ($profiles | split(" ") | map(select(. != ""))), brightness: $bright,
     battery: $battery, charge: $charge, left: $left, output: $output, screens: $screens, mirror: $mirror}'

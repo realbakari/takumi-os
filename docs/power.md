@@ -6,6 +6,15 @@ staying awake, when the computer locks and sleeps, what closing the lid
 does, and hibernation. Shut down, restart, sleep and log out are rows of
 their own.
 
+In Quick settings' four ways to stop, holding Alt turns **Restart** into
+**Restart into firmware settings**: the computer closes every app and starts
+once in its own setup (UEFI), for the boot order, Secure Boot or
+virtualisation, without hunting for the setup key as it starts. It shows only
+where the computer can do it: logind says so (`CanRebootToFirmwareSetup` in
+[org.freedesktop.login1](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html)),
+or, failing an answer, the firmware's `OsIndicationsSupported` variable has
+its "boot to firmware UI" bit. It asks for a second press, as Restart does.
+
 ## What you see
 
 - The battery, on a laptop: "Battery 83% · On battery · 2 h 10 min left",
@@ -16,6 +25,10 @@ their own.
   in use says so.
 - "Stay awake for an hour": no lock and no sleep, for a film or a
   presentation. Then the row reads "Awake until 14:30 · Enter to stop".
+- "Kept awake by Chromium · Video Wake Lock", while an app asks the screen to
+  stay on (a video in a browser, a presentation, a game). The Core at rest
+  shows the cup and says "Kept awake by Chromium" with its other marks. When
+  the app lets go, or quits, the screen locks and sleeps as usual again.
 - "Lock the screen after 10 min" and "Sleep after 30 min", for the power
   source you are on now. Enter asks for the minutes in place; 0 means never.
 - On a laptop, what closing the lid does: "Sleep when the lid closes", the
@@ -208,6 +221,7 @@ in `lib/power.sh`, with `slept` and `cell` from `power_cell_json`).
 ```
 takumi power profile <power-saver|balanced|performance>
 takumi power awake <minutes|stop>
+takumi power screensaver --list
 takumi power when <lock|sleep> [minutes] [battery|power]
 takumi power lid <sleep|hibernate|nothing> [on-charger]
 takumi power hibernate <on|off|now>
@@ -215,7 +229,14 @@ takumi power hibernate-after <hours|never>
 takumi power charge-limit <80|100|once>
 takumi power history [--json]
 takumi power off | restart | sleep | logout
+takumi power restart firmware | --can-firmware
 ```
+
+`restart firmware` is `systemctl reboot --firmware-setup`
+([systemctl](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html))
+after the apps close; on a computer that cannot it says to press the setup
+key as it starts and exits 1. `--can-firmware` answers by its exit status
+alone (0 offered, 1 not).
 
 `off`, `restart` and `logout` ask every open window to close first, as its own
 close button does (`power_close_apps` in `lib/power.sh`), and wait up to 8
@@ -266,9 +287,34 @@ between sets. It keeps the lowest level it has warned about in
 10% notice, and sets it back when the charger goes in. The 10% warning goes
 through the notification server (`notify-send --urgency=critical`), so it is
 an urgent message; plugging in closes it (`CloseNotification` over D-Bus).
-The others are Takumi's own notices. Staying awake is one background job: it stops the idle watcher
-and holds a sleep inhibitor (`systemd-inhibit`) for the time, then puts the
-watcher back.
+The others are Takumi's own notices. Staying awake is one background job that
+holds a sleep inhibitor (`systemd-inhibit`) for the time; its marker
+(`$XDG_RUNTIME_DIR/takumi-awake`) tells the idle watcher, restarted as it
+begins and ends, to run without timeouts. Without timeouts `swayidle` still
+locks before sleep and when logind asks, so the lid and sleep stay locked.
+
+Apps keep the screen awake in two ways. Those that speak Wayland's idle-inhibit
+protocol (Firefox, mpv) are honoured by niri, and `swayidle` never sees the
+time pass. Others (Chromium and the browsers built on it, Steam, VLC, LibreOffice
+Impress) ask `org.freedesktop.ScreenSaver` on the session bus
+([Idle Inhibition Service](https://specifications.freedesktop.org/idle-inhibition-spec/latest/)).
+`takumi-screensaver.service` owns that name: `takumi power screensaver` hands
+it to a short program in python3 with GObject (`power_screensaver_py` in
+`lib/power.sh`; bash cannot hold a D-Bus name), which answers `Inhibit` with a
+cookie and `UnInhibit` for the app that holds it, and lets go of every hold an
+app had when it leaves the bus. Who holds it is kept in
+`$XDG_RUNTIME_DIR/takumi-held` (`<cookie> TAB <app> TAB <why>`); the first hold
+and the last one restart the idle watcher, which keeps no timeouts while the
+file names anyone, and ask the shell to read its marks again.
+
+Kept running with the lid closed, the screen locks (logind's `lock`, which
+the idle watcher hears), niri turns the built-in screen off, and after a
+minute of no use the idle watcher may power every screen off as well. A
+screen powered off stays dark until a key or the pointer moves, and opening
+the lid is neither, so niri's defaults wake them when the lid opens
+(`switch-events { lid-open { spawn "niri" "msg" "action" "power-on-monitors"; } }`
+in `defaults.kdl`, [niri: switch events](https://github.com/niri-wm/niri/wiki/Configuration:-Switch-Events)):
+the Lock is there at once, waiting for the password or a finger.
 
 What closing the lid does is Takumi's logind drop-in,
 `/etc/systemd/logind.conf.d/takumi-lid.conf`, written whole:
@@ -346,7 +392,10 @@ the screen lit or dark from a fake `/sys/class/drm`, the watts, the time on
 battery and with the screen on, the day's points, seven days kept), staying
 awake, the lid on battery and plugged in, hibernation turned on and off with
 every file it touches, refused with each reason and put back when a step
-fails, sleep then hibernate, the charge limit set, kept and undone, charging
+fails, the screens woken when the lid opens, apps holding the screen awake (no timeouts, the lock before sleep kept,
+who in words, the Palette row, the service's unit and its python's methods), restarting into the firmware's
+settings (offered by logind's answer or the firmware variable's bit, `--firmware-setup` after the farewell, a
+computer that cannot told to use its setup key), sleep then hibernate, the charge limit set, kept and undone, charging
 to full once on the charger and on battery with the limit coming back when
 the fake charger is unplugged (and not before), and
 the sleep hook: the next start pointed at the system in use before

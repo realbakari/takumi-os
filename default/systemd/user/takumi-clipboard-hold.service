@@ -1,0 +1,13 @@
+[Unit]
+Description=Takumi: what you copied stays on the clipboard after the app you copied it from closes
+Documentation=https://github.com/Linus789/wl-clip-persist
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# wl-clip-persist keeps its own copy of each selection and offers it once the app is gone. A selection a password
+# manager marks (x-kde-passwordManagerHint) is never kept: it goes with the app, as before. Not one larger than the
+# history's 32 MB either (commands/clipboard/keep). Only the clipboard, never the middle-click selection.
+ExecStart=/usr/bin/wl-clip-persist --clipboard regular --all-mime-type-regex '^(?!x-kde-passwordManagerHint).+' --selection-size-limit 33554432
+Restart=on-failure
+RestartSec=2

@@ -227,5 +227,24 @@ if [[ -x /usr/bin/niri ]]; then
   check "niri reads the whole home config, every new file in it ($v)" '[[ $vrc == 0 ]]'
 fi
 
+# Terminal titles: the program running, the folder at the prompt (default/shell/title.*, the migration).
+tt=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/takumi-titles.XXXXXX")" && pwd)   # pwd: a TMPDIR ending in / would put // in HOME
+mkdir -p "$tt/home/Work"
+if command -v zsh >/dev/null; then
+  echo ". $repo/default/shell/title.zsh" > "$tt/.zshrc"
+  out=$(cd "$tt/home" && printf 'cd Work\nprint -r ok\n' | ZDOTDIR=$tt HOME=$tt/home zsh -i 2>/dev/null | tr '\033\007' '[]' || true)
+  check "zsh: the command as it runs, the folder as ~ at the prompt ($out)" '[[ "$out" == *"[]2;cd Work]"*"[]2;~/Work]"*"[]2;print -r ok]ok"* ]]'
+fi
+if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then
+  printf 'HISTFILE=%s/h; HISTCONTROL=ignorespace; set -o history\n. %s/default/shell/title.bash\n' "$tt" "$repo" > "$tt/rc"
+  out=$(cd "$tt/home" && printf 'cd Work\n echo private\ntrue run\n' | HOME=$tt/home bash --rcfile "$tt/rc" -i 2>/dev/null | tr '\033\007' '[]' || true)
+  check "bash: the command as it runs, … for one kept out of the history, the folder as ~ ($out)" '[[ "$out" == *"[]2;cd Work]"*"[]2;~/Work]"*"[]2;…]"*"[]2;true run]"* ]]'
+fi
+echo 'PS1=x' > "$tt/home/.bashrc"
+HOME=$tt/home SHELL=/bin/bash bash migrations/20261208152000-terminal-titles.sh; HOME=$tt/home SHELL=/bin/bash bash migrations/20261208152000-terminal-titles.sh
+check "the migration: one line in .bashrc, after what was there; no .zshrc for a bash user" '[[ "$(cat "$tt/home/.bashrc")" == "PS1=x"$'"'"'\n'"'"'"[ -r /usr/share/takumi/default/shell/title.bash ] && . /usr/share/takumi/default/shell/title.bash  # takumi: terminal titles" && ! -e "$tt/home/.zshrc" ]]'
+check "installed beside Takumi's other defaults, and packaged" 'grep -q "default/shell/\" /usr/share/takumi/default/shell/" install/steps/20-system.sh && grep -q "default/shell/title.bash" packaging/PKGBUILD'
+rm -rf "$tt"
+
 echo "   $n window checks against a fake niri, udev and screen shares"
 exit $status

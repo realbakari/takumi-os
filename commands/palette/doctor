@@ -24,6 +24,7 @@ if declare -F palette_filter >/dev/null && ! palette_short "$q"; then
 wifi|Restart Wi-Fi|Reloads the Wi-Fi driver and joins your network again|wifi|wifi wireless internet network no internet offline disconnected keeps dropping driver
 bluetooth|Restart Bluetooth|Restarts Bluetooth and connects your devices again|bt|bluetooth headphones airpods keyboard mouse controller wont won't connect
 sound|Restart sound|Restarts the sound service when nothing plays|vol|sound audio no sound speakers headphones microphone mic crackling pipewire
+touchpad|Restart the touchpad|Its driver lets it go and takes it again; nothing else is touched|pointer|touchpad trackpad pointer cursor stuck frozen not moving dead jumpy clicks gestures
 desktop|Restart the desktop|The Core, the Sky and the Lock start again; apps stay open|restart|desktop shell core bar panel frozen stuck screen
 ROWS
     jq -cn '{id: "doctor:speed", title: "Test the internet speed", subtitle: "Download, upload and how quickly it answers; about 20 seconds", glyph: "down",

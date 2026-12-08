@@ -179,6 +179,30 @@ const scoreOf = (rows, query, id, history) => Rank.rank(rows, query, history || 
   check("nothing today: nothing to choose", M.first([]) === -1 && M.step([], -1, 1) === -1);
   check("a code is offered to copy for its ten minutes, then not",
         M.copyable({ code: "482913", at: now - 60000 }, now, 600000) && !M.copyable({ code: "482913", at: now - 700000 }, now, 600000) && !M.copyable({ code: "", at: now }, now, 600000));
+  // The same message said again folds into one, with a count (notifications.md).
+  const again = M.groups([{ app: "Backup", summary: "Backup failed", body: "Disk full", at: now - 60000 },
+                          { app: "Backup", summary: "Backup failed", body: "Disk full", at: now - 360000 },
+                          { app: "Backup", summary: "Backup failed", body: "Disk full", at: now - 660000 },
+                          { app: "Backup", summary: "Backup done", body: "", at: now - 700000 },
+                          { app: "Backup", summary: "Backup failed", body: "Disk full", at: now - 7200000 }]);
+  check("the same words from the same app within ten minutes of each other: one message, three times, since the first",
+        again[0].items.length === 3 && again[0].items[0].times === 3 && again[0].items[0].since === now - 660000 && again[0].items[0].at === now - 60000);
+  check("other words, or the same words long after, stay messages of their own",
+        again[0].items[1].summary === "Backup done" && !again[0].items[1].times && !again[0].items[2].times);
+  check("same: other app, other body or too far apart is not the same",
+        !M.same({ app: "A", summary: "x", at: 0 }, { app: "B", summary: "x", at: 0 }, 600000) &&
+        !M.same({ app: "A", summary: "x", body: "1", at: 0 }, { app: "A", summary: "x", body: "2", at: 0 }, 600000) &&
+        !M.same({ app: "A", summary: "x", at: 0 }, { app: "A", summary: "x", at: 600001 }, 600000) &&
+        M.same({ app: "A", summary: "x", at: 0 }, { app: "A", summary: "x", at: 600000 }, 600000));
+  // A press on a message with no action of its own brings its app's window forward.
+  const ws = [{ id: 1, app_id: "org.gnome.Nautilus", focus_timestamp: { secs: 10, nanos: 0 } },
+              { id: 2, app_id: "foot" }, { id: 3, app_id: "org.gnome.Nautilus", focus_timestamp: { secs: 20, nanos: 0 } },
+              { id: 4, app_id: "signal" }, { id: 5, app_id: "" }];
+  check("the window whose id is the desktop entry, the one used last among several",
+        M.senderWindow(ws, "Files", "org.gnome.Nautilus.desktop").id === 3);
+  check("an entry's last part finds a reverse-DNS id; an app's name finds a plain one",
+        M.senderWindow(ws, "", "nautilus").id === 3 && M.senderWindow(ws, "Signal", "").id === 4);
+  check("an app with no window open, or no name at all: none", M.senderWindow(ws, "Slack", "com.slack.Slack") === null && M.senderWindow(ws, "", "") === null && M.senderWindow(null, "x", "y") === null);
 }
 
 console.log("   " + n + " checks, " + failed + " failed");

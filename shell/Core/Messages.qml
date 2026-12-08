@@ -82,10 +82,13 @@ FocusScope {
         else notices.invoke(r, b.id);
         chip = -1;
     }
-    // A press on the message: its app's default action (the app comes forward at it), else the app itself.
+    // A press on the message: its app's default action (the app comes forward at it); with none, the app's
+    // window comes forward if it has one open (Messages.senderWindow), else the app opens.
     function open(r) {
         if (!r || r.head) return;
         if (notices.invoke(r, "default")) { core.close(); return; }
+        const w = Messages.senderWindow(core.niri ? core.niri.windows : [], r.app, r.entry);
+        if (w) { core.niri.focusWindow(w.id); core.close(); return; }
         const d = DesktopEntries.heuristicLookup(r.app);
         if (d) { d.execute(); core.close(); }
     }
@@ -222,7 +225,7 @@ FocusScope {
             radius: Style.rowRadius
             color: area.pressed ? Theme.tint(Style.fillPressed) : chosen ? Theme.tint(Style.fillCurrent) : area.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
             Accessible.role: Accessible.ListItem
-            Accessible.name: r ? [r.summary || r.app, view.firstLine(r.body), Style.formatTime(new Date(r.at)), r.did].filter(s => s).join(", ") : ""
+            Accessible.name: r ? [r.summary || r.app, view.firstLine(r.body), r.times > 1 ? Words.tr("{n} times", { n: r.times }) : "", Style.formatTime(new Date(r.at)), r.did].filter(s => s).join(", ") : ""
             // The chosen message's rail, as in the Palette: the only accent on the row.
             Rectangle {
                 visible: item.chosen
@@ -251,7 +254,8 @@ FocusScope {
                     Label {
                         id: when
                         anchors { right: parent.right; baseline: title.baseline }
-                        text: item.r ? Style.formatTime(new Date(item.r.at)) : ""
+                        // The same message said again: how many times, beside when it last came.
+                        text: item.r ? (item.r.times > 1 ? Words.tr("{n} times", { n: item.r.times }) + " · " : "") + Style.formatTime(new Date(item.r.at)) : ""
                         font.pixelSize: Style.caption; dim: Style.textMicro
                     }
                 }

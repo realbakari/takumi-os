@@ -94,7 +94,7 @@ fix printer
 check "anything else is usage, 2" '[[ $rc == 2 ]]'
 
 rows=$(takumi palette doctor "fix")
-check "fix: the four restart rows, each a conversation" '[[ "$(jq -r "select(.id | startswith(\"doctor:restart:\")) | .title" <<< "$rows" | tr "\n" "|")" == "Restart Wi-Fi|Restart Bluetooth|Restart sound|Restart the desktop|" && "$(jq -s "map(select(.id | startswith(\"doctor:restart:\")) | .converse) | all" <<< "$rows")" == true ]]'
+check "fix: the five restart rows, each a conversation" '[[ "$(jq -r "select(.id | startswith(\"doctor:restart:\")) | .title" <<< "$rows" | tr "\n" "|")" == "Restart Wi-Fi|Restart Bluetooth|Restart sound|Restart the touchpad|Restart the desktop|" && "$(jq -s "map(select(.id | startswith(\"doctor:restart:\")) | .converse) | all" <<< "$rows")" == true ]]'
 check "no sound, wifi not working, bluetooth not working" '[[ "$(takumi palette doctor "no sound" | jq -r .title)" == "Restart sound" ]] && takumi palette doctor "wifi not working" | jq -r .run[3] | grep -qx wifi && takumi palette doctor "bluetooth not working" | jq -r .title | grep -qx "Restart Bluetooth"'
 check "two letters stay quiet" '[[ -z "$(takumi palette doctor wi)" ]]'
 
@@ -111,5 +111,21 @@ rows=$(takumi palette doctor "internet slow")
 check "internet slow: the speed test, in the Core, and the last result" '[[ "$(jq -c "select(.id==\"doctor:speed\") | [.converse, .run]" <<< "$rows")" == "[true,[\"takumi\",\"doctor\",\"speed\"]]" ]] && jq -r .title <<< "$rows" | grep -qx "Last speed test: Download 94 Mbit/s · Upload 21 Mbit/s · 18 ms"'
 touch "$FAKE/offline"; out=$(TAKUMI_CORE=1 takumi doctor speed < /dev/null 2>&1) && rc=0 || rc=$?
 check "speed: offline is 1, said, and the last result stays ($rc)" '[[ $rc == 1 && "$(tail -n 1 <<< "$out")" == "The speed test did not answer: check that you are online (\"something is wrong\")" ]] && grep -q "94 Mbit/s" "$HOME/.local/state/takumi/speed.txt"'
+# The touchpad: only its own device is let go and taken again by its driver.
+export TAKUMI_INPUT_SYS=$t/input
+mkdir -p "$t/input/input4" "$t/input/input9" "$t/hid/drivers/hid-multitouch" "$t/hid/devices/0018:04F3:3140.0001" "$t/serio/serio0" "$t/serio/drivers/atkbd"
+echo "AT Translated Set 2 keyboard" > "$t/input/input4/name"; ln -s "$t/serio/serio0" "$t/input/input4/device"; ln -s "$t/serio/drivers/atkbd" "$t/serio/serio0/driver"
+echo "ELAN0001:00 04F3:3140 Touchpad" > "$t/input/input9/name"; echo 5 > "$t/input/input9/properties"
+ln -s "$t/hid/devices/0018:04F3:3140.0001" "$t/input/input9/device"; ln -s "$t/hid/drivers/hid-multitouch" "$t/hid/devices/0018:04F3:3140.0001/driver"
+: > "$t/hid/drivers/hid-multitouch/unbind"; : > "$t/hid/drivers/hid-multitouch/bind"
+fix touchpad
+check "touchpad: its device, and only it, is let go and taken again by its driver through sudo ($out)" '[[ $rc == 0 && "$(cat "$t/hid/drivers/hid-multitouch/unbind")" == "0018:04F3:3140.0001" && "$(cat "$t/hid/drivers/hid-multitouch/bind")" == "0018:04F3:3140.0001" ]] && grep -q "^sudo -A tee .*/hid/drivers/hid-multitouch/unbind$" "$FAKE/calls" && [[ ! -e "$t/serio/drivers/atkbd/unbind" ]]'
+check "touchpad: what was done, in words" '[[ "$(tail -n 1 <<< "$out")" == "done The touchpad restarted (hid-multitouch); the keyboard and the rest were left as they were" ]] && grep -qx "note Restarting the touchpad (ELAN0001:00 04F3:3140 Touchpad) on its driver, hid-multitouch" <<< "$out"'
+touch "$FAKE/sudo-fails"; fix touchpad; rm -f "$FAKE/sudo-fails"
+check "touchpad: no password, nothing let go: 1 ($out)" '[[ $rc == 1 ]]'
+rm -rf "$t/input/input9"; fix touchpad
+check "touchpad: none here: 3" '[[ $rc == 3 && "$out" == *"This computer has no touchpad to restart"* ]]'
+check "touchpad: its row in the Palette" '[[ "$(takumi palette doctor touchpad stuck | jq -c "select(.id == \"doctor:restart:touchpad\") | .run")" == "[\"takumi\",\"doctor\",\"restart\",\"touchpad\"]" ]]'
+
 echo "   $n doctor checks against a fake computer"
 exit $status

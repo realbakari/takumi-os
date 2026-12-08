@@ -146,7 +146,62 @@ reset; printf 'x' > "$v/clip (trimmed).mp4"
 rows=$(commands/palette/files "trim clip")
 check "\"trim clip\": the video, not its trimmed copy" '[[ "$(jq -c "[.title, .run, .converse, .subtitle]" <<< "$rows")" == "[\"Trim clip.mp4\",[\"takumi\",\"video\",\"trim\",\"$v/clip.mp4\"],true,\"In Videos · the trimmed copy goes beside it\"]" ]]'
 check "\"cut old\" finds it in Downloads" '[[ "$(commands/palette/files "cut old" | jq -r .title)" == "Trim old.mov" ]]'
-check "the Trim a video and Record me rows are in the manifest, as conversations" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"video\") | [.name, .title, .converse]]")" == "[[\"camera\",\"Record me\",true],[\"trim\",\"Trim a video\",true]]" ]]'
+check "the Trim a video, Record me and Camera look rows are in the manifest, the first two as conversations" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"video\") | [.name, .title, .converse]]")" == "[[\"camera\",\"Record me\",true],[\"look\",\"Camera look\",false],[\"trim\",\"Trim a video\",true]]" ]]'
+
+# --- The camera's look (takumi video look, lib/capture.sh): a fake camera and a fake v4l2-ctl that keeps its
+# controls in a file, as v4l2-ctl --list-ctrls prints them.
+dev=$t/dev; mkdir -p "$dev"; : > "$dev/video0"; export TAKUMI_DEV=$dev
+cat > "$t/bin/udevadm" <<'FAKE'
+#!/bin/sh
+echo "ID_V4L_CAPABILITIES=:capture:"
+FAKE
+cat > "$t/bin/v4l2-ctl" <<'FAKE'
+#!/bin/sh
+printf 'v4l2-ctl %s\n' "$*" >> "$FAKE/calls"
+[ "$3" = --list-ctrls ] && { cat "$FAKE/ctrls"; exit 0; }
+[ "$3" = -c ] || exit 1
+n=${4%%=*}; v=${4#*=}
+grep -q " $n " "$FAKE/ctrls" || exit 1
+sed "s/^\( *$n .* value=\)[-0-9]*/\1$v/" "$FAKE/ctrls" > "$FAKE/ctrls.new" && mv "$FAKE/ctrls.new" "$FAKE/ctrls"
+FAKE
+chmod +x "$t/bin/udevadm" "$t/bin/v4l2-ctl"
+cat > "$FAKE/ctrls" <<'CTRLS'
+
+User Controls
+
+                     brightness 0x00980900 (int)    : min=-64 max=64 step=1 default=0 value=0
+                       contrast 0x00980901 (int)    : min=0 max=100 step=1 default=32 value=32
+        white_balance_automatic 0x0098090c (bool)   : default=1 value=1
+      white_balance_temperature 0x0098091a (int)    : min=2800 max=6500 step=1 default=4600 value=4600 flags=inactive
+CTRLS
+: > "$FAKE/calls"
+check "the look in words: brightness 50, warmth the camera's own" '[[ "$(commands/video/look </dev/null 2>&1)" == "Camera: brightness 50 · warmth auto" ]]'
+check "--json for the shell" '[[ "$(commands/video/look --json)" == "{\"device\":\"$dev/video0\",\"brightness\":50,\"warmth\":\"auto\"}" ]]'
+commands/video/look brightness 75 >/dev/null
+check "brightness 75: three quarters of the camera's range (-64..64 is 32), and kept" 'grep -q "^ *brightness .* value=32$" "$FAKE/ctrls" && grep -qx "brightness = 75" "$HOME/.config/takumi/camera.toml"'
+: > "$FAKE/calls"; commands/video/look warmth 100 >/dev/null
+check "warmth 100: the camera's white balance off first, then its warmest temperature" '[[ "$(grep -- " -c " "$FAKE/calls" | tr "\n" "|")" == "v4l2-ctl -d $dev/video0 -c white_balance_automatic=0|v4l2-ctl -d $dev/video0 -c white_balance_temperature=6500|" ]]'
+check "and in words" '[[ "$(commands/video/look </dev/null 2>&1)" == "Camera: brightness 75 · warmth 100" ]]'
+commands/video/look warmth auto >/dev/null
+check "warmth auto: the camera's own white balance again, kept as auto" 'grep -q "^ *white_balance_automatic .* value=1$" "$FAKE/ctrls" && grep -qx "warmth = \"auto\"" "$HOME/.config/takumi/camera.toml" && grep -qx "brightness = 75" "$HOME/.config/takumi/camera.toml"'
+sed -i.bak 's/value=32$/value=0/' "$FAKE/ctrls"; : > "$FAKE/calls"
+commands/video/look --apply
+check "--apply puts back what was kept (the camera forgot it)" 'grep -q "^ *brightness .* value=32$" "$FAKE/ctrls" && grep -q "white_balance_automatic=1" "$FAKE/calls"'
+rc=0; commands/video/look brightness 101 >/dev/null 2>&1 || rc=$?
+check "101: 2" '[[ $rc == 2 ]]'
+rc=0; commands/video/look hue 5 >/dev/null 2>&1 || rc=$?
+check "a control it does not know: 2" '[[ $rc == 2 ]]'
+grep -v white_balance "$FAKE/ctrls" > "$FAKE/ctrls.new" && mv "$FAKE/ctrls.new" "$FAKE/ctrls"
+rc=0; out=$(commands/video/look warmth 30 2>&1) || rc=$?
+check "a camera with no white balance control: 1, said ($out)" '[[ $rc == 1 && "$out" == "This camera does not let its warmth be set" ]]'
+check "and its warmth is null for the shell" '[[ "$(commands/video/look --json | jq -c .warmth)" == null ]]'
+rm -f "$dev/video0"
+rc=0; out=$(commands/video/look 2>&1) || rc=$?
+check "no camera: 3, said; --apply at login stays quiet" '[[ $rc == 3 && "$out" == "No camera is connected" ]] && commands/video/look --apply'
+check "the bubble tunes: its IPC, the sliders sending to the command, and --apply when the camera starts" \
+  'grep -q "function tune(): bool" shell/shell.qml && grep -q "\"takumi\", \"video\", \"look\", k, String" shell/Core/CameraBubble.qml && grep -q "\"takumi\", \"video\", \"look\", \"--apply\"" shell/Core/CameraBubble.qml'
+check "applied at login, and v4l-utils installed" 'grep -q "^takumi video look --apply" default/takumi-session && grep -q "^v4l-utils" install/packages/desktop.txt'
+unset TAKUMI_DEV
 
 echo "   $n video checks against fake ffmpeg, ffprobe, Files and the chooser"
 exit $status

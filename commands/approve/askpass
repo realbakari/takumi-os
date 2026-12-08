@@ -12,6 +12,55 @@ set -euo pipefail
 # the terminal, if there is one.
 why=${TAKUMI_SUDO_WHY:-}
 dir=${XDG_RUNTIME_DIR:-/tmp}
+
+# Who is asking: when an AI agent (Claude Code, Codex, opencode) ran the sudo, the Core names it, and says
+# what it wants to run, so a password typed for an agent is typed knowing so. It is read from the processes
+# above the sudo (/proc: their names, and TAKUMI_AGENT, which takumi agent open sets); this names, it does
+# not guard: an agent is still only as trusted as you made it. TAKUMI_PROC and TAKUMI_ASKPASS_FROM stand in
+# for /proc and the sudo's pid in tests.
+proc=${TAKUMI_PROC:-/proc}
+agent_named() {
+  case "$1" in
+    claude | claude-code) printf 'Claude Code' ;;
+    codex) printf 'Codex' ;;
+    opencode) printf 'opencode' ;;
+    *) return 1 ;;
+  esac
+}
+# A process's arguments into the array named by $2 (bash 3's way: no mapfile).
+args_of() { local _l; eval "$2=()"; while IFS= read -r _l; do eval "$2+=(\"\$_l\")"; done < <(tr '\0' '\n' < "$proc/$1/cmdline" 2>/dev/null || true); }
+who="" what="" via_mcp=""
+pid=${TAKUMI_ASKPASS_FROM:-$PPID}
+# What: the sudo's own command line, its options dropped, cut at 80 characters.
+args_of "$pid" argv
+if (( ${#argv[@]} )) && [[ "${argv[0]##*/}" == sudo ]]; then
+  i=1
+  while (( i < ${#argv[@]} )); do
+    case "${argv[i]}" in
+      --) i=$((i + 1)); break ;;
+      -u | -g | -p | -C | -D | -h | -r | -t | -U | -T) i=$((i + 2)) ;;
+      -*) i=$((i + 1)) ;;
+      *) break ;;
+    esac
+  done
+  what="${argv[*]:i}"
+  what=$(printf '%s' "$what" | tr -d '\000-\037')
+  (( ${#what} <= 80 )) || what="${what:0:79}…"
+fi
+hops=0
+while [[ -n "$pid" && "$pid" != 0 && "$pid" != 1 ]] && (( hops < 40 )); do
+  hops=$((hops + 1))
+  a=$(tr '\0' '\n' < "$proc/$pid/environ" 2>/dev/null | sed -n 's/^TAKUMI_AGENT=//p' | head -n 1 || true)
+  if [[ -n "$a" ]]; then who=$(agent_named "$a" || printf '%s' "$a"); break; fi
+  args_of "$pid" av
+  for name in "$(cat "$proc/$pid/comm" 2>/dev/null || true)" "${av[0]:+${av[0]##*/}}" "${av[1]:+${av[1]##*/}}"; do
+    if [[ -n "$name" ]] && who=$(agent_named "$name"); then break 2; fi
+  done
+  [[ "${av[*]:0:4}" == *"takumi mcp serve"* ]] && via_mcp=yes
+  pid=$(sed -n 's/^PPid:[[:space:]]*//p' "$proc/$pid/status" 2>/dev/null || true)
+done
+# Takumi's own MCP server ran it for an agent this walk could not name.
+[[ -n "$who" || -z "$via_mcp" ]] || who="An AI agent"
 if command -v qs >/dev/null; then
   fifo="$dir/takumi-askpass.$$"
   # However this ends (an answer, Esc, Ctrl-C on the sudo, the terminal closed), the FIFO goes and, once the
@@ -22,7 +71,9 @@ if command -v qs >/dev/null; then
     [[ -z "$asked" ]] || qs -c takumi ipc --any-display call approvals gone "$fifo" >/dev/null 2>&1 || true
   }
   rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP
-  if qs -c takumi ipc --any-display call approvals ask "$fifo" "$why" >/dev/null 2>&1; then
+  # askFrom names the agent; a shell from before it knows only ask.
+  if { [[ -n "$who" ]] && qs -c takumi ipc --any-display call approvals askFrom "$fifo" "$why" "$who" "$what" >/dev/null 2>&1; } ||
+     qs -c takumi ipc --any-display call approvals ask "$fifo" "$why" >/dev/null 2>&1; then
     asked=yes
     IFS= read -r answer < "$fifo" || exit 1
     asked=""                                     # answered: the Core already stopped asking
@@ -31,5 +82,7 @@ if command -v qs >/dev/null; then
   fi
 fi
 exec 3</dev/tty 2>/dev/null || exit 1
-IFS= read -rs -u 3 -p "${1:-Password: }" answer; echo >&2
+prompt=${1:-Password: }
+[[ -z "$who" ]] || prompt="$who asks for your password${what:+ to run: $what}. $prompt"
+IFS= read -rs -u 3 -p "$prompt" answer; echo >&2
 printf '%s\n' "$answer"

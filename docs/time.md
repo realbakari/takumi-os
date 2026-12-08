@@ -142,6 +142,12 @@ For each person with an active session who turned it on (`auto = true` in their
 own systemd (`systemd-run --machine=<user>@.host --user`), so the lookup, the
 change through timedated and the notice are theirs. Nobody else is looked up.
 
+The same goes for the weather: each active session whose Today shows it
+(`show = true` in `weather.toml`) runs `takumi weather --refresh` when the
+forecast it holds is ten minutes old or more, or there is none yet, so a
+laptop opened after a night asleep shows the weather of now rather than a
+forecast from before it slept, without waiting for Today to ask.
+
 The same script also sets the clock itself again whenever a network comes up
 (`systemctl try-restart systemd-timesyncd.service`, for everyone, nothing
 looked up but the time servers). timesyncd learns of new networks only from
@@ -268,6 +274,8 @@ time zone set without and then with a password, a town found on Open-Meteo, the
 conversations' lines in the Core, the format, clocks for other cities, the time
 zone by location (once per network, never within five minutes, never with a
 VPN, never when off), the dispatcher asking only the person who turned it on,
+and fetching the weather again only for a Today that shows it and holds a
+forecast ten minutes old or none,
 reminders and timers with their systemd timers, "Again in 10 min", restoring at
 login, the weather line from canned Open-Meteo answers, the kept forecast, and
 every row the Palette shows.

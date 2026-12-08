@@ -159,6 +159,16 @@ search. Enter puts the copy back and pastes it into the app you were in, with
 the paste key `Super+V` sends, which works in the terminal too. "Clear the
 clipboard history" asks first.
 
+On Wayland a copy lives in the app it came from: close the app and there is
+nothing to paste. `takumi-clipboard-hold.service` runs
+[wl-clip-persist](https://github.com/Linus789/wl-clip-persist), which keeps
+its own copy of each clipboard selection (`--clipboard regular`, never the
+middle-click one) and offers it once the app is gone, so a copy outlives its
+window. A password manager's copy carries the `x-kde-passwordManagerHint`
+type and is never kept (`--all-mime-type-regex '^(?!x-kde-passwordManagerHint).+'`):
+it pastes only while the manager is open, and its clearing the clipboard
+still clears it. A copy over 32 MB is not kept either, as for the history.
+
 `Super+.`, `Super+;` and `Super+Ctrl+Space` open the Core on ":", which opens
 the visual Emoji Grid (`EmojiGrid.qml`) over 1,774 emoji and symbols by name
 (the popular ones first and answering to everyday words: "lol", "thanks",

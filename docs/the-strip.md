@@ -45,6 +45,23 @@ strip. `Super+G` again stacks them. niri draws the strip (`tab-indicator` in
 `defaults.kdl`: on top, inside the column so it never covers the next one;
 its colours in `niri-theme.kdl`). G is free of Harmony's keys.
 
+### A terminal's title
+
+A terminal's title is what its window is called in the Overview, the
+Palette's window rows and the switcher, so it says what the terminal is doing:
+the folder (as `~/Work`) at the prompt, and the command line while one runs
+(`htop`, `ssh pi`, cut at 80 characters). Bash and zsh read
+`/usr/share/takumi/default/shell/title.bash` or `title.zsh` (from
+`default/shell/`), which a migration adds once to `~/.bashrc` and, if you use
+zsh, `~/.zshrc`, behind a line marked `# takumi: terminal titles`; delete the
+line to keep your own. The title is the standard OSC 2 sequence
+([xterm control sequences](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html)),
+set from `PROMPT_COMMAND` and `PS0` in bash
+([bash prompting](https://www.gnu.org/software/bash/manual/html_node/Controlling-the-Prompt.html))
+and from `precmd` and `preexec` in zsh
+([zsh hook functions](https://zsh.sourceforge.io/Doc/Release/Functions.html#Hook-Functions)).
+`test/window` runs both against a fake home.
+
 ## Names, and where an app opens
 
 `takumi window name Work` names the workspace you are on (in the Palette,

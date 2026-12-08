@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The camera's brightness and warmth, seen live and kept for every app that uses it
+usage: [brightness|warmth <0-100|auto>] | --json | --apply
+example: takumi video look
+example: takumi video look warmth 70
+example: takumi video look brightness auto
+risk: 0
+title: Camera look
+words: camera webcam brightness warmth white balance colour color temperature exposure darker lighter warmer cooler picture
+glyph: person
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; . "$l/core.sh"; break; }; done
+declare -F capture_look_set >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# With nothing more: in the Core, the camera shows in the middle of the screen in front with two sliders, and
+# a change shows at once in the picture (the bubble's tune mode, shell/Core/CameraBubble.qml); at a terminal,
+# the two in words. --json: {"device", "brightness", "warmth"} for the shell. --apply: what was kept, put back
+# (at login, and by the bubble whenever it starts the camera). Exit status: 0 done · 1 the camera has no such
+# control, or v4l2-ctl is missing · 2 usage · 3 no camera. See docs/capture.md.
+usage() { core_fail 2 "usage: takumi video look [brightness|warmth <0-100|auto>] | --json | --apply"; }
+dev=$(capture_camera_device) || { [[ "${1:-}" == --apply ]] && exit 0; core_fail 3 "$(words "No camera is connected")"; }
+command -v v4l2-ctl >/dev/null || { [[ "${1:-}" == --apply ]] && exit 0; core_fail 1 "$(words "The camera's controls need v4l-utils")"; }
+
+pct() { case "$1" in null) words "not offered" ;; '"auto"') words "auto" ;; *) printf '%s\n' "$1" ;; esac; }
+case "${1:-}" in
+  "")
+    (( $# == 0 )) || usage
+    if core_in_core && qs -c takumi ipc --any-display call camera tune >/dev/null 2>&1; then exit 0; fi
+    j=$(capture_look_json "$dev")
+    b=$(jq -c .brightness <<< "$j"); w=$(jq -c .warmth <<< "$j")
+    core_done "$(words "Camera: brightness {b} · warmth {w}" b="$(pct "$b")" w="$(pct "$w")")" ;;
+  --json)
+    (( $# == 1 )) || usage
+    jq -c --arg d "$dev" '{device: $d} + .' <<< "$(capture_look_json "$dev")" ;;
+  --apply)
+    (( $# == 1 )) || usage
+    capture_look_apply "$dev" ;;
+  brightness | warmth)
+    (( $# == 2 )) || usage
+    to=$2
+    [[ $to == auto || ( $to =~ ^[0-9]+$ && 10#$to -le 100 ) ]] || usage
+    [[ $to == auto ]] || to=$((10#$to))
+    rc=0; capture_look_set "$dev" "$1" "$to" >/dev/null 2>&1 || rc=$?
+    if (( rc != 0 )); then
+      if [[ $1 == brightness ]]; then core_fail 1 "$(words "This camera does not let its brightness be set")"
+      else core_fail 1 "$(words "This camera does not let its warmth be set")"; fi
+    fi
+    capture_look_keep "$1" "$to"
+    if [[ $1 == brightness ]]; then core_done "$(words "Camera brightness {v}" v="$(pct "$to")")"
+    else core_done "$(words "Camera warmth {v}" v="$(pct "$to")")"; fi ;;
+  *) usage ;;
+esac

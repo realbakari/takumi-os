@@ -607,3 +607,39 @@ apps_find() {
   # The whole table is read (no early exit), so the writer never meets a closed pipe under pipefail.
   apps_table | W="$wl" awk -F '\t' '!f && tolower($2) == ENVIRON["W"] { sub(/\.desktop$/, "", $1); print $1; f = 1 } END { exit !f }'
 }
+
+# --- Video drawn by the graphics chip, in Chromium and the browsers built on it ----------------------------------
+# Chromium decodes and encodes video on the processor on Linux unless told to use the graphics chip through VA-API
+# (https://chromium.googlesource.com/chromium/src/+/HEAD/docs/gpu/vaapi.md). Arch's chromium, google-chrome and brave
+# read their start flags from ~/.config/<name>-flags.conf, and Flathub's from the same file in the app's own config
+# folder. The drivers are the graphics chip's: Mesa's for AMD (in mesa), intel-media-driver and libva-nvidia-driver
+# from this computer's hardware data (default/hardware/*.toml). A chip without a VA-API driver is left to the
+# processor by Chromium itself. Chromium reads only the last --enable-features line, so the features go into the
+# file's own line, which keeps every feature you put there; nothing else in the file changes.
+apps_video_features="AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder"
+apps_video_files() {
+  printf '%s\n' "$apps_config/chromium-flags.conf" "$apps_config/chrome-flags.conf" "$apps_config/brave-flags.conf" \
+    "$HOME/.var/app/org.chromium.Chromium/config/chromium-flags.conf" "$HOME/.var/app/com.brave.Browser/config/brave-flags.conf"
+}
+# apps_video_flags <on|off> <file>: on, the file's last --enable-features line holds the features (one is added
+# when it has none); off, they leave that line, and a line left empty goes, as does a file left empty.
+apps_video_flags() {
+  local f=$2 out
+  if [[ $1 == off ]]; then [[ -f "$f" ]] || return 0; fi
+  mkdir -p "${f%/*}"; [[ -f "$f" ]] || : > "$f"
+  out=$(W=$apps_video_features M=$1 awk '
+    NR == FNR { if (index($0, "--enable-features=") == 1) last = FNR; next }
+    {
+      if (FNR != last) { print; next }
+      n = split(substr($0, 19), have, ","); out = ""; split(ENVIRON["W"], w, ","); for (i in w) ours[w[i]] = 1
+      for (i = 1; i <= n; i++) if (have[i] != "" && !(ENVIRON["M"] == "off" && have[i] in ours) && !seen[have[i]]++) out = out (out == "" ? "" : ",") have[i]
+      if (ENVIRON["M"] == "on") for (i = 1; i <= 3; i++) if (!seen[w[i]]++) out = out (out == "" ? "" : ",") w[i]
+      if (out != "") print "--enable-features=" out
+    }
+    END { if (last == 0 && ENVIRON["M"] == "on") print "--enable-features=" ENVIRON["W"] }' "$f" "$f")
+  if [[ -n "$out" ]]; then printf '%s\n' "$out" > "$f.tmp" && mv "$f.tmp" "$f"; else rm -f "$f"; fi
+}
+# apps_video <on|off>: every browser's flags file.
+apps_video() { local f; while IFS= read -r f; do apps_video_flags "$1" "$f"; done < <(apps_video_files); }
+# apps_video_on: true when Chromium's own flags file asks for the graphics chip.
+apps_video_on() { grep -qs -- '^--enable-features=.*AcceleratedVideoDecodeLinuxGL' "$apps_config/chromium-flags.conf"; }

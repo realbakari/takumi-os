@@ -18,12 +18,25 @@ terminal or a separate dialog, and the password never travels as an argument.
   (`lib/core.sh`) runs `sudo -A` with `TAKUMI_SUDO_WHY` set, and the Core is
   titled with the why: "Updating Takumi needs your password". At a terminal,
   `core_sudo` is plain `sudo`.
+- **An AI agent's `sudo`.** When Claude Code, Codex or opencode (or Takumi's
+  own MCP server, `takumi mcp serve`, for any agent) is among the processes
+  above the `sudo`, the Core says so: "Claude Code asks for your password",
+  and under it the why, when there is one, and "To run tee /etc/hosts", the
+  `sudo`'s own command with its options dropped, control characters removed,
+  cut at 80 characters. askpass reads this from `/proc`: each process's name
+  and program, and `TAKUMI_AGENT`, which `takumi agent open` sets for the
+  agent it starts, nearest the `sudo` first. At a terminal the prompt says the
+  same. It names; it does not guard: an agent you let run `sudo` is still as
+  trusted as you made it, and one that hides from the walk is asked as any
+  command is.
 
 ## The answer's path
 
 `takumi approve askpass` makes a FIFO only you can open (`mkfifo -m 600` in
 `$XDG_RUNTIME_DIR`), hands its path and the why to the shell over IPC
-(`qs ipc call approvals ask <fifo> <why>`), and waits on it. The shell writes
+(`qs ipc call approvals ask <fifo> <why>`, or `askFrom <fifo> <why> <agent>
+<command>` for an agent; a shell from before `askFrom` is asked the old way),
+and waits on it. The shell writes
 the answer into the FIFO through `dd`'s standard input, never as an
 argument, so no other process sees it in `ps`, and nothing logs it. It
 writes only into a FIFO that is there (`conv=nocreat`), so an answer for an
@@ -44,4 +57,8 @@ back on standard output, Esc refuses, the why reaches the Core, the FIFO is
 private and gone afterwards, an askpass stopped before the answer tells the
 Core to stop asking, the shell's own writer leaves no file holding an answer
 for a FIFO that is gone, and with no shell and no terminal it fails instead
-of waiting.
+of waiting. Against a fake `/proc` (`TAKUMI_PROC`, the `sudo`'s pid in
+`TAKUMI_ASKPASS_FROM`) it names Claude Code by its process name, Codex by
+its program under node, the agent `TAKUMI_AGENT` names before either, "An AI
+agent" under Takumi's MCP server, nobody under a plain shell, and the command
+cleaned and cut; a shell without `askFrom` still gets asked.

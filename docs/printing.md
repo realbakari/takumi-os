@@ -37,6 +37,15 @@ can do and needs nothing else. The Core says "Setting up HP LaserJet M110w…",
 then "HP LaserJet M110w is ready to print". The first printer set up becomes
 the one apps print to.
 
+Apps hand CUPS a PDF. A printer that reads PDF takes it as it is; most
+driverless printers want pictures of the pages instead (PWG raster, or
+Apple's URF), which `cups-filters` draws (`pdftopdf`, then `gstoraster`).
+Its renderer is Ghostscript, which Arch's `cups-filters` lists only as
+optional, so Takumi installs `ghostscript` with CUPS: without it such a
+printer takes the job and prints nothing
+([cups-filters](https://github.com/OpenPrinting/cups-filters),
+[Ghostscript](https://ghostscript.com/docs/)).
+
 A printer that cannot print driverless, or one plugged in by USB, gets the
 closest driver CUPS has for its make and model, offered in words: "HP LaserJet
 1020 needs a driver. Use “HP LaserJet 1020, hpcups 3.22.10”?" Enter takes it;
@@ -158,7 +167,7 @@ conversation ends without a last sentence so that offer stays.
 their state in files: the words for every state, the rows, setting a printer
 up driverless and with a driver as a conversation, sudo only when CUPS refuses
 and asked in the Core, every exit status, the watch's notices told once and in
-order, and scans that land in Documents.
+order, scans that land in Documents, and Ghostscript in the desktop's packages.
 
 In the VM the real stack runs without a printer: `ippeveprinter -k "Test
 Printer"` (part of CUPS) is an IPP Everywhere printer that announces itself on

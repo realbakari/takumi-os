@@ -182,6 +182,29 @@ it to ffmpeg, straight from the devices: the camera through
 sound server's [pulse](https://ffmpeg.org/ffmpeg-devices.html#pulse) input.
 There is nothing to see yourself in then, and the Core says so.
 
+## The camera's look
+
+"Camera look" in the Palette (`takumi video look`) shows the camera in the
+middle of the screen in front, wide, with **Brightness** and **Warmth** under
+it. Dragging a slider changes the camera itself, so the picture moves as you
+drag, and every app that opens the camera (a call in the browser, the bubble,
+Record me) sees the same. Warmth runs from cool on the left to warm on the
+right; the picture above shows what each level does, so the tracks stay grey
+and only the handle takes the accent. **Auto** gives the white balance back to the camera. **Done** or Esc
+puts it away.
+
+Both are the camera's own
+[V4L2 controls](https://www.linuxtv.org/downloads/v4l-dvb-apis/userspace-api/v4l/control.html),
+set with `v4l2-ctl` from v4l-utils: brightness, and the white balance's
+colour temperature with its automatic switch turned off first (it is named
+`white_balance_automatic` since Linux 5.15, `white_balance_temperature_auto`
+before). Each is said from 0 to 100 across the camera's own range. A camera
+forgets its controls when it is unplugged or the computer sleeps, so what you
+chose is kept in `~/.config/takumi/camera.toml` and put back at login and
+whenever the bubble starts the camera (`takumi video look --apply`). Each slider has its level beside it as a number
+(or Auto); a camera without one of the two controls says "Not on this
+camera" in its place.
+
 ## Trimming a video
 
 "Trim a video" in the Palette (or "trim", "cut", "shorten") is a
@@ -386,6 +409,7 @@ takumi screen colour | text | code
 takumi screen remote <on|off|status>                          remote help: someone sees and uses this screen
 takumi video camera [stop]                                    record yourself; again, or stop, to stop
 takumi video trim [file] [start | "first 30 seconds" | "0:12 to 1:05"] [end]
+takumi video look [brightness|warmth <0-100|auto>] | --json | --apply
 takumi studio open [file]                                     Capture Studio, on that file
 takumi studio blur [file] | find <file> | preview <file> | save <file> <x,y,w,h>...
 takumi studio list [--make] | copy | text | show | trim | delete <file>
@@ -404,6 +428,7 @@ stops.
 | `shot` | 0 taken, or nothing chosen · 1 niri did not take it · 2 usage · 3 with `--wait`, nothing was taken |
 | `remote` | 0 on (the card), or stopped · 1 it would not start · 2 usage · 3 no password · 4 you said no |
 | `video camera` | 0 recording, or stopped and saved · 1 it could not record · 2 usage · 3 no camera |
+| `video look` | 0 done · 1 the camera has no such control, or v4l-utils is missing · 2 usage · 3 no camera (`--apply` is quiet then) |
 | `video trim` | 0 trimmed · 1 ffmpeg could not trim it · 2 usage, not a video, or times that do not fit it · 3 nothing chosen, no answer, or ffmpeg is not installed |
 | `studio blur` | 0 saved (or found, or the look made) · 1 ImageMagick missing or failing · 2 usage · 3 not a picture, no screenshot, or nothing found to hide |
 | `studio copy`, `text` | 0 copied · 1 wl-copy or tesseract missing · 2 usage · 3 no such picture, or no words in it |
@@ -450,7 +475,11 @@ going away, and ffmpeg in the shell's place (MJPEG at 720p, then as it comes,
 and a camera that will not start). `test/video` checks trimming with fake
 ffmpeg, ffprobe and Files: times as people say them, the questions asked
 again, copying on a keyframe, re-encoding when not (and when copying fails),
-WebM, which video is offered, and the Palette's rows. Remote help is checked in
+WebM, which video is offered, and the Palette's rows; and the camera's look
+against a fake camera and `v4l2-ctl`: the look in words and as JSON, a level
+mapped onto the camera's range and kept, the white balance turned off before a
+temperature, Auto, what was kept put back, a camera without the control, and
+no camera. Remote help is checked in
 `test/firewall`, beside the fake ufw it opens and closes: the question, the
 card and its password (never on a command line, in a folder only you can
 read), wayvnc started for the session on the screen in use, the firewall let in

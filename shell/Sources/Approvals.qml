@@ -15,6 +15,8 @@ QtObject {
 
     property string askFifo: ""            // a waiting takumi approve askpass
     property string askWhy: ""
+    property string askWho: ""             // the AI agent that ran the sudo, when one did
+    property string askWhat: ""            // what it wants to run
     property double lastAnswer: 0          // sudo asks again after a wrong password; a quick second ask means that
     property bool askFailed: false
 
@@ -23,10 +25,14 @@ QtObject {
     readonly property bool failed: kind === "polkit" ? !!flow.failed : askFailed
     readonly property bool busy: kind === "polkit" && !flow.isResponseRequired && !flow.isCompleted
     readonly property bool echo: kind === "polkit" && !!flow.responseVisible
-    readonly property string title: kind === "askpass" ? (askWhy ? Words.tr(askWhy) : Words.tr("Your password, to change the system"))
+    readonly property string title: kind === "askpass" ? (askWho ? Words.tr("{agent} asks for your password", { agent: askWho })
+                                                          : askWhy ? Words.tr(askWhy) : Words.tr("Your password, to change the system"))
         : kind === "polkit" ? titleFor(flow.actionId) : ""
     // An action with no words of its own: polkit's message says what it is.
-    readonly property string detail: kind === "polkit" && !hitFor(flow.actionId) ? plain(flow.message) : ""
+    // An agent's ask: why (when the command said) and what it wants to run, for you to weigh.
+    readonly property string detail: kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
+        : kind === "askpass" && askWho ? [askWhy ? Words.tr(askWhy) : "", askWhat ? Words.tr("To run {command}", { command: askWhat }) : ""].filter(s => s !== "").join(" · ")
+        : ""
 
     // What the system is asking for, in words, by polkit action.
     readonly property var titles: [
@@ -66,15 +72,15 @@ QtObject {
         if (kind === "askpass") { answer(""); return; }
         if (kind === "polkit") flow.cancelAuthenticationRequest();
     }
-    function ask(fifo, why) {
+    function ask(fifo, why, who, what) {
         askFailed = Date.now() - lastAnswer < 20000;
-        askWhy = why; askFifo = fifo;
+        askWhy = why; askWho = who || ""; askWhat = what || ""; askFifo = fifo;
     }
     // takumi approve askpass ended without an answer (Ctrl-C on the sudo, the terminal closed): stop asking.
     // Only for the FIFO still being asked about; a later ask has its own.
     function gone(fifo) {
         if (fifo !== askFifo) return;
-        askFifo = ""; askWhy = ""; askFailed = false;
+        askFifo = ""; askWhy = ""; askWho = ""; askWhat = ""; askFailed = false;
     }
     // The answer goes to the FIFO through dd's stdin, never as an argument, and only into a FIFO that is there:
     // conv=nocreat never makes a file, so an askpass that is gone cannot leave the password on disk, and a FIFO

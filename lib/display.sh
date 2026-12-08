@@ -204,7 +204,47 @@ display_persist() {
       /^\}/ { inside = 0 }' "$display_outputs"
   } > "$display_outputs.tmp"
   mv "$display_outputs.tmp" "$display_outputs"
+  display_vrr || true
   niri msg action load-config-file >/dev/null 2>&1 || true
+}
+
+# --- A refresh rate that follows the game ------------------------------------------------------------------------
+# A screen that can vary its refresh rate (FreeSync, G-Sync Compatible, Adaptive-Sync) shows a game's frames as
+# they come, without tearing or stutter. niri turns it on only while a window its rules mark is on that screen
+# (on-demand): the games' rule is in defaults.kdl, so the desktop keeps its steady rate
+# (https://github.com/niri-wm/niri/wiki/Configuration:-Outputs, Configuration:-Window-Rules).
+
+# display_vrr_keys: the outputs.kdl names of the screens that are on and can vary their refresh rate.
+display_vrr_keys() {
+  local can
+  can=$(niri msg --json outputs 2>/dev/null | jq -r '.[] | select(.logical != null and .vrr_supported == true) | .name' 2>/dev/null) || return 0
+  [[ -n "$can" ]] || return 0
+  display_keys | CAN=$can awk -F '\t' 'BEGIN { n = split(ENVIRON["CAN"], c, "\n"); for (i = 1; i <= n; i++) ok[c[i]] = 1 } ($1 in ok) { print $2 }'
+}
+
+# display_vrr: each such screen's block in outputs.kdl says on-demand: added to a block that says nothing of it,
+# or as a block of its own, which leaves every other setting niri's. A block that says it already, either way, is
+# yours and stays. True when the file changed.
+display_vrr() {
+  local keys key f=$display_outputs changed=1
+  keys=$(display_vrr_keys); [[ -n "$keys" ]] || return 1
+  mkdir -p "$(dirname "$f")"
+  [[ -f "$f" ]] || printf '// Your screens, as you kept them in the Core. Written by takumi display; see docs/display.md.\n' > "$f"
+  while IFS= read -r key; do
+    [[ -n "$key" ]] || continue
+    if grep -qF "output \"$key\" {" "$f"; then
+      K=$key awk '
+        index($0, "output \"" ENVIRON["K"] "\" {") == 1 { inside = 1; start = NR }
+        inside && /variable-refresh-rate/ { has = 1 }
+        inside && /^\}/ { inside = 0; if (!has) need = start }
+        { line[NR] = $0 }
+        END { for (i = 1; i <= NR; i++) { print line[i]; if (i == need) print "    variable-refresh-rate on-demand=true" } exit !need }' "$f" > "$f.tmp" \
+        && { mv "$f.tmp" "$f"; changed=0; } || rm -f "$f.tmp"
+    else
+      printf 'output "%s" {\n    variable-refresh-rate on-demand=true\n}\n' "$key" >> "$f"; changed=0
+    fi
+  done <<< "$keys"
+  return $changed
 }
 
 # display_setting <table> <key> <default>: a value from display.toml, a number or a quoted word.

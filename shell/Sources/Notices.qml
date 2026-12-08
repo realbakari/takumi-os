@@ -51,7 +51,7 @@ QtObject {
         const safeSummary = notices.scrubCode(n.summary ?? "", code);
         const safeBody = notices.scrubCode(String(n.body ?? "").replace(/<[^>]*>/g, ""), code);
         notices.serial += 1;
-        notices.recent = [{ key: "n" + notices.serial, app: n.appName, icon: notices.iconName(n), summary: safeSummary, body: safeBody,
+        notices.recent = [{ key: "n" + notices.serial, app: n.appName, entry: String(n.desktopEntry ?? ""), icon: notices.iconName(n), summary: safeSummary, body: safeBody,
                             at: Date.now(), n: n, code: code, did: "" }]
             .concat(notices.recent.map(e => e.n === n ? Object.assign({}, e, { n: null }) : e)).slice(0, notices.recentCap);
         const urgent = n.urgency === NotificationUrgency.Critical;

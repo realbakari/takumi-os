@@ -61,6 +61,7 @@ Item {
     readonly property int room: (notice.Window.width > 0 ? notice.Window.width : Style.space(1280)) - Style.gap * 2
                                 - Style.corePadLeft - Style.corePadRight - Style.space(6)
     readonly property int others: slot.width + titleLabel.width + row.spacing * 2
+                                  + (timesLabel.visible ? timesLabel.width + row.spacing : 0)
                                   + (meter.visible ? meter.width + valueText.width + row.spacing * 2 : 0)
                                   + (codeChip.visible ? codeChip.width + row.spacing : 0)
                                   + (chips.visible ? chips.width + row.spacing : 0)
@@ -72,7 +73,7 @@ Item {
     height: implicitHeight
 
     Accessible.role: Accessible.AlertMessage
-    Accessible.name: [core.noticeTitle, core.noticeDetail, core.noticeGroup > 1 ? Words.n(core.noticeGroup, "{n} message", "{n} messages") : "",
+    Accessible.name: [core.noticeTitle, core.noticeTimes > 1 ? Words.tr("{n} times", { n: core.noticeTimes }) : "", core.noticeDetail, core.noticeGroup > 1 ? Words.n(core.noticeGroup, "{n} message", "{n} messages") : "",
                       core.noticeMore > 0 ? Words.tr("{n} more", { n: core.noticeMore }) : ""].filter(s => s !== "").join(", ")
     // A screen reader says each new notice (Qt's announcements, from Qt 6.8; before that it says nothing more).
     function speak() {
@@ -138,6 +139,13 @@ Item {
             }
         }
         Label { id: titleLabel; anchors.verticalCenter: parent.verticalCenter; text: notice.core.noticeTitle; font.weight: Font.DemiBold; width: Math.min(implicitWidth, Style.space(360)) }
+        // The same message said again: how many times, in place of another card. Grey: a count is a reading,
+        // not a call to look.
+        Label {
+            id: timesLabel
+            anchors.verticalCenter: parent.verticalCenter; visible: notice.core.noticeTimes > 1
+            text: Words.tr("{n} times", { n: notice.core.noticeTimes }); font.pixelSize: Style.caption; dim: Style.textDim
+        }
         Label {
             anchors.verticalCenter: parent.verticalCenter; dim: Style.textDim; visible: notice.core.noticeDetail !== ""
             // Takumi's own notices stay plain text; an app's message may carry links, escaped here.

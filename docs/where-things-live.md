@@ -34,13 +34,14 @@ default/app-faces/              /usr/share/takumi/app-faces/                Taku
 default/palette/emoji.tsv       /usr/share/takumi/default/palette/          the Palette's emoji
 default/words/<code>.json       /usr/share/takumi/default/words/            Takumi's own words in each language (docs/languages.md)
 default/coding-agents/takumi/   /usr/share/takumi/coding-agents/takumi/     the skill Claude Code reads (linked into ~/.claude/skills)
+default/shell/title.*          /usr/share/takumi/default/shell/            terminal titles follow the running program (docs/the-strip.md)
 default/keyd/default.conf       /usr/share/takumi/default/keyd/             Harmony's layer, for turning it back on
 default/systemd/system/*        /usr/lib/systemd/system/                    a new room's health check and acceptance, the first start of a computer nobody owns yet, Wi-Fi following the time zone's country (takumi-wifi-country.path), the charge limit at each start (takumi-charge-limit) and back after charging to full once (takumi-charge-once)
-default/systemd/user/*          /usr/lib/systemd/user/                      the shell, the phase clock, idle, battery, clipboard, speaker tuning, the microphone light, Thunderbolt docks, cloud folders (takumi-cloud@)
+default/systemd/user/*          /usr/lib/systemd/user/                      the shell, the phase clock, idle, apps that keep the screen awake (takumi-screensaver), battery, clipboard and copies that outlive their app (takumi-clipboard-hold), speaker tuning, the microphone light, Thunderbolt docks, cloud folders (takumi-cloud@)
 default/wireplumber/            /usr/share/wireplumber/wireplumber.conf.d/  Bluetooth headsets connect and keep their settings
 default/pipewire/               /usr/share/pipewire/pipewire-pulse.conf.d/, /usr/share/takumi/default/pipewire/   new devices take the sound; the two qualities
 default/audio/tunings/          /usr/share/takumi/default/audio/tunings/    speaker tunings
-default/udev/*.rules            /usr/lib/udev/rules.d/                      the microphone key's light, Wi-Fi power saving following the charger, a Wi-Fi card that appears given the time zone's country, the charge limit lifted once following the charger
+default/udev/*.rules            /usr/lib/udev/rules.d/                      the microphone key's light, the keyboard light's colour, Wi-Fi power saving following the charger, a Wi-Fi card that appears given the time zone's country, the charge limit lifted once following the charger
 default/hardware/*.toml         /usr/share/takumi/default/hardware/         this computer's fixes, as data (takumi hardware)
 default/networkmanager/dispatcher.d/90-takumi-clock   /usr/lib/NetworkManager/dispatcher.d/   the clock is set again when a network comes up; the time zone follows it, when asked
 default/networkmanager/dispatcher.d/80-takumi-wifi-power   /usr/lib/NetworkManager/dispatcher.d/   Wi-Fi power saving off on the charger
@@ -92,11 +93,13 @@ such folder, an install step you can read sets it and says so.
   takumi/sound.toml             the speaker tuning you chose
   takumi/tunings/               your own speaker tunings
   takumi/capture.toml           what a recording records, as you last chose
+  takumi/camera.toml            the camera's brightness and warmth (takumi video look)
   takumi/voice.toml             dictation's model, and spoken replies (docs/voice.md)
   takumi/clock.toml             the clock's format and your other cities
   takumi/weather.toml           the weather's place, when it shows in Today
   takumi/backup.toml            where backups go and what they leave out
   takumi/browsers, takumi/prompt   the browsers and the prompt in the theme's colours
+  chromium-flags.conf, chrome-flags.conf, brave-flags.conf   video on the graphics chip (takumi app video), dark mode
   niri/takumi/accessibility.kdl the screen reader at login and the pointer's size
   environment.d/60-takumi-pointer.conf   the pointer's size for apps
   fontconfig/conf.d/60-takumi-fonts.conf the fonts you chose, for every app

@@ -203,13 +203,40 @@ reset
 out=$(commands/power/awake 60)
 for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q systemd-inhibit "$FAKE/calls" && break; sleep 0.2; done
 check "awake: until a time an hour away ($out)" '[[ "$out" == "Awake until "* ]] && [[ -s "$XDG_RUNTIME_DIR/takumi-awake" ]]'
-check "awake: the watcher stopped and sleep held off" 'grep -qx "systemctl --user stop takumi-idle.service" "$FAKE/calls" && grep -q "systemd-inhibit --what=sleep:idle --who=Takumi" "$FAKE/calls"'
+check "awake: the watcher restarted and sleep held off" 'grep -qx "systemctl --user restart takumi-idle.service" "$FAKE/calls" && grep -q "systemd-inhibit --what=sleep:idle --who=Takumi" "$FAKE/calls"'
+idle=$(commands/power/idle --print | tr "\n" "|")
+check "awake: the watcher keeps no timeouts, but still locks before sleep and when asked ($idle)" '[[ "$idle" == "swayidle|-w|before-sleep|takumi lock|after-resume|takumi keys backlight restore|lock|takumi lock|" ]]'
 check "awake: the row says until when, and Enter stops" '[[ "$(commands/palette/power awake | jq -c "[.title, .run]")" == "[\"$out\",[\"takumi\",\"power\",\"awake\",\"stop\"]]" ]]'
 commands/power/awake stop >/dev/null
-check "stop: back to normal" '[[ ! -e "$XDG_RUNTIME_DIR/takumi-awake" ]] && grep -qx "systemctl --user start takumi-idle.service" "$FAKE/calls"'
+check "stop: back to normal" '[[ ! -e "$XDG_RUNTIME_DIR/takumi-awake" ]] && grep -qx "systemctl --user restart takumi-idle.service" "$FAKE/calls"'
+: > "$FAKE/calls"; commands/power/awake stop >/dev/null
+check "stop with nothing awake: the watcher is left alone" '! grep -q takumi-idle "$FAKE/calls"'
+
+# --- Kept awake by an app (org.freedesktop.ScreenSaver) -------------------------------------------------------
+reset; tab=$(printf '\t')
+printf '1\tChromium\tVideo Wake Lock\n2\tChromium\tVideo Wake Lock\n3\tSteam\tPlaying a game\n' > "$XDG_RUNTIME_DIR/takumi-held"
+idle=$(commands/power/idle --print | tr "\n" "|")
+check "an app holds the screen awake: no timeouts, the lock before sleep kept ($idle)" '[[ "$idle" == "swayidle|-w|before-sleep|takumi lock|after-resume|takumi keys backlight restore|lock|takumi lock|" ]]'
+check "who holds it: once per app and reason" '[[ "$(commands/power/screensaver --list)" == "Chromium${tab}Video Wake Lock"$'"'"'\n'"'"'"Steam${tab}Playing a game" ]]'
+check "in words" '[[ "$(lib power_held_words)" == "Chromium and Steam" ]]'
+printf '4\tmpv\tvideo\n' >> "$XDG_RUNTIME_DIR/takumi-held"
+check "three apps: the first and how many more" '[[ "$(lib power_held_words)" == "Chromium and 2 more" ]]'
+check "the Palette names them and the first reason" '[[ "$(commands/palette/power awake | jq -c "select(.id == \"power:held\") | [.title, .subtitle]")" == "[\"Kept awake by Chromium and 2 more\",\"Video Wake Lock · the screen does not lock or sleep while they ask\"]" ]]'
+check "the Core marks it (switch state)" '[[ "$(commands/switch/state | jq -r .held)" == "Chromium and 2 more" ]]'
+: > "$XDG_RUNTIME_DIR/takumi-held"
+idle=$(commands/power/idle --print | tr "\n" "|")
+check "they let go: the timeouts are back" '[[ "$idle" == "swayidle|-w|timeout|600|"* ]] && [[ -z "$(lib power_held_words)" ]]'
+check "the service owns the name on the session bus and runs the command" 'grep -qx "Type=dbus" default/systemd/user/takumi-screensaver.service && grep -qx "BusName=org.freedesktop.ScreenSaver" default/systemd/user/takumi-screensaver.service && grep -qx "ExecStart=/usr/bin/takumi power screensaver" default/systemd/user/takumi-screensaver.service && grep -q "takumi-screensaver.service" default/takumi-session'
+sspy=$(bash -c '. lib/power.sh; printf %s "$power_screensaver_py"')
+if command -v python3 >/dev/null; then
+  check "the service's python reads" 'python3 -c "import ast, sys; ast.parse(sys.argv[1])" "$sspy"'
+fi
+check "it answers Inhibit and UnInhibit at both paths, lets go of an app that leaves the bus, and restarts the watcher" \
+  'for w in "<method name=\"Inhibit\">" "<method name=\"UnInhibit\">" "\"/ScreenSaver\"" NameOwnerChanged "held[c][0] == sender" takumi-idle.service; do [[ "$sspy" == *"$w"* ]] || exit 1; done'
 
 # --- The lid -----------------------------------------------------------------------------------------------------
 reset
+check "opening the lid wakes the screens, so the Lock is there at once (niri's switch-events)" 'awk "/^switch-events/,/^}/" config/niri/takumi/defaults.kdl | grep -q "lid-open { spawn \"niri\" \"msg\" \"action\" \"power-on-monitors\"; }"'
 check "a laptop with a lid, sleeping when it closes, until told otherwise" 'lib power_has_lid && [[ "$(lib power_lid_choice battery) $(lib power_lid_choice power)" == "sleep sleep" ]]'
 r=$(commands/palette/power lid)
 check "lid rows: sleep in use, keep running; no hibernate while hibernation is off" '[[ "$(jq -r ".title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "Sleep when the lid closes · In use · on battery and plugged in|Keep running when the lid closes · The screen locks; music and downloads go on|" ]]'
@@ -381,6 +408,23 @@ kbd 255 0; seen=""; for _ in 1 2 3 4; do commands/keys/backlight cycle >/dev/nul
 check "a light with many levels goes round in thirds ($seen)" '[[ "$seen" == "85 170 255 0 " ]]'
 rm -rf "${TAKUMI_LEDS:?}"; rc=0; out=$(commands/keys/backlight up) || rc=$?
 check "no keyboard light: says so, 3; restore stays quiet" '[[ $rc -eq 3 && "$out" == "This keyboard has no light" ]] && commands/keys/backlight restore'
+# A light of colours (the kernel's multicolour class) takes the theme's accent, in multi_index's order.
+mkdir -p "$TAKUMI_LEDS/asus::kbd_backlight"; rgb=$TAKUMI_LEDS/asus::kbd_backlight
+echo 255 > "$rgb/max_brightness"; echo 128 > "$rgb/brightness"; echo "green red blue" > "$rgb/multi_index"; echo "255 255 255" > "$rgb/multi_intensity"
+mkdir -p "$HOME/.local/state/takumi/look"; printf 'mode = "dark"\naccent = "#ff8000"\n' > "$HOME/.local/state/takumi/look/palette.toml"
+out=$(commands/keys/backlight colour)
+check "colour: the theme's accent, channel by channel in the light's order ($(cat "$rgb/multi_intensity"))" '[[ "$out" == "The keyboard light takes the theme'"'"'s colour" && "$(cat "$rgb/multi_intensity")" == "128 255 0" ]]'
+echo 100 > "$rgb/max_brightness"; commands/keys/backlight colour "#0000ff" >/dev/null
+check "a colour given, on a light whose channels go to 100" '[[ "$(cat "$rgb/multi_intensity")" == "0 0 100" ]]'
+echo "255 255 255" > "$rgb/multi_intensity"; echo 255 > "$rgb/max_brightness"; commands/keys/backlight restore
+check "restore after waking: the colour back too" '[[ "$(cat "$rgb/multi_intensity")" == "128 255 0" ]]'
+rc=0; commands/keys/backlight colour orange >/dev/null 2>&1 || rc=$?
+check "not a colour: 2" '[[ $rc == 2 ]]'
+rm -f "$rgb/multi_index" "$rgb/multi_intensity"
+rc=0; out=$(commands/keys/backlight colour "#ff0000") || rc=$?
+check "a light of one colour: said, 3; the theme passes it by quietly" '[[ $rc == 3 && "$out" == "This keyboard'"'"'s light has one colour" ]] && commands/keys/backlight colour'
+check "the theme sets it, and udev lets wheel write it" 'grep -q "^takumi keys backlight colour" commands/theme/apply && grep -q "KERNEL==\"\*::kbd_backlight\", TEST==\"multi_intensity\"" default/udev/70-takumi-kbd-colour.rules && grep -q "chmod g+w /sys%p/multi_intensity" default/udev/70-takumi-kbd-colour.rules'
+rm -rf "${TAKUMI_LEDS:?}" "$HOME/.local/state/takumi/look"
 
 # --- The touchpad ---------------------------------------------------------------------------------------------------------
 reset; mkdir -p "$HOME/.config/niri/takumi"; printf '%s\n' 'include "takumi/defaults.kdl"' > "$HOME/.config/niri/config.kdl"
@@ -501,6 +545,32 @@ check "restart: the farewell first, then logind, once ($(grep -E "^(qs|systemctl
 : > "$FAKE/calls"; takumi power off >/dev/null 2>&1 || true; takumi power logout >/dev/null 2>&1 || true
 check "shut down and log out say goodbye the same way" \
   '[[ "$(grep -E "^(qs|systemctl|niri msg action quit)" "$FAKE/calls" | tr "\n" "|")" == "qs -c takumi ipc --any-display call core farewell|systemctl poweroff|qs -c takumi ipc --any-display call core farewell|niri msg action quit --skip-confirmation|" ]]'
+
+# Restart into the firmware's settings: offered when logind says it can, else when the firmware's
+# OsIndicationsSupported has bit 0; a computer that cannot is told so and nothing restarts.
+efi=$t/efivars; mkdir -p "$efi"; export TAKUMI_EFIVARS=$efi
+osi="$efi/OsIndicationsSupported-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+fake busctl 'printf "busctl %s\n" "$*" >> "$FAKE/calls"; [ -e "$FAKE/logind-fw" ] && printf "s \"%s\"\n" "$(cat "$FAKE/logind-fw")"; exit 0'
+rc=0; takumi power restart --can-firmware || rc=$?
+check "no answer and no firmware variable: not offered" '[[ $rc == 1 ]]'
+printf '\007\000\000\000\001\000\000\000\000\000\000\000' > "$osi"
+check "the firmware says it can (bit 0): offered" 'takumi power restart --can-firmware'
+printf '\007\000\000\000\006\000\000\000\000\000\000\000' > "$osi"
+check "other bits only: not offered" '! takumi power restart --can-firmware'
+echo yes > "$FAKE/logind-fw"
+check "logind says yes: offered, whatever the variable" 'takumi power restart --can-firmware && grep -q "busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanRebootToFirmwareSetup" "$FAKE/calls"'
+: > "$FAKE/calls"
+rc=0; takumi power restart firmware >/dev/null 2>&1 || rc=$?
+check "restart firmware: the farewell, then logind with --firmware-setup ($(grep -E "^(qs|systemctl)" "$FAKE/calls" | tr "\n" "|"))" \
+  '[[ $rc == 0 && "$(grep -E "^(qs|systemctl)" "$FAKE/calls" | tr "\n" "|")" == "qs -c takumi ipc --any-display call core farewell|systemctl reboot --firmware-setup|" ]]'
+echo no > "$FAKE/logind-fw"; : > "$FAKE/calls"
+rc=0; out=$(takumi power restart firmware 2>&1) || rc=$?
+check "logind says no: 1, the setup key named, nothing restarted ($out)" '[[ $rc == 1 && "$out" == *"setup key"* ]] && ! grep -q "systemctl reboot" "$FAKE/calls"'
+rc=0; takumi power restart sideways >/dev/null 2>&1 || rc=$?
+check "restart with a word it does not know: 2" '[[ $rc == 2 ]]'
+check "Quick settings: Restart turns into the firmware's settings while Alt is held, when offered" \
+  'grep -q "\"takumi\", \"power\", \"restart\", \"--can-firmware\"" shell/Core/Quick.qml && grep -q "Restart into firmware settings" shell/Core/Quick.qml && grep -q "\"takumi\", \"power\", \"restart\", \"firmware\"" shell/Core/Quick.qml && grep -q "Qt.Key_Alt" shell/Core/Quick.qml'
+rm -f "$FAKE/logind-fw"; unset TAKUMI_EFIVARS
 : > "$FAKE/calls"; touch "$FAKE/logind-refuses"
 rc=0; out=$(takumi power restart 2>&1) || rc=$?
 check "logind says no: the picture lifts and the Core says why ($out)" \

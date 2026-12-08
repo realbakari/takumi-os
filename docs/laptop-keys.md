@@ -41,11 +41,14 @@ names (`XF86KbdBrightnessUp`, `XF86KbdBrightnessDown`, `XF86KbdLightOnOff`,
 
 ```
 takumi keys backlight <up|down|cycle|restore>   the keyboard light; restore puts back the level chosen here
+takumi keys backlight colour [theme|#rrggbb]    a light of colours: the theme's accent, or the colour given
 takumi switch touchpad [on|off]                 the touchpad; without a word, off when on and on when off
 takumi keys tablet [all|focused|<screen>]       the screen a drawing tablet draws on; without a word, which
 ```
 
-`takumi keys backlight` exits 3 on a keyboard without a light, and `takumi
+`takumi keys backlight` exits 3 on a keyboard without a light (`colour`: one
+whose light has one colour; for the theme it passes quietly), 2 for a colour
+that is not `#rrggbb`, and `takumi
 switch touchpad` exits 3 in a home whose niri config does not include the
 touchpad's file yet; logging out and in brings it up to date.
 
@@ -129,6 +132,18 @@ wake with the light off. A light the laptop changes itself is never kept
 there, so restore leaves it alone. Between starts, systemd keeps the level
 (`systemd-backlight`).
 
+**Its colour.** A keyboard whose light has colours shows it as the kernel's
+multicolour LED class
+([leds-class-multicolor](https://docs.kernel.org/leds/leds-class-multicolor.html)):
+`multi_index` names its channels, `multi_intensity` sets each. It takes the
+theme's accent as the phase has it now (`palette.toml`), each channel its
+share of the colour scaled to the light's range, in `multi_index`'s order; a
+channel with no share (white, amber) stays dark. `takumi theme apply` does
+it whenever the theme or the phase changes, and `restore` after waking, for
+keyboards that forget. `default/udev/70-takumi-kbd-colour.rules` lets the
+wheel group write `multi_intensity`, so no password is asked. Per-key
+lighting through a vendor's own protocol is not this.
+
 **The touchpad** is niri's: `~/.config/niri/takumi/touchpad.kdl`, which
 `config.kdl` includes after `defaults.kdl`, holds `touchpad { off }` inside
 `input` when it is off and nothing when it is on
@@ -171,7 +186,9 @@ refused.
 `test/power` checks these against fake lights in a folder (`TAKUMI_LEDS`), a
 fake brightnessctl, a fake niri and a fake PipeWire: steps up and down,
 going round in thirds and on a three-level light, the notice and its meter,
-restore after waking and leaving alone a light it did not set, the
+restore after waking and leaving alone a light it did not set, a light of
+colours taking the accent in its channels' order and range, a colour given,
+the colour back after waking, and a light of one colour, the
 touchpad's file and niri told to read it, the home without the include, and
 the microphone light following a mute and a change of microphone, taken
 from the kernel's trigger and given back, and through brightnessctl when the

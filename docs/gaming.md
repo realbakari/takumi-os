@@ -38,6 +38,45 @@ Steam runs only on Intel and AMD computers (x86_64). On an Arm computer the
 row says so, in those words, and points to RetroArch and Moonlight, which
 run there.
 
+## A refresh rate that follows the game
+
+A screen that can vary its refresh rate (FreeSync, G-Sync Compatible,
+Adaptive-Sync) shows each frame of a game as it is ready, so a game running
+between 40 and 144 frames a second neither tears nor stutters. The desktop
+keeps a steady rate: a varying one makes the pointer and scrolling judder,
+and some panels flicker at low rates.
+
+niri decides it per screen and per window
+([niri: outputs](https://github.com/niri-wm/niri/wiki/Configuration:-Outputs),
+[window rules](https://github.com/niri-wm/niri/wiki/Configuration:-Window-Rules)).
+At each login `takumi display vrr` writes
+`variable-refresh-rate on-demand=true` into `outputs.kdl` for every screen
+that is on and says it can (`vrr_supported` in `niri msg --json outputs`):
+added to the screen's own block, or as a block of its own that leaves every
+other setting niri's. Keeping screens from the Core does the same. A block
+that already says `variable-refresh-rate` is yours and stays. On demand means
+the rate varies only while a window that niri's rules mark is on that screen,
+and `defaults.kdl` marks the games:
+
+| Window | app-id |
+|---|---|
+| Steam's games through Proton | `steam_app_<number>` |
+| gamescope | `gamescope` |
+| RetroArch | `org.libretro.RetroArch`, `retroarch` |
+| Moonlight | `com.moonlight_stream.Moonlight` |
+
+A native game names its window itself; mark yours in `overrides.kdl`:
+
+```
+window-rule {
+    match app-id="^factorio$"
+    variable-refresh-rate true
+}
+```
+
+A monitor plugged in during a session is marked at the next login, or when
+its screens are kept from the Core.
+
 ## Controllers
 
 Xbox controllers (Xbox One, One S, Elite, Elite Series 2, Series X|S) work
@@ -101,6 +140,9 @@ not run on this computer · 1 anything else. The last line says it in words.
 and `pacman-conf`: the drivers for AMD, Intel with NVIDIA's own driver,
 NVIDIA's open driver and a virtual machine, multilib turned on only when it
 is off, the gamemode group, no on Arm in plain words, and nothing installed
-after no.
+after no. `test/display` checks the refresh rate: on-demand written for a
+screen that can vary it and not for one that cannot or is off, added to a
+block of yours, a block that already says it left alone, kept from the Core
+too, and the games' rule in `defaults.kdl` as the only thing that varies it.
 
-The code: `commands/install/gaming`.
+The code: `commands/install/gaming`, `commands/display/vrr`, `display_vrr` in `lib/display.sh`.

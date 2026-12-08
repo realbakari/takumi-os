@@ -16,6 +16,7 @@ why". A one-time code ("Your verification code is 482913") gets a **Copy
 | You see | It means |
 |---|---|
 | a number on the app's icon | several messages from that app, the newest on show |
+| "3 times" after the title | the app said exactly this three times, each within ten minutes of the one before: one notice, not three |
 | "3 more" at the right end | three other apps' messages wait behind this one; a press brings the next |
 | the notice stays | it is urgent (a battery nearly empty, a call): it waits until you put it away |
 
@@ -29,7 +30,11 @@ mail links open (`http`, `https`, `mailto`, through `gio open`): a message
 never opens a file or runs anything.
 
 A press on the notice runs the app's default action, which usually brings
-the app forward at that message. The right button puts the notice away. The
+the app forward at that message. An app that gave its message no default
+action has its own window brought forward instead, when one is open: the
+window whose app id is the message's desktop entry (or ends as it does, so
+`nautilus` finds `org.gnome.Nautilus`), else the one named as the app, the
+one used last among several. The right button puts the notice away. The
 messages behind it come next, newest first; one that waited a minute behind
 others is old news and goes.
 
@@ -84,7 +89,10 @@ the line open. A one-time code gets **Copy code** for ten minutes; the code is
 never drawn in the list (it reads as dots, as in the history file), only
 copied. What you did shows under the message: "Replied", "Mark as read",
 "Code copied". A press on a message does what a press on its notice did: the
-app comes forward at it; for one the app no longer holds, the app opens.
+app comes forward at it, or its window when it gave no action; for one the
+app no longer holds and with no window open, the app opens. The same words
+from the same app, each within ten minutes of the one before, are one message
+in the list, "3 times · 14:02" beside it, as on the notice.
 
 | Keys | Does |
 |---|---|
@@ -285,10 +293,13 @@ installed, the queue itself: CoreState's own functions run against fake
 notifications, going back and forth through the queue, messages held over a
 full-screen window and let in after it, messages that ran out kept open for
 Everything today (a passing one and one put away are not), Reply first on a
-message that takes an answer, and the links found in a message's
+message that takes an answer, the same message three times making one
+notice that counts, a message with no action bringing its app's window
+forward, and the links found in a message's
 body and drawn on its line. `test/logic` checks Everything today's list
 (`Look/Messages.js`: today's from the session and the file without
-repeats, by app, the keys passing headings over, a code offered for its ten
-minutes), and `test/earlier` its row in the Palette. What the queue does is
+repeats, by app, the same message folded into one with its count, the
+sender's window found by desktop entry or name, the keys passing headings
+over, a code offered for its ten minutes), and `test/earlier` its row in the Palette. What the queue does is
 checked; whether the Core is drawn over a real full-screen window, and
 whether an app answers an inline reply, needs a real session.

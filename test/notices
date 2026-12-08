@@ -338,6 +338,11 @@ const Style = { noticeHold: 1800 };
 // Words (shell/Look/Words.qml) in English: the sentence as it is, its placeholders filled.
 const fill = (t, a) => String(t).replace(/\{(\w+)\}/g, (all, k) => a && a[k] !== undefined ? String(a[k]) : all);
 const Words = { tr: fill, n: (c, one, other, a) => fill(c === 1 ? one : other, Object.assign({ n: c }, a)) };
+// Look/Messages.js as the shell loads it (its .pragma line is QML's).
+const Messages = (() => { const box = { module: { exports: {} } };
+  require("vm").runInNewContext(fs.readFileSync(process.argv[2].replace(/Sources\/CoreState\.qml$/, "Look/Messages.js"), "utf8").replace(/^\.pragma .*$/m, ""), box);
+  return box.module.exports; })();
+const broughtForward = [];
 const state = Object.assign({ niri: { focusedOutput: "DP-1" }, openOn: "", query: "", view: "" }, props);
 state.flashTimer = { interval: 0, running: false, restart() { this.running = true; }, stop() { this.running = false; } };
 state.copier = { running: false, environment: null };
@@ -345,8 +350,8 @@ for (const [name, expr] of bindings) {
   const f = new Function("state", "Quickshell", "with (state) { return (" + expr + "); }");
   Object.defineProperty(state, name, { get: () => f(state, Quickshell) });
 }
-const make = new Function("state", "Quickshell", "DesktopEntries", "NotificationUrgency", "Style", "Words", "with (state) { return {\n" + funcs.join(",\n") + "\n}; }");
-Object.assign(state, make(state, Quickshell, DesktopEntries, NotificationUrgency, Style, Words));
+const make = new Function("state", "Quickshell", "DesktopEntries", "NotificationUrgency", "Style", "Words", "Messages", "with (state) { return {\n" + funcs.join(",\n") + "\n}; }");
+Object.assign(state, make(state, Quickshell, DesktopEntries, NotificationUrgency, Style, Words, Messages));
 const setQuiet = v => { state.quiet = v; state.onQuietChanged(); };
 function note(app, summary, body, o = {}) {
   const n = { appName: app, appIcon: o.icon ?? app.toLowerCase(), summary, body, urgency: o.urgent ? 2 : 1, transient: !!o.transient, desktopEntry: "", image: "",
@@ -523,6 +528,33 @@ ok("Reply leads the buttons, once", JSON.stringify(state.noticeActions.map(a => 
 state.invokeNoticeAction("inline-reply");
 ok("Reply opens Everything today on it and leaves it open", state.view === "messages" && state.openOn === "DP-1" && state.replyTo === r1 && r1.closedWith === "");
 state.keeper = null; state.openOn = ""; state.view = ""; state.replyTo = null; state.clearNotices();
+
+// The same message again: one card that counts; the one said before is put away.
+const s1 = note("Backup", "Backup failed", "Disk full"), s2 = note("Backup", "Backup failed", "Disk full"), s3 = note("Backup", "Backup failed", "Disk full");
+state.message(s1); now += 60000; state.message(s2); now += 60000; state.message(s3);
+ok("three times the same words: one card, three times, not a group of three", state.noticeTimes === 3 && state.noticeGroup === 1 && state.queue.length === 1 && state.queue[0].items[0].n === s3);
+ok("the ones said before are put away", s1.closedWith === "expired" && s2.closedWith === "expired" && s3.closedWith === "");
+const s4 = note("Backup", "Backup done", "");
+state.message(s4);
+ok("other words from the app: a message of its own, the count stays with its card", state.noticeTimes === 1 && state.noticeGroup === 2);
+state.clearNotices();
+const s5 = note("Backup", "Backup failed", "Disk full");
+state.message(s5); now += 11 * 60000;
+const s6 = note("Backup", "Backup failed", "Disk full");
+state.message(s6);
+ok("the same words eleven minutes on: said anew", state.noticeTimes === 1 && state.noticeGroup === 2);
+state.clearNotices();
+// A press on a message with no action of its own: the app's window comes forward.
+state.niri = { focusedOutput: "DP-1", windows: [{ id: 7, app_id: "org.gnome.Nautilus" }, { id: 8, app_id: "foot" }], focusWindow: id => broughtForward.push(id) };
+const w1 = note("Files", "Copied 3 files", "");
+w1.desktopEntry = "org.gnome.Nautilus";
+state.message(w1);
+state.activateNotice();
+ok("no default action: the sender's window is focused and the notice goes", broughtForward.join() === "7" && !state.noticeActive && w1.closedWith === "dismissed");
+const w2 = note("Slack", "Ana", "Hi");
+state.message(w2);
+state.activateNotice();
+ok("no window of its own open: nothing is focused", broughtForward.join() === "7" && !state.noticeActive);
 if (fails.length) { console.log(fails.join("\n")); process.exit(1); }
 console.log("ok " + (log.length > 0));
 JS

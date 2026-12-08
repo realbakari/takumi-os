@@ -11,6 +11,9 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/pacman.d/hooks/takumi-room-notice.hook" /e
 sudo install -Dm644 "$TAKUMI_PATH/etc/pacman.d/hooks/95-takumi-room-kernel.hook" /etc/pacman.d/hooks/95-takumi-room-kernel.hook
 sudo install -Dm644 "$TAKUMI_PATH/etc/tmpfiles.d/systemd-nspawn.conf"  /etc/tmpfiles.d/systemd-nspawn.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/tmpfiles.d/portables.conf"       /etc/tmpfiles.d/portables.conf
+sudo install -Dm644 "$TAKUMI_PATH/etc/tmpfiles.d/takumi-hugepages.conf" /etc/tmpfiles.d/takumi-hugepages.conf
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/takumi-hugepages.conf >/dev/null 2>&1 || true   # /sys/kernel/mm/transparent_hugepage/enabled
+sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/journald.conf.d/10-takumi.conf" /etc/systemd/journald.conf.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/tmpfiles/takumi.conf"         /usr/lib/tmpfiles.d/takumi.conf
 for l in "$TAKUMI_PATH"/lib/*.sh; do sudo install -Dm644 "$l" "/usr/share/takumi/lib/$(basename "$l")"; done   # rooms.sh, wifi.sh
 sudo install -Dm644 "$TAKUMI_PATH/install/shelf.tsv"                   /usr/share/takumi/shelf.tsv
@@ -34,6 +37,7 @@ sudo rsync -a --delete "$TAKUMI_PATH/default/app-colours/" /usr/share/takumi/app
 sudo rsync -a --delete "$TAKUMI_PATH/default/app-icons/" /usr/share/takumi/app-icons/   # /usr/share/takumi/app-icons: the icons inside apps
 sudo rsync -a --delete "$TAKUMI_PATH/default/app-faces/" /usr/share/takumi/app-faces/   # /usr/share/takumi/app-faces: Takumi's own app icons
 sudo rm -rf /usr/share/takumi/default/themed   # /usr/share/takumi/default/themed: where the templates lived before app-colours
+sudo rsync -a --delete "$TAKUMI_PATH/default/shell/" /usr/share/takumi/default/shell/   # /usr/share/takumi/default/shell/title.bash, title.zsh: terminal titles
 sudo rsync -a --delete "$TAKUMI_PATH/default/palette/" /usr/share/takumi/default/palette/   # /usr/share/takumi/default/palette/emoji.tsv
 sudo rsync -a --delete "$TAKUMI_PATH/default/words/" /usr/share/takumi/default/words/   # /usr/share/takumi/default/words/<code>.json: Takumi's own words in each language
 sudo rsync -a --delete "$TAKUMI_PATH/default/movein/" /usr/share/takumi/movein/   # /usr/share/takumi/movein/apps.tsv: Move in's apps you used, and what Takumi has for each
@@ -66,7 +70,7 @@ sudo install -Dm755 "$TAKUMI_PATH/default/networkmanager/dispatcher.d/80-takumi-
 # The microphone key's light (docs/laptop-keys.md), the Wi-Fi's power saving following the charger, a charge limit
 # lifted once coming back when the charger goes (docs/power.md), and a Wi-Fi card
 # that appears given the time zone's country (docs/wifi.md).
-for r in "$TAKUMI_PATH"/default/udev/*.rules; do sudo install -Dm644 "$r" "/usr/lib/udev/rules.d/$(basename "$r")"; done   # /usr/lib/udev/rules.d/70-takumi-micmute.rules, 80-takumi-wifi-power.rules, 80-takumi-wifi-country.rules, 80-takumi-charge-once.rules
+for r in "$TAKUMI_PATH"/default/udev/*.rules; do sudo install -Dm644 "$r" "/usr/lib/udev/rules.d/$(basename "$r")"; done   # /usr/lib/udev/rules.d/70-takumi-micmute.rules, 70-takumi-kbd-colour.rules, 80-takumi-wifi-power.rules, 80-takumi-wifi-country.rules, 80-takumi-charge-once.rules
 # Not inside the installer's chroot, where /run is the live disc's: udev and systemd there are not this system's.
 live=yes; [[ "${TAKUMI_IN_CHROOT:-}" == 1 || ! -d /run/systemd/system ]] && live=no
 if [[ $live == yes ]]; then

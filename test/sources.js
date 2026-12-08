@@ -47,7 +47,7 @@ const battery = (name, files) => {
 battery("BAT0", { capacity: "57\n", status: "Discharging\n", energy_now: "30000000\n", energy_full: "50000000\n" });
 battery("BAT1", { capacity: "\n", status: "Unknown\n" });
 let line = run();
-ok("an empty capacity: the line still comes, with the other battery (" + line + ")", line.split("|").length === 12 && line.startsWith("57|Discharging|"));
+ok("an empty capacity: the line still comes, with the other battery (" + line + ")", line.split("|").length === 13 && line.startsWith("57|Discharging|"));
 fs.writeFileSync(path.join(sys, "BAT1", "capacity"), "90\n");
 fs.writeFileSync(path.join(sys, "BAT1", "energy_now"), "busy\n");
 fs.writeFileSync(path.join(sys, "BAT1", "energy_full"), "40000000\n");

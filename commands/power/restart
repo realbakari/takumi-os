@@ -1,16 +1,32 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Close every app, then restart the computer
+summary: Close every app, then restart the computer, or restart into its firmware settings
 risk: 1
+usage: takumi power restart [firmware|--can-firmware]
+example: takumi power restart firmware
 title: Restart
-words: reboot restart
+words: reboot restart uefi bios firmware setup
 glyph: restart
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
+# firmware: the computer starts in its own settings (UEFI setup) instead of Takumi, once. --can-firmware
+# answers whether it can, by its exit status alone (Quick settings asks before it offers it).
+mode=${1:-}
+case "$mode" in
+  "") ;;
+  --can-firmware) power_firmware_setup; exit ;;
+  firmware)
+    if ! power_firmware_setup; then
+      echo "This computer cannot be restarted into its firmware settings from here: press its setup key (often F2, F10, F12 or Del) as it starts" >&2
+      exit 1
+    fi ;;
+  *) echo "usage: takumi power restart [firmware|--can-firmware]" >&2; exit 2 ;;
+esac
 # Every app is asked to close first, as its own close button does: one with unsaved work asks you, and the
 # computer waits for you (lib/power.sh, power_leave).
 if declare -F power_leave >/dev/null; then power_leave "restart"; fi
+args=(reboot); [[ $mode == firmware ]] && args+=(--firmware-setup)
 # Then the desktop says goodbye (the splash's picture) and logind is asked; a refusal lifts it again (power_go).
-if declare -F power_go >/dev/null; then power_go "This computer could not restart" systemctl reboot; exit 0; fi
-systemctl reboot
+if declare -F power_go >/dev/null; then power_go "This computer could not restart" systemctl "${args[@]}"; exit 0; fi
+systemctl "${args[@]}"
