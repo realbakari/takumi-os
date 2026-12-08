@@ -305,5 +305,25 @@ check "hotspot: a card that cannot make a network says so: 1 ($res)" '[[ $rc -eq
 rc=0; hot commands/wifi/hotspot sideways >/dev/null 2>&1 || rc=$?
 check "hotspot: a wrong word: 2" '[[ $rc -eq 2 ]]'
 
+# ---- DNS (commands/dns/main): one NetworkManager file, written with the password, read again after.
+d=$t/dns; mkdir -p "$d/bin" "$d/etc"   # conf.d is there wherever NetworkManager runs
+printf '#!/bin/sh\necho "sudo $*" >> "$DNSLOG"\n[ -f "$NOPASS" ] && { echo "sudo: a password is required" >&2; exit 1; }\nexec "$@"\n' > "$d/bin/sudo"
+printf '#!/bin/sh\necho "nmcli $*" >> "$DNSLOG"\n' > "$d/bin/nmcli"
+chmod +x "$d/bin/"*
+dns() { DNSLOG=$d/log NOPASS=$d/nopass TAKUMI_DNS_CONF=$d/etc/90-takumi-dns.conf PATH="$d/bin:$PATH" commands/dns/main "$@" 2>&1; }
+check "dns: each network's own, at first" '[[ "$(dns)" == "Names are looked up by each network'"'"'s own" ]]'
+res=$(dns quad9) || true
+check "dns quad9: the servers for every network, and NetworkManager told ($res)" '[[ "$res" == "Names are looked up by Quad9, which refuses names known to spread malware now, on every network" ]] && grep -qx "servers=9.9.9.9,149.112.112.112,2620:fe::fe,2620:fe::9" "$d/etc/90-takumi-dns.conf" && grep -qx "\[global-dns-domain-\*\]" "$d/etc/90-takumi-dns.conf" && grep -qx "nmcli general reload dns-full" "$d/log"'
+check "dns: says which after" '[[ "$(dns)" == "Names are looked up by Quad9, which refuses names known to spread malware" ]]'
+: > "$d/log"; res=$(dns quad9) || true
+check "dns: the same again changes nothing ($res)" '[[ "$res" == "Names are already looked up by Quad9"* && ! -s "$d/log" ]]'
+touch "$d/nopass"; rc=0; res=$(dns cloudflare) || rc=$?; rm -f "$d/nopass"
+check "dns: no password: 3, nothing changed ($res)" '[[ $rc -eq 3 ]] && grep -q "9.9.9.9" "$d/etc/90-takumi-dns.conf"'
+res=$(dns network) || true
+check "dns network: the file taken away ($res)" '[[ "$res" == "Each network looks up names itself again" && ! -e "$d/etc/90-takumi-dns.conf" ]]'
+rc=0; dns opendns >/dev/null || rc=$?
+check "dns: a provider it does not know: 2" '[[ $rc -eq 2 ]]'
+check "dns: every sudo names its file" '[[ $(grep -c "core_sudo \"\$why\"" commands/dns/main) -eq $(grep -c "core_sudo.*# .*/etc/" commands/dns/main) ]]'
+
 echo "   $(grep -c '^check ' "$0") Wi-Fi checks against a fake nmcli"
 exit $status

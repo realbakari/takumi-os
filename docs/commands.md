@@ -115,7 +115,8 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 | `backup`, `phone`, `share` | hourly encrypted backups, your phone through KDE Connect, sending nearby through LocalSend, making photos and videos smaller to send: [backup.md](backup.md), [sharing.md](sharing.md) |
 | `dev`, `agent` | languages, containers, Git and GitHub; coding agents in a terminal: [development.md](development.md) |
 | `switch` | Bluetooth, Wi-Fi, night light, do not disturb, the touchpad, the screen reader, pointer size, sticky keys, high contrast, zoom, animations ([accessibility.md](accessibility.md)), glass ([look.md](look.md)); `state` (hidden) is what Quick settings shows |
-| `wifi` | list, join, forget, share, sign in: [wifi.md](wifi.md) |
+| `wifi` | list, join, forget, share, a hotspot, sign in: [wifi.md](wifi.md) |
+| `dns` | who looks up names: each network, or a provider on all of them: [wifi.md](wifi.md#who-looks-up-names) |
 | `bluetooth` | connect, disconnect, pair, forget (hidden: reached through the Palette's rows): [bluetooth.md](bluetooth.md) |
 | `audio` | output, input, volume, an app's volume, the microphone, which player the media keys control, quality, speaker tuning: [sound.md](sound.md); hidden: `open` the Audio Deck window, `deck` and `level` what it reads ([deck.md](deck.md)) |
 | `display` | brightness, size, turn, arrange (beside, above, below), the laptop screen off, mode, night light, text size: [display.md](display.md) |

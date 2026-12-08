@@ -44,6 +44,7 @@ default/audio/tunings/          /usr/share/takumi/default/audio/tunings/    spea
 default/udev/*.rules            /usr/lib/udev/rules.d/                      the microphone key's light, the keyboard light's colour, Wi-Fi power saving following the charger, a Wi-Fi card that appears given the time zone's country, the charge limit lifted once following the charger
 default/hardware/*.toml         /usr/share/takumi/default/hardware/         this computer's fixes, as data (takumi hardware)
 default/networkmanager/dispatcher.d/90-takumi-clock   /usr/lib/NetworkManager/dispatcher.d/   the clock is set again when a network comes up; the time zone follows it, when asked
+(written by takumi dns)                                /etc/NetworkManager/conf.d/90-takumi-dns.conf   the DNS provider chosen for every network; none: each network's own
 default/networkmanager/dispatcher.d/80-takumi-wifi-power   /usr/lib/NetworkManager/dispatcher.d/   Wi-Fi power saving off on the charger
 default/systemd/system-sleep/takumi-rooms   /usr/lib/systemd/system-sleep/   hibernating wakes the system that hibernated
 etc/polkit-1/rules.d/50-takumi-update.rules  /etc/polkit-1/rules.d/      the next room built on the charger, without a password

@@ -73,3 +73,4 @@ connections	Connections: where this computer is talking to right now, on a map, 
 pulse	Pulse: what this computer is doing right now, program by program, and what is waiting
 drop	Drop: hand files to a phone that scans a code, and take files back, with nothing installed on it
 radio	Radio: live stations from everywhere, on a dial of distance from here, found by name, genre or country
+dns	Who turns names into addresses: each network, or a provider you choose

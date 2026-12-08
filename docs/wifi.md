@@ -110,6 +110,28 @@ Wi-Fi joins your own network again. It is one NetworkManager profile,
 that never starts by itself. A card that cannot make a network of its own
 says so.
 
+## Who looks up names
+
+Every name a browser or an app looks up is asked of a DNS server: by
+default the one each network hands out, which its owner (a café, a hotel)
+can read and change. "Choose DNS" (`takumi dns <provider>`) asks one
+provider instead, on every network, cable and Wi-Fi alike:
+
+| Provider | Servers | Also |
+|---|---|---|
+| `cloudflare` | 1.1.1.1, 1.0.0.1 | |
+| `quad9` | 9.9.9.9, 149.112.112.112 | refuses names known to spread malware or phishing |
+| `adguard` | 94.140.14.14, 94.140.15.15 | refuses names of advertising and trackers too |
+| `google` | 8.8.8.8, 8.8.4.4 | |
+
+With their IPv6 servers beside. It is one NetworkManager file of global DNS
+servers, `/etc/NetworkManager/conf.d/90-takumi-dns.conf`
+([`[global-dns-domain-*]`](https://networkmanager.dev/docs/api/latest/NetworkManager.conf.html)),
+written with your password; `takumi dns network` takes it away. The lookups
+are still plain DNS: the provider sees them, and the network can see them
+pass. A hotel or café's sign-in page may open only through the network's
+own DNS: choose `network` until you are in.
+
 ## Sign-in pages
 
 Hotel, café and airport networks often want you to accept terms on a web
@@ -200,6 +222,7 @@ takumi wifi join <name> [--hidden]     join; the password (and at work or school
 takumi wifi forget <name>              forget a saved network (asks first in the Core)
 takumi wifi share [name] [--card]      the password and a code a phone can scan
 takumi wifi hotspot [on|off] [--card]  a network of this computer's own; none: whether it is on
+takumi dns [network|cloudflare|quad9|adguard|google]   who looks up names, on every network
 takumi wifi signin [--auto]            open a hotel or café sign-in page
 takumi wifi country                    the country whose Wi-Fi rules are in use, and why
 takumi switch wifi                     the radio, on or off
@@ -273,7 +296,8 @@ on a local session). Anyone else saves them just for themselves
   another domain or from an unknown authority, as wpa_supplicant writes them
   down), and that no password reaches any command's arguments; the
   hotspot made once, named as the computer, asked for when on Wi-Fi, and a
-  card that cannot make one.
+  card that cannot make one; DNS written with the password, read again,
+  taken away, and every sudo naming its file.
 - `test/system` runs the power-saving script against a fake `iw` and a fake
   `/sys`: off on the charger (a USB-C one too), on on battery, off on a
   desktop, only Wi-Fi cards, only the events it is for.

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Who turns names into addresses for this computer: each network's own, or one provider you choose everywhere
+usage: [network|cloudflare|quad9|adguard|google]
+example: takumi dns
+example: takumi dns quad9
+example: takumi dns network
+risk: 1
+converse: yes
+title: Choose DNS
+words: dns name server nameserver resolver cloudflare 1.1.1.1 quad9 9.9.9.9 adguard google 8.8.8.8 block ads malware privacy
+glyph: globe
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+declare -F core_sudo >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# Every name a browser or an app looks up (example.com → an address) is asked of a DNS server. By default it is
+# the one each network hands out, which the network's owner, a café or a hotel, can read and change. Choosing a
+# provider asks it instead, on every network, cable and Wi-Fi alike: one NetworkManager file of global DNS
+# servers (https://networkmanager.dev/docs/api/latest/NetworkManager.conf.html, [global-dns-domain-*]), written
+# with your password, then NetworkManager reads it again. "network" takes the file away. The lookups are plain
+# DNS, as before: a provider sees them, the network can still see them pass.
+#   cloudflare   1.1.1.1      fast, keeps no logs of who asked for more than a day
+#   quad9        9.9.9.9      refuses names known to spread malware or phishing
+#   adguard      94.140.14.14 refuses names of advertising and trackers too
+#   google       8.8.8.8
+# A hotel or café's sign-in page may only open through the network's own DNS: choose network until you are in.
+# Exit status: 0 done, or nothing to do · 2 usage · 3 the password was needed and none came · 1 anything else.
+conf=${TAKUMI_DNS_CONF:-/etc/NetworkManager/conf.d/90-takumi-dns.conf}
+servers() { case "$1" in
+  cloudflare) echo "1.1.1.1,1.0.0.1,2606:4700:4700::1111,2606:4700:4700::1001" ;;
+  quad9)      echo "9.9.9.9,149.112.112.112,2620:fe::fe,2620:fe::9" ;;
+  adguard)    echo "94.140.14.14,94.140.15.15,2a10:50c0::ad1:ff,2a10:50c0::ad2:ff" ;;
+  google)     echo "8.8.8.8,8.8.4.4,2001:4860:4860::8888,2001:4860:4860::8844" ;;
+esac; }
+label() { case "$1" in cloudflare) echo Cloudflare ;; quad9) echo Quad9 ;; adguard) echo "AdGuard" ;; google) echo Google ;; *) echo "each network's own" ;; esac; }
+what() { case "$1" in
+  quad9) words "{name}, which refuses names known to spread malware" name=Quad9 ;;
+  adguard) words "{name}, which refuses names of advertising and trackers" name=AdGuard ;;
+  network) words "each network's own" ;;
+  *) label "$1" ;;
+esac; }
+# The provider in use, by the file's first line: "# takumi dns <provider>".
+now() { sed -n '1s/^# takumi dns \([a-z0-9]*\)$/\1/p' "$conf" 2>/dev/null | grep . || echo network; }
+
+(( $# <= 1 )) || { echo "usage: takumi dns [network|cloudflare|quad9|adguard|google]" >&2; exit 2; }
+if (( $# == 0 )); then
+  core_done "$(words "Names are looked up by {who}" who="$(what "$(now)")")"
+  exit 0
+fi
+want=$1
+case "$want" in network|automatic|auto) want=network ;; cloudflare|quad9|adguard|google) ;; *) echo "usage: takumi dns [network|cloudflare|quad9|adguard|google]" >&2; exit 2 ;; esac
+[[ "$want" != "$(now)" ]] || { core_done "$(words "Names are already looked up by {who}" who="$(what "$want")")"; exit 0; }
+
+why=$(words "Changing who looks up names needs your password")
+if [[ "$want" == network ]]; then
+  out=$(core_sudo "$why" rm -f "$conf" 2>&1) || rc=$?   # /etc/NetworkManager/conf.d/90-takumi-dns.conf
+else
+  body=$(printf '# takumi dns %s\n# Written by takumi dns; takumi dns network takes it away.\n[global-dns-domain-*]\nservers=%s\n' "$want" "$(servers "$want")")
+  out=$(printf '%s\n' "$body" | core_sudo "$why" tee "$conf" 2>&1 >/dev/null) || rc=$?   # /etc/NetworkManager/conf.d/90-takumi-dns.conf
+fi
+if (( ${rc:-0} != 0 )); then
+  case "$out" in *"incorrect password"*|*"no password"*|*"a password is required"*|*"askpass"*) core_fail 3 "Nothing changed: the password was not given" ;; esac
+  core_fail 1 "$(words "Nothing changed: {why}" why="$(printf '%s' "$out" | head -n 1)")"
+fi
+# NetworkManager reads its files again and hands the new servers out; only its DNS part restarts.
+core_sudo "$why" nmcli general reload conf >/dev/null 2>&1 || true   # NetworkManager reads /etc/NetworkManager/conf.d again
+core_sudo "$why" nmcli general reload dns-full >/dev/null 2>&1 || true   # and writes /etc/resolv.conf from it
+if [[ "$want" == network ]]; then core_done "Each network looks up names itself again"
+else core_done "$(words "Names are looked up by {who} now, on every network" who="$(what "$want")")"; fi
