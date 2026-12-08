@@ -232,5 +232,25 @@ res=$(last takumi agent list)
 check "list: none running ($res)" '[[ "$res" == "0|No agent is running. takumi agent open claude starts one" ]]'
 rm -f "$BIN/niri"
 
+# An SSH key (commands/dev/ssh): made once, never replaced, on GitHub when signed in, else copied.
+reset; rm -rf "$HOME/.ssh"
+printf '#!/bin/sh\ncat > "$FAKE/clip"\n' | fake "$BIN/wl-copy"
+printf '#!/bin/sh\ncase "$1" in --pretty) echo "Ada'"'"'s laptop" ;; esac\n' | fake "$BIN/hostnamectl"
+kg=$(command -v ssh-keygen || true)
+if [[ -n "$kg" ]]; then
+  ln -sf "$kg" "$t/tools/ssh-keygen"; ln -sf "$(command -v hostname)" "$t/tools/hostname" 2>/dev/null || true
+  res=$(last commands/dev/ssh)
+check "ssh: a new key, its public half copied for GitHub or a server ($res)" '[[ "$res" == "0|A new SSH key is ready. Its public half is copied: paste it at github.com/settings/keys, or in a server'"'"'s authorized_keys" && -f "$HOME/.ssh/id_ed25519" && "$(cat "$FAKE/clip")" == "$(cat "$HOME/.ssh/id_ed25519.pub")" ]] && [[ "$(cut -d " " -f1 "$HOME/.ssh/id_ed25519.pub")" == ssh-ed25519 && "$(cut -d " " -f3 "$HOME/.ssh/id_ed25519.pub")" == *"@Ada'"'"'s laptop" ]]'
+  first=$(cat "$HOME/.ssh/id_ed25519"); commands/dev/ssh >/dev/null
+check "ssh: a key that is there is kept" '[[ "$(cat "$HOME/.ssh/id_ed25519")" == "$first" ]]'
+check "ssh --show: the public half alone" '[[ "$(commands/dev/ssh --show)" == "$(cat "$HOME/.ssh/id_ed25519.pub")" ]]'
+  cp "$FAKE/avail/github-cli/gh" "$BIN/gh"; touch "$FAKE/gh-in"; : > "$FAKE/calls"
+  res=$(last commands/dev/ssh)
+check "ssh: signed in to GitHub, the key goes there, named after this computer ($res)" '[[ "$res" == "0|This computer'"'"'s SSH key is ready, and it is on GitHub as Ada'"'"'s laptop" ]] && grep -qx "gh ssh-key add $HOME/.ssh/id_ed25519.pub --title Ada'"'"'s laptop" "$FAKE/calls"'
+  res=$(last commands/dev/ssh sideways)
+check "ssh: a wrong word: 2" '[[ "${res%%|*}" == 2 ]]'
+fi
+rm -f "$BIN/wl-copy" "$BIN/hostnamectl"
+
 echo "   $(grep -c '^check ' "$0") developer checks against fake mise, git, gh, pacman and terminals"
 exit $status

@@ -66,6 +66,17 @@ can scan to do it there. The browser opens on GitHub's page for the code,
 octocat: git uses it to push" (`gh auth setup-git`). At a terminal, `gh`
 signs you in right there.
 
+"Set up an SSH key" (`takumi dev ssh`) makes one key for this computer,
+`~/.ssh/id_ed25519` ([ssh-keygen](https://man.archlinux.org/man/ssh-keygen.1)),
+the kind every server and GitHub take, named after the computer. It has no
+passphrase: it never leaves your home, and the disk it is on opens only with
+your password. A key already there is kept, never replaced. Signed in to
+GitHub, the key goes on your account once, named after the computer
+([`gh ssh-key add`](https://cli.github.com/manual/gh_ssh-key_add)); otherwise
+its public half is copied, and the Core says where to paste it: GitHub's
+keys page, or a server's `authorized_keys`. `takumi dev ssh --show` prints
+the public half.
+
 ## Coding agents
 
 "Open Claude Code", "Open Codex" and "Open OpenCode" open the agent in a
@@ -128,6 +139,7 @@ the server out.
 takumi dev [node|python|ruby|go|rust|java|php]
 takumi dev containers
 takumi dev git
+takumi dev ssh [--show]                     an SSH key, on GitHub when signed in
 takumi agent open <claude|codex|opencode>
 takumi agent open --list                    each agent and whether it is here
 takumi agent claude | codex | opencode      the same, as rows of their own

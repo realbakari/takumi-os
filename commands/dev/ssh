@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: An SSH key for this computer, made once, and put on GitHub when you are signed in, or copied to paste anywhere
+usage: [--show]
+example: takumi dev ssh
+example: takumi dev ssh --show
+risk: 1
+converse: yes
+title: Set up an SSH key
+words: ssh key keys public key github server ed25519 keygen authorized_keys deploy
+glyph: key
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# One key, ~/.ssh/id_ed25519, the kind every server and GitHub take
+# (https://man.archlinux.org/man/ssh-keygen.1). It is made without a passphrase: it never leaves this home, and
+# the disk it is on is encrypted and opens only with your password (docs/disk.md). An existing key is kept, never
+# replaced. Then GitHub: signed in with GitHub's tool (takumi dev git), the key is added to your account, once,
+# named after this computer (https://cli.github.com/manual/gh_ssh-key_add); otherwise, or when GitHub's tool may
+# not add keys, the public half is copied, for GitHub's page or a server, and the Core says where to paste it.
+# --show prints the public half and nothing else. Exit status: 0 · 2 usage · 1 anything else.
+case "${1:-}" in '') show=no ;; --show) show=yes ;; *) echo "usage: takumi dev ssh [--show]" >&2; exit 2 ;; esac
+(( $# <= 1 )) || { echo "usage: takumi dev ssh [--show]" >&2; exit 2; }
+command -v ssh-keygen >/dev/null || core_fail 1 "OpenSSH is not installed"
+key="$HOME/.ssh/id_ed25519"
+here=$(hostnamectl --pretty 2>/dev/null || true); [[ -n "$here" ]] || here=$(hostname 2>/dev/null || echo Takumi)
+
+made=no
+if [[ ! -f "$key" ]]; then
+  [[ $show == no ]] || core_fail 1 "This computer has no SSH key yet. takumi dev ssh makes one"
+  mkdir -p "$HOME/.ssh"; chmod 700 "$HOME/.ssh"
+  ssh-keygen -q -t ed25519 -N "" -C "$(id -un)@$here" -f "$key" < /dev/null || core_fail 1 "The key could not be made"
+  made=yes
+fi
+[[ -f "$key.pub" ]] || ssh-keygen -y -f "$key" > "$key.pub" 2>/dev/null || core_fail 1 "The key's public half could not be read"
+pub=$(cat "$key.pub")
+if [[ $show == yes ]]; then printf '%s\n' "$pub"; exit 0; fi
+body=$(awk '{ print $2 }' <<< "$pub")
+lead=$([[ $made == yes ]] && words "A new SSH key is ready" || words "This computer's SSH key is ready")
+
+# GitHub, when its tool is signed in.
+if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+  if [[ "$(gh ssh-key list 2>/dev/null || true)" == *"$body"* ]]; then
+    core_done "$(words "{lead}, and GitHub has it" lead="$lead")"; exit 0
+  fi
+  if gh ssh-key add "$key.pub" --title "$here" >/dev/null 2>&1; then
+    core_done "$(words "{lead}, and it is on GitHub as {name}" lead="$lead" name="$here")"; exit 0
+  fi
+fi
+
+# Otherwise: the public half on the clipboard, for GitHub's page or a server's ~/.ssh/authorized_keys.
+copied=no
+if command -v wl-copy >/dev/null && printf '%s' "$pub" | wl-copy 2>/dev/null; then copied=yes; fi
+if [[ $copied == yes ]]; then
+  core_done "$(words "{lead}. Its public half is copied: paste it at github.com/settings/keys, or in a server's authorized_keys" lead="$lead")"
+else
+  core_done "$(words "{lead}. Its public half: {key}" lead="$lead" key="$pub")"
+fi
