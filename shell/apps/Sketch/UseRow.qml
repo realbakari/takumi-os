@@ -12,7 +12,7 @@ Pressable {
     property bool danger: false
     property bool primary: false     // the one prominent action of a question: the accent's capsule
     width: parent ? parent.width : implicitWidth
-    implicitWidth: words.implicitWidth + Sizes.menuRow + Style.stepBlock * 2
+    implicitWidth: words.implicitWidth + Sizes.menuRow + Style.stepBlock * 2 + (hint.visible ? hint.implicitWidth + Style.stepGroup : 0)
     height: Sizes.menuRow
     radius: primary ? height / 2 : Style.concentric(Sizes.menuRadius, Style.stepTight)
     accessibleName: text

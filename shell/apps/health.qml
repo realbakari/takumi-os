@@ -29,7 +29,7 @@ ShellRoot {
 
     FloatingWindow {
         id: win
-        title: "Computer Health"
+        title: "Computer Health"  // words: the window's title is the app entry's name, which the Core matches to its face
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
@@ -67,7 +67,7 @@ ShellRoot {
                 width: Math.min(parent.width - Sizes.pad * 2, Sizes.readable)
                 visible: !store.loaded
                 horizontalAlignment: Text.AlignHCenter
-                text: "Looking at this computer…"
+                text: Words.tr("Looking at this computer…")
                 font.pixelSize: Style.subtitle
                 dim: Style.textDim
                 wrapMode: Text.WordWrap
@@ -88,14 +88,14 @@ ShellRoot {
                     height: Sizes.header
                     Label {
                         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        text: "Computer Health"
+                        text: Words.tr("Computer Health")
                         font.pixelSize: Style.subtitle
                         font.weight: Font.DemiBold
                         dim: Style.textDim
                     }
                     Verb {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        text: "Health report"
+                        text: Words.tr("Health report")
                         glyph: "doc"
                         onClicked: { report.begin(); store.report = true; }
                     }
@@ -119,7 +119,7 @@ ShellRoot {
                         Label {
                             width: Math.min(parent.width, Sizes.readable * 1.6)
                             text: store.summary.first !== "" ? store.summary.first
-                                : "Battery, storage, updates, backups, security, temperatures, memory and drives all look right"
+                                : Words.tr("Battery, storage, updates, backups, security, temperatures, memory and drives all look right")
                             font.pixelSize: Style.body
                             dim: Style.textDim
                             wrapMode: Text.WordWrap
@@ -133,7 +133,7 @@ ShellRoot {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         visible: !store.talk.live && !store.talk.ended
                         primary: store.summary.needs > 0
-                        text: store.summary.needs > 0 ? "Fix what's safe" : "Look again"
+                        text: store.summary.needs > 0 ? Words.tr("Fix what's safe") : Words.tr("Look again")
                         glyph: store.summary.needs > 0 ? "" : "restart"
                         onClicked: store.summary.needs > 0 ? store.fixSafe() : store.refresh()
                     }

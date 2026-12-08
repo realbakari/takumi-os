@@ -85,8 +85,8 @@ Item {
             talk.live = false;
             talk.ended = true;
             talk.question = null;
-            if (talk.stopped) talk.said = "Stopped. What already ran stays done.";
-            else if (talk.said === "") talk.said = talk.lastLine || (exitCode === 0 ? "Done" : "That did not work.");
+            if (talk.stopped) talk.said = Words.tr("Stopped. What already ran stays done.");
+            else if (talk.said === "") talk.said = talk.lastLine || (exitCode === 0 ? Words.tr("Done") : Words.tr("That did not work."));
             talk.finished(exitCode);
         }
     }

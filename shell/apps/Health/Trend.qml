@@ -31,11 +31,11 @@ Item {
         return s;
     }
     Accessible.role: Accessible.Graphic
-    Accessible.name: points.length >= 2 ? "Battery health from " + points[0][1] + "% in " + monthWords(first) + " to " + points[points.length - 1][1] + "% now" : ""
+    Accessible.name: points.length >= 2 ? Words.tr("Battery health from {from}% in {month} to {now}% now", { from: points[0][1], month: monthWords(first), now: points[points.length - 1][1] }) : ""
 
     // When new, and 70%.
     Rectangle { x: 0; width: parent.width; y: trend.yAt(100); height: Style.hairline; color: Theme.tint(Style.lineHair) }
-    Label { anchors.right: parent.right; y: trend.yAt(100) - height - Style.stepHair; text: "When new"; micro: true; dim: Style.textFaint }
+    Label { anchors.right: parent.right; y: trend.yAt(100) - height - Style.stepHair; text: Words.tr("When new"); micro: true; dim: Style.textFaint }
     Rectangle { x: 0; width: parent.width; y: trend.yAt(70); height: Style.hairline; color: Theme.tint(Style.lineHighlight); visible: trend.low < 70 }
     Label { anchors.right: parent.right; y: trend.yAt(70) - height - Style.stepHair; text: "70%"; micro: true; dim: Style.textFaint; visible: trend.low < 70 }
 
@@ -66,7 +66,7 @@ Item {
     }
     Label {
         anchors { right: parent.right; bottom: parent.bottom }
-        text: "Now"
+        text: Words.tr("Now")
         micro: true
     }
 }

@@ -67,10 +67,10 @@ Item {
         return Theme.hex(col);
     }
     readonly property var inks: [
-        { name: "Black", color: Theme.hex(Theme.codeInk) },
-        { name: "Blue", color: deepen(Theme.blue) },
-        { name: "Green", color: deepen(Theme.green) },
-        { name: "Violet", color: deepen(Theme.magenta) }
+        { name: Words.tr("Black"), color: Theme.hex(Theme.codeInk) },
+        { name: Words.tr("Blue"), color: deepen(Theme.blue) },
+        { name: Words.tr("Green"), color: deepen(Theme.green) },
+        { name: Words.tr("Violet"), color: deepen(Theme.magenta) }
     ]
     readonly property string inkColor: inks[ink].color
 
@@ -119,7 +119,7 @@ Item {
         reader.reload();
         let parsed = null;
         try { parsed = JSON.parse(reader.text()); } catch (e) { parsed = null; }
-        if (!parsed || parsed.takumi !== "sketch" || !Array.isArray(parsed.items)) { say("That sketch could not be read", true); return; }
+        if (!parsed || parsed.takumi !== "sketch" || !Array.isArray(parsed.items)) { say(Words.tr("That sketch could not be read"), true); return; }
         items = parsed.items; undone = []; redone = []; path = json; changed = false;
         opened();
     }
@@ -150,8 +150,9 @@ Item {
         const d = new Date(ms), now = new Date();
         const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
         const ago = Math.round((day(now) - day(d)) / 86400000);
-        const word = ago === 0 ? "Today" : ago === 1 ? "Yesterday" : Qt.formatDate(d, "d MMM");
-        return word + " " + Style.formatTime(d);
+        const time = Style.formatTime(d);
+        return ago === 0 ? Words.tr("Today {time}", { time: time }) : ago === 1 ? Words.tr("Yesterday {time}", { time: time })
+            : Qt.formatDate(d, "d MMM") + " " + time;
     }
 
     // --- Using it ---
@@ -177,7 +178,7 @@ Item {
         }
     }
     function run(doing, argv, then) {
-        if (worker.running) { say("One thing at a time: " + busy.replace(/…$/, "").toLowerCase() + " first"); return; }
+        if (worker.running) { say(Words.tr("One thing at a time: {doing} first", { doing: busy.replace(/…$/, "").toLowerCase() })); return; }
         keep();
         worker.lines = []; worker.then = then;
         busy = doing; say(doing);
@@ -187,25 +188,25 @@ Item {
     function last(lines, fallback) { return lines.length ? lines[lines.length - 1] : fallback; }
     function plain(code, lines, fallback) { say(last(lines, fallback), code !== 0 && code !== 3); }
 
-    readonly property string why: empty ? "Draw something first" : ""
+    readonly property string why: empty ? Words.tr("Draw something first") : ""
     function act(verb) {
-        if (empty) { say("Draw something first"); return; }
+        if (empty) { say(Words.tr("Draw something first")); return; }
         asking = "";
         switch (verb) {
-        case "copy": run("Copying…", ["takumi", "sketch", "copy", path], (c, l) => plain(c, l, "Copied")); break;
-        case "png": run("Choosing where…", ["takumi", "sketch", "save", path, "png"], (c, l) => plain(c, l, "Saved")); break;
-        case "pdf": run("Choosing where…", ["takumi", "sketch", "save", path, "pdf"], (c, l) => plain(c, l, "Saved")); break;
-        case "phone": run("Sending to your phone…", ["takumi", "sketch", "send", path, "phone"], (c, l) => plain(c, l, "Sent")); break;
-        case "nearby": run("Opening LocalSend…", ["takumi", "sketch", "send", path, "nearby"], (c, l) => plain(c, l, "LocalSend is open: choose who gets it")); break;
-        case "stamp": run("Asking the Core…", ["takumi", "sketch", "stamp", path], (c, l) => plain(c, l, "The Core asks which PDF")); break;
+        case "copy": run(Words.tr("Copying…"), ["takumi", "sketch", "copy", path], (c, l) => plain(c, l, Words.tr("Copied"))); break;
+        case "png": run(Words.tr("Choosing where…"), ["takumi", "sketch", "save", path, "png"], (c, l) => plain(c, l, Words.tr("Saved"))); break;
+        case "pdf": run(Words.tr("Choosing where…"), ["takumi", "sketch", "save", path, "pdf"], (c, l) => plain(c, l, Words.tr("Saved"))); break;
+        case "phone": run(Words.tr("Sending to your phone…"), ["takumi", "sketch", "send", path, "phone"], (c, l) => plain(c, l, Words.tr("Sent"))); break;
+        case "nearby": run(Words.tr("Opening LocalSend…"), ["takumi", "sketch", "send", path, "nearby"], (c, l) => plain(c, l, Words.tr("LocalSend is open: choose who gets it"))); break;
+        case "stamp": run(Words.tr("Asking the Core…"), ["takumi", "sketch", "stamp", path], (c, l) => plain(c, l, Words.tr("The Core asks which PDF"))); break;
         case "signature": signature(false); break;
         }
     }
     function signature(replace) {
         asking = "";
-        run("Making it your signature…", ["takumi", "sketch", "signature", path].concat(replace ? ["--replace"] : []), (c, l) => {
+        run(Words.tr("Making it your signature…"), ["takumi", "sketch", "signature", path].concat(replace ? ["--replace"] : []), (c, l) => {
             if (c === 4) { asking = "signature"; said = ""; return; }
-            plain(c, l, "This sketch is your signature now");
+            plain(c, l, Words.tr("This sketch is your signature now"));
         });
     }
 

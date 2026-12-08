@@ -12,7 +12,7 @@ Pressable {
     property var tips: null
     width: Sizes.tool; height: Sizes.tool
     radius: height / 2
-    accessibleName: words + " ink"
+    accessibleName: Words.tr("{name} ink", { name: words })
     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     Rectangle {
         anchors.centerIn: parent

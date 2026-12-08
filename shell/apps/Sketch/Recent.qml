@@ -35,7 +35,7 @@ Item {
         visible: strip.count === 0
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.stepBlock }
         wrapMode: Text.WordWrap; elide: Text.ElideNone
-        text: "No sketches yet. Each one keeps itself in Pictures › Sketches as you draw, and comes back here."
+        text: Words.tr("No sketches yet. Each one keeps itself in Pictures › Sketches as you draw, and comes back here.")
         dim: Style.textDim; font.pixelSize: Style.caption
     }
 
@@ -62,7 +62,7 @@ Item {
         visible: strip.count > 0
         anchors { left: parent.left; top: list.bottom; leftMargin: Style.stepGroup + Style.stepTight }
         height: visible ? Style.space(24) : 0
-        text: "In Pictures › Sketches"
+        text: Words.tr("In Pictures › Sketches")
         micro: true
         dim: Style.textFaint
     }
