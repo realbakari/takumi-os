@@ -1,7 +1,7 @@
-// Calculator: borderless responsive instrument directly on Theme.background.
-// Narrow (< 860 px): single centered 420 px column.
-// Wide / full-screen (>= 860 px): balanced two-column studio split (living sheet + hero + graph on the left,
-// proportionate tactile keypad on the right) up to 1040 px wide.
+// Calculator's page, the window's margin on every side and the whole width between, as the other apps keep it.
+// At the top its name and one quiet sentence, and Graph, Keypad and Clear. Under them the lines you have typed,
+// sitting right on the answer (right-aligned, figures that keep their width), then the graph of a function of x
+// and the keypad. From 860 px wide the keypad stands at the right instead.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -145,86 +145,70 @@ FocusScope {
         }
     }
 
-    // Responsive optical frame
+    // What the header says beside the name: what was just copied, or how many lines have an answer.
+    function said() {
+        if (copyFlash !== "") return Words.tr("Copied {value}", { value: copyFlash });
+        const answered = results.filter(r => r && r.ok).length;
+        return answered === 0 ? Words.tr("Nothing worked out yet") : Words.n(answered, "{n} answer", "{n} answers");
+    }
+
+    // The page keeps the window's margin on every side and uses the whole width, as the other apps do.
     Item {
         id: colWrap
-        readonly property int maxW: page.wide ? Math.max(Sizes.wideMax, Math.min(Sizes.wideMost, Math.round(page.width * Sizes.wideShare))) : Sizes.columnMax
-        width: Math.min(page.width - Sizes.pad * 2, maxW)
-        height: page.height - Sizes.pad * 2
-        x: Math.round((page.width - width) / 2)
+        x: Sizes.pad
         y: Sizes.pad
+        width: page.width - Sizes.pad * 2
+        height: page.height - Sizes.pad * 2
 
-        // Top minimal header spanning the active measure
+        // The name, one quiet sentence, and the three words that change the page
         Item {
             id: headBar
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: Sizes.headerHeight
+            height: Math.max(title.implicitHeight, acts.height)
 
-            Row {
+            Label {
+                id: title
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepGroup
-
-                Text {
-                    visible: page.copyFlash !== ""
-                    text: "Copied " + page.copyFlash
-                    color: Theme.muted
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.caption
-                    anchors.verticalCenter: parent.verticalCenter
-                }
+                text: Words.tr("Calculator")
+                font.pixelSize: Style.heading
+                font.weight: Font.DemiBold
+                font.letterSpacing: Style.displayTracking
             }
-
+            Label {
+                anchors.left: title.right
+                anchors.leftMargin: Style.stepGroup
+                anchors.right: acts.left
+                anchors.rightMargin: Style.stepItem
+                anchors.baseline: title.baseline
+                text: page.said()
+                font.pixelSize: Style.body
+                dim: Style.textDim
+                elide: Text.ElideRight
+            }
             Row {
+                id: acts
                 anchors.right: parent.right
+                anchors.rightMargin: -Style.stepGroup   // the words line up with the page's edge, their wash in the margin
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepBlock
-
-                Text {
+                spacing: Style.stepHair
+                Act {
                     visible: page.graphExpr !== ""
-                    text: "Graph"
-                    color: page.graphShown ? Theme.foreground : (gMa.containsMouse ? Theme.foreground : Theme.muted)
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.caption
-                    font.weight: page.graphShown ? 500 : 400
-                    MouseArea {
-                        id: gMa
-                        anchors.fill: parent
-                        anchors.margins: -4
-                        hoverEnabled: true
-                        onClicked: page.hideGraph = !page.hideGraph
-                    }
+                    text: Words.tr("Graph")
+                    lit: page.graphShown
+                    onClicked: page.hideGraph = !page.hideGraph
                 }
-
-                Text {
-                    text: "Keypad"
-                    color: page.showDeck ? Theme.foreground : (dMa.containsMouse ? Theme.foreground : Theme.muted)
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.caption
-                    font.weight: page.showDeck ? 500 : 400
-                    MouseArea {
-                        id: dMa
-                        anchors.fill: parent
-                        anchors.margins: -4
-                        hoverEnabled: true
-                        onClicked: page.showDeck = !page.showDeck
-                    }
+                Act {
+                    text: Words.tr("Keypad")
+                    lit: page.showDeck
+                    onClicked: page.showDeck = !page.showDeck
                 }
-
-                Text {
-                    text: "Clear"
-                    color: cMa.containsMouse ? Theme.foreground : Theme.muted
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.caption
-                    MouseArea {
-                        id: cMa
-                        anchors.fill: parent
-                        anchors.margins: -4
-                        hoverEnabled: true
-                        onClicked: page.clearSheet()
-                    }
+                Act {
+                    text: Words.tr("Clear")
+                    lit: false
+                    onClicked: page.clearSheet()
                 }
             }
         }
@@ -233,18 +217,31 @@ FocusScope {
         Item {
             id: bodyArea
             anchors.top: headBar.bottom
-            anchors.topMargin: Style.stepBlock
+            anchors.topMargin: Style.stepRegion
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
 
-            // Primary pane: living math tape + sculptural hero readout + inline graph (+ stacked deck when narrow)
+            // The lines, the answer under them, the graph and the keypad (under them all when narrow)
             Item {
                 id: mainPane
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 width: page.splitDeck ? (parent.width - Sizes.deckWideWidth - Style.stepRegionWide * 2) : parent.width
+
+                // Before anything is kept, one quiet line at the top says how the page works.
+                Label {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    visible: page.lines.length === 1
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
+                    font.pixelSize: Style.caption
+                    dim: Style.textFaint
+                    text: Words.tr("Return keeps a line with its answer and starts the next. The wheel over a number changes it.")
+                }
 
                 Column {
                     id: bottomStack
@@ -253,51 +250,45 @@ FocusScope {
                     anchors.bottom: parent.bottom
                     spacing: Style.stepBlock
 
-                    Rectangle {
-                        width: parent.width
-                        height: Style.hairline
-                        color: Theme.tint(0.08)
-                    }
-
-                    // Sculptural Hero Readout
+                    // The answer: right-aligned, in figures that keep their width, its unit dimmer than it
                     Item {
                         width: parent.width
                         height: Sizes.heroHeight
 
-                        Text {
-                            visible: page.heroResult && page.heroResult.assign !== ""
+                        Label {
+                            visible: page.heroResult !== null && page.heroResult.assign !== ""
                             anchors.left: parent.left
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Style.stepItem
+                            anchors.right: heroRow.left
+                            anchors.rightMargin: Style.stepGroup
+                            anchors.verticalCenter: heroRow.verticalCenter
                             text: page.heroResult ? page.heroResult.assign : ""
-                            color: Theme.muted
                             font.family: Style.monoFamily
                             font.pixelSize: Style.caption
+                            dim: Style.textDim
                         }
 
                         Row {
+                            id: heroRow
                             anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Style.stepTight
+                            anchors.verticalCenter: parent.verticalCenter
                             spacing: Style.stepItem
 
-                            Text {
+                            Label {
+                                id: heroFigure
+                                width: Math.min(implicitWidth, heroRow.parent.width - (heroUnitText.visible ? heroUnitText.width + Style.stepItem : 0))
                                 text: page.heroNumber
-                                color: page.heroResult ? Theme.foreground : Theme.tint(0.25)
-                                font.family: Style.uiFamily
+                                elide: Text.ElideLeft
                                 font.pixelSize: page.wide ? Sizes.heroValueWide : Sizes.heroValue
-                                font.weight: 200
-                                font.letterSpacing: -1.5
+                                font.letterSpacing: font.pixelSize * Style.displayTracking / 2
+                                dim: page.heroResult ? 1 : Style.textFaint
                             }
-                            Text {
+                            Label {
+                                id: heroUnitText
                                 visible: page.heroUnit !== ""
+                                anchors.baseline: heroFigure.baseline
                                 text: page.heroUnit
-                                color: Theme.muted
-                                font.family: Style.uiFamily
                                 font.pixelSize: Style.heading
-                                font.weight: 300
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: Style.stepItem
+                                dim: Style.textDim
                             }
                         }
 
@@ -332,14 +323,15 @@ FocusScope {
                     }
                 }
 
-                // Living math tape
+                // The lines: they sit right on the answer and grow upward, so what is typed and what it comes to
+                // are together; past the room there is, the list scrolls.
                 ListView {
                     id: sheetList
-                    anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: bottomStack.top
                     anchors.bottomMargin: Style.stepItem
+                    height: Math.min(contentHeight, mainPane.height - bottomStack.height - Style.stepItem)
                     spacing: Style.stepHair
                     model: page.lines.length
                     clip: true
@@ -400,15 +392,12 @@ FocusScope {
                                     }
                                 }
 
-                                Text {
+                                Label {
                                     anchors.fill: parent
-                                    verticalAlignment: Text.AlignVCenter
                                     visible: exprInput.text === "" && rowCol.index === 0
-                                    text: "340 * 1.15  ·  120 km in mi  ·  sin(x)"
-                                    color: Theme.tint(0.28)
-                                    font.family: Style.monoFamily
-                                    font.pixelSize: Style.body
-                                    elide: Text.ElideRight
+                                    text: Words.tr("Try 340 * 1.15, 120 km in mi or sin(x)")
+                                    font.weight: Font.Normal
+                                    dim: Style.textFaint
                                 }
                             }
 
@@ -432,7 +421,8 @@ FocusScope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     readonly property bool wrong: rowCol.res && !rowCol.res.ok && !rowCol.isCurrent
                                     text: !rowCol.res ? "" : (rowCol.res.ok ? rowCol.res.formatted : (wrong ? rowCol.res.error || "" : ""))
-                                    color: wrong ? Theme.waiting : (rowCol.isCurrent ? Theme.accent : Theme.muted)
+                                    // The answer under the lines speaks for the current one; here it is only read again
+                                    color: wrong ? Theme.waiting : Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? Style.textDim : Style.textFaint)
                                     font.family: wrong ? Style.uiFamily : Style.monoFamily
                                     font.pixelSize: wrong ? Style.caption : Style.body
                                     elide: Text.ElideLeft
@@ -466,7 +456,7 @@ FocusScope {
                                     if (!rowCol.lensOpen || !rowCol.res) return [];
                                     var rep = Engine.representations(rowCol.res.value);
                                     if (!rep) return [];
-                                    var items = [{ label: "Copy", val: rep.plain }];
+                                    var items = [{ label: Words.tr("Copy"), val: rep.plain }];
                                     if (rep.hex) items.push({ label: rep.hex, val: rep.hex });
                                     if (rep.bin) items.push({ label: rep.bin, val: rep.bin });
                                     items.push({ label: rep.sci, val: rep.sci });
