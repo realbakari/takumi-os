@@ -33,9 +33,9 @@ jobs:
       # test/lint, the first suite, runs bash -n on every script and shellcheck where it is installed.
       - name: ./test/run
         run: ./test/run
-        # The firewall and Vault suites have waited forever on this macOS and nowhere else: traced, so a timeout says where.
+        # The firewall and Vault suites have waited forever on this macOS and nowhere else, and Drop has stopped short: traced, so a failure says where.
         env:
-          TAKUMI_TEST_TRACE: ${{ runner.os == 'macOS' && 'firewall vault' || '' }}
+          TAKUMI_TEST_TRACE: ${{ runner.os == 'macOS' && 'firewall vault drop' || '' }}
 
   # test/qml compiles every QML file with Qt's qmllint when it can find it, failing only on syntax errors.
   qml:

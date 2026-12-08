@@ -16,7 +16,7 @@ for s in $suites; do
   printf '\n== test/%s\n' "$s"
   # A suite that waits forever fails by name after ten minutes, and the rest still run. TAKUMI_TEST_TRACE names
   # suites to trace (bash -x, its stderr to a file: bash 3.2 has no other place for the trace); when one runs out
-  # of time, the last lines it ran say where it waited. Its checks still say what failed, on stdout.
+  # of time or fails, the last lines it ran say where. Its checks still say what failed, on stdout.
   limit=(); command -v timeout >/dev/null && limit=(timeout -k 10 600)
   trace=""; [[ " ${TAKUMI_TEST_TRACE:-} " == *" $s "* ]] && trace=$(mktemp "${TMPDIR:-/tmp}/takumi-trace.XXXXXX")
   rc=0
@@ -26,9 +26,9 @@ for s in $suites; do
     ${limit[@]+"${limit[@]}"} bash "test/$s" || rc=$?
   fi
   if (( rc == 0 )); then printf '   ok\n'; elif (( rc == 124 )); then printf '   FAILED: still running after ten minutes\n'; fail=1
-  else printf '   FAILED\n'; fail=1; fi
+  else printf '   FAILED (exit %s)\n' "$rc"; fail=1; fi
   if [[ -n "$trace" ]]; then
-    (( rc == 124 )) && { echo "   the last it ran:"; grep '^+' "$trace" | tail -n 40 | cut -c1-300 | sed 's/^/     /'; }
+    (( rc == 0 )) || { echo "   the last it ran:"; grep '^+' "$trace" | tail -n 40 | cut -c1-300 | sed 's/^/     /'; }
     rm -f "$trace"
   fi
 done

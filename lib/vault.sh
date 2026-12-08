@@ -136,9 +136,15 @@ print(json.dumps({"seed": q.get("secret", ""), "issuer": q.get("issuer", issuer)
 # random bytes (tr keeps the bytes that are in the set and drops the rest, so none is likelier than another).
 vault_alphabet() { if [[ "$1" == yes ]]; then printf '%s' 'A-Za-z0-9!@#$%^&*_=+-'; else printf '%s' 'A-Za-z0-9'; fi; }
 vault_generate() {
-  local n=$1
+  local n=$1 out="" i
   (( n >= 8 && n <= 64 )) || return 1
-  LC_ALL=C tr -dc "$(vault_alphabet "$2")" < /dev/urandom | head -c "$n" || true   # head leaving ends tr: not a failure
+  # A few kilobytes at a time, never an endless stream: where SIGPIPE is ignored (CI runners), tr reading
+  # /dev/urandom into a closed pipe never stops. 4 KB keeps about 1,100 characters, far more than 64.
+  for i in 1 2 3 4; do
+    out+=$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc "$(vault_alphabet "$2")")
+    (( ${#out} < n )) || break
+  done
+  printf '%s' "${out:0:n}"
 }
 # vault_bits <length> <symbols>: how many guesses that is, as a power of two (62 or 74 characters to choose from).
 vault_bits() { awk -v n="$1" -v k="$([[ "$2" == yes ]] && echo 74 || echo 62)" 'BEGIN { printf "%d", n * log(k) / log(2) }'; }
