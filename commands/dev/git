@@ -25,13 +25,17 @@ had_mail=$(git config --global --get user.email 2>/dev/null || true)
 guess=$had_name
 [[ -n "$guess" ]] || guess=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f5 | cut -d, -f1 || true)
 while :; do
-  core_ask name "Your name, as your commits show it${guess:+ (Enter for $guess)}" || core_fail 3 "Nothing changed"
+  if [[ -n "$guess" ]]; then words -v q "Your name, as your commits show it (Enter for {name})" name="$guess"
+  else words -v q "Your name, as your commits show it"; fi
+  core_ask name "$q" || core_fail 3 "Nothing changed"
   [[ -n "$name" ]] || name=$guess
   [[ -z "$name" ]] || break
   core_wrong "Git needs a name"; core_in_core || core_fail 3 "Git needs a name"
 done
 while :; do
-  core_ask mail "Your email for commits${had_mail:+ (Enter for $had_mail)}" || core_fail 3 "Nothing changed"
+  if [[ -n "$had_mail" ]]; then words -v q "Your email for commits (Enter for {mail})" mail="$had_mail"
+  else words -v q "Your email for commits"; fi
+  core_ask mail "$q" || core_fail 3 "Nothing changed"
   [[ -n "$mail" ]] || mail=$had_mail
   [[ ! "$mail" =~ ^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$ ]] || break
   core_wrong "That does not look like an email address"; core_in_core || core_fail 3 "That does not look like an email address"
@@ -39,20 +43,20 @@ done
 git config --global user.name "$name"
 git config --global user.email "$mail"
 [[ -n "$(git config --global --get init.defaultBranch 2>/dev/null || true)" ]] || git config --global init.defaultBranch main
-said="Git knows you as $name <$mail>"
+words -v said "Git knows you as {name} <{mail}>" name="$name" mail="$mail"
 
-if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then core_done "$said, and you are signed in to GitHub"; exit 0; fi
+if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then core_done "$(words "Git knows you as {name} <{mail}>, and you are signed in to GitHub" name="$name" mail="$mail")"; exit 0; fi
 core_confirm "Sign in to GitHub too? Your browser does it with a one-time code." || { core_done "$said"; exit 0; }
 if ! command -v gh >/dev/null; then
   core_note "Installing GitHub's tool…"
   # pacman: github-cli's files under /usr and its entry in /var/lib/pacman
-  run admin pacman -S --needed --noconfirm github-cli || core_fail 1 "GitHub's tool did not install. What happened is in $log"
+  run admin pacman -S --needed --noconfirm github-cli || core_fail 1 "$(words "GitHub's tool did not install. What happened is in {log}" log="$log")"
 fi
 # At a terminal, gh signs in right there.
 if ! core_in_core && [[ -t 0 ]]; then
   gh auth login --web --git-protocol https --hostname github.com || core_fail 1 "Not signed in to GitHub"
   gh auth setup-git || true
-  core_done "$said, and you are signed in to GitHub"
+  core_done "$(words "Git knows you as {name} <{mail}>, and you are signed in to GitHub" name="$name" mail="$mail")"
   exit 0
 fi
 

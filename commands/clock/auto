@@ -69,16 +69,16 @@ case "${1:-}" in
   on)
     clock_save "$(clock_setting format)" true "$(clock_cities)"
     if check quiet; then
-      if [[ $changed == yes ]]; then core_done "The time zone follows you now · you're in $found"
-      else core_done "The time zone follows you now · it is right for $found"; fi
+      if [[ $changed == yes ]]; then core_done "$(words "The time zone follows you now · you're in {city}" city="$found")"
+      else core_done "$(words "The time zone follows you now · it is right for {city}" city="$found")"; fi
     else core_done "The time zone follows you now · it looks the next time you join a network"; fi ;;
   off)
     clock_save "$(clock_setting format)" false "$(clock_cities)"
-    core_done "The time zone stays as it is · $(clock_city "$(clock_zone)")" ;;
+    core_done "$(words "The time zone stays as it is · {city}" city="$(clock_city "$(clock_zone)")")" ;;
   check)
     if [[ "${2:-}" == --network ]]; then check network || exit 0; exit 0; fi
     check manual
-    if [[ $changed == yes ]]; then core_done "You're in $found · the clock follows"
-    else core_done "The time zone is right for $found"; fi ;;
+    if [[ $changed == yes ]]; then core_done "$(words "You're in {city} · the clock follows" city="$found")"
+    else core_done "$(words "The time zone is right for {city}" city="$found")"; fi ;;
   *) echo "usage: takumi clock auto <on|off|check>" >&2; exit 2 ;;
 esac

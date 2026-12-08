@@ -33,5 +33,4 @@ fi
 power_logind_conf "$b" "$c" "$h" | admin tee "$power_lid_conf" >/dev/null || core_fail 1 "What sleep does could not be changed"   # /etc/systemd/logind.conf.d/takumi-lid.conf
 admin systemctl kill -s HUP systemd-logind.service >/dev/null 2>&1 || true   # logind reads /etc/systemd/logind.conf.d/takumi-lid.conf again
 if [[ -z "$h" ]]; then core_done "Sleep stays sleep: the computer no longer hibernates by itself"
-elif (( h == 1 )); then core_done "Sleep, then hibernate after an hour asleep"
-else core_done "Sleep, then hibernate after $h hours asleep"; fi
+else core_done "$(words_n "$h" "Sleep, then hibernate after an hour asleep" "Sleep, then hibernate after {n} hours asleep")"; fi

@@ -16,14 +16,14 @@ name=${1:-}
 [[ -n "$name" ]] || { echo "usage: takumi printer remove <name>" >&2; exit 2; }
 command -v lpadmin >/dev/null || core_fail 1 "Printing needs CUPS (the cups package)"
 q=$(printer_find "$name")
-[[ -n "$q" ]] || core_fail 5 "No printer called $name"
+[[ -n "$q" ]] || core_fail 5 "$(words "No printer called {name}" name="$name")"
 desc=$(printer_queues | awk -F "$printer_sep" -v q="$q" '$1 == q { print $2; exit }')
 label=$(printer_label "$q" "$desc")
-if core_in_core; then core_confirm "Remove $label from this computer?" || core_fail 3 "Nothing was removed"; fi
+if core_in_core; then core_confirm "$(words "Remove {name} from this computer?" name="$label")" || core_fail 3 "Nothing was removed"; fi
 if ! out=$(printer_admin "Removing a printer needs your password" lpadmin -x "$q"); then
   printer_unanswered "$out" && core_fail 3 "Without the password, nothing was removed"
   printer_refused "$out" && core_fail 6 "Only an administrator of this computer can remove printers"
-  core_fail 1 "Could not remove $label: $(printer_said "$out")"
+  core_fail 1 "$(words "Could not remove {name}: {why}" name="$label" why="$(printer_said "$out")")"
 fi
-core_in_core || takumi notice printer "Removed $label" "set it up again from the Core" -1 >/dev/null 2>&1 || true
-core_done "Removed $label"
+core_in_core || takumi notice printer "$(words "Removed {name}" name="$label")" "set it up again from the Core" -1 >/dev/null 2>&1 || true
+core_done "$(words "Removed {name}" name="$label")"

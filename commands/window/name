@@ -37,21 +37,22 @@ fi
 name=$(window_trim "$*")
 while :; do
   if [[ -z "$name" ]]; then
-    core_ask name "${old:+Now $old. }Name this workspace, such as Work" || core_fail 3 "Nothing changed"
+    if [[ -n "$old" ]]; then words -v q "Now {name}. Name this workspace, such as Work" name="$old"; else words -v q "Name this workspace, such as Work"; fi
+    core_ask name "$q" || core_fail 3 "Nothing changed"
     name=$(window_trim "$name")
   fi
   why=$(window_name_why "$name")
   # Another workspace already has it (letters in any case: niri tells names apart so).
   if [[ -z "$why" ]]; then
     taken=$(N=$name jq -r 'map(select(.is_focused | not) | select((.name // "") | ascii_downcase == (env.N | ascii_downcase))) | length' <<< "$ws")
-    (( taken > 0 )) && why="Another workspace is called $name"
+    (( taken > 0 )) && words -v why "Another workspace is called {name}" name="$name"
   fi
   [[ -z "$why" ]] && break
   core_in_core || core_fail 4 "$why"
   core_wrong "$why"
   name=""
 done
-[[ "$name" == "$old" ]] && { core_done "This workspace is called $name"; exit 0; }
+[[ "$name" == "$old" ]] && { core_done "$(words "This workspace is called {name}" name="$name")"; exit 0; }
 
 niri msg action set-workspace-name "$name" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
 lower_old=$(printf '%s' "$old" | tr '[:upper:]' '[:lower:]')
@@ -60,4 +61,4 @@ places=$(window_places | awk -F '\t' -v o="$lower_old" -v n="$name" 'BEGIN { OFS
 printf '%s\n%s\n' "$names" "$name" | window_render_names
 printf '%s\n' "$places" | window_render_places
 window_reload
-core_done "This workspace is called $name"
+core_done "$(words "This workspace is called {name}" name="$name")"

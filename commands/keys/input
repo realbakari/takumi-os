@@ -64,17 +64,19 @@ name=${2:-}
 [[ " $KEYS_INPUT_NAMES " == *" $name "* && -n "$name" ]] || usage
 engine=$(keys_input_get "$name" 2); package=$(keys_input_get "$name" 3); title=$(keys_input_get "$name" 5)
 what=$(keys_input_get "$name" 6); switch=$(keys_input_get "$name" 7)
+# The language's name and the keys that switch, in the person's language (the table in lib/keys.sh is English).
+words -v title "$title"; words -v switch "$switch"
 engines=$(keys_input_engines)
 has() { grep -qxF "$engine" <<< "$engines"; }
 
 if [[ $action == remove ]]; then
-  has || core_fail 5 "$title typing is not set up"
+  has || core_fail 5 "$(words "{name} typing is not set up" name="$title")"
   keys_input_stop
   rest=$(grep -vxF "$engine" <<< "$engines" || true)
   keys_input_write "$(base)" "$rest" "$(head -n 1 <<< "$rest")"
   keys_input_start
-  if [[ -n "$rest" ]]; then core_done "Stopped $title typing."
-  else core_done "Stopped $title typing. Its software stays installed; nothing runs while no input method is set up."; fi
+  if [[ -n "$rest" ]]; then core_done "$(words "Stopped {name} typing." name="$title")"
+  else core_done "$(words "Stopped {name} typing. Its software stays installed; nothing runs while no input method is set up." name="$title")"; fi
   exit 0
 fi
 
@@ -82,22 +84,22 @@ fi
 missing=""
 for p in $KEYS_INPUT_BASE $package; do pacman -Q "$p" >/dev/null 2>&1 || missing="$missing $p"; done
 if [[ -n "$missing" ]]; then
-  admin() { core_sudo "Adding $title typing needs your password" "$@"; }
+  admin() { core_sudo "$(words "Adding {name} typing needs your password" name="$title")" "$@"; }
   admin -v 2>/dev/null || core_fail 3 "Nothing changed: the password was not given"
-  core_note "Getting $title typing…"
+  core_note "$(words "Getting {name} typing…" name="$title")"
   mkdir -p "${log%/*}"
   # shellcheck disable=SC2086
   admin pacman -S --needed --noconfirm $missing >> "$log" 2>&1 \
-    || core_fail 1 "$title typing did not install. Is the computer online? The details: $log"   # /usr (pacman's packages)
+    || core_fail 1 "$(words "{name} typing did not install. Is the computer online? The details: {log}" name="$title" log="$log")"   # /usr (pacman's packages)
 fi
 command -v fcitx5 >/dev/null || core_fail 1 "fcitx5 is not installed"
 if has; then
   keys_input_start
-  core_done "$title typing is already set up. $switch switches between it and your keyboard."
+  core_done "$(words "{name} typing is already set up. {keys} switches between it and your keyboard." name="$title" keys="$switch")"
   exit 0
 fi
 keys_input_stop
 keys_input_config
 keys_input_write "$(base)" "$(printf '%s\n%s' "$engines" "$engine" | sed '/^$/d')" "$engine"
 keys_input_start
-core_done "$title typing is ready, with $what. $switch switches between it and your keyboard."
+core_done "$(words "{name} typing is ready, with {engine}. {keys} switches between it and your keyboard." name="$title" engine="$what" keys="$switch")"

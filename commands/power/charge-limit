@@ -128,20 +128,20 @@ if [[ "$want" == once ]]; then
   out=$(core_sudo "Charging to full once needs your password" "$self" --root once 2>&1) || rc=$?   # charge_control_*_threshold, /var/lib/takumi/charge-limit
   if (( rc == 6 )); then core_fail 1 "$(tail -n 1 <<< "$out")"; fi
   if (( rc != 0 )); then core_fail 3 "Nothing changed: the password was not given"; fi
-  if [[ "$(power_source)" == power ]]; then core_done "Charging to 100% this once · back to $kept% when you unplug"
-  else core_done "The battery charges to 100% this once · back to $kept% after you next unplug"; fi
+  if [[ "$(power_source)" == power ]]; then core_done "$(words "Charging to 100% this once · back to {percent}% when you unplug" percent="$kept")"
+  else core_done "$(words "The battery charges to 100% this once · back to {percent}% after you next unplug" percent="$kept")"; fi
   exit 0
 fi
 # Already so: 100 with no limit kept; a limit kept and held, not lifted for once.
 if [[ "$(power_charge_limit_now)" == "$want" ]] && { { (( want == 100 )) && [[ ! -f "$power_charge_file" ]]; } || { (( want < 100 )) && [[ -f "$power_charge_file" && -z "$(power_charge_once)" ]]; }; }; then
-  if (( want == 100 )); then core_done "The battery already charges to 100%"; else core_done "The battery already stops at $want%"; fi
+  if (( want == 100 )); then core_done "The battery already charges to 100%"; else core_done "$(words "The battery already stops at {percent}%" percent="$want")"; fi
   exit 0
 fi
-if (( want == 100 )); then why="Letting the battery charge to 100% needs your password"; else why="Keeping the battery at $want% needs your password"; fi
+if (( want == 100 )); then why="Letting the battery charge to 100% needs your password"; else words -v why "Keeping the battery at {percent}% needs your password" percent="$want"; fi
 rc=0
 # The root part writes each battery's charge_control_*_threshold and /var/lib/takumi/charge-limit, and turns
 # on takumi-charge-limit.service (its links in /etc/systemd/system).
 out=$(core_sudo "$why" "$self" --root "$want" 2>&1) || rc=$?   # charge_control_*_threshold, /var/lib/takumi/charge-limit
 if (( rc == 6 )); then core_fail 1 "$(tail -n 1 <<< "$out")"; fi
 if (( rc != 0 )); then core_fail 3 "Nothing changed: the password was not given"; fi
-if (( want == 100 )); then core_done "The battery charges to 100% again"; else core_done "The battery stops charging at $want%, so it lasts more years"; fi
+if (( want == 100 )); then core_done "The battery charges to 100% again"; else core_done "$(words "The battery stops charging at {percent}%, so it lasts more years" percent="$want")"; fi

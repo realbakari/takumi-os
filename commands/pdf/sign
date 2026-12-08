@@ -49,11 +49,11 @@ case "$corner" in "" | bottom-right | bottom-left | top-right | top-left) ;; *) 
 asking=no; if core_in_core || core_at_tty; then asking=yes; fi
 if [[ -n "$stamp" ]]; then
   case "$stamp" in /*) ;; *) stamp="$PWD/$stamp" ;; esac
-  [[ -s "$stamp" ]] || core_fail 2 "$(basename "$stamp") is not there"
-  [[ "$(head -c 4 "$stamp" | tail -c 3)" == PNG ]] || core_fail 2 "$(basename "$stamp") is not a PNG picture"
-  doing="Put the drawing on" word="with drawing" choose="Choose the PDF to put the drawing on"
+  [[ -s "$stamp" ]] || core_fail 2 "$(words "{name} is not there" name="$(basename "$stamp")")"
+  [[ "$(head -c 4 "$stamp" | tail -c 3)" == PNG ]] || core_fail 2 "$(words "{name} is not a PNG picture" name="$(basename "$stamp")")"
+  word="with drawing" choose="Choose the PDF to put the drawing on"
 else
-  doing="Sign" word=signed choose="Choose the PDF to sign"
+  word=signed choose="Choose the PDF to sign"
 fi
 
 # --- Which PDF ---
@@ -62,8 +62,15 @@ if [[ -z "$file" ]]; then
   [[ $asking == yes ]] || usage
   c=$(files_copied pdf)
   n=$(files_newest pdf "$HOME/Downloads")
-  if [[ -n "$c" ]] && core_confirm "$doing $(basename "$c"), the PDF you copied?"; then file=$c
-  elif [[ -n "$n" && "$n" != "$c" ]] && core_confirm "$doing $(basename "$n"), the newest PDF in Downloads?"; then file=$n
+  if [[ -n "$stamp" ]]; then
+    words -v copied "Put the drawing on {file}, the PDF you copied?" file="$(basename "${c:-x}")"
+    words -v newest "Put the drawing on {file}, the newest PDF in Downloads?" file="$(basename "${n:-x}")"
+  else
+    words -v copied "Sign {file}, the PDF you copied?" file="$(basename "${c:-x}")"
+    words -v newest "Sign {file}, the newest PDF in Downloads?" file="$(basename "${n:-x}")"
+  fi
+  if [[ -n "$c" ]] && core_confirm "$copied"; then file=$c
+  elif [[ -n "$n" && "$n" != "$c" ]] && core_confirm "$newest"; then file=$n
   else
     rc=0; file=$(files_choose "$choose" "$HOME/Downloads" "PDFs" pdf) || rc=$?
     if (( rc == 1 )); then core_fail 3 "No PDF was chosen, so nothing was signed"
@@ -74,30 +81,30 @@ if [[ -z "$file" ]]; then
   fi
 fi
 case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
-[[ -f "$file" ]] || core_fail 2 "$(basename "$file") is not there"
-[[ "$(head -c 1024 "$file" 2>/dev/null | tr -d "\\000")" == *%PDF-* ]] || core_fail 2 "$(basename "$file") is not a PDF"
+[[ -f "$file" ]] || core_fail 2 "$(words "{name} is not there" name="$(basename "$file")")"
+[[ "$(head -c 1024 "$file" 2>/dev/null | tr -d "\\000")" == *%PDF-* ]] || core_fail 2 "$(words "{name} is not a PDF" name="$(basename "$file")")"
 name=$(basename "$file")
 
 # --- What it needs, from Arch's packages ---
 
 if ! pdf_ready; then
-  [[ $asking == yes ]] || core_fail 3 "Signing needs $pdf_packages: run takumi pdf sign in the Core to install them"
-  core_confirm "Signing needs $pdf_packages from Arch's packages. Install now? It asks for your password." ||
-    core_fail 3 "Nothing was signed. Signing needs $pdf_packages."
-  core_note "Installing ${pdf_packages}…"
+  [[ $asking == yes ]] || core_fail 3 "$(words "Signing needs {packages}: run takumi pdf sign in the Core to install them" packages="$pdf_packages")"
+  core_confirm "$(words "Signing needs {packages} from Arch's packages. Install now? It asks for your password." packages="$pdf_packages")" ||
+    core_fail 3 "$(words "Nothing was signed. Signing needs {packages}." packages="$pdf_packages")"
+  core_note "$(words "Installing {name}…" name="$pdf_packages")"
   log="$HOME/.local/state/takumi/pdf-sign.log"; mkdir -p "${log%/*}"
   # installs Python's pikepdf and Pillow under /usr/lib/python3*/site-packages
   # shellcheck disable=SC2086 # one package per word
   core_sudo "Installing what signs PDFs needs your password" pacman -S --needed --noconfirm $pdf_packages >> "$log" 2>&1 ||
-    core_fail 3 "$pdf_packages did not install. What happened is in $log"
-  pdf_ready || core_fail 3 "$pdf_packages did not install."
+    core_fail 3 "$(words "{name} did not install. What happened is in {log}" name="$pdf_packages" log="$log")"
+  pdf_ready || core_fail 3 "$(words "{name} did not install." name="$pdf_packages")"
 fi
 rc=0; pages=$(pdf_pages "$file") || rc=$?
 case $rc in
   0) ;;
-  4) core_fail 4 "$name is locked with a password, so Takumi cannot sign it. Open it in Papers, print it to a PDF, and sign that" ;;
-  3) core_fail 3 "Signing needs $pdf_packages" ;;
-  *) core_fail 1 "$name could not be read as a PDF" ;;
+  4) core_fail 4 "$(words "{name} is locked with a password, so Takumi cannot sign it. Open it in Papers, print it to a PDF, and sign that" name="$name")" ;;
+  3) core_fail 3 "$(words "Signing needs {packages}" packages="$pdf_packages")" ;;
+  *) core_fail 1 "$(words "{name} could not be read as a PDF" name="$name")" ;;
 esac
 
 # --- Your signature ---
@@ -136,17 +143,17 @@ fi
 # --- Where on the page ---
 
 if [[ -z "$page$corner" && $asking == yes ]]; then
-  if (( pages == 1 )); then where="Put it at the bottom right of the page?"; else where="Put it at the bottom right of the last page, page $pages?"; fi
+  if (( pages == 1 )); then where="Put it at the bottom right of the page?"; else words -v where "Put it at the bottom right of the last page, page {n}?" n="$pages"; fi
   if core_confirm "$where"; then page=last corner=bottom-right
   else
     page=1
     while (( pages > 1 )); do
-      core_ask page "Which page? 1 to $pages, or last" || core_fail 3 "Nothing was signed"
+      core_ask page "$(words "Which page? 1 to {n}, or last" n="$pages")" || core_fail 3 "Nothing was signed"
       page=$(files_lower "$page" | tr -d ' ')
       case "$page" in last | end) page=$pages; break ;; first) page=1; break ;; esac
       page=${page#page}
       if [[ "$page" =~ ^[0-9]+$ ]] && (( page >= 1 && page <= pages )); then break; fi
-      core_wrong "$name has pages 1 to $pages"
+      core_wrong "$(words "{name} has pages 1 to {n}" name="$name" n="$pages")"
     done
     core_ask corner "Which corner? Bottom right, bottom left, top right or top left" || core_fail 3 "Nothing was signed"
     corner=$(pdf_corner "$corner")
@@ -154,17 +161,17 @@ if [[ -z "$page$corner" && $asking == yes ]]; then
 fi
 page=${page:-last}; corner=${corner:-bottom-right}
 [[ "$page" == last ]] && page=$pages
-(( page <= pages )) || core_fail 2 "$name has $pages page$( (( pages > 1 )) && echo s || true), so there is no page $page"
+(( page <= pages )) || core_fail 2 "$(words_n "$pages" "{name} has {n} page, so there is no page {page}" "{name} has {n} pages, so there is no page {page}" name="$name" page="$page")"
 
 # --- Signing ---
 
 out=$(files_beside "$file" "$word" pdf)
-if [[ -n "$stamp" ]]; then core_note "Putting the drawing on ${name}…"; else core_note "Signing ${name}…"; fi
+if [[ -n "$stamp" ]]; then core_note "$(words "Putting the drawing on {name}…" name="$name")"; else core_note "$(words "Signing {name}…" name="$name")"; fi
 rc=0; pdf_stamp "$file" "$out" "$pdf_signature" "$page" "$corner" ${stamp:+stamp} || rc=$?
 if (( rc != 0 )) || [[ ! -s "$out" ]]; then
   rm -f "$out"
-  if [[ -n "$stamp" ]]; then core_fail 1 "The drawing could not be put on $name"; fi
-  core_fail 1 "$name could not be signed"
+  if [[ -n "$stamp" ]]; then core_fail 1 "$(words "The drawing could not be put on {name}" name="$name")"; fi
+  core_fail 1 "$(words "{name} could not be signed" name="$name")"
 fi
 files_open "$out"
 where="page $page"; (( pages == 1 )) && where="the page"

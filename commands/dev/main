@@ -40,7 +40,7 @@ lang=$(lang_of "${1:-}")
 while [[ -z "$lang" ]]; do
   core_ask answer "Which language: Node.js, Python, Ruby, Go, Rust, Java or PHP?" || core_fail 3 "Nothing changed"
   lang=$(lang_of "$answer")
-  if [[ -z "$lang" ]]; then core_wrong "Takumi sets up $every"; core_in_core || core_fail 2 "Takumi sets up $every"; fi
+  if [[ -z "$lang" ]]; then core_wrong "$(words "Takumi sets up {languages}" languages="$every")"; core_in_core || core_fail 2 "$(words "Takumi sets up {languages}" languages="$every")"; fi
 done
 case "$lang" in
   node) label=Node.js spec=node@lts ;; python) label=Python spec=python@latest ;; ruby) label=Ruby spec=ruby@latest ;;
@@ -48,12 +48,12 @@ case "$lang" in
 esac
 
 if [[ $lang == php ]]; then
-  if command -v php >/dev/null && command -v composer >/dev/null; then core_done "PHP $(php -r 'echo PHP_VERSION;' 2>/dev/null) is already here, with Composer"; exit 0; fi
+  if command -v php >/dev/null && command -v composer >/dev/null; then core_done "$(words "PHP {version} is already here, with Composer" version="$(php -r 'echo PHP_VERSION;' 2>/dev/null)")"; exit 0; fi
   core_confirm "PHP comes from Arch's packages, with Composer, and needs your password. Install it?" || core_fail 3 "Nothing changed"
   core_note "Installing PHP…"
   # pacman: PHP's and Composer's files under /usr and their entries in /var/lib/pacman
-  run admin pacman -S --needed --noconfirm php composer || core_fail 1 "PHP did not install. What happened is in $log"
-  core_done "PHP $(php -r 'echo PHP_VERSION;' 2>/dev/null) is ready, with Composer"
+  run admin pacman -S --needed --noconfirm php composer || core_fail 1 "$(words "PHP did not install. What happened is in {log}" log="$log")"
+  core_done "$(words "PHP {version} is ready, with Composer" version="$(php -r 'echo PHP_VERSION;' 2>/dev/null)")"
   exit 0
 fi
 
@@ -64,17 +64,17 @@ if [[ -z "$mise" ]]; then
     core_fail 3 "Nothing changed"
   core_note "Installing mise…"
   # mise's own installer (https://mise.jdx.dev/getting-started.html) puts one file in ~/.local/bin.
-  run sh -c 'curl -q -fsSL https://mise.run | sh' || core_fail 1 "mise did not install. What happened is in $log"
-  [[ -x "$HOME/.local/bin/mise" ]] || core_fail 1 "mise did not install. What happened is in $log"
+  run sh -c 'curl -q -fsSL https://mise.run | sh' || core_fail 1 "$(words "mise did not install. What happened is in {log}" log="$log")"
+  [[ -x "$HOME/.local/bin/mise" ]] || core_fail 1 "$(words "mise did not install. What happened is in {log}" log="$log")"
   mise="$HOME/.local/bin/mise"
 fi
 if [[ $lang == ruby ]] && command -v pacman >/dev/null && ! pacman -Q libyaml >/dev/null 2>&1; then
   core_note "Installing what Ruby is built with…"
   # pacman: libyaml's files under /usr, which Ruby, built here from source, needs for YAML
-  run admin pacman -S --needed --noconfirm libyaml || core_fail 1 "Ruby's libraries did not install. What happened is in $log"
+  run admin pacman -S --needed --noconfirm libyaml || core_fail 1 "$(words "Ruby's libraries did not install. What happened is in {log}" log="$log")"
 fi
-if [[ $lang == ruby ]]; then core_note "Building Ruby, which takes a few minutes…"; else core_note "Installing ${label}…"; fi
-run "$mise" use --global --yes "$spec" || core_fail 1 "$label did not install. What happened is in $log"
+if [[ $lang == ruby ]]; then core_note "Building Ruby, which takes a few minutes…"; else core_note "$(words "Installing {name}…" name="$label")"; fi
+run "$mise" use --global --yes "$spec" || core_fail 1 "$(words "{name} did not install. What happened is in {log}" name="$label" log="$log")"
 
 # Terminals find it through mise's hook in your shell's settings, which switches versions as you enter a
 # project; apps started from the Core through its shims, from your next login.
@@ -95,4 +95,4 @@ if [[ ! -f "$envd" ]]; then
   printf '# takumi dev: apps started from the Core find the languages mise keeps for you (docs/development.md)\nPATH=%s/.local/share/mise/shims:%s/.local/bin:${PATH}\n' "$HOME" "$HOME" > "$envd"
 fi
 ver=$("$mise" current "$lang" 2>/dev/null | head -n 1 || true)
-core_done "$label${ver:+ $ver} is ready. Open a new terminal to use it."
+core_done "$(words "{name} is ready. Open a new terminal to use it." name="$label${ver:+ $ver}")"
