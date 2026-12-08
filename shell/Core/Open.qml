@@ -23,6 +23,18 @@ Item {
     property bool active: false
     // The Core rests at the top (takumi switch capsule): the field leads at the top and everything follows below it.
     readonly property bool fromTop: Style.coreTop
+    // The capsule at the top: the field, the plan, the app row and a card move to the top edge, each under the one
+    // before. Done with AnchorChanges: an anchor bound to `undefined` by a condition is not let go when the
+    // condition changes after the shell starts (where the capsule rests is read a moment later), and an item
+    // anchored at both ends ends up with a height below zero.
+    states: State {
+        name: "top"
+        when: pane.fromTop
+        AnchorChanges { target: fieldBox; anchors.bottom: undefined; anchors.top: pane.top }
+        AnchorChanges { target: planRow; anchors.bottom: undefined; anchors.top: fieldBox.bottom }
+        AnchorChanges { target: strip; anchors.bottom: undefined; anchors.top: planRow.bottom }
+        AnchorChanges { target: cardView; anchors.bottom: undefined; anchors.top: fieldBox.bottom }
+    }
 
     // The conversation: { row, step: null | { kind: "ask" | "secret" | "confirm", prompt, deadline }, note,
     // tone, done, lastLine, ended, progress, finished }. While step is set the command waits for an answer; a
@@ -579,8 +591,7 @@ Item {
         visible: pane.showStrip
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: pane.fromTop ? planRow.bottom : undefined
-        anchors.bottom: pane.fromTop ? undefined : planRow.top
+        anchors.bottom: planRow.top       // at the top: under the plan (the "top" state below)
         anchors.leftMargin: Style.space(10)
         anchors.rightMargin: Style.space(10)
         anchors.topMargin: Style.space(6)
@@ -729,8 +740,7 @@ Item {
         onCopyRequested: if (pane.card && pane.card.copy && !pane.card.secret) pane.copyCard()
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: pane.fromTop ? fieldBox.bottom : undefined
-        anchors.bottom: pane.fromTop ? undefined : fieldBox.top
+        anchors.bottom: fieldBox.top      // at the top: under the field (the "top" state below)
         anchors.margins: Style.space(10)
         height: implicitHeight
     }
@@ -751,8 +761,7 @@ Item {
     // Intent's plan, shown before you press Enter: the exact commands it would run.
     Row {
         id: planRow
-        anchors.top: pane.fromTop ? fieldBox.bottom : undefined
-        anchors.bottom: pane.fromTop ? undefined : fieldBox.top
+        anchors.bottom: fieldBox.top      // at the top: under the field (the "top" state below)
         anchors.left: parent.left
         anchors.leftMargin: Style.space(18)
         height: visible ? Style.planRow : 0
@@ -776,8 +785,7 @@ Item {
         id: fieldBox
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: pane.fromTop ? parent.top : undefined
-        anchors.bottom: pane.fromTop ? undefined : parent.bottom
+        anchors.bottom: parent.bottom     // at the top: the top (the "top" state below)
         anchors.margins: Style.space(10)
         height: Style.field
         radius: Style.fieldRadius
