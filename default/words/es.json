@@ -3016,5 +3016,6 @@
   "Older systems could not be deleted": "No se pudieron borrar los sistemas anteriores",
   "Packages nothing uses could not be removed": "No se pudieron quitar los paquetes que nada usa",
   "Removed old downloaded packages": "Se quitaron los paquetes descargados antiguos",
-  "Trimmed the system's logs": "Se recortaron los registros del sistema"
+  "Trimmed the system's logs": "Se recortaron los registros del sistema",
+  "No disk here reports its health": "Ningún disco de este ordenador informa de su estado"
 }

@@ -71,5 +71,5 @@ if (( ${#files[@]} )); then
   else core_done "The browsers wear the theme: Chromium now"; fi
   exit 0
 fi
-(( n > 0 )) || core_fail 1 "${later:-No browser to colour: Firefox, Chromium, Chrome or Brave}"
+(( n > 0 )) || { [[ -n "$later" ]] || words -v later "No browser to colour: Firefox, Chromium, Chrome or Brave"; core_fail 1 "$later"; }
 core_done "The browsers wear the theme: Firefox from its next start"

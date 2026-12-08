@@ -3012,5 +3012,6 @@
   "Older systems could not be deleted": "Les anciens systèmes n'ont pas pu être supprimés",
   "Packages nothing uses could not be removed": "Les paquets inutilisés n'ont pas pu être supprimés",
   "Removed old downloaded packages": "Anciens paquets téléchargés supprimés",
-  "Trimmed the system's logs": "Journaux du système réduits"
+  "Trimmed the system's logs": "Journaux du système réduits",
+  "No disk here reports its health": "Aucun disque ici n'indique son état"
 }

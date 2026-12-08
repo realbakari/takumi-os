@@ -3081,5 +3081,6 @@
   "Older systems could not be deleted": "Mifumo ya zamani haikuweza kufutwa",
   "Packages nothing uses could not be removed": "Vifurushi visivyotumika havikuweza kuondolewa",
   "Removed old downloaded packages": "Vifurushi vya zamani vilivyopakuliwa vimeondolewa",
-  "Trimmed the system's logs": "Kumbukumbu za mfumo zimepunguzwa"
+  "Trimmed the system's logs": "Kumbukumbu za mfumo zimepunguzwa",
+  "No disk here reports its health": "Hakuna diski hapa inayoripoti hali yake"
 }

@@ -102,7 +102,7 @@ Rectangle {
         Choice { word: Words.tr("Close window"); aside: menu.m?.focused ? "Super+Q" : "Middle click"; onClicked: menu.owner.act("close", menu.m, null) }   // words: the aside is said through Words in Choice
         Choice {
             word: menu.m?.floating ? Words.tr("Back to the strip") : Words.tr("Float")
-            aside: menu.m?.focused ? "Super+Ctrl+↑" : ""
+            aside: menu.m?.focused ? "Super+Ctrl+↑" : ""  // words: key names
             onClicked: menu.owner.act(menu.m?.floating ? "tile" : "float", menu.m, null)
         }
 

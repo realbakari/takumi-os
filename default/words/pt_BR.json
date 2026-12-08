@@ -3008,5 +3008,6 @@
   "Older systems could not be deleted": "Não foi possível apagar os sistemas antigos",
   "Packages nothing uses could not be removed": "Não foi possível remover os pacotes que nada usa",
   "Removed old downloaded packages": "Pacotes baixados antigos removidos",
-  "Trimmed the system's logs": "Registros do sistema reduzidos"
+  "Trimmed the system's logs": "Registros do sistema reduzidos",
+  "No disk here reports its health": "Nenhum disco aqui informa a própria saúde"
 }

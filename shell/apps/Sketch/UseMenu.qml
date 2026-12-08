@@ -55,9 +55,9 @@ Item {
         Column {
             visible: menu.model.asking === ""
             width: parent.width
-            UseRow { id: copyRow; glyph: "copy"; text: Words.tr("Copy as image"); keys: "Super C"; enabled: !menu.model.empty; onClicked: menu.use("copy") }
-            UseRow { id: pngRow; glyph: "picture"; text: Words.tr("Save as PNG…"); keys: "Super S"; enabled: !menu.model.empty; onClicked: menu.use("png") }
-            UseRow { id: pdfRow; glyph: "doc"; text: Words.tr("Save as PDF…"); keys: "Super Shift S"; enabled: !menu.model.empty; onClicked: menu.use("pdf") }
+            UseRow { id: copyRow; glyph: "copy"; text: Words.tr("Copy as image"); keys: "Super C"; enabled: !menu.model.empty; onClicked: menu.use("copy") }  // words: key names stay as printed on the keys
+            UseRow { id: pngRow; glyph: "picture"; text: Words.tr("Save as PNG…"); keys: "Super S"; enabled: !menu.model.empty; onClicked: menu.use("png") }  // words: key names stay as printed on the keys
+            UseRow { id: pdfRow; glyph: "doc"; text: Words.tr("Save as PDF…"); keys: "Super Shift S"; enabled: !menu.model.empty; onClicked: menu.use("pdf") }  // words: key names stay as printed on the keys
             Rectangle { width: parent.width; height: Style.stepItem + Style.hairline; color: "transparent"
                 Rectangle { anchors.centerIn: parent; width: parent.width - Style.stepGroup * 2; height: Style.hairline; color: Theme.tint(Style.lineHair) } }
             UseRow { id: phoneRow; glyph: "phone"; text: Words.tr("Send to phone"); enabled: !menu.model.empty; onClicked: menu.use("phone") }
