@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Draw a sketch as a picture or a PDF, cut to its ink; without a name, its PNG beside it
+usage: <sketch.json> [out.png|out.pdf] [--transparent] [--scale <1-4>]
+example: takumi sketch render "~/Pictures/Sketches/2026-12-08 14.02.31.json"
+example: takumi sketch render note.json ~/Documents/note.pdf
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Pillow draws each part as the window does (lib/sketch.sh). On white paper unless --transparent (the ink alone, as
+# a signature or a stamp wants it); twice its size unless --scale says. Sketch runs it after each save. Exit status:
+# 0 drawn · 1 it could not be drawn · 2 usage, no such sketch, or a place outside your home folder · 3 nothing is
+# drawn yet, or python-pillow is missing. The last line says it in words.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+declare -F sketch_render >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
+usage() { echo "usage: takumi sketch render <sketch.json> [out.png|out.pdf] [--transparent] [--scale <1-4>]" >&2; exit 2; }
+src="" out="" clear=no scale=2
+while (( $# )); do
+  case "$1" in
+    --transparent) clear=yes ;;
+    --scale) [[ "${2:-}" =~ ^[1-4]$ ]] || usage; scale=$2; shift ;;
+    -*) usage ;;
+    *) if [[ -z "$src" ]]; then src=$1; elif [[ -z "$out" ]]; then out=$1; else usage; fi ;;
+  esac
+  shift
+done
+[[ -n "$src" ]] || usage
+json=$(sketch_json "$src") || { echo "$(basename "$src") is not a sketch" >&2; exit 2; }
+out=${out:-${json%.json}.png}
+case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+case "$out" in *.png|*.pdf) ;; *) usage ;; esac
+case "$out" in "$HOME"/*|"${XDG_RUNTIME_DIR:-/nonexistent}"/*) ;; *) echo "Only into your home folder: $out" >&2; exit 2 ;; esac
+mkdir -p "$(dirname "$out")"
+rc=0; sketch_render "$json" "$out" "$clear" "$scale" || rc=$?
+if (( rc == 0 )); then echo "$out"; exit 0; fi
+# Nothing drawn: no picture of an older drawing is left behind beside it.
+if (( rc == 3 )) && [[ "$out" == "${json%.json}.png" ]]; then rm -f "$out"; fi
+sketch_said "$rc"
+(( rc == 4 )) && exit 3
+exit "$rc"

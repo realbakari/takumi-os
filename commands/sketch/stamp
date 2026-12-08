@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put a sketch into a PDF where a signature would go: the Core asks which PDF, which page and which corner
+usage: <sketch.json>
+example: takumi sketch stamp note.json
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The ink alone is handed to takumi pdf stamp ($XDG_RUNTIME_DIR/takumi-sketch/stamp.png), which asks as signing does
+# (docs/documents.md). From a terminal or the Core it runs here; from Sketch the Core opens on its row, "Put a
+# drawing into a PDF", for one Enter. Exit status: as takumi pdf stamp, or 0 when the Core was asked · 1 the Core is
+# not running, or it could not be drawn · 2 usage or no such sketch · 3 nothing drawn yet.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+declare -F sketch_render >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
+(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi sketch stamp <sketch.json>" >&2; exit 2; }
+json=$(sketch_json "$1") || { echo "$(basename "$1") is not a sketch" >&2; exit 2; }
+mkdir -p "$sketch_run"
+rc=0; sketch_render "$json" "$sketch_stamp" yes 2 || rc=$?
+if (( rc != 0 )); then sketch_said "$rc"; (( rc == 3 || rc == 4 )) && exit 3; exit 1; fi
+if [[ "${TAKUMI_CORE:-}" == 1 || -t 0 ]]; then exec takumi pdf stamp "$sketch_stamp"; fi
+qs -c takumi ipc --any-display call core search "Put a drawing into a PDF" >/dev/null 2>&1 || { echo "The Core is not running"; exit 1; }
+echo "The Core asks which PDF. Press Enter there"

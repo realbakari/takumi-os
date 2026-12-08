@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put a drawing into a PDF where a signature would go: your newest sketch, or a picture; the copy goes beside the original
+usage: [picture.png] [file.pdf] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left]
+example: takumi pdf stamp
+example: takumi pdf stamp ~/Pictures/stamp.png ~/Downloads/form.pdf --corner top-right
+risk: 0
+title: Put a drawing into a PDF
+words: sketch drawing stamp picture diagram pdf put insert add draw
+glyph: doc
+converse: yes
+ABOUT
+set -euo pipefail
+# The drawing is the picture named, else the one Sketch handed over (Use it › Put into a PDF), else your newest sketch
+# in Pictures › Sketches, its ink alone. Then it is takumi pdf sign --stamp: the same questions, the copy
+# "<name> (with drawing).pdf" beside the original, never over anything, and your signature untouched.
+# Exit status: as takumi pdf sign; 3 also when there is no drawing. See docs/documents.md and docs/sketch.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/core.sh"; . "$l/sketch.sh"; break; }; done
+declare -F sketch_newest >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+picture="" rest=()
+for a in "$@"; do
+  if [[ -z "$picture" && "$a" == *.[pP][nN][gG] ]]; then picture=$a; else rest+=("$a"); fi
+done
+if [[ -z "$picture" ]]; then
+  newest=$(sketch_newest)
+  if [[ -s "$sketch_stamp" && ( -z "$newest" || "$sketch_stamp" -nt "$newest" ) ]]; then picture=$sketch_stamp
+  elif [[ -n "$newest" ]]; then
+    mkdir -p "$sketch_run"
+    rc=0; sketch_render "$newest" "$sketch_stamp" yes 2 || rc=$?
+    (( rc == 0 )) || core_fail 3 "$(sketch_said "$rc")"
+    picture=$sketch_stamp
+  else
+    core_fail 3 "No drawing yet: draw one in Sketch first"
+  fi
+fi
+exec "$here/sign" --stamp "$picture" ${rest[@]+"${rest[@]}"}

@@ -97,3 +97,9 @@ morning, a message, the app you had open.
 - [The Phone app](bluetooth-and-phones.md#the-phone-app): your phone's
   texts, notifications and photos on the computer, sending it files, and
   ringing it when it is lost.
+
+## Sketch
+
+- [Sketch](apps.md#sketch): a quick note, a diagram or your signature, drawn
+  with a pen, a finger or the mouse, then copied, sent to your phone, put
+  into a PDF or kept as your signature.

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Send a sketch's picture to your phone, or to someone nearby through LocalSend
+usage: <sketch.json> phone|nearby
+example: takumi sketch send note.json phone
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Its picture, as takumi phone send and takumi share send any file (docs/sharing.md); what they say is said here.
+# Exit status: theirs, or 2 usage or no such sketch · 3 nothing drawn yet · 1 it could not be drawn.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+declare -F sketch_png >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
+(( $# == 2 )) && [[ "$2" == phone || "$2" == nearby ]] || { echo "usage: takumi sketch send <sketch.json> phone|nearby" >&2; exit 2; }
+json=$(sketch_json "$1") || { echo "$(basename "$1") is not a sketch" >&2; exit 2; }
+rc=0; png=$(sketch_png "$json") || rc=$?
+(( rc == 0 )) || { sketch_said "$rc"; (( rc == 3 || rc == 4 )) && exit 3; exit 1; }
+if [[ "$2" == phone ]]; then exec takumi phone send "$png"; fi
+exec takumi share "$png"

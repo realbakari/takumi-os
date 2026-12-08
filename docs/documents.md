@@ -20,6 +20,8 @@ hold "lease" in Downloads, Documents and on the Desktop, newest first, as
    sets it in an italic serif. Either is kept in
    `~/.local/share/takumi/signature.png`. The next time the question is
    "Use your saved signature?", and a no makes a new one in its place.
+   A signature drawn in [Sketch](sketch.md), with more room and a pen's
+   pressure, is kept the same way: Use it › Make this my signature.
 3. **Where.** "Put it at the bottom right of the last page, page 3?" Enter
    does that. A no asks which page ("1 to 3, or last") and which corner
    ("bottom right, bottom left, top right or top left"; anything with "top"
@@ -51,6 +53,20 @@ it shows so it prints sharp, then cut to the ink with ImageMagick.
 show it (no shell, an older one) answers otherwise, and the conversation asks
 for your name instead.
 
+### A drawing instead of the signature
+
+"Put a drawing into a PDF" in the Palette (`takumi pdf stamp`), or Use it ›
+Put into a PDF in [Sketch](sketch.md), puts a drawing where the signature
+would go: a diagram on a form, initials, a stamp. The drawing is the one
+Sketch handed over, else the newest sketch in `~/Pictures/Sketches` (its ink
+alone, on nothing), or a picture named on the command line. Then it is the
+same conversation as signing, in its own words: "Put the drawing on
+lease.pdf, the newest PDF in Downloads?", the page and the corner, and the
+copy `lease (with drawing).pdf` beside the original. The saved signature is
+neither asked for nor touched. A drawing may be larger than a signature: up
+to 9 cm wide and 7 cm tall, and never more than 45% of the page's width or
+40% of its height. Underneath it is `takumi pdf sign --stamp <picture.png>`.
+
 ### How it is stamped
 
 [pikepdf](https://pikepdf.readthedocs.io/) (qpdf's library for Python)
@@ -70,20 +86,22 @@ with your password.
 ## Commands
 
 ```
-takumi pdf sign [file] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left] [--new-signature] [--type <name>]
+takumi pdf sign [file] [--page <number|last>] [--corner bottom-right|bottom-left|top-right|top-left] [--new-signature] [--type <name>] [--stamp <picture.png>]
+takumi pdf stamp [picture.png] [file.pdf] [--page <number|last>] [--corner …]
 ```
 
 From a terminal or the assistant, a file with no flags signs with the
 saved signature at the bottom right of the last page and asks nothing.
 `--type "Aiko Tanaka"` makes the signature from a name (and keeps it);
-`--new-signature` makes a new one in the conversation.
+`--new-signature` makes a new one in the conversation. `--stamp` puts a
+PNG picture there instead (neither of the other two with it).
 
 | Exit | |
 |---|---|
 | 0 | signed |
 | 1 | it could not be signed |
 | 2 | usage, not there, not a PDF, or a page it does not have |
-| 3 | nothing chosen, no signature, or what it needs was not installed |
+| 3 | nothing chosen, no signature or drawing, or what it needs was not installed |
 | 4 | the PDF is locked with a password |
 
 The last line says what happened in words.
@@ -104,10 +122,11 @@ The last line says what happened in words.
 ImageMagick and the clipboard: which PDF is offered, the signature drawn,
 typed or kept, the page and corner asked and asked again, the copy beside the
 original and never over another, a locked PDF, a failed stamp, the packages
-offered, and the Palette's rows. Where a real Python has pikepdf and Pillow it
-also stamps real pages, upright and turned, and checks where the signature
-landed.
+offered, and the Palette's rows; a drawing in place of the signature, which
+drawing `takumi pdf stamp` takes, and the signature left alone. Where a real
+Python has pikepdf and Pillow it also stamps real pages, upright and turned,
+and checks where the signature and a larger drawing landed.
 
-The code: `commands/pdf/sign`, `lib/pdf.sh`, `lib/files.sh`,
+The code: `commands/pdf/sign`, `commands/pdf/stamp`, `lib/pdf.sh`, `lib/files.sh`,
 `commands/palette/files`, `shell/Core/SignaturePad.qml` and its IPC target in
 `shell/shell.qml`.

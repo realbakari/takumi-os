@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Save a sketch as a PNG or a PDF where you choose; without a place, the file chooser asks
+usage: <sketch.json> png|pdf [out]
+example: takumi sketch save note.json pdf
+example: takumi sketch save note.json png ~/Documents/plan.png
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The sketch keeps itself in Pictures › Sketches as you draw; this is a copy somewhere else, as a picture or as a PDF
+# page its own size. The chooser starts in Pictures with the sketch's name; without one (no zenity) it goes in
+# Pictures, never over a file. Exit status: 0 saved · 1 it could not be drawn · 2 usage, no such sketch, or a place
+# outside your home folder · 3 nothing chosen, or nothing drawn yet. The last line says it in words.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+declare -F sketch_render >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
+usage() { echo "usage: takumi sketch save <sketch.json> png|pdf [out]" >&2; exit 2; }
+(( $# == 2 || $# == 3 )) || usage
+case "$2" in png|pdf) ext=$2 ;; *) usage ;; esac
+json=$(sketch_json "$1") || { echo "$(basename "$1") is not a sketch" >&2; exit 2; }
+(( $(sketch_count "$json") > 0 )) || { echo "Nothing is drawn yet"; exit 3; }
+name=$(sketch_name "$json")
+out=${3:-}
+if [[ -z "$out" ]]; then
+  mkdir -p "$HOME/Pictures"
+  if command -v zenity >/dev/null && [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+    upper=$(printf '%s' "$ext" | tr '[:lower:]' '[:upper:]')
+    out=$(zenity --file-selection --save --confirm-overwrite --title="Save the sketch as $upper" \
+      --filename="$HOME/Pictures/$name.$ext" --file-filter="$upper | *.$ext" 2>/dev/null) || { echo "Not saved: no place was chosen"; exit 3; }
+    [[ "$out" == *."$ext" ]] || out="$out.$ext"
+  else
+    out="$HOME/Pictures/$name.$ext"; n=2
+    while [[ -e "$out" ]]; do out="$HOME/Pictures/$name $n.$ext"; n=$((n + 1)); done
+  fi
+fi
+case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+[[ "$out" == *."$ext" ]] || usage
+case "$out" in "$HOME"/*) ;; *) echo "Only into your home folder: $out"; exit 2 ;; esac
+mkdir -p "$(dirname "$out")"
+rc=0; sketch_render "$json" "$out" no 2 || rc=$?
+if (( rc != 0 )); then sketch_said "$rc"; (( rc == 3 || rc == 4 )) && exit 3; exit 1; fi
+d=$(dirname "$out"); d=${d/#$HOME/\~}
+echo "Saved $(basename "$out") in $d"

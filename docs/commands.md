@@ -187,3 +187,10 @@ and `faces` (the face finder): [capture.md](capture.md#capture-studio).
 | Group | For |
 |---|---|
 | `phone` | also the Phone window: `open` (hidden; on a section), `texts` (the window on Messages; `--json` for the conversations), `reply`, `notifications` (and dismissing), `photos` (the camera; `--setup` installs sshfs), `copy` (into Pictures, never over a file), `clipboard both-ways`, `feature` (hidden: what the phone shares here): [phone.md](phone.md) |
+
+<!-- Sketch -->
+## Sketch
+
+| Group | For |
+|---|---|
+| `sketch` | Sketch, a canvas for quick notes, diagrams and signatures; all hidden, the window is the way in: `open` (on a sketch), `list`, `render` (a picture or a PDF, `--transparent`), `copy`, `save` (png or pdf), `send` (phone or nearby), `stamp` (into a PDF through the Core), `signature` (`--replace`): [sketch.md](sketch.md). `pdf stamp` puts a drawing into a PDF: [documents.md](documents.md#a-drawing-instead-of-the-signature) |
