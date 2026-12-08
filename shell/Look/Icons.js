@@ -82,8 +82,7 @@ var paths = {
 };
 function path(name) { return paths[name] || paths.cmd; }
 
-// Takumi's app faces (default/app-faces, docs/look.md) come with their tile drawn in. The Palette's index hands
-// every face over as its file under icons/Takumi (commands/palette/index), so a face is known by where it
-// lives, never by a list here: with "Show apps' own icons" on (takumi switch icons) the folder holds no faces,
-// and the same app's maker's icon is set on the tile by the shell (Core/AppGrid.qml).
+// Takumi's own app icons (default/app-faces, docs/look.md) come with their tile drawn in. The Palette's index
+// hands each over as its file under icons/Takumi (commands/palette/index), so one is known by where it lives,
+// never by a list here; every other app's icon is its maker's, set on Takumi's plate (Parts/AppIcon.qml).
 function isOwnApp(icon) { return String(icon).indexOf("/icons/Takumi/") >= 0; }

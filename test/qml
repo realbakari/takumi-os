@@ -116,5 +116,17 @@ if [[ ! -f shell/lock.qml ]] || grep -qE 'import "(Core|Sky)"' shell/lock.qml; t
   echo "shell/lock.qml is missing or not isolated from Core/Sky"; status=1
 fi
 
+# An app's icon is drawn one way (shell/Parts/AppIcon.qml, docs/look.md): Takumi's own whole, another maker's
+# untouched on Takumi's plate. Everywhere the shell draws an app's icon uses it; the system tray's status icons
+# are not apps' icons. The component never paints over a logo: no effect, overlay, mask or colour on it.
+for f in shell/Core/AppGrid.qml shell/Core/Rest.qml shell/Core/RestApp.qml shell/Core/WindowMenu.qml shell/Core/ResultRow.qml shell/Core/Today.qml shell/Core/Messages.qml; do
+  grep -qE '^\s*AppIcon\s*\{' "$f" || { echo "$f draws an app's icon without Parts/AppIcon.qml"; status=1; }
+done
+r=$(grep -nE '^\s*IconImage\s*\{' shell/Core/*.qml | grep -v 'tray\.modelData\.icon' || true)
+[[ -z "$r" ]] || { echo "an app's icon drawn bare, off Takumi's plate: $r"; status=1; }
+grep -qEi 'layer\.effect|MultiEffect|ColorOverlay|Colorize|OpacityMask|ShaderEffect|layer\.enabled' shell/Parts/AppIcon.qml &&
+  { echo "shell/Parts/AppIcon.qml paints over the logo: a maker's icon stays as made"; status=1; }
+grep -q 'fillMode: Image.PreserveAspectFit' shell/Parts/AppIcon.qml || { echo "shell/Parts/AppIcon.qml must keep a logo's proportions"; status=1; }
+
 echo "   $(echo "$qml" | wc -l | tr -d ' ') shell files, $(echo "$used" | wc -w | tr -d ' ') icons, $(echo "$glyphs" | wc -w | tr -d ' ') row glyphs, tokens checked"
 exit $status
