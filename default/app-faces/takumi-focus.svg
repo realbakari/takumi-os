@@ -1,16 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="slate" data-spark="accent">
-  <!-- Focus: on the quiet tile, a dial with most of its time still to run, in the accent, and the still
-       point at its centre. Takumi's drawing (shell/apps/focus.qml). -->
+  <!-- Focus: on the quiet tile, a lamp hung low over the desk and the pool of light it makes, in the
+       accent: the one place you are working, everything else gone dark. Takumi's drawing (shell/apps/focus.qml). -->
   <defs>
-    <linearGradient id="fo-ink" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+    <linearGradient id="fo-ink" x1="19" y1="15" x2="44" y2="31" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="{{ink-hi}}"/>
       <stop offset="1" stop-color="{{ink-lo}}"/>
     </linearGradient>
+    <linearGradient id="fo-beam" x1="0" y1="30" x2="0" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{spark}}" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="{{spark}}" stop-opacity="0.15"/>
+    </linearGradient>
   </defs>
-  <circle cx="33" cy="33.75" r="17" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <circle cx="32" cy="32" r="17" fill="url(#fo-ink)"/>
-  <!-- the time to run, and what has gone -->
-  <circle cx="32" cy="32" r="10.5" fill="none" stroke="{{tile-mid}}" stroke-opacity="0.5" stroke-width="4.5"/>
-  <path d="M32 21.5a10.5 10.5 0 1 1-10.5 10.5" fill="none" stroke="{{spark}}" stroke-width="4.5" stroke-linecap="round"/>
-  <circle cx="32" cy="32" r="2.75" fill="{{spark}}"/>
+  <!-- the light falling, and where it lands -->
+  <path d="M21 30h22l8.5 16h-39z" fill="url(#fo-beam)"/>
+  <ellipse cx="32" cy="46.5" rx="19.5" ry="5" fill="{{spark}}"/>
+  <!-- the lamp on its cord, with its shadow -->
+  <rect x="31" y="6.5" width="2" height="10" rx="1" fill="{{ink-lo}}"/>
+  <path d="M18 30a14 14 0 0 1 28 0z" transform="translate(1 1.75)" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <path d="M18.5 30a13.5 13.5 0 0 1 27 0z" fill="url(#fo-ink)" stroke="url(#fo-ink)" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>
