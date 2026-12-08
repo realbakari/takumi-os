@@ -20,7 +20,8 @@ Item {
     readonly property var song: playing ? now.song : null
 
     function read() { if (!asking.running) asking.running = true; }
-    function look() { reading = true; if (!library.running) library.running = true; }
+    // quiet: read again without saying so, as while the library is empty.
+    function look(quiet) { if (!quiet) reading = true; if (!library.running) library.running = true; }
     function act(words) { Quickshell.execDetached(["takumi", "music"].concat(words)); again.restart(); }
     function playAlbum(id, from) { act(["play", "--album", id, "--from", String(from || 0)]); }
     function shuffleAlbum(id) { act(["play", "--shuffle", "--album", id]); }
@@ -39,6 +40,8 @@ Item {
     Component.onCompleted: { read(); look(); }
     Timer { interval: Sizes.every; running: true; repeat: true; onTriggered: store.read() }
     Timer { id: again; interval: 400; onTriggered: store.read() }
+    // No songs yet: the folder is looked at again now and then, so songs copied in show without reopening.
+    Timer { interval: Sizes.recheck; running: !store.reading && store.albums.length === 0; repeat: true; onTriggered: store.look(true) }
 
     Process {
         id: asking

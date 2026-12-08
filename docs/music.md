@@ -16,6 +16,7 @@ takumi music next                     the next song
 takumi music back                     the song from its start, or the one before in its first three seconds
 takumi music stop                     stop
 takumi music list [--json]            read what changed, then the albums (the window reads --json)
+takumi music folder                   open the Music folder in Files, made first if it is not there yet
 takumi music open                     the window (hidden: its way in is the Palette row "Music")
 takumi music now                      what the window reads every second, as JSON (hidden)
 ```
@@ -29,6 +30,7 @@ song" are Palette rows too.
 | `play` | 0 playing · 1 mpv missing, or nothing matched · 2 usage · 3 no songs in the Music folder |
 | `pause`, `next`, `back` | 0 · 1 nothing is playing · 2 usage |
 | `list` | 0 · 1 ffprobe is missing and nothing was read before · 2 usage |
+| `folder` | 0 · 1 the folder could not be made · 2 usage · 3 no app opens folders |
 
 ## The library
 
@@ -69,6 +71,11 @@ opens the one left. The album playing has its picture ringed and its name in the
 opens its songs: its picture, name, artist, year, how many songs and how long, Play and Shuffle, then its
 songs by disc and track, their numbers and lengths in figures. A song pressed plays the album from there;
 the playing one is marked with the accent's dot and pressing it pauses. Esc or "‹ All albums" goes back.
+
+With no songs in the Music folder, the page says so in place of both: Music plays the songs in your Music
+folder, by album and artist, from their tags; copy songs or whole albums into it and they show here; and
+"Open the Music folder" runs `takumi music folder`. While it is empty the folder is looked at again every
+five seconds, so songs copied in show without reopening the window.
 
 A narrow window puts what plays above the albums, without the picture and what comes next. Space pauses;
 Ctrl+W closes the window and leaves the music playing.

@@ -14,7 +14,8 @@ takumi audio level    the output's level, a line twenty times a second: "<peak> 
 
 **The sentence.** "Firefox and a player are playing to Speakers at 62% · a call hears the microphone", or
 "Nothing is playing · Line out is at 40% · nothing hears the microphone". It is made from the same reading
-as the rest of the window.
+as the rest of the window. When that reading fails, or takes longer than eight seconds and is stopped, the
+sentence says so instead, and the window keeps asking every two seconds.
 
 **Playing.** One strip for each app that plays: its name, what it plays, its own fader and a mute. A strip
 is dimmer while its app is paused. A line runs from the strip into the trace while the app goes to the
@@ -23,14 +24,17 @@ output in use, bright while it sounds; an app sent to another output has no line
 **Out now.** The output's last twelve seconds, a line for each twentieth of a second, drawn on the decibel
 scale from silence at the middle out to full scale at the edges, with −6, −12 and −24 marked. What passes
 −6 is drawn in the waiting colour: it is close to clipping. Under it, the peak now and the loudest of the
-twelve seconds in decibels, and the output's own fader. Silence is said in a word, not drawn as a flat line
-of noise.
+twelve seconds in decibels, and the output's own fader. Twelve seconds of silence are said once, as
+"Level: Silent", not drawn as a flat line of noise. The trace sits on the page itself, with no box round it.
 
 **Goes to.** Every output a person can pick, the one in use lit in the accent and tied to the trace. Pressing
 another moves what plays to it.
 
 **Under them.** The microphones, with the one in use and a mute; what the media keys control, with back,
 play or pause, and next; and each app that hears the microphone, by name, with the microphone it takes.
+
+A section with nothing in it says in one quiet line what would appear there and how: an output plugged in or
+connected over Bluetooth, a microphone, an app that plays music or video, an app that uses a microphone.
 
 A fader sets its level when it is let go, so a drag is one change and one notice. Space plays or pauses, M
 mutes the output, the arrows move a fader that has the keys.

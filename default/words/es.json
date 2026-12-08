@@ -3050,5 +3050,21 @@
   "Play {station}": "Reproducir {station}",
   "+ Add city": "+ Añadir ciudad",
   "Add a city": "Añadir una ciudad",
-  "No other cities yet. Add one to see its time and where it is in the day.": "Aún no hay otras ciudades. Añade una para ver su hora y en qué momento del día está."
+  "No other cities yet. Add one to see its time and where it is in the day.": "Aún no hay otras ciudades. Añade una para ver su hora y en qué momento del día está.",
+  "The sound server gave nothing to show": "El servidor de sonido no dio nada que mostrar",
+  "The sound server did not answer": "El servidor de sonido no respondió",
+  "No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.": "No hay altavoces ni auriculares. Conecta unos, por cable o por Bluetooth, y aparecerán aquí.",
+  "No microphone. One you plug in or connect shows here, with its mute.": "No hay micrófono. El que conectes aparecerá aquí, con su silencio.",
+  "Nothing for them to play or pause. An app that plays music or video shows here.": "No hay nada que reproducir o pausar. Una app que reproduzca música o vídeo aparecerá aquí.",
+  "No app is listening. One that uses a microphone shows here while it does.": "Ninguna app está escuchando. La que use un micrófono aparecerá aquí mientras lo use.",
+  "Level": "Nivel",
+  "Silent": "Silencio",
+  "Opening a page on this network": "Abriendo una página en esta red",
+  "Drop did not open in time. Try again, or run takumi drop in a terminal to see why.": "Drop no se abrió a tiempo. Vuelve a intentarlo, o ejecuta takumi drop en una terminal para ver por qué.",
+  "Offer files": "Ofrecer archivos",
+  "Nothing offered yet. Choose files, or let them go on this window, and a phone that scans the code can take them. What a phone sends back goes to {folder}.": "Aún no se ofrece nada. Elige archivos, o suéltalos en esta ventana, y un teléfono que escanee el código podrá llevárselos. Lo que un teléfono envíe de vuelta va a {folder}.",
+  "The page could not be opened.": "No se pudo abrir la página.",
+  "Your Music folder has no songs yet": "Tu carpeta Música aún no tiene canciones",
+  "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "Música reproduce las canciones de tu carpeta Música, por álbum y artista, leídas de sus etiquetas. Copia allí canciones o álbumes enteros y aparecerán aquí.",
+  "Open the Music folder": "Abrir la carpeta Música"
 }

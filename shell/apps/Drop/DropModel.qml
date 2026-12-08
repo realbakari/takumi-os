@@ -10,7 +10,8 @@ Item {
     id: store
     visible: false
 
-    property var first: []             // the files named when the window was opened
+    property var first: []             // the files named when the window was opened, and any offered since
+    property var startedWith: []       // the files the page that is opening was started with
     property bool opened: false
     property bool closed: false
     property string trouble: ""        // why it could not open, in the command's words
@@ -38,16 +39,27 @@ Item {
     function add(files) {
         if (!files.length) return;
         first = first.concat(files.filter(f => !first.includes(f)));   // so a Drop opened again offers them too
-        if (opened && !closed) Quickshell.execDetached(["takumi", "drop", "add"].concat(files)); else start();
+        if (opened && !closed) Quickshell.execDetached(["takumi", "drop", "add"].concat(files));
+        else if (closed || !page.running) start();
+        // Still opening: what was added joins the offer once the page is open (heard, "open").
     }
+    // Files picked in the file chooser (zenity, GTK, so it wears the theme), offered as if let go on the window.
+    function choose() { if (!chooser.running) chooser.running = true; }
     function reveal(path) { Quickshell.execDetached(["takumi", "app", "open", "files", path.replace(/\/[^\/]*$/, "")]); }
     function start() {
         opened = false; closed = false; trouble = ""; code = []; url = ""; visitors = []; going = []; arrivals = [];
+        startedWith = first.slice();
         page.command = ["takumi", "drop", "serve", "--minutes", String(Sizes.minutes)].concat(first);
         page.running = true;
+        slow.restart();
     }
     function heard(j) {
-        if (j.event === "open") { url = j.url; address = j.address; into = j.into; until = j.until; code = j.code ?? []; opened = true; }
+        if (j.event === "open") {
+            url = j.url; address = j.address; into = j.into; until = j.until; code = j.code ?? []; opened = true;
+            slow.stop();
+            const later = first.filter(f => !startedWith.includes(f));
+            if (later.length) Quickshell.execDetached(["takumi", "drop", "add"].concat(later));
+        }
         else if (j.event === "offer") offered = j.files;
         else if (j.event === "visit") { if (!visitors.some(v => v.who === j.who)) visitors = visitors.concat([{ who: j.who, device: j.device }]); }
         else if (j.event === "taking" || j.event === "taken" || (j.event === "left" && j.n !== undefined)) {
@@ -71,6 +83,22 @@ Item {
         start();
     }
     Timer { interval: 1000; running: store.opened && !store.closed; repeat: true; onTriggered: store.clock = Math.floor(Date.now() / 1000) }
+    // A page that has not said its address by now will not: it is stopped, and the window says so.
+    Timer {
+        id: slow
+        interval: Sizes.patience
+        onTriggered: if (!store.opened && !store.closed) {
+            store.trouble = Words.tr("Drop did not open in time. Try again, or run takumi drop in a terminal to see why.");
+            page.running = false;
+        }
+    }
+    Process {
+        id: chooser
+        command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=" + Words.tr("Offer files")]
+        stdout: StdioCollector {
+            onStreamFinished: store.add(text.split("\n").filter(f => f.trim() !== ""))
+        }
+    }
     Process {
         id: page
         stdout: SplitParser {

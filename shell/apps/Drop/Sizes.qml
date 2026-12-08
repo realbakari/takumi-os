@@ -25,4 +25,5 @@ Singleton {
     readonly property int dot:          Style.space(6)
     readonly property int listMax:      Style.space(720)       // the lists keep to a measure
     readonly property int minutes:      10                     // how long a Drop stays open
+    readonly property int patience:     20000                  // a page that has not opened by then is stopped (ms)
 }

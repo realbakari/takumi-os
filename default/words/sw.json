@@ -3116,5 +3116,21 @@
   "Play {station}": "Cheza {station}",
   "+ Add city": "+ Ongeza jiji",
   "Add a city": "Ongeza jiji",
-  "No other cities yet. Add one to see its time and where it is in the day.": "Bado hakuna miji mingine. Ongeza mmoja uone saa yake na mahali ulipo katika siku."
+  "No other cities yet. Add one to see its time and where it is in the day.": "Bado hakuna miji mingine. Ongeza mmoja uone saa yake na mahali ulipo katika siku.",
+  "The sound server gave nothing to show": "Seva ya sauti haikutoa chochote cha kuonyesha",
+  "The sound server did not answer": "Seva ya sauti haikujibu",
+  "No speakers or headphones. Plug some in, or connect them over Bluetooth, and they show here.": "Hakuna spika wala vipokea sauti. Chomeka au unganisha kwa Bluetooth, navyo vitaonekana hapa.",
+  "No microphone. One you plug in or connect shows here, with its mute.": "Hakuna maikrofoni. Utakayochomeka au kuunganisha itaonekana hapa, pamoja na kunyamazisha kwake.",
+  "Nothing for them to play or pause. An app that plays music or video shows here.": "Hakuna cha kucheza au kusitisha. Programu inayocheza muziki au video itaonekana hapa.",
+  "No app is listening. One that uses a microphone shows here while it does.": "Hakuna programu inayosikiliza. Inayotumia maikrofoni itaonekana hapa wakati inaitumia.",
+  "Level": "Kiwango",
+  "Silent": "Kimya",
+  "Opening a page on this network": "Inafungua ukurasa kwenye mtandao huu",
+  "Drop did not open in time. Try again, or run takumi drop in a terminal to see why.": "Drop haikufunguka kwa wakati. Jaribu tena, au endesha takumi drop kwenye terminal ili kuona sababu.",
+  "Offer files": "Toa faili",
+  "Nothing offered yet. Choose files, or let them go on this window, and a phone that scans the code can take them. What a phone sends back goes to {folder}.": "Bado hakuna kilichotolewa. Chagua faili, au ziachilie kwenye dirisha hili, na simu inayochanganua msimbo inaweza kuzichukua. Simu inachotuma kinaenda {folder}.",
+  "The page could not be opened.": "Ukurasa haukuweza kufunguliwa.",
+  "Your Music folder has no songs yet": "Folda yako ya Muziki bado haina nyimbo",
+  "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "Muziki hucheza nyimbo zilizo kwenye folda yako ya Muziki, kwa albamu na msanii, zikisomwa kutoka kwenye lebo zake. Nakili nyimbo au albamu nzima humo nazo zitaonekana hapa.",
+  "Open the Music folder": "Fungua folda ya Muziki"
 }
