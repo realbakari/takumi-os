@@ -18,7 +18,8 @@ Every niri setting named here is in niri's own wiki
 - `Super+O` opens the Overview: every workspace, every column, zoomed out.
   So does the pointer at the very top-left corner of a screen (a hot corner,
   below).
-- The Core, the status capsule, floats at the bottom centre, shows the strip
+- The Core, the status capsule, floats at the bottom centre (or the top
+  centre, `takumi switch capsule top`), shows the strip
   as a row of app icons, one per column (a click goes there, the middle
   button closes the window, the right button floats it or moves it to
   another workspace), and slides away when a column fills the strip. See

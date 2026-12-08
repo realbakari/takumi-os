@@ -105,6 +105,14 @@ let the sky show through, softly blurred, as frosted glass does. New windows
 take it at once; open ones the next time they start. **Turn glass off** makes
 them solid again. High contrast always stays solid, for reading.
 
+## The capsule at the top
+
+The capsule rests at the bottom of the screen to begin with. Type `capsule`
+and press Enter on **Capsule at the top** to have it rest at the top centre
+instead: windows make room under it, and the Palette, Quick settings and
+Today open downward from it, with the place you type nearest the capsule.
+Choose it again to put the capsule back at the bottom.
+
 ## App icons
 
 Every app keeps its own icon: Firefox looks like Firefox, Spotify like
@@ -123,7 +131,7 @@ Editor. Takumi never overwrites the ones named here.
 
 ### The capsule's glass
 
-The capsule at the bottom of the screen is see-through, more or less
+The capsule is see-through, more or less
 depending on whether the theme is light or dark. To choose for yourself, add
 one line to `~/.config/takumi/shell.toml`:
 

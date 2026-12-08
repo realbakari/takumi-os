@@ -318,5 +318,19 @@ check "placeholders in the firmware, and no rooms: said plainly" '[[ "$(about | 
 check "usage: 2" '[[ "$(run takumi about --everything)" == 2\|* ]]'
 unset TAKUMI_SYSFS TAKUMI_PROCFS
 
+# The capsule at the top: one line in shell.toml, the rest of the file kept; the shell reads it (docs/shell.md).
+reset
+toml=$HOME/.config/takumi/shell.toml
+printf 'font_size = 15\nreduce_motion = true\n' > "$toml"
+res=$(run takumi switch capsule)
+check "at the bottom, the switch puts it at the top ($res)" '[[ "$res" == "0|Capsule at the top: the Palette now opens downward" ]] && grep -qx "core_place = \"top\"" "$toml" && grep -qx "font_size = 15" "$toml" && grep -qx "reduce_motion = true" "$toml" && grep -q "^display|Capsule at the top|" "$FAKE/notices"'
+res=$(run takumi switch capsule)
+check "at the top, it goes back to the bottom, written out ($res)" '[[ "$res" == "0|Capsule at the bottom" ]] && grep -qx "core_place = \"bottom\"" "$toml" && [[ $(grep -c core_place "$toml") -eq 1 ]]'
+res=$(run takumi switch capsule bottom); res2=$(run takumi switch capsule middle)
+check "bottom twice is bottom; a wrong word: 2 ($res)" '[[ "$res" == "0|Capsule at the bottom" && "$res2" == 2\|* ]] && [[ $(grep -c core_place "$toml") -eq 1 ]]'
+check "the shell reads core_place, and the bottom is the default" 'grep -q "core_place" shell/Look/Style.qml && grep -q "property bool coreTop: false" shell/Look/Style.qml'
+check "the Core's surface rests on the edge it is placed at, and every shape grows away from it" 'grep -q "anchors { left: true; right: true; top: win.atTop; bottom: !win.atTop }" shell/Core/Core.qml && [[ $(grep -c "anchors.bottom: win.atTop ? undefined : parent.bottom" shell/Core/Core.qml) -eq 13 ]]'
+check "at the top the Palette runs downward from its field, keys turned round" 'grep -q "verticalLayoutDirection: pane.fromTop && !pane.talk ? ListView.TopToBottom : ListView.BottomToTop" shell/Core/Open.qml && grep -q "key = key === Qt.Key_Up ? Qt.Key_Down" shell/Core/Open.qml'
+
 echo "   $checks look checks against fake tools"
 exit $status
