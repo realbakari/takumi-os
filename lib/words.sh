@@ -18,7 +18,7 @@
 # ~/.cache/takumi/words/ until the catalogue changes, so a lookup costs no process at all.
 
 # The catalogue's code, "" for English; worked out at the first lookup, and kept when this file is read again.
-[[ -n "${__words_lang+set}" ]] || { __words_lang=unset; __words_file=""; }
+[[ -n "${__words_lang+set}" ]] || { __words_lang="unset"; __words_file=""; }
 
 # The person's language, as a catalogue's code ("de", "pt_BR"), or nothing for English.
 words_language() {

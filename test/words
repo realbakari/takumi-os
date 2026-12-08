@@ -86,7 +86,7 @@ fi
 
 # ---- The shipped catalogues.
 src=$t/source.txt
-cat commands/*/* lib/*.sh bin/takumi $(find shell -name '*.qml' -o -name '*.js') > "$src"
+{ cat commands/*/* lib/*.sh bin/takumi; find shell \( -name "*.qml" -o -name "*.js" \) -exec cat {} +; } > "$src"
 # The English sentences the code marks for translation: Words.tr("…") and Words.n(…, "…", "…") in the shell;
 # words "…", words -v x "…", words_n n "…" "…" and the Core's lines (lib/core.sh) with a fixed sentence in the
 # commands. The key of a sentence with a number is its "other" form.
@@ -94,8 +94,8 @@ str='"(([^"\\]|\\.)*)"'
 unq() { sed -e 's/\\"/"/g' -e 's/\\\$/$/g' -e 's/\\\\/\\/g'; }
 marked() (  # a block that finds none is no failure
   set +o pipefail
-  { find shell -name '*.qml' | xargs grep -ohE "Words\.tr\($str" | sed -E 's/^Words\.tr\("//; s/"$//'
-    find shell -name '*.qml' | xargs grep -ohE "Words\.n\([^,\"]*, *$str, *$str" | sed -E "s/^.*, *$str, *$str\$/\\3/"
+  { find shell -name '*.qml' -exec grep -ohE "Words\.tr\($str" {} + | sed -E 's/^Words\.tr\("//; s/"$//'
+    find shell -name '*.qml' -exec grep -ohE "Words\.n\([^,\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v [a-z_]+)? $str" | sed -E "s/^.*words( -v [a-z_]+)? $str\$/\\2/"
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "words_n( -v [a-z_]+)? [^ ]+ $str $str" | sed -E "s/^.* $str $str\$/\\3/"
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' \
