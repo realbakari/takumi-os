@@ -59,12 +59,15 @@ fake flatpak <<'FAKE'
 printf 'flatpak %s\n' "$*" >> "$FAKE/calls"
 case "$*" in *"list --app"*) printf 'org.gimp.GIMP\n' ;; esac
 FAKE
+# Its lines as they come, backslashes and all: dash's echo (Ubuntu's sh) would read \226 as an escape.
 fake avahi-browse <<'FAKE'
 #!/bin/sh
-echo '+;eth0;IPv4;Mira\226\128\153s MacBook Air;_smb._tcp;local'
-echo '=;eth0;IPv4;Mira\226\128\153s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;192.168.1.20;445;'
-echo '=;eth0;IPv6;Mira\226\128\153s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;fe80::1;445;'
-echo '=;eth0;IPv4;takumi-laptop;_smb._tcp;local;takumi-laptop.local;192.168.1.9;445;'
+cat <<'LINES'
++;eth0;IPv4;Mira\226\128\153s MacBook Air;_smb._tcp;local
+=;eth0;IPv4;Mira\226\128\153s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;192.168.1.20;445;
+=;eth0;IPv6;Mira\226\128\153s MacBook Air;_smb._tcp;local;Miras-MacBook-Air.local;fe80::1;445;
+=;eth0;IPv4;takumi-laptop;_smb._tcp;local;takumi-laptop.local;192.168.1.9;445;
+LINES
 FAKE
 # gio mount reads the user, the domain and the password on its input; $FAKE/smb/<host>/<share>/ is what each
 # computer shares, $FAKE/smb/<host>/password its password; a host without a folder does not answer.
