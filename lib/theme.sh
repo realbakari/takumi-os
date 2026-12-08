@@ -300,34 +300,71 @@ theme_sed_tokens() {
   printf '%s' "$expr"
 }
 
-# Takumi's app faces (docs/look.md): one stroke glyph per app on Takumi's tile, in the theme's colours.
-# default/app-faces holds them as data: <icon-name>.svg is a glyph on a 24 grid, tile.svg the tile it sits on,
-# apps.tsv the other names each app's entry may give. Yours in ~/.config/takumi/app-faces win, a face or the
-# tile at a time. "Show apps' own icons" (takumi switch icons) leaves them out.
-theme_faces_own="$HOME/.config/takumi/own-icons"
+# Takumi's app icons (docs/look.md, "Takumi's app icons"): one crafted icon for each app Takumi makes itself, on
+# the emblem's tile, in the theme's colours. Every other app keeps its maker's icon, which the shell sets on
+# Takumi's plate (shell/Parts/AppIcon.qml); nothing here draws over another maker's brand.
+# default/app-faces holds them as data: <icon-name>.svg is an icon's layers on the 64 grid, tile.svg the tile
+# they sit on, apps.tsv every app Takumi ships or offers and what it wears. Yours in ~/.config/takumi/app-faces
+# win, an icon or the tile at a time.
 theme_face_dirs() { printf '%s\n' "$HOME/.config/takumi/app-faces" "$theme_lib_dir/../default/app-faces" /usr/share/takumi/app-faces; }
-theme_faces_off() { [[ "$(head -n 1 "$theme_faces_own" 2>/dev/null)" == on ]]; }
+# The colours a tile can take: the theme's own, and two neutrals, paper (its text colour) and slate (its quiet one).
+theme_face_roles="accent yellow green cyan blue magenta red paper slate"
 
-# theme_face_ink: from key=value palette lines on stdin, the colour a face's glyph is drawn in: the accent,
-# moved lighter (dark themes) or darker (light ones), never to another hue, until it reads at 3:1 on every
-# part of the tile: the surface, the surface under the accent's wash (10%), and the background.
-theme_face_ink() {
-  awk "$theme_awk"'
+# theme_face_colours: from key=value palette lines on stdin, every colour an icon is drawn in, as key=value
+# lines. ink is the ground (the background, as 匠 is drawn on the emblem). For each role (theme_face_roles):
+#   <role>.tile      the tile: the role's hue and saturation, its lightness moved until it stands from the ink
+#                    as far as the accent does (5:1 to 9:1), so every tile weighs the same: a set of glazes
+#   <role>.tile-hi   a step lighter, where the light falls (the top left)
+#   <role>.tile-lo   a step deeper, away from the light (both steps keep four fifths of the tile's contrast)
+#   <role>.tile-deep the tile's hue in shadow, for shadows and edges
+#   <role>.tile-mid  halfway between the tile and the ink, for a layer behind the subject
+#   <role>.vivid     the step further from the ink, for a spark of this colour drawn on an object in ink
+#   <role>.ink-hi, <role>.ink-md, <role>.ink-lo
+#                    an object in ink where the light falls on it, between, and away from it: the ink
+#                    lifted toward the tile (by 18% and 8%) on the lit side (lighter on a dark theme,
+#                    darker on a light one), so the side turned from the light is always the deeper one
+# The tile and both its steps read at 3:1 or better against the ink, the background and the surface.
+theme_face_colours() {
+  awk -v roles="$theme_face_roles" "$theme_awk"'
     { i = index($0, "="); if (i) c[substr($0, 1, i - 1)] = substr($0, i + 1) }
+    function away(col, want,   n) {   # col, moved away from the ground until it reads at want on background and surface
+      for (n = 0; n < 3; n++) { col = refit(col, c["background"], want, dir); col = refit(col, c["surface"], want, dir) }
+      return col
+    }
     END {
-      dir = c["mode"] == "light" ? -1 : 1; ink = c["accent"]
-      for (n = 0; n < 3; n++) {
-        ink = refit(ink, mixhex(c["accent"], c["surface"], 0.1), 3.05, dir)
-        ink = refit(ink, c["surface"], 3.05, dir); ink = refit(ink, c["background"], 3.05, dir)
+      dark = c["mode"] != "light"; dir = dark ? 1 : -1; ink = c["background"]
+      t = ratio(c["accent"], ink); t = t < 5 ? 5 : (t > 9 ? 9 : t); step = t * 0.8
+      print "ink=" ink
+      n = split(roles, r, " ")
+      for (k = 1; k <= n; k++) {
+        role = r[k]
+        src = role == "paper" ? c["foreground"] : role == "slate" ? c["muted"] : c[role]
+        if (src == "") src = c["accent"]
+        tohsl(src); h = H; s = S
+        if (role == "accent") tile = away(src, 5)
+        else if (role == "paper") tile = away(fit(h, s, L, ink, t, dir), 5)
+        else {
+          if (role != "slate") s = s < 0.3 ? 0.3 : (s > 0.72 ? 0.72 : s)
+          tile = away(fit(h, s, dark ? 0.12 : 0.92, ink, role == "slate" ? (t * 0.6 < 5 ? 5 : t * 0.6) : t, dir), 5)
+        }
+        tohsl(tile); h = H; s = S; l = L
+        hi = away(hsl(h, s, l + 0.05), step); lo = away(hsl(h, s > 0.95 ? 1 : s * 1.05, l - 0.06), step)
+        deep = hsl(h, s * 0.9, dark ? l * 0.32 : l * 0.45)
+        printf "%s.tile=%s\n%s.tile-hi=%s\n%s.tile-lo=%s\n%s.tile-deep=%s\n", role, tile, role, hi, role, lo, role, deep
+        printf "%s.tile-mid=%s\n%s.vivid=%s\n", role, mixhex(tile, ink, 0.5), role, dark ? hi : lo
+        printf "%s.ink-md=%s\n%s.ink-hi=%s\n%s.ink-lo=%s\n", role, mixhex(tile, ink, 0.08), role, dark ? mixhex(tile, ink, 0.18) : ink, role, dark ? ink : mixhex(tile, ink, 0.18)
       }
-      print ink
     }'
 }
 
-# theme_faces <folder> <palette>: every face, on its tile, in the palette's colours (key=value lines, as
+# theme_faces <folder> <palette>: every icon, on its tile, in the palette's colours (key=value lines, as
 # theme_merged prints them), written into the folder as <icon-name>.svg. The first folder with a name wins.
-# One pass for all of them: the faces are wrapped in the tile by awk, the tokens filled in by the same sed
-# program as every other template, and split into files.
+# An icon's first line names its tile's colour and its one spark of another (data-tile="blue"
+# data-spark="red", roles from theme_face_roles); {{tile...}}, {{ink-...}} and {{spark...}} in it and in the
+# tile are those roles' colours. A face of the old kind (a stroke glyph on the 24 grid) is drawn in ink, larger.
+# One pass for all of them: awk wraps each in the tile and names its roles, the same sed program as every
+# other template fills in the colours (as a file: BSD sed refuses a program this long on its command line),
+# and awk splits them into files.
 theme_faces() {
   local out=$1 palette=$2 d f tile="" list="" expr
   while IFS= read -r d; do [[ -z "$tile" && -f "$d/tile.svg" ]] && tile="$d/tile.svg"; done < <(theme_face_dirs)
@@ -338,28 +375,43 @@ theme_faces() {
       [[ $'\n'"$list" == *"/${f##*/}"$'\n'* ]] || list+="$f"$'\n'
     done
   done < <(theme_face_dirs)
-  expr=$(printf '%s\nink=%s\n' "$palette" "$(theme_face_ink <<< "$palette")" | theme_sed_tokens)
+  expr=$({ printf '%s\n' "$palette"; theme_face_colours <<< "$palette"; } | theme_sed_tokens)
   mkdir -p "$out"
-  printf '%s' "$list" | awk -v tile="$tile" '
+  printf '%s' "$list" | awk -v tile="$tile" -v roles=" $theme_face_roles " '
+    function rep(s, from, to,   i, o) { o = ""; while ((i = index(s, from)) > 0) { o = o substr(s, 1, i - 1) to; s = substr(s, i + length(from)) } return o s }
+    function attr(s, name,   v) { if (!match(s, name "=\"[a-z]+\"")) return ""; v = substr(s, RSTART + length(name) + 2, RLENGTH - length(name) - 3); return index(roles, " " v " ") ? v : "" }
+    function named(s) {
+      s = rep(s, "{{spark-hi}}", "{{" sp ".tile-hi}}"); s = rep(s, "{{spark-lo}}", "{{" sp ".tile-lo}}"); s = rep(s, "{{spark}}", "{{" sp ".vivid}}")
+      s = rep(s, "{{ink-", "{{" tl ".ink-"); return rep(s, "{{tile", "{{" tl ".tile")
+    }
     BEGIN { while ((getline l < tile) > 0) t[++nt] = l }
     { f = $0; name = f; sub(/^.*\//, "", name); print "@@face " name
-      inside = 0; n = 0
+      inside = 0; n = 0; tl = "accent"; sp = "accent"; old = 0
       while ((getline l < f) > 0) {
-        if (!inside) { if (l ~ /<svg[ >]/) inside = 1; continue }
+        if (!inside) {
+          if (l ~ /<svg[ >]/) {
+            inside = 1; old = l ~ /viewBox="0 0 24 24"/
+            if (attr(l, "data-tile") != "") tl = attr(l, "data-tile")
+            if (attr(l, "data-spark") != "") sp = attr(l, "data-spark")
+            if (old) g[++n] = "  <g transform=\"translate(14 14) scale(1.5)\" fill=\"none\" stroke=\"{{ink}}\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+          }
+          continue
+        }
         if (l ~ /<\/svg>/) break
         g[++n] = l
       }
       close(f)
+      if (old) g[++n] = "  </g>"
       for (i = 1; i <= nt; i++) {
-        if (t[i] ~ /^[ \t]*\{\{glyph\}\}[ \t]*$/) { for (j = 1; j <= n; j++) print g[j] } else print t[i]
+        if (t[i] ~ /^[ \t]*\{\{glyph\}\}[ \t]*$/) { for (j = 1; j <= n; j++) print named(g[j]) } else print named(t[i])
       }
-    }' | sed "$expr" | awk -v out="$out" '
+    }' | sed -f <(printf '%s\n' "$expr" | tr ';' '\n') | awk -v out="$out" '
     /^@@face / { if (file != "") close(file); file = out "/" substr($0, 8); next }
     { print > file }'
 }
 
 # theme_face_links <folder>: the other names an app's entry may give (apps.tsv: from, names, face, icons,
-# why), each linked to its face in the folder, so an app installed another way wears the same face.
+# why), each linked to its icon in the folder.
 theme_face_links() {
   local out=$1 d f n names also=()
   while IFS= read -r d; do
@@ -372,10 +424,9 @@ theme_face_links() {
   done < <(theme_face_dirs)
 }
 
-# theme_faces_print: what the faces are made from, for the icon theme's stamp: each face's name and lines.
+# theme_faces_print: what the icons are made from, for the icon theme's stamp: each icon's name and lines.
 theme_faces_print() {
   local d
-  theme_faces_off && { echo own; return 0; }
   while IFS= read -r d; do
     [[ -d "$d" ]] || continue
     printf '%s\n' "$d"; cat "$d"/*.svg "$d"/apps.tsv 2>/dev/null || true
@@ -383,7 +434,7 @@ theme_faces_print() {
 }
 
 # theme_folders <accent> <dark|light> [surface] [background] [foreground] [palette]: build the Takumi icon
-# theme: Papirus folders in the colour nearest the accent, Takumi's app faces (theme_faces, in the palette's
+# theme: Papirus folders in the colour nearest the accent, Takumi's own app icons (theme_faces, in the palette's
 # key=value lines, or the four colours given) and the icons inside apps. Nothing is rewritten when the stamp
 # matches. Returns 1 without Papirus.
 theme_folders() {
@@ -396,7 +447,7 @@ theme_folders() {
   palette=$(printf '%s\naccent=%s\nsurface=%s\nbackground=%s\nforeground=%s\nmode=%s\n' "$palette" "$accent" "$sf" "$bg" "$fg" "$mode")
   colour=$(theme_folder_colour "$accent") || return 1
   inherit=Papirus-Dark; [[ "$mode" == light ]] && inherit=Papirus-Light
-  stamp="$colour $inherit $accent $sf $bg $fg v5 $({ printf '%s\n' "$palette"; theme_faces_print; } | cksum | tr ' ' -)"
+  stamp="$colour $inherit $accent $sf $bg $fg v6 $({ printf '%s\n' "$palette"; theme_faces_print; } | cksum | tr ' ' -)"
   if [[ "$(cat "$theme_icon_dir/.takumi" 2>/dev/null)" == "$stamp" ]]; then printf '%s\n' "$colour"; return 0; fi
   mkdir -p "$(dirname "$theme_icon_dir")"
   new="$theme_icon_dir.new"; rm -rf "$new"; mkdir -p "$new"
@@ -414,9 +465,8 @@ theme_folders() {
     sections+=$(printf '\n\n[%s/places]\nContext=Places\nSize=%s\nType=Fixed' "$size" "${size%%x*}")
   done
   [[ -n "$dirs" ]] || { rm -rf "$new"; return 1; }
-  # Takumi's app faces, unless you asked for the apps' own icons: then every app keeps its maker's icon,
-  # which the Palette sets on the same tile (shell/Core/AppGrid.qml).
-  if ! theme_faces_off && theme_faces "$new/scalable/apps" "$palette"; then
+  # Takumi's own app icons. Every other app keeps its maker's icon, which the shell sets on Takumi's plate.
+  if theme_faces "$new/scalable/apps" "$palette"; then
     theme_face_links "$new/scalable/apps"
     dirs="scalable/apps,$dirs"
     sections=$(printf '\n\n[scalable/apps]\nContext=Applications\nSize=64\nMinSize=16\nMaxSize=256\nType=Scalable%s' "$sections")
@@ -431,7 +481,7 @@ theme_folders() {
     sections=$(printf '\n\n[symbolic/actions]\nContext=Actions\nSize=16\nMinSize=8\nMaxSize=512\nType=Scalable%s' "$sections")
     break
   done
-  printf '[Icon Theme]\nName=Takumi\nComment=Takumi app faces and themed folders (takumi theme apply)\nInherits=%s,Papirus,hicolor\nDirectories=%s%s\n' \
+  printf '[Icon Theme]\nName=Takumi\nComment=Takumi app icons and themed folders (takumi theme apply)\nInherits=%s,Papirus,hicolor\nDirectories=%s%s\n' \
     "$inherit" "$dirs" "$sections" > "$new/index.theme"
   printf '%s\n' "$stamp" > "$new/.takumi"
   rm -rf "$theme_icon_dir.old"

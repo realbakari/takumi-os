@@ -1,4 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{{ink}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Earlier: a clock turning back, the shell's own history mark (shell/Look/Icons.js, Hugeicons Stroke Rounded, MIT) -->
-  <path d="M3.49902 14.9656C4.72475 18.4791 8.06749 21 11.999 21C16.9696 21 20.999 16.9706 20.999 12C20.999 7.02944 16.9696 3 11.999 3C8.29827 3 4.8984 5.6756 3.68943 8.5 M11.999 7V12L14.999 14 M7.49751 8.74363C7.49751 8.74363 3.81388 9.3026 3.25487 8.7436C2.69585 8.1846 3.25488 4.50098 3.25488 4.50098"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="blue" data-spark="blue">
+  <!-- Earlier: now in front, a clock whose hands have turned back; the moments before it stacked behind,
+       fainter the further back they are. Three discs stepping up the grid. Takumi's drawing (shell/apps/earlier.qml). -->
+  <defs>
+    <linearGradient id="ea-ink" x1="19" y1="25" x2="45" y2="53" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <!-- the moments before -->
+  <circle cx="32" cy="20.5" r="10.5" fill="{{ink-lo}}" fill-opacity="0.22"/>
+  <circle cx="32.5" cy="29.25" r="12.25" fill="{{tile-deep}}" fill-opacity="0.2"/>
+  <circle cx="32" cy="28.25" r="12.25" fill="{{ink-lo}}" fill-opacity="0.45"/>
+  <!-- now, with its shadow on them -->
+  <circle cx="33" cy="40.75" r="14" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <circle cx="32" cy="39" r="14" fill="url(#ea-ink)"/>
+  <!-- hands turned back: the hour toward ten, the minute to twelve -->
+  <path d="M32 39v-8.5M32 39l-6.5-3.75" fill="none" stroke="{{spark}}" stroke-width="3.25" stroke-linecap="round"/>
+  <circle cx="32" cy="39" r="2.25" fill="{{spark}}"/>
 </svg>

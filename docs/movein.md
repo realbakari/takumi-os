@@ -160,7 +160,7 @@ lib/movein.sh                                  homes, the plan, the apps table, 
 commands/movein/*                              the commands above
 default/movein/apps.tsv                        /usr/share/takumi/movein/: apps people used, and Takumi's answer
 default/applications/takumi-movein.desktop     /usr/share/applications/: the app's entry
-default/app-faces/takumi-movein.svg            its face: a moving box, filling
+default/app-faces/takumi-movein.svg            its icon: an open moving box, with what you bring going in
 ~/.local/state/takumi/movein/bring.json        the last move: where from, what, how far, its summary
 ~/.local/state/takumi/movein/bring.log         rsync's words
 ~/.local/state/takumi/movein/not-copied.txt    the files the old disk could not read

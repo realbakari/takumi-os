@@ -61,7 +61,7 @@ command -v qs >/dev/null && qs -c takumi ipc --any-display call theme reload >/d
 theme_toml_file=""
 if declare -F theme_find >/dev/null && dir=$(theme_find "$name"); then theme_toml_file="$dir/theme.toml"; fi
 # Takumi's icon theme, from the theme's day palette: Papirus folders in the colour nearest the accent and
-# Takumi's app faces (default/app-faces, docs/look.md), so every app Takumi ships or offers is one family.
+# Takumi's own app icons (default/app-faces, docs/look.md); every other app keeps its maker's icon.
 if [[ -n "$theme_toml_file" ]] && day_pal=$(theme_merged "$theme_toml_file" day) &&
    accent=$(sed -n 's/^accent=//p' <<< "$day_pal") &&
    sf=$(sed -n 's/^surface=//p' <<< "$day_pal") &&

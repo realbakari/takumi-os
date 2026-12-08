@@ -42,8 +42,9 @@ case "$provider" in
       # Helper and niche sub-launcher entries that clutter All apps (Writer, Calc and Impress stay; startcenter/base/math/draw stay hidden unless launched directly).
       case "$id" in foot-server|footclient|avahi-discover|bssh|bvnc|qv4l2|qvidcap|lstopo|cups|org.gnome.Sushi|nvim|mpv|libreoffice-startcenter|libreoffice-base|libreoffice-math|libreoffice-draw|qt6ct|qt5ct) continue ;; esac
       name=$(sed -n 's/^Name=//p' "$f" | head -n 1); icon=$(sed -n 's/^Icon=//p' "$f" | head -n 1)
-      # Takumi's app face for it, when one is drawn (default/app-faces), as its file: the grid knows a face by
+      # Takumi's own app icon, for an app Takumi makes (default/app-faces), as its file: the grid knows one by
       # where it lives (shell/Look/Icons.js), and a file bypasses Qt's icon-theme cache from the shell's start.
+      # Any other app's icon goes by its name, its maker's, for the shell to set on Takumi's plate.
       if [[ -n "$icon" && "$icon" != /* ]]; then
         if [[ -f "$HOME/.local/share/icons/Takumi/scalable/apps/$icon.svg" ]]; then
           icon="$HOME/.local/share/icons/Takumi/scalable/apps/$icon.svg"

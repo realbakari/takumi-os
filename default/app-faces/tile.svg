@@ -1,21 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- The tile every app face sits on (docs/look.md, Takumi's app faces): the surface fading into the
-       background, a faint wash of the accent from the top and a hairline of the text colour, the same
-       plate the Palette sets another maker's icon on (shell/Core/AppGrid.qml). The face goes where the glyph line is. -->
+  <!-- The tile every Takumi app icon stands on (docs/look.md, "Takumi's app icons"): the emblem's tile, in the
+       colour the icon names (data-tile), on the 64 grid: 4 to 60, corner 15, the same box as the plate another
+       maker's icon is set on (shell/Parts/AppIcon.qml). One light, from the top left: the tile turns from its
+       lighter step there to its deeper one, a catch of light runs along its upper edge, a one-pixel edge of
+       its own shadow colour holds it on a pale ground, and it lifts a little off the ground below and right.
+       The icon's layers go where the glyph line is. Shapes and gradients only: Qt draws these (SVG Tiny). -->
   <defs>
-    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="{{surface}}"/>
-      <stop offset="1" stop-color="{{background}}"/>
+    <linearGradient id="tk-tile" x1="14" y1="4" x2="50" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{tile-hi}}"/>
+      <stop offset="0.5" stop-color="{{tile}}"/>
+      <stop offset="1" stop-color="{{tile-lo}}"/>
     </linearGradient>
-    <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="{{accent}}" stop-opacity="0.1"/>
-      <stop offset="0.6" stop-color="{{accent}}" stop-opacity="0"/>
+    <linearGradient id="tk-catch" x1="0" y1="4" x2="0" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#ground)"/>
-  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#wash)"/>
-  <rect x="4.5" y="4.5" width="55" height="55" rx="14.5" fill="none" stroke="{{foreground}}" stroke-opacity="0.16"/>
-  <g transform="translate(14 14) scale(1.5)" fill="none" stroke="{{ink}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="4.5" y="5.5" width="56" height="56" rx="15" fill="{{tile-deep}}" fill-opacity="0.16"/>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#tk-tile)"/>
+  <rect x="4.5" y="4.5" width="55" height="55" rx="14.5" fill="none" stroke="{{tile-deep}}" stroke-opacity="0.3"/>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="14.25" fill="none" stroke="url(#tk-catch)" stroke-width="0.75"/>
 {{glyph}}
-  </g>
 </svg>
