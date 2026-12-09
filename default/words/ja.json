@@ -3010,5 +3010,24 @@
   "The page could not be opened.": "ページを開けませんでした。",
   "Your Music folder has no songs yet": "ミュージックフォルダにはまだ曲がありません",
   "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "ミュージックは、ミュージックフォルダの曲をタグから読み取り、アルバムとアーティスト別に再生します。曲やアルバムをそこにコピーすると、ここに表示されます。",
-  "Open the Music folder": "ミュージックフォルダを開く"
+  "Open the Music folder": "ミュージックフォルダを開く",
+  "Choose and move": "選んで動かす",
+  "Line width: fine": "線の太さ：細",
+  "Line width: medium": "線の太さ：中",
+  "Line width: bold": "線の太さ：太",
+  "Words size: small": "文字の大きさ：小",
+  "Words size: medium": "文字の大きさ：中",
+  "Words size: large": "文字の大きさ：大",
+  "Nothing could be copied": "何もコピーできませんでした",
+  "Nothing could be pasted": "何も貼り付けられませんでした",
+  "Only pictures go on the paper: PNG, JPEG, WebP, GIF, BMP or TIFF": "紙に置けるのは画像だけです：PNG、JPEG、WebP、GIF、BMP、TIFF",
+  "Paper: plain, dots, squares or lines": "紙：無地、ドット、方眼、罫線",
+  "Plain": "無地",
+  "Dots": "ドット",
+  "Squares": "方眼",
+  "Lines": "罫線",
+  "The guides stay on screen: saved and copied pictures leave them out": "ガイドは画面の上だけです。保存やコピーした画像には入りません",
+  "Copied {n} parts": {
+    "other": "{n} 個の部分をコピーしました"
+  }
 }

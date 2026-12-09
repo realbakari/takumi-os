@@ -3132,5 +3132,25 @@
   "The page could not be opened.": "Ukurasa haukuweza kufunguliwa.",
   "Your Music folder has no songs yet": "Folda yako ya Muziki bado haina nyimbo",
   "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "Muziki hucheza nyimbo zilizo kwenye folda yako ya Muziki, kwa albamu na msanii, zikisomwa kutoka kwenye lebo zake. Nakili nyimbo au albamu nzima humo nazo zitaonekana hapa.",
-  "Open the Music folder": "Fungua folda ya Muziki"
+  "Open the Music folder": "Fungua folda ya Muziki",
+  "Choose and move": "Chagua na usogeze",
+  "Line width: fine": "Unene wa mstari: mwembamba",
+  "Line width: medium": "Unene wa mstari: wa kati",
+  "Line width: bold": "Unene wa mstari: mnene",
+  "Words size: small": "Ukubwa wa maneno: mdogo",
+  "Words size: medium": "Ukubwa wa maneno: wa kati",
+  "Words size: large": "Ukubwa wa maneno: mkubwa",
+  "Nothing could be copied": "Hakuna kilichoweza kunakiliwa",
+  "Nothing could be pasted": "Hakuna kilichoweza kubandikwa",
+  "Only pictures go on the paper: PNG, JPEG, WebP, GIF, BMP or TIFF": "Picha tu ndizo huwekwa kwenye karatasi: PNG, JPEG, WebP, GIF, BMP au TIFF",
+  "Paper: plain, dots, squares or lines": "Karatasi: tupu, nukta, miraba au mistari",
+  "Plain": "Tupu",
+  "Dots": "Nukta",
+  "Squares": "Miraba",
+  "Lines": "Mistari",
+  "The guides stay on screen: saved and copied pictures leave them out": "Miongozo hubaki kwenye skrini: picha zilizohifadhiwa na kunakiliwa hazina miongozo",
+  "Copied {n} parts": {
+    "one": "Sehemu {n} imenakiliwa",
+    "other": "Sehemu {n} zimenakiliwa"
+  }
 }

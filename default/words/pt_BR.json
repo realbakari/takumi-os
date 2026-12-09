@@ -3058,5 +3058,25 @@
   "The page could not be opened.": "Não foi possível abrir a página.",
   "Your Music folder has no songs yet": "Sua pasta Música ainda não tem músicas",
   "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "O Música toca as músicas da sua pasta Música, por álbum e artista, lidas das suas etiquetas. Copie músicas ou álbuns inteiros para lá e eles aparecem aqui.",
-  "Open the Music folder": "Abrir a pasta Música"
+  "Open the Music folder": "Abrir a pasta Música",
+  "Choose and move": "Escolher e mover",
+  "Line width: fine": "Espessura da linha: fina",
+  "Line width: medium": "Espessura da linha: média",
+  "Line width: bold": "Espessura da linha: grossa",
+  "Words size: small": "Tamanho do texto: pequeno",
+  "Words size: medium": "Tamanho do texto: médio",
+  "Words size: large": "Tamanho do texto: grande",
+  "Nothing could be copied": "Nada pôde ser copiado",
+  "Nothing could be pasted": "Nada pôde ser colado",
+  "Only pictures go on the paper: PNG, JPEG, WebP, GIF, BMP or TIFF": "Só imagens vão no papel: PNG, JPEG, WebP, GIF, BMP ou TIFF",
+  "Paper: plain, dots, squares or lines": "Papel: liso, pontilhado, quadriculado ou pautado",
+  "Plain": "Liso",
+  "Dots": "Pontilhado",
+  "Squares": "Quadriculado",
+  "Lines": "Pautado",
+  "The guides stay on screen: saved and copied pictures leave them out": "As guias ficam só na tela: imagens salvas e copiadas não as levam",
+  "Copied {n} parts": {
+    "one": "{n} parte copiada",
+    "other": "{n} partes copiadas"
+  }
 }
