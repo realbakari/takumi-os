@@ -17,6 +17,8 @@ Item {
     anchors.fill: parent
     visible: open
 
+    // With something cut in another folder, pasting moves it here.
+    readonly property string pasteWords: store && store.cut.length && store.cutFrom !== store.folder ? Words.tr("Move here") : Words.tr("Paste here")
     readonly property var acts: {
         if (!store || !open) return [];
         const t = store.targets(), one = t.length === 1 ? t[0] : null, out = [];
@@ -35,10 +37,11 @@ Item {
                 one !== null && one.kind !== "folder" && one.kind !== "link");
             add(Words.tr("Show"), "Space", () => store.togglePeek(), one !== null);
             add(Words.tr("Rename"), "F2", () => store.startRename(), one !== null && store.writable);
+            add(Words.tr("Cut"), "Ctrl+X", () => store.cutChosen(), store.writable);
             add(Words.tr("Copy"), "Ctrl+C", () => store.clip());
             add(Words.tr("Take out here"), "", () => store.unpack(), store.writable && t.some(i => i.kind === "archive"));
             add(t.length === 1 ? Words.tr("Put in a zip") : Words.tr("Put these in one zip"), "", () => store.zip(), store.writable);
-            add(Words.tr("Paste here"), "Ctrl+V", () => store.paste(), store.writable);
+            add(pasteWords, "Ctrl+V", () => store.paste(), store.writable);
             add(Words.tr("Offer to a phone with Drop"), "", () => store.offer(), t.some(i => i.kind !== "folder"));
             // What other parts of Takumi set up for chosen files, each only where it applies.
             const sends = store.places && Array.isArray(store.places.sends) ? store.places.sends : [];
@@ -52,15 +55,18 @@ Item {
             add(Words.tr("Move to the Trash"), "Delete", () => store.trash(), store.writable);
         } else {
             add(Words.tr("New folder"), "Ctrl+Shift+N", () => store.newFolder(), store.writable);
-            add(Words.tr("Paste here"), "Ctrl+V", () => store.paste(), store.writable);
+            add(pasteWords, "Ctrl+V", () => store.paste(), store.writable);
+            add(Words.tr("Find below this folder"), "Ctrl+F", () => store.startSeek());
             add(store.showHidden ? Words.tr("Leave hidden items out") : Words.tr("Show hidden items"), "Ctrl+H", () => { store.showHidden = !store.showHidden; });
             add(Words.tr("Keep this folder in the side"), "Ctrl+D", () => store.keep(store.folder, true));
         }
         if (store.undos.length) add(Words.tr("Take back"), "Ctrl+Z", () => store.undo());
         return out;
     }
-    function show(x, y) {
-        atX = x; atY = y; at = 0; mode = ""; open = true; grow.restart();
+    // From the pointer it grows from where it was opened; from the keys it is simply there, as keys want.
+    function show(x, y, keyed) {
+        atX = x; atY = y; at = 0; mode = ""; open = true;
+        if (keyed) { grow.stop(); card.scale = 1; card.opacity = 1; } else grow.restart();
         const t = store ? store.targets() : [];
         if (t.length === 1 && t[0].kind !== "folder" && t[0].kind !== "link" && !store.inTrash) store.readWith(t[0]);
     }

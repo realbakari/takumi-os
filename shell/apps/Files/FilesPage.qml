@@ -12,7 +12,6 @@ FocusScope {
     property var store: null
     focus: true
     readonly property var lens: store && store.lens === "grid" ? tiles : ledger
-
     function said() {
         if (!store || !store.loaded) return store && store.problem !== "" ? "" : Words.tr("Reading");
         const n = store.view.length, parts = [];
@@ -68,6 +67,13 @@ FocusScope {
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) menu.choose();
             e.accepted = true; return;
         }
+        // Finding below: the field has the keys; what it leaves acts on nothing in the folder behind it.
+        if (s.seeking) {
+            if (ctrl && e.key === Qt.Key_H) s.showHidden = !s.showHidden;
+            else if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) Qt.quit();
+            else if (ctrl && e.key === Qt.Key_F) seekField.forceActiveFocus();
+            e.accepted = true; return;
+        }
         const cols = s.lens === "grid" ? tiles.columns : 1, rows = Math.max(1, Math.floor(lens.height / (s.lens === "grid" ? Sizes.tileHeight : Sizes.row)));
         let done = true;
         if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) Qt.quit();
@@ -77,7 +83,9 @@ FocusScope {
         else if (ctrl && e.key === Qt.Key_2) s.lens = "list";
         else if (ctrl && e.key === Qt.Key_A) s.chooseAll();
         else if ((ctrl && e.key === Qt.Key_C) || e.key === Qt.Key_Copy) s.clip();     // Copy: Harmony's Super+C
+        else if ((ctrl && e.key === Qt.Key_X) || e.key === Qt.Key_Cut) s.cutChosen();
         else if ((ctrl && e.key === Qt.Key_V) || e.key === Qt.Key_Paste) s.paste();   // Paste: Super+V
+        else if (ctrl && e.key === Qt.Key_F) s.startSeek();
         else if (ctrl && e.key === Qt.Key_Z) s.undo();
         else if (ctrl && shift && e.key === Qt.Key_N) s.newFolder();
         else if (ctrl && e.key === Qt.Key_D) s.keep(s.folder, true);
@@ -92,7 +100,7 @@ FocusScope {
         else if (alt && e.key === Qt.Key_Left) s.goBack();
         else if (alt && e.key === Qt.Key_Right) s.goForth();
         else if (e.key === Qt.Key_Space && s.finding === "") s.togglePeek();
-        else if (e.key === Qt.Key_Escape) { if (s.peeking) s.peeking = false; else if (s.finding !== "") s.finding = ""; else { s.chosen = ({}); } }
+        else if (e.key === Qt.Key_Escape) { if (s.peeking) s.peeking = false; else if (s.finding !== "") s.finding = ""; else { s.chosen = ({}); s.uncut(); } }
         else if (e.key === Qt.Key_Menu || (shift && e.key === Qt.Key_F10)) page.menuAtCurrent();
         else if (e.key === Qt.Key_Down) s.moveTo(s.current < 0 ? 0 : s.current + cols, shift);
         else if (e.key === Qt.Key_Up) s.moveTo(s.current < 0 ? 0 : s.current - cols, shift);
@@ -108,10 +116,11 @@ FocusScope {
         else done = false;
         e.accepted = done;
     }
-    function menuAtCurrent() { const p = lens.pointOf(store.current); menu.show(p.x, p.y); }
+    function menuAtCurrent() { const p = lens.pointOf(store.current); menu.show(p.x, p.y, true); }
     Connections {
         target: page.store
         function onRenamingChanged() { if (page.store.renaming === "") page.refocus(); }
+        function onSeekingChanged() { if (page.store.seeking) { seekField.text = ""; seekField.forceActiveFocus(); } else page.refocus(); }
         function onTypingPathChanged() { if (page.store.typingPath) { pathField.text = page.store.said(page.store.folder); pathField.forceActiveFocus(); pathField.selectAll(); } else page.refocus(); }
     }
 
@@ -119,7 +128,8 @@ FocusScope {
     Rectangle {
         id: sideGround
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-        width: Sizes.side
+        // In a narrow window the side gives way, so the folder keeps the room.
+        width: page.width >= Sizes.roomy ? Sizes.side : Sizes.sideNarrow
         color: Theme.surface
         Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
         Places {
@@ -144,13 +154,32 @@ FocusScope {
                 Step { glyph: "prev"; can: page.store.back.length > 0; accessibleName: Words.tr("Back"); onClicked: page.store.goBack() }
                 Step { glyph: "next"; can: page.store.forth.length > 0; accessibleName: Words.tr("On"); onClicked: page.store.goForth() }
             }
-            // The path, a step a folder; the one you are in is not a step but where you are.
+            // The path, a step a folder; the one you are in is not a step but where you are. Where the bar is short
+            // the folders between give way to one "…" step (to the deepest of them), from the outside in: the first
+            // step and the folder you are in stay, and that one gives way at its end only when nothing else is left.
+            FontMetrics { id: crumbType; font.family: Style.uiFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
+            FontMetrics { id: slashType; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
             Row {
                 id: crumbs
                 anchors { left: steps.right; leftMargin: Style.stepItem; right: lenses.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                visible: !page.store.typingPath
+                visible: !page.store.typingPath && !page.store.seeking
                 spacing: 0
                 clip: true
+                readonly property var shown: {
+                    const all = parts, room = width;
+                    if (all.length === 0) return [];
+                    const slash = Math.ceil(slashType.advanceWidth("/")), pad = Style.stepItem * 2;
+                    const w = (p, i) => Math.ceil(crumbType.advanceWidth(p.words)) + pad + (i > 0 && all[i - 1].path !== "/" ? slash : 0);
+                    const last = all.length - 1, gap = Math.ceil(crumbType.advanceWidth("…")) + pad + slash;
+                    let used = w(all[0], 0) + (last > 0 ? w(all[last], last) : 0), k = last - 1;
+                    while (k >= 1 && used + w(all[k], k) + (k > 1 ? gap : 0) <= room) { used += w(all[k], k); k--; }
+                    if (k >= 1) used += gap;
+                    // The folder you are in takes what is left, at least a little.
+                    const out = all.map(p => Object.assign({ fit: Infinity }, p));
+                    out[last].fit = Math.max(Sizes.segment, room - (used - w(all[last], last)) - pad - slash);
+                    if (k < 1) return out;
+                    return [out[0], { words: "…", path: all[k].path, name: all[k].words, fit: Infinity }].concat(out.slice(k + 1));
+                }
                 readonly property var parts: {
                     const f = page.store.folder, h = page.store.home();
                     if (f === "") return [];
@@ -164,21 +193,21 @@ FocusScope {
                     return out;
                 }
                 Repeater {
-                    model: crumbs.parts
+                    model: crumbs.shown
                     Row {
                         id: crumb
                         required property var modelData
                         required property int index
-                        readonly property bool last: index === crumbs.parts.length - 1
+                        readonly property bool last: index === crumbs.shown.length - 1
                         // The root is its own mark: no second slash after it.
-                        Label { visible: crumb.index > 0 && crumbs.parts[crumb.index - 1].path !== "/"; anchors.verticalCenter: parent.verticalCenter; text: "/"; dim: Style.textFaint; font.family: Style.monoFamily; font.pixelSize: Style.caption }
+                        Label { visible: crumb.index > 0 && crumbs.shown[crumb.index - 1].path !== "/"; anchors.verticalCenter: parent.verticalCenter; text: "/"; dim: Style.textFaint; font.family: Style.monoFamily; font.pixelSize: Style.caption }
                         Pressable {
-                            width: crumbWords.implicitWidth + Style.stepItem * 2
+                            width: crumbWords.width + Style.stepItem * 2
                             height: Sizes.crumb
                             radius: Style.slotRadius
-                            accessibleName: crumb.modelData.words
+                            accessibleName: crumb.modelData.name ?? crumb.modelData.words
                             onClicked: page.store.go(crumb.modelData.path, "")
-                            Label { id: crumbWords; anchors.centerIn: parent; text: crumb.modelData.words; font.pixelSize: Style.caption; dim: crumb.last ? 1 : Style.textDim }
+                            Label { id: crumbWords; anchors.centerIn: parent; width: Math.min(implicitWidth, crumb.modelData.fit); text: crumb.modelData.words; font.pixelSize: Style.caption; dim: crumb.last ? 1 : Style.textDim }
                             DropArea { id: crumbDrop; anchors.fill: parent; keys: ["text/uri-list"]; onDropped: d => page.store.letGo(d, crumb.modelData.path) }
                             Rectangle { anchors.fill: parent; radius: parent.radius; visible: crumbDrop.containsDrag; color: Theme.accentTint(Style.fillTileOn) }
                         }
@@ -213,16 +242,84 @@ FocusScope {
                     onActiveFocusChanged: if (!activeFocus) page.store.typingPath = false
                 }
             }
+            // Ctrl+F: words to find below this folder. The keys stay here: the arrows walk what is found, Enter opens
+            // it, Shift+Enter shows it in its folder, Escape comes back to the folder.
+            Rectangle {
+                anchors { left: crumbs.left; right: crumbs.right; verticalCenter: parent.verticalCenter }
+                height: Sizes.field
+                visible: page.store.seeking
+                radius: Style.slotRadius
+                color: Theme.tint(Style.fillField)
+                border.width: Style.hairline
+                border.color: Theme.accent
+                Icon {
+                    id: seekGlyph
+                    anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                    name: "search"
+                    size: Style.iconSmall
+                    color: Theme.withAlpha(Theme.foreground, Style.textDim)
+                }
+                TextInput {
+                    id: seekField
+                    anchors { left: seekGlyph.right; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Style.stepSnug; rightMargin: Style.stepItem }
+                    clip: true
+                    color: Theme.foreground
+                    selectionColor: Theme.accentTint(Style.fillTileOn)
+                    selectedTextColor: Theme.foreground
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.caption
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: seekHint.text
+                    onTextChanged: if (page.store.seeking) page.store.seek(text)
+                    Keys.onPressed: e => {
+                        const s = page.store, shift = (e.modifiers & Qt.ShiftModifier) !== 0, many = Math.max(1, Math.floor(found.height / Sizes.foundRow));
+                        if (e.key === Qt.Key_Escape) s.endSeek();
+                        else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && shift) s.revealFound(s.foundAt);
+                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) s.openFound(s.foundAt);
+                        else if (e.key === Qt.Key_Down) s.walkFound(1);
+                        else if (e.key === Qt.Key_Up) s.walkFound(-1);
+                        else if (e.key === Qt.Key_PageDown) s.walkFound(many);
+                        else if (e.key === Qt.Key_PageUp) s.walkFound(-many);
+                        else return;
+                        e.accepted = true;
+                    }
+                    Label {
+                        id: seekHint
+                        anchors.fill: parent
+                        visible: seekField.text === ""
+                        text: Words.tr("Find by name in {name} and below", { name: page.store.placeName(page.store.folder) })
+                        font.pixelSize: Style.caption
+                        dim: Style.textFaint
+                    }
+                }
+            }
+            // The lenses, and the orders. Where the bar is short the three orders are one step that says the order
+            // and moves to the next, so the path keeps its room.
             Row {
                 id: lenses
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: Style.stepHair
+                readonly property bool narrow: bar.width < Sizes.barRoomy
+                readonly property var orders: [{ order: "name", words: Words.tr("Name") }, { order: "changed", words: Words.tr("Changed") }, { order: "size", words: Words.tr("Size") }]
                 Segment { words: Words.tr("Grid"); on: page.store.lens === "grid"; onClicked: page.store.lens = "grid" }
                 Segment { words: Words.tr("List"); on: page.store.lens === "list"; onClicked: page.store.lens = "list" }
                 Item { width: Style.stepGroup; height: Sizes.segment }
-                Segment { words: Words.tr("Name"); on: page.store.order === "name"; onClicked: page.store.order = "name" }
-                Segment { words: Words.tr("Changed"); on: page.store.order === "changed"; onClicked: page.store.order = "changed" }
-                Segment { words: Words.tr("Size"); on: page.store.order === "size"; onClicked: page.store.order = "size" }
+                Repeater {
+                    model: lenses.narrow ? [] : lenses.orders
+                    Segment {
+                        required property var modelData
+                        words: modelData.words
+                        on: page.store.order === modelData.order
+                        onClicked: page.store.order = modelData.order
+                    }
+                }
+                Segment {
+                    visible: lenses.narrow
+                    readonly property int at: Math.max(0, lenses.orders.findIndex(o => o.order === page.store.order))
+                    words: lenses.orders[at].words
+                    accessibleName: Words.tr("Ordered by {order}: press for the next order", { order: lenses.orders[at].words })
+                    onClicked: page.store.order = lenses.orders[(at + 1) % lenses.orders.length].order
+                }
             }
         }
 
@@ -384,14 +481,15 @@ FocusScope {
         Item {
             id: body
             anchors { left: parent.left; right: page.store.peeking ? peek.left : parent.right; top: news.bottom; bottom: ages.top; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
-            Ledger { id: ledger; anchors.fill: parent; store: page.store; visible: page.store.lens === "list"; onMenu: (x, y) => menu.show(x, y) }
-            Tiles { id: tiles; anchors.fill: parent; store: page.store; visible: page.store.lens === "grid"; onMenu: (x, y) => menu.show(x, y) }
+            Ledger { id: ledger; anchors.fill: parent; store: page.store; visible: page.store.lens === "list" && !page.store.seeking; onMenu: (x, y) => menu.show(x, y) }
+            Tiles { id: tiles; anchors.fill: parent; store: page.store; visible: page.store.lens === "grid" && !page.store.seeking; onMenu: (x, y) => menu.show(x, y) }
+            Found { id: found; anchors.fill: parent; store: page.store; visible: page.store.seeking }
             // Empty, or not to be read: said in words, with what to do next.
             Column {
                 anchors.centerIn: parent
                 width: Math.min(parent.width - Style.stepRegionWide * 2, Sizes.peekWidth)
                 spacing: Style.stepItem
-                visible: page.store.loaded && page.store.view.length === 0 || page.store.problem !== ""
+                visible: !page.store.seeking && (page.store.loaded && page.store.view.length === 0 || page.store.problem !== "")
                 Label {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
