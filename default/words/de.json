@@ -2999,7 +2999,7 @@
   "{name} is not a video Takumi can read": "{name} ist kein Video, das Takumi lesen kann",
   "{name} is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed.": "{name} ist nicht auf diesem Computer. Von Anthropic installieren? Es kommt in deinen Home-Ordner; kein Passwort nötig.",
   "{name} is not on this computer. Install it from Arch's packages? It needs your password.": "{name} ist nicht auf diesem Computer. Aus den Arch-Paketen installieren? Dafür wird dein Passwort gebraucht.",
-  "{name} is open in ~/Work": "{name} ist in ~/Work geöffnet",
+  "{name} is open in {where}": "{name} ist in {where} geöffnet",
   "{name} runs {length}, so it cannot end after that": "{name} dauert {length} und kann also nicht später enden",
   "{name} stays where it was": "{name} bleibt, wo er war",
   "{name} was not allowed": "{name} wurde nicht erlaubt",

@@ -135,6 +135,72 @@ one you are in, a notice says so once, and pressing it brings that window
 forward. `takumi agent list` says the same at a terminal. A session whose
 process has ended is dropped the next time anything is written.
 
+## Agents, watched
+
+What an agent does here is asked, recorded and can be undone, and an agent
+can be shut in with its folder. All of it stays in your home; nothing leaves
+the computer.
+
+**The card.** When an agent asks Takumi's MCP server for a command that
+changes something (risk 1 or 2), the Core asks you with one card above
+everything (`takumi agent ask`, [approvals.md](approvals.md)): "Claude Code
+wants to change something", what for in words, and the exact `takumi` line.
+**Allow once** (Enter) runs it and gives the agent its output; **No** (Esc)
+tells the agent you said no; nothing in five minutes is a no. **Always for
+Claude Code** is offered for risk 1 only: a command that can lose work or
+money is asked every time. With no shell to ask, the agent gets the line to
+give you, as before.
+
+**Grants.** "Always" adds the agent and the command to
+`~/.config/takumi/agent-grants`; that agent then runs that command without a
+card. `takumi agent grants` lists them, `remove <agent> [command]` and
+`clear` take them back.
+
+**The ledger.** `~/.local/state/takumi/agents/ledger.tsv`, one line an event:
+time, agent, folder, kind, what, outcome. Claude Code's hooks add each shell
+command it runs and each file it writes or edits (`PostToolUse`; what it only
+reads is left out); the MCP server adds each Takumi command an agent asked
+for and your answer; each snapshot and each turning back is there too.
+`takumi agent ledger` shows today's in words (`all`, `--agent`, `--json`).
+Codex and OpenCode say nothing about their own tools, so for them it holds
+their turns and their Takumi commands.
+
+**Turns.** As a session starts, and as each turn starts and ends, the folder
+the agent works in is snapshotted into a store of Takumi's own under
+`~/.local/state/takumi/agents/turns/`: a private git store whose work tree is
+the folder, so your repository, its index and its branches are never touched,
+and a folder that is no repository is kept too. Every file git would see is
+kept; your `.gitignore` is honoured and `.git` never is. A snapshot the same
+as the last is not made; home itself, and a folder of more than 20,000 files,
+are not snapshotted. `takumi agent turns` lists them; `takumi agent back`
+turns the folder back to before the agent's last turn, `takumi agent back 3`
+to any one listed. What is there first is kept as a snapshot, so turning
+back can be turned back.
+
+**The Pen.** `takumi agent open claude --pen` (or `takumi agent run --pen`)
+runs the agent inside [bubblewrap](https://github.com/containers/bubblewrap),
+installed on first use: the system read-only, an empty home with only the
+folder it works in to write, its own settings and sign-in, and Takumi's
+record of it; git's name and mise's languages to read. Your keys (`~/.ssh`,
+`~/.gnupg`, the keyring), browsers, documents and other projects are not
+there, nor the session's sockets (the screen, the clipboard, the SSH agent).
+No new privileges, so `sudo` cannot work in it. The network stays: the agent
+talks to its model over it, and pushing needs credentials it does not have.
+Takumi's own tools are left out, since they act on a desktop it cannot see.
+From inside, the agent writes its own ledger lines and snapshots, and its
+notices do not reach the Core; its ring still shows. It needs a project
+folder: never your whole home.
+
+**Worktrees.** `takumi agent tree login-fix` (in a repository, or with
+`--repo`) gives an agent its own copy on its own branch through git's own
+[worktrees](https://git-scm.com/docs/git-worktree): `<repository>.trees/login-fix`
+beside the repository, on `agent/login-fix` from where you are, and opens the
+agent there (`claude` unless you name another; `--pen` shuts it in). Several
+agents then work at once without meeting. `takumi agent tree` lists each
+copy, its branch, how far ahead it is and what is changed; `--done` takes the
+copy away and keeps the branch for you to merge. A copy with changes not
+committed stays.
+
 ## Takumi's tools in every agent
 
 Claude Code and Codex opened here also get Takumi's own MCP server,
@@ -158,7 +224,13 @@ takumi dev ssh [--show]                     an SSH key, on GitHub when signed in
 takumi agent open <claude|codex|opencode>
 takumi agent open --list                    each agent and whether it is here
 takumi agent claude | codex | opencode      the same, as rows of their own
+takumi agent open <agent> [--pen] [--in <folder>]
 takumi agent list [--json]                  the agents running now
+takumi agent ledger [today|all] [--agent <agent>] [--json]
+takumi agent turns [folder]                 each snapshot, newest first
+takumi agent back [number] [folder]         the folder before the last turn, or as snapshot n
+takumi agent grants [remove <agent> [command] | clear]
+takumi agent tree [<name> [agent] [--pen] | <name> --done | --list] [--repo <folder>]
 takumi install agents
 takumi install docker                       takumi dev containers
 ```
@@ -175,9 +247,8 @@ came, or no · 1 anything else.
   them today (`mise use node@22`).
 - OpenCode is not given Takumi's MCP server or hooks: it reads neither
   from its command line.
-- A change an agent asks for through Takumi's tools is answered with the
-  exact `takumi` line; it is not yet asked in the Core as one card you
-  approve.
+- The Pen's ledger and snapshots are written from inside it, where the
+  agent could change them.
 
 ## Testing
 

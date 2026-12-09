@@ -1,6 +1,8 @@
 // Approvals: when an app or a command needs your password to change the system, the Core asks for it.
 // Two sources. An app asks through polkit; this session's polkit agent is the shell itself. A command run
 // with `sudo -A` asks through takumi approve askpass, which hands the shell a FIFO to write the answer to.
+// A third asks no password: an AI agent wants to run one of Takumi's commands that changes something (takumi
+// agent ask, from takumi mcp serve); the answer is once, always or no, written the same way.
 // See docs/approvals.md.
 import QtQuick
 import Quickshell
@@ -20,17 +22,25 @@ QtObject {
     property double lastAnswer: 0          // sudo asks again after a wrong password; a quick second ask means that
     property bool askFailed: false
 
-    readonly property string kind: askFifo !== "" ? "askpass" : (agent.isActive && flow ? "polkit" : "")
+    // An agent's request (takumi agent ask): who, what for in words, the exact takumi line, and whether "always"
+    // may be offered (never for a command that can lose work or money).
+    property string agentFifo: ""
+    property string agentWho: ""
+    property string agentTitle: ""
+    property string agentLine: ""
+    property bool agentGrantable: false
+
+    readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : (agent.isActive && flow ? "polkit" : "")
     readonly property bool active: kind !== ""
     readonly property bool failed: kind === "polkit" ? !!flow.failed : askFailed
     readonly property bool busy: kind === "polkit" && !flow.isResponseRequired && !flow.isCompleted
     readonly property bool echo: kind === "polkit" && !!flow.responseVisible
-    readonly property string title: kind === "askpass" ? (askWho ? Words.tr("{agent} asks for your password", { agent: askWho })
+    readonly property string title: kind === "agent" ? Words.tr("{agent} wants to change something", { agent: agentWho }) : kind === "askpass" ? (askWho ? Words.tr("{agent} asks for your password", { agent: askWho })
                                                           : askWhy ? Words.tr(askWhy) : Words.tr("Your password, to change the system"))
         : kind === "polkit" ? titleFor(flow.actionId) : ""
     // An action with no words of its own: polkit's message says what it is.
     // An agent's ask: why (when the command said) and what it wants to run, for you to weigh.
-    readonly property string detail: kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
+    readonly property string detail: kind === "agent" ? agentTitle : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
         : kind === "askpass" && askWho ? [askWhy ? Words.tr(askWhy) : "", askWhat ? Words.tr("To run {command}", { command: askWhat }) : ""].filter(s => s !== "").join(" · ")
         : ""
 
@@ -64,11 +74,22 @@ QtObject {
             .replace(/ as the super ?user\.?$/, " with administrator rights").trim();
     }
 
+    // once, always or no, for the agent's request, through the same writer as a password.
+    function decide(how) {
+        if (kind !== "agent") return;
+        writer.queue = writer.queue.concat([{ text: how, fifo: agentFifo }]);
+        agentFifo = ""; agentWho = ""; agentTitle = ""; agentLine = ""; agentGrantable = false;
+        writer.next();
+    }
+    function agentAsk(fifo, who, title, line, grantable) {
+        agentWho = who; agentTitle = title; agentLine = line; agentGrantable = grantable === "yes"; agentFifo = fifo;
+    }
     function submit(secret) {
         if (kind === "askpass") { answer(secret); return; }
         if (kind === "polkit" && flow.isResponseRequired) flow.submit(secret);
     }
     function cancel() {
+        if (kind === "agent") { decide("no"); return; }
         if (kind === "askpass") { answer(""); return; }
         if (kind === "polkit") flow.cancelAuthenticationRequest();
     }
@@ -79,6 +100,7 @@ QtObject {
     // takumi approve askpass ended without an answer (Ctrl-C on the sudo, the terminal closed): stop asking.
     // Only for the FIFO still being asked about; a later ask has its own.
     function gone(fifo) {
+        if (fifo !== "" && fifo === agentFifo) { agentFifo = ""; agentWho = ""; agentTitle = ""; agentLine = ""; agentGrantable = false; return; }
         if (fifo !== askFifo) return;
         askFifo = ""; askWhy = ""; askWho = ""; askWhat = ""; askFailed = false;
     }

@@ -5,7 +5,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; . "$l/agents.sh"; break; }; done
 declare -F intent_call >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi mcp serve needs jq" >&2; exit 1; }
 
@@ -16,7 +16,10 @@ command -v jq >/dev/null || { echo "takumi mcp serve needs jq" >&2; exit 1; }
 # answer "needs the person's approval: <the exact takumi line>" and run only when TAKUMI_MCP_ALLOW_RISK=1.
 # Under `takumi intent ask`, TAKUMI_MCP_LOG names a file that gets one JSON line per event: a risk 0 call handed
 # over to ask, which runs it in the Core (run, with a reply file to wait for), or a risky one (asked). Without it,
-# risk 0 runs here with nothing to answer, and what ran is written to the transcript. Exits 0 when stdin ends.
+# risk 0 runs here with nothing to answer, and what ran is written to the transcript. For an agent (no
+# TAKUMI_MCP_LOG), a risky call is asked in the Core as one card (takumi agent ask): allowed, it runs and its
+# output is the result; refused or unanswered, the agent is told so; with no shell to ask, it answers with the
+# line as before. Every call an agent makes goes into the agents' ledger (lib/agents.sh). Exits 0 when stdin ends.
 versions='["2025-11-25","2025-06-18","2025-03-26","2024-11-05"]'
 manifest=$(intent_manifest)
 tools=$(intent_tools mcp "$manifest")
@@ -37,6 +40,9 @@ event() {  # <json>: for `takumi intent ask`, or the transcript when nobody is w
   elif [[ "$(jq -r 'has("run")' <<< "$1")" != true ]]; then intent_log "$(jq -c 'if .asked then {asked: .asked.line} else . end + {via: "mcp"}' <<< "$1")"; fi
 }
 
+ledger() {  # <line> <outcome>: for an agent's calls only, not takumi intent ask's own
+  [[ -n "${TAKUMI_MCP_LOG:-}" ]] || agents_note "${TAKUMI_AGENT:-mcp}" "$PWD" takumi "$1" "$2"
+}
 call_tool() {  # <request>
   local id=$1 req=$2 name call line rc=0 out
   name=$(jq -r '.params.name // ""' <<< "$req")
@@ -44,10 +50,24 @@ call_tool() {  # <request>
   if [[ "$(jq -r '.unknown // false' <<< "$call")" == true ]]; then oops "$id" -32602 "Unknown tool: $name"; return; fi
   if [[ -n "$(jq -r '.why // ""' <<< "$call")" ]]; then answer "$id" "$(jq -j .why <<< "$call" | text true)"; return; fi
   line=$(jq -r .line <<< "$call")
-  if [[ "$(jq -r .risk <<< "$call")" != 0 && "${TAKUMI_MCP_ALLOW_RISK:-}" != 1 ]]; then
-    event "$(jq -c '{asked: .}' <<< "$call")"
-    answer "$id" "$(printf "needs the person's approval: %s" "$line" | text false)"
-    return
+  local risk allowed=""; risk=$(jq -r .risk <<< "$call")
+  if [[ "$risk" != 0 && "${TAKUMI_MCP_ALLOW_RISK:-}" != 1 ]]; then
+    if [[ -z "${TAKUMI_MCP_LOG:-}" ]]; then
+      local title arc=0
+      title=$(jq -r 'if (.title // "") != "" then .title else .summary end' <<< "$call")
+      takumi agent ask "$risk" "$(jq -r '.group + " " + .name' <<< "$call")" "$title" "$line" </dev/null >/dev/null 2>&1 || arc=$?
+      case "$arc" in
+        0) allowed=yes; ledger "$line" "allowed by you" ;;
+        4) ledger "$line" "refused by you"; answer "$id" "$(printf 'The person said no to: %s' "$line" | text true)"; return ;;
+        5) ledger "$line" "not answered"; answer "$id" "$(printf 'The person did not answer within five minutes; nothing ran: %s' "$line" | text true)"; return ;;
+      esac
+    fi
+    if [[ -z "$allowed" ]]; then
+      event "$(jq -c '{asked: .}' <<< "$call")"
+      ledger "$line" "needs your approval"
+      answer "$id" "$(printf "needs the person's approval: %s" "$line" | text false)"
+      return
+    fi
   fi
   if [[ -n "${TAKUMI_MCP_LOG:-}" ]]; then
     # Under takumi intent ask, ask runs it, in the Core where it can ask the person what it needs (a "Keep
@@ -60,6 +80,7 @@ call_tool() {  # <request>
   else
     out=$(intent_run_quiet "$call") || rc=$?
     event "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s}')"
+    ledger "$line" "ran, exit $rc"
   fi
   answer "$id" "$(intent_result_text "$rc" "$out" | text "$([[ $rc == 0 ]] && echo false || echo true)")"
 }

@@ -31,7 +31,8 @@ agents_sum() {
   for f in "$agents_dir"/*.json; do
     [[ -f "$f" ]] || continue
     pid=$(jq -r '.pid // 0' "$f" 2>/dev/null || echo 0)
-    if agents_alive "$pid"; then one=$(jq -c . "$f" 2>/dev/null) && out+="$one"$'\n'; else rm -f "$f"; fi
+    # In the Pen the agent's own process is in another pid space: the Core outside drops ended ones.
+    if [[ -n "${TAKUMI_PEN:-}" ]] || agents_alive "$pid"; then one=$(jq -c . "$f" 2>/dev/null) && out+="$one"$'\n'; else rm -f "$f"; fi
   done
   printf '%s' "$out" | jq -sc 'sort_by(-.since)' > "$agents_summary.tmp" && mv -f "$agents_summary.tmp" "$agents_summary"
 }
@@ -64,3 +65,142 @@ agents_since() {
 
 # agents_where <dir>: the folder as a person reads it, ~ for home.
 agents_where() { local d=$1; [[ "$d" == "$HOME"* ]] && d="~${d#"$HOME"}"; printf '%s' "$d"; }
+
+# --- What agents did, what you allowed, and turning back (docs/development.md, "Agents, watched") -------------
+# Kept in your home, never sent anywhere:
+#   ~/.local/state/takumi/agents/ledger.tsv   one line an event: time, agent, folder, kind, what, outcome
+#   ~/.local/state/takumi/agents/turns/       one private git store a folder, its snapshots on refs/heads/turns
+#   ~/.config/takumi/agent-grants             agent <TAB> Takumi command (group name) you always allow it
+agents_state=${TAKUMI_AGENT_STATE:-$HOME/.local/state/takumi/agents}
+agents_ledger="$agents_state/ledger.tsv"
+agents_grants=${TAKUMI_AGENT_GRANTS:-$HOME/.config/takumi/agent-grants}
+agents_turn_limit=${TAKUMI_AGENT_TURN_LIMIT:-20000}   # files: a folder with more is not snapshotted
+
+# agents_clean <text>: one line, no control characters, at most 200 characters.
+agents_clean() { printf '%s' "$1" | tr '\n\t\r' '   ' | tr -d '\000-\037\177' | cut -c1-200; }
+
+# agents_note <agent> <folder> <kind> <what> <outcome>: one line in the ledger. kind is tool (the agent's own
+# tool: a shell command, a file written), takumi (one of Takumi's commands through takumi mcp serve), turn (a
+# snapshot) or back (the folder turned back). Never fails.
+agents_note() {
+  mkdir -p "$agents_state" 2>/dev/null || return 0
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(agents_now)" "$(agents_clean "$1")" "$(agents_clean "$2")" "$3" "$(agents_clean "$4")" "$(agents_clean "$5")" >> "$agents_ledger" 2>/dev/null || true
+}
+
+# agents_granted <agent> <command>: true when you always allow that agent that command.
+agents_granted() { [[ -f "$agents_grants" ]] && grep -qxF "$1"$'\t'"$2" "$agents_grants"; }
+# agents_grant <agent> <command> · agents_ungrant <agent|all> [command]
+agents_grant() {
+  agents_granted "$1" "$2" && return 0
+  mkdir -p "${agents_grants%/*}"; printf '%s\t%s\n' "$1" "$2" >> "$agents_grants"
+}
+agents_ungrant() {
+  [[ -f "$agents_grants" ]] || return 0
+  if [[ "$1" == all ]]; then rm -f "$agents_grants"; return 0; fi
+  awk -F '\t' -v a="$1" -v c="${2:-}" '!($1 == a && (c == "" || $2 == c))' "$agents_grants" > "$agents_grants.tmp" || true
+  mv -f "$agents_grants.tmp" "$agents_grants"
+  [[ -s "$agents_grants" ]] || rm -f "$agents_grants"
+}
+
+# --- Turns: snapshots of the folder an agent works in -------------------------------------------------------
+# Each folder gets a private git store under agents_state/turns, its work tree the folder itself, so your own
+# repository, its index and its branches are never touched, and a folder that is no repository is kept too. A
+# snapshot is every file git would see (your .gitignore is honoured; .git itself never is), as a commit on
+# refs/heads/turns. A snapshot the same as the last is not made. Home itself and / are never snapshotted.
+
+# agents_turns_git <folder>: the folder's store.
+agents_turns_git() { printf '%s/turns/%s.git' "$agents_state" "$(printf '%s' "$1" | cksum | awk '{ print $1 }')"; }
+# agents_tg <folder> <git arguments>: git on the folder's store, with its own index.
+agents_tg() {
+  local d=$1 g; g=$(agents_turns_git "$d"); shift
+  GIT_INDEX_FILE="$g/takumi-index" git --git-dir="$g" --work-tree="$d" -c core.autocrlf=false -c core.quotepath=false \
+    -c user.name=Takumi -c user.email=takumi@localhost -c advice.addEmbeddedRepo=false "$@"
+}
+# agents_turns_ok <folder>: true for a folder that may be snapshotted.
+agents_turns_ok() {
+  local d=$1
+  [[ -n "$d" && -d "$d" && "$d" != / && "$d" != "$HOME" && "$d" != "$HOME/" ]] && command -v git >/dev/null
+}
+
+# agents_snapshot <folder> <agent> <label>: a snapshot; prints its id when one was made. Never fails.
+agents_snapshot() {
+  local d=$1 g tree parent ptree c n
+  agents_turns_ok "$d" || return 0
+  g=$(agents_turns_git "$d")
+  if [[ ! -d "$g" ]]; then
+    mkdir -p "${g%/*}" && git init -q --bare "$g" 2>/dev/null || return 0
+    printf '%s\n' "$d" > "$g/takumi-folder"
+  fi
+  n=$(cd "$d" && { git -c core.quotepath=false ls-files --others --cached --exclude-standard 2>/dev/null || find . -type f; } | head -n $(( agents_turn_limit + 1 )) | wc -l | tr -d ' ')
+  (( n <= agents_turn_limit )) || return 0
+  agents_tg "$d" add -A . >/dev/null 2>&1 || return 0
+  tree=$(agents_tg "$d" write-tree 2>/dev/null) || return 0
+  parent=$(agents_tg "$d" rev-parse -q --verify refs/heads/turns 2>/dev/null || true)
+  if [[ -n "$parent" ]]; then ptree=$(agents_tg "$d" rev-parse "$parent^{tree}" 2>/dev/null || true); [[ "$ptree" != "$tree" ]] || return 0; fi
+  c=$(printf '%s\t%s\n' "$2" "$3" | agents_tg "$d" commit-tree "$tree" ${parent:+-p "$parent"} 2>/dev/null) || return 0
+  agents_tg "$d" update-ref refs/heads/turns "$c" 2>/dev/null || return 0
+  printf '%s' "$c"
+}
+
+# agents_turns <folder>: the snapshots, newest first: number <TAB> time <TAB> agent <TAB> label <TAB> files changed.
+agents_turns() {
+  local d=$1 i=0 c t s a l n
+  [[ -d "$(agents_turns_git "$d")" ]] || return 0
+  agents_tg "$d" rev-parse -q --verify refs/heads/turns >/dev/null 2>&1 || return 0
+  while IFS=$'\t' read -r c t a l; do
+    i=$((i + 1))
+    n=$(agents_tg "$d" diff-tree --no-commit-id -r --root --name-only "$c" 2>/dev/null | wc -l | tr -d ' ')
+    printf '%s\t%s\t%s\t%s\t%s\n' "$i" "$t" "$a" "$l" "$n"
+  done < <(agents_tg "$d" log --format='%H%x09%ct%x09%s' refs/heads/turns 2>/dev/null)
+}
+
+# agents_turn_id <folder> <number>: the snapshot with that number (1, the newest).
+agents_turn_id() { agents_tg "$1" log --format=%H refs/heads/turns 2>/dev/null | sed -n "$2p"; }
+
+# agents_back <folder> <snapshot>: the folder as it was then. What is there now is snapshotted first, so going
+# back can itself be undone; files made since go, files changed or removed since come back as they were.
+agents_back() {
+  local d=$1 target=$2 now f
+  now=$(agents_snapshot "$d" takumi "before turning back")
+  [[ -n "$now" ]] || now=$(agents_tg "$d" rev-parse -q --verify refs/heads/turns)
+  while IFS= read -r f; do [[ -n "$f" ]] && rm -f "$d/$f"; done < <(agents_tg "$d" diff --name-only --no-renames --diff-filter=A "$target" "$now" 2>/dev/null)
+  agents_tg "$d" read-tree "$target" && agents_tg "$d" checkout-index -a -f
+}
+
+# --- The Pen: an agent shut in with its folder (bubblewrap, https://github.com/containers/bubblewrap) -------
+# The system is there to read and run (/ read-only); your home is an empty one, with only the folder it works in
+# to write, the agent's own settings and sign-in, Takumi's record of it, and what it builds with (git's name,
+# mise's languages) to read. Your keys (~/.ssh, ~/.gnupg, the keyring), browsers, documents, other projects and
+# the session's sockets (the screen, the clipboard, the SSH agent) are not there. No new privileges: sudo cannot
+# work in it. The network stays, because the agent talks to its model over it; pushing needs credentials it
+# does not have. Takumi's own tools are left out (TAKUMI_AGENT_TOOLS=off): they act on the desktop it cannot see.
+
+# agents_pen_args <agent> <folder>: bwrap's arguments, one a line, up to the -- before the program.
+agents_pen_args() {
+  local a=$1 d=$2 h=$HOME r=${XDG_RUNTIME_DIR:-/run/user/$(id -u)} p
+  printf '%s\n' --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs "$r" --tmpfs "$h" \
+    --unshare-pid --unshare-ipc --die-with-parent --unsetenv SSH_AUTH_SOCK --unsetenv DBUS_SESSION_BUS_ADDRESS \
+    --unsetenv WAYLAND_DISPLAY --unsetenv DISPLAY --setenv TAKUMI_PEN 1 --setenv TAKUMI_AGENT_TOOLS off \
+    --setenv HOME "$h" --setenv XDG_RUNTIME_DIR "$r"
+  # What it builds with, to read.
+  for p in .gitconfig .config/git .local/bin .local/share/mise .config/mise .local/share/claude .opencode; do
+    printf '%s\n' --ro-bind-try "$h/$p" "$h/$p"
+  done
+  # Its own settings and sign-in, to write.
+  case "$a" in
+    claude) for p in .claude .claude.json .config/claude; do printf '%s\n' --bind-try "$h/$p" "$h/$p"; done ;;
+    codex) printf '%s\n' --bind-try "$h/.codex" "$h/.codex" ;;
+    opencode) for p in .config/opencode .local/share/opencode .local/state/opencode; do printf '%s\n' --bind-try "$h/$p" "$h/$p"; done ;;
+  esac
+  # Takumi's record of it (the Core's rings, the ledger, the turns), and the folder it works in.
+  mkdir -p "$agents_dir" "$agents_state"
+  printf '%s\n' --bind "$agents_dir" "$agents_dir" --bind "$agents_state" "$agents_state" --bind "$d" "$d" --chdir "$d"
+}
+
+# agents_pen_why <folder>: why an agent cannot be shut in there, or nothing when it can.
+agents_pen_why() {
+  local d=$1
+  command -v bwrap >/dev/null || { echo "The Pen needs bubblewrap, which is not installed"; return; }
+  case "$d" in "$HOME" | "$HOME/" | / ) echo "The Pen needs a project folder, not your whole home"; return ;; esac
+  [[ "$d" == "$HOME"/* ]] || echo "The Pen works in a folder in your home"
+}

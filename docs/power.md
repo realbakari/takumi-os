@@ -286,7 +286,7 @@ in `shell/Sources/Poll.qml`). Your choices live in
 `~/.config/takumi/power.toml`, written whole. `takumi-idle.service` runs
 `swayidle` with the screensaver, lock, screens-off and sleep times for the
 current power source (the screensaver is `qs -c takumi ipc call screensaver
-show`, and `hide` when you come back; `shell/Sky/Screensaver.qml`, one
+begin`, and `end` when you come back: qs keeps `show` and `listen` for itself; `shell/Sky/Screensaver.qml`, one
 overlay a screen, which the Lock coming takes away); it is restarted whenever the source or the minutes change. It also
 puts the keyboard light back after waking ([laptop-keys.md](laptop-keys.md))
 and locks the screen when logind asks. `takumi-battery.timer` runs

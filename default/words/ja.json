@@ -2937,7 +2937,7 @@
   "{name} is not a video Takumi can read": "{name} は Takumi が読める動画ではありません",
   "{name} is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed.": "{name} はこのコンピュータにありません。Anthropic からインストールしますか？ホームフォルダに入るので、パスワードは不要です。",
   "{name} is not on this computer. Install it from Arch's packages? It needs your password.": "{name} はこのコンピュータにありません。Arch のパッケージからインストールしますか？パスワードが必要です。",
-  "{name} is open in ~/Work": "{name} を ~/Work で開きました",
+  "{name} is open in {where}": "{name} を {where} で開きました",
   "{name} runs {length}, so it cannot end after that": "{name} の長さは {length} なので、それより後には終われません",
   "{name} stays where it was": "{name} は元の位置のままです",
   "{name} was not allowed": "{name} を許可できませんでした",

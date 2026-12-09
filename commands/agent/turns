@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The snapshots of a folder coding agents worked in, newest first: each turn's start and end
+usage: [folder]
+example: takumi agent turns ~/Work/site
+risk: 0
+title: An agent's turns
+words: agent turns snapshots undo history versions claude codex opencode folder back restore
+glyph: history
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
+declare -F agents_turns >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Snapshots are made as an agent's session starts, and as each turn starts and ends (lib/agents.sh, "Turns"), in
+# a store of Takumi's own: your repository is never touched. takumi agent back <number> turns the folder back to
+# one. Without a folder, the one you are in. Exit status: 0 · 1 not a folder.
+d=${1:-$PWD}; [[ -d "$d" ]] || { echo "$d is not a folder"; exit 1; }
+d=$(cd "$d" && pwd)
+list=$(agents_turns "$d")
+[[ -n "$list" ]] || { echo "No agent has worked in $(agents_where "$d") yet"; exit 0; }
+while IFS=$'\t' read -r n t a l c; do
+  when=$(date -d "@$t" '+%a %H:%M' 2>/dev/null || date -r "$t" '+%a %H:%M')
+  printf '%3s  %s  %-11s %-20s %s\n' "$n" "$when" "$(agents_label "$a")" "$l" "$([[ $c == 1 ]] && echo "1 file" || echo "$c files")"
+done <<< "$list"

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Turn a folder back to how it was before a coding agent's last turn, or to any snapshot in takumi agent turns
+usage: [number] [folder]
+example: takumi agent back
+example: takumi agent back 3 ~/Work/site
+risk: 1
+converse: yes
+title: Turn back what an agent did
+words: agent undo back revert restore turn snapshot rollback claude codex opencode folder changes mistake
+glyph: history
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/core.sh"; break; }; done
+declare -F agents_back >/dev/null && declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A conversation (lib/core.sh). Without a number: the folder as it was before the agent's last turn, so what
+# that turn did goes. The folder as it is now is snapshotted first, so this too can be turned back (it is then the
+# newest in takumi agent turns). Files made since go; files changed or removed since come back. What your
+# .gitignore leaves out, and .git, are never touched. Exit status: 0 done · 1 not possible · 3 no.
+n="" d=$PWD
+for x; do if [[ "$x" =~ ^[0-9]+$ ]]; then n=$x; else d=$x; fi; done
+[[ -d "$d" ]] || core_fail 1 "$(words "{folder} is not a folder" folder="$d")"
+d=$(cd "$d" && pwd); where=$(agents_where "$d")
+[[ -n "$(agents_turns "$d")" ]] || core_fail 1 "$(words "No agent has worked in {where} yet: there is nothing to turn back to" where="$where")"
+# The target is found as takumi agent turns lists them now, before what is there now is kept.
+if [[ -n "$n" ]]; then target=$(agents_turn_id "$d" "$n")
+else
+  # Before the agent's last turn: what the newest "turn ended" came from (its turn's start, or the turn before
+  # for an agent that says only when it ends); mid-turn, the newest start.
+  log=$(agents_tg "$d" log --format='%H%x09%P%x09%s' refs/heads/turns 2>/dev/null)
+  target=$(awk -F '\t' '$4 == "turn ended" && $2 != "" { print $2; exit }' <<< "$log")
+  [[ -n "$target" ]] || target=$(awk -F '\t' '$4 == "turn started" || $4 == "session started" { print $1; exit }' <<< "$log")
+fi
+[[ -n "$target" ]] || core_fail 1 "$(words "There is no snapshot {n} of {where}" n="${n:-}" where="$where")"
+agents_snapshot "$d" takumi "before turning back" >/dev/null
+changed=$(agents_tg "$d" diff --name-only "$target" "$(agents_turn_id "$d" 1)" 2>/dev/null | wc -l | tr -d ' ')
+(( changed > 0 )) || { core_done "$(words "{where} is already as it was then" where="$where")"; exit 0; }
+when=$(agents_tg "$d" log -1 --format=%ct "$target"); when=$(date -d "@$when" '+%a %H:%M' 2>/dev/null || date -r "$when" '+%a %H:%M')
+core_confirm "$(words "Turn {where} back to {when}? {n} files change; what is there now is kept, so this can be turned back too." where="$where" when="$when" n="$changed")" || core_fail 3 "Nothing changed"
+agents_back "$d" "$target" || core_fail 1 "The folder could not be turned back"
+agents_note takumi "$d" back "to snapshot from $when" "$changed files"
+core_done "$(words "{where} is as it was at {when}. takumi agent back brings back what was there" where="$where" when="$when")"

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Open a coding agent in a terminal, in ~/Work: Claude Code, Codex or OpenCode
-usage: <claude|codex|opencode> | --list
+usage: <claude|codex|opencode> [--pen] [--in <folder>] | --list
 example: takumi agent open claude
+example: takumi agent open codex --pen --in ~/Work/site
 example: takumi agent open --list
 risk: 1
 converse: yes
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/core.sh"; . "$l/agents.sh"; break; }; done
 declare -F apps_agent_bin >/dev/null && declare -F core_ask >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # A conversation (lib/core.sh, docs/development.md). An agent that is not here yet is installed first, after
@@ -25,9 +26,18 @@ if [[ "${1:-}" == --list ]]; then
   done
   exit 0
 fi
-a=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+# --pen shuts it in with its folder (lib/agents.sh, "The Pen"); --in opens it in another folder than ~/Work.
+a="" pen="" work="$HOME/Work"
+while (( $# )); do
+  case "$1" in
+    --pen) pen=--pen ;;
+    --in) work=${2:-}; shift ;;
+    *) a=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') ;;
+  esac
+  shift
+done
 case "$a" in claude-code | claudecode) a=claude ;; open-code) a=opencode ;; esac
-apps_agent_ok "$a" || core_fail 2 "usage: takumi agent open <claude|codex|opencode>"
+apps_agent_ok "$a" || core_fail 2 "usage: takumi agent open <claude|codex|opencode> [--pen] [--in <folder>]"
 label=$(apps_agent_label "$a")
 log="$apps_state/agents.log"; mkdir -p "$apps_state"
 run() { if core_in_core; then "$@" >> "$log" 2>&1; else "$@"; fi; }
@@ -40,12 +50,20 @@ if ! bin=$(apps_agent_bin "$a"); then
   run apps_agent_install "$a" || core_fail 1 "$(words "{name} did not install. What happened is in {log}" name="$label" log="$log")"
   bin=$(apps_agent_bin "$a") || core_fail 1 "$(words "{name} did not install. What happened is in {log}" name="$label" log="$log")"
 fi
-work="$HOME/Work"; mkdir -p "$work"
+mkdir -p "$work"; work=$(cd "$work" && pwd)
+if [[ -n "$pen" ]] && ! command -v bwrap >/dev/null; then
+  core_confirm "The Pen needs bubblewrap. Install it from Arch's packages? It needs your password." || core_fail 3 "Nothing changed"
+  # pacman: bubblewrap's files under /usr and its entry in /var/lib/pacman
+  run core_sudo "Installing bubblewrap needs your password" pacman -S --needed --noconfirm bubblewrap || core_fail 1 "$(words "bubblewrap did not install. What happened is in {log}" log="$log")"
+fi
+if [[ -n "$pen" ]]; then why=$(agents_pen_why "$work"); [[ -z "$why" ]] || core_fail 1 "$why"; fi
 # It runs through takumi agent run, which notes the session and gives the agent its report-back hooks, so the
 # Core at rest shows it working or waiting for you (docs/development.md). Its own processes carry its name,
 # so a password it asks for says who asks (takumi approve askpass).
 export TAKUMI_AGENT=$a
-if ! core_in_core && [[ -t 0 && -t 1 ]]; then cd "$work"; exec takumi agent run "$a"; fi
-if command -v setsid >/dev/null; then (cd "$work" && exec setsid takumi app open terminal takumi agent run "$a") </dev/null >/dev/null 2>&1 &
-else (cd "$work" && exec takumi app open terminal takumi agent run "$a") </dev/null >/dev/null 2>&1 & fi
-core_done "$(words "{name} is open in ~/Work" name="$label")"
+runner=(takumi agent run ${pen:+"$pen"} "$a")
+if ! core_in_core && [[ -t 0 && -t 1 ]]; then cd "$work"; exec "${runner[@]}"; fi
+if command -v setsid >/dev/null; then (cd "$work" && exec setsid takumi app open terminal "${runner[@]}") </dev/null >/dev/null 2>&1 &
+else (cd "$work" && exec takumi app open terminal "${runner[@]}") </dev/null >/dev/null 2>&1 & fi
+if [[ -n "$pen" ]]; then core_done "$(words "{name} is open in the Pen, in {where}: it can write only there" name="$label" where="$(agents_where "$work")")"
+else core_done "$(words "{name} is open in {where}" name="$label" where="$(agents_where "$work")")"; fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Run a coding agent here with its report-back hooks, as takumi agent open does in its terminal
-usage: <claude|codex|opencode> [the agent's own arguments]
+usage: [--pen] <claude|codex|opencode> [the agent's own arguments]
 risk: 1
 hidden: yes
 ABOUT
@@ -21,17 +21,25 @@ declare -F agents_write >/dev/null && declare -F apps_agent_bin >/dev/null || { 
 # act on this computer through Takumi's commands and their rule: a command that only reads runs, one that
 # changes something answers with the exact takumi line for you to run or approve. TAKUMI_AGENT_TOOLS=off leaves
 # it out.
-# Exit status: whatever the agent's is · 2 not an agent · 1 it is not on this computer.
+# Exit status: whatever the agent's is · 2 not an agent · 1 it is not on this computer, or the Pen cannot be made.
+# --pen shuts the agent in with its folder (lib/agents.sh, "The Pen"). The folder is snapshotted as it starts,
+# so takumi agent back can turn it back to before the agent's first turn.
+pen=""; [[ "${1:-}" == --pen ]] && { pen=yes; shift; }
 a=${1:-}; shift || true
 apps_agent_ok "$a" || { echo "usage: takumi agent run <claude|codex|opencode> [arguments]" >&2; exit 2; }
 bin=$(apps_agent_bin "$a") || { echo "$(apps_agent_label "$a") is not on this computer: takumi agent open $a installs it" >&2; exit 1; }
 
+if [[ -n "$pen" ]]; then
+  why=$(agents_pen_why "$PWD"); [[ -z "$why" ]] || { echo "$why" >&2; exit 1; }
+  export TAKUMI_AGENT_TOOLS=off
+fi
 session="$a-$(agents_now)-$$"
 export TAKUMI_AGENT=$a TAKUMI_AGENT_SESSION=$session
 now=$(agents_now)
 agents_write "$session" "$(jq -cn --arg s "$session" --arg a "$a" --arg n "$(agents_label "$a")" --arg d "$PWD" \
   --argjson p $$ --argjson t "$now" '{session: $s, agent: $a, name: $n, pid: $p, dir: $d, since: $t, state: "working", changed: $t, window: null}')"
 
+( c=$(agents_snapshot "$PWD" "$a" "session started"); [[ -z "$c" ]] || agents_note "$a" "$PWD" turn "session started${pen:+ in the Pen}" "${c:0:12}" ) </dev/null >/dev/null 2>&1 &
 hooks=()
 case "$a" in
   claude)
@@ -39,7 +47,8 @@ case "$a" in
     jq -n '{hooks: {
       UserPromptSubmit: [{hooks: [{type: "command", command: "takumi agent report working"}]}],
       Notification: [{hooks: [{type: "command", command: "takumi agent report waiting"}]}],
-      Stop: [{hooks: [{type: "command", command: "takumi agent report idle"}]}]}}' > "$settings"
+      Stop: [{hooks: [{type: "command", command: "takumi agent report idle"}]}],
+      PostToolUse: [{matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit", hooks: [{type: "command", command: "takumi agent report tool"}]}]}}' > "$settings"
     hooks=(--settings "$settings")
     if [[ "${TAKUMI_AGENT_TOOLS:-on}" != off ]]; then
       printf '%s\n' '{"mcpServers": {"takumi": {"args": ["mcp", "serve"], "command": "takumi"}}}' > "$agents_dir/claude-mcp.json"
@@ -49,4 +58,8 @@ case "$a" in
     hooks=(-c 'notify=["takumi","agent","report","idle"]')
     [[ "${TAKUMI_AGENT_TOOLS:-on}" == off ]] || hooks+=(-c 'mcp_servers.takumi.command="takumi"' -c 'mcp_servers.takumi.args=["mcp","serve"]') ;;
 esac
+if [[ -n "$pen" ]]; then
+  pargs=(); while IFS= read -r x; do pargs+=("$x"); done < <(agents_pen_args "$a" "$PWD")
+  exec bwrap "${pargs[@]}" -- "$bin" ${hooks[@]+"${hooks[@]}"} "$@"
+fi
 exec "$bin" ${hooks[@]+"${hooks[@]}"} "$@"

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Give a coding agent its own copy of a repository on its own branch, so several work at once without meeting
+usage: [<name> [claude|codex|opencode] [--pen] | <name> --done | --list] [--repo <folder>]
+example: takumi agent tree login-fix claude
+example: takumi agent tree login-fix --done
+risk: 1
+converse: yes
+title: An agent on its own branch
+words: agent worktree tree branch parallel several agents at once git copy claude codex opencode
+glyph: apps
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; . "$l/core.sh"; break; }; done
+declare -F agents_where >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A conversation (lib/core.sh). git's own worktrees (https://git-scm.com/docs/git-worktree): <name> makes
+# <repository>.trees/<name> beside the repository, on a new branch agent/<name> from where you are, and opens the
+# agent there (claude unless you say; --pen shuts it in). Run again with the same name, it opens the agent in the
+# copy that is there. --done takes the copy away and keeps its branch, for you to merge (git merge agent/<name>);
+# a copy with changes not committed stays. Without a name, or --list: each copy, its branch, how many commits it
+# is ahead and how many files are changed. The repository is the one you are in, or --repo. Exit status: 0 done ·
+# 1 not possible · 2 usage · 3 no.
+name="" agent=claude pen="" done="" list="" repo=$PWD
+while (( $# )); do
+  case "$1" in
+    claude | codex | opencode) agent=$1 ;;
+    --pen) pen=--pen ;;
+    --done) done=yes ;;
+    --list) list=yes ;;
+    --repo) repo=${2:-}; shift ;;
+    -*) echo "usage: takumi agent tree [<name> [claude|codex|opencode] [--pen] | <name> --done | --list] [--repo <folder>]" >&2; exit 2 ;;
+    *) name=$1 ;;
+  esac
+  shift
+done
+top=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || core_fail 1 "$(words "{folder} is not in a git repository" folder="$(agents_where "$repo")")"
+# A copy's own top is not the main repository's: its trees live beside the main one.
+common=$(cd "$top" && cd "$(git rev-parse --git-common-dir)" && pwd); main=${common%/.git}
+trees="$main.trees"
+
+if [[ -z "$name" || -n "$list" ]]; then
+  found=""
+  while IFS= read -r w; do
+    [[ "$w" == "$trees"/* ]] || continue
+    found=yes; b=$(git -C "$w" branch --show-current 2>/dev/null || echo "?")
+    base=$(git -C "$main" rev-parse --abbrev-ref HEAD 2>/dev/null || echo HEAD)
+    ahead=$(git -C "$w" rev-list --count "$base..HEAD" 2>/dev/null || echo 0)
+    dirty=$(git -C "$w" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    printf '%-20s %-26s %s ahead · %s changed\n' "${w##*/}" "$b" "$ahead" "$dirty"
+  done < <(git -C "$main" worktree list --porcelain | sed -n 's/^worktree //p')
+  [[ -n "$found" ]] || echo "No agent has a copy of $(agents_where "$main") yet: takumi agent tree <name>"
+  exit 0
+fi
+[[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$ ]] || core_fail 2 "A name is letters, numbers, dots, dashes and underscores, up to 40"
+w="$trees/$name"; b="agent/$name"
+
+if [[ -n "$done" ]]; then
+  [[ -d "$w" ]] || core_fail 1 "$(words "There is no copy called {name}" name="$name")"
+  [[ -z "$(git -C "$w" status --porcelain 2>/dev/null)" ]] || core_fail 1 "$(words "The copy {name} has changes not committed; commit them or throw them away first" name="$name")"
+  git -C "$main" worktree remove "$w" >/dev/null || core_fail 1 "git could not take the copy away"
+  rmdir "$trees" 2>/dev/null || true
+  core_done "$(words "The copy is gone; its work is on the branch {branch}: git merge {branch}" branch="$b")"
+  exit 0
+fi
+
+if [[ ! -d "$w" ]]; then
+  mkdir -p "$trees"
+  if git -C "$main" show-ref --verify --quiet "refs/heads/$b"; then git -C "$main" worktree add -q "$w" "$b" >/dev/null 2>&1
+  else git -C "$top" worktree add -q -b "$b" "$w" >/dev/null 2>&1; fi || core_fail 1 "git could not make the copy"
+  core_note "$(words "A copy on the branch {branch}, in {where}" branch="$b" where="$(agents_where "$w")")"
+fi
+exec takumi agent open "$agent" ${pen:+"$pen"} --in "$w"

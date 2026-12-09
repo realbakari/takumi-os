@@ -13,7 +13,7 @@ unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_DATA_DIRS TAKUMI_CORE
 export FAKE=$t/state BIN=$t/bin HOME=$t/home XDG_RUNTIME_DIR=$t/run SHELL=/bin/bash TAKUMI_SUBUID=$t/subuid
 mkdir -p "$BIN" "$FAKE/avail" "$HOME" "$XDG_RUNTIME_DIR" "$t/tools"
 # Only the fakes and these basic tools: a real mise, gh, podman or curl on this machine is never reached.
-for x in bash sh cat awk sed grep tr cut sort paste head tail mktemp readlink dirname basename id cp mv rm mkdir chmod touch ls seq jq tee wc date env sleep; do
+for x in bash sh cat awk sed grep tr cut sort paste head tail mktemp readlink dirname basename id cp mv rm mkdir chmod touch ls seq jq tee wc date env sleep cksum mkfifo find rmdir pwd ln kill cmp; do
   p=$(command -v "$x" 2>/dev/null || true); [[ -z "$p" ]] || ln -s "$p" "$t/tools/$x"
 done
 export PATH="$BIN:$repo/bin:$t/tools"
@@ -281,6 +281,103 @@ check "database: remove keeps the data and says how to delete it ($out)" '[[ "$o
 rc=0; takumi dev database oracle >/dev/null 2>&1 || rc=$?
 check "database: one it does not know is a usage error" '[[ $rc == 2 ]]'
 rm -f "$BIN/podman"
+
+# --- Agents, watched (lib/agents.sh, commands/agent/*; docs/development.md): snapshots of the folder an agent
+# works in and turning it back, the ledger, grants, the Core's card for a risky call, the Pen and worktrees.
+# The real git (this suite's PATH holds a fake one); on macOS /usr/bin/git is a shim that needs xcrun in PATH.
+rg=$(PATH=/usr/bin:/bin /usr/bin/xcrun -f git 2>/dev/null || PATH=/usr/local/bin:/usr/bin:/bin command -v git)
+mkdir -p "$t/realgit"; ln -sf "$rg" "$t/realgit/git"
+G="$t/realgit"
+w=$HOME/Work/shop; mkdir -p "$w"; printf 'a\n' > "$w/a.txt"; printf 'keep\n' > "$w/k.txt"; printf 'x.log\n' > "$w/.gitignore"; printf 'junk\n' > "$w/x.log"
+gl() { PATH="$G:$PATH" bash -c '. lib/agents.sh; "$@"' _ "$@"; }
+gl agents_snapshot "$w" claude "session started" >/dev/null
+gl agents_snapshot "$w" claude "turn started" >/dev/null
+check "turns: a snapshot the same as the last is not made" '[[ "$(gl agents_turns "$w" | wc -l | tr -d " ")" == 1 ]]'
+printf 'b\n' > "$w/a.txt"; printf 'new\n' > "$w/n.txt"; rm "$w/k.txt"
+gl agents_snapshot "$w" claude "turn ended" >/dev/null
+out=$(PATH="$G:$PATH" takumi agent turns "$w")
+check "turns: newest first, who, what and how many files ($(head -n 1 <<< "$out"))" '[[ "$(head -n 1 <<< "$out")" == "  1  "*"Claude Code turn ended"*"3 files" && $(wc -l <<< "$out") -eq 2 ]]'
+check "turns: the store is Takumi's own: the folder gets no .git" '[[ ! -e "$w/.git" ]]'
+said=$(printf 'yes\n' | PATH="$G:$PATH" takumi agent back "$w" 2>&1)
+check "back: before the last turn: a file made goes, a removed one and the old words come back, ignored files stay ($(tail -n 1 <<< "$said"))" '[[ "$(cat "$w/a.txt")" == a && -f "$w/k.txt" && ! -e "$w/n.txt" && "$(cat "$w/x.log")" == junk ]]'
+said=$(printf 'yes\n' | PATH="$G:$PATH" takumi agent back 1 "$w" 2>&1)
+check "back: what was there is kept, so turning back can be turned back ($(tail -n 1 <<< "$said"))" '[[ "$(cat "$w/a.txt")" == b && -f "$w/n.txt" && ! -e "$w/k.txt" ]]'
+said=$(printf 'no\n' | PATH="$G:$PATH" takumi agent back "$w" 2>&1) && rc=0 || rc=$?
+check "back: no changes nothing ($rc $(tail -n 1 <<< "$said"))" '[[ $rc == 3 && "$(cat "$w/a.txt")" == b ]]'
+check "turns: never your home itself" '[[ -z "$(gl agents_snapshot "$HOME" claude x)" ]]'
+
+# The ledger: Claude Code's own tools from its hook, what it only read left out, each turn and turning back.
+rm -f "$agents"/*.json; sleep 30 & live=$!
+printf '{"session":"s2","agent":"claude","name":"Claude Code","pid":%s,"dir":"%s","since":1000,"state":"working","changed":1000,"window":null}\n' "$live" "$w" > "$agents/s2.json"
+printf '{"tool_name":"Bash","tool_input":{"command":"npm test"},"cwd":"%s"}' "$w" | TAKUMI_AGENT_SESSION=s2 takumi agent report tool
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/a.txt"},"cwd":"%s"}' "$w" "$w" | TAKUMI_AGENT_SESSION=s2 takumi agent report tool
+printf '{"tool_name":"Read","tool_input":{"file_path":"%s/a.txt"}}' "$w" | TAKUMI_AGENT_SESSION=s2 takumi agent report tool
+check "ledger: a command run and a file edited, nothing for a read" '[[ $(grep -c "	tool	" "$HOME/.local/state/takumi/agents/ledger.tsv") -eq 2 ]] && grep -q "	claude	$w	tool	ran: npm test	" "$HOME/.local/state/takumi/agents/ledger.tsv" && grep -q "	tool	edit: $w/a.txt	" "$HOME/.local/state/takumi/agents/ledger.tsv"'
+out=$(takumi agent ledger all)
+check "ledger: in words, who and what ($(head -n 1 <<< "$out"))" '[[ "$out" == *"Claude Code ran: npm test"* && "$out" == *"back"* ]] || [[ "$out" == *"Claude Code ran: npm test"* ]]'
+check "ledger --json: one object an event" '[[ "$(takumi agent ledger all --agent claude --json | jq -r "map(select(.kind == \"tool\")) | length")" == 2 ]]'
+mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\nprintf "claude %%s\\n" "$*" >> "$FAKE/calls"\n' | fake "$HOME/.local/bin/claude"
+(cd "$w" && takumi agent run claude) >/dev/null 2>&1 || true
+check "run: Claude Code's hooks send its shell commands and edits to the ledger" '[[ "$(jq -r ".hooks.PostToolUse[0].matcher + \" \" + .hooks.PostToolUse[0].hooks[0].command" "$agents/claude-hooks.json")" == "Bash|Write|Edit|MultiEdit|NotebookEdit takumi agent report tool" ]]'
+kill "$live" 2>/dev/null; wait "$live" 2>/dev/null || true
+
+# The Core's card (takumi agent ask) against a fake shell that answers through the FIFO it is given.
+fake "$BIN/qs" <<'FAKE'
+#!/bin/bash
+printf 'qs %s\n' "$*" >> "$FAKE/calls"
+[ -f "$FAKE/no-shell" ] && exit 1
+case "$7" in
+  agentAsk) f=$8; printf '%s|%s|%s|%s\n' "$9" "${10}" "${11}" "${12}" > "$FAKE/card"; a=$(cat "$FAKE/answer" 2>/dev/null)
+    [ "$a" = silent ] || (sleep 0.2; printf '%s\n' "$a" > "$f") & ;;
+esac
+exit 0
+FAKE
+ask() { local rc=0; TAKUMI_AGENT=claude TAKUMI_AGENT_ASK_WAIT=2 takumi agent ask "$@" >/dev/null 2>&1 || rc=$?; echo "$rc"; }
+echo once > "$FAKE/answer"
+check "ask: allowed once, the card says who, what for and the exact line, with always offered" '[[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 0 && "$(cat "$FAKE/card")" == "Claude Code|Turn Wi-Fi off|takumi wifi off|yes" && ! -s "$HOME/.config/takumi/agent-grants" ]]'
+echo no > "$FAKE/answer"
+check "ask: no is 4" '[[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 4 ]]'
+echo always > "$FAKE/answer"
+check "ask: always keeps a grant, and the next time asks nothing" '[[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 0 ]] && grep -qx "claude	wifi off" "$HOME/.config/takumi/agent-grants" && : > "$FAKE/card" && [[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 0 && ! -s "$FAKE/card" ]]'
+echo always > "$FAKE/answer"
+check "ask: risk 2 is never granted, nor offered" '[[ "$(ask 2 "drive format" "Erase a drive" takumi drive format x exfat)" == 0 ]] && [[ "$(cut -d"|" -f4 "$FAKE/card")" == no ]] && ! grep -q "drive format" "$HOME/.config/takumi/agent-grants"'
+echo silent > "$FAKE/answer"
+check "ask: no answer in time is 5" '[[ "$(ask 1 "bluetooth off" "Turn Bluetooth off" takumi bluetooth off)" == 5 ]]'
+touch "$FAKE/no-shell"
+check "ask: nobody to ask is 3" '[[ "$(ask 1 "bluetooth off" "Turn Bluetooth off" takumi bluetooth off)" == 3 ]]'
+rm -f "$FAKE/no-shell"
+out=$(takumi agent grants)
+check "grants: listed in words ($out)" '[[ "$out" == "Claude Code takumi wifi off" ]]'
+takumi agent grants remove claude wifi off >/dev/null
+check "grants: taken back" '[[ ! -s "$HOME/.config/takumi/agent-grants" ]] && [[ "$(takumi agent grants)" == "No agent may run anything without asking" ]]'
+check "mcp serve: an agent's risky call goes to the card, its answer to the ledger" 'grep -q "takumi agent ask" commands/mcp/serve && grep -q "refused by you" commands/mcp/serve && grep -q "allowed by you" commands/mcp/serve'
+rm -f "$BIN/qs"
+
+# The Pen: the bwrap arguments shut the agent in with its folder.
+pa=$(bash -c '. lib/agents.sh; agents_pen_args claude "$1"' _ "$w" | tr '\n' ' ')
+check "pen: the system read-only, an empty home and runtime, the folder and the agent's own settings to write, no new sockets" '[[ "$pa" == "--ro-bind / / "* && "$pa" == *"--tmpfs $HOME "* && "$pa" == *"--tmpfs $XDG_RUNTIME_DIR "* && "$pa" == *"--bind-try $HOME/.claude $HOME/.claude "* && "$pa" == *"--bind $w $w --chdir $w"* && "$pa" == *"--unsetenv SSH_AUTH_SOCK"* && "$pa" == *"--setenv TAKUMI_AGENT_TOOLS off"* && "$pa" != *".ssh"* ]]'
+check "pen: never your whole home" '[[ "$(bash -c ". lib/agents.sh; command() { return 0; }; agents_pen_why \"\$HOME\"")" == *"not your whole home"* ]]'
+printf '#!/bin/sh\nprintf "bwrap %%s\\n" "$*" >> "$FAKE/calls"\n' | fake "$BIN/bwrap"; : > "$FAKE/calls"
+pr=$(cd "$w" && takumi agent run --pen claude 2>&1) || true
+check "run --pen: the agent runs inside bwrap, without Takumi's tools ($pr $(tail -c 300 "$FAKE/calls"))" 'grep -q "^bwrap --ro-bind / / .* -- $HOME/.local/bin/claude --settings $agents/claude-hooks.json$" "$FAKE/calls"'
+rm -f "$BIN/bwrap"
+
+# Worktrees: a copy on its own branch beside the repository, listed, and taken away keeping its branch.
+r=$HOME/Work/app; mkdir -p "$r"; r=$(cd "$r" && pwd -P)   # as git reads it (macOS: /private/var)
+( cd "$r" && PATH="$G:$PATH" git init -q -b main && printf 'x\n' > f && PATH="$G:$PATH" git -c user.name=t -c user.email=t@t add f && PATH="$G:$PATH" git -c user.name=t -c user.email=t@t commit -qm one )
+printf '#!/bin/sh\nprintf "opened %%s\\n" "$*" >> "$FAKE/calls"\n' | fake "$t/commands/agent/open" 2>/dev/null || { mkdir -p "$t/commands/agent"; printf '#!/bin/sh\nprintf "opened %%s\\n" "$*" >> "$FAKE/calls"\n' | fake "$t/commands/agent/open"; }
+: > "$FAKE/calls"
+tr_out=$(cd "$r" && PATH="$G:$PATH" takumi agent tree login-fix codex --pen 2>&1) || true
+check "tree: a copy beside the repository on agent/login-fix, the agent opened in it ($tr_out)" '[[ -d "$r.trees/login-fix" && "$(PATH="$G:$PATH" git -C "$r.trees/login-fix" branch --show-current)" == agent/login-fix ]] && grep -qx "opened codex --pen --in $r.trees/login-fix" "$FAKE/calls"'
+out=$(cd "$r" && PATH="$G:$PATH" takumi agent tree)
+check "tree: listed with its branch ($out)" '[[ "$out" == "login-fix"*"agent/login-fix"*"0 ahead · 0 changed" ]]'
+printf 'y\n' > "$r.trees/login-fix/g"
+out=$(cd "$r" && PATH="$G:$PATH" takumi agent tree login-fix --done 2>&1) && rc=0 || rc=$?
+check "tree: a copy with changes not committed stays" '[[ $rc == 1 && -d "$r.trees/login-fix" ]]'
+rm -f "$r.trees/login-fix/g"
+out=$(cd "$r" && PATH="$G:$PATH" takumi agent tree login-fix --done 2>&1)
+check "tree: done takes the copy away and keeps the branch ($out)" '[[ ! -d "$r.trees" && "$out" == *"git merge agent/login-fix"* ]] && PATH="$G:$PATH" git -C "$r" show-ref -q --verify refs/heads/agent/login-fix'
+rm -f "$t/commands/agent/open"
 
 echo "   $(grep -c '^check ' "$0") developer checks against fake mise, git, gh, pacman and terminals"
 exit $status

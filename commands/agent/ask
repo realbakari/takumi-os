@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Ask you in the Core whether an agent may run one of Takumi's commands that changes something
+usage: <risk> <command> <title> <takumi line…>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
+declare -F agents_granted >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# takumi mcp serve calls this when an agent asks for a command of risk 1 or 2. The Core shows one card above
+# everything: who asks, what for in words, and the exact takumi line; Allow once, Always for this agent (risk 1
+# only: a command that can lose work or money is asked every time) or No. Enter allows once, Esc says no. A
+# command you always allow that agent runs without a card. The answer comes back through a FIFO only you can
+# open, as takumi approve askpass's does. Exit status: 0 allowed · 4 no · 5 no answer within five minutes;
+# anything else (3: no shell answering) means nobody was asked, so the caller says what it would have run instead.
+risk=${1:?risk}; cmd=${2:?command}; title=${3:?title}; shift 3; line="$*"
+agent=${TAKUMI_AGENT:-}; who=$(agents_label "${agent:-agent}"); [[ -n "$agent" ]] || who="An AI agent"
+if [[ "$risk" == 1 && -n "$agent" ]] && agents_granted "$agent" "$cmd"; then exit 0; fi
+command -v qs >/dev/null || exit 3
+dir=${XDG_RUNTIME_DIR:-/tmp}; fifo="$dir/takumi-agent-ask.$$"
+grantable=no; [[ "$risk" == 1 && -n "$agent" ]] && grantable=yes
+asked=""
+gone() { rm -f "$fifo"; [[ -z "$asked" ]] || qs -c takumi ipc --any-display call approvals gone "$fifo" >/dev/null 2>&1 || true; }
+rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP
+qs -c takumi ipc --any-display call approvals agentAsk "$fifo" "$who" "$title" "$line" "$grantable" >/dev/null 2>&1 || exit 3
+asked=yes
+# Opened for reading and writing so the wait can time out even while nobody has opened it to write.
+exec 3<>"$fifo"
+IFS= read -r -t "${TAKUMI_AGENT_ASK_WAIT:-300}" -u 3 answer || exit 5
+asked=""
+case "$answer" in
+  once) exit 0 ;;
+  always) [[ "$grantable" == yes ]] && agents_grant "$agent" "$cmd"; exit 0 ;;
+  *) exit 4 ;;
+esac

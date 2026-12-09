@@ -17,7 +17,7 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
 declare -F core_confirm >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
 
-report=$(TAKUMI_CORE= takumi debug < /dev/null 2>/dev/null | tail -n 1) || true
+report=$(TAKUMI_CORE="" takumi debug < /dev/null 2>/dev/null | tail -n 1) || true
 [[ -n "$report" && -f "$report" ]] || core_fail 1 "The report could not be made"
 shown=${report/#$HOME/\~}
 command -v gh >/dev/null && gh auth status >/dev/null 2>&1 ||

@@ -22,7 +22,7 @@ if power_awake_until >/dev/null || [[ -n "$(power_held)" ]]; then lock=0 sleep_=
 # The screensaver a minute before the Lock (shell/Sky/Screensaver.qml), unless takumi switch screensaver turned it
 # off; your return takes it away.
 if (( lock > 1 )) && [[ "$(head -n 1 "$HOME/.config/takumi/screensaver" 2>/dev/null || true)" != off ]]; then
-  cmd+=(timeout "$(( lock * 60 - 60 ))" "qs -c takumi ipc call screensaver show" resume "qs -c takumi ipc call screensaver hide")
+  cmd+=(timeout "$(( lock * 60 - 60 ))" "qs -c takumi ipc call screensaver begin" resume "qs -c takumi ipc call screensaver end")
 fi
 (( lock > 0 )) && cmd+=(timeout "$(( lock * 60 ))" "takumi lock" timeout "$(( lock * 60 + 60 ))" "niri msg action power-off-monitors")
 (( sleep_ > 0 )) && cmd+=(timeout "$(( sleep_ * 60 ))" "systemctl $(power_sleep_verb)")

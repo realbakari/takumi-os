@@ -2931,7 +2931,7 @@
   "{name} is not a video Takumi can read": "{name} 不是 Takumi 能读取的视频",
   "{name} is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed.": "这台电脑上没有 {name}。从 Anthropic 安装吗？它装在你的主文件夹中，不需要密码。",
   "{name} is not on this computer. Install it from Arch's packages? It needs your password.": "这台电脑上没有 {name}。从 Arch 软件包安装吗？需要密码。",
-  "{name} is open in ~/Work": "{name} 已在 ~/Work 中打开",
+  "{name} is open in {where}": "{name} 已在 {where} 中打开",
   "{name} runs {length}, so it cannot end after that": "{name} 时长 {length}，不能在那之后结束",
   "{name} stays where it was": "{name} 保持原位",
   "{name} was not allowed": "未能允许 {name}",

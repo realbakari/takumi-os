@@ -17,7 +17,7 @@ f="$HOME/.config/takumi/screensaver"
 now=on; [[ "$(head -n 1 "$f" 2>/dev/null || true)" == off ]] && now=off
 case "${1:-}" in
   on | off) want=$1 ;;
-  now) qs -c takumi ipc call screensaver show >/dev/null 2>&1 || { echo "The shell did not answer"; exit 1; }; exit 0 ;;
+  now) qs -c takumi ipc call screensaver begin >/dev/null 2>&1 || { echo "The shell did not answer"; exit 1; }; exit 0 ;;
   "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
   *) echo "usage: takumi switch screensaver [on|off|now]" >&2; exit 2 ;;
 esac

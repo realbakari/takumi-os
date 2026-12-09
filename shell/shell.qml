@@ -109,8 +109,8 @@ ShellRoot {
     property bool resting: false
     IpcHandler {
         target: "screensaver"
-        function show(): void { if (!lockScreen.locked) root.resting = true; }
-        function hide(): void { root.resting = false; }
+        function begin(): void { if (!lockScreen.locked) root.resting = true; }
+        function end(): void { root.resting = false; }
     }
     Connections { target: lockScreen; function onLockedChanged() { if (lockScreen.locked) root.resting = false; } }
     // takumi approve askpass: a command run with sudo -A wants your password; the answer goes to the FIFO.
@@ -120,6 +120,8 @@ ShellRoot {
         function ask(fifo: string, why: string): void { approvalsService.ask(fifo, why, "", ""); }
         // askFrom: an AI agent ran the sudo; who it is and what it wants to run, in the Core's words.
         function askFrom(fifo: string, why: string, who: string, what: string): void { approvalsService.ask(fifo, why, who, what); }
+        // agentAsk: an AI agent wants to run one of Takumi's commands that changes something (takumi agent ask).
+        function agentAsk(fifo: string, who: string, title: string, line: string, grantable: string): void { approvalsService.agentAsk(fifo, who, title, line, grantable); }
         function gone(fifo: string): void { approvalsService.gone(fifo); }
     }
     // qs -c takumi ipc call notices dnd | act | clear | next | previous (docs/notifications.md)

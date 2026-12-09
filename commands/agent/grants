@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The Takumi commands you always let a coding agent run without asking, and taking them back
+usage: [remove <agent> [command…] | clear]
+example: takumi agent grants remove claude wifi off
+risk: 0
+title: What agents may do without asking
+words: agent grants permissions allow always trust revoke claude codex opencode approve
+glyph: shield
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
+declare -F agents_grant >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# "Always for Claude Code" on the Core's card (takumi agent ask) adds a line to ~/.config/takumi/agent-grants:
+# agent and command. Only commands of risk 1 can be granted; those of risk 2 are asked every time. remove takes
+# one agent's, all or one command; clear takes every one. Exit status: 0 · 2 usage.
+case "${1:-}" in
+  "")
+    [[ -s "$agents_grants" ]] || { echo "No agent may run anything without asking"; exit 0; }
+    while IFS=$'\t' read -r a c; do printf '%-11s takumi %s\n' "$(agents_label "$a")" "$c"; done < "$agents_grants" ;;
+  remove)
+    [[ -n "${2:-}" ]] || { echo "usage: takumi agent grants remove <agent> [command…]" >&2; exit 2; }
+    a=$2; shift 2; agents_ungrant "$a" "$*"
+    if [[ -n "$*" ]]; then echo "$(agents_label "$a") asks again before takumi $*"; else echo "$(agents_label "$a") asks again before every change"; fi ;;
+  clear) agents_ungrant all; echo "Every agent asks again before every change" ;;
+  *) echo "usage: takumi agent grants [remove <agent> [command…] | clear]" >&2; exit 2 ;;
+esac

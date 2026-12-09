@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: What a coding agent is doing now, from its own hooks: working, waiting for you, or idle
-usage: <working|waiting|idle> [what the agent sent]
+usage: <working|waiting|idle|tool> [what the agent sent]
 risk: 0
 hidden: yes
 ABOUT
@@ -15,10 +15,23 @@ declare -F agents_write >/dev/null || { echo "takumi: the Takumi libraries are m
 # notice brings its window forward. A short turn you watched says nothing. What the agent sends after the
 # word (Codex's turn, Claude's hook input on stdin) is not read: only that it happened. Always exits 0, so an
 # agent is never held up by Takumi.
+#
+# tool (Claude Code's PostToolUse hook, its input on stdin): a shell command it ran or a file it wrote or edited
+# goes into the ledger (lib/agents.sh); what it only read does not. A turn's start (working) and end (idle)
+# snapshot the folder it works in, so takumi agent back can turn it back.
 state=${1:-}
-case "$state" in working|waiting|idle) ;; *) echo "usage: takumi agent report <working|waiting|idle>" >&2; exit 0 ;; esac
+case "$state" in working|waiting|idle|tool) ;; *) echo "usage: takumi agent report <working|waiting|idle|tool>" >&2; exit 0 ;; esac
 session=${TAKUMI_AGENT_SESSION:-}
 [[ -n "$session" && -f "$agents_dir/$session.json" ]] || exit 0
+if [[ "$state" == tool ]]; then
+  input=$(head -c 65536 2>/dev/null || true)
+  what=$(jq -r '(.tool_name // "") as $t | (.tool_input // {}) as $i
+    | if $t == "Bash" then "ran: " + ($i.command // "")
+      elif ($t | test("^(Write|Edit|MultiEdit|NotebookEdit)$")) then ($t | ascii_downcase) + ": " + ($i.file_path // $i.notebook_path // "")
+      else empty end' <<< "$input" 2>/dev/null || true)
+  [[ -z "$what" ]] || agents_note "$(jq -r .agent "$agents_dir/$session.json")" "$(jq -r '.cwd // empty' <<< "$input" 2>/dev/null || pwd)" tool "$what" ""
+  exit 0
+fi
 
 f="$agents_dir/$session.json"
 old=$(cat "$f"); now=$(agents_now)
@@ -28,6 +41,11 @@ window=$(jq -r '.window // empty' <<< "$old")
 agents_write "$session" "$(jq -c --arg s "$state" --argjson t "$now" --arg w "$window" \
   '.changed = (if .state == $s then .changed else $t end) | .state = $s | .window = (if $w == "" then null else ($w | tonumber) end)' <<< "$old")"
 
+# The folder as the turn starts and as it ends (lib/agents.sh): in the background, so the agent never waits.
+if [[ "$state" != "$was" && ( "$state" == working || "$state" == idle ) ]]; then
+  label=$([[ "$state" == working ]] && echo "turn started" || echo "turn ended")
+  ( c=$(agents_snapshot "$(jq -r .dir <<< "$old")" "$(jq -r .agent <<< "$old")" "$label"); [[ -z "$c" ]] || agents_note "$(jq -r .agent <<< "$old")" "$(jq -r .dir <<< "$old")" turn "$label" "${c:0:12}" ) </dev/null >/dev/null 2>&1 &
+fi
 [[ "$state" != "$was" ]] || exit 0
 name=$(jq -r .name <<< "$old"); where=$(agents_where "$(jq -r .dir <<< "$old")")
 took=$(( now - changed ))

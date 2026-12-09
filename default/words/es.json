@@ -2986,7 +2986,7 @@
   "{name} is not a video Takumi can read": "{name} no es un vídeo que Takumi pueda leer",
   "{name} is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed.": "{name} no está en este ordenador. ¿Instalarlo desde Anthropic? Va en tu carpeta personal; no hace falta contraseña.",
   "{name} is not on this computer. Install it from Arch's packages? It needs your password.": "{name} no está en este ordenador. ¿Instalarlo desde los paquetes de Arch? Necesita tu contraseña.",
-  "{name} is open in ~/Work": "{name} está abierto en ~/Work",
+  "{name} is open in {where}": "{name} está abierto en {where}",
   "{name} runs {length}, so it cannot end after that": "{name} dura {length}, así que no puede terminar después",
   "{name} stays where it was": "{name} se queda donde estaba",
   "{name} was not allowed": "{name} no se permitió",

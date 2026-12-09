@@ -3052,7 +3052,7 @@
   "{name} is not a video Takumi can read": "{name} si video ambayo Takumi inaweza kusoma",
   "{name} is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed.": "{name} haipo kwenye kompyuta hii. Isakinishe kutoka Anthropic? Inaenda kwenye folda yako ya nyumbani; hakuna nenosiri linalohitajika.",
   "{name} is not on this computer. Install it from Arch's packages? It needs your password.": "{name} haipo kwenye kompyuta hii. Isakinishe kutoka vifurushi vya Arch? Inahitaji nenosiri lako.",
-  "{name} is open in ~/Work": "{name} imefunguka kwenye ~/Work",
+  "{name} is open in {where}": "{name} imefunguka kwenye {where}",
   "{name} runs {length}, so it cannot end after that": "{name} ina urefu wa {length}, kwa hiyo haiwezi kuisha baada ya hapo",
   "{name} stays where it was": "{name} inabaki ilipokuwa",
   "{name} was not allowed": "{name} haikuruhusiwa",

@@ -1,6 +1,8 @@
 // The Core asking for your password on behalf of the system: what for, in words, and one field. Enter
 // sends it, Esc says no. It waits on you, so its mark is amber. A wrong password rings the field in red,
-// shakes it (unless motion is reduced) and empties it. See docs/approvals.md.
+// shakes it (unless motion is reduced) and empties it. An AI agent's request asks no password: the exact takumi line
+// in mono, then No, Always for the agent (when it may be offered) and Allow once; Enter allows once, Esc says no.
+// See docs/approvals.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -14,9 +16,11 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    function focusField() { secret.text = ""; reveal = false; secret.forceActiveFocus(); }
+    readonly property bool deciding: approvals.kind === "agent"
+    function focusField() { secret.text = ""; reveal = false; if (deciding) keys.forceActiveFocus(); else secret.forceActiveFocus(); }
     Connections {
         target: face.approvals
+        function onKindChanged() { if (face.approvals.active) Qt.callLater(face.focusField); }
         function onFailedChanged() { if (face.approvals.failed) { if (!Style.reduceMotion) shake.restart(); secret.text = ""; } }
     }
 
@@ -31,7 +35,7 @@ Item {
                 width: Style.iconSlot; height: width; radius: Style.slotRadius
                 color: Theme.withAlpha(Theme.waiting, Style.fillSlotCurrent)
                 anchors.verticalCenter: parent.verticalCenter
-                Icon { anchors.centerIn: parent; name: "lock"; color: Theme.waiting }
+                Icon { anchors.centerIn: parent; name: face.deciding ? "cmd" : "lock"; color: Theme.waiting }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -41,7 +45,51 @@ Item {
             }
         }
 
+        // The agent's request: the line it would run, then the three answers, Allow once the one that speaks.
+        Item {
+            id: keys
+            visible: face.deciding
+            width: parent.width; height: visible ? line.height + Style.space(12) + choices.height : 0
+            focus: face.deciding
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) face.approvals.decide("once");
+                else if (event.key === Qt.Key_Escape) face.approvals.decide("no");
+                else return;
+                event.accepted = true;
+            }
+            Rectangle {
+                id: line
+                width: parent.width; height: lineText.implicitHeight + Style.space(16)
+                radius: Style.fieldRadius; color: Theme.tint(Style.fillField)
+                Label { id: lineText; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.space(12) }
+                    text: face.approvals.agentLine; font.family: Style.monoFamily; font.pixelSize: Style.caption; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
+            }
+            Row {
+                id: choices
+                anchors { right: parent.right; top: line.bottom; topMargin: Style.space(12) }
+                spacing: Style.space(8)
+                Repeater {
+                    model: [
+                        { how: "no", words: Words.tr("No"), shown: true },
+                        { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: face.approvals.agentGrantable },
+                        { how: "once", words: Words.tr("Allow once"), shown: true }
+                    ]
+                    delegate: Pressable {
+                        required property var modelData
+                        visible: modelData.shown
+                        raised: true
+                        selected: modelData.how === "once"
+                        accessibleName: modelData.words
+                        width: choiceLabel.implicitWidth + Style.space(24); height: Style.space(32)
+                        Label { id: choiceLabel; anchors.centerIn: parent; text: parent.modelData.words; font.weight: Font.Medium; elide: Text.ElideNone }
+                        onClicked: face.approvals.decide(modelData.how)
+                    }
+                }
+            }
+        }
+
         Rectangle {
+            visible: !face.deciding
             width: parent.width; height: Style.field
             radius: Style.fieldRadius
             color: Theme.tint(Style.fillField)

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What coding agents did here: commands they ran, files they wrote, Takumi commands they asked for, and your answers
+usage: [today|all] [--agent <claude|codex|opencode>] [--json]
+example: takumi agent ledger
+risk: 0
+title: What agents did
+words: agent ledger log history audit record claude codex opencode actions what did it do commands files
+glyph: history
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
+declare -F agents_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The ledger is ~/.local/state/takumi/agents/ledger.tsv (lib/agents.sh): one line an event, written by the agent's
+# hooks (Claude Code's own shell commands and files written; each turn's snapshot) and by takumi mcp serve (each
+# Takumi command an agent asked for, and what you answered). Today's, unless you say all. It never leaves this
+# computer. A Codex or OpenCode session records its turns and its Takumi commands, not its own tools: neither
+# says what each tool did. Exit status: 0 · 2 usage.
+when=today who="" json=""
+while (( $# )); do
+  case "$1" in
+    today | all) when=$1 ;;
+    --agent) who=${2:-}; shift ;;
+    --json) json=yes ;;
+    *) echo "usage: takumi agent ledger [today|all] [--agent <claude|codex|opencode>] [--json]" >&2; exit 2 ;;
+  esac
+  shift
+done
+from=0
+if [[ $when == today ]]; then
+  from=$(date -d "today 00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$(date +%Y-%m-%d) 00:00:00" +%s 2>/dev/null || echo 0)
+fi
+rows=$( [[ -f "$agents_ledger" ]] && awk -F '\t' -v f="$from" -v w="$who" '$1 >= f && (w == "" || $2 == w)' "$agents_ledger" || true)
+if [[ -n "$json" ]]; then
+  jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {time: (.[0] | tonumber), agent: .[1], dir: .[2], kind: .[3], what: .[4], outcome: .[5]})' <<< "$rows"
+  exit 0
+fi
+[[ -n "$rows" ]] || { if [[ $when == today ]]; then echo "No agent has done anything here today"; else echo "No agent has done anything here yet"; fi; exit 0; }
+while IFS=$'\t' read -r t a d k w o; do
+  hm=$(date -d "@$t" +%H:%M 2>/dev/null || date -r "$t" +%H:%M)
+  printf '%s  %-11s %s%s\n' "$hm" "$(agents_label "$a")" "$w" "${o:+  · $o}"
+done <<< "$rows"
