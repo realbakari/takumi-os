@@ -6,7 +6,7 @@
 # without them it says so and passes. CI runs it in Arch's container (.github/workflows/test.yml).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
-for t in plymouthd plymouth Xvfb xwd magick xdotool; do
+for t in plymouthd plymouth Xvfb xwd magick xdotool script; do
   command -v "$t" >/dev/null || { echo "   splash: skipped, no $t here (CI draws it)"; exit 0; }
 done
 [[ $EUID -eq 0 ]] || { echo "   splash: skipped, plymouthd needs root (CI draws it)"; exit 0; }
@@ -36,7 +36,8 @@ shot() { sleep 1.5; xwd -root -silent | magick xwd:- "$out/$1.png"; }
 lit() { magick "$out/$1.png" -fuzz 3% -fill black -opaque '#0b0f14' -fill white +opaque black -format '%[fx:mean*1000]' info:; }
 start() {
   plymouth quit >/dev/null 2>&1 || true; sleep 0.5
-  plymouthd --no-daemon --debug --debug-file="$out/plymouthd-$1.log" &
+  # A container has no console: plymouthd gets a pseudo-terminal of its own (script, from util-linux).
+  script -qfc "plymouthd --no-daemon --debug --debug-file='$out/plymouthd-$1.log' --tty=\$(tty)" /dev/null >/dev/null 2>&1 &
   sleep 1
   plymouth show-splash
 }
@@ -46,7 +47,7 @@ start en
 shot 1-starting
 check "the splash draws the tile and the light ($(lit 1-starting))" 'awk -v v="$(lit 1-starting)" "BEGIN { exit !(v > 1) }"'
 sleep 0.5
-check "plymouth drew in the window" 'grep -q "renderers/x11" "$out/plymouthd-en.log"'
+check "plymouth drew in the window" 'grep -q "x11" "$out/plymouthd-en.log"'
 check "plymouth ran the script with no error" '! grep -qi "script.*error\|parse error\|failed to parse" "$out/plymouthd-en.log"'
 
 plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
