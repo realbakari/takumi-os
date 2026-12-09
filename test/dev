@@ -252,5 +252,35 @@ check "ssh: a wrong word: 2" '[[ "${res%%|*}" == 2 ]]'
 fi
 rm -f "$BIN/wl-copy" "$BIN/hostnamectl"
 
+# --- Databases in containers (takumi dev database, docs/development.md): one container of the project's own
+# image each, its data in a volume, answering at 127.0.0.1 only, without a password.
+fake "$BIN/podman" <<'FAKE'
+#!/bin/sh
+printf 'podman %s\n' "$*" >> "$FAKE/calls"
+case "$1" in
+  container) n=$5; [ -f "$FAKE/c-$n" ] || exit 125; cat "$FAKE/c-$n" ;;
+  run) for a; do n=$a; case "$a" in takumi-*) break ;; esac; done; echo running > "$FAKE/c-$n" ;;
+  stop) echo exited > "$FAKE/c-$2" ;;
+  start) echo running > "$FAKE/c-$2" ;;
+  rm) rm -f "$FAKE/c-$3" ;;
+esac
+FAKE
+: > "$FAKE/calls"
+out=$(takumi dev database 2>&1)
+check "database: none yet says how to start one ($out)" '[[ "$out" == "No database yet"* ]]'
+out=$(takumi dev database postgres 2>&1 | tail -n 1)
+check "database: postgres runs, on this computer only, its data in a volume ($out)" '[[ "$out" == *"postgresql://postgres@127.0.0.1:5432/postgres" ]] && grep -q "^podman run -d --name takumi-postgres --restart always -p 127.0.0.1:5432:5432 -v takumi-postgres:/var/lib/postgresql/data --label takumi.database=postgres -e POSTGRES_HOST_AUTH_METHOD=trust docker.io/library/postgres:17$" "$FAKE/calls" && grep -qx "systemctl --user enable podman-restart.service" "$FAKE/calls"'
+: > "$FAKE/calls"; takumi dev database postgres >/dev/null 2>&1
+check "database: running already, nothing fetched again" '! grep -q "^podman run" "$FAKE/calls"'
+out=$(takumi dev database 2>&1)
+check "database: the list says it runs and where ($out)" '[[ "$out" == "postgres  running  postgresql://postgres@127.0.0.1:5432/postgres" ]]'
+takumi dev database pg stop >/dev/null 2>&1; : > "$FAKE/calls"; takumi dev database postgresql >/dev/null 2>&1
+check "database: stop, then start the same container (pg and postgresql are postgres)" 'grep -qx "podman start takumi-postgres" "$FAKE/calls" && ! grep -q "^podman run" "$FAKE/calls"'
+out=$(takumi dev database postgres remove 2>&1 | tail -n 1)
+check "database: remove keeps the data and says how to delete it ($out)" '[[ "$out" == *"podman volume rm takumi-postgres"* && ! -f "$FAKE/c-takumi-postgres" ]] && grep -qx "podman rm -f takumi-postgres" "$FAKE/calls"'
+rc=0; takumi dev database oracle >/dev/null 2>&1 || rc=$?
+check "database: one it does not know is a usage error" '[[ $rc == 2 ]]'
+rm -f "$BIN/podman"
+
 echo "   $(grep -c '^check ' "$0") developer checks against fake mise, git, gh, pacman and terminals"
 exit $status

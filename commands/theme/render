@@ -90,13 +90,8 @@ for d in "$HOME/.config/takumi/app-colours" /usr/share/takumi/app-colours "$here
   done
 done
 
-bg=""
-for cand in "$theme_dir/skies/$phase".* "$theme_dir/skies/default".*; do
-  [[ -f "$cand" ]] || continue
-  case "$cand" in
-    *.[Pp][Nn][Gg]|*.[Jj][Pp][Gg]|*.[Jj][Pp][Ee][Gg]|*.[Ww][Ee][Bb][Pp]|*.[Bb][Mm][Pp]) bg=$cand; break ;;
-  esac
-done
+# The sky's picture: the one you chose (takumi theme sky), else the phase's, else the theme's default.
+bg=$(theme_sky "$name" "$theme_dir" "$phase")
 if [[ -n "$bg" ]]; then
   ln -sfn "$bg" "$out/sky"
 else

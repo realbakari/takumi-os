@@ -219,6 +219,18 @@ window-rule {
     match app-id=r#"^(?i)(org\.keepassxc\.KeePassXC|org\.gnome\.World\.Secrets|org\.gnome\.seahorse\.Application|bitwarden|com\.bitwarden\.desktop|1password)$"#
     block-out-from "screencast"
 }
+// The drop-down terminal (takumi window drop, Super+Shift+Return): floating at the top centre, wide and half as
+// tall, the gap below the screen's edge.
+window-rule {
+    match app-id=r#"^takumi-drop$"#
+    open-floating true
+    open-focused true
+    default-floating-position x=0 y=10 relative-to="top"
+    default-column-width { proportion 0.7; }
+    default-window-height { proportion 0.5; }
+}
+// Apps you made see-through (takumi window see-through, Super+Ctrl+Backspace; docs/the-strip.md).
+include optional=true "see-through.kdl"
 // Glass (takumi switch glass, docs/look.md): rendered with the theme, empty when glass is off.
 include optional=true "../../../.local/state/takumi/look/niri-glass.kdl"
 // Your named workspaces, and apps that always open on one (takumi window name and place, docs/the-strip.md).
@@ -250,6 +262,7 @@ binds {
     Mod+P hotkey-overlay-title="Clipboard history" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" "clipboard"; }
     // The apps you chose for each kind (takumi app default, docs/apps.md).
     Mod+Return hotkey-overlay-title="Terminal" { spawn "takumi" "app" "open" "terminal"; }
+    Mod+Shift+Return hotkey-overlay-title="Drop-down terminal" { spawn "takumi" "window" "drop"; }
     Mod+E hotkey-overlay-title="Files" { spawn "takumi" "app" "open" "--focus" "files"; }
     Mod+B hotkey-overlay-title="Browser" { spawn "takumi" "app" "open" "--focus" "browser"; }
     Mod+Shift+E hotkey-overlay-title="A new Files window" { spawn "takumi" "app" "open" "files"; }
@@ -324,6 +337,9 @@ binds {
     Mod+Shift+Minus { set-window-height "-10%"; }
     Mod+Shift+Equal { set-window-height "+10%"; }
     Mod+BackSpace hotkey-overlay-title="Space between windows, or none" { spawn "takumi" "window" "gaps"; }
+    Mod+Ctrl+BackSpace hotkey-overlay-title="This app see-through, or solid" { spawn "takumi" "window" "see-through"; }
+    Mod+Ctrl+B hotkey-overlay-title="The next picture on the sky" { spawn "takumi" "theme" "sky" "next"; }
+    Mod+Shift+Ctrl+B { spawn "takumi" "theme" "sky" "previous"; }
 
     Mod+O { toggle-overview; }
     Mod+1 { focus-workspace 1; }

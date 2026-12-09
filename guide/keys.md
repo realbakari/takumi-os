@@ -60,6 +60,8 @@ On a Mac keyboard, Page Up and Page Down are `Fn+↑` and `Fn+↓`.
 | `Super+=` `-` | A little wider, a little narrower |
 | `Super+Shift+=` `-` | A little taller, a little shorter, in a stack |
 | `Super+Backspace` | No space between windows, and back |
+| `Super+Ctrl+Backspace` | This app see-through, and solid again |
+| `Super+Ctrl+B` | The theme's next picture on the sky (`Shift` for the one before) |
 | `Super+M` | Fill the strip with this window |
 | `Super+Shift+M` | Full screen |
 | `Super+Ctrl+C` | Put the window in the middle |
@@ -98,6 +100,7 @@ If you came from Windows, `Ctrl` still works in most apps.
 | Keys | Does |
 |---|---|
 | `Super+Return` | Terminal |
+| `Super+Shift+Return` | A terminal that drops down from the top, and goes again |
 | `Super+B` | Browser: back to its window, or a new one if none is open |
 | `Super+E` | Files: back to its window, or a new one |
 | `Super+Shift+B` `E` | A new browser or Files window |

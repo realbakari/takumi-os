@@ -553,5 +553,29 @@ check "the eye has a screen-reader name and does not move as typing starts" 'gre
 check "the Lock and the login screen keep their face off the sky's horizon" 'grep -q "horizon: lockSky.horizonY" shell/Lock/Lock.qml && grep -q "horizon: sky.horizonY" shell/greeter.qml && grep -q "readonly property real horizonY" shell/Sky/SkyCanvas.qml'
 check "the Lock's PAM answers stay as they were" 'grep -q "if (this.responseRequired) this.respond(root.secret);" shell/Lock/Lock.qml && grep -q "if (this.responseRequired) this.respond(\"\");" shell/Lock/Lock.qml'
 
+# --- A security key (takumi security key, docs/security.md): pam_u2f's lines marked apart from the finger's,
+# the keys in one file root writes, a second key beside the first.
+export TAKUMI_U2F_KEYS=$T/u2f-keys
+reset; rm -f "$T/u2f-keys"
+printf 'ana:KH1,PK1,es256,+presence\n' > "$T/cred"
+FAKE_ROOT=1 SUDO_USER=ana commands/security/key --root add "$T/cred" >/dev/null
+check "key: the credential joins ana's line in the keys file" '[[ "$(cat "$T/u2f-keys")" == "ana:KH1,PK1,es256,+presence" ]]'
+check "key: sudo's file gets Takumi's lines right before system-auth, a touch sufficient and no nouserok" \
+  '[[ "$(sed -n 2p "$T/pam.d/sudo")" == "# takumi-security-key: begin"* && "$(sed -n 3p "$T/pam.d/sudo")" == *"pam_exec.so quiet /usr/lib/takumi/commands/security/key-ready" && "$(sed -n 4p "$T/pam.d/sudo")" == *"sufficient"*"pam_u2f.so cue authfile=$T/u2f-keys origin=pam://takumi"* && "$(sed -n 6p "$T/pam.d/sudo")" == "auth"*"system-auth" ]] && ! grep -q nouserok "$T/pam.d/sudo" "$T/pam.d/polkit-1"'
+printf ':KH2,PK2,es256,+presence\n' > "$T/cred"
+FAKE_ROOT=1 SUDO_USER=ana commands/security/key --root add "$T/cred" >/dev/null
+check "key: a second key goes beside the first, one set of lines" '[[ "$(cat "$T/u2f-keys")" == "ana:KH1,PK1,es256,+presence:KH2,PK2,es256,+presence" && $(grep -c "^# takumi-security-key: begin" "$T/pam.d/sudo") -eq 1 ]] && [[ "$(. lib/security.sh; security_keys_of ana)" == 2 ]]'
+check "key: the state in words" '[[ "$(commands/security/key)" == "A security key approves for you: 2 keys" ]]'
+FAKE_ROOT=1 commands/security/fingerprint --root on >/dev/null
+check "key: the finger's lines and the key's live side by side" '[[ $(grep -c "^# takumi-fingerprint: begin" "$T/pam.d/sudo") -eq 1 && $(grep -c "^# takumi-security-key: begin" "$T/pam.d/sudo") -eq 1 ]]'
+FAKE_ROOT=1 commands/security/fingerprint --root off >/dev/null
+printf 'bob:EVIL,PK,es256,+presence\n' > "$T/cred"
+FAKE_ROOT=1 SUDO_USER=ana commands/security/key --root add "$T/cred" >/dev/null 2>&1 || true
+check "key: a credential that names someone else is never kept" '! grep -q "bob\|EVIL" "$T/u2f-keys"'
+FAKE_ROOT=1 SUDO_USER=ana commands/security/key --root remove >/dev/null
+check "key: remove takes ana's keys and the lines away; the files are as they were" '[[ ! -e "$T/u2f-keys" && "$(cat "$T/pam.d/sudo")" == "$sudo_pam" && "$(cat "$T/pam.d/polkit-1")" == "$polkit_pam" ]]'
+check "key: no root asking without sudo's own user" '! FAKE_ROOT=1 SUDO_USER= commands/security/key --root remove'
+check "key-ready: sudo at a terminal asks for a touch, sudo in the Core goes to the password" 'PAM_SERVICE=sudo PAM_TTY=/dev/pts/0 commands/security/key-ready && ! PAM_SERVICE=sudo commands/security/key-ready && PAM_SERVICE=polkit-1 commands/security/key-ready'
+
 echo "   $(grep -c '^check ' "$0") security checks against fake sudo, cryptsetup, fprintd and sbctl"
 exit $status

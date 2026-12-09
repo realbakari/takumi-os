@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Approve with a touch of a security key (a YubiKey or any FIDO2 key): add one, or remove yours
+usage: [add|remove]
+example: takumi security key add
+risk: 1
+converse: yes
+title: Security key
+words: security key yubikey fido fido2 u2f webauthn solokey nitrokey hardware token touch sudo approve
+glyph: key
+ABOUT
+set -euo pipefail
+# add, a conversation (lib/core.sh): pamu2fcfg asks the key for a credential while you touch it, then, as root,
+# it joins your line in /etc/takumi/u2f-keys and Takumi's lines go into sudo's and polkit's PAM files
+# (lib/security.sh), so a touch answers there; the password still does when the key is not there. A second key
+# is added beside the first, so a spare works too. remove: your keys go, and the PAM lines too once nobody here
+# has one. Without a word: the state, in words. Websites that sign in with a key need nothing from Takumi: the
+# browser asks the key itself. Exit status: 0 done · 1 not possible here · 3 the key was not touched.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/security.sh" ]] && { . "$l/core.sh"; . "$l/security.sh"; break; }; done
+declare -F security_key_pam >/dev/null && declare -F core_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+# As root (core_sudo, below): the keys file and the PAM lines. The credentials come in a file only you and root
+# read, never on the command line.
+if [[ "${1:-}" == --root ]]; then
+  [[ "$(id -u)" == 0 ]] || exit 1
+  u=${SUDO_USER:-}; [[ -n "$u" && "$u" != root ]] || exit 1   # only ever the person who asked
+  case "${2:-}" in
+    add)
+      # pamu2fcfg prints "<user>:<credential>" or, with -n, ":<credential>"; a credential is key handle, public
+      # key, type and options, comma-separated, and several are colon-separated.
+      c=$(tr -d '\n' < "${3:?}")
+      case "$c" in "$u":*) c=${c#"$u":} ;; :*) c=${c#:} ;; *) exit 1 ;; esac
+      seg='[A-Za-z0-9+/=_.-]+(,[A-Za-z0-9+/=_.+-]*)+'
+      [[ "$c" =~ ^$seg(:$seg)*$ ]] || exit 1
+      had=$(awk -F ':' -v u="$u" '$1 == u { print substr($0, length(u) + 2) }' "$security_key_file" 2>/dev/null || true)
+      security_key_set "$u" "${had:+$had:}$c"   # /etc/takumi/u2f-keys
+      security_key_pam on ;;                   # /etc/pam.d/sudo, /etc/pam.d/polkit-1
+    remove)
+      security_key_set "$u"                    # /etc/takumi/u2f-keys
+      [[ -s "$security_key_file" ]] || security_key_pam off ;;   # /etc/pam.d/sudo, /etc/pam.d/polkit-1
+    *) exit 1 ;;
+  esac
+  exit 0
+fi
+
+mode=${1:-}
+case "$mode" in add|remove|"") ;; *) echo "usage: takumi security key [add|remove]" >&2; exit 2 ;; esac
+user=$(id -un); self=$(readlink -f "$0")
+said_keys() { if [[ "$1" == 1 ]]; then echo "1 key"; else echo "$1 keys"; fi; }
+n=$(security_keys_of "$user")
+
+if [[ -z "$mode" ]]; then
+  if (( n > 0 )) && security_key_pam_is_on; then echo "A security key approves for you: $(said_keys "$n")"; else echo "No security key approves for you"; fi
+  exit 0
+fi
+
+if [[ "$mode" == remove ]]; then
+  (( n > 0 )) || { core_done "You have no security key here"; exit 0; }
+  core_sudo "Removing your security keys needs your password" "$self" --root remove >/dev/null 2>&1 || core_fail 1 "Your keys could not be removed. Try again in a moment."   # /etc/takumi/u2f-keys, /etc/pam.d/sudo, /etc/pam.d/polkit-1
+  core_done "Your security keys no longer approve here; the password does, as before."
+  exit 0
+fi
+
+if ! command -v pamu2fcfg >/dev/null; then
+  core_note "Installing pam-u2f, which lets a key answer sudo…"
+  # pacman: the package's files under /usr and its entry in /var/lib/pacman
+  core_sudo "Installing pam-u2f needs your password" pacman -S --needed --noconfirm pam-u2f >/dev/null 2>&1 || core_fail 1 "pam-u2f did not install. Check the network and try again."
+fi
+core_note "Touch your security key when it blinks…"
+cred=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/takumi-key.XXXXXX"); trap 'rm -f "${cred:?}"' EXIT
+pamu2fcfg -n -o "$security_key_origin" -i "$security_key_origin" > "$cred" 2>/dev/null || core_fail 3 "No key answered. Plug it in, touch it when it blinks, and try again."
+[[ -s "$cred" ]] || core_fail 3 "No key answered. Plug it in, touch it when it blinks, and try again."
+core_sudo "Letting your key approve changes needs your password" "$self" --root add "$cred" >/dev/null 2>&1 || core_fail 1 "The key could not be kept. Try again in a moment."   # /etc/takumi/u2f-keys, /etc/pam.d/sudo, /etc/pam.d/polkit-1
+n=$(security_keys_of "$user")
+core_done "A touch of your key approves from now on: $(said_keys "$n") here. Without the key, the password does."

@@ -51,6 +51,20 @@ The password is asked once, for the packages, and once more only if you have
 no range of user IDs of your own (`/etc/subuid`, `/etc/subgid`), which
 rootless containers need.
 
+## Databases
+
+`takumi dev database postgres` (or `mysql`, `mariadb`, `redis`, `mongo`) runs
+that database in a Podman container of its project's own image from Docker
+Hub, named `takumi-<database>`, its data in a volume of the same name so a new
+container finds it again. It answers on this computer only (`127.0.0.1`, at
+the database's usual port) and asks no password: it is for building things,
+never for other computers. The last line is the address to give your app
+(`postgresql://postgres@127.0.0.1:5432/postgres`). It starts again after a
+restart (`podman-restart.service`, as you). `stop` and `start` do what they
+say; `remove` takes the container away and keeps the data (`podman volume rm
+takumi-<database>` deletes it). Without a word it lists yours and whether
+they run. Containers come first: `takumi dev containers`.
+
 ## Git and GitHub
 
 "Set up Git and GitHub" asks your name, offering the one on your account,
@@ -138,6 +152,7 @@ the server out.
 ```
 takumi dev [node|python|ruby|go|rust|java|php]
 takumi dev containers
+takumi dev database [postgres|mysql|mariadb|redis|mongo] [stop|start|remove]
 takumi dev git
 takumi dev ssh [--show]                     an SSH key, on GitHub when signed in
 takumi agent open <claude|codex|opencode>
@@ -156,7 +171,6 @@ came, or no · 1 anything else.
 
 ## Not yet
 
-- Databases in containers, ready to use (PostgreSQL, MySQL, Redis).
 - Each language's version chosen in the Core; mise's own commands choose
   them today (`mise use node@22`).
 - OpenCode is not given Takumi's MCP server or hooks: it reads neither

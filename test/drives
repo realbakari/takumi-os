@@ -391,5 +391,12 @@ rc=0; commands/drive/cloud add icloud >/dev/null 2>&1 || rc=$?
 check "cloud: a cloud Takumi does not know" '[[ $rc -eq 2 ]]'
 check "writing, health and clouds: nothing written outside the home and the runtime folder" '[[ -z "$(find "$t" -type f -newer "$t/img/arch.iso" ! -path "$t/home/*" ! -path "$t/state/*" ! -path "$t/run/*" ! -path "$t/bin/*" ! -path "$t/stubs/*")" ]]'
 
+# --- Disk speed (takumi disk speed, docs/drives.md): real writes and reads of a small file, which goes again.
+mkdir -p "$t/speed"
+rc=0; out=$(PATH="$repo/bin:/usr/bin:/bin" TAKUMI_SPEED_MB=8 takumi disk speed "$t/speed" 2>&1) || rc=$?   # the real dd, not this suite's fake
+check "speed: write and read in megabytes a second, the file gone after ($out)" '[[ $rc == 0 && "$out" =~ ^Write\ [0-9]+\ MB/s\ ·\ Read\ [0-9]+\ MB/s\ ·\ 8\ MB\ in ]] && [[ -z "$(ls -A "$t/speed")" ]] && [[ -z "$(ls "$XDG_RUNTIME_DIR" | grep speed || true)" ]]'
+rc=0; PATH="$repo/bin:/usr/bin:/bin" takumi disk speed "$t/no-such" >/dev/null 2>&1 || rc=$?
+check "speed: a folder that is not there changes nothing" '[[ $rc == 1 ]]'
+
 echo "   $(grep -c '^check ' "$0") drive checks against a fake udisks"
 exit $status

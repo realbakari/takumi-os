@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: A terminal that drops down from the top of the screen, and goes again with the same key
+usage: [--close]
+example: takumi window drop
+risk: 0
+title: Drop-down terminal
+words: dropdown drop down quake guake scratchpad quick terminal shell console overlay floating
+glyph: term
+ABOUT
+set -euo pipefail
+# Super+Shift+Return. foot, as app id takumi-drop, which a rule in defaults.kdl floats at the top centre of the
+# screen, wide and half as tall (niri's wiki, Window Rules: default-floating-position). The key goes to it when
+# it is open elsewhere, and closes it when you are in it: niri hides no window, so the drop-down goes. With tmux
+# installed it runs one tmux session, takumi-drop, which outlives the window: what you left running is there
+# the next time it drops down. Exit status: 0 done · 1 niri did not answer · 3 foot is not installed.
+id=takumi-drop
+command -v jq >/dev/null || { echo "jq is needed to read niri's windows"; exit 1; }
+wins=$(niri msg --json windows 2>/dev/null) || { echo "niri did not answer"; exit 1; }
+row=$(jq -r --arg a "$id" '[.[] | select(.app_id == $a)] | first // empty | "\(.id) \(.is_focused)"' <<< "$wins")
+if [[ -n "$row" ]]; then
+  wid=${row% *} focused=${row#* }
+  if [[ "${1:-}" == --close || "$focused" == true ]]; then
+    niri msg action close-window --id "$wid" >/dev/null 2>&1 || true
+  else
+    niri msg action focus-window --id "$wid" >/dev/null 2>&1 || true
+  fi
+  exit 0
+fi
+[[ "${1:-}" == --close ]] && exit 0
+command -v foot >/dev/null || { echo "The drop-down terminal needs foot, which is not installed"; exit 3; }
+if command -v tmux >/dev/null; then
+  setsid -f foot --app-id "$id" --title "Drop-down" tmux new-session -A -s "$id" >/dev/null 2>&1
+else
+  setsid -f foot --app-id "$id" --title "Drop-down" >/dev/null 2>&1
+fi

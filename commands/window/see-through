@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make an app's windows see-through, so the sky or what is behind shows through, or solid again
+usage: [app-id] [on|off]
+example: takumi window see-through foot on
+risk: 0
+title: See-through window
+words: transparent transparency opacity see through translucent clear glass window solid opaque
+glyph: contrast
+ABOUT
+set -euo pipefail
+# Super+Ctrl+Backspace. niri's opacity rule, at 88%, for every window of the app (see-through.kdl,
+# lib/window.sh): niri gives an app's windows their rules by app id, so the choice is the app's and is there
+# after a restart. Without an app it is the app of the window you are in; without on or off it switches over.
+# Exit status: 0 done · 1 niri did not answer · 2 usage · 3 no window in use · 4 not an app id.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; break; }; done
+declare -F window_render_clear >/dev/null || { echo "takumi: the window library is missing" >&2; exit 1; }
+app="" want=""
+for a; do
+  case "$a" in
+    on | off) want=$a ;;
+    -*) echo "usage: takumi window see-through [app-id] [on|off]" >&2; exit 2 ;;
+    *) app=$a ;;
+  esac
+done
+if [[ -z "$app" ]]; then
+  command -v jq >/dev/null || { echo "jq is needed to read niri's windows"; exit 1; }
+  win=$(niri msg --json focused-window 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+  app=$(jq -r '.app_id // ""' <<< "$win" 2>/dev/null || true)
+  [[ -n "$app" ]] || { echo "No window is in use"; exit 3; }
+fi
+window_app_ok "$app" || { echo "$app is not an app id a rule can name"; exit 4; }
+if [[ -z "$want" ]]; then if window_is_clear "$app"; then want=off; else want=on; fi; fi
+if [[ $want == on ]]; then
+  { window_clear_apps | grep -vxF "$app" || true; printf '%s\n' "$app"; } | window_render_clear
+  said="$app is see-through"
+else
+  { window_clear_apps | grep -vxF "$app" || true; } | window_render_clear
+  said="$app is solid"
+fi
+window_reload
+takumi notice contrast "$said" "Super+Ctrl+Backspace switches it back" >/dev/null 2>&1 || true
+echo "$said"

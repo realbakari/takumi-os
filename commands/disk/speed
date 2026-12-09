@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: How fast the disk writes and reads, measured in a folder of yours, in megabytes a second
+usage: [folder]
+example: takumi disk speed
+risk: 0
+title: Disk speed
+words: disk speed test benchmark ssd nvme drive fast slow read write throughput performance storage
+glyph: drive
+ABOUT
+set -euo pipefail
+# Writes 1 GiB (less when the disk has less than 4 GiB free) of random bytes into a file in the folder, your home
+# when none is given, then reads it back, and removes it. Random, because Btrfs squeezes repeated bytes and the
+# disk would seem faster than it is; written and read past the page cache (dd's direct flags) where the file
+# system allows, so memory does not answer for the disk. The bytes are made first, in memory, untimed. Only
+# whole-file speed in large blocks is measured: what copying a film feels like, not starting an app.
+# TAKUMI_SPEED_MB sets the size, for tests. Exit status: 0 measured · 1 the file could not be written · 2 usage.
+dir=${1:-$HOME}
+[[ "$dir" == -* ]] && { echo "usage: takumi disk speed [folder]" >&2; exit 2; }
+[[ -d "$dir" && -w "$dir" ]] || { echo "$dir is not a folder you can write in"; exit 1; }
+mb=${TAKUMI_SPEED_MB:-1024}
+free_mb=$(df -Pm "$dir" | awk 'NR == 2 { print $4 }')
+if [[ -z "${TAKUMI_SPEED_MB:-}" && "${free_mb:-0}" -lt 4096 ]]; then mb=$(( free_mb / 4 )); fi
+(( mb >= 8 )) || { echo "The disk is too full to measure: ${free_mb:-0} MB free"; exit 1; }
+
+# Chunks of up to 256 MiB kept in memory (XDG_RUNTIME_DIR is memory), written as many times as the size needs.
+chunk_mb=$(( mb < 256 ? mb : 256 )); times=$(( mb / chunk_mb )); mb=$(( chunk_mb * times ))
+mem=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}
+chunk=$(mktemp "$mem/takumi-speed-chunk.XXXXXX")
+file=$(mktemp "$dir/.takumi-speed.XXXXXX")
+trap 'rm -f "${chunk:?}" "${file:?}"' EXIT
+head -c $(( chunk_mb * 1048576 )) /dev/urandom > "$chunk"
+
+now_us() {
+  if [[ -n "${EPOCHREALTIME:-}" ]]; then local t=${EPOCHREALTIME/[.,]/}; printf '%s' "$t"
+  else local n; n=$(date +%s%N); if [[ "$n" =~ ^[0-9]+$ ]]; then printf '%s' "${n:0:${#n}-3}"; else printf '%s000000' "$(date +%s)"; fi; fi
+}
+put() {   # <n>: chunk n written in its place in the file
+  if [[ -n "$direct" ]]; then dd if="$chunk" of="$file" bs=1M seek=$(( $1 * chunk_mb )) oflag=direct conv=notrunc status=none 2>/dev/null
+  else cat "$chunk" >> "$file"; fi
+}
+get() {
+  if [[ -n "$direct" ]]; then dd if="$file" of=/dev/null bs=1M iflag=direct status=none 2>/dev/null
+  else cat "$file" > /dev/null; fi
+}
+direct=yes
+put 0 || direct=""
+: > "$file"
+t0=$(now_us)
+for (( i = 0; i < times; i++ )); do put "$i" || { echo "The test file could not be written in $dir"; exit 1; }; done
+sync "$file" 2>/dev/null || sync
+t1=$(now_us)
+get || { echo "The test file could not be read back"; exit 1; }
+t2=$(now_us)
+rate() { awk -v mb="$mb" -v us="$1" 'BEGIN { if (us < 1) us = 1; printf "%d", mb / (us / 1000000) }'; }
+w=$(rate $(( t1 - t0 ))) r=$(rate $(( t2 - t1 )))
+on=$(df -P "$dir" | awk 'NR == 2 { print $1 }'); on=${on##*/}
+note=""; [[ -n "$direct" ]] || note=" (through memory: this file system takes no direct reads, so reading seems faster)"
+printf 'Write %s MB/s · Read %s MB/s · %s MB in %s, on %s%s\n' "$w" "$r" "$mb" "$dir" "$on" "$note"

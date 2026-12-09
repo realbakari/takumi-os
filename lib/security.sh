@@ -107,12 +107,13 @@ security_pam_without() {
     skip && index($0, ENVIRON["M"] ": end") == 1 { skip = 0; next }
     !skip' "$1"
 }
-# security_pam_with <file>: the file's text with Takumi's lines in front of its first auth line for system-auth.
-# Fails when it has none: a file someone rewrote by hand stays as it is.
+# security_pam_with <file> [mark block-function]: the file's text with Takumi's lines (the finger's, or another
+# mark's) in front of its first auth line for system-auth. Fails when it has none: a file someone rewrote by
+# hand stays as it is.
 security_pam_with() {
   local text
-  text=$(security_pam_without "$1") || return 1
-  B=$(security_pam_block) awk '!done && $1 == "auth" && ($2 == "include" || $2 == "substack") && $3 == "system-auth" { print ENVIRON["B"]; done = 1 }
+  text=$(security_pam_without "$1" "${2:-}") || return 1
+  B=$("${3:-security_pam_block}") awk '!done && $1 == "auth" && ($2 == "include" || $2 == "substack") && $3 == "system-auth" { print ENVIRON["B"]; done = 1 }
     { print }
     END { exit !done }' <<< "$text"
 }
@@ -138,6 +139,57 @@ security_finger_pam() {
     security_write "$f" "$want" || return 1
     echo "security: fingerprint $1 in $f"
   done
+}
+
+# --- A security key for sudo and polkit ---
+# A FIDO2 or U2F key (a YubiKey, a SoloKey, a Nitrokey…) answers sudo and polkit with a touch, through pam_u2f
+# (https://developers.yubico.com/pam-u2f/). Its lines go in front of system-auth as the finger's do, marked
+# apart. The keys are in one file root owns, /etc/takumi/u2f-keys, one person a line, so nobody adds a key for
+# someone else; "sufficient" and no nouserok, so a key that is missing or not touched goes on to the password.
+# pam_exec asks takumi security key-ready first: sudo without a terminal (a Takumi command in the Core) goes
+# straight to the password, because nothing on the screen would say "touch your key".
+security_key_mark='# takumi-security-key'
+security_key_file=${TAKUMI_U2F_KEYS:-/etc/takumi/u2f-keys}
+security_key_origin=pam://takumi
+security_key_block() {
+  printf '%s\n' "$security_key_mark: begin (takumi security key; docs/security.md)" \
+    'auth       [success=ignore default=1]  pam_exec.so quiet /usr/lib/takumi/commands/security/key-ready' \
+    "auth       sufficient                  pam_u2f.so cue authfile=$security_key_file origin=$security_key_origin appid=$security_key_origin" \
+    "$security_key_mark: end"
+}
+security_key_pam_is_on() { grep -qs "^$security_key_mark: begin" "$security_pam_dir/sudo" "$security_pam_dir/polkit-1"; }
+# security_keys_of <user>: how many keys the person has (0 when none).
+security_keys_of() {
+  awk -F ':' -v u="$1" '$1 == u { n = split(substr($0, length(u) + 2), k, ":") } END { print n + 0 }' "$security_key_file" 2>/dev/null || echo 0
+}
+# security_key_pam <on|off>: as root, as security_finger_pam does for the finger.
+security_key_pam() {
+  local name f v src want
+  for name in $security_pam_files; do
+    f="$security_pam_dir/$name" v="$security_vendor_pam/$name"   # /etc/pam.d/sudo, /etc/pam.d/polkit-1
+    if [[ "$1" == on ]]; then
+      if [[ -f "$f" ]]; then src=$f; elif [[ -f "$v" ]]; then src=$v; else continue; fi
+      want=$(security_pam_with "$src" "$security_key_mark" security_key_block) || { echo "security: $src has no auth line for system-auth; left as it is" >&2; continue; }
+    else
+      grep -qs "^$security_key_mark: begin" "$f" || continue
+      want=$(security_pam_without "$f" "$security_key_mark")
+      if [[ -f "$v" && "$want" == "$(cat "$v")" ]]; then
+        rm -f "$f"; echo "security: security key off, $f is the package's own again"; continue
+      fi
+    fi
+    if [[ -f "$f" && "$want" == "$(cat "$f")" ]]; then continue; fi
+    security_write "$f" "$want" || return 1
+    echo "security: security key $1 in $f"
+  done
+}
+# security_key_set <user> [credentials]: as root. The person's line in the keys file, credentials as pamu2fcfg
+# prints them after the user's name (one or more, each after a colon); none removes the line.
+security_key_set() {
+  local u=$1 c=${2:-} text
+  mkdir -p "${security_key_file%/*}"   # /etc/takumi
+  text=$(awk -F ':' -v u="$u" '$1 != u' "$security_key_file" 2>/dev/null || true)
+  [[ -n "$c" ]] && text=$(printf '%s%s%s:%s' "$text" "${text:+$'\n'}" "$u" "$c")
+  if [[ -z "$text" ]]; then rm -f "$security_key_file"; else security_write "$security_key_file" "$text"; fi   # /etc/takumi/u2f-keys
 }
 
 # --- Secure Boot ---

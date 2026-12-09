@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Run a database for your projects in a container: PostgreSQL, MySQL, MariaDB, Redis or MongoDB
+usage: [postgres|mysql|mariadb|redis|mongo] [stop|start|remove]
+example: takumi dev database postgres
+risk: 1
+title: A database for development
+words: database postgres postgresql mysql mariadb redis valkey mongo mongodb sql container developer local server
+glyph: chip
+ABOUT
+set -euo pipefail
+# Each database is one Podman container of its project's own image (takumi dev containers sets Podman up),
+# named takumi-<database>, its data in a volume of the same name so a new container finds it again. It answers
+# on this computer only (127.0.0.1, at the database's usual port) and asks no password: it is for building
+# things, never for other computers. It starts again after a restart (podman-restart.service, as you).
+# remove takes the container away and keeps the data; podman volume rm takumi-<database> deletes it. Without a
+# word: the databases you have and whether they run. Exit status: 0 done · 1 Podman failed · 2 usage · 3 not set
+# up for containers.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+usage() { echo "usage: takumi dev database [postgres|mysql|mariadb|redis|mongo] [stop|start|remove]" >&2; exit 2; }
+
+# name | image | port | where the data lives in the container | what it is told at its start | how to reach it
+spec() {
+  case "$1" in
+    postgres) echo "docker.io/library/postgres:17|5432|/var/lib/postgresql/data|POSTGRES_HOST_AUTH_METHOD=trust|postgresql://postgres@127.0.0.1:5432/postgres" ;;
+    mysql)    echo "docker.io/library/mysql:8.4|3306|/var/lib/mysql|MYSQL_ALLOW_EMPTY_PASSWORD=yes|mysql://root@127.0.0.1:3306" ;;
+    mariadb)  echo "docker.io/library/mariadb:11|3306|/var/lib/mysql|MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=yes|mysql://root@127.0.0.1:3306" ;;
+    redis)    echo "docker.io/library/redis:7|6379|/data||redis://127.0.0.1:6379" ;;
+    mongo)    echo "docker.io/library/mongo:8|27017|/data/db||mongodb://127.0.0.1:27017" ;;
+    *) return 1 ;;
+  esac
+}
+alias_of() { case "$1" in postgresql|pg) echo postgres ;; mongodb) echo mongo ;; *) echo "$1" ;; esac; }
+
+command -v podman >/dev/null || core_fail 3 "Containers are not set up yet: takumi dev containers sets them up"
+state() { podman container inspect -f '{{.State.Status}}' "takumi-$1" 2>/dev/null || true; }
+
+db=$(alias_of "${1:-}"); act=${2:-start}
+if [[ -z "$db" ]]; then
+  found=""
+  for d in postgres mysql mariadb redis mongo; do
+    s=$(state "$d"); [[ -n "$s" ]] || continue
+    IFS="|" read -r _ _ _ _ url <<< "$(spec "$d")"
+    if [[ "$s" == running ]]; then printf '%-9s running  %s\n' "$d" "$url"; else printf '%-9s stopped  takumi dev database %s start\n' "$d" "$d"; fi
+    found=yes
+  done
+  [[ -n "$found" ]] || echo "No database yet: takumi dev database postgres (or mysql, mariadb, redis, mongo)"
+  exit 0
+fi
+line=$(spec "$db") || usage
+IFS='|' read -r image port inside env url <<< "$line"
+name="takumi-$db"
+s=$(state "$db")
+
+case "$act" in
+  stop)
+    [[ "$s" == running ]] || { core_done "$db is not running"; exit 0; }
+    podman stop "$name" >/dev/null || core_fail 1 "$db did not stop"
+    core_done "$db stopped; its data stays" ;;
+  remove)
+    [[ -n "$s" ]] || { core_done "There is no $db container"; exit 0; }
+    podman rm -f "$name" >/dev/null || core_fail 1 "$db could not be removed"
+    core_done "$db is gone; its data stays in the volume $name (podman volume rm $name deletes it)" ;;
+  start)
+    if [[ "$s" == running ]]; then core_done "$db is running: $url"; exit 0; fi
+    if [[ -n "$s" ]]; then
+      podman start "$name" >/dev/null || core_fail 1 "$db did not start"
+    else
+      # Another program at the port means a second database would not answer there.
+      if command -v ss >/dev/null && [[ -n "$(ss -Hltn "sport = :$port" 2>/dev/null)" ]]; then
+        core_fail 1 "Something on this computer already answers at port $port; stop it, or the other database, first"
+      fi
+      core_note "Fetching $db and starting it…"
+      args=(run -d --name "$name" --restart always -p "127.0.0.1:$port:$port" -v "$name:$inside" --label takumi.database="$db")
+      [[ -n "$env" ]] && args+=(-e "$env")
+      podman "${args[@]}" "$image" >/dev/null || core_fail 1 "$db did not start. Check the network: its image comes from Docker Hub"
+      systemctl --user enable podman-restart.service >/dev/null 2>&1 || true
+    fi
+    core_done "$db is running: $url" ;;
+  *) usage ;;
+esac

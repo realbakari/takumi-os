@@ -145,6 +145,27 @@ windows meet edge to edge; `on` removes the file. niri merges a layout block
 from an include, changing only what it names
 ([niri: Include](https://github.com/niri-wm/niri/wiki/Configuration:-Include)).
 
+## See-through apps
+
+`takumi window see-through` (Super+Ctrl+Backspace) makes the app of the window
+you are in see-through, at 88%, or solid again; with an app id and `on` or
+`off` it sets that one. niri gives windows their rules by app id, so the
+choice is the app's, every window of it, and it is there after a restart. The
+apps are kept in `~/.config/takumi/see-through` and written into
+`see-through.kdl` as one rule with niri's `opacity`, which covers the whole
+window, its words too
+([niri: Window Rules](https://github.com/niri-wm/niri/wiki/Configuration:-Window-Rules)).
+With glass on, what shows through is blurred.
+
+## The drop-down terminal
+
+`takumi window drop` (Super+Shift+Return) opens foot as `takumi-drop`, which a
+rule in `defaults.kdl` floats at the top centre of the screen, 70% wide and
+half as tall. The key goes to it when it is open behind other windows, and
+closes it when you are in it: niri has no way to hide a window, so the
+drop-down goes. With tmux installed it runs one tmux session, `takumi-drop`,
+which outlives the window, so what you left running is there the next time.
+
 ## Hot corners
 
 The pointer at the very top-left corner opens the overview, during a drag
@@ -237,6 +258,9 @@ Full list in `config/niri/takumi/defaults.kdl`; this is the shape.
 | `Super+1..9` | Workspace; `Super+0` the one before |
 | `Super+Shift+=` / `-` | The window taller or shorter in its column |
 | `Super+Backspace` | Space between windows, or none (`takumi window gaps`) |
+| `Super+Ctrl+Backspace` | This app see-through, or solid (`takumi window see-through`) |
+| `Super+Shift+Return` | The drop-down terminal, or away again (`takumi window drop`) |
+| `Super+Ctrl+B` | The theme's next picture on the sky; `Shift` the one before (`takumi theme sky`) |
 | `Super+Shift+Ctrl+Up/Down` | The workspace to the next or previous screen |
 | `Super+Ctrl+=` / `-` | Everything on this screen bigger or smaller (`takumi display scale`) |
 | `Super+Tab` | Previous window (any workspace) |

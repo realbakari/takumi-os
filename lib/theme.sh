@@ -24,6 +24,54 @@ theme_find() {
 # theme_current: the theme you chose.
 theme_current() { local n; n=$(cat "$HOME/.config/takumi/theme" 2>/dev/null || true); printf '%s' "${n:-ion}"; }
 
+# --- The sky's picture ---
+# A theme's skies/ folder holds its pictures: default.*, one per phase (dawn.*, day.* ...), and any others. Yours
+# for a theme go in ~/.config/takumi/skies/<theme>/. takumi theme sky steps through them all and the painted sky;
+# what you chose is kept for each theme in sky-choice (theme <TAB> file name, or "painted").
+theme_sky_choice="$HOME/.config/takumi/sky-choice"
+theme_sky_user="$HOME/.config/takumi/skies"
+
+# theme_is_picture <file>: true for a file the Sky shows (PNG, JPEG, WebP, BMP).
+theme_is_picture() {
+  [[ -f "$1" ]] || return 1
+  case "$1" in *.[Pp][Nn][Gg]|*.[Jj][Pp][Gg]|*.[Jj][Pp][Ee][Gg]|*.[Ww][Ee][Bb][Pp]|*.[Bb][Mm][Pp]) return 0 ;; esac
+  return 1
+}
+
+# theme_skies <name> <folder>: every picture the theme can show, its own then yours, each list by name.
+theme_skies() {
+  local f
+  for f in "$2/skies"/* "$theme_sky_user/$1"/*; do theme_is_picture "$f" && printf '%s\n' "$f"; done
+  return 0
+}
+
+# theme_sky_chosen <name>: the file name you chose for the theme, "painted", or nothing.
+theme_sky_chosen() {
+  [[ -f "$theme_sky_choice" ]] || return 0
+  awk -F '\t' -v n="$1" '$1 == n { c = $2 } END { if (c != "") print c }' "$theme_sky_choice"
+}
+
+# theme_sky <name> <folder> <phase>: the picture the Sky shows, or nothing for the painted sky. Your choice
+# first, then skies/<phase>.*, then skies/default.*. A chosen picture that has gone counts as no choice.
+theme_sky() {
+  local chosen f
+  chosen=$(theme_sky_chosen "$1")
+  [[ "$chosen" == painted ]] && return 0
+  if [[ -n "$chosen" ]]; then
+    while IFS= read -r f; do [[ "${f##*/}" == "$chosen" ]] && { printf '%s' "$f"; return 0; }; done < <(theme_skies "$1" "$2")
+  fi
+  for f in "$2/skies/$3".* "$2/skies/default".*; do theme_is_picture "$f" && { printf '%s' "$f"; return 0; }; done
+  return 0
+}
+
+# theme_sky_choose <name> <file name|painted|"">: keeps the choice for the theme; empty forgets it.
+theme_sky_choose() {
+  mkdir -p "${theme_sky_choice%/*}"
+  { [[ -f "$theme_sky_choice" ]] && awk -F '\t' -v n="$1" '$1 != n' "$theme_sky_choice"
+    [[ -n "$2" ]] && printf '%s\t%s\n' "$1" "$2"; } > "$theme_sky_choice.tmp" || true
+  mv -f "$theme_sky_choice.tmp" "$theme_sky_choice"
+}
+
 # theme_meta <theme.toml> <key>: a [meta] value, quoted or bare.
 theme_meta() {
   awk -v want="$2" '

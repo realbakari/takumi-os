@@ -10,6 +10,7 @@
 #   ~/.config/takumi/places      app-id <TAB> name -> places.kdl      (takumi window place)
 #   corners.kdl  the corners that open the overview (takumi window corner)
 #   tablet.kdl   the screen a drawing tablet draws on (takumi keys tablet)
+#   ~/.config/takumi/see-through  one app id a line -> see-through.kdl (takumi window see-through)
 # niri's own rules (its wiki, Configuration: Named Workspaces, Window Rules, Gestures, Input):
 # https://github.com/niri-wm/niri/wiki
 
@@ -20,6 +21,9 @@ window_corners="$window_dir/corners.kdl"
 window_tablet="$window_dir/tablet.kdl"
 window_names_list="$HOME/.config/takumi/workspaces"
 window_places_list="$HOME/.config/takumi/places"
+window_clear_kdl="$window_dir/see-through.kdl"
+window_clear_list="$HOME/.config/takumi/see-through"
+window_clear_opacity=0.88
 window_corner_names="top-left top-right bottom-left bottom-right"
 
 # window_kdl_string <text>: the text as a KDL string, its backslashes and quotes escaped.
@@ -99,6 +103,36 @@ window_render_places() {
     printf 'window-rule {\n    match app-id=r#"^%s$"#\n    open-on-workspace %s\n}\n' "$re" "$(window_kdl_string "$name")"
   done < "$window_places_list" |
     window_write "$window_places_kdl" "Apps that open on a workspace of yours (takumi window place, docs/the-strip.md). Written whole by that command."
+}
+
+# --- See-through apps ---------------------------------------------------------------------------------------
+
+# window_clear_apps: the apps you made see-through, one app id a line.
+window_clear_apps() { [[ -f "$window_clear_list" ]] && grep -v '^[[:space:]]*$' "$window_clear_list" || true; }
+
+# window_is_clear <app-id>: true when the app is see-through.
+window_is_clear() { grep -qxF "$1" <<< "$(window_clear_apps)"; }
+
+# window_render_clear < app ids: see-through.kdl, one rule for them all. niri's opacity rule covers the whole
+# window, its words too (its wiki, Window Rules: opacity); with glass on, what shows through is blurred.
+window_render_clear() {
+  local app re="" r
+  mkdir -p "${window_clear_list%/*}"
+  grep -v '^[[:space:]]*$' > "$window_clear_list.tmp" || true
+  mv -f "$window_clear_list.tmp" "$window_clear_list"
+  {
+    while IFS= read -r app; do
+      window_app_ok "$app" || continue
+      r=$(printf '%s' "$app" | sed 's/[.]/\\./g')
+      printf '    match app-id=r#"^%s$"#\n' "$r"; re=yes
+    done < "$window_clear_list"
+  } > "$window_clear_list.rules"
+  if [[ -n "$re" ]]; then
+    { printf 'window-rule {\n'; cat "$window_clear_list.rules"; printf '    opacity %s\n}\n' "$window_clear_opacity"; }
+  else
+    :
+  fi | window_write "$window_clear_kdl" "Apps you made see-through (takumi window see-through, docs/the-strip.md). Written whole by that command."
+  rm -f "$window_clear_list.rules"
 }
 
 # --- Hot corners -------------------------------------------------------------------------------------------

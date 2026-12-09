@@ -89,6 +89,19 @@ root, so the password is asked in the Core; the first time it offers to
 install smartmontools from Arch. The disks of a virtual machine, and most USB
 drives, do not report their health.
 
+## Disk speed
+
+`takumi disk speed [folder]` ("disk speed" in the Palette) writes 1 GiB of
+random bytes into a file in the folder, your home when none is given, reads it
+back and removes it: **Write 1850 MB/s · Read 3210 MB/s · 1024 MB in
+/home/ana, on nvme0n1p2**. Random, because Btrfs squeezes repeated bytes and
+the disk would seem faster than it is; written and read past the page cache
+(dd's direct flags) where the file system allows, so memory does not answer
+for the disk, and it says so when it cannot. The bytes are made first, in
+memory, untimed. A disk with less than 4 GiB free is measured with a quarter
+of what is free. It measures whole files in large blocks, what copying a film
+feels like, not how quickly an app starts.
+
 ## OneDrive, Google Drive and Dropbox
 
 "Add OneDrive", "Add Google Drive" and "Add Dropbox" (type the cloud's name,
@@ -117,6 +130,7 @@ takumi drive eject <name>                      close it and power it off
 takumi drive format <name> <exfat|fat32|ext4>  erase it (a conversation that asks twice)
 takumi drive write [image] [drive]             write a disk image to a USB stick or card (you type its name)
 takumi drive health [disk] [--json]            each disk's health in words
+takumi disk speed [folder]                     how fast the disk writes and reads
 takumi drive cloud add <onedrive|google|dropbox>   the cloud as a folder in your home
 takumi drive cloud remove <onedrive|google|dropbox>
 takumi drive cloud list [--json]               which clouds are connected, signed in or off

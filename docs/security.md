@@ -124,6 +124,31 @@ match shakes the mark and outlines it red, and the line under the field says
 your password" until the next lock. The mark is not there with the lid
 closed, before the reader answers after a wake, or when no finger is known.
 
+## A security key
+
+`takumi security key add` ("Security key" in the Palette) lets a touch of a
+FIDO2 or U2F key (a YubiKey, a SoloKey, a Nitrokey) approve sudo and polkit.
+It installs `pam-u2f` when it is missing, asks the key for a credential while
+you touch it (`pamu2fcfg`), and then, as root, adds it to your line in
+`/etc/takumi/u2f-keys` and puts Takumi's lines in front of `system-auth` in
+`/etc/pam.d/sudo` and `/etc/pam.d/polkit-1`, marked `# takumi-security-key`
+apart from the finger's ([pam-u2f](https://developers.yubico.com/pam-u2f/)).
+Adding again adds a spare beside the first. `remove` takes your keys away,
+and the lines once nobody here has one.
+
+- One file root owns holds everyone's keys, so nobody adds a key for someone
+  else; the root half of the command takes only a credential for the person
+  sudo says asked, in pamu2fcfg's own shape.
+- `sufficient` and no `nouserok`: a key that is not plugged in, not touched,
+  or not yours goes on to the password, as before.
+- `takumi security key-ready` runs first (pam_exec): sudo without a terminal,
+  a Takumi command in the Core, goes straight to the password, because
+  nothing on the screen would say "touch your key".
+- Websites that sign in with a key need nothing from Takumi: the browser asks
+  the key itself.
+
+Exit status: 0 done · 1 not possible here · 3 no key answered.
+
 ## Secure Boot
 
 With Secure Boot on, the firmware starts only what this computer's own keys
@@ -159,6 +184,7 @@ The Core runs these; they work at a terminal too.
 ```
 takumi password                              change your password, for the account and the disk
 takumi security fingerprint [on|off|--check] add a finger, remove your fingerprints; no word: the state
+takumi security key [add|remove]             a touch of a security key approves; no word: the state
 takumi security secure-boot                  Secure Boot's state, and setting it up
 takumi disk tpm <on|off>                     the disk opens by itself, or asks; no word: the state
 ```
@@ -373,7 +399,9 @@ The code: `lib/security.sh`, `commands/password/main`,
 - **The entries are not signed.** An entry can only name an image this
   computer signed; someone at the boot partition could point one room's entry
   at another room's image, which starts an older system, not a foreign one.
-- **Security keys (FIDO2)** for approvals, and a finger at the login screen.
+- **A finger or a security key at the login screen and the Lock**: both
+  approve sudo and polkit only. A security key is not yet proven with a real
+  key.
 - **An account without administrator rights** cannot change its password
   from the Core yet.
 - The login screen does not say "Locked for 2 minutes"; it says the password

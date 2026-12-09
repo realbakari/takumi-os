@@ -222,6 +222,7 @@ if [[ -x /usr/bin/niri ]]; then
   HOME=$h bash -c 'mkdir -p "$HOME/.config/takumi"; echo on > "$HOME/.config/takumi/glass"'
   HOME=$h TAKUMI_RENDER_OUT=$h/.local/state/takumi/look takumi theme render ion day >/dev/null 2>&1 || true
   printf 'Work\n' | HOME=$h bash -c '. lib/window.sh; window_render_names; printf "org.gnome.Nautilus\tWork\n" | window_render_places'
+  printf 'foot\norg.gnome.Nautilus\n' | HOME=$h bash -c '. lib/window.sh; window_render_clear'
   HOME=$h bash -c '. lib/window.sh; printf "gestures {\n    hot-corners {\n        top-right\n    }\n}\n" | window_write "$window_corners" x; printf "input {\n    tablet {\n        map-to-focused-output\n    }\n}\n" | window_write "$window_tablet" x'
   v=$(HOME=$h /usr/bin/niri validate -c "$h/.config/niri/config.kdl" 2>&1) && vrc=0 || vrc=$?
   check "niri reads the whole home config, every new file in it ($v)" '[[ $vrc == 0 ]]'
@@ -260,6 +261,29 @@ res=$(run switch touchscreen)
 check "touchscreen: no word turns it off ($res)" '[[ "$res" == "0|Touchscreen off" ]] && grep -q "touch {" "$HOME/.config/niri/takumi/touchscreen.kdl" && grep -qE "^ +off$" "$HOME/.config/niri/takumi/touchscreen.kdl"'
 res=$(run switch touchscreen)
 check "touchscreen: again turns it on ($res)" '[[ "$res" == "0|Touchscreen on" && ! -f "$HOME/.config/niri/takumi/touchscreen.kdl" ]] && grep -q "include optional=true \"touchscreen.kdl\"" config/niri/takumi/defaults.kdl'
+
+# See-through apps (docs/the-strip.md): one opacity rule naming every app you chose.
+echo '{"id":7,"app_id":"foot","is_focused":true}' > "$FAKE/focused.json"
+res=$(run window see-through)
+check "see-through: the app in use goes see-through ($res)" '[[ "$res" == "0|foot is see-through" ]] && grep -q "match app-id=r#\"^foot\$\"#" "$k/see-through.kdl" && grep -q "opacity 0.88" "$k/see-through.kdl"'
+res=$(run window see-through org.gnome.Nautilus on)
+check "see-through: a second app joins the same rule ($res)" '[[ "$res" == "0|org.gnome.Nautilus is see-through" && $(grep -c "^window-rule" "$k/see-through.kdl") == 1 ]] && grep -qF "^org\\.gnome\\.Nautilus\$" "$k/see-through.kdl"'
+res=$(run window see-through); run window see-through org.gnome.Nautilus off >/dev/null
+check "see-through: again makes it solid, and with none the rule goes ($res)" '[[ "$res" == "0|foot is solid" ]] && ! grep -q "window-rule" "$k/see-through.kdl" && grep -q "include optional=true \"see-through.kdl\"" config/niri/takumi/defaults.kdl'
+res=$(run window see-through "bad id")
+check "see-through: what is not an app id changes nothing ($res)" '[[ "$res" == "4|"* ]]'
+
+# The drop-down terminal (docs/the-strip.md): open it, go to it, close it from inside.
+printf '#!/bin/sh\nprintf "setsid %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/setsid"; printf '#!/bin/sh\n' > "$t/bin/foot"; chmod +x "$t/bin/setsid" "$t/bin/foot"
+: > "$FAKE/calls"; echo '[]' > "$FAKE/windows.json"
+res=$(run window drop)
+check "drop: none open, it opens foot as takumi-drop ($res)" '[[ "$res" == "0|" ]] && grep -q "^setsid -f foot --app-id takumi-drop" "$FAKE/calls"'
+echo '[{"id":9,"app_id":"takumi-drop","is_focused":false},{"id":7,"app_id":"foot","is_focused":true}]' > "$FAKE/windows.json"; : > "$FAKE/calls"
+run window drop >/dev/null
+check "drop: open elsewhere, the key goes to it" 'grep -qx "niri msg action focus-window --id 9" "$FAKE/calls" && ! grep -q setsid "$FAKE/calls"'
+echo '[{"id":9,"app_id":"takumi-drop","is_focused":true}]' > "$FAKE/windows.json"; : > "$FAKE/calls"
+run window drop >/dev/null
+check "drop: in it, the key closes it; the rule floats it at the top and Super+Shift+Return opens it" 'grep -qx "niri msg action close-window --id 9" "$FAKE/calls" && grep -A4 "takumi-drop" config/niri/takumi/defaults.kdl | grep -q "relative-to=\"top\"" && grep -q "Mod+Shift+Return.*\"window\" \"drop\"" config/niri/takumi/defaults.kdl'
 
 echo "   $n window checks against a fake niri, udev and screen shares"
 exit $status

@@ -388,5 +388,37 @@ check "Messages with nothing today says so under its rule, and never says 0 mess
 check "a level's number never elides (100 is never 1…)" 'grep -q "elide: Text.ElideNone" shell/Core/LevelReading.qml && grep -q "Math.ceil(widest.advanceWidth)" shell/Core/LevelReading.qml'
 check "Displays: what is in use is grey; the accent is the screen you are on" '! grep -q "accentTint(Style.fillTileOn) : pressed" shell/Core/DisplayDeck.qml && ! grep -q "inUse ? Theme.accent\|activeScale ? Theme.accent" shell/Core/DisplayDeck.qml'
 
+# --- The sky's pictures (takumi theme sky, docs/phase-themes.md): next steps through the theme's own and yours,
+# then the painted sky; each theme keeps its choice; reset gives the theme's own back.
+sk=$HOME/.config/takumi/themes/skytest; mkdir -p "$sk/skies"
+cp themes/ion/theme.toml "$sk/theme.toml"; echo PICTURE > "$sk/skies/default.jpg"; echo PICTURE > "$sk/skies/harbour.png"; echo text > "$sk/skies/notes.txt"
+printf 'skytest\n' > "$HOME/.config/takumi/theme"
+look=$HOME/.local/state/takumi/look
+sky_is() { [[ "$(readlink "$look/sky")" == *"/$1" ]]; }
+takumi theme render skytest day >/dev/null
+check "sky: the theme's default shows until you choose" 'sky_is skies/default.jpg'
+res=$(run takumi theme sky next)
+check "sky: next is the theme's next picture ($res)" '[[ "$res" == "0|harbour.png (2 of 2)" ]] && sky_is skies/harbour.png'
+res=$(run takumi theme sky next)
+check "sky: after the last comes the painted sky ($res)" '[[ "$res" == "0|The sky is painted"* && ! -e "$look/sky" ]]'
+res=$(run takumi theme sky next)
+check "sky: then the first again, never a file that is not a picture ($res)" '[[ "$res" == "0|default.jpg (1 of 2)" ]] && sky_is skies/default.jpg'
+res=$(run takumi theme sky previous)
+check "sky: previous goes back round to the painted sky ($res)" '[[ "$res" == "0|The sky is painted"* ]]'
+echo PICTURE > "$t/pics/mine.webp"
+res=$(run takumi theme sky "$t/pics/mine.webp")
+check "sky: a picture of yours is kept with the theme's and shown ($res)" '[[ "$res" == "0|mine.webp is on the sky"* && -f "$HOME/.config/takumi/skies/skytest/mine.webp" ]] && sky_is skytest/mine.webp'
+takumi theme render skytest night >/dev/null
+check "sky: the choice holds through a phase change" 'sky_is skytest/mine.webp && grep -qx "skytest	mine.webp" "$HOME/.config/takumi/sky-choice"'
+res=$(run takumi theme sky reset)
+check "sky: reset gives the theme its own picture back ($res)" 'sky_is skies/default.jpg && ! grep -q skytest "$HOME/.config/takumi/sky-choice"'
+res=$(run takumi theme sky "$t/pics/missing.png")
+check "sky: what is not a picture is refused ($res)" '[[ "$res" == "3|"* ]]'
+mkdir -p "$HOME/.config/takumi/themes/bare"; cp themes/ion/theme.toml "$HOME/.config/takumi/themes/bare/theme.toml"
+printf 'bare\n' > "$HOME/.config/takumi/theme"
+res=$(run takumi theme sky next)
+check "sky: a theme with no pictures says so ($res)" '[[ "$res" == "4|"*"no pictures"* ]]'
+check "sky: Super+Ctrl+B is the next picture" 'grep -q "Mod+Ctrl+B.*\"theme\" \"sky\" \"next\"" config/niri/takumi/defaults.kdl'
+
 echo "   $checks look checks against fake tools"
 exit $status

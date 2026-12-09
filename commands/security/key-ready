@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Whether a security key may be asked for now; PAM runs this before pam_u2f
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# pam_exec runs this, as root, from the lines takumi security key puts in /etc/pam.d/sudo and
+# /etc/pam.d/polkit-1 (docs/security.md). Exit 0: a touch of the key first. Anything else: straight to the
+# password. Bash alone, no other program, because PAM gives it no PATH. sudo without a terminal is a Takumi
+# command in the Core: its password comes from the Core, and nothing there would say "touch your key".
+case "${PAM_SERVICE:-}" in sudo | sudo-i) [[ -n "${PAM_TTY:-}" ]] || exit 1 ;; esac
+exit 0

@@ -10,7 +10,7 @@ midday one.
 themes/<name>/
   theme.toml          required
   sample.png          optional: a 16:9 picture of the theme for its Palette row
-  skies/              optional pictures for the Sky: default.*, or one per phase (dawn.*, day.*, ...)
+  skies/              optional pictures for the Sky: default.*, one per phase (dawn.*, day.*, ...), and any others
 ```
 
 `theme.toml`:
@@ -105,8 +105,9 @@ schedule, so one file controls both.
   reads better, moved lighter or darker in its own hue until it does), and
   `{{hairline}}`, the text at 14% over the background. A file is replaced only when
   its text changes, so apps that watch one are not woken at every phase
-- the `sky` symlink: `skies/<phase>.*` (image extensions only) if the theme has one,
-  else `skies/default.*`; if the theme has no pictures, any stale `sky` link is removed
+- the `sky` symlink: the picture you chose with `takumi theme sky`, else
+  `skies/<phase>.*` (image extensions only) if the theme has one, else
+  `skies/default.*`; with none, or the painted sky chosen, any stale `sky` link is removed
 
 A template is the app's own file with `{{tokens}}` in it, named as the file
 it becomes. Yours in `~/.config/takumi/app-colours/` are rendered first and win
@@ -159,6 +160,20 @@ deterministically from the theme's name, full palette, luminance and the
 clock across six landscape scenes (monolith bay, alpine ridges, orbital wave
 plane, coastal pier, bamboo grove and stratified dunes) with a sun/eclipse by
 day and a starlit crescent with aurora at night. See [shell.md](shell.md#the-sky).
+
+### More than one picture
+
+`takumi theme sky next` (Super+Ctrl+B; `previous`, Super+Shift+Ctrl+B) steps
+through every picture the theme can show: its own `skies/`, then yours for it
+in `~/.config/takumi/skies/<theme>/`, each by file name, then the sky painted
+from its colours, then the first again. `takumi theme sky <picture>` copies a
+picture of yours there and shows it. Each theme keeps what you chose in
+`~/.config/takumi/sky-choice` (theme, a tab, the file name or `painted`), so
+the choice holds through every phase and comes back with the theme; `reset`
+gives the theme its own again, `list` names them with a `*` at the one shown.
+Only the picture changes: the colours stay the theme's. The login screen
+follows it at the next `takumi theme apply`. A theme with no pictures says so
+(exit 4).
 
 ## Shipped themes
 

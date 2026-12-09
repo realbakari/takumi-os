@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Show the theme's next picture on the sky, or the one before, the painted sky, or a picture of yours
+usage: [next|previous|painted|reset|list|<picture>]
+example: takumi theme sky next
+risk: 0
+title: Next picture on the sky
+words: wallpaper background sky picture next previous cycle change photo desktop image painted
+glyph: picture
+ABOUT
+set -euo pipefail
+# Super+Ctrl+B steps to the next. A theme's pictures are its skies/ folder and yours for it in
+# ~/.config/takumi/skies/<theme>/ (lib/theme.sh); after the last comes the sky painted from the theme's
+# colours, then the first again. A picture of your own given by its path is copied there and shown. Each theme
+# keeps what you chose until you choose again; reset goes back to the theme's own (the phase's picture, else its
+# default). Only the sky changes: the colours stay. Exit status: 0 done · 2 usage · 3 no such picture · 4 the
+# theme has no pictures to step through.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
+declare -F theme_sky >/dev/null || { echo "takumi: the theme library is missing" >&2; exit 1; }
+name=$(theme_current)
+dir=$(theme_find "$name") || { echo "no theme named $name" >&2; exit 1; }
+title=$(theme_meta "$dir/theme.toml" title); title=${title:-$name}
+phase=$(takumi phase current 2>/dev/null || echo day)
+word=${1:-next}
+
+show() {   # <choice>: keep it and draw it
+  theme_sky_choose "$name" "$1"
+  takumi theme render "$name" "$phase" >/dev/null
+}
+now_of() { local s; s=$(theme_sky "$name" "$dir" "$phase"); if [[ -n "$s" ]]; then printf '%s' "${s##*/}"; else printf painted; fi; }
+
+case "$word" in
+  list)
+    now=$(now_of)
+    while IFS= read -r f; do
+      b=${f##*/}; if [[ "$b" == "$now" ]]; then printf '* %s\n' "$b"; else printf '  %s\n' "$b"; fi
+    done < <(theme_skies "$name" "$dir")
+    if [[ "$now" == painted ]]; then echo "* painted"; else echo "  painted"; fi
+    exit 0 ;;
+  reset) theme_sky_choose "$name" ""; takumi theme render "$name" "$phase" >/dev/null; echo "The sky is $title's own again"; exit 0 ;;
+  painted) show painted; echo "The sky is painted from $title's colours"; exit 0 ;;
+  next | previous) ;;
+  -*) echo "usage: takumi theme sky [next|previous|painted|reset|list|<picture>]" >&2; exit 2 ;;
+  *)
+    theme_is_picture "$word" || { echo "$word is not a picture the sky can show (PNG, JPEG, WebP or BMP)" >&2; exit 3; }
+    mkdir -p "$theme_sky_user/$name"
+    b=${word##*/}
+    [[ "$(readlink -f "$word")" == "$(readlink -f "$theme_sky_user/$name/$b" 2>/dev/null || true)" ]] || cp -f "$word" "$theme_sky_user/$name/$b"
+    show "$b"
+    echo "$b is on the sky, kept with $title's pictures"
+    exit 0 ;;
+esac
+
+list=(); while IFS= read -r f; do list+=("${f##*/}"); done < <(theme_skies "$name" "$dir")
+if (( ${#list[@]} == 0 )); then
+  takumi notice picture "$title has no pictures" "Its sky is painted from its colours. Add one with takumi theme sky <picture>" >/dev/null 2>&1 || true
+  echo "$title has no pictures; its sky is painted. Add one: takumi theme sky <picture>"
+  exit 4
+fi
+list+=(painted)
+now=$(now_of); at=-1
+for i in "${!list[@]}"; do [[ "${list[$i]}" == "$now" ]] && { at=$i; break; }; done
+n=${#list[@]}
+if [[ "$word" == next ]]; then i=$(( (at + 1) % n )); else i=$(( (at - 1 + n) % n )); (( at < 0 )) && i=$(( n - 1 )); fi
+show "${list[$i]}"
+if [[ "${list[$i]}" == painted ]]; then echo "The sky is painted from $title's colours"; else echo "${list[$i]} ($(( i + 1 )) of $(( n - 1 )))"; fi
