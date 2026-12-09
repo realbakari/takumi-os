@@ -28,11 +28,17 @@ GridView {
     // arrows does not take it back from them.
     property bool byPointer: false
     property real keyedAt: 0
+    // The theme on show follows the selection once it rests (Style.previewDwell): a pointer crossing the grid
+    // does not recolour the screen at every card it passes.
     onCurrentIndexChanged: {
         if (!byPointer) keyedAt = Date.now();
         byPointer = false;
-        const r = themes[currentIndex];
-        if (r && String(r.id).startsWith("theme:")) previewRequested(String(r.id).slice(6));
+        previewRest.restart();
+    }
+    Timer {
+        id: previewRest
+        interval: Style.previewDwell
+        onTriggered: { const r = grid.themes[grid.currentIndex]; if (r && String(r.id).startsWith("theme:")) grid.previewRequested(String(r.id).slice(6)); }
     }
 
     delegate: Pressable {
@@ -51,7 +57,7 @@ GridView {
         accessibleName: cleanTitle + (inUse ? ", in use" : "")
         selected: false
         color: "transparent"
-        onClicked: grid.chosen(modelData)
+        onClicked: { previewRest.stop(); grid.chosen(modelData); }
         // The pointer and the arrows share one selection, so the theme on show is always the one Enter applies.
         onHoveredChanged: {
             if (!hovered || index === grid.currentIndex || grid.moving || Date.now() - grid.keyedAt < Style.pointerYield) return;

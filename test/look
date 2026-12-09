@@ -374,6 +374,8 @@ check "the gallery's one accent is the ring on the theme you are on; the filters
 check "each card shows its four colours, says In use in words, and no longer says Dark or Light" 'grep -q "model: card.sw" $g && grep -q "Words.tr(\"In use\")" $g && ! grep -q "Words.tr(\"Light\")\|Words.tr(\"Dark\")" $g'
 check "a card name keeps its width (no change of weight) and nothing rises in when the gallery opens" '! grep -q "Font.DemiBold" $g && ! grep -q "Translate\|PauseAnimation" $g'
 check "the filters carry their counts, and Auto never repeats the phase it shows" 'grep -q "reading: String(pane.galleryCounts" $o && ! grep -q "Words.tr(\"Auto\") + \" · \"" $o && grep -q "visible: phasePill.now" $o'
+check "a theme previews once its card has rested, not at every card the pointer crosses" 'grep -q "previewRest.restart()" $g && grep -q "interval: Style.previewDwell" $g && grep -q "interval: Style.previewDwell" $o && ! sed -n "/onCurrentIndexChanged/,/^    }/p" $g | grep -q "previewRequested("'
+check "choosing a theme ends any preview at once; only the same theme's new phase waits for it" 'grep -q "if (next.name === name && next.name !== previewing) return;" shell/Look/Theme.qml && ! grep -q "if (next.name !== previewing) return;" shell/Look/Theme.qml'
 
 # --- Quick settings and the Core: light, not loud; quiet until it matters.
 check "a switch on is a faint wash and a hairline of the accent, never a solid disc, and its name is not bold" '! grep -q "Theme.withAlpha(Theme.accent, area.pressed" shell/Core/Tile.qml && grep -q "Theme.accentTint(area.pressed && !tile.overWords ? Style.fillTileOn" shell/Core/Tile.qml && ! grep -q "Font.DemiBold" shell/Core/Tile.qml'

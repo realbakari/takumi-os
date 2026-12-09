@@ -134,10 +134,11 @@ Singleton {
             const m = line.match(/^([a-z_]+)\s*=\s*"([^"]*)"/);
             if (m) next[m[1]] = m[2];
         }
-        // The file changed under a preview: choosing the previewed theme ends the preview at once (the Sky
-        // plays its opening now); anything else waits for endPreview to reload it.
+        // The file changed under a preview. A theme was chosen (the file names another theme than the one in use):
+        // the choice ends the preview at once, whichever theme was on show, and the Sky plays its opening now.
+        // Only the same theme's new phase waits for endPreview to reload it.
         if (!isPreview && previewing !== "") {
-            if (next.name !== previewing) return;
+            if (next.name === name && next.name !== previewing) return;
             previewing = ""; previewingPhase = ""; previewWallpaper = "";
         }
         const ok = s => /^#[0-9a-fA-F]{6}$/.test(s ?? "");

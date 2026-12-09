@@ -261,7 +261,7 @@ Item {
     // (Theme.preview); moving to another row or closing puts yours back, unless you chose it.
     property bool keepPreview: false
     Timer {
-        id: previewDwell; interval: 350
+        id: previewDwell; interval: Style.previewDwell
         onTriggered: { const r = pane.shownRows[list.currentIndex]; if (pane.active && r && String(r.id).startsWith("theme:")) Theme.preview(String(r.id).slice(6)); }
     }
     Timer { id: previewSafety; interval: 5000; onTriggered: Theme.endPreview() }

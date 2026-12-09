@@ -259,6 +259,7 @@ Singleton {
     // A fade that reduced motion keeps: it explains a change and moves nothing (a menu, a reply field).
     readonly property int calmFade:   gentle(140)
     readonly property real popFrom:   0.96         // a menu grows from its trigger from this scale (never from 0)
+    readonly property int previewDwell: 350        // a theme on the Palette's list or gallery shows on the screen once it has been selected this long
     readonly property int pointerYield: 500        // after an arrow key, a card the grid scrolls under the pointer does not take the selection for this long
     readonly property int handlePace: 33           // a floating window being dragged by its handle is moved this often
     readonly property int handleSettle: 400        // after a drag the handle stays where you let go until niri says where the window is
