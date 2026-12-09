@@ -140,6 +140,7 @@ Rectangle {
             width: parent.width
             spacing: Style.stepGroup
             visible: !picture.visible && !peek.texty && peek.k !== "folder" && !peek.holds || (peek.texty && peek.d && peek.d.text === undefined)
+                     || (!!peek.d && peek.d.unreadable === true)
             Kind {
                 anchors.horizontalCenter: parent.horizontalCenter
                 item: peek.d ? { name: peek.d.path.replace(/^.*\//, ""), kind: peek.k, mark: peek.d.mark, tint: peek.d.tint } : null
@@ -151,7 +152,8 @@ Rectangle {
                 wrapMode: Text.WordWrap
                 font.pixelSize: Style.caption
                 dim: Style.textFaint
-                text: !peek.d ? "" : peek.d.reading || picture.status === Image.Loading ? Words.tr("Reading…")
+                text: !peek.d ? "" : peek.d.unreadable ? Words.tr("It cannot be read: it may have gone, or not be yours to read")
+                    : peek.d.reading || picture.status === Image.Loading ? Words.tr("Reading…")
                     : picture.status === Image.Error ? Words.tr("Its contents are not a picture that can be drawn")
                     : peek.d.inside === "unreadable" ? Words.tr("Its contents cannot be read as an archive")
                     : peek.d.inside === "nobsdtar" ? Words.tr("What it holds cannot be read without bsdtar")

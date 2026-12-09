@@ -3071,5 +3071,15 @@
   "{n} shown; there are more: add a word to find fewer": {
     "other": "{n} 件を表示。ほかにもあります: 語を足すと絞り込めます"
   },
-  "Find files and folders by name in a folder and every folder below it": "フォルダーとその下のすべてのフォルダーで、ファイルやフォルダーを名前で探す"
+  "Find files and folders by name in a folder and every folder below it": "フォルダーとその下のすべてのフォルダーで、ファイルやフォルダーを名前で探す",
+  "It could not be cut": "切り取れませんでした",
+  "{name} is no longer there": "{name} はもうありません",
+  "{name} could not be moved": "{name} を移動できませんでした",
+  "{name} was copied, but the original could not be removed": "{name} はコピーされましたが、元のファイルを削除できませんでした",
+  "{name} could not be copied: there was not room, or it could not be read": "{name} をコピーできませんでした。空き容量が足りないか、読み込めませんでした",
+  "{n} items did not go": {
+    "other": "{n} 件を移せませんでした"
+  },
+  "It stopped before it was done: nothing more was moved or copied": "完了する前に止まりました。これ以上は移動もコピーもされていません",
+  "It cannot be read: it may have gone, or not be yours to read": "読み込めません。なくなったか、読む権限がない可能性があります"
 }

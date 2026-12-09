@@ -1,8 +1,10 @@
 // Words written on the paper with the text tool, in the ink in hand, at the paper's zoom. Enter or a press elsewhere
 // keeps them; Esc lets them go (words being written again stay as they were). Emptied, words written before are
-// taken away.
+// taken away. Words written again are held as the part itself, not by where it was, and the field is kept before
+// another sketch opens and before undo or redo: what is typed lands in the sketch, and on the part, it was typed on.
 import QtQuick
 import "../Look"
+import "Ink.js" as Ink
 
 TextInput {
     id: words
@@ -10,7 +12,7 @@ TextInput {
     property var model
     property real atX: 0             // where, in the sketch's units
     property real atY: 0
-    property int index: -1           // the part written again, or -1 for new words
+    property var part: null          // the words written again, or null for new words
     property string ink: "#000000"
     property real size: 20
     readonly property bool writing: visible
@@ -32,35 +34,41 @@ TextInput {
         color: Theme.withAlpha(Theme.codeInk, 0.3)
     }
 
-    function begin(x, y, i) {
+    // begin(x, y, p): write at x, y; p, the words already there to write again, or null.
+    function begin(x, y, p) {
         if (visible) keep();
-        index = i;
+        part = p && model.items.indexOf(p) >= 0 ? p : null;
         atX = x; atY = y;
-        if (i >= 0) { const it = model.items[i]; text = it.text; ink = it.color; size = it.size; }
+        if (part) { text = part.text; ink = part.color; size = part.size; }
         else { text = ""; ink = model.inkColor; size = model.textSize; }
-        paper.editing = i;
+        paper.editing = part;
         visible = true;
         forceActiveFocus();
-        if (i >= 0) selectAll();
+        if (part) selectAll();
     }
     function keep() {
         if (!visible) return;
         const t = text.trim();
         visible = false;
-        paper.editing = -1;
-        if (index >= 0) {
-            const old = model.items[index];
-            if (t === "") model.replaceAt(index, null);
-            else if (old && old.text !== t) model.replaceAt(index, Object.assign({}, old, { text: t }));
+        paper.editing = null;
+        if (part) {
+            const n = Ink.rewritten(model.items, part, t);
+            if (n !== model.items) model.change(n);
         } else if (t !== "") {
             model.add({ kind: "text", color: ink, size: size, at: [Math.round(atX * 10) / 10, Math.round(atY * 10) / 10], text: t });
         }
-        index = -1;
+        part = null;
         focus = false;   // else the window's keys, given back, come straight back here
         done();
     }
-    function drop() { visible = false; paper.editing = -1; index = -1; focus = false; done(); }
+    function drop() { visible = false; paper.editing = null; part = null; focus = false; done(); }
     signal done()
+
+    // Before another sketch opens, and before undo or redo, what is written is kept in the sketch it was written on.
+    Connections {
+        target: words.model
+        function onLeaving() { words.keep(); }
+    }
 
     onAccepted: keep()
     Keys.onEscapePressed: drop()

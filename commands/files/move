@@ -1,20 +1,30 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Move files and folders into a folder, never over what is there; to another disk, the original goes once the copy is whole
-usage: [--json] <file…> <folder>
+usage: [--json] [--as <name>] <file…> <folder>
 example: takumi files move ~/Downloads/report.pdf ~/Documents
 risk: 1
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
 declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
-# A name taken in the folder gets a number ("photo 2.jpg"). With --json it says lines of JSON as it goes, which
-# the Files window reads (lib/files.sh, files_transfer); without, a line at the start, every tenth part and
-# at the end. Exit status: 0 all went · 2 usage, or a folder into itself · 3 some did not · 4 no such file or folder.
-json=no; args=()
-for a in "$@"; do case "$a" in --json) json=yes ;; *) args+=("$a") ;; esac; done
-(( ${#args[@]} >= 2 )) || { echo "usage: takumi files move [--json] <file…> <folder>" >&2; exit 2; }
+# A name taken in the folder gets a number ("photo 2.jpg"). With --as, the one file given arrives under that
+# name (still never over another): how Files takes a move back to the name it had. With --json it says lines
+# of JSON as it goes, which the Files window reads (lib/files.sh, files_transfer); without, a line at the
+# start, every tenth part and at the end. A file that is not there is that file's failure; the rest still go.
+# Exit status: 0 all went · 2 usage, or a folder into itself · 3 some did not · 4 no such folder.
+usage() { echo "usage: takumi files move [--json] [--as <name>] <file…> <folder>" >&2; exit 2; }
+json=no; as=""; args=()
+while (( $# )); do
+  case "$1" in
+    --json) json=yes ;;
+    --as) [[ -n "${2:-}" ]] || usage; as=$2; shift ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+(( ${#args[@]} >= 2 )) || usage
 command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
 into=${args[${#args[@]}-1]}
 unset 'args[${#args[@]}-1]'
-files_transfer move "$json" "$into" "${args[@]}"
+FILES_AS=$as files_transfer move "$json" "$into" "${args[@]}"

@@ -36,11 +36,15 @@ Item {
     }
     function add(item) { change(items.concat([item])); }
     function replaceAt(i, item) { const n = items.slice(); if (item) n[i] = item; else n.splice(i, 1); change(n); }
-    function removeAll(indexes) {
-        if (!indexes.length) return;
-        change(items.filter((_, i) => indexes.indexOf(i) < 0));
+    // The parts themselves, not where they were: the sketch may have changed since they were found.
+    function removeParts(parts) {
+        const n = Ink.without(items, parts);
+        if (n !== items) change(n);
     }
+    // Said before undo, redo and another sketch: words being written are kept first, in this sketch.
+    signal leaving()
     function undo() {
+        leaving();
         if (!canUndo) return;
         chosen = [];
         redone = redone.concat([items]);
@@ -49,6 +53,7 @@ Item {
         touched();
     }
     function redo() {
+        leaving();
         if (!canRedo) return;
         chosen = [];
         undone = undone.concat([items]);
@@ -150,28 +155,47 @@ Item {
         blockWrites: true
         printErrors: false
     }
+    // Whether its .json is on disk: a sketch emptied before it was ever written is not written empty, but one written
+    // before is, emptied (by undo too), so its strokes do not come back when it opens again.
+    property bool written: false
     function keep() {
         keeper.stop();
         if (!changed || path === "") return true;
-        if (items.length === 0 && undone.length === 0) return true;
+        if (items.length === 0 && !written) return true;
         writer.path = path;
         writer.setText(JSON.stringify({ takumi: "sketch", version: 2, paper: paper, items: items }) + "\n");
+        written = true;
         changed = false;
-        if (!drawer.running) drawer.running = true; else drawer.again = true;
+        draw(path);
         return true;
     }
-    // Closing: kept, and its picture drawn by a process of its own, which outlives the window.
+    // Its picture drawn, one sketch at a time; each queued with its own path, so the sketch written before another
+    // opened gets its picture too.
+    function draw(json) {
+        if (!drawer.running) { drawer.drawing = json; drawer.command = ["takumi", "sketch", "render", json]; drawer.running = true; }
+        else if (drawer.queue.indexOf(json) < 0) drawer.queue = drawer.queue.concat([json]);
+    }
+    // Closing: kept, and the pictures still to draw drawn by processes of their own, which outlive the window.
     function finish() {
-        const wrote = changed && path !== "";
         keep();
-        if (wrote || drawer.running) Quickshell.execDetached(["takumi", "sketch", "render", path]);
+        const todo = drawer.queue.slice();
+        if (drawer.running && todo.indexOf(drawer.drawing) < 0) todo.unshift(drawer.drawing);
+        for (const json of todo) Quickshell.execDetached(["takumi", "sketch", "render", json]);
     }
     Process {
         id: drawer
-        property bool again: false
-        command: ["takumi", "sketch", "render", model.path]
+        property string drawing: ""      // the sketch whose picture is being drawn
+        property var queue: []           // the sketches written since, waiting
         onExited: (code, status) => {
-            if (again) { again = false; running = true; return; }
+            if (queue.length) {
+                const next = queue[0];
+                queue = queue.slice(1);
+                drawing = next;
+                command = ["takumi", "sketch", "render", next];
+                running = true;
+                return;
+            }
+            drawing = "";
             model.refresh();
         }
     }
@@ -181,19 +205,21 @@ Item {
     FileView { id: reader; blockLoading: true; printErrors: false; preload: false }
     function open(json) {
         if (json === "" || json === path) return;
+        leaving();
         keep();
         reader.path = json;
         reader.reload();
         let parsed = null;
         try { parsed = JSON.parse(reader.text()); } catch (e) { parsed = null; }
         if (!parsed || parsed.takumi !== "sketch" || !Array.isArray(parsed.items)) { say(Words.tr("That sketch could not be read"), true); return; }
-        items = parsed.items; chosen = []; undone = []; redone = []; path = json; changed = false;
+        items = parsed.items; chosen = []; undone = []; redone = []; path = json; changed = false; written = true;
         paper = Ink.papers.indexOf(parsed.paper) >= 0 ? parsed.paper : "dots";
         opened();
     }
     function fresh() {
+        leaving();
         keep();
-        items = []; chosen = []; undone = []; redone = []; path = ""; changed = false;
+        items = []; chosen = []; undone = []; redone = []; path = ""; changed = false; written = false;
         opened();
     }
     signal opened()
@@ -201,7 +227,7 @@ Item {
     // --- Pictures, and parts copied and pasted ---
 
     readonly property string where: path.replace(/\/[^\/]*$/, "")    // the folder its pictures are named from
-    function pictureUrl(src) { return "file://" + encodeURI(src.charAt(0) === "/" ? src : where + "/" + src); }
+    function pictureUrl(src) { return Ink.fileUrl(src.charAt(0) === "/" ? src : where + "/" + src); }
 
     // Chosen parts go on the clipboard as Sketch's own (takumi sketch copy --parts), their pictures named in full, so
     // they paste into this sketch or another. With none chosen, Copy is the sketch as a picture.

@@ -49,6 +49,7 @@ Singleton {
     readonly property int seekWait:     250                   // ms: words typed to find below the folder are looked for after this pause
     readonly property int seekMost:     500                   // names found below the folder, at most
     readonly property int placesEvery:  5000                  // ms: drives and the Trash read again
+    readonly property int cutEvery:     1500                  // ms: while something is cut, the clipboard is asked if it still holds it
     readonly property int emptyHold:    1200                  // ms: the press is held to empty the Trash, which cannot be taken back
     readonly property int renameGrace:  250                   // ms: a row made again while a name is typed takes the keys back in this
 }

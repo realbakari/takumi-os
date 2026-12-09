@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Put files on the clipboard, to paste into a folder or into another app
-usage: <file…>
+summary: Put files on the clipboard, to paste into a folder or into another app; or cut them, to move by the next paste
+usage: [--cut] <file…> | --held | --forget
 risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
 declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
-# As a list of their addresses (text/uri-list), which file managers, browsers and chat apps paste.
+# As a list of their addresses (text/uri-list), which file managers, browsers and chat apps paste. With --cut,
+# takumi files paste moves them rather than copying, for as long as the clipboard holds just them. --held says
+# what is cut, as one JSON list of paths, empty once the clipboard holds anything else: Files asks it while
+# something is cut, so a copy in another app lets the cut go (lib/files.sh, files_cut_held). --forget lets
+# the cut go: the files stay on the clipboard, and a paste copies them.
 # Exit status: 0 · 1 wl-clipboard is missing · 2 usage.
-(( $# )) || { echo "usage: takumi files clip <file…>" >&2; exit 2; }
+usage() { echo "usage: takumi files clip [--cut] <file…> | --held | --forget" >&2; exit 2; }
+case "${1:-}" in
+  --held)
+    (( $# == 1 )) || usage
+    command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+    files_cut_held | jq -Rsc 'split("\n") | map(select(. != ""))'
+    exit 0 ;;
+  --forget) (( $# == 1 )) || usage; rm -f "$(files_cut_file)"; exit 0 ;;
+  --cut) (( $# >= 2 )) || usage ;;
+  "") usage ;;
+esac
 files_clip "$@"
