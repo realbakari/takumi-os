@@ -23,6 +23,20 @@ disc runs and what it installs, without building. `TAKUMI_ISO_LOOK=0` builds
 a smaller disc with the setup screen alone, without the desktop to look
 around in.
 
+### On GitHub
+
+`.github/workflows/disc.yml` builds the x86_64 disc on GitHub's runner, inside
+Arch Linux's own container, run privileged for pacstrap's mounts: by hand
+(Actions › Setup disc › Run workflow) or by pushing a tag `v*`. Arch's
+container image leaves man pages, locales and help out of what it installs
+(`NoExtract` in its `/etc/pacman.conf`), and pacstrap reads the same file,
+so those lines go first. The disc is kept with the run for 30 days and, when
+asked or tagged, published as a prerelease. A release holds files up to
+2 GiB, so a bigger disc goes up in parts of 1900 MiB beside the checksum of
+the whole disc, and the release says how to join them on Windows
+(`copy /b`), Mac and Linux (`cat`). The first, from `ab8b8b3`, built in
+about ten minutes: 5.0 GB, every package of the lists carried.
+
 ## What is on it
 
 ```
@@ -189,7 +203,9 @@ while it runs; never for a disc anyone else uses.
   key made by sbctl; `sbverify` accepts both), but no signed disc has been
   built or started, and none on firmware that enforces Secure Boot. A disc
   that starts with Microsoft's keys alone needs a signed shim (above).
-- Looking around, on a built disc. Not yet built or booted: that the desktop
+- Starting a built x86_64 disc on a real computer: the disc builds on GitHub
+  (above), none has been started yet.
+- Looking around, on a built disc. Not yet booted: that the desktop
   packages and the installer's system step go into the live root without a
   conflict; the disc's size with the desktop in it twice, and whether a 4 GB
   stick still holds it; that the tmpfs home mounts before greetd; that niri
