@@ -85,4 +85,4 @@ jobs:
           fi
           gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" --prerelease \
             --title "Takumi $version setup disc (x86_64), $(date -u +%Y-%m-%d)" \
-            --notes "Built from $GITHUB_SHA. $note Not yet started on real hardware; docs/iso.md says what has been proved."
+            --notes "Built from $GITHUB_SHA. Step by step, from the download to the first start: https://github.com/realbakari/takumi-os/blob/main/guide/installing.md  $note Not yet started on real hardware; docs/iso.md says what has been proved."

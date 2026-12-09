@@ -96,7 +96,14 @@ an x86_64 setup disc (the disc is built and tested for the ARM VM).
 
 ## Install
 
-On a fresh Arch install, or from the Takumi ISO's live session:
+**From the setup disc** (a PC with UEFI, a USB stick of 8 GB or more): download
+the newest setup disc from [the releases](https://github.com/realbakari/takumi-os/releases)
+and follow [Installing Takumi](guide/installing.md), step by step, from the
+download to the first start. The disc has not yet been started on real
+hardware ([docs/iso.md](docs/iso.md) says what is proved).
+
+**On an Arch Linux you installed yourself** (Btrfs and systemd-boot keep
+updates undoable):
 
 ```bash
 curl -fsSL https://www.bakarimustafa.com/takumi/install.sh | bash

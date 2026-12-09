@@ -1,30 +1,110 @@
 # Installing Takumi
 
-You need a computer that starts with UEFI (any PC from the last ten years), a
-USB stick of 4 GB or more, and about twenty minutes. Takumi either takes a
-whole disk, erasing it, or goes beside Windows into free space you make for it.
+You need a PC that starts with UEFI (almost any PC from the last ten years), a
+USB stick of **8 GB or more**, and about an hour, most of it waiting. Takumi
+either takes a whole disk, erasing it, or goes beside Windows into free space
+you make for it. Copy anything you want to keep off the computer first.
 
-## Make the USB stick
+You make the stick on any computer: a Mac, a Windows PC, or the PC you are
+installing on before you erase it. Nothing is installed on that computer;
+it only writes the stick.
 
-Download `takumi-<version>-x86_64.iso` and its `.sha256` file. On a Mac or a
-Windows PC, write the file to the stick with balenaEtcher or Fedora Media
-Writer (on Windows, Rufus in "DD image" mode works too). The stick is erased.
+## 1. Download the disc
 
-On a Mac with Apple silicon, try Takumi in a virtual machine instead: in UTM,
-make a new Linux machine from `takumi-<version>-aarch64.iso` with a 40 GB disk,
-and remove the disc from the machine after the install.
+Open [Takumi's releases](https://github.com/realbakari/takumi-os/releases)
+and choose the newest **setup disc (x86_64)**. Under **Assets**, download
+every file whose name starts with `takumi-<version>-x86_64.iso` into one
+folder (your Downloads folder is fine). That is either:
 
-## Start from it
+- one `.iso` file and its `.sha256` file, or
+- the disc in parts (`.iso.part0`, `.iso.part1`, …) and its `.sha256`
+  file. GitHub keeps each file under 2 GB, so a bigger disc comes in pieces
+  you put back together in the next step.
 
-Turn the computer on and press its boot-menu key: F12 on most Dell and Lenovo
-laptops, F9 on HP, Esc or F2 on many others. Choose the USB stick. The 匠
-tile appears on a dark screen, then setup.
+The disc carries every package Takumi installs, so installing needs no
+network, and the download is large: 4 to 5 GB.
+
+## 2. Put the parts together and check the disc
+
+This is the one step that needs a few typed lines. Skip the joining if you
+downloaded one `.iso`; do the check either way: it catches a download that
+came down incomplete.
+
+**On a Mac.** Open Terminal (press ⌘ Space, type Terminal, press Enter) and
+type each line, then Enter:
+
+```
+cd ~/Downloads
+cat takumi-*-x86_64.iso.part* > takumi-x86_64.iso
+shasum -a 256 takumi-x86_64.iso
+```
+
+The first line goes to Downloads, the second joins the parts (it takes a
+minute and prints nothing), the third prints a long number. Open the
+`.sha256` file in TextEdit: its number must be the same. If it is not,
+download the parts again.
+
+**On Windows.** Open the Downloads folder in File Explorer, type `cmd` in
+its address bar and press Enter. A black window opens in that folder. Type,
+naming every part you have, in order:
+
+```
+copy /b takumi-0.1.0-x86_64.iso.part0 + takumi-0.1.0-x86_64.iso.part1 + takumi-0.1.0-x86_64.iso.part2 takumi-x86_64.iso
+certutil -hashfile takumi-x86_64.iso SHA256
+```
+
+Use the version in your files' names. The second line prints a long number;
+open the `.sha256` file in Notepad: its number must be the same.
+
+**On Linux.** `cat takumi-*-x86_64.iso.part* > takumi-x86_64.iso`, then
+`sha256sum takumi-x86_64.iso`, and compare.
+
+## 3. Write it to the USB stick
+
+The stick is erased.
+
+**On a Mac**, with [balenaEtcher](https://etcher.balena.io), which only
+offers removable drives, so it cannot erase the Mac's own disk:
+
+1. Download balenaEtcher for macOS, open it and drag it into Applications.
+2. Plug in the stick and open balenaEtcher. If macOS says it came from the
+   internet, choose Open.
+3. **Flash from file**: choose the `.iso`. **Select target**: choose the
+   stick (check its size). **Flash!**, and type your Mac's password.
+4. When it says Flash Complete, macOS may say the disk is not readable:
+   choose **Ignore**. The stick is now made for a PC, not for a Mac. Eject
+   it.
+
+**On Windows**, with [Rufus](https://rufus.ie): choose the stick under
+Device, press SELECT and choose the `.iso`, press START, and when Rufus
+asks how to write it, choose **DD image mode**. balenaEtcher works on
+Windows too.
+
+## 4. Get the computer ready
+
+Turn off **Secure Boot**: Takumi's disc is not signed for it yet. With the
+computer off, press the power button and at once tap its setup key again and
+again: F2 on most laptops, Del on most desktops, F10 on HP, Esc on some.
+A settings screen opens; the mouse may not work there, so use the arrow keys
+and Enter. Find **Secure Boot** under the Boot or Security tab, set it to
+Disabled, then Save and Exit (often F10).
+
+Keep a laptop on its charger for the install.
+
+## 5. Start from it
+
+Plug in the stick. Turn the computer on and at once tap its boot-menu key: F12 on most Dell and Lenovo
+laptops, F9 on HP, Esc or F2 on many others. Choose the USB stick (it may
+say UEFI and the stick's brand) with the arrow keys and Enter. The 匠 tile
+appears on a dark screen, then setup. A screen that stays black, or an
+error, is worth a photo for whoever helps you: [when something is
+wrong](when-something-is-wrong.md).
 
 Nothing needs a network. Every package Takumi installs is on the stick.
 
 ## Look around first
 
-On the first question, **Look around first** opens Takumi itself, running
+On a disc that carries it, the first question offers **Look around first**: it opens Takumi itself, running
 from the stick, before anything is installed. It is the whole desktop: join
 Wi-Fi, play some music, try the themes, open the Palette with `Super+Space`.
 It runs in the computer's memory, so nothing on the computer changes, and
