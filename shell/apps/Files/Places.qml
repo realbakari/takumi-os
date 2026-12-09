@@ -195,7 +195,8 @@ Item {
         Label {
             width: parent.width
             font.pixelSize: Style.caption
-            font.family: Style.monoFamily
+            font.features: { "tnum": 1 }   // the UI face fits the narrow side; its figures still keep their width
+            wrapMode: Text.Wrap
             dim: Style.textDim
             text: foot.disk ? Words.tr("{free} free of {size}", { free: side.store.size(foot.disk.free), size: side.store.size(foot.disk.size) }) : ""
         }
