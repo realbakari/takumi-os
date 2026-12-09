@@ -87,6 +87,7 @@ desktop	gnome-disk-utility	plated	org.gnome.DiskUtility,gnome-disks	Disks: name 
 desktop	wl-clip-persist	none	-	keeps a copy after its app closes (docs/clipboard.md)
 desktop	ghostscript	none	-	driverless printing's PDF filter
 desktop	v4l-utils	none	-	the camera's brightness and warmth (takumi video look)
+desktop	mpv-mpris	none	-	media keys and the Core's now-playing for Music and Radio
 desktop	qt6ct,qt5ct	hidden	qt6ct,qt5ct	Qt settings Takumi writes itself (lib/qt.sh); the theme sets them
 takumi	Earlier	takumi-earlier	takumi-earlier	Earlier: now in front, a clock turned back, the moments before stacked behind
 takumi	Capture Studio	takumi-studio	takumi-studio	Capture Studio: the area you chose, held by its corners, and a lens recording over it

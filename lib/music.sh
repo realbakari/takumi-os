@@ -38,14 +38,16 @@ music_listing() {
   root=$(music_root)
   [[ -d "$root" ]] || return 0
   for e in $music_exts; do args+=(-o -iname "*.$e"); done
-  if find "$root" -maxdepth 0 -printf '' >/dev/null 2>&1; then
-    find "$root" \( -name '.*' -prune \) -o -type f \( -false "${args[@]}" \) -printf '%T@\t%s\t%p\n' 2>/dev/null
-  else
-    find "$root" \( -name '.*' -prune \) -o -type f \( -false "${args[@]}" \) -print 2>/dev/null | while IFS= read -r f; do
-      st=$(music_stat "$f") || continue
-      printf '%s\t%s\t%s\n' "${st% *}" "${st#* }" "$f"
-    done
-  fi
+  {
+    if find "$root" -maxdepth 0 -printf '' >/dev/null 2>&1; then
+      find "$root" \( -name '.*' -prune \) -o -type f \( -false "${args[@]}" \) -printf '%T@\t%s\t%p\n' 2>/dev/null
+    else
+      find "$root" \( -name '.*' -prune \) -o -type f \( -false "${args[@]}" \) -print 2>/dev/null | while IFS= read -r f; do
+        st=$(music_stat "$f") || continue
+        printf '%s\t%s\t%s\n' "${st% *}" "${st#* }" "$f"
+      done
+    fi
+  } | LC_ALL=C sort -t $'\t' -k3
 }
 
 # music_probe <file> <mtime> <size>: the song as one line of the index.

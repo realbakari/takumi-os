@@ -44,7 +44,7 @@ get() {
   else cat "$file" > /dev/null; fi
 }
 direct=yes
-put 0 || direct=""
+{ put 0 && get; } || direct=""
 : > "$file"
 t0=$(now_us)
 for (( i = 0; i < times; i++ )); do put "$i" || { echo "The test file could not be written in $dir"; exit 1; }; done

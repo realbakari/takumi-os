@@ -24,7 +24,7 @@ check "minutes are a number from 1 to 120 (2)" 'rc=0; takumi drop --minutes 0 >/
 check "add and stop say when no Drop is open (1)" 'rc=0; takumi drop add "$t/files/one.txt" >/dev/null 2>&1 || rc=$?; rd=0; takumi drop stop >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 ))'
 
 takumi drop serve --minutes 2 "$t/files/one.txt" > "$t/said" 2> "$t/err" &
-for _ in $(seq 50); do grep -q '"open"' "$t/said" 2>/dev/null && break; sleep 0.1; done
+for _ in $(seq 200); do grep -q '"open"' "$t/said" 2>/dev/null && break; sleep 0.1; done
 check "it says it is open, with its address, when it closes and where things arrive" 'jq -e "select(.event == \"open\") | .url == \"$u/\" and .port == $port and (.until > 0) and .into == \"$t/into\" and (.code | type == \"array\")" "$t/said" >/dev/null'
 check "nothing is answered without the key" '[[ "$(get "http://127.0.0.1:$port/")" == 404 && "$(get "http://127.0.0.1:$port/wrong/")" == 404 && "$(get "http://127.0.0.1:$port/wrong/f/1")" == 404 ]]'
 check "the page lists what is offered" '[[ "$(get "$u/")" == 200 ]] && grep -q "one.txt" "$t/got" && ! grep -q "secret" "$t/got"'
@@ -58,14 +58,14 @@ printf '#!/bin/sh\ncat > "%s/allowed"; printf "%%s\\n" "$*" >> "%s/allowed"; exi
 chmod +x "$t/commands/firewall/main" "$t/commands/firewall/allow"
 echo 1 > "$t/answer"
 takumi drop serve --minutes 2 > "$t/said3" 2>/dev/null & sp=$!
-for _ in $(seq 50); do grep -q '"shut"' "$t/said3" 2>/dev/null && grep -q '"open"' "$t/said3" && break; sleep 0.1; done
+for _ in $(seq 200); do grep -q '"shut"' "$t/said3" 2>/dev/null && grep -q '"open"' "$t/said3" && break; sleep 0.1; done
 check "the window's page opens and asks the firewall, its yes given; said no, it says phones are shut out" 'grep -q "\"open\"" "$t/said3" && grep -q "\"event\": \"shut\"" "$t/said3" && [[ "$(head -n 1 "$t/allowed")" == yes && "$(tail -n 1 "$t/allowed")" == Drop ]]'
-takumi drop stop >/dev/null 2>&1 || true; wait $sp 2>/dev/null || true
+takumi drop stop >/dev/null 2>&1 || kill "$sp" 2>/dev/null || true; wait $sp 2>/dev/null || true
 echo 0 > "$t/answer"; rm -f "$t/allowed"
 takumi drop serve --minutes 2 > "$t/said4" 2>/dev/null & sp=$!
-for _ in $(seq 50); do [[ -s "$t/allowed" ]] && grep -q '"open"' "$t/said4" && break; sleep 0.1; done; sleep 0.3
-check "let in, nothing is said about it" '[[ -s "$t/allowed" ]] && ! grep -q "\"shut\"" "$t/said4"'
-takumi drop stop >/dev/null 2>&1 || true; wait $sp 2>/dev/null || true
+for _ in $(seq 200); do [[ -s "$t/allowed" ]] && grep -q '"open"' "$t/said4" && break; sleep 0.1; done; sleep 0.3
+check "let in, nothing is said about it" '[[ -s "$t/allowed" ]] && grep -q "\"open\"" "$t/said4" && ! grep -q "\"shut\"" "$t/said4"'
+takumi drop stop >/dev/null 2>&1 || kill "$sp" 2>/dev/null || true; wait $sp 2>/dev/null || true
 rm -f "$t/commands/firewall/main" "$t/commands/firewall/allow"
 
 # The firewall, and the files.

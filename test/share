@@ -174,6 +174,7 @@ check "sending goes on even when the firewall keeps LocalSend out" '[[ "$(tail -
 echo '{"state":"on","apps":["LocalSend"]}' > "$FAKE/fw"; rm -f "$FAKE/fw-no"; : > "$FAKE/calls"
 talk '' share --receive >/dev/null
 check "once let in, never asked again" '! grep -q "^firewall allow" "$FAKE/calls"'
+waitfor '[[ -s "$XDG_RUNTIME_DIR/takumi/share-receive.pid" ]]' || true
 rm -f "$FAKE/fw"
 reset
 out=$(takumi share "$HOME/Pictures" </dev/null) && rc=0 || rc=$?
