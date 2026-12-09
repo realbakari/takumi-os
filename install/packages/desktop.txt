@@ -73,6 +73,7 @@ fprintd            # unlock with your finger (takumi security fingerprint)
 satty              # mark up a screenshot: arrows, boxes, words, blur (takumi screen markup)
 ffmpeg             # a recording's loudness, evened out after Stop; trimming a video (takumi video trim)
 mpv                # Radio's stations play in it, on their own (takumi radio, https://mpv.io)
+mpv-mpris          # mpv speaks MPRIS: the media keys and the Core's now-playing reach Music and Radio (https://github.com/hoyon/mpv-mpris)
 qt6-multimedia     # your camera in a bubble while recording, and recording yourself (shell/Core/CameraBubble.qml)
 qt6-multimedia-ffmpeg
 v4l-utils          # the camera's brightness and warmth, for every app (takumi video look)

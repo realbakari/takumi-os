@@ -15,7 +15,7 @@ command -v jq >/dev/null || exit 0
 # may ask which browser. "Remove" rows, only when the query asks to remove ("remove", "uninstall",
 # "delete"): your web apps, your Flatpak apps, apps installed apart from Takumi, and Windows.
 q=${1:-}
-list=$(apps_shelf_file) || exit 0
+list=$(apps_shelf_file) || list=""   # without the catalogue there is nothing to get, and still apps to remove
 asked=no
 read -r -a words <<< "$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')"
 for w in ${words[@]+"${words[@]}"}; do
@@ -40,7 +40,7 @@ done
         | {id: ("get:" + $src), title: ("Get " + .name), subtitle: (.line + " · from Flathub, just for you"),
            keywords: (.words + " get install download app store"), glyph: "down", kind: "Get",
            run: ["takumi", "app", "get", $src, .name], risk: 1, score: 0.7}
-      end' "$list"
+      end' ${list:+"$list"} </dev/null
   if [[ $asked == yes ]]; then
     row='{id: ("remove:" + $id), title: ("Remove " + $name), subtitle: $sub, glyph: "cross", kind: "Remove",
           keywords: ("remove uninstall delete app " + $id), converse: true, risk: 1, run: ["takumi", "app", "remove", $id], score: 0.75}'

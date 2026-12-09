@@ -476,7 +476,8 @@ apps_pacman_apps() {
   [[ ${#files[@]} -gt 0 ]] || return 0
   explicit=" $(pacman -Qqe 2>/dev/null | tr '\n' ' ') "
   lists=" $(apps_takumi_packages | tr '\n' ' ') "
-  LC_ALL=C pacman -Qo "${files[@]}" 2>/dev/null | sed -n 's/^.*\/\([^/]*\.desktop\) is owned by \([^ ]*\) .*$/\1	\2/p' |
+  # pacman -Qo fails, one error a file, for entries no package owns (Takumi's own apps): what it did find counts.
+  { LC_ALL=C pacman -Qo "${files[@]}" 2>/dev/null || true; } | sed -n 's/^.*\/\([^/]*\.desktop\) is owned by \([^ ]*\) .*$/\1	\2/p' |
     EXPLICIT="$explicit" LISTS="$lists" awk -F '\t' '
       NR == FNR { name[$1] = $2; next }
       ($1 in name) && index(ENVIRON["EXPLICIT"], " " $2 " ") && !index(ENVIRON["LISTS"], " " $2 " ") && !seen[$2]++ { print $2 "\t" $1 "\t" name[$1] }' \

@@ -60,8 +60,9 @@ printf 'pacman %s\n' "$*" >> "$FAKE/calls"
 case "$1" in
   -Q) shift; for p in "$@"; do grep -qx "$p" "$FAKE/installed" 2>/dev/null || exit 1; done ;;
   -Qqe) cat "$FAKE/explicit" ;;
-  -Qo) shift; for f in "$@"; do p=$(awk -v b="${f##*/}" '$1 == b { print $2 }' "$FAKE/owners")
-         if [ -n "$p" ]; then echo "$f is owned by $p 1.0-1"; else echo "error: No package owns $f" >&2; fi; done ;;
+  -Qo) shift; e=0; for f in "$@"; do p=$(awk -v b="${f##*/}" '$1 == b { print $2 }' "$FAKE/owners")
+         if [ -n "$p" ]; then echo "$f is owned by $p 1.0-1"; else echo "error: No package owns $f" >&2; e=$((e + 1)); fi; done
+       exit "$e" ;;   # as pacman does: one error a file nobody owns
   -Qqo) awk -v b="${2##*/}" '$1 == b { print $2 }' "$FAKE/owners" ;;
   -S | -Syu) shift; for p in "$@"; do case "$p" in -*) ;; *) echo "$p" >> "$FAKE/installed"; [ -d "$FAKE/avail/$p" ] && cp "$FAKE/avail/$p"/* "$BIN/" ;; esac; done ;;
   -Rs) if [ -f "$FAKE/rs-fails" ]; then echo "error: failed to prepare transaction (could not satisfy dependencies)"; echo ":: removing $3 breaks dependency '$3' required by $3-extras"; exit 1; fi ;;

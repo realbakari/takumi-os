@@ -3,6 +3,8 @@
 The songs in your Music folder, by album and artist, played by [mpv](https://mpv.io/manual/stable/). A song
 plays on its own, so it keeps playing with the window closed, and its volume is in the Audio Deck as "Music"
 ([deck.md](deck.md)). Music and [Radio](radio.md) take turns: one starting stops the other.
+With [mpv-mpris](https://github.com/hoyon/mpv-mpris) (in the desktop's packages) mpv speaks MPRIS, so the
+media keys play, pause and skip it and the Core shows it as what is playing, as for any player.
 
 ## What it does
 
@@ -101,4 +103,3 @@ window runs nothing but takumi and uses only the shell's sizes and colours.
 
 - Playlists of your own, and a song's place remembered across a restart.
 - Seeking by pressing the line.
-- Media keys and the Core's now-playing for Music: mpv speaks MPRIS only with a plugin Takumi does not ship.
