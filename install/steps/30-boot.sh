@@ -19,6 +19,18 @@ theme=/usr/share/plymouth/themes/takumi
 sudo install -d "$theme"
 sudo install -m644 "$TAKUMI_PATH"/default/plymouth/takumi/* "$theme/"                      # /usr/share/plymouth/themes/takumi/*
 printf '[Daemon]\nTheme=takumi\nShowDelay=0\nDeviceTimeout=8\n' | sudo tee /etc/plymouth/plymouthd.conf >/dev/null   # /etc/plymouth/plymouthd.conf
+# The password field's words, in the computer's language (default/words): the language setup chose, from
+# /etc/locale.conf. The initramfs carries one font, Inter, which has no Japanese or Chinese, so those stay English.
+lang=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"' | head -n 1)
+case "${lang%%_*}" in ja|zh) lang=en_US ;; esac
+export TAKUMI_LANGUAGE=${lang:-en_US}
+. "$TAKUMI_PATH/lib/words.sh"
+script=$(cat "$theme/takumi.script")
+for pair in "password|Password" "caps|Caps Lock is on" "updating|Putting the update in place" "keep_on|Keep the computer on"; do
+  w=$(words "${pair#*|}"); w=${w//\\/}; w=${w//\"/}
+  script=$(printf '%s\n' "$script" | awk -v k="words.${pair%%|*} = " -v v="$w" 'index($0, k) == 1 { print k "\"" v "\";"; next } { print }')
+done
+printf '%s\n' "$script" | sudo tee "$theme/takumi.script" >/dev/null   # /usr/share/plymouth/themes/takumi/takumi.script
 sudo install -Dm644 "$TAKUMI_PATH/etc/mkinitcpio.conf.d/takumi-plymouth.conf" /etc/mkinitcpio.conf.d/takumi-plymouth.conf
 
 # Quiet: the splash instead of kernel and service messages; a serial console, when there is one, still gets them.

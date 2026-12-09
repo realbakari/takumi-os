@@ -1,0 +1,144 @@
+# Takumi's boot screen (docs/boot.md): the 匠 tile on the night, a light that runs along a line while the computer
+# starts, and the disk's password field in Takumi's own words, not systemd's sentence. Plymouth's script module
+# (https://www.freedesktop.org/wiki/Software/Plymouth/Scripts/). The tile sits 45% down, the line 56% and the
+# field 62%, where the login screen's first picture puts them (shell/Parts/Arrival.qml, test/boot).
+#
+# install/steps/30-boot.sh rewrites the lines under "words" in the person's language (default/words).
+words.password = "Password";
+words.caps = "Caps Lock is on";
+words.updating = "Putting the update in place";
+words.keep_on = "Keep the computer on";
+
+# The night, #0b0f14.
+Window.SetBackgroundTopColor(0.043, 0.059, 0.078);
+Window.SetBackgroundBottomColor(0.043, 0.059, 0.078);
+Plymouth.SetRefreshRate(30);
+
+screen.x = Window.GetX();
+screen.y = Window.GetY();
+screen.w = Window.GetWidth();
+screen.h = Window.GetHeight();
+
+# Words are drawn in the one font the initramfs carries (Font= in takumi.plymouth): Inter.
+fun ink(text, alpha) {
+  return Image.Text(text, 0.902, 0.929, 0.953, alpha, "Inter 12");
+}
+fun amber(text) {
+  return Image.Text(text, 0.949, 0.773, 0.361, 1, "Inter 12");
+}
+fun centred(sprite, image, y, z) {
+  sprite.SetImage(image);
+  sprite.SetPosition(screen.x + Math.Int((screen.w - image.GetWidth()) / 2), y, z);
+}
+
+# The tile.
+tile.image = Image("watermark.png");
+tile.sprite = Sprite(tile.image);
+tile.sprite.SetPosition(screen.x + Math.Int((screen.w - tile.image.GetWidth()) * 0.5),
+                        screen.y + Math.Int((screen.h - tile.image.GetHeight()) * 0.45), 10);
+
+# The light: 48 frames, once round every two seconds.
+for (i = 0; i < 48; i++) {
+  n = i + 1;
+  if (n < 10) { line.frame[i] = Image("throbber-000" + n + ".png"); }
+  else { line.frame[i] = Image("throbber-00" + n + ".png"); }
+}
+line.sprite = Sprite(line.frame[0]);
+line.y = screen.y + Math.Int((screen.h - line.frame[0].GetHeight()) * 0.56);
+line.sprite.SetPosition(screen.x + Math.Int((screen.w - line.frame[0].GetWidth()) * 0.5), line.y, 10);
+line.tick = 0;
+
+# The password field: the lock, then the field, 62% down; the dots start inside its rounded end.
+lock.image = Image("lock.png");
+field.image = Image("entry.png");
+dot.image = Image("bullet.png");
+dialog.w = lock.image.GetWidth() + field.image.GetWidth();
+dialog.h = Math.Max(lock.image.GetHeight(), field.image.GetHeight());
+dialog.x = screen.x + Math.Int((screen.w - dialog.w) * 0.5);
+dialog.y = screen.y + Math.Int((screen.h - dialog.h) * 0.62);
+lock.sprite = Sprite(lock.image);
+lock.sprite.SetPosition(dialog.x, dialog.y + Math.Int((dialog.h - lock.image.GetHeight()) / 2), 20);
+field.x = dialog.x + lock.image.GetWidth();
+field.sprite = Sprite(field.image);
+field.sprite.SetPosition(field.x, dialog.y + Math.Int((dialog.h - field.image.GetHeight()) / 2), 20);
+dots.pitch = dot.image.GetWidth() + 4;
+dots.most = Math.Int((field.image.GetWidth() - 32) / dots.pitch);
+dots.y = dialog.y + Math.Int((dialog.h - dot.image.GetHeight()) / 2);
+dots.shown = 0;
+under.sprite = Sprite();
+under.y = dialog.y + dialog.h + 10;
+under.caps = -1;
+under.layout = "";
+global.asking = 0;
+
+fun show_field(on) {
+  lock.sprite.SetOpacity(on);
+  field.sprite.SetOpacity(on);
+  under.sprite.SetOpacity(on);
+  line.sprite.SetOpacity(1 - on);
+  if (!on) {
+    for (i = 0; i < dots.shown; i++) dots.sprite[i].SetOpacity(0);
+    dots.shown = 0;
+  }
+}
+show_field(0);
+
+# Under the field: "Password" and the keyboard it will be typed on, or Caps Lock in the colour of what waits on you.
+fun say_under() {
+  caps = Plymouth.GetCapslockState();
+  layout = Plymouth.GetKeyboardLayout();
+  if (caps == under.caps && layout == under.layout) return;
+  under.caps = caps;
+  under.layout = layout;
+  if (caps) { centred(under.sprite, amber(words.caps), under.y, 20); }
+  else if (layout && layout != "us") { centred(under.sprite, ink(words.password + "  ·  " + layout, 0.72), under.y, 20); }
+  else { centred(under.sprite, ink(words.password, 0.72), under.y, 20); }
+}
+
+# systemd's own sentence (the prompt) is not shown: the field, its lock and the word under it say it.
+fun on_password(prompt, bullets) {
+  if (!global.asking) { global.asking = 1; under.caps = -1; show_field(1); }
+  say_under();
+  count = Math.Min(bullets, dots.most);
+  for (i = 0; i < count; i++) {
+    if (!dots.sprite[i]) dots.sprite[i] = Sprite(dot.image);
+    dots.sprite[i].SetPosition(field.x + 16 + i * dots.pitch, dots.y, 30);
+    dots.sprite[i].SetOpacity(1);
+  }
+  for (i = count; i < dots.shown; i++) dots.sprite[i].SetOpacity(0);
+  dots.shown = count;
+}
+Plymouth.SetDisplayPasswordFunction(on_password);
+
+fun on_normal() {
+  if (global.asking) { global.asking = 0; show_field(0); }
+}
+Plymouth.SetDisplayNormalFunction(on_normal);
+
+fun on_refresh() {
+  if (global.asking) { say_under(); return; }
+  line.tick++;
+  if (line.tick >= 60) line.tick = 0;
+  line.sprite.SetImage(line.frame[Math.Int(line.tick * 0.8)]);
+}
+Plymouth.SetRefreshFunction(on_refresh);
+
+# A message for the screen goes under the light.
+message.sprite = Sprite();
+fun on_message(text) { centred(message.sprite, ink(text, 0.72), line.y + 20, 20); message.sprite.SetOpacity(1); }
+fun on_hide_message(text) { message.sprite.SetOpacity(0); }
+Plymouth.SetDisplayMessageFunction(on_message);
+Plymouth.SetHideMessageFunction(on_hide_message);
+
+# Putting an update in place, when the system ever asks the screen to show one: what is happening, what to do,
+# and how far it is, over the light.
+progress.sprite = Sprite();
+fun on_update(percent) { centred(progress.sprite, ink(Math.Int(percent) + "%", 0.72), line.y + 20, 20); }
+mode = Plymouth.GetMode();
+if (mode == "updates" || mode == "system-upgrade") {
+  title.sprite = Sprite();
+  centred(title.sprite, Image.Text(words.updating, 0.902, 0.929, 0.953, 1, "Inter 22"), screen.y + Math.Int(screen.h * 0.3), 20);
+  subtitle.sprite = Sprite();
+  centred(subtitle.sprite, ink(words.keep_on, 0.72), screen.y + Math.Int(screen.h * 0.3) + 40, 20);
+  Plymouth.SetSystemUpdateFunction(on_update);
+}

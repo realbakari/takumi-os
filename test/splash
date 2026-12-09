@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# The boot screen itself (docs/boot.md), drawn by plymouth in a window: the theme as install/steps/30-boot.sh puts
+# it, plymouthd on a virtual X screen (plymouth's x11 renderer), the splash, then the disk's password asked the way
+# systemd asks it, typed into, with Caps Lock on, and in German. Each state is kept as a picture in
+# $TAKUMI_SPLASH_OUT (CI keeps them with the run). Needs root, plymouth, Xvfb, xwd, ImageMagick, xdotool and Inter:
+# without them it says so and passes. CI runs it in Arch's container (.github/workflows/test.yml).
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+for t in plymouthd plymouth Xvfb xwd magick xdotool; do
+  command -v "$t" >/dev/null || { echo "   splash: skipped, no $t here (CI draws it)"; exit 0; }
+done
+[[ $EUID -eq 0 ]] || { echo "   splash: skipped, plymouthd needs root (CI draws it)"; exit 0; }
+status=0
+check() { if eval "$2"; then :; else echo "splash: $1"; status=1; fi; }
+out=${TAKUMI_SPLASH_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/takumi-splash.XXXXXX")}
+mkdir -p "$out"
+theme=/usr/share/plymouth/themes/takumi
+export DISPLAY=:7
+Xvfb "$DISPLAY" -screen 0 1366x768x24 -nolisten tcp >/dev/null 2>&1 &
+xpid=$!
+trap 'plymouth quit >/dev/null 2>&1 || true; kill "$xpid" 2>/dev/null || true' EXIT
+sleep 1
+
+# The theme, its words in a language: the install step's own lines for them, run as root needs no sudo.
+install_theme() {
+  install -d "$theme" /etc/plymouth
+  install -m644 default/plymouth/takumi/* "$theme/"
+  printf '[Daemon]\nTheme=takumi\nShowDelay=0\n' > /etc/plymouth/plymouthd.conf
+  printf 'LANG=%s\n' "$1" > /etc/locale.conf
+  sed -n '/^# The password field.s words/,/takumi.script$/p' install/steps/30-boot.sh \
+    | sed 's/sudo tee/tee/' > "$out/words.sh"
+  TAKUMI_PATH=$PWD theme=$theme HOME=$(mktemp -d) bash -c "set -euo pipefail; . '$out/words.sh'" >/dev/null
+}
+shot() { sleep 1.5; xwd -root -silent | magick xwd:- "$out/$1.png"; }
+# The share of the picture that is not the night: something was drawn, and how much.
+lit() { magick "$out/$1.png" -fuzz 3% -fill black -opaque '#0b0f14' -fill white +opaque black -format '%[fx:mean*1000]' info:; }
+start() {
+  plymouth quit >/dev/null 2>&1 || true; sleep 0.5
+  plymouthd --no-daemon --debug --debug-file="$out/plymouthd-$1.log" &
+  sleep 1
+  plymouth show-splash
+}
+
+install_theme en_US.UTF-8
+start en
+shot 1-starting
+check "the splash draws the tile and the light ($(lit 1-starting))" 'awk -v v="$(lit 1-starting)" "BEGIN { exit !(v > 1) }"'
+check "plymouth ran the script with no error" '! grep -qi "script.*error\|parse error\|failed to parse" "$out/plymouthd-en.log"'
+
+plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
+shot 2-asking
+check "asking draws more than the starting screen: the field and its word" 'awk -v a="$(lit 2-asking)" -v b="$(lit 1-starting)" "BEGIN { exit !(a > b) }"'
+win=$(xdotool search --name . 2>/dev/null | tail -n 1 || true)
+[[ -n "$win" ]] && xdotool windowfocus "$win" 2>/dev/null || true
+xdotool type --delay 80 "secret12"
+shot 3-typed
+check "typing draws a dot for each letter" 'awk -v a="$(lit 3-typed)" -v b="$(lit 2-asking)" "BEGIN { exit !(a > b) }"'
+xdotool key Caps_Lock
+shot 4-caps-lock
+xdotool key Caps_Lock
+check "Caps Lock changes the word under the field" '! cmp -s "$out/3-typed.png" "$out/4-caps-lock.png"'
+
+install_theme de_DE.UTF-8
+check "the German theme says Passwort" 'grep -q "^words.password = \"Passwort\";" "$theme/takumi.script"'
+start de
+plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
+shot 5-german
+check "the German field is drawn" 'awk -v a="$(lit 5-german)" "BEGIN { exit !(a > 1) }"'
+
+echo "   pictures in $out"
+echo "   $(grep -cE '^ *check ' "$0") splash checks"
+exit $status
