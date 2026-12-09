@@ -21,7 +21,7 @@ Item {
     clip: true
 
     // --- The columns, from the right ---
-    FontMetrics { id: figures; font.family: Style.monoFamily; font.pixelSize: Style.caption }
+    FontMetrics { id: figures; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }   // as Label draws them
     readonly property int gap: Style.stepGroup
     readonly property int lead: Style.stepGroup + Style.iconSmall + Style.stepItem    // where a name starts
     readonly property int whenW: {
@@ -32,7 +32,9 @@ Item {
     }
     readonly property int sizeW: {
         if (!store) return 0;
-        const said = [store.size(1023), "1023 KB", Words.n(999, "{n} item", "{n} items")];
+        // Every reading the column can say: the widest size, a folder of tens of thousands, one that cannot be
+        // read, a link to nothing. Anything wider still is cut short with an ellipsis (Label), never over the name.
+        const said = [store.size(1023), "1023 KB", Words.n(99999, "{n} item", "{n} items"), Words.tr("cannot be read"), Words.tr("nowhere")];
         return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w))));
     }
     readonly property int room: width - lead - gap
