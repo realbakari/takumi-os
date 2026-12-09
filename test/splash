@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The boot screen itself (docs/boot.md), drawn by plymouth in a window: the theme as install/steps/30-boot.sh puts
 # it, plymouthd on a virtual X screen (plymouth's x11 renderer), the splash, then the disk's password asked the way
-# systemd asks it, typed into, with Caps Lock on, and in German. Each state is kept as a picture in
+# systemd asks it, typed into, and in German. Caps Lock is not drawn here: plymouth's window cannot pass it on. Each state is kept as a picture in
 # $TAKUMI_SPLASH_OUT (CI keeps them with the run). Needs root, plymouth (its X11 renderer needs GTK 3), Xvfb, xwd, ImageMagick, xdotool and Inter:
 # without them it says so and passes. CI runs it in Arch's container (.github/workflows/test.yml).
 set -euo pipefail
@@ -32,6 +32,8 @@ install_theme() {
   TAKUMI_PATH=$PWD theme=$theme HOME=$(mktemp -d) bash -c "set -euo pipefail; . '$out/words.sh'" >/dev/null
 }
 shot() { sleep 1.5; xwd -root -silent | magick xwd:- "$out/$1.png"; }
+# How many pixels two pictures differ in.
+differ() { magick compare -metric AE "$out/$1.png" "$out/$2.png" null: 2>&1 | cut -d' ' -f1; }
 # The share of the picture that is not the night: something was drawn, and how much.
 lit() { magick "$out/$1.png" -fuzz 3% -fill black -opaque '#0b0f14' -fill white +opaque black -format '%[fx:mean*1000]' info:; }
 start() {
@@ -48,9 +50,6 @@ install_theme en_US.UTF-8
 start en
 shot 1-starting
 check "the splash draws the tile and the light ($(lit 1-starting))" 'awk -v v="$(lit 1-starting)" "BEGIN { exit !(v > 1) }"'
-sleep 0.5
-check "plymouth drew in the window" 'grep -q "x11" "$out/plymouthd-en.log"'
-check "plymouth ran the script with no error" '! grep -qi "script.*error\|parse error\|failed to parse" "$out/plymouthd-en.log"'
 
 plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
 shot 2-asking
@@ -59,18 +58,20 @@ win=$(xdotool search --name . 2>/dev/null | tail -n 1 || true)
 [[ -n "$win" ]] && xdotool windowfocus "$win" 2>/dev/null || true
 xdotool type --delay 80 "secret12"
 shot 3-typed
-check "typing draws a dot for each letter" 'awk -v a="$(lit 3-typed)" -v b="$(lit 2-asking)" "BEGIN { exit !(a > b) }"'
-xdotool key Caps_Lock
-shot 4-caps-lock
-xdotool key Caps_Lock
-check "Caps Lock changes the word under the field" '[[ "$(sha256sum < "$out/3-typed.png")" != "$(sha256sum < "$out/4-caps-lock.png")" ]]'
+check "typing draws dots in the field ($(differ 2-asking 3-typed) pixels)" 'awk -v n="$(differ 2-asking 3-typed)" "BEGIN { exit !(n > 100) }"'
 
 install_theme de_DE.UTF-8
 check "the German theme says Passwort" 'grep -q "^words.password = \"Passwort\";" "$theme/takumi.script"'
 start de
 plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
 shot 5-german
-check "the German field is drawn" 'awk -v a="$(lit 5-german)" "BEGIN { exit !(a > 1) }"'
+check "the German field is drawn, with another word under it ($(differ 2-asking 5-german) pixels)" 'awk -v n="$(differ 2-asking 5-german)" "BEGIN { exit !(n > 50) }"'
+plymouth quit >/dev/null 2>&1 || true; sleep 1
+# plymouthd writes its log as it quits.
+for l in en de; do
+  check "plymouth drew the $l run in the window" 'grep -q "opened renderer plugin .*x11" "$out/plymouthd-$l.log"'
+  check "plymouth ran the $l script with no error" 'grep -q "executing script file" "$out/plymouthd-$l.log" && ! grep -qi "parse error\|script error\|unknown function" "$out/plymouthd-$l.log"'
+done
 
 echo "   pictures in $out"
 echo "   $(grep -cE '^ *check ' "$0") splash checks"
