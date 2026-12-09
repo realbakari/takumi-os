@@ -286,6 +286,24 @@ function textAt(items, p) {
     return -1;
 }
 
+// rewritten(items, part, text): the sketch with those words written again, found by the part itself, never by where
+// it was: the sketch may have changed while they were written. Emptied, the part goes. The same array when the part
+// is gone or its words are unchanged.
+function rewritten(items, part, text) {
+    const i = items.indexOf(part);
+    if (i < 0 || part.text === text) return items;
+    const n = items.slice();
+    if (text === "") n.splice(i, 1); else n[i] = Object.assign({}, part, { text: text });
+    return n;
+}
+
+// without(items, parts): the sketch without those parts, found by the parts themselves (what the eraser touched);
+// the same array when none of them is there any more.
+function without(items, parts) {
+    const n = items.filter(it => parts.indexOf(it) < 0);
+    return n.length === items.length ? items : n;
+}
+
 // The box round all the ink, [x0, y0, x1, y1], or null with none.
 function bounds(items) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -357,6 +375,14 @@ function within(items, b) {
     return out;
 }
 
+// pulled(items, chosen, pull): the sketch with the chosen parts (indexes) moved ({ dx, dy }) or grown ({ o, k }), as
+// a drag leaves them. Applied to the sketch as it is when the drag ends, so a change made during it stays.
+function pulled(items, chosen, pull) {
+    const on = {};
+    for (const j of chosen) on[j] = true;
+    return items.map((it, j) => !on[j] ? it : pull.k !== undefined ? scaled(it, pull.o, pull.k) : moved(it, pull.dx, pull.dy));
+}
+
 // The same part, moved by dx, dy.
 function moved(it, dx, dy) {
     const at = p => { const q = p.slice(); q[0] = r1(p[0] + dx); q[1] = r1(p[1] + dy); return q; };
@@ -409,3 +435,6 @@ function scaleFor(b, corner, p) {
     const least = Math.min(1, 8 / Math.sqrt(l2));
     return { k: Math.max(least, ((p[0] - o[0]) * vx + (p[1] - o[1]) * vy) / l2), o: o };
 }
+
+// fileUrl(path): a file's URL with each part of its path encoded, so a folder named with # or ? still loads.
+function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
