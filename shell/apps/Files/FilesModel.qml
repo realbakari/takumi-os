@@ -29,7 +29,7 @@ Item {
     property string lens: "list"         // list or grid: one body, two lenses, the same choice in both
     property string order: "name"        // name, changed or size
     property bool showHidden: false
-    onShowHiddenChanged: if (seeking && seekWords.trim() !== "") seekNow()
+    onShowHiddenChanged: if (seeking && seekSaid !== "") seekNow()
     readonly property var view: {
         const out = items.filter(i => showHidden || !i.hidden);
         const byName = (a, b) => store.nameOrder(a.name, b.name);
@@ -109,6 +109,8 @@ Item {
     // --- Finding below this folder (Ctrl+F): takumi files find, read as it finds ---
     property bool seeking: false
     property string seekWords: ""
+    // The words as they are looked for: any space between them (a Japanese input's ideographic space too) is one.
+    readonly property string seekSaid: seekWords.replace(/\s+/g, " ").trim()
     property bool seekBusy: false
     property bool seekMore: false        // it stopped at Sizes.seekMost; there are more
     property int foundAt: -1             // the one found the keys are on
@@ -423,21 +425,22 @@ Item {
     function seekNow() {
         seeker.running = false;
         foundList.clear(); foundAt = -1; seekMore = false;
-        const w = seekWords.trim();
+        const w = seekSaid;
         seekBusy = w !== "";
         if (!seekBusy) return;
-        seeker.command = ["takumi", "files", "find", "--json", "--most", String(Sizes.seekMost)].concat(showHidden ? ["--hidden"] : []).concat([folder, w]);
+        // `--`: the words are words, even one that reads like an option.
+        seeker.command = ["takumi", "files", "find", "--json", "--most", String(Sizes.seekMost)].concat(showHidden ? ["--hidden"] : []).concat(["--", folder, w]);
         seeker.running = true;
     }
     // A line from a search that is no longer the one asked (other words, another folder) is let go.
     function seekHeard(j) {
-        const w = seekWords.trim().toLowerCase().split(/\s+/);
+        const w = seekSaid.toLowerCase().split(" ");
         if (j.event === "found") {
             const n = j.name.toLowerCase();
             if (!j.path.startsWith(folder === "/" ? "/" : folder + "/") || !w.every(x => n.includes(x))) return;
             foundList.append({ line: JSON.stringify(j) });
             if (foundAt < 0) foundAt = 0;
-        } else if (j.event === "done" && j.folder === folder && j.words === seekWords.trim()) {
+        } else if (j.event === "done" && j.folder === folder && j.words === seekSaid) {
             seekMore = j.more; seekBusy = false;
         }
     }

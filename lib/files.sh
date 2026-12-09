@@ -590,8 +590,9 @@ files_finder() {
   else
     # A word's * ? [ and \ are themselves, not a pattern.
     pat=$(printf '%s' "$w" | sed 's/[][*?\\]/\\&/g')
-    if [[ "$hidden" == yes ]]; then find "$root" -xdev -mindepth 1 -iname "*$pat*" -print0 2>/dev/null
-    else find "$root" -xdev -mindepth 1 -name '.*' -prune -o -iname "*$pat*" -print0 2>/dev/null; fi
+    # -H: a folder reached through a link is looked in, and what is found keeps the link's path.
+    if [[ "$hidden" == yes ]]; then find -H "$root" -xdev -mindepth 1 -iname "*$pat*" -print0 2>/dev/null
+    else find -H "$root" -xdev -mindepth 1 -name '.*' -prune -o -iname "*$pat*" -print0 2>/dev/null; fi
   fi
   return 0
 }
@@ -602,6 +603,9 @@ files_finder() {
 # looks for the longest word; the rest are checked in Python. It stops at most; "more" says there were others.
 files_find() {
   local root=$1 words=$2 hidden=$3 most=$4 w longest="" ws=()
+  # Words typed with a Japanese input are split by an ideographic space (U+3000), or by a no-break space
+  # (U+00A0); both are spaces here, as they are to Python's split. Byte escapes, for bash 3.2.
+  words=${words//$'\xe3\x80\x80'/ }; words=${words//$'\xc2\xa0'/ }
   read -r -a ws <<< "$words"
   for w in ${ws[@]+"${ws[@]}"}; do if (( ${#w} > ${#longest} )); then longest=$w; fi; done
   [[ -n "$longest" ]] || return 2

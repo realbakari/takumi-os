@@ -13,16 +13,20 @@ declare -F files_list >/dev/null || { echo "takumi: the files library is missing
 # installed, find where not; neither leaves the folder's disk (lib/files.sh, files_find). At most 500, or --most.
 # With --json, a line of JSON for each as it is found, then {"event":"done","count","more"}, which Files reads;
 # without, a path a line. Exit status: 0 · 1 python3 or jq is missing · 2 usage · 4 there is no such folder.
+# Options come first: after `--`, or from the folder on, everything is the folder and words, so a word may be
+# "--hidden" itself.
 json=no hidden=no most=500 args=()
 while (( $# )); do
   case "$1" in
     --json) json=yes ;;
     --hidden) hidden=yes ;;
     --most) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || { echo "usage: takumi files find [--json] [--hidden] [--most <n>] <folder> <words…>" >&2; exit 2; }; most=$2; shift ;;
-    *) args+=("$1") ;;
+    --) shift; break ;;
+    *) break ;;
   esac
   shift
 done
+args=("$@")
 (( ${#args[@]} >= 2 )) || { echo "usage: takumi files find [--json] [--hidden] [--most <n>] <folder> <words…>" >&2; exit 2; }
 command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
 folder=${args[0]}

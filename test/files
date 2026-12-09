@@ -113,7 +113,7 @@ check "open and paste say what is missing, and refuse nothing silently" 'rc=0; t
 # --- Finding below a folder, with fd where it is here and with find ---
 F=$t/find; mkdir -p "$F/Taxes/2024/.old" "$F/.cache" "$F/b"
 : > "$F/Tax return 2024.pdf"; : > "$F/Taxes/2024/receipt-TAX.txt"; : > "$F/Taxes/2024/.old/tax.txt"; : > "$F/.cache/tax.db"
-: > "$F/b/[tax]*.md"; : > "$F/b/quiet-tax.txt"; printf 'quiet-tax.txt\n' > "$F/b/.hidden"; : > "$F/nothing.txt"
+: > "$F/b/[tax]*.md"; : > "$F/b/quiet-tax.txt"; printf 'quiet-tax.txt\n' > "$F/b/.hidden"; : > "$F/nothing.txt"; : > "$F/b/notes --most.txt"
 for finder in fd find; do
   [[ $finder == find ]] || fd --version 2>/dev/null | grep -q '^fd ' || continue
   export TAKUMI_FILES_FINDER=$finder
@@ -123,10 +123,13 @@ for finder in fd find; do
   check "found with $finder: hidden things only when asked, by a dot or by .hidden" 'h=$(takumi files find --hidden "$F" tax); [[ "$(grep -c . <<< "$h")" == 7 ]] && grep -q "/.cache/tax.db$" <<< "$h" && grep -q "/b/quiet-tax.txt$" <<< "$h"'
   check "found with $finder: every word, in any order; * ? [ are themselves" '[[ "$(takumi files find "$F" 2024 TAX)" == "$F/Tax return 2024.pdf" && "$(takumi files find "$F" receipt 2024)" == "" && "$(takumi files find "$F" txt RECEIPT)" == "$F/Taxes/2024/receipt-TAX.txt" && "$(takumi files find "$F" "[tax]*")" == "$F/b/[tax]*.md" ]]'
   check "found with $finder: it stops at the most asked, and says there are more" 'takumi files find --json --most 2 "$F" tax > "$t/most"; [[ "$(grep -c "\"found\"" "$t/most")" == 2 ]] && tail -n 1 "$t/most" | jq -e ".more == true and .count == 2" >/dev/null'
+  check "found with $finder: a folder reached through a link is looked in, and keeps its name in what is found" '[[ -L "$t/via" ]] || ln -s "$F" "$t/via"; takumi files find --json "$t/via" receipt | jq -s -e --arg v "$t/via" ".[0].path == (\$v + \"/Taxes/2024/receipt-TAX.txt\") and .[-1].folder == \$v" >/dev/null'
+  check "found with $finder: words split by a Japanese input's ideographic space are two words" '[[ "$(takumi files find "$F" "$(printf "return\343\200\200tax")")" == "$F/Tax return 2024.pdf" ]] && takumi files find --json "$F" "$(printf "return\343\200\200tax")" | tail -n 1 | jq -e ".count == 1 and .words == \"return tax\"" >/dev/null'
+  check "found with $finder: a word that reads like an option is a word, after the folder or after --" '[[ "$(takumi files find "$F" --most)" == "$F/b/notes --most.txt" && "$(takumi files find --json -- "$F" --hidden | jq -r "select(.event == \"done\") | .count")" == 0 ]]'
 done
 unset TAKUMI_FILES_FINDER
 check "finding wants a folder and words; a folder that is not there is said" 'rc=0; takumi files find "$F" 2>/dev/null || rc=$?; r2=0; takumi files find "$t/none" tax 2>/dev/null || r2=$?; r3=0; takumi files find "$F" " " 2>/dev/null || r3=$?; (( rc == 2 && r2 == 4 && r3 == 2 ))'
-check "a folder reached through a link keeps its name in what is found" 'ln -s "$F" "$t/via"; takumi files find --json "$t/via" receipt | jq -s -e --arg v "$t/via" ".[0].path == (\$v + \"/Taxes/2024/receipt-TAX.txt\") and .[-1].folder == \$v" >/dev/null'
+check "the window: the words with any space between them as one, and -- before the folder" 'grep -q "seekWords.replace(/\\\\s+/g, \" \").trim()" shell/apps/Files/FilesModel.qml && grep -q "concat(\[\"--\", folder, w\])" shell/apps/Files/FilesModel.qml'
 
 # --- Looking inside an archive, without taking it out ---
 Z=$t/zipped; mkdir -p "$Z/one/sub"; printf 'hi\n' > "$Z/one/a b.txt"; head -c 5000 /dev/zero > "$Z/one/sub/z.bin"
