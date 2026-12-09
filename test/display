@@ -334,5 +334,25 @@ check "the games' rule in niri's defaults: Steam's Proton games, gamescope, Retr
 check "and nothing else varies the rate: on-demand only, never on for every window" '[[ "$(grep -c "variable-refresh-rate" "$d")" == 1 ]]'
 check "login marks the screens; the migration refreshes the defaults" 'grep -q "^takumi display vrr" default/takumi-session && grep -q "takumi display vrr" migrations/20261208151000-niri-games-refresh-lid-open.sh'
 
+# --- Wide screens: narrower windows, kept under the monitor's own key, once (docs/display.md, "Wide screens").
+o=$HOME/.config/niri/takumi/outputs.kdl
+wide='[{"name":"DP-2","make":"Samsung","model":"Odyssey G9","serial":"H1AK","logical":{"x":1536,"y":0,"width":3440,"height":1440,"scale":1.0,"transform":"Normal"}},
+       {"name":"DP-1","make":"Dell Inc.","model":"DELL U2720Q","serial":"7XY","logical":{"x":4976,"y":0,"width":2560,"height":1440,"scale":1.0,"transform":"Normal"}},
+       {"name":"eDP-1","make":"BOE","model":"0x0BCA","logical":{"x":0,"y":0,"width":1536,"height":960,"scale":1.25,"transform":"Normal"}}]'
+reset "$wide"
+rc=0; takumi display fit >/dev/null 2>&1 || rc=$?
+blk() { awk -v k="output \"$1\" {" '$0 == k { inside = 1 } inside { print } inside && /^\}/ { exit }' "$o"; }
+check "plugged in: the wide screens are kept, under make, model and serial ($rc)" '(( rc == 0 )) && grep -q "output \"Samsung Odyssey G9 H1AK\"" "$o" && grep -q "output \"Dell Inc. DELL U2720Q 7XY\"" "$o"'
+check "an ultrawide opens windows at a third, with a quarter among the presets" '[[ "$(blk "Samsung Odyssey G9 H1AK")" == *"default-column-width { proportion 0.33333; }"*"proportion 0.25"* ]]'
+check "a 1440p screen keeps half for new windows and gains a quarter" '[[ "$(blk "Dell Inc. DELL U2720Q 7XY")" == *"proportion 0.25"* && "$(blk "Dell Inc. DELL U2720Q 7XY")" != *"default-column-width"* ]]'
+check "the laptop's own screen keeps the defaults" '[[ "$(blk eDP-1)" != *"layout"* ]]'
+check "niri is asked to read it again" 'grep -qx "niri msg action load-config-file" "$FAKE/calls"'
+: > "$FAKE/calls"; rc=0; takumi display fit >/dev/null 2>&1 || rc=$?
+check "plugged in again: nothing to do, nothing written ($rc)" '(( rc == 4 )) && ! grep -q "load-config-file" "$FAKE/calls"'
+reset "$(jq -c '[.[] | select(.name == "eDP-1")]' <<< "$wide")"
+rc=0; takumi display fit >/dev/null 2>&1 || rc=$?
+check "the laptop alone: nothing to do, and no file written ($rc)" '(( rc == 4 )) && [[ ! -f "$o" ]]'
+check "the shell fits the screens when they change and when it starts" 'grep -q "function onScreensChanged() { fitSoon.restart(); }" shell/shell.qml && grep -q "fitSoon.restart(); }" shell/shell.qml && grep -q "command: \[\"takumi\", \"display\", \"fit\"\]" shell/shell.qml'
+
 echo "   $(grep -c '^check ' "$0") display checks against a fake niri"
 exit $status

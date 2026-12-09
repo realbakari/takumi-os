@@ -37,6 +37,7 @@ yes_or_no() {
   if core_in_core; then core_confirm "$1"; return; fi
   local a; read -r -p "$1 [y/N] " a; [[ "$a" == [yY] ]]
 }
+why_kind=""; why_text=""; why_said=""
 said() { tail -n 1 "$log" 2>/dev/null | sed 's/^:: //'; }
 # not_prepared: the update stopped before the new system was ready; says why when it is known.
 not_prepared() {
@@ -166,6 +167,7 @@ if ! quiet admin takumi room snapshot "$room"; then
   core_fail 1 "$(words "The new system could not be started. {why}" why="${why_said:-$(said)}")"
 fi
 if [[ -n "$new_takumi" ]] && ! quiet admin takumi room takumi "$room" copy "$(source_dir)" "$new_takumi"; then
+  why_said="The new version of Takumi could not be copied into the new system: $(said)"
   quiet admin takumi room discard "$room" || true
   not_prepared
 fi

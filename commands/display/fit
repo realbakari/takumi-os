@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Give a wide screen narrower windows, kept for next time, when it is plugged in
+usage: [--check]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/display.sh" ]] && { . "$l/display.sh"; break; }; done
+declare -F display_layout >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The shell runs this when the screens change and once it starts (docs/display.md, "Wide screens"). A screen
+# 2400 logical pixels wide or more whose block in outputs.kdl carries no layout yet gets one: display_persist
+# writes every screen that is on as it is now, with display_layout's widths for the wide ones, under the key
+# that follows the monitor from port to port (make, model and serial). A screen that already has its layout,
+# or none that is wide, changes nothing. --check only says whether it would write.
+# Exit status: 0 written, or (--check) it would write · 4 nothing to do · 1 niri did not answer.
+command -v niri >/dev/null || exit 4
+screens=$(display_screens 2>/dev/null) || exit 1
+keys=$(display_keys 2>/dev/null) || exit 1
+want=0
+while IFS=$'\t' read -r name _ _ _ _ _ w _; do
+  [[ -n "$name" ]] || continue
+  [[ -n "$(display_layout "$w")" ]] || continue
+  key=$(awk -F '\t' -v n="$name" '$1 == n { print $2 }' <<< "$keys"); key=${key:-$name}
+  # The screen's block, from its output line to the brace that closes it at the start of a line.
+  block=$(awk -v k="output \"$key\" {" '$0 == k { inside = 1 } inside { print } inside && /^\}/ { exit }' "$display_outputs" 2>/dev/null || true)
+  [[ "$block" == *"layout {"* ]] || want=1
+done <<< "$screens"
+(( want )) || exit 4
+[[ "${1:-}" == --check ]] && { echo "a wide screen gets its widths"; exit 0; }
+display_persist
+echo "a wide screen got its widths"

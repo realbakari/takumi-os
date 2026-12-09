@@ -37,6 +37,12 @@ ShellRoot {
         }
     }
 
+    // A wide screen, once it is plugged in or at the first start, gets narrower windows kept for next time
+    // (takumi display fit, docs/display.md "Wide screens"). Once per change of the screens, after they settle.
+    Timer { id: fitSoon; interval: 1500; onTriggered: fitter.running = true }
+    Process { id: fitter; command: ["takumi", "display", "fit"] }
+    Connections { target: Quickshell; function onScreensChanged() { fitSoon.restart(); } }
+
     // Restart, Shut down and Log out say goodbye before logind acts (Core/Farewell.qml, docs/boot.md). A command
     // that never comes back (it was stopped) does not leave the picture up: it lifts by itself after a while.
     property bool leaving: false
@@ -58,7 +64,7 @@ ShellRoot {
     }
 
     // You reached your desktop. A room on its first start is judged by this (see commands/room/health).
-    Component.onCompleted: Quickshell.execDetached(["sh", "-c", ": > /run/takumi/desktop-ready 2>/dev/null || true"])
+    Component.onCompleted: { Quickshell.execDetached(["sh", "-c", ": > /run/takumi/desktop-ready 2>/dev/null || true"]); fitSoon.restart(); }
 
     // The first login opens the Core on its own, once, with the start rows (takumi palette index start).
     Process {

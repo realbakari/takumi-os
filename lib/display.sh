@@ -177,6 +177,22 @@ display_keys() {
     | group_by(.key) | map(if length > 1 then map(.key = .name) else . end) | add // []
     | .[] | [.name, .key, .mode] | @tsv'
 }
+# display_layout <logical width>: the column widths a screen that wide gets, as lines for its output block, or
+# nothing. niri reads a layout inside an output block (since 25.11,
+# https://github.com/niri-wm/niri/wiki/Configuration:-Outputs), and only from the block that screen is kept in,
+# so a wide screen is kept even when you changed nothing on it (display_fit). The defaults in defaults.kdl
+# (half the screen, presets of a third, a half and two thirds) suit a laptop; on a wider screen a half is a
+# wide window and moving between apps means long slides along the strip:
+#   2400 logical pixels and wider (a 27-inch 1440p screen, a 4K one at 150%): a quarter joins the presets
+#   3200 and wider (an ultrawide, a 4K screen at 100%): windows open at a third, and a quarter joins the presets
+display_wide=2400 display_very_wide=3200
+display_layout() {
+  local w=${1:-0}
+  (( w >= display_wide )) || return 0
+  printf '    layout {\n'
+  (( w >= display_very_wide )) && printf '        default-column-width { proportion 0.33333; }\n'
+  printf '        preset-column-widths {\n            proportion 0.25\n            proportion 0.33333\n            proportion 0.5\n            proportion 0.66667\n        }\n    }\n'
+}
 # display_persist: outputs.kdl, so niri starts the same way next time: every screen that is on as it is
 # now, and what was kept for screens that are not plugged in. niri watches the file; the reload is asked
 # for all the same.
@@ -193,8 +209,10 @@ display_persist() {
       printf 'output "%s" {\n' "${key:-$name}"
       # A mode only when it is not the screen's own, so a better one a new cable brings is taken.
       [[ -n "$mode" ]] && printf '    mode "%s"\n' "$(display_mode_arg "${mode%@*}" "${mode#*@}")"
-      printf '    scale %s\n    transform "%s"\n    position x=%s y=%s\n}\n' \
+      printf '    scale %s\n    transform "%s"\n    position x=%s y=%s\n' \
         "$(display_factor "$pct")" "$(display_transform_word "$transform")" "$x" "$y"
+      display_layout "$w"
+      printf '}\n'
     done <<< "$screens"
     # A block for a screen that is on, under its port or its name, was just written again; the rest stay.
     [[ -f "$display_outputs" ]] && on=$(cut -f1,2 <<< "$keys" | tr '\t' '\n') awk '

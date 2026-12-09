@@ -7,7 +7,8 @@ rest. Everything here is a key or a swipe; nothing needs a terminal.
 ## How windows sit
 
 Each screen shows a strip: an endless row of windows, side by side. A new
-window opens to the right of the one you are in, half the screen wide.
+window opens to the right of the one you are in, half the screen wide (a
+third on an ultrawide monitor, so more apps fit side by side).
 Nothing else moves and nothing overlaps, so a window is never lost behind
 another. When the row is wider than the screen, it runs off the edge and you
 slide along it.
@@ -97,7 +98,8 @@ a hot corner on a Mac. Type `hot corner` to choose another corner, or none.
 
 ## Make a window wider or narrower
 
-- `Super+R` steps the width: a third of the screen, a half, two thirds. In a
+- `Super+R` steps the width: a third of the screen, a half, two thirds; on a
+  wide monitor a quarter comes first. In a
   browser, `Super+R` reloads the page instead, as `Cmd+R` does on a Mac.
 - `Super+=` makes it a little wider, `Super+-` a little narrower.
 - `Super+Ctrl+C` puts the window in the middle of the screen, with a little

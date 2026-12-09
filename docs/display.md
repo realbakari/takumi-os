@@ -58,13 +58,16 @@ takumi display text <bigger|smaller|11|13|15|17|20>
 takumi display nightlight <on|off|schedule>
 takumi display brightness <0-100|up|down> [--fine]
 takumi switch nightlight
+takumi display fit [--check]
 ```
 
 `scale`, `mode`, `rotate`, `arrange` and `builtin` exit 0 when you keep the
 change, 3 when it went back, and 1 when niri would not make it (or, for `mode`,
 when the screen cannot show that size). `builtin off` exits 4 when no other
 screen is on, and `builtin` 5 on a computer without a built-in screen;
-`builtin status` prints `on`, `off` or `none`.
+`builtin status` prints `on`, `off` or `none`. `fit` exits 0 when it wrote a
+wide screen's widths (with `--check`, when it would), 4 when there was nothing
+to do, and 1 when niri did not answer.
 
 ## How it works
 
@@ -182,6 +185,28 @@ line `ddcutil detect --brief` prints, kept beside the monitors found in
 `$XDG_RUNTIME_DIR/ddc-names`. The brightness keys still move every screen
 together.
 
+## Wide screens
+
+niri's defaults (`defaults.kdl`: new windows half the screen wide, presets of a
+third, a half and two thirds) suit a laptop. On a wide monitor a half is a very
+wide window, and moving between apps means long slides along the strip. A
+screen's own `layout` block, inside its `output` block, changes that for it
+alone ([niri: Outputs](https://github.com/niri-wm/niri/wiki/Configuration:-Outputs)):
+
+| Logical width | New windows | `Super+R` steps |
+|---|---|---|
+| under 2400 (a laptop, a 4K screen at 200%) | a half | a third, a half, two thirds |
+| 2400 and wider (27-inch 1440p, 4K at 150%) | a half | a quarter, a third, a half, two thirds |
+| 3200 and wider (an ultrawide, 4K at 100%) | a third | a quarter, a third, a half, two thirds |
+
+niri reads that block only from `outputs.kdl`, so `takumi display fit` keeps a
+wide screen there, as it is now, under the key that follows the monitor from
+port to port. The shell runs it when it starts and 1.5 s after the screens
+change; a screen that already has its widths is left alone, so it writes once
+per monitor. `display_layout` in `lib/display.sh` holds the thresholds, and
+every later keep (`scale`, `arrange`, …) writes the widths again for the width
+the screen has then.
+
 ## Not yet
 
 - Keeping the laptop screen off from one login to the next.
@@ -193,8 +218,9 @@ state: the keep-or-go-back conversation answered yes, no and with silence,
 what is written for next time, text size, the night light, arranging above
 and below, a screen dropped on the map (where it comes to rest, with the map's
 `Place.js` held to the same answers under node), the laptop screen off and the guard that brings it back, fine
-brightness steps, and the screens that can vary their refresh rate marked
-on-demand. In the VM,
+brightness steps, the screens that can vary their refresh rate marked
+on-demand, and wide screens: an ultrawide and a 1440p monitor given their
+widths under their own keys, the laptop left alone, and nothing written twice. In the VM,
 niri runs nested with one output, `winit`, whose scale can change; see
 [vm.md](vm.md).
 

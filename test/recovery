@@ -10,6 +10,7 @@ command -v jq >/dev/null || { echo "   (jq not installed; recovery checks skippe
 repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-recovery.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_TOP=$t/top TAKUMI_STATE=$t/rooms LC_ALL=C
+export TAKUMI_REPO=$t/no-repo TAKUMI_SOURCE=$t/no-source TAKUMI_COMMIT_FILE=$t/no-commit   # Takumi itself is never fetched from GitHub here
 export TAKUMI_ESP=$t/esp TAKUMI_CONFLICTS=$t/conflicts TAKUMI_SYSTEMD_RUNTIME=$t/systemd   # made only where systemd is to run the computer
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$TAKUMI_STATE" "$t/commands/notice" "$t/commands/migrate" \
          "$t/commands/phase" "$t/upd/room" "$t/upd/update"
