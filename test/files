@@ -110,8 +110,37 @@ check "what is not text is not shown as text" 'takumi files peek "$D/blob.dat" |
 check "a folder's preview: its count and first names" 'takumi files peek "$D/trip" | jq -e ".kind == \"folder\" and .count == 1 and .names == [\"beach.JPG\"]" >/dev/null'
 check "open and paste say what is missing, and refuse nothing silently" 'rc=0; takumi files open "$t/none" 2>/dev/null || rc=$?; r2=0; takumi files paste "$D" 2>/dev/null || r2=$?; (( rc == 4 && r2 == 6 ))'
 
+# --- Finding below a folder, with fd where it is here and with find ---
+F=$t/find; mkdir -p "$F/Taxes/2024/.old" "$F/.cache" "$F/b"
+: > "$F/Tax return 2024.pdf"; : > "$F/Taxes/2024/receipt-TAX.txt"; : > "$F/Taxes/2024/.old/tax.txt"; : > "$F/.cache/tax.db"
+: > "$F/b/[tax]*.md"; : > "$F/b/quiet-tax.txt"; printf 'quiet-tax.txt\n' > "$F/b/.hidden"; : > "$F/nothing.txt"
+for finder in fd find; do
+  [[ $finder == find ]] || fd --version 2>/dev/null | grep -q '^fd ' || continue
+  export TAKUMI_FILES_FINDER=$finder
+  takumi files find --json "$F" tax > "$t/found"
+  check "found with $finder: every name below holding the word, in any case, with the folder it is in" '[[ "$(jq -r "select(.event == \"found\") | .within + \"|\" + .name" "$t/found" | LC_ALL=C sort | tr "\n" ";")" == "Taxes/2024|receipt-TAX.txt;b|[tax]*.md;|Tax return 2024.pdf;|Taxes;" ]] && jq -s -e "map(select(.event == \"found\" and .name == \"Taxes\"))[0].kind == \"folder\"" "$t/found" >/dev/null'
+  check "found with $finder: the end says how many, for which words, and that there are no more" 'tail -n 1 "$t/found" | jq -e --arg f "$F" ".event == \"done\" and .count == 4 and .more == false and .words == \"tax\" and .folder == \$f" >/dev/null'
+  check "found with $finder: hidden things only when asked, by a dot or by .hidden" 'h=$(takumi files find --hidden "$F" tax); [[ "$(grep -c . <<< "$h")" == 7 ]] && grep -q "/.cache/tax.db$" <<< "$h" && grep -q "/b/quiet-tax.txt$" <<< "$h"'
+  check "found with $finder: every word, in any order; * ? [ are themselves" '[[ "$(takumi files find "$F" 2024 TAX)" == "$F/Tax return 2024.pdf" && "$(takumi files find "$F" receipt 2024)" == "" && "$(takumi files find "$F" txt RECEIPT)" == "$F/Taxes/2024/receipt-TAX.txt" && "$(takumi files find "$F" "[tax]*")" == "$F/b/[tax]*.md" ]]'
+  check "found with $finder: it stops at the most asked, and says there are more" 'takumi files find --json --most 2 "$F" tax > "$t/most"; [[ "$(grep -c "\"found\"" "$t/most")" == 2 ]] && tail -n 1 "$t/most" | jq -e ".more == true and .count == 2" >/dev/null'
+done
+unset TAKUMI_FILES_FINDER
+check "finding wants a folder and words; a folder that is not there is said" 'rc=0; takumi files find "$F" 2>/dev/null || rc=$?; r2=0; takumi files find "$t/none" tax 2>/dev/null || r2=$?; r3=0; takumi files find "$F" " " 2>/dev/null || r3=$?; (( rc == 2 && r2 == 4 && r3 == 2 ))'
+check "a folder reached through a link keeps its name in what is found" 'ln -s "$F" "$t/via"; takumi files find --json "$t/via" receipt | jq -s -e --arg v "$t/via" ".[0].path == (\$v + \"/Taxes/2024/receipt-TAX.txt\") and .[-1].folder == \$v" >/dev/null'
+
+# --- Looking inside an archive, without taking it out ---
+Z=$t/zipped; mkdir -p "$Z/one/sub"; printf 'hi\n' > "$Z/one/a b.txt"; head -c 5000 /dev/zero > "$Z/one/sub/z.bin"
+if command -v bsdtar >/dev/null; then
+  (cd "$Z" && bsdtar -a -cf held.zip one)
+  check "an archive peeked at: its names, sizes and counts, and nothing taken out" 'takumi files peek "$Z/held.zip" | jq -e ".kind == \"archive\" and .inside == \"read\" and .files == 2 and .folders == 2 and .bytes == 5003 and .whole == true and ([.entries[] | select(.folder | not) | .name] | sort == [\"one/a b.txt\", \"one/sub/z.bin\"])" >/dev/null && [[ "$(ls "$Z")" == "$(printf "held.zip\none")" ]]'
+  check "what only looks like an archive is said not to be one" 'echo x > "$Z/not.zip"; takumi files peek "$Z/not.zip" | jq -e ".inside == \"unreadable\"" >/dev/null'
+fi
+
 # --- The window ---
 w="shell/apps/files.qml shell/apps/Files"
+check "cut and paste: Ctrl+X cuts, the menu says Cut, a paste in another folder moves through takumi files move, Escape and a copy let it go" 'grep -q "Key_X) || e.key === Qt.Key_Cut) s.cutChosen()" shell/apps/Files/FilesPage.qml && grep -q "add(Words.tr(\"Cut\"), \"Ctrl+X\"" shell/apps/Files/Menu.qml && grep -A8 "function paste()" shell/apps/Files/FilesModel.qml | grep -q "moveIn(p, folder)" && grep -q "s.chosen = ({}); s.uncut();" shell/apps/Files/FilesPage.qml && grep -A3 "function clip()" shell/apps/Files/FilesModel.qml | grep -q "uncut()"'
+check "finding below: Ctrl+F, run as takumi files find, and its results list" 'grep -q "Key_F) s.startSeek()" shell/apps/Files/FilesPage.qml && grep -q "\"takumi\", \"files\", \"find\", \"--json\"" shell/apps/Files/FilesModel.qml && grep -q "Found { id: found" shell/apps/Files/FilesPage.qml'
+check "the list keeps names first: its columns give way, nothing is drawn outside it, a name keeps its ending" 'grep -q "^    clip: true" shell/apps/Files/Ledger.qml && grep -q "FileName {" shell/apps/Files/Ledger.qml && grep -q "showWhen" shell/apps/Files/Ledger.qml && ! grep -q "Text.ElideMiddle" shell/apps/Files/Ledger.qml'
 check "the window runs nothing but takumi, and reads no file itself" '! grep -rqE "FileView|\"sh\"|\"bash\"|python|\"rm\"|\"mv\"|\"cp\"|\"gio\"|\"xdg-open\"" $w && [[ -z "$(grep -rhoE "(execDetached\(|command = |command: )\[\"[a-z-]+\"" $w | grep -v "\"takumi\"")" ]]'
 check "every takumi files command the window runs is a command" '( for c in $(grep -rhoE "\"takumi\", \"files\", \"[a-z]+\"" $w | awk -F\" "{print \$6}" | sort -u); do [[ -x commands/files/$c ]] || { echo "     no commands/files/$c"; exit 1; }; done )'
 check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'

@@ -468,6 +468,8 @@ def peek(path):
                 run(["ffmpeg", "-v", "error", "-ss", at, "-i", path, "-frames:v", "1", "-vf", "scale=1280:-2", "-y", png])
             if os.path.exists(png): out["image"] = png
         return out
+    if k == "archive":
+        return inside(path, out)
     if k in ("text", "code", "other", "program") and st.st_size >= 0:
         with open(path, "rb") as f: head = f.read(16384)
         if b"\0" in head:
@@ -481,9 +483,76 @@ def peek(path):
         return out
     return out
 
+def found(root, words, most, hidden):
+    # Paths a finder (fd or find) gives, NUL apart, on fd 3: each whose name holds every word, in any case and
+    # order, said as it comes, with the folder it is in under root ("" for root itself). Hidden ones (a dot, or
+    # named in their folder's .hidden) are left out unless asked for. At most `most`; one more makes "more".
+    root, want = os.path.abspath(root), [w for w in words.casefold().split() if w]
+    count, more, buf, hides = 0, False, b"", {}
+    def hidden_by(path):
+        rel = os.path.relpath(path, root).split(os.sep)
+        if any(p.startswith(".") for p in rel): return True
+        d = os.path.dirname(path)
+        if d not in hides: hides[d] = hidden_names(d)
+        return os.path.basename(path) in hides[d]
+    def take(raw):
+        nonlocal count, more
+        path = os.path.normpath(os.fsdecode(raw))
+        if not path.startswith(root + os.sep if root != "/" else "/") or path == root: return True
+        name = os.path.basename(path)
+        if not all(w in name.casefold() for w in want): return True
+        if not hidden and hidden_by(path): return True
+        if count >= most: more = True; return False
+        try:
+            try: st, broken = os.stat(path), False
+            except OSError: st, broken = os.lstat(path), True
+        except OSError:
+            return True
+        k = "link" if broken else kind_of(name, st.st_mode)
+        where = os.path.relpath(os.path.dirname(path), root)
+        item = {"event": "found", "name": name, "path": path, "within": "" if where == "." else where, "kind": k,
+                "size": 0 if k == "folder" else st.st_size, "modified": int(st.st_mtime), "hidden": hidden_by(path)}
+        try: say(with_lang(item, name))
+        except UnicodeEncodeError: return True
+        count += 1
+        return True
+    going, src = True, os.fdopen(3, "rb", buffering=0)   # stdin is this program; the paths come on fd 3
+    while going:
+        chunk = src.read(65536)
+        if not chunk: break
+        buf += chunk
+        *whole, buf = buf.split(b"\0")
+        for raw in whole:
+            if raw and not take(raw): going = False; break
+    if going and buf: take(buf)
+    say({"event": "done", "folder": root, "words": words, "count": count, "more": more})
+
+def inside(path, out):
+    # What an archive holds, read by bsdtar without taking anything out: its first names with their sizes, how
+    # many files and folders, and how much they come to once out. bsdtar -tv says a line an entry, as ls -l does:
+    # mode, links, owner, group, size, month, day, time or year, then the name ("a -> b" for a link).
+    if not shutil.which("bsdtar"): out["inside"] = "nobsdtar"; return out
+    r = run(["bsdtar", "-tvf", path])
+    if r is None or r.returncode != 0: out["inside"] = "unreadable"; return out
+    names, files, folders, total = [], 0, 0, 0
+    for l in r.stdout.splitlines():
+        f = l.split(None, 8)
+        if len(f) < 9: continue
+        folder = f[0].startswith("d")
+        name = f[8].split(" -> ")[0] if f[0].startswith("l") else f[8]
+        name = name.split(" link to ")[0].rstrip("/")
+        size = int(f[4]) if f[4].isdigit() else 0
+        if folder: folders += 1
+        else: files += 1; total += size
+        if len(names) < 200: names.append({"name": name, "size": size, "folder": folder})
+    out.update({"inside": "read", "entries": names, "files": files, "folders": folders, "bytes": total,
+                "whole": len(names) == files + folders})
+    return out
+
 mode = sys.argv[1]
 try:
-    if mode == "list": say(listing(sys.argv[2]))
+    if mode == "found": found(sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5] == "yes")
+    elif mode == "list": say(listing(sys.argv[2]))
     elif mode == "watch": sys.exit(watch(sys.argv[2], float(os.environ.get("TAKUMI_FILES_EVERY", "1"))))
     elif mode == "peek": say(peek(sys.argv[2]))
 except FileNotFoundError:
@@ -500,6 +569,44 @@ PY
 files_list() { files_python list "$1"; }
 files_watch() { files_python watch "$1"; }
 files_peek() { TAKUMI_FILES_RUN=$(files_run) files_python peek "$1"; }
+
+# files_finder <folder> <word> <hidden: yes|no>: every path below the folder whose name holds the word, in any
+# case, NUL apart, as they are found: by fd (https://github.com/sharkdp/fd) where it is installed, which Takumi
+# ships, else by find. Neither leaves the folder's disk; .gitignore is not followed, so both find the same.
+# TAKUMI_FILES_FINDER=find uses find (the tests).
+files_finder() {
+  local root=$1 w=$2 hidden=$3 fd="" pat
+  if [[ "${TAKUMI_FILES_FINDER:-}" != find ]]; then
+    for fd in fd fdfind ""; do
+      [[ -n "$fd" ]] || break
+      # Debian's fd is another program (fdclone); sharkdp's fd says "fd 10.2.0".
+      case "$("$fd" --version 2>/dev/null)" in "fd "* | "fdfind "*) break ;; esac
+    done
+  fi
+  if [[ -n "$fd" ]]; then
+    local a=(-0 --fixed-strings --ignore-case --no-ignore --one-file-system)
+    [[ "$hidden" == yes ]] && a+=(--hidden)
+    "$fd" "${a[@]}" -- "$w" "$root" 2>/dev/null
+  else
+    # A word's * ? [ and \ are themselves, not a pattern.
+    pat=$(printf '%s' "$w" | sed 's/[][*?\\]/\\&/g')
+    if [[ "$hidden" == yes ]]; then find "$root" -xdev -mindepth 1 -iname "*$pat*" -print0 2>/dev/null
+    else find "$root" -xdev -mindepth 1 -name '.*' -prune -o -iname "*$pat*" -print0 2>/dev/null; fi
+  fi
+  return 0
+}
+
+# files_find <folder> <words> <hidden: yes|no> <most>: the names below the folder holding every word, as JSON
+# lines while they are found: {"event":"found","name","path","within","kind","size","modified","hidden",…}, "within"
+# the folder it is in under the one searched; then {"event":"done","folder","words","count","more"}. The finder
+# looks for the longest word; the rest are checked in Python. It stops at most; "more" says there were others.
+files_find() {
+  local root=$1 words=$2 hidden=$3 most=$4 w longest="" ws=()
+  read -r -a ws <<< "$words"
+  for w in ${ws[@]+"${ws[@]}"}; do if (( ${#w} > ${#longest} )); then longest=$w; fi; done
+  [[ -n "$longest" ]] || return 2
+  files_python found "$root" "$words" "$most" "$hidden" 3< <(files_finder "$root" "$longest" "$hidden")
+}
 
 # files_places: what runs down the window's side, as one JSON object: the folders everyone has (Home, then the
 # ones user-dirs names, in that order), the folders you or Takumi kept (GTK's bookmarks: the cloud folders are
