@@ -63,7 +63,9 @@ still going is let finish), when the window is closed, and when whoever opened i
   nowhere else.
 
 With the firewall on, phones cannot reach it until Drop is let in: `takumi drop` and its window ask once
-(`takumi firewall allow Drop`, [firewall.md](firewall.md)).
+(`takumi firewall allow Drop`, [firewall.md](firewall.md)). The window asks beside the page as it opens, the password on the
+Core's card; told no, it opens anyway and says a phone cannot reach it. A network that keeps its devices
+apart (a guest or hotel Wi-Fi's "client isolation") keeps the phone out whatever the firewall says.
 
 ## How it works
 

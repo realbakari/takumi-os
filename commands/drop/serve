@@ -8,7 +8,8 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drop.sh" ]] && { . "$l/drop.sh"; . "$l/core.sh"; break; }; done
 declare -F drop_serve >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # Read by the Drop window (shell/apps/drop.qml). The lines are drop_serve's (lib/drop.sh); the first, "open",
-# also carries the code for a phone's camera as rows of 1 and 0. Stopped, it closes the page.
+# also carries the code for a phone's camera as rows of 1 and 0; "shut" says the firewall keeps phones out.
+# Stopped, it closes the page.
 # Exit status: 1 no network, no python3, or the port is taken · 2 usage.
 minutes=$drop_minutes_default; files=()
 while (( $# )); do
@@ -22,6 +23,10 @@ done
 command -v jq >/dev/null || { echo "Drop needs jq" >&2; exit 1; }
 export TAKUMI_DROP_WATCH=${TAKUMI_DROP_WATCH:-$PPID}   # the page closes when whoever ran this is gone
 trap 'drop_stop || true' TERM INT EXIT
+# The window has no conversation: pressing Open is the yes to letting phones in, and the password is asked on
+# the Core's card. Asked beside the page, not before it, so the window does not wait on you to show its code;
+# still shut, the window is told ({"event": "shut"}) and says phones cannot reach it.
+if drop_shut; then ( printf 'yes\n' | takumi firewall allow Drop >/dev/null 2>&1 || printf '{"event": "shut"}\n' ) & fi
 drop_serve "$minutes" ${files[@]+"${files[@]}"} | while IFS= read -r line; do
   if [[ "$line" == '{"event": "open"'* ]]; then
     jq -c --arg c "$(drop_code "$(jq -r .url <<< "$line")")" '. + {code: ($c | split("\n") | map(select(length > 0)))}' <<< "$line"

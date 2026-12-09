@@ -15,6 +15,7 @@ Item {
     property bool opened: false
     property bool closed: false
     property string trouble: ""        // why it could not open, in the command's words
+    property bool shut: false          // open, but the firewall keeps phones out (you said no to letting it in)
     property string url: ""
     property string address: ""
     property string into: ""
@@ -47,7 +48,7 @@ Item {
     function choose() { if (!chooser.running) chooser.running = true; }
     function reveal(path) { Quickshell.execDetached(["takumi", "app", "open", "files", path.replace(/\/[^\/]*$/, "")]); }
     function start() {
-        opened = false; closed = false; trouble = ""; code = []; url = ""; visitors = []; going = []; arrivals = [];
+        opened = false; closed = false; trouble = ""; shut = false; code = []; url = ""; visitors = []; going = []; arrivals = [];
         startedWith = first.slice();
         page.command = ["takumi", "drop", "serve", "--minutes", String(Sizes.minutes)].concat(first);
         page.running = true;
@@ -60,6 +61,7 @@ Item {
             const later = first.filter(f => !startedWith.includes(f));
             if (later.length) Quickshell.execDetached(["takumi", "drop", "add"].concat(later));
         }
+        else if (j.event === "shut") shut = true;
         else if (j.event === "offer") offered = j.files;
         else if (j.event === "visit") { if (!visitors.some(v => v.who === j.who)) visitors = visitors.concat([{ who: j.who, device: j.device }]); }
         else if (j.event === "taking" || j.event === "taken" || (j.event === "left" && j.n !== undefined)) {

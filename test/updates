@@ -120,6 +120,7 @@ check "the next day it is said again, and a press opens the Palette on update" '
 # ---- What is ready, and a count gone stale
 reset; takumi update check >/dev/null
 printf 'status=staged\n' > "$TAKUMI_STATE/20261109-090000"; printf 'status=good\n' > "$TAKUMI_STATE/20261101-000000"
+check "a login redoes what updates.json says, so a restart into the new system shows nothing waiting" 'grep -q "^(takumi update check --local" commands/session/start'
 takumi update check --local
 check "a new system staged: ready" '[[ "$(json .ready)" == true ]]'
 check "the row then restarts into it (asks first)" '[[ "$(row update update:ready)" == "Restart to use the update|A new system is ready; the one you use now stays one restart away|1|false|takumi power restart" && -z "$(row update update:main)" ]]'

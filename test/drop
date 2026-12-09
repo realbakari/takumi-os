@@ -52,6 +52,22 @@ kill $gone 2>/dev/null || true; wait $gone 2>/dev/null || true; sleep 1.5
 check "it closes when whoever opened it is gone" '[[ "$(get "$u/")" == 000 ]]'
 wait 2>/dev/null || true
 
+# From the window, a firewall that keeps Drop out is asked to let it in beside the page; told no, the window hears "shut".
+printf '#!/bin/sh\necho "{\\"state\\":\\"on\\",\\"apps\\":[]}"\n' > "$t/commands/firewall/main"
+printf '#!/bin/sh\ncat > "%s/allowed"; printf "%%s\\n" "$*" >> "%s/allowed"; exit "$(cat "%s/answer")"\n' "$t" "$t" "$t" > "$t/commands/firewall/allow"
+chmod +x "$t/commands/firewall/main" "$t/commands/firewall/allow"
+echo 1 > "$t/answer"
+takumi drop serve --minutes 2 > "$t/said3" 2>/dev/null & sp=$!
+for _ in $(seq 50); do grep -q '"shut"' "$t/said3" 2>/dev/null && grep -q '"open"' "$t/said3" && break; sleep 0.1; done
+check "the window's page opens and asks the firewall, its yes given; said no, it says phones are shut out" 'grep -q "\"open\"" "$t/said3" && grep -q "\"event\": \"shut\"" "$t/said3" && [[ "$(head -n 1 "$t/allowed")" == yes && "$(tail -n 1 "$t/allowed")" == Drop ]]'
+takumi drop stop >/dev/null 2>&1 || true; wait $sp 2>/dev/null || true
+echo 0 > "$t/answer"; rm -f "$t/allowed"
+takumi drop serve --minutes 2 > "$t/said4" 2>/dev/null & sp=$!
+for _ in $(seq 50); do [[ -s "$t/allowed" ]] && grep -q '"open"' "$t/said4" && break; sleep 0.1; done; sleep 0.3
+check "let in, nothing is said about it" '[[ -s "$t/allowed" ]] && ! grep -q "\"shut\"" "$t/said4"'
+takumi drop stop >/dev/null 2>&1 || true; wait $sp 2>/dev/null || true
+rm -f "$t/commands/firewall/main" "$t/commands/firewall/allow"
+
 # The firewall, and the files.
 check "the firewall knows Drop and its port" 'grep -q "^Drop|" lib/firewall.sh && grep -A3 "^\[Drop\]" etc/ufw/applications.d/takumi | grep -qx "ports=53319/tcp"'
 check "the page is not sealed, and the doc says so" 'grep -qi "plain HTTP" docs/drop.md'

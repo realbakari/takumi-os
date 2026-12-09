@@ -380,12 +380,13 @@ drop_stop() {
 
 # Let phones in: with the firewall on and Drop not yet allowed, takumi firewall allow asks (its own question).
 # 1 when it stays shut.
-drop_let_in() {
+drop_shut() {  # true when the firewall is on and Drop is not let in
   local fw
   fw=$(takumi firewall --json 2>/dev/null || true)
-  if jq -e '(.state == "on" or .state == "restart") and ((.apps // []) | index("Drop") | not)' >/dev/null 2>&1 <<< "$fw"; then
-    takumi firewall allow Drop || return 1
-  fi
+  jq -e '(.state == "on" or .state == "restart") and ((.apps // []) | index("Drop") | not)' >/dev/null 2>&1 <<< "$fw"
+}
+drop_let_in() {
+  if drop_shut; then takumi firewall allow Drop || return 1; fi
   return 0
 }
 

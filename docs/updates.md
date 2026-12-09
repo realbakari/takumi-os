@@ -52,7 +52,9 @@ counted. When the running system is not that one (an update was used, or
 undone), the count is stale and set back to 0 until the next look.
 `takumi update check --local` works that out without the network, and after an
 update made in place it counts what is left against the package lists the last
-look fetched (`checkupdates --nosync`).
+look fetched (`checkupdates --nosync`). `takumi session start` runs it at
+every login, so a restart into the new system no longer shows the old count
+and "restart to use it" until the hourly look.
 
 `takumi update check` by hand is a conversation: "Looking for updates…", then
 "42 updates are waiting, Firefox and Linux among them" or "Takumi is up to
