@@ -1,10 +1,12 @@
-// What Sketch holds: the parts of the sketch open now, the steps to undo and redo, the tool and ink in hand, where it
-// keeps itself, the recent sketches, and the one verb running. The commands do the work (commands/sketch/*,
-// lib/sketch.sh): this writes the sketch's .json as you draw, asks for its picture, and says what each verb said.
+// What Sketch holds: the parts of the sketch open now and the ones chosen, the steps to undo and redo, its paper, the
+// tool, ink and width in hand, where it keeps itself, the recent sketches, and the one verb running. The commands do
+// the work (commands/sketch/*, lib/sketch.sh): this writes the sketch's .json as you draw, asks for its picture,
+// copies and pastes through them, and says what each verb said.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "Ink.js" as Ink
 
 Item {
     id: model
@@ -14,6 +16,7 @@ Item {
     // --- The sketch ---
 
     property var items: []
+    property var chosen: []          // the parts chosen to move, as indexes into items
     property var undone: []          // earlier states of items, the newest last
     property var redone: []
     property string path: ""         // its .json; empty until the first ink
@@ -22,11 +25,13 @@ Item {
     readonly property bool canUndo: undone.length > 0
     readonly property bool canRedo: redone.length > 0
 
-    function change(next) {
+    // Every change is one step to undo; `keep` is what stays chosen after it.
+    function change(next, keep) {
         const u = undone.concat([items]);
         undone = u.length > Sizes.undoDepth ? u.slice(u.length - Sizes.undoDepth) : u;
         redone = [];
         items = next;
+        chosen = keep || [];
         touched();
     }
     function add(item) { change(items.concat([item])); }
@@ -37,6 +42,7 @@ Item {
     }
     function undo() {
         if (!canUndo) return;
+        chosen = [];
         redone = redone.concat([items]);
         items = undone[undone.length - 1];
         undone = undone.slice(0, -1);
@@ -44,20 +50,51 @@ Item {
     }
     function redo() {
         if (!canRedo) return;
+        chosen = [];
         undone = undone.concat([items]);
         items = redone[redone.length - 1];
         redone = redone.slice(0, -1);
         touched();
     }
     function touched() {
-        if (path === "" && items.length) path = folder + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH.mm.ss") + ".json";
+        if (items.length) named();
         changed = true;
         keeper.restart();
     }
+    // Named when its first part comes, or when a picture is pasted, which goes beside it.
+    function named() { if (path === "") path = folder + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd HH.mm.ss") + ".json"; }
 
-    // --- The tool and ink in hand ---
+    // --- Choosing parts, and what is done to them: each one step to undo ---
 
-    property string tool: "pen"      // pen, highlighter, eraser, shapes or text
+    function chooseAll() { tool = "select"; chosen = items.map((_, i) => i); }
+    function chooseNone() { chosen = []; }
+    function mapChosen(f) {
+        if (!chosen.length) return;
+        const c = chosen;
+        change(items.map((it, i) => c.indexOf(i) >= 0 ? f(it) : it), c);
+    }
+    function removeChosen() {
+        if (!chosen.length) return;
+        const c = chosen;
+        change(items.filter((_, i) => c.indexOf(i) < 0));
+    }
+    function nudge(dx, dy) { mapChosen(it => Ink.moved(it, dx, dy)); }
+    // New parts on top, chosen, with the tool that moves them in hand.
+    function addParts(parts) {
+        if (!parts.length) return;
+        const n = items.length;
+        tool = "select";
+        change(items.concat(parts), parts.map((_, k) => n + k));
+    }
+    function duplicateChosen() {
+        const c = chosen.slice().sort((a, b) => a - b);
+        addParts(c.map(i => Ink.moved(items[i], Sizes.copyStep, Sizes.copyStep)));
+    }
+
+    // --- The tool, ink, width and paper in hand ---
+
+    property string tool: "pen"      // select, pen, highlighter, eraser, shapes or text
+    onToolChanged: if (tool !== "select") chosen = []
     property int ink: 0
     // Black, then three of the theme's colours deepened until they read on white paper. Kept in the sketch as they
     // were when drawn: a new theme does not recolour old sketches.
@@ -73,6 +110,36 @@ Item {
         { name: Words.tr("Violet"), color: deepen(Theme.magenta) }
     ]
     readonly property string inkColor: inks[ink].color
+    // A highlighter in black would only grey the page: with black in hand it is the theme's yellow.
+    readonly property string markerColor: ink === 0 ? Theme.hex(Theme.yellow) : inkColor
+    // An ink pressed with parts chosen colours them too.
+    function setInk(i) {
+        ink = i;
+        mapChosen(it => Ink.recoloured(it, inks[i].color, i === 0 ? Theme.hex(Theme.yellow) : ""));
+    }
+
+    // Fine, medium or bold (0 to 2): a line's width with the pen, the highlighter and shapes, the words' size with
+    // Words. Chosen parts take it too. Like the ink, it starts at its first value with each launch.
+    property int weight: 1
+    readonly property var weightNames: [Words.tr("Line width: fine"), Words.tr("Line width: medium"), Words.tr("Line width: bold")]
+    readonly property var sizeNames: [Words.tr("Words size: small"), Words.tr("Words size: medium"), Words.tr("Words size: large")]
+    function setWeight(w) {
+        w = Math.max(0, Math.min(2, w));
+        if (w === weight && !chosen.length) return;
+        weight = w;
+        mapChosen(it => Ink.restyled(it, w));
+    }
+    function widthFor(t) { return Ink.widths[t === "highlighter" ? "highlighter" : t === "shapes" ? "shapes" : "pen"][weight]; }
+    readonly property real textSize: Ink.widths.text[weight]
+
+    // The paper under the ink: plain, dots, squares or lines. Kept with the sketch, never drawn in its picture; a new
+    // sketch takes the last one chosen. Not a step to undo: it changes no ink.
+    property string paper: "dots"
+    function setPaper(p) {
+        if (p === paper || Ink.papers.indexOf(p) < 0) return;
+        paper = p;
+        if (path !== "") { changed = true; keeper.restart(); }
+    }
 
     // --- Kept as you draw: the .json written, then its picture drawn beside it ---
 
@@ -88,7 +155,7 @@ Item {
         if (!changed || path === "") return true;
         if (items.length === 0 && undone.length === 0) return true;
         writer.path = path;
-        writer.setText(JSON.stringify({ takumi: "sketch", version: 1, items: items }) + "\n");
+        writer.setText(JSON.stringify({ takumi: "sketch", version: 2, paper: paper, items: items }) + "\n");
         changed = false;
         if (!drawer.running) drawer.running = true; else drawer.again = true;
         return true;
@@ -120,15 +187,107 @@ Item {
         let parsed = null;
         try { parsed = JSON.parse(reader.text()); } catch (e) { parsed = null; }
         if (!parsed || parsed.takumi !== "sketch" || !Array.isArray(parsed.items)) { say(Words.tr("That sketch could not be read"), true); return; }
-        items = parsed.items; undone = []; redone = []; path = json; changed = false;
+        items = parsed.items; chosen = []; undone = []; redone = []; path = json; changed = false;
+        paper = Ink.papers.indexOf(parsed.paper) >= 0 ? parsed.paper : "dots";
         opened();
     }
     function fresh() {
         keep();
-        items = []; undone = []; redone = []; path = ""; changed = false;
+        items = []; chosen = []; undone = []; redone = []; path = ""; changed = false;
         opened();
     }
     signal opened()
+
+    // --- Pictures, and parts copied and pasted ---
+
+    readonly property string where: path.replace(/\/[^\/]*$/, "")    // the folder its pictures are named from
+    function pictureUrl(src) { return "file://" + encodeURI(src.charAt(0) === "/" ? src : where + "/" + src); }
+
+    // Chosen parts go on the clipboard as Sketch's own (takumi sketch copy --parts), their pictures named in full, so
+    // they paste into this sketch or another. With none chosen, Copy is the sketch as a picture.
+    function copyChosen() {
+        if (!chosen.length) { act("copy"); return; }
+        if (clipper.running) return;
+        const c = chosen.slice().sort((a, b) => a - b);
+        clipper.parts = JSON.stringify(c.map(i => items[i]).map(it => it.kind === "image" && it.src.charAt(0) !== "/" ? Object.assign({}, it, { src: where + "/" + it.src }) : it));
+        clipper.count = c.length;
+        clipper.lines = [];
+        clipper.running = true;
+    }
+    Process {
+        id: clipper
+        property string parts: "[]"
+        property int count: 0
+        property var lines: []
+        command: ["takumi", "sketch", "copy", "--parts"]
+        stdinEnabled: true
+        stdout: SplitParser { onRead: line => clipper.lines.push(line) }
+        stderr: SplitParser { onRead: line => clipper.lines.push(line) }
+        onStarted: { clipper.write(clipper.parts); clipper.stdinEnabled = false; }
+        onExited: (code, status) => {
+            clipper.stdinEnabled = true;
+            if (code === 0) model.say(Words.n(clipper.count, "Copied {n} part", "Copied {n} parts"));
+            else model.say(model.last(clipper.lines, Words.tr("Nothing could be copied")), true);
+        }
+    }
+
+    // paste(view, at, files): what the clipboard holds (Sketch's own parts, or a picture), or picture files let go on
+    // the window, made part of this sketch; takumi sketch paste copies pictures in beside it. view is the paper in
+    // sight, [x0, y0, x1, y1]; at, where files were let go, or null. The same parts pasted again step down and across.
+    property int pasted: 0
+    property string pastedLast: ""
+    function paste(view, at, files) {
+        if (paster.running) return;
+        named();
+        paster.lines = []; paster.view = view; paster.at = at;
+        paster.command = ["takumi", "sketch", "paste", path].concat(files || []);
+        paster.running = true;
+    }
+    Process {
+        id: paster
+        property var lines: []
+        property var view: [0, 0, 0, 0]
+        property var at: null
+        stdout: SplitParser { onRead: line => paster.lines.push(line) }
+        stderr: SplitParser { onRead: line => paster.lines.push(line) }
+        onExited: (code, status) => {
+            if (code !== 0) { model.say(model.last(paster.lines, Words.tr("Nothing could be pasted")), code !== 3); return; }
+            model.place(paster.lines, paster.view, paster.at);
+        }
+    }
+    function place(lines, view, at) {
+        const vw = view[2] - view[0], vh = view[3] - view[1];
+        const mid = at || [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2];
+        const parts = [];
+        let n = 0;
+        for (const line of lines) {
+            const f = line.split("\t");
+            if (f[0] === "picture" && f.length >= 4) {
+                // As large as it is, or smaller, to fit well inside the paper in sight.
+                const w = Number(f[2]), h = Number(f[3]);
+                if (!(w > 0 && h > 0)) continue;
+                const k = Math.min(1, vw * Sizes.pictureRoom / w, vh * Sizes.pictureRoom / h);
+                const sw = Ink.r1(w * k), sh = Ink.r1(h * k), step = n++ * Sizes.copyStep;
+                parts.push({ kind: "image", src: f[1], at: [Ink.r1(mid[0] - sw / 2 + step), Ink.r1(mid[1] - sh / 2 + step)], size: [sw, sh] });
+            } else if (f[0] === "parts" && f.length >= 2) {
+                const text = f.slice(1).join("\t");
+                let got = [];
+                try { got = JSON.parse(text); } catch (e) { got = []; }
+                if (!Array.isArray(got) || !got.length) continue;
+                // The same parts pasted again step down and across; parts from out of sight come to the middle.
+                pasted = text === pastedLast ? pasted + 1 : 1;
+                pastedLast = text;
+                const b = Ink.boxOf(got, got.map((_, i) => i));
+                let dx = Sizes.copyStep * pasted, dy = dx;
+                if (b[2] + dx < view[0] || b[0] + dx > view[2] || b[3] + dy < view[1] || b[1] + dy > view[3]) {
+                    dx = Ink.r1(mid[0] - (b[0] + b[2]) / 2); dy = Ink.r1(mid[1] - (b[1] + b[3]) / 2);
+                }
+                for (const it of got) parts.push(Ink.moved(it, dx, dy));
+            }
+        }
+        if (parts.length) addParts(parts);
+        else say(Words.tr("Nothing could be pasted"));
+    }
 
     // --- The recent sketches ---
 

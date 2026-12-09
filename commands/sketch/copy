@@ -1,19 +1,31 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Copy a sketch as a picture, to paste in a message or a document
-usage: <sketch.json>
+summary: Copy a sketch as a picture, to paste in a message or a document; or parts of one, to paste in Sketch
+usage: <sketch.json> | --parts
 example: takumi sketch copy "~/Pictures/Sketches/2026-12-08 14.02.31.json"
 risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
 # The picture beside it (drawn again when the sketch is newer), on white paper so it reads in a dark chat too; wl-copy
-# holds it until something else is copied. Exit status: 0 copied · 1 wl-copy is missing, or it could not be drawn
-# · 2 usage or no such sketch · 3 nothing drawn yet. See docs/sketch.md.
+# holds it until something else is copied. With --parts, the parts Sketch has chosen, read as JSON from standard
+# input (their pictures named in full), go on the clipboard as Sketch's own, for takumi sketch paste. Exit status:
+# 0 copied · 1 wl-copy is missing, or it could not be drawn · 2 usage, no such sketch, or parts that are not parts
+# · 3 nothing drawn yet. See docs/sketch.md.
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
 declare -F sketch_png >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
-(( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi sketch copy <sketch.json>" >&2; exit 2; }
+(( $# == 1 )) || { echo "usage: takumi sketch copy <sketch.json> | --parts" >&2; exit 2; }
+if [[ "$1" == --parts ]]; then
+  command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1; }
+  parts=$(jq -c 'select(type == "array" and length > 0 and all(.[]; type == "object" and (.kind | type) == "string"))
+                 | { takumi: "sketch-parts", items: . }' 2>/dev/null) || parts=""
+  [[ -n "$parts" ]] || { echo "Those are not parts of a sketch" >&2; exit 2; }
+  printf '%s' "$parts" | wl-copy --type "$sketch_parts_type"
+  echo "Copied: paste them into a sketch"
+  exit 0
+fi
+[[ "$1" != -* ]] || { echo "usage: takumi sketch copy <sketch.json> | --parts" >&2; exit 2; }
 json=$(sketch_json "$1") || { echo "$(basename "$1") is not a sketch" >&2; exit 2; }
 command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1; }
 rc=0; png=$(sketch_png "$json") || rc=$?

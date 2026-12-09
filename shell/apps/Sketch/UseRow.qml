@@ -1,5 +1,5 @@
-// A verb in Use it: its mark, what it does in words, and its key when it has one. Red only for the one that
-// replaces something kept; a verb that cannot run now is faint.
+// A verb in Use it, or a paper to choose: its mark, what it does in words, and its key when it has one. Red only for
+// the one that replaces something kept; a verb that cannot run now is faint; the paper in use is the accent's.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -11,6 +11,7 @@ Pressable {
     property string keys: ""
     property bool danger: false
     property bool primary: false     // the one prominent action of a question: the accent's capsule
+    property bool current: false     // the choice in use: its mark in the accent
     width: parent ? parent.width : implicitWidth
     implicitWidth: words.implicitWidth + Sizes.menuRow + Style.stepBlock * 2 + (hint.visible ? hint.implicitWidth + Style.stepGroup : 0)
     height: Sizes.menuRow
@@ -26,7 +27,7 @@ Pressable {
         anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
         glyph: row.glyph
         size: Style.icon
-        color: row.danger ? Theme.danger : Theme.withAlpha(Theme.foreground, row.enabled ? Style.textDim : Style.textFaint * 0.6)
+        color: row.danger ? Theme.danger : row.current ? Theme.accent : Theme.withAlpha(Theme.foreground, row.enabled ? Style.textDim : Style.textFaint * 0.6)
     }
     Label {
         id: words

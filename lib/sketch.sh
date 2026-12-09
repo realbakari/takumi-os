@@ -2,13 +2,17 @@
 # Sketch (takumi sketch, shell/apps/sketch.qml): where sketches live, and their picture drawn from their parts.
 # Sourced, not run; bash 3.2 (the tests use fakes on macOS). See docs/sketch.md.
 #
-# A sketch is <name>.json (its parts, so it reopens editable) and <name>.png beside it, in ~/Pictures/Sketches. The
-# window writes the .json; the picture is drawn here with Pillow (https://pillow.readthedocs.io/), the parts drawn as
-# shell/apps/Sketch/Ink.js draws them on the canvas: a change to how a part looks there is made here too.
+# A sketch is <name>.json (its parts, so it reopens editable) and <name>.png beside it, in ~/Pictures/Sketches, with
+# the pictures pasted into it in "<name> pictures/" beside them, named from the .json's folder so a sketch moved with
+# its pictures stays whole. The window writes the .json; the picture is drawn here with Pillow
+# (https://pillow.readthedocs.io/), the parts drawn as shell/apps/Sketch/Ink.js draws them on the canvas: a change to
+# how a part looks there is made here too. The paper's guides are never drawn: the picture is the ink.
 
 sketch_dir="$HOME/Pictures/Sketches"
 sketch_run="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi-sketch"     # the drawing handed to takumi pdf stamp
 sketch_stamp="$sketch_run/stamp.png"
+sketch_parts_type="application/x-takumi-sketch"     # Sketch's own parts on the clipboard, to paste into a sketch
+sketch_picture_most=3000                           # a picture larger than this many pixels a side is kept this large
 
 # sketch_is <file>: a sketch's .json.
 sketch_is() { [[ -f "$1" ]] && jq -e '.takumi == "sketch" and (.items | type) == "array"' "$1" >/dev/null 2>&1; }
@@ -20,6 +24,15 @@ sketch_json() {
   case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
   [[ "$f" == *.png ]] && f="${f%.png}.json"
   sketch_is "$f" || return 1
+  printf '%s\n' "$f"
+}
+# sketch_place <file>: a .json a sketch may be kept in: in your home folder, and a sketch already or nothing yet.
+# Prints it in full.
+sketch_place() {
+  local f=$1
+  case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
+  case "$f" in "$HOME"/*.json) ;; *) return 1 ;; esac
+  [[ ! -e "$f" ]] || sketch_is "$f" || return 1
   printf '%s\n' "$f"
 }
 # sketch_name <json>: what it is called in words: "Sketch 2026-12-08 14.02.31".
@@ -42,12 +55,14 @@ try:
 except ImportError:
     sys.exit(4)
 
+import os
 src, out, clear, scale, font_file, kind = sys.argv[1:7]
 clear, scale = clear == "yes", float(scale)
 try:
     items = json.load(open(src)).get("items") or []
 except Exception:
     sys.exit(1)
+here = os.path.dirname(os.path.abspath(src))
 if not items:
     sys.exit(3)
 
@@ -84,7 +99,9 @@ def take(x, y, r):
     global x0, y0, x1, y1
     x0, y0, x1, y1 = min(x0, x - r), min(y0, y - r), max(x1, x + r), max(y1, y + r)
 for it in items:
-    if "points" in it:
+    if it.get("kind") == "image":
+        take(*it["at"], 0); take(it["at"][0] + it["size"][0], it["at"][1] + it["size"][1], 0)
+    elif "points" in it:
         for p in it["points"]:
             take(p[0], p[1], width_at(it, p) / 2)
     elif "from" in it:
@@ -137,9 +154,25 @@ def stroke_line(draw, pts, fill, widths):
         if i:
             draw.line([xy(pts[i - 1]), (x, y)], fill=fill, width=max(1, round(w * k)))
 
+def picture(base, it):
+    """A picture, at its place and size, under all the ink; one whose file is gone is left out, as the window does."""
+    path = it["src"] if it["src"].startswith("/") else os.path.join(here, it["src"])
+    try:
+        im = Image.open(path).convert("RGBA")
+    except Exception:
+        return
+    (x, y), (w, h) = xy(it["at"]), (it["size"][0] * k, it["size"][1] * k)
+    w, h = max(1, round(w)), max(1, round(h))
+    layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    layer.paste(im.resize((w, h), Image.LANCZOS), (round(x), round(y)))
+    base.alpha_composite(layer)
+
 def paint(base, it):
-    color = it["color"]
     kind = it["kind"]
+    if kind == "image":
+        picture(base, it)
+        return
+    color = it["color"]
     if kind == "highlighter":
         # Its own layer, so where it crosses itself is no darker, then laid on see-through.
         mask = Image.new("L", base.size, 0)
@@ -176,7 +209,10 @@ def paint(base, it):
         d.text(xy(it["at"]), it["text"], fill=fill, font=font(max(1, round(it["size"] * k))), anchor="la")
 
 big = Image.new("RGBA", (size[0] * 1, size[1] * 1), (0, 0, 0, 0) if clear else (255, 255, 255, 255))
-for it in [i for i in items if i.get("kind") == "highlighter"] + [i for i in items if i.get("kind") != "highlighter"]:
+# As Ink.js layers(): pictures, then highlighters, then the rest of the ink in the order it was drawn.
+layers = [i for i in items if i.get("kind") == "image"] + [i for i in items if i.get("kind") == "highlighter"] \
+    + [i for i in items if i.get("kind") not in ("image", "highlighter")]
+for it in layers:
     try:
         paint(big, it)
     except Exception:
@@ -212,6 +248,110 @@ sketch_said() {
     4) echo "Drawing the picture needs python-pillow" ;;
     *) echo "The sketch could not be drawn as a picture" ;;
   esac
+}
+
+# sketch_picture <json> <file>: a picture copied in beside the sketch, into "<name> pictures/", as the next number;
+# turned upright when its camera says so, kept as PNG unless it is a JPEG, and never more than
+# $sketch_picture_most pixels a side. Prints "picture TAB <its name from the sketch's folder> TAB <width> TAB
+# <height>". Returns 3 when it is no picture, 4 without Pillow, 1 when it could not be written.
+sketch_picture() {
+  local json=$1 file=$2 dir rc=0 out
+  dir="${json%.json} pictures"
+  mkdir -p "$dir" || return 1
+  out=$(python3 -I - "$file" "$dir" "$sketch_picture_most" <<'PY'
+import sys, os, shutil
+try:
+    from PIL import Image, ImageOps
+except ImportError:
+    sys.exit(4)
+src, folder, most = sys.argv[1], sys.argv[2], int(sys.argv[3])
+try:
+    im = Image.open(src)
+    im.load()
+except Exception:
+    sys.exit(3)
+fmt, frames = im.format, getattr(im, "n_frames", 1)
+upright = im.getexif().get(0x0112, 1) in (1, None)    # the camera's turn: 1 is none
+if not upright:
+    im = ImageOps.exif_transpose(im)
+ext = "jpg" if fmt == "JPEG" else "png"
+n = 1
+while os.path.exists(os.path.join(folder, "%d.%s" % (n, ext))):
+    n += 1
+dest = os.path.join(folder, "%d.%s" % (n, ext))
+big = max(im.size) > most
+try:
+    if fmt in ("PNG", "JPEG") and upright and not big and frames == 1:
+        shutil.copyfile(src, dest)
+    else:
+        if big:
+            im.thumbnail((most, most), Image.LANCZOS)
+        if ext == "jpg":
+            im.convert("RGB").save(dest, "JPEG", quality=92)
+        else:
+            (im if im.mode in ("RGB", "RGBA", "L", "LA", "P") else im.convert("RGBA")).save(dest, "PNG")
+except Exception:
+    sys.exit(1)
+print("%s/%s\t%d\t%d" % (os.path.basename(folder), os.path.basename(dest), im.size[0], im.size[1]))
+PY
+  ) || rc=$?
+  (( rc == 0 )) || return "$rc"
+  printf 'picture\t%s\n' "$out"
+}
+
+# sketch_paste_parts <json> <parts file>: Sketch's own parts, from the clipboard, made this sketch's: a picture in
+# them that lives beside another sketch is copied in beside this one. Prints "parts TAB <the parts, as JSON>".
+sketch_paste_parts() {
+  local json=$1 parts=$2 here src line map='{}' rc
+  here=$(dirname "$json")
+  jq -e '.takumi == "sketch-parts" and (.items | type) == "array" and (.items | length) > 0' "$parts" >/dev/null 2>&1 || return 3
+  while IFS= read -r src; do
+    [[ -n "$src" ]] || continue
+    if [[ "$src" == "${json%.json} pictures/"* ]]; then line=${src#"$here/"}
+    elif [[ -f "$src" ]]; then
+      rc=0; line=$(sketch_picture "$json" "$src") || rc=$?
+      (( rc == 0 )) || return "$rc"
+      line=$(cut -f 2 <<< "$line")
+    else continue
+    fi
+    map=$(jq -c --arg k "$src" --arg v "$line" '. + { ($k): $v }' <<< "$map")
+  done < <(jq -r '[.items[] | select(.kind == "image") | .src | select(startswith("/"))] | unique | .[]' "$parts")
+  printf 'parts\t%s\n' "$(jq -c --argjson m "$map" '.items | map(if .kind == "image" and ($m[.src] // null) != null then .src = $m[.src] else . end)' "$parts")"
+}
+
+# sketch_paste <json>: what the clipboard holds, made part of the sketch: Sketch's own parts, a picture, or picture
+# files copied in Files. Prints a line for each, as sketch_picture and sketch_paste_parts do. Returns 3 when it holds
+# none of them, 1 without wl-clipboard.
+sketch_paste() {
+  local json=$1 types t tmp u found=no rc=0
+  command -v wl-paste >/dev/null || return 1
+  types=$(wl-paste --list-types 2>/dev/null || true)
+  mkdir -p "$sketch_run"
+  tmp="$sketch_run/pasted"
+  if grep -qx "$sketch_parts_type" <<< "$types"; then
+    wl-paste --no-newline --type "$sketch_parts_type" > "$tmp" 2>/dev/null || return 1
+    sketch_paste_parts "$json" "$tmp" || rc=$?
+    rm -f "$tmp"
+    return "$rc"
+  fi
+  for t in image/png image/jpeg image/webp image/gif image/bmp image/tiff; do
+    grep -qx "$t" <<< "$types" || continue
+    wl-paste --type "$t" > "$tmp" 2>/dev/null || return 1
+    sketch_picture "$json" "$tmp" || rc=$?
+    rm -f "$tmp"
+    return "$rc"
+  done
+  if grep -qx 'text/uri-list' <<< "$types"; then
+    while IFS= read -r u; do
+      case "$u" in file://*) ;; *) continue ;; esac
+      u=${u#file://}; u=${u#localhost}
+      u=$(printf '%b' "$(printf '%s' "$u" | sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')")
+      [[ -f "$u" ]] || continue
+      sketch_picture "$json" "$u" && found=yes
+    done <<< "$(wl-paste --no-newline --type text/uri-list 2>/dev/null | tr -d '\r')"
+    [[ $found == yes ]] && return 0
+  fi
+  return 3
 }
 
 # sketch_mtime <file>: when it last changed, in seconds (GNU stat, else BSD's).
