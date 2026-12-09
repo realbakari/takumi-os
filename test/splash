@@ -37,7 +37,9 @@ lit() { magick "$out/$1.png" -fuzz 3% -fill black -opaque '#0b0f14' -fill white 
 start() {
   plymouth quit >/dev/null 2>&1 || true; sleep 0.5
   # A container has no console: plymouthd gets a pseudo-terminal of its own (script, from util-linux).
-  script -qfc "plymouthd --no-daemon --debug --debug-file='$out/plymouthd-$1.log' --tty=\$(tty)" /dev/null >/dev/null 2>&1 &
+  # It is told the console is not its business and udev is not there, so it opens the first renderer that works:
+  # the window (plymouthd --help; plymouth.ignore-udev in the kernel command line it is given).
+  script -qfc "plymouthd --no-daemon --debug --debug-file='$out/plymouthd-$1.log' --tty=\$(tty) --ignore-serial-consoles --kernel-command-line='quiet splash plymouth.ignore-serial-consoles plymouth.ignore-udev'" /dev/null >/dev/null 2>&1 &
   sleep 1
   plymouth show-splash
 }
