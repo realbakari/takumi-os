@@ -100,6 +100,14 @@ A camera is a video device that captures, as udev's `v4l_id` says
 (`ID_V4L_CAPABILITIES=:capture:`): a laptop also lists metadata devices that
 are no camera.
 
+### Where the picture is encoded
+
+On the graphics chip when it can: the first render node in `/dev/dri` you may
+use gets the picture through VA-API ([wf-recorder's `-c h264_vaapi -d`](https://github.com/ammen99/wf-recorder)),
+so a recording leaves the processor to what you are recording. A chip without
+an H.264 encoder, or a recorder that will not start on it, is tried once more
+on the processor (x264), as is every recording with `TAKUMI_RECORD_GPU=off`.
+
 ### How the sound is recorded
 
 `wf-recorder` records the picture and one sound source, and keeps that source
@@ -482,7 +490,6 @@ stops.
 
 - A scrolling screenshot of a long page: no Wayland tool does it.
 - Recording one window as it moves: wf-recorder records a screen or an area.
-- Encoding on the GPU: the recorder uses the processor (x264).
 - Following an output you switch to mid-recording: the computer's sound
   stays on the output that was in use when it started.
 - Setting how loud the microphone is against the computer's sound: both go

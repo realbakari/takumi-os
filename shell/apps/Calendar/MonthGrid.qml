@@ -50,6 +50,15 @@ Item {
             height: Math.round(grid.cellHeight)
 
             Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+            // Its week number, faint, in the corner no day uses: a reading, never a call to look.
+            Label {
+                anchors { right: parent.right; top: parent.top; rightMargin: Style.stepItem; topMargin: Style.stepTight }
+                z: 1   // over the day's wash
+                visible: !!week.modelData.week   // its ISO 8601 week, as the command says (takumi calendar list --month)
+                text: week.modelData.week ? String(week.modelData.week) : ""
+                font.family: Style.monoFamily; font.pixelSize: Style.micro; dim: Style.textFaint
+                Accessible.name: Words.tr("Week {n}", { n: text })
+            }
 
             Repeater {
                 model: week.modelData.days

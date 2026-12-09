@@ -71,6 +71,8 @@ check "a day says its number, whether it is in the month, whether it is today, a
   '[[ "$(takumi calendar list --month 2026-12 | jq -c "[.month.weeks[0].days[0], .month.weeks[1].days[2]] | map([.number, .inside, .today, .long])")" == "[[\"30\",false,false,\"Monday 30 November 2026\"],[\"9\",true,true,\"Wednesday 9 December 2026\"]]" ]]'
 check "the week starts where the language says, when it says (Sunday in the United States)" \
   '[[ "$(LC_ALL= LC_TIME=en_US.UTF-8 takumi calendar list --month 2026-12 2>/dev/null | jq -c ".month | [.weekdays[0].name, .weeks[0].days[0].date]")" == "[\"Sunday\",\"2026-11-29\"]" ]]'
+check "month: each week says its ISO 8601 week, by its Thursday, whichever day weeks start on" \
+  '[[ "$(takumi calendar list --month 2026-12 | jq -c "[.month.weeks[].week]")" == "[49,50,51,52,53]" && "$(LC_ALL= LC_TIME=en_US.UTF-8 takumi calendar list --month 2026-12 2>/dev/null | jq -c "[.month.weeks[].week]")" == "[49,50,51,52,53]" ]]'
 check "today is written out, and each day as the form takes it typed" \
   '[[ "$(takumi calendar list --month 2026-12 | jq -c "[.today_long, .month.weeks[1].days[2].typed]")" == "[\"Wednesday 9 December 2026\",\"9 December 2026\"]" ]]'
 check "a month named by a day shows that day" '[[ "$(takumi calendar list --month 2027-02-14 | jq -r ".month | .key + \" \" + .pick")" == "2027-02 2027-02-14" ]]'

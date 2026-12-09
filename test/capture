@@ -12,7 +12,7 @@ repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-capture.XXXXXX")
 quiet() { pkill -f "$t/bin/wf-recorder" 2>/dev/null || true; pkill -f "video camera --hold" 2>/dev/null || true; pkill -f "$t/bin/ffmpeg" 2>/dev/null || true; }
 trap 'quiet; sleep 0.3; rm -rf "${t:?}" 2>/dev/null || true' EXIT
-export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_DEV=$t/dev
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_DEV=$t/dev TAKUMI_DRI=$t/dri   # no graphics chip unless a check makes one
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$TAKUMI_DEV"
 export PATH="$t/bin:$repo/bin:$PATH"
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notice"   # fake takumi commands go in front of the real ones
@@ -28,7 +28,8 @@ sub say_ { open(my $c, '>>', "$fake/calls") or die; print $c "@_\n"; close $c; }
 say_("wf-recorder @ARGV");
 my ($out, $audio) = ('', 0);
 for my $i (0 .. $#ARGV) { $out = $ARGV[$i + 1] if $ARGV[$i] eq '-f'; $audio = 1 if $ARGV[$i] =~ /^--audio=/; }
-exit 1 if -e "$fake/wf-fail" or ($audio and -e "$fake/wf-no-audio");
+my $gpu = grep { $_ eq 'h264_vaapi' } @ARGV;
+exit 1 if -e "$fake/wf-fail" or ($audio and -e "$fake/wf-no-audio") or ($gpu and -e "$fake/wf-no-gpu");
 open(my $o, '>', $out) or die; print $o "picture"; close $o;
 $SIG{INT} = sub { say_("wf-recorder stopped"); exit 0 };
 sleep 1 while 1;
@@ -247,6 +248,15 @@ check "nothing drawn: no recording, no sound set up ($res)" '[[ "$res" == "0|Not
 reset; camera; : > "$FAKE/wf-fail"
 res=$(run record --camera)
 check "a recorder that will not start: 1, said, the bubble gone ($res)" '[[ "$res" == "1|The recording did not start; wf-recorder said why in "* ]] && ! marked && grep -qx "qs -c takumi ipc --any-display call camera hide" "$FAKE/calls" && grep -q "^warn|The recording did not start|" "$FAKE/notices"'
+# The graphics chip encodes when there is one; when it will not, the processor does.
+mkdir -p "$t/dri"; : > "$t/dri/renderD128"
+reset; printf '120,80 1280x720\n' > "$FAKE/slurp"
+res=$(run record --sound none); run record >/dev/null
+check "a graphics chip: it encodes the recording ($(recorder))" '[[ "$res" == 0\|* && "$(recorder)" == *" -c h264_vaapi -d $t/dri/renderD128" ]]'
+reset; printf '120,80 1280x720\n' > "$FAKE/slurp"; : > "$FAKE/wf-no-gpu"
+res=$(run record --sound none); run record >/dev/null
+check "a chip that will not encode: once more, on the processor ($res)" '[[ "$res" == 0\|* && "$(recorder)" != *h264_vaapi* && $(grep -c "^wf-recorder -f" "$FAKE/calls") -eq 2 ]]'
+rm -f "$FAKE/wf-no-gpu" "$t/dri/renderD128"
 check "usage: 2" '[[ "$(run record --sound loud)" == 2\|usage:* && "$(run record area screen)" == 2\|usage:* && "$(run record --zoom)" == 2\|usage:* ]]'
 
 reset; : > "$FAKE/silent"

@@ -169,15 +169,29 @@ if [[ $camera == yes ]]; then
   fi
 fi
 
+# The graphics chip encodes when it can (VA-API, wf-recorder's h264_vaapi), so a recording leaves the processor to
+# what you record; with no encoder there, or TAKUMI_RECORD_GPU=off, the processor does (x264), as it always did.
+gpu=""
+if [[ "${TAKUMI_RECORD_GPU:-on}" != off ]]; then
+  for d in "${TAKUMI_DRI:-/dev/dri}"/renderD*; do [[ -r "$d" && -w "$d" ]] && { gpu=$d; break; }; done
+fi
 recorder() {
   args=(-f "$file")
   if [[ "${want:-area}" == area ]]; then args+=(-g "$geo"); elif [[ -n "$out" ]]; then args+=(-o "$out"); fi
   [[ -z "$audio" ]] || args+=("--audio=$audio")
+  [[ -z "$gpu" ]] || args+=(-c h264_vaapi -d "$gpu")
 }
 recorder
 capture_spawn "$capture_log" wf-recorder "${args[@]}"
 started=$(date +%s)
 sleep 0.5
+# The graphics chip would not encode: once more, on the processor.
+if [[ -n "$gpu" ]] && ! kill -0 "$capture_pid" 2>/dev/null; then
+  gpu=""; rm -f "$file"; recorder
+  capture_spawn "$capture_log" wf-recorder "${args[@]}"
+  started=$(date +%s)
+  sleep 0.5
+fi
 # A sound source the recorder could not open: once more, for the picture alone.
 if [[ -n "$audio" ]] && ! kill -0 "$capture_pid" 2>/dev/null; then
   # shellcheck disable=SC2086 # one module id per word

@@ -91,9 +91,12 @@ schedule, so one file controls both.
   written whole and last, after the app files and the sky picture, so the
   shell never reads half a palette or a new palette with the old picture
 - one file per template in `default/app-colours/`, with `{{accent}}`-style
-  tokens replaced (`foot-theme.ini`, `niri-theme.kdl`, `gtk.css`, `btop.theme`,
-  `nvim-theme.lua`, `fontconfig.conf`, `firefox-userChrome.css`,
-  `starship.toml`); `{{accent:bare}}` is the colour without its `#`, for
+  tokens replaced: the terminals (`foot-theme.ini`, `alacritty.toml`,
+  `ghostty.conf`, `kitty.conf`, `tmux.conf`, `starship.toml`), the editors
+  (`nvim-theme.lua`, `helix.toml`, `vscode-theme.json`, `zed-theme.json`,
+  `gtksourceview.xml`), `lazygit.yml`, `btop.theme`, the desktop (`niri-theme.kdl`,
+  `gtk.css`, `qt6ct.conf`, `kdeglobals`, `fcitx5-theme.conf`, `fontconfig.conf`)
+  and `firefox-userChrome.css`; `{{accent:bare}}` is the colour without its `#`, for
   apps that take `RRGGBB`, like foot. Besides the palette, `{{mode}}`,
   `{{name}}`, `{{phase}}` and `{{glass}}`, a template can use `{{opacity}}`
   (0.86 with glass on, else 1.0) and your fonts from

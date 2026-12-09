@@ -1160,12 +1160,14 @@ def do_list(args):
         first, last, g0, g1, wk = month
         weeks, d = [], g0
         while d <= g1:
-            row = []
+            row, iso = [], None
             for _ in range(7):
+                if d.weekday() == 3:   # its Thursday says its ISO 8601 week, whichever day weeks start on
+                    iso = d.isocalendar()[1]
                 row.append({"date": d.isoformat(), "number": str(d.day), "inside": first <= d <= last, "today": d == TODAY,
                             "long": long_day(d), "typed": d_m_y(d), "items": by_day.get(d, [])})
                 d += ONE_DAY
-            weeks.append({"days": row})
+            weeks.append({"days": row, "week": iso})
         nxt, prv = last + ONE_DAY, first - ONE_DAY
         out["month"] = {"key": "%04d-%02d" % (first.year, first.month), "name": MONTHS[first.month - 1], "year": str(first.year),
                         "prev": "%04d-%02d" % (prv.year, prv.month), "next": "%04d-%02d" % (nxt.year, nxt.month),

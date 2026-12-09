@@ -34,7 +34,8 @@ it is drawn, and an all-day thing for none.
 **Month.** The month in whole weeks. A day shows its number (today's on the
 accent) and as many things as its cell has room for, a line each with a rail
 in its calendar's colour, then how many more; a cell with the width says when
-each starts.
+each starts. Each week carries its ISO 8601 number, faint, in its last day's top
+right corner: the week its Thursday falls in, whichever day weeks start on.
 
 **Year.** Twelve months, each showing only its own days. A day with something
 on it is washed in the accent, stronger the fuller it is (one, two, three,
