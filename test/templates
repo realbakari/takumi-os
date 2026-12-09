@@ -29,7 +29,7 @@ glass = true
 HOME=$t/home TAKUMI_RENDER_OUT=$t/glassy commands/theme/render glassy day >/dev/null
 HOME=$t/home TAKUMI_RENDER_OUT=$t/solid commands/theme/render ion day >/dev/null
 check "glass: foot's alpha below 1" 'grep -qx "alpha=0.86" "$t/glassy/foot-theme.ini" && grep -qx "alpha=1.0" "$t/solid/foot-theme.ini"'
-check "glass: GTK's window see-through, solid without" 'grep -qx "@define-color window_bg_color alpha(#0b0f14, 0.86);" "$t/glassy/gtk.css" && grep -qx "@define-color window_bg_color alpha(#0b0f14, 1.0);" "$t/solid/gtk.css"'
+check "glass: GTK's window see-through, solid without" 'grep -qx "@define-color window_bg_color alpha(#0b0f14, 0.86);" "$t/glassy/gtk.css" && grep -qx "@define-color window_bg_color alpha(#0b0f14, 1.0);" "$t/solid/gtk.css" && grep -q -- "--accent-bg-color: #5ad7ff;" "$t/solid/gtk.css" && grep -q -- "--window-bg-color: alpha(#0b0f14, 1.0);" "$t/solid/gtk.css"'
 check "glass reaches palette.toml" 'grep -qx "glass = \"true\"" "$t/glassy/palette.toml"'
 
 # Fonts: the families and size in shell.toml reach foot and fontconfig; 15 is 12.5 points in foot.
@@ -49,7 +49,8 @@ check "GtkSourceView 5, Qt, KDE, Ghostty, Kitty, Alacritty, Zed, Helix, VS Code,
   jq empty "$t/solid/zed-theme.json"
   jq empty "$t/solid/vscode-theme.json"
   grep -q -- "--interactive-accent: #5ad7ff;" "$t/solid/obsidian.css"
-  grep -q "value=\"#5ad7ff\"" "$t/solid/gtksourceview.xml"
+  grep -q "value=\"#5ad7ff\"" "$t/solid/gtksourceview.xml" &&
+  grep -q "<property name=\"variant\">dark</property>" "$t/solid/gtksourceview.xml"
   grep -q "background-opacity = 0.86" "$t/glassy/ghostty.conf"
 '
 # Qt apps: qt6ct's and qt5ct's settings name the rendered colours, your fonts at the point size and GTK's icon

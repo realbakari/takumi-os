@@ -35,6 +35,8 @@ GridView {
         byPointer = false;
         previewRest.restart();
     }
+    onVisibleChanged: if (!visible) previewRest.stop()
+    onChosen: previewRest.stop()
     Timer {
         id: previewRest
         interval: Style.previewDwell

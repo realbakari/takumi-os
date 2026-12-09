@@ -58,15 +58,17 @@ Singleton {
     // The login screen runs as the greeter user and reads a copy of your theme (commands/greeter/main).
     readonly property string path: Quickshell.env("TAKUMI_THEME_FILE") || (Quickshell.env("HOME") + "/.local/state/takumi/look/palette.toml")
     readonly property string repoThemesDir: String(Qt.resolvedUrl("../../themes")).replace(/^file:\/\//, "").replace(/\/$/, "")
+    property Timer reloadRetry: Timer { interval: 150; onTriggered: theme.file.reload() }
     property FileView file: FileView {
         path: theme.path
         watchChanges: true
         printErrors: false
         blockLoading: true          // the first frame must already be in the right colours
         onFileChanged: reload()
-        onLoaded: theme.apply(text())
+        onLoaded: { theme.reloadRetry.stop(); theme.apply(text()); }
+        onLoadFailed: theme.reloadRetry.restart()
     }
-    function reload() { previewing = ""; previewWallpaper = ""; file.reload(); }
+    function reload() { peek.running = false; previewing = ""; previewingPhase = ""; previewWallpaper = ""; file.reload(); }
 
     // A look at another theme or phase before choosing it: the Palette calls preview(name) or
     // previewPhase(phase) while browsing, and endPreview() when leaving. Both shell colours and the Sky
@@ -86,6 +88,7 @@ Singleton {
         runPeek(target, targetPhase);
     }
     function runPeek(targetName, targetPhase) {
+        peek.running = false;
         peek.command = [
             "sh", "-c",
             't=""; for d in "$HOME/.config/takumi/themes" /usr/share/takumi/themes "$3"; do [ -f "$d/$1/theme.toml" ] && { t="$d/$1"; break; }; done; ' +
@@ -104,7 +107,7 @@ Singleton {
         if (previewing === "" || previewing === name) { endPreview(); return; }
         runPeek(previewing, phase);
     }
-    function endPreview() { if (previewing === "" && previewingPhase === "") return; previewing = ""; previewingPhase = ""; previewWallpaper = ""; file.reload(); }
+    function endPreview() { if (previewing === "" && previewingPhase === "") return; peek.running = false; previewing = ""; previewingPhase = ""; previewWallpaper = ""; file.reload(); }
     property Process peek: Process {
         stdout: StdioCollector {
             onStreamFinished: {

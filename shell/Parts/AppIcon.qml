@@ -52,12 +52,16 @@ Item {
         }
     }
     // The icon itself: Takumi's own fills the box (its tile is drawn in), another maker's sits in the safe area.
+    // File icons are re-rendered in place on every theme change, so append Theme.revision to force Qt to reload them.
+    readonly property string resolvedSource: appIcon.source.startsWith("file://")
+        ? (appIcon.source + (appIcon.source.indexOf("?") >= 0 ? "&" : "?") + "r=" + Theme.revision)
+        : appIcon.source
     Image {
         id: picture
         x: appIcon.own ? 0 : appIcon.inset; y: x
         width: appIcon.size - 2 * x; height: width
         visible: appIcon.source !== "" && status === Image.Ready
-        source: appIcon.source
+        source: appIcon.resolvedSource
         fillMode: Image.PreserveAspectFit
         sourceSize: Qt.size(width * 2, height * 2)
         cache: !appIcon.source.startsWith("file://")

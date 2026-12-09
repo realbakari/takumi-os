@@ -260,7 +260,11 @@ is present), **Helix** (`helix.toml`, linked when Helix is present), **VS Code**
 present), **Lazygit** (`lazygit.yml`) and **Tmux** (`tmux.conf`).
 `takumi theme apply` recolours open foot terminals in place (foot reads its
 config only when it starts, so the colours are sent to each terminal as the
-escape sequences it answers to) and reloads running Kitty and Ghostty.
+escape sequences it answers to), reloads running Kitty, Ghostty, btop and
+Tmux, sets GNOME's `accent-color` and nudges `color-scheme` and `icon-theme`
+so open GTK4/libadwaita apps drop the previous theme's colours and icons
+without restarting, and reloads the shell after Takumi's SVG app icons finish
+rendering.
 
 ## Takumi's app icons
 

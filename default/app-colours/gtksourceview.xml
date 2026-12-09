@@ -3,6 +3,9 @@
 <style-scheme id="takumi" _name="Takumi ({{name}})" version="1.0">
   <author>Takumi OS</author>
   <description>Follows the active Takumi theme and phase.</description>
+  <metadata>
+    <property name="variant">{{mode}}</property>
+  </metadata>
 
   <color name="bg"      value="{{background}}"/>
   <color name="surface" value="{{surface}}"/>

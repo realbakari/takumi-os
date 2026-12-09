@@ -26,16 +26,38 @@
 @define-color warning_color {{yellow}};
 @define-color success_color {{green}};
 
-/* libadwaita takes its sidebar and its backdrop (a window that is not focused) from variables, not from
-   the names above, so the same three depths are said again here. GTK 3 has no variables and skips this. */
+/* libadwaita 1.6+ reads its colours from CSS custom properties on :root (replacing @define-color); without
+   overriding them here, GNOME's default accent blue and Adwaita surfaces bleed through Takumi's theme.
+   GTK 3 ignores :root and uses @define-color above. */
 :root {
+  --accent-color: {{accent}};
+  --accent-bg-color: {{accent}};
+  --accent-fg-color: {{on_accent}};
+  --window-bg-color: alpha({{background}}, {{opacity}});
+  --window-fg-color: {{foreground}};
+  --view-bg-color: alpha({{background}}, {{opacity}});
+  --view-fg-color: {{foreground}};
+  --headerbar-bg-color: alpha({{surface}}, {{opacity}});
+  --headerbar-fg-color: {{foreground}};
+  --headerbar-backdrop-color: alpha({{surface}}, {{opacity}});
   --sidebar-bg-color: alpha(mix({{background}}, {{surface}}, 0.55), {{opacity}});
   --sidebar-backdrop-color: alpha(mix({{background}}, {{surface}}, 0.55), {{opacity}});
   --sidebar-fg-color: {{foreground}};
   --sidebar-border-color: alpha({{foreground}}, 0.07);
   --secondary-sidebar-bg-color: {{background}};
   --secondary-sidebar-backdrop-color: {{background}};
-  --headerbar-backdrop-color: alpha({{surface}}, {{opacity}});
+  --card-bg-color: {{surface}};
+  --card-fg-color: {{foreground}};
+  --dialog-bg-color: {{surface}};
+  --dialog-fg-color: {{foreground}};
+  --popover-bg-color: {{surface}};
+  --popover-fg-color: {{foreground}};
+  --destructive-color: {{red}};
+  --destructive-bg-color: {{red}};
+  --warning-color: {{yellow}};
+  --warning-bg-color: {{yellow}};
+  --success-color: {{green}};
+  --success-bg-color: {{green}};
 }
 
 /* Takumi optical surface craft for GTK 3 & 4 / libadwaita apps: quiet hairline headerbars,

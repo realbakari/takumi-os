@@ -338,7 +338,10 @@ Item {
         if ((row.risk ?? 0) >= 2 && !deliberate) { if (!Style.reduceMotion) shake.restart(); return; }
         armed = "";
         providers.remember(row.id);
-        if (String(row.id).startsWith("theme:")) keepPreview = true;   // the new theme takes over from the preview
+        if (String(row.id).startsWith("theme:")) {
+            if (String(row.id).slice(6) === Theme.name) Theme.endPreview();
+            else keepPreview = true;   // the new theme takes over from the preview
+        }
         launch(row.run);
         if (!keepOpen) pane.core.close();
     }
@@ -723,7 +726,8 @@ Item {
         onChosen: row => {
             if (!row) return;
             providers.remember(row.id);
-            pane.keepPreview = true;
+            if (String(row.id).replace(/^theme:/, "") === Theme.name) Theme.endPreview();
+            else pane.keepPreview = true;
             pane.launch(row.run);
             pane.core.close();
         }

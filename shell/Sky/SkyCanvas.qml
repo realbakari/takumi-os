@@ -85,7 +85,7 @@ Item {
         onStarted: { probe.out = ""; sky.probeQueued = false; }
         onExited: code => {
             const p = probe.out.trim();
-            sky.committedWallpaper = p ? ("file://" + p + (p === sky.wallpaperPath ? ("?r=" + Theme.revision) : "")) : "";
+            sky.committedWallpaper = p ? ("file://" + p + "?r=" + Theme.revision) : "";
             sky.probed = true;
             if (sky.probeQueued) { probe.running = true; return; }
             if (Theme.previewing === "") sky.beginTransition();
@@ -223,7 +223,19 @@ Item {
         }
         ScriptAction { script: { parted.visible = false; previous.source = ""; sky.grab = null; sky.opening = false; } }
     }
+    function clearTransition() {
+        revealGuard.stop(); fade.stop(); part.stop();
+        previous.visible = false; previous.source = "";
+        parted.visible = false;
+        sky.grab = null; sky.opening = false;
+    }
+    Timer {
+        id: revealGuard
+        interval: 450
+        onTriggered: if (previous.visible && !fade.running && !part.running) sky.reveal()
+    }
     function reveal() {
+        revealGuard.stop();
         if (!opening) { fade.restart(); return; }
         parted.visible = true; previous.visible = false;
         part.restart();
@@ -251,24 +263,30 @@ Item {
         const chosen = fresh || sky.opening;
         sky.opening = chosen;
         if (stage.width <= 0 || Style.retint === 0 || !sky.drawn) {
-            sky.opening = false;
+            clearTransition();
             shownWallpaper = nextUrl;
             if (nextUrl === "") canvas.requestPaint();
             return;
         }
-        stage.grabToImage(result => {
+        const ok = stage.grabToImage(result => {
             if (tok !== sky.retintToken) return;
             sky.grab = result;
-            fade.stop(); part.stop(); parted.visible = false;
+            revealGuard.stop(); fade.stop(); part.stop(); parted.visible = false;
             // A picture's horizon is not known: most sit near three fifths down.
             sky.openAt = sky.shownWallpaper !== "" ? sky.height * 0.6 : SkyPaint.horizon(sky.width, sky.height, sky.paintedName);
             previous.source = result.url;
             previous.opacity = 1;
             previous.visible = true;
             sky.shownWallpaper = nextUrl;
-            if (nextUrl === "") canvas.requestPaint();
+            if (nextUrl === "") { canvas.requestPaint(); revealGuard.restart(); }
             else if (wallpaper.status === Image.Ready) sky.reveal();
+            else revealGuard.restart();
         });
+        if (!ok) {
+            clearTransition();
+            shownWallpaper = nextUrl;
+            if (nextUrl === "") canvas.requestPaint();
+        }
     }
 
     function retint() {

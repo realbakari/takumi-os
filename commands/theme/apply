@@ -11,14 +11,16 @@ look="$HOME/.local/state/takumi/look"
 name=$(cat "$HOME/.config/takumi/theme" 2>/dev/null || echo ion)
 # foot reads its config once, when it starts (its signals only switch between the two themes it read then:
 # foot(1), SIGNALS). Open terminals take the new colours as the escape sequences every terminal answers to
-# (OSC 4, 10, 11, 17; foot-ctlseqs(7)), written to each foot's terminals; new ones read the file.
+# (OSC 4, 10, 11, 12, 17, 19; foot-ctlseqs(7)), written to each foot's terminals; new ones read the file.
 foot_live() {
-  local ini="$look/foot-theme.ini" seq="" k v pid tty
+  local ini="$look/foot-theme.ini" seq="" k v pid tty acc=""
   [[ -f "$ini" ]] || return 0
+  acc=$(sed -n 's/^accent = "#\([0-9a-fA-F]\{6\}\)"/\1/p' "$look/palette.toml" 2>/dev/null | head -n 1 || true)
+  [[ -n "$acc" ]] && seq+=$(printf '\033]12;#%s\033\\' "$acc")
   while IFS='=' read -r k v; do
     [[ "$v" =~ ^[0-9a-fA-F]{6}$ ]] || continue
     case "$k" in
-      foreground)           seq+=$(printf '\033]10;#%s\033\\' "$v") ;;
+      foreground)           seq+=$(printf '\033]10;#%s\033\\\033]19;#%s\033\\' "$v" "$v") ;;
       background)           seq+=$(printf '\033]11;#%s\033\\' "$v") ;;
       selection-background) seq+=$(printf '\033]17;#%s\033\\' "$v") ;;
       regular[0-7])         seq+=$(printf '\033]4;%d;#%s\033\\' "${k#regular}" "$v") ;;
@@ -35,7 +37,34 @@ foot_live() {
 foot_live
 command -v niri >/dev/null && niri msg action load-config-file >/dev/null 2>&1 || true
 mode=$(sed -n 's/^mode = "\(.*\)"/\1/p' "$look/palette.toml")
-command -v gsettings >/dev/null && gsettings set org.gnome.desktop.interface color-scheme "prefer-${mode:-dark}" 2>/dev/null || true
+want_scheme="prefer-${mode:-dark}"
+if command -v gsettings >/dev/null; then
+  cur_scheme=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'" || true)
+  if [[ "$cur_scheme" == "$want_scheme" ]]; then
+    # Libadwaita only reloads gtk.css when color-scheme crosses between dark and light; briefly flip it on
+    # same-mode switches (dark->dark, light->light) so open GTK4 apps drop the previous theme's colours.
+    other_scheme="prefer-light"; [[ "$want_scheme" == prefer-light ]] && other_scheme="prefer-dark"
+    gsettings set org.gnome.desktop.interface color-scheme "$other_scheme" 2>/dev/null || true
+  fi
+  gsettings set org.gnome.desktop.interface color-scheme "$want_scheme" 2>/dev/null || true
+  # Match GNOME's portal accent-color to the theme's accent so libadwaita never falls back to stock blue.
+  acc_hex=$(sed -n 's/^accent = "#\([0-9a-fA-F]\{6\}\)"/\1/p' "$look/palette.toml" 2>/dev/null | head -n 1 || true)
+  if [[ -n "$acc_hex" ]]; then
+    gaccent=$(awk -v a="#$acc_hex" "$theme_awk"'BEGIN {
+      tohsl(a)
+      if (S < 0.14) { print "slate"; exit }
+      if (H < 18 || H >= 345) print "red"
+      else if (H < 42) print "orange"
+      else if (H < 72) print "yellow"
+      else if (H < 158) print "green"
+      else if (H < 198) print "teal"
+      else if (H < 252) print "blue"
+      else if (H < 308) print "purple"
+      else print "pink"
+    }')
+    [[ -n "$gaccent" ]] && gsettings set org.gnome.desktop.interface accent-color "$gaccent" 2>/dev/null || true
+  fi
+fi
 # GtkSourceView 5 (GNOME Text Editor): keep the style scheme linked and selected so editors match the theme.
 if [[ -f "$look/gtksourceview.xml" ]]; then
   mkdir -p "$HOME/.local/share/gtksourceview-5/styles"
@@ -68,13 +97,18 @@ if [[ -f "$look/obsidian.css" ]] && command -v jq >/dev/null; then
 fi
 pkill -SIGUSR1 -x kitty 2>/dev/null || true
 pkill -SIGUSR2 -x ghostty 2>/dev/null || true
-command -v qs >/dev/null && qs -c takumi ipc --any-display call theme reload >/dev/null 2>&1 || true
+pkill -SIGUSR2 -x btop 2>/dev/null || true
+if [[ -f "$look/tmux.conf" ]] && command -v tmux >/dev/null && tmux info >/dev/null 2>&1; then
+  tmux source-file "$look/tmux.conf" 2>/dev/null || true
+fi
 # A keyboard light of colours takes the accent (takumi keys backlight colour; quiet on one of a single colour).
 takumi keys backlight colour >/dev/null 2>&1 || true
 theme_toml_file=""
 if declare -F theme_find >/dev/null && dir=$(theme_find "$name"); then theme_toml_file="$dir/theme.toml"; fi
 # Takumi's icon theme, from the theme's day palette: Papirus folders in the colour nearest the accent and
 # Takumi's own app icons (default/app-faces, docs/look.md); every other app keeps its maker's icon.
+# Built before asking the shell to reload, so AppIcon.qml reads the newly rendered SVGs right away.
+icon_stamp_before=$(cat "$theme_icon_dir/.takumi" 2>/dev/null || true)
 if [[ -n "$theme_toml_file" ]] && day_pal=$(theme_merged "$theme_toml_file" day) &&
    accent=$(sed -n 's/^accent=//p' <<< "$day_pal") &&
    sf=$(sed -n 's/^surface=//p' <<< "$day_pal") &&
@@ -82,8 +116,18 @@ if [[ -n "$theme_toml_file" ]] && day_pal=$(theme_merged "$theme_toml_file" day)
    fg=$(sed -n 's/^foreground=//p' <<< "$day_pal") &&
    theme_folders "$accent" "${mode:-dark}" "$sf" "$bg" "$fg" "$day_pal" >/dev/null 2>&1 && command -v gsettings >/dev/null; then
   icons=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'" || true)
-  case "$icons" in ''|Adwaita|hicolor|Papirus|Papirus-Dark|Papirus-Light) gsettings set org.gnome.desktop.interface icon-theme Takumi 2>/dev/null || true ;; esac
+  icon_stamp_after=$(cat "$theme_icon_dir/.takumi" 2>/dev/null || true)
+  case "$icons" in
+    ''|Adwaita|hicolor|Papirus|Papirus-Dark|Papirus-Light) gsettings set org.gnome.desktop.interface icon-theme Takumi 2>/dev/null || true ;;
+    Takumi)
+      if [[ "$icon_stamp_before" != "$icon_stamp_after" ]]; then
+        # Briefly bounce icon-theme so running GTK apps drop cached old-theme folder and app icons.
+        gsettings set org.gnome.desktop.interface icon-theme hicolor 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface icon-theme Takumi 2>/dev/null || true
+      fi ;;
+  esac
 fi
+command -v qs >/dev/null && qs -c takumi ipc --any-display call theme reload >/dev/null 2>&1 || true
 # Clean window chrome & modern pointer: inside niri's Strip, apps only need close (Super+M/R sizes them).
 if command -v gsettings >/dev/null; then
   gsettings set org.gnome.desktop.wm.preferences button-layout ':close' 2>/dev/null || true
