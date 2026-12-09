@@ -198,7 +198,12 @@ ShellRoot {
 
             Capsule {
                 id: tools
-                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Sizes.edge }
+                // Centred between the side capsules when they all fit on one row; in a narrower window it takes
+                // a row of its own under them, so no capsule ever covers another.
+                readonly property bool oneRow: leftBar.width + width + rightBar.width + Sizes.edge * 4 <= parent.width
+                x: oneRow ? Math.max(leftBar.x + leftBar.width + Sizes.edge, Math.min(Math.round((parent.width - width) / 2), rightBar.x - Sizes.edge - width))
+                          : Math.round((parent.width - width) / 2)
+                y: oneRow ? Sizes.edge : leftBar.y + leftBar.height + Style.stepItem
                 Tool { glyph: "select"; words: Words.tr("Choose and move"); keys: "V"; tips: tip; selected: store.tool === "select"; onClicked: root.choose("select") }
                 Tool { glyph: "pen"; words: Words.tr("Pen"); keys: "P"; tips: tip; selected: store.tool === "pen"; onClicked: root.choose("pen") }
                 Tool { glyph: "marker"; words: Words.tr("Highlighter"); keys: "H"; tips: tip; selected: store.tool === "highlighter"; onClicked: root.choose("highlighter") }
