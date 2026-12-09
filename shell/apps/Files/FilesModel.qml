@@ -642,6 +642,13 @@ Item {
                 if (v && store.peekData && v.path === store.peekData.path) store.peekData = v;
             }
         }
+        // It ended with nothing said (the file is not yours, or went as it was read): it cannot be read, rather
+        // than reading for ever. One stopped for the next item is let go: the next is running by then.
+        onExited: Qt.callLater(() => {
+            const d = store.peekData;
+            if (!peeker.running && d && d.reading && peeker.command.length && d.path === peeker.command[peeker.command.length - 1])
+                store.peekData = Object.assign({}, d, { reading: false, unreadable: true });
+        })
     }
 
     Component.onCompleted: {
