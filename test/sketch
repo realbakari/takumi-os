@@ -253,5 +253,18 @@ check "the window opens what takumi sketch open names, and keeps its sketch with
 check "the app's parts reach the shell's look through its own links" '! grep -l "\.\./\.\./Look\|\.\./\.\./Parts" shell/apps/Sketch/*.qml >/dev/null 2>&1 && [[ -L shell/apps/Look && -L shell/apps/Parts ]]'
 check "Pillow draws as the window draws: the same highlighter and arrow" 'grep -q "highlighterAlpha = 0.32" shell/apps/Sketch/Ink.js && grep -q "ALPHA = 0.32" lib/sketch.sh && grep -q "barbAngle = 0.5" shell/apps/Sketch/Ink.js && grep -q "BARB = 0.5" lib/sketch.sh'
 
+
+# --- The window keeps parts by themselves, not by where they were (Ink.js's side runs under node) ---
+W=shell/apps/Sketch/Writing.qml M=shell/apps/Sketch/SketchModel.qml B=shell/apps/Sketch/Board.qml S=shell/apps/sketch.qml
+check "words being written are kept before another sketch opens, a new one, undo and redo" '[[ $(grep -c "^        leaving();" "$M") == 4 ]] && grep -q "function onLeaving() { words.keep(); }" "$W"'
+check "words written again are held as their part and found again when kept" 'grep -q "Ink.rewritten(model.items, part, t)" "$W" && ! grep -q "property int index" "$W" && grep -q "property var editing: null" "$B"'
+check "a press with Words keeps the words being written before it looks for the words under it" 'grep -q "if (mode !== \"\" && wordsField.visible) wordsField.keep();" "$S" && grep -q "signal wordsAt(real x, real y, var part)" "$B"'
+check "a sketch emptied by undo is written empty; one never written is not" 'grep -q "if (items.length === 0 && !written) return true;" "$M" && grep -q "changed = false; written = true;" "$M" && grep -q "changed = false; written = false;" "$M"'
+check "a drag ends on the sketch as it is then; the eraser takes parts by themselves" 'grep -q "model.change(Ink.pulled(model.items, model.chosen, pull), model.chosen)" "$B" && ! grep -q "model.change(preview" "$B" && grep -q "erasing.push(items\[i\])" "$B" && grep -q "model.removeParts(erasing)" "$B"'
+check "the status and the menus hang under the tools when they take a row of their own; the window never cuts them" '[[ $(grep -c "top: desk.topRow.bottom" "$S") == 4 ]] && ! grep -q "top: rightBar.bottom\|top: leftBar.bottom" "$S" && grep -q "minimumSize: Qt.size(Math.max(tools.width" "$S"'
+check "each picture is drawn for the sketch it was queued with, not the one open now" '! grep -q "\"render\", model.path\]" "$M" && grep -q "drawer.queue = drawer.queue.concat(\[json\])" "$M"'
+check "Shift comes from the press itself, and Shift and Space let go when the window does" '[[ $(grep -c "point.modifiers)" "$B") -ge 4 ]] && grep -q "Qt.application.state !== Qt.ApplicationActive" "$S"'
+check "a picture's URL encodes each part of its path" 'grep -q "return Ink.fileUrl(" "$M" && ! grep -q "encodeURI(" "$M"'
+
 echo "   $n sketch checks against fake tools"
 exit $status

@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "../shell/apps/Sketch/Ink.js"), "utf8").replace(/^\.pragma.*$/m, "");
-const Ink = new Function(src + "; return { recognise, touches, bounds, settle, paint, widthAt, textAt, barbs, box, boxOf, partAt, within, moved, scaled, recoloured, restyled, scaleFor, layers, widths, papers };")();
+const Ink = new Function(src + "; return { recognise, touches, bounds, settle, paint, widthAt, textAt, barbs, box, boxOf, partAt, within, moved, scaled, recoloured, restyled, scaleFor, layers, widths, papers, rewritten, without, pulled, fileUrl };")();
 
 let bad = 0, n = 0;
 function check(what, ok) { n++; if (!ok) { console.log("   FAIL: " + what); bad = 1; } }
@@ -112,6 +112,30 @@ check("restyled: a width for each tool, a size for words, nothing for a picture"
       Ink.restyled(pen, 2).width === Ink.widths.pen[2] && Ink.restyled(rect, 0).width === Ink.widths.shapes[0] && Ink.restyled(words, 2).size === Ink.widths.text[2] && Ink.restyled(pic, 0) === pic);
 check("three widths, fine to bold, for every tool", ["pen", "highlighter", "shapes", "text"].every(t => Ink.widths[t].length === 3 && Ink.widths[t][0] < Ink.widths[t][1] && Ink.widths[t][1] < Ink.widths[t][2]));
 check("four papers, dots among them", j(Ink.papers) === '["plain","dots","squares","lines"]');
+
+// Parts found by themselves, not where they were: the sketch may change while words are written, a part is dragged
+// or the eraser is down.
+const hi = { kind: "text", color: "#000000", size: 20, at: [0, 0], text: "Hi" };
+let r = Ink.rewritten([pen, hi], hi, "Hello");
+check("words written again land on their part", r.length === 2 && r[0] === pen && r[1].text === "Hello" && hi.text === "Hi");
+r = Ink.rewritten([hi], hi, "Hello");
+check("found again after the parts before them are gone", r.length === 1 && r[0].text === "Hello");
+const other = [pen, rect];
+check("words from a sketch no longer open touch nothing in this one", Ink.rewritten(other, hi, "Hello") === other && Ink.rewritten(other, hi, "") === other);
+check("emptied, the words go; unchanged, nothing changes", j(Ink.rewritten([pen, hi, rect], hi, "").map(it => it.kind)) === '["pen","rect"]' && Ink.rewritten([hi], hi, "Hi").length === 1);
+check("the eraser takes the parts it touched, wherever they are now", j(Ink.without([rect, pen, hi], [pen]).map(it => it.kind)) === '["rect","text"]');
+const after = [rect];
+check("parts undone while the eraser was down take nothing else with them", Ink.without(after, [pen, hi]) === after);
+const blue = Ink.recoloured(rect, "#0000ff");
+r = Ink.pulled([pen, blue], [1], { dx: 10, dy: 0 });
+check("a drag moves the chosen parts as they are when it ends, a new ink kept", r[0] === pen && r[1].color === "#0000ff" && r[1].from[0] === 210);
+r = Ink.pulled([rect], [0], { o: [200, 200], k: 2 });
+check("a drag by a corner grows them", j(r[0].to) === "[400,320]");
+check("pulled with nothing chosen changes nothing", Ink.pulled([pen], [], { dx: 5, dy: 5 })[0] === pen);
+
+// A picture's URL: each part of its path encoded, so # and ? in a folder's name do not end the path.
+check("a picture in a folder named with # and ? still loads (" + Ink.fileUrl("/home/a/Sketch #1?/x pictures/1.png") + ")",
+      Ink.fileUrl("/home/a/Sketch #1?/x pictures/1.png") === "file:///home/a/Sketch%20%231%3F/x%20pictures/1.png" && Ink.fileUrl("/a/b.png") === "file:///a/b.png");
 
 console.log("   " + n + " ink checks under node");
 process.exit(bad);
