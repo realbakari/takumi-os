@@ -29,7 +29,8 @@ say_("wf-recorder @ARGV");
 my ($out, $audio) = ('', 0);
 for my $i (0 .. $#ARGV) { $out = $ARGV[$i + 1] if $ARGV[$i] eq '-f'; $audio = 1 if $ARGV[$i] =~ /^--audio=/; }
 my $gpu = grep { $_ eq 'h264_vaapi' } @ARGV;
-exit 1 if -e "$fake/wf-fail" or ($audio and -e "$fake/wf-no-audio") or ($gpu and -e "$fake/wf-no-gpu");
+exit 1 if -e "$fake/wf-fail" or ($audio and -e "$fake/wf-no-audio");
+if ($gpu and -e "$fake/wf-no-gpu") { select(undef, undef, undef, 1.0); exit 1; }   # as on the VM: it gives up after setting up
 open(my $o, '>', $out) or die; print $o "picture"; close $o;
 $SIG{INT} = sub { say_("wf-recorder stopped"); exit 0 };
 sleep 1 while 1;
@@ -255,7 +256,7 @@ res=$(run record --sound none); run record >/dev/null
 check "a graphics chip: it encodes the recording ($(recorder))" '[[ "$res" == 0\|* && "$(recorder)" == *" -c h264_vaapi -d $t/dri/renderD128" ]]'
 reset; printf '120,80 1280x720\n' > "$FAKE/slurp"; : > "$FAKE/wf-no-gpu"
 res=$(run record --sound none); run record >/dev/null
-check "a chip that will not encode: once more, on the processor ($res)" '[[ "$res" == 0\|* && "$(recorder)" != *h264_vaapi* && $(grep -c "^wf-recorder -f" "$FAKE/calls") -eq 2 ]]'
+check "a chip that gives up a second later: once more, on the processor ($res)" '[[ "$res" == 0\|* && "$(recorder)" != *h264_vaapi* && $(grep -c "^wf-recorder -f" "$FAKE/calls") -eq 2 ]]'
 rm -f "$FAKE/wf-no-gpu" "$t/dri/renderD128"
 check "usage: 2" '[[ "$(run record --sound loud)" == 2\|usage:* && "$(run record area screen)" == 2\|usage:* && "$(run record --zoom)" == 2\|usage:* ]]'
 

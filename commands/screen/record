@@ -185,6 +185,11 @@ recorder
 capture_spawn "$capture_log" wf-recorder "${args[@]}"
 started=$(date +%s)
 sleep 0.5
+# On the chip, a recorder that cannot use it can take a second or two to give up (it sets up its buffers first): it
+# is watched that long before the recording counts as started.
+if [[ -n "$gpu" ]]; then
+  for _ in 1 2 3 4 5 6; do kill -0 "$capture_pid" 2>/dev/null || break; sleep 0.25; done
+fi
 # The graphics chip would not encode: once more, on the processor.
 if [[ -n "$gpu" ]] && ! kill -0 "$capture_pid" 2>/dev/null; then
   gpu=""; rm -f "$file"; recorder
