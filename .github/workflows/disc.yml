@@ -15,6 +15,10 @@ on:
         description: Publish the disc as a release
         type: boolean
         default: true
+      look:
+        description: Carry the desktop to try before installing (a bigger disc)
+        type: boolean
+        default: true
   push:
     tags: ["v*"]
 
@@ -34,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build in Arch Linux
         run: |
-          docker run --rm --privileged -v "$PWD:/src" -w /src archlinux:latest bash -euo pipefail -c '
+          docker run --rm --privileged -e TAKUMI_ISO_LOOK=${{ (github.event_name == 'workflow_dispatch' && !inputs.look) && '0' || '1' }} -v "$PWD:/src" -w /src archlinux:latest bash -euo pipefail -c '
             sed -i "/^NoExtract/d" /etc/pacman.conf
             pacman-key --init >/dev/null
             pacman -Syu --noconfirm --needed arch-install-scripts squashfs-tools libisoburn mtools dosfstools jq rsync git >/dev/null
