@@ -1,8 +1,10 @@
 // What Space shows: the item under the keys, without opening anything. A picture as itself, with how many pixels
 // it has; a PDF's first page and how many pages; a video's frame a tenth of the way in and how long it runs; a
-// song's title and length; text's first lines; a folder's first names. Under it, the readings: kind, size to
-// the byte, when it changed to the second, where it is. The arrows walk on and it follows. Space or Escape
-// closes it. Everything but a picture is read by takumi files peek.
+// song's title and length; text's first lines; a folder's first names; what an archive holds, without taking
+// it out. Under it, the readings: kind, size to the byte, when it changed to the second, where it is, each said
+// in full: in two columns where Peek is wide, in one where it is narrow, a long value wrapping onto more lines.
+// The arrows walk on and it follows. Space or Escape closes it. Everything but a picture is read by takumi
+// files peek.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -13,7 +15,9 @@ Rectangle {
     readonly property var d: store ? store.peekData : null
     readonly property string k: d ? d.kind : ""
     readonly property bool texty: k === "text" || k === "code"   // read as its first lines
+    readonly property bool holds: k === "archive" && !!d && d.inside === "read"
     color: Theme.surface
+    clip: true
     function clockOf(s) {
         s = Math.round(s);
         const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -27,17 +31,18 @@ Rectangle {
         id: title
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.stepBlock }
         spacing: Style.stepTight
-        Label {
+        FileName {
             width: parent.width
-            text: peek.d ? peek.d.path.replace(/^.*\//, "") : ""
-            font.pixelSize: Style.subtitle
-            font.weight: Font.DemiBold
-            elide: Text.ElideMiddle
+            name: peek.d ? peek.d.path.replace(/^.*\//, "") : ""
+            folder: peek.k === "folder"
+            pixelSize: Style.subtitle
+            weight: Font.DemiBold
         }
         Label {
             width: parent.width
             font.pixelSize: Style.caption
             dim: Style.textFaint
+            wrapMode: Text.WordWrap
             text: peek.d && peek.d.title ? peek.d.title + (peek.d.artist ? " · " + peek.d.artist : "") : Words.tr("Space closes · the arrows walk on")
         }
     }
@@ -91,22 +96,65 @@ Rectangle {
                 Label { required property string modelData; width: parent.width; text: modelData; dim: Style.textDim; elide: Text.ElideMiddle }
             }
         }
+        // An archive: what it holds, as bsdtar lists it, each name with its size. Nothing is taken out.
+        ListView {
+            id: held
+            anchors.fill: parent
+            visible: peek.holds
+            model: peek.holds ? peek.d.entries : []
+            spacing: Style.stepTight
+            boundsBehavior: Flickable.StopAtBounds
+            delegate: Item {
+                id: entry
+                required property var modelData
+                width: held.width
+                height: entryName.implicitHeight
+                Label {
+                    id: entryName
+                    anchors { left: parent.left; right: entrySize.left; rightMargin: Style.stepItem }
+                    text: entry.modelData.name + (entry.modelData.folder ? "/" : "")
+                    dim: entry.modelData.folder ? Style.textFaint : Style.textDim
+                    elide: Text.ElideMiddle
+                }
+                Label {
+                    id: entrySize
+                    anchors { right: parent.right; verticalCenter: entryName.verticalCenter }
+                    text: entry.modelData.folder ? "" : peek.store.size(entry.modelData.size)
+                    font.family: Style.monoFamily
+                    font.pixelSize: Style.caption
+                    dim: Style.textFaint
+                }
+            }
+            footer: Label {
+                width: held.width
+                topPadding: Style.stepItem
+                visible: peek.holds && peek.d.whole === false
+                text: visible ? Words.n(peek.d.files + peek.d.folders - peek.d.entries.length, "and {n} more", "and {n} more") : ""
+                font.pixelSize: Style.caption
+                dim: Style.textFaint
+            }
+        }
         // Nothing to draw: the kind's mark, and why.
         Column {
             anchors.centerIn: parent
+            width: parent.width
             spacing: Style.stepGroup
-            visible: !picture.visible && !peek.texty && peek.k !== "folder" || (peek.texty && peek.d && peek.d.text === undefined)
+            visible: !picture.visible && !peek.texty && peek.k !== "folder" && !peek.holds || (peek.texty && peek.d && peek.d.text === undefined)
             Kind {
                 anchors.horizontalCenter: parent.horizontalCenter
                 item: peek.d ? { name: peek.d.path.replace(/^.*\//, ""), kind: peek.k, mark: peek.d.mark, tint: peek.d.tint } : null
                 side: Sizes.thumb
             }
             Label {
-                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
                 font.pixelSize: Style.caption
                 dim: Style.textFaint
                 text: !peek.d ? "" : peek.d.reading || picture.status === Image.Loading ? Words.tr("Reading…")
                     : picture.status === Image.Error ? Words.tr("Its contents are not a picture that can be drawn")
+                    : peek.d.inside === "unreadable" ? Words.tr("Its contents cannot be read as an archive")
+                    : peek.d.inside === "nobsdtar" ? Words.tr("What it holds cannot be read without bsdtar")
                     : peek.d.binary ? Words.tr("Not text that can be shown")
                     : peek.k === "pdf" ? Words.tr("No page can be drawn without pdftoppm")
                     : peek.k === "video" ? Words.tr("No frame can be drawn without ffmpeg") : ""
@@ -114,23 +162,31 @@ Rectangle {
         }
     }
 
-    // --- The readings ---
+    // --- The readings, each in full ---
     Grid {
         id: readings
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.stepBlock }
-        columns: 2
+        columns: peek.width >= Sizes.peekTwo ? 2 : 1
         columnSpacing: Style.stepRegion
         rowSpacing: Style.stepGroup
-        readonly property int half: (width - columnSpacing) / 2
+        readonly property int cell: columns === 2 ? (width - columnSpacing) / 2 : width
         component Reading: Column {
             property string head: ""
             property string value: ""
             property bool mono: true
-            width: readings.half
+            width: readings.cell
             visible: value !== ""
             spacing: Style.stepHair
             Head { text: parent.head }
-            Label { width: parent.width; text: parent.value; font.family: parent.mono ? Style.monoFamily : Style.uiFamily; font.pixelSize: Style.caption; dim: Style.textDim; elide: Text.ElideMiddle }
+            Label {
+                width: parent.width
+                text: parent.value
+                font.family: parent.mono ? Style.monoFamily : Style.uiFamily
+                font.pixelSize: Style.caption
+                dim: Style.textDim
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                elide: Text.ElideNone
+            }
         }
         Reading { head: Words.tr("Kind"); mono: false; value: peek.d ? peek.store.kindWords(peek.k, peek.d.lang) : "" }
         Reading {
@@ -140,8 +196,12 @@ Rectangle {
         }
         Reading { head: Words.tr("Changed"); value: peek.d ? peek.store.exactly(peek.d.modified) : "" }
         Reading {
-            head: peek.k === "pdf" ? Words.tr("Pages") : peek.k === "video" || peek.k === "audio" ? Words.tr("Runs for") : peek.texty ? Words.tr("Lines") : Words.tr("Pixels")
-            value: !peek.d ? "" : peek.k === "picture" && picture.status === Image.Ready ? Words.tr("{w} × {h}", { w: picture.implicitWidth, h: picture.implicitHeight })
+            head: peek.k === "pdf" ? Words.tr("Pages") : peek.k === "video" || peek.k === "audio" ? Words.tr("Runs for") : peek.texty ? Words.tr("Lines")
+                : peek.k === "archive" ? Words.tr("Holds") : Words.tr("Pixels")
+            value: !peek.d ? "" : peek.holds ? Words.n(peek.d.files, "{n} file", "{n} files")
+                                    + (peek.d.folders > 0 ? " · " + Words.n(peek.d.folders, "{n} folder", "{n} folders") : "")
+                                    + (peek.d.bytes > 0 ? " · " + Words.tr("{size} once taken out", { size: peek.store.size(peek.d.bytes) }) : "")
+                 : peek.k === "picture" && picture.status === Image.Ready ? Words.tr("{w} × {h}", { w: picture.implicitWidth, h: picture.implicitHeight })
                  : peek.k === "pdf" && peek.d.pages ? String(peek.d.pages)
                  : (peek.k === "video" || peek.k === "audio") && peek.d.seconds ? peek.clockOf(peek.d.seconds) + (peek.d.width ? " · " + peek.d.width + " × " + peek.d.height : "")
                  : peek.texty && peek.d.lines ? String(peek.d.lines) : peek.texty && peek.d.whole === false ? Words.tr("more than shown") : ""

@@ -2,8 +2,13 @@
 // the one size scale every row shares (a kilobyte, a megabyte, a gigabyte and a terabyte stand at even steps,
 // their lines run faintly down the column, so a file a thousand times larger sits one step along); and when it
 // last changed. A folder's size is how many items it holds, and it takes no mark, because its bytes were not
-// counted. The row the keys are on has the accent's rail; what is chosen has the accent's wash. Pressing a
-// heading orders by it.
+// counted. The row the keys are on has the accent's rail; what is chosen has the accent's wash; what is cut is
+// faint until it is pasted. Pressing a heading orders by it.
+//
+// The name comes first and keeps its room: where the list is narrow (a small window, Peek open) the size scale
+// narrows and then is left out, then when it changed, then its size, so a name is never pushed out by its
+// readings. The figures' columns are as wide as their widest reading in this language and type size. Nothing is
+// drawn outside the list.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -13,7 +18,34 @@ Item {
     property var store: null
     signal menu(real x, real y)
     readonly property alias list: rows
-    readonly property int scaleX: width - Sizes.whenWidth - Sizes.sizeWidth - Sizes.scaleWidth - Style.stepGroup * 2
+    clip: true
+
+    // --- The columns, from the right ---
+    FontMetrics { id: figures; font.family: Style.monoFamily; font.pixelSize: Style.caption }
+    readonly property int gap: Style.stepGroup
+    readonly property int lead: Style.stepGroup + Style.iconSmall + Style.stepItem    // where a name starts
+    readonly property int whenW: {
+        const old = new Date(2024, 11, 30, 23, 59), sat = new Date(2026, 0, 3, 23, 59);
+        const said = [Words.tr("Yesterday {time}", { time: "00:00" }), Qt.formatDate(sat, "ddd") + " 00:00",
+                      Qt.formatDate(old, "d MMM yyyy"), Words.tr("{n} min", { n: 59 })];
+        return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w))));
+    }
+    readonly property int sizeW: {
+        if (!store) return 0;
+        const said = [store.size(1023), "1023 KB", Words.n(999, "{n} item", "{n} items")];
+        return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w))));
+    }
+    readonly property int room: width - lead - gap
+    readonly property bool showSize: room - sizeW - gap >= Sizes.nameMin
+    readonly property bool showWhen: showSize && room - sizeW - whenW - gap * 2 >= Sizes.nameMin
+    readonly property int scaleW: {
+        const free = room - sizeW - whenW - gap * 3 - Sizes.nameRoom;
+        return showWhen && free >= Sizes.scaleMin ? Math.min(Sizes.scaleWidth, free) : 0;
+    }
+    readonly property int whenX: width - gap - whenW
+    readonly property int sizeX: (showWhen ? whenX - gap : width - gap) - sizeW
+    readonly property int scaleX: sizeX - gap - scaleW
+    readonly property int nameRight: scaleW > 0 ? scaleX - gap : showSize ? sizeX - gap : width - gap
 
     component Heading: Pressable {
         id: heading
@@ -32,18 +64,18 @@ Item {
         }
     }
 
-    // --- The headings, and the size scale's marks ---
+    // --- The headings, and the size scale's marks: each heading ends where its figures end ---
     Item {
         id: headings
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: Sizes.segment
-        Heading { x: Style.stepGroup + Style.iconSmall; words: Words.tr("Name"); order: "name" }
+        Heading { x: ledger.lead - Style.stepItem; words: Words.tr("Name"); order: "name" }
         Repeater {
-            model: ["KB", "MB", "GB", "TB"]
+            model: ledger.scaleW > 0 ? ["KB", "MB", "GB", "TB"] : []
             Label {
                 required property string modelData
                 required property int index
-                x: ledger.scaleX + Math.round(Sizes.scaleWidth * (index + 1) / Sizes.sizeSpan) - width / 2
+                x: ledger.scaleX + Math.round(ledger.scaleW * (index + 1) / Sizes.sizeSpan) - width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData
                 font.family: Style.monoFamily
@@ -51,16 +83,16 @@ Item {
                 dim: Style.textFaint
             }
         }
-        Heading { x: ledger.scaleX + Sizes.scaleWidth + Style.stepGroup + Sizes.sizeWidth - width + Style.stepItem; words: Words.tr("Size"); order: "size" }
-        Heading { anchors.right: parent.right; anchors.rightMargin: Style.stepGroup - Style.stepItem; words: Words.tr("Changed"); order: "changed" }
+        Heading { visible: ledger.showSize; x: ledger.sizeX + ledger.sizeW - width + Style.stepItem; words: Words.tr("Size"); order: "size" }
+        Heading { visible: ledger.showWhen; x: ledger.whenX + ledger.whenW - width + Style.stepItem; words: Words.tr("Changed"); order: "changed" }
     }
 
     // The scale's lines, down the column only, where no words are.
     Repeater {
-        model: Sizes.sizeSpan
+        model: ledger.scaleW > 0 ? Sizes.sizeSpan : 0
         Rectangle {
             required property int index
-            x: ledger.scaleX + Math.round(Sizes.scaleWidth * (index + 1) / Sizes.sizeSpan)
+            x: ledger.scaleX + Math.round(ledger.scaleW * (index + 1) / Sizes.sizeSpan)
             y: headings.height
             width: Style.hairline
             height: Math.min(ledger.height - headings.height, rows.contentHeight)
@@ -95,6 +127,7 @@ Item {
             readonly property bool chosen: ledger.store.chosen[modelData.name] === true
             readonly property bool here: ledger.store.current === index
             readonly property bool folder: modelData.kind === "folder"
+            readonly property real ink: ledger.store.cutHere[modelData.name] === true ? Style.textFaint : 1
             width: rows.width
             height: Sizes.row
 
@@ -120,15 +153,18 @@ Item {
                 side: Style.iconSmall
                 small: true
                 chosen: row.chosen
+                opacity: row.ink
             }
-            Label {
+            FileName {
                 id: rowName
-                anchors { left: mark.right; leftMargin: Style.stepItem; right: scaleCell.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                x: ledger.lead
+                width: ledger.nameRight - ledger.lead
+                height: parent.height
                 visible: ledger.store.renaming !== row.modelData.name
-                text: row.modelData.name
-                elide: Text.ElideMiddle
-                dim: row.modelData.hidden ? Style.textFaint : 1
-                font.weight: row.folder ? Font.DemiBold : Font.Medium
+                name: row.modelData.name
+                folder: row.folder
+                dim: (row.modelData.hidden ? Style.textFaint : 1) * row.ink
+                weight: row.folder ? Font.DemiBold : Font.Medium
             }
             Rename {
                 anchors { left: rowName.left; right: rowName.right; verticalCenter: parent.verticalCenter }
@@ -139,8 +175,10 @@ Item {
             Item {
                 id: scaleCell
                 x: ledger.scaleX
-                width: Sizes.scaleWidth
+                width: ledger.scaleW
                 height: parent.height
+                visible: ledger.scaleW > 0
+                opacity: row.ink
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !row.folder && row.modelData.kind !== "link" && row.modelData.size > 0
@@ -151,23 +189,26 @@ Item {
                 }
             }
             Label {
-                id: rowSize
-                anchors { left: scaleCell.right; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                width: Sizes.sizeWidth
+                x: ledger.sizeX
+                width: ledger.sizeW
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ledger.showSize
                 horizontalAlignment: Text.AlignRight
                 text: row.folder ? ledger.store.count(row.modelData) : row.modelData.kind === "link" ? Words.tr("nowhere") : ledger.store.size(row.modelData.size)
                 font.family: Style.monoFamily
                 font.pixelSize: Style.caption
-                dim: Style.textDim
+                dim: Style.textDim * row.ink
             }
             Label {
-                anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                width: Sizes.whenWidth
+                x: ledger.whenX
+                width: ledger.whenW
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ledger.showWhen
                 horizontalAlignment: Text.AlignRight
                 text: ledger.store.when(row.modelData.modified)
                 font.family: Style.monoFamily
                 font.pixelSize: Style.caption
-                dim: ledger.store.clock - row.modelData.modified < 86400 ? 1 : Style.textDim
+                dim: (ledger.store.clock - row.modelData.modified < 86400 ? 1 : Style.textDim) * row.ink
             }
             Grip {
                 id: grip

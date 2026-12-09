@@ -3082,5 +3082,54 @@
   "Copied {n} parts": {
     "one": "{n} élément copié",
     "other": "{n} éléments copiés"
-  }
+  },
+  "This folder is not yours to change: what is here can be copied, not cut": "Ce dossier n'est pas à vous : ce qu'il contient peut être copié, pas coupé",
+  "{name} is cut: paste it in another folder to move it there": "{name} est coupé : collez-le dans un autre dossier pour l'y déplacer",
+  "{n} items are cut: paste in another folder to move them there": {
+    "one": "{n} élément coupé : collez-le dans un autre dossier pour l'y déplacer",
+    "other": "{n} éléments coupés : collez-les dans un autre dossier pour les y déplacer"
+  },
+  "What is cut is in this folder already: paste it in another": "Ce qui est coupé est déjà dans ce dossier : collez-le dans un autre",
+  "Cut": "Couper",
+  "Move here": "Déplacer ici",
+  "Find below this folder": "Chercher dans ce dossier et en dessous",
+  "Ordered by {order}: press for the next order": "Trié par {order} : appuyez pour l'ordre suivant",
+  "Find by name in {name} and below": "Chercher par nom dans {name} et en dessous",
+  "Type part of a name: {name} and every folder below it are looked in": "Tapez une partie d'un nom : la recherche couvre {name} et tous les dossiers en dessous",
+  "Looking in {name} and below…": "Recherche dans {name} et en dessous…",
+  "Nothing in {name} or below is called “{words}”": "Rien dans {name} ni en dessous ne s'appelle « {words} »",
+  "The first {n} found: add a word to find fewer": {
+    "one": "Le premier trouvé : ajoutez un mot pour en trouver moins",
+    "other": "Les {n} premiers trouvés : ajoutez un mot pour en trouver moins"
+  },
+  "{n} found": {
+    "one": "{n} trouvé",
+    "other": "{n} trouvés"
+  },
+  "still looking": "recherche en cours",
+  "Enter opens · Shift+Enter shows it in its folder · Escape comes back": "Entrée ouvre · Maj+Entrée le montre dans son dossier · Échap revient",
+  "in {folder}": "dans {folder}",
+  "Show it in its folder": "Le montrer dans son dossier",
+  "Its contents cannot be read as an archive": "Son contenu ne peut pas être lu comme une archive",
+  "What it holds cannot be read without bsdtar": "Son contenu ne peut pas être lu sans bsdtar",
+  "Holds": "Contient",
+  "{n} files": {
+    "one": "{n} fichier",
+    "other": "{n} fichiers"
+  },
+  "{n} folders": {
+    "one": "{n} dossier",
+    "other": "{n} dossiers"
+  },
+  "{size} once taken out": "{size} une fois extrait",
+  "and {n} more": {
+    "one": "et {n} de plus",
+    "other": "et {n} de plus"
+  },
+  "There is no folder {folder}": "Le dossier {folder} n'existe pas",
+  "{n} shown; there are more: add a word to find fewer": {
+    "one": "{n} affiché ; il y en a d'autres : ajoutez un mot pour en trouver moins",
+    "other": "{n} affichés ; il y en a d'autres : ajoutez un mot pour en trouver moins"
+  },
+  "Find files and folders by name in a folder and every folder below it": "Chercher des fichiers et des dossiers par nom dans un dossier et tous ceux en dessous"
 }

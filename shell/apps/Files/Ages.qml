@@ -19,18 +19,37 @@ Item {
     function xOf(t) { return ages.axisLeft + Math.round(ages.span * ages.store.ageAt(t)); }
     function xOfSeconds(s) { return ages.axisLeft + Math.round(ages.span * Math.log(s / Sizes.ageFrom) / Math.log(Sizes.ageTo / Sizes.ageFrom)); }
 
+    // The spans' names never touch: from the left, a name is said only where it clears the one before it and
+    // "older" at the end, with a step between; one with no room keeps its tick and loses its name.
+    FontMetrics { id: ageWords; font.family: Style.monoFamily; font.pixelSize: Style.micro; font.weight: Font.Medium }
+    readonly property bool olderSaid: span >= ageWords.advanceWidth(Words.tr("now")) + ageWords.advanceWidth(Words.tr("older")) + Style.stepItem
+    readonly property var said: {
+        let right = axisLeft + ageWords.advanceWidth(Words.tr("now")) + Style.stepItem;
+        const end = axisLeft + span - (olderSaid ? ageWords.advanceWidth(Words.tr("older")) + Style.stepItem : 0);
+        const out = [];
+        for (const m of marks) {
+            const half = ageWords.advanceWidth(m.words) / 2, x = xOfSeconds(m.at);
+            const fits = x - half >= right && x + half <= end;
+            out.push(fits);
+            if (fits) right = x + half + Style.stepItem;
+        }
+        return out;
+    }
+
     // The scale itself: a hairline, the spans, and their names under it.
     Rectangle { x: ages.axisLeft; y: ages.axisY; width: ages.span; height: Style.hairline; color: Theme.tint(Style.lineHair) }
     Repeater {
         model: ages.marks
         Item {
             required property var modelData
+            required property int index
             x: ages.xOfSeconds(modelData.at)
             y: ages.axisY
             Rectangle { width: Style.hairline; height: Style.stepTight; color: Theme.tint(Style.lineHair * 2) }
             Label {
                 x: -width / 2
                 y: Style.stepSnug
+                visible: ages.said[parent.index] === true
                 text: parent.modelData.words
                 font.family: Style.monoFamily
                 font.pixelSize: Style.micro
@@ -39,7 +58,7 @@ Item {
         }
     }
     Label { x: ages.axisLeft; y: ages.axisY + Style.stepSnug; text: Words.tr("now"); font.family: Style.monoFamily; font.pixelSize: Style.micro; dim: Style.textFaint }
-    Label { x: ages.axisLeft + ages.span - width; y: ages.axisY + Style.stepSnug; text: Words.tr("older"); font.family: Style.monoFamily; font.pixelSize: Style.micro; dim: Style.textFaint }
+    Label { x: ages.axisLeft + ages.span - width; y: ages.axisY + Style.stepSnug; visible: ages.olderSaid; text: Words.tr("older"); font.family: Style.monoFamily; font.pixelSize: Style.micro; dim: Style.textFaint }
 
     // Every item, a tick. Drawn at once, as many as the folder holds.
     Canvas {

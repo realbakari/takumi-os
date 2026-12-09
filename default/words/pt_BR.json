@@ -3078,5 +3078,54 @@
   "Copied {n} parts": {
     "one": "{n} parte copiada",
     "other": "{n} partes copiadas"
-  }
+  },
+  "This folder is not yours to change: what is here can be copied, not cut": "Esta pasta não é sua para alterar: o que está aqui pode ser copiado, não recortado",
+  "{name} is cut: paste it in another folder to move it there": "{name} foi recortado: cole em outra pasta para movê-lo para lá",
+  "{n} items are cut: paste in another folder to move them there": {
+    "one": "{n} item recortado: cole em outra pasta para movê-lo para lá",
+    "other": "{n} itens recortados: cole em outra pasta para movê-los para lá"
+  },
+  "What is cut is in this folder already: paste it in another": "O que foi recortado já está nesta pasta: cole em outra",
+  "Cut": "Recortar",
+  "Move here": "Mover para cá",
+  "Find below this folder": "Procurar dentro desta pasta",
+  "Ordered by {order}: press for the next order": "Ordenado por {order}: pressione para a próxima ordem",
+  "Find by name in {name} and below": "Procurar pelo nome em {name} e dentro dela",
+  "Type part of a name: {name} and every folder below it are looked in": "Digite parte de um nome: a busca abrange {name} e todas as pastas dentro dela",
+  "Looking in {name} and below…": "Procurando em {name} e dentro…",
+  "Nothing in {name} or below is called “{words}”": "Nada em {name} ou dentro dela se chama “{words}”",
+  "The first {n} found: add a word to find fewer": {
+    "one": "O primeiro encontrado: adicione uma palavra para encontrar menos",
+    "other": "Os primeiros {n} encontrados: adicione uma palavra para encontrar menos"
+  },
+  "{n} found": {
+    "one": "{n} encontrado",
+    "other": "{n} encontrados"
+  },
+  "still looking": "ainda procurando",
+  "Enter opens · Shift+Enter shows it in its folder · Escape comes back": "Enter abre · Shift+Enter mostra na pasta · Esc volta",
+  "in {folder}": "em {folder}",
+  "Show it in its folder": "Mostrar na pasta",
+  "Its contents cannot be read as an archive": "O conteúdo não pode ser lido como um arquivo compactado",
+  "What it holds cannot be read without bsdtar": "O que ele contém não pode ser lido sem o bsdtar",
+  "Holds": "Contém",
+  "{n} files": {
+    "one": "{n} arquivo",
+    "other": "{n} arquivos"
+  },
+  "{n} folders": {
+    "one": "{n} pasta",
+    "other": "{n} pastas"
+  },
+  "{size} once taken out": "{size} depois de extraído",
+  "and {n} more": {
+    "one": "e mais {n}",
+    "other": "e mais {n}"
+  },
+  "There is no folder {folder}": "A pasta {folder} não existe",
+  "{n} shown; there are more: add a word to find fewer": {
+    "one": "{n} mostrado; há mais: adicione uma palavra para encontrar menos",
+    "other": "{n} mostrados; há mais: adicione uma palavra para encontrar menos"
+  },
+  "Find files and folders by name in a folder and every folder below it": "Procurar arquivos e pastas pelo nome em uma pasta e em todas as pastas dentro dela"
 }

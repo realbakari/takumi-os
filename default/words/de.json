@@ -3099,5 +3099,54 @@
   "Copied {n} parts": {
     "one": "{n} Teil kopiert",
     "other": "{n} Teile kopiert"
-  }
+  },
+  "This folder is not yours to change: what is here can be copied, not cut": "Dieser Ordner gehört nicht dir: Was hier liegt, lässt sich kopieren, nicht ausschneiden",
+  "{name} is cut: paste it in another folder to move it there": "{name} ist ausgeschnitten: Füge es in einen anderen Ordner ein, um es dorthin zu verschieben",
+  "{n} items are cut: paste in another folder to move them there": {
+    "one": "{n} Element ausgeschnitten: In einen anderen Ordner einfügen, um es dorthin zu verschieben",
+    "other": "{n} Elemente ausgeschnitten: In einen anderen Ordner einfügen, um sie dorthin zu verschieben"
+  },
+  "What is cut is in this folder already: paste it in another": "Das Ausgeschnittene liegt schon in diesem Ordner: Füge es in einem anderen ein",
+  "Cut": "Ausschneiden",
+  "Move here": "Hierher verschieben",
+  "Find below this folder": "In und unter diesem Ordner suchen",
+  "Ordered by {order}: press for the next order": "Sortiert nach {order}: Drücken für die nächste Reihenfolge",
+  "Find by name in {name} and below": "Nach Namen suchen in {name} und darunter",
+  "Type part of a name: {name} and every folder below it are looked in": "Tippe einen Teil eines Namens: Gesucht wird in {name} und in jedem Ordner darunter",
+  "Looking in {name} and below…": "Suche in {name} und darunter…",
+  "Nothing in {name} or below is called “{words}”": "Nichts in {name} oder darunter heißt „{words}“",
+  "The first {n} found: add a word to find fewer": {
+    "one": "Der erste Fund: Füge ein Wort hinzu, um weniger zu finden",
+    "other": "Die ersten {n} Funde: Füge ein Wort hinzu, um weniger zu finden"
+  },
+  "{n} found": {
+    "one": "{n} gefunden",
+    "other": "{n} gefunden"
+  },
+  "still looking": "sucht noch",
+  "Enter opens · Shift+Enter shows it in its folder · Escape comes back": "Enter öffnet · Umschalt+Enter zeigt es in seinem Ordner · Escape kehrt zurück",
+  "in {folder}": "in {folder}",
+  "Show it in its folder": "In seinem Ordner zeigen",
+  "Its contents cannot be read as an archive": "Der Inhalt lässt sich nicht als Archiv lesen",
+  "What it holds cannot be read without bsdtar": "Ohne bsdtar lässt sich nicht lesen, was es enthält",
+  "Holds": "Enthält",
+  "{n} files": {
+    "one": "{n} Datei",
+    "other": "{n} Dateien"
+  },
+  "{n} folders": {
+    "one": "{n} Ordner",
+    "other": "{n} Ordner"
+  },
+  "{size} once taken out": "{size} nach dem Entpacken",
+  "and {n} more": {
+    "one": "und {n} weiteres",
+    "other": "und {n} weitere"
+  },
+  "There is no folder {folder}": "Den Ordner {folder} gibt es nicht",
+  "{n} shown; there are more: add a word to find fewer": {
+    "one": "{n} gezeigt; es gibt mehr: Füge ein Wort hinzu, um weniger zu finden",
+    "other": "{n} gezeigt; es gibt mehr: Füge ein Wort hinzu, um weniger zu finden"
+  },
+  "Find files and folders by name in a folder and every folder below it": "Dateien und Ordner nach Namen suchen, in einem Ordner und jedem Ordner darunter"
 }

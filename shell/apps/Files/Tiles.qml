@@ -38,6 +38,7 @@ Item {
             required property int index
             readonly property bool chosen: tiles.store.chosen[modelData.name] === true
             readonly property bool here: tiles.store.current === index
+            readonly property real ink: tiles.store.cutHere[modelData.name] === true ? Style.textFaint : 1   // cut, to be pasted elsewhere
             width: grid.cellWidth
             height: grid.cellHeight
 
@@ -56,7 +57,7 @@ Item {
                 path: tiles.store.pathOf(cell.modelData)
                 side: Sizes.thumb
                 chosen: cell.chosen
-                opacity: cell.modelData.hidden ? Style.textFaint : 1
+                opacity: (cell.modelData.hidden ? Style.textFaint : 1) * cell.ink
             }
             Label {
                 id: cellName
@@ -68,7 +69,7 @@ Item {
                 maximumLineCount: 2
                 elide: Text.ElideRight  // Qt elides wrapped text only at its end; the ending is on the sheet above
                 font.pixelSize: Style.caption
-                dim: cell.modelData.hidden ? Style.textFaint : 1
+                dim: (cell.modelData.hidden ? Style.textFaint : 1) * cell.ink
             }
             Rename {
                 anchors { left: cellName.left; right: cellName.right; top: cellName.top }
