@@ -163,8 +163,21 @@ takumi debug crash [pid] --copy    the report on the clipboard
 takumi debug crash --follow        what takumi-crash.service runs: a notice for each crash of yours,
                                    and one for the apps the memory closed
 takumi debug                       a debug report in one file, for whoever is helping
+takumi debug share                 the report as a secret gist on your GitHub, after a yes
 takumi switch dnd                  hold messages, or show them again
 ```
+
+`takumi debug share` ("Share a debug report" in the Palette) makes the report
+and, when you say yes, puts it on GitHub as a secret gist under your own
+account (`gh`, signed in by `takumi dev git`): only people with the link can
+read it, and you can delete it at gist.github.com. The copy that goes has
+your user name and the computer's name taken out (whole words only), on top
+of the lines with a password, token or key that every report leaves out.
+Takumi uses no anonymous paste site, because what goes there cannot be taken
+back. Nothing leaves without a yes: in the Core it asks, at a terminal only a
+typed yes counts, not Enter alone. The last line is the link, copied. Exit
+status: 0 shared · 1 the report or the upload failed · 3 not shared (no, or
+not signed in to GitHub).
 
 Without a pid, `takumi debug crash` shows the latest of the last crash and the
 last time apps were closed to free memory.

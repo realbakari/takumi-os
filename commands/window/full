@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The whole screen for the windows: the capsule out of sight and no space between windows, or back
+usage: [on|off]
+example: takumi window full on
+risk: 0
+title: Whole screen for the windows
+words: full screen desktop zen distraction free hide bar capsule core panel gaps edge to edge room focus space
+glyph: display
+ABOUT
+set -euo pipefail
+# Super+Shift+Backspace. On writes core_tucked = true into ~/.config/takumi/shell.toml, which the shell watches:
+# the Core slides out of sight and keeps no room, as it does over a maximized window, and comes back while it
+# has something to say or when Super+Space opens it. It also takes the space between windows away (takumi window
+# gaps off, the same file). Off gives both back. Without a word it switches over. Exit status: 0 done · 2 usage.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; break; }; done
+declare -F window_write >/dev/null || { echo "takumi: the window library is missing" >&2; exit 1; }
+shell_toml="$HOME/.config/takumi/shell.toml"
+now=off
+grep -qE '^core_tucked[[:space:]]*=[[:space:]]*true' "$shell_toml" 2>/dev/null && now=on
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi window full [on|off]" >&2; exit 2 ;;
+esac
+mkdir -p "${shell_toml%/*}"
+# Only the core_tucked line changes; the rest of the file is yours. false is written, not left out: the shell keeps
+# the last value it read when the line goes.
+tmp=$(mktemp "$shell_toml.XXXXXX")
+grep -v '^core_tucked[[:space:]]*=' "$shell_toml" > "$tmp" 2>/dev/null || true
+if [[ $want == on ]]; then printf 'core_tucked = true\n' >> "$tmp"; else printf 'core_tucked = false\n' >> "$tmp"; fi
+mv "$tmp" "$shell_toml"
+if [[ $want == on ]]; then
+  printf 'layout {\n    gaps 0\n}\n' | window_write "$window_dir/gaps.kdl" "No space between windows (takumi window gaps, docs/the-strip.md). Written whole by that command."
+  said="The whole screen for the windows"; detail="Super+Space opens the Core; Super+Shift+Backspace brings it back"
+else
+  rm -f "$window_dir/gaps.kdl"
+  said="The capsule and the space between windows are back"; detail=""
+fi
+window_reload
+takumi notice display "$said" "$detail" >/dev/null 2>&1 || true
+echo "$said"

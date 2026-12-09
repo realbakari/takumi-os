@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make a debug report and, when you say yes, put it on GitHub as a secret gist, so someone helping can read it from a link
+risk: 1
+converse: yes
+title: Share a debug report
+words: debug logs share upload send help support report link gist paste problem
+glyph: send
+ABOUT
+set -euo pipefail
+# takumi debug makes the report, with lines that look like a password, token or key already left out. The copy
+# that is shared also has your user name and the computer's name taken out. It goes to GitHub as a secret gist
+# under your own account (gh, signed in by takumi dev git): only people with the link see it, and you can
+# delete it at gist.github.com. Takumi uses no anonymous paste site, because what is put there cannot be taken
+# back. Nothing leaves without a yes, and at a terminal only a typed yes counts. Exit status: 0 shared · 1 the
+# report or the upload failed · 3 not shared (no, or not signed in to GitHub).
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
+declare -F core_confirm >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
+
+report=$(TAKUMI_CORE= takumi debug < /dev/null 2>/dev/null | tail -n 1) || true
+[[ -n "$report" && -f "$report" ]] || core_fail 1 "The report could not be made"
+shown=${report/#$HOME/\~}
+command -v gh >/dev/null && gh auth status >/dev/null 2>&1 ||
+  core_fail 3 "$(words "Sharing needs GitHub: sign in with takumi dev git. The report is in {path}" path="$shown")"
+
+copy=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/takumi-share.XXXXXX"); trap 'rm -rf "${copy:?}"' EXIT
+name=$(id -un); host=$(cat /etc/hostname 2>/dev/null || uname -n)
+file="$copy/takumi-debug-$(date +%Y%m%d-%H%M%S).txt"
+# Whole words only, as written: a short name is never taken out of the middle of another word.
+NAME=$name HOST=$host awk '
+  function word(c) { return c ~ /[A-Za-z0-9_]/ }
+  function swap(s, w, by,   out, i, b, a) {
+    out = ""
+    while ((i = index(s, w)) > 0) {
+      b = i > 1 ? substr(s, i - 1, 1) : ""; a = substr(s, i + length(w), 1)
+      out = out substr(s, 1, i - 1) ((b != "" && word(b)) || (a != "" && word(a)) ? w : by)
+      s = substr(s, i + length(w))
+    }
+    return out s
+  }
+  { if (ENVIRON["HOST"] != "") $0 = swap($0, ENVIRON["HOST"], "the-computer")
+    if (ENVIRON["NAME"] != "") $0 = swap($0, ENVIRON["NAME"], "you"); print }' "$report" > "$file"
+
+q="Put the report on GitHub as a secret gist? Only people with the link can read it, and you can delete it. Your user name and the computer's name are taken out."
+if core_in_core; then
+  core_confirm "$q" || core_fail 3 "$(words "Not shared. The report is in {path}" path="$shown")"
+else
+  printf '%s\nType yes to share: ' "$q"
+  IFS= read -r answer || answer=""
+  case "$answer" in y | Y | yes | Yes | YES) ;; *) core_fail 3 "$(words "Not shared. The report is in {path}" path="$shown")" ;; esac
+fi
+core_note "Putting the report on GitHub…"
+url=$(gh gist create --desc "Takumi debug report" "$file" 2>/dev/null | tail -n 1) || url=""
+[[ "$url" == https://* ]] || core_fail 1 "GitHub did not take the report. Check the network and try again"
+if command -v wl-copy >/dev/null && printf '%s' "$url" | wl-copy 2>/dev/null; then
+  core_done "$(words "Shared, and the link is copied: {url}" url="$url")"
+else
+  core_done "$(words "Shared: {url}" url="$url")"
+fi

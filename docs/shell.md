@@ -373,6 +373,16 @@ it takes exclusive keyboard focus, and a separate full-screen scrim on the
 top layer dims the windows and closes the Core on click. The shadow is drawn
 by the shell, so niri's layer shadows are off for `takumi-*` namespaces.
 
+### The whole screen for the windows
+
+`takumi window full` (Super+Shift+Backspace, or the Palette's **Whole screen
+for the windows**) writes `core_tucked = true` in `shell.toml`: the Core slides
+out of sight and keeps no room (`Style.coreTucked`, the same way it hides over
+a window that fills the strip), and comes back only while it has something to
+say or when Super+Space opens it. It also takes the space between windows away
+(`gaps.kdl`, as `takumi window gaps off` does). Again, or `off`, gives both
+back.
+
 ### Capsule at the top
 
 `takumi switch capsule top` (the Palette's **Capsule at the top**; `bottom`

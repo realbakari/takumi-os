@@ -60,6 +60,7 @@ On a Mac keyboard, Page Up and Page Down are `Fn+↑` and `Fn+↓`.
 | `Super+=` `-` | A little wider, a little narrower |
 | `Super+Shift+=` `-` | A little taller, a little shorter, in a stack |
 | `Super+Backspace` | No space between windows, and back |
+| `Super+Shift+Backspace` | The whole screen for the windows, and back |
 | `Super+Ctrl+Backspace` | This app see-through, and solid again |
 | `Super+Ctrl+B` | The theme's next picture on the sky (`Shift` for the one before) |
 | `Super+M` | Fill the strip with this window |

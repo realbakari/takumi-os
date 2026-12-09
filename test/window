@@ -285,5 +285,13 @@ echo '[{"id":9,"app_id":"takumi-drop","is_focused":true}]' > "$FAKE/windows.json
 run window drop >/dev/null
 check "drop: in it, the key closes it; the rule floats it at the top and Super+Shift+Return opens it" 'grep -qx "niri msg action close-window --id 9" "$FAKE/calls" && grep -A4 "takumi-drop" config/niri/takumi/defaults.kdl | grep -q "relative-to=\"top\"" && grep -q "Mod+Shift+Return.*\"window\" \"drop\"" config/niri/takumi/defaults.kdl'
 
+# The whole screen for the windows (takumi window full): the Core tucked through shell.toml, no gaps; off gives both back.
+printf 'font_size = 14\n' > "$HOME/.config/takumi/shell.toml" 2>/dev/null || { mkdir -p "$HOME/.config/takumi"; printf 'font_size = 14\n' > "$HOME/.config/takumi/shell.toml"; }
+res=$(run window full)
+check "full: the Core tucked away and no space between windows, the rest of shell.toml kept ($res)" '[[ "$res" == "0|The whole screen for the windows" ]] && grep -qx "core_tucked = true" "$HOME/.config/takumi/shell.toml" && grep -qx "font_size = 14" "$HOME/.config/takumi/shell.toml" && grep -q "gaps 0" "$k/gaps.kdl"'
+res=$(run window full)
+check "full: again gives both back ($res)" '[[ "$res" == "0|The capsule and the space between windows are back" && ! -f "$k/gaps.kdl" ]] && grep -qx "core_tucked = false" "$HOME/.config/takumi/shell.toml" && [[ $(grep -c core_tucked "$HOME/.config/takumi/shell.toml") == 1 ]]'
+check "full: the shell reads it and the Core keeps out of sight; Super+Shift+Backspace switches it" 'grep -q "core_tucked" shell/Look/Style.qml && grep -q "if (Style.coreTucked) return true;" shell/Core/Core.qml && grep -q "Mod+Shift+BackSpace.*\"window\" \"full\"" config/niri/takumi/defaults.kdl'
+
 echo "   $n window checks against a fake niri, udev and screen shares"
 exit $status

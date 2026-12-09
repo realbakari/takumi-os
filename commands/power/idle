@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Watch for no use: lock, then sleep, after the minutes in power.toml
+summary: Watch for no use: the screensaver, lock, then sleep, after the minutes in power.toml
 usage: [--print]
 risk: 0
 hidden: yes
@@ -19,6 +19,11 @@ declare -F power_lock_after >/dev/null || { echo "takumi: the power library is m
 src=$(power_source); lock=$(power_lock_after "$src"); sleep_=$(power_sleep_after "$src")
 cmd=(swayidle -w)
 if power_awake_until >/dev/null || [[ -n "$(power_held)" ]]; then lock=0 sleep_=0; fi
+# The screensaver a minute before the Lock (shell/Sky/Screensaver.qml), unless takumi switch screensaver turned it
+# off; your return takes it away.
+if (( lock > 1 )) && [[ "$(head -n 1 "$HOME/.config/takumi/screensaver" 2>/dev/null || true)" != off ]]; then
+  cmd+=(timeout "$(( lock * 60 - 60 ))" "qs -c takumi ipc call screensaver show" resume "qs -c takumi ipc call screensaver hide")
+fi
 (( lock > 0 )) && cmd+=(timeout "$(( lock * 60 ))" "takumi lock" timeout "$(( lock * 60 + 60 ))" "niri msg action power-off-monitors")
 (( sleep_ > 0 )) && cmd+=(timeout "$(( sleep_ * 60 ))" "systemctl $(power_sleep_verb)")
 cmd+=(before-sleep "takumi lock" after-resume "takumi keys backlight restore" lock "takumi lock")

@@ -258,6 +258,7 @@ Full list in `config/niri/takumi/defaults.kdl`; this is the shape.
 | `Super+1..9` | Workspace; `Super+0` the one before |
 | `Super+Shift+=` / `-` | The window taller or shorter in its column |
 | `Super+Backspace` | Space between windows, or none (`takumi window gaps`) |
+| `Super+Shift+Backspace` | The whole screen for the windows: the capsule away, no space between them (`takumi window full`) |
 | `Super+Ctrl+Backspace` | This app see-through, or solid (`takumi window see-through`) |
 | `Super+Shift+Return` | The drop-down terminal, or away again (`takumi window drop`) |
 | `Super+Ctrl+B` | The theme's next picture on the sky; `Shift` the one before (`takumi theme sky`) |

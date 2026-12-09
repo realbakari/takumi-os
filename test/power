@@ -151,11 +151,15 @@ check "0 means never" '[[ "$said" == *"done Sleep: never on battery"* ]]'
 
 reset
 idle=$(commands/power/idle --print | tr "\n" "|")
-check "on battery: lock, screens off a minute later, sleep, the keyboard light back after waking ($idle)" '[[ "$idle" == "swayidle|-w|timeout|600|takumi lock|timeout|660|niri msg action power-off-monitors|timeout|1800|systemctl suspend|before-sleep|takumi lock|after-resume|takumi keys backlight restore|lock|takumi lock|" ]]'
+check "on battery: the screensaver a minute before the lock, lock, screens off a minute later, sleep, the keyboard light back after waking ($idle)" '[[ "$idle" == "swayidle|-w|timeout|540|qs -c takumi ipc call screensaver show|resume|qs -c takumi ipc call screensaver hide|timeout|600|takumi lock|timeout|660|niri msg action power-off-monitors|timeout|1800|systemctl suspend|before-sleep|takumi lock|after-resume|takumi keys backlight restore|lock|takumi lock|" ]]'
 battery 83 Charging 1
 idle=$(commands/power/idle --print | tr "\n" "|")
-check "on power: lock after 20 min, no sleep ($idle)" '[[ "$idle" == "swayidle|-w|timeout|1200|takumi lock|timeout|1260|niri msg action power-off-monitors|before-sleep|takumi lock|after-resume|takumi keys backlight restore|lock|takumi lock|" ]]'
+check "on power: lock after 20 min, no sleep ($idle)" '[[ "$idle" == "swayidle|-w|timeout|1140|qs -c takumi ipc call screensaver show|resume|qs -c takumi ipc call screensaver hide|timeout|1200|takumi lock|timeout|1260|niri msg action power-off-monitors|before-sleep|takumi lock|after-resume|takumi keys backlight restore|lock|takumi lock|" ]]'
 battery 83 Discharging 0; mkdir -p "${lidconf%/*}"; lib power_logind_conf sleep "" "" > "$lidconf"
+out=$(commands/switch/screensaver off); idle=$(commands/power/idle --print | tr "\n" "|")
+check "screensaver off: no screensaver step, the lock as before ($out)" '[[ "$out" == "Screensaver off" && "$idle" != *screensaver* && "$idle" == *"timeout|600|takumi lock|"* ]]'
+out=$(commands/switch/screensaver)
+check "screensaver: no word switches it back on ($out)" '[[ "$out" == "Screensaver on"* && ! -f "$HOME/.config/takumi/screensaver" ]]'
 idle=$(commands/power/idle --print | tr "\n" "|")
 check "once Takumi says what sleep means, logind's sleep ($idle)" '[[ "$idle" == *"timeout|1800|systemctl sleep|"* ]]'
 commands/power/sleep >/dev/null 2>&1 || true
@@ -225,7 +229,7 @@ check "the Palette names them and the first reason" '[[ "$(commands/palette/powe
 check "the Core marks it (switch state)" '[[ "$(commands/switch/state | jq -r .held)" == "Chromium and 2 more" ]]'
 : > "$XDG_RUNTIME_DIR/takumi-held"
 idle=$(commands/power/idle --print | tr "\n" "|")
-check "they let go: the timeouts are back" '[[ "$idle" == "swayidle|-w|timeout|600|"* ]] && [[ -z "$(lib power_held_words)" ]]'
+check "they let go: the timeouts are back" '[[ "$idle" == "swayidle|-w|timeout|540|"* ]] && [[ -z "$(lib power_held_words)" ]]'
 check "the service owns the name on the session bus and runs the command" 'grep -qx "Type=dbus" default/systemd/user/takumi-screensaver.service && grep -qx "BusName=org.freedesktop.ScreenSaver" default/systemd/user/takumi-screensaver.service && grep -qx "ExecStart=/usr/bin/takumi power screensaver" default/systemd/user/takumi-screensaver.service && grep -q "takumi-screensaver.service" default/takumi-session'
 sspy=$(bash -c '. lib/power.sh; printf %s "$power_screensaver_py"')
 if command -v python3 >/dev/null; then

@@ -58,7 +58,13 @@ unplug and the computer switches sets by itself within two minutes.
 
 The first sets are: power saver, lock after 10 minutes and sleep after 30 on
 battery; balanced, lock after 20 minutes and never sleep when plugged in. A
-minute after the screen locks, the screens turn off. The screen also locks
+minute after the screen locks, the screens turn off. A minute before it
+locks, the screensaver comes: the sky over every window with the time and the
+date in it, as the Lock draws them, without a field. Any key, press or
+movement of the pointer takes it away; it never locks, the Lock does that a
+minute later. `takumi switch screensaver off` turns it off, `on` back, `now`
+shows it at once. It comes only when the lock comes after two minutes or
+more. The screen also locks
 just before the computer sleeps, however it goes to sleep.
 
 The lid works the same way with one difference: a choice made on battery
@@ -222,6 +228,7 @@ in `lib/power.sh`, with `slept` and `cell` from `power_cell_json`).
 takumi power profile <power-saver|balanced|performance>
 takumi power awake <minutes|stop>
 takumi power screensaver --list
+takumi switch screensaver [on|off|now]
 takumi power when <lock|sleep> [minutes] [battery|power]
 takumi power lid <sleep|hibernate|nothing> [on-charger]
 takumi power hibernate <on|off|now>
@@ -277,8 +284,10 @@ reports it, else their percents averaged; one discharging means the computer
 is (`power_battery` in `lib/power.sh`; the Core's mark reads them the same way
 in `shell/Sources/Poll.qml`). Your choices live in
 `~/.config/takumi/power.toml`, written whole. `takumi-idle.service` runs
-`swayidle` with the lock, screens-off and sleep times for the current power
-source; it is restarted whenever the source or the minutes change. It also
+`swayidle` with the screensaver, lock, screens-off and sleep times for the
+current power source (the screensaver is `qs -c takumi ipc call screensaver
+show`, and `hide` when you come back; `shell/Sky/Screensaver.qml`, one
+overlay a screen, which the Lock coming takes away); it is restarted whenever the source or the minutes change. It also
 puts the keyboard light back after waking ([laptop-keys.md](laptop-keys.md))
 and locks the screen when logind asks. `takumi-battery.timer` runs
 `takumi power battery` every two minutes for the warnings and the switch

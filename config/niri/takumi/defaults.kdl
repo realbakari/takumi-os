@@ -337,6 +337,7 @@ binds {
     Mod+Shift+Minus { set-window-height "-10%"; }
     Mod+Shift+Equal { set-window-height "+10%"; }
     Mod+BackSpace hotkey-overlay-title="Space between windows, or none" { spawn "takumi" "window" "gaps"; }
+    Mod+Shift+BackSpace hotkey-overlay-title="The whole screen for the windows, or not" { spawn "takumi" "window" "full"; }
     Mod+Ctrl+BackSpace hotkey-overlay-title="This app see-through, or solid" { spawn "takumi" "window" "see-through"; }
     Mod+Ctrl+B hotkey-overlay-title="The next picture on the sky" { spawn "takumi" "theme" "sky" "next"; }
     Mod+Shift+Ctrl+B { spawn "takumi" "theme" "sky" "previous"; }

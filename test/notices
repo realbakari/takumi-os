@@ -598,5 +598,21 @@ check "the keys move through waiting notices, and leave Super+Shift+Up and Down 
 check "a link opens only through gio, never a command a message chose" '[[ $(grep -c "execDetached" shell/Core/Notice.qml) -eq 1 ]] && grep -q "execDetached(\[\"gio\", \"open\", href\])" shell/Core/Notice.qml && grep -q "onLinkActivated: link => notice.openLink(link)" shell/Core/Notice.qml'
 check "the Core marks dictation, a running timer and remote help, from what the commands leave" 'grep -q "takumi-voice" shell/Sources/Poll.qml && grep -q "reminders.tsv" shell/Sources/Poll.qml && grep -q "takumi-remote" shell/Sources/Poll.qml && grep -q "visible: rest.poll.dictating" shell/Core/Rest.qml && grep -q "visible: rest.poll.remote > 0" shell/Core/Rest.qml && grep -q "visible: timerLeft.secs > 0" shell/Core/Rest.qml'
 check "where the marks look is where the commands write" 'grep -q "voice_marker=\"\$voice_run/takumi-voice\"" lib/voice.sh && grep -q "remind_file=\"\$clock_state/reminders.tsv\"" lib/clock.sh && grep -q "marker=\"\$run/takumi-remote\"" commands/screen/remote'
+# Sharing the debug report (commands/debug/share): a secret gist under your own GitHub, after a typed yes, your
+# names taken out of the copy that goes; never without GitHub, never on Enter alone.
+mkdir -p "$t/commands/debug"
+printf '#!/bin/sh\nf="$HOME/report.txt"; printf "user %%s on %%s, banana\\n" "$(id -un)" "$(uname -n)" > "$f"; echo "$f"\n' > "$t/commands/debug/main"
+printf '#!/bin/sh\nprintf "gh %%s\\n" "$*" >> "$FAKE/calls"\n[ -f "$FAKE/gh-out" ] || exit 1\ncase "$1" in auth) exit 0 ;; gist) for a; do f=$a; done; cp "$f" "$FAKE/gist"; echo https://gist.github.com/x/abc ;; esac\n' > "$t/bin/gh"
+chmod +x "$t/commands/debug/main" "$t/bin/gh"; : > "$FAKE/calls"
+out=$(commands/debug/share < /dev/null 2>&1) && rc=0 || rc=$?
+check "share: not signed in to GitHub, nothing goes and it says where the report is ($out)" '[[ $rc == 3 && "$out" == *"takumi dev git"* ]] && ! grep -q "gh gist" "$FAKE/calls"'
+touch "$FAKE/gh-out"
+out=$(printf '\n' | commands/debug/share 2>&1) && rc=0 || rc=$?
+check "share: Enter alone is not a yes" '[[ $rc == 3 ]] && ! grep -q "gh gist" "$FAKE/calls"'
+out=$(printf 'yes\n' | commands/debug/share 2>&1) && rc=0 || rc=$?
+check "share: a typed yes puts it in a secret gist and gives the link ($(tail -n 1 <<< "$out"))" '[[ $rc == 0 && "$out" == *"https://gist.github.com/x/abc"* ]] && grep -q "^gh gist create --desc Takumi debug report " "$FAKE/calls" && ! grep -q -- "--public" "$FAKE/calls"'
+check "share: the copy that went has your name and the computer's taken out, other words kept" '[[ "$(cat "$FAKE/gist")" == "user you on the-computer, banana" ]]'
+rm -f "$t/commands/debug/main" "$t/bin/gh"
+
 echo "   $(grep -c '^check ' "$0") checks and $queue_checks queue checks for notices, crashes and the niri keys"
 exit $status

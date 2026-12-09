@@ -34,6 +34,7 @@ ShellRoot {
             Scrim { screen: perScreen.modelData; output: perScreen.modelData.name; core: coreState }
             Core  { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; poll: pollService; core: coreState; approvals: approvalsService; notices: noticesService }
             Farewell { screen: perScreen.modelData; going: root.leaving }
+            Screensaver { screen: perScreen.modelData; poll: pollService; shown: root.resting; onDismissed: root.resting = false }
         }
     }
 
@@ -103,6 +104,15 @@ ShellRoot {
         }
     }
     IpcHandler { target: "lock";  function lock(): void { lockScreen.lock(); } }
+    // The screensaver (Sky/Screensaver.qml): takumi power idle shows it a minute before the Lock and hides it when
+    // you are back; any input takes it away, and the Lock coming takes it away too.
+    property bool resting: false
+    IpcHandler {
+        target: "screensaver"
+        function show(): void { if (!lockScreen.locked) root.resting = true; }
+        function hide(): void { root.resting = false; }
+    }
+    Connections { target: lockScreen; function onLockedChanged() { if (lockScreen.locked) root.resting = false; } }
     // takumi approve askpass: a command run with sudo -A wants your password; the answer goes to the FIFO.
     // gone: askpass ended without an answer, so the Core stops asking (not "show" or "listen": qs keeps those).
     IpcHandler {

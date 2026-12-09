@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The sky and the time over the screen a minute before it locks, or not; now shows it at once
+usage: [on|off|now]
+example: takumi switch screensaver off
+risk: 0
+title: Screensaver
+words: screensaver screen saver idle clock sky rest away lock time blank
+glyph: clock
+ABOUT
+set -euo pipefail
+# On until you turn it off: ~/.config/takumi/screensaver says "off" while it is. takumi power idle shows it a
+# minute before the Lock (when the Lock comes after two minutes or more), so the watcher is restarted to take the
+# change. now shows it at once; any key or movement takes it away. Without a word it switches over. Exit status:
+# 0 done · 1 the shell did not answer · 2 usage.
+f="$HOME/.config/takumi/screensaver"
+now=on; [[ "$(head -n 1 "$f" 2>/dev/null || true)" == off ]] && now=off
+case "${1:-}" in
+  on | off) want=$1 ;;
+  now) qs -c takumi ipc call screensaver show >/dev/null 2>&1 || { echo "The shell did not answer"; exit 1; }; exit 0 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi switch screensaver [on|off|now]" >&2; exit 2 ;;
+esac
+if [[ $want == off ]]; then mkdir -p "${f%/*}"; echo off > "$f"; said="Screensaver off"
+else rm -f "$f"; said="Screensaver on: the sky and the time a minute before the screen locks"; fi
+systemctl --user try-restart takumi-idle.service >/dev/null 2>&1 || true
+echo "$said"
