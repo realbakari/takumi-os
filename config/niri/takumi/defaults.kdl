@@ -234,6 +234,38 @@ window-rule {
     open-focused false
     default-floating-position x=16 y=16 relative-to="bottom-left"
 }
+// Compact utility windows float at their natural size instead of pushing work aside on the strip.
+window-rule {
+    match app-id=r#"^org\.quickshell$"# title=r#"^(Calculator|Drop)$"#
+    open-floating true
+}
+window-rule {
+    match app-id=r#"^(org\.localsend\.localsend_app|localsend)$"#
+    open-floating true
+    default-column-width { fixed 960; }
+    default-window-height { fixed 660; }
+}
+window-rule {
+    match app-id=r#"^com\.gabm\.satty$"#
+    open-floating true
+}
+window-rule {
+    match app-id=r#"^steam$"# title=r#"^Steam$"#
+    open-floating true
+    default-column-width { fixed 1100; }
+    default-window-height { fixed 700; }
+}
+window-rule {
+    match app-id=r#"^steam$"# title=r#"^Friends List$"#
+    open-floating true
+    default-column-width { fixed 420; }
+    default-window-height { fixed 760; }
+}
+// Messaging apps do not steal keyboard focus when a message brings their window up.
+window-rule {
+    match app-id=r#"^org\.telegram\.desktop$"#
+    open-focused false
+}
 // The drop-down terminal (takumi window drop, Super+Shift+Return): floating at the top centre, wide and half as
 // tall, the gap below the screen's edge.
 window-rule {
@@ -324,9 +356,11 @@ binds {
     Mod+Shift+Up    { move-window-up-or-to-workspace-up; }
     Mod+Shift+Down  { move-window-down-or-to-workspace-down; }
 
-    // Floating: Super+Ctrl+Up lifts a window off the strip to float above it, and puts it back; Super+Ctrl+Down
-    // moves the keyboard between the floating windows and the strip.
+    // Floating: Super+Ctrl+Up lifts a window off the strip to float above it, and puts it back; Super+Shift+P
+    // pops it out at a comfortable floating size and snaps it back; Super+Ctrl+Down moves between floating and strip.
     Mod+Ctrl+Up hotkey-overlay-title="Float the window, or put it back" { toggle-window-floating; }
+    Mod+Shift+P hotkey-overlay-title="Pop the window out, or put it back" { spawn "takumi" "window" "pop"; }
+    Mod+Shift+Ctrl+W hotkey-overlay-title="Close all open windows" { spawn "takumi" "window" "close-all"; }
     Mod+Ctrl+Down { switch-focus-between-floating-and-tiling; }
     // Two screens: Super+Ctrl+Left or Right goes to the screen on that side; with Shift the column goes too.
     Mod+Ctrl+Left        { focus-monitor-left; }

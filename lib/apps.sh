@@ -249,6 +249,31 @@ apps_set_default() {
   xdg-mime default "$id" $types
 }
 
+# apps_terminal_cwd: when the focused niri window is a terminal running a shell, print that shell's working
+# folder so Super+Return opens the next terminal beside it in the same project. Nothing otherwise.
+apps_terminal_cwd() {
+  command -v niri >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
+  local win app pid child proc=${TAKUMI_PROC:-/proc} shells=${TAKUMI_SHELLS:-/etc/shells} cwd exe
+  win=$(niri msg --json focused-window 2>/dev/null || true)
+  [[ -n "$win" && "$win" != null ]] || return 0
+  app=$(jq -r '.app_id // empty' <<< "$win" 2>/dev/null || true)
+  pid=$(jq -r '.pid // empty' <<< "$win" 2>/dev/null || true)
+  case "$app" in
+    foot | org.codeberg.dnkl.foot | takumi-drop | kitty | Alacritty | alacritty | com.mitchellh.ghostty | ghostty | org.wezfurlong.wezterm | wezterm) ;;
+    *) return 0 ;;
+  esac
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 0
+  child=$(pgrep -P "$pid" 2>/dev/null | tail -n 1 || true)
+  [[ "$child" =~ ^[0-9]+$ ]] || return 0
+  cwd=$(readlink -f "$proc/$child/cwd" 2>/dev/null || true)
+  [[ -n "$cwd" && -d "$cwd" ]] || return 0
+  if [[ -e "$proc/$child/exe" && -r "$shells" ]]; then
+    exe=$(readlink -f "$proc/$child/exe" 2>/dev/null || true)
+    [[ -n "$exe" ]] && grep -qxs -- "$exe" "$shells" || return 0
+  fi
+  printf '%s\n' "$cwd"
+}
+
 # --- Web apps -----------------------------------------------------------------------------------------
 
 # apps_slug <name>: "Google Calendar" -> google-calendar.

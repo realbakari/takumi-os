@@ -1,0 +1,28 @@
+/* rendered by takumi theme render ({{name}}/{{phase}})
+ * Obsidian CSS snippet (https://docs.obsidian.md/Reference/CSS+variables/CSS+variables). */
+.theme-dark, .theme-light {
+  --background-primary: {{background}};
+  --background-primary-alt: {{surface}};
+  --background-secondary: {{surface}};
+  --background-secondary-alt: {{background}};
+  --text-normal: {{foreground}};
+  --text-muted: {{muted}};
+  --text-faint: {{muted}};
+  --text-accent: {{accent}};
+  --text-accent-hover: {{accent}};
+  --interactive-accent: {{accent}};
+  --interactive-accent-hover: {{accent}};
+  --text-on-accent: {{on_accent}};
+  --background-modifier-border: {{hairline}};
+  --background-modifier-border-hover: {{muted}};
+  --background-modifier-border-focus: {{accent}};
+  --text-error: {{red}};
+  --text-warning: {{yellow}};
+  --text-success: {{green}};
+  --code-background: {{surface}};
+  --blockquote-border-color: {{accent}};
+  --link-color: {{accent}};
+  --link-external-color: {{blue}};
+  --font-text-theme: "{{font_ui}}", sans-serif;
+  --font-monospace-theme: "{{font_mono}}", monospace;
+}

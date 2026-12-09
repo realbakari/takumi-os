@@ -16,7 +16,7 @@ mkdir -p "$BIN" "$FAKE/web" "$FAKE/avail" "$FAKE/flathub" "$HOME" "$XDG_RUNTIME_
 export TAKUMI_APPS_DIRS="$HOME/.local/share/applications:$FLAT:$SYS"
 # Only the fakes and these basic tools: a real podman, curl, flatpak or gio on this machine is never reached.
 mkdir -p "$t/tools"
-for x in bash cat awk sed grep tr cut sort paste head tail cksum mktemp readlink dirname basename id cp mv rm mkdir chmod touch ls seq jq tee wc date env; do
+for x in bash cat awk sed grep tr cut sort paste head tail cksum mktemp readlink dirname basename id cp mv rm mkdir chmod touch ls seq jq tee wc date env ln; do
   p=$(command -v "$x" 2>/dev/null || true); [[ -z "$p" ]] || ln -s "$p" "$t/tools/$x"
 done
 export PATH="$BIN:$repo/bin:$t/tools"
@@ -436,6 +436,19 @@ takumi app video on >/dev/null
 check "on again" '[[ "$(takumi app video)" == on ]]'
 rc=0; takumi app video maybe >/dev/null 2>&1 || rc=$?
 check "usage: 2" '[[ $rc == 2 ]]'
+
+# ---- Firefox Wayland policy & terminal CWD inheritance
+check "Firefox policy enables fractional scaling, overscroll, swipe-back and VA-API" 'jq -e ".policies.Preferences[\"widget.wayland.fractional-scale.enabled\"].Value == true and .policies.Preferences[\"apz.overscroll.enabled\"].Value == true and .policies.Preferences[\"media.ffmpeg.vaapi.enabled\"].Value == true" etc/firefox/policies/policies.json >/dev/null && grep -q "etc/firefox/policies/policies.json" install/steps/20-system.sh'
+tp=$t/proc; proj=$t/project; shbin=$(readlink -f "$(command -v bash)"); mkdir -p "$tp/222" "$proj"
+ln -s "$proj" "$tp/222/cwd"
+ln -s "$shbin" "$tp/222/exe"
+printf '%s\n' "$shbin" > "$t/shells"
+printf '#!/bin/sh\necho '\''{"app_id":"foot","pid":111}'\''\n' > "$t/bin/niri"
+printf '#!/bin/sh\n[ "$1" = "-P" ] && [ "$2" = "111" ] && echo 222\n' > "$t/bin/pgrep"
+chmod +x "$t/bin/niri" "$t/bin/pgrep"
+cwd_got=$(TAKUMI_PROC=$tp TAKUMI_SHELLS=$t/shells bash -c '. lib/apps.sh; apps_terminal_cwd')
+check "a new terminal inherits the active terminal shell's working folder ($cwd_got)" '[[ "$cwd_got" == "$(cd "$proj" && pwd -P)" ]]'
+rm -f "$t/bin/niri" "$t/bin/pgrep"
 
 echo "   $(grep -c '^check ' "$0") app checks against fake xdg-mime, flatpak, pacman, podman and FreeRDP"
 exit $status

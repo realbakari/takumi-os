@@ -384,6 +384,7 @@ done
 bt=$(cat default/wireplumber/wireplumber.conf.d/60-takumi-bluetooth.conf)
 check "headset mode only while an app records; headsets connect themselves" '[[ "$bt" == *"bluetooth.autoswitch-to-headset-profile = true"* && "$bt" == *"bluez5.auto-connect = [ a2dp_sink hfp_hf hsp_hs ]"* ]]'
 check "a headset that connects becomes the output, a screen does not" '[[ "$(cat default/pipewire/pipewire-pulse.conf.d/60-takumi-new-devices.conf)" == *"\"module-switch-on-connect blocklist=hdmi\""* ]]'
+check "ALSA cards use software volume mixing" 'grep -q "api.alsa.soft-mixer = true" default/wireplumber/wireplumber.conf.d/60-takumi-alsa-soft-mixer.conf && grep -q "60-takumi-alsa-soft-mixer.conf" install/steps/20-system.sh'
 
 reset; : > "$FAKE/down"
 check "no PipeWire: the state line says so" '[[ "$(commands/audio/state)" == "-1 no No output no" && "$(commands/audio/state --marks)" == "no no no" ]]'

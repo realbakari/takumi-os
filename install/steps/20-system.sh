@@ -5,6 +5,7 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/keyd/default.conf"            /etc/keyd/de
 sudo install -Dm644 "$TAKUMI_PATH/default/keyd/default.conf"        /usr/share/takumi/default/keyd/default.conf
 sudo install -Dm440 "$TAKUMI_PATH/etc/sudoers.d/takumi"             /etc/sudoers.d/takumi
 sudo install -Dm644 "$TAKUMI_PATH/etc/sysctl.d/90-takumi.conf"      /etc/sysctl.d/90-takumi.conf
+sudo install -Dm644 "$TAKUMI_PATH/etc/firefox/policies/policies.json" /etc/firefox/policies/policies.json
 sudo install -Dm644 "$TAKUMI_PATH/etc/udev/rules.d/60-takumi-iosched.rules" /etc/udev/rules.d/60-takumi-iosched.rules
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system/plocate-updatedb.timer.d/takumi.conf" /etc/systemd/system/plocate-updatedb.timer.d/takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/pacman.d/hooks/takumi-room-notice.hook" /etc/pacman.d/hooks/takumi-room-notice.hook
@@ -43,8 +44,9 @@ sudo rsync -a --delete "$TAKUMI_PATH/default/palette/" /usr/share/takumi/default
 sudo rsync -a --delete "$TAKUMI_PATH/default/words/" /usr/share/takumi/default/words/   # /usr/share/takumi/default/words/<code>.json: Takumi's own words in each language
 sudo rsync -a --delete "$TAKUMI_PATH/default/movein/" /usr/share/takumi/movein/   # /usr/share/takumi/movein/apps.tsv: Move in's apps you used, and what Takumi has for each
 sudo rsync -a --delete "$TAKUMI_PATH/default/coding-agents/" /usr/share/takumi/coding-agents/   # /usr/share/takumi/coding-agents/takumi/SKILL.md
-# Sound (docs/sound.md): Bluetooth headsets connect and take the sound; the two qualities; speaker tunings.
+# Sound (docs/sound.md): Bluetooth headsets connect and take the sound; software ALSA mixing; the two qualities; speaker tunings.
 sudo install -Dm644 "$TAKUMI_PATH/default/wireplumber/wireplumber.conf.d/60-takumi-bluetooth.conf" /usr/share/wireplumber/wireplumber.conf.d/60-takumi-bluetooth.conf
+sudo install -Dm644 "$TAKUMI_PATH/default/wireplumber/wireplumber.conf.d/60-takumi-alsa-soft-mixer.conf" /usr/share/wireplumber/wireplumber.conf.d/60-takumi-alsa-soft-mixer.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/pipewire/pipewire-pulse.conf.d/60-takumi-new-devices.conf" /usr/share/pipewire/pipewire-pulse.conf.d/60-takumi-new-devices.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/pipewire/studio.conf"   /usr/share/takumi/default/pipewire/studio.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/pipewire/balanced.conf" /usr/share/takumi/default/pipewire/balanced.conf

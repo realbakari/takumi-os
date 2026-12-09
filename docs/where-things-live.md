@@ -38,7 +38,8 @@ default/shell/title.*          /usr/share/takumi/default/shell/            termi
 default/keyd/default.conf       /usr/share/takumi/default/keyd/             Harmony's layer, for turning it back on
 default/systemd/system/*        /usr/lib/systemd/system/                    a new room's health check and acceptance, the first start of a computer nobody owns yet, Wi-Fi following the time zone's country (takumi-wifi-country.path), the charge limit at each start (takumi-charge-limit) and back after charging to full once (takumi-charge-once)
 default/systemd/user/*          /usr/lib/systemd/user/                      the shell, the phase clock, idle, apps that keep the screen awake (takumi-screensaver), battery, clipboard and copies that outlive their app (takumi-clipboard-hold), speaker tuning, the microphone light, Thunderbolt docks, cloud folders (takumi-cloud@)
-default/wireplumber/            /usr/share/wireplumber/wireplumber.conf.d/  Bluetooth headsets connect and keep their settings
+default/wireplumber/            /usr/share/wireplumber/wireplumber.conf.d/  Bluetooth headsets connect and keep their settings; ALSA software volume mixing
+etc/firefox/policies/           /etc/firefox/policies/                      Firefox Wayland fractional scale, overscroll, swipe-back and VA-API decode
 default/pipewire/               /usr/share/pipewire/pipewire-pulse.conf.d/, /usr/share/takumi/default/pipewire/   new devices take the sound; the two qualities
 default/audio/tunings/          /usr/share/takumi/default/audio/tunings/    speaker tunings
 default/udev/*.rules            /usr/lib/udev/rules.d/                      the microphone key's light, the keyboard light's colour, Wi-Fi power saving following the charger, a Wi-Fi card that appears given the time zone's country, the charge limit lifted once following the charger

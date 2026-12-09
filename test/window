@@ -293,6 +293,21 @@ res=$(run window full)
 check "full: again gives both back ($res)" '[[ "$res" == "0|The capsule and the space between windows are back" && ! -f "$k/gaps.kdl" ]] && grep -qx "core_tucked = false" "$HOME/.config/takumi/shell.toml" && [[ $(grep -c core_tucked "$HOME/.config/takumi/shell.toml") == 1 ]]'
 check "full: the shell reads it and the Core keeps out of sight; Super+Shift+Backspace switches it" 'grep -q "core_tucked" shell/Look/Style.qml && grep -q "if (Style.coreTucked) return true;" shell/Core/Core.qml && grep -q "Mod+Shift+BackSpace.*\"window\" \"full\"" config/niri/takumi/defaults.kdl'
 check "dialogs and screen-share strips float, and Qt falls back to XWayland" 'grep -q "QT_QPA_PLATFORM \"wayland;xcb\"" config/niri/takumi/defaults.kdl && grep -q "xdg-desktop-portal-gtk" config/niri/takumi/defaults.kdl && grep -q "is sharing (your screen" config/niri/takumi/defaults.kdl'
+check "compact utilities float and Telegram does not steal focus" 'grep -q "Calculator|Drop" config/niri/takumi/defaults.kdl && grep -q "org\\\\.localsend\\\\.localsend_app" config/niri/takumi/defaults.kdl && grep -q "org\\\\.telegram\\\\.desktop" config/niri/takumi/defaults.kdl'
+
+# Pop out and close-all (takumi window pop, takumi window close-all).
+: > "$FAKE/calls"
+echo '{"id":42,"app_id":"foot","is_floating":false}' > "$FAKE/focused.json"
+res=$(run window pop)
+check "pop: a tiled window floats and takes a comfortable size ($res)" '[[ "$res" == "0|Popped out" ]] && grep -qx "niri msg action move-window-to-floating --id 42" "$FAKE/calls" && grep -qx "niri msg action set-window-width --id 42 1120" "$FAKE/calls" && grep -qx "niri msg action set-window-height --id 42 760" "$FAKE/calls"'
+: > "$FAKE/calls"
+echo '{"id":42,"app_id":"foot","is_floating":true}' > "$FAKE/focused.json"
+res=$(run window pop)
+check "pop: a floating window goes back to the strip ($res)" '[[ "$res" == "0|Back on the strip" ]] && grep -qx "niri msg action move-window-to-tiling --id 42" "$FAKE/calls"'
+: > "$FAKE/calls"
+echo '[{"id":11},{"id":12}]' > "$FAKE/windows.json"
+res=$(run window close-all)
+check "close-all: asks every open window to close and goes to workspace 1 ($res)" '[[ "$res" == "0|Asked 2 windows to close" ]] && grep -qx "niri msg action close-window --id 11" "$FAKE/calls" && grep -qx "niri msg action close-window --id 12" "$FAKE/calls" && grep -qx "niri msg action focus-workspace 1" "$FAKE/calls"'
 
 echo "   $n window checks against a fake niri, udev and screen shares"
 exit $status

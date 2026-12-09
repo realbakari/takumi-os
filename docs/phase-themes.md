@@ -94,7 +94,7 @@ schedule, so one file controls both.
   tokens replaced: the terminals (`foot-theme.ini`, `alacritty.toml`,
   `ghostty.conf`, `kitty.conf`, `tmux.conf`, `starship.toml`), the editors
   (`nvim-theme.lua`, `helix.toml`, `vscode-theme.json`, `zed-theme.json`,
-  `gtksourceview.xml`), `lazygit.yml`, `btop.theme`, the desktop (`niri-theme.kdl`,
+  `gtksourceview.xml`, `obsidian.css`), `lazygit.yml`, `btop.theme`, the desktop (`niri-theme.kdl`,
   `gtk.css`, `qt6ct.conf`, `kdeglobals`, `fcitx5-theme.conf`, `fontconfig.conf`)
   and `firefox-userChrome.css`; `{{accent:bare}}` is the colour without its `#`, for
   apps that take `RRGGBB`, like foot. Besides the palette, `{{mode}}`,

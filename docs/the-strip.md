@@ -33,6 +33,13 @@ or lose a window behind another.
 `Super+R` cycles a column through a third, a half, two thirds. `Super+M`
 maximizes it to the full strip width. `Super+Shift+M` goes truly fullscreen.
 `Super+Ctrl+C` centres the column and shows its neighbours as peeks.
+`Super+Shift+P` (`takumi window pop`) pops the focused window out to float at
+a comfortable size and puts it back on the strip on a second press.
+`Super+Shift+Ctrl+W` (`takumi window close-all`) asks every open window to
+close gently and returns to workspace 1. Compact utilities (Calculator, Drop,
+LocalSend, Satty, Steam, Open/Save dialogs) open floating at their natural
+size, and pressing `Super+Return` inside a terminal opens the next terminal
+in that shell's working folder.
 
 ## Tabs
 

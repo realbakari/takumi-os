@@ -55,6 +55,17 @@ if [[ -f "$look/fcitx5-theme.conf" ]] && { [[ -d "$HOME/.config/fcitx5" ]] || co
   mkdir -p "$HOME/.local/share/fcitx5/themes/takumi"
   ln -sfn "$look/fcitx5-theme.conf" "$HOME/.local/share/fcitx5/themes/takumi/theme.conf"
 fi
+# Obsidian: link the rendered snippet into every existing vault listed in Obsidian's config.
+if [[ -f "$look/obsidian.css" ]] && command -v jq >/dev/null; then
+  for ob in "$HOME/.config/obsidian/obsidian.json" "$HOME/.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json"; do
+    [[ -r "$ob" ]] || continue
+    while IFS= read -r vp; do
+      [[ -n "$vp" && -d "$vp" ]] || continue
+      mkdir -p "$vp/.obsidian/snippets"
+      ln -sfn "$look/obsidian.css" "$vp/.obsidian/snippets/takumi.css"
+    done < <(jq -r '.vaults // {} | .[] | .path // empty' "$ob" 2>/dev/null || true)
+  done
+fi
 pkill -SIGUSR1 -x kitty 2>/dev/null || true
 pkill -SIGUSR2 -x ghostty 2>/dev/null || true
 command -v qs >/dev/null && qs -c takumi ipc --any-display call theme reload >/dev/null 2>&1 || true

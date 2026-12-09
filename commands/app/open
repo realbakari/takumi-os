@@ -22,6 +22,10 @@ apps_kind_ok "$kind" || { echo "usage: takumi app open <$(echo "$apps_kinds" | t
 shift
 
 if [[ $kind == terminal ]]; then
+  if (( $# == 0 )); then
+    cwd=$(apps_terminal_cwd 2>/dev/null || true)
+    [[ -n "$cwd" && -d "$cwd" ]] && cd "$cwd"
+  fi
   # xdg-terminal-exec follows xdg-terminals.list, which takumi app default terminal writes. Without that
   # list, Takumi's own terminal.
   if [[ -f "$apps_terminals" ]] && command -v xdg-terminal-exec >/dev/null; then exec xdg-terminal-exec "$@"; fi

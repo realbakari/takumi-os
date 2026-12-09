@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Ask every open window to close, and go back to the first workspace
+risk: 1
+title: Close all windows
+words: close all windows clear desktop clean workspace quit
+glyph: cross
+ABOUT
+set -euo pipefail
+# Asks every open window to close, as its own close button would (an app with unsaved work still asks
+# before closing), then returns to workspace 1. Exit status: 0 done · 1 niri did not answer · 2 usage.
+(( $# == 0 )) || { echo "usage: takumi window close-all" >&2; exit 2; }
+command -v niri >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+wins=$(niri msg --json windows 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+ids=$(jq -r '.[].id' <<< "$wins" 2>/dev/null || true)
+if [[ -z "$ids" ]]; then
+  echo "No windows are open"
+  exit 0
+fi
+n=0
+while IFS= read -r id; do
+  [[ "$id" =~ ^[0-9]+$ ]] || continue
+  niri msg action close-window --id "$id" >/dev/null 2>&1 || true
+  n=$((n + 1))
+done <<< "$ids"
+niri msg action focus-workspace 1 >/dev/null 2>&1 || true
+if (( n == 1 )); then said="Asked 1 window to close"; else said="Asked $n windows to close"; fi
+takumi notice cross "$said" "" >/dev/null 2>&1 || true
+echo "$said"

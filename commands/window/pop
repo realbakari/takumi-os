@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Pop the window in use out to float at a comfortable size, or put it back on the strip
+usage: [width height]
+example: takumi window pop
+risk: 0
+title: Pop window out
+words: pop float pin floating window strip card centre center
+glyph: pin
+ABOUT
+set -euo pipefail
+# Super+Shift+P. A tiled window pops out to float at a comfortable size (1120 by 760 by default, or the
+# width and height given); a floating window goes back to the strip. Exit status: 0 done · 1 niri did not
+# answer · 2 usage · 3 no window is open.
+usage() { echo "usage: takumi window pop [width height]" >&2; exit 2; }
+w=1120; h=760
+case $# in
+  0) ;;
+  2) [[ "$1" =~ ^[1-9][0-9]*$ && "$2" =~ ^[1-9][0-9]*$ ]] || usage; w=$1; h=$2 ;;
+  *) usage ;;
+esac
+command -v niri >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+win=$(niri msg --json focused-window 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+[[ -n "$win" && "$win" != null ]] || { echo "No window is in use"; exit 3; }
+id=$(jq -r '.id // empty' <<< "$win")
+floating=$(jq -r '.is_floating // false' <<< "$win")
+[[ "$id" =~ ^[0-9]+$ ]] || { echo "No window is in use"; exit 3; }
+if [[ "$floating" == true ]]; then
+  niri msg action move-window-to-tiling --id "$id" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+  echo "Back on the strip"
+else
+  niri msg action move-window-to-floating --id "$id" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+  niri msg action set-window-width --id "$id" "$w" >/dev/null 2>&1 || true
+  niri msg action set-window-height --id "$id" "$h" >/dev/null 2>&1 || true
+  echo "Popped out"
+fi

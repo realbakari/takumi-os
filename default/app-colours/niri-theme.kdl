@@ -24,8 +24,8 @@ window-rule {
     border {
         on
         width 1
-        active-color "{{foreground}}30"
-        inactive-color "{{foreground}}2a"
+        active-color "{{accent}}44"
+        inactive-color "{{foreground}}1e"
     }
 }
 // A window shown in a call (shared on its own) has an amber edge, so you always know which one they see

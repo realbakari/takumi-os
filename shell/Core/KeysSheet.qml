@@ -39,7 +39,8 @@ FocusScope {
                 { key: "Super G", d: Words.tr("Column as tabs") },
                 { key: "Super O", d: Words.tr("Overview") },
                 { key: "Super Tab", d: Words.tr("Recent windows") },
-                { key: "Super Ctrl ↑", d: Words.tr("Float window") }
+                { key: "Super Ctrl ↑", d: Words.tr("Float window") },
+                { key: "Super Shift P", d: Words.tr("Pop window out") }
             ]
         },
         {
