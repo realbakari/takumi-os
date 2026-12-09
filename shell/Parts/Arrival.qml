@@ -66,7 +66,9 @@ Item {
         interval: Style.duration(260)       // the splash holds a moment, so the rise reads as the start
         onTriggered: {
             const p = arrival.target.mapToItem(arrival, 0, 0);
-            arrival.toX = p.x; arrival.toY = p.y; arrival.toScale = arrival.target.width / flyer.width;
+            // Its width as drawn here: the face may be drawn smaller than it is laid out (LockFace.fit).
+            const q = arrival.target.mapToItem(arrival, arrival.target.width, 0);
+            arrival.toX = p.x; arrival.toY = p.y; arrival.toScale = (q.x - p.x) / flyer.width;
             // The tile takes the colours of the emblem it lands on (the login screen's is quiet glass).
             flyer.tile = arrival.target.tile ?? Theme.accent; flyer.ink = arrival.target.ink ?? Theme.background;
             rise.start();

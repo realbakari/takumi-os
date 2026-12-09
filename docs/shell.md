@@ -504,7 +504,9 @@ lines: the emblem, time and date sit centred in the sky above the ridges, and
 the picture, the name and the field stand on the ground just under the horizon
 (`SkyCanvas.horizonY` and `ridgeTop`), never across it. A theme's picture has
 no known horizon, so over a picture, and on a screen too short for the split,
-they sit as one centred column. Once something is typed the field
+they sit as one centred column. A screen smaller than 640 by 720 (a VM's
+window before it is made full screen) gets the whole face drawn smaller
+(`LockFace.fit`), never one part over another. Once something is typed the field
 shows an arrow at its end, which does what Enter does. Left of where the arrow
 comes, an eye shows the password in letters, and hides it again (a press, or
 "Show password" to a screen reader); it never moves, and the letters go back to

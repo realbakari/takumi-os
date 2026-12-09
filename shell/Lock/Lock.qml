@@ -97,7 +97,6 @@ Scope {
             color: Theme.background
             SkyCanvas { id: lockSky; anchors.fill: parent; poll: root.poll }
             LockFace {
-                anchors.fill: parent
                 horizon: lockSky.horizonY
                 ridgeTop: lockSky.ridgeTop
                 user: Quickshell.env("USER") ?? ""

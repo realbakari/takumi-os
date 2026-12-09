@@ -103,7 +103,6 @@ ShellRoot {
         }
         LockFace {
             id: face
-            anchors.fill: parent
             user: root.user
             busy: root.busy
             failed: root.failed

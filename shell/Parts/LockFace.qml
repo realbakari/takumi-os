@@ -34,6 +34,18 @@ Item {
     // ridgeTop); -1 when not known: then everything sits centred as one column.
     property real horizon: -1
     property real ridgeTop: -1
+
+    // It fills the item it is put in. A screen smaller than the face is laid out for (a VM's window before it is
+    // made full screen, a small panel) keeps the face whole: laid out at the size it needs and drawn smaller,
+    // never one part over another. The horizon and ridge above are given in the screen's own units.
+    readonly property real fit: parent ? Math.max(0.2, Math.min(1, parent.width / Style.space(640), parent.height / Style.space(720))) : 1
+    x: 0; y: 0
+    width: parent ? parent.width / fit : 0
+    height: parent ? parent.height / fit : 0
+    scale: fit
+    transformOrigin: Item.TopLeft
+    readonly property real hz: horizon < 0 ? -1 : horizon / fit
+    readonly property real rt: ridgeTop < 0 ? -1 : ridgeTop / fit
     // The login screen hides its emblem while the boot splash's tile flies onto it (Parts/Arrival.qml).
     property bool emblemShown: true
     property real reveal: 1
@@ -132,11 +144,11 @@ Item {
     // Without that room, or without a horizon: one column, centred, as it always was.
     readonly property real lowerMost: lower.height - fingerSlot.height + Style.space(48)
     readonly property real bottomKeep: Style.space(78)     // the bottom row: what is playing, the layout, the battery
-    readonly property real lowerAt: horizon < 0 ? -1
-        : Math.max(horizon + Style.space(8), Math.min(horizon + Style.space(28), height - bottomKeep - lowerMost))
+    readonly property real lowerAt: hz < 0 ? -1
+        : Math.max(hz + Style.space(8), Math.min(hz + Style.space(28), height - bottomKeep - lowerMost))
     readonly property bool split: lowerAt >= 0 && lowerAt + lowerMost <= height - Style.space(20)
     readonly property real stackTop: (height - upper.height - Style.space(44) - lower.height) / 2
-    readonly property real skyRoom: (ridgeTop > 0 ? ridgeTop : horizon) - Style.space(16)
+    readonly property real skyRoom: (rt > 0 ? rt : hz) - Style.space(16)
 
     Column {
         id: upper
