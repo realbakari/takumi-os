@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Space between windows, or none, for the most room on a big screen
+usage: [on|off]
+example: takumi window gaps off
+risk: 0
+title: Space between windows
+words: gaps gap space spacing margin between windows tight edge to edge no gaps padding room big screen
+glyph: strip
+ABOUT
+set -euo pipefail
+# Super+Backspace. Off writes gaps.kdl (lib/window.sh), which defaults.kdl includes after its own layout, so
+# windows meet edge to edge; on removes it and the 10 px of defaults.kdl come back. Without a word it switches
+# over. Exit status: 0 done · 2 usage.
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/window.sh"; break; }; done
+declare -F window_write >/dev/null || { echo "takumi: the window library is missing" >&2; exit 1; }
+f=$window_dir/gaps.kdl
+now=on; [[ -f "$f" ]] && now=off
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi window gaps [on|off]" >&2; exit 2 ;;
+esac
+if [[ $want == off ]]; then
+  printf 'layout {\n    gaps 0\n}\n' | window_write "$f" "No space between windows (takumi window gaps, docs/the-strip.md). Written whole by that command."
+  said="No space between windows"
+else
+  rm -f "$f"; said="Space between windows"
+fi
+window_reload
+takumi notice strip "$said" "Super+Backspace switches it back" >/dev/null 2>&1 || true
+echo "$said"

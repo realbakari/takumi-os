@@ -79,6 +79,9 @@ layout {
         corner-radius 2
     }
 }
+// No space between windows, for the most room on a big screen (takumi window gaps, docs/the-strip.md); a layout
+// block in an included file changes only what it says.
+include optional=true "gaps.kdl"
 
 prefer-no-csd
 overview {
@@ -244,8 +247,10 @@ binds {
     Mod+P hotkey-overlay-title="Clipboard history" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" "clipboard"; }
     // The apps you chose for each kind (takumi app default, docs/apps.md).
     Mod+Return hotkey-overlay-title="Terminal" { spawn "takumi" "app" "open" "terminal"; }
-    Mod+E hotkey-overlay-title="Files" { spawn "takumi" "app" "open" "files"; }
-    Mod+B hotkey-overlay-title="Browser" { spawn "takumi" "app" "open" "browser"; }
+    Mod+E hotkey-overlay-title="Files" { spawn "takumi" "app" "open" "--focus" "files"; }
+    Mod+B hotkey-overlay-title="Browser" { spawn "takumi" "app" "open" "--focus" "browser"; }
+    Mod+Shift+E hotkey-overlay-title="A new Files window" { spawn "takumi" "app" "open" "files"; }
+    Mod+Shift+B hotkey-overlay-title="A new browser window" { spawn "takumi" "app" "open" "browser"; }
     Mod+Q { close-window; }
     Mod+L hotkey-overlay-title="Lock" { spawn "takumi" "lock"; }
     Mod+K hotkey-overlay-title="Keys" { spawn "qs" "-c" "takumi" "ipc" "call" "core" "keys"; }
@@ -297,6 +302,10 @@ binds {
     Mod+Ctrl+Right       { focus-monitor-right; }
     Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
     Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
+    Mod+Shift+Ctrl+Up    hotkey-overlay-title="Move the workspace to the next screen" { move-workspace-to-monitor-next; }
+    Mod+Shift+Ctrl+Down  { move-workspace-to-monitor-previous; }
+    Mod+Ctrl+Equal hotkey-overlay-title="Everything on this screen bigger" { spawn-sh "takumi display scale bigger \"$(niri msg --json focused-output | jq -r .name)\""; }
+    Mod+Ctrl+Minus { spawn-sh "takumi display scale smaller \"$(niri msg --json focused-output | jq -r .name)\""; }
 
     Mod+R { switch-preset-column-width; }
     Mod+M { maximize-column; }
@@ -309,6 +318,9 @@ binds {
     Mod+G hotkey-overlay-title="Show the column as tabs, or not" { toggle-column-tabbed-display; }
     Mod+Minus { set-column-width "-10%"; }
     Mod+Equal { set-column-width "+10%"; }
+    Mod+Shift+Minus { set-window-height "-10%"; }
+    Mod+Shift+Equal { set-window-height "+10%"; }
+    Mod+BackSpace hotkey-overlay-title="Space between windows, or none" { spawn "takumi" "window" "gaps"; }
 
     Mod+O { toggle-overview; }
     Mod+1 { focus-workspace 1; }
@@ -326,6 +338,11 @@ binds {
     Mod+Ctrl+3 { move-column-to-workspace 3; }
     Mod+Ctrl+4 { move-column-to-workspace 4; }
     Mod+Ctrl+5 { move-column-to-workspace 5; }
+    Mod+Ctrl+6 { move-column-to-workspace 6; }
+    Mod+Ctrl+7 { move-column-to-workspace 7; }
+    Mod+Ctrl+8 { move-column-to-workspace 8; }
+    Mod+Ctrl+9 { move-column-to-workspace 9; }
+    Mod+0 hotkey-overlay-title="Back to the workspace before" { focus-workspace-previous; }
     Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
     Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
     Mod+WheelScrollRight { focus-column-right; }
@@ -378,6 +395,8 @@ binds {
     XF86MonBrightnessDown allow-when-locked=true { spawn "takumi" "display" "brightness" "down"; }
     Alt+XF86MonBrightnessUp   allow-when-locked=true { spawn "takumi" "display" "brightness" "up" "--fine"; }
     Alt+XF86MonBrightnessDown allow-when-locked=true { spawn "takumi" "display" "brightness" "down" "--fine"; }
+    Shift+XF86MonBrightnessUp   allow-when-locked=true { spawn "takumi" "display" "brightness" "100"; }
+    Shift+XF86MonBrightnessDown allow-when-locked=true { spawn "takumi" "display" "brightness" "5"; }
     XF86Display { spawn "takumi" "display" "mirror" "toggle"; }
 
     // The power key opens the Core on power: shut down, restart, sleep, log out.

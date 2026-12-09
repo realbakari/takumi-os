@@ -663,3 +663,16 @@ apps_video_flags() {
 apps_video() { local f; while IFS= read -r f; do apps_video_flags "$1" "$f"; done < <(apps_video_files); }
 # apps_video_on: true when Chromium's own flags file asks for the graphics chip.
 apps_video_on() { grep -qs -- '^--enable-features=.*AcceleratedVideoDecodeLinuxGL' "$apps_config/chromium-flags.conf"; }
+
+# apps_window <desktop id>: the niri window of that app you were in last, as its id, when you are not in one of
+# its windows now; nothing otherwise. A window is the app's when its app-id is the desktop id without
+# .desktop, its last dotted part, or the entry's StartupWMClass, letters in either case.
+apps_window() {
+  local id=${1%.desktop} path wm=""
+  path=$(apps_path "$id") && wm=$(sed -n 's/^StartupWMClass=//p' "$path" | head -n 1)
+  niri msg --json windows | jq -r --arg a "$id" --arg b "${id##*.}" --arg c "$wm" '
+    def ours: (.app_id // "" | ascii_downcase) as $x | [$a, $b, $c] | map(select(. != "") | ascii_downcase) | index($x) != null;
+    [ .[] | select(ours) ] as $w
+    | if ($w | map(.is_focused) | any) then empty
+      else ($w | sort_by(-(.focus_timestamp.secs // 0), -(.focus_timestamp.nanos // 0)) | .[0].id // empty) end'
+}

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Open the browser, files, terminal or another app you chose, in a new window
-usage: <browser|mail|terminal|editor|pdf|images|video|music|files> [file, link or command...]
+summary: Open the browser, files, terminal or another app you chose, in a new window, or go to the one open
+usage: [--focus] <browser|mail|terminal|editor|pdf|images|video|music|files> [file, link or command...]
 example: takumi app open browser
+example: takumi app open --focus files
 example: takumi app open terminal btop
 risk: 0
 ABOUT
@@ -13,6 +14,9 @@ declare -F apps_default >/dev/null || { echo "takumi: the apps library is missin
 # Super+B, Super+E and Super+Return run this, so they open the apps you chose (takumi app default). The
 # terminal runs the words after it as a command; any other app opens them as files or links. Exit status:
 # 0 · 2 not a kind · 3 no app is there for it.
+# --focus (Super+B, Super+E): the app's window you were in last comes to the front, on whichever workspace or
+# screen it is; with no window of it, or while you are already in one, a new window opens as without it.
+focus=0; [[ "${1:-}" == --focus ]] && { focus=1; shift; }
 kind=${1:-}
 apps_kind_ok "$kind" || { echo "usage: takumi app open <$(echo "$apps_kinds" | tr ' ' '|')> [file, link or command...]" >&2; exit 2; }
 shift
@@ -29,5 +33,9 @@ fi
 if ! id=$(apps_default "$kind"); then
   takumi notice "$(apps_kind_glyph "$kind")" "No app opens $(apps_kind_what "$kind")" "type default in the Core to choose one" >/dev/null 2>&1 || true
   echo "No app opens $(apps_kind_what "$kind"). Type default in the Core to choose one." >&2; exit 3
+fi
+if (( focus && $# == 0 )) && command -v niri >/dev/null && command -v jq >/dev/null; then
+  win=$(apps_window "$id" 2>/dev/null || true)
+  [[ -n "$win" ]] && niri msg action focus-window --id "$win" >/dev/null 2>&1 && exit 0
 fi
 exec gio launch "$(apps_path "$id")" "$@"

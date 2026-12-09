@@ -199,6 +199,21 @@ check "not a kind: 2" '[[ "${res%%|*}" == 2 ]]'
 check "Super+B opens the browser chosen" 'grep -qx "gio launch $SYS/chromium.desktop" "$FAKE/calls"'
 commands/app/open files
 check "Super+E opens the file manager" 'grep -qx "gio launch $SYS/takumi-files.desktop" "$FAKE/calls"'
+# Super+B goes to the browser's window you were in last (docs/the-strip.md); a fake niri lists the windows.
+printf '#!/bin/sh\nprintf "niri %%s\\n" "$*" >> "$FAKE/calls"\n[ "$*" = "msg --json windows" ] && cat "$FAKE/windows.json"\nexit 0\n' | fake niri
+cat > "$FAKE/windows.json" <<'JSON'
+[{"id":4,"app_id":"Chromium","is_focused":false,"focus_timestamp":{"secs":100,"nanos":0}},
+ {"id":7,"app_id":"chromium","is_focused":false,"focus_timestamp":{"secs":300,"nanos":0}},
+ {"id":9,"app_id":"foot","is_focused":true,"focus_timestamp":{"secs":400,"nanos":0}}]
+JSON
+: > "$FAKE/calls"; commands/app/open --focus browser
+check "Super+B: the browser window used last comes forward, nothing opens" 'grep -qx "niri msg action focus-window --id 7" "$FAKE/calls" && ! grep -q "gio launch" "$FAKE/calls"'
+jq 'map(.is_focused = (.id == 7))' "$FAKE/windows.json" > "$FAKE/w" && mv "$FAKE/w" "$FAKE/windows.json"
+: > "$FAKE/calls"; commands/app/open --focus browser
+check "Super+B while in the browser: a new window" 'grep -qx "gio launch $SYS/chromium.desktop" "$FAKE/calls" && ! grep -q "focus-window" "$FAKE/calls"'
+: > "$FAKE/calls"; commands/app/open --focus files
+check "Super+E with no Files window open: a new one" 'grep -qx "gio launch $SYS/takumi-files.desktop" "$FAKE/calls"'
+rm -f "$BIN/niri"
 : > "$FAKE/calls"; commands/app/open terminal
 check "Super+Return: Takumi's terminal while none is chosen" 'grep -qx "foot " "$FAKE/calls"'
 res=$(last commands/app/default terminal kitty)

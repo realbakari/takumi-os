@@ -51,12 +51,15 @@ On a Mac keyboard, Page Up and Page Down are `Fn+↑` and `Fn+↓`.
 | `Super+Home` `End` | The first or the last window |
 | `Super+↑` `↓` | Windows in a column, then workspaces |
 | `Super+1` to `9` | Go to a workspace |
-| `Super+Ctrl+1` to `5` | Move the window to a workspace |
+| `Super+0` | Back to the workspace you were on before |
+| `Super+Ctrl+1` to `9` | Move the window to a workspace |
 | `Super+Tab` | The last window; hold `Super` and press again to choose |
 | `Super` and the key above `Tab` | The same app's other windows |
 | `Super+O` | See everything |
 | `Super+R` | Change the window's width (in a browser, reload) |
 | `Super+=` `-` | A little wider, a little narrower |
+| `Super+Shift+=` `-` | A little taller, a little shorter, in a stack |
+| `Super+Backspace` | No space between windows, and back |
 | `Super+M` | Fill the strip with this window |
 | `Super+Shift+M` | Full screen |
 | `Super+Ctrl+C` | Put the window in the middle |
@@ -68,6 +71,8 @@ On a Mac keyboard, Page Up and Page Down are `Fn+↑` and `Fn+↓`.
 | `Super+Ctrl+↓` | Move between floating windows and the strip |
 | `Super+Ctrl+←` `→` | Go to the screen on that side |
 | `Super+Shift+Ctrl+←` `→` | Move the window to the screen on that side |
+| `Super+Shift+Ctrl+↑` `↓` | Move the whole workspace to the next screen |
+| `Super+Ctrl+=` `-` | Everything on this screen bigger or smaller |
 
 `Alt+Tab` works as `Super+Tab` does. With a mouse, `Super` and the wheel move
 between workspaces. [Windows](windows.md) explains the strip.
@@ -93,8 +98,9 @@ If you came from Windows, `Ctrl` still works in most apps.
 | Keys | Does |
 |---|---|
 | `Super+Return` | Terminal |
-| `Super+B` | Browser |
-| `Super+E` | Files |
+| `Super+B` | Browser: back to its window, or a new one if none is open |
+| `Super+E` | Files: back to its window, or a new one |
+| `Super+Shift+B` `E` | A new browser or Files window |
 | `Super+Shift+3` | Screenshot of the screen (`Print` too) |
 | `Super+Shift+4` | Screenshot of a part (`Super+Shift+S` too) |
 | `Super+Shift+5` | Screenshot of a window |
@@ -118,7 +124,7 @@ Screenshots are saved in Pictures and copied. More in [Capture](capture.md).
 | `Alt`+next, `Alt`+previous | Skip ten seconds forward or back |
 | `Alt`+Play | Pause everything that is playing |
 | `Shift`+Play | Hand the media keys to the next player |
-| Brightness up, down | The screen; with `Alt` in small steps |
+| Brightness up, down | The screen; with `Alt` in small steps, with `Shift` all the way up or nearly off |
 | Keyboard light keys | The keyboard's light |
 | Touchpad key | Touchpad off and on |
 | Display key | Show the built-in screen on a projector or TV too, or stop |

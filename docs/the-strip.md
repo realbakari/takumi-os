@@ -136,6 +136,15 @@ from niri's event stream (`Sources/Niri.qml`,
 `layout.tile_pos_in_workspace_view`, which niri gives floating windows
 only), as its [IPC docs](https://github.com/YaLTeR/niri/wiki/IPC) describe.
 
+## Space between windows
+
+Windows sit 10 px apart (`gaps 10` in `defaults.kdl`). `takumi window gaps off`
+(Super+Backspace, or "space between windows" in the Palette) writes `gaps.kdl`,
+a `layout { gaps 0 }` that defaults.kdl includes after its own layout block, so
+windows meet edge to edge; `on` removes the file. niri merges a layout block
+from an include, changing only what it names
+([niri: Include](https://github.com/niri-wm/niri/wiki/Configuration:-Include)).
+
 ## Hot corners
 
 The pointer at the very top-left corner opens the overview, during a drag
@@ -213,6 +222,7 @@ Full list in `config/niri/takumi/defaults.kdl`; this is the shape.
 | `Super+Space` | The Core opens into the Palette |
 | `Super+I` | The Core opens into Quick settings |
 | `Super+Return` | Terminal |
+| `Super+B` / `E` | The browser or Files: its open window you were in last, else a new one (`takumi app open --focus`); `Shift` for a new one always |
 | `Super+Alt+Escape` | Force quit an app ([harmony-keys.md](harmony-keys.md)) |
 | `Super+Alt+=` / `-` / `0` | Zoom in, out, off ([accessibility.md](accessibility.md)) |
 | `Super+Q` | Close window |
@@ -224,7 +234,11 @@ Full list in `config/niri/takumi/defaults.kdl`; this is the shape.
 | `Super+[` / `]` | Bring a window into the column, or take it out |
 | `Super+M` | Maximize column |
 | `Super+O` | Overview |
-| `Super+1..9` | Workspace |
+| `Super+1..9` | Workspace; `Super+0` the one before |
+| `Super+Shift+=` / `-` | The window taller or shorter in its column |
+| `Super+Backspace` | Space between windows, or none (`takumi window gaps`) |
+| `Super+Shift+Ctrl+Up/Down` | The workspace to the next or previous screen |
+| `Super+Ctrl+=` / `-` | Everything on this screen bigger or smaller (`takumi display scale`) |
 | `Super+Tab` | Previous window (any workspace) |
 | `Super+Shift+S` | Screenshot a region |
 | `Super+L` | Lock |

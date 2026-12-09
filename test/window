@@ -247,5 +247,13 @@ check "the migration: one line in .bashrc, after what was there; no .zshrc for a
 check "installed beside Takumi's other defaults, and packaged" 'grep -q "default/shell/\" /usr/share/takumi/default/shell/" install/steps/20-system.sh && grep -q "default/shell/title.bash" packaging/PKGBUILD'
 rm -rf "$tt"
 
+# Space between windows (docs/the-strip.md): off writes gaps.kdl, which defaults.kdl includes after its layout.
+reset
+res=$(run window gaps)
+check "gaps: no word takes the space away ($res)" '[[ "$res" == "0|No space between windows" ]] && grep -q "gaps 0" "$HOME/.config/niri/takumi/gaps.kdl" && grep -qx "niri msg action load-config-file" "$FAKE/calls"'
+res=$(run window gaps)
+check "gaps: again brings it back ($res)" '[[ "$res" == "0|Space between windows" && ! -f "$HOME/.config/niri/takumi/gaps.kdl" ]]'
+check "gaps: defaults.kdl includes gaps.kdl after its own layout, and Super+Backspace switches it" '(( $(grep -n "include optional=true \"gaps.kdl\"" config/niri/takumi/defaults.kdl | cut -d: -f1) > $(grep -n "^layout {" config/niri/takumi/defaults.kdl | cut -d: -f1) )) && grep -q "Mod+BackSpace.*\"window\" \"gaps\"" config/niri/takumi/defaults.kdl'
+
 echo "   $n window checks against a fake niri, udev and screen shares"
 exit $status
