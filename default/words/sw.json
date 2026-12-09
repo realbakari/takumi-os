@@ -3132,5 +3132,54 @@
   "The page could not be opened.": "Ukurasa haukuweza kufunguliwa.",
   "Your Music folder has no songs yet": "Folda yako ya Muziki bado haina nyimbo",
   "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "Muziki hucheza nyimbo zilizo kwenye folda yako ya Muziki, kwa albamu na msanii, zikisomwa kutoka kwenye lebo zake. Nakili nyimbo au albamu nzima humo nazo zitaonekana hapa.",
-  "Open the Music folder": "Fungua folda ya Muziki"
+  "Open the Music folder": "Fungua folda ya Muziki",
+  "This folder is not yours to change: what is here can be copied, not cut": "Folda hii si yako kubadilisha: vilivyomo vinaweza kunakiliwa, si kukatwa",
+  "{name} is cut: paste it in another folder to move it there": "{name} imekatwa: ibandike kwenye folda nyingine ili kuihamishia huko",
+  "{n} items are cut: paste in another folder to move them there": {
+    "one": "Kipengee {n} kimekatwa: kibandike kwenye folda nyingine ili kukihamishia huko",
+    "other": "Vipengee {n} vimekatwa: vibandike kwenye folda nyingine ili kuvihamishia huko"
+  },
+  "What is cut is in this folder already: paste it in another": "Kilichokatwa kiko tayari kwenye folda hii: kibandike kwenye nyingine",
+  "Cut": "Kata",
+  "Move here": "Hamishia hapa",
+  "Find below this folder": "Tafuta ndani ya folda hii",
+  "Ordered by {order}: press for the next order": "Imepangwa kwa {order}: bonyeza kwa mpangilio unaofuata",
+  "Find by name in {name} and below": "Tafuta kwa jina ndani ya {name} na chini yake",
+  "Type part of a name: {name} and every folder below it are looked in": "Andika sehemu ya jina: {name} na kila folda iliyo chini yake vitatafutwa",
+  "Looking in {name} and below…": "Inatafuta ndani ya {name} na chini yake…",
+  "Nothing in {name} or below is called “{words}”": "Hakuna kitu ndani ya {name} au chini yake kinachoitwa “{words}”",
+  "The first {n} found: add a word to find fewer": {
+    "one": "Cha kwanza kilichopatikana: ongeza neno ili kupata vichache",
+    "other": "Vya kwanza {n} vilivyopatikana: ongeza neno ili kupata vichache"
+  },
+  "{n} found": {
+    "one": "{n} kimepatikana",
+    "other": "{n} vimepatikana"
+  },
+  "still looking": "bado inatafuta",
+  "Enter opens · Shift+Enter shows it in its folder · Escape comes back": "Enter hufungua · Shift+Enter huionyesha kwenye folda yake · Escape hurudi",
+  "in {folder}": "ndani ya {folder}",
+  "Show it in its folder": "Ionyeshe kwenye folda yake",
+  "Its contents cannot be read as an archive": "Yaliyomo hayawezi kusomwa kama kumbukumbu iliyobanwa",
+  "What it holds cannot be read without bsdtar": "Kilichomo hakiwezi kusomwa bila bsdtar",
+  "Holds": "Kina",
+  "{n} files": {
+    "one": "faili {n}",
+    "other": "faili {n}"
+  },
+  "{n} folders": {
+    "one": "folda {n}",
+    "other": "folda {n}"
+  },
+  "{size} once taken out": "{size} kikishatolewa",
+  "and {n} more": {
+    "one": "na {n} zaidi",
+    "other": "na {n} zaidi"
+  },
+  "There is no folder {folder}": "Hakuna folda {folder}",
+  "{n} shown; there are more: add a word to find fewer": {
+    "one": "{n} kimeonyeshwa; vipo zaidi: ongeza neno ili kupata vichache",
+    "other": "{n} vimeonyeshwa; vipo zaidi: ongeza neno ili kupata vichache"
+  },
+  "Find files and folders by name in a folder and every folder below it": "Tafuta faili na folda kwa jina ndani ya folda na kila folda iliyo chini yake"
 }

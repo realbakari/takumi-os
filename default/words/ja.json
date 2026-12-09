@@ -3010,5 +3010,47 @@
   "The page could not be opened.": "ページを開けませんでした。",
   "Your Music folder has no songs yet": "ミュージックフォルダにはまだ曲がありません",
   "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "ミュージックは、ミュージックフォルダの曲をタグから読み取り、アルバムとアーティスト別に再生します。曲やアルバムをそこにコピーすると、ここに表示されます。",
-  "Open the Music folder": "ミュージックフォルダを開く"
+  "Open the Music folder": "ミュージックフォルダを開く",
+  "This folder is not yours to change: what is here can be copied, not cut": "このフォルダーは変更できません。ここにあるものはコピーできますが、切り取りはできません",
+  "{name} is cut: paste it in another folder to move it there": "{name} を切り取りました。別のフォルダーに貼り付けるとそこへ移動します",
+  "{n} items are cut: paste in another folder to move them there": {
+    "other": "{n} 個の項目を切り取りました。別のフォルダーに貼り付けるとそこへ移動します"
+  },
+  "What is cut is in this folder already: paste it in another": "切り取ったものはすでにこのフォルダーにあります。別のフォルダーに貼り付けてください",
+  "Cut": "切り取り",
+  "Move here": "ここへ移動",
+  "Find below this folder": "このフォルダー以下を検索",
+  "Ordered by {order}: press for the next order": "{order} 順: 押すと次の並び順になります",
+  "Find by name in {name} and below": "{name} 以下を名前で検索",
+  "Type part of a name: {name} and every folder below it are looked in": "名前の一部を入力してください。{name} とその下のすべてのフォルダーを検索します",
+  "Looking in {name} and below…": "{name} 以下を検索中…",
+  "Nothing in {name} or below is called “{words}”": "{name} 以下に「{words}」という名前のものはありません",
+  "The first {n} found: add a word to find fewer": {
+    "other": "最初の {n} 件: 語を足すと絞り込めます"
+  },
+  "{n} found": {
+    "other": "{n} 件見つかりました"
+  },
+  "still looking": "検索中",
+  "Enter opens · Shift+Enter shows it in its folder · Escape comes back": "Enter で開く · Shift+Enter でフォルダー内に表示 · Esc で戻る",
+  "in {folder}": "{folder} 内",
+  "Show it in its folder": "フォルダー内に表示",
+  "Its contents cannot be read as an archive": "中身をアーカイブとして読み取れません",
+  "What it holds cannot be read without bsdtar": "bsdtar がないと中身を読み取れません",
+  "Holds": "中身",
+  "{n} files": {
+    "other": "{n} 個のファイル"
+  },
+  "{n} folders": {
+    "other": "{n} 個のフォルダー"
+  },
+  "{size} once taken out": "取り出すと {size}",
+  "and {n} more": {
+    "other": "ほか {n} 件"
+  },
+  "There is no folder {folder}": "フォルダー {folder} はありません",
+  "{n} shown; there are more: add a word to find fewer": {
+    "other": "{n} 件を表示。ほかにもあります: 語を足すと絞り込めます"
+  },
+  "Find files and folders by name in a folder and every folder below it": "フォルダーとその下のすべてのフォルダーで、ファイルやフォルダーを名前で探す"
 }
