@@ -214,6 +214,15 @@ check "Super+B while in the browser: a new window" 'grep -qx "gio launch $SYS/ch
 : > "$FAKE/calls"; commands/app/open --focus files
 check "Super+E with no Files window open: a new one" 'grep -qx "gio launch $SYS/takumi-files.desktop" "$FAKE/calls"'
 rm -f "$BIN/niri"
+# A terminal program as an app (docs/apps.md).
+printf '#!/bin/sh\n' | fake lazygit
+res=$(last commands/app/terminal "lazygit --use-config-dir x" Git)
+e="$HOME/.local/share/applications/takumi-term-git.desktop"
+check "a terminal program becomes an app that opens in the chosen terminal ($res)" '[[ "${res%%|*}" == 0 ]] && grep -qx "Name=Git" "$e" && grep -qx "Exec=takumi app open terminal lazygit --use-config-dir x" "$e"'
+res=$(last commands/app/terminal nosuchprogram)
+check "a program not installed: 3" '[[ "${res%%|*}" == 3 ]]'
+res=$(last commands/app/terminal --remove git)
+check "and removed by its name" '[[ "${res%%|*}" == 0 && ! -f "$e" ]]'
 : > "$FAKE/calls"; commands/app/open terminal
 check "Super+Return: Takumi's terminal while none is chosen" 'grep -qx "foot " "$FAKE/calls"'
 res=$(last commands/app/default terminal kitty)

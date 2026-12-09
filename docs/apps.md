@@ -106,6 +106,16 @@ profile, any character a file name cannot hold made `_`), so
 `StartupWMClass` carries that name and the resting Core finds the entry for
 the window. A Flatpak browser runs as `flatpak run <id>`.
 
+## Terminal programs as apps
+
+`takumi app terminal <command> [name]` gives an installed terminal program
+(btop, lazygit, ncdu…) its own entry: the Palette lists it as an app, and it
+opens in the terminal you chose. The entry is
+`~/.local/share/applications/takumi-term-<name>.desktop`, running
+`takumi app open terminal <command>`, with the program's own icon when one is
+installed, else the terminal's. `takumi app terminal --remove <name>` takes it
+away.
+
 ## Removing apps
 
 "remove", "uninstall" or "delete" lists what you can remove, and a name
@@ -200,6 +210,7 @@ takumi app default [<kind> [app]] [--json]    the defaults; with a kind, its app
 takumi app open <kind> [file, link or command]  the app of a kind, in a new window
 takumi app web <address> [name]                 make a web app
 takumi app web-remove <name>                    remove one
+takumi app terminal <command> [name]            make an app of a terminal program; --remove <name> takes it away
 takumi app get <flathub id or address> [name]   a Shelf app: from Flathub, or a web app
 takumi app remove <id, package or name>         remove an app, asking first
 takumi install windows [--memory GB] [--cores N] [--disk GB]
@@ -229,6 +240,7 @@ says it for scripts:
 | `app video` | 0 · 2 usage |
 | `app web` | 0 · 2 not a web address · 3 no answer, or no · 5 no browser can open it as an app |
 | `app web-remove` | 0 · 2 · 4 no such web app |
+| `app terminal` | 0 · 2 usage · 3 no such program, or no such app to remove |
 | `app remove` | 0 · 2 · 3 no answer, or no · 4 nothing by that name · 6 it comes with Takumi |
 | `install windows` | 0 ready · 2 usage · 3 no answer, or no · 5 this computer cannot run it |
 | `app windows` | 0 · 3 not set up · 5 FreeRDP is missing · 1 Windows did not start |

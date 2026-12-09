@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make an app of a terminal program: its own icon in the Core, opening in the terminal you chose
+usage: <command> [name] | --remove <name>
+example: takumi app terminal btop
+example: takumi app terminal lazygit "Git"
+example: takumi app terminal --remove git
+risk: 0
+words: terminal tui console program app launcher icon btop lazygit htop ncdu
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; break; }; done
+declare -F apps_exec_arg >/dev/null || { echo "takumi: the apps library is missing" >&2; exit 1; }
+# The entry goes to ~/.local/share/applications/takumi-term-<name>.desktop and runs `takumi app open terminal
+# <command>`, so it follows the terminal you chose (takumi app default terminal); the Palette lists it as an app.
+# The command must be installed. Exit status: 0 done · 2 usage · 3 no such command, or no such app to remove.
+if [[ "${1:-}" == --remove ]]; then
+  slug=$(apps_slug "${2:-}"); [[ -n "$slug" ]] || { echo "usage: takumi app terminal --remove <name>" >&2; exit 2; }
+  f="$apps_web_dir/takumi-term-$slug.desktop"
+  [[ -f "$f" ]] || { echo "No terminal app called ${2}" >&2; exit 3; }
+  rm -f "$f"; echo "Removed ${2}"; exit 0
+fi
+cmd=${1:-}; [[ -n "$cmd" ]] || { echo "usage: takumi app terminal <command> [name] | --remove <name>" >&2; exit 2; }
+prog=${cmd%% *}
+command -v "$prog" >/dev/null || { echo "No program called $prog is installed" >&2; exit 3; }
+name=${2:-$prog}; slug=$(apps_slug "$name"); [[ -n "$slug" ]] || { echo "usage: takumi app terminal <command> [name]" >&2; exit 2; }
+line="takumi app open terminal"
+for w in $cmd; do line+=" $(apps_exec_arg "$w")"; done
+icon=utilities-terminal
+[[ -n "$(find /usr/share/icons /usr/share/pixmaps "$HOME/.local/share/icons" -name "$prog.*" -print -quit 2>/dev/null)" ]] && icon=$prog
+mkdir -p "$apps_web_dir"
+printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$name" "Comment=$cmd, in the terminal" "Exec=$line" "Icon=$icon" \
+  "Categories=System;ConsoleOnly;" "Keywords=terminal;$prog;" "Terminal=false" "X-Takumi-Terminal=$cmd" > "$apps_web_dir/takumi-term-$slug.desktop.new"
+mv "$apps_web_dir/takumi-term-$slug.desktop.new" "$apps_web_dir/takumi-term-$slug.desktop"
+echo "$name is an app: type ${name} in the Core"
