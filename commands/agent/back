@@ -38,5 +38,5 @@ changed=$(agents_tg "$d" diff --name-only "$target" "$(agents_turn_id "$d" 1)" 2
 when=$(agents_tg "$d" log -1 --format=%ct "$target"); when=$(date -d "@$when" '+%a %H:%M' 2>/dev/null || date -r "$when" '+%a %H:%M')
 core_confirm "$(words "Turn {where} back to {when}? {n} files change; what is there now is kept, so this can be turned back too." where="$where" when="$when" n="$changed")" || core_fail 3 "Nothing changed"
 agents_back "$d" "$target" || core_fail 1 "The folder could not be turned back"
-agents_note takumi "$d" back "to snapshot from $when" "$changed files"
+agents_note takumi "$d" back "turned $where back to $when" "$changed files"
 core_done "$(words "{where} is as it was at {when}. takumi agent back brings back what was there" where="$where" when="$when")"

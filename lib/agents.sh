@@ -15,7 +15,7 @@ agents_now() { printf '%s' "${TAKUMI_NOW:-$(date +%s)}"; }
 agents_alive() { [[ -n "$1" && "$1" != 0 ]] && kill -0 "$1" 2>/dev/null; }
 
 # agents_label <agent>: its name as a person says it.
-agents_label() { case "$1" in claude) echo "Claude Code" ;; codex) echo "Codex" ;; opencode) echo "OpenCode" ;; *) echo "$1" ;; esac; }
+agents_label() { case "$1" in claude) echo "Claude Code" ;; codex) echo "Codex" ;; opencode) echo "OpenCode" ;; takumi) echo "Takumi" ;; *) echo "$1" ;; esac; }
 
 # agents_write <session> <json>: one session's file, whole, then the summary.
 agents_write() {
