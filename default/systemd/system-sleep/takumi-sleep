@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Takumi: keep suspend and hibernate from stalling on real laptops (docs/power.md). systemd-sleep(8) runs
+# this as root with pre or post and the kind of sleep; SYSTEMD_SLEEP_ACTION names the phase of
+# suspend-then-hibernate.
+#
+# 1. Lazy-unmount gvfsd-fuse before sleeping: a mounted phone or network share can hold the kernel's process
+#    freezer until suspend times out and aborts. After waking, restart each user's gvfs-daemon in the
+#    background once user.slice has thawed.
+# 2. Turn off keyboard backlights before hibernating: some laptop controllers block S4 power-off while lit.
+set -euo pipefail
+root=${TAKUMI_SLEEP_ROOT:-}                         # / on a computer; a folder that pretends to be one in tests
+action=${SYSTEMD_SLEEP_ACTION:-${2:-}}
+mark="$root/run/takumi/sleep-gvfs"
+
+case "${1:-}" in
+  pre)
+    unmounted=no
+    if [[ -r "$root/proc/mounts" ]]; then
+      while read -r _ mp fstype _; do
+        [[ "$fstype" == fuse.gvfsd-fuse ]] || continue
+        mp=$(printf '%b' "$mp")
+        fusermount3 -uz "$mp" 2>/dev/null || fusermount -uz "$mp" 2>/dev/null || true
+        unmounted=yes
+      done < "$root/proc/mounts"
+    fi
+    if [[ $unmounted == yes ]]; then
+      mkdir -p "${mark%/*}"
+      : > "$mark"
+    fi
+    case "$action" in
+      hibernate | hybrid-sleep | suspend-then-hibernate)
+        for led in "$root"/sys/class/leds/*kbd_backlight*; do
+          [[ -w "$led/brightness" ]] && printf '0\n' > "$led/brightness" 2>/dev/null || true
+        done
+        ;;
+    esac
+    ;;
+  post)
+    [[ -f "$mark" ]] || exit 0
+    rm -f "$mark"
+    (
+      sleep "${TAKUMI_SLEEP_POST_WAIT:-5}"
+      for dir in "$root"/run/user/*; do
+        [[ -S "$dir/bus" ]] || continue
+        uid=${dir##*/}
+        [[ "$uid" =~ ^[0-9]+$ ]] || continue
+        if command -v runuser >/dev/null 2>&1; then
+          runuser -u "#$uid" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$dir/bus" XDG_RUNTIME_DIR="$dir" \
+            systemctl --user restart gvfs-daemon.service >/dev/null 2>&1 || true
+        else
+          sudo -u "#$uid" env DBUS_SESSION_BUS_ADDRESS="unix:path=$dir/bus" XDG_RUNTIME_DIR="$dir" \
+            systemctl --user restart gvfs-daemon.service >/dev/null 2>&1 || true
+        fi
+      done
+    ) &
+    ;;
+esac
+exit 0

@@ -24,8 +24,20 @@ ShellRoot {
     // then logind is asked. If it says no, the login screen comes back and says so in the field.
     property string stopping: ""            // "restart" or "off" while leaving
     property string stopNote: ""
+    property bool blanked: false            // dim to true black after five idle minutes on the login screen
+    function wake() {
+        blanked = false;
+        if (stopping === "" && !busy) idleBlank.restart();
+    }
+    Timer {
+        id: idleBlank
+        interval: 300000
+        running: root.stopping === "" && !root.busy && !root.blanked
+        onTriggered: root.blanked = true
+    }
     function stop(how) {
         if (stopping !== "" || busy) return;
+        blanked = false;
         stopping = how; stopNote = "";
         arrival.leave();
     }
@@ -113,10 +125,12 @@ ShellRoot {
             emblemShown: arrival.landed
             reveal: arrival.reveal
             onSubmitted: s => root.submit(s)
+            onKeyActivity: root.wake()
             // logind lets the person at the screen stop the computer without a password.
             canStop: true
             onStopRequested: how => root.stop(how)
         }
+        HoverHandler { onPointChanged: root.wake() }
         Arrival {
             id: arrival
             anchors.fill: parent
@@ -125,6 +139,17 @@ ShellRoot {
             ready: win.backingWindowVisible
             backdropReady: sky.drawn
             onDeparted: stopper.running = true
+        }
+        // True black after five idle minutes so a laptop left at login does not burn an OLED panel.
+        // Any key or pointer movement lifts it; a click while dark wakes without pressing Restart or Shut down.
+        Rectangle {
+            anchors.fill: parent
+            z: 90
+            color: "#000000"
+            opacity: root.blanked ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Style.gentle(600) } }
+            MouseArea { anchors.fill: parent; enabled: root.blanked; onPressed: root.wake() }
         }
     }
 

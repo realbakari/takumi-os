@@ -190,7 +190,7 @@ repo-add -q "$disc/takumi/repo/takumi-media.db.tar.zst" "${pkgs[@]}"
 printf '%s\n' "${carried[@]}" > "$t/setup/packages"
 
 say "the boot partition"
-opts="quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=auto vt.global_cursor_default=0"
+opts="quiet splash loglevel=0 udev.log_level=0 rd.udev.log_level=0 systemd.show_status=false rd.systemd.show_status=false vt.global_cursor_default=0 initramfs_async=0"
 opts+=" plymouth.ignore-serial-consoles vt.default_red=11 vt.default_grn=15 vt.default_blu=20 systemd.tty.term.console=dumb"
 opts+=" systemd.volatile=overlay systemd.gpt_auto=0 rd.systemd.gpt_auto=0 systemd.firstboot=no"
 [[ "${TAKUMI_ISO_DEBUG:-}" == 1 ]] && opts+=" console=tty0 console=$serial systemd.debug_shell=$serial"

@@ -51,6 +51,7 @@ Item {
     property real reveal: 1
     readonly property alias emblem: mark
     signal submitted(string secret)
+    signal keyActivity()
     function submit() { if (!busy && typed.length) { const s = typed; typed = ""; shown = false; submitted(s); } }
     // The login screen offers to restart or shut down: nobody is logged in, so nothing is open to lose.
     property bool canStop: false
@@ -416,6 +417,7 @@ Item {
         focus: true
         Component.onCompleted: forceActiveFocus()
         Keys.onPressed: event => {
+            face.keyActivity();
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) face.submit();
             else if (event.key === Qt.Key_Backspace) face.typed = face.typed.slice(0, -1);
             else if (event.key === Qt.Key_Escape) { face.typed = ""; face.shown = false; }

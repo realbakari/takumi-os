@@ -24,6 +24,7 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/modules-load.d/takumi-ddc.conf"   /etc/mod
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system.conf.d/10-takumi.conf"      /etc/systemd/system.conf.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user.conf.d/10-takumi.conf"        /etc/systemd/user.conf.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/system/user@.service.d/10-takumi.conf" /etc/systemd/system/user@.service.d/10-takumi.conf
+sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/logind.conf.d/10-takumi-power-key.conf" /etc/systemd/logind.conf.d/10-takumi-power-key.conf
 # The desktop survives an app that eats the memory: systemd-oomd stops the app, not the desktop (docs/tuning.md).
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/oomd.conf.d/10-takumi.conf"        /etc/systemd/oomd.conf.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/app.slice.d/10-takumi.conf"   /etc/systemd/user/app.slice.d/10-takumi.conf
@@ -54,8 +55,10 @@ sudo mkdir -p /usr/share/takumi/default/connections   # /usr/share/takumi/defaul
 sudo rsync -a --delete "$TAKUMI_PATH/default/connections/" /usr/share/takumi/default/connections/   # /usr/share/takumi/default/connections/countries.tsv, read by takumi connections
 sudo mkdir -p /usr/share/takumi/default/intent   # /usr/share/takumi/default/intent: the models the assistant can run here
 sudo rsync -a --delete "$TAKUMI_PATH/default/intent/" /usr/share/takumi/default/intent/   # /usr/share/takumi/default/intent/models.tsv, read by takumi model
-# Hibernating with an update waiting wakes the system that hibernated (docs/power.md).
+# Hibernating with an update waiting wakes the system that hibernated; sleeping unmounts FUSE shares and
+# clears keyboard lights before hibernating (docs/power.md).
 sudo install -Dm755 "$TAKUMI_PATH/default/systemd/system-sleep/takumi-rooms" /usr/lib/systemd/system-sleep/takumi-rooms   # /usr/lib/systemd/system-sleep/takumi-rooms
+sudo install -Dm755 "$TAKUMI_PATH/default/systemd/system-sleep/takumi-sleep" /usr/lib/systemd/system-sleep/takumi-sleep   # /usr/lib/systemd/system-sleep/takumi-sleep
 # Printers on the network are found by their .local names (docs/printing.md).
 grep -q mdns_minimal /etc/nsswitch.conf || sudo sed -i '/^hosts:/ s/ resolve/ mdns_minimal [NOTFOUND=return] resolve/' /etc/nsswitch.conf   # /etc/nsswitch.conf
 # The time zone follows a new network when you asked for that (docs/time.md).

@@ -47,6 +47,8 @@ default/networkmanager/dispatcher.d/90-takumi-clock   /usr/lib/NetworkManager/di
 (written by takumi dns)                                /etc/NetworkManager/conf.d/90-takumi-dns.conf   the DNS provider chosen for every network; none: each network's own
 default/networkmanager/dispatcher.d/80-takumi-wifi-power   /usr/lib/NetworkManager/dispatcher.d/   Wi-Fi power saving off on the charger
 default/systemd/system-sleep/takumi-rooms   /usr/lib/systemd/system-sleep/   hibernating wakes the system that hibernated
+default/systemd/system-sleep/takumi-sleep   /usr/lib/systemd/system-sleep/   unmounts gvfsd-fuse before sleeping and turns off keyboard lights before hibernating
+etc/systemd/logind.conf.d/10-takumi-power-key.conf   /etc/systemd/logind.conf.d/   the power button opens the Core instead of turning off at once
 etc/polkit-1/rules.d/50-takumi-update.rules  /etc/polkit-1/rules.d/      the next room built on the charger, without a password
 etc/polkit-1/rules.d/50-takumi-bolt.rules    /etc/polkit-1/rules.d/       allowing a Thunderbolt dock asks for the password
 etc/systemd/oomd.conf.d/, etc/systemd/user/app.slice.d/   /etc/systemd/   systemd-oomd stops the app, not the desktop

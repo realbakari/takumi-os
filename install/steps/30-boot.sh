@@ -34,13 +34,23 @@ printf '%s\n' "$script" | sudo tee "$theme/takumi.script" >/dev/null   # /usr/sh
 sudo install -Dm644 "$TAKUMI_PATH/etc/mkinitcpio.conf.d/takumi-plymouth.conf" /etc/mkinitcpio.conf.d/takumi-plymouth.conf
 
 # Quiet: the splash instead of kernel and service messages; a serial console, when there is one, still gets them.
+# loglevel=0, udev.log_level=0 and systemd.show_status=false (in both the initramfs and the system) keep the console
+# silent during boot, restart and shutdown while every message still reaches the journal; Esc during the splash shows
+# them. initramfs_async=0 keeps Linux 7.1+'s async initramfs unpack from racing /init and plymouthd
+# (https://docs.kernel.org/admin-guide/kernel-parameters.html).
 # The text console's black is the splash's night (#0b0f14), so the moment between the splash and the login
 # screen, when the console shows, stays the same dark instead of flashing black. And the console is a plain
 # terminal to systemd (systemd.tty.term.console, see kernel-command-line(7)): it is sent no escape codes and
 # asked nothing, so no step of the start waits on an answer the splash is holding.
 cmdline=/etc/kernel/cmdline
 if [[ -s "$cmdline" ]]; then
-  for opt in quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=auto vt.global_cursor_default=0 plymouth.ignore-serial-consoles \
+  # Replace earlier, noisier Takumi options on machines already installed.
+  for old in loglevel=3 rd.udev.log_level=3 systemd.show_status=auto; do
+    if grep -qE "(^| )$old( |$)" "$cmdline"; then
+      sudo sed -i -E "s/(^| )$old( |$)/ /g; s/^ +//; s/ +\$//; s/  +/ /g" "$cmdline"   # /etc/kernel/cmdline
+    fi
+  done
+  for opt in quiet splash loglevel=0 udev.log_level=0 rd.udev.log_level=0 systemd.show_status=false rd.systemd.show_status=false vt.global_cursor_default=0 plymouth.ignore-serial-consoles initramfs_async=0 \
              vt.default_red=11 vt.default_grn=15 vt.default_blu=20 systemd.tty.term.console=dumb zswap.enabled=0; do
     grep -qE "(^| )$opt( |$)" "$cmdline" || sudo sed -i "s/[[:space:]]*\$/ $opt/" "$cmdline"   # /etc/kernel/cmdline
   done

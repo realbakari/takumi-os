@@ -98,6 +98,20 @@ disk layout, on a system that Secure Boot has locked down, when the start
 options turn hibernation off, and when the computer starts with an initramfs
 that cannot wake from it.
 
+## Sleep, hibernation and real laptops
+
+Pressing the physical power button opens the Core on power instead of turning
+the computer off at once, so open apps can ask before closing; holding the
+button still powers off (`etc/systemd/logind.conf.d/10-takumi-power-key.conf`,
+`logind.conf(5)`).
+
+Before sleeping, `/usr/lib/systemd/system-sleep/takumi-sleep` lazy-unmounts
+any `gvfsd-fuse` mounts so mounted phones or network shares cannot stall the
+kernel's process freezer and abort suspend, and restarts `gvfs-daemon.service`
+after waking. Before hibernating, it also turns off keyboard backlights
+(`/sys/class/leds/*kbd_backlight*`) so laptop controllers that block S4 while
+lit can power off cleanly.
+
 ## Hibernation and updates
 
 An update prepares a new system and sets the next start to try it once

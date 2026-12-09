@@ -576,6 +576,7 @@ FAKE_ROOT=1 SUDO_USER=ana commands/security/key --root remove >/dev/null
 check "key: remove takes ana's keys and the lines away; the files are as they were" '[[ ! -e "$T/u2f-keys" && "$(cat "$T/pam.d/sudo")" == "$sudo_pam" && "$(cat "$T/pam.d/polkit-1")" == "$polkit_pam" ]]'
 check "key: no root asking without sudo's own user" '! FAKE_ROOT=1 SUDO_USER= commands/security/key --root remove'
 check "key-ready: sudo at a terminal asks for a touch, sudo in the Core goes to the password" 'PAM_SERVICE=sudo PAM_TTY=/dev/pts/0 commands/security/key-ready && ! PAM_SERVICE=sudo commands/security/key-ready && PAM_SERVICE=polkit-1 commands/security/key-ready'
+check "sudo gives ten password tries, matching faillock" 'grep -qx "Defaults passwd_tries=10" etc/sudoers.d/takumi && grep -qx "deny = 10" etc/security/faillock.conf'
 
 echo "   $(grep -c '^check ' "$0") security checks against fake sudo, cryptsetup, fprintd and sbctl"
 exit $status

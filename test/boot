@@ -49,9 +49,11 @@ check "a refused stop lifts the night and says so" 'grep -q "arrival.stay()" she
 # The console between the splash and the login screen is the same night.
 red=$((16#${night:1:2})); green=$((16#${night:3:2})); blue=$((16#${night:5:2}))
 check "the console's black is the night ($red $green $blue)" 'grep -q "vt.default_red=$red vt.default_grn=$green vt.default_blu=$blue" install/steps/30-boot.sh'
+check "the console stays silent through boot, restart and shutdown, and Linux 7.1 unpacks synchronously" 'grep -q "loglevel=0 udev.log_level=0 rd.udev.log_level=0 systemd.show_status=false rd.systemd.show_status=false" install/steps/30-boot.sh && grep -q "initramfs_async=0" install/steps/30-boot.sh && grep -q "^kernel.printk = 0 4 0 3$" etc/sysctl.d/90-takumi.conf && grep -q "TTYReset=yes" default/systemd/system/greetd.service.d/takumi.conf && grep -q "StandardError=journal" default/systemd/system/greetd.service.d/takumi.conf'
 check "the console stays a plain terminal to systemd" 'grep -q "systemd.tty.term.console=dumb" install/steps/30-boot.sh'
 check "plymouth sits after systemd or udev in the initramfs" 'grep -q "systemd || \"\$_takumi_hook\" == udev" etc/mkinitcpio.conf.d/takumi-plymouth.conf'
 check "the login screen keeps its caches and its messages off the console" 'grep -q "XDG_CACHE_HOME=/var/cache/takumi/greeter" commands/greeter/main && grep -q "systemd-cat -t takumi-greeter" commands/greeter/main && grep -q "/var/cache/takumi/greeter" install/steps/40-session.sh'
+check "the login screen dims to true black when left idle and wakes on key or pointer" 'grep -q "id: idleBlank" shell/greeter.qml && grep -q "onKeyActivity: root.wake()" shell/greeter.qml && grep -q "HoverHandler { onPointChanged: root.wake() }" shell/greeter.qml'
 
 # With Secure Boot each room starts as one signed image (docs/security.md): the quiet options and the splash's
 # night go inside it, from the room's own /etc/kernel/cmdline, and its entry carries no options a boot menu could

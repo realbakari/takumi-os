@@ -64,7 +64,8 @@ The kernel options, each for one reason:
 
 | Option | Why |
 |---|---|
-| `quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=auto` | the splash instead of messages; errors still reach the log |
+| `quiet splash loglevel=0 udev.log_level=0 rd.udev.log_level=0 systemd.show_status=false rd.systemd.show_status=false` | the splash instead of kernel, udev and systemd messages during boot, restart and shutdown; every message still reaches the journal, and Esc during the splash shows them |
+| `initramfs_async=0` | unpacks the initramfs synchronously so Linux 7.1+ does not race `/init` and `plymouthd` ([kernel-parameters](https://docs.kernel.org/admin-guide/kernel-parameters.html)) |
 | `vt.global_cursor_default=0` | no blinking cursor on the text console |
 | `plymouth.ignore-serial-consoles` | a serial console, when there is one, keeps its text and the screen keeps the splash |
 | `vt.default_red=11 vt.default_grn=15 vt.default_blu=20` | the text console's black is the splash's night, `#0b0f14` |
@@ -81,9 +82,10 @@ the picture up over that, because the console repaints the screen as soon as
 plymouth lets go of it. So the moment is made short and quiet instead:
 
 - the console's black is the splash's night, so it reads as the same dark;
-- nothing is printed there: the login screen's messages go to the journal
-  (`journalctl -t takumi-greeter`), and it goes straight to logind instead of
+- nothing is printed there: `etc/sysctl.d/90-takumi.conf` holds `kernel.printk = 0 4 0 3`, `default/systemd/system/greetd.service.d/takumi.conf` sends greetd's output to the journal and resets the VT (`TTYReset`, `TTYVHangup`, `TTYVTDisallocate`), and the login screen's messages go to the journal
+  (`journalctl -t takumi-greeter`), going straight to logind instead of
   trying seatd first;
+- left idle for five minutes, the login screen fades to true black (`shell/greeter.qml`) to protect OLED panels; any key or pointer movement lifts it;
 - the login screen's first picture is the splash's, drawn at the size and
   place plymouth draws it, twice as large on a screen at least 1200 pixels
   tall and denser than 192 dpi, as plymouth does;

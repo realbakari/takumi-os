@@ -156,7 +156,7 @@ include optional=true "motion.kdl"
 
 environment {
     SUDO_ASKPASS "/usr/lib/takumi/commands/approve/askpass"   // sudo -A asks in the Core (docs/approvals.md)
-    QT_QPA_PLATFORM "wayland"
+    QT_QPA_PLATFORM "wayland;xcb"
     QT_QPA_PLATFORMTHEME "qt6ct"      // Qt 5 and 6 apps take the theme's colours, fonts and icons (lib/qt.sh)
     GDK_BACKEND "wayland,x11"
     MOZ_ENABLE_WAYLAND "1"
@@ -218,6 +218,21 @@ window-rule {
 window-rule {
     match app-id=r#"^(?i)(org\.keepassxc\.KeePassXC|org\.gnome\.World\.Secrets|org\.gnome\.seahorse\.Application|bitwarden|com\.bitwarden\.desktop|1password)$"#
     block-out-from "screencast"
+}
+// Open and Save dialogs float in the centre instead of pushing windows aside on the strip.
+window-rule {
+    match app-id=r#"^(xdg-desktop-portal-gtk|org\.gnome\.Nautilus)$"# title=r#"^(Open|Save|Choose|Select|All Files|.*wants to (open|save))"#
+    open-floating true
+    default-column-width { fixed 880; }
+    default-window-height { fixed 600; }
+}
+// A browser's "is sharing your screen" strip (whose Hide button does not work on Wayland) floats small at
+// the bottom without taking focus or pushing windows aside.
+window-rule {
+    match title=r#".*is sharing (your screen|a window|a tab).*"#
+    open-floating true
+    open-focused false
+    default-floating-position x=16 y=16 relative-to="bottom-left"
 }
 // The drop-down terminal (takumi window drop, Super+Shift+Return): floating at the top centre, wide and half as
 // tall, the gap below the screen's edge.
