@@ -8,6 +8,7 @@ import "../Look"
 Singleton {
     readonly property int windowWidth:  Style.space(1040)
     readonly property int windowHeight: Style.space(720)
+    readonly property int windowLeast:  Style.space(360)      // the window's least height; its least width is the tools'
     readonly property int edge:         Style.stepGroup       // the chrome's distance from the window's edges
     readonly property int tool:         Style.space(34)       // a tool's round button
     readonly property int inset:        Style.space(4)        // a tool inside its capsule: radii stay concentric

@@ -28,6 +28,12 @@ capsules float at the top, in the theme's surface:
   Save as PDF… (Super+Shift+S), Send to phone, Share nearby, Put into a PDF…,
   Make this my signature.
 
+In a window too narrow for all three on one row, the tools take a row of
+their own under New and Use it, and what a verb said, Recent, Paper and Use
+it open under that row, so nothing covers Undo and Redo. The window is never
+narrower than the tools themselves (Quickshell's `FloatingWindow`
+`minimumSize`, [docs](https://quickshell.org/docs/v0.2.1/types/Quickshell/FloatingWindow/)).
+
 Keys are said as Takumi's keys; the window hears Ctrl, as every app does
 ([harmony-keys.md](harmony-keys.md)), and the copy and paste keys Harmony
 sends for Super+C and Super+V. Super+N starts a new sketch and Super+W closes
@@ -59,7 +65,9 @@ whole sketch.
   undo. A pen's other end erases whatever the tool.
 - **Words**: press where they go and type; Enter or a press elsewhere keeps
   them, Esc lets them go. Pressing words already there writes them again;
-  emptied, they are taken away.
+  emptied, they are taken away. Words being written are kept first, in the
+  sketch they were written on, when New, a recent sketch, Undo or Redo
+  comes; undo then takes them back as one step.
 - **The width**: fine, medium or bold for the pen, the highlighter and shapes;
   small, medium or large for words. The control after the inks shows the one
   in hand as a dot of its size (its tip names it); a press takes the next, and
@@ -106,7 +114,13 @@ With **Choose and move** (V) in hand:
   into another sketch too, bringing their pictures.
 
 Each of these is one step to undo, a whole drag included; choosing alone is
-none. Undo, redo, another tool, New or another sketch choose nothing.
+none. Undo, redo, another tool, New or another sketch choose nothing. A drag
+is kept as how far it moved or grew the parts and applied to the sketch as
+it is when it ends: a new ink or width given meanwhile stays, and the drag
+lets go when other parts are chosen under it (Delete, undo, a paste landing).
+The eraser likewise takes the parts it touched, wherever they are by then.
+Shift is read from the press itself; Shift and Space count as let go when
+the window loses the front.
 
 ### Pictures on the paper
 
@@ -161,7 +175,10 @@ $XDG_RUNTIME_DIR/takumi-sketch/stamp.png   the ink alone, handed to takumi pdf s
 
 A sketch is named when its first line is drawn (or a picture is pasted into
 it), written a second after the last change, and its picture drawn beside it
-then. An emptied sketch keeps no picture and leaves the recent strip.
+then. An emptied sketch, by the eraser or by undo, is written empty, keeps
+no picture and leaves the recent strip; one emptied before it was ever
+written leaves no file. Each picture is drawn for the sketch it was written
+for, one at a time, even when another sketch opens meanwhile.
 Closing the window keeps it first.
 
 A pasted picture is copied into the `pictures` folder beside the sketch,
@@ -254,8 +271,10 @@ picture under the ink, no guides), and pastes real pictures (copied in,
 numbered, kept as PNG, made smaller, brought along with parts from another
 sketch). `test/sketch.js` runs `Ink.js` under node: shapes straightened,
 scribbles left alone, the eraser's reach, pressure, a shaking hand, the order
-things are drawn in, pictures, and choosing, moving, scaling, recolouring
-and widths.
+things are drawn in, pictures, choosing, moving, scaling, recolouring and
+widths, parts found by themselves when the sketch changed under them (words
+written again, a drag, the eraser), and a picture's URL in a folder named
+with # or ?.
 `test/pdf` covers `--stamp` and `takumi pdf stamp`.
 
 Check on a running Takumi: choosing with a box, moving, growing by each

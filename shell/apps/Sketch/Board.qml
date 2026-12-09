@@ -28,8 +28,8 @@ Item {
     property string source: ""       // which handler began it: a tablet's pen can also arrive as a mouse, and is heard once
     property var wet: null           // the stroke being drawn
     property var snapped: null       // what it straightened into, after a still moment
-    property var erasing: []         // parts under the eraser this stroke, gone when it lifts
-    property int editing: -1         // the words being written again, kept off the ink meanwhile
+    property var erasing: []         // parts under the eraser this stroke (the parts themselves), gone when it lifts
+    property var editing: null       // the words being written again (the part itself), kept off the ink meanwhile
     property bool pinching: false
     property point grabbed
     property real grabPanX: 0
@@ -40,6 +40,9 @@ Item {
     // Choosing: the sketch as it would be while chosen parts are dragged (null otherwise), the box being drawn round
     // parts, and where the drag began.
     property var preview: null
+    property var pull: null          // how far the drag moved them ({ dx, dy }) or grew them ({ o, k })
+    property bool held: false        // a drag holds the chosen parts
+    property var heldChosen: []      // the parts it holds, as they were chosen when it began
     property var band: null          // [x0, y0, x1, y1], in the sketch's units
     property var bandKept: []        // the parts chosen before a box drawn with Shift
     property var grip: [0, 0]
@@ -54,7 +57,10 @@ Item {
     // The accent, deepened until it reads on white paper.
     readonly property color mark: model.deepen(Theme.accent)
 
-    signal wordsAt(real x, real y, int index)   // the text tool, pressed: write here (index: words to write again, or -1)
+    // The text tool, pressed: write here; part, the words to write again (the part itself), or null. Words being
+    // written are kept when the press begins (the window does it as the mode changes), so the part is looked for
+    // in the sketch as it is after them.
+    signal wordsAt(real x, real y, var part)
 
     // Words are drawn in the interface's face (Inter); where a computer lacks it, in its own sans-serif.
     Component.onCompleted: Ink.family = Qt.fontFamilies().indexOf(Style.uiFamily) >= 0 ? Style.uiFamily : "sans-serif"
@@ -68,7 +74,8 @@ Item {
     onPanYChanged: viewChanged()
     Connections {
         target: board.model
-        function onItemsChanged() { ink.requestPaint(); }
+        function onItemsChanged() { if (board.held) board.showPull(); ink.requestPaint(); }
+        function onChosenChanged() { board.chosenMoved(); }
         function onPaperChanged() { dots.requestPaint(); }
         function onOpened() { board.cancel(); board.wet = null; board.snapped = null; board.fit(); }
     }
@@ -97,8 +104,11 @@ Item {
 
     // --- The pointer, whichever it is ---
 
-    function begin(from, pos, pressure, otherEnd) {
+    // mods: the keys held with the press, from the pointer itself; Shift is read from them, so a Shift let go in
+    // another window does not stay down here.
+    function begin(from, pos, pressure, otherEnd, mods) {
         if (pinching || mode !== "") return;
+        if (mods !== undefined) shiftHeld = (mods & Qt.ShiftModifier) !== 0;
         source = from;
         if (spaceHeld) { startPan(pos); return; }
         const c = toContent(pos);
@@ -144,12 +154,13 @@ Item {
     function end(from, pos) {
         if (from !== source || mode === "") return;
         still.stop();
-        if (mode === "erase") { model.removeAll(erasing); erasing = []; }
+        if (mode === "erase") { model.removeParts(erasing); erasing = []; }
         else if (mode === "move" || mode === "grow" || mode === "band") endChoose();
         else if (mode === "text") {
             const c = toContent(pos);
             const i = Ink.textAt(model.items, c);
-            wordsAt(i >= 0 ? model.items[i].at[0] : c[0], i >= 0 ? model.items[i].at[1] : c[1] - model.textSize * 0.6, i);
+            const part = i >= 0 ? model.items[i] : null;
+            wordsAt(part ? part.at[0] : c[0], part ? part.at[1] : c[1] - model.textSize * 0.6, part);
         } else if (mode === "draw" && wet) {
             let part = snapped;
             if (!part && model.tool === "shapes") {
@@ -166,7 +177,7 @@ Item {
         still.stop();
         if (mode === "erase") { erasing = []; ink.requestPaint(); }
         wet = null; snapped = null; mode = ""; source = "";
-        preview = null; band = null; corner = -1;
+        preview = null; pull = null; held = false; band = null; corner = -1;
         wetInk.requestPaint();
     }
     // --- Choosing ---
@@ -185,7 +196,12 @@ Item {
         return !!r && pos.x >= r[0] && pos.x <= r[0] + r[2] && pos.y >= r[1] && pos.y <= r[1] + r[3];
     }
     function beginChoose(pos, c) {
-        grip = c; gripAt = pos; pulled = false;
+        grip = c; gripAt = pos; pulled = false; pull = null; held = false;
+        beginChooseAt(pos, c);
+        held = mode === "move" || mode === "grow";
+        heldChosen = model.chosen.slice().sort((a, b) => a - b);
+    }
+    function beginChooseAt(pos, c) {
         const k = cornerAt(pos);
         if (k >= 0 && !shiftHeld) { mode = "grow"; corner = k; gripBox = chosenBox; return; }
         const i = Ink.partAt(model.items, c, Sizes.chooseReach / zoom);
@@ -209,27 +225,32 @@ Item {
         if (!pulled && Math.hypot(pos.x - gripAt.x, pos.y - gripAt.y) <= Sizes.holdSlop) return;
         pulled = true;
         if (mode === "band") { band = [grip[0], grip[1], c[0], c[1]]; return; }
-        const items = model.items, on = {};
-        for (const j of model.chosen) on[j] = true;
-        if (!model.chosen.length) return;
-        if (mode === "move") {
-            const dx = c[0] - grip[0], dy = c[1] - grip[1];
-            preview = items.map((it, j) => on[j] ? Ink.moved(it, dx, dy) : it);
-        } else {
-            const s = Ink.scaleFor(gripBox, corner, c);
-            preview = items.map((it, j) => on[j] ? Ink.scaled(it, s.o, s.k) : it);
-        }
+        if (!model.chosen.length || !held) return;
+        if (mode === "move") pull = { dx: c[0] - grip[0], dy: c[1] - grip[1] };
+        else pull = Ink.scaleFor(gripBox, corner, c);
+        showPull();
     }
+    // The drag is kept as how far it moved or grew the parts (pull), not as a copy of the sketch, and shown on the
+    // sketch as it is now: a part deleted, recoloured or pasted while it goes on is not undone when it ends.
+    function showPull() { preview = pull && held ? Ink.pulled(model.items, model.chosen, pull) : null; }
     function endChoose() {
         if (mode === "band") {
             const got = pulled ? Ink.within(model.items, band) : [];
             model.chosen = bandKept.concat(got.filter(j => bandKept.indexOf(j) < 0));
             band = null; bandKept = [];
-        } else if (preview && pulled) {
+        } else if (pull && pulled && held && model.chosen.length) {
             // One step to undo, the parts still chosen.
-            model.change(preview, model.chosen);
+            model.change(Ink.pulled(model.items, model.chosen, pull), model.chosen);
         }
-        preview = null; corner = -1; pulled = false;
+        preview = null; pull = null; held = false; corner = -1; pulled = false;
+    }
+    // Other parts chosen while a drag goes on (undo, Delete, a paste or a copy landing): the drag lets them go. The
+    // same parts, recoloured or nudged, it keeps moving.
+    function chosenMoved() {
+        if (!held || (mode !== "move" && mode !== "grow")) return;
+        const now = model.chosen.slice().sort((a, b) => a - b);
+        if (JSON.stringify(now) !== JSON.stringify(heldChosen)) { held = false; pull = null; }
+        showPull();
     }
     onPreviewChanged: ink.requestPaint()
 
@@ -247,8 +268,8 @@ Item {
         const r = Sizes.eraserReach / zoom, items = model.items;
         let more = false;
         for (let i = 0; i < items.length; i++) {
-            if (erasing.indexOf(i) >= 0 || !Ink.touches(items[i], c, r)) continue;
-            erasing.push(i); more = true;
+            if (erasing.indexOf(items[i]) >= 0 || !Ink.touches(items[i], c, r)) continue;
+            erasing.push(items[i]); more = true;
         }
         if (more) { erasing = erasing.slice(); ink.requestPaint(); }
     }
@@ -321,7 +342,7 @@ Item {
             drawnZoom = board.zoom; drawnPanX = board.panX; drawnPanY = board.panY;
             ctx.setTransform(board.zoom, 0, 0, board.zoom, board.panX, board.panY);
             const items = board.preview || board.model.items;
-            const shown = board.erasing.length || board.editing >= 0 ? items.filter((_, i) => board.erasing.indexOf(i) < 0 && i !== board.editing) : items;
+            const shown = board.erasing.length || board.editing ? items.filter(it => board.erasing.indexOf(it) < 0 && it !== board.editing) : items;
             Ink.paint(ctx, shown, it => board.picture(it));
         }
         onImageLoaded: requestPaint()
@@ -416,11 +437,11 @@ Item {
     PointHandler {
         id: pen
         acceptedPointerTypes: PointerDevice.Pen
-        onActiveChanged: active && point.pressure > 0 ? board.begin("pen", point.position, point.pressure, false) : board.end("pen", point.position)
+        onActiveChanged: active && point.pressure > 0 ? board.begin("pen", point.position, point.pressure, false, point.modifiers) : board.end("pen", point.position)
         onPointChanged: {
             board.hoverAt = point.position;
             if (!active) return;
-            if (board.mode === "" && point.pressure > 0) board.begin("pen", point.position, point.pressure, false);
+            if (board.mode === "" && point.pressure > 0) board.begin("pen", point.position, point.pressure, false, point.modifiers);
             else board.move("pen", point.position, point.pressure);
         }
     }
@@ -428,7 +449,7 @@ Item {
     PointHandler {
         id: penEraser
         acceptedPointerTypes: PointerDevice.Eraser
-        onActiveChanged: active ? board.begin("eraser", point.position, -1, true) : board.end("eraser", point.position)
+        onActiveChanged: active ? board.begin("eraser", point.position, -1, true, point.modifiers) : board.end("eraser", point.position)
         onPointChanged: if (active) board.move("eraser", point.position, -1)
     }
     // The mouse, the touchpad's click and a finger: no pressure.
@@ -436,7 +457,7 @@ Item {
         id: hand
         acceptedPointerTypes: PointerDevice.Generic | PointerDevice.Finger
         acceptedButtons: Qt.LeftButton
-        onActiveChanged: active ? board.begin("hand", point.position, -1, false) : board.end("hand", point.position)
+        onActiveChanged: active ? board.begin("hand", point.position, -1, false, point.modifiers) : board.end("hand", point.position)
         onPointChanged: if (active) board.move("hand", point.position, -1)
     }
     // The middle button moves the paper.

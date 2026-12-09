@@ -21,6 +21,12 @@ ShellRoot {
     SketchModel { id: store }
     // A question about the signature is asked in Use it, which opens to ask it.
     Connections { target: store; function onAskingChanged() { if (store.asking !== "") useMenu.open = true; } }
+    // Shift or Space let go in another window never reach this one: leaving it lets them go. (Sketch is a process
+    // with one window, so the application leaving the front is the window leaving it.)
+    Connections {
+        target: Qt.application
+        function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) { board.shiftHeld = false; board.spaceHeld = false; } }
+    }
 
     // Not "show": qs keeps that word for itself.
     IpcHandler {
@@ -42,6 +48,8 @@ ShellRoot {
         title: "Sketch"  // words: the window's title is the app entry's name, which the Core matches to its face
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
+        // Never narrower than the tools on their own row, with New and Use it on the row above: nothing is cut off.
+        minimumSize: Qt.size(Math.max(tools.width + Sizes.edge * 2, leftBar.width + rightBar.width + Sizes.edge * 3), Sizes.windowLeast)
         color: Theme.codePaper
         // Closing the window ends Sketch, kept first; nothing of it stays running.
         onVisibleChanged: if (!visible) root.quit()
@@ -117,10 +125,12 @@ ShellRoot {
                 id: board
                 anchors.fill: parent
                 model: store
-                onWordsAt: (x, y, i) => wordsField.begin(x, y, i)
+                onWordsAt: (x, y, part) => wordsField.begin(x, y, part)
+                // Words being written are kept as any press begins, a press with Words too: the words pressed on
+                // are then found in the sketch as it is after them.
                 onModeChanged: {
                     if (mode !== "") root.closeAll();
-                    if (mode !== "" && mode !== "text" && wordsField.visible) wordsField.keep();
+                    if (mode !== "" && wordsField.visible) wordsField.keep();
                 }
             }
 
@@ -202,7 +212,7 @@ ShellRoot {
                 // a row of its own under them, so no capsule ever covers another.
                 readonly property bool oneRow: leftBar.width + width + rightBar.width + Sizes.edge * 4 <= parent.width
                 x: oneRow ? Math.max(leftBar.x + leftBar.width + Sizes.edge, Math.min(Math.round((parent.width - width) / 2), rightBar.x - Sizes.edge - width))
-                          : Math.round((parent.width - width) / 2)
+                          : Math.max(Sizes.edge, Math.round((parent.width - width) / 2))
                 y: oneRow ? Sizes.edge : leftBar.y + leftBar.height + Style.stepItem
                 Tool { glyph: "select"; words: Words.tr("Choose and move"); keys: "V"; tips: tip; selected: store.tool === "select"; onClicked: root.choose("select") }
                 Tool { glyph: "pen"; words: Words.tr("Pen"); keys: "P"; tips: tip; selected: store.tool === "pen"; onClicked: root.choose("pen") }
@@ -257,10 +267,14 @@ ShellRoot {
                 }
             }
 
+            // What hangs under the capsules (what a verb said, Recent, Paper, Use it) hangs under the tools when they
+            // take a row of their own, so it never covers Undo and Redo.
+            readonly property Item topRow: tools.oneRow ? rightBar : tools
+
             // What the last verb said, under Use it: grey when it went well, red only when it failed.
             Rectangle {
                 id: saidChip
-                anchors { right: parent.right; top: rightBar.bottom; rightMargin: Sizes.edge; topMargin: Style.stepItem }
+                anchors { right: parent.right; top: desk.topRow.bottom; rightMargin: Sizes.edge; topMargin: Style.stepItem }
                 width: Math.min(saidWords.implicitWidth + Style.stepBlock * 2, parent.width - Sizes.edge * 2)
                 height: Style.space(30)
                 radius: height / 2
@@ -296,20 +310,20 @@ ShellRoot {
             PaperMenu {
                 id: paperMenu
                 model: store
-                anchors { left: parent.left; top: leftBar.bottom; leftMargin: Sizes.edge; topMargin: Style.stepItem }
+                anchors { left: parent.left; top: desk.topRow.bottom; leftMargin: Sizes.edge; topMargin: Style.stepItem }
                 onChosen: paperMenu.open = false
             }
             Recent {
                 id: recent
                 model: store
                 most: parent.width - Sizes.edge * 2
-                anchors { left: parent.left; top: leftBar.bottom; leftMargin: Sizes.edge; topMargin: Style.stepItem }
+                anchors { left: parent.left; top: desk.topRow.bottom; leftMargin: Sizes.edge; topMargin: Style.stepItem }
                 onChosen: root.closeAll()
             }
             UseMenu {
                 id: useMenu
                 model: store
-                anchors { right: parent.right; top: rightBar.bottom; rightMargin: Sizes.edge; topMargin: Style.stepItem }
+                anchors { right: parent.right; top: desk.topRow.bottom; rightMargin: Sizes.edge; topMargin: Style.stepItem }
                 onChosen: useMenu.open = false
             }
 
