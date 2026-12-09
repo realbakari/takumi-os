@@ -17,8 +17,8 @@ Item {
     anchors.fill: parent
     visible: open
 
-    // With something cut in another folder, pasting moves it here.
-    readonly property string pasteWords: store && store.cut.length && store.cutFrom !== store.folder ? Words.tr("Move here") : Words.tr("Paste here")
+    // With something cut in another folder, pasting moves it here; in its own folder there is nothing to paste.
+    readonly property string pasteWords: store && store.cut.length && !store.cutIsHere ? Words.tr("Move here") : Words.tr("Paste here")
     readonly property var acts: {
         if (!store || !open) return [];
         const t = store.targets(), one = t.length === 1 ? t[0] : null, out = [];
@@ -41,7 +41,7 @@ Item {
             add(Words.tr("Copy"), "Ctrl+C", () => store.clip());
             add(Words.tr("Take out here"), "", () => store.unpack(), store.writable && t.some(i => i.kind === "archive"));
             add(t.length === 1 ? Words.tr("Put in a zip") : Words.tr("Put these in one zip"), "", () => store.zip(), store.writable);
-            add(pasteWords, "Ctrl+V", () => store.paste(), store.writable);
+            add(pasteWords, "Ctrl+V", () => store.paste(), store.writable && !store.cutIsHere);
             add(Words.tr("Offer to a phone with Drop"), "", () => store.offer(), t.some(i => i.kind !== "folder"));
             // What other parts of Takumi set up for chosen files, each only where it applies.
             const sends = store.places && Array.isArray(store.places.sends) ? store.places.sends : [];
@@ -55,7 +55,7 @@ Item {
             add(Words.tr("Move to the Trash"), "Delete", () => store.trash(), store.writable);
         } else {
             add(Words.tr("New folder"), "Ctrl+Shift+N", () => store.newFolder(), store.writable);
-            add(pasteWords, "Ctrl+V", () => store.paste(), store.writable);
+            add(pasteWords, "Ctrl+V", () => store.paste(), store.writable && !store.cutIsHere);
             add(Words.tr("Find below this folder"), "Ctrl+F", () => store.startSeek());
             add(store.showHidden ? Words.tr("Leave hidden items out") : Words.tr("Show hidden items"), "Ctrl+H", () => { store.showHidden = !store.showHidden; });
             add(Words.tr("Keep this folder in the side"), "Ctrl+D", () => store.keep(store.folder, true));

@@ -3201,5 +3201,16 @@
     "one": "{n} kimeonyeshwa; vipo zaidi: ongeza neno ili kupata vichache",
     "other": "{n} vimeonyeshwa; vipo zaidi: ongeza neno ili kupata vichache"
   },
-  "Find files and folders by name in a folder and every folder below it": "Tafuta faili na folda kwa jina ndani ya folda na kila folda iliyo chini yake"
+  "Find files and folders by name in a folder and every folder below it": "Tafuta faili na folda kwa jina ndani ya folda na kila folda iliyo chini yake",
+  "It could not be cut": "Haikuweza kukatwa",
+  "{name} is no longer there": "{name} haipo tena",
+  "{name} could not be moved": "{name} haikuweza kuhamishwa",
+  "{name} was copied, but the original could not be removed": "{name} imenakiliwa, lakini ya asili haikuweza kuondolewa",
+  "{name} could not be copied: there was not room, or it could not be read": "{name} haikuweza kunakiliwa: hapakuwa na nafasi, au haikuweza kusomwa",
+  "{n} items did not go": {
+    "one": "Kipengee {n} hakikwenda",
+    "other": "Vipengee {n} havikwenda"
+  },
+  "It stopped before it was done: nothing more was moved or copied": "Ilisimama kabla ya kumaliza: hakuna kingine kilichohamishwa au kunakiliwa",
+  "It cannot be read: it may have gone, or not be yours to read": "Haiwezi kusomwa: huenda imeondoka, au huna ruhusa ya kuisoma"
 }

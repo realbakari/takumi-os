@@ -179,8 +179,9 @@ files_human() {
 files_mount() { df -P "$1" 2>/dev/null | awk 'NR == 2 { print $NF }'; }
 
 # files_bytes <path…>: how much the paths hold on the disk, in bytes (du, in kilobytes, so the same on every
-# system).
-files_bytes() { du -sk "$@" 2>/dev/null | awk '{ s += $1 } END { printf "%.0f\n", s * 1024 }'; }
+# system). Always a number, and never a failure: what cannot be read, or is not there yet, counts as what du
+# could read of it, so a script under set -e is not stopped by one unreadable file.
+files_bytes() { { du -sk "$@" 2>/dev/null || true; } | awk '{ s += $1 } END { printf "%.0f\n", s * 1024 }'; }
 
 # files_free_name <folder> <name>: the name, or the first of "name 2.ext", "name 3.ext"… that is free in the
 # folder. A folder, or a name whose only dot leads, gets its number at the end: "Photos 2", ".bashrc 2".
@@ -590,8 +591,9 @@ files_finder() {
   else
     # A word's * ? [ and \ are themselves, not a pattern.
     pat=$(printf '%s' "$w" | sed 's/[][*?\\]/\\&/g')
-    if [[ "$hidden" == yes ]]; then find "$root" -xdev -mindepth 1 -iname "*$pat*" -print0 2>/dev/null
-    else find "$root" -xdev -mindepth 1 -name '.*' -prune -o -iname "*$pat*" -print0 2>/dev/null; fi
+    # -H: a folder reached through a link is looked in, and what is found keeps the link's path.
+    if [[ "$hidden" == yes ]]; then find -H "$root" -xdev -mindepth 1 -iname "*$pat*" -print0 2>/dev/null
+    else find -H "$root" -xdev -mindepth 1 -name '.*' -prune -o -iname "*$pat*" -print0 2>/dev/null; fi
   fi
   return 0
 }
@@ -602,6 +604,9 @@ files_finder() {
 # looks for the longest word; the rest are checked in Python. It stops at most; "more" says there were others.
 files_find() {
   local root=$1 words=$2 hidden=$3 most=$4 w longest="" ws=()
+  # Words typed with a Japanese input are split by an ideographic space (U+3000), or by a no-break space
+  # (U+00A0); both are spaces here, as they are to Python's split. Byte escapes, for bash 3.2.
+  words=${words//$'\xe3\x80\x80'/ }; words=${words//$'\xc2\xa0'/ }
   read -r -a ws <<< "$words"
   for w in ${ws[@]+"${ws[@]}"}; do if (( ${#w} > ${#longest} )); then longest=$w; fi; done
   [[ -n "$longest" ]] || return 2
@@ -852,39 +857,49 @@ files_new_folder() {
 
 # files_transfer <copy|move> <json: yes|no> <folder> <path…>: copies or moves into the folder, never over
 # anything there ("photo 2.jpg"). Moving on the same disk is a rename and instant; to another disk it is a copy,
-# and the original goes only once the copy is whole. With json, says lines the window reads:
+# and the original goes only once the copy is whole. With FILES_AS set and one path, it arrives under that name
+# (numbered if taken): how a move is taken back to the name it had. With json, says lines the window reads:
 #   {"event":"start","verb","items","total","into"}
 #   {"event":"progress","done","total","name"}       twice a second while a large item goes
 #   {"event":"item","from","to"}                     one an item, once it is there
-#   {"event":"failed","from","why"}
-#   {"event":"done","verb","items","total","into"}
-# Without, says the same in words. Exit 0 all went · 3 some did not · 2 usage · 4 no such folder.
+#   {"event":"failed","from","why","reason"[,"to"]}  reason: gone, move, copy or kept (copied, original not removed)
+#   {"event":"done","verb","items","total","into","failed"}
+# A path that is not there is that item's failure, not the end of the rest. Without json, says the same in
+# words. Exit 0 all went · 3 some did not · 2 usage, or a folder into itself · 4 no such folder.
 files_transfer() {
-  local verb=$1 json=$2 into=$3 p total=0 done=0 n=0 failed=0 to here size pid now last=0 src
+  local verb=$1 json=$2 into=$3 p total=0 done=0 n=0 failed=0 to size pid now last=0 src name want=${FILES_AS:-}
   shift 3
   [[ -d "$into" ]] || { echo "There is no folder $into" >&2; return 4; }
   into=$(cd -- "$into" && pwd -P)
   [[ -w "$into" ]] || { echo "$(basename "$into") cannot be written to" >&2; return 3; }
   local srcs=()
   for p in "$@"; do
-    src=$(files_abs "$p") || { echo "There is no $p" >&2; return 4; }
-    [[ -e "$src" || -L "$src" ]] || { echo "There is no $p" >&2; return 4; }
-    case "$into/" in "$src"/*) echo "$(basename "$src") cannot go inside itself" >&2; return 2 ;; esac
+    src=$(files_abs "$p") || src=$p
+    if [[ -e "$src" || -L "$src" ]]; then
+      case "$into/" in "$src"/*) echo "$(basename "$src") cannot go inside itself" >&2; return 2 ;; esac
+    fi
     srcs+=("$src")
   done
   (( ${#srcs[@]} )) || { echo "usage: takumi files $verb <file…> <folder>" >&2; return 2; }
+  if [[ -n "$want" ]] && ! { (( ${#srcs[@]} == 1 )) && files_name_ok "$want"; }; then
+    echo "usage: takumi files $verb --as <name> <file> <folder>" >&2; return 2
+  fi
   total=$(files_bytes "${srcs[@]}")
   files_say event=start verb="$verb" items:="${#srcs[@]}" total:="$total" into="$into"
   [[ $json == yes ]] || echo "$( [[ $verb == copy ]] && echo Copying || echo Moving ) ${#srcs[@]} $( (( ${#srcs[@]} == 1 )) && echo item || echo items ) ($(files_human "$total")) to $(basename "$into")"
   for src in "${srcs[@]}"; do
-    if [[ $verb == move && "$(dirname "$src")" == "$into" ]]; then
+    if [[ ! -e "$src" && ! -L "$src" ]]; then
+      files_fail "$src" gone "it is no longer there"; continue
+    fi
+    name=${want:-$(basename "$src")}
+    if [[ $verb == move && "$(dirname "$src")" == "$into" && "$(basename "$src")" == "$name" ]]; then
       n=$((n + 1)); files_say event=item from="$src" to="$src"; continue   # already there
     fi
-    to="$into/$(files_free_name "$into" "$(basename "$src")")"
+    to="$into/$(files_free_name "$into" "$name")"
     size=$(files_bytes "$src")
     if [[ $verb == move && "$(files_mount "$src")" == "$(files_mount "$into")" ]]; then
       if mv -- "$src" "$to" 2>/dev/null; then n=$((n + 1)); done=$((done + size)); files_say event=item from="$src" to="$to"
-      else failed=$((failed + 1)); files_say event=failed from="$src" why="it could not be moved"; fi
+      else files_fail "$src" move "it could not be moved"; fi
       continue
     fi
     cp -R -p -- "$src" "$to" 2>/dev/null & pid=$!
@@ -894,15 +909,19 @@ files_transfer() {
       if [[ $json == yes ]]; then files_say event=progress done:="$((done + now))" total:="$total" name="$(basename "$src")"
       else
         local pc=$(( total > 0 ? 100 * (done + now) / total : 100 ))
-        (( pc >= last + 10 )) && { echo "$pc%"; last=$pc; }
+        if (( pc >= last + 10 )); then echo "$pc%"; last=$pc; fi
       fi
     done
     if wait "$pid"; then
-      if [[ $verb == move ]]; then rm -rf -- "$src"; fi   # the copy is whole: the original goes
+      # The copy is whole: the original goes. If it cannot, the copy stays and that item is said to have failed.
+      if [[ $verb == move ]] && ! rm -rf -- "$src" 2>/dev/null; then   # the copy is whole
+        done=$((done + size)); files_fail "$src" kept "it was copied, but the original could not be removed" to="$to"
+        continue
+      fi
       n=$((n + 1)); done=$((done + size)); files_say event=item from="$src" to="$to"
     else
-      rm -rf -- "$to"   # a half copy is not left behind; the original is untouched
-      failed=$((failed + 1)); files_say event=failed from="$src" why="there was not room, or it could not be read"
+      rm -rf -- "$to" 2>/dev/null || true   # a half copy is not left behind (what can be removed of it); the original is untouched
+      files_fail "$src" copy "there was not room, or it could not be read"
     fi
   done
   files_say event=done verb="$verb" items:="$n" total:="$done" into="$into" failed:="$failed"
@@ -913,30 +932,80 @@ files_transfer() {
   (( failed == 0 )) || return 3
 }
 
+# files_fail <path> <reason> <why> [key=value…]: one item of files_transfer that did not go, counted and said.
+files_fail() {
+  local from=$1 reason=$2 why=$3; shift 3
+  failed=$((failed + 1))
+  if [[ ${json:-no} == yes ]]; then files_json_line event=failed from="$from" why="$why" reason="$reason" "$@"
+  else echo "$(basename "$from"): $why" >&2; fi
+}
+
 files_say() { [[ ${json:-no} == yes ]] && files_json_line "$@"; return 0; }   # files_transfer's lines, with json
 
-# files_clip <path…>: the files on the clipboard, as a list of their addresses, which every file manager and
-# most apps paste from.
+# files_clip [--cut] <path…>: the files on the clipboard, as a list of their addresses, which every file manager
+# and most apps paste from. With --cut they are also kept as cut (files_cut_file): the next paste moves them,
+# for as long as the clipboard still holds them. Without, what was cut is no longer.
 files_clip() {
   command -v wl-copy >/dev/null || { echo "The clipboard needs wl-clipboard" >&2; return 1; }
-  local p list=""
-  for p in "$@"; do p=$(files_abs "$p") || continue; list+="file://$(files_uri_path "$p")"$'\r\n'; done
+  local p list="" cut=no paths=() _
+  [[ "${1:-}" == --cut ]] && { cut=yes; shift; }
+  for p in "$@"; do p=$(files_abs "$p") || continue; paths+=("$p"); list+="file://$(files_uri_path "$p")"$'\r\n'; done
   [[ -n "$list" ]] || return 2
+  rm -f "$(files_cut_file)"
   printf '%s' "$list" | files_detach_in wl-copy --type text/uri-list
+  [[ $cut == yes ]] || return 0
+  # wl-copy goes on in the background: wait (a second at most) until the clipboard says what was put on it, so
+  # the first look at what is cut does not find the clipboard as it was before.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [[ "$(files_clipped)" == "$(printf '%s\n' "${paths[@]}")" ]] && break
+    sleep 0.1
+  done
+  mkdir -p "$(files_run)"
+  printf '%s\n' "${paths[@]}" > "$(files_cut_file)"
 }
 files_detach_in() { if command -v setsid >/dev/null; then setsid "$@" >/dev/null 2>&1; else "$@" >/dev/null 2>&1; fi; }
+files_cut_file() { printf '%s/cut' "$(files_run)"; }
 
-# files_clipped: the files on the clipboard, a path a line; nothing when it holds none.
+# files_clipped: the files on the clipboard, a path a line, whether or not each is still there (a paste says
+# which are not); nothing when it holds none.
 files_clipped() {
   command -v wl-paste >/dev/null || return 0
   grep -qx 'text/uri-list' <<< "$(wl-paste --list-types 2>/dev/null || true)" || return 0
-  wl-paste --no-newline --type text/uri-list 2>/dev/null | tr -d '\r' | while IFS= read -r u; do
+  { wl-paste --no-newline --type text/uri-list 2>/dev/null || true; } | tr -d '\r' | while IFS= read -r u || [[ -n "$u" ]]; do
     case "$u" in file://*) ;; *) continue ;; esac
     u=${u#file://}; u=${u#localhost}
     u=$(files_unuri "$u")
-    [[ -e "$u" ]] && printf '%s\n' "$u"
+    printf '%s\n' "$u"
   done
   return 0
+}
+
+# files_cut_held: what is cut, a path a line, while the clipboard still holds just that; once the clipboard holds
+# anything else (a copy here, or in another app), nothing is cut any more and nothing is said.
+files_cut_held() {
+  local f; f=$(files_cut_file)
+  [[ -s "$f" ]] || return 0
+  if [[ "$(files_clipped)" == "$(cat "$f")" ]]; then cat "$f"; else rm -f "$f"; fi
+}
+
+# files_paste <json: yes|no> <folder>: what is on the clipboard, into the folder. What was cut (and is still
+# what the clipboard holds) moves, and then the clipboard is cleared, as it no longer says where anything is;
+# anything else is copied. Exit 6 when the clipboard holds no files; else as files_transfer.
+files_paste() {
+  local json=$1 dir=$2 list=() p rc=0
+  while IFS= read -r p; do [[ -n "$p" ]] && list+=("$p"); done < <(files_cut_held)
+  if (( ${#list[@]} )); then
+    files_transfer move "$json" "$dir" "${list[@]}" || rc=$?
+    # A move that never began (no such folder, one not yours, a folder into itself) leaves the cut as it was.
+    if [[ -d "$dir" && -w "$dir" ]] && (( rc == 0 || rc == 3 )); then
+      rm -f "$(files_cut_file)"
+      if command -v wl-copy >/dev/null; then wl-copy --clear >/dev/null 2>&1 || true; fi
+    fi
+    return "$rc"
+  fi
+  while IFS= read -r p; do [[ -n "$p" ]] && list+=("$p"); done < <(files_clipped)
+  (( ${#list[@]} )) || { echo "The clipboard holds no files" >&2; return 6; }
+  files_transfer copy "$json" "$dir" "${list[@]}"
 }
 
 # files_takumi_is_default: Takumi's Files is the file manager chosen (takumi app default files).

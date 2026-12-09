@@ -3135,5 +3135,16 @@
     "one": "{n} mostrado; hay más: añade una palabra para encontrar menos",
     "other": "{n} mostrados; hay más: añade una palabra para encontrar menos"
   },
-  "Find files and folders by name in a folder and every folder below it": "Buscar archivos y carpetas por nombre en una carpeta y en todas las que contiene"
+  "Find files and folders by name in a folder and every folder below it": "Buscar archivos y carpetas por nombre en una carpeta y en todas las que contiene",
+  "It could not be cut": "No se pudo cortar",
+  "{name} is no longer there": "{name} ya no está ahí",
+  "{name} could not be moved": "No se pudo mover {name}",
+  "{name} was copied, but the original could not be removed": "{name} se copió, pero no se pudo quitar el original",
+  "{name} could not be copied: there was not room, or it could not be read": "No se pudo copiar {name}: no había espacio o no se pudo leer",
+  "{n} items did not go": {
+    "one": "{n} elemento no se pudo pasar",
+    "other": "{n} elementos no se pudieron pasar"
+  },
+  "It stopped before it was done: nothing more was moved or copied": "Se detuvo antes de terminar: no se movió ni copió nada más",
+  "It cannot be read: it may have gone, or not be yours to read": "No se puede leer: puede que ya no esté o que no tengas permiso para leerlo"
 }

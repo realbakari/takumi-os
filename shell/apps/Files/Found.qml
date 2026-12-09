@@ -24,7 +24,7 @@ Item {
             width: parent.width
             font.pixelSize: Style.caption
             dim: Style.textDim
-            readonly property string words: finds.store ? finds.store.seekWords.trim() : ""
+            readonly property string words: finds.store ? finds.store.seekSaid : ""
             text: !finds.store ? ""
                 : words === "" ? Words.tr("Type part of a name: {name} and every folder below it are looked in", { name: finds.place })
                 : finds.count === 0 ? (finds.store.seekBusy ? Words.tr("Looking in {name} and below…", { name: finds.place })

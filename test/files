@@ -99,6 +99,50 @@ check "moved, never over what is there: the second is numbered, the first left a
 check "moving into the folder it is in moves nothing" 'takumi files move "$D/big.bin" "$D" >/dev/null && [[ -f "$D/big.bin" && ! -e "$D/big 3.bin" ]]'
 check "copy and move want a folder at the end" 'rc=0; takumi files copy "$D/big.bin" 2>/dev/null || rc=$?; r2=0; takumi files move "$D/big.bin" "$t/none" 2>/dev/null || r2=$?; (( rc == 2 && r2 == 4 ))'
 check "without --json the words say what happened" 'takumi files copy "$D/big.bin" "$W" | tail -n 1 | grep -qx "Copied 1 item to $W"'
+check "a file that is not there is that file's failure: the rest still go, and the end is said" 'rc=0; takumi files copy --json "$t/none.txt" "$D/scan.pdf" "$W" > "$t/miss" || rc=$?; (( rc == 3 )) && [[ -f "$W/scan.pdf" ]] && jq -s -e ".[0].event == \"start\" and (map(select(.event == \"failed\"))[0] | .reason == \"gone\" and .from == \"$t/none.txt\") and .[-1].event == \"done\" and .[-1].items == 1 and .[-1].failed == 1" "$t/miss" >/dev/null'
+
+# A move numbered on a name clash is taken back under the name it had, never over what is there.
+M=$t/back; mkdir -p "$M/a" "$M/b"; echo 1 > "$M/a/photo.jpg"; echo 2 > "$M/b/photo.jpg"
+takumi files move --json "$M/a/photo.jpg" "$M/b" > /dev/null
+check "a move taken back goes back under its own name, never over another" '[[ -f "$M/b/photo 2.jpg" ]] && takumi files move --as photo.jpg "$M/b/photo 2.jpg" "$M/a" >/dev/null && [[ "$(cat "$M/a/photo.jpg")" == 1 && ! -e "$M/b/photo 2.jpg" ]] && echo 3 > "$M/b/x.jpg" && takumi files move --as photo.jpg "$M/b/x.jpg" "$M/a" >/dev/null && [[ "$(cat "$M/a/photo.jpg")" == 1 && "$(cat "$M/a/photo 2.jpg")" == 3 ]]'
+check "--as takes one file and a name" 'rc=0; takumi files move --as x "$M/a/photo.jpg" "$M/a/photo 2.jpg" "$M/b" 2>/dev/null || rc=$?; r2=0; takumi files move --as "a/b" "$M/a/photo.jpg" "$M/b" 2>/dev/null || r2=$?; (( rc == 2 && r2 == 2 ))'
+check "the window takes a numbered move back with --as" 'grep -q "\"--as\", was, m.to, d\]" shell/apps/Files/FilesModel.qml'
+
+# Something that cannot be read in what is copied, and an original that cannot be removed after a move to
+# another disk: each is that item's failure, said, and the rest of the batch and its end still come.
+unreadable() {
+  local U=$t/unread rc=0; mkdir -p "$U/box/shut" "$U/dest"; echo ok > "$U/box/fine.txt"; echo s > "$U/box/shut/s.txt"; chmod 000 "$U/box/shut"
+  takumi files copy --json "$U/box" "$D/scan.pdf" "$U/dest" > "$t/u1" 2>/dev/null || rc=$?
+  chmod -R u+rwx "$U"
+  (( rc == 3 )) && [[ -f "$U/dest/scan.pdf" ]] && jq -s -e '.[0].event == "start" and (map(select(.event == "failed"))[0].reason == "copy") and .[-1].event == "done" and .[-1].items == 1' "$t/u1" >/dev/null
+}
+unremovable() {
+  local R=$t/ro rc=0; mkdir -p "$R/src" "$R/dest"; echo k > "$R/src/keep.txt"; echo m > "$R/moves.txt"; chmod 555 "$R/src"
+  # Two disks, as files_mount says them: the source folder on one, everything else on another.
+  R=$R bash -c 'set -euo pipefail; . lib/files.sh; files_mount() { case $1 in "$R/src"*) echo /one ;; *) echo /two ;; esac; }; files_transfer move yes "$R/dest" "$R/src/keep.txt" "$R/moves.txt"' > "$t/r1" 2>/dev/null || rc=$?
+  chmod 755 "$R/src"
+  (( rc == 3 )) && [[ -f "$R/dest/keep.txt" && -f "$R/src/keep.txt" && -f "$R/dest/moves.txt" ]] \
+    && jq -s -e --arg to "$R/dest/keep.txt" '(map(select(.event == "failed"))[0] | .reason == "kept" and .to == $to) and .[-1].event == "done" and .[-1].items == 1 and .[-1].failed == 1' "$t/r1" >/dev/null
+}
+if [[ "$(id -u)" != 0 ]]; then
+  check "something unreadable in what is copied: the copy starts, says that item failed, and ends" unreadable
+  check "moved to another disk but the original cannot be removed: said as that item's failure, the copy kept, the rest moved" unremovable
+fi
+check "the size of what cannot be read is a number, never a failure" 'bash -c "set -euo pipefail; . lib/files.sh; n=\$(files_bytes \"$t/none\" \"$D/scan.pdf\"); [[ \$n =~ ^[0-9]+\$ ]]"'
+check "the window always says why a copy or move stopped, and what did not go" 'grep -q "It stopped before it was done" shell/apps/Files/FilesModel.qml && grep -q "function failWords(j)" shell/apps/Files/FilesModel.qml'
+
+# --- Cut and paste, through a clipboard of our own: what wl-copy is given, wl-paste says ---
+C=$t/clipbin; mkdir -p "$C"; export TAKUMI_TEST_CLIP=$t/clipboard
+printf '#!/bin/sh\n[ "$1" = --clear ] && { rm -f "$TAKUMI_TEST_CLIP"; exit 0; }\ncat > "$TAKUMI_TEST_CLIP"\n' > "$C/wl-copy"
+printf '#!/bin/sh\n[ -f "$TAKUMI_TEST_CLIP" ] || exit 1\n[ "$1" = --list-types ] && { echo text/uri-list; exit 0; }\ncat "$TAKUMI_TEST_CLIP"\n' > "$C/wl-paste"
+chmod +x "$C/wl-copy" "$C/wl-paste"
+clipped() { PATH="$C:$PATH" "$@"; }
+X=$t/cut; mkdir -p "$X/from" "$X/to" "$X/other"; echo a > "$X/from/a.txt"; echo b > "$X/from/b.txt"; echo c > "$X/other/c.txt"
+check "cut, then pasted: it moves, the cut is used up and the clipboard cleared" 'clipped takumi files clip --cut "$X/from/a.txt" && [[ "$(clipped takumi files clip --held)" == "[\"$X/from/a.txt\"]" ]] && clipped takumi files paste --json "$X/to" > "$t/p1" && [[ -f "$X/to/a.txt" && ! -e "$X/from/a.txt" && ! -e "$TAKUMI_TEST_CLIP" && "$(clipped takumi files clip --held)" == "[]" ]] && jq -s -e ".[0].verb == \"move\" and .[-1].event == \"done\"" "$t/p1" >/dev/null'
+check "copied since, in another app: that wins, the paste copies it, and the cut lets go" 'clipped takumi files clip --cut "$X/from/b.txt" && printf "file://%s\r\n" "$X/other/c.txt" > "$TAKUMI_TEST_CLIP" && [[ "$(clipped takumi files clip --held)" == "[]" ]] && clipped takumi files paste --json "$X/to" > "$t/p2" && [[ -f "$X/to/c.txt" && -f "$X/other/c.txt" && -f "$X/from/b.txt" ]] && jq -s -e ".[0].verb == \"copy\"" "$t/p2" >/dev/null'
+check "one of what was cut renamed since: the rest still move, it is said to be gone, and the end is said" 'echo d > "$X/from/d.txt"; clipped takumi files clip --cut "$X/from/b.txt" "$X/from/d.txt" && mv "$X/from/d.txt" "$X/from/e.txt" && { rc=0; clipped takumi files paste --json "$X/to" > "$t/p3" || rc=$?; (( rc == 3 )); } && [[ -f "$X/to/b.txt" && -f "$X/from/e.txt" ]] && jq -s -e ".[0].verb == \"move\" and (map(select(.event == \"failed\"))[0].reason == \"gone\") and .[-1].event == \"done\" and .[-1].items == 1 and .[-1].failed == 1" "$t/p3" >/dev/null'
+check "a cut let go (Escape) pastes as a copy" 'echo f > "$X/from/f.txt"; clipped takumi files clip --cut "$X/from/f.txt" && clipped takumi files clip --forget && clipped takumi files paste "$X/to" >/dev/null && [[ -f "$X/from/f.txt" && -f "$X/to/f.txt" ]]'
+check "a paste into a folder that is not there keeps the cut" 'echo g > "$X/from/g.txt"; clipped takumi files clip --cut "$X/from/g.txt" && { rc=0; clipped takumi files paste "$t/none" 2>/dev/null || rc=$?; (( rc == 4 )); } && [[ "$(clipped takumi files clip --held)" == "[\"$X/from/g.txt\"]" ]]'
 
 # --- The side, keeping, a preview ---
 takumi files places > "$t/places"
@@ -113,7 +157,7 @@ check "open and paste say what is missing, and refuse nothing silently" 'rc=0; t
 # --- Finding below a folder, with fd where it is here and with find ---
 F=$t/find; mkdir -p "$F/Taxes/2024/.old" "$F/.cache" "$F/b"
 : > "$F/Tax return 2024.pdf"; : > "$F/Taxes/2024/receipt-TAX.txt"; : > "$F/Taxes/2024/.old/tax.txt"; : > "$F/.cache/tax.db"
-: > "$F/b/[tax]*.md"; : > "$F/b/quiet-tax.txt"; printf 'quiet-tax.txt\n' > "$F/b/.hidden"; : > "$F/nothing.txt"
+: > "$F/b/[tax]*.md"; : > "$F/b/quiet-tax.txt"; printf 'quiet-tax.txt\n' > "$F/b/.hidden"; : > "$F/nothing.txt"; : > "$F/b/notes --most.txt"
 for finder in fd find; do
   [[ $finder == find ]] || fd --version 2>/dev/null | grep -q '^fd ' || continue
   export TAKUMI_FILES_FINDER=$finder
@@ -123,10 +167,13 @@ for finder in fd find; do
   check "found with $finder: hidden things only when asked, by a dot or by .hidden" 'h=$(takumi files find --hidden "$F" tax); [[ "$(grep -c . <<< "$h")" == 7 ]] && grep -q "/.cache/tax.db$" <<< "$h" && grep -q "/b/quiet-tax.txt$" <<< "$h"'
   check "found with $finder: every word, in any order; * ? [ are themselves" '[[ "$(takumi files find "$F" 2024 TAX)" == "$F/Tax return 2024.pdf" && "$(takumi files find "$F" receipt 2024)" == "" && "$(takumi files find "$F" txt RECEIPT)" == "$F/Taxes/2024/receipt-TAX.txt" && "$(takumi files find "$F" "[tax]*")" == "$F/b/[tax]*.md" ]]'
   check "found with $finder: it stops at the most asked, and says there are more" 'takumi files find --json --most 2 "$F" tax > "$t/most"; [[ "$(grep -c "\"found\"" "$t/most")" == 2 ]] && tail -n 1 "$t/most" | jq -e ".more == true and .count == 2" >/dev/null'
+  check "found with $finder: a folder reached through a link is looked in, and keeps its name in what is found" '[[ -L "$t/via" ]] || ln -s "$F" "$t/via"; takumi files find --json "$t/via" receipt | jq -s -e --arg v "$t/via" ".[0].path == (\$v + \"/Taxes/2024/receipt-TAX.txt\") and .[-1].folder == \$v" >/dev/null'
+  check "found with $finder: words split by a Japanese input's ideographic space are two words" '[[ "$(takumi files find "$F" "$(printf "return\343\200\200tax")")" == "$F/Tax return 2024.pdf" ]] && takumi files find --json "$F" "$(printf "return\343\200\200tax")" | tail -n 1 | jq -e ".count == 1 and .words == \"return tax\"" >/dev/null'
+  check "found with $finder: a word that reads like an option is a word, after the folder or after --" '[[ "$(takumi files find "$F" --most)" == "$F/b/notes --most.txt" && "$(takumi files find --json -- "$F" --hidden | jq -r "select(.event == \"done\") | .count")" == 0 ]]'
 done
 unset TAKUMI_FILES_FINDER
 check "finding wants a folder and words; a folder that is not there is said" 'rc=0; takumi files find "$F" 2>/dev/null || rc=$?; r2=0; takumi files find "$t/none" tax 2>/dev/null || r2=$?; r3=0; takumi files find "$F" " " 2>/dev/null || r3=$?; (( rc == 2 && r2 == 4 && r3 == 2 ))'
-check "a folder reached through a link keeps its name in what is found" 'ln -s "$F" "$t/via"; takumi files find --json "$t/via" receipt | jq -s -e --arg v "$t/via" ".[0].path == (\$v + \"/Taxes/2024/receipt-TAX.txt\") and .[-1].folder == \$v" >/dev/null'
+check "the window: the words with any space between them as one, and -- before the folder" 'grep -q "seekWords.replace(/\\\\s+/g, \" \").trim()" shell/apps/Files/FilesModel.qml && grep -q "concat(\[\"--\", folder, w\])" shell/apps/Files/FilesModel.qml'
 
 # --- Looking inside an archive, without taking it out ---
 Z=$t/zipped; mkdir -p "$Z/one/sub"; printf 'hi\n' > "$Z/one/a b.txt"; head -c 5000 /dev/zero > "$Z/one/sub/z.bin"
@@ -138,7 +185,10 @@ fi
 
 # --- The window ---
 w="shell/apps/files.qml shell/apps/Files"
-check "cut and paste: Ctrl+X cuts, the menu says Cut, a paste in another folder moves through takumi files move, Escape and a copy let it go" 'grep -q "Key_X) || e.key === Qt.Key_Cut) s.cutChosen()" shell/apps/Files/FilesPage.qml && grep -q "add(Words.tr(\"Cut\"), \"Ctrl+X\"" shell/apps/Files/Menu.qml && grep -A8 "function paste()" shell/apps/Files/FilesModel.qml | grep -q "moveIn(p, folder)" && grep -q "s.chosen = ({}); s.uncut();" shell/apps/Files/FilesPage.qml && grep -A3 "function clip()" shell/apps/Files/FilesModel.qml | grep -q "uncut()"'
+check "cut and paste: Ctrl+X cuts onto the clipboard, the menu says Cut, a paste goes through takumi files paste, Escape and a copy let it go" 'grep -q "Key_X) || e.key === Qt.Key_Cut) s.cutChosen()" shell/apps/Files/FilesPage.qml && grep -q "add(Words.tr(\"Cut\"), \"Ctrl+X\"" shell/apps/Files/Menu.qml && grep -A12 "function cutChosen()" shell/apps/Files/FilesModel.qml | grep -q "\"clip\", \"--cut\"" && grep -A4 "function paste()" shell/apps/Files/FilesModel.qml | grep -q "\"paste\", \"--json\", folder\], \"paste\")" && grep -q "s.chosen = ({}); s.uncut();" shell/apps/Files/FilesPage.qml && grep -A3 "function clip()" shell/apps/Files/FilesModel.qml | grep -q "uncut()"'
+check "the cut lets go when the clipboard holds anything else, only once a paste is done, and Paste is not offered in its own folder" 'grep -q "\"clip\", \"--held\"" shell/apps/Files/FilesModel.qml && grep -q "running: store.cut.length > 0; repeat: true; onTriggered: store.cutCheck()" shell/apps/Files/FilesModel.qml && grep -A3 "function uncut()" shell/apps/Files/FilesModel.qml | grep -q "\"--forget\"" && ! grep -A4 "function paste()" shell/apps/Files/FilesModel.qml | grep -q "uncut()" && [[ $(grep -c "store.writable && !store.cutIsHere)" shell/apps/Files/Menu.qml) == 2 ]]'
+check "Space says a file cannot be read, rather than reading for ever" 'grep -A12 "id: peeker" shell/apps/Files/FilesModel.qml | grep -q "onExited" && grep -q "unreadable: true" shell/apps/Files/FilesModel.qml && grep -q "peek.d.unreadable ? Words.tr(" shell/apps/Files/Peek.qml'
+check "the size column is as wide as every reading it can say" 'grep -A4 "readonly property int sizeW" shell/apps/Files/Ledger.qml | grep -q "Words.tr(\"cannot be read\")" && grep -A4 "readonly property int sizeW" shell/apps/Files/Ledger.qml | grep -q "Words.n(99999"'
 check "finding below: Ctrl+F, run as takumi files find, and its results list" 'grep -q "Key_F) s.startSeek()" shell/apps/Files/FilesPage.qml && grep -q "\"takumi\", \"files\", \"find\", \"--json\"" shell/apps/Files/FilesModel.qml && grep -q "Found { id: found" shell/apps/Files/FilesPage.qml'
 check "the list keeps names first: its columns give way, nothing is drawn outside it, a name keeps its ending" 'grep -q "^    clip: true" shell/apps/Files/Ledger.qml && grep -q "FileName {" shell/apps/Files/Ledger.qml && grep -q "showWhen" shell/apps/Files/Ledger.qml && ! grep -q "Text.ElideMiddle" shell/apps/Files/Ledger.qml'
 check "the window runs nothing but takumi, and reads no file itself" '! grep -rqE "FileView|\"sh\"|\"bash\"|python|\"rm\"|\"mv\"|\"cp\"|\"gio\"|\"xdg-open\"" $w && [[ -z "$(grep -rhoE "(execDetached\(|command = |command: )\[\"[a-z-]+\"" $w | grep -v "\"takumi\"")" ]]'
