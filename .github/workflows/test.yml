@@ -53,8 +53,8 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - name: Plymouth, a virtual screen and Inter
-        run: pacman -Syu --noconfirm --needed git jq plymouth xorg-server-xvfb xorg-xwd imagemagick xdotool inter-font >/dev/null
+      - name: Plymouth, a virtual screen, GTK for its X11 renderer, and Inter
+        run: pacman -Syu --noconfirm --needed git jq plymouth xorg-server-xvfb xorg-xwd imagemagick xdotool inter-font gtk3 >/dev/null
       - uses: actions/checkout@v4
       - name: ./test/run splash
         run: TAKUMI_SPLASH_OUT=$PWD/splash ./test/run splash

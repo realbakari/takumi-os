@@ -2,7 +2,7 @@
 # The boot screen itself (docs/boot.md), drawn by plymouth in a window: the theme as install/steps/30-boot.sh puts
 # it, plymouthd on a virtual X screen (plymouth's x11 renderer), the splash, then the disk's password asked the way
 # systemd asks it, typed into, with Caps Lock on, and in German. Each state is kept as a picture in
-# $TAKUMI_SPLASH_OUT (CI keeps them with the run). Needs root, plymouth, Xvfb, xwd, ImageMagick, xdotool and Inter:
+# $TAKUMI_SPLASH_OUT (CI keeps them with the run). Needs root, plymouth (its X11 renderer needs GTK 3), Xvfb, xwd, ImageMagick, xdotool and Inter:
 # without them it says so and passes. CI runs it in Arch's container (.github/workflows/test.yml).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -45,6 +45,8 @@ install_theme en_US.UTF-8
 start en
 shot 1-starting
 check "the splash draws the tile and the light ($(lit 1-starting))" 'awk -v v="$(lit 1-starting)" "BEGIN { exit !(v > 1) }"'
+sleep 0.5
+check "plymouth drew in the window" 'grep -q "renderers/x11" "$out/plymouthd-en.log"'
 check "plymouth ran the script with no error" '! grep -qi "script.*error\|parse error\|failed to parse" "$out/plymouthd-en.log"'
 
 plymouth ask-for-password --prompt="Please enter passphrase for disk takumi" >/dev/null 2>&1 &
@@ -58,7 +60,7 @@ check "typing draws a dot for each letter" 'awk -v a="$(lit 3-typed)" -v b="$(li
 xdotool key Caps_Lock
 shot 4-caps-lock
 xdotool key Caps_Lock
-check "Caps Lock changes the word under the field" '! cmp -s "$out/3-typed.png" "$out/4-caps-lock.png"'
+check "Caps Lock changes the word under the field" '[[ "$(sha256sum < "$out/3-typed.png")" != "$(sha256sum < "$out/4-caps-lock.png")" ]]'
 
 install_theme de_DE.UTF-8
 check "the German theme says Passwort" 'grep -q "^words.password = \"Passwort\";" "$theme/takumi.script"'
