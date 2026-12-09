@@ -242,7 +242,8 @@ mkdir -p "$target/var/cache/takumi-media" "$target/etc/takumi"
 mount --bind -o ro "$repo" "$target/var/cache/takumi-media"
 media_conf /var/cache/takumi-media > "$target/etc/takumi/setup-pacman.conf"
 TAKUMI_OFFLINE=1 TAKUMI_PACMAN_CONF=/etc/takumi/setup-pacman.conf takumi hardware apply --root "$target" --data "$share/source/default/hardware" || echo "hardware: not every fix this computer needs was set up; the first update tries again (docs/hardware.md)"
-arch-chroot "$target" su - "$user" -c 'TAKUMI_IN_CHROOT=1 TAKUMI_OFFLINE=1 TAKUMI_PACMAN_CONF=/etc/takumi/setup-pacman.conf bash ~/.local/share/takumi/install/run.sh' 2>&1 \
+commit=$(cat "$share/source/.commit" 2>/dev/null || true); [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || commit=""
+arch-chroot "$target" su - "$user" -c 'TAKUMI_COMMIT='"$commit"' TAKUMI_IN_CHROOT=1 TAKUMI_OFFLINE=1 TAKUMI_PACMAN_CONF=/etc/takumi/setup-pacman.conf bash ~/.local/share/takumi/install/run.sh' 2>&1 \
   | progress_steps 80 97
 umount "$target/var/cache/takumi-media"; rmdir "$target/var/cache/takumi-media"
 rm -f "$target/etc/sudoers.d/99-takumi-setup" "$target/etc/takumi/setup-pacman.conf" "$target/var/lib/pacman/sync/takumi-media.db"

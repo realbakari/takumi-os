@@ -11,7 +11,7 @@ if ! command -v plymouth >/dev/null; then
   echo "boot: plymouth is not installed; the computer starts with text"
   if rooms_encrypted; then
     sudo mkinitcpio -P >/dev/null 2>&1 || { echo "boot: the initramfs could not be rebuilt" >&2; exit 1; }
-    [[ -n "$(rooms_current)" ]] && sudo takumi room kernel-sync
+    [[ -n "$(rooms_current)" && -z "${TAKUMI_ROOM_BUILD:-}" ]] && sudo takumi room kernel-sync
   fi
   exit 0
 fi
@@ -54,6 +54,7 @@ if [[ -n "$esp" && -f "$esp/loader/loader.conf" ]]; then
 fi
 
 sudo mkinitcpio -P >/dev/null 2>&1 || { echo "boot: the initramfs could not be rebuilt" >&2; exit 1; }
-# The running room's boot entry gets the new initramfs and options (in an install's chroot too).
-[[ -n "$(rooms_current)" ]] && sudo takumi room kernel-sync
+# The running room's boot entry gets the new initramfs and options (in an install's chroot too). In a room an
+# update is preparing (TAKUMI_ROOM_BUILD, takumi room takumi), staging the room puts them there instead.
+[[ -n "$(rooms_current)" && -z "${TAKUMI_ROOM_BUILD:-}" ]] && sudo takumi room kernel-sync
 echo "boot: Takumi's splash, no menu, quiet"

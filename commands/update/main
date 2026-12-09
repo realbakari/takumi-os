@@ -12,7 +12,7 @@ words: upgrade updates new version
 glyph: restart
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; . "$l/power.sh"; . "$l/update.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/core.sh"; . "$l/power.sh"; . "$l/update.sh"; . "$l/source.sh"; break; }; done
 declare -F rooms_current >/dev/null && declare -F update_why >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
 # See docs/atomic-rooms.md. Every step is its own command so it can be run and re-run alone. In the Core
 # (TAKUMI_CORE=1, from the Palette) this is a conversation: one question, a note for each step, the
@@ -61,6 +61,23 @@ free_up_space() {
   TAKUMI_UPDATE_LOCK_HELD=1 exec takumi update clean
 }
 
+# Takumi itself (docs/updates.md): the copy of its code in your home moves to the newest version, and the
+# system being prepared gets it. new_takumi is that commit when it is newer than the one in use; nothing when
+# it is the same, or when it could not be fetched (then the packages update anyway, and the note says so).
+new_takumi=""
+fetch_takumi() {
+  local out rc=0
+  out=$(takumi update fetch 2>&1) || rc=$?
+  printf '%s\n' "$out" >> "$log"
+  case $rc in
+    0) new_takumi=$(tail -n 1 <<< "$out" | sed -n 's/^new \([0-9a-f]\{40\}\)$/\1/p')
+       [[ -n "$new_takumi" ]] && core_note "A new version of Takumi itself is included." ;;
+    4) ;;
+    3) core_note "Your copy of Takumi has changes of your own, so Takumi itself is not updated; the software is." ;;
+    *) core_note "Takumi itself could not be fetched, so only the software is updated." ;;
+  esac
+  return 0
+}
 if ! quiet takumi update check-space; then
   space=$(said | sed -n 's/.*only \([0-9]*\) GiB free on \/, need \([0-9]*\) GiB.*/Only \1 GB is free, and an update needs \2 GB./p')
   space=${space:-There is not enough space for an update.}
@@ -111,6 +128,12 @@ if ! takumi room enabled; then
     core_fail 1 "$(words "The update did not finish. {why_said}" why_said="$why_said")"
   done
   if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
+  fetch_takumi
+  if [[ -n "$new_takumi" ]]; then
+    core_note "Installing the new version of Takumi…"
+    start=$(lines)
+    quiet env TAKUMI_COMMIT="$new_takumi" bash "$(source_dir)/install/run.sh" || core_fail 1 "$(words "The software is updated, but the new version of Takumi did not install: {why}" why="$(said)")"
+  fi
   quiet takumi migrate
   core_done "Updated in place."
   exit 0
@@ -135,11 +158,16 @@ fi
 room=$(date -u +%Y%m%d-%H%M%S)
 core_note "Preparing a new system. The one you are using is not touched."
 yes_or_no "Prepare it?" || core_fail 1 "Nothing changed."
+fetch_takumi
 start=$(lines)
 if ! quiet admin takumi room snapshot "$room"; then
   explain "$start"
   [[ "$why_kind" == space ]] && free_up_space "$why_text"
   core_fail 1 "$(words "The new system could not be started. {why}" why="${why_said:-$(said)}")"
+fi
+if [[ -n "$new_takumi" ]] && ! quiet admin takumi room takumi "$room" copy "$(source_dir)" "$new_takumi"; then
+  quiet admin takumi room discard "$room" || true
+  not_prepared
 fi
 core_note "Downloading and installing the updates in the new system…"
 tries=0
@@ -156,6 +184,14 @@ while true; do
   not_prepared
 done
 if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
+if [[ -n "$new_takumi" ]]; then
+  core_note "Installing the new version of Takumi in the new system…"
+  if ! quiet admin takumi room takumi "$room" install; then
+    why_said="The new version of Takumi did not install: $(said)"
+    quiet admin takumi room discard "$room" || true
+    not_prepared
+  fi
+fi
 core_note "Getting the new system ready to start…"
 start=$(lines)
 # A room whose kernel did not reach the boot partition is not chosen (takumi room stage proves it first).

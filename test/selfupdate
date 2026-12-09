@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Takumi updating itself (docs/updates.md, "Takumi itself"): takumi update fetch against a local repository
+# standing in for GitHub, the update check counting it, and the contract between takumi update, takumi room
+# takumi and the install steps that run inside a room. Nothing here reaches the network or needs root.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v git >/dev/null && command -v jq >/dev/null || { echo "   (git or jq not installed; self-update checks skipped)"; exit 0; }
+repo=$PWD; status=0
+check() { if eval "$2"; then :; else echo "selfupdate: $1"; status=1; fi; }
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-self.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export HOME=$t/home GIT_CONFIG_GLOBAL=$t/gitconfig GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+export TAKUMI_REPO=$t/upstream.git TAKUMI_SOURCE=$HOME/.local/share/takumi TAKUMI_COMMIT_FILE=$t/installed-commit
+export PATH="$repo/bin:$PATH" TAKUMI_COMMANDS="$repo/commands"
+mkdir -p "$HOME"
+git config --file "$GIT_CONFIG_GLOBAL" init.defaultBranch main
+# The stand-in for GitHub: a bare repository with a tree that looks like Takumi's.
+git init -q "$t/work"; mkdir -p "$t/work/install/steps"; echo 0.1.0 > "$t/work/version"; echo one > "$t/work/install/steps/20-system.sh"
+git -C "$t/work" add -A; git -C "$t/work" commit -qm one
+git clone -q --bare "$t/work" "$TAKUMI_REPO"
+first=$(git -C "$t/work" rev-parse HEAD)
+next() { echo "$1" > "$t/work/install/steps/20-system.sh"; git -C "$t/work" commit -qam "$1"; git -C "$t/work" push -q "$TAKUMI_REPO" main; git -C "$t/work" rev-parse HEAD; }
+fetch() { rc=0; out=$(takumi update fetch "$@" 2>&1) || rc=$?; }
+
+# A copy as the setup disc leaves it: files, no checkout. It is replaced by a checkout, and kept.
+mkdir -p "$TAKUMI_SOURCE"; echo disc > "$TAKUMI_SOURCE/version"
+fetch
+check "the disc's copy becomes a checkout of the newest commit ($rc: $out)" '(( rc == 0 )) && [[ "$out" == "new $first" && -d "$TAKUMI_SOURCE/.git" && "$(cat "$TAKUMI_SOURCE/version")" == 0.1.0 ]]'
+check "the disc's copy is kept beside the state" 'ls -d "$HOME"/.local/state/takumi/source-before-* >/dev/null 2>&1 && grep -qx disc "$HOME"/.local/state/takumi/source-before-*/version'
+
+# Installed from that commit: nothing newer.
+echo "$first" > "$TAKUMI_COMMIT_FILE"
+fetch --check
+check "asking, with nothing newer: same, exit 4 ($rc: $out)" '(( rc == 4 )) && [[ "$out" == "same $first" ]]'
+fetch
+check "fetching, with nothing newer: same, exit 4 ($rc: $out)" '(( rc == 4 )) && [[ "$out" == "same $first" ]]'
+
+# A new commit upstream.
+second=$(next two)
+fetch --check
+check "asking sees the new commit and changes nothing ($rc: $out)" '(( rc == 0 )) && [[ "$out" == "new $second" ]] && [[ "$(git -C "$TAKUMI_SOURCE" rev-parse HEAD)" == "$first" ]]'
+fetch
+check "fetching moves the checkout forward ($rc: $out)" '(( rc == 0 )) && [[ "$out" == "new $second" ]] && grep -qx two "$TAKUMI_SOURCE/install/steps/20-system.sh"'
+
+# Your own changes are never thrown away.
+third=$(next three)
+echo mine > "$TAKUMI_SOURCE/install/steps/20-system.sh"
+fetch
+check "a copy with changes of your own is left as it is, exit 3 ($rc)" '(( rc == 3 )) && grep -qx mine "$TAKUMI_SOURCE/install/steps/20-system.sh" && [[ "$out" == *"changes of your own"* ]]'
+git -C "$TAKUMI_SOURCE" checkout -q -- .
+git -C "$TAKUMI_SOURCE" commit -q --allow-empty -m "my own"
+fetch
+check "a copy that has gone its own way is left as it is, exit 3 ($rc)" '(( rc == 3 )) && [[ "$out" == *"gone its own way"* ]]'
+git -C "$TAKUMI_SOURCE" reset -q --hard "$second"
+
+# No answer from the repository.
+TAKUMI_REPO=$t/nowhere.git; rm -rf "${TAKUMI_SOURCE:?}/.git"
+fetch
+check "no answer: exit 1, and the copy stays ($rc)" '(( rc == 1 )) && [[ -f "$TAKUMI_SOURCE/version" ]] && ! ls -d "$TAKUMI_SOURCE"/../.takumi-new.* >/dev/null 2>&1'
+export TAKUMI_REPO=$t/upstream.git
+
+# The update check counts Takumi itself as one update, named first.
+mkdir -p "$t/bin" "$t/fake"
+printf '#!/bin/sh\nprintf "firefox 1-1 -> 2-1\\n"\n' > "$t/bin/checkupdates"; chmod +x "$t/bin/checkupdates"
+printf '#!/bin/sh\nexit 0\n' > "$t/fake/notice"; chmod +x "$t/fake/notice"
+mkdir -p "$t/commands/notice"; cp "$t/fake/notice" "$t/commands/notice/main"
+(PATH="$t/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands" TAKUMI_CORE=0 takumi update check >/dev/null 2>&1) || true
+f=$HOME/.local/state/takumi/updates.json
+check "the check counts Firefox and Takumi itself, Takumi first ($(cat "$f" 2>/dev/null))" '[[ "$(jq -r .count "$f")" == 2 && "$(jq -r ".important[0]" "$f")" == "Takumi itself" ]]'
+echo "$third" > "$TAKUMI_COMMIT_FILE"
+(PATH="$t/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands" TAKUMI_CORE=0 takumi update check >/dev/null 2>&1) || true
+check "installed from the newest commit, Takumi is not counted" '[[ "$(jq -r .count "$f")" == 1 && "$(jq -r ".important | index(\"Takumi itself\")" "$f")" == null ]]'
+
+# The contract: takumi update copies before the packages and installs after them, into the room it prepares.
+u=commands/update/main; rt=commands/room/takumi
+check "takumi update fetches after the question, copies before the room's upgrade, installs after it" '
+  q=$(grep -n "yes_or_no \"Prepare it?\"" $u | cut -d: -f1); f=$(grep -n "^fetch_takumi$" $u | cut -d: -f1)
+  c=$(grep -n "room takumi \"\$room\" copy" $u | cut -d: -f1); g=$(grep -n "takumi room upgrade \"\$room\"" $u | cut -d: -f1)
+  i=$(grep -n "room takumi \"\$room\" install" $u | cut -d: -f1); s=$(grep -n "takumi room stage \"\$room\"" $u | cut -d: -f1)
+  (( q < f && f < c && c < g && g < i && i < s ))'
+check "a failed install throws the room away and says the system is as it was" 'sed -n "/room takumi \"\$room\" install/,/^  fi/p" $u | grep -q "takumi room discard" && sed -n "/room takumi \"\$room\" install/,/^  fi/p" $u | grep -q not_prepared'
+check "the room gets the system steps only, inside it, and never the boot partition" 'grep -q "for step in 20-system 25-firewall 27-security 30-boot 40-session; do" $rt && grep -q "TAKUMI_ROOM_BUILD=1" $rt && [[ $(grep -c "TAKUMI_ROOM_BUILD:-}\" \]\] && sudo takumi room kernel-sync\|-z \"\${TAKUMI_ROOM_BUILD:-}\" ]] && sudo takumi room kernel-sync" install/steps/30-boot.sh) == 2 ]]'
+check "the copy leaves git out, and the new package lists go in before the upgrade reads them" 'grep -q "exclude .git" $rt && grep -q "usr/share/takumi/packages/\"" $rt'
+check "every install records the commit it came from: the system step, the disc and its setup" 'grep -q "/usr/share/takumi/commit" install/steps/20-system.sh && grep -q "source/.commit" install/iso/build.sh && grep -q "TAKUMI_COMMIT=" commands/setup/install && grep -q "safe.directory /src" .github/workflows/disc.yml'
+check "the update check never reaches GitHub in the update tests" 'grep -q "TAKUMI_REPO=\$t/no-repo" test/updates'
+
+echo "   $(grep -cE '^ *check ' "$0") self-update checks against a local repository"
+exit $status

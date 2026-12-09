@@ -10,7 +10,7 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/rooms.sh"; . "$l/core.sh"; break; }; done
 declare -F updates_ready >/dev/null && declare -F rooms_current >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
-# checkupdates (pacman-contrib) syncs a copy of the package lists in /tmp and compares it with what is
+# Takumi's own code is asked of its repository too (takumi update fetch --check). checkupdates (pacman-contrib) syncs a copy of the package lists in /tmp and compares it with what is
 # installed, so nothing changes on the computer and no password is needed. It only asks the mirrors pacman
 # already uses. What it finds goes to ~/.local/state/takumi/updates.json, which the Core, Today and the Palette
 # read: {count, checked (epoch), important (names a person knows), ready (a new system is staged), room (the
@@ -86,6 +86,11 @@ esac
 list=$(grep -e ' -> ' <<< "$out" || true)
 n=$(grep -c . <<< "$list" || true)
 imp=$(important <<< "$list")
+# Takumi itself: a commit the system in use was not installed from counts as one update, named first
+# (takumi update fetch --check asks the repository and changes nothing).
+if takumi update fetch --check >/dev/null 2>&1; then
+  n=$((n + 1)); imp=$(jq -c '["Takumi itself"] + .' <<< "$imp")
+fi
 write "$n" "$imp" "$now"
 
 if [[ $mode == manual ]]; then

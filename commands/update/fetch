@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Bring your copy of Takumi's own code to the newest version, ready for the next update to install
+usage: [--check]
+example: takumi update fetch
+example: takumi update fetch --check
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/source.sh" ]] && { . "$l/source.sh"; break; }; done
+declare -F source_dir >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Takumi's code comes as a git checkout in your home (docs/updates.md, "Takumi itself"). takumi update runs this
+# before it prepares a new system, and installs the copy into that system; nothing here touches the system.
+#   (none)    fetch: a checkout moves forward to the newest commit (only forward, and only when you have not
+#             changed it yourself); a copy that is not a checkout, as the setup disc leaves it, is replaced by a
+#             fresh one and kept beside the state as source-before-<time>
+#   --check   only ask: is there a commit the system in use was not installed from?
+# The last line says what happened: "new <commit>", "same <commit>", or why not.
+# Exit status: 0 new code, or a newer version exists (--check) · 4 nothing newer · 3 your copy has changes of
+# your own, or has gone its own way; it is left as it is · 1 the repository did not answer · 2 usage.
+mode=fetch
+case "${1:-}" in "") ;; --check) mode=check ;; *) echo "usage: takumi update fetch [--check]" >&2; exit 2 ;; esac
+command -v git >/dev/null || { echo "Takumi's own code needs git to update" >&2; exit 1; }
+dir=$(source_dir); ref=$(source_ref); installed=$(source_installed)
+
+if [[ $mode == check ]]; then
+  remote=$(source_remote) || { echo "the repository did not answer: $(source_repo)" >&2; exit 1; }
+  if [[ "$remote" == "$installed" ]]; then echo "same $remote"; exit 4; fi
+  echo "new $remote"; exit 0
+fi
+
+if [[ -d "$dir/.git" ]]; then
+  if [[ -n "$(git -C "$dir" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
+    echo "your copy of Takumi in $dir has changes of your own; it is left as it is" >&2; exit 3
+  fi
+  GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch -q origin "$ref" 2>/dev/null || { echo "the repository did not answer: $(source_repo)" >&2; exit 1; }
+  if ! git -C "$dir" merge -q --ff-only FETCH_HEAD >/dev/null 2>&1; then
+    echo "your copy of Takumi in $dir has gone its own way from $ref; it is left as it is" >&2; exit 3
+  fi
+else
+  # The setup disc's copy, or none: a fresh checkout beside it, then swapped in. Blobs come as they are needed.
+  parent=$(dirname "$dir"); mkdir -p "$parent"
+  new=$(mktemp -d "$parent/.takumi-new.XXXXXX")
+  if ! GIT_TERMINAL_PROMPT=0 git clone -q --filter=blob:none --branch "$ref" "$(source_repo)" "$new" 2>/dev/null; then
+    rm -rf "${new:?}"; echo "the repository did not answer: $(source_repo)" >&2; exit 1
+  fi
+  if [[ -e "$dir" ]]; then
+    kept="$HOME/.local/state/takumi/source-before-$(date -u +%Y%m%d-%H%M%S)"
+    mkdir -p "$(dirname "$kept")"; mv "$dir" "$kept"
+  fi
+  mv "$new" "$dir"
+fi
+head=$(git -C "$dir" rev-parse HEAD)
+if [[ "$head" == "$installed" ]]; then echo "same $head"; exit 4; fi
+echo "new $head"

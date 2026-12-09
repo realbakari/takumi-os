@@ -83,6 +83,10 @@ sudo rsync -a --delete "$TAKUMI_PATH/install/packages/" /usr/share/takumi/packag
 sudo rsync -a --delete "$TAKUMI_PATH/config/"         /usr/share/takumi/config/
 sudo rsync -a --delete "$TAKUMI_PATH/shell/"          /usr/share/takumi/shell/
 sudo install -m644 "$TAKUMI_PATH/version" /usr/share/takumi/version
+# The commit this system was installed from, so an update knows when Takumi itself is newer (docs/updates.md):
+# given by takumi room takumi, else read from the checkout.
+commit=${TAKUMI_COMMIT:-$(git -C "$TAKUMI_PATH" rev-parse HEAD 2>/dev/null || true)}
+if [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then printf '%s\n' "$commit" | sudo tee /usr/share/takumi/commit >/dev/null; fi   # /usr/share/takumi/commit
 sudo install -m755 "$TAKUMI_PATH/bin/takumi" /usr/bin/takumi
 sudo ln -sf takumi /usr/bin/tk
 sudo mkdir -p /usr/lib/takumi

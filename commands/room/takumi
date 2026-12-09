@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put a newer version of Takumi's own code into a room, never the running one
+usage: <name> copy <source> <commit> | <name> install
+risk: 2
+sudo: yes
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; break; }; done
+declare -F rooms_path >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || { echo "run via sudo" >&2; exit 1; }
+# takumi update calls this twice for the room it is preparing (docs/updates.md, "Takumi itself"):
+#   copy      before the packages: the copy in your home goes to the room's /usr/share/takumi/source, and its
+#             package lists to /usr/share/takumi/packages, so the room's upgrade installs what the new version
+#             lists
+#   install   after the packages: Takumi's system steps run inside the room as the installer runs them
+#             (install/steps 20, 25, 27, 30 and 40: the commands, the shell, the services, the boot screen, the
+#             session), and the commit is kept in /usr/share/takumi/commit; your home's part follows at the next
+#             login, as migrations. The kernel and initramfs reach the boot partition when the room is staged.
+# Exit status: 0 · 1 a step failed (the last lines of its log say which) · 2 usage.
+name=${1:-}; what=${2:-}
+[[ -n "$name" ]] || { echo "usage: takumi room takumi <name> copy <source> <commit> | <name> install" >&2; exit 2; }
+r=$(rooms_path "$name"); [[ -d "$r" ]] || { echo "no room $name" >&2; exit 1; }
+src=$r/usr/share/takumi/source
+case "$what" in
+  copy)
+    from=${3:-}; commit=${4:-}
+    [[ -d "$from/install/steps" && "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: takumi room takumi <name> copy <source> <commit>" >&2; exit 2; }
+    mkdir -p "$src" "$r/usr/share/takumi/packages"
+    rsync -a --delete --no-owner --no-group --exclude .git "$from/" "$src/"            # <room>/usr/share/takumi/source
+    rsync -a --delete "$from/install/packages/" "$r/usr/share/takumi/packages/"         # <room>/usr/share/takumi/packages
+    printf '%s\n' "$commit" > "$src/.commit"
+    echo "Takumi $(cat "$src/version" 2>/dev/null || echo "?") (${commit:0:7}) copied into room $name"
+    ;;
+  install)
+    [[ -s "$src/.commit" ]] || { echo "room $name has no Takumi copied into it" >&2; exit 1; }
+    commit=$(cat "$src/.commit")
+    log=$(mktemp)
+    mount --bind "$r" "$r"
+    trap 'umount "$r" 2>/dev/null || true; rm -f "$log"' EXIT
+    for step in 20-system 25-firewall 27-security 30-boot 40-session; do
+      [[ -f "$src/install/steps/$step.sh" ]] || continue
+      echo "== $step" >> "$log"
+      if ! arch-chroot "$r" env -i HOME=/root TERM=dumb LANG=C.UTF-8 \
+           PATH=/usr/share/takumi/source/bin:/usr/local/sbin:/usr/local/bin:/usr/bin \
+           TAKUMI_PATH=/usr/share/takumi/source TAKUMI_IN_CHROOT=1 TAKUMI_ROOM_BUILD=1 TAKUMI_COMMIT="$commit" \
+           bash "/usr/share/takumi/source/install/steps/$step.sh" >> "$log" 2>&1; then
+        tail -n 15 "$log" >&2
+        echo "takumi: Takumi's $step step failed in room $name" >&2
+        exit 1
+      fi
+    done
+    printf '%s\n' "$commit" > "$r/usr/share/takumi/commit"                             # <room>/usr/share/takumi/commit
+    echo "Takumi ${commit:0:7} installed in room $name"
+    ;;
+  *) echo "usage: takumi room takumi <name> copy <source> <commit> | <name> install" >&2; exit 2 ;;
+esac

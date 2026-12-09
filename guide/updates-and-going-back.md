@@ -32,6 +32,10 @@ restart, and the Palette shows "Restart to use the update" until then.
 Nothing restarts your computer by itself. While an update is prepared, the
 computer does not go to sleep on its own; closing the lid still sleeps it.
 
+An update brings a new version of Takumi itself too, when there is one: the
+row names "Takumi itself" first, and it arrives in the new system with
+everything else, so going back undoes it.
+
 From a terminal: `takumi update`.
 
 ## A new system beside yours

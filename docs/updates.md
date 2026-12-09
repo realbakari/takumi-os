@@ -179,12 +179,31 @@ update is being prepared; `takumi update` offers it when it runs out of space
 and passes its lock on. With rooms, old downloads still shared with an older
 room come back only when that room is deleted, which is why the rooms go first.
 
+## Takumi itself
+
+An update brings Takumi's own code too, the same way it brings packages: into
+the new system, never the one in use, so going back undoes it.
+
+| When | What happens | Where |
+|---|---|---|
+| The daily look | `takumi update fetch --check` asks the repository for the newest commit of `main` and compares it with `/usr/share/takumi/commit`, the commit the system in use was installed from. A newer one counts as one update, named first: "Takumi itself" | `commands/update/check` |
+| After "Prepare it?" | `takumi update fetch` moves your copy, `~/.local/share/takumi`, to the newest commit: a checkout only forward, and never when you have changed it yourself (it says so, and the packages update anyway). The setup disc leaves a copy that is not a checkout; it is replaced by one (`git clone --filter=blob:none`) and kept as `~/.local/state/takumi/source-before-<time>` | `commands/update/fetch`, `lib/source.sh` |
+| After the new system is made | `takumi room takumi <room> copy` puts the copy in the room's `/usr/share/takumi/source` and its package lists in `/usr/share/takumi/packages`, so the room's upgrade installs what the new version lists | `commands/room/takumi` |
+| After its packages | `takumi room takumi <room> install` runs the installer's system steps inside the room (20, 25, 27, 30, 40: commands, shell, services, the boot screen and its initramfs, the session), with `TAKUMI_ROOM_BUILD=1` so nothing touches the boot partition; staging the room puts its kernel and initramfs there. A step that fails throws the room away and says the system is as it was | `commands/room/takumi`, `install/steps/30-boot.sh` |
+| The next login | your home's part: the new version's migrations | `commands/session/start` |
+
+Every install records its commit: the system step from `TAKUMI_COMMIT` or the
+checkout, the setup disc from `source/.commit`, written when the disc is
+built. Without rooms, an update made in place runs the whole installer from
+the new copy after the packages.
+
 ## Commands
 
 ```
 takumi update check [--auto|--local]    look now; --auto as the timer does; --local without the network
 takumi update prepare on|off|status     prepare updates on the charger
 takumi update clean                     free up space
+takumi update fetch [--check]           Takumi's own code: bring your copy to the newest; --check only asks
 ```
 
 | Exit | `update check` | `update prepare` | `update clean` |
@@ -202,6 +221,12 @@ takumi update clean                     free up space
   `pacdiff`).
 
 ## Testing
+
+`test/selfupdate` runs `takumi update fetch` against a local repository
+standing in for GitHub: the disc's copy replaced and kept, a checkout moved
+forward, your own changes and a copy gone its own way left alone, no answer,
+the daily look counting Takumi itself, and the order in which `takumi update`
+fetches, copies, upgrades, installs and stages.
 
 `test/updates` runs on any machine with fake checkupdates, NetworkManager,
 systemd, flock and notify-send: the count and the names a person knows, no

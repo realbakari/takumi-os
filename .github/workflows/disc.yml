@@ -42,6 +42,7 @@ jobs:
             sed -i "/^NoExtract/d" /etc/pacman.conf
             pacman-key --init >/dev/null
             pacman -Syu --noconfirm --needed arch-install-scripts squashfs-tools libisoburn mtools dosfstools jq rsync git >/dev/null
+            git config --global --add safe.directory /src   # the checkout belongs to the runner; the disc records its commit
             install/iso/build.sh /src/out   # scratch in the container, outside the tree the disc copies
             chown -R '"$(id -u):$(id -g)"' /src/out
           '

@@ -113,6 +113,8 @@ fi
 t=$root/usr/share/takumi
 mkdir -p "$t/lib"
 rsync -a --no-owner --no-group --exclude .git --exclude /preview --exclude /out "$src/" "$t/source/"
+# The commit the disc carries, so an install knows when Takumi itself is newer (docs/updates.md).
+git -C "$src" rev-parse HEAD 2>/dev/null > "$t/source/.commit" || rm -f "$t/source/.commit"
 rsync -a --no-owner --no-group "$src/shell/" "$t/shell/"
 rsync -a --no-owner --no-group "$src/themes/" "$t/themes/"
 # Takumi's own words in each language: the setup screen changes to the one chosen (docs/languages.md).

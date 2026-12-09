@@ -10,6 +10,7 @@ repo=$PWD; status=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-updates.XXXXXX"); trap 'touch "${t:?}/state/stopped" 2>/dev/null || true; rm -rf "${t:?}"' EXIT
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_TOP=$t/top TAKUMI_STATE=$t/rooms TAKUMI_POWER_SUPPLY=$t/supply
 export TAKUMI_UPDATE_BUILD_LOG=$t/build.log
+export TAKUMI_REPO=$t/no-repo TAKUMI_SOURCE=$t/no-source TAKUMI_COMMIT_FILE=$t/no-commit   # Takumi itself: never GitHub here (test/selfupdate)
 export TZ=Europe/Lisbon TAKUMI_NOW=1794218400 LC_ALL=C   # Monday 9 November 2026, 10:00 in Lisbon
 mkdir -p "$t/bin" "$t/fast" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/top/@rooms" "$TAKUMI_STATE" "$t/supply/AC" \
          "$t/commands/notice" "$t/commands/migrate" "$t/commands/update"
