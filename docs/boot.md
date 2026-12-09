@@ -10,7 +10,11 @@ From the power button to the login screen, and from Shut Down to off.
    ([systemd-boot's keys](https://www.freedesktop.org/software/systemd/man/latest/systemd-boot.html#Key%20bindings)).
 3. The splash: the 匠 tile on the night, with a light that runs along a
    line under it while the computer starts. An encrypted disk asks for its
-   password in a field under the tile. Firmware that installs while the
+   password in a field under the tile, with one word under the field,
+   "Password" in the computer's language, and the keyboard it will be typed
+   on when that is not US English; Caps Lock, when it is on, says so there
+   instead, in amber. systemd's own sentence ("Please enter passphrase for
+   disk takumi") is not shown. Firmware that installs while the
    computer restarts shows "Putting the update in place" and how far it is.
 4. The login screen arrives. The first one since the computer started opens
    on the splash's picture; the line goes out, the tile rises onto its place
@@ -35,7 +39,9 @@ Press Esc during the splash to see the messages behind it.
 | Piece | Where |
 |---|---|
 | Install step | `install/steps/30-boot.sh`, safe to run again |
-| The splash | `default/plymouth/takumi/`, plymouth's two-step module, installed to `/usr/share/plymouth/themes/takumi` |
+| The splash | `default/plymouth/takumi/`: `takumi.script` for plymouth's [script module](https://www.freedesktop.org/wiki/Software/Plymouth/Scripts/), installed to `/usr/share/plymouth/themes/takumi`. It places the tile, the light and the field again when the screen changes size while the computer starts |
+| Its words | the install step writes them into the installed `takumi.script` from `default/words`, in the language in `/etc/locale.conf`. The initramfs carries one font, Inter (`Font=` in `takumi.plymouth`, which Arch's plymouth hook copies), so Japanese and Chinese stay English there. A later language change reaches this screen when the boot step runs again |
+| Seeing it | `test/splash` draws it with plymouth's X11 renderer in a virtual screen, in CI: the splash, the field, typed dots and the German word, kept as pictures with the run. Caps Lock cannot be sent to that window |
 | Its images | drawn by `install/plymouth/render.qml` the way the shell draws the emblem |
 | Initramfs | `etc/mkinitcpio.conf.d/takumi-plymouth.conf` puts plymouth right after `systemd` (or `udev`) |
 | No menu | `timeout 0` in `<esp>/loader/loader.conf` |
@@ -114,8 +120,10 @@ that sets its own `TimeoutStopSec=` keeps it.
   is 1280 by 832 and never draws the splash twice as large).
 - Kernels that hand the console over late (`CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER`):
   there the console may never be drawn, and the moment is plain black.
-- The password field for an encrypted disk: encryption is not built yet
-  ([roadmap.md](roadmap.md)).
+- The password field on a real computer: the old splash's field was seen on a
+  Pentium N4200 laptop installed from the disc; this one, in plymouth's script
+  module, only in `test/splash`'s window so far. Caps Lock in the field is
+  unproved: the window cannot be sent it.
 - `systemd.tty.term.console=dumb` guards against a wait that needs the splash
   on the same console as systemd; the VM's console is its serial port.
 
