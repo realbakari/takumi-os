@@ -24,13 +24,24 @@ takumi files restore <name>            put something back from the Trash where i
 takumi files rename <file> <name>      rename in its own folder, never over another
 takumi files folder <in> [name]        a new folder, "New folder" or the name given, numbered when taken
 takumi files copy [--json] <file…> <folder>    copy in, never over what is there, saying how far it has got
-takumi files move [--json] <file…> <folder>    move in; to another disk the original goes once the copy is whole
-takumi files paste [--json] <folder>   copy the files on the clipboard into a folder (exit 6: none there)
+takumi files move [--json] [--as <name>] <file…> <folder>   move in; to another disk the original goes once
+                                       the copy is whole; --as: one file, arriving under that name
+takumi files paste [--json] <folder>   the files on the clipboard into a folder: copied, or moved if they
+                                       were cut in Files (exit 6: none there)
 takumi files keep [--remove] <folder>  keep a folder down the side, or let it go
-takumi files watch | places | peek | with | clip   what the window reads, and its clipboard (hidden)
+takumi files clip [--cut] <file…> | --held | --forget   the clipboard: files put on it, or cut; what is
+                                       still cut; letting a cut go (hidden)
+takumi files watch | places | peek | with   what the window reads (hidden)
 ```
 
-Trash, restore, rename and move carry risk 1: each changes where something is, and each can be taken back.
+In `find`, options come first: from the folder on (or after `--`), everything is the folder and the words, so
+"--hidden" can be looked for. Copy, move and paste never stop a batch for one item: a file that is no longer
+there, one that cannot be read, or an original that cannot be removed after a move to another disk is that
+item's `failed` line (with a `reason`: `gone`, `copy`, `move` or `kept`, the last also saying where the copy
+is), and the rest go on to the `done` line.
+
+Trash, restore, rename, move and paste carry risk 1: each changes where something is, and each can be taken
+back.
 Emptying the Trash is risk 2 and the only act in Files that deletes: the command does nothing without
 `--yes`, and the window asks for a held press.
 
@@ -84,25 +95,36 @@ the byte, when it changed to the second, pages, length, lines, pixels or what an
 3 folders · 41 MB once taken out"), where. Each reading is said in full: in two columns where Peek is wide,
 in one where it is narrow, a long value wrapping. The arrows walk on with it open. What cannot be drawn says
 why ("No page can be drawn without pdftoppm", "Its contents are not a picture that can be drawn", "Its
-contents cannot be read as an archive").
+contents cannot be read as an archive"); a file that cannot be read at all, or went as it was read, says so
+rather than reading for ever.
 
-**Cut and paste.** Ctrl+X (or Cut in the menu) marks what is chosen to be moved; nothing moves yet, and what
-is cut is drawn faint. Ctrl+V in another folder moves it there through the same move as a drag: never over
-another, to another disk copied whole before the original goes, and Ctrl+Z takes it back. Meanwhile the
-menu's paste says "Move here". Escape, or copying (Ctrl+C), lets the cut go; a paste in the folder it was cut
-from says so and moves nothing. A folder that is not yours can be copied from, not cut from.
+**Cut and paste.** Ctrl+X (or Cut in the menu) puts what is chosen on the clipboard as cut (`takumi files clip
+--cut`, which keeps the list in `$XDG_RUNTIME_DIR/takumi-files/cut`); nothing moves yet, and what is cut is
+drawn faint. Ctrl+V in another folder (`takumi files paste`) moves it there through the same move as a drag:
+never over another, to another disk copied whole before the original goes, and Ctrl+Z takes it back; then the
+clipboard is cleared, as it no longer says where anything is. Meanwhile the menu's paste says "Move here", and
+in the folder it was cut from the menu offers no paste at all. The clipboard is the one truth: copying
+anything since, here (Ctrl+C) or in another app, lets the cut go, and a paste copies that instead; the window
+asks every second and a half while something is cut (`--held`), and the paste itself asks again. Escape lets
+the cut go too (`--forget`). Something cut and then renamed or trashed is said not to be there; the rest still
+move. The cut is let go once the paste is done, not before. A folder that is not yours can be copied from,
+not cut from.
 
 **Finding below this folder** (Ctrl+F, or the menu). A field in place of the path: the names in this folder
 and every folder under it that hold every word typed, in any case and any order, listed as they are found,
 each with the folder it is in and, where there is room, its size and when it changed. Hidden things are
-left out unless hidden items are shown (Ctrl+H, which looks again). It stops at 500 and says so ("The first
+left out unless hidden items are shown (Ctrl+H, which looks again). Any space between words is one, the
+ideographic space a Japanese input types included. It stops at 500 and says so ("The first
 500 found: add a word to find fewer"). The arrows walk the list; Enter opens one (a folder in this window, a
 file in its app); Shift+Enter, or the folder button on the one the keys are on, shows it in its folder,
 chosen; Escape comes back to the folder. Typing in the folder itself still finds by name among what is
 there, as before.
 
 **The news line.** A copy or move under way, with a line for how far it has got; afterwards the last act, its
-time, and "Ctrl+Z takes it back". Trashing, renaming, new folders, moves and copies can all be taken back.
+time, and "Ctrl+Z takes it back". Trashing, renaming, new folders, moves and copies can all be taken back; a
+move numbered on the way ("photo 2.jpg") goes back under the name it had (`move --as`), numbered only if
+that name has been taken since. What did not go is said with the rest, and why ("notes.txt is no longer
+there"); a copy or move that stops before its end always says why.
 
 **The menu** (the right button, the Menu key or Shift+F10) grows from where it was opened and says each
 act's key, so it teaches the keys; opened from the keys it is simply there. Besides opening, renaming,
@@ -154,7 +176,8 @@ drag moves; from another app it copies. A folder, a crumb or a place lights whil
   ("letter 2.txt"); if its folder has gone, the folder is made again.
 - Nothing is copied, moved or renamed over something that is there: a second "notes.txt" is "notes 2.txt".
 - A folder is not copied into itself. A move to another disk copies first and removes the original only
-  once the copy is whole.
+  once the copy is whole; if the original cannot be removed then, the copy stays and that item is said to
+  have been copied, not moved.
 - Your home folder and the Trash itself are never trashed.
 - Taking out an archive works in a hidden folder beside it and is moved into place only when whole; one
   that cannot be read leaves nothing behind.
@@ -172,7 +195,7 @@ and stops when the window is gone. `peek` uses `pdfinfo` and `pdftoppm` for a PD
 -p` and `mv`, said as lines of JSON: `start`, `progress`, `item`, `failed`, `done`. Archives are `bsdtar`'s
 (libarchive, which pacman itself needs); Peek lists one with `bsdtar -tvf`. `find` hands the longest word
 to [fd](https://github.com/sharkdp/fd) (installed with Takumi, `install/packages/base.txt`) or, where fd is
-missing, to `find`; either stays on the folder's disk and ignores `.gitignore`, and python3 checks every word
+missing, to `find -H` (so a folder reached through a link is looked in); either stays on the folder's disk and ignores `.gitignore`, and python3 checks every word
 and the hidden ones, and says each name as a line of JSON (`found`, then `done` with `count` and `more`).
 Open With reads the file's type with `xdg-mime` and the apps that
 declare it from their entries (lib/apps.sh), and opens with `gio launch`. Kept folders are GTK's bookmarks,

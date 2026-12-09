@@ -10,11 +10,12 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
 # A name taken in the folder gets a number ("photo 2.jpg"). With --json it says lines of JSON as it goes, which
 # the Files window reads (lib/files.sh, files_transfer); without, a line at the start, every tenth part and
-# at the end. Exit status: 0 all went · 2 usage, or a folder into itself · 3 some did not · 4 no such file or folder.
+# at the end. A file that is not there is that file's failure; the rest still go. Exit status: 0 all went
+# · 2 usage, or a folder into itself · 3 some did not · 4 no such folder.
 json=no; args=()
 for a in "$@"; do case "$a" in --json) json=yes ;; *) args+=("$a") ;; esac; done
 (( ${#args[@]} >= 2 )) || { echo "usage: takumi files copy [--json] <file…> <folder>" >&2; exit 2; }
 command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
 into=${args[${#args[@]}-1]}
 unset 'args[${#args[@]}-1]'
-files_transfer copy "$json" "$into" "${args[@]}"
+FILES_AS='' files_transfer copy "$json" "$into" "${args[@]}"

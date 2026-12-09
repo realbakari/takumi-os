@@ -390,27 +390,39 @@ Item {
         words(p.length === 1 ? Words.tr("{name} is copied: paste it in a folder or an app", { name: p[0].replace(/^.*\//, "") })
                              : Words.n(p.length, "{n} item is copied", "{n} items are copied"));
     }
-    // Cut: nothing moves yet. What is cut is faint, and the next paste in another folder moves it there, through
-    // the same move as a drag (never over another, to another disk copied whole first), so Ctrl+Z takes it back.
+    // Cut: nothing moves yet. What is cut goes on the clipboard as cut (takumi files clip --cut) and is faint here;
+    // the next paste in another folder moves it there (takumi files paste), through the same move as a drag (never
+    // over another, to another disk copied whole first), so Ctrl+Z takes it back. Anything copied since, here or
+    // in another app, wins: the window asks now and then (takumi files clip --held) and lets the cut go once the
+    // clipboard holds something else. The cut is let go once the paste is done, not before.
     function cutChosen() {
         const p = targetPaths();
         if (!p.length || inTrash) return;
         if (!writable) { words(Words.tr("This folder is not yours to change: what is here can be copied, not cut")); return; }
-        cut = p; cutFrom = folder;
-        words(p.length === 1 ? Words.tr("{name} is cut: paste it in another folder to move it there", { name: p[0].replace(/^.*\//, "") })
-                             : Words.n(p.length, "{n} item is cut: paste in another folder to move it there", "{n} items are cut: paste in another folder to move them there"));
+        const from = folder;
+        run(["takumi", "files", "clip", "--cut"].concat(p), (lines, code, err) => {
+            if (code !== 0) { words(err || Words.tr("It could not be cut")); return; }
+            cut = p; cutFrom = from;
+            words(p.length === 1 ? Words.tr("{name} is cut: paste it in another folder to move it there", { name: p[0].replace(/^.*\//, "") })
+                                 : Words.n(p.length, "{n} item is cut: paste in another folder to move it there", "{n} items are cut: paste in another folder to move them there"));
+        });
     }
-    function uncut() { if (cut.length) { cut = []; cutFrom = ""; } }
+    // Let the cut go: here, and for the next paste, which copies what is on the clipboard from now on.
+    function uncut() { if (cut.length) { cut = []; cutFrom = ""; run(["takumi", "files", "clip", "--forget"], null); } }
+    function cutCheck() {
+        if (!cut.length) return;
+        const was = cut;
+        run(["takumi", "files", "clip", "--held"], (lines, code, err) => {
+            if (cut !== was || code !== 0) return;
+            if (!lines.length || !Array.isArray(lines[0]) || !lines[0].length) { cut = []; cutFrom = ""; }
+        });
+    }
+    Timer { interval: Sizes.cutEvery; running: store.cut.length > 0; repeat: true; onTriggered: store.cutCheck() }
+    readonly property bool cutIsHere: cut.length > 0 && cutFrom === folder
     function paste() {
         if (!writable || inTrash) return;
-        if (cut.length) {
-            if (folder === cutFrom) { words(Words.tr("What is cut is in this folder already: paste it in another")); return; }
-            const p = cut;
-            uncut();
-            moveIn(p, folder);
-            return;
-        }
-        transfer(["takumi", "files", "paste", "--json", folder], "copy");
+        if (cutIsHere) { words(Words.tr("What is cut is in this folder already: paste it in another")); return; }
+        transfer(["takumi", "files", "paste", "--json", folder], "paste");
     }
 
     // Finding below this folder: words typed, looked for after a pause, the names found listed as they come. A
@@ -526,9 +538,14 @@ Item {
         } else if (u.what === "folder") {
             run(["takumi", "files", "trash", u.path], (l, c, e) => done(c, e));
         } else if (u.what === "move") {
-            // Each goes back to the folder it came from.
+            // Each goes back to the folder it came from, under the name it had there: one numbered on the way
+            // ("photo 2.jpg") goes back as "photo.jpg", or numbered again if that name has been taken since.
             const by = {};
-            for (const m of u.moves) { const d = m.from.replace(/\/[^\/]*$/, "") || "/"; (by[d] = by[d] || []).push(m.to); }
+            for (const m of u.moves) {
+                const d = m.from.replace(/\/[^\/]*$/, "") || "/", was = m.from.replace(/^.*\//, "");
+                if (m.to.replace(/^.*\//, "") !== was) transfer(["takumi", "files", "move", "--json", "--as", was, m.to, d], "back");
+                else (by[d] = by[d] || []).push(m.to);
+            }
             for (const d in by) transfer(["takumi", "files", "move", "--json"].concat(by[d]).concat([d]), "back");
         } else if (u.what === "copy") {
             run(["takumi", "files", "trash"].concat(u.copies), (l, c, e) => done(c, e));
@@ -568,26 +585,43 @@ Item {
     function nextTransfer() {
         if (mover.running || !transfers.length) return;
         const t = transfers[0]; transfers = transfers.slice(1);
-        moved = []; moveErr = "";
-        job = { verb: t.verb, into: "", done: 0, total: 0, name: "", items: 0, failed: 0 };
+        moved = []; moveErr = ""; moveFail = "";
+        // A paste is a copy, or a move of what was cut: its first line says which.
+        job = { verb: t.verb, paste: t.verb === "paste", into: "", done: 0, total: 0, name: "", items: 0, failed: 0, ended: false };
         mover.command = t.argv;
         mover.running = true;
     }
+    property string moveFail: ""         // why the last item that did not go did not, in words
+    function failWords(j) {
+        const n = j.from.replace(/^.*\//, "");
+        switch (j.reason) {
+        case "gone": return Words.tr("{name} is no longer there", { name: n });
+        case "move": return Words.tr("{name} could not be moved", { name: n });
+        case "kept": return Words.tr("{name} was copied, but the original could not be removed", { name: n });
+        default: return Words.tr("{name} could not be copied: there was not room, or it could not be read", { name: n });
+        }
+    }
     function moverHeard(j) {
-        if (j.event === "start") job = Object.assign({}, job, { into: j.into, total: j.total, items: j.items });
+        if (j.event === "start") job = Object.assign({}, job, { verb: job.paste ? j.verb : job.verb, into: j.into, total: j.total, items: j.items });
         else if (j.event === "progress") job = Object.assign({}, job, { done: j.done, total: j.total, name: j.name });
         else if (j.event === "item") { moved.push({ from: j.from, to: j.to }); job = Object.assign({}, job, { name: j.to.replace(/^.*\//, "") }); }
-        else if (j.event === "failed") job = Object.assign({}, job, { failed: job.failed + 1 });
+        else if (j.event === "failed") { moveFail = failWords(j); job = Object.assign({}, job, { failed: job.failed + 1 }); }
         else if (j.event === "done") {
             const into = j.into.replace(/^.*\//, "") || "/";
             const real = moved.filter(m => m.from !== m.to);
             if (job.verb === "move" && real.length) undos = undos.concat([{ what: "move", moves: real }]);
             if (job.verb === "copy" && real.length) undos = undos.concat([{ what: "copy", copies: real.map(m => m.to) }]);
             const n = moved.length;
-            words(job.verb === "back" ? Words.tr("Taken back")
+            const said = job.verb === "back" ? Words.tr("Taken back")
                 : job.verb === "move" ? Words.n(n, "{n} item moved to {into}", "{n} items moved to {into}", { into: into })
-                                      : Words.n(n, "{n} item copied to {into}", "{n} items copied to {into}", { into: into }));
+                                      : Words.n(n, "{n} item copied to {into}", "{n} items copied to {into}", { into: into });
+            // What did not go is said with it, and why.
+            words(!job.failed ? said
+                  : said + " · " + (job.failed === 1 ? moveFail : Words.n(job.failed, "{n} item did not go", "{n} items did not go") + ": " + moveFail));
             if (j.into === folder && moved.length) pendingSelect = moved[moved.length - 1].to.replace(/^.*\//, "");
+            // A paste has used what was cut, or found the clipboard holding something else: either way it is let go.
+            if (job.paste) { cut = []; cutFrom = ""; }
+            job = Object.assign({}, job, { ended: true });
         }
     }
     Process {
@@ -596,8 +630,10 @@ Item {
         stderr: SplitParser { onRead: line => { if (line.trim() !== "") store.moveErr = line.trim(); } }
         onExited: code => {
             Qt.callLater(() => {
-                if (code !== 0 && store.moveErr !== "") store.words(store.moveErr);
-                else if (code === 6) store.words(Words.tr("The clipboard holds no files"));
+                const j = store.job;
+                // A copy or move that stopped before saying it was done always says why, in words.
+                if (code === 6) { store.words(Words.tr("The clipboard holds no files")); if (j && j.paste) store.uncut(); }
+                else if (code !== 0 && !(j && j.ended)) store.words(store.moveErr || Words.tr("It stopped before it was done: nothing more was moved or copied"));
                 store.job = null;
                 store.readPlaces();
                 store.nextTransfer();

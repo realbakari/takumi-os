@@ -3065,5 +3065,15 @@
   "{n} shown; there are more: add a word to find fewer": {
     "other": "显示了 {n} 项；还有更多：再加一个词可缩小范围"
   },
-  "Find files and folders by name in a folder and every folder below it": "在一个文件夹及其下所有文件夹中按名称查找文件和文件夹"
+  "Find files and folders by name in a folder and every folder below it": "在一个文件夹及其下所有文件夹中按名称查找文件和文件夹",
+  "It could not be cut": "无法剪切",
+  "{name} is no longer there": "{name} 已不在那里",
+  "{name} could not be moved": "无法移动 {name}",
+  "{name} was copied, but the original could not be removed": "{name} 已复制，但无法移除原件",
+  "{name} could not be copied: there was not room, or it could not be read": "无法复制 {name}：空间不足，或无法读取",
+  "{n} items did not go": {
+    "other": "{n} 项未能完成"
+  },
+  "It stopped before it was done: nothing more was moved or copied": "在完成前停止了：没有再移动或复制任何内容",
+  "It cannot be read: it may have gone, or not be yours to read": "无法读取：它可能已不在，或你无权读取"
 }

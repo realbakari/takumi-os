@@ -3131,5 +3131,16 @@
     "one": "{n} affiché ; il y en a d'autres : ajoutez un mot pour en trouver moins",
     "other": "{n} affichés ; il y en a d'autres : ajoutez un mot pour en trouver moins"
   },
-  "Find files and folders by name in a folder and every folder below it": "Chercher des fichiers et des dossiers par nom dans un dossier et tous ceux en dessous"
+  "Find files and folders by name in a folder and every folder below it": "Chercher des fichiers et des dossiers par nom dans un dossier et tous ceux en dessous",
+  "It could not be cut": "Impossible de le couper",
+  "{name} is no longer there": "{name} n’est plus là",
+  "{name} could not be moved": "Impossible de déplacer {name}",
+  "{name} was copied, but the original could not be removed": "{name} a été copié, mais l’original n’a pas pu être retiré",
+  "{name} could not be copied: there was not room, or it could not be read": "Impossible de copier {name} : il n’y avait pas la place, ou il n’a pas pu être lu",
+  "{n} items did not go": {
+    "one": "{n} élément n’a pas pu passer",
+    "other": "{n} éléments n’ont pas pu passer"
+  },
+  "It stopped before it was done: nothing more was moved or copied": "Cela s’est arrêté avant la fin : rien de plus n’a été déplacé ni copié",
+  "It cannot be read: it may have gone, or not be yours to read": "Impossible de le lire : il a peut-être disparu, ou vous n’avez pas le droit de le lire"
 }
