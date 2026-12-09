@@ -3066,5 +3066,74 @@
   "The page could not be opened.": "No se pudo abrir la página.",
   "Your Music folder has no songs yet": "Tu carpeta Música aún no tiene canciones",
   "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "Música reproduce las canciones de tu carpeta Música, por álbum y artista, leídas de sus etiquetas. Copia allí canciones o álbumes enteros y aparecerán aquí.",
-  "Open the Music folder": "Abrir la carpeta Música"
+  "Open the Music folder": "Abrir la carpeta Música",
+  "Choose and move": "Elegir y mover",
+  "Line width: fine": "Grosor de línea: fino",
+  "Line width: medium": "Grosor de línea: medio",
+  "Line width: bold": "Grosor de línea: grueso",
+  "Words size: small": "Tamaño del texto: pequeño",
+  "Words size: medium": "Tamaño del texto: medio",
+  "Words size: large": "Tamaño del texto: grande",
+  "Nothing could be copied": "No se pudo copiar nada",
+  "Nothing could be pasted": "No se pudo pegar nada",
+  "Only pictures go on the paper: PNG, JPEG, WebP, GIF, BMP or TIFF": "En el papel solo van imágenes: PNG, JPEG, WebP, GIF, BMP o TIFF",
+  "Paper: plain, dots, squares or lines": "Papel: liso, puntos, cuadrícula o rayas",
+  "Plain": "Liso",
+  "Dots": "Puntos",
+  "Squares": "Cuadrícula",
+  "Lines": "Rayas",
+  "The guides stay on screen: saved and copied pictures leave them out": "Las guías se quedan en la pantalla: las imágenes guardadas y copiadas no las llevan",
+  "Copied {n} parts": {
+    "one": "{n} parte copiada",
+    "other": "{n} partes copiadas"
+  },
+  "This folder is not yours to change: what is here can be copied, not cut": "Esta carpeta no es tuya para cambiarla: lo que hay aquí se puede copiar, no cortar",
+  "{name} is cut: paste it in another folder to move it there": "{name} está cortado: pégalo en otra carpeta para moverlo allí",
+  "{n} items are cut: paste in another folder to move them there": {
+    "one": "{n} elemento cortado: pégalo en otra carpeta para moverlo allí",
+    "other": "{n} elementos cortados: pégalos en otra carpeta para moverlos allí"
+  },
+  "What is cut is in this folder already: paste it in another": "Lo cortado ya está en esta carpeta: pégalo en otra",
+  "Cut": "Cortar",
+  "Move here": "Mover aquí",
+  "Find below this folder": "Buscar dentro de esta carpeta",
+  "Ordered by {order}: press for the next order": "Ordenado por {order}: pulsa para el siguiente orden",
+  "Find by name in {name} and below": "Buscar por nombre en {name} y dentro",
+  "Type part of a name: {name} and every folder below it are looked in": "Escribe parte de un nombre: se busca en {name} y en todas sus carpetas",
+  "Looking in {name} and below…": "Buscando en {name} y dentro…",
+  "Nothing in {name} or below is called “{words}”": "Nada en {name} ni dentro se llama «{words}»",
+  "The first {n} found: add a word to find fewer": {
+    "one": "El primero encontrado: añade una palabra para encontrar menos",
+    "other": "Los primeros {n} encontrados: añade una palabra para encontrar menos"
+  },
+  "{n} found": {
+    "one": "{n} encontrado",
+    "other": "{n} encontrados"
+  },
+  "still looking": "sigue buscando",
+  "Enter opens · Shift+Enter shows it in its folder · Escape comes back": "Intro abre · Mayús+Intro lo muestra en su carpeta · Escape vuelve",
+  "in {folder}": "en {folder}",
+  "Show it in its folder": "Mostrarlo en su carpeta",
+  "Its contents cannot be read as an archive": "Su contenido no se puede leer como archivo comprimido",
+  "What it holds cannot be read without bsdtar": "Lo que contiene no se puede leer sin bsdtar",
+  "Holds": "Contiene",
+  "{n} files": {
+    "one": "{n} archivo",
+    "other": "{n} archivos"
+  },
+  "{n} folders": {
+    "one": "{n} carpeta",
+    "other": "{n} carpetas"
+  },
+  "{size} once taken out": "{size} una vez extraído",
+  "and {n} more": {
+    "one": "y {n} más",
+    "other": "y {n} más"
+  },
+  "There is no folder {folder}": "No existe la carpeta {folder}",
+  "{n} shown; there are more: add a word to find fewer": {
+    "one": "{n} mostrado; hay más: añade una palabra para encontrar menos",
+    "other": "{n} mostrados; hay más: añade una palabra para encontrar menos"
+  },
+  "Find files and folders by name in a folder and every folder below it": "Buscar archivos y carpetas por nombre en una carpeta y en todas las que contiene"
 }

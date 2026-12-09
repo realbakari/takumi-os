@@ -14,6 +14,7 @@ to draw every app's open and save dialogs, but it is out of sight: a migration h
 ```
 takumi files [folder or file]          the window, on a folder, or on a file's folder with the file chosen
 takumi files list <folder>             what a folder holds, as JSON: name, kind, size, modified, hidden
+takumi files find [--json] [--hidden] [--most <n>] <folder> <words…>   names below a folder holding every word
 takumi files open [--with <app>] <file…>   open files in the apps chosen for them, or in another app
 takumi files unpack <archive…>         take out what an archive holds, beside it (zip, 7z, rar, tar, images)
 takumi files zip <file…>               put things in one zip beside them
@@ -49,6 +50,15 @@ every other file as a sheet with its kind's glyph and its ending; code as a shee
 name ("py", "rs", "qml") and its dot. Switching lens keeps what is chosen and
 the item under the keys.
 
+**Names come first.** Where the list is narrow (a small window, Peek open) its readings give way, not the
+names: the size scale narrows and then is left out, then when it changed, then the size, so a name keeps at
+least room for itself. The figures' columns are as wide as their widest reading in the language and type size
+in use. A name too long for its room gives way at the end of what comes before its ending, and the ending
+stays ("a-very-long-na….txt"); a short name is drawn whole. Nothing in the list draws outside it. The side is
+narrower in a window under 960 points wide. In the bar, the path's middle folders give way to one "…" step
+(to the deepest of them) before the first step or the folder you are in does, and where the bar is short the
+three orders are one step that says the order and moves to the next.
+
 **Languages.** Where a folder holds code, the news line carries its languages the way Linguist shows a
 repository: one bar of their shares by bytes, each in its colour, and the three largest named ("Python
 62.1%"), the rest as Other. Programming and markup count; data (JSON, YAML) and prose (Markdown) are named
@@ -59,7 +69,8 @@ drawn only in their own marks.
 **When things changed.** Along the foot, one scale from now back five years, marked at an hour, a day, a
 week, a month and a year: a tick for every item, taller and in the accent for those chosen. The item under
 the keys is named on a leader. A folder's busy days show as a darker band; pressing the scale chooses the
-item nearest.
+item nearest. A span's name is said only where it clears the one before it and "older" at the end; one
+without room keeps its tick.
 
 **The side.** Home, Documents, Downloads and Pictures; folders you kept (Ctrl+D, or the menu); drives, each
 with a gauge of how full it is and an eject button, or its state in words when it is not open
@@ -67,15 +78,35 @@ with a gauge of how full it is and an eject button, or its state in words when i
 A gauge turns amber past nine tenths. Files let go on any place go there.
 
 **Peek** (Space). A panel at the right: a picture drawn whole, a PDF's first page, a video's frame, a text's
-first lines, a folder's first names, and under it what it is: kind, size to the byte, when it changed to the
-second, pages, length, lines or pixels, where. The arrows walk on with it open. What cannot be drawn says
-why ("No page can be drawn without pdftoppm", "Its contents are not a picture that can be drawn").
+first lines, a folder's first names, what an archive holds (its first 200 names with their sizes, "and 40
+more" past them, read by `bsdtar -tv` without taking anything out), and under it what it is: kind, size to
+the byte, when it changed to the second, pages, length, lines, pixels or what an archive holds ("12 files ·
+3 folders · 41 MB once taken out"), where. Each reading is said in full: in two columns where Peek is wide,
+in one where it is narrow, a long value wrapping. The arrows walk on with it open. What cannot be drawn says
+why ("No page can be drawn without pdftoppm", "Its contents are not a picture that can be drawn", "Its
+contents cannot be read as an archive").
+
+**Cut and paste.** Ctrl+X (or Cut in the menu) marks what is chosen to be moved; nothing moves yet, and what
+is cut is drawn faint. Ctrl+V in another folder moves it there through the same move as a drag: never over
+another, to another disk copied whole before the original goes, and Ctrl+Z takes it back. Meanwhile the
+menu's paste says "Move here". Escape, or copying (Ctrl+C), lets the cut go; a paste in the folder it was cut
+from says so and moves nothing. A folder that is not yours can be copied from, not cut from.
+
+**Finding below this folder** (Ctrl+F, or the menu). A field in place of the path: the names in this folder
+and every folder under it that hold every word typed, in any case and any order, listed as they are found,
+each with the folder it is in and, where there is room, its size and when it changed. Hidden things are
+left out unless hidden items are shown (Ctrl+H, which looks again). It stops at 500 and says so ("The first
+500 found: add a word to find fewer"). The arrows walk the list; Enter opens one (a folder in this window, a
+file in its app); Shift+Enter, or the folder button on the one the keys are on, shows it in its folder,
+chosen; Escape comes back to the folder. Typing in the folder itself still finds by name among what is
+there, as before.
 
 **The news line.** A copy or move under way, with a line for how far it has got; afterwards the last act, its
 time, and "Ctrl+Z takes it back". Trashing, renaming, new folders, moves and copies can all be taken back.
 
 **The menu** (the right button, the Menu key or Shift+F10) grows from where it was opened and says each
-act's key, so it teaches the keys. Besides opening, renaming, copying and the Trash it has:
+act's key, so it teaches the keys; opened from the keys it is simply there. Besides opening, renaming,
+cutting, copying, pasting, finding below the folder and the Trash it has:
 
 - **Open with…**: the apps that say they open the file, the one it opens in now first and marked "now".
 - **Take out here** for an archive: one thing at its top comes out as itself, more in a folder named after
@@ -95,17 +126,19 @@ for a second and a fifth; let go before it is full and nothing happens. Shift+De
 arrows, Home, End, PageUp/Down   walk (Shift chooses a range)      Enter, Ctrl+Down   open
 Backspace, Alt+Up, Ctrl+Up       up a folder                       Alt+Left/Right     back, on
 typing                           find by name, held for a second   Ctrl+L             type a path (Tab completes)
-Space                            peek                              Escape             close peek, stop finding, choose nothing
+Space                            peek                              Escape             close peek, stop finding, choose nothing, let a cut go
 F2                               rename in place                   Delete, Ctrl+Backspace   to the Trash
 Shift+Delete, held, in the Trash   empty it for good
 Ctrl+C, Ctrl+V (Super+C, +V)     copy, paste here                  Ctrl+Shift+N       new folder
+Ctrl+X                           cut: the next paste elsewhere moves it   Ctrl+F      find below this folder
 Ctrl+A                           choose all                        Ctrl+Z             take back
 Ctrl+H                           hidden items                      Ctrl+D             keep this folder in the side
 Ctrl+1, Ctrl+2                   grid, list                        Ctrl+R, F5         read again
 Ctrl+O                           open                              Ctrl+W, Ctrl+Q     close
 ```
 
-In the Trash, Enter puts back.
+In the Trash, Enter puts back. While finding below: the arrows and PageUp/Down walk what is found, Enter
+opens it, Shift+Enter shows it in its folder, Escape comes back.
 
 **Dragging.** Out of the window, files go as `text/uri-list` to any app that takes them. Within the window a
 drag moves; from another app it copies. A folder, a crumb or a place lights while it would take what is held.
@@ -128,8 +161,7 @@ drag moves; from another app it copies. A folder, a crumb or a place lights whil
 
 ## Not yet
 
-Cut and paste (a drag within the window moves), tabs, finding by name below the folder that is open, and
-looking inside an archive without taking it out.
+Tabs.
 
 ## How it works
 
@@ -138,7 +170,11 @@ python3 (`python3 -I`) and says it again as one line of JSON each time it change
 and stops when the window is gone. `peek` uses `pdfinfo` and `pdftoppm` for a PDF, and `ffprobe` and
 `ffmpeg` for a video, writing pictures to `$XDG_RUNTIME_DIR/takumi-files/peek`. Copies and moves are `cp -R
 -p` and `mv`, said as lines of JSON: `start`, `progress`, `item`, `failed`, `done`. Archives are `bsdtar`'s
-(libarchive, which pacman itself needs). Open With reads the file's type with `xdg-mime` and the apps that
+(libarchive, which pacman itself needs); Peek lists one with `bsdtar -tvf`. `find` hands the longest word
+to [fd](https://github.com/sharkdp/fd) (installed with Takumi, `install/packages/base.txt`) or, where fd is
+missing, to `find`; either stays on the folder's disk and ignores `.gitignore`, and python3 checks every word
+and the hidden ones, and says each name as a line of JSON (`found`, then `done` with `count` and `more`).
+Open With reads the file's type with `xdg-mime` and the apps that
 declare it from their entries (lib/apps.sh), and opens with `gio launch`. Kept folders are GTK's bookmarks,
 so other apps' file choosers see them too.
 
@@ -147,7 +183,8 @@ so other apps' file choosers see them too.
 ```
 shell/apps/files.qml, shell/apps/Files/      the window: FilesModel (where it is, what it heard), FilesPage,
                                              Places, Ledger, Tiles, Ages, Peek, Menu, Kind, Gauge, Grip,
-                                             Rename, Head, Sizes
+                                             Rename, Head, Sizes, FileName (a name that keeps its
+                                             ending), Found (what Ctrl+F finds)
 commands/files/                              the commands
 lib/files.sh                                 everything they do
 default/applications/takumi-files.desktop    its app entry, the inode/directory default

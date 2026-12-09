@@ -29,6 +29,7 @@ Item {
     property string lens: "list"         // list or grid: one body, two lenses, the same choice in both
     property string order: "name"        // name, changed or size
     property bool showHidden: false
+    onShowHiddenChanged: if (seeking && seekWords.trim() !== "") seekNow()
     readonly property var view: {
         const out = items.filter(i => showHidden || !i.hidden);
         const byName = (a, b) => store.nameOrder(a.name, b.name);
@@ -95,6 +96,24 @@ Item {
     Timer { id: renameCheck; interval: Sizes.renameGrace; onTriggered: if (!store.renameHeld) store.renaming = "" }
     property string finding: ""          // letters typed to find a name
     property bool typingPath: false
+
+    // --- Cut (Ctrl+X): moved by the next paste, in another folder ---
+    property var cut: []                 // the paths cut
+    property string cutFrom: ""          // the folder they are in
+    readonly property var cutHere: {     // name → true: what is cut, faint in this folder
+        const o = {};
+        if (cutFrom === folder) for (const p of cut) o[p.replace(/^.*\//, "")] = true;
+        return o;
+    }
+
+    // --- Finding below this folder (Ctrl+F): takumi files find, read as it finds ---
+    property bool seeking: false
+    property string seekWords: ""
+    property bool seekBusy: false
+    property bool seekMore: false        // it stopped at Sizes.seekMost; there are more
+    property int foundAt: -1             // the one found the keys are on
+    ListModel { id: foundList }          // each { line: its JSON }, as takumi files find said it
+    property alias found: foundList
 
     // --- What is going, and what was done ---
     property var job: null               // { verb, into, done, total, name, items }
@@ -181,7 +200,7 @@ Item {
     function open(path, select) {
         if (path === folder && loaded) { if (select) pick(select); return; }
         pendingSelect = select;
-        if (folder !== path) { chosen = ({}); current = -1; anchor = -1; renaming = ""; finding = ""; }
+        if (folder !== path) { chosen = ({}); current = -1; anchor = -1; renaming = ""; finding = ""; if (seeking) endSeek(); }
         folder = path; loaded = false; problem = ""; peeking = false; withFor = "";
         watcher.running = false;
         watcher.command = ["takumi", "files", "watch", path];
@@ -364,11 +383,83 @@ Item {
     function clip() {
         const p = targetPaths();
         if (!p.length) return;
+        uncut();
         Quickshell.execDetached(["takumi", "files", "clip"].concat(p));
         words(p.length === 1 ? Words.tr("{name} is copied: paste it in a folder or an app", { name: p[0].replace(/^.*\//, "") })
                              : Words.n(p.length, "{n} item is copied", "{n} items are copied"));
     }
-    function paste() { if (writable && !inTrash) transfer(["takumi", "files", "paste", "--json", folder], "copy"); }
+    // Cut: nothing moves yet. What is cut is faint, and the next paste in another folder moves it there, through
+    // the same move as a drag (never over another, to another disk copied whole first), so Ctrl+Z takes it back.
+    function cutChosen() {
+        const p = targetPaths();
+        if (!p.length || inTrash) return;
+        if (!writable) { words(Words.tr("This folder is not yours to change: what is here can be copied, not cut")); return; }
+        cut = p; cutFrom = folder;
+        words(p.length === 1 ? Words.tr("{name} is cut: paste it in another folder to move it there", { name: p[0].replace(/^.*\//, "") })
+                             : Words.n(p.length, "{n} item is cut: paste in another folder to move it there", "{n} items are cut: paste in another folder to move them there"));
+    }
+    function uncut() { if (cut.length) { cut = []; cutFrom = ""; } }
+    function paste() {
+        if (!writable || inTrash) return;
+        if (cut.length) {
+            if (folder === cutFrom) { words(Words.tr("What is cut is in this folder already: paste it in another")); return; }
+            const p = cut;
+            uncut();
+            moveIn(p, folder);
+            return;
+        }
+        transfer(["takumi", "files", "paste", "--json", folder], "copy");
+    }
+
+    // Finding below this folder: words typed, looked for after a pause, the names found listed as they come. A
+    // folder found opens in the window; a file in its app. Shown in its folder, it is chosen there.
+    function startSeek() { if (inTrash || folder === "") return; peeking = false; finding = ""; seeking = true; }
+    function endSeek() {
+        seekTimer.stop(); seeker.running = false;
+        foundList.clear(); foundAt = -1; seekWords = ""; seekBusy = false; seekMore = false; seeking = false;
+    }
+    function seek(w) { seekWords = w; seekTimer.restart(); }
+    Timer { id: seekTimer; interval: Sizes.seekWait; onTriggered: store.seekNow() }
+    function seekNow() {
+        seeker.running = false;
+        foundList.clear(); foundAt = -1; seekMore = false;
+        const w = seekWords.trim();
+        seekBusy = w !== "";
+        if (!seekBusy) return;
+        seeker.command = ["takumi", "files", "find", "--json", "--most", String(Sizes.seekMost)].concat(showHidden ? ["--hidden"] : []).concat([folder, w]);
+        seeker.running = true;
+    }
+    // A line from a search that is no longer the one asked (other words, another folder) is let go.
+    function seekHeard(j) {
+        const w = seekWords.trim().toLowerCase().split(/\s+/);
+        if (j.event === "found") {
+            const n = j.name.toLowerCase();
+            if (!j.path.startsWith(folder === "/" ? "/" : folder + "/") || !w.every(x => n.includes(x))) return;
+            foundList.append({ line: JSON.stringify(j) });
+            if (foundAt < 0) foundAt = 0;
+        } else if (j.event === "done" && j.folder === folder && j.words === seekWords.trim()) {
+            seekMore = j.more; seekBusy = false;
+        }
+    }
+    function foundItem(i) { return i >= 0 && i < foundList.count ? JSON.parse(foundList.get(i).line) : null; }
+    function openFound(i) {
+        const j = foundItem(i);
+        if (!j) return;
+        if (j.kind === "folder") { endSeek(); go(j.path, ""); }
+        else Quickshell.execDetached(["takumi", "files", "open", j.path]);
+    }
+    function revealFound(i) {
+        const j = foundItem(i);
+        if (!j) return;
+        endSeek();
+        go(j.path.replace(/\/[^\/]*$/, "") || "/", j.name);
+    }
+    function walkFound(by) { if (foundList.count) foundAt = Math.max(0, Math.min(foundList.count - 1, (foundAt < 0 ? 0 : foundAt) + by)); }
+    Process {
+        id: seeker
+        stdout: SplitParser { onRead: line => { let j = null; try { j = JSON.parse(line); } catch (e) { return; } store.seekHeard(j); } }
+        onExited: if (!seeker.running) store.seekBusy = false
+    }
     function copyIn(paths, into) { transfer(["takumi", "files", "copy", "--json"].concat(paths).concat([into]), "copy"); }
     function moveIn(paths, into) { transfer(["takumi", "files", "move", "--json"].concat(paths).concat([into]), "move"); }
     // Files let go on the window or on a place: from this window they move, from anywhere else they are copied,

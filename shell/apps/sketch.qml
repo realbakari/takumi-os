@@ -1,9 +1,10 @@
 // Sketch: a small canvas for quick notes, diagrams and signatures. The paper fills the window; a pen, a finger and the
-// mouse all draw on it. A thin row of tools floats at the top (pen, highlighter, eraser, shapes, words, four inks,
-// undo and redo), with Recent on the left and Use it on the right: copy, save, send, put into a PDF, make it your
-// signature. Each sketch keeps itself in Pictures › Sketches as you draw, its parts beside its picture, so it opens
-// again editable. A window of its own, started by takumi sketch open (its app entry:
-// default/applications/takumi-sketch.desktop); the commands under commands/sketch do the work. See docs/sketch.md.
+// mouse all draw on it, and pictures pasted or let go on it sit under the ink. A thin row of tools floats at the top
+// (choose, pen, highlighter, eraser, shapes, words, four inks, the width, undo and redo), with New, Recent and the
+// paper on the left and Use it on the right: copy, save, send, put into a PDF, make it your signature. Each sketch
+// keeps itself in Pictures › Sketches as you draw, its parts beside its picture, so it opens again editable. A window
+// of its own, started by takumi sketch open (its app entry: default/applications/takumi-sketch.desktop); the commands
+// under commands/sketch do the work. See docs/sketch.md.
 //
 //   TAKUMI_SKETCH_OPEN                        a sketch's .json to open at the start
 //   qs -p <this file> ipc call sketch load <json>   the open window opens that sketch and comes forward
@@ -32,8 +33,9 @@ ShellRoot {
 
     property bool leaving: false
     function quit() { if (leaving) return; leaving = true; wordsField.keep(); store.finish(); Qt.quit(); }
-    function closeAll() { useMenu.open = false; recent.open = false; store.asking = ""; }
+    function closeAll() { useMenu.open = false; recent.open = false; paperMenu.open = false; store.asking = ""; }
     function choose(t) { wordsField.keep(); store.tool = t; }
+    function paste() { wordsField.keep(); store.paste(board.viewBox(), null, []); }
 
     FloatingWindow {
         id: win
@@ -48,17 +50,26 @@ ShellRoot {
             id: desk
             anchors.fill: parent
             focus: true
-            // Nothing here moves for a key: tools, inks, undo and zoom are pressed many times a minute.
+            // Nothing here moves for a key: tools, inks, widths, nudges, undo and zoom are pressed many times a minute.
             Keys.onPressed: event => {
                 const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                 const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
+                board.shiftHeld = shift || event.key === Qt.Key_Shift;
+                if (event.key === Qt.Key_Shift) return;
                 if (event.key === Qt.Key_Space) { if (!event.isAutoRepeat) board.spaceHeld = true; event.accepted = true; return; }
+                // Harmony's Super+C and Super+V arrive as the copy and paste keys.
+                if (event.key === Qt.Key_Copy) { store.copyChosen(); event.accepted = true; return; }
+                if (event.key === Qt.Key_Paste) { root.paste(); event.accepted = true; return; }
                 if (ctrl) {
                     switch (event.key) {
                     case Qt.Key_W: case Qt.Key_Q: root.quit(); break;
                     case Qt.Key_Z: if (shift) store.redo(); else store.undo(); break;
                     case Qt.Key_Y: store.redo(); break;
-                    case Qt.Key_C: store.act("copy"); break;
+                    // The chosen parts, to paste; with none chosen, the sketch as a picture.
+                    case Qt.Key_C: store.copyChosen(); break;
+                    case Qt.Key_V: root.paste(); break;
+                    case Qt.Key_A: wordsField.keep(); store.chooseAll(); break;
+                    case Qt.Key_D: store.duplicateChosen(); break;
                     case Qt.Key_S: store.act(shift ? "pdf" : "png"); break;
                     case Qt.Key_N: root.closeAll(); store.fresh(); break;
                     case Qt.Key_0: board.fit(); break;
@@ -69,25 +80,36 @@ ShellRoot {
                     event.accepted = true;
                     return;
                 }
+                const step = shift ? Sizes.nudgeFar : Sizes.nudge;
                 switch (event.key) {
                 case Qt.Key_Escape:
-                    if (useMenu.open || recent.open) root.closeAll();
-                    else board.cancel();
+                    if (useMenu.open || recent.open || paperMenu.open) root.closeAll();
+                    else if (board.mode !== "") board.cancel();
+                    else store.chooseNone();
                     break;
+                case Qt.Key_V: root.choose("select"); break;
                 case Qt.Key_P: root.choose("pen"); break;
                 case Qt.Key_H: root.choose("highlighter"); break;
                 case Qt.Key_E: root.choose("eraser"); break;
                 case Qt.Key_S: root.choose("shapes"); break;
                 case Qt.Key_T: root.choose("text"); break;
-                case Qt.Key_1: store.ink = 0; break;
-                case Qt.Key_2: store.ink = 1; break;
-                case Qt.Key_3: store.ink = 2; break;
-                case Qt.Key_4: store.ink = 3; break;
+                case Qt.Key_1: store.setInk(0); break;
+                case Qt.Key_2: store.setInk(1); break;
+                case Qt.Key_3: store.setInk(2); break;
+                case Qt.Key_4: store.setInk(3); break;
+                case Qt.Key_BracketLeft: store.setWeight(store.weight - 1); break;
+                case Qt.Key_BracketRight: store.setWeight(store.weight + 1); break;
+                case Qt.Key_Delete: case Qt.Key_Backspace: store.removeChosen(); break;
+                case Qt.Key_Left: if (!store.chosen.length) return; store.nudge(-step, 0); break;
+                case Qt.Key_Right: if (!store.chosen.length) return; store.nudge(step, 0); break;
+                case Qt.Key_Up: if (!store.chosen.length) return; store.nudge(0, -step); break;
+                case Qt.Key_Down: if (!store.chosen.length) return; store.nudge(0, step); break;
                 default: return;
                 }
                 event.accepted = true;
             }
             Keys.onReleased: event => {
+                if (event.key === Qt.Key_Shift) board.shiftHeld = false;
                 if (event.key === Qt.Key_Space && !event.isAutoRepeat) { board.spaceHeld = false; event.accepted = true; }
             }
 
@@ -124,6 +146,21 @@ ShellRoot {
                 }
             }
 
+            // A picture let go on the window goes on the paper where it lands, under the ink.
+            DropArea {
+                anchors.fill: parent
+                keys: ["text/uri-list"]
+                onDropped: d => {
+                    const files = (d.urls ?? []).map(u => String(u)).filter(u => u.startsWith("file://"))
+                        .map(u => decodeURIComponent(u.replace(/^file:\/\/(localhost)?/, "")))
+                        .filter(f => /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(f));
+                    if (!files.length) { store.say(Words.tr("Only pictures go on the paper: PNG, JPEG, WebP, GIF, BMP or TIFF")); return; }
+                    d.accept();
+                    root.closeAll();
+                    store.paste(board.viewBox(), board.toContent(Qt.point(d.x, d.y)), files);
+                }
+            }
+
             Writing {
                 id: wordsField
                 paper: board
@@ -134,7 +171,7 @@ ShellRoot {
             // With a menu open, a press anywhere else puts it away and draws nothing.
             MouseArea {
                 anchors.fill: parent
-                visible: useMenu.open || recent.open
+                visible: useMenu.open || recent.open || paperMenu.open
                 acceptedButtons: Qt.AllButtons
                 onPressed: root.closeAll()
             }
@@ -150,11 +187,24 @@ ShellRoot {
                     selected: recent.open
                     onClicked: { const o = !recent.open; root.closeAll(); recent.open = o; if (o) store.refresh(); }
                 }
+                Tool {
+                    id: paperButton
+                    glyph: "paper" + store.paper.charAt(0).toUpperCase() + store.paper.slice(1)
+                    words: Words.tr("Paper: plain, dots, squares or lines"); tips: tip
+                    selected: paperMenu.open
+                    onClicked: { const o = !paperMenu.open; root.closeAll(); paperMenu.open = o; }
+                }
             }
 
             Capsule {
                 id: tools
-                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Sizes.edge }
+                // Centred between the side capsules when they all fit on one row; in a narrower window it takes
+                // a row of its own under them, so no capsule ever covers another.
+                readonly property bool oneRow: leftBar.width + width + rightBar.width + Sizes.edge * 4 <= parent.width
+                x: oneRow ? Math.max(leftBar.x + leftBar.width + Sizes.edge, Math.min(Math.round((parent.width - width) / 2), rightBar.x - Sizes.edge - width))
+                          : Math.round((parent.width - width) / 2)
+                y: oneRow ? Sizes.edge : leftBar.y + leftBar.height + Style.stepItem
+                Tool { glyph: "select"; words: Words.tr("Choose and move"); keys: "V"; tips: tip; selected: store.tool === "select"; onClicked: root.choose("select") }
                 Tool { glyph: "pen"; words: Words.tr("Pen"); keys: "P"; tips: tip; selected: store.tool === "pen"; onClicked: root.choose("pen") }
                 Tool { glyph: "marker"; words: Words.tr("Highlighter"); keys: "H"; tips: tip; selected: store.tool === "highlighter"; onClicked: root.choose("highlighter") }
                 Tool { glyph: "eraser"; words: Words.tr("Eraser: takes away what it touches"); keys: "E"; tips: tip; selected: store.tool === "eraser"; onClicked: root.choose("eraser") }
@@ -174,9 +224,10 @@ ShellRoot {
                         keys: String(index + 1)
                         tips: tip
                         selected: store.ink === index
-                        onClicked: { store.ink = index; if (store.tool === "eraser") store.tool = "pen"; }
+                        onClicked: { store.setInk(index); if (store.tool === "eraser") store.tool = "pen"; }
                     }
                 }
+                Weight { model: store; tips: tip }
                 Item {
                     width: Style.stepGroup; height: Sizes.tool
                     Rectangle { anchors.centerIn: parent; width: Style.hairline; height: Sizes.tool / 2; color: Theme.tint(Style.lineHair) }
@@ -242,6 +293,12 @@ ShellRoot {
                 }
             }
 
+            PaperMenu {
+                id: paperMenu
+                model: store
+                anchors { left: parent.left; top: leftBar.bottom; leftMargin: Sizes.edge; topMargin: Style.stepItem }
+                onChosen: paperMenu.open = false
+            }
             Recent {
                 id: recent
                 model: store

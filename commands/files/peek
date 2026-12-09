@@ -11,7 +11,8 @@ declare -F files_list >/dev/null || { echo "takumi: the files library is missing
 # What Space shows in Files. One object: path, kind, size, modified, and as the kind has them: text (the first
 # 16 KB, whole lines), whole, lines; pages, title and image (the first page, drawn by pdftoppm); seconds,
 # width, height, title, artist, album, and image (a frame a tenth of the way in, by ffmpeg); a folder's count
-# and first names. Pictures are shown by the window itself. Images are kept in $XDG_RUNTIME_DIR/takumi-files/peek.
+# and first names; an archive's inside ("read", "unreadable" or "nobsdtar"), entries (its first 200: name, size,
+# folder), files, folders, bytes once taken out and whole, by bsdtar -tv, nothing taken out. Pictures are shown by the window itself. Images are kept in $XDG_RUNTIME_DIR/takumi-files/peek.
 # Exit status: 0 · 2 usage · 3 it cannot be read · 4 there is no such file.
 (( $# == 1 )) || { echo "usage: takumi files peek <file>" >&2; exit 2; }
 files_peek "$1"

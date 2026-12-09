@@ -2,6 +2,11 @@
 // Sketch's own stroke marks, on the shell's 24 grid and drawn at its 1.6 stroke by Mark.qml, for the tools and verbs
 // the shell's set (Look/Icons.js) has no mark for. Takumi's own simple geometry.
 var paths = {
+    select:    "M5.5 4l3.6 14.2l2.4 -5.4l5.6 -2.1Z M11.5 12.8l4.6 4.6",
+    paperPlain:   "M7 3.5h10a2 2 0 0 1 2 2v13a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-13a2 2 0 0 1 2 -2Z",
+    paperDots:    "M7 3.5h10a2 2 0 0 1 2 2v13a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-13a2 2 0 0 1 2 -2Z M9 8.5h.01 M12 8.5h.01 M15 8.5h.01 M9 12h.01 M12 12h.01 M15 12h.01 M9 15.5h.01 M12 15.5h.01 M15 15.5h.01",
+    paperSquares: "M7 3.5h10a2 2 0 0 1 2 2v13a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-13a2 2 0 0 1 2 -2Z M5 9h14 M5 15h14 M10 3.5v17 M14 3.5v17",
+    paperLines:   "M7 3.5h10a2 2 0 0 1 2 2v13a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-13a2 2 0 0 1 2 -2Z M8 8.5h8 M8 12h8 M8 15.5h8",
     pen:       "M4.5 19.5l1-4.2L15.8 5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.7 18.5Z M14 6.8l3.2 3.2",
     marker:    "M4 20h7 M7.5 16.5l-1.8-1.8l8.6-8.6a1.8 1.8 0 0 1 2.5 0l1.1 1.1a1.8 1.8 0 0 1 0 2.5l-8.6 8.6Z M5.7 14.7L4.5 17.6l2.8-1.2",
     eraser:    "M9 20h11 M5 14.6l8.5-8.5a2 2 0 0 1 2.8 0l3 3a2 2 0 0 1 0 2.8L12.6 18.6a3 3 0 0 1 -2.1 .9H9.2a2 2 0 0 1 -1.4 -.6L5 16.4a1.3 1.3 0 0 1 0 -1.8Z M9.2 10.4l5 5",

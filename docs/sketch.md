@@ -9,16 +9,19 @@ a finger or the mouse, each treated the same. "sketch", "draw", "whiteboard",
 
 `shell/apps/sketch.qml` and `shell/apps/Sketch/`, a Quickshell window of its
 own titled "Sketch", started by `takumi sketch open`. The paper fills it:
-white whatever the theme, as the page a sketch ends up on, with faint dots
-that move as the paper moves. Three small capsules float at the top, in the
-theme's surface:
+white whatever the theme, as the page a sketch ends up on, plain or with
+faint dots, squares or lines that move as the paper moves. Three small
+capsules float at the top, in the theme's surface:
 
-- **New** and **Recent** on the left. Recent opens a strip of the sketches in
-  `~/Pictures/Sketches`, the last changed first; one opens where you left
-  it, every part still editable.
-- **The tools** in the middle: Pen (P), Highlighter (H), Eraser (E), Shapes
-  (S), Words (T); four inks (1 to 4): black, and the theme's blue, green and
-  violet deepened until they read on white paper; Undo (Super+Z) and Redo
+- **New**, **Recent** and **Paper** on the left. Recent opens a strip of the
+  sketches in `~/Pictures/Sketches`, the last changed first; one opens where
+  you left it, every part still editable. Paper opens a short menu: Plain,
+  Dots, Squares, Lines (see [The paper](#the-paper)).
+- **The tools** in the middle: Choose and move (V), Pen (P), Highlighter (H),
+  Eraser (E), Shapes (S), Words (T); four inks (1 to 4): black, and the
+  theme's blue, green and violet deepened until they read on white paper,
+  each a dot of its ink on a rim of white paper, so black reads as black ink
+  on a dark surface too; the width ([ and ]); Undo (Super+Z) and Redo
   (Super+Shift+Z or Super+Y). A tool's name and key come under it after half
   a second's hover, and its neighbours' at once while one is showing.
 - **Use it** on the right: Copy as image (Super+C), Save as PNG… (Super+S),
@@ -26,8 +29,9 @@ theme's surface:
   Make this my signature.
 
 Keys are said as Takumi's keys; the window hears Ctrl, as every app does
-([harmony-keys.md](harmony-keys.md)). Super+N starts a new sketch and Super+W
-closes the window, keeping the sketch.
+([harmony-keys.md](harmony-keys.md)), and the copy and paste keys Harmony
+sends for Super+C and Super+V. Super+N starts a new sketch and Super+W closes
+the window, keeping the sketch.
 
 With nothing drawn, the middle of the paper says what it is for. What a verb
 did is said under Use it for a few seconds, red only when it failed. The
@@ -56,23 +60,92 @@ whole sketch.
 - **Words**: press where they go and type; Enter or a press elsewhere keeps
   them, Esc lets them go. Pressing words already there writes them again;
   emptied, they are taken away.
+- **The width**: fine, medium or bold for the pen, the highlighter and shapes;
+  small, medium or large for words. The control after the inks shows the one
+  in hand as a dot of its size (its tip names it); a press takes the next, and
+  [ and ] step down and up. Every launch starts at medium, as it starts with
+  black: neither is remembered. In the sketch's units:
+
+  | | fine | medium | bold |
+  |---|---|---|---|
+  | Pen | 1.8 | 3 | 5.5 |
+  | Highlighter | 9 | 16 | 26 |
+  | Shapes | 1.5 | 2.5 | 4.5 |
+  | Words (size) | 14 | 20 | 30 |
 - **The paper**: two fingers, the touchpad's two-finger scroll, Space and
   drag, or the middle button move it; a pinch or Ctrl and the wheel (Ctrl+=
   and Ctrl+−) bring it closer, from 20% to 500%. Ctrl+0 shows the whole
   sketch, at 100% when it fits. A stroke a first finger began is let go when
   a second finger lands.
 
+### Choosing and moving
+
+With **Choose and move** (V) in hand:
+
+- A press on a part chooses it (its line, or anywhere inside words, a
+  picture, a box or an ellipse; ink before the picture under it). A drag on
+  empty paper draws a box: the parts wholly inside it are chosen. With Shift
+  held, a press adds a part or takes it away, and a box adds to what is
+  chosen. A press on empty paper chooses nothing.
+- The chosen parts show a quiet box round them, a hairline in the accent
+  (deepened to read on white), with a round handle at each corner.
+- A drag on a chosen part, or inside their box, moves them; a drag on a
+  corner grows or shrinks them from the opposite corner, keeping their shape:
+  words take a larger size, strokes and shapes their points, a picture its
+  box; a line keeps its width.
+- Delete or Backspace takes them away; Super+D makes a copy a little down and
+  across, chosen; Super+A chooses every part (and picks up Choose); an ink
+  (pressed or 1 to 4) colours them, a highlighter taking the theme's yellow
+  for black, a picture keeping its own; a width ([, ], or the control) gives
+  them that width or size; the arrow keys move them a unit, ten with Shift;
+  Esc chooses nothing.
+- Super+C puts the chosen parts on the clipboard as Sketch's own (with
+  nothing chosen it is Copy as image, as before); Super+V pastes them, a
+  little down and across each time the same parts are pasted again, or in
+  the middle of the paper in sight when they would land out of it. They paste
+  into another sketch too, bringing their pictures.
+
+Each of these is one step to undo, a whole drag included; choosing alone is
+none. Undo, redo, another tool, New or another sketch choose nothing.
+
+### Pictures on the paper
+
+Super+V with a picture on the clipboard (PNG, JPEG, WebP, GIF, BMP or TIFF,
+read with `wl-paste`; or picture files copied in Files), or picture files let
+go on the window, puts each on the paper: as large as it is, or smaller to
+fit well inside the paper in sight, in its middle or where it was let go,
+chosen and with Choose in hand. A picture is drawn under all the ink,
+highlighters included; Choose moves and scales it; the eraser takes it away
+whole. It is copied in beside the sketch (see
+[Where sketches live](#where-sketches-live)), so the sketch keeps it whatever
+happens to the file it came from.
+
+### The paper
+
+Plain, Dots (a sketch's paper until one is chosen), Squares, or Lines, a line
+of writing apart, chosen from the Paper menu, the one in use marked in the
+accent. It is kept with the sketch and comes back when it opens; a new sketch
+takes the last one chosen. Changing it changes no ink, so it is not a step to
+undo. The guides are only on screen: the picture beside a sketch, a saved PNG
+or PDF, a copy, a signature or a drawing put into a PDF are the ink and
+pictures on white (or on nothing), never the guides, as the menu says.
+
 Nothing moves for a key or a tool change: they are pressed many times a
-minute. Use it and Recent grow from their buttons in about 170 ms and fade
-quicker; with reduce motion they only fade.
+minute, so tools, inks, widths, nudges and zoom change at once. Use it,
+Recent and Paper grow from their buttons in about 170 ms and fade quicker;
+with reduce motion they only fade.
 
 ### How it is drawn
 
-Three canvases: the dots; the ink, drawn again when the sketch changes or
-every 70 ms while the paper moves (and slid and scaled in between); and the
-wet ink, the stroke being drawn, alone. `shell/apps/Sketch/Ink.js` holds the
-parts, how each is drawn, the straightening and what the eraser touches;
-`lib/sketch.sh` draws the same parts with
+Three canvases: the paper's guides; the ink, drawn again when the sketch
+changes or every 70 ms while the paper moves (and slid and scaled in
+between), pictures first, then highlighters, then the rest; and the wet ink,
+the stroke being drawn, alone. While chosen parts are dragged, the ink is
+drawn as they would be, and the sketch changes once, when they are let go.
+The chosen box and the box being drawn are plain items over the canvases.
+`shell/apps/Sketch/Ink.js` holds the parts, how each is drawn, the
+straightening, what the eraser touches, and what choosing, moving and
+scaling do to a part; `lib/sketch.sh` draws the same parts with
 [Pillow](https://pillow.readthedocs.io/) for the picture, so a change to how
 a part looks is made in both.
 
@@ -81,27 +154,43 @@ a part looks is made in both.
 ```
 ~/Pictures/Sketches/<date time>.json   the parts, so it opens again editable
 ~/Pictures/Sketches/<date time>.png    its picture, on white, cut to the ink, twice its size
+~/Pictures/Sketches/<date time> pictures/<n>.png|jpg   the pictures pasted into it
 $XDG_RUNTIME_DIR/takumi-sketch/stamp.png   the ink alone, handed to takumi pdf stamp
 ~/.local/share/takumi/signature.png    your signature, when you make a sketch it (docs/documents.md)
 ```
 
-A sketch is named when its first line is drawn, written a second after the
-last change, and its picture drawn beside it then. An emptied sketch keeps
-no picture and leaves the recent strip. Closing the window keeps it first.
+A sketch is named when its first line is drawn (or a picture is pasted into
+it), written a second after the last change, and its picture drawn beside it
+then. An emptied sketch keeps no picture and leaves the recent strip.
+Closing the window keeps it first.
+
+A pasted picture is copied into the `pictures` folder beside the sketch,
+numbered: a PNG or JPEG as it is, anything else as PNG; turned upright when
+its camera says so, and no larger than 3000 pixels a side. A part names it
+from the sketch's own folder, so a sketch moved together with its pictures
+folder stays whole. Undoing a picture leaves its file there.
 
 The `.json`:
 
 ```json
-{ "takumi": "sketch", "version": 1, "items": [
+{ "takumi": "sketch", "version": 2, "paper": "plain" | "dots" | "squares" | "lines", "items": [
   { "kind": "pen", "color": "#14161b", "width": 3, "points": [[x, y, pressure], …] },
   { "kind": "highlighter", "color": "#ffd166", "width": 16, "points": [[x, y], …] },
   { "kind": "line" | "arrow" | "rect" | "ellipse", "color": "…", "width": 2.5, "from": [x, y], "to": [x, y] },
-  { "kind": "text", "color": "…", "size": 20, "at": [x, y], "text": "Plan A" } ] }
+  { "kind": "text", "color": "…", "size": 20, "at": [x, y], "text": "Plan A" },
+  { "kind": "image", "src": "<date time> pictures/1.png", "at": [x, y], "size": [w, h] } ] }
 ```
 
 in the sketch's own units, a pixel at 100%; a pen without pressure leaves the
-third number out. The ink keeps the colour it was drawn in: a new theme does
-not recolour old sketches.
+third number out; `at` is the top left of words and of a picture. The ink
+keeps the colour it was drawn in: a new theme does not recolour old
+sketches. Version 1, before paper and pictures, has no `paper` and opens
+with dots; it is written as version 2 once it changes. A picture whose file
+is gone is left out of the drawing, on screen and in the picture.
+
+Sketch's own parts on the clipboard are `application/x-takumi-sketch`:
+`{ "takumi": "sketch-parts", "items": [...] }`, a picture named by its full
+path.
 
 ## Using it
 
@@ -127,7 +216,8 @@ not recolour old sketches.
 takumi sketch open [sketch.json|sketch.png]            the window, on a sketch (hidden)
 takumi sketch list [--limit <n>]                       the sketches, the last changed first (hidden)
 takumi sketch render <sketch.json> [out.png|out.pdf] [--transparent] [--scale <1-4>]
-takumi sketch copy <sketch.json>
+takumi sketch copy <sketch.json> | --parts                (--parts: the parts on standard input)
+takumi sketch paste <sketch.json> [picture…]            the clipboard, or picture files, into it
 takumi sketch save <sketch.json> png|pdf [out]
 takumi sketch send <sketch.json> phone|nearby
 takumi sketch stamp <sketch.json>                      into a PDF, through the Core
@@ -138,26 +228,41 @@ takumi pdf stamp [picture.png] [file.pdf] [--page …] [--corner …]
 All of `takumi sketch` is hidden from the Palette and Intent: the window is
 the way in. Exit status: 0 done · 1 it could not be done · 2 usage, no such
 sketch, or a place outside your home folder · 3 nothing drawn, nothing
-chosen, or python-pillow missing · 4 (signature) you have one already.
+chosen, nothing to paste, no picture, or python-pillow missing · 4
+(signature) you have one already.
+
+`takumi sketch paste` prints a line for each thing it made part of the sketch,
+for the window: `picture TAB <name> TAB <width> TAB <height>` for a picture
+copied in, `parts TAB <JSON>` for Sketch's own parts, any picture in them
+from beside another sketch copied in beside this one. The sketch's `.json`
+need not be written yet.
 
 ## Not yet
 
-- Selecting a part to move it, and a line's thickness of your own.
-- Pages, layers, or a picture to draw over (Capture Studio's Mark up draws
-  over a screenshot).
+- A lasso to choose by; turning parts; a width between the three.
+- Pages or layers (Capture Studio's Mark up draws over a screenshot).
 - Text over several lines.
+- The paper's guides in a saved picture.
 
 ## Testing
 
-`test/sketch` runs the commands against a fake clipboard, chooser, shell and
-`takumi phone send` / `takumi share`; where Python has Pillow it also draws
-real pictures and PDFs and looks at their pixels (the size cut to the ink,
-white paper or none, the highlighter under the pen). `test/sketch.js` runs
-`Ink.js` under node: shapes straightened, scribbles left alone, the eraser's
-reach, pressure, a shaking hand, and the order things are drawn in.
+`test/sketch` runs the commands against a fake clipboard (both ways),
+chooser, shell and `takumi phone send` / `takumi share`; where Python has
+Pillow it also draws real pictures and PDFs and looks at their pixels (the
+size cut to the ink, white paper or none, the highlighter under the pen, a
+picture under the ink, no guides), and pastes real pictures (copied in,
+numbered, kept as PNG, made smaller, brought along with parts from another
+sketch). `test/sketch.js` runs `Ink.js` under node: shapes straightened,
+scribbles left alone, the eraser's reach, pressure, a shaking hand, the order
+things are drawn in, pictures, and choosing, moving, scaling, recolouring
+and widths.
 `test/pdf` covers `--stamp` and `takumi pdf stamp`.
 
-Check on a running Takumi: the window's look in a light and a dark theme;
+Check on a running Takumi: choosing with a box, moving, growing by each
+corner, Shift, Super+D, the arrows, Delete, undo after each; copy and paste
+of parts and of a picture from a browser; a picture let go from Files; the
+four papers while the paper moves and zooms; the width control and its dot;
+the window's look in a light and a dark theme;
 pressure with a pen tablet, the eraser end, and hover; a touchscreen's one
 finger drawing and two fingers moving and zooming; a touchpad pinch (it
 needs niri to pass pointer gestures on).

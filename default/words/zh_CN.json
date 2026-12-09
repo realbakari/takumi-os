@@ -3004,5 +3004,66 @@
   "The page could not be opened.": "无法打开页面。",
   "Your Music folder has no songs yet": "你的音乐文件夹里还没有歌曲",
   "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "音乐会播放你音乐文件夹里的歌曲，按专辑和艺人排列，信息读自歌曲标签。把歌曲或整张专辑复制进去，它们就会显示在这里。",
-  "Open the Music folder": "打开音乐文件夹"
+  "Open the Music folder": "打开音乐文件夹",
+  "Choose and move": "选择并移动",
+  "Line width: fine": "线宽：细",
+  "Line width: medium": "线宽：中",
+  "Line width: bold": "线宽：粗",
+  "Words size: small": "文字大小：小",
+  "Words size: medium": "文字大小：中",
+  "Words size: large": "文字大小：大",
+  "Nothing could be copied": "无法复制任何内容",
+  "Nothing could be pasted": "无法粘贴任何内容",
+  "Only pictures go on the paper: PNG, JPEG, WebP, GIF, BMP or TIFF": "纸上只能放图片：PNG、JPEG、WebP、GIF、BMP 或 TIFF",
+  "Paper: plain, dots, squares or lines": "纸张：空白、点阵、方格或横线",
+  "Plain": "空白",
+  "Dots": "点阵",
+  "Squares": "方格",
+  "Lines": "横线",
+  "The guides stay on screen: saved and copied pictures leave them out": "辅助线只在屏幕上：保存和复制的图片里没有它们",
+  "Copied {n} parts": {
+    "other": "已复制 {n} 个部分"
+  },
+  "This folder is not yours to change: what is here can be copied, not cut": "这个文件夹不归你修改：这里的内容可以复制，不能剪切",
+  "{name} is cut: paste it in another folder to move it there": "已剪切 {name}：粘贴到另一个文件夹即可移到那里",
+  "{n} items are cut: paste in another folder to move them there": {
+    "other": "已剪切 {n} 项：粘贴到另一个文件夹即可移到那里"
+  },
+  "What is cut is in this folder already: paste it in another": "剪切的内容已在这个文件夹里：请粘贴到另一个文件夹",
+  "Cut": "剪切",
+  "Move here": "移到这里",
+  "Find below this folder": "在此文件夹及其子文件夹中查找",
+  "Ordered by {order}: press for the next order": "按{order}排序：按下切换到下一种排序",
+  "Find by name in {name} and below": "按名称在 {name} 及其下查找",
+  "Type part of a name: {name} and every folder below it are looked in": "输入名称的一部分：将在 {name} 及其下的每个文件夹中查找",
+  "Looking in {name} and below…": "正在 {name} 及其下查找…",
+  "Nothing in {name} or below is called “{words}”": "{name} 及其下没有名为“{words}”的项目",
+  "The first {n} found: add a word to find fewer": {
+    "other": "前 {n} 项：再加一个词可缩小范围"
+  },
+  "{n} found": {
+    "other": "找到 {n} 项"
+  },
+  "still looking": "仍在查找",
+  "Enter opens · Shift+Enter shows it in its folder · Escape comes back": "Enter 打开 · Shift+Enter 在所在文件夹中显示 · Esc 返回",
+  "in {folder}": "位于 {folder}",
+  "Show it in its folder": "在所在文件夹中显示",
+  "Its contents cannot be read as an archive": "无法将其内容作为压缩包读取",
+  "What it holds cannot be read without bsdtar": "没有 bsdtar 无法读取其中内容",
+  "Holds": "包含",
+  "{n} files": {
+    "other": "{n} 个文件"
+  },
+  "{n} folders": {
+    "other": "{n} 个文件夹"
+  },
+  "{size} once taken out": "解压后 {size}",
+  "and {n} more": {
+    "other": "还有 {n} 项"
+  },
+  "There is no folder {folder}": "没有文件夹 {folder}",
+  "{n} shown; there are more: add a word to find fewer": {
+    "other": "显示了 {n} 项；还有更多：再加一个词可缩小范围"
+  },
+  "Find files and folders by name in a folder and every folder below it": "在一个文件夹及其下所有文件夹中按名称查找文件和文件夹"
 }

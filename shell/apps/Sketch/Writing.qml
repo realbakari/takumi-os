@@ -12,7 +12,7 @@ TextInput {
     property real atY: 0
     property int index: -1           // the part written again, or -1 for new words
     property string ink: "#000000"
-    property real size: Sizes.textSize
+    property real size: 20
     readonly property bool writing: visible
 
     visible: false
@@ -37,7 +37,7 @@ TextInput {
         index = i;
         atX = x; atY = y;
         if (i >= 0) { const it = model.items[i]; text = it.text; ink = it.color; size = it.size; }
-        else { text = ""; ink = model.inkColor; size = Sizes.textSize; }
+        else { text = ""; ink = model.inkColor; size = model.textSize; }
         paper.editing = i;
         visible = true;
         forceActiveFocus();

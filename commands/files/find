@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Find files and folders by name in a folder and every folder below it
+usage: [--json] [--hidden] [--most <n>] <folder> <words…>
+example: takumi files find ~/Documents tax 2024
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; . "$l/words.sh"; break; }; done
+declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# A name is found when it holds every word, in any case and any order ("tax 2024" finds "2024 Tax return.pdf").
+# Hidden things (a leading dot, or named in a folder's .hidden) are left out unless --hidden. fd looks where it is
+# installed, find where not; neither leaves the folder's disk (lib/files.sh, files_find). At most 500, or --most.
+# With --json, a line of JSON for each as it is found, then {"event":"done","count","more"}, which Files reads;
+# without, a path a line. Exit status: 0 · 1 python3 or jq is missing · 2 usage · 4 there is no such folder.
+json=no hidden=no most=500 args=()
+while (( $# )); do
+  case "$1" in
+    --json) json=yes ;;
+    --hidden) hidden=yes ;;
+    --most) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || { echo "usage: takumi files find [--json] [--hidden] [--most <n>] <folder> <words…>" >&2; exit 2; }; most=$2; shift ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+(( ${#args[@]} >= 2 )) || { echo "usage: takumi files find [--json] [--hidden] [--most <n>] <folder> <words…>" >&2; exit 2; }
+command -v jq >/dev/null || { echo "Files needs jq" >&2; exit 1; }
+folder=${args[0]}
+[[ -d "$folder" ]] || { words "There is no folder {folder}" folder="$folder" >&2; exit 4; }
+# Absolute, but as it was said: a folder reached through a link keeps its name, as the window says it.
+case "$folder" in /*) ;; *) folder="$PWD/$folder" ;; esac
+while [[ "$folder" == */ && "$folder" != / ]]; do folder=${folder%/}; done
+said="${args[*]:1}"
+[[ -n "${said// /}" ]] || { echo "usage: takumi files find [--json] [--hidden] [--most <n>] <folder> <words…>" >&2; exit 2; }
+if [[ $json == yes ]]; then files_find "$folder" "$said" "$hidden" "$most"; exit; fi
+files_find "$folder" "$said" "$hidden" "$most" | while IFS= read -r line; do
+  case "$line" in
+    *'"event":"found"'*) jq -r .path <<< "$line" ;;
+    *'"more":true'*) words_n "$(jq -r .count <<< "$line")" "{n} shown; there are more: add a word to find fewer" "{n} shown; there are more: add a word to find fewer" >&2 ;;
+  esac
+done
