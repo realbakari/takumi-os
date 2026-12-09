@@ -39,6 +39,15 @@ cat > "$t/bin/wl-copy" <<'FAKE'
 printf 'wl-copy %s\n' "$*" >> "$FAKE/calls"
 cat > "$FAKE/clipboard"
 FAKE
+# The clipboard to paste from: the types in $FAKE/types, each one's bytes in $FAKE/clip.<type with / as _>.
+cat > "$t/bin/wl-paste" <<'FAKE'
+#!/bin/sh
+printf 'wl-paste %s\n' "$*" >> "$FAKE/calls"
+case "$1" in --list-types) cat "$FAKE/types" 2>/dev/null; exit 0 ;; esac
+for a; do ty=$a; done
+f="$FAKE/clip.$(printf '%s' "$ty" | tr '/' '_')"
+[ -f "$f" ] && cat "$f"
+FAKE
 cat > "$t/bin/zenity" <<'FAKE'
 #!/bin/sh
 { printf 'zenity'; for a; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE/calls"
@@ -185,6 +194,52 @@ check "stamp in the Core: takumi pdf stamp itself, with the drawing" 'grep -qx "
 : > "$FAKE/qs-fail"
 check "stamp: no Core, 1, said" '[[ "$(run stamp "$s")" == "1|The Core is not running" ]]'
 rm -f "$FAKE/qs-fail"
+
+# --- Parts copied, and pasted; pictures on the paper ---
+reset; sketch "s"; s="$dir/s.json"
+printf '[{"kind":"pen","color":"#14161b","width":3,"points":[[0,0],[10,10]]}]' > "$t/parts"
+res=$("$repo/commands/sketch/copy" --parts < "$t/parts" 2>&1) || true
+check "copy --parts: Sketch's own parts on the clipboard ($res)" '[[ "$res" == "Copied: paste them into a sketch" ]] && grep -qx "wl-copy --type application/x-takumi-sketch" "$FAKE/calls" && jq -e ".takumi == \"sketch-parts\" and (.items | length) == 1" "$FAKE/clipboard" >/dev/null'
+check "copy --parts: what are not parts is 2" 'rc=0; said=$(printf "[1,2]" | "$repo/commands/sketch/copy" --parts 2>&1) || rc=$?; [[ "$said" == "Those are not parts of a sketch" ]] && (( rc == 2 ))'
+: > "$FAKE/types"
+check "paste: nothing to paste is 3, and said" '[[ "$(run paste "$s")" == "3|Nothing to paste: copy a picture, or parts of a sketch, first" ]]'
+check "paste: only for a sketch in your home folder" '[[ "$(run paste /tmp/x.json)" == 2\|* && "$(run paste "$t/other.json")" == 2\|* && "$(run paste)" == 2\|usage:* ]]'
+echo "application/x-takumi-sketch" > "$FAKE/types"; cp "$FAKE/clipboard" "$FAKE/clip.application_x-takumi-sketch"
+out=$("$repo/commands/sketch/paste" "$s")
+check "paste: Sketch's own parts, as they were copied" '[[ "$(cut -f 1 <<< "$out")" == parts && "$(cut -f 2- <<< "$out" | jq -c ".[0].points")" == "[[0,0],[10,10]]" ]]'
+
+if [[ -n "$real_py" ]]; then
+  "$real_py" -c 'from PIL import Image; Image.new("RGB", (400, 200), (200, 30, 30)).save("'"$t"'/red.png"); Image.new("RGB", (40, 30), (30, 30, 200)).save("'"$t"'/blue.webp", "WEBP")'
+  printf 'image/png\n' > "$FAKE/types"; cp "$t/red.png" "$FAKE/clip.image_png"
+  new="$dir/new.json"
+  out=$("$repo/commands/sketch/paste" "$new")
+  check "paste: a picture, copied in beside a sketch not yet written ($out)" '[[ "$out" == "picture	new pictures/1.png	400	200" ]] && cmp -s "$dir/new pictures/1.png" "$t/red.png" && [[ ! -e "$new" ]]'
+  out=$("$repo/commands/sketch/paste" "$new" "$t/blue.webp" "$t/parts")
+  check "paste files: a WebP kept as PNG, the next number; what is no picture left out ($out)" '[[ "$out" == "picture	new pictures/2.png	40	30" ]]'
+  check "paste files: none a picture is 3" '[[ "$(run paste "$new" "$t/parts")" == "3|parts is not a picture" ]]'
+  "$real_py" -c 'from PIL import Image; Image.new("RGB", (5000, 1000)).save("'"$t"'/wide.png")'
+  check "a picture larger than 3000 pixels a side is kept that large" '[[ "$("$repo/commands/sketch/paste" "$new" "$t/wide.png")" == "picture	new pictures/3.png	3000	600" ]]'
+  # Parts from another sketch bring their pictures with them; this sketch's own stay where they are.
+  printf '{"takumi":"sketch-parts","items":[{"kind":"image","src":"%s","at":[0,0],"size":[40,20]},{"kind":"image","src":"%s","at":[0,0],"size":[40,20]}]}' \
+    "$dir/new pictures/1.png" "$dir/s pictures/1.png" > "$FAKE/clip.application_x-takumi-sketch"
+  mkdir -p "$dir/s pictures"; cp "$t/red.png" "$dir/s pictures/1.png"
+  printf 'application/x-takumi-sketch\nimage/png\n' > "$FAKE/types"
+  out=$("$repo/commands/sketch/paste" "$new")
+  check "paste parts: a picture from another sketch copied in, its own named from here ($out)" '[[ "$(cut -f 2- <<< "$out" | jq -r "map(.src) | join(\",\")")" == "new pictures/1.png,new pictures/4.png" ]] && cmp -s "$dir/new pictures/4.png" "$t/red.png"'
+
+  # Drawn: a picture under the ink, at its place; one whose file is gone left out; the paper's guides never.
+  printf '{"takumi":"sketch","version":2,"paper":"squares","items":[{"kind":"pen","color":"#14161b","width":4,"points":[[0,50],[200,50]]},{"kind":"image","src":"new pictures/1.png","at":[0,0],"size":[200,100]},{"kind":"image","src":"gone/1.png","at":[0,0],"size":[10,10]}]}\n' > "$new"
+  run render "$new" >/dev/null
+  png="$dir/new.png"
+  check "real: a picture is drawn, at its size ($(pix "$png"))" '[[ "$(pix "$png")" == 504x296 ]]'
+  check "real: the picture where it is ($(pix "$png" 0.3 0.3))" '[[ "$(pix "$png" 0.3 0.3)" == "200,30,30,255" ]]'
+  check "real: the ink over the picture ($(pix "$png" 0.5 0.5))" 'c=$(pix "$png" 0.5 0.5); r=${c%%,*}; (( r < 90 ))'
+  check "real: no guides on the paper round it" '[[ "$(pix "$png" 0.02 0.5)" == "255,255,255,255" ]]'
+else
+  echo "   (Python without Pillow; pictures are not checked here)"
+fi
+check "a version 1 sketch, with no paper, still opens: it is dots" 'grep -q "Ink.papers.indexOf(parsed.paper) >= 0 ? parsed.paper : \"dots\"" shell/apps/Sketch/SketchModel.qml'
+check "Pillow draws pictures first, as Ink.js layers them" 'grep -q "i.get(\"kind\") == \"image\"\] + \[i for i in items if i.get(\"kind\") == \"highlighter\"\]" lib/sketch.sh'
 
 # --- The window ---
 : > "$FAKE/calls"

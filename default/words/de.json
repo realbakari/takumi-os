@@ -3079,5 +3079,25 @@
   "The page could not be opened.": "Die Seite konnte nicht geöffnet werden.",
   "Your Music folder has no songs yet": "Dein Musik-Ordner hat noch keine Songs",
   "Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.": "Musik spielt die Songs in deinem Musik-Ordner, nach Album und Künstler, gelesen aus ihren Tags. Kopiere Songs oder ganze Alben hinein, dann erscheinen sie hier.",
-  "Open the Music folder": "Musik-Ordner öffnen"
+  "Open the Music folder": "Musik-Ordner öffnen",
+  "Choose and move": "Auswählen und verschieben",
+  "Line width: fine": "Linienstärke: fein",
+  "Line width: medium": "Linienstärke: mittel",
+  "Line width: bold": "Linienstärke: kräftig",
+  "Words size: small": "Textgröße: klein",
+  "Words size: medium": "Textgröße: mittel",
+  "Words size: large": "Textgröße: groß",
+  "Nothing could be copied": "Nichts konnte kopiert werden",
+  "Nothing could be pasted": "Nichts konnte eingefügt werden",
+  "Only pictures go on the paper: PNG, JPEG, WebP, GIF, BMP or TIFF": "Aufs Papier kommen nur Bilder: PNG, JPEG, WebP, GIF, BMP oder TIFF",
+  "Paper: plain, dots, squares or lines": "Papier: blanko, gepunktet, kariert oder liniert",
+  "Plain": "Blanko",
+  "Dots": "Gepunktet",
+  "Squares": "Kariert",
+  "Lines": "Liniert",
+  "The guides stay on screen: saved and copied pictures leave them out": "Die Hilfslinien bleiben auf dem Bildschirm: gespeicherte und kopierte Bilder lassen sie weg",
+  "Copied {n} parts": {
+    "one": "{n} Teil kopiert",
+    "other": "{n} Teile kopiert"
+  }
 }

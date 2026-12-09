@@ -21,17 +21,23 @@ Singleton {
     readonly property int thumbHeight:  Style.space(88)
     readonly property int thumbRadius:  Style.space(10)
     readonly property int hintWidth:    Style.space(420)      // the empty paper's words: a comfortable line
+    readonly property var weightDots:   [Style.space(5), Style.space(9), Style.space(14)]   // fine, medium, bold, as the width control shows them
+    readonly property int paperWidth:   Style.space(200)      // the paper's menu
+    readonly property int handle:       Style.space(9)        // a corner of the chosen parts' box, to grow them by
+    readonly property int handleReach:  Style.space(12)       // how near a press must land to take hold of one
 
-    // The ink, in the sketch's own units (a pixel at 100%).
-    readonly property real penWidth:        3
-    readonly property real highlightWidth:  16
-    readonly property real shapeWidth:      2.5
-    readonly property real textSize:        20
+    // The ink, in the sketch's own units (a pixel at 100%). Its widths are Ink.js's.
     readonly property real eraserReach:     8                 // on screen, whatever the zoom
+    readonly property real chooseReach:     6                 // on screen: how near a part a press takes hold of it
+    readonly property real copyStep:        16                // a copy lands this far down and across from what it copies
+    readonly property real nudge:           1                 // an arrow key moves the chosen parts this far; with Shift,
+    readonly property real nudgeFar:        10                // this far
+    readonly property real pictureRoom:     0.6               // a pasted picture is never larger than this share of the paper in sight
     readonly property real minStep:         0.9               // a point closer than this to the last is not kept (on screen)
     readonly property real zoomLeast:       0.2
     readonly property real zoomMost:       5
-    readonly property real gridStep:        24                // the paper's faint dots
+    readonly property real gridStep:        24                // the paper's faint dots and squares
+    readonly property real ruleStep:        32                // its lines, a line of writing apart
 
     readonly property int hold:         550                   // a still pen this long straightens what it drew
     readonly property int holdSlop:     3                     // moving less than this (on screen) is still

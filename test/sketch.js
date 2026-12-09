@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "../shell/apps/Sketch/Ink.js"), "utf8").replace(/^\.pragma.*$/m, "");
-const Ink = new Function(src + "; return { recognise, touches, bounds, settle, paint, widthAt, textAt, barbs };")();
+const Ink = new Function(src + "; return { recognise, touches, bounds, settle, paint, widthAt, textAt, barbs, box, boxOf, partAt, within, moved, scaled, recoloured, restyled, scaleFor, layers, widths, papers };")();
 
 let bad = 0, n = 0;
 function check(what, ok) { n++; if (!ok) { console.log("   FAIL: " + what); bad = 1; } }
@@ -72,6 +72,46 @@ const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls.push(
 Ink.paint(ctx, [pen, { kind: "highlighter", color: "#ffd166", width: 16, points: [[0, 0], [5, 5], [9, 9]] }, { kind: "ellipse", color: "#000000", width: 2, from: [40, 10], to: [10, 30] }, words]);
 const seq = calls.filter(c => /^(alpha|ellipse|fillText|quadraticCurveTo)/.test(c));
 check("highlighter first and see-through, then the pen, the ellipse by its box, the words (" + seq.slice(0, 3).join("|") + ")", seq[0] === "alpha 0.32" && seq[1] === "quadraticCurveTo" && seq.includes("ellipse 10,10,30,20") && seq[seq.length - 1] === "fillText");
+
+// Pictures: under everything, drawn once loaded, touched anywhere on them, in the box round the ink.
+const pic = { kind: "image", src: "a pictures/1.png", at: [10, 20], size: [100, 50] };
+const calls2 = [];
+const ctx2 = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => calls2.push(k + (k === "drawImage" ? " " + a.join(",") : "")), set: (o, k, v) => { o[k] = v; return true; } });
+Ink.paint(ctx2, [pen, pic], it => "file:///x/" + it.src);
+const first = calls2.findIndex(c => c.startsWith("drawImage"));
+check("a picture is drawn first, at its place and size (" + calls2[first] + ")", first >= 0 && calls2[first] === "drawImage file:///x/a pictures/1.png,10,20,100,50" && calls2.slice(first + 1).some(c => c === "stroke"));
+calls2.length = 0; Ink.paint(ctx2, [pic], () => "");
+check("a picture not yet loaded is not drawn", !calls2.some(c => c.startsWith("drawImage")));
+check("the eraser touches a picture anywhere on it", Ink.touches(pic, [60, 45], 1) && !Ink.touches(pic, [60, 90], 1));
+check("the box round the ink takes in pictures", j(Ink.bounds([pic])) === "[10,20,110,70]");
+check("the layers: pictures, highlighters, then ink", j(Ink.layers([pen, { kind: "highlighter", points: [[0, 0]] }, pic])) === "[2,1,0]");
+
+// Choosing: a part's box, a press on it, a box drawn round parts.
+const rect = { kind: "rect", color: "#000000", width: 2, from: [200, 200], to: [300, 260] };
+check("a part's box takes its width in (" + j(Ink.box(rect)) + ")", j(Ink.box(rect)) === "[199,199,301,261]");
+check("the box round two parts", j(Ink.boxOf([rect, pic], [0, 1])) === "[10,20,301,261]");
+const parts = [pic, rect, words];
+check("a press on a line takes it; inside a box, the box; on a picture, the picture; on nothing, nothing",
+      Ink.partAt(parts, [300, 230], 3) === 1 && Ink.partAt(parts, [250, 230], 3) === 1 && Ink.partAt(parts, [50, 40], 3) === 0 && Ink.partAt(parts, [500, 500], 3) === -1);
+check("ink over a picture is taken before the picture", Ink.partAt([pic, words], [30, 25], 2) === 1);
+check("a box drawn round parts chooses those wholly inside, its corners in any order", j(Ink.within(parts, [320, 280, 0, 0])) === "[0,1,2]" && j(Ink.within(parts, [0, 0, 120, 80])) === "[0,2]" && j(Ink.within(parts, [0, 0, 60, 40])) === "[]");
+
+// Moving, growing, recolouring, a width of their own.
+const m = Ink.moved(pen, 10, -5);
+check("moved: every point, pressure kept", m.points[0][0] === 20 && m.points[0][1] === pen.points[0][1] - 5 && m !== pen && pen.points[0][0] === 10);
+check("moved: a picture, words and a shape by their places", j(Ink.moved(pic, 5, 5).at) === "[15,25]" && j(Ink.moved(rect, 1, 2).to) === "[301,262]" && j(Ink.moved(words, 1, 1).at) === "[11,11]");
+const g = Ink.scaled(rect, [200, 200], 2);
+check("scaled: a shape grows from the corner held, its line the same width", j(g.from) === "[200,200]" && j(g.to) === "[400,320]" && g.width === 2);
+check("scaled: words grow their size, a picture its box", Ink.scaled(words, [0, 0], 1.5).size === 30 && j(Ink.scaled(pic, [10, 20], 0.5).size) === "[50,25]");
+const s1 = Ink.scaleFor([0, 0, 100, 50], 2, [200, 100]);
+check("a bottom right corner dragged twice as far: twice the size, from the top left", Math.abs(s1.k - 2) < 1e-9 && j(s1.o) === "[0,0]");
+check("never smaller than a few units", Ink.scaleFor([0, 0, 100, 50], 2, [-50, -50]).k > 0);
+check("recoloured: ink takes the colour; a highlighter in black takes the marker; a picture keeps its own",
+      Ink.recoloured(pen, "#123456").color === "#123456" && Ink.recoloured({ kind: "highlighter", color: "#ffd166" }, "#14161b", "#ffcc00").color === "#ffcc00" && Ink.recoloured(pic, "#123456") === pic);
+check("restyled: a width for each tool, a size for words, nothing for a picture",
+      Ink.restyled(pen, 2).width === Ink.widths.pen[2] && Ink.restyled(rect, 0).width === Ink.widths.shapes[0] && Ink.restyled(words, 2).size === Ink.widths.text[2] && Ink.restyled(pic, 0) === pic);
+check("three widths, fine to bold, for every tool", ["pen", "highlighter", "shapes", "text"].every(t => Ink.widths[t].length === 3 && Ink.widths[t][0] < Ink.widths[t][1] && Ink.widths[t][1] < Ink.widths[t][2]));
+check("four papers, dots among them", j(Ink.papers) === '["plain","dots","squares","lines"]');
 
 console.log("   " + n + " ink checks under node");
 process.exit(bad);

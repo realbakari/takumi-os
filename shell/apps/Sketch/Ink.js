@@ -9,6 +9,14 @@
 //   { kind: "highlighter", color, width, points: [[x, y], …] }                   drawn under everything else
 //   { kind: "line" | "arrow" | "rect" | "ellipse", color, width, from: [x, y], to: [x, y] }
 //   { kind: "text", color, size, at: [x, y], text }                                at: the top left of the words
+//   { kind: "image", src, at: [x, y], size: [w, h] }      a picture: src is its file, named from the sketch's .json's
+//                                                         folder; drawn under all the ink
+// The sketch itself: { takumi: "sketch", version: 2, paper: "plain" | "dots" | "squares" | "lines", items }. A
+// version 1 sketch has no paper: it is dots.
+
+var papers = ["plain", "dots", "squares", "lines"];
+// The three widths of a line, fine, medium and bold, by tool; and the three sizes of words.
+var widths = { pen: [1.8, 3, 5.5], highlighter: [9, 16, 26], shapes: [1.5, 2.5, 4.5], text: [14, 20, 30] };
 
 var highlighterAlpha = 0.32;    // a highlighter's ink, over the paper
 var barbAngle = 0.5;            // an arrow's head: each side this far off the shaft (radians, about 29°)
@@ -47,14 +55,24 @@ function barbs(item) {
 var family = "Inter";        // the words' face; the window gives its own when Inter is missing
 function textFont(item) { return "500 " + Math.round(item.size) + "px \"" + family + "\""; }
 
-// paint(ctx, items): the whole sketch, highlighters first so ink stays crisp over them. ctx is already placed (its
-// transform maps the sketch's units to the canvas).
-function paint(ctx, items) {
-    for (let i = 0; i < items.length; i++) if (items[i].kind === "highlighter") paintItem(ctx, items[i]);
-    for (let i = 0; i < items.length; i++) if (items[i].kind !== "highlighter") paintItem(ctx, items[i]);
+// The order parts are drawn in, as indexes: pictures, then highlighters, then the rest of the ink as it was drawn.
+function layers(items) {
+    const out = [];
+    for (let i = 0; i < items.length; i++) if (items[i].kind === "image") out.push(i);
+    for (let i = 0; i < items.length; i++) if (items[i].kind === "highlighter") out.push(i);
+    for (let i = 0; i < items.length; i++) if (items[i].kind !== "image" && items[i].kind !== "highlighter") out.push(i);
+    return out;
 }
 
-function paintItem(ctx, it) {
+// paint(ctx, items, picture): the whole sketch, pictures first, then highlighters, so ink stays crisp over them. ctx
+// is already placed (its transform maps the sketch's units to the canvas). picture(item) gives what a picture is
+// drawn from once it is loaded, or "" until then.
+function paint(ctx, items, picture) {
+    const order = layers(items);
+    for (let i = 0; i < order.length; i++) paintItem(ctx, items[order[i]], picture);
+}
+
+function paintItem(ctx, it, picture) {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.globalAlpha = 1;
@@ -101,6 +119,11 @@ function paintItem(ctx, it) {
         ctx.textBaseline = "top";
         ctx.fillText(it.text, it.at[0], it.at[1]);
         break;
+    case "image": {
+        const from = picture ? picture(it) : "";
+        if (from) ctx.drawImage(from, it.at[0], it.at[1], it.size[0], it.size[1]);
+        break;
+    }
     }
 }
 
@@ -249,8 +272,10 @@ function touches(item, p, r) {
         const t = Math.atan2((p[1] - cy) / ry, (p[0] - cx) / rx);
         return dist(p, [cx + rx * Math.cos(t), cy + ry * Math.sin(t)]) <= reach;
     }
-    case "text":
-        return p[0] >= item.at[0] - r && p[0] <= item.at[0] + textWidth(item) + r && p[1] >= item.at[1] - r && p[1] <= item.at[1] + item.size * 1.25 + r;
+    case "text": case "image": {
+        const b = box(item);
+        return p[0] >= b[0] - r && p[0] <= b[2] + r && p[1] >= b[1] - r && p[1] <= b[3] + r;
+    }
     }
     return false;
 }
@@ -266,9 +291,121 @@ function bounds(items) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const take = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
     for (const it of items) {
-        if (it.points) for (const p of it.points) take(p[0], p[1], widthAt(it, p) / 2);
+        if (it.kind === "image") { take(it.at[0], it.at[1], 0); take(it.at[0] + it.size[0], it.at[1] + it.size[1], 0); }
+        else if (it.points) for (const p of it.points) take(p[0], p[1], widthAt(it, p) / 2);
         else if (it.from) { take(it.from[0], it.from[1], it.width); take(it.to[0], it.to[1], it.width * 4); }
         else if (it.at) { take(it.at[0], it.at[1], 0); take(it.at[0] + textWidth(it), it.at[1] + it.size * 1.25, 0); }
     }
     return x0 === Infinity ? null : [x0, y0, x1, y1];
+}
+
+// --- Choosing and moving ---
+
+function r1(v) { return Math.round(v * 10) / 10; }
+
+// box(item): the box round one part, its width taken in, [x0, y0, x1, y1]: what a chosen part is outlined by.
+function box(it) {
+    if (it.kind === "image") return [it.at[0], it.at[1], it.at[0] + it.size[0], it.at[1] + it.size[1]];
+    if (it.kind === "text") return [it.at[0], it.at[1], it.at[0] + textWidth(it), it.at[1] + it.size * 1.25];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const take = (p, r) => { x0 = Math.min(x0, p[0] - r); y0 = Math.min(y0, p[1] - r); x1 = Math.max(x1, p[0] + r); y1 = Math.max(y1, p[1] + r); };
+    if (it.points) for (const p of it.points) take(p, widthAt(it, p) / 2);
+    else {
+        take(it.from, it.width / 2); take(it.to, it.width / 2);
+        if (it.kind === "arrow") for (const b of barbs(it)) take(b, it.width / 2);
+    }
+    return [x0, y0, x1, y1];
+}
+// The box round some parts (by index); null with none.
+function boxOf(items, indexes) {
+    let b = null;
+    for (const i of indexes) {
+        if (!items[i]) continue;
+        const c = box(items[i]);
+        b = b ? [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])] : c;
+    }
+    return b;
+}
+
+// partAt(items, p, r): the part a press at p takes hold of, or -1. Ink under the press first, the one on top first;
+// then the inside of words, pictures, boxes and ellipses, so a part is easy to take without finding its line.
+function partAt(items, p, r) {
+    const order = layers(items);
+    for (let k = order.length - 1; k >= 0; k--) if (touches(items[order[k]], p, r)) return order[k];
+    for (let k = order.length - 1; k >= 0; k--) {
+        const it = items[order[k]];
+        if (it.kind === "rect") {
+            const b = box(it);
+            if (p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]) return order[k];
+        } else if (it.kind === "ellipse") {
+            const cx = (it.from[0] + it.to[0]) / 2, cy = (it.from[1] + it.to[1]) / 2;
+            const rx = Math.max(1, Math.abs(it.to[0] - it.from[0]) / 2), ry = Math.max(1, Math.abs(it.to[1] - it.from[1]) / 2);
+            if (Math.hypot((p[0] - cx) / rx, (p[1] - cy) / ry) <= 1) return order[k];
+        }
+    }
+    return -1;
+}
+
+// within(items, b): the parts wholly inside the box b ([x0, y0, x1, y1], its corners in any order), as indexes.
+function within(items, b) {
+    const x0 = Math.min(b[0], b[2]), x1 = Math.max(b[0], b[2]), y0 = Math.min(b[1], b[3]), y1 = Math.max(b[1], b[3]);
+    const out = [];
+    for (let i = 0; i < items.length; i++) {
+        const c = box(items[i]);
+        if (c[0] >= x0 && c[2] <= x1 && c[1] >= y0 && c[3] <= y1) out.push(i);
+    }
+    return out;
+}
+
+// The same part, moved by dx, dy.
+function moved(it, dx, dy) {
+    const at = p => { const q = p.slice(); q[0] = r1(p[0] + dx); q[1] = r1(p[1] + dy); return q; };
+    const n = Object.assign({}, it);
+    if (it.points) n.points = it.points.map(at);
+    if (it.from) { n.from = at(it.from); n.to = at(it.to); }
+    if (it.at) n.at = at(it.at);
+    return n;
+}
+
+// The same part, k times its size, grown from o. Words grow their size and pictures their box; a line keeps its
+// width.
+function scaled(it, o, k) {
+    const at = p => { const q = p.slice(); q[0] = r1(o[0] + (p[0] - o[0]) * k); q[1] = r1(o[1] + (p[1] - o[1]) * k); return q; };
+    const n = Object.assign({}, it);
+    if (it.points) n.points = it.points.map(at);
+    if (it.from) { n.from = at(it.from); n.to = at(it.to); }
+    if (it.at) n.at = at(it.at);
+    if (it.kind === "text") n.size = Math.max(4, r1(it.size * k));
+    if (it.kind === "image") n.size = [Math.max(1, r1(it.size[0] * k)), Math.max(1, r1(it.size[1] * k))];
+    return n;
+}
+
+// The same part in another ink. A highlighter takes `marker` instead when one is given (black would only grey the
+// page); a picture keeps its own colours.
+function recoloured(it, color, marker) {
+    if (it.kind === "image") return it;
+    return Object.assign({}, it, { color: it.kind === "highlighter" && marker ? marker : color });
+}
+
+// The same part at the step-th width (0 fine, 1 medium, 2 bold), or words at the step-th size.
+function restyled(it, step) {
+    switch (it.kind) {
+    case "pen": return Object.assign({}, it, { width: widths.pen[step] });
+    case "highlighter": return Object.assign({}, it, { width: widths.highlighter[step] });
+    case "line": case "arrow": case "rect": case "ellipse": return Object.assign({}, it, { width: widths.shapes[step] });
+    case "text": return Object.assign({}, it, { size: widths.text[step] });
+    }
+    return it;
+}
+
+// scaleFor(box, corner, p): with the chosen box's corner (0 top left, 1 top right, 2 bottom right, 3 bottom left)
+// dragged to p and the opposite corner staying, how much larger it is and that corner: { k, o }. Never smaller than
+// a few units across.
+function scaleFor(b, corner, p) {
+    const cs = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+    const c = cs[corner], o = cs[(corner + 2) % 4];
+    const vx = c[0] - o[0], vy = c[1] - o[1], l2 = vx * vx + vy * vy;
+    if (l2 < 1e-6) return { k: 1, o: o };
+    const least = Math.min(1, 8 / Math.sqrt(l2));
+    return { k: Math.max(least, ((p[0] - o[0]) * vx + (p[1] - o[1]) * vy) / l2), o: o };
 }

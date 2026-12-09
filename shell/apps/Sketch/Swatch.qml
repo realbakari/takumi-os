@@ -1,5 +1,6 @@
-// An ink to draw with: its dot, and a ring round the one in hand. The ink is the sketch's, so the dot is its colour;
-// the ring is the accent, as anything chosen is.
+// An ink to draw with: its dot, and a ring round the one in hand. The ink is the sketch's, so the dot is its colour,
+// set on a rim of the paper it is drawn on: black reads as black ink on a dark surface too, not as a hole. The ring is
+// the accent, as anything chosen is.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -24,10 +25,15 @@ Pressable {
     Rectangle {
         anchors.centerIn: parent
         width: Sizes.swatch; height: width; radius: width / 2
-        color: swatch.ink
-        // A dark ink on a dark surface still has an edge.
+        color: Theme.codePaper
+        // The paper's rim on a light surface still has an edge.
         border.width: Style.hairline
         border.color: Theme.tint(Style.lineHair * 2)
+        Rectangle {
+            anchors.centerIn: parent
+            width: parent.width - Style.stepHair * 2; height: width; radius: width / 2
+            color: swatch.ink
+        }
     }
     onHoveredChanged: if (tips) tips.point(hovered ? swatch : null)
     onPressedChanged: if (pressed && tips) tips.point(null)
