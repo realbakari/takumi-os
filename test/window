@@ -255,5 +255,11 @@ res=$(run window gaps)
 check "gaps: again brings it back ($res)" '[[ "$res" == "0|Space between windows" && ! -f "$HOME/.config/niri/takumi/gaps.kdl" ]]'
 check "gaps: defaults.kdl includes gaps.kdl after its own layout, and Super+Backspace switches it" '(( $(grep -n "include optional=true \"gaps.kdl\"" config/niri/takumi/defaults.kdl | cut -d: -f1) > $(grep -n "^layout {" config/niri/takumi/defaults.kdl | cut -d: -f1) )) && grep -q "Mod+BackSpace.*\"window\" \"gaps\"" config/niri/takumi/defaults.kdl'
 
+# The touchscreen off and on (docs/laptop-keys.md).
+res=$(run switch touchscreen)
+check "touchscreen: no word turns it off ($res)" '[[ "$res" == "0|Touchscreen off" ]] && grep -q "touch {" "$HOME/.config/niri/takumi/touchscreen.kdl" && grep -qE "^ +off$" "$HOME/.config/niri/takumi/touchscreen.kdl"'
+res=$(run switch touchscreen)
+check "touchscreen: again turns it on ($res)" '[[ "$res" == "0|Touchscreen on" && ! -f "$HOME/.config/niri/takumi/touchscreen.kdl" ]] && grep -q "include optional=true \"touchscreen.kdl\"" config/niri/takumi/defaults.kdl'
+
 echo "   $n window checks against a fake niri, udev and screen shares"
 exit $status

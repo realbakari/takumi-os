@@ -14,6 +14,8 @@ the touchpad, key repeat and the top row are set from the Core.
   while you type, and on again. The Core says "Touchpad off" and how to get
   it back: the key again, or "touchpad" in the Palette, which finds the same
   switch on a laptop without the key.
+- A touchscreen can be turned off the same way: "touchscreen" in the Palette,
+  for cleaning the screen or with a child nearby, and again to turn it on.
 - The microphone key mutes the microphone in use, and the light on that key
   shows whether it is muted, whatever muted it: the key, the Core, an app.
   It follows the microphone you are using, a headset's too, not only the
@@ -43,6 +45,7 @@ names (`XF86KbdBrightnessUp`, `XF86KbdBrightnessDown`, `XF86KbdLightOnOff`,
 takumi keys backlight <up|down|cycle|restore>   the keyboard light; restore puts back the level chosen here
 takumi keys backlight colour [theme|#rrggbb]    a light of colours: the theme's accent, or the colour given
 takumi switch touchpad [on|off]                 the touchpad; without a word, off when on and on when off
+takumi switch touchscreen [on|off]              the touchscreen: off writes touchscreen.kdl (niri's touch "off"), on removes it
 takumi keys tablet [all|focused|<screen>]       the screen a drawing tablet draws on; without a word, which
 ```
 

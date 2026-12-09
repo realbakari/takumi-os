@@ -35,6 +35,9 @@ include optional=true "input.kdl"
 // The screen a drawing tablet draws on (takumi keys tablet, docs/laptop-keys.md). Missing until you choose one:
 // then niri spreads it over every screen together.
 include optional=true "tablet.kdl"
+// The touchscreen off, while a cat or a child is near it (takumi switch touchscreen, docs/laptop-keys.md). Missing
+// while it is on.
+include optional=true "touchscreen.kdl"
 
 // Opening the lid wakes the screens: with the lid set to keep running, the screen locked when it closed and may have
 // been put to sleep after a minute of no use; opening it shows the Lock at once, as a key would (docs/power.md).

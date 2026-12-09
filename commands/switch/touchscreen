@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Turn the touchscreen off or on, so a touch on the screen does nothing
+usage: [on|off]
+example: takumi switch touchscreen off
+risk: 0
+title: Touchscreen
+words: touchscreen touch screen finger tap off on disable stylus cat child cleaning wipe
+glyph: finger
+ABOUT
+set -euo pipefail
+# Off writes ~/.config/niri/takumi/touchscreen.kdl, which defaults.kdl includes: niri's touch device "off", so it
+# sends no events (https://github.com/niri-wm/niri/wiki/Configuration:-Input). On removes the file. Without a
+# word it switches over. Exit status: 0 done · 2 usage.
+file="$HOME/.config/niri/takumi/touchscreen.kdl"
+now=on; [[ -f "$file" ]] && now=off
+case "${1:-}" in
+  on | off) want=$1 ;;
+  "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
+  *) echo "usage: takumi switch touchscreen [on|off]" >&2; exit 2 ;;
+esac
+if [[ $want == off ]]; then
+  mkdir -p "${file%/*}"
+  printf '%s\n' "// The touchscreen off (takumi switch touchscreen, docs/laptop-keys.md). Written whole by that command." \
+    "input {" "    touch {" "        off" "    }" "}" > "$file.new"
+  mv "$file.new" "$file"
+  said="Touchscreen off"; hint="type touchscreen in the Core to turn it back on"
+else
+  rm -f "$file"; said="Touchscreen on"; hint=""
+fi
+niri msg action load-config-file >/dev/null 2>&1 || true
+takumi notice finger "$said" "$hint" >/dev/null 2>&1 || true
+echo "$said"
