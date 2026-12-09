@@ -73,7 +73,9 @@ jobs:
           if (( ${{ steps.size.outputs.bytes }} > 2000000000 )); then
             split -b 1900M -d -a 1 "$iso" "$iso.part"
             files+=("$iso".part*)
-            note="The disc comes in parts: put them back together with  cat $(basename "$iso").part* > $(basename "$iso")  (on Windows: copy /b $(basename "$iso").part0 + $(basename "$iso").part1 $(basename "$iso")), check it with sha256sum -c $(basename "$iso").sha256, then write it to a USB stick as it is (Rufus, balenaEtcher or dd) and start the computer from it, with Secure Boot off."
+            name=$(basename "$iso")
+            win=$(cd "$(dirname "$iso")" && ls "$name".part* | paste -sd '+' - | sed 's/+/ + /g')
+            note="The disc comes in parts: put them back together with  cat $name.part* > $name  (on Windows, in a Command Prompt in the folder: copy /b $win $name), check it with sha256sum -c $name.sha256 (on Windows: certutil -hashfile $name SHA256), then write it to a USB stick as it is (Rufus, balenaEtcher or dd) and start the computer from it, with Secure Boot off."
           else
             files+=("$iso")
           fi
