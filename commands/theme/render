@@ -92,8 +92,12 @@ done
 
 # The sky's picture: the one you chose (takumi theme sky), else the phase's, else the theme's default.
 bg=$(theme_sky "$name" "$theme_dir" "$phase")
+# Swapped in by rename, never unlinked first: the shell reads it at any moment, and a missing picture there
+# paints the drawn sky for a moment before the photo comes back (shell/Sky/SkyCanvas.qml).
 if [[ -n "$bg" ]]; then
-  ln -sfn "$bg" "$out/sky"
+  if [[ "$(readlink "$out/sky" 2>/dev/null)" != "$bg" ]]; then
+    ln -sfn "$bg" "$out/sky.tmp" && mv -f "$out/sky.tmp" "$out/sky"
+  fi
 else
   rm -f "$out/sky"
 fi

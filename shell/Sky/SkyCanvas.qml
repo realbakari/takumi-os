@@ -78,7 +78,9 @@ Item {
     // Image caching works cleanly and removed symlinks fall back to the Sky.
     Process {
         id: probe
-        command: ["sh", "-c", 'p=$(readlink -f "$1" 2>/dev/null || true); [ -f "$p" ] && printf "%s" "$p"', "_", sky.wallpaperPath]
+        // A link that is there but whose picture is not yet (being swapped, a room still mounting) is waited for,
+        // up to two seconds: painting the drawn sky then would flash it before the photo.
+        command: ["sh", "-c", 'for i in 1 2 3 4 5 6 7 8 9 10; do p=$(readlink -f "$1" 2>/dev/null || true); if [ -f "$p" ]; then printf "%s" "$p"; exit 0; fi; [ -L "$1" ] || exit 0; sleep 0.2; done', "_", sky.wallpaperPath]
         running: true
         property string out: ""
         stdout: SplitParser { onRead: line => probe.out += line }

@@ -68,6 +68,10 @@ fun place() {
   screen.h = Window.GetHeight();
   tile.sprite.SetPosition(screen.x + Math.Int((screen.w - tile.image.GetWidth()) * 0.5),
                           screen.y + Math.Int((screen.h - tile.image.GetHeight()) * 0.45), 10);
+  # Before the display has its real size (a shutdown splash can start ahead of it) the tile would sit off the
+  # top edge: it shows only once the screen can hold it, and the refresh places it again when that comes.
+  if (screen.w < tile.image.GetWidth() || screen.h < tile.image.GetHeight() * 2) tile.sprite.SetOpacity(0);
+  else tile.sprite.SetOpacity(1);
   line.y = screen.y + Math.Int((screen.h - line.frame[0].GetHeight()) * 0.56);
   line.sprite.SetPosition(screen.x + Math.Int((screen.w - line.frame[0].GetWidth()) * 0.5), line.y, 10);
   dialog.x = screen.x + Math.Int((screen.w - dialog.w) * 0.5);

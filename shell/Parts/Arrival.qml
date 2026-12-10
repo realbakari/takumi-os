@@ -56,8 +56,13 @@ Item {
     property real toScale: 1
     property bool started: false
     property bool timedOut: false
+    // The tile follows the splash's place while it is not rising: a binding, so a window whose size settles
+    // after the picture starts (a layer surface's first configure, a fractional scale) never strands it.
     function seatFlyer() {
-        if (leaving || !rise.running) { flyer.x = splashX; flyer.y = splashY; }
+        if (leaving || !rise.running) {
+            flyer.x = Qt.binding(() => arrival.splashX);
+            flyer.y = Qt.binding(() => arrival.splashY);
+        }
     }
     function go() {
         if (started || !ready || width <= 0 || height <= 0) return;
@@ -122,12 +127,12 @@ Item {
     function leave() {
         if (leaving) return;
         rise.stop(); fade.stop(); beat.stop(); patience.stop(); lift.stop();
-        flyer.x = splashX;
-        flyer.y = splashY;
+        leaving = true;
+        seatFlyer();
         flyer.scale = 1;
         flyer.retint = 0; flyer.tile = Style.bootAccent; flyer.ink = Style.bootNight;
         night.opacity = 0; line.opacity = 0; flyer.opacity = 0;
-        leaving = true; done = false;
+        done = false;
         goodbye.restart();
     }
     function stay() {
