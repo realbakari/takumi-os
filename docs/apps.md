@@ -118,13 +118,14 @@ away.
 
 ## Removing apps
 
-"remove", "uninstall" or "delete" lists what you can remove, and a name
+"remove", "remove apps", "uninstall" or "delete" lists what you can remove, and a name
 narrows it: "remove spotify", "uninstall gimp". Enter asks in the Core
 first, and says what stays.
 
 | Row | What goes |
 |---|---|
 | Remove Gmail · Web app | its entry and icon; what you signed in to stays in the browser |
+| Remove Git · Terminal app | its entry; the command itself stays installed |
 | Remove Spotify · From Flathub, just for you | the app and the runtimes no other app uses; its settings stay in `~/.var/app` |
 | Remove Kdenlive · Installed apart from Takumi | the package and what only it needed (`pacman -Rs`), with your password |
 | Remove Windows | the container and its disk, with everything in it; `~/Windows` stays |

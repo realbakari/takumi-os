@@ -146,28 +146,6 @@ if [[ -n "$theme_toml_file" && -f "$theme_browsers_flag" ]]; then
   theme_chromium_flags "${mode:-dark}"
 fi
 # The login screen wears your theme too: keep its copy (one palette per phase and the optional sky picture) current.
-g=/var/lib/takumi/greeter
-if [[ -d "$g" && -w "$g" ]]; then
-  theme_dir=""
-  for d in "$HOME/.config/takumi/themes" /usr/share/takumi/themes "$here/../../themes"; do
-    [[ -f "$d/$name/theme.toml" ]] && { theme_dir="$d/$name"; break; }
-  done
-  for p in dawn day dusk night; do
-    TAKUMI_RENDER_OUT="$g/$p" TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render "$name" "$p" >/dev/null 2>&1 || true
-    bg=""
-    [[ -n "$theme_dir" ]] && declare -F theme_sky >/dev/null && bg=$(theme_sky "$name" "$theme_dir" "$p")
-    if [[ -n "$bg" && -d "$g/$p" ]]; then
-      cp -f "$bg" "$g/$p/sky.tmp" && chmod 0644 "$g/$p/sky.tmp" && mv -f "$g/$p/sky.tmp" "$g/$p/sky"
-    else
-      rm -f "$g/$p/sky" "$g/$p/sky.tmp"
-    fi
-  done
-  if [[ -e "$look/sky" ]]; then
-    cp -fL "$look/sky" "$g/sky.tmp" && chmod 0644 "$g/sky.tmp" && mv -f "$g/sky.tmp" "$g/sky"
-  else
-    rm -f "$g/sky" "$g/sky.tmp"
-  fi
-  cp "$HOME/.config/takumi/phase.toml" "$g/phase.toml" 2>/dev/null || true
-fi
+declare -F theme_sync_greeter >/dev/null && theme_sync_greeter "$name" "$look" || true
 . "$theme_lib_dir/hooks.sh"; hooks_run theme-change "$(cat "$HOME/.config/takumi/theme" 2>/dev/null || echo "$name")"
 exit 0

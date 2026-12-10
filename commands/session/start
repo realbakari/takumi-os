@@ -9,6 +9,9 @@ mkdir -p "$HOME/.local/state/takumi"
 # Migrations set a home up and keep it current, before niri reads a line of it: the first one copies the
 # settings Takumi ships, so even a brand-new account's first frame is Takumi's (docs/migrations.md).
 takumi migrate > "$HOME/.local/state/takumi/migrate.log" 2>&1 || true
+# Catch up to the current phase before the first frame so a restart at a different time of day never opens
+# on the previous session's phase while waiting for takumi-phase.timer.
+[[ -f "$HOME/.config/takumi/theme" ]] && { takumi phase tick >/dev/null 2>&1 || true; }
 # What updates.json says is redone from what is on disk (no network): after a restart into a new system its
 # count and "restart to use it" belonged to the old one, and the Core read them until the hourly look came
 # (takumi update check --local, docs/updates.md).

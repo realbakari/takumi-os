@@ -57,7 +57,7 @@ Item {
     property real openAt: 0             // where the captured scene parts: its horizon
     property real gap: 0                // how far each half has drawn away from it
     property bool probeQueued: false
-    onVisibleChanged: if (visible && shownWallpaper === "") canvas.requestPaint()
+    onVisibleChanged: if (visible && probed && shownWallpaper === "") canvas.requestPaint()
 
     function minutes(s, fallback) { const m = /^(\d{1,2}):(\d{2})$/.exec(s ?? ""); return m ? Number(m[1]) * 60 + Number(m[2]) : fallback; }
 
@@ -70,7 +70,7 @@ Item {
             const t = text(), get = k => (t.match(new RegExp("^" + k + "\\s*=\\s*\"([^\"]*)\"", "m")) || [])[1];
             sky.sched = { dawn: sky.minutes(get("dawn"), 330), day: sky.minutes(get("day"), 480),
                           dusk: sky.minutes(get("dusk"), 1050), night: sky.minutes(get("night"), 1230) };
-            if (sky.shownWallpaper === "") canvas.requestPaint();
+            if (sky.probed && sky.shownWallpaper === "") canvas.requestPaint();
         }
     }
 
@@ -124,8 +124,11 @@ Item {
         Canvas {
             id: canvas
             anchors.fill: parent
-            visible: !wallpaper.visible
+            // Never paint the procedural sky before the initial wallpaper probe finishes or while a wallpaper
+            // is still decoding: otherwise boot and login flash the painted sky and crossfade over it.
+            visible: sky.probed && sky.shownWallpaper === ""
             onPaint: {
+                if (!sky.probed || sky.shownWallpaper !== "") return;
                 sky.paintedName = sky.effectiveTheme;
                 const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
                 const follows = SkyPaint.phaseAt(m, sky.sched) === Theme.phase;
@@ -139,8 +142,9 @@ Item {
                     Theme.phase, SkyPaint.arc(Theme.phase, m, sky.sched, follows), sky.effectiveTheme);
             }
             onPainted: {
+                if (!sky.probed || sky.shownWallpaper !== "") return;
                 sky.drawn = true;
-                if (sky.shownWallpaper === "" && previous.visible && !fade.running) sky.reveal();
+                if (previous.visible && !fade.running) sky.reveal();
             }
             onWidthChanged: if (visible) requestPaint()
             onHeightChanged: if (visible) requestPaint()

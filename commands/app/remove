@@ -46,8 +46,20 @@ if [[ -n "$slug" && -f "$apps_web_dir/takumi-web-$slug.desktop" ]]; then
   exit 0
 fi
 
+# A terminal app (takumi app terminal), by its entry or its name.
+tslug=${want%.desktop}; tslug=${tslug#takumi-term-}
+[[ -f "$apps_web_dir/takumi-term-$tslug.desktop" ]] || tslug=$(apps_term_list | W="$wl" awk -F '\t' '!f && tolower($2) == ENVIRON["W"] { print $1; f = 1 }')
+if [[ -n "$tslug" && -f "$apps_web_dir/takumi-term-$tslug.desktop" ]]; then
+  name=$(apps_key "$apps_web_dir/takumi-term-$tslug.desktop" Name); name=${name:-$tslug}
+  core_confirm "$(words "Remove the {name} terminal app? The command itself stays installed." name="$name")" || core_fail 3 "Nothing changed"
+  apps_term_remove "$tslug"
+  core_done "$(words "Removed {name}" name="$name")"
+  exit 0
+fi
+
 # A Flatpak app, by its ID or its name.
-line=$(apps_flatpak_apps | W="$wl" I="$want" awk -F '\t' '!f && ($1 == ENVIRON["I"] || tolower($2) == ENVIRON["W"]) { print; f = 1 }')
+ws=${wl%.desktop}
+line=$(apps_flatpak_apps | W="$wl" WS="$ws" I="$want" awk -F '\t' '!f && ($1 == ENVIRON["I"] || tolower($1) == ENVIRON["W"] || tolower($1) == ENVIRON["WS"] || tolower($2) == ENVIRON["W"]) { print; f = 1 }')
 if [[ -n "$line" ]]; then
   IFS=$'\t' read -r id name where <<< "$line"
   core_confirm "$(words "Remove {name}? Its settings stay in ~/.var/app/{id}, for if you get it again." name="$name" id="$id")" || core_fail 3 "Nothing changed"
@@ -63,9 +75,10 @@ if [[ -n "$line" ]]; then
   exit 0
 fi
 
-# An app installed apart from Takumi, by its package or its name.
+# An app installed apart from Takumi, by its package, desktop entry or name.
 if command -v pacman >/dev/null; then
-  line=$(apps_pacman_apps | W="$wl" I="$want" awk -F '\t' '!f && ($1 == ENVIRON["I"] || tolower($3) == ENVIRON["W"]) { print; f = 1 }')
+  wd="$ws.desktop"
+  line=$(apps_pacman_apps | W="$wl" WD="$wd" I="$want" awk -F '\t' '!f && ($1 == ENVIRON["I"] || tolower($1) == ENVIRON["W"] || tolower($2) == ENVIRON["W"] || tolower($2) == ENVIRON["WD"] || tolower($3) == ENVIRON["W"]) { print; f = 1 }')
   if [[ -n "$line" ]]; then
     IFS=$'\t' read -r pkg id name <<< "$line"
     core_confirm "$(words "Remove {name}? It needs your password." name="$name")" || core_fail 3 "Nothing changed"

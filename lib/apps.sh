@@ -347,6 +347,17 @@ apps_web_list() {
 apps_web_remove() {
   rm -f "$apps_web_dir/takumi-web-$1.desktop" "$apps_icons"/*/apps/"takumi-web-$1".png "$apps_icons"/*/apps/"takumi-web-$1".svg
 }
+apps_term_list() {
+  local f slug
+  for f in "$apps_web_dir"/takumi-term-*.desktop; do
+    [[ -f "$f" ]] || continue
+    slug=${f##*/takumi-term-}; slug=${slug%.desktop}
+    printf '%s\t%s\t%s\n' "$slug" "$(apps_key "$f" Name)" "$(apps_key "$f" X-Takumi-Terminal)"
+  done
+}
+apps_term_remove() {
+  rm -f "$apps_web_dir/takumi-term-$1.desktop"
+}
 
 # apps_html_tags <page> <tag>: rel or name <tab> sizes or property <tab> type <tab> href or content, for each
 # <link> (tag "link") or <meta> (tag "meta") in a page.
@@ -484,7 +495,7 @@ apps_takumi_packages() {
 apps_flatpak_apps() {
   command -v flatpak >/dev/null || return 0
   flatpak list --app --columns=application,name,installation 2>/dev/null |
-    awk -F '\t' 'NF >= 2 && $1 != "" { print $1 "\t" $2 "\t" ($3 == "system" ? "system" : "user") }'
+    awk -F '\t' 'NF >= 2 && $1 != "" { print $1 "\t" $2 "\t" ($3 ~ /^system/ ? "system" : "user") }'
 }
 
 # Apps installed apart from Takumi: package <tab> desktop id <tab> name. A package someone asked for (pacman

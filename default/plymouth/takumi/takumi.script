@@ -127,7 +127,7 @@ fun on_normal() {
 Plymouth.SetDisplayNormalFunction(on_normal);
 
 fun on_refresh() {
-  if (Window.GetWidth() != screen.w || Window.GetHeight() != screen.h) place();
+  if (Window.GetX() != screen.x || Window.GetY() != screen.y || Window.GetWidth() != screen.w || Window.GetHeight() != screen.h) place();
   if (global.asking) { say_under(); return; }
   line.tick++;
   if (line.tick >= 60) line.tick = 0;

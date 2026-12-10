@@ -148,7 +148,7 @@ Item {
     readonly property real lowerAt: hz < 0 ? -1
         : Math.max(hz + Style.space(8), Math.min(hz + Style.space(28), height - bottomKeep - lowerMost))
     readonly property bool split: lowerAt >= 0 && lowerAt + lowerMost <= height - Style.space(20)
-    readonly property real stackTop: (height - upper.height - Style.space(44) - lower.height) / 2
+    readonly property real stackTop: Math.max(Style.space(24), (height - upper.height - Style.space(44) - lower.height) / 2)
     readonly property real skyRoom: (rt > 0 ? rt : hz) - Style.space(16)
 
     Column {

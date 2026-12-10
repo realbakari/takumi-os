@@ -27,6 +27,7 @@ word=${1:-next}
 show() {   # <choice>: keep it and draw it
   theme_sky_choose "$name" "$1"
   takumi theme render "$name" "$phase" >/dev/null
+  theme_sync_greeter "$name" "$theme_look"
 }
 now_of() { local s; s=$(theme_sky "$name" "$dir" "$phase"); if [[ -n "$s" ]]; then printf '%s' "${s##*/}"; else printf painted; fi; }
 
@@ -38,7 +39,7 @@ case "$word" in
     done < <(theme_skies "$name" "$dir")
     if [[ "$now" == painted ]]; then echo "* painted"; else echo "  painted"; fi
     exit 0 ;;
-  reset) theme_sky_choose "$name" ""; takumi theme render "$name" "$phase" >/dev/null; echo "The sky is $title's own again"; exit 0 ;;
+  reset) theme_sky_choose "$name" ""; takumi theme render "$name" "$phase" >/dev/null; theme_sync_greeter "$name" "$theme_look"; echo "The sky is $title's own again"; exit 0 ;;
   painted) show painted; echo "The sky is painted from $title's colours"; exit 0 ;;
   next | previous) ;;
   -*) echo "usage: takumi theme sky [next|previous|painted|reset|list|<picture>]" >&2; exit 2 ;;

@@ -166,7 +166,7 @@ Item {
     // commands: takumi app menu) names it instead of its kind.
     readonly property var sectionNames: ({
         App: "Apps", Command: "Commands", Setting: "Settings", Theme: "Themes", Calc: "Answer", Key: "Keys",
-        Get: "Get apps", "Wi-Fi": "Wi-Fi networks", Bluetooth: "Bluetooth", Sound: "Sound", Display: "Displays",
+        Get: "Get apps", Remove: "Remove apps", "Wi-Fi": "Wi-Fi networks", Bluetooth: "Bluetooth", Sound: "Sound", Display: "Displays",
         Power: "Power", Earlier: "Earlier today", Clipboard: "Clipboard", Emoji: "Emoji", Doctor: "Health",
         Firmware: "Firmware", Security: "Security", Keyboard: "Keyboards", Language: "Language", Yours: "Yours",
         Hardware: "This computer", Time: "Time", Reminder: "Reminders", Timer: "Timers", Weather: "Weather",
@@ -480,6 +480,10 @@ Item {
         }
         if (ok) {
             providers.remember(t.row.id);
+            if (String(t.row.id ?? "").startsWith("remove:") || String(t.row.id ?? "").startsWith("get:")) {
+                appsReader.running = true;
+                providers.warmCache();
+            }
             // The last sentence stays long enough to read: two seconds, and more for a longer one.
             if (t.done) pane.core.announce(t.row.icon ?? "cmd", t.done, "", Math.min(8, Math.max(2, Math.round(t.done.length / 18))));
             talk = null; answer.text = "";

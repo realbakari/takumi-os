@@ -627,3 +627,29 @@ theme_chromium_flags() {
     rm -f "$theme_browsers_state"
   fi
 }
+
+# theme_sync_greeter <name> [look folder]: keep the login screen's copy of the theme (one palette per phase,
+# each phase's sky picture and the current sky) current in /var/lib/takumi/greeter (TAKUMI_GREETER_DIR in tests).
+theme_sync_greeter() {
+  local name=$1 look=${2:-$theme_look} g=${TAKUMI_GREETER_DIR:-/var/lib/takumi/greeter} theme_dir="" p bg
+  [[ -d "$g" && -w "$g" ]] || return 0
+  theme_dir=$(theme_find "$name" 2>/dev/null || true)
+  for p in dawn day dusk night; do
+    mkdir -p "$g/$p" 2>/dev/null || true
+    chmod 2775 "$g/$p" 2>/dev/null || true
+    TAKUMI_RENDER_OUT="$g/$p" TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render "$name" "$p" >/dev/null 2>&1 || true
+    bg=""
+    [[ -n "$theme_dir" ]] && bg=$(theme_sky "$name" "$theme_dir" "$p")
+    if [[ -n "$bg" && -d "$g/$p" && -w "$g/$p" ]]; then
+      { cp -f "$bg" "$g/$p/sky.tmp" && chmod 0644 "$g/$p/sky.tmp" && mv -f "$g/$p/sky.tmp" "$g/$p/sky"; } 2>/dev/null || true
+    else
+      rm -f "$g/$p/sky" "$g/$p/sky.tmp" 2>/dev/null || true
+    fi
+  done
+  if [[ -e "$look/sky" ]]; then
+    { cp -fL "$look/sky" "$g/sky.tmp" && chmod 0644 "$g/sky.tmp" && mv -f "$g/sky.tmp" "$g/sky"; } 2>/dev/null || true
+  else
+    rm -f "$g/sky" "$g/sky.tmp" 2>/dev/null || true
+  fi
+  cp "$HOME/.config/takumi/phase.toml" "$g/phase.toml" 2>/dev/null || true
+}

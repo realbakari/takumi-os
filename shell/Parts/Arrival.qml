@@ -27,6 +27,8 @@ Item {
     readonly property real dpr: Screen.devicePixelRatio
     readonly property int bootScale: Screen.height * dpr >= 1200 && Screen.pixelDensity * 25.4 * dpr > 192 ? 2 : 1
     readonly property real u: bootScale / dpr
+    readonly property real splashX: (arrival.width - 112 * arrival.u) / 2 + 8 * arrival.u
+    readonly property real splashY: (arrival.height - 112 * arrival.u) * 0.45 + 8 * arrival.u
 
     Rectangle { id: night; anchors.fill: parent; color: Style.bootNight }
     Rectangle {
@@ -41,8 +43,8 @@ Item {
         id: flyer
         visible: arrival.fromBoot || arrival.leaving
         size: Math.round(96 * arrival.u)
-        x: (arrival.width - 112 * arrival.u) / 2 + 8 * arrival.u
-        y: (arrival.height - 112 * arrival.u) * 0.45 + 8 * arrival.u
+        x: arrival.splashX
+        y: arrival.splashY
         transformOrigin: Item.TopLeft
         tile: Style.bootAccent
         ink: Style.bootNight
@@ -53,18 +55,32 @@ Item {
     property real toY: 0
     property real toScale: 1
     property bool started: false
+    property bool timedOut: false
+    function seatFlyer() {
+        if (leaving || !rise.running) { flyer.x = splashX; flyer.y = splashY; }
+    }
     function go() {
-        if (started || !ready) return;
+        if (started || !ready || width <= 0 || height <= 0) return;
         started = true;
+        patience.stop();
         fromBoot ? beat.start() : fade.start();
     }
-    onReadyChanged: if (ready) { backdropReady ? go() : patience.start(); }
-    onBackdropReadyChanged: if (backdropReady) go()
-    Timer { id: patience; interval: 2000; onTriggered: arrival.go() }   // a slow sky does not hold the login
+    function tryGo() {
+        seatFlyer();
+        if (started || !ready || width <= 0 || height <= 0) return;
+        if (backdropReady || timedOut) go();
+        else if (!patience.running) patience.start();
+    }
+    onReadyChanged: tryGo()
+    onBackdropReadyChanged: tryGo()
+    onWidthChanged: tryGo()
+    onHeightChanged: tryGo()
+    Timer { id: patience; interval: 2000; onTriggered: { arrival.timedOut = true; arrival.go(); } }   // a slow sky does not hold the login
     Timer {
         id: beat
         interval: Style.duration(260)       // the splash holds a moment, so the rise reads as the start
         onTriggered: {
+            if (arrival.width <= 0 || arrival.height <= 0 || !arrival.target || arrival.target.width <= 0) { beat.restart(); return; }
             const p = arrival.target.mapToItem(arrival, 0, 0);
             // Its width as drawn here: the face may be drawn smaller than it is laid out (LockFace.fit).
             const q = arrival.target.mapToItem(arrival, arrival.target.width, 0);
@@ -106,8 +122,8 @@ Item {
     function leave() {
         if (leaving) return;
         rise.stop(); fade.stop(); beat.stop(); patience.stop(); lift.stop();
-        flyer.x = (arrival.width - 112 * arrival.u) / 2 + 8 * arrival.u;
-        flyer.y = (arrival.height - 112 * arrival.u) * 0.45 + 8 * arrival.u;
+        flyer.x = splashX;
+        flyer.y = splashY;
         flyer.scale = 1;
         flyer.retint = 0; flyer.tile = Style.bootAccent; flyer.ink = Style.bootNight;
         night.opacity = 0; line.opacity = 0; flyer.opacity = 0;

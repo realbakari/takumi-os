@@ -408,8 +408,9 @@ check "sky: then the first again, never a file that is not a picture ($res)" '[[
 res=$(run takumi theme sky previous)
 check "sky: previous goes back round to the painted sky ($res)" '[[ "$res" == "0|The sky is painted"* ]]'
 echo PICTURE > "$t/pics/mine.webp"
-res=$(run takumi theme sky "$t/pics/mine.webp")
-check "sky: a picture of yours is kept with the theme's and shown ($res)" '[[ "$res" == "0|mine.webp is on the sky"* && -f "$HOME/.config/takumi/skies/skytest/mine.webp" ]] && sky_is skytest/mine.webp'
+mkdir -p "$t/greeter"
+res=$(TAKUMI_GREETER_DIR=$t/greeter run takumi theme sky "$t/pics/mine.webp")
+check "sky: a picture of yours is kept with the theme's and shown, and synced to the login screen ($res)" '[[ "$res" == "0|mine.webp is on the sky"* && -f "$HOME/.config/takumi/skies/skytest/mine.webp" ]] && sky_is skytest/mine.webp && cmp -s "$t/pics/mine.webp" "$t/greeter/sky"'
 takumi theme render skytest night >/dev/null
 check "sky: the choice holds through a phase change" 'sky_is skytest/mine.webp && grep -qx "skytest	mine.webp" "$HOME/.config/takumi/sky-choice"'
 res=$(run takumi theme sky reset)

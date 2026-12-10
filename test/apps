@@ -333,6 +333,12 @@ check "remove: web apps, Flathub apps and apps installed apart from Takumi" '[[ 
 check "Takumi's own apps and what nobody asked for are never offered" '[[ "$r" != *Firefox* && "$r" != *Avahi* && "$r" != *Files* ]]'
 check "a remove row asks in the Core" '[[ "$(jq -c "select(.title == \"Remove Spotify\") | [.subtitle, .converse, .risk, .run]" <<< "$r")" == "[\"From Flathub, just for you\",true,1,[\"takumi\",\"app\",\"remove\",\"com.spotify.Client\"]]" ]]'
 check "remove spotify, uninstall gimp" '[[ "$(commands/app/shelf "remove spotify" | jq -r .title)" == "Remove Spotify" && "$(commands/app/shelf "uninstall gimp" | jq -r .title)" == "Remove GNU Image Manipulation Program" ]]'
+check "remove apps (plural) lists every removable app" '[[ "$(commands/app/shelf "remove apps" | jq -r .title | tr "\n" "|")" == "Remove Chat|Remove Spotify|Remove GNU Image Manipulation Program|Remove Kdenlive|" ]]'
+printf '#!/bin/sh\n' | fake lazygit
+commands/app/terminal lazygit "Git TUI" >/dev/null
+check "remove also lists terminal apps" '[[ "$(commands/app/shelf "remove git tui" | jq -r .title)" == "Remove Git TUI" ]]'
+res=$(printf 'yes\n' | last commands/app/remove "Git TUI")
+check "a terminal app is removed by takumi app remove ($res)" '[[ "$res" == "0|Removed Git TUI" && ! -e "$HOME/.local/share/applications/takumi-term-git-tui.desktop" ]]'
 check "an app's name alone never shows a remove row" '[[ -z "$(commands/app/shelf spotify)" ]]'
 
 # Removing.
@@ -342,9 +348,9 @@ check "a Flathub app ($res)" '[[ "$res" == "0|Removed Spotify" ]] && grep -qx "f
 check "no: 3 and nothing removed ($res)" '[[ "$res" == "3|Nothing changed" ]] && ! grep -q uninstall "$FAKE/calls"'
 said=$(talk 'yes\n' commands/app/remove spotify)
 check "in the Core it asks first, by name ($said)" '[[ "$said" == "confirm Remove Spotify? Its settings stay in ~/.var/app/com.spotify.Client, for if you get it again."*"done Removed Spotify"*"rc=0" ]]'
-printf 'org.example.Shared\tShared\tsystem\n' >> "$FAKE/flatpaks"
-printf 'yes\n' | commands/app/remove org.example.Shared >/dev/null
-check "one installed for everyone goes through polkit, not sudo" 'grep -qx "flatpak uninstall --system --noninteractive -y org.example.Shared" "$FAKE/calls" && ! grep -q "^sudo flatpak" "$FAKE/calls"'
+printf 'org.example.Shared\tShared\tsystem (default)\n' >> "$FAKE/flatpaks"
+printf 'yes\n' | commands/app/remove org.example.shared.desktop >/dev/null
+check "one installed for everyone goes through polkit, not sudo (even with system (default) and .desktop)" 'grep -qx "flatpak uninstall --system --noninteractive -y org.example.Shared" "$FAKE/calls" && ! grep -q "^sudo flatpak" "$FAKE/calls"'
 res=$(printf 'yes\n' | last commands/app/remove chat)
 check "a web app ($res)" '[[ "$res" == "0|Removed Chat" && ! -e "$HOME/.local/share/applications/takumi-web-chat.desktop" ]]'
 res=$(printf 'yes\n' | last commands/app/remove kdenlive)

@@ -22,7 +22,7 @@ PanelWindow {
 
     // The picture is placed from the window's size, so it starts once the window is on screen at its size.
     function begin() {
-        if (!going || picture.leaving || !backingWindowVisible || picture.width <= 0) return;
+        if (!going || picture.leaving || !backingWindowVisible || picture.width <= 0 || picture.height <= 0) return;
         picture.leave();
     }
     onGoingChanged: going ? begin() : picture.stay()
@@ -35,5 +35,6 @@ PanelWindow {
         target: landing
         done: true
         onWidthChanged: win.begin()
+        onHeightChanged: win.begin()
     }
 }

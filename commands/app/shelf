@@ -20,7 +20,7 @@ asked=no
 read -r -a words <<< "$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')"
 for w in ${words[@]+"${words[@]}"}; do
   (( ${#w} >= 3 )) || continue
-  for t in remove uninstall delete; do [[ "$t" != "$w"* ]] || asked=yes; done
+  for t in remove uninstall delete; do [[ "$t" == "$w"* || "$w" == "$t"* ]] && asked=yes; done
 done
 
 {
@@ -43,14 +43,23 @@ done
       end' ${list:+"$list"} </dev/null
   if [[ $asked == yes ]]; then
     row='{id: ("remove:" + $id), title: ("Remove " + $name), subtitle: $sub, glyph: "cross", kind: "Remove",
-          keywords: ("remove uninstall delete app " + $id), converse: true, risk: 1, run: ["takumi", "app", "remove", $id], score: 0.75}'
-    apps_web_list | jq -Rc "split(\"\t\") | (\"takumi-web-\" + .[0]) as \$id | .[1] as \$name
-      | \"Web app · what you signed in to stays in the browser\" as \$sub | $row"
-    apps_flatpak_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[1] as \$name
-      | (if .[2] == \"system\" then \"From Flathub, for everyone here · needs your password\" else \"From Flathub, just for you\" end) as \$sub | $row"
-    apps_pacman_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[2] as \$name | \"Installed apart from Takumi · needs your password\" as \$sub | $row"
-    if apps_windows_exists; then
-      jq -cn "\"$apps_windows_name\" as \$id | \"Windows\" as \$name | \"Its disk and everything in it · ~/Windows stays\" as \$sub | $row"
+          keywords: ("remove uninstall delete app apps " + $id), converse: true, risk: 1, run: ["takumi", "app", "remove", $id], score: 0.75}'
+    rem=$({
+      apps_web_list | jq -Rc "split(\"\t\") | (\"takumi-web-\" + .[0]) as \$id | .[1] as \$name
+        | \"Web app · what you signed in to stays in the browser\" as \$sub | $row"
+      apps_term_list | jq -Rc "split(\"\t\") | (\"takumi-term-\" + .[0]) as \$id | .[1] as \$name
+        | \"Terminal app · the command itself stays installed\" as \$sub | $row"
+      apps_flatpak_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[1] as \$name
+        | (if .[2] == \"system\" then \"From Flathub, for everyone here · needs your password\" else \"From Flathub, just for you\" end) as \$sub | $row"
+      apps_pacman_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[2] as \$name | \"Installed apart from Takumi · needs your password\" as \$sub | $row"
+      if apps_windows_exists; then
+        jq -cn "\"$apps_windows_name\" as \$id | \"Windows\" as \$name | \"Its disk and everything in it · ~/Windows stays\" as \$sub | $row"
+      fi
+    })
+    if [[ -n "$rem" ]]; then
+      printf '%s\n' "$rem"
+    else
+      jq -cn '{id: "remove:none", title: "No removable apps installed", subtitle: "Apps you add from Flathub, the web, the terminal or pacman show here; Takumi\u2019s own apps stay", glyph: "info", kind: "Remove", keywords: "remove uninstall delete app apps", run: ["true"], score: 0.6}'
     fi
   fi
 } | palette_filter "$q"
