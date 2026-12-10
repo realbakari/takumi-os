@@ -57,7 +57,7 @@ Item {
     property real openAt: 0             // where the captured scene parts: its horizon
     property real gap: 0                // how far each half has drawn away from it
     property bool probeQueued: false
-    onVisibleChanged: if (visible && probed && shownWallpaper === "") canvas.requestPaint()
+    onVisibleChanged: if (visible && probed && targetWallpaper === "" && shownWallpaper === "") canvas.requestPaint()
 
     function minutes(s, fallback) { const m = /^(\d{1,2}):(\d{2})$/.exec(s ?? ""); return m ? Number(m[1]) * 60 + Number(m[2]) : fallback; }
 
@@ -70,7 +70,7 @@ Item {
             const t = text(), get = k => (t.match(new RegExp("^" + k + "\\s*=\\s*\"([^\"]*)\"", "m")) || [])[1];
             sky.sched = { dawn: sky.minutes(get("dawn"), 330), day: sky.minutes(get("day"), 480),
                           dusk: sky.minutes(get("dusk"), 1050), night: sky.minutes(get("night"), 1230) };
-            if (sky.probed && sky.shownWallpaper === "") canvas.requestPaint();
+            if (sky.probed && sky.targetWallpaper === "" && sky.shownWallpaper === "") canvas.requestPaint();
         }
     }
 
@@ -86,8 +86,8 @@ Item {
         onExited: code => {
             const p = probe.out.trim();
             sky.committedWallpaper = p ? ("file://" + p + "?r=" + Theme.revision) : "";
-            sky.probed = true;
             if (sky.probeQueued) { probe.running = true; return; }
+            sky.probed = true;
             if (Theme.previewing === "") sky.beginTransition();
         }
     }
@@ -107,6 +107,9 @@ Item {
             source: sky.shownWallpaper
             cache: true
             asynchronous: true
+            sourceSize: Screen.width > 0 && Screen.height > 0
+                ? Qt.size(Math.ceil(Screen.width * Screen.devicePixelRatio), Math.ceil(Screen.height * Screen.devicePixelRatio))
+                : undefined
             fillMode: Image.PreserveAspectCrop
             visible: sky.shownWallpaper !== "" && status === Image.Ready
             onStatusChanged: {
@@ -115,6 +118,7 @@ Item {
                     sky.drawn = true;
                     if (previous.visible && !fade.running) sky.reveal();
                 } else if (status === Image.Error) {
+                    if (sky.committedWallpaper === sky.shownWallpaper) sky.committedWallpaper = "";
                     sky.shownWallpaper = "";
                     canvas.requestPaint();
                 }
@@ -124,11 +128,11 @@ Item {
         Canvas {
             id: canvas
             anchors.fill: parent
-            // Never paint the procedural sky before the initial wallpaper probe finishes or while a wallpaper
-            // is still decoding: otherwise boot and login flash the painted sky and crossfade over it.
-            visible: sky.probed && sky.shownWallpaper === ""
+            // Never paint the procedural sky before the initial wallpaper probe finishes or whenever a wallpaper
+            // is targeted or decoding: otherwise boot and login flash the painted mountains over it.
+            visible: sky.probed && sky.targetWallpaper === "" && sky.shownWallpaper === ""
             onPaint: {
-                if (!sky.probed || sky.shownWallpaper !== "") return;
+                if (!sky.probed || sky.targetWallpaper !== "" || sky.shownWallpaper !== "") return;
                 sky.paintedName = sky.effectiveTheme;
                 const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
                 const follows = SkyPaint.phaseAt(m, sky.sched) === Theme.phase;
@@ -142,7 +146,7 @@ Item {
                     Theme.phase, SkyPaint.arc(Theme.phase, m, sky.sched, follows), sky.effectiveTheme);
             }
             onPainted: {
-                if (!sky.probed || sky.shownWallpaper !== "") return;
+                if (!sky.probed || sky.targetWallpaper !== "" || sky.shownWallpaper !== "") return;
                 sky.drawn = true;
                 if (previous.visible && !fade.running) sky.reveal();
             }
@@ -302,5 +306,5 @@ Item {
     Connections { target: Theme; function onRevisionChanged() { debounce.restart(); } }
     Timer { id: debounce; interval: 40; onTriggered: sky.retint() }
     // The disc moves through the day; repaint every five minutes, without a crossfade.
-    Timer { interval: 300000; running: true; repeat: true; onTriggered: if (sky.shownWallpaper === "") canvas.requestPaint() }
+    Timer { interval: 300000; running: true; repeat: true; onTriggered: if (sky.probed && sky.targetWallpaper === "" && sky.shownWallpaper === "") canvas.requestPaint() }
 }
