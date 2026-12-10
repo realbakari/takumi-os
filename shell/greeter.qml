@@ -39,6 +39,7 @@ ShellRoot {
         if (stopping !== "" || busy) return;
         blanked = false;
         stopping = how; stopNote = "";
+        arrival.saying = how === "restart" ? Words.tr("Restarting") : Words.tr("Shutting down");
         arrival.leave();
     }
 

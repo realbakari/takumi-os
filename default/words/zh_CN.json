@@ -3075,5 +3075,8 @@
     "other": "{n} 项未能完成"
   },
   "It stopped before it was done: nothing more was moved or copied": "在完成前停止了：没有再移动或复制任何内容",
-  "It cannot be read: it may have gone, or not be yours to read": "无法读取：它可能已不在，或你无权读取"
+  "It cannot be read: it may have gone, or not be yours to read": "无法读取：它可能已不在，或你无权读取",
+  "Restarting": "正在重启",
+  "Shutting down": "正在关机",
+  "Logging out": "正在注销"
 }

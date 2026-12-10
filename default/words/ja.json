@@ -3081,5 +3081,8 @@
     "other": "{n} 件を移せませんでした"
   },
   "It stopped before it was done: nothing more was moved or copied": "完了する前に止まりました。これ以上は移動もコピーもされていません",
-  "It cannot be read: it may have gone, or not be yours to read": "読み込めません。なくなったか、読む権限がない可能性があります"
+  "It cannot be read: it may have gone, or not be yours to read": "読み込めません。なくなったか、読む権限がない可能性があります",
+  "Restarting": "再起動しています",
+  "Shutting down": "シャットダウンしています",
+  "Logging out": "ログアウトしています"
 }

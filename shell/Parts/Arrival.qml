@@ -1,10 +1,12 @@
 // The login screen's first moment. The first one since the computer started opens on the boot splash's
-// picture (docs/boot.md), the tile and the line on the night; then the line goes out, the tile rises onto
-// the emblem above the clock as the sky comes up behind it, and the time, the date and the field follow.
+// picture (docs/boot.md), the horizon: the tile on the night, a hairline across the screen with a faint glow
+// of the accent under it and a light running along it; then the horizon goes out, the tile rises onto the
+// emblem above the clock as the sky comes up behind it, and the time, the date and the field follow.
 // After a logout the night only fades.
-// Leaving (leave(), for Restart and Shut down on the login screen) is the same picture coming back: the night
-// fades over the screen with the tile and the line where the splash draws them, holds a beat, and says departed();
-// the splash that shutting down shows is then the same picture. stay() lifts the night again.
+// Leaving (leave(), for Restart and Shut down on the login screen and from the desktop) is the same picture
+// coming back, with what is happening (`saying`, "Restarting") under the horizon: the night fades over the
+// screen with the tile and the horizon where the splash draws them, holds a beat, and says departed(); the
+// splash that shutting down shows is then the same picture. stay() lifts the night again.
 import QtQuick
 import "../Look"
 
@@ -18,26 +20,77 @@ Item {
     property real reveal: fromBoot ? 0 : 1  // the rest of the login screen
     property bool done: false
     property bool leaving: false
+    property string saying: ""              // under the horizon while leaving: "Restarting", "Shutting down"
     signal departed()
     visible: !done
 
     // Where plymouth draws the splash: the 112-pixel watermark (a 96-pixel tile in it) centred across and
-    // 45% of the way down, the 176 by 4 line 56% down; twice the size on a screen at least 1200 pixels tall
-    // and denser than 192 dpi.
+    // 40% of the way down, the horizon 62% down, one pixel tall across the screen, its glow 70% as wide and
+    // 30% as tall under it, and the 200-pixel light on it; twice the size on a screen at least 1200 pixels
+    // tall and denser than 192 dpi.
     readonly property real dpr: Screen.devicePixelRatio
     readonly property int bootScale: Screen.height * dpr >= 1200 && Screen.pixelDensity * 25.4 * dpr > 192 ? 2 : 1
     readonly property real u: bootScale / dpr
     readonly property real splashX: (arrival.width - 112 * arrival.u) / 2 + 8 * arrival.u
-    readonly property real splashY: (arrival.height - 112 * arrival.u) * 0.45 + 8 * arrival.u
+    readonly property real splashY: (arrival.height - 112 * arrival.u) * 0.4 + 8 * arrival.u
+    readonly property real horizonY: Math.floor(arrival.height * 0.62)
 
-    Rectangle { id: night; anchors.fill: parent; color: Style.bootNight }
+    // The night, a shade lighter towards the bottom, as plymouth's background is.
     Rectangle {
-        id: line
+        id: night
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0; color: Style.bootNight }
+            GradientStop { position: 1; color: Style.bootNightLow }
+        }
+    }
+    Item {
+        id: line                                // the horizon, its glow, its light and the word under it
+        anchors.fill: parent
         visible: arrival.fromBoot || arrival.leaving
-        width: 176 * arrival.u; height: 4 * arrival.u; radius: height / 2
-        x: (arrival.width - width) / 2
-        y: (arrival.height - height) * 0.56
-        color: Style.bootLine
+        Image {
+            source: "boot-glow.png"
+            x: Math.floor(arrival.width * 0.15); y: arrival.horizonY + Math.round(arrival.u)
+            width: Math.floor(arrival.width * 0.7); height: Math.floor(arrival.height * 0.3)
+            smooth: true
+        }
+        Rectangle {
+            id: horizonLine
+            y: arrival.horizonY; width: arrival.width; height: Math.max(1, Math.round(arrival.u))
+            color: Style.bootLine
+        }
+        Rectangle {
+            id: light
+            property real run: 0
+            y: arrival.horizonY; width: 200 * arrival.u; height: horizonLine.height
+            x: -width + (arrival.width + width) * run
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#005ad7ff" }
+                GradientStop { position: 0.5; color: Style.bootAccent }
+                GradientStop { position: 1; color: "#005ad7ff" }
+            }
+            // Every three seconds, as plymouth runs it: 2.4 running, then 0.6 at rest. Held still with reduced
+            // motion: a light resting at the middle.
+            SequentialAnimation on run {
+                running: line.visible && line.opacity > 0 && Style.continuousMotion
+                loops: Animation.Infinite
+                NumberAnimation { from: 0; to: 1; duration: 2400; easing.type: Easing.InOutSine }
+                PauseAnimation { duration: 600 }
+            }
+            Component.onCompleted: if (!Style.continuousMotion) run = 0.5
+        }
+        Text {
+            visible: arrival.leaving && arrival.saying !== ""
+            text: arrival.saying
+            y: arrival.horizonY + 18 * arrival.u
+            width: arrival.width
+            horizontalAlignment: Text.AlignHCenter
+            color: Style.bootInk
+            opacity: 0.6
+            font.family: "Inter"
+            font.pixelSize: 16 * arrival.u
+        }
     }
     Emblem {
         id: flyer

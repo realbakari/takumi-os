@@ -16,9 +16,8 @@ png_size() { od -An -tu1 -j16 -N8 "$1" | awk 'NR == 1 { printf "%d %d", $1*16777
 setting() { sed -n "s/^$1=//p" "$conf" | head -n 1; }
 style_colour() { sed -n "s/.*property color $1: *\"\(#[0-9a-f]*\)\".*/\1/p" "$style"; }
 
-for f in watermark.png entry.png bullet.png lock.png; do check "$f is in the theme" '[[ -s "$theme/$f" ]]'; done
-frames=$(find "$theme" -name 'throbber-*.png' | wc -l | tr -d ' ')
-check "48 frames of the running light ($frames)" '[[ "$frames" == 48 ]]'
+for f in watermark.png entry.png bullet.png lock.png horizon.png light.png glow.png; do check "$f is in the theme" '[[ -s "$theme/$f" ]]'; done
+check "no frames of the old line are left" '[[ -z "$(find "$theme" -name "throbber-*.png")" ]]'
 check "the module is script, and its script is in the theme" '[[ "$(setting ModuleName)" == script && -s "$script" && "$(setting ScriptFile)" == /usr/share/plymouth/themes/takumi/takumi.script ]]'
 check "the theme looks for its images where the install step puts them" '[[ "$(setting ImageDir)" == /usr/share/plymouth/themes/takumi ]] && grep -q "theme=/usr/share/plymouth/themes/takumi" install/steps/30-boot.sh'
 check "the font the words are drawn in is the one the initramfs carries" '[[ "$(setting Font)" == "Inter 12" ]] && grep -q "\"Inter 12\"" "$script"'
@@ -27,17 +26,22 @@ check "the password is asked in Takumi's words, never systemd's sentence" 'grep 
 check "the install step writes each word of the script in the computer's language" '(for k in $(sed -n "s/^words\.\([a-z_]*\) = .*/\1/p" "$script"); do grep -q "\"$k|" install/steps/30-boot.sh || exit 1; done)'
 check "Caps Lock speaks in the colour of what waits on you" 'grep -q "amber(words.caps)" "$script"'
 check "the watermark is 112 square ($(png_size "$theme/watermark.png"))" '[[ "$(png_size "$theme/watermark.png")" == "112 112" ]]'
-check "a frame of the light is 176 by 4 ($(png_size "$theme/throbber-0001.png"))" '[[ "$(png_size "$theme/throbber-0001.png")" == "176 4" ]]'
+check "the horizon is a pixel tall, its light 200 by 1, its glow 320 by 100" '[[ "$(png_size "$theme/horizon.png")" == "8 1" && "$(png_size "$theme/light.png")" == "200 1" && "$(png_size "$theme/glow.png")" == "320 100" ]]'
+check "the login screen draws the splash's own glow" 'cmp -s "$theme/glow.png" shell/Parts/boot-glow.png && grep -q "source: \"boot-glow.png\"" "$arrival"'
+check "restarting and shutting down say so under the horizon, in both" 'grep -q "mode == \"reboot\"" "$script" && grep -q "mode == \"shutdown\"" "$script" && grep -q "Words.tr(\"Restarting\")" shell/greeter.qml && grep -q "Words.tr(\"Shutting down\")" shell/Core/Farewell.qml && grep -q "call core farewell \"\$how\"" lib/power.sh'
 
 # The login screen's first picture is the splash: same colours, same places.
 night=$(style_colour bootNight); line=$(style_colour bootLine); accent=$(style_colour bootAccent)
 rgb=$(awk -v h="${night#\#}" 'BEGIN { for (i = 0; i < 3; i++) { v = 0; for (j = 1; j <= 2; j++) v = v * 16 + index("0123456789abcdef", substr(h, i * 2 + j, 1)) - 1; printf "%s%.3f", (i ? ", " : ""), v / 255 } }')
-check "the night is the script's background ($night: $rgb)" 'grep -q "SetBackgroundTopColor($rgb)" "$script" && grep -q "SetBackgroundBottomColor($rgb)" "$script"'
+low=$(style_colour bootNightLow)
+lrgb=$(awk -v h="${low#\#}" 'BEGIN { for (i = 0; i < 3; i++) { v = 0; for (j = 1; j <= 2; j++) v = v * 16 + index("0123456789abcdef", substr(h, i * 2 + j, 1)) - 1; printf "%s%.3f", (i ? ", " : ""), v / 255 } }')
+check "the night is the script's background, a shade lighter at the bottom ($night: $rgb, $low: $lrgb)" 'grep -q "SetBackgroundTopColor($rgb)" "$script" && grep -q "SetBackgroundBottomColor($lrgb)" "$script" && grep -q "color: Style.bootNightLow" "$arrival"'
 check "the images were drawn on the same night, line and accent" 'grep -q "color: \"$night\"" "$render" && grep -q "color: \"$line\"" "$render" && grep -q "accent: \"$accent\"" "$render"'
-check "the tile sits 45% down in both" 'grep -q "tile.image.GetHeight()) \* 0.45" "$script" && grep -q "112 \* arrival.u) \* 0.45" "$arrival"'
-check "the line sits 56% down in both" 'grep -q "GetHeight()) \* 0.56" "$script" && grep -q "height) \* 0.56" "$arrival"'
+check "the tile sits 40% down in both" 'grep -q "tile.image.GetHeight()) \* 0.4)" "$script" && grep -q "112 \* arrival.u) \* 0.4 " "$arrival"'
+check "the horizon sits 62% down in both, its glow 70% wide and 30% tall under it" 'grep -q "Math.Int(screen.h \* 0.62)" "$script" && grep -q "Math.floor(arrival.height \* 0.62)" "$arrival" && grep -q "screen.w \* 0.7), Math.Int(screen.h \* 0.3)" "$script" && grep -q "width: Math.floor(arrival.width \* 0.7); height: Math.floor(arrival.height \* 0.3)" "$arrival"'
+check "the light runs 2.4 s and rests 0.6 s in both" 'grep -q "light.tick >= 90" "$script" && grep -q "light.tick / 72" "$script" && grep -q "duration: 2400" "$arrival" && grep -q "PauseAnimation { duration: 600 }" "$arrival"'
 check "the tile is 96 in a 112 image, 8 from its edge, in both" 'grep -q "width: 112; height: 112" "$render" && grep -q "anchors.margins: 8" "$render" && grep -q "96 \* arrival.u" "$arrival" && grep -q "8 \* arrival.u" "$arrival"'
-check "the line is 176 by 4 in both" 'grep -q "width: 176; height: 4" "$render" && grep -q "width: 176 \* arrival.u; height: 4 \* arrival.u" "$arrival"'
+check "the light is 200 wide in both" 'grep -q "width: 200; height: 1" "$render" && grep -q "width: 200 \* arrival.u" "$arrival"'
 r=$(sed -n 's/.*readonly property real emblemRadius: *\([0-9.]*\).*/\1/p' "$style"); g=$(sed -n 's/.*readonly property real emblemGlyph: *\([0-9.]*\).*/\1/p' "$style")
 check "the drawn tile's corner and glyph are the emblem's at 96 ($r, $g)" 'grep -q "radius: $(awk -v r="$r" "BEGIN { printf \"%d\", r * 96 + 0.5 }")" "$render" && grep -q "font.pixelSize: $(awk -v g="$g" "BEGIN { printf \"%d\", g * 96 }")" "$render"'
 

@@ -12,6 +12,7 @@ import "../Parts"
 PanelWindow {
     id: win
     property bool going: false             // shell.qml: a farewell asked for and not lifted
+    property string how: ""                // "restart", "off" or "logout": the word under the horizon
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -34,6 +35,8 @@ PanelWindow {
         anchors.fill: parent
         target: landing
         done: true
+        saying: win.how === "restart" ? Words.tr("Restarting") : win.how === "off" ? Words.tr("Shutting down")
+            : win.how === "logout" ? Words.tr("Logging out") : ""
         onWidthChanged: win.begin()
         onHeightChanged: win.begin()
     }

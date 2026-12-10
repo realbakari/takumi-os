@@ -3142,5 +3142,8 @@
     "other": "{n} éléments n’ont pas pu passer"
   },
   "It stopped before it was done: nothing more was moved or copied": "Cela s’est arrêté avant la fin : rien de plus n’a été déplacé ni copié",
-  "It cannot be read: it may have gone, or not be yours to read": "Impossible de le lire : il a peut-être disparu, ou vous n’avez pas le droit de le lire"
+  "It cannot be read: it may have gone, or not be yours to read": "Impossible de le lire : il a peut-être disparu, ou vous n’avez pas le droit de le lire",
+  "Restarting": "Redémarrage",
+  "Shutting down": "Arrêt en cours",
+  "Logging out": "Déconnexion"
 }

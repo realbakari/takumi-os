@@ -217,9 +217,11 @@ Singleton {
 
     // The boot splash (default/plymouth/takumi, drawn by install/plymouth/render.qml): the login screen's
     // first picture repeats it, so these stay the splash's colours whatever the theme.
-    readonly property color bootNight:  "#0b0f14"
-    readonly property color bootLine:   "#1b2530"
-    readonly property color bootAccent: "#5ad7ff"
+    readonly property color bootNight:    "#0b0f14"
+    readonly property color bootNightLow: "#0d141b"   // the night's bottom, where the horizon's glow rises
+    readonly property color bootInk:      "#e6edf3"   // the splash's words
+    readonly property color bootLine:     "#1b2530"
+    readonly property color bootAccent:   "#5ad7ff"
 
     // Motion explains a change, then gets out of the way. Things that arrive decelerate in 167 ms (easeEnter),
     // things already on screen travel point to point in 167 to 333 ms (easeMove), and leaving is about 20%

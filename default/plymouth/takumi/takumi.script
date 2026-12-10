@@ -1,17 +1,21 @@
-# Takumi's boot screen (docs/boot.md): the 匠 tile on the night, a light that runs along a line while the computer
-# starts, and the disk's password field in Takumi's own words, not systemd's sentence. Plymouth's script module
-# (https://www.freedesktop.org/wiki/Software/Plymouth/Scripts/). The tile sits 45% down, the line 56% and the
-# field 62%, where the login screen's first picture puts them (shell/Parts/Arrival.qml, test/boot).
+# Takumi's boot screen (docs/boot.md): the horizon. The 匠 tile on the night, a hairline horizon across the
+# screen with a faint glow of the accent under it and a light that runs along it while the computer works, the
+# word for what it is doing under it when it restarts or shuts down, and the disk's password field in Takumi's
+# own words, not systemd's sentence. Plymouth's script module
+# (https://www.freedesktop.org/wiki/Software/Plymouth/Scripts/). The tile sits 40% down, the field 53% and the
+# horizon 62%, where the login screen's first picture puts them (shell/Parts/Arrival.qml, test/boot).
 #
 # install/steps/30-boot.sh rewrites the lines under "words" in the person's language (default/words).
 words.password = "Password";
 words.caps = "Caps Lock is on";
 words.updating = "Putting the update in place";
 words.keep_on = "Keep the computer on";
+words.restarting = "Restarting";
+words.shutting_down = "Shutting down";
 
-# The night, #0b0f14.
+# The night, #0b0f14, a shade lighter towards the bottom (#0d141b), where the glow rises.
 Window.SetBackgroundTopColor(0.043, 0.059, 0.078);
-Window.SetBackgroundBottomColor(0.043, 0.059, 0.078);
+Window.SetBackgroundBottomColor(0.051, 0.078, 0.106);
 Plymouth.SetRefreshRate(30);
 
 
@@ -31,16 +35,19 @@ fun centred(sprite, image, y, z) {
 tile.image = Image("watermark.png");
 tile.sprite = Sprite(tile.image);
 
-# The light: 48 frames, once round every two seconds.
-for (i = 0; i < 48; i++) {
-  n = i + 1;
-  if (n < 10) { line.frame[i] = Image("throbber-000" + n + ".png"); }
-  else { line.frame[i] = Image("throbber-00" + n + ".png"); }
-}
-line.sprite = Sprite(line.frame[0]);
-line.tick = 0;
+# The horizon: a hairline across the screen, the glow under it, and the light that runs along it, every
+# three seconds: 2.4 running (eased in and out), then 0.6 at rest.
+horizon.image = Image("horizon.png");
+horizon.sprite = Sprite();
+glow.image = Image("glow.png");
+glow.sprite = Sprite();
+light.image = Image("light.png");
+light.sprite = Sprite(light.image);
+light.tick = 0;
+line.y = 0;                     # the horizon's height on the screen: set here so it is global, not place()'s own
+saying.sprite = Sprite();
 
-# The password field: the lock, then the field, 62% down; the dots start inside its rounded end.
+# The password field: the lock, then the field, 53% down, between the tile and the horizon; the dots start inside its rounded end.
 lock.image = Image("lock.png");
 field.image = Image("entry.png");
 dot.image = Image("bullet.png");
@@ -67,15 +74,23 @@ fun place() {
   screen.w = Window.GetWidth();
   screen.h = Window.GetHeight();
   tile.sprite.SetPosition(screen.x + Math.Int((screen.w - tile.image.GetWidth()) * 0.5),
-                          screen.y + Math.Int((screen.h - tile.image.GetHeight()) * 0.45), 10);
+                          screen.y + Math.Int((screen.h - tile.image.GetHeight()) * 0.4), 10);
   # Before the display has its real size (a shutdown splash can start ahead of it) the tile would sit off the
   # top edge: it shows only once the screen can hold it, and the refresh places it again when that comes.
   if (screen.w < tile.image.GetWidth() || screen.h < tile.image.GetHeight() * 2) tile.sprite.SetOpacity(0);
   else tile.sprite.SetOpacity(1);
-  line.y = screen.y + Math.Int((screen.h - line.frame[0].GetHeight()) * 0.56);
-  line.sprite.SetPosition(screen.x + Math.Int((screen.w - line.frame[0].GetWidth()) * 0.5), line.y, 10);
+  line.y = screen.y + Math.Int(screen.h * 0.62);
+  if (screen.w > 0 && screen.h > 0) {
+    horizon.sprite.SetImage(horizon.image.Scale(screen.w, horizon.image.GetHeight()));
+    glow.sprite.SetImage(glow.image.Scale(Math.Int(screen.w * 0.7), Math.Int(screen.h * 0.3)));
+  }
+  horizon.sprite.SetPosition(screen.x, line.y, 5);
+  glow.sprite.SetPosition(screen.x + Math.Int(screen.w * 0.15), line.y + horizon.image.GetHeight(), 4);
+  light.sprite.SetY(line.y);
+  light.sprite.SetZ(10);
+  if (saying.image) centred(saying.sprite, saying.image, line.y + 18, 20);
   dialog.x = screen.x + Math.Int((screen.w - dialog.w) * 0.5);
-  dialog.y = screen.y + Math.Int((screen.h - dialog.h) * 0.62);
+  dialog.y = screen.y + Math.Int((screen.h - dialog.h) * 0.53);
   lock.sprite.SetPosition(dialog.x, dialog.y + Math.Int((dialog.h - lock.image.GetHeight()) / 2), 20);
   field.x = dialog.x + lock.image.GetWidth();
   field.sprite.SetPosition(field.x, dialog.y + Math.Int((dialog.h - field.image.GetHeight()) / 2), 20);
@@ -90,7 +105,7 @@ fun show_field(on) {
   lock.sprite.SetOpacity(on);
   field.sprite.SetOpacity(on);
   under.sprite.SetOpacity(on);
-  line.sprite.SetOpacity(1 - on);
+  light.sprite.SetOpacity(1 - on);
   if (!on) {
     for (i = 0; i < dots.shown; i++) dots.sprite[i].SetOpacity(0);
     dots.shown = 0;
@@ -133,26 +148,32 @@ Plymouth.SetDisplayNormalFunction(on_normal);
 fun on_refresh() {
   if (Window.GetX() != screen.x || Window.GetY() != screen.y || Window.GetWidth() != screen.w || Window.GetHeight() != screen.h) place();
   if (global.asking) { say_under(); return; }
-  line.tick++;
-  if (line.tick >= 60) line.tick = 0;
-  line.sprite.SetImage(line.frame[Math.Int(line.tick * 0.8)]);
+  light.tick++;
+  if (light.tick >= 90) light.tick = 0;
+  run = Math.Min(1, light.tick / 72);
+  run = run * run * (3 - 2 * run);
+  light.sprite.SetX(screen.x - light.image.GetWidth() + Math.Int((screen.w + light.image.GetWidth()) * run));
 }
 Plymouth.SetRefreshFunction(on_refresh);
 
 # A message for the screen goes under the light.
-fun on_message(text) { centred(message.sprite, ink(text, 0.72), line.y + 20, 20); message.sprite.SetOpacity(1); }
+fun on_message(text) { centred(message.sprite, ink(text, 0.72), line.y + 42, 20); message.sprite.SetOpacity(1); }
 fun on_hide_message(text) { message.sprite.SetOpacity(0); }
 Plymouth.SetDisplayMessageFunction(on_message);
 Plymouth.SetHideMessageFunction(on_hide_message);
 
 # Putting an update in place, when the system ever asks the screen to show one: what is happening, what to do,
 # and how far it is, over the light.
-fun on_update(percent) { centred(progress.sprite, ink(Math.Int(percent) + "%", 0.72), line.y + 20, 20); }
+# Under the horizon: what it is, the advice and how far it is.
+fun on_update(percent) { centred(progress.sprite, ink(Math.Int(percent) + "%", 0.72), line.y + 74, 20); }
 mode = Plymouth.GetMode();
 if (mode == "updates" || mode == "system-upgrade") {
   title.sprite = Sprite();
-  centred(title.sprite, Image.Text(words.updating, 0.902, 0.929, 0.953, 1, "Inter 22"), screen.y + Math.Int(screen.h * 0.3), 20);
+  centred(title.sprite, Image.Text(words.updating, 0.902, 0.929, 0.953, 1, "Inter 15"), line.y + 18, 20);
   subtitle.sprite = Sprite();
-  centred(subtitle.sprite, ink(words.keep_on, 0.72), screen.y + Math.Int(screen.h * 0.3) + 40, 20);
+  centred(subtitle.sprite, ink(words.keep_on, 0.6), line.y + 46, 20);
   Plymouth.SetSystemUpdateFunction(on_update);
 }
+# Restarting and shutting down say so under the horizon, quietly; starting says nothing.
+else if (mode == "reboot") { saying.image = ink(words.restarting, 0.6); centred(saying.sprite, saying.image, line.y + 18, 20); }
+else if (mode == "shutdown") { saying.image = ink(words.shutting_down, 0.6); centred(saying.sprite, saying.image, line.y + 18, 20); }

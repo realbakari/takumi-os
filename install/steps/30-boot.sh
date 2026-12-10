@@ -26,7 +26,7 @@ case "${lang%%_*}" in ja|zh) lang=en_US ;; esac
 export TAKUMI_LANGUAGE=${lang:-en_US}
 . "$TAKUMI_PATH/lib/words.sh"
 script=$(cat "$theme/takumi.script")
-for pair in "password|Password" "caps|Caps Lock is on" "updating|Putting the update in place" "keep_on|Keep the computer on"; do
+for pair in "password|Password" "caps|Caps Lock is on" "updating|Putting the update in place" "keep_on|Keep the computer on" "restarting|Restarting" "shutting_down|Shutting down"; do
   w=$(words "${pair#*|}"); w=${w//\\/}; w=${w//\"/}
   script=$(printf '%s\n' "$script" | awk -v k="words.${pair%%|*} = " -v v="$w" 'index($0, k) == 1 { print k "\"" v "\";"; next } { print }')
 done

@@ -3138,5 +3138,8 @@
     "other": "{n} itens não foram"
   },
   "It stopped before it was done: nothing more was moved or copied": "Parou antes de terminar: nada mais foi movido ou copiado",
-  "It cannot be read: it may have gone, or not be yours to read": "Não pode ser lido: pode ter sumido, ou você não tem permissão para lê-lo"
+  "It cannot be read: it may have gone, or not be yours to read": "Não pode ser lido: pode ter sumido, ou você não tem permissão para lê-lo",
+  "Restarting": "Reiniciando",
+  "Shutting down": "Desligando",
+  "Logging out": "Saindo"
 }

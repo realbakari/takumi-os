@@ -1,6 +1,8 @@
 // Draws the boot splash's images (default/plymouth/takumi/*.png) the way the shell draws the emblem:
-// the tile and 匠, a line a light runs along while the computer starts, and the pieces of the password
-// field for an encrypted disk. Run in a Takumi session, then copy the folder into the repository:
+// the tile and 匠, the horizon (a hairline across the screen, the light that runs along it, and the faint
+// glow under it), and the pieces of the password field for an encrypted disk. Run in a Takumi session,
+// then copy the folder into the repository (glow.png also goes to shell/Parts/boot-glow.png, which the
+// login screen's first picture draws):
 //   OUT=/tmp/takumi-plymouth qs -p install/plymouth/render.qml
 // Colours are the ion theme at night, the theme a new computer starts with.
 import QtQuick
@@ -15,7 +17,6 @@ ShellRoot {
         readonly property string out: Quickshell.env("OUT") || "/tmp/takumi-plymouth"
         readonly property color accent: "#5ad7ff"
         readonly property color ink: "#0b0f14"
-        readonly property int frames: 48
 
         Item {
             id: logo
@@ -27,21 +28,36 @@ ShellRoot {
                 font.family: "Noto Sans CJK JP"; font.weight: Font.Black; font.pixelSize: 71
             }
         }
-        Item {
-            id: line
-            y: 130; width: 176; height: 4
-            property real t: 0
-            clip: true
-            Rectangle { anchors.fill: parent; radius: 2; color: "#1b2530" }
-            Rectangle {
-                width: 64; height: 4; radius: 2
-                x: -width + (line.width + width) * line.t
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#005ad7ff" }
-                    GradientStop { position: 0.5; color: win.accent }
-                    GradientStop { position: 1; color: "#005ad7ff" }
-                }
+        // The horizon, one pixel tall: plymouth stretches it across the screen.
+        Rectangle { id: horizon; y: 130; width: 8; height: 1; color: "#1b2530" }
+        // The light that runs along it: 200 wide, brightest in the middle.
+        Rectangle {
+            id: light
+            y: 136; width: 200; height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#005ad7ff" }
+                GradientStop { position: 0.5; color: win.accent }
+                GradientStop { position: 1; color: "#005ad7ff" }
+            }
+        }
+        // The glow under the horizon: the accent at 10% at the top middle, fading to nothing in an ellipse.
+        // Plymouth and the login screen stretch it to 70% of the screen's width and 30% of its height.
+        Canvas {
+            id: glow
+            x: 0; y: 140; width: 320; height: 100
+            onPaint: {
+                const c = getContext("2d");
+                c.clearRect(0, 0, width, height);
+                c.save();
+                c.scale(1, height / (width / 2));
+                const g = c.createRadialGradient(width / 2, 0, 0, width / 2, 0, width / 2);
+                g.addColorStop(0, Qt.rgba(0x5a / 255, 0xd7 / 255, 1, 0.10));
+                g.addColorStop(0.55, Qt.rgba(0x5a / 255, 0xd7 / 255, 1, 0.04));
+                g.addColorStop(1, Qt.rgba(0x5a / 255, 0xd7 / 255, 1, 0));
+                c.fillStyle = g;
+                c.fillRect(0, 0, width, width / 2);
+                c.restore();
             }
         }
         Rectangle {
@@ -64,20 +80,14 @@ ShellRoot {
             }
         }
 
-        function pad(n) { return ("000" + n).slice(-4); }
         function save(item, name, next) { item.grabToImage(r => { r.saveToFile(win.out + "/" + name); next(); }); }
-        function frame(i) {
-            if (i > win.frames) { console.log("rendered", win.frames, "frames to", win.out); Qt.quit(); return; }
-            // An ease in and out, then a rest with the line dark, so the light runs and pauses.
-            const run = 34, u = Math.min(1, (i - 1) / run);
-            line.t = i - 1 < run ? u * u * (3 - 2 * u) : 1;
-            Qt.callLater(() => save(line, "throbber-" + pad(i) + ".png", () => frame(i + 1)));
-        }
+        function done() { console.log("rendered the splash's images to", win.out); Qt.quit(); }
         // Started once the window is on screen: an item can only be captured from a window.
         Timer {
             interval: 1000; running: true
             onTriggered: win.save(logo, "watermark.png", () => win.save(entry, "entry.png", () => win.save(bullet, "bullet.png",
-                             () => win.save(lock, "lock.png", () => win.frame(1)))))
+                             () => win.save(lock, "lock.png", () => win.save(horizon, "horizon.png",
+                             () => win.save(light, "light.png", () => win.save(glow, "glow.png", win.done)))))))
         }
     }
 }

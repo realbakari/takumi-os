@@ -545,10 +545,10 @@ export TAKUMI_FAREWELL_HOLD=0
 : > "$FAKE/calls"
 rc=0; takumi power restart >/dev/null 2>&1 || rc=$?
 check "restart: the farewell first, then logind, once ($(grep -E "^(qs|systemctl)" "$FAKE/calls" | tr "\n" "|"))" \
-  '[[ $rc == 0 && "$(grep -E "^(qs|systemctl)" "$FAKE/calls" | tr "\n" "|")" == "qs -c takumi ipc --any-display call core farewell|systemctl reboot|" ]]'
+  '[[ $rc == 0 && "$(grep -E "^(qs|systemctl)" "$FAKE/calls" | tr "\n" "|")" == "qs -c takumi ipc --any-display call core farewell restart|systemctl reboot|" ]]'
 : > "$FAKE/calls"; takumi power off >/dev/null 2>&1 || true; takumi power logout >/dev/null 2>&1 || true
 check "shut down and log out say goodbye the same way" \
-  '[[ "$(grep -E "^(qs|systemctl|niri msg action quit)" "$FAKE/calls" | tr "\n" "|")" == "qs -c takumi ipc --any-display call core farewell|systemctl poweroff|qs -c takumi ipc --any-display call core farewell|niri msg action quit --skip-confirmation|" ]]'
+  '[[ "$(grep -E "^(qs|systemctl|niri msg action quit)" "$FAKE/calls" | tr "\n" "|")" == "qs -c takumi ipc --any-display call core farewell off|systemctl poweroff|qs -c takumi ipc --any-display call core farewell logout|niri msg action quit --skip-confirmation|" ]]'
 
 # Restart into the firmware's settings: offered when logind says it can, else when the firmware's
 # OsIndicationsSupported has bit 0; a computer that cannot is told so and nothing restarts.
@@ -566,7 +566,7 @@ check "logind says yes: offered, whatever the variable" 'takumi power restart --
 : > "$FAKE/calls"
 rc=0; takumi power restart firmware >/dev/null 2>&1 || rc=$?
 check "restart firmware: the farewell, then logind with --firmware-setup ($(grep -E "^(qs|systemctl)" "$FAKE/calls" | tr "\n" "|"))" \
-  '[[ $rc == 0 && "$(grep -E "^(qs|systemctl)" "$FAKE/calls" | tr "\n" "|")" == "qs -c takumi ipc --any-display call core farewell|systemctl reboot --firmware-setup|" ]]'
+  '[[ $rc == 0 && "$(grep -E "^(qs|systemctl)" "$FAKE/calls" | tr "\n" "|")" == "qs -c takumi ipc --any-display call core farewell restart|systemctl reboot --firmware-setup|" ]]'
 echo no > "$FAKE/logind-fw"; : > "$FAKE/calls"
 rc=0; out=$(takumi power restart firmware 2>&1) || rc=$?
 check "logind says no: 1, the setup key named, nothing restarted ($out)" '[[ $rc == 1 && "$out" == *"setup key"* ]] && ! grep -q "systemctl reboot" "$FAKE/calls"'
@@ -589,7 +589,7 @@ check "no shell answers: it restarts at once, and asks nothing to lift" \
 check "no shell and a refusal: said on stderr, exit 1" '[[ $rc == 1 && "$out" == "This computer could not restart: "* ]] && ! grep -q "call core stay" "$FAKE/calls"'
 rm -f "$FAKE/logind-refuses"; cp "$t/systemctl.plain" "$t/bin/systemctl"; unset TAKUMI_FAREWELL_HOLD
 check "the shell's farewell is the login screen's picture, faded by opacity only, and lifted by stay" \
-  'grep -q "function farewell(): bool" shell/shell.qml && grep -q "function stay(words: string, detail: string)" shell/shell.qml && grep -q "Farewell { screen: perScreen.modelData; going: root.leaving }" shell/shell.qml && grep -q "picture.leave()" shell/Core/Farewell.qml && grep -q "picture.stay()" shell/Core/Farewell.qml'
+  'grep -q "function farewell(how: string): bool" shell/shell.qml && grep -q "function stay(words: string, detail: string)" shell/shell.qml && grep -q "Farewell { screen: perScreen.modelData; going: root.leaving; how: root.leavingHow }" shell/shell.qml && grep -q "picture.leave()" shell/Core/Farewell.qml && grep -q "picture.stay()" shell/Core/Farewell.qml'
 cp "$t/niri.plain" "$t/bin/niri"; unset TAKUMI_CLOSE_WAIT
 
 # An update holds sleep off while it runs, with a lock that ends with it (power_hold_awake).

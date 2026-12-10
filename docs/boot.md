@@ -8,25 +8,29 @@ From the power button to the login screen, and from Shut Down to off.
 2. No menu: systemd-boot starts the default room at once. Hold Space while
    the computer starts to choose another room
    ([systemd-boot's keys](https://www.freedesktop.org/software/systemd/man/latest/systemd-boot.html#Key%20bindings)).
-3. The splash: the 匠 tile on the night, with a light that runs along a
-   line under it while the computer starts. An encrypted disk asks for its
-   password in a field under the tile, with one word under the field,
+3. The splash, the horizon: the 匠 tile on the night, and lower down a
+   hairline horizon across the whole screen, a faint glow of the accent
+   rising from under it, and a light that runs along it every three seconds
+   while the computer works. An encrypted disk asks for its password in a
+   field between the tile and the horizon, with one word under the field,
    "Password" in the computer's language, and the keyboard it will be typed
    on when that is not US English; Caps Lock, when it is on, says so there
    instead, in amber. systemd's own sentence ("Please enter passphrase for
    disk takumi") is not shown. Firmware that installs while the
    computer restarts shows "Putting the update in place" and how far it is.
 4. The login screen arrives. The first one since the computer started opens
-   on the splash's picture; the line goes out, the tile rises onto its place
+   on the splash's picture; the horizon goes out, the tile rises onto its place
    above the clock as the sky comes up behind it, settling into the login
    screen's quiet glass emblem, and the time, the date and the field follow.
    After a logout the login screen only fades in.
-5. Shutting down and restarting show the splash, and never wait long on a
+5. Shutting down and restarting show the splash with the word for it under
+   the horizon ("Restarting", "Shutting down"), and never wait long on a
    service that will not stop. From the login screen, Restart and Shut down
-   first bring the splash's picture back over it (the night, the tile and the
-   line, faded in and held a moment), so the splash that follows is the same
-   picture; with reduced motion that is a fade too. From the desktop,
-   Restart, Shut down and Log out do the same once your apps have closed:
+   first bring the splash's picture back over it (the night, the tile, the
+   horizon and the word, faded in and held a moment), so the splash that
+   follows is the same picture; with reduced motion that is a fade too, and
+   the light rests in the middle of the horizon. From the desktop,
+   Restart, Shut down and Log out ("Logging out") do the same once your apps have closed:
    the picture fades over every screen, holds about a second, and then
    logind is asked. If logind says no, the picture lifts and the Core says
    "This computer could not restart" (or shut down), with logind's reason
@@ -39,15 +43,15 @@ Press Esc during the splash to see the messages behind it.
 | Piece | Where |
 |---|---|
 | Install step | `install/steps/30-boot.sh`, safe to run again |
-| The splash | `default/plymouth/takumi/`: `takumi.script` for plymouth's [script module](https://www.freedesktop.org/wiki/Software/Plymouth/Scripts/), installed to `/usr/share/plymouth/themes/takumi`. It places the tile, the light and the field again when the screen changes size while the computer starts |
+| The splash | `default/plymouth/takumi/`: `takumi.script` for plymouth's [script module](https://www.freedesktop.org/wiki/Software/Plymouth/Scripts/), installed to `/usr/share/plymouth/themes/takumi`. It places the tile, the horizon, its glow and light, the word and the field again when the screen changes size while the computer starts |
 | Its words | the install step writes them into the installed `takumi.script` from `default/words`, in the language in `/etc/locale.conf`. The initramfs carries one font, Inter (`Font=` in `takumi.plymouth`, which Arch's plymouth hook copies), so Japanese and Chinese stay English there. A later language change reaches this screen when the boot step runs again |
 | Seeing it | `test/splash` draws it with plymouth's X11 renderer in a virtual screen, in CI: the splash, the field, typed dots and the German word, kept as pictures with the run. Caps Lock cannot be sent to that window |
-| Its images | drawn by `install/plymouth/render.qml` the way the shell draws the emblem |
+| Its images | drawn by `install/plymouth/render.qml` the way the shell draws the emblem: the tile, the horizon (`horizon.png`, stretched across the screen), its light (`light.png`) and glow (`glow.png`, also `shell/Parts/boot-glow.png` for the login screen's copy), and the password field's pieces |
 | Initramfs | `etc/mkinitcpio.conf.d/takumi-plymouth.conf` puts plymouth right after `systemd` (or `udev`) |
 | No menu | `timeout 0` in `<esp>/loader/loader.conf` |
 | Quiet start | options in `/etc/kernel/cmdline`, copied into each room's boot entry, or into its signed image with Secure Boot ([security.md](security.md#secure-boot)) |
 | The arrival, and leaving from the login screen | `commands/greeter/main`, `shell/Parts/Arrival.qml` (`leave()`, `stay()`) and `shell/greeter.qml` |
-| Leaving from the desktop | `commands/power/off`, `restart`, `logout` through `power_go` in `lib/power.sh`, which calls `qs -c takumi ipc call core farewell` (and `core stay <words> <reason>` after a refusal); `shell/Core/Farewell.qml` shows `Arrival.qml`'s `leave()` over each screen. Without a shell that answers, the command acts at once |
+| Leaving from the desktop | `commands/power/off`, `restart`, `logout` through `power_go` in `lib/power.sh`, which calls `qs -c takumi ipc call core farewell <restart|off|logout>` (and `core stay <words> <reason>` after a refusal); `shell/Core/Farewell.qml` shows `Arrival.qml`'s `leave()` over each screen. Without a shell that answers, the command acts at once |
 | Shutting down | `etc/systemd/system.conf.d/10-takumi.conf`, `etc/systemd/user.conf.d/10-takumi.conf`, `etc/systemd/system/user@.service.d/10-takumi.conf` |
 | No graphics driver | `commands/session/start` (below) |
 

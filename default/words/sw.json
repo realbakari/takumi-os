@@ -3212,5 +3212,8 @@
     "other": "Vipengee {n} havikwenda"
   },
   "It stopped before it was done: nothing more was moved or copied": "Ilisimama kabla ya kumaliza: hakuna kingine kilichohamishwa au kunakiliwa",
-  "It cannot be read: it may have gone, or not be yours to read": "Haiwezi kusomwa: huenda imeondoka, au huna ruhusa ya kuisoma"
+  "It cannot be read: it may have gone, or not be yours to read": "Haiwezi kusomwa: huenda imeondoka, au huna ruhusa ya kuisoma",
+  "Restarting": "Inawasha upya",
+  "Shutting down": "Inazima",
+  "Logging out": "Inatoka"
 }

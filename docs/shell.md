@@ -478,7 +478,7 @@ and then logind is asked, so the splash that shutting down shows is the same
 picture. If logind says no, the night lifts and the field says "This computer
 could not restart" (or shut down). The desktop leaves the same way: Restart,
 Shut down and Log out, from the Palette or Quick settings, close the apps and
-then call `core farewell`, and `Core/Farewell.qml` brings the same picture
+then call `core farewell <restart|off|logout>`, and `Core/Farewell.qml` brings the same picture, with "Restarting", "Shutting down" or "Logging out" under its horizon,
 over every screen; `core stay` lifts it and the Core says what logind said.
 The sky is painted
 behind that first picture, so it comes as soon as the window does, and the

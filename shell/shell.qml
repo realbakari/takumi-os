@@ -33,7 +33,7 @@ ShellRoot {
             Handle { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; core: coreState }
             Scrim { screen: perScreen.modelData; output: perScreen.modelData.name; core: coreState }
             Core  { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; poll: pollService; core: coreState; approvals: approvalsService; notices: noticesService }
-            Farewell { screen: perScreen.modelData; going: root.leaving }
+            Farewell { screen: perScreen.modelData; going: root.leaving; how: root.leavingHow }
             Screensaver { screen: perScreen.modelData; poll: pollService; shown: root.resting; onDismissed: root.resting = false }
         }
     }
@@ -47,6 +47,7 @@ ShellRoot {
     // Restart, Shut down and Log out say goodbye before logind acts (Core/Farewell.qml, docs/boot.md). A command
     // that never comes back (it was stopped) does not leave the picture up: it lifts by itself after a while.
     property bool leaving: false
+    property string leavingHow: ""      // takumi power restart, off or logout: what the goodbye says
     Timer { id: farewellGuard; interval: 30000; onTriggered: root.leaving = false }
 
     Lock { id: lockScreen; poll: pollService; niri: niriService }
@@ -97,7 +98,7 @@ ShellRoot {
         function offer(icon: string, title: string, detail: string, open: string, seconds: int): void { coreState.offer(icon, title, detail, open, seconds); pollService.refresh(); }
         // takumi power restart, off and logout, once the apps are closed: the splash's picture over every screen.
         // stay: logind said no, so the picture lifts and the Core says so ("This computer could not restart").
-        function farewell(): bool { coreState.close(); root.leaving = true; farewellGuard.restart(); return true; }
+        function farewell(how: string): bool { coreState.close(); root.leavingHow = how; root.leaving = true; farewellGuard.restart(); return true; }
         function stay(words: string, detail: string): void {
             root.leaving = false; farewellGuard.stop();
             if (words !== "") coreState.announce("warn", words, detail, 8);

@@ -3159,5 +3159,8 @@
     "other": "{n} Objekte wurden nicht übertragen"
   },
   "It stopped before it was done: nothing more was moved or copied": "Es hat aufgehört, bevor es fertig war: Nichts weiter wurde verschoben oder kopiert",
-  "It cannot be read: it may have gone, or not be yours to read": "Es kann nicht gelesen werden: Vielleicht ist es weg, oder du darfst es nicht lesen"
+  "It cannot be read: it may have gone, or not be yours to read": "Es kann nicht gelesen werden: Vielleicht ist es weg, oder du darfst es nicht lesen",
+  "Restarting": "Wird neu gestartet",
+  "Shutting down": "Wird heruntergefahren",
+  "Logging out": "Wird abgemeldet"
 }
