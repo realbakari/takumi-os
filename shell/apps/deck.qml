@@ -42,7 +42,7 @@ ShellRoot {
             Keys.onPressed: event => {
                 const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                 if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
-                else if (event.key === Qt.Key_Space) { sound.act(["media", "play-pause"]); event.accepted = true; }
+                else if (event.key === Qt.Key_Space) { if (!event.isAutoRepeat) sound.act(["media", "play-pause"]); event.accepted = true; }
                 else if (event.key === Qt.Key_M && sound.out) { sound.act(["volume", sound.out.muted ? "unmute" : "mute"]); event.accepted = true; }
             }
             DeckPage {

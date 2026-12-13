@@ -300,6 +300,7 @@ Item {
             Qt.callLater(() => (pane.talk ? answer : field).forceActiveFocus());
         } else {
             card = null;
+            reveal = false;
             if (!talker.running) { talk = null; answer.text = ""; }
             previewDwell.stop();
             if (keepPreview) { keepPreview = false; previewSafety.restart(); } else Theme.endPreview();
@@ -389,6 +390,7 @@ Item {
     function heard(line) {
         const t = talk;
         if (!t) return;
+        if (t.step?.kind === "secret") { answer.text = ""; reveal = false; }
         const sp = line.indexOf(" "), word = sp < 0 ? line : line.slice(0, sp);
         let rest = sp < 0 ? "" : line.slice(sp + 1);
         // What it was doing until now joins the thread above the row (Thread.qml): the steps so far, in order.
@@ -436,8 +438,9 @@ Item {
     // command works, and a wrong one is typed again from an empty field.
     function reply(text) {
         if (!talk || !talk.step) return;
+        if (talk.step.deadline && Date.now() >= talk.step.deadline) return;
+        answer.text = ""; reveal = false;
         talker.write(text + "\n");
-        answer.text = "";
         // A "no" is a choice, not a failure: if the command then stops, it ends calmly, not in red.
         talk = Object.assign({}, talk, { step: null, note: "", tone: "busy", declined: talk.step.kind === "confirm" && text === "no" });
     }
@@ -467,9 +470,10 @@ Item {
     }
     function stopTalk() { if (talker.running) { talker.signal(15); killer.start(); } leaveTalk(); }
     Timer { id: killer; interval: 2000; onTriggered: if (talker.running) talker.signal(9) }
-    function leaveTalk() { talk = null; answer.text = ""; reveal = false; field.forceActiveFocus(); }
+    function leaveTalk() { answer.text = ""; reveal = false; talk = null; field.forceActiveFocus(); }
     function talkEnded(code) {
         killer.stop();
+        answer.text = ""; reveal = false;
         const next = queued; queued = null;
         if (next) Qt.callLater(() => beginTalk(next));
         const t = talk;
@@ -954,6 +958,7 @@ Item {
             Keys.onReleased: event => { if (event.key === Qt.Key_Alt) pane.altHeld = false; if (pane.companion) pane.companion.keySeen(); }
             onActiveFocusChanged: if (!activeFocus) pane.altHeld = false
             Keys.onPressed: event => {
+                if (Style.repeatedAction(event)) { event.accepted = true; return; }
                 const alt = event.modifiers & Qt.AltModifier, ctrl = event.modifiers & Qt.ControlModifier;
                 if (pane.companion && !event.isAutoRepeat) pane.companion.keySeen();
                 if (event.key === Qt.Key_Alt) { pane.altHeld = true; return; }
@@ -1055,6 +1060,7 @@ Item {
                 }
             }
             Keys.onPressed: event => {
+                if (Style.repeatedAction(event)) { event.accepted = true; return; }
                 switch (event.key) {
                 case Qt.Key_Escape: pane.talkEscape(); break;
                 case Qt.Key_Return: case Qt.Key_Enter: pane.talkEnter(!!(event.modifiers & Qt.ShiftModifier)); break;

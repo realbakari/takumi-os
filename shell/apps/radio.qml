@@ -40,7 +40,7 @@ ShellRoot {
                 const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                 if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
                 else if (ctrl && event.key === Qt.Key_F) { page.find(); event.accepted = true; }
-                else if (event.key === Qt.Key_Space && radio.playing) { radio.act(["pause"]); event.accepted = true; }
+                else if (event.key === Qt.Key_Space && radio.playing) { if (!event.isAutoRepeat) radio.act(["pause"]); event.accepted = true; }
             }
             RadioPage {
                 id: page

@@ -234,6 +234,10 @@ Singleton {
     // Reduce motion removes movement, scaling, pulses and loops (duration(), press, continuousMotion) and keeps
     // changes of opacity and colour (gentle(): fade, recolor, retint), which carry meaning.
     property bool reduceMotion: false
+    // A held key can outlive the action it started and reach a different prompt.
+    function repeatedAction(event) {
+        return event.isAutoRepeat && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Escape);
+    }
     function duration(ms) { return reduceMotion ? 0 : ms; }   // movement and scale
     function gentle(ms) { return ms; }                         // opacity and colour: kept with reduce motion
     // A VM without 3D draws every frame on the CPU (takumi session start and takumi greeter say so): then

@@ -22,8 +22,8 @@ Item {
         else if (event.key === Qt.Key_Left) to = at - 1;
         else if (event.key === Qt.Key_Down) to = at + cols;
         else if (event.key === Qt.Key_Up) to = at - cols;
-        else if (event.key === Qt.Key_Space) { ps.pick(visiblePhotos[at].path); return true; }
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (ps.pickedCount) ps.copyPicked(); return true; }
+        else if (event.key === Qt.Key_Space) { if (!event.isAutoRepeat) ps.pick(visiblePhotos[at].path); return true; }
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat && ps.pickedCount) ps.copyPicked(); return true; }
         else return false;
         keyed = true;
         at = Math.max(0, Math.min(n - 1, to));

@@ -39,7 +39,7 @@ ShellRoot {
                 const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                 if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
                 else if (ctrl && event.key === Qt.Key_F) { page.find(); event.accepted = true; }
-                else if (event.key === Qt.Key_Space && music.playing) { music.act(["pause"]); event.accepted = true; }
+                else if (event.key === Qt.Key_Space && music.playing) { if (!event.isAutoRepeat) music.act(["pause"]); event.accepted = true; }
                 else if (event.key === Qt.Key_Escape && page.open !== null) { page.open = null; event.accepted = true; }
             }
             MusicPage {

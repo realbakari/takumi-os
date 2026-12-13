@@ -375,7 +375,7 @@ PanelWindow {
                     width: Math.max(Style.space(96), parent.width * 0.72)
                     height: parent.height
                     x: Math.max(0, Math.min(parent.width - width, parent.width * rim.azimuth - width / 2))
-                    Behavior on x { NumberAnimation { duration: Style.retint; easing.type: Easing.InOutSine } }
+                    Behavior on x { NumberAnimation { duration: Style.duration(Style.retint); easing.type: Easing.InOutSine } }
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0.0; color: "transparent" }

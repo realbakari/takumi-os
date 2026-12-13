@@ -84,6 +84,15 @@ reset() {
   : > "$FAKE/calls"; : > "$FAKE/notices"
 }
 check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+# The detached app can start after a busy test host has returned from the command.
+wait_for_studio_call() {
+  local attempt
+  for ((attempt=0; attempt<40; attempt++)); do
+    grep -Fqx "$1" "$FAKE/calls" && return 0
+    sleep 0.05
+  done
+  return 1
+}
 at() { touch -t "$1" "$2"; }   # <[[CC]YY]MMDDhhmm[.SS]> <file>
 run() { local out rc=0 c=$1; shift; out=$(commands/studio/"$c" "$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
 lines() { commands/studio/list "$@" | grep -v '^#'; }
@@ -195,7 +204,7 @@ check "the words in a screenshot, copied, blank runs closed up" '[[ "$res" == "0
 check "no words: 3" '[[ "$(run text "$p")" == "3|No words found in shot one.png" ]]'
 check "words from a video: 3" '[[ "$(run text "$v")" == "3|talk #1.mp4 is not a picture" ]]'
 
-check "Show in Files: selected in its folder" '[[ "$(run show "$p")" == "0|Files shows shot one.png" ]] && sleep 0.3 && grep -qx "nautilus --select $p" "$FAKE/calls"'
+check "Show in Files: selected in its folder" '[[ "$(run show "$p")" == "0|Files shows shot one.png" ]] && wait_for_studio_call "nautilus --select $p"'
 
 lines --make >/dev/null
 keyed=$(ls "$cache" | wc -l | tr -d " ")
@@ -235,7 +244,7 @@ check "screen shot: --markup and --wait, usage" '[[ "$(commands/screen/shot --no
 
 reset
 printf b > "$shots/a.png"
-check "open: the checkout's window, by qs, with the file to select" 'commands/studio/open "$shots/a.png" >/dev/null && sleep 0.3 && grep -qx "qs -p $repo/shell/apps/studio.qml" "$FAKE/calls" && [[ "$(cat "$XDG_RUNTIME_DIR/takumi-studio.select")" == "$shots/a.png" ]]'
+check "open: the checkout's window, by qs, with the file to select" 'commands/studio/open "$shots/a.png" >/dev/null && wait_for_studio_call "qs -p $repo/shell/apps/studio.qml" && [[ "$(cat "$XDG_RUNTIME_DIR/takumi-studio.select")" == "$shots/a.png" ]]'
 check "open without a file selects nothing in particular" 'commands/studio/open >/dev/null && [[ ! -e "$XDG_RUNTIME_DIR/takumi-studio.select" ]]'
 check "open: no such file, usage" '[[ "$(run open "$shots/none.png")" == 2\|* && "$(run open a b)" == 2\|usage:* ]]'
 

@@ -27,6 +27,11 @@ ShellRoot {
         onFinished: code => root.ended(code)
     }
     Ear { id: askEar; onHeard: words => root.ask(words) }
+    onPageChanged: if (page !== "ask" && askEar) askEar.cancel()
+    Connections {
+        target: askTalk
+        function onLiveChanged() { if (askTalk.live) askEar.cancel(); }
+    }
 
     function ask(text) {
         text = String(text || "").trim();
@@ -52,12 +57,17 @@ ShellRoot {
         askTalk.start(argv, { kind: "model", request: name, at: new Date().toISOString() });
     }
     function ended(code) {
+        if (askTalk.stopped) waitingRequest = "";
         // 3: the assistant is not set up (no engine, no key, Claude Code missing): the page offers it, saying why.
         if (askTalk.meta.kind === "ask" && code === 3) why = askTalk.said;
         if ((askTalk.meta.kind === "setup" || askTalk.meta.kind === "model") && code === 0) why = "";
         if (askTalk.meta.kind === "routine") askStore.readRoutines();
         askStore.readTranscript();
-        if (waitingRequest) { const next = waitingRequest; waitingRequest = ""; Qt.callLater(() => root.ask(next)); }
+        if (waitingRequest) {
+            const next = waitingRequest, generation = askTalk.generation;
+            waitingRequest = "";
+            Qt.callLater(() => { if (!askTalk.stopped && askTalk.generation === generation) root.ask(next); });
+        }
     }
     Component.onCompleted: {
         const asked = Quickshell.env("TAKUMI_ASK_REQUEST") || "";

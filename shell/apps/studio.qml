@@ -40,6 +40,7 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: event => {
+                if (Style.repeatedAction(event)) { event.accepted = true; return; }
                 const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                 if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; return; }
                 if (root.mode === "blur") {

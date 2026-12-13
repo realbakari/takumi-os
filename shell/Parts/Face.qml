@@ -27,7 +27,7 @@ Item {
     // The voice, smoothed: up quickly, down slowly, as a level meter falls.
     property real heard: 0
     onLevelChanged: heard = level <= 0 ? 0 : Math.max(level, heard * 0.6 + level * 0.4)
-    Behavior on heard { NumberAnimation { duration: 90 } }
+    Behavior on heard { NumberAnimation { duration: Style.duration(90) } }
 
     // Each bar takes its own share of the voice, changing a dozen times a second, so the wave is never a
     // row of equal bars. The middle bar is the tallest, the outer ones the least.
@@ -36,7 +36,7 @@ Item {
     property real phase: 0
     Timer {
         interval: 80; repeat: true
-        running: face.open > 0.05 && (face.heard > 0.02 || (face.busy && !Style.reduceMotion))
+        running: Style.continuousMotion && face.open > 0.05 && (face.heard > 0.02 || face.busy)
         onTriggered: {
             face.phase += 0.9;
             const j = [];
@@ -91,10 +91,10 @@ Item {
                     width: Math.max(2, Math.round(face.size * 0.13))
                     // At rest a bar is a dot; the voice raises it to most of the tile's height.
                     height: Math.max(width, face.size * 0.72 * Math.min(1, (face.busy && face.heard < 0.05 ? 0.42 : face.heard)
-                                                                         * face.reach[index] * face.jitter[index] * 1.25))
+                                                                         * face.reach[index] * (Style.continuousMotion ? face.jitter[index] : 1) * 1.25))
                     radius: width / 2
                     color: face.ink
-                    Behavior on height { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
+                    Behavior on height { NumberAnimation { duration: Style.duration(80); easing.type: Easing.OutQuad } }
                 }
             }
         }

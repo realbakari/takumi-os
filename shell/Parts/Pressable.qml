@@ -15,7 +15,7 @@ Rectangle {
     property string accessibleName: ""
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
-    Accessible.onPressAction: root.clicked()
+    Accessible.onPressAction: if (root.visible && root.enabled) root.clicked()
     radius: Style.rowRadius
     color: pressed ? Theme.tint(Style.fillPressed) : selected ? Theme.accentTint(Style.fillSelected) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     Behavior on color { ColorAnimation { duration: Style.recolor } }

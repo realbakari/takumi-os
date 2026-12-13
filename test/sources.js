@@ -126,4 +126,87 @@ ok("a voice stopped for listening does not move the wave", c.level === 0);
 c.mode = "speaking"; mouth("level 90");
 ok("the voice moves the face while it speaks", c.level === 0.9);
 
+// Ask and Core. Execute the same handlers as the window, with delayed
+// process exits so cancellation can land between exit and a queued restart.
+{
+  const later = [];
+  const Qt = {callLater: f => later.push(f), Key_Return: 1, Key_Enter: 2, Key_Escape: 3};
+  function bind(file, state, names) {
+    const lines = read("shell/" + file + ".qml").split("\n");
+    for (const name of names) {
+      const source = block(lines, after(lines, 0, new RegExp("^    function " + name + "\\(")));
+      state[name] = new Function("state", "Qt", "with(state){ return " + source + " }")(state, Qt);
+    }
+    return (re, args) => {
+      const source = block(lines, after(lines, 0, re));
+      return new Function("state", "Qt", ...args, "with(state)" + source.slice(source.indexOf("{"))).bind(null, state, Qt);
+    };
+  }
+  const style = {};
+  bind("Look/Style", style, ["repeatedAction"]);
+  for (const key of [1,2,3,4]) {
+    ok("a new key works", !style.repeatedAction({key, isAutoRepeat:false}));
+    ok("held actions are swallowed, navigation repeats", style.repeatedAction({key, isAutoRepeat:true}) === (key !== 4));
+  }
+  const field = {input:{text:"draft"}, masking:false, question:{kind:"secret"}};
+  const change = bind("apps/Ask/Composer", field, [])(/onQuestionChanged: /, []);
+  change();
+  ok("a password starts empty and masked", field.masking && !field.input.text);
+  field.input.text = "sensitive";
+  field.question = null;
+  change();
+  ok("interrupted password cannot become a new request", !field.input.text && !field.masking);
+
+  const core = {answer:{text:"temporary"}, reveal:true, talk:{step:{kind:"secret"}}, talker:{
+    write: value => ok("mask restored before sending", value === "temporary\n" && !core.reveal && !core.answer.text)
+  }};
+  bind("Core/Open", core, ["reply"]);
+  core.reply(core.answer.text);
+  ok("a new prompt cannot inherit Reveal", !core.reveal && !core.answer.text && !core.talk.step);
+
+  const ear = {mode:"", level:0, heardWords:"", problem:"", needsSetup:false, cancelled:false,
+    restartOnExit:false, proc:{running:false,signal:()=>{}}, heard:()=>ok("cancelled recording was sent",false)};
+  ear.ear = ear;
+  const exited = bind("apps/Ask/Ear", ear, ["begin","untilQuiet","cancel"])(/onExited:/, ["exitCode"]);
+  for (const cancel of ["before","after","never"]) {
+    ear.begin(true);
+    ear.untilQuiet();
+    if (cancel === "before") ear.cancel();
+    ear.proc.running = false;
+    exited(0);
+    if (cancel === "after") ear.cancel();
+    while (later.length) later.shift()();
+    ok("voice tap with cancellation " + cancel, ear.proc.running === (cancel === "never"));
+    if (ear.proc.running) ok("a tap listens until silence", ear.proc.command.includes("--until-quiet"));
+  }
+
+  const writes = [], done = [];
+  const t = {proc:{gen:1,running:true,signal:()=>{},write:v=>writes.push(v)}, generation:1,
+    pending:null, live:true, stopped:false, question:null, said:"", note:"", lastLine:"",
+    code:0, ended:false, declined:false, wrong:false, killer:{stop:()=>{},restart:()=>{}},
+    Words:{tr:x=>x}, finished:code=>done.push(code)};
+  t.talk = t;
+  const end = bind("apps/Ask/Talk", t, ["heard","reply","stop","terminate","finish","launch"])(/onExited:/, ["exitCode"]);
+  t.question = {kind:"confirm",deadline:Date.now()-1};
+  t.reply("yes");
+  ok("expired confirmation cannot reach the next command", !writes.length);
+  t.heard("confirm Continue?",1);
+  t.reply("yes"); t.reply("yes");
+  ok("confirmation is written once", writes.join("") === "yes\n");
+  t.pending = ["replacement"];
+  t.proc.running = false;
+  end(0);
+  t.stop();
+  later.shift()();
+  ok("stop cancels a deferred replacement", !t.proc.running && !t.live && done.length === 1);
+  t.live = true; t.stopped = false; t.proc.running = true; t.said = "";
+  t.stop();
+  t.heard("secret late question",1);
+  t.heard("done late result",1);
+  ok("output during shutdown is ignored", !t.question && !t.said);
+  t.proc.running = false;
+  end(0);
+  ok("late success cannot replace a stop", t.ended && !t.live && done.length === 2 && done[1] !== 0);
+}
+
 if (fails.length) { console.log(fails.map(f => "sources: " + f).join("\n")); process.exit(1); }

@@ -15,17 +15,31 @@ Item {
     property string problem: ""         // why it heard nothing it could write down, in words
     property bool needsSetup: false     // dictation's speech model is not on the computer yet
     property bool cancelled: false
+    property bool restartOnExit: false
     signal heard(string words)
 
     function begin(held) {
-        if (proc.running) return;
+        if (proc.running || restartOnExit) return;
         mode = "listening"; level = 0; heardWords = ""; problem = ""; needsSetup = false; cancelled = false;
         proc.command = held ? ["takumi", "voice", "listen"] : ["takumi", "voice", "listen", "--until-quiet"];
         proc.running = true;
     }
-    function release() { if (proc.running && mode === "listening") { proc.write("\n"); mode = "writing"; } }
+    // A short press changes recording mode. Wait for the old recorder
+    // to release the microphone, and let Escape withdraw the restart.
+    function untilQuiet() {
+        if (!proc.running || cancelled) return;
+        restartOnExit = true;
+        cancelled = true;
+        proc.signal(15);
+    }
+    function release() { if (proc.running && !cancelled && mode === "listening") { proc.write("\n"); mode = "writing"; } }
     // Esc, or the window closing: nothing is written down or sent.
-    function cancel() { if (proc.running) { cancelled = true; proc.signal(15); } mode = ""; }
+    function cancel() {
+        restartOnExit = false;
+        cancelled = true;
+        if (proc.running) proc.signal(15);
+        mode = ""; level = 0; heardWords = "";
+    }
 
     Process {
         id: proc
@@ -42,6 +56,14 @@ Item {
             }
         }
         onExited: (exitCode, exitStatus) => {
+            if (ear.restartOnExit) {
+                Qt.callLater(() => {
+                    if (!ear.restartOnExit) return;
+                    ear.restartOnExit = false;
+                    ear.begin(false);
+                });
+                return;
+            }
             const wasCancelled = ear.cancelled;
             ear.mode = ""; ear.level = 0;
             if (wasCancelled) return;

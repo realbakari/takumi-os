@@ -35,7 +35,7 @@ Item {
     }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) { if (store.chosen !== "\n") store.chosen = "\n"; else page.closeRequested(); event.accepted = true; }
-        else if (event.key === Qt.Key_Space) { store.held = !store.held; event.accepted = true; }
+        else if (event.key === Qt.Key_Space) { if (!event.isAutoRepeat) store.held = !store.held; event.accepted = true; }
         else if (event.key === Qt.Key_Down) { page.move(1); event.accepted = true; }
         else if (event.key === Qt.Key_Up) { page.move(-1); event.accepted = true; }
     }

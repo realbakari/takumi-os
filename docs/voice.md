@@ -184,3 +184,5 @@ microphone, real speakers and the feel of holding the key on real hardware.
 The code: `lib/voice.sh`, `commands/voice/listen`, `talk`, `say`, `replies`,
 `shell/Look/Hold.js`, `shell/Sources/Companion.qml`, `shell/Core/Voice.qml`,
 `shell/Parts/Face.qml`, `shell/Parts/Shimmer.qml`.
+
+With reduced motion or software drawing, the listening bars use fixed proportions and follow the actual microphone level. The light along the Core stays still while Intent works.

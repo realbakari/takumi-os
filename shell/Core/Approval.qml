@@ -52,6 +52,7 @@ Item {
             width: parent.width; height: visible ? line.height + Style.space(12) + choices.height : 0
             focus: face.deciding
             Keys.onPressed: event => {
+                if (Style.repeatedAction(event)) { event.accepted = true; return; }
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) face.approvals.decide("once");
                 else if (event.key === Qt.Key_Escape) face.approvals.decide("no");
                 else return;
@@ -114,6 +115,7 @@ Item {
                     text: face.approvals.busy ? Words.tr("Checking…") : face.approvals.failed ? Words.tr("That was not it. Try again") : Words.tr("Your password")
                 }
                 Keys.onPressed: event => {
+                    if (Style.repeatedAction(event)) { event.accepted = true; return; }
                     switch (event.key) {
                     case Qt.Key_Return: case Qt.Key_Enter:
                         if (secret.text && !face.approvals.busy) { face.approvals.submit(secret.text); secret.text = ""; }

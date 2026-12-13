@@ -167,7 +167,8 @@ FocusScope {
         } else if (event.key === Qt.Key_4 && (event.modifiers & Qt.ControlModifier)) {
             page.mode = "weather"; event.accepted = true;
         } else if (event.key === Qt.Key_Space && page.mode === "stopwatch") {
-            page.toggleStopwatch(); event.accepted = true;
+            if (!event.isAutoRepeat) page.toggleStopwatch();
+            event.accepted = true;
         }
     }
 
@@ -728,7 +729,7 @@ FocusScope {
                     color: minusMa.containsMouse ? Theme.tint(0.08) : Theme.tint(0.04)
                     border.width: Style.hairline; border.color: Theme.tint(0.08)
                     scale: minusMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
                     Text { anchors.centerIn: parent; text: "−"; color: Theme.foreground; font.family: Style.monoFamily; font.pixelSize: Style.title }
                     MouseArea { id: minusMa; anchors.fill: parent; hoverEnabled: true; onClicked: page.presetMinutes = Math.max(1, page.presetMinutes - 1) }
                 }
@@ -770,7 +771,7 @@ FocusScope {
                     color: plusMa.containsMouse ? Theme.tint(0.08) : Theme.tint(0.04)
                     border.width: Style.hairline; border.color: Theme.tint(0.08)
                     scale: plusMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
                     Text { anchors.centerIn: parent; text: "+"; color: Theme.foreground; font.family: Style.monoFamily; font.pixelSize: Style.title }
                     MouseArea { id: plusMa; anchors.fill: parent; hoverEnabled: true; onClicked: page.presetMinutes = Math.min(720, page.presetMinutes + 1) }
                 }
@@ -785,7 +786,7 @@ FocusScope {
                 border.width: Style.hairline
                 border.color: page.runningTimer === null ? Theme.accentTint(0.45) : Theme.tint(0.12)
                 scale: tmrBtnMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                 Text {
                     anchors.centerIn: parent
@@ -838,7 +839,7 @@ FocusScope {
                     border.width: Style.hairline
                     border.color: page.swRunning ? Theme.tint(0.14) : Theme.accentTint(0.45)
                     scale: swStartMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                     Text {
                         anchors.centerIn: parent
@@ -857,7 +858,7 @@ FocusScope {
                     border.width: Style.hairline; border.color: Theme.tint(0.08)
                     opacity: page.swElapsedMs > 0 ? 1.0 : 0.35
                     scale: swLapMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                     Text {
                         anchors.centerIn: parent
@@ -874,7 +875,7 @@ FocusScope {
                     color: "transparent"
                     opacity: page.swElapsedMs > 0 ? 1.0 : 0.35
                     scale: swResetMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                     Text {
                         anchors.centerIn: parent

@@ -192,7 +192,7 @@ Rectangle {
                     width: parent.width * card.progress
                     height: parent.height; radius: parent.radius
                     color: Theme.accent
-                    Behavior on width { enabled: !seekArea.pressed; NumberAnimation { duration: 400 } }
+                    Behavior on width { enabled: !seekArea.pressed; NumberAnimation { duration: Style.duration(400) } }
                 }
             }
             MouseArea {

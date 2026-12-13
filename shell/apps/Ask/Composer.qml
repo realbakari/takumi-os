@@ -20,18 +20,27 @@ Column {
     readonly property var question: talk && talk.question && !talk.waitingCard ? talk.question : null
     readonly property var waitingCard: talk && talk.question && talk.waitingCard ? talk.waitingCard : null
     readonly property bool working: talk !== null && talk.live && !question && !waitingCard
+    // A command can exit or replace a password prompt without an answer.
+    // Keep the mask until the old input and its undo history are gone.
+    property bool masking: false
+    onQuestionChanged: {
+        const secret = question?.kind === "secret";
+        if (masking || secret) input.text = "";
+        masking = secret;
+    }
     function focusField() { input.forceActiveFocus(); }
     function submit(deliberate) {
         if (waitingCard) {
-            if ((waitingCard.risk ?? 0) >= 2 && !deliberate) { nudge(); return; }
+            if ((talk.question.careful || (waitingCard.risk ?? 0) >= 2) && !deliberate) { nudge(); return; }
             if (talk.ready()) composer.approve();
             return;
         }
         if (question) {
             if (question.careful && !deliberate) { nudge(); return; }
             if (!talk.ready()) return;
-            talk.reply(question.kind === "confirm" ? "yes" : input.text);
+            const value = question.kind === "confirm" ? "yes" : input.text;
             input.text = "";
+            talk.reply(value);
             return;
         }
         if (working || !input.text.trim()) return;
@@ -42,7 +51,8 @@ Column {
         if (waitingCard) { composer.skip(); return; }
         if (question && question.kind === "confirm") { talk.reply("no"); return; }
         if (ear && ear.mode !== "") { ear.cancel(); return; }
-        input.text = "";
+        if (input.text) { input.text = ""; return; }
+        if (talk && talk.live) talk.stop();
     }
     // Enter that does nothing (a big change wants Shift+Enter) shakes the field, when motion is allowed.
     function nudge() { if (!Style.reduceMotion) shake.restart(); }
@@ -107,8 +117,7 @@ Column {
                 if (pressed) { downAt = Date.now(); composer.ear.begin(true); }
                 else if (Date.now() - downAt < AskStyle.holdTap && composer.ear.mode === "listening") {
                     // A tap: listen until you stop speaking instead.
-                    composer.ear.cancel();
-                    Qt.callLater(() => composer.ear.begin(false));
+                    composer.ear.untilQuiet();
                 } else composer.ear.release();
             }
             Icon {
@@ -151,7 +160,7 @@ Column {
                 id: input
                 anchors { left: parent.left; right: parent.right; leftMargin: Style.stepBlock; rightMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
                 readOnly: composer.working || composer.waitingCard !== null || (composer.question !== null && composer.question.kind === "confirm")
-                echoMode: composer.question && composer.question.kind === "secret" ? TextInput.Password : TextInput.Normal
+                echoMode: composer.masking ? TextInput.Password : TextInput.Normal
                 passwordCharacter: "•"
                 color: Theme.foreground
                 font.family: Style.uiFamily
@@ -165,6 +174,7 @@ Column {
                 Accessible.name: hint.text
                 Accessible.passwordEdit: echoMode === TextInput.Password
                 Keys.onPressed: event => {
+                    if (Style.repeatedAction(event)) { event.accepted = true; return; }
                     switch (event.key) {
                     case Qt.Key_Return: case Qt.Key_Enter: composer.submit((event.modifiers & Qt.ShiftModifier) !== 0); break;
                     case Qt.Key_Escape: composer.backOut(); break;

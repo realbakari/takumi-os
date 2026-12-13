@@ -39,7 +39,7 @@ Item {
         runId = ""; cards = []; question = null; note = ""; progress = -1; said = ""; lastLine = ""; wrong = false;
         ended = false; code = 0; declined = false; stopped = false; live = true;
         cardModel.clear();
-        if (proc.running) { pending = argv; stop(); return; }
+        if (proc.running) { pending = argv; terminate(); return; }
         launch(argv);
     }
     function launch(argv) {
@@ -49,7 +49,7 @@ Item {
         proc.running = true;
     }
     function heard(line, gen) {
-        if (gen !== generation) return;
+        if (gen !== generation || stopped || !live) return;
         const sp = line.indexOf(" "), word = sp < 0 ? line : line.slice(0, sp);
         let rest = sp < 0 ? "" : line.slice(sp + 1);
         switch (word) {
@@ -95,7 +95,8 @@ Item {
     }
     // The answer leaves the field the moment it is sent, so a secret is never on screen while the command works.
     function reply(text) {
-        if (!question || !proc.running) return;
+        if (!question || stopped || !proc.running) return;
+        if (question.deadline && Date.now() >= question.deadline) return;
         declined = question.kind === "confirm" && text === "no";
         proc.write(text + "\n");
         question = null;
@@ -105,7 +106,24 @@ Item {
     // pressed twice, must not also answer it.
     function ready() { return question !== null && Date.now() - question.shown >= Style.answerGuard; }
     property bool stopped: false        // stopped by the person: the end is calm, not a failure
-    function stop() { if (proc.running) { if (!pending) stopped = true; proc.signal(15); killer.start(); } }
+    function terminate() { proc.signal(15); killer.restart(); }
+    function stop() {
+        if (!live || stopped) return;
+        stopped = true;
+        pending = null;
+        question = null;
+        if (proc.running) terminate();
+        else finish(1);
+    }
+    function finish(exitCode) {
+        code = exitCode;
+        live = false;
+        ended = true;
+        question = null;
+        if (stopped) said = Words.tr("Stopped. What already ran stays done.");
+        else if (exitCode !== 0 && said === "") said = lastLine || note || Words.tr("That did not work.");
+        finished(exitCode);
+    }
     Timer { id: killer; interval: 2000; onTriggered: if (proc.running) proc.signal(9) }
 
     Process {
@@ -114,18 +132,17 @@ Item {
         environment: talk.steps ? ({ TAKUMI_CORE: "1", TAKUMI_INTENT_STEPS: "1" }) : ({ TAKUMI_CORE: "1" })
         stdinEnabled: true
         stdout: SplitParser { onRead: line => talk.heard(line, proc.gen) }
-        stderr: SplitParser { onRead: line => { if (proc.gen === talk.generation && line.trim()) talk.lastLine = line.trim(); } }
+        stderr: SplitParser { onRead: line => { if (!talk.stopped && proc.gen === talk.generation && line.trim()) talk.lastLine = line.trim(); } }
         onExited: (exitCode, exitStatus) => {
             killer.stop();
-            if (talk.pending) { const argv = talk.pending; Qt.callLater(() => talk.launch(argv)); return; }
-            if (proc.gen !== talk.generation) return;
-            talk.code = exitCode;
-            talk.live = false;
-            talk.ended = true;
-            talk.question = null;
-            if (talk.stopped) talk.said = Words.tr("Stopped. What already ran stays done.");
-            else if (exitCode !== 0 && talk.said === "") talk.said = talk.lastLine || talk.note || Words.tr("That did not work.");
-            talk.finished(exitCode);
+            if (talk.pending) {
+                const next = talk.generation;
+                Qt.callLater(() => {
+                    if (talk.pending && next === talk.generation && !talk.stopped) talk.launch(talk.pending);
+                });
+            } else if (talk.live && (talk.stopped || proc.gen === talk.generation)) {
+                talk.finish(talk.stopped ? 1 : exitCode);
+            }
         }
     }
 }

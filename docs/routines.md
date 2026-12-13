@@ -40,12 +40,18 @@ on now at the bottom, and the field under them. Each conversation is:
 Questions that are not steps (a Wi-Fi password, "Keep this?" with its
 countdown, Claude Code's install) stand over the field in amber, and the
 field answers them; a secret is typed as dots and leaves the field as soon
-as it is sent.
+as it is sent. Ask also clears it before the field returns to ordinary
+text if the question changes or the command exits. Holding Enter or Esc
+cannot answer successive questions. Esc clears a draft first. On an empty
+text prompt or during work, Esc stops the conversation. Stop also discards
+a request queued while that conversation was running.
 
 The microphone left of the field listens while it is held, as `Super+Space`
 does ([voice.md](voice.md)): five bars follow your voice in the accent, "Let
 go to send", "Writing it down on this computer…", and the words become the
-request. A short press listens until you stop speaking. Send is the arrow at
+request. A short press listens until you stop speaking. Ask waits for the
+first recorder to exit before starting this mode. Esc, leaving the Ask
+page or starting a command cancels recording and any pending restart. Send is the arrow at
 the field's right; while Intent works it is **Stop**.
 
 With no engine set up, or when Intent answers that it is not set up (exit 3:
