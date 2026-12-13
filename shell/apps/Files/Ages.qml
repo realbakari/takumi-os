@@ -13,7 +13,7 @@ Item {
     readonly property var marks: [
         { at: 3600, words: Words.tr("1 h") }, { at: 86400, words: Words.tr("1 d") }, { at: 604800, words: Words.tr("1 wk") },
         { at: 2592000, words: Words.tr("1 mo") }, { at: 31536000, words: Words.tr("1 yr") }]
-    readonly property int axisY: Sizes.tickChosen + Style.stepTight
+    readonly property int axisY: Sizes.tickChosen + Style.stepGroup
     readonly property int axisLeft: Style.stepGroup
     readonly property int span: width - Style.stepGroup * 2
     function xOf(t) { return ages.axisLeft + Math.round(ages.span * ages.store.ageAt(t)); }
@@ -68,6 +68,8 @@ Item {
         renderStrategy: Canvas.Cooperative
         property var items: ages.store ? ages.store.view : []
         property var chosen: ages.store ? ages.store.chosen : ({})
+        property int palette: Theme.revision
+        onPaletteChanged: requestPaint()
         property int clock: ages.store ? ages.store.clock : 0
         onItemsChanged: requestPaint()
         onChosenChanged: requestPaint()
@@ -88,6 +90,19 @@ Item {
         }
     }
 
+    // A horizon marker joins the focused name to its date, even when
+    // the selection contains several files with nearby timestamps.
+    Rectangle {
+        visible: named.visible
+        width: Style.stepItem
+        height: width
+        x: named.x - width / 2
+        y: ages.axisY - height / 2
+        radius: width / 2
+        color: Theme.accent
+        border.width: Style.hairline
+        border.color: Theme.background
+    }
     // The item under the keys, named on a leader from its tick.
     Item {
         id: named
@@ -98,7 +113,7 @@ Item {
             id: namedWords
             readonly property bool flip: named.x + width + Style.stepItem > ages.width - Style.stepGroup
             x: flip ? -width - Style.stepSnug : Style.stepSnug
-            y: Style.stepHair - Style.stepTight
+            y: Style.stepTight
             text: named.item ? named.item.name + "  " + ages.store.when(named.item.modified) : ""
             font.pixelSize: Style.caption
             dim: Style.textDim

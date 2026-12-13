@@ -312,10 +312,22 @@ printf 'status=staged\nstaged=%s\n' "$(date -u +%FT%TZ)" > "$TAKUMI_STATE/202611
 # state_set uses GNU sed -i; macOS's sed wants a suffix after -i (as test/setup does).
 fake sed 'if [[ "$1" == -i ]] && ! /usr/bin/sed --version >/dev/null 2>&1; then shift; exec /usr/bin/sed -i "" "$@"; fi; exec /usr/bin/sed "$@"'
 rc=0; TAKUMI_PROC=$t/proc bash commands/room/health >/dev/null 2>&1 || rc=$?
-rm -f "$t/bin/sed"
 check "a room staged before this start: failed, with why; one staged since: still waiting for its try" '[[ $rc -eq 0 && "$(rooms state_get 20261109-100000 status)" == failed && "$(rooms state_get 20261109-100000 reason)" == "it did not start" && "$(rooms state_get 20261110-120000 status)" == staged && "$(rooms state_get 20261101-000000 status)" == good ]]'
 rm -rf "$TAKUMI_STATE"; mkdir -p "$TAKUMI_STATE"; rm -f "$FAKE/current"
 
+# The bootloader may refuse a write. A retry must still select this room.
+echo 20261101-000000 > "$FAKE/current"
+rooms state_set 20261101-000000 status staged
+touch "$FAKE/no-esp"
+rc=0; bash commands/room/accept >/dev/null 2>&1 || rc=$?
+check "failed boot selection remains retryable" '[[ $rc -ne 0 && "$(rooms state_get 20261101-000000 status)" == accepting && -z "$(rooms state_get 20261101-000000 accepted)" ]]'
+rm -f "$FAKE/no-esp"; : > "$FAKE/calls"
+fake takumi 'echo "takumi $*" >> "$FAKE/calls"'
+bash commands/room/accept
+bash commands/room/accept
+check "a retry selects once, then accepts and prunes once" '[[ "$(rooms state_get 20261101-000000 status)" == good && -n "$(rooms state_get 20261101-000000 accepted)" && $(grep -c "^bootctl set-default takumi-20261101-000000.conf" "$FAKE/calls") == 1 && $(grep -c "^takumi room prune --auto" "$FAKE/calls") == 1 ]]'
+rm -f "$t/bin/sed" "$t/bin/takumi"; hash -r
+rm -rf "$TAKUMI_STATE"; mkdir -p "$TAKUMI_STATE"
 check "takumi room stage and use prove it before bootctl chooses it" '[[ $(grep -n rooms_bootable commands/room/stage | cut -d: -f1) -lt $(grep -n "bootctl set-oneshot" commands/room/stage | cut -d: -f1) && $(grep -n rooms_bootable commands/room/use | cut -d: -f1) -lt $(grep -n "bootctl set-default" commands/room/use | cut -d: -f1) ]]'
 reset; echo 20261101-000000 > "$FAKE/current"
 echo "takumi: room 20261109-100000 cannot start: /takumi/20261109-100000/linux, which its boot entry names, is missing or empty. The system in use stays the one that starts." > "$FAKE/stage-says"

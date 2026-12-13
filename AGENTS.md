@@ -23,6 +23,19 @@ Takumi OS is one repository that becomes an operating system. Read
   from other distributions; if a pattern is borrowed from an upstream tool's
   documentation, link that tool's docs and nothing else.
 
+## Verification for every implementation
+
+- Exercise the changed workflow end to end. Check the result, including
+  relevant failure and cancellation paths. Run the affected test suites.
+- For visual changes, inspect the running UI at normal size and zoom in
+  on every changed surface. Check alignment, contrast, clipping, typography,
+  focus and interaction states in light and dark themes and narrow layouts.
+- Review every affected icon at its smallest supported size, in context
+  and enlarged at least 4× from the vector source. Check silhouettes,
+  joins, highlights and shadows. A shared tile change affects the whole set.
+- Fix defects and repeat the affected checks. Report what was verified
+  and any remaining limits. Remove temporary files created for the review.
+
 ## Layout, in one breath
 
 `bin/` the router, `commands/` every command, `lib/` shared bash, `install/` the

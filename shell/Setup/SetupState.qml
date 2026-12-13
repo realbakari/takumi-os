@@ -7,6 +7,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "Disk.js" as Disk
 
 Item {
     id: setup
@@ -182,12 +183,11 @@ Item {
         command: ["takumi", "setup", "disks"]
         stdout: StdioCollector {
             onStreamFinished: {
-                setup.disks = setup.lines(this.text);
+                const disks = setup.lines(this.text);
+                const path = Disk.afterScan(!setup.disksRead, setup.diskInfo, setup.mode, disks);
+                setup.disks = disks;
+                if (!setup.disksRead || !path) setup.pickDisk(path);
                 setup.disksRead = true;
-                const usable = setup.disks.filter(d => d.ok);
-                if (!setup.disks.find(d => d.path === setup.disk && d.ok))
-                    setup.pickDisk(usable.length ? (usable.find(d => d.kind !== "usb") ?? usable[0]).path : "");
-                else if (setup.mode === "beside" && !(setup.diskInfo && setup.diskInfo.beside)) setup.mode = "erase";
             }
         }
     }
@@ -197,7 +197,7 @@ Item {
     // never put on its command line.
     property string pending: ""
     function install(password) {
-        const answers = { disk: disk, mode: mode, layout: layout, variant: variant, zone: zone, locale: locale, name: name.trim(), user: account, host: host,
+        const answers = { disk: disk, identity: diskInfo.identity, mode: mode, layout: layout, variant: variant, zone: zone, locale: locale, name: name.trim(), user: account, host: host,
                           owner: forOther ? "later" : "", software: Quickshell.env("TAKUMI_DRAWING") === "software" };
         run(["sudo", "-n", "/usr/lib/takumi/commands/setup/install"], answers, password);
     }

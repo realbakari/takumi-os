@@ -61,6 +61,11 @@ Fields a row can carry:
 
 ## Settings by topic, and Help
 
+The shell loads `takumi palette index topics` once per Palette instance.
+Settings queries use this list immediately, without waiting for the manifest.
+Exact Settings queries show one directory of topics with no best-match ranking.
+The Quick settings shortcut row opens the panel when selected.
+
 The empty Palette ends with two rows, under **Find your way**:
 
 - **Settings** types `settings` into the field, which lists the topics, for
@@ -160,7 +165,7 @@ the paste key `Super+V` sends, which works in the terminal too. "Clear the
 clipboard history" asks first.
 
 On Wayland a copy lives in the app it came from: close the app and there is
-nothing to paste. `takumi-clipboard-hold.service` runs
+nothing to paste. When its executable is installed, `takumi-clipboard-hold.service` runs
 [wl-clip-persist](https://github.com/Linus789/wl-clip-persist), which keeps
 its own copy of each clipboard selection (`--clipboard regular`, never the
 middle-click one) and offers it once the app is gone, so a copy outlives its
@@ -240,6 +245,20 @@ row like one opened from a search. That list honours override files the way
 every desktop does: one in `~/.local/share/applications` replaces the system
 entry of the same name, and `Hidden=true` there removes it.
 
+## Reading the results
+
+The field's lit edge faces the results. Its brightest point follows the
+phase of the day. The selected row carries the same light from its icon
+towards the title, with a narrow rail at its left edge. It moves immediately
+when you press an arrow key. Opening the field extends the line once.
+Reduce motion leaves it in place.
+
+Headings count groups of two or more. A chevron marks a row that opens
+another view or fills in a more specific search. The mark at the right
+edge of a long list shows how much you can see and where you are in it.
+Pressing the **Esc** button in the field does the same as the key.
+For a password that button becomes **Show** or **Hide**.
+
 ## Keys inside the Palette
 
 | Keys | Does |
@@ -250,6 +269,7 @@ entry of the same name, and `Hidden=true` there removes it.
 | `Up` / `Down` | Move away from / towards the field; results stack upward. From the nearest row, `Down` reaches the app row. With the capsule at the top the rows run downward from the field, so `Down` moves away from it and `Up` towards it and to the app row ([shell.md](shell.md#capsule-at-the-top)) |
 | `Left` / `Right` | Move along the app row, or through the grid of every app |
 | `PageUp` / `PageDown` | Six rows at a time |
+| `Ctrl+Up` / `Ctrl+Down` | Cross the nearest group heading in that direction and select the first result beyond it |
 | `Alt+1..9` | Run the nth row (`Super+1..9` stays with niri's workspaces) |
 | `Ctrl+U` | Clear |
 | `Escape` | Clear, then close |

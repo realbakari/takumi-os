@@ -28,7 +28,10 @@ Singleton {
     readonly property int title:    space(18)     // what you type into the Palette
     readonly property int heading:  space(20)     // a surface's name: Quick settings, a page of setup
     readonly property int display:  space(28)     // the one large size: the number that matters
-    readonly property real microTracking: 0.01   // em, for small labels
+    readonly property real microTracking: 0.028   // em, for small labels
+    readonly property real bodyTracking: -0.008
+    readonly property int skyClock: space(92)
+    readonly property int skyDial: space(284)
     readonly property real displayTracking: -0.055 // em, for the lock clock
 
     // Spacing steps. Gaps come from this scale; 8 is the default, 20 and 28 only between regions.
@@ -45,8 +48,8 @@ Singleton {
     readonly property int niriGap:        10          // unscaled niri layout gap (defaults.kdl)
     readonly property int gap:            space(10)   // niri's layout gap; the Core floats by this much
     readonly property int hairline:       1
-    readonly property int coreHeight:     space(46)   // the Core at rest: a capsule, its radius half of this
-    readonly property int coreRadius:     space(23)
+    readonly property int coreHeight:     space(52)   // the Core at rest: a capsule, its radius half of this
+    readonly property int coreRadius:     space(26)
     readonly property int coreOpenRadius: space(24)   // concentric outer curve; nested radii subtract their inset
     readonly property int coreOpenWidth:  space(640)
     readonly property int coreOpenMin:    space(200)
@@ -94,28 +97,28 @@ Singleton {
     readonly property int icon:           space(18)
     readonly property int iconSmall:      space(15)
     readonly property int emblemSmall:    space(16)
-    readonly property int emblemCore:     space(26)   // in the Core at rest
+    readonly property int emblemCore:     space(32)   // in the Core at rest
     // The Core at rest: its type, icons and the widest a window's title or a song may run.
     readonly property int restText:       space(14)
     readonly property int restTime:       space(15)
     readonly property int restSmall:      space(12)
     readonly property int restIcon:       space(18)
-    readonly property int restAppIcon:    space(20)
-    readonly property int restSlot:       space(22)   // a workspace's number
+    readonly property int restAppIcon:    space(30)
+    readonly property int restSlot:       space(26)   // a workspace's number
     readonly property int restTitle:      space(300)
     readonly property int restMedia:      space(240)
-    readonly property int restMark:       space(26)   // a window's mark on the strip: its slot
+    readonly property int restMark:       space(32)   // a window's mark on the strip: its slot
     readonly property int restMarkIcon:   space(16)   // and the app's icon in it, smaller than the app you are in
-    readonly property int restMarkFace:   space(20)   // the same icon on its plate (Parts/AppIcon.qml): the logo stays 16
+    readonly property int restMarkFace:   space(30)   // the same icon on its plate (Parts/AppIcon.qml): the logo has room to breathe
     readonly property int restMarks:      7           // marks the capsule holds before the rest are counted at its ends
-    readonly property int menuWidth:      space(232)  // a window's menu above its mark
-    readonly property int menuRow:        space(32)
-    readonly property int handleHeight:   space(30)   // a floating window's handle, in the gap above it (Core/Handle.qml)
-    readonly property int handleControl:  space(24)   // its three controls: inset 3 px, so their curve matches the bar's
+    readonly property int menuWidth:      space(280)  // a window's menu above its mark
+    readonly property int menuRow:        space(36)
+    readonly property int handleHeight:   space(36)   // a floating window's handle, in the gap above it (Core/Handle.qml)
+    readonly property int handleControl:  space(24)   // its three controls: inset 6 px, so their curve matches the bar's
     readonly property int handleWords:    space(220)
-    readonly property int handleLight:    space(12)   // one of its three lights: close, minimise, fill
-    readonly property int handleLightGap: space(8)
-    readonly property int handleLightMark: space(8)   // the mark a light shows while the pointer is over them  // the reading: the app and its size, or what a control does
+    readonly property int handleLight:    space(22)   // one of its controls: close, minimise, fill
+    readonly property int handleLightGap: space(4)
+    readonly property int handleLightMark: space(12)   // the permanent mark in a control
     readonly property int messagesWidth:  space(460)  // Everything today: what apps said, by app
     readonly property int messageRow:     space(52)   // a message: its title and first line
     readonly property int emblemLock:     space(34)
@@ -194,16 +197,16 @@ Singleton {
     readonly property real lineHair:      0.11
     readonly property real lineHighlight: 0.07
     // Text over the surface: secondary, the small labels, hints. High enough to pass 4.5:1 on the surface.
-    readonly property real textDim:       0.72
-    readonly property real textMicro:     0.58
-    readonly property real textFaint:     0.50
+    readonly property real textDim:       0.78
+    readonly property real textMicro:     0.68
+    readonly property real textFaint:     0.59
     readonly property real scrim:         0.30
     readonly property real shadow:        0.45
     readonly property real signalOff:     0.22   // the unlit arcs of the Wi-Fi mark
     // The Core's light: its rim (top, the rest, the bottom; lit is of the accent), the sheen, the aura.
     readonly property real rimTop:        0.24
-    readonly property real rimMid:        0.09
-    readonly property real rimLow:        0.05
+    readonly property real rimMid:        0.17
+    readonly property real rimLow:        0.12
     readonly property real rimLit:        0.60
     readonly property real sheen:         0.05
     readonly property real auraAlpha:     0.26
@@ -282,8 +285,8 @@ Singleton {
     // sight and keeps no room, and comes back only to say something or when Super+Space opens it.
     property bool coreTucked: false
 
-    // Intent shows its plan while you type. Off when the endpoint is hosted and you would rather not pay per keystroke.
-    property bool intentPreview: true
+    // Preview sends ordinary searches to the chosen model. Require explicit opt-in.
+    property bool intentPreview: false
 
     // ~/.config/takumi/clock.toml + /etc/localtime, watched: shared 12h / 24h setting and live TZ refresh
     // for Rest, LockFace and Today so every clock in the shell agrees immediately.
@@ -335,6 +338,7 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: style.apply(text())
+        onLoadFailed: style.intentPreview = false
     }
     function apply(text) {
         try {
@@ -345,7 +349,7 @@ Singleton {
             const fu = text.match(/^font_ui\s*=\s*"([^"]+)"/m); uiFamily = fu ? fu[1] : "Inter";   // words: a font
             const fm = text.match(/^font_mono\s*=\s*"([^"]+)"/m); monoFamily = fm ? fm[1] : "JetBrains Mono";   // words: a font
             const ip = text.match(/^intent_preview\s*=\s*(true|false)/m);
-            if (ip) intentPreview = ip[1] === "true";
+            intentPreview = !!ip && ip[1] === "true";
             const gt = text.match(/^glass_tint\s*=\s*"(adaptive|tinted|clear)"/m);
             glassTint = gt ? gt[1] : "adaptive";
             const cp = text.match(/^core_place\s*=\s*"(top|bottom)"/m);

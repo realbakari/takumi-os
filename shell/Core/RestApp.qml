@@ -1,5 +1,5 @@
 // One of the apps the Core at rest offers when nothing is open (Rest.qml's faces): its icon in a slot the size of
-// a strip's mark, as quiet as the marks of windows you are not in; under the pointer it lights and is whole, and
+// a strip's mark, at full colour; under the pointer it rises, and
 // a press opens the app. Its own file: Quickshell would not load it as an inline component of Rest.qml.
 import QtQuick
 import Quickshell.Widgets
@@ -25,10 +25,13 @@ Rectangle {
     // Its icon on its plate (Parts/AppIcon.qml), the same as the marks of windows beside it.
     AppIcon {
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: faceArea.containsMouse && !Style.reduceMotion ? -Style.stepHair : 0
+        Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
         size: Style.restMarkFace
         source: face.source
         name: face.name
-        opacity: faceArea.containsMouse ? 1 : Style.markRest
+        scale: faceArea.containsMouse && !Style.reduceMotion ? 1.10 : 1
+        Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
     }
     MouseArea {
         id: faceArea

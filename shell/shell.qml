@@ -26,7 +26,7 @@ ShellRoot {
         delegate: Scope {
             id: perScreen
             required property var modelData
-            Sky   { screen: perScreen.modelData; niri: niriService; poll: pollService; output: perScreen.modelData.name }
+            Sky   { core: coreState; screen: perScreen.modelData; niri: niriService; poll: pollService; output: perScreen.modelData.name }
             // The output name comes from the screen list, not the window: a window's screen can be unset
             // while it is unmapped, which would feed back into whether it is mapped.
             // The handle over the floating window you are in (Core/Handle.qml, docs/the-strip.md).
@@ -85,6 +85,7 @@ ShellRoot {
         function open(): void { coreState.show(); }
         function close(): void { coreState.close(); }
         function search(text: string): void { coreState.search(text); }
+        function spaces(): void { coreState.open_("spaces"); }
         function quick(): void { coreState.quick(); }
         function today(): void { coreState.today(); }
         function keys(): void { coreState.keys(); }

@@ -1,21 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="blue" data-spark="blue">
-  <!-- Notes: one sheet, tall on the 64 grid, its top corner turned down; on it the first line in the spark
-       (a note's first line is its title) and two lines of writing under it, the last one shorter.
-       Every shape is 3.5 units or more. Takumi's drawing (shell/apps/notes.qml). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="blue" data-spark="yellow">
+  <!-- Notes. A turned page, with the title picked out in the theme's yellow. -->
   <defs>
-    <linearGradient id="no-ink" x1="20" y1="16" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+    <linearGradient id="no-ink" x1="22" y1="13" x2="40" y2="50" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="{{ink-hi}}"/>
       <stop offset="1" stop-color="{{ink-lo}}"/>
     </linearGradient>
+    <linearGradient id="no-fold" x1="41" y1="19" x2="35" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{tile-hi}}"/>
+      <stop offset="1" stop-color="{{tile-mid}}"/>
+    </linearGradient>
   </defs>
-  <!-- the sheet's shadow -->
-  <path d="M25.5 17.75h9.5l10 10v17.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-23a4.5 4.5 0 0 1 4.5-4.5z" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <!-- the sheet -->
-  <path d="M24.5 16h9.5l10 10v17.5a4.5 4.5 0 0 1-4.5 4.5h-15a4.5 4.5 0 0 1-4.5-4.5v-23a4.5 4.5 0 0 1 4.5-4.5z" fill="url(#no-ink)" stroke="url(#no-ink)" stroke-width="1.5" stroke-linejoin="round"/>
-  <!-- the corner, turned down -->
-  <path d="M34 16v6.5a3.5 3.5 0 0 0 3.5 3.5h6.5z" fill="{{tile-mid}}" stroke="{{tile-mid}}" stroke-width="1.5" stroke-linejoin="round"/>
-  <!-- the title, then the writing -->
-  <rect x="25" y="29" width="9" height="3.5" rx="1.75" fill="{{spark}}"/>
-  <rect x="25" y="35.5" width="14" height="3.5" rx="1.75" fill="{{tile-mid}}" fill-opacity="0.6"/>
-  <rect x="25" y="42" width="10" height="3.5" rx="1.75" fill="{{tile-mid}}" fill-opacity="0.6"/>
+  <path d="M24 15H37L49 27V47Q49 52 44 52H24Q19 52 19 47V20Q19 15 24 15Z" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <path d="M22 13H35L47 25V45Q47 50 42 50H22Q17 50 17 45V18Q17 13 22 13Z" fill="url(#no-ink)"/>
+  <path d="M35 13V23Q35 27 39 27H47V25Z" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <path d="M35 13V21Q35 25 39 25H47Z" fill="url(#no-fold)"/>
+  <rect x="22" y="21" width="10" height="4" rx="2" fill="{{spark}}"/>
+  <path d="M24 32H40M24 40H34" fill="none" stroke="{{tile-hi}}" stroke-width="4" stroke-linecap="round"/>
 </svg>

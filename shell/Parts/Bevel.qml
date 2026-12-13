@@ -11,16 +11,28 @@ Item {
     property real focusX: 0.5              // normalized 0..1 pointer X along the control
     property bool tracking: false          // pointer is over the control
     readonly property bool light: Theme.mode === "light"
-    readonly property color rimColor: lit ? Theme.accentTint(down ? 0.44 : 0.32) : Theme.tint(down ? (light ? 0.16 : 0.10) : (light ? 0.13 : 0.06))
-    readonly property color topColor: lit ? Theme.accentTint(down ? 0.72 : 0.56) : Theme.tint(down ? (light ? 0.10 : 0.07) : (light ? 0.09 : 0.14))
-    readonly property color specColor: lit ? Theme.accentTint(down ? 0.94 : 0.84) : Theme.tint(light ? 0.20 : 0.36)
-    readonly property color lowColor: Theme.tint(light ? 0.04 : 0.03)
+    readonly property color rimColor: lit ? Theme.accentTint(down ? 0.44 : 0.32) : Theme.tint(down ? 0.18 : (light ? 0.14 : 0.15))
+    readonly property color topColor: lit ? Theme.accentTint(down ? 0.72 : 0.56) : Qt.rgba(1, 1, 1, down ? 0.05 : light ? 0.84 : 0.30)
+    readonly property color specColor: lit ? Theme.accentTint(down ? 0.94 : 0.84) : Qt.rgba(1, 1, 1, light ? 0.92 : 0.54)
+    readonly property color lowColor: Qt.rgba(0, 0, 0, light ? 0.10 : 0.24)
     readonly property bool specular: tracking && Style.glow && !Style.reduceMotion
     // Effective corner radius and strictly straight horizontal span between corners (0 on circular buttons).
     readonly property real effectiveRadius: Math.min(bevel.radius, height / 2, width / 2)
     readonly property real straightSpan: Math.max(0, width - effectiveRadius * 2)
     readonly property bool hasStraightEdge: straightSpan > Style.space(6)
     anchors.fill: parent
+
+    // Even round ends need a light source. A short wash rolls around the
+    // corners and reverses when the control sinks under the pointer.
+    Rectangle {
+        anchors.fill: parent
+        radius: bevel.effectiveRadius
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, bevel.down ? 0 : bevel.light ? 0.58 : 0.14) }
+            GradientStop { position: 0.46; color: Qt.rgba(1, 1, 1, bevel.down ? 0 : bevel.light ? 0.24 : 0.035) }
+            GradientStop { position: 1; color: Qt.rgba(1, 1, 1, bevel.down ? 0.10 : 0) }
+        }
+    }
 
     // Perimeter 1px hairline border (GPU Scene Graph rounded rect).
     Rectangle {

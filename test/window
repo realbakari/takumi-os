@@ -188,6 +188,8 @@ reset
 # Minimise: to the empty workspace at the end of the window's screen, noted; restore: back where it came from.
 reset; echo '[{"id":42,"workspace_id":1,"is_focused":true}]' > "$FAKE/windows.json"
 echo '[{"id":1,"idx":1,"name":null,"output":"eDP-1","is_active":true,"is_focused":true},{"id":5,"idx":2,"name":null,"output":"eDP-1","is_active":false,"is_focused":false},{"id":9,"idx":3,"name":null,"output":"eDP-1","is_active":false,"is_focused":false},{"id":12,"idx":1,"name":null,"output":"DP-1","is_active":true,"is_focused":false}]' > "$FAKE/workspaces.json"
+check "reject a disappeared destination, wrong source or different screen before any action" '[[ "$(run window act send 42 1 8)" == 1* && "$(run window act send 42 5 9)" == 1* && "$(run window act send 42 1 12)" == 1* ]] && ! grep -q "^niri msg action" "$FAKE/calls"'
+check "a move resolves the live number from the workspace id" '[[ "$(run window act send 42 1 5)" == "0|" ]] && grep -qx "niri msg action move-window-to-workspace --window-id 42 --focus false 2" "$FAKE/calls"'
 check "minimise sends the window to the empty workspace at the end of its screen, leaves you where you are, and notes where it came from" '[[ "$(run window act minimise 42)" == "0|" ]] && grep -qx "niri msg action move-window-to-workspace --window-id 42 --focus false 3" "$FAKE/calls" && [[ "$(cat "$XDG_RUNTIME_DIR/takumi/minimised")" == "42 1" ]]'
 echo '[{"id":42,"workspace_id":9,"is_focused":false},{"id":7,"workspace_id":1,"is_focused":true}]' > "$FAKE/windows.json"
 printf "7 1\n51 1\n" >> "$XDG_RUNTIME_DIR/takumi/minimised"; : > "$FAKE/calls"

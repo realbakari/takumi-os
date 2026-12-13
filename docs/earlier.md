@@ -8,6 +8,22 @@ open before lunch. It is an app of its own, `shell/apps/earlier.qml`, with the
 Core's look; the work is done by `takumi earlier` commands
 (`lib/earlier.sh`), and the window only shows the day and asks them to act.
 
+Files reads `takumi earlier versions <path>` when you ask for earlier versions.
+It returns JSON lines with the snapshot ID and Unix time, newest first,
+from the local change index. This lists recorded changes, not every backup.
+An entry for a removed file uses the last snapshot before removal.
+
+The Sky and workspace map share `Parts/DayRail.qml`. Selecting an elapsed
+minute runs `takumi earlier open "today HH:MM"`. Outside screen sharing the map asks for
+`takumi earlier rhythm` when opened. Sharing hides the counts and window titles. This reads existing local app samples
+and returns 48 half-hour counts in local time, or an empty array with app
+history off or missing. It creates no new history. The map does not request
+the clipboard, file listing or message text.
+
+For native app moments, Earlier matches the shared `org.quickshell` window
+title to a Takumi desktop entry. Opening that entry focuses the matching
+window if present.
+
 ## Opening it
 
 - **Earlier** in the Palette's apps, or `takumi earlier open`.
@@ -163,6 +179,7 @@ does not start at login (`ConditionPathExists=!`); what it noted stays until
 
 ```
 takumi earlier open [<when>] [--files]        the window, at a moment, on files alone
+takumi earlier versions <path>                hidden: list indexed versions, newest first
 takumi earlier restore [--json] <backup> <path>   a version beside the file, never over it
 takumi earlier apps <on|off|forget|status>    app history
 takumi earlier day [<day>]                    hidden: one day as JSON, for the window

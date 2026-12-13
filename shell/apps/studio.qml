@@ -7,6 +7,7 @@ import QtQuick
 import Quickshell
 import "Look"
 import "Parts"
+import "Shared"
 import "Studio"
 
 ShellRoot {
@@ -30,6 +31,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         // Closed by its owner (Super+W, niri's close): the app ends, as an app does.
         onVisibleChanged: if (!visible && !store.away) Qt.quit()
 

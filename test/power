@@ -659,16 +659,15 @@ mkdir -p "$sr/proc" "$sr/sys/class/leds/asus::kbd_backlight" "$sr/run/takumi" "$
 printf 'gvfsd-fuse /run/user/1000/gvfs fuse.gvfsd-fuse rw 0 0\n' > "$sr/proc/mounts"
 printf '3\n' > "$sr/sys/class/leds/asus::kbd_backlight/brightness"
 printf '#!/bin/sh\nprintf "fusermount3 %%s\\n" "$*" >> "%s/sleep.calls"\n' "$t" > "$t/bin/fusermount3"
-printf '#!/bin/sh\nprintf "runuser %%s\\n" "$*" >> "%s/sleep.calls"\n' "$t" > "$t/bin/runuser"
-chmod +x "$t/bin/fusermount3" "$t/bin/runuser"
+fake systemd-run 'echo "systemd-run $*" >> "$FAKE/wake"'
+chmod +x "$t/bin/fusermount3"
 if command -v python3 >/dev/null; then python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$sr/run/user/1000/bus"; fi
 : > "$t/sleep.calls"
-TAKUMI_SLEEP_ROOT=$sr TAKUMI_SLEEP_POST_WAIT=0 default/systemd/system-sleep/takumi-sleep pre suspend
-check "before plain sleep: gvfsd-fuse is lazy-unmounted and keyboard light stays lit" 'grep -qx "fusermount3 -uz /run/user/1000/gvfs" "$t/sleep.calls" && [[ -f "$sr/run/takumi/sleep-gvfs" && "$(cat "$sr/sys/class/leds/asus::kbd_backlight/brightness")" == 3 ]]'
-TAKUMI_SLEEP_ROOT=$sr TAKUMI_SLEEP_POST_WAIT=0 default/systemd/system-sleep/takumi-sleep post suspend
-sleep 0.3
-check "after waking: the marker goes and gvfs-daemon restarts" '[[ ! -e "$sr/run/takumi/sleep-gvfs" ]] && { ! command -v python3 >/dev/null || grep -q "systemctl --user restart gvfs-daemon.service" "$t/sleep.calls"; }'
-TAKUMI_SLEEP_ROOT=$sr TAKUMI_SLEEP_POST_WAIT=0 default/systemd/system-sleep/takumi-sleep pre hibernate
+TAKUMI_SLEEP_ROOT=$sr default/systemd/system-sleep/takumi-sleep pre suspend
+check "before plain sleep: gvfsd-fuse is lazy-unmounted and keyboard light stays lit" 'grep -qx "fusermount3 -uz /run/user/1000/gvfs" "$t/sleep.calls" && [[ -f "$sr/run/takumi-sleep-gvfs" && "$(cat "$sr/sys/class/leds/asus::kbd_backlight/brightness")" == 3 ]]'
+TAKUMI_SLEEP_ROOT=$sr default/systemd/system-sleep/takumi-sleep post suspend
+check "after waking: only the affected UID gets a deferred restart" '[[ ! -e "$sr/run/takumi-sleep-gvfs" ]] && { ! command -v python3 >/dev/null || grep -q -- "--on-active=5s .*--uid=1000 .*systemctl --user restart gvfs-daemon.service" "$FAKE/wake"; }'
+TAKUMI_SLEEP_ROOT=$sr default/systemd/system-sleep/takumi-sleep pre hibernate
 check "before hibernating: keyboard backlight is turned off" '[[ "$(cat "$sr/sys/class/leds/asus::kbd_backlight/brightness")" == 0 ]]'
 
 echo "   $(grep -c '^check ' "$0") power checks against a fake laptop"

@@ -298,7 +298,7 @@ left.
 | Icon | What it shows, and its tile |
 |---|---|
 | Ask | a conversation: your words in front with a voice in them, the answer behind; on the accent, the emblem's own tile |
-| Earlier | now in front, a clock whose hands have turned back, the moments before stacked behind it, fainter further back; blue |
+| Earlier | three receding frames with a rewind mark on the nearest one, in blue |
 | Capture Studio | the area you chose, held by its four corners, and a lens over it with the dot that says it records; magenta, the dot red |
 | Move in | an open moving box, flaps folded out, with what you bring going into it; yellow |
 | Phone | your phone upright, a message on its screen, the link to this computer reaching out; green |
@@ -308,16 +308,16 @@ left.
 | Windows | an app's window in front, minimise, maximise and close on its title bar, another behind it: your Windows apps, here; one pane each, never anyone's logo; indigo (its own tile, between the theme blue and magenta) |
 | Notes | one sheet with its corner turned down, its first line in the spark, as a note's first line is its title, and two lines of writing under it; blue |
 | Calendar | one leaf of a wall calendar, its band along the top held by two rings, six days under it and one of them in the spark: the day with something on it; red |
-| Connections | here low on the left in the spark, with a ring of the tile round it, and two lines rising from it over a quiet horizon to two far points: where this computer is talking to; slate |
+| Connections | two routes above a curved horizon connecting three points on slate |
 | Audio Deck | three faders side by side, each a track and a handle at its own height, the highest handle in the spark; magenta |
-| Pulse | two ribbons laid one on the other, rising and falling together, and the line along their top in the spark; red |
+| Pulse | two stacked readings on red with a bright point at the last sample |
 | Drop | three corners of a code a camera reads, and a sheet with its corner turned down in the spark where the fourth would be; green |
 | Files | a folder seen straight on, a sheet in the spark standing in it, the front leaf over its foot; blue |
 | Radio | a curve of the earth low across the tile, a short mast on it with the station in the spark at its top, and two arcs of signal going out to each side; blue |
-| Clock | a dial with its two hands in the spark, pointing forward, and a fainter disc round it; yellow |
+| Clock | a yellow dial with four quarter marks and two hands |
 | Calculator | the instrument: a readout, four keys, and the equals key tall in the spark; cyan |
-| People | one person in front and a second behind their shoulder, whose head is the spark: someone else, somewhere else; indigo |
-| Vault | a padlock, its keyhole in the spark; green |
+| People | two overlapping portraits on indigo, with a ring around the second face |
+| Vault | a folded green shield with a padlock and a yellow clasp |
 
 **Colours from the theme.** `lib/theme.sh` (`theme_face_colours`) turns the
 theme's day palette into each icon's colours. A tile takes a role's hue and

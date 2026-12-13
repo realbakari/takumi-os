@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Health"
 
 ShellRoot {
@@ -33,6 +34,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         // Closing the window ends Computer Health; nothing of it stays running.
         onVisibleChanged: if (!visible) Qt.quit()
 

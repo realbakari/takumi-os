@@ -14,11 +14,11 @@ so when the checker finds a broken order, the bash it points to is easy to find.
 
 ```
 everystate -workers auto docs/models/Rooms.tla     every property in Rooms.cfg
-./test/run models                                  the same, as test/models runs it
+./test/run rooms-model                                  the same, as test/rooms-model runs it
 ```
 
 Install it with `npm i -g everystate` or `brew install mattzcarey/tap/everystate`.
-Without it, `test/models` says so and passes, the way `test/qml` treats
+Without it, `test/rooms-model` says so and passes, the way `test/qml` treats
 `qmllint`. `Rooms.cfg` takes about half a minute on eight cores (about 9 million
 states).
 
@@ -31,7 +31,7 @@ Each of these is an action, and the power can go between any two of its steps:
 | Start: the one-shot entry if there is one, else the default, else the newest entry | systemd-boot |
 | A power cut or a reboot: memory gone, the disk and EFI variables kept | |
 | At every start, mark failed any other room still staged from before it; then judge a staged room: desktop up, or failed and restart | `commands/room/health` |
-| Accept: `status=good`, then `bootctl set-default`, then prune | `commands/room/accept` |
+| Accept: `status=accepting`, `bootctl set-default`, `status=good`, then prune | `commands/room/accept` |
 | Prune: what it keeps, then each room deleted in three steps | `commands/room/prune`, `rooms_delete` |
 | Write an entry: copy the kernel and initramfs into the free slot (a copy may fail), write `<entry>.new`, rename it over the old entry | `rooms_write_entry` |
 | Update: snapshot, `status=building`, upgrade (may fail or break the desktop), write the entry, `rooms_bootable`, `status=staged`, `bootctl set-oneshot` | `commands/update/main`, `commands/update/prepare`, `commands/room/{snapshot,upgrade,stage,discard}` |
@@ -86,7 +86,7 @@ waiting").
 
 When the checker finds a counterexample that is not fixed yet, keep it as
 `findings/<name>.cfg`: the same constants as `Rooms.cfg`, with `INVARIANT`
-naming the one property it breaks. `test/models` checks that each one still
+naming the one property it breaks. `test/rooms-model` checks that each one still
 breaks, and fails once it stops breaking, so the property moves into
 `Rooms.cfg` along with the fix.
 

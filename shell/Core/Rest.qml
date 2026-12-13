@@ -23,12 +23,18 @@ Item {
     property string working: ""
     property string workingTitle: ""
     property string workingIcon: "cmd"
+    signal mapRequested(int id)
+    function showMap(id) {
+        closeMenu();
+        peekFrom = null;
+        mapRequested(id);
+    }
     signal openRequested()
     signal searchRequested(string text)
     signal quickRequested()
     signal todayRequested()
 
-    implicitWidth: row.implicitWidth + Style.corePadLeft + Style.corePadRight
+    implicitWidth: row.implicitWidth + Style.corePadLeft + Style.stepSnug
     implicitHeight: Style.coreHeight
     width: implicitWidth
     height: implicitHeight
@@ -92,7 +98,9 @@ Item {
     // The strip's marks (Look/Strip.js): one per column, left to right, then the windows floating over it;
     // as many as there is room for, the current one always among them.
     readonly property var marks: Strip.marks(niri.windows, workspace).map(m => Object.assign({}, m, { appId: appOf(m.appId, m.title) }))
-    readonly property var markSpan: Strip.span(marks, Style.restMarks)
+    // Leave room for the status controls as the logical screen narrows.
+    readonly property bool compact: screenWidth < Style.space(1040)
+    readonly property var markSpan: Strip.span(marks, compact ? 3 : Style.restMarks)
     readonly property var shownMarks: marks.slice(markSpan.first, markSpan.last)
 
     // A mark's menu (Core/WindowMenu.qml draws it above the capsule, where the word under the pointer goes).
@@ -100,7 +108,6 @@ Item {
     // mark is pressed again, and a moment after the pointer leaves it and its mark.
     property var menuMark: null
     property real menuX: 0                 // the middle of its mark, in the capsule's coordinates, when it opened
-    readonly property var menuDestinations: menuMark ? Strip.destinations(niri.workspaces, output, workspace?.id ?? -1) : []
     // The window changes under its menu: closed, the menu goes; floated or put back, the menu says so.
     onMarksChanged: {
         if (!menuMark) return;
@@ -121,13 +128,10 @@ Item {
     function menuHover(on) { if (on) menuLinger.stop(); else if (menuMark) menuLinger.restart(); }
     Timer { id: menuLinger; interval: Style.menuLinger; onTriggered: rest.closeMenu() }
     // What a mark's menu does, through takumi window act (commands/window/act): niri asked by the window's id.
-    // A move says where the window went, since it leaves the strip you are looking at.
     function act(verb, mark, dest) {
         closeMenu();
         if (!mark) return;
-        Quickshell.execDetached(["takumi", "window", "act", verb, String(mark.windowId)].concat(dest ? [dest.ref] : []));
-        if (verb === "move" && dest && core)
-            core.notice("apps", nameFor(mark.appId) + " moved to " + (dest.label === "New" ? "a new workspace" : /^\d+$/.test(dest.label) ? "workspace " + dest.label : dest.label), "", -1);
+        Quickshell.execDetached(["takumi", "window", "act", verb, String(mark.windowId)]);
     }
     // Workspaces worth showing: the one you are on, every one with a window, and every one you named (a named
     // workspace stays when it is empty: takumi window name).
@@ -171,7 +175,7 @@ Item {
     // without typing. Counted from the Palette's own record of what you opened (Core/Providers.qml), the
     // everyday apps first until you have one (as Open.qml's row of apps); read again whenever the workspace
     // empties. They give way to the window's name and the strip's marks as soon as a window opens.
-    readonly property int faceRoom: 5
+    readonly property int faceRoom: compact ? 3 : 5
     readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/palette/history"
     readonly property var everyday: ["firefox", "takumi-files", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
     property var opened: ({})
@@ -308,15 +312,32 @@ Item {
             }
             Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: rest.appName; font.weight: Font.DemiBold }
             Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText;
-                visible: text !== ""
+                visible: text !== "" && !rest.compact
                 text: rest.title
                 dim: Style.textDim
                 width: Math.min(implicitWidth, Math.min(Style.restTitle, rest.screenWidth * 0.2))
             }
         }
+        // Window actions remain reachable by pointer even with one stacked column.
+        Segment {
+            id: windowActions
+            visible: !!appSeg.mark
+            pad: Style.stepSnug
+            selected: appSeg.menuOn
+            hint: Words.tr("{app} window", { app: rest.appName })
+            onHoveredChanged: { if (appSeg.menuOn) rest.menuHover(hovered); else rest.hover(windowActions, hovered); }
+            onClicked: if (appSeg.mark) rest.openMenu(appSeg.mark, windowActions)
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "chevron"
+                size: Style.iconSmall
+                color: appSeg.menuOn ? Theme.accent : Theme.tint(Style.textDim)
+                rotation: Style.coreTop !== appSeg.menuOn ? 90 : -90
+                Behavior on rotation { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
+            }
+        }
         // The strip, when it holds more than one window: a mark per column, the app's own icon, small, then the
-        // windows floating over it after a hairline. The one you are in sits on a faint wash, never in a colour:
-        // the accent stays for what asks to be looked at. A press goes to the window, the middle button closes
+        // windows floating over it after a hairline. A short line marks focus. A press goes to the window, the middle button closes
         // it, the right button opens its menu. Focus moves here many times an hour, so nothing animates when it
         // does. More than Style.restMarks: the run around the current one, and a count at each end that goes to
         // the nearest window left out. The wheel goes along the strip.
@@ -372,6 +393,13 @@ Item {
                              : markArea.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
                         scale: markArea.pressed ? Style.press : 1
                         Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: Style.coreTop ? -Style.stepHair : parent.height
+                            width: Style.stepBlock; height: Style.stepHair; radius: height / 2
+                            visible: markCell.mk.focused
+                            color: Theme.accent
+                        }
                         // The app's icon on its plate (Parts/AppIcon.qml), or the plate with its first letter.
                         AppIcon {
                             anchors.centerIn: parent
@@ -403,28 +431,51 @@ Item {
         // Nothing open: the way in, in words.
         Segment {
             id: searchSeg
+            raised: true
+            pad: Style.stepBlock
             visible: rest.window === null
             hint: Words.tr("Search apps, settings and files")
             onHoveredChanged: rest.hover(searchSeg, hovered)
             onClicked: rest.openRequested()
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "search"; size: Style.restIcon }
-            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: Words.tr("Search"); dim: Style.textDim }
+            Label { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Style.restText; text: Words.tr("Search") }
         }
-        // Nothing open: the apps you open most, a mark each, as quiet as the strip's marks. A press opens one.
+        // Nothing open: the apps you open most, a mark each, in the strip's order of use. A press opens one.
         Row {
             visible: rest.faces.length > 0
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(2)
+            spacing: Style.stepTight
             Repeater {
                 model: rest.faces
                 delegate: RestApp { owner: rest }
             }
         }
 
+        Segment {
+            id: atlas
+            raised: true
+            pad: rest.compact ? Style.stepGroup : Style.stepBlock
+            selected: rest.niri.overviewOpen
+            hint: Words.tr("Workspaces") + " · " + Words.tr("Overview") + "  Super+O"
+            onHoveredChanged: rest.hover(atlas, hovered)
+            onClicked: {
+                if (rest.niri.overviewOpen) rest.niri.action(["toggle-overview"]);
+                else rest.showMap(-1);
+            }
+            onRightClicked: rest.niri.action(["toggle-overview"])
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "strip"; size: Style.restIcon; color: Theme.accent }
+            Label {
+                visible: !rest.compact && rest.spaces.length <= 1
+                anchors.verticalCenter: parent.verticalCenter
+                text: Words.tr("Workspaces")
+                font.pixelSize: Style.caption
+            }
+        }
+
         // Workspaces by number, or by the name you gave one, when there is more than one to go to. The wheel over
         // them goes up and down.
         Row {
-            visible: rest.spaces.length > 1
+            visible: rest.spaces.length > 1 && rest.spaces.length <= (rest.compact ? 2 : 4)
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: Style.space(4)
             spacing: Style.space(4)
@@ -448,7 +499,7 @@ Item {
                     Accessible.onPressAction: rest.niri.focusWorkspace(modelData.idx)
                     anchors.verticalCenter: parent.verticalCenter
                     // A number is a round slot; a name is a capsule as wide as its word.
-                    width: Math.max(Style.restSlot, slotWord.implicitWidth + (modelData.name ? Style.space(14) : 0)); height: Style.restSlot; radius: height / 2
+                    width: Math.min(Style.space(86), Math.max(Style.restSlot, slotWord.implicitWidth + (modelData.name ? Style.space(14) : 0))); height: Style.restSlot; radius: height / 2
                     // Super+number moves here many times an hour, so the accent jumps to the workspace you are on;
                     // only the press gives.
                     color: modelData.is_active ? Theme.accent : Theme.tint(slotArea.containsMouse ? Style.fillHover * 3 : 0.07)
@@ -456,6 +507,7 @@ Item {
                     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
                     Label {
                         id: slotWord
+                        width: Math.min(implicitWidth, parent.width - Style.stepItem)
                         anchors.centerIn: parent
                         text: modelData.name || String(modelData.idx)
                         font.pixelSize: Style.restSmall; font.weight: Font.DemiBold
@@ -571,7 +623,7 @@ Item {
             onHoveredChanged: rest.hover(clockSeg, hovered)
             onClicked: rest.todayRequested()
             SystemClock { id: clock; precision: SystemClock.Minutes }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(clock.date, "ddd d MMM"); dim: Style.textDim; font.pixelSize: Style.restText }
+            Label { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(clock.date, "ddd d MMM"); dim: Style.textDim; font.pixelSize: Style.restText }
             Label { id: time; anchors.verticalCenter: parent.verticalCenter; text: Style.formatTime(clock.date); font.weight: Font.DemiBold; font.pixelSize: Style.restTime }
         }
 
@@ -769,6 +821,7 @@ Item {
         // turns the sound up or down.
         Segment {
             id: status
+            raised: true
             pad: Style.space(10)
             hint: rest.statusWords
             onHoveredChanged: rest.hover(status, hovered)

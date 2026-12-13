@@ -103,6 +103,8 @@ FAKE_IPINFO='{"timezone":"../../etc/passwd"}' takumi setup zones --guess >/dev/n
 rm -f "$t/bin/curl"; : > "$CALLS"
 
 # --- disks
+export TAKUMI_SETUP_BLOCK=$t/block
+for dev in nvme0n1 sda sdb vda; do mkdir -p "$t/block/$dev"; echo 12 > "$t/block/$dev/diskseq"; done
 cat > "$t/lsblk.json" <<'J'
 {"blockdevices":[
  {"name":"nvme0n1","path":"/dev/nvme0n1","type":"disk","size":512110190592,"tran":"nvme","model":"Samsung SSD 980  ","rm":false,"ro":false,"hotplug":false,"fstype":null,"label":null,"parttypename":null,
@@ -166,6 +168,7 @@ case "$1" in
 esac
 exit 0'
 answers='{"disk":"/dev/vda","layout":"fr","variant":"","zone":"Europe/Paris","locale":"fr_FR.UTF-8","name":"Ana López","user":"ana","host":"ana-takumi","software":true}'
+answers=$(jq -c --arg id "$(row /dev/vda | jq -r .identity)" '. + {identity:$id,mode:"erase"}' <<< "$answers")
 pw='s3cret pass'
 mkdir -p "$t/media/takumi/repo"; : > "$t/media/takumi/repo/takumi-media.db"
 printf 'base\nlinux\n' > "$t/share/setup/packages"
@@ -204,8 +207,11 @@ grep -q '^SigLevel = Never$' "$t/setup-run/pacman.conf" && grep -q "^Server = fi
 grep -q 'size=1GiB, type=uefi' "$t/table" && ok || bad "the partition table"
 
 # --- beside Windows: only the free space, Windows' boot partition shared
+cp "$t/lsblk.json" "$t/original"
+jq '.blockdevices[] |= (if .name == "vda" then .fstype="ntfs" else . end)' "$t/original" > "$t/lsblk.json"
+beside=$(takumi setup disks | jq -r 'select(.path=="/dev/vda") | .identity')
 rm -rf "$t/target" "$t/slots"; : > "$CALLS"; : > "$SECRETS"
-out=$(printf '%s\n%s\n' "${answers/\"disk\"/\"mode\":\"beside\",\"disk\"}" "$pw" | takumi setup install) && rc=0 || rc=$?
+out=$(printf '%s\n%s\n' "$(jq -c --arg id "$beside" '.mode="beside" | .identity=$id' <<< "$answers")" "$pw" | takumi setup install) && rc=0 || rc=$?
 [[ $rc == 0 ]] && ok || { bad "the install beside Windows failed ($rc): $(echo "$out" | tail -n 2)"; tail -n 12 "$TAKUMI_SETUP_LOG"; }
 grep -q '^wipefs' "$CALLS" && bad "beside Windows, the disk was wiped" || ok
 grep -q 'sfdisk --wipe' "$CALLS" && bad "beside Windows, the partition table was rewritten" || ok
@@ -218,6 +224,7 @@ grep -q 'bootctl --esp-path=/boot/efi --boot-path=/efi install' "$CALLS" && ok |
 grep -q '^timeout 3$' "$t/target/boot/efi/loader/loader.conf" && ok || bad "beside Windows the menu must show"
 grep -qxF "luksFormat:$pw" "$SECRETS" && grep -q 'cryptsetup luksFormat .* /dev/vda5' "$CALLS" && ok || bad "the disk part Takumi uses is not encrypted"
 
+mv "$t/original" "$t/lsblk.json"
 # --- for someone else: a password for now, no account and no recovery code; the first start asks the owner
 rm -rf "$t/target" "$t/slots"; : > "$CALLS"; : > "$SECRETS"
 mkdir -p "$t/target/usr/share/takumi/greetd"
@@ -240,10 +247,16 @@ refused() {   # $1: what it should say; the rest: answers
   : > "$CALLS"
   local o; o=$(printf '%s\n%s\n' "$2" "${3-$pw}" | takumi setup install) && { bad "accepted: $1"; return; }
   [[ "$o" == *"fail $1"* ]] && ok || bad "should say \"$1\", said: $o"
-  grep -q '^wipefs' "$CALLS" && bad "erased the disk after refusing: $1" || ok
+  grep -Eq '^(wipefs|sfdisk --append|cryptsetup luksFormat)' "$CALLS" && bad "erased the disk after refusing: $1" || ok
 }
+refused "That way to install is unknown" "$(jq -c 'del(.mode)' <<< "$answers")"
+refused "The disk changed" "$(jq -c 'del(.identity)' <<< "$answers")"
+refused "The disk changed" "${answers/erase/beside}"
+echo 13 > "$t/block/vda/diskseq"
+refused "The disk changed" "$answers"
+echo 12 > "$t/block/vda/diskseq"
 refused "That account name cannot be used" "${answers/\"ana\"/\"Root!\"}"
-refused "That way to install is unknown" "${answers/\"disk\"/\"mode\":\"shrink\",\"disk\"}"
+refused "That way to install is unknown" "${answers/erase/shrink}"
 refused "That computer name cannot be used" "${answers/ana-takumi/-bad-}"
 refused "That time zone is unknown" "${answers/Europe\/Paris/..\/..\/etc\/passwd}"
 refused "That keyboard is unknown" "${answers/\"fr\"/\"fr; rm\"}"

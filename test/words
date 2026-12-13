@@ -129,7 +129,13 @@ for f in default/words/*.json; do
   [[ -z "$stray" ]] || { echo "words: $code: to review, but not in the catalogue: $stray"; status=1; }
   # Every key is a sentence the code still says: it is somewhere in the commands, the libraries or the shell.
   jq -r 'keys[] | select(startswith("_") | not)' "$f" > "$t/keys"
-  gone=$(LC_ALL=C awk 'NR == FNR { s = s $0 "\n"; next } index(s, $0) == 0' "$src" "$t/keys")
+  # Read the source in one pass. Concatenating it a line at a time in awk
+  # copies the whole growing buffer for each line on macOS.
+  gone=$(perl -e '
+    open my $src, "<", shift or die $!;
+    my $text = do { local $/; <$src> };
+    while (<>) { chomp; print "$_\n" if index($text, $_) < 0 }
+  ' "$src" "$t/keys")
   [[ -z "$gone" ]] || { echo "words: $code has sentences the code no longer says:"; sed 's/^/words:   /' <<< "$gone"; status=1; }
   missing=$(LC_ALL=C comm -23 "$t/marked" <(LC_ALL=C sort -u "$t/keys") | wc -l | tr -d ' ')
   review=$(jq -r '(._review // {}) | length' "$f")

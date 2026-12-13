@@ -318,7 +318,8 @@ check "placeholders in the firmware, and no rooms: said plainly" '[[ "$(about | 
 check "usage: 2" '[[ "$(run takumi about --everything)" == 2\|* ]]'
 # The screen: the emblem beside the facts in three parts, in the theme's colours; facts alone when narrow.
 mkdir -p "$t/look"; printf '[look]\naccent = "#cba6f7"\nbackground = "#1e1e2e"\nforeground = "#cdd6f4"\nmuted = "#7f849c"\nred = "#f38ba8"\ntitle = "Catppuccin Mocha"\n' > "$t/look/palette.toml"
-scr=$(COLUMNS=120 TAKUMI_LOOK=$t/look about --screen)
+# This fixture checks ANSI colours even when the caller disables terminal colour.
+scr=$(unset NO_COLOR; COLUMNS=120 TAKUMI_LOOK=$t/look about --screen)
 check "the screen: the emblem in the accent's wash, the glyph in the accent, the facts in parts" '[[ "$scr" == *$'"'"'\e[48;2;203;166;247m'"'"'* && "$scr" == *$'"'"'\e[48;2;54;49;74m'"'"'* && "$scr" == *"THIS COMPUTER"* && "$scr" == *"TAKUMI"* && "$scr" == *"Catppuccin Mocha"* && "$scr" == *"This computer"* ]]'
 check "a unit is dimmer than its number" '[[ "$scr" == *"32 "$'"'"'\e[38;2;127;132;156m'"'"'"GB"* ]]'
 plain=$(COLUMNS=120 NO_COLOR=1 TAKUMI_LOOK=$t/look about --screen)

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: List the indexed backup versions of one file, newest first
+usage: <path>
+example: takumi earlier versions ~/Documents/Report.odt
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+[[ $# == 1 && "$1" == "$HOME/"* ]] || { echo "Choose a file in your home folder" >&2; exit 2; }
+[[ -s "$earlier_state/backups.tsv" && -s "$earlier_state/snapshots.tsv" ]] || exit 0
+# Deletions point to the preceding snapshot. Use its date and skip
+# duplicate or retired snapshots. Pass the path literally, even backslashes.
+EARLIER_FILE=$1 awk -F '\t' '
+  NR == FNR { when[$2] = $1; next }
+  NF == 5 && $4 == ENVIRON["EARLIER_FILE"] && ($5 in when) && !seen[$5]++ { print when[$5], $5 }
+' "$earlier_state/snapshots.tsv" "$earlier_state/backups.tsv" | sort -rn |
+  jq -Rc 'split(" ") | {time: (.[0] | tonumber), snapshot: .[1]}'

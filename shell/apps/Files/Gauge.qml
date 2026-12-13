@@ -14,15 +14,16 @@ Item {
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: Style.hairline
+        height: Sizes.gauge
+        radius: height / 2
         color: Theme.tint(Style.lineHair)
     }
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(Sizes.gauge, Math.round(parent.width * gauge.taken))
+        width: Math.round(parent.width * gauge.taken)
         height: Sizes.gauge
         radius: height / 2
-        color: gauge.taken > 0.9 ? Theme.waiting : Theme.withAlpha(Theme.foreground, gauge.lit ? Style.textDim : Style.textFaint)
+        color: gauge.taken > 0.9 ? Theme.waiting : gauge.lit ? Theme.accent : Theme.tint(Style.textFaint)
         Behavior on width { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     }
 }

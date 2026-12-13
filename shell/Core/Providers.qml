@@ -17,6 +17,13 @@ QtObject {
     property var acc: []                   // this query's rows so far, before ranking
     property var plan: []
     property int generation: 0
+    property var topics: []
+    Component.onCompleted: {
+        start({ kind: "Topic", weight: 1 }, ["takumi", "palette", "index", "topics"], -1, r => {
+            topics = r;
+            if (Rank.settingsQuery(query)) refresh();
+        });
+    }
 
     // In-memory session caches for static catalogues (warmed when the Core opens).
     property var cache: ({ apps: [], commands: [], keys: [], themes: [] })
@@ -34,8 +41,7 @@ QtObject {
     // Dynamic providers gated by domain relevance so ordinary searches stay instant and jitter-free.
     readonly property var builtin: [
         { kind: "App",       weight: 1.0,  appIcons: true, cached: "apps",     cmd: q => ["takumi", "palette", "index", "apps", q] },
-        { kind: "Command",   weight: 0.8,  icon: "cmd",    cached: "commands", cmd: q => ["takumi", "palette", "index", "commands", q],
-          liveWhen: l => hasAny(l, ["settings", "setting", "preferences", "options", "control panel", "system settings", "system preferences"]) },
+        { kind: "Command",   weight: 0.8,  icon: "cmd",    cached: "commands", cmd: q => ["takumi", "palette", "index", "commands", q] },
         { kind: "Theme",     weight: 0.7,  icon: "sun",    cached: "themes",   cmd: q => ["takumi", "palette", "index", "themes", q] },
         { kind: "Key",       weight: 0.75, icon: "cmd",    cached: "keys",     cmd: q => ["takumi", "palette", "index", "keys", q] },
         { kind: "Calc",      weight: 1.1,  icon: "eq",     cmd: q => ["takumi", "palette", "index", "calc", q],
@@ -178,9 +184,20 @@ QtObject {
     readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/palette/history"
 
     property Timer debounce: Timer { interval: 40; onTriggered: providers.refresh() }
+    property Connections previewSettings: Connections {
+        target: Style
+        function onIntentPreviewChanged() {
+            if (!Style.intentPreview) {
+                providers.planTimer.stop();
+                providers.planProc.running = false;
+                providers.plan = [];
+            }
+        }
+    }
     property Timer planTimer: Timer { interval: 600; onTriggered: providers.fetchPlan() }
     onQueryChanged: {
-        debounce.restart();
+        if (Rank.settingsQuery(query)) { debounce.stop(); refresh(); }
+        else debounce.restart();
         plan = [];
         if (Style.intentPreview && query.trim().split(/\s+/).length >= 3) planTimer.restart(); else planTimer.stop();
     }
@@ -202,6 +219,13 @@ QtObject {
     function refresh() {
         generation++;
         const q = query.trim(), gen = generation, l = fold(q);
+        // A settings request has a fixed destination. Never replace it with
+        // a shortcut hint or a reset command while local providers load.
+        if (Rank.settingsQuery(q)) {
+            acc = topics;
+            rows = topics;
+            return;
+        }
         // Empty: the first week's "Start here" rows, if any, and what apps said today.
         if (q === "") {
             // The app you are in: its actions and the way to its menu, under its name.
@@ -238,7 +262,6 @@ QtObject {
         // Instant synchronous results from the cached static catalogues (apps, commands, keys, themes).
         for (const prov of builtin) {
             if (!prov.cached) continue;
-            if (prov.liveWhen && prov.liveWhen(l)) continue;
             const cachedRows = cache[prov.cached] ?? [];
             if (cachedRows.length > 0) {
                 for (const r of cachedRows) if (matchesQuery(r, q)) first.push(r);
@@ -251,8 +274,7 @@ QtObject {
         // Dynamic providers: only launch those whose domain matches the query (or static ones not yet cached).
         for (const prov of builtin) {
             if (prov.cached) {
-                const needLive = (prov.liveWhen && prov.liveWhen(l)) || (cache[prov.cached] ?? []).length === 0;
-                if (!needLive) continue;
+                if ((cache[prov.cached] ?? []).length > 0) continue;
             } else if (prov.accept && !prov.accept(q, l)) {
                 continue;
             }
@@ -307,6 +329,7 @@ QtObject {
     function rank(list) { return Rank.rank(list, query, history); }
 
     function fetchPlan() {
+        if (!Style.intentPreview) return;
         planProc.running = false;
         planProc.gen = generation;
         planProc.command = ["takumi", "intent", "--plan", query.trim()];
@@ -316,13 +339,14 @@ QtObject {
         property int gen: 0
         stdout: StdioCollector {
             onStreamFinished: {
-                if (providers.planProc.gen !== providers.generation) return;
+                if (!Style.intentPreview || providers.planProc.gen !== providers.generation) return;
                 try { const p = JSON.parse(this.text); if (Array.isArray(p)) providers.plan = p.map(String).slice(0, 4); } catch (e) {}
             }
         }
     }
 
     function remember(id) {
+        if (String(id).startsWith("intent:")) return;
         history[id] = (history[id] ?? 0) + 1;
         saver.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" >> "$1"', "_", historyPath, id];
         saver.running = true;

@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import "Look"
 import "Parts"
+import "Shared"
 import "MoveIn"
 
 ShellRoot {
@@ -18,6 +19,7 @@ ShellRoot {
         implicitWidth: Style.space(760)
         implicitHeight: Style.space(720)
         color: Theme.background
+        AppSurface {}
         onVisibleChanged: if (!visible) Qt.quit()
 
         Item {

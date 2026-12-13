@@ -13,7 +13,8 @@ anywhere until you choose one.
 ## What you see
 
 A sentence with a space in it adds a row at the bottom of the Palette: the
-sentence itself, "Ask Intent". After three words and a pause, a "Will run"
+sentence itself, "Ask Intent". Preview is off by default. If you enable it,
+after three words and a pause a "Will run"
 line above the field shows the exact lines Intent would run first
 (`takumi intent --plan`). Each preview sends the search to the model, any
 search of three words or more and not only one meant for Intent, so the
@@ -21,7 +22,8 @@ Palette row "Assistant preview while you type" (`takumi intent preview
 off`) turns it off; it writes `intent_preview = false` in
 `~/.config/takumi/shell.toml`, which the shell watches.
 
-Enter on "Ask Intent", or Enter when nothing matches, asks it as a
+The Palette skips typed Intent requests when saving ranking history.
+Enter on "Ask Intent" asks it as a
 conversation in the Core:
 
 1. The row says what is happening: "Thinking…", then each command as it

@@ -36,7 +36,7 @@ Sources/Notices.qml   the notification server: apps' messages, written to notice
 Sources/Companion.qml talking to Takumi: the held key, the Core's ear, the words handed to Intent, the answer said aloud (docs/voice.md)
 Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Arrival, Trace (the light along the Core's top edge as it opens),
                       Face (the emblem as the companion's face: its breath, its wave, its moods), Shimmer (the light along the edge while Intent thinks)
-Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting)
+Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Daylight.qml (the clock on an empty workspace)
 Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
                       AppGrid.qml (the app row and the grid of every app), ThemeGrid.qml (visual theme gallery with live phase preview),
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
@@ -80,9 +80,9 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 
 | State | Shows | Size |
 |---|---|---|
-| **Rest** | emblem · the app you are in and its window's title (a press searches it, the right button opens its window's menu) · with nothing open, "Search" and the five apps you open most from the Palette (the everyday ones until you have opened some; a press opens one; they give way to the window as soon as one opens) · an app icon for each of the strip's columns and floating windows when there are two or more (a press goes there, the middle button closes it, the right button opens its menu) · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", amber; a press opens the Palette on what it shows and stopping it) · a recording in progress (amber, breathing, with its time; a press stops it) · remote help (a person; amber while someone is connected; a press offers to stop it) · dictation listening (a moving wave; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · on the setup disc, looking around first, a quiet "Install" (a press opens the Palette on "Install Takumi", [iso.md](iso.md)) · network (in words when something is in the way, amber while a sign-in page waits on you) · battery (a steady bolt beside it while charging) · volume; each part shows only with something to say, lights under the pointer and has a word above it. One mark moves at a time: a recording, then dictation, then a conversation working, then a VPN connecting, then the song; the others hold still, and the emblem breathes only when none of them moves. Amber marks what concerns you and waits on you (the screen seen by others, a recording, a battery at 15% or less, a sign-in page, the microphone muted while an app wants it); red is kept for what failed, and charging is a bolt, not a colour. The battery's number is tabular and its % dimmer than it | as wide as its content, 46 tall |
-| **Talking** | the face opened into a wave that follows a voice, and beside it what it heard (quoted) and then its answer, with a line under them: "Let go to send", "Writing it down…", the step Intent is on; a light runs along the edge while Intent thinks ([voice.md](voice.md)). Over the capsule and its notices, under the Palette | as wide as its words, 560 at most, 46 tall |
-| **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait | as wide as the notice, 46 tall; 1.8 s for Takumi's own, 5 s for a message (8 with buttons) |
+| **Rest** | emblem · the app you are in and its window's title (a press searches it, the right button opens its window's menu) · with nothing open, "Search" and the five apps you open most from the Palette (the everyday ones until you have opened some; a press opens one; they give way to the window as soon as one opens) · an app icon for each of the strip's columns and floating windows when there are two or more (a press goes there, the middle button closes it, the right button opens its menu) · workspace numbers, or the names you gave, when there is more than one · what is playing · date and time · background apps · a conversation still working after the Core was closed (a turning ring, whose it is and what it is doing now; a press opens the Core on it, and the Core's rim stays lit meanwhile) · the screen shared in a call ("Sharing", amber; a press opens the Palette on what it shows and stopping it) · a recording in progress (amber, breathing, with its time; a press stops it) · remote help (a person; amber while someone is connected; a press offers to stop it) · dictation listening (a moving wave; a press stops it) · a running timer (what is left; a press opens Today) · microphone and camera · the keyboard layout when there is more than one (a press goes to the next) · the modes you turned on (do not disturb, staying awake, the night light) · on the setup disc, looking around first, a quiet "Install" (a press opens the Palette on "Install Takumi", [iso.md](iso.md)) · network (in words when something is in the way, amber while a sign-in page waits on you) · battery (a steady bolt beside it while charging) · volume; each part shows only with something to say, lights under the pointer and has a word above it. One mark moves at a time: a recording, then dictation, then a conversation working, then a VPN connecting, then the song; the others hold still, and the emblem breathes only when none of them moves. Amber marks what concerns you and waits on you (the screen seen by others, a recording, a battery at 15% or less, a sign-in page, the microphone muted while an app wants it); red is kept for what failed, and charging is a bolt, not a colour. The battery's number is tabular and its % dimmer than it | as wide as its content, 52 tall |
+| **Talking** | the face opened into a wave that follows a voice, and beside it what it heard (quoted) and then its answer, with a line under them: "Let go to send", "Writing it down…", the step Intent is on; a light runs along the edge while Intent thinks ([voice.md](voice.md)). Over the capsule and its notices, under the Palette | as wide as its words, 560 at most, 52 tall |
+| **Notice** | an icon, a title, a detail, and a meter, a code to copy or an app's buttons; "3 more" when others wait | as wide as the notice, 52 tall; 1.8 s for Takumi's own, 5 s for a message (8 with buttons) |
 | **Palette** | results stacked upward (with a soft top fade when scrolling), visual Theme Gallery, Emoji Grid, App Grid, Intent's plan, the field | 640 wide, as tall as its content (200 to 500) |
 | **Quick settings** | two rows of four disc switches (Wi-Fi, or Network on a computer with no Wi-Fi card that is on a cable, Bluetooth, do not disturb, night light, stay awake, microphone, power mode, Look): a disc takes a faint wash and a hairline of the accent while on (a cable is a fact, so Network on a cable stays unlit) and a ring leaves it when it changes; the switches are there at once, with no wave, because Quick settings opens many times a day; Look names the theme in use by its own title; a press on the disc switches it, a press on its words opens its topic, a ninth switch, Mirror, when more than one screen is attached, sound and brightness levels (faint ticks at a quarter, a half and three quarters, as on an instrument), what is playing (click to focus player), capture tools, lock, and the four ways to stop; on a laptop the battery's words open what used it in place of the switches (the last day as a line, time on battery, screen on, percent used, average draw: [power.md](power.md)) | 420 wide, as tall as its content |
 | **Today** | the day, the day's arc (the sun's path over the horizon from when dawn starts to when night does, and under it through the night, by the hours in `phase.toml`; the part already travelled in the accent; an orb where the clock is, a disc by day and a ring by night; an hour scale under the horizon, a tick every three hours and a longer one every six, lit up to now), the month in whole weeks (press a date to see what is set for it, with a dot on dates that have a reminder, and "Add reminder"), coming up, what apps said earlier and the way to Everything today | 372 wide, as tall as its content |
@@ -95,41 +95,44 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 
 Rest details:
 
-- **Workspaces** are numbered pills, the one you are on in the accent; only
+- **Workspaces** opens the [workspace map](the-strip.md#workspace-map).
+  Two to four workspaces also get individual shortcuts (two in compact mode).
+  The current one uses the accent. Among these shortcuts only
   the one you are on, those with windows and those you named show. The
   accent jumps when you change workspace (`Super+number` does it many times
   an hour, so nothing fades); only a press gives. Rest the pointer on one for
   its word: its name or number and what it holds ("Work · 3 windows",
   "Workspace 3 · nothing open", `Look/Strip.js`). A named one
-  shows its name in a capsule as wide as the word (`takumi window name`,
+  shows its name in a capsule up to 86 scaled pixels wide (`takumi window name`,
   [the-strip.md](the-strip.md)). Click one to go, or turn the wheel over them
   to go up and down.
 - **The strip's marks** (`Look/Strip.js`): when the workspace holds two or
-  more windows, a 26 px slot per column, left to right, holding its app's
-  icon at 16 px, found as the Palette's app grid finds it (Takumi's own
+  more columns or floating windows, a 32 px slot per mark, left to right, holding its app's
+  icon on a 26 px plate, found as the Palette's app grid finds it (Takumi's own
   drawing, the icon the app's `.desktop` file names, an icon named like the
   app; else the app's first letter). A column is named by the window niri
   shows for it. Windows floating over the strip follow, after a hairline. The
-  window you are in sits on the current-row wash (`fillCurrent`), never in
-  the accent; the others' icons step back to 0.72. Focus moves many times an
+  current window has a short accent line and a wash (`fillCurrent`).
+  Other icons step back to 0.72. Focus moves many times an
   hour, so the wash jumps and nothing animates. A window niri still names as
   current after it closed (its `WorkspaceActiveWindowChanged` can come on its
-  own) is never marked or named. More than seven: the seven around the
-  current one, and "+3" at each end for the windows left out that way (a
-  press goes to the nearest). Click a mark to go to its window, middle-click
+  own) is never marked or named. Up to seven marks fit around the current
+  one. Below 1040 scaled pixels the Core keeps three, hides the window title
+  and date, and offers three starter apps. Press a count at either end to
+  reach the nearest hidden window or right-click to choose from that side. Click a mark to go to its window, middle-click
   to close it, turn the wheel over the marks to slide along the strip. The
   right button opens the window's menu (`Core/WindowMenu.qml`) above its
-  mark (the right button on the app's name opens the same menu for the window
-  you are in, so even a lone window can be closed, floated or moved with the
-  pointer): what it is, **Close window**, **Float** or **Back to the strip** (each
+  mark. Press the chevron beside the app name or right-click the name for
+  the current window, even in a single column. The menu lists other windows
+  in the column, **Minimise**, **Fill the screen** for floating windows,
+  **Close window**, **Float** or **Back to the strip** (each
   with its quicker way beside it: `Super+Q` and `Super+Ctrl+↑` when it is the
   window you are in, since those keys act on that one, else "Middle click"), and
-  **Move to** each other workspace on this screen (its name or number;
-  **New** for the empty one niri keeps last). It grows from its mark (0.96 to
+  **Move to** for a preview of other workspaces on this screen. It grows from its mark (0.96 to
   1, 167 ms) and fades; it closes on a choice, a second right press, a press
   on another mark, the window closing, anything else taking the capsule, or
   0.7 s after the pointer leaves it and its mark: the Core at rest never takes
-  the keyboard from your window, so it has no Esc. Every choice runs
+  the keyboard from your window, so it has no Esc. Switching calls niri's `focus-window`. Other choices use
   `takumi window act` (hidden; niri's `close-window --id`,
   `move-window-to-floating`/`-tiling --id`, and `move-window-to-workspace
   --window-id … --focus false` after `focus-window`, since niri reads a
@@ -218,7 +221,7 @@ words: every part, switch, level and row has an accessible name and role.
 
 Open details:
 
-- Results stack upward from the field, best match nearest your hands. Up
+- Results stack upward from the field, best match nearest your hands. A Settings directory keeps all topics together. Up
   moves away from the field, Down towards it.
 - The empty Palette holds a row of app tiles above the field: the apps you
   open most, then **All apps**. Down from the nearest row reaches it, Left and
@@ -226,15 +229,14 @@ Open details:
   (`AppGrid.qml`, [palette.md](palette.md)).
 - Each row has an icon (the app's own icon for apps and windows, a 16:9
   `sample.png` thumbnail for shipped themes or a 4-bar swatch fallback, a
-  bare stroke icon, or Wi-Fi signal bars), the title with the matched text
+  stroke icon on a subtle tile, or Wi-Fi signal bars), the title with the matched text
   lit, "Asks first" for anything above risk tier 0, the kind, and, while Alt
   is held, its Alt+number. While you browse (nothing typed) a row is its
   title alone, 38 px; with a search its subtitle comes back under it, 44 px,
   where it tells results apart. A row that is armed, working or failed always
   says so.
-- Selection is the foreground at 0.09 plus a 2 px accent rail: the rail is
-  the only accent. It never changes the text colour.
-- For a sentence of three or more words, Intent's plan appears above the
+- Selection uses a horizontal accent gradient and a 2 px rail. It never changes the text colour.
+- With preview enabled (off by default), for three or more words Intent's plan appears above the
   field after a 600 ms pause: the exact `takumi` lines it would run
   (`takumi intent --plan`). "Assistant preview while you type"
   (`takumi intent preview off`, which writes `intent_preview = false` in
@@ -254,7 +256,7 @@ Open details:
   a reflex and the default key must never be the one that destroys. Only commands
   marked `interactive=yes` (an update, installing software) open a terminal,
   because they ask questions or need your password.
-- Enter runs the selected row. Enter with no rows asks Intent. Ctrl+Enter
+- Enter runs the selected row. Enter with no rows does nothing. Ctrl+Enter
   runs and stays open. Esc clears, then closes. Super+1..9 belongs to
   niri's workspaces, so rows use Alt+1..9.
 - **A conversation happens in the Core.** A row marked `converse` runs its
@@ -422,6 +424,13 @@ At the top everything is the same Core turned to face down the screen:
 
 ## The Sky
 
+On each empty workspace, Daylight shows the date, the current phase's sun or moon
+and local time. The line below spans midnight to midnight, with half-hour ticks
+and longer marks every six hours. Click the clock to open Today on that screen. Click its time scale to open Earlier at a specific minute.
+The reading fades away while the Core is open, when a window arrives or when
+the Core is tucked. It also hides where there is too little space. Reduced motion
+keeps the fade and removes the slide. The lock screen has its own clock.
+
 When a theme ships image artwork in `skies/`, the shell renders
 `look/sky` (or `Theme.previewWallpaper` while previewing a theme in
 the Palette) over each screen. Otherwise `shell/Look/Sky.js` paints a
@@ -504,7 +513,8 @@ lines: the emblem, time and date sit centred in the sky above the ridges, and
 the picture, the name and the field stand on the ground just under the horizon
 (`SkyCanvas.horizonY` and `ridgeTop`), never across it. A theme's picture has
 no known horizon, so over a picture, and on a screen too short for the split,
-they sit as one centred column. A screen smaller than 640 by 720 (a VM's
+they sit as one centred column. Over a photo the theme background fades out
+from behind the clock and sign-in field to keep the text legible. A screen smaller than 640 by 720 (a VM's
 window before it is made full screen) gets the whole face drawn smaller
 (`LockFace.fit`), never one part over another. Once something is typed the field
 shows an arrow at its end, which does what Enter does. Left of where the arrow
@@ -537,12 +547,18 @@ shell is not answering.
 
 `Style.space(px)` is the only way to size anything. It multiplies by the font
 scale (`font_size / 13` from `~/.config/takumi/shell.toml`) and rounds, so a
-larger text size gives a roomier shell, not a cramped one.
+larger text size gives the controls more room too. Shared labels use slightly
+tighter spacing for body text and wider spacing for small labels. The clock
+uses light numerals with its own spacing and a separate AM or PM mark.
+
+Native windows use `apps/Shared/AppSurface.qml` for the top edge and header
+wash. The brightest point follows the phase, as it does on the Core. It dims
+on an inactive window. Sketch keeps its drawing paper.
 
 | Token | Value |
 |---|---|
 | gap | 10, niri's layout gap |
-| coreHeight, coreRadius, coreOpenRadius | 46, 23, 24 (concentric with 14 px Strip windows and 14/12 px inner controls) |
+| coreHeight, coreRadius, coreOpenRadius | 52, 26, 24 (concentric with 14 px Strip windows and 14/12 px inner controls) |
 | coreOpenWidth, coreOpenMin, coreOpenMax | 640, 200, 500 |
 | quickWidth, todayWidth, coreSurface | 420, 372, 640 |
 | tileHeight, tileRadius, levelHeight, dayCell | 58, 14, 34, 32 |
@@ -570,7 +586,7 @@ over the surface, and a wash stays between 4 and 10%:
 | a switch, off / on | 0.055 / 0.17 of the accent |
 | field fill | 0.06 |
 | hairline / top highlight | 0.11 / 0.07 |
-| dim / micro / faint text | 0.72 / 0.58 / 0.50 |
+| dim / micro / faint text | 0.78 / 0.68 / 0.59 |
 | scrim | 0.30 of the background |
 
 The same numbers serve kiln (light) and void (black); there is no light or
@@ -586,7 +602,9 @@ Entrances take 167 ms on a decelerating curve and exits take 133 ms, about
 press and selection tints take 120 ms (`recolor`), a label or glyph changing
 in place 220 ms (`swap`), a section opening 260 ms (`fold`), and things
 already on screen move point to point in 167 to 333 ms (the values in
-`Look/Style.qml`). The Core's
+`Look/Style.qml`). Raised buttons share a curved highlight that reverses on press. Search,
+Workspaces and system status use it in the resting Core. Launcher icons
+retain full colour and lift on hover when motion is enabled. The Core's
 dual-stroke solar rim and control bevels (`Parts/Bevel.qml`) are GPU Scene Graph
 surfaces (zero CPU Canvas repaints on 120 Hz morphs): the upper specular catch
 glides with the Sky's phase azimuth (`Style.solarAzimuth`), sliders and tiles

@@ -14,7 +14,7 @@ another. When the row is wider than the screen, it runs off the edge and you
 slide along it.
 
 The window you are in is always fully on screen. The capsule at the bottom
-shows workspace numbers when there is more than one workspace, and, when
+shows the Workspaces button, shortcuts for a few workspaces and, when
 there are two or more windows, one small app icon for each column of the
 strip, left to right, with windows floating above it after a thin line. The
 one you are in sits on a faint shade.
@@ -25,13 +25,13 @@ one you are in sits on a faint shade.
 |---|---|
 | Click | Goes to that window |
 | Middle-click | Closes it, as its own close button would (an app with unsaved work asks first) |
-| Right-click | A small menu: **Close window**, **Float** (or **Back to the strip**), and **Move to** another workspace on this screen, by its number or name, or **New** for an empty one |
+| Right-click | A small menu: **Close window**, **Float** (or **Back to the strip**), and **Move to** for a preview on another workspace |
 | Rest the pointer | Says which app and window it is |
 | Turn the wheel over the icons | Slides along the strip |
 
 A window moved to another workspace leaves you where you are, and the
 capsule says where it went. With more windows than fit, the capsule shows the
-seven around the one you are in and a count at each end, such as "+3"; click
+seven around the one you are in (three in compact mode) and a count at each end, such as "+3"; click
 the count to go that way. The menu goes away when you choose, click the icon
 again, or move the pointer off it. Right-click the name of the app you are
 in, at the left of the capsule, for the same menu on that window, even when
@@ -63,6 +63,26 @@ Keep holding `Super` and press `Tab` again to choose among the recent ones;
 add `Shift` to go the other way. `Super` with the key above `Tab` does the
 same among one app's windows, such as your two browser windows. `Alt+Tab` works too, for hands
 that know it from Windows.
+
+## Find your work
+
+Click **Workspaces** in the Core, or search for `workspaces`. On a narrow
+screen the button is the strip icon. Each row shows one workspace on this
+screen. Its small diagram shows how columns and stacks share space. Floating
+windows have separate cards. Click a card to go to that window, or click the
+row to go back to the window you last used there.
+
+- Up and Down choose a workspace. Left and Right choose a window.
+  Enter goes there. **O** opens the full-screen Overview, as does a
+  right-click on the Workspaces button.
+- To move a window from your current workspace, select it with the arrow
+  keys and press **M**. You can also choose **Move to** from its window
+  menu. Pick a row, check the highlighted app and choose **Move here**
+  or press Enter. Esc cancels the preview. Esc again closes the map.
+- To revisit today, click a time on the **Earlier** line. With the keyboard,
+  press Tab and use Left or Right for 15 minutes at a time. Hold Shift for
+  single minutes. Enter opens Earlier at that time. The bars show how often
+  an app was recorded in each half hour. Earlier shows recorded activity. Your live window layout stays separate.
 
 ## Use workspaces
 

@@ -34,6 +34,9 @@ row() {  # <id> <title> <subtitle> <glyph> <keywords> <converse yes|no> <run...>
     kind: "Windows", keywords: env.K, steady: true, score: 0.8, run: $run} + (if env.C == "yes" then {converse: true} else {} end)'
 }
 
+row windows:map "Workspaces" "Switch windows, preview a move or open Earlier" strip \
+  "workspace workspaces overview map strip" no qs -c takumi ipc --any-display call core spaces
+
 # Tabs.
 row windows:tabs:on "Show this column as tabs" "One window at a time, with tabs along its top · Super+G" apps \
   "tabs tab tabbed group column stack windows browser" no takumi window tabs on

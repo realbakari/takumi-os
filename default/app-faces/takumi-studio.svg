@@ -1,20 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="magenta" data-spark="red">
-  <!-- Capture Studio: the area you chose, held by its four corners, and a lens over it with the dot that
-       says it is recording. Takumi's drawing (shell/apps/studio.qml). -->
+  <!-- The capture brackets frame a recording light under a curved lens. -->
   <defs>
-    <linearGradient id="st-ink" x1="22" y1="22" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+    <linearGradient id="st-frame" x1="18" y1="14" x2="43" y2="50" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="{{ink-hi}}"/>
       <stop offset="1" stop-color="{{ink-lo}}"/>
     </linearGradient>
+    <radialGradient id="st-lens" cx="28" cy="26" r="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{tile-hi}}"/>
+      <stop offset="0.58" stop-color="{{ink-hi}}"/>
+      <stop offset="0.86" stop-color="{{ink-lo}}"/>
+      <stop offset="1" stop-color="{{tile-mid}}"/>
+    </radialGradient>
+    <linearGradient id="st-rec" x1="29" y1="27" x2="34" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{spark-hi}}"/>
+      <stop offset="1" stop-color="{{spark-lo}}"/>
+    </linearGradient>
   </defs>
-  <!-- the area -->
-  <rect x="17" y="17" width="30" height="30" rx="4" fill="{{tile-mid}}" fill-opacity="0.45"/>
-  <!-- its corners -->
-  <path d="M14.5 24v-4.5a5 5 0 0 1 5-5h4.5M40 14.5h4.5a5 5 0 0 1 5 5v4.5M49.5 40v4.5a5 5 0 0 1-5 5h-4.5M24 49.5h-4.5a5 5 0 0 1-5-5v-4.5" transform="translate(0.75 1.25)" fill="none" stroke="{{tile-deep}}" stroke-opacity="0.3" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M14.5 24v-4.5a5 5 0 0 1 5-5h4.5M40 14.5h4.5a5 5 0 0 1 5 5v4.5M49.5 40v4.5a5 5 0 0 1-5 5h-4.5M24 49.5h-4.5a5 5 0 0 1-5-5v-4.5" fill="none" stroke="{{ink-lo}}" stroke-width="4.5" stroke-linecap="round"/>
-  <!-- the lens, recording -->
-  <circle cx="33" cy="33.5" r="10.5" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <circle cx="32" cy="32" r="10.5" fill="url(#st-ink)"/>
-  <circle cx="32" cy="32" r="6.75" fill="none" stroke="{{tile-mid}}" stroke-width="1.5"/>
-  <circle cx="32" cy="32" r="4" fill="{{spark}}"/>
+  <rect x="15" y="15" width="34" height="34" rx="6" fill="{{tile-mid}}" fill-opacity="0.34"/>
+  <path d="M14 24V20Q14 14 20 14H24M40 14H44Q50 14 50 20V24M50 40V44Q50 50 44 50H40M24 50H20Q14 50 14 44V40" fill="none" stroke="url(#st-frame)" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="33" cy="34" r="13.5" fill="{{tile-deep}}" fill-opacity="0.45"/>
+  <circle cx="32" cy="32" r="12.5" fill="url(#st-lens)" stroke="{{ink-lo}}" stroke-width="2"/>
+  <circle cx="32" cy="32" r="6.5" fill="url(#st-rec)" stroke="{{ink-md}}" stroke-width="1.5"/>
+  <path d="M24 30Q25 25 30 24" fill="none" stroke="{{tile-hi}}" stroke-width="2.5" stroke-linecap="round"/>
 </svg>

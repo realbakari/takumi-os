@@ -108,7 +108,7 @@ button still powers off (`etc/systemd/logind.conf.d/10-takumi-power-key.conf`,
 Before sleeping, `/usr/lib/systemd/system-sleep/takumi-sleep` lazy-unmounts
 any `gvfsd-fuse` mounts so mounted phones or network shares cannot stall the
 kernel's process freezer and abort suspend, and restarts `gvfs-daemon.service`
-after waking. Before hibernating, it also turns off keyboard backlights
+five seconds after waking for each session whose mount was detached. A transient systemd timer runs the restart under the session UID. Before hibernating, it also turns off keyboard backlights
 (`/sys/class/leds/*kbd_backlight*`) so laptop controllers that block S4 while
 lit can power off cleanly.
 

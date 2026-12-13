@@ -160,8 +160,10 @@ At the next start:
    login screen) writes `/run/takumi/desktop-ready` once it has loaded. If
    nobody logs in, there is nothing to judge and the room is accepted.
 3. If the desktop came up, `boot-complete.target` is reached and
-   `takumi-room-accept.service` marks the room good, makes it the default
-   (`bootctl set-default`), and prunes old rooms.
+   `takumi-room-accept.service` records `accepting` and calls `bootctl set-default`.
+   Only a successful call lets it mark the room good and prune old rooms.
+   A retry in the same room repeats the default selection. If the previous
+   system boots instead, its health check reports the incomplete selection.
 4. If a session started but the desktop never came up, the room is marked
    failed with a reason and the computer restarts. Because the try was a
    one-shot, the next start is the default: the last good room.

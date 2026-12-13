@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Print Palette rows for a provider as JSON lines
-usage: <apps|commands|keys|shelf|start|themes|calc|wifi> [query]
+usage: <apps|commands|topics|keys|shelf|start|themes|calc|wifi> [query]
 risk: 0
 hidden: yes
 ABOUT
@@ -33,7 +33,29 @@ help_row() {  # score keywords [kind]
     '{id: "find:help", title: $t, subtitle: $s, glyph: "info", kind: $k,
       keywords: $w, steady: true, run: ["xdg-open", $f], score: $n}'
 }
+# Kept separately so the shell can load these without building the command manifest.
+settings_topics() {
+  local kw="settings setting preferences options control panel system" n title word glyph sub
+  n=0
+  while IFS='|' read -r title word glyph sub; do
+    n=$((n + 1))
+    typing "topic:$word" "$title" "$glyph" Topic "$word" "$(awk -v n="$n" 'BEGIN { print 0.9 - n * 0.01 }')" "$kw $word" "$sub"
+  done <<'TOPICS'
+Wi-Fi|wifi|wifi|Networks, sharing one, hotel sign-in pages
+Bluetooth|bluetooth|bt|Headphones, speakers, pairing
+Sound|sound|vol|Speakers, microphone, volume, quality
+Displays|display|display|Brightness, size, screens, night light
+Keyboard & mouse|keyboard|keyboard|Layouts, input methods, touchpad, keys
+Power & battery|power|battery|Battery, sleep, profiles, the lid
+Look|theme|sun|Themes, the sky, fonts
+Apps|app|apps|Get, remove, defaults, open at login
+Privacy & security|security|shield|Fingerprint, firewall, Secure Boot, the disk
+Backups|backup|history|Hourly backups, restoring files
+TOPICS
+  help_row 0.78 "$kw help" Topic
+}
 case "$provider" in
+  topics) settings_topics ;;
   apps)
     # The first file with a name wins, as for every desktop: yours, then Flatpak's, then the system's.
     seen=" "
@@ -72,7 +94,7 @@ case "$provider" in
     takumi --manifest | jq -c '.[]
       | select((.usage | contains("<")) | not)
       | select((.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan") | not)
-               or (.group + " " + .name) == "phone texts")
+               or ((.group + " " + .name) | IN("phone texts", "intent preview")))
       | select((.group + " " + .name) | IN("switch wifi","switch nightlight","update main","update check","update prepare") | not)
       | {id:("cmd:"+.group+" "+.name),
          title:(if .title != "" then .title else "takumi "+.group+(if .name=="main" then "" else " "+.name end) end),
@@ -100,25 +122,8 @@ ROWS
     for w in settings setting preferences options "control panel" "system settings" "system preferences"; do
       [[ ${#ql} -ge 3 && "$w" == "$ql"* ]] && topic=yes
     done
-    kw="settings setting preferences options control panel system"
     if [[ $topic == yes ]]; then
-      n=0
-      while IFS='|' read -r title word glyph sub; do
-        n=$((n + 1))
-        typing "topic:$word" "$title" "$glyph" Topic "$word" "$(awk -v n="$n" 'BEGIN { print 0.9 - n * 0.01 }')" "$kw $word" "$sub"
-      done <<'TOPICS'
-Wi-Fi|wifi|wifi|Networks, sharing one, hotel sign-in pages
-Bluetooth|bluetooth|bt|Headphones, speakers, pairing
-Sound|sound|vol|Speakers, microphone, volume, quality
-Displays|display|display|Brightness, size, screens, night light
-Keyboard & mouse|keyboard|keyboard|Layouts, input methods, touchpad, keys
-Power & battery|power|battery|Battery, sleep, profiles, the lid
-Look|theme|sun|Themes, the sky, fonts
-Apps|app|apps|Get, remove, defaults, open at login
-Privacy & security|security|shield|Fingerprint, firewall, Secure Boot, the disk
-Backups|backup|history|Hourly backups, restoring files
-TOPICS
-      help_row 0.78 "$kw help" Topic
+      settings_topics
     else
       help_row 0.85 "help guide manual documentation docs learn how tutorial support question"
     fi
@@ -130,7 +135,7 @@ TOPICS
       [[ -z "$keys" || "$keys" == \#* ]] && continue
       n=$((n + 1))
       jq -cn --arg k "$keys" --arg t "$what" --arg w "$words key keys shortcut hotkey keyboard" --argjson n "$n" \
-        '{id:("key:"+$k),title:$t,subtitle:$k,keywords:$w,glyph:"cmd",kind:"Key",run:["true"],score:(0.6 - $n * 0.001)}'
+        '{id:("key:"+$k),title:$t,subtitle:$k,keywords:$w,glyph:"cmd",kind:"Key",run:["true"],score:(0.6 - $n * 0.001)} + (if $k == "Super+I" then {view:"quick"} else {} end)'
     done <<'KEYS'
 Super+Space|Open the Core: find anything|search spotlight launcher start menu
 Super+C · V · X|Copy, paste, cut, in every app|copy paste cut clipboard command

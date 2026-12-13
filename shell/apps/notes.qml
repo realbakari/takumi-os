@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Notes"
 
 ShellRoot {
@@ -38,6 +39,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         onVisibleChanged: if (!visible) page.close()
 
         NotesPage {

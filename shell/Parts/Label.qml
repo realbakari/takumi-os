@@ -11,7 +11,7 @@ Text {
     font.pixelSize: micro ? Style.micro : Style.body
     font.weight: micro ? Font.DemiBold : Font.Medium
     font.capitalization: Font.MixedCase
-    font.letterSpacing: micro ? Style.micro * Style.microTracking : 0
+    font.letterSpacing: micro ? Style.micro * Style.microTracking : Style.body * Style.bodyTracking
     font.features: { "tnum": 1 }
     textFormat: Text.PlainText
     renderType: Text.NativeRendering

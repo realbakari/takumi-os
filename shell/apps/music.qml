@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Music"
 
 ShellRoot {
@@ -27,6 +28,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         // Closing the window leaves the music playing; takumi music stop, or Stop here, ends it.
         onVisibleChanged: if (!visible) Qt.quit()
 

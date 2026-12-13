@@ -36,6 +36,7 @@ Item {
             add(Words.tr("Open with…"), "", () => { store.readWith(one); menu.mode = "with"; menu.at = 0; menu.open = true; grow.restart(); },
                 one !== null && one.kind !== "folder" && one.kind !== "link");
             add(Words.tr("Show"), "Space", () => store.togglePeek(), one !== null);
+            add(Words.tr("Earlier versions"), "Ctrl+E", () => store.showHistory(), !!store.historyTarget);
             add(Words.tr("Rename"), "F2", () => store.startRename(), one !== null && store.writable);
             add(Words.tr("Cut"), "Ctrl+X", () => store.cutChosen(), store.writable);
             add(Words.tr("Copy"), "Ctrl+C", () => store.clip());

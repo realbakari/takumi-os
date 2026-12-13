@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# The rooms model (docs/models/Rooms.tla) checked with everystate, a TLA+ checker, when it is installed:
+# every property in Rooms.cfg holds in every state, and each counterexample docs/models/README.md reports
+# still turns up (when the bash is fixed, it stops turning up, and this says to move it). Skipped without
+# everystate. See docs/models/README.md.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/../docs/models"
+if ! command -v everystate >/dev/null; then
+  echo "   (everystate not installed; the rooms model is not checked here)"
+  exit 0
+fi
+status=0
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+
+# check <cfg> <want>: run everystate on Rooms.tla with <cfg>; <want> is 0 (holds) or the name of the
+# property it should break.
+check() {
+  local cfg=$1 want=$2 rc=0 got
+  everystate -config "$cfg" -workers auto Rooms.tla > "$out" 2>&1 || rc=$?
+  got=$(sed -n 's/^Error: Invariant \([A-Za-z]*\) is violated.*/\1/p' "$out" | head -n 1)
+  if [[ "$want" == 0 ]]; then
+    if (( rc == 0 )); then echo "   $cfg: holds ($(grep -o '[0-9,][0-9,]* distinct states' "$out" | tail -n 1))"
+    else echo "   $cfg: ${got:-everystate exit $rc}"; tail -n 40 "$out"; status=1; fi
+  elif (( rc == 12 )) && [[ "$got" == "$want" ]]; then
+    echo "   $cfg: still breaks $want, as docs/models/README.md says"
+  else
+    echo "   $cfg: no longer breaks $want (exit $rc${got:+, breaks $got}): move it into Rooms.cfg and the README"
+    status=1
+  fi
+}
+
+check Rooms.cfg 0
+for f in findings/*.cfg; do
+  [[ -f "$f" ]] || continue
+  check "$f" "$(sed -n 's/^INVARIANT \([A-Za-z]*\)$/\1/p' "$f")"
+done
+exit $status

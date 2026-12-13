@@ -168,6 +168,9 @@ check "no microphone: 1, said ($res)" '[[ "$res" == "1|No microphone found" ]] &
 reset; ready
 res=$(run main)
 check "listening ($res)" '[[ "$res" == "0|Listening" ]] && listening && grep -q "^mic|Listening…|Super+H again to stop|0|" "$FAKE/notices"'
+# The recorder starts asynchronously. Its first line may land after the
+# listening marker, especially during a busy login.
+waitfor 'grep -q "^pw-record " "$FAKE/calls"' || true
 check "the recorder: 16 kHz, one channel, named Dictation for the sound rows" 'grep -qx "pw-record --rate 16000 --channels 1 --format s16 -P {\"application.name\":\"Dictation\",\"media.name\":\"Dictation\"} $XDG_RUNTIME_DIR/takumi-voice.wav" "$FAKE/calls"'
 check "the level shows while it listens" 'waitfor "grep -q \"^mic|Listening…|Super+H again to stop|[1-9][0-9]*|\" \"\$FAKE/notices\""'
 check "started again: still the one" '[[ "$(run main start)" == "0|Already listening" && "$(grep -c "^pw-record --rate" "$FAKE/calls")" -eq 1 ]]'

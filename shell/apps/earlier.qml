@@ -12,6 +12,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Earlier"
 
 ShellRoot {
@@ -34,6 +35,7 @@ ShellRoot {
         implicitWidth: Style.space(900)
         implicitHeight: Style.space(640)
         color: Theme.background
+        AppSurface {}
         // Closing the window ends Earlier; nothing of it stays running.
         onVisibleChanged: if (!visible) Qt.quit()
 

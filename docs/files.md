@@ -47,7 +47,13 @@ Emptying the Trash is risk 2 and the only act in Files that deletes: the command
 
 ## The window
 
-**The sentence.** Beside the folder's name, one computed line: "12 items · 2.3 GB in files · 8 changed
+**The surface.** Files shares the phase light at the upper edge of Takumi's native
+windows (`shell/apps/Shared/AppSurface.qml`). It brightens with focus. The sidebar
+marks the closest place containing the current folder, so Documents stays highlighted
+inside a project. The storage gauge shows how much of the disk is in use. A change
+of folder or lens lifts the contents into place once. Reduced motion removes the lift.
+
+**The sentence.** Under the folder's name, one computed line: "12 items · 2.3 GB in files · 8 changed
 today · 1 hidden", and "read only" when the folder is not yours to change. With several chosen it reads
 those instead: "3 chosen · 41 MB · 1 folder not counted".
 
@@ -56,10 +62,16 @@ on one size scale from bytes to a terabyte (marked KB, MB, GB, TB, so a 2 GB dis
 sit where they truly are), the size or how many items a folder holds, and when it changed. A file in a
 programming language wears that language's dot in the colour GitHub's
 [Linguist](https://github.com/github-linguist/linguist) gives it. The headings set
-the order: Name, Size, Changed, folders always first. The grid (Ctrl+1) shows pictures as themselves and
-every other file as a sheet with its kind's glyph and its ending; code as a sheet with its language's short
+the order: Name, Size, Changed, folders always first. The grid (Ctrl+1) shows pictures as themselves, folders with a
+visible sheet when their count is positive, and every other file as a sheet with its kind's glyph and its ending; code as a sheet with its language's short
 name ("py", "rs", "qml") and its dot. Switching lens keeps what is chosen and
 the item under the keys.
+
+Navigation, view and sort each share a rounded control group. At narrow
+widths the view labels collapse together and one button cycles the order.
+List and grid share a theme-coloured folder shape. In the grid, a standard
+place such as Downloads carries its sidebar symbol. Files matches the
+exact path reported by `takumi files places`, including localised paths.
 
 **Names come first.** Where the list is narrow (a small window, Peek open) its readings give way, not the
 names: the size scale narrows and then is left out, then when it changed, then the size, so a name keeps at
@@ -68,18 +80,19 @@ in use. A name too long for its room gives way at the end of what comes before i
 stays ("a-very-long-na….txt"); a short name is drawn whole. Nothing in the list draws outside it. The side is
 narrower in a window under 960 points wide. In the bar, the path's middle folders give way to one "…" step
 (to the deepest of them) before the first step or the folder you are in does, and where the bar is short the
-three orders are one step that says the order and moves to the next.
+three orders are one step that says the order and moves to the next. Below 400 scaled pixels
+of toolbar space, the view and sort controls move below the path.
 
 **Languages.** Where a folder holds code, the news line carries its languages the way Linguist shows a
 repository: one bar of their shares by bytes, each in its colour, and the three largest named ("Python
-62.1%"), the rest as Other. Programming and markup count; data (JSON, YAML) and prose (Markdown) are named
+62.1%"), the rest as Other. Narrow windows keep just the bar. Programming and markup count. Data (JSON, YAML) and prose (Markdown) are named
 on their files but left out of the bar. Languages are known by ending and by whole name (`Makefile`,
 `Dockerfile`, `PKGBUILD`), from a table of Linguist's names and colours in `lib/files.sh`. Their colour is
 drawn only in their own marks.
 
 **When things changed.** Along the foot, one scale from now back five years, marked at an hour, a day, a
 week, a month and a year: a tick for every item, taller and in the accent for those chosen. The item under
-the keys is named on a leader. A folder's busy days show as a darker band; pressing the scale chooses the
+the keys has a dot on the scale with its name above. A folder's busy days show as a darker band; pressing the scale chooses the
 item nearest. A span's name is said only where it clears the one before it and "older" at the end; one
 without room keeps its tick.
 
@@ -142,6 +155,15 @@ In a folder that is not yours it says what is left out and why.
 **Emptying the Trash.** In the Trash, "Hold to empty the Trash" fills in the danger colour while it is held,
 for a second and a fifth; let go before it is full and nothing happens. Shift+Delete held does the same.
 
+## Earlier versions
+
+Choose a file in your home and press Ctrl+E or the history button beside
+the folder name. The age scale becomes a list of indexed backup dates.
+Left moves to an older copy, Right to a newer one, and Escape closes the list.
+Enter or Restore a copy calls `takumi earlier restore --json`. The original
+stays in place. Ctrl+Z moves the restored copy to the Trash. The search
+button opens the same field as Ctrl+F.
+
 ## Keys
 
 ```
@@ -188,7 +210,7 @@ Tabs.
 
 ## How it works
 
-`lib/files.sh` does everything; the window only runs `takumi`. `takumi files watch` reads the folder with
+The window runs `takumi` commands. Most file operations use `lib/files.sh`. Earlier supplies version history. `takumi files watch` reads the folder with
 python3 (`python3 -I`) and says it again as one line of JSON each time it changes, checking every second,
 and stops when the window is gone. `peek` uses `pdfinfo` and `pdftoppm` for a PDF, and `ffprobe` and
 `ffmpeg` for a video, writing pictures to `$XDG_RUNTIME_DIR/takumi-files/peek`. Copies and moves are `cp -R

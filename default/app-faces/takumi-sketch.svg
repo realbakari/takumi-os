@@ -1,21 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="paper" data-spark="accent">
-  <!-- Sketch: on a sheet of the theme's paper, a loose line, and the pen just lifted off it: its shadow
-       falls further away than anything else's does. Takumi's drawing (shell/apps/sketch.qml). -->
+  <!-- A fountain pen leaves a loose curl on the paper. -->
   <defs>
-    <linearGradient id="sk-ink" x1="0" y1="-3.5" x2="0" y2="3.5" gradientUnits="userSpaceOnUse">
+    <linearGradient id="sk-barrel" x1="0" y1="-5.5" x2="0" y2="5.5" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="0.25" stop-color="{{tile-mid}}"/>
+      <stop offset="0.5" stop-color="{{ink-hi}}"/>
       <stop offset="1" stop-color="{{ink-lo}}"/>
     </linearGradient>
   </defs>
-  <!-- the line -->
-  <path d="M12.5 44c3-6 7-13 11.5-12.5 4 .5 1.5 8.5-1.5 12s.5 6 4 2.5 4.5-7 7-6.5" fill="none" stroke="{{ink-lo}}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- the pen, lifted: its shadow on the sheet, then the pen -->
-  <g transform="translate(37.5 41.5) rotate(-52)" fill="{{tile-deep}}" fill-opacity="0.22">
-    <path d="M0 0l8.5-3.75h14.5a3.75 3.75 0 0 1 0 7.5h-14.5z" stroke="{{tile-deep}}" stroke-opacity="0.22" stroke-width="1.5" stroke-linejoin="round"/>
-  </g>
-  <g transform="translate(35 37) rotate(-52)">
-    <path d="M0 0l8.5-3.75h14.5a3.75 3.75 0 0 1 0 7.5h-14.5z" fill="url(#sk-ink)" stroke="url(#sk-ink)" stroke-width="1.5" stroke-linejoin="round"/>
-    <rect x="8.5" y="-3.75" width="3.5" height="7.5" fill="{{spark}}"/>
-    <path d="M0 0l3.5-1.55v3.1z" fill="{{tile-mid}}" stroke="{{tile-mid}}" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M13 42C19 24 27 26 21 39C15 52 24 54 31 46" fill="none" stroke="{{ink-lo}}" stroke-width="4.5" stroke-linecap="round"/>
+  <g transform="translate(30 41) rotate(-52)">
+    <path d="M0 0L10-5.5H28A5.5 5.5 0 0 1 28 5.5H10Z" transform="translate(-2 4)" fill="{{tile-deep}}" fill-opacity="0.28"/>
+    <path d="M0 0L10-5.5H28A5.5 5.5 0 0 1 28 5.5H10Z" fill="url(#sk-barrel)" stroke="{{ink-lo}}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M0 0L10-5.5V5.5Z" fill="{{ink-lo}}"/>
+    <path d="M10-5.5H15V5.5H10Z" fill="{{spark}}"/>
+    <path d="M10-3H15" stroke="{{spark-hi}}" stroke-width="2"/>
+    <path d="M20 2H28" stroke="{{spark}}" stroke-width="2" stroke-linecap="round"/>
   </g>
 </svg>

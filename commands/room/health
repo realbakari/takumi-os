@@ -18,11 +18,16 @@ since=$(rooms_boot_time)
 if [[ -n "$since" ]]; then
   for f in "$TAKUMI_STATE"/*; do
     r=${f##*/}
-    [[ -f "$f" && "$r" != "$cur" && "$(state_get "$r" status)" == staged ]] || continue
+    [[ -f "$f" && "$r" != "$cur" ]] || continue
+    case "$(state_get "$r" status)" in
+      staged) reason="it did not start" ;;
+      accepting) reason="the new system could not be made the default" ;;
+      *) continue ;;
+    esac
     [[ "$(state_get "$r" staged)" < "$since" ]] || continue
+    state_set "$r" reason "$reason"
     state_set "$r" status failed
-    state_set "$r" reason "it did not start"
-    echo "takumi: room $r did not start at its try; marked failed" >&2
+    echo "takumi: room $r marked failed: $reason" >&2
   done
 fi
 [[ "$(state_get "$cur" status)" == staged ]] || exit 0

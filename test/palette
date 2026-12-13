@@ -30,6 +30,9 @@ check "a used first-week row leaves; Settings never does" '! grep -q start:look 
 
 # --- Settings by topic, for "settings", "preferences" or "control panel".
 topics=$(index commands settings | jq -c 'select(.kind == "Topic")')
+check "the fast catalogue matches all settings rows" '[[ "$(index topics)" == "$topics" ]]'
+check "the quick settings shortcut opens its panel" '[[ "$(index keys | jq -r "select(.id == \"key:Super+I\") | .view")" == quick ]]'
+check "a preview can be chosen explicitly" '[[ "$(index commands preview | jq -r "select(.id == \"cmd:intent preview\") | .risk")" == 1 ]]'
 check "eleven topics, Help last" '[[ "$(jq -r .title <<< "$topics" | tr "\n" "|")" == "Wi-Fi|Bluetooth|Sound|Displays|Keyboard & mouse|Power & battery|Look|Apps|Privacy & security|Backups|Help|" ]]'
 check "each topic types its own word" '[[ "$(jq -r "select(.search) | .search" <<< "$topics" | tr "\n" " ")" == "wifi bluetooth sound display keyboard power theme app security backup " ]]'
 check "each topic has a glyph and a line saying what is in it" '[[ -z "$(jq -r "select(.id != \"find:help\") | select(.glyph == null or .subtitle == null) | .id" <<< "$topics")" ]]'

@@ -37,7 +37,7 @@ FocusScope {
     // The first page is current from the start, so it never changes to it.
     Component.onCompleted: if (current) Qt.callLater(() => { forceActiveFocus(); shown(); })
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) page.tryGo();
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat) page.tryGo(); }
         else if (event.key === Qt.Key_Escape && page.back !== "") page.goBack();
         else return;
         event.accepted = true;

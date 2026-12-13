@@ -59,10 +59,10 @@ Second route: `takumi intent setup claude`, `anthropic`, `openai` or `local`;
 Type a sentence with a space in it. A row with your sentence and "Ask
 Intent" appears at the bottom of the Palette when nothing else matches
 what you typed, or when a Will run line is showing (below). Press Enter on
-it, or Enter when no row matches.
+it to ask.
 
-After three words and a short pause, a **Will run** line above the field
-shows the exact commands Intent would run first, before you press anything.
+Preview is off by default. If enabled, a **Will run** line shows the
+commands Intent would run first after three words and a short pause.
 
 While it works, the row says what is happening: "Thinking…", then each
 command as it starts. The steps join a short thread above the row. You can
@@ -182,11 +182,11 @@ Before you set it up: nothing.
 Once it is set up, these go to the service you chose (Anthropic for both
 Claude choices, OpenAI for OpenAI):
 
-- **While you type.** When a Palette search has three words or more and you
+- **While you type, if preview is on.** When a Palette search has three words or more and you
   pause, that text is sent to the model to fill the Will run line. This
   happens for any search of three words, not only ones meant for Intent. To
-  stop it, type `preview` in the Palette and press Enter on **Assistant
-  preview while you type**; the same row turns it back on.
+  change this setting, type `preview` in the Palette and press Enter on **Assistant
+  preview while you type**. Press Enter again to confirm.
 - **When you ask.** Your sentence, the list of Takumi's commands with a line
   about each, and what each small command it ran printed back, up to 4 KB
   each. Nothing else: not your files, your clipboard or your history, unless

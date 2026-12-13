@@ -4,28 +4,27 @@
 # suspend-then-hibernate.
 #
 # 1. Lazy-unmount gvfsd-fuse before sleeping: a mounted phone or network share can hold the kernel's process
-#    freezer until suspend times out and aborts. After waking, restart each user's gvfs-daemon in the
+#    freezer until suspend times out and aborts. After waking, restart each affected user's gvfs-daemon in the
 #    background once user.slice has thawed.
 # 2. Turn off keyboard backlights before hibernating: some laptop controllers block S4 power-off while lit.
 set -euo pipefail
 root=${TAKUMI_SLEEP_ROOT:-}                         # / on a computer; a folder that pretends to be one in tests
 action=${SYSTEMD_SLEEP_ACTION:-${2:-}}
-mark="$root/run/takumi/sleep-gvfs"
+mark="$root/run/takumi-sleep-gvfs"
 
 case "${1:-}" in
   pre)
-    unmounted=no
+    rm -f "$mark"
     if [[ -r "$root/proc/mounts" ]]; then
       while read -r _ mp fstype _; do
         [[ "$fstype" == fuse.gvfsd-fuse ]] || continue
         mp=$(printf '%b' "$mp")
-        fusermount3 -uz "$mp" 2>/dev/null || fusermount -uz "$mp" 2>/dev/null || true
-        unmounted=yes
+        [[ "$mp" =~ ^/run/user/([0-9]+)/gvfs$ ]] || continue
+        uid=${BASH_REMATCH[1]}
+        if fusermount3 -uz "$mp" 2>/dev/null || fusermount -uz "$mp" 2>/dev/null; then
+          printf '%s\n' "$uid" >> "$mark"
+        fi
       done < "$root/proc/mounts"
-    fi
-    if [[ $unmounted == yes ]]; then
-      mkdir -p "${mark%/*}"
-      : > "$mark"
     fi
     case "$action" in
       hibernate | hybrid-sleep | suspend-then-hibernate)
@@ -37,22 +36,18 @@ case "${1:-}" in
     ;;
   post)
     [[ -f "$mark" ]] || exit 0
+    # The sleep unit can kill background children on exit. Schedule a
+    # separate service so the session bus has time to thaw.
+    while read -r uid; do
+      [[ "$uid" =~ ^[0-9]+$ ]] || continue
+      dir="$root/run/user/$uid"
+      [[ -S "$dir/bus" ]] || continue
+      systemd-run --quiet --collect --on-active=5s --timer-property=AccuracySec=1s \
+        --uid="$uid" --setenv="XDG_RUNTIME_DIR=$dir" --setenv="DBUS_SESSION_BUS_ADDRESS=unix:path=$dir/bus" \
+        /usr/bin/systemctl --user restart gvfs-daemon.service ||
+        echo "takumi: could not schedule GVFS recovery for user $uid" >&2
+    done < "$mark"
     rm -f "$mark"
-    (
-      sleep "${TAKUMI_SLEEP_POST_WAIT:-5}"
-      for dir in "$root"/run/user/*; do
-        [[ -S "$dir/bus" ]] || continue
-        uid=${dir##*/}
-        [[ "$uid" =~ ^[0-9]+$ ]] || continue
-        if command -v runuser >/dev/null 2>&1; then
-          runuser -u "#$uid" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$dir/bus" XDG_RUNTIME_DIR="$dir" \
-            systemctl --user restart gvfs-daemon.service >/dev/null 2>&1 || true
-        else
-          sudo -u "#$uid" env DBUS_SESSION_BUS_ADDRESS="unix:path=$dir/bus" XDG_RUNTIME_DIR="$dir" \
-            systemctl --user restart gvfs-daemon.service >/dev/null 2>&1 || true
-        fi
-      done
-    ) &
     ;;
 esac
 exit 0

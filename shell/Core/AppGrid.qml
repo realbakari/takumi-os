@@ -14,7 +14,7 @@ GridView {
     property bool entering: false          // the Core just opened: tiles rise in after the field
     signal opened(var app)
 
-    cellWidth: Math.floor(width / columns)
+    cellWidth: Math.max(1, Math.floor(width / columns))
     cellHeight: Style.appCell
     model: apps
     clip: true
@@ -35,17 +35,17 @@ GridView {
         selected: false
         color: "transparent"
         onClicked: grid.opened(modelData)
-        // The selection, and the same shape under the pointer: a faint wash with no line round it, fitted to
-        // the icon and its name (one line or two), never the whole cell. The arrows move it many times a
-        // minute, so it stays quiet and does not glide.
+        // Keep the selection still while its icon lifts. Give adjacent tiles the same footprint,
+        // including when a name wraps to two lines.
         Rectangle {
             z: -1
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: face.y - Style.space(8)
-            width: Math.min(tile.width - Style.space(4), Math.max(face.width + Style.space(24), caption.contentWidth + Style.space(16)))
-            height: caption.y + caption.contentHeight + Style.space(6) - y
+            anchors.fill: parent
+            anchors.margins: Style.stepHair
             radius: Style.tileRadius
-            color: tile.current ? Theme.accentTint(Style.fillSelected) : tile.hovered ? Theme.tint(Style.fillHover) : "transparent"
+            color: tile.current ? Theme.accentTint(Style.fillSelected) : Theme.tint(Style.fillHover)
+            visible: tile.current || tile.hovered
+            border.width: Style.hairline
+            border.color: tile.current ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
         }
         opacity: 1
         transform: Translate { id: rise }
@@ -62,15 +62,17 @@ GridView {
         Item {
             id: face
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Style.space(12)
-            width: Style.appIcon; height: width
-            // It gives when pressed, and only then: the selection's wash says which tile is current.
-            scale: tile.pressed ? Style.press : 1
-            Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+            y: grid.cellHeight < Style.appCell ? Style.stepTight : Style.stepItem
+            width: Math.max(1, Math.min(Style.appIcon + Style.stepItem, tile.width - Style.stepGroup)); height: width
+            // Translate only the art. The caption and hit area stay put and Pressable scales the whole tile once.
+            transform: Translate {
+                y: tile.hovered && !tile.pressed && !Style.reduceMotion ? -Style.stepHair : 0
+                Behavior on y { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
+            }
             // Takumi's own apps wear their icon; every other app its maker's, on Takumi's plate (Parts/AppIcon.qml).
             AppIcon {
                 visible: !tile.modelData.glyph
-                size: Style.appIcon
+                size: face.width
                 source: tile.iconPath
                 name: tile.modelData.title ?? ""
                 lit: tile.current
@@ -79,20 +81,21 @@ GridView {
             Rectangle {
                 anchors.fill: parent
                 visible: !!tile.modelData.glyph
-                radius: Style.slotRadius * 1.4
+                anchors.margins: Math.round(face.width * Style.platePad)
+                radius: face.width * Style.plateRadius
                 color: tile.current ? Theme.accentTint(Style.fillSlotCurrent) : Theme.tint(0.07)
-                border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
-                Icon { anchors.centerIn: parent; name: tile.modelData.glyph ?? "apps"; size: Style.icon; color: tile.current ? Theme.accent : Theme.tint(0.78) }
+                Bevel { radius: parent.radius; down: tile.pressed; lit: tile.current }
+                Icon { anchors.centerIn: parent; name: tile.modelData.glyph ?? "apps"; size: Math.min(parent.width, Style.restAppIcon); color: tile.current ? Theme.accent : Theme.foreground }
             }
         }
         Label {
             id: caption
-            anchors { top: face.bottom; topMargin: Style.space(8); horizontalCenter: parent.horizontalCenter }
-            width: parent.width - Style.space(10)
+            anchors { top: face.bottom; topMargin: grid.cellHeight < Style.appCell ? Style.stepHair : Style.stepSnug; horizontalCenter: parent.horizontalCenter }
+            width: Math.max(0, parent.width - Style.space(10))
             horizontalAlignment: Text.AlignHCenter
             text: tile.modelData.title ?? ""
             font.pixelSize: Style.caption
-            color: tile.current ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: tile.current || tile.hovered ? Theme.foreground : Theme.tint(1 - Style.lineHair)
             wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 1.08   // clean two-line spacing without crowding
             elide: Text.ElideRight
         }

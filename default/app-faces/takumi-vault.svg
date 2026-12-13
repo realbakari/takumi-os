@@ -1,19 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="green">
-  <!-- Vault: a bold shield-lock silhouette on the 64 grid with a centred keyhole in the spark.
-       Every shape >= 3.5 units so it reads cleanly at 16 px. Takumi's drawing (shell/apps/vault.qml). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="yellow">
+  <!-- Vault. The lock sits inside a folded shield. -->
   <defs>
-    <linearGradient id="va-ink" x1="18" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+    <linearGradient id="va-metal" x1="18" y1="12" x2="44" y2="50" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="{{ink-hi}}"/>
-      <stop offset="1" stop-color="{{ink-lo}}"/>
+      <stop offset="0.6" stop-color="{{ink-lo}}"/>
+      <stop offset="1" stop-color="{{ink-md}}"/>
     </linearGradient>
   </defs>
-  <!-- shackle -->
-  <path d="M24 27v-5a8 8 0 0 1 16 0v5" fill="none" stroke="{{ink-lo}}" stroke-width="4.5" stroke-linecap="round"/>
-  <!-- body shadow -->
-  <rect x="20" y="27.75" width="26" height="21" rx="5.5" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <!-- lock body -->
-  <rect x="19" y="26" width="26" height="21" rx="5.5" fill="url(#va-ink)"/>
-  <!-- keyhole spark -->
-  <circle cx="32" cy="34.5" r="3.5" fill="{{spark}}"/>
-  <rect x="30.25" y="36" width="3.5" height="6" rx="1.75" fill="{{spark}}"/>
+  <path d="M33 12L52 19V31Q52 47 33 55Q14 47 14 31V19Z" fill="{{tile-deep}}" fill-opacity="0.32"/>
+  <path d="M32 10L51 17V29Q51 45 32 53Q13 45 13 29V17Z" fill="url(#va-metal)"/>
+  <path d="M32 12L49 18.5V29Q49 43 32 51Z" fill="{{tile-mid}}" fill-opacity="0.36"/>
+  <path d="M26 31V26a6 6 0 0 1 12 0V31" fill="none" stroke="{{tile-hi}}" stroke-width="3.5"/>
+  <rect x="22" y="28" width="20" height="14" rx="4" fill="{{spark}}"/>
+  <path d="M32 33V37" stroke="{{ink}}" stroke-width="4" stroke-linecap="round"/>
 </svg>

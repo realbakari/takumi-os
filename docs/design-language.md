@@ -71,7 +71,7 @@ and is made Takumi's here.
   thin lines and sharp corners; Microsoft: 2 px outer, 1 px inner on 48).
 - **One metaphor, literal.** What the app is for, in one or two familiar
   things, recognisable without its name; no letters (Microsoft: Metaphor;
-  Apple: text only when essential). A clock turned back, a moving box, a
+  Apple: text only when essential). A stack of moments, a moving box, a
   phone, a pen lifting off paper.
 - **A silhouette of its own.** Few shapes with few corners, no extremes of
   thick and thin, so each reads by its outline alone at 16 pixels, where one
@@ -85,8 +85,8 @@ and is made Takumi's here.
   straight on; only a thing whose volume is the point is drawn from above a
   corner, like the Windows box (Microsoft: Perspective).
 - **One light, from the top left.** The tile turns from its lighter step
-  there to its deeper one in about two steps along 120 degrees, never a
-  reflection (Microsoft: Colour and gradients). A catch of light runs along
+  there to its deeper one with a broad reflection across the
+  upper left. A catch of light runs along
   its upper edge, a one-pixel edge holds it on a pale ground (Microsoft:
   Layering, a 1 px contour at every height). A subject casts a shadow only on
   the layers under it, down and right, in the tile's own shadow colour;

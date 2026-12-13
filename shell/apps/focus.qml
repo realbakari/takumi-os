@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Focus"
 
 ShellRoot {
@@ -32,6 +33,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         // Closing the window ends Focus's window only; a session goes on, its time in the Core.
         onVisibleChanged: if (!visible) Qt.quit()
 

@@ -46,6 +46,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: Style.stepTight
                 radius: Style.tileRadius
+                Behavior on color { ColorAnimation { duration: Style.recolor } }
                 color: grip.taking ? Theme.accentTint(Style.fillTileOn) : cell.chosen ? Theme.accentTint(Style.fillSelected) : grip.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
                 border.width: cell.here ? Style.hairline : 0
                 border.color: Theme.accent
@@ -56,7 +57,12 @@ Item {
                 item: cell.modelData
                 path: tiles.store.pathOf(cell.modelData)
                 side: Sizes.thumb
+                placeMark: k === "folder" ? tiles.store.placeGlyph(tiles.store.places?.places.find(p => p.path === face.path)?.kind) : ""
                 chosen: cell.chosen
+                transform: Translate {
+                    y: grip.containsMouse && !Style.reduceMotion ? -Style.stepTight : 0
+                    Behavior on y { NumberAnimation { duration: Style.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
+                }
                 opacity: (cell.modelData.hidden ? Style.textFaint : 1) * cell.ink
             }
             Label {

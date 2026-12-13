@@ -7,7 +7,7 @@ hidden: yes
 ABOUT
 #
 # Reads one JSON line of answers, then the password, on stdin; never from the command line:
-#   {"disk":"/dev/nvme0n1","layout":"fr","variant":"","zone":"Europe/Paris","locale":"fr_FR.UTF-8",
+#   {"disk":"/dev/nvme0n1","identity":"<from setup disks>","mode":"erase","layout":"fr","variant":"","zone":"Europe/Paris","locale":"fr_FR.UTF-8",
 #    "name":"Ana López","user":"ana","host":"ana-takumi","software":false}
 # Erases the disk, locks it with the password (LUKS2) and a recovery code, makes the first room, installs
 # every package from the disc and runs the Takumi installer inside it. With "owner":"later" (set up for
@@ -109,7 +109,7 @@ name=$(printf '%s' "$name" | tr -d ':,\000-\037'); name=${name:0:64}
 [[ "$zone" != *..* && -f "$TAKUMI_ZONEINFO/$zone" ]] || fail "That time zone is unknown"
 [[ "$layout" =~ ^[a-z]{2,8}$ && "$variant" =~ ^[A-Za-z0-9_-]*$ ]] || fail "That keyboard is unknown"
 setup_locale_ok "$locale" || fail "That language is unknown"
-mode=$(get mode); mode=${mode:-erase}
+mode=$(get mode)
 [[ "$mode" == erase || "$mode" == beside ]] || fail "That way to install is unknown"
 repo=$media/takumi/repo
 if [[ ! -f "$repo/takumi-media.db" ]]; then
@@ -117,6 +117,14 @@ if [[ ! -f "$repo/takumi-media.db" ]]; then
 fi
 [[ -f "$repo/takumi-media.db" ]] || fail "The packages on the setup disc cannot be read"
 
+# Check before unmounting and again immediately before partitioning.
+identity=$(get identity)
+verify_disk() {
+  [[ -n "$identity" ]] && "$here/disks" | jq -es --arg path "$disk" --arg id "$identity" --arg mode "$mode" '
+    any(.[]; .ok and .path == $path and .identity == $id and ($mode == "erase" or .beside))' >/dev/null ||
+    fail "The disk changed. Choose the disk again."
+}
+verify_disk
 step "Getting the disk ready"; at 2
 release
 for p in $(lsblk -nlo PATH "$disk" | tail -n +2); do umount "$p" 2>/dev/null || true; swapoff "$p" 2>/dev/null || true; done
@@ -134,6 +142,7 @@ if [[ "$mode" == beside ]]; then
   sstart=$(( bstart + bsize ))
   ssize=$(( (fend + 1 - sstart) / 2048 * 2048 ))
   (( ssize * 512 >= min_bytes - 1073741824 )) || fail "There is not enough free space beside Windows"
+  verify_disk
   printf 'start=%s, size=%s, type=BC13C2FF-59E6-4262-A352-B275FD6F7172, name="Takumi boot"\nstart=%s, size=%s, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=takumi\n' \
     "$bstart" "$bsize" "$sstart" "$ssize" | sfdisk --append "$disk"
   udevadm settle || sleep 2
@@ -141,6 +150,7 @@ if [[ "$mode" == beside ]]; then
   sys=$(lsblk -nlo PATH,START "$disk" | awk -v s="$sstart" '$2 == s { print $1 }')
   [[ -n "$esp" && -n "$sys" ]] || fail "The new partitions did not appear"
 else
+  verify_disk
   wipefs -a -f "$disk" >/dev/null
   sfdisk --wipe always --wipe-partitions always "$disk" <<'PT'
 label: gpt

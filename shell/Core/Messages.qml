@@ -268,8 +268,8 @@ FocusScope {
                 }
                 // What was done to it, in words, once it is done.
                 Label {
-                    visible: !!item.r && item.r.did !== ""
-                    text: item.r ? item.r.did : ""
+                    visible: text !== ""
+                    text: item.r?.did ?? ""
                     font.pixelSize: Style.caption; dim: Style.textFaint
                 }
                 Flow {

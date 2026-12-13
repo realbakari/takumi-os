@@ -12,6 +12,17 @@ Item {
     readonly property var info: store ? store.places : null
     readonly property string here: store ? store.folder : ""
 
+    // Follow the most specific place when descending a folder. An exact
+    // match still wins, and mounted drives and the Trash have their own rows.
+    readonly property string branch: {
+        if (!info || !here || here === info.trash?.path || info.drives?.some(d => d.mount && (here === d.mount || here.startsWith(d.mount + "/")))) return "";
+        let best = "";
+        for (const p of info.places) {
+            if (p.path && p.path.length > best.length && (here === p.path || here.startsWith(p.path + "/"))) best = p.path;
+        }
+        return best;
+    }
+
     component Place: Pressable {
         id: place
         property string label: ""
@@ -24,27 +35,29 @@ Item {
         height: Sizes.sideRow
         radius: Style.rowRadius
         accessibleName: label
-        selected: side.here !== "" && side.here === path
+        selected: path !== "" && (side.here === path || side.branch === path)
         onClicked: side.store.go(path, "")
         onRightClicked: if (keepable) side.store.keep(path, false)
         Rectangle {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-            width: Style.stepHair
-            height: parent.height - Style.stepGroup
+            width: Sizes.gauge
+            height: place.selected ? parent.height - Style.stepBlock : 0
+            Behavior on height { NumberAnimation { duration: Style.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
             radius: width / 2
             color: Theme.accent
-            visible: place.selected
         }
         Icon {
             id: placeGlyph
             anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
             name: place.glyph
-            size: Style.iconSmall
+            size: side.width < Sizes.sideNarrow ? Style.iconSmall : Style.icon
             color: place.selected ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
         }
         Label {
-            anchors { left: placeGlyph.right; leftMargin: Style.stepItem; right: placeReading.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+            anchors { left: placeGlyph.right; leftMargin: Style.stepItem; right: place.reading ? placeReading.left : parent.right; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
             text: place.label
+            font.pixelSize: side.width < Sizes.sideNarrow ? Style.caption : Style.body
+            font.weight: place.selected ? Font.DemiBold : Font.Medium
             dim: place.selected ? 1 : Style.textDim
         }
         Label {
@@ -87,7 +100,7 @@ Item {
                 Place {
                     required property var modelData
                     label: modelData.kind === "home" ? Words.tr("Home") : modelData.name
-                    glyph: ({ home: "home", desktop: "display", documents: "doc", downloads: "down", pictures: "picture", music: "headphones", videos: "video" })[modelData.kind] ?? "folder"
+                    glyph: side.store.placeGlyph(modelData.kind) || "folder"
                     path: modelData.path
                 }
             }
@@ -178,14 +191,22 @@ Item {
         }
     }
 
-    // This computer's disk: how full, in a line and in figures.
+    // Capacity stays legible over both the header wash and the reading surface.
+    Rectangle {
+        anchors { fill: foot; margins: -Style.stepItem }
+        radius: Style.rowRadius
+        color: Theme.tint(Style.fillField)
+        border.width: Style.hairline
+        border.color: Theme.tint(Style.lineHair)
+        visible: foot.visible
+    }
     Column {
         id: foot
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup; bottomMargin: Style.stepGroup }
-        spacing: Style.stepSnug
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup; bottomMargin: Style.stepRegion }
+        spacing: Style.stepItem
         visible: side.info !== null && side.info.disk !== null
         readonly property var disk: side.info ? side.info.disk : null
-        Head { text: Words.tr("This computer") }
+        Head { width: parent.width; text: Words.tr("This computer"); dim: Style.textDim }
         Gauge {
             width: parent.width
             size: foot.disk ? foot.disk.size : 0
@@ -198,7 +219,7 @@ Item {
             font.features: { "tnum": 1 }   // the UI face fits the narrow side; its figures still keep their width
             wrapMode: Text.Wrap
             dim: Style.textDim
-            text: foot.disk ? Words.tr("{free} free of {size}", { free: side.store.size(foot.disk.free), size: side.store.size(foot.disk.size) }) : ""
+            text: foot.disk ? Words.tr("{free} free of {size}", { free: side.store.size(foot.disk.free).replace(/ /g, "\u00a0"), size: side.store.size(foot.disk.size).replace(/ /g, "\u00a0") }) : ""
         }
     }
 }

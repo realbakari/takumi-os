@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Ask"
 
 ShellRoot {
@@ -69,6 +70,7 @@ ShellRoot {
         implicitWidth: AskStyle.windowWidth
         implicitHeight: AskStyle.windowHeight
         color: Theme.background
+        AppSurface {}
         visible: true
         // Closing the window ends it: a conversation still going is stopped, and nothing listens any more.
         onVisibleChanged: if (!visible) { askTalk.stop(); askEar.cancel(); Qt.quit(); }

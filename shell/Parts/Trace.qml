@@ -26,6 +26,7 @@ Item {
         height: Style.hairline * 1.5
         width: Math.max(0, trace.width - trace.radius * 2) * trace.spread
         gradient: Gradient {
+            id: lightRamp
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Theme.accentTint(0) }
             GradientStop { position: 0.5; color: Theme.withAlpha(Theme.accent, 0.95) }
@@ -45,7 +46,7 @@ Item {
             width: line.width * (1 - modelData / 40)
             radius: height / 2
             opacity: 0.07
-            gradient: line.gradient
+            gradient: lightRamp
         }
     }
     SequentialAnimation {

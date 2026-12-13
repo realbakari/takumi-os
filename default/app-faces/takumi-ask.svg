@@ -1,23 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="accent" data-spark="accent">
-  <!-- Ask: a conversation. Your words in front, a voice moving in them; the answer behind, already on its
-       way. On the accent, the emblem's own tile: Ask is Takumi speaking. Takumi's drawing (shell/apps/ask.qml). -->
+  <!-- Two voices, one just behind the other. -->
   <defs>
-    <linearGradient id="ask-ink" x1="13" y1="24" x2="43" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="{{ink-hi}}"/>
-      <stop offset="1" stop-color="{{ink-lo}}"/>
+    <linearGradient id="ask-answer" x1="32" y1="11" x2="50" y2="35" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="{{spark-hi}}"/>
     </linearGradient>
+    <radialGradient id="ask-voice" cx="18" cy="21" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{tile-mid}}"/>
+      <stop offset="0.56" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </radialGradient>
   </defs>
-  <!-- the answer, behind -->
-  <path d="M36.5 12h6a9 9 0 0 1 9 9v1a9 9 0 0 1-6.2 8.55l2.2 4.95-7.6-4.5h-3.4a9 9 0 0 1-9-9v-1a9 9 0 0 1 9-9z" fill="{{tile-mid}}" fill-opacity="0.85"/>
-  <!-- what you said, in front, with its shadow on the answer and the tile -->
-  <path d="M25 25.5h6a12 12 0 0 1 12 12v.5a12 12 0 0 1-12 12h-7.5l-8.5 4.5 2.4-6.4a12 12 0 0 1-3.4-8.6v-2a12 12 0 0 1 12-12z" transform="translate(1 1.75)" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <path d="M25 25.5h6a12 12 0 0 1 12 12v.5a12 12 0 0 1-12 12h-7.5l-8.5 4.5 2.4-6.4a12 12 0 0 1-3.4-8.6v-2a12 12 0 0 1 12-12z" fill="url(#ask-ink)"/>
-  <!-- a voice -->
-  <g fill="{{spark}}">
-    <rect x="17.5" y="35.25" width="3" height="5" rx="1.5"/>
-    <rect x="22.5" y="32" width="3" height="11.5" rx="1.5"/>
-    <rect x="27.5" y="29.5" width="3" height="16.5" rx="1.5"/>
-    <rect x="32.5" y="33" width="3" height="9.5" rx="1.5"/>
-    <rect x="37.5" y="35.25" width="3" height="5" rx="1.5"/>
-  </g>
+  <path d="M36 11H42A12 12 0 0 1 50 32L52 38L42 34H36A11.5 11.5 0 0 1 36 11Z" fill="url(#ask-answer)" stroke="{{tile-mid}}" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M24 23H32A13 13 0 0 1 32 49H24L13 54L15 46A13 13 0 0 1 24 23Z" transform="translate(1 2)" fill="{{tile-deep}}" fill-opacity="0.36"/>
+  <path d="M24 23H32A13 13 0 0 1 32 49H24L13 54L15 46A13 13 0 0 1 24 23Z" fill="url(#ask-voice)" stroke="{{ink-hi}}" stroke-linejoin="round"/>
+  <path d="M13 32Q16 24 24 24H32Q38 24 41 28" stroke="#ffffff" stroke-opacity="0.48" fill="none"/>
+  <path d="M19 35V37M25 30V42M31 32V40M37 35V37" stroke="{{spark}}" stroke-width="4" stroke-linecap="round"/>
 </svg>

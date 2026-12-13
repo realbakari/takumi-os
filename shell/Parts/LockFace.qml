@@ -82,6 +82,31 @@ Item {
     property real frame: 0
     NumberAnimation on frame { from: 0; to: 1; duration: Style.duration(900); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter }
 
+    // A photograph can put bright sky directly behind the clock. Feather
+    // the theme background around the reading area without dimming the edges.
+    Canvas {
+        id: contrast
+        visible: face.horizon < 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.max(upper.width, lower.width, bigTime.implicitWidth + ampm.implicitWidth * 2) * 2
+        height: (lower.y + lower.height - upper.y) * 1.8
+        y: (upper.y + lower.y + lower.height - height) / 2
+        opacity: face.reveal
+        readonly property color ground: Theme.background
+        onGroundChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            ctx.scale(width, height);
+            const wash = ctx.createRadialGradient(0.5, 0.5, 0.15, 0.5, 0.5, 0.5);
+            wash.addColorStop(0, Theme.withAlpha(ground, 0.76));
+            wash.addColorStop(1, Theme.withAlpha(ground, 0));
+            ctx.fillStyle = wash;
+            ctx.fillRect(0, 0, 1, 1);
+        }
+    }
+
     // 匠, as tall as most of the screen, as a faint shade behind everything. One glyph of text, not a path:
     // its strokes overlap, and a path draws their outlines crossing (stray boxes) or leaves holes where they meet.
     Text {

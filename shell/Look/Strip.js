@@ -42,6 +42,20 @@ function span(marks, room) {
     return { first: first, last: first + r, before: first, after: n - first - r };
 }
 
+// A column lists the other windows in it. An overflow menu lists that end
+// of the strip, nearest first. Resolve IDs against the current window list.
+function neighbours(target, marks, shown, windows) {
+    const group = target.more === "before" ? marks.slice(0, shown.first).reverse()
+                : target.more === "after" ? marks.slice(shown.last)
+                : marks.filter(c => c.ids.includes(target.windowId));
+    const live = new Map(windows.map(w => [w.id, w]));
+    const list = [];
+    for (const col of group) for (const id of col.ids) {
+        if (id !== target.windowId && live.has(id)) list.push(live.get(id));
+    }
+    return list;
+}
+
 // Where a window can go: every other workspace on its screen, by name when it has one, else by its number;
 // niri always keeps one empty workspace at the end, which is "New".
 function destinations(workspaces, output, currentId) {
@@ -81,4 +95,4 @@ function spaceWords(ws, count) {
     return name + " · " + (count > 0 ? count + (count === 1 ? " window" : " windows") : "nothing open");
 }
 
-if (typeof module !== "undefined") module.exports = { marks: marks, span: span, destinations: destinations, held: held, spaceWords: spaceWords, favourites: favourites };
+if (typeof module !== "undefined") module.exports = { marks: marks, neighbours: neighbours, span: span, destinations: destinations, held: held, spaceWords: spaceWords, favourites: favourites };

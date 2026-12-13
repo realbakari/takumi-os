@@ -22,6 +22,8 @@ Item {
         spacing: Style.stepHair
         Label {
             width: parent.width
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
             font.pixelSize: Style.caption
             dim: Style.textDim
             readonly property string words: finds.store ? finds.store.seekSaid : ""
@@ -35,6 +37,8 @@ Item {
         Label {
             width: parent.width
             visible: finds.count > 0
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
             font.pixelSize: Style.caption
             dim: Style.textFaint
             text: Words.tr("Enter opens · Shift+Enter shows it in its folder · Escape comes back")

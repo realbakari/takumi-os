@@ -3,7 +3,7 @@
 summary: Turn the assistant's preview on or off: while you type three words or more in the Palette, the words go to the model so it can show what it would run
 usage: [on|off]
 example: takumi intent preview off
-risk: 0
+risk: 1
 title: Assistant preview while you type
 words: assistant intent preview plan typing privacy send model ai will run
 glyph: quote
@@ -14,16 +14,15 @@ set -euo pipefail
 # pause, only once an engine is chosen (docs/intent.md). Without a word it switches over. Exit status: 0 done ·
 # 2 usage.
 shell_toml="$HOME/.config/takumi/shell.toml"
-now=on
-grep -qE '^intent_preview[[:space:]]*=[[:space:]]*false' "$shell_toml" 2>/dev/null && now=off
+now=off
+grep -qE '^intent_preview[[:space:]]*=[[:space:]]*true' "$shell_toml" 2>/dev/null && now=on
 case "${1:-}" in
   on | off) want=$1 ;;
   "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
   *) echo "usage: takumi intent preview [on|off]" >&2; exit 2 ;;
 esac
 mkdir -p "${shell_toml%/*}"
-# Only the intent_preview line changes; the rest of the file is yours. false is written, not left out: the shell
-# keeps the last value it read when the line goes.
+# Only the intent_preview line changes; the rest of the file is yours.
 tmp=$(mktemp "$shell_toml.XXXXXX")
 grep -v '^intent_preview[[:space:]]*=' "$shell_toml" > "$tmp" 2>/dev/null || true
 printf 'intent_preview = %s\n' "$([[ $want == on ]] && echo true || echo false)" >> "$tmp"

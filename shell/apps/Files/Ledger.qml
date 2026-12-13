@@ -138,7 +138,8 @@ Item {
                 anchors.leftMargin: Style.stepTight
                 anchors.rightMargin: Style.stepTight
                 radius: Style.slotRadius
-                color: grip.taking ? Theme.accentTint(Style.fillTileOn) : row.chosen ? Theme.accentTint(Style.fillSelected) : grip.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
+                Behavior on color { ColorAnimation { duration: Style.recolor } }
+                color: grip.taking ? Theme.accentTint(Style.fillTileOn) : row.chosen ? Theme.accentTint(Style.fillTileOn) : grip.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
             }
             Rectangle {
                 anchors { left: parent.left; leftMargin: Style.stepTight; verticalCenter: parent.verticalCenter }

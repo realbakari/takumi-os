@@ -12,12 +12,12 @@ Singleton {
     readonly property int side:         Style.space(236)      // the places down the left
     readonly property int sideNarrow:   Style.space(176)      // and in a window narrower than roomy
     readonly property int roomy:        Style.space(960)      // a window this wide gives the side its full width
-    readonly property int sideRow:      Style.space(34)       // a place
+    readonly property int sideRow:      Style.space(38)       // a place
     readonly property int driveRow:     Style.space(50)       // a drive: its name, and how full it is under it
     readonly property int gauge:        Style.space(3)        // how full a disk is, as a line
-    readonly property int bar:          Style.space(46)       // the folder's name, where it is, the lenses
+    readonly property int bar:          Style.space(52)       // the folder's name, where it is, the lenses
     readonly property int crumb:        Style.space(28)       // a step of the path
-    readonly property int row:          Style.space(34)       // an item in the list
+    readonly property int row:          Style.space(38)       // an item in the list
     readonly property int scaleWidth:   Style.space(132)      // the size scale in the list, at its widest
     readonly property int scaleMin:     Style.space(64)       // narrower than this the scale is left out
     readonly property int nameMin:      Style.space(120)      // a name keeps this much before a column is left out
@@ -37,7 +37,7 @@ Singleton {
     readonly property int job:          Style.space(30)       // a copy or a move going, under the bar
     readonly property int field:        Style.space(30)       // the path, typed
     readonly property int langBar:      Style.space(160)  // the languages here, by bytes, as one bar
-    readonly property int segment:      Style.space(26)       // a lens or an order to choose
+    readonly property int segment:      Style.space(30)       // a lens or an order to choose
     readonly property int barRoomy:     Style.space(640)      // a bar this wide shows the three orders; narrower, one
     // The scales. A size sits at log1024(bytes) of sizeSpan powers: 1 KB at 1/4, 1 MB at 2/4, 1 GB at 3/4,
     // 1 TB at the end. An age sits at log(seconds) between a minute and five years; a span's name with no room

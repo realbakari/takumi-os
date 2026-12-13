@@ -100,6 +100,9 @@ echo x > "$d/early.md"; touch -t "$(earlier_fmt "$(at "$today" 12:30)" %Y%m%d%H%
 
 out=$(takumi earlier index)
 rows=$HOME/.local/state/takumi/earlier/backups.tsv
+check "Files reads the changed version from the local index" '[[ "$(takumi earlier versions "$d/Report.odt" | jq -r .snapshot)" == "$s2" ]]'
+check "the last available copy has its original time" '[[ "$(takumi earlier versions "$d/old.txt" | jq -r .time)" == "$t2" ]]'
+check "an unindexed path has no versions" '[[ -z "$(takumi earlier versions "$d/other.txt")" ]]'
 check "the first index says it changed" '[[ "$out" == changed ]]'
 check "restic times read with their offsets ($(cut -f1 "$HOME/.local/state/takumi/earlier/snapshots.tsv" | tr "\n" " "))" '[[ "$(cut -f1 "$HOME/.local/state/takumi/earlier/snapshots.tsv" | tr "\n" " ")" == "$t1 $t2 $t3 " ]]'
 check "each backup is diffed against the one before, the first against none" '[[ $(grep -c "restic.* diff " "$FAKE/calls") -eq 2 ]] && grep -q "diff --json $s1 $s2" "$FAKE/calls" && grep -q "diff --json $s2 $s3" "$FAKE/calls"'
@@ -138,6 +141,7 @@ printf '%s\t12\n%s\t11\n%s\t9\n' "$(at "$today" 10:00)" "$(at "$today" 10:30)" "
 printf 'status=good\npoint=yes\nname=Before trying Docker\n' > "$TAKUMI_STATE/$(TZ=UTC earlier_fmt "$(at "$today" 08:00)" %Y%m%d-%H%M%S)"
 printf 'status=good\n' > "$TAKUMI_STATE/$(TZ=UTC earlier_fmt "$(at "$yesterday" 08:00)" %Y%m%d-%H%M%S)"
 
+check "the map receives only today's 48 counts" 'takumi earlier rhythm | jq -e "length == 48 and .[26] == 9 and add == 9" >/dev/null'
 full=$(takumi earlier day)
 q() { jq -r "$1" <<< "$full"; }
 check "every source is in the day ($(q '[.moments[].kind] | unique | join(" ")'))" '[[ "$(q "[.moments[].kind] | unique | join(\" \")")" == "app copy file notice room version" ]]'
@@ -154,6 +158,11 @@ check "a restore point made today, by its name" '[[ "$(q ".moments[] | select(.k
 check "every moment can be found by its words" '[[ "$(q "[.moments[] | select(.find | contains(\"invoice\"))] | length")" == 1 ]]'
 check "every action is a takumi command or the Core" '[[ -z "$(q ".moments[].actions[].run[0]" | grep -vxE "takumi|qs")" ]]'
 
+printf '[Desktop Entry]\nName=Notes\nIcon=takumi-notes\nExec=takumi notes open\n' > "$HOME/.local/share/applications/takumi-notes.desktop"
+printf '%s\torg.quickshell\tNotes\n' "$(at "$today" 14:30)" >> "$HOME/.local/state/takumi/activity.tsv"
+check "a native moment offers its own launcher" 'takumi earlier day | jq -e ".moments[] | select(.title == \"Notes\") | .actions[0].run[-1] == \"takumi-notes\"" >/dev/null'
+printf '[{"id":8,"app_id":"org.quickshell","title":"Files"},{"id":9,"app_id":"org.quickshell","title":"Notes"}]\n' > "$FAKE/windows"
+check "focus the right native app even with a shared runtime" '[[ "$(takumi earlier app takumi-notes)" == "Went to Notes" ]] && grep -q "niri msg action focus-window --id 9" "$FAKE/calls"'
 yday=$(takumi earlier day yesterday)
 check "yesterday: its words, the days around it, its update and its message" '[[ "$(jq -r "[.title, .next, .nextName, (.today | tostring), ([.moments[].title] | join(\",\"))] | join(\"|\")" <<< "$yday")" == "Yesterday|$today|Today|false|Takumi updated,Standup" ]]'
 check "an older day is named by its weekday and its date" '[[ "$(takumi earlier day "$(earlier_day_before "$yesterday")" | jq -r .subtitle)" =~ ^[0-9]{1,2}\ [A-Z][a-z]+\ [0-9]{4}$ ]]'
@@ -227,6 +236,7 @@ check "nothing with no window in front" '[[ $(wc -l < "$act") -eq $lines ]]'
 : > "$FAKE/calls"
 check "off: said, stopped, and nothing more is noted" '[[ "$(takumi earlier apps off)" == "App history is off"* ]] && grep -q "systemctl --user stop takumi-activity.service" "$FAKE/calls" && printf "{\"app_id\":\"x\",\"title\":\"y\"}\n" > "$FAKE/focused" && takumi earlier record --once && [[ $(wc -l < "$act") -eq $lines ]]'
 check "the day says app history is off" '[[ "$(takumi earlier day | jq -r .sources.apps)" == off ]]'
+check "the day rail has no activity while disabled" '[[ "$(takumi earlier rhythm)" == "[]" ]]'
 check "the service does not start while it is off" 'grep -q "^ConditionPathExists=!%h/.config/takumi/app-history-off$" default/systemd/user/takumi-activity.service'
 check "on again" '[[ "$(takumi earlier apps on)" == "App history is on"* && ! -e "$HOME/.config/takumi/app-history-off" ]]'
 check "forget deletes it" 'takumi earlier apps forget >/dev/null && [[ ! -e "$act" ]]'

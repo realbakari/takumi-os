@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Drop"
 
 ShellRoot {
@@ -27,6 +28,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         // Closing the window ends Drop, and with it the page.
         onVisibleChanged: if (!visible) Qt.quit()
 

@@ -43,7 +43,7 @@ Rectangle {
         Accessible.passwordEdit: field.secret
         Keys.onPressed: event => {
             switch (event.key) {
-            case Qt.Key_Return: case Qt.Key_Enter: field.accepted(); break;
+            case Qt.Key_Return: case Qt.Key_Enter: if (!event.isAutoRepeat) field.accepted(); break;
             case Qt.Key_Escape: field.escaped(); break;
             case Qt.Key_Up: field.up(); break;
             case Qt.Key_Down: field.down(); break;

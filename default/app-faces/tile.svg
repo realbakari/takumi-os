@@ -1,24 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- The tile every Takumi app icon stands on (docs/look.md, "Takumi's app icons"): the emblem's tile, in the
-       colour the icon names (data-tile), on the 64 grid: 4 to 60, corner 15, the same box as the plate another
-       maker's icon is set on (shell/Parts/AppIcon.qml). One light, from the top left: the tile turns from its
-       lighter step there to its deeper one, a catch of light runs along its upper edge, a one-pixel edge of
-       its own shadow colour holds it on a pale ground, and it lifts a little off the ground below and right.
-       The icon's layers go where the glyph line is. Shapes and gradients only: Qt draws these (SVG Tiny). -->
+  <!-- The common 56-unit plate. Two steps of cast shadow, a turned lower edge and
+       a broad reflection under the top rim. All light comes from above left. -->
   <defs>
-    <linearGradient id="tk-tile" x1="14" y1="4" x2="50" y2="60" gradientUnits="userSpaceOnUse">
+    <linearGradient id="tk-tile" x1="20" y1="4" x2="45" y2="60" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="{{tile-hi}}"/>
-      <stop offset="0.5" stop-color="{{tile}}"/>
-      <stop offset="1" stop-color="{{tile-lo}}"/>
+      <stop offset="0.43" stop-color="{{tile}}"/>
+      <stop offset="0.88" stop-color="{{tile-lo}}"/>
+      <stop offset="1" stop-color="{{tile}}"/>
     </linearGradient>
-    <linearGradient id="tk-catch" x1="0" y1="4" x2="0" y2="22" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/>
+    <radialGradient id="tk-light" cx="17" cy="1" r="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.52"/>
+      <stop offset="0.48" stop-color="#ffffff" stop-opacity="0.1"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tk-rim" x1="24" y1="4" x2="40" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.84"/>
+      <stop offset="0.36" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.78" stop-color="{{tile-hi}}" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.46"/>
     </linearGradient>
   </defs>
-  <rect x="4.5" y="5.5" width="56" height="56" rx="15" fill="{{tile-deep}}" fill-opacity="0.16"/>
-  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#tk-tile)"/>
-  <rect x="4.5" y="4.5" width="55" height="55" rx="14.5" fill="none" stroke="{{tile-deep}}" stroke-opacity="0.3"/>
-  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="14.25" fill="none" stroke="url(#tk-catch)" stroke-width="0.75"/>
+  <rect x="4" y="6" width="58" height="57" rx="16" fill="{{tile-deep}}" fill-opacity="0.1"/>
+  <rect x="4.5" y="5.5" width="56" height="56" rx="15" fill="{{tile-deep}}" fill-opacity="0.22"/>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="{{tile-deep}}"/>
+  <rect x="4" y="4" width="56" height="55" rx="15" fill="url(#tk-tile)"/>
+  <rect x="4.5" y="4.5" width="55" height="54" rx="14.5" fill="url(#tk-light)" stroke="url(#tk-rim)"/>
 {{glyph}}
 </svg>

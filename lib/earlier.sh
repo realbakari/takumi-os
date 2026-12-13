@@ -295,7 +295,11 @@ earlier_day_json() {
       END { if (app != "") printf "%s\t%s\t%s\t%s\n", first, last, app, title }' "$earlier_activity" |
       jq -R -c --argjson apps "$apps" "$earlier_jq_apps"'
         select(. != "") | split("\t") | {t: (.[0] | tonumber), end: ((.[1] | tonumber) + 60), app: .[2], title: (.[3] // "")}
-        | app_find(.app) as $found | ($found.name // .app) as $name
+        | .title as $caption
+        | (if .app == "org.quickshell" and $caption != "" then
+             first($apps[] | select((.id | startswith("takumi-")) and .name == $caption)) // app_find(.app)
+           else app_find(.app) end) as $found
+        | ($found.name // .app) as $name
         | ((.end - .t) / 60 | floor) as $min
         | {t, end, kind: "app", glyph: "apps", icon: ($found.icon // .app),
            title: (if .title != "" then .title else $name end),

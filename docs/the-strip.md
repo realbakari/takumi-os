@@ -20,10 +20,9 @@ Every niri setting named here is in niri's own wiki
   below).
 - The Core, the status capsule, floats at the bottom centre (or the top
   centre, `takumi switch capsule top`), shows the strip
-  as a row of app icons, one per column (a click goes there, the middle
-  button closes the window, the right button floats it or moves it to
-  another workspace), and slides away when a column fills the strip. See
-  [shell.md](shell.md).
+  as a row of app icons, one per column, and slides away when a column
+  fills the strip. Click an icon to go there or middle-click to close
+  its window. See [shell.md](shell.md).
 
 What you never do: choose a split direction, resize a neighbour by accident,
 or lose a window behind another.
@@ -90,6 +89,45 @@ chose is kept in two lists of your own, `~/.config/takumi/workspaces` and
 `~/.config/takumi/places`, and both files are written whole from them
 (`lib/window.sh`).
 
+## Workspace map
+
+`qs -c takumi ipc call core spaces` toggles the map. The Core button opens
+it on its own screen. Right-clicking that button or pressing O in the map
+uses the compositor’s Overview. The resting Core slides away while the overview is open. `shell/Look/Atlas.js` groups live windows
+by output workspace, column and row. It draws proportions from tile sizes,
+including stacks in tabbed columns. Floats have cards only. The map omits
+minimised windows and requires no screenshots.
+
+`shell/Core/WorkspaceMap.qml` holds selections by ID. A move preview excludes
+the source strip. The outlined app indicates membership only. The compositor
+chooses the final position. Confirmation runs
+`takumi window act send <window-id> <source-id> <destination-id>`. It checks
+the source window, active workspace and destination output before resolving
+the destination number. The compositor accepts a number or name, so lookup
+and submission are separate operations. A successful command triggers the
+notice. Esc backs out without sending an action.
+
+## Window menu
+
+Click the chevron beside the active app in the Core to open its menu.
+
+Right-click an app icon on the strip, or the current app's name in
+the Core. The menu names its target at the top. Click that heading to
+focus the window, or choose a different window from the same column
+under **Open windows**. This also works when the column uses tabs.
+
+- **Float** lifts the window off the strip. A floating window offers
+  **Back to the strip** and **Fill the screen** or **Back to its size**.
+- **Minimise** works for a tiled or floating window. Click the count
+  in the Core to restore the last one.
+- **Close window** asks the app to close. It can still ask about unsaved work.
+- **Move to** opens the map for this window. Choose a destination, then
+  **Move here**. **New workspace** is the empty one at the end.
+
+A count such as **+3** shows where more windows lie beyond the visible
+icons. Click to reach the nearest one, or right-click to see that end
+of the strip and switch to a window by title. Long menus scroll.
+
 ## Floating windows
 
 niri draws no title bars, and Takumi asks apps to leave theirs off
@@ -98,24 +136,20 @@ tiled window is moved, sized and put away. A floating window (a dialog, an
 app that opens floating, one lifted off the strip with `Super+Ctrl+Up` or
 from its menu in the Core) has no strip, so the shell gives the window you
 are in a **handle** (`shell/Core/Handle.qml`): a capsule in the surface's
-colour, in the gap above the window, never over what the app draws. It goes
-under the window when there is no room above, and inside the window's top
-edge when there is none below either (a tall window, or one that fills the
-screen). The Core's band is never room: the capsule would be drawn over it.
+colour, usually in the gap above the window. It goes
+under the window when there is no room above. For tall windows it uses the
+wider side gap if it fits, then falls back to the inside top edge. The Core's band is never room: the capsule would be drawn over it.
 
 - **The reading**: the app's name and the window's size in logical pixels,
   in mono and dimmer than the name. While the pointer is on a control the
   reading says what that control does instead, and it keeps the width of
   its longest words, so the controls never move under the pointer.
-- **The three lights**, at the handle's left as on a Mac window: **Close**
-  in the theme's red, **Minimise** in its yellow, **Fill the screen** (and,
-  once filled, **Back to its size**) in its green. At rest they are three
-  plain points; their marks show while the pointer is over them. They are
-  the one place the handle uses colour, chosen to be read at a glance, and
-  they are the theme's own, so they sit in every palette. Close asks the
-  window to close, as its own button would, so an app with unsaved work
-  asks first.
-- **Put back on the strip**, grey, at the right.
+- **The three lights** show permanent symbols for **Close**,
+  **Minimise** and **Fill the screen**. The theme's red, yellow and
+  green tint each control. When the window fills the screen the last
+  symbol changes to **Back to its size**. Double-click the reading
+  to switch between the two sizes.
+- **Put back on the strip** sits at the right.
 - **Drag the handle** to move the window. The handle follows the pointer and
   niri is told where the window goes every 33 ms; after you let go, the
   handle stays put for 0.4 s until niri says where the window is.

@@ -13,6 +13,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Look/Rank.js" as Rank
 import "../Parts"
 
 Item {
@@ -181,15 +182,16 @@ Item {
         if (clean.length < 2) return clean;
         // The names are said in the person's language (Words), as every word they read.
         const name = r => r.group ? String(r.group) : Words.tr(sectionNames[r.kind] ?? (r.kind || "More"));
-        const head = t => ({ header: true, id: "section:" + t, title: t });
         const out = [];
         let rest = clean;
         const group = (title, rows) => {
-            if (fromTop) out.push(head(title));
+            const heading = { header: true, id: "section:" + title, title: title, total: rows.length };
+            if (fromTop) out.push(heading);
             for (const r of rows) out.push(r);
-            if (!fromTop) out.push(head(title));
+            if (!fromTop) out.push(heading);
         };
-        if (field.text.trim() !== "") {
+        // Settings is a directory. Its first entry has no higher rank than its peers.
+        if (field.text.trim() !== "" && !Rank.settingsQuery(field.text)) {
             group(Words.tr("Best match"), [Object.assign({}, clean[0], { kindShown: true })]);
             rest = clean.slice(1);
         }
@@ -247,6 +249,17 @@ Item {
                                   + (fingertip.visible ? fingertip.height + Style.space(12) : 0)
                          : shownRows.reduce((sum, r) => sum + pane.rowHeightOf(r) + Style.rowGap, 0);
         const h = Style.space(16) + rowsHeight + stripHeight + (plan ? Style.planRow : 0) + Style.field + Style.gap;
+        // At rest, stop at a whole result instead of exposing the first few
+        // pixels of the next title. Scrolling remains continuous.
+        if (!talk && h > Style.coreOpenMax) {
+            let used = h - rowsHeight, complete = 0;
+            for (const r of shownRows) {
+                used += rowHeightOf(r) + Style.rowGap;
+                if (used > Style.coreOpenMax) break;
+                if (!r.header) complete = used;
+            }
+            if (complete > 0) return complete;
+        }
         return Math.min(Style.coreOpenMax, h);
     }
 
@@ -305,6 +318,18 @@ Item {
     }
     // The row nearest the field: the first that is not a group's name (at the top a name leads the list).
     function home() { list.currentIndex = Math.max(0, nth(0)); }
+    // Headers separate groups whichever way the list grows. Land on the first result across that boundary.
+    function crossGroup(step) {
+        for (let i = list.currentIndex + step; i >= 0 && i < shownRows.length; i += step) {
+            if (shownRows[i].header) { move(i); return; }
+        }
+    }
+    function escapeField() {
+        if (talk) talkEscape();
+        else if (card) card = null;
+        else if (field.text) field.text = "";
+        else core.close();
+    }
     onShownRowsChanged: if (fromTop) Qt.callLater(() => { if (pane.shownRows[list.currentIndex]?.header) pane.home(); })
     function move(i) {
         // A group's name is passed over, in the direction of travel.
@@ -326,7 +351,7 @@ Item {
         if (talk) { talkEnter(deliberate); return; }
         const row = shownRows[i];
         if (row && row.header) return;
-        if (!row) { if (field.text.trim()) runIntent(field.text.trim()); return; }
+        if (!row) return;
         if (row.search) { providers.remember(row.id); field.text = row.search; field.cursorPosition = field.text.length; home(); return; }
         if (row.view) { providers.remember(row.id); pane.core.open_(row.view); return; }
         if (row.converse) { beginTalk(row); return; }
@@ -345,8 +370,6 @@ Item {
         launch(row.run);
         if (!keepOpen) pane.core.close();
     }
-    // A sentence nothing matched goes to Intent, as a conversation here (takumi intent ask, docs/intent.md).
-    function runIntent(q) { beginTalk({ id: "intent:" + q, title: q, subtitle: "Ask Intent", icon: "quote", kind: "Intent", converse: true, run: ["takumi", "intent", "ask", q] }); }
     // Anything that may ask a question runs where the user can see it answer.
     function inTerminal(argv) {
         const quoted = argv.map(a => "'" + String(a).replace(/'/g, "'\\''") + "'").join(" ");
@@ -547,13 +570,24 @@ Item {
         clip: true
         model: pane.shownRows
         currentIndex: 0
-        // One selection: the foreground's tint and an inset rail of the accent inside the pill. It jumps from row to
-        // row with no glide: the arrows are pressed many times a minute, and motion there reads as lag.
+        // The light starts at the icon. The rail tracks key repeats without waiting for a transition.
         highlight: Rectangle {
             radius: Style.rowRadius
             visible: pane.stripIndex < 0 && !(pane.shownRows[list.currentIndex]?.header ?? false)
-            color: Theme.tint(Style.fillCurrent)
-            Rectangle { x: Style.space(3); anchors.verticalCenter: parent.verticalCenter; width: 2; height: Math.max(Style.space(14), parent.height - Style.space(22)); radius: 1; color: Theme.accent }
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.accentTint(Style.fillTileOn) }
+                GradientStop { position: 0.58; color: Theme.accentTint(Style.fillSelected) }
+                GradientStop { position: 1; color: Theme.tint(Style.fillField) }
+            }
+            border.width: Style.hairline
+            border.color: Theme.accentTint(Style.lineHair)
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                x: Style.stepTight; width: Style.hairline * 2; radius: Style.hairline
+                height: Math.max(Style.body, parent.height - Style.stepRegion)
+                color: Theme.accent
+            }
         }
         highlightFollowsCurrentItem: true
         highlightMoveDuration: 0
@@ -565,7 +599,7 @@ Item {
             wrap: !!pane.talk
             onHeightChanged: if (pane.talk) pane.talkRowHeight = height
             Component.onCompleted: if (pane.talk) pane.talkRowHeight = height
-            entering: pane.opening
+            entering: pane.opening && !pane.searching
             compact: !pane.searching
             current: index === list.currentIndex && pane.stripIndex < 0
             ordinal: pane.shownRows.slice(0, index).filter(r => !r.header).length
@@ -576,6 +610,19 @@ Item {
             // question's own words, and a stray press there must not go ahead with a big change.
             onActivated: pane.talk ? pane.talkEnter(false) : pane.run(index, false, true)
         }
+    }
+
+    // visibleArea follows the content origin, including the bottom-up list's negative scroll offsets.
+    Rectangle {
+        visible: list.visible && !pane.talk && list.visibleArea.heightRatio < 1 && list.count > 0
+        anchors.right: parent.right
+        anchors.rightMargin: Style.stepTight
+        width: Style.hairline * 2
+        height: Math.min(list.height, Math.max(Style.stepRegion, list.height * list.visibleArea.heightRatio))
+        y: list.y + Math.max(0, Math.min(list.height - height, list.height * list.visibleArea.yPosition))
+        radius: Style.hairline
+        color: list.moving ? Theme.accent : Theme.tint(Style.rimTop)
+        Behavior on color { ColorAnimation { duration: Style.recolor } }
     }
 
     // The steps a conversation has taken, oldest at the top, joined by a line that runs down into the row
@@ -626,18 +673,32 @@ Item {
         id: browseHead
         visible: pane.browsing
         anchors { left: parent.left; right: parent.right; top: pane.fromTop ? fieldBox.bottom : parent.top; leftMargin: Style.space(22); rightMargin: Style.space(22) }
-        height: Style.space(34)
+        height: Style.rowHeight
         Label {
-            anchors { left: parent.left; bottom: parent.bottom; bottomMargin: Style.space(4) }
-            micro: true; text: pane.appsRead ? Words.tr("All apps") + " · " + pane.apps.length : Words.tr("Finding your apps…"); color: Theme.accent
+            id: browseTitle
+            anchors { left: parent.left; bottom: parent.bottom; bottomMargin: Style.stepItem }
+            width: Math.min(implicitWidth, Math.max(0, parent.width - browseCount.width - Style.stepItem))
+            font.pixelSize: Style.subtitle; font.weight: Font.DemiBold
+            text: pane.appsRead ? Words.tr("All apps") : Words.tr("Finding your apps…")
         }
         Label {
-            anchors { right: parent.right; bottom: parent.bottom; bottomMargin: Style.space(4) }
+            id: browseCount
+            anchors { left: browseTitle.right; leftMargin: Style.stepItem; baseline: browseTitle.baseline }
+            text: pane.appsRead ? pane.apps.length : ""
+            font.pixelSize: Style.caption; color: Theme.accent
+        }
+        Label {
+            anchors { right: parent.right; baseline: browseTitle.baseline }
+            visible: implicitWidth + Style.stepBlock <= parent.width - browseCount.x - browseCount.width
             font.pixelSize: Style.caption; dim: Style.textFaint; text: Words.tr("Type an app's name to get a new one")
         }
     }
     AppGrid {
         id: browse
+        // Fit whole rows when the field shares the Core with the launcher.
+        // The small app strip keeps its original, more generous spacing.
+        readonly property int rowsInView: Math.max(1, Math.floor(height / Style.space(96)))
+        cellHeight: Math.min(Style.appCell, Math.max(Style.space(96), Math.floor(height / rowsInView)))
         visible: pane.browsing
         anchors { left: parent.left; right: parent.right; top: browseHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         apps: pane.browsing ? pane.apps : []
@@ -792,8 +853,9 @@ Item {
         spacing: Style.space(6)
         Label { anchors.horizontalCenter: parent.horizontalCenter; dim: 0.72; width: Math.min(implicitWidth, pane.width - Style.space(48))
             text: pane.searching ? Words.tr("No matches for “{query}”", { query: field.text.trim() }) : Words.tr("Type an app, a setting or a question") }
-        Label { anchors.horizontalCenter: parent.horizontalCenter; dim: Style.textFaint; font.pixelSize: Style.caption
-            text: pane.searching ? Words.tr("Press Enter to ask Intent instead") : Words.tr("Try “wifi”, “theme” or “keys”") }
+        Label { anchors.horizontalCenter: parent.horizontalCenter; dim: Style.textDim; font.pixelSize: Style.caption
+            width: Math.min(implicitWidth, pane.width - Style.space(48))
+            text: Words.tr("Try “wifi”, “theme” or “keys”") }
     }
 
     // Intent's plan, shown before you press Enter: the exact commands it would run.
@@ -827,16 +889,49 @@ Item {
         anchors.margins: Style.space(10)
         height: Style.field
         radius: Style.fieldRadius
-        color: Theme.tint(Style.fillField)
-        border.width: pane.talk && pane.talk.tone === "error" ? 1 : 0
-        border.color: Theme.danger
+        readonly property bool failed: !!pane.talk && pane.talk.tone === "error"
+        readonly property bool editing: pane.active && (pane.talk ? answer.activeFocus && answer.typing : field.activeFocus)
+        readonly property color light: failed ? Theme.danger : Theme.accent
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.withAlpha(fieldBox.light, Style.fillTileOn) }
+            GradientStop { position: 0.36; color: Theme.tint(Style.fillField) }
+            GradientStop { position: 1; color: Theme.tint(Style.fillHover) }
+        }
+        border.width: Style.hairline
+        border.color: failed ? Theme.danger : editing ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
+        Behavior on border.color { ColorAnimation { duration: Style.recolor } }
         transform: Translate { id: shakeX }
-        Bevel { radius: parent.radius; visible: parent.border.width === 0; down: true }
+        // A second, softer edge sits outside the input so focus never shifts the text.
+        Rectangle {
+            anchors.fill: parent; anchors.margins: -Style.stepHair
+            radius: parent.radius + Style.stepHair
+            color: "transparent"
+            border.width: Style.stepHair
+            border.color: Theme.withAlpha(fieldBox.light, Style.fillTileOn)
+            opacity: fieldBox.editing || fieldBox.failed ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Style.fade } }
+        }
+        // The lit edge faces the results, meeting the same light as the Core's rim.
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: pane.fromTop ? parent.height - height : 0
+            height: Style.hairline
+            width: Math.max(0, parent.width - parent.radius * 2) * (pane.active ? 1 : 0)
+            Behavior on width { NumberAnimation { duration: Style.fold; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.withAlpha(fieldBox.light, 0) }
+                GradientStop { position: Style.solarAzimuth(Theme.phase); color: fieldBox.light }
+                GradientStop { position: 1; color: Theme.withAlpha(fieldBox.light, 0) }
+            }
+        }
 
-        Emblem { id: mark; visible: !pane.talk; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; size: Style.space(18) }
+        Emblem { id: mark; visible: !pane.talk; x: Style.stepGroup; anchors.verticalCenter: parent.verticalCenter; size: Style.emblemCore }
         Icon {
             visible: !!pane.talk
-            x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; size: Style.space(18)
+            anchors.centerIn: mark
+            size: Style.heading
             name: pane.talk && pane.talk.step && pane.talk.step.kind === "secret" ? "lock" : (pane.talk ? pane.talk.row.icon ?? "cmd" : "cmd")
             color: Theme.accent
         }
@@ -846,13 +941,14 @@ Item {
             visible: !pane.talk
             anchors { left: mark.right; leftMargin: Style.space(12); right: esc.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
             color: Theme.foreground
-            font.family: Style.uiFamily; font.pixelSize: Style.title; font.weight: Font.Medium; font.letterSpacing: -0.2
+            font.family: Style.uiFamily; font.pixelSize: Style.title; font.weight: Font.Medium; font.letterSpacing: Style.title * Style.bodyTracking
+            renderType: Text.NativeRendering
             selectionColor: Theme.accentTint(0.35)
             selectedTextColor: Theme.foreground
             cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: field.cursorVisible }
             clip: true
             onTextChanged: { pane.armed = ""; pane.pinnedId = ""; pane.card = null; pane.stripIndex = -1; }
-            Label { anchors.fill: parent; text: Words.tr("Search, or ask anything"); dim: Style.textFaint; visible: !field.text; font.pixelSize: Style.title }
+            Label { anchors.fill: parent; text: Words.tr("Search, or ask anything"); dim: Style.textDim; visible: !field.text && !field.preeditText; font: field.font }
             // A key let go or typed: the press of Super+Space that opened the Palette is over, so the next one is
             // new, not the key held to talk (Sources/Companion.qml).
             Keys.onReleased: event => { if (event.key === Qt.Key_Alt) pane.altHeld = false; if (pane.companion) pane.companion.keySeen(); }
@@ -868,18 +964,20 @@ Item {
                     key = key === Qt.Key_Up ? Qt.Key_Down : key === Qt.Key_Down ? Qt.Key_Up
                         : key === Qt.Key_PageUp ? Qt.Key_PageDown : key === Qt.Key_PageDown ? Qt.Key_PageUp : key;
                 switch (key) {
-                case Qt.Key_Escape: if (pane.card) pane.card = null; else if (field.text) field.text = ""; else pane.core.close(); break;
+                case Qt.Key_Escape: pane.escapeField(); break;
                 case Qt.Key_Up:                                                                  // away from the field
                     if (pane.browsing) browse.moveCurrentIndexUp();
                     else if (pane.browsingThemes) themeGrid.moveCurrentIndexUp();
                     else if (pane.browsingEmoji) emojiGrid.moveCurrentIndexUp();
                     else if (pane.stripIndex >= 0) pane.stripIndex = -1;
+                    else if (ctrl && !pane.card) pane.crossGroup(1);
                     else if (!pane.card) pane.move(list.currentIndex + 1);
                     break;
                 case Qt.Key_Down:
                     if (pane.browsing) browse.moveCurrentIndexDown();
                     else if (pane.browsingThemes) themeGrid.moveCurrentIndexDown();
                     else if (pane.browsingEmoji) emojiGrid.moveCurrentIndexDown();
+                    else if (ctrl && !pane.card && pane.stripIndex < 0) pane.crossGroup(-1);
                     else if (pane.showStrip && pane.stripIndex < 0 && list.currentIndex <= Math.max(0, pane.nth(0))) pane.stripIndex = 0;   // from the nearest row to the apps
                     else if (!pane.card && pane.stripIndex < 0) pane.move(list.currentIndex - 1);
                     break;
@@ -937,6 +1035,7 @@ Item {
             color: Theme.foreground
             font.family: pane.reveal ? Style.monoFamily : Style.uiFamily
             font.pixelSize: Style.title; font.weight: Font.Medium
+            renderType: Text.NativeRendering
             selectionColor: Theme.accentTint(0.35)
             selectedTextColor: Theme.foreground
             cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: answer.cursorVisible && answer.typing }
@@ -969,15 +1068,25 @@ Item {
             id: esc
             readonly property bool showHide: !!pane.talk && !!pane.talk.step && pane.talk.step.kind === "secret"
             anchors { right: parent.right; rightMargin: Style.space(14); verticalCenter: parent.verticalCenter }
-            width: escLabel.implicitWidth + Style.space(12); height: Style.space(20)
-            radius: Style.space(5); color: "transparent"
-            border.width: 1; border.color: esc.showHide ? Theme.accentTint(0.45) : Theme.tint(0.16)
+            width: escLabel.implicitWidth + Style.stepBlock; height: Style.emblemCore
+            radius: height / 2
+            color: keyArea.pressed ? Theme.tint(Style.fillPressed) : keyArea.containsMouse ? Theme.accentTint(Style.fillSelected) : Theme.tint(Style.fillField)
+            Behavior on color { ColorAnimation { duration: Style.recolor } }
+            Bevel { radius: esc.radius; down: keyArea.pressed; lit: esc.showHide || keyArea.containsMouse }
+            Accessible.role: Accessible.Button
+            Accessible.name: escLabel.text
+            Accessible.onPressAction: activate()
+            function activate() {
+                if (showHide) { pane.reveal = !pane.reveal; answer.forceActiveFocus(); }
+                else pane.escapeField();
+            }
             Label { id: escLabel; anchors.centerIn: parent; micro: true
                 text: esc.showHide ? (pane.reveal ? Words.tr("Hide") : Words.tr("Show")) : "Esc"; color: esc.showHide ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro) }
             MouseArea {
+                id: keyArea
                 anchors.fill: parent; anchors.margins: -Style.space(6)
-                enabled: esc.showHide; cursorShape: Qt.PointingHandCursor
-                onClicked: { pane.reveal = !pane.reveal; answer.forceActiveFocus(); }
+                hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                onClicked: esc.activate()
             }
         }
 

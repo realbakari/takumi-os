@@ -14,6 +14,7 @@ Item {
     property int side: Sizes.thumb
     property bool small: false           // in a list row: the mark alone
     property bool chosen: false
+    property string placeMark: ""
     readonly property string k: item ? item.kind : "other"
     readonly property string ending: {
         if (!item || k === "folder") return "";
@@ -69,12 +70,60 @@ Item {
         }
     }
 
-    // A folder: its mark, large.
+    // A folder has a tab and a translucent front. A sheet is visible
+    // only when its contents were counted and the folder is not empty.
+    Loader {
+        active: kind.k === "folder"
+        anchors.centerIn: parent
+        width: Math.round(kind.side * (kind.small ? 1 : 0.9))
+        height: Math.round(kind.side * 0.7)
+        sourceComponent: Item {
+            id: folder
+            readonly property int corner: Math.round(width * 0.11)
+            readonly property color back: Qt.darker(Theme.accent, 1.38)
+            Rectangle {
+                width: parent.width / 2
+                height: parent.height / 2
+                radius: folder.corner
+                color: folder.back
+            }
+            Rectangle {
+                anchors { fill: parent; topMargin: Math.round(folder.height * 0.12) }
+                radius: folder.corner
+                color: folder.back
+            }
+            Rectangle {
+                anchors { fill: parent; topMargin: Math.round(folder.height * 0.2); leftMargin: folder.corner; rightMargin: folder.corner }
+                visible: !!kind.item && kind.item.count > 0
+                radius: folder.corner / 2
+                color: Qt.lighter(Theme.accent, 1.8)
+            }
+            Rectangle {
+                anchors { fill: parent; topMargin: Math.round(folder.height * 0.3) }
+                radius: folder.corner
+                border.width: kind.small ? 0 : Style.hairline
+                border.color: Qt.rgba(1, 1, 1, 0.36)
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, kind.chosen ? 0.58 : 0.36)) }
+                    GradientStop { position: 0.65; color: Theme.accent }
+                    GradientStop { position: 1; color: Qt.darker(Theme.accent, 1.12) }
+                }
+                Icon {
+                    visible: kind.placeMark !== ""
+                    anchors.centerIn: parent
+                    name: kind.placeMark
+                    size: Math.round(parent.height * 0.56)
+                    color: Theme.mode === "light" ? Qt.rgba(1, 1, 1, 0.92) : Qt.darker(Theme.accent, 2.2)
+                }
+            }
+        }
+    }
+    // The compact mark in a ledger row.
     Icon {
         anchors.centerIn: parent
-        visible: kind.k === "folder" || (kind.small && !pic.visible && kind.tint === "")
+        visible: kind.small && kind.k !== "folder" && kind.tint === ""
         name: kind.glyph
-        size: kind.small ? kind.side : Math.round(kind.side * 0.72)
+        size: kind.side
         color: kind.ink
     }
 

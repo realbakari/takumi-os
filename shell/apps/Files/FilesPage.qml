@@ -32,19 +32,80 @@ FocusScope {
     }
     function refocus() { page.forceActiveFocus(); }
 
+    // Each tool family shares one rim. Keep the buttons inset so keyboard
+    // selection and hover stay inside its contour at every text size.
+    component ToolGroup: Rectangle {
+        default property alias controls: tools.data
+        width: tools.implicitWidth + Style.stepHair * 2
+        height: Sizes.segment + Style.stepHair * 2
+        radius: height / 2
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.tint(Style.fillCurrent) }
+            GradientStop { position: 1; color: Theme.tint(Style.fillTile) }
+        }
+        HoverHandler { id: pointer }
+        Bevel {
+            radius: parent.radius
+            tracking: pointer.hovered
+            focusX: pointer.point.position.x / Math.max(1, width)
+        }
+        Row {
+            id: tools
+            anchors.centerIn: parent
+            spacing: Style.stepHair
+        }
+    }
+
     component Segment: Pressable {
         id: segment
         property string words: ""
         property bool on: false
-        width: segmentWords.implicitWidth + Style.stepGroup * 2
+        property real limit: Number.POSITIVE_INFINITY
+        property string lensName: ""
+        readonly property real labelWidth: segmentWords.implicitWidth + Style.iconSmall + Style.stepSnug + Style.stepGroup * 2
+        property bool showLabel: true
+        width: Math.min(limit, !showLabel ? Sizes.segment + Style.stepItem
+                        : segmentWords.implicitWidth + Style.stepGroup * 2 + (lensName ? Style.iconSmall + Style.stepSnug : 0))
         height: Sizes.segment
-        radius: Style.slotRadius
+        radius: height / 2
         accessibleName: words
         Accessible.checkable: true
         Accessible.checked: on
-        // A setting that is on is marked in ink: the accent is kept for the item under the keys.
-        Rectangle { anchors.fill: parent; radius: parent.radius; visible: segment.on; color: Theme.tint(Style.fillSelected) }
-        Label { id: segmentWords; anchors.centerIn: parent; text: segment.words; font.pixelSize: Style.caption; dim: segment.on ? 1 : Style.textDim }
+        selected: on
+        color: pressed ? Theme.tint(Style.fillPressed) : on ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+        Bevel { visible: segment.on; radius: segment.radius; lit: true; down: segment.pressed }
+        Row {
+            anchors.centerIn: parent
+            spacing: Style.stepSnug
+            // Miniature layouts retain their shape when the label has to go.
+            Grid {
+                id: matrix
+                visible: segment.lensName !== "" && segment.width >= Style.iconSmall
+                anchors.verticalCenter: parent.verticalCenter
+                columns: segment.lensName === "grid" ? 2 : 1
+                spacing: Style.stepHair
+                Repeater {
+                    model: matrix.columns === 2 ? 4 : 3
+                    Rectangle {
+                        width: matrix.columns === 2 ? Style.stepSnug : Style.iconSmall
+                        height: matrix.columns === 2 ? Style.stepSnug : Style.stepHair
+                        radius: Style.stepHair
+                        color: segment.on ? Theme.accent : Theme.foreground
+                    }
+                }
+            }
+            Label {
+                id: segmentWords
+                visible: segment.showLabel
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, segment.width - Style.stepItem * 2 - (matrix.visible ? Style.iconSmall + Style.stepSnug + Style.stepItem : 0))
+                horizontalAlignment: Text.AlignHCenter
+                text: segment.words
+                font.pixelSize: Style.caption
+                font.weight: Font.DemiBold
+                dim: segment.on ? 1 : Style.textDim
+            }
+        }
     }
     component Step: Pressable {
         id: step
@@ -53,7 +114,7 @@ FocusScope {
         width: Sizes.segment; height: Sizes.segment
         radius: height / 2
         opacity: can ? 1 : Style.textFaint
-        Icon { anchors.centerIn: parent; name: step.glyph; size: Style.iconSmall }
+        Icon { anchors.centerIn: parent; name: step.glyph; size: Style.icon; color: step.selected ? Theme.accent : Theme.foreground }
     }
 
     // --- The keys ---
@@ -74,6 +135,16 @@ FocusScope {
             else if (ctrl && e.key === Qt.Key_F) seekField.forceActiveFocus();
             e.accepted = true; return;
         }
+        if (s.showingHistory) {
+            if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) Qt.quit();
+            else if (ctrl && e.key === Qt.Key_F) { s.closeHistory(); s.startSeek(); }
+            else if (e.key === Qt.Key_Escape || (ctrl && e.key === Qt.Key_E && !e.isAutoRepeat)) s.closeHistory();
+            else if (e.key === Qt.Key_Left) s.versionAt = Math.min(s.versionAt + 1, Math.max(0, s.versions.length - 1));
+            else if (e.key === Qt.Key_Right) s.versionAt = Math.max(0, s.versionAt - 1);
+            else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) s.restoreVersion(); }
+            else { e.accepted = false; return; }
+            e.accepted = true; return;
+        }
         const cols = s.lens === "grid" ? tiles.columns : 1, rows = Math.max(1, Math.floor(lens.height / (s.lens === "grid" ? Sizes.tileHeight : Sizes.row)));
         let done = true;
         if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) Qt.quit();
@@ -86,6 +157,7 @@ FocusScope {
         else if ((ctrl && e.key === Qt.Key_X) || e.key === Qt.Key_Cut) s.cutChosen();
         else if ((ctrl && e.key === Qt.Key_V) || e.key === Qt.Key_Paste) s.paste();   // Paste: Super+V
         else if (ctrl && e.key === Qt.Key_F) s.startSeek();
+        else if (ctrl && e.key === Qt.Key_E && !e.isAutoRepeat) s.showHistory();
         else if (ctrl && e.key === Qt.Key_Z) s.undo();
         else if (ctrl && shift && e.key === Qt.Key_N) s.newFolder();
         else if (ctrl && e.key === Qt.Key_D) s.keep(s.folder, true);
@@ -129,8 +201,16 @@ FocusScope {
         id: sideGround
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
         // In a narrow window the side gives way, so the folder keeps the room.
-        width: page.width >= Sizes.roomy ? Sizes.side : Sizes.sideNarrow
-        color: Theme.surface
+        width: page.width >= Sizes.roomy ? Sizes.side : Math.min(Sizes.sideNarrow, Math.round(page.width * 0.29))
+        color: Theme.withAlpha(Theme.surface, Style.glassFill)
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.accentTint(Style.fillSelected) }
+                GradientStop { position: 0.55; color: Theme.accentTint(0) }
+                GradientStop { position: 1; color: Theme.tint(Style.lockGhost) }
+            }
+        }
         Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
         Places {
             anchors { fill: parent; topMargin: Style.stepBlock; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
@@ -146,13 +226,14 @@ FocusScope {
         Item {
             id: bar
             anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Style.stepRegion; rightMargin: Style.stepRegion }
-            height: Sizes.bar
-            Row {
+            readonly property bool stacked: lenses.visible && width < Sizes.nameRoom * 2
+            height: Sizes.bar + (stacked ? lenses.height + Style.stepSnug : 0)
+            ToolGroup {
                 id: steps
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepHair
-                Step { glyph: "prev"; can: page.store.back.length > 0; accessibleName: Words.tr("Back"); onClicked: page.store.goBack() }
-                Step { glyph: "next"; can: page.store.forth.length > 0; accessibleName: Words.tr("On"); onClicked: page.store.goForth() }
+                y: (Sizes.bar - height) / 2
+                Step { glyph: "chevron"; rotation: 180; can: page.store.back.length > 0; enabled: can; accessibleName: Words.tr("Back"); onClicked: page.store.goBack() }
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Style.hairline; height: Style.iconSmall; color: Theme.tint(Style.lineHair) }
+                Step { glyph: "chevron"; can: page.store.forth.length > 0; enabled: can; accessibleName: Words.tr("On"); onClicked: page.store.goForth() }
             }
             // The path, a step a folder; the one you are in is not a step but where you are. Where the bar is short
             // the folders between give way to one "…" step (to the deepest of them), from the outside in: the first
@@ -161,7 +242,7 @@ FocusScope {
             FontMetrics { id: slashType; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
             Row {
                 id: crumbs
-                anchors { left: steps.right; leftMargin: Style.stepItem; right: lenses.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                anchors { left: steps.right; leftMargin: Style.stepItem; right: lenses.visible && !bar.stacked ? lenses.left : parent.right; rightMargin: Style.stepGroup; verticalCenter: steps.verticalCenter }
                 visible: !page.store.typingPath && !page.store.seeking
                 spacing: 0
                 clip: true
@@ -219,7 +300,7 @@ FocusScope {
                 anchors { left: crumbs.left; right: crumbs.right; verticalCenter: parent.verticalCenter }
                 height: Sizes.field
                 visible: page.store.typingPath
-                radius: Style.slotRadius
+                radius: height / 2
                 color: Theme.tint(Style.fillField)
                 border.width: Style.hairline
                 border.color: Theme.accent
@@ -248,7 +329,7 @@ FocusScope {
                 anchors { left: crumbs.left; right: crumbs.right; verticalCenter: parent.verticalCenter }
                 height: Sizes.field
                 visible: page.store.seeking
-                radius: Style.slotRadius
+                radius: height / 2
                 color: Theme.tint(Style.fillField)
                 border.width: Style.hairline
                 border.color: Theme.accent
@@ -297,28 +378,41 @@ FocusScope {
             // and moves to the next, so the path keeps its room.
             Row {
                 id: lenses
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                spacing: Style.stepHair
+                visible: !page.store.seeking && !page.store.typingPath
+                x: bar.stacked ? 0 : parent.width - width
+                y: bar.stacked ? Sizes.bar - Style.stepTight : (Sizes.bar - height) / 2
+                spacing: Style.stepItem
                 readonly property bool narrow: bar.width < Sizes.barRoomy
+                // Give translated controls a budget so they cannot cover Back or On.
+                readonly property real available: Math.max(0, widthAvailable - spacing - Style.stepHair * (narrow ? 5 : 7))
+                readonly property real budget: available / (narrow ? 3 : 5)
+                readonly property bool labelsFit: budget >= Math.max(gridView.labelWidth, listView.labelWidth)
+                readonly property real orderBudget: (available - gridView.width - listView.width) / (narrow ? 1 : 3)
+                readonly property real widthAvailable: bar.stacked ? bar.width : bar.width - steps.width - Style.stepRegion - Math.min(Sizes.nameMin, bar.width * 0.24)
                 readonly property var orders: [{ order: "name", words: Words.tr("Name") }, { order: "changed", words: Words.tr("Changed") }, { order: "size", words: Words.tr("Size") }]
-                Segment { words: Words.tr("Grid"); on: page.store.lens === "grid"; onClicked: page.store.lens = "grid" }
-                Segment { words: Words.tr("List"); on: page.store.lens === "list"; onClicked: page.store.lens = "list" }
-                Item { width: Style.stepGroup; height: Sizes.segment }
-                Repeater {
-                    model: lenses.narrow ? [] : lenses.orders
-                    Segment {
-                        required property var modelData
-                        words: modelData.words
-                        on: page.store.order === modelData.order
-                        onClicked: page.store.order = modelData.order
-                    }
+                ToolGroup {
+                    Segment { id: gridView; limit: lenses.budget; showLabel: lenses.labelsFit; lensName: "grid"; words: Words.tr("Grid"); on: page.store.lens === "grid"; onClicked: page.store.lens = "grid" }
+                    Segment { id: listView; limit: lenses.budget; showLabel: lenses.labelsFit; lensName: "list"; words: Words.tr("List"); on: page.store.lens === "list"; onClicked: page.store.lens = "list" }
                 }
-                Segment {
-                    visible: lenses.narrow
-                    readonly property int at: Math.max(0, lenses.orders.findIndex(o => o.order === page.store.order))
-                    words: lenses.orders[at].words
-                    accessibleName: Words.tr("Ordered by {order}: press for the next order", { order: lenses.orders[at].words })
-                    onClicked: page.store.order = lenses.orders[(at + 1) % lenses.orders.length].order
+                ToolGroup {
+                    Repeater {
+                        model: lenses.narrow ? [] : lenses.orders
+                        Segment {
+                            required property var modelData
+                            limit: lenses.orderBudget
+                            words: modelData.words
+                            on: page.store.order === modelData.order
+                            onClicked: page.store.order = modelData.order
+                        }
+                    }
+                    Segment {
+                        visible: lenses.narrow
+                        readonly property int at: Math.max(0, lenses.orders.findIndex(o => o.order === page.store.order))
+                        limit: lenses.orderBudget
+                        words: lenses.orders[at].words
+                        accessibleName: Words.tr("Ordered by {order}: press for the next order", { order: lenses.orders[at].words })
+                        onClicked: page.store.order = lenses.orders[(at + 1) % lenses.orders.length].order
+                    }
                 }
             }
         }
@@ -327,13 +421,44 @@ FocusScope {
         Item {
             id: header
             anchors { left: parent.left; right: parent.right; top: bar.bottom; leftMargin: Style.stepRegion; rightMargin: Style.stepRegion }
-            height: title.implicitHeight
-            Label { id: title; text: page.store.folder === "" ? "" : page.store.placeName(page.store.folder); font.pixelSize: Style.heading; font.weight: Font.DemiBold; font.letterSpacing: Style.heading * Style.displayTracking / 2; width: Math.min(implicitWidth, parent.width / 2); elide: Text.ElideMiddle }
-            Label {
-                anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
-                text: page.chosenSaid() !== "" ? page.chosenSaid() : page.said()
-                font.pixelSize: Style.body
-                dim: Style.textDim
+            height: Math.max(heading.height, actions.height)
+            Column {
+                id: heading
+                anchors { left: parent.left; right: actions.visible ? actions.left : parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                spacing: Style.stepHair
+                Label {
+                    id: title
+                    width: parent.width
+                    text: page.store.folder === "" ? "" : page.store.placeName(page.store.folder)
+                    font.pixelSize: header.width < Sizes.nameRoom * 2 ? Style.heading : Style.display
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: font.pixelSize * Style.displayTracking / 2
+                    elide: Text.ElideMiddle
+                }
+                Label {
+                    width: parent.width
+                    text: page.chosenSaid() || page.said()
+                    font.pixelSize: Style.caption
+                    dim: Style.textDim
+                }
+            }
+            ToolGroup {
+                id: actions
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                visible: !page.store.inTrash || !!page.store.historyTarget
+                Step {
+                    glyph: "history"
+                    visible: !!page.store.historyTarget
+                    selected: page.store.showingHistory
+                    accessibleName: Words.tr("Earlier versions")
+                    onClicked: page.store.showingHistory ? page.store.closeHistory() : page.store.showHistory()
+                }
+                Step {
+                    glyph: page.store.seeking ? "cross" : "search"
+                    visible: !page.store.inTrash
+                    accessibleName: page.store.seeking ? Words.tr("Close search") : Words.tr("Find below this folder")
+                    onClicked: page.store.seeking ? page.store.endSeek() : page.store.startSeek()
+                }
             }
         }
 
@@ -341,18 +466,26 @@ FocusScope {
         Item {
             id: news
             anchors { left: parent.left; right: parent.right; top: header.bottom; leftMargin: Style.stepRegion; rightMargin: Style.stepRegion }
-            height: Sizes.job
             readonly property var job: page.store.job
+            readonly property bool extra: emptier.visible || languages.visible
+            height: news.job ? Sizes.job : Math.max(Style.stepGroup, (latest.visible ? Sizes.job : 0) + (extra ? Sizes.job : 0))
             Row {
-                anchors.verticalCenter: parent.verticalCenter
+                id: latest
+                width: parent.width
+                height: Sizes.job
                 spacing: Style.stepItem
                 visible: news.job === null && page.store.last !== null
                 Label {
+                    width: Math.max(0, parent.width - parent.spacing - stamp.width)
+                    height: parent.height
                     text: page.store.last ? page.store.last.words : ""
                     font.pixelSize: Style.caption
                     dim: Style.textDim
                 }
                 Label {
+                    id: stamp
+                    width: Math.min(implicitWidth, parent.width / 2)
+                    height: parent.height
                     text: page.store.last ? Qt.formatTime(new Date(page.store.last.when * 1000), "hh:mm") + (page.store.undos.length ? "  ·  " + Words.tr("Ctrl+Z takes it back") : "") : ""
                     font.pixelSize: Style.caption
                     font.family: Style.monoFamily
@@ -363,7 +496,7 @@ FocusScope {
             // long is left; letting go before it is full does nothing. Shift+Delete held does the same from the keys.
             Pressable {
                 id: emptier
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; bottom: parent.bottom }
                 visible: news.job === null && page.store.inTrash && page.store.items.length > 0
                 raised: true
                 width: emptyWords.implicitWidth + Style.stepGroup * 2
@@ -398,11 +531,13 @@ FocusScope {
             // each in its own colour, and the three largest named with their share. Only where there is code.
             Row {
                 id: languages
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; bottom: parent.bottom }
+                height: Sizes.job
                 spacing: Style.stepGroup
                 visible: news.job === null && page.store.langs.length > 0 && !page.store.inTrash
-                readonly property var named: page.store.langs.slice(0, 3)
-                readonly property real rest: page.store.langs.slice(3).reduce((s, l) => s + l.share, 0)
+                readonly property int n: news.width >= Sizes.barRoomy ? 3 : 0
+                readonly property var named: page.store.langs.slice(0, n)
+                readonly property real rest: page.store.langs.slice(n).reduce((s, l) => s + l.share, 0)
                 Repeater {
                     model: languages.named
                     Row {
@@ -421,7 +556,7 @@ FocusScope {
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: languages.rest > 0
+                    visible: languages.n > 0 && languages.rest > 0
                     text: Words.tr("Other") + " " + (languages.rest * 100).toFixed(1) + "%"
                     font.pixelSize: Style.caption
                     dim: Style.textFaint
@@ -481,6 +616,21 @@ FocusScope {
         Item {
             id: body
             anchors { left: parent.left; right: page.store.peeking ? peek.left : parent.right; top: news.bottom; bottom: ages.top; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
+            // A short lift when changing folder or lens. File watcher updates
+            // and arrow-key selection do not replay the transition.
+            transform: Translate { id: lift }
+            Connections {
+                target: page.store
+                function onFolderChanged() { arrive.restart(); }
+                function onLensChanged() { arrive.restart(); }
+            }
+            NumberAnimation {
+                id: arrive
+                target: lift; property: "y"
+                from: Style.reduceMotion ? 0 : Style.stepItem; to: 0
+                duration: Style.enter
+                easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter
+            }
             Ledger { id: ledger; anchors.fill: parent; store: page.store; visible: page.store.lens === "list" && !page.store.seeking; onMenu: (x, y) => menu.show(x, y) }
             Tiles { id: tiles; anchors.fill: parent; store: page.store; visible: page.store.lens === "grid" && !page.store.seeking; onMenu: (x, y) => menu.show(x, y) }
             Found { id: found; anchors.fill: parent; store: page.store; visible: page.store.seeking }
@@ -552,11 +702,65 @@ FocusScope {
             store: page.store
         }
 
-        Ages {
+        Item {
             id: ages
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
-            height: Sizes.ages
-            store: page.store
+            height: page.store.showingHistory ? Sizes.ages + Sizes.segment : Sizes.ages
+            Behavior on height { NumberAnimation { duration: Style.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
+            Rectangle {
+                anchors { fill: parent; leftMargin: -Style.stepItem; rightMargin: -Style.stepItem }
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Theme.accentTint(page.store.showingHistory ? Style.fillSelected : Style.skyTint) }
+                    GradientStop { position: 1; color: Theme.accentTint(0) }
+                }
+            }
+            Ages { anchors.fill: parent; visible: !page.store.showingHistory; store: page.store }
+            Column {
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.stepItem }
+                visible: page.store.showingHistory
+                spacing: Style.stepTight
+                Label {
+                    width: parent.width
+                    text: Words.tr("Earlier versions") + "  ·  " + page.store.historyTarget.replace(/^.*\//, "")
+                    elide: Text.ElideMiddle
+                    font.pixelSize: Style.caption
+                    dim: Style.textDim
+                }
+                Row {
+                    width: parent.width
+                    spacing: Style.stepHair
+                    Step {
+                        id: older
+                        glyph: "prev"; accessibleName: Words.tr("Older version")
+                        enabled: page.store.versionAt + 1 < page.store.versions.length; can: enabled
+                        onClicked: page.store.versionAt++
+                    }
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0, parent.width - older.width - newer.width - (restoreCopy.visible ? restoreCopy.width : 0) - parent.spacing * 3)
+                        readonly property var chosen: page.store.versions[page.store.versionAt]
+                        text: page.store.readingHistory ? Words.tr("Reading") : !chosen ? Words.tr("No indexed versions")
+                            : Qt.formatDateTime(new Date(chosen.time * 1000), "d MMM yyyy  HH:mm")
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: Style.caption
+                        color: chosen ? Theme.accent : Theme.foreground
+                    }
+                    Step {
+                        id: newer
+                        glyph: "next"; accessibleName: Words.tr("Newer version")
+                        enabled: page.store.versionAt > 0; can: enabled
+                        onClicked: page.store.versionAt--
+                    }
+                    Segment {
+                        id: restoreCopy
+                        visible: page.store.versions.length > 0 && page.store.writable
+                        enabled: !page.store.restoringVersion
+                        words: enabled ? Words.tr("Restore a copy") : Words.tr("Restoring…")
+                        on: true
+                        onClicked: page.store.restoreVersion()
+                    }
+                }
+            }
         }
         Rectangle { anchors { left: parent.left; right: parent.right; bottom: ages.top } height: Style.hairline; color: Theme.tint(Style.lineHair) }
     }

@@ -38,6 +38,17 @@ the Trash is the one thing that cannot be undone, so you hold the button
 until it fills. To have another app open folders, type `default` in the
 Palette and press Enter on "Files: Files".
 
+## Get back an earlier version
+
+Select one file in your home folder and press **Ctrl+E**, or choose **Earlier
+versions** from its menu. Press **Left** for an older version and **Right**
+for a newer one. The dates come from changes recorded in your backup index.
+A backup in which the file stayed the same may have no separate entry.
+
+Press **Enter** or choose **Restore a copy** to save that version beside
+the current file. Your original stays in place. **Ctrl+Z** moves the copy
+to the Trash. To leave without restoring, press **Esc**.
+
 ## Sign a PDF
 
 Type "Sign a PDF" in the Palette, or "sign" and part of the PDF's name

@@ -10,6 +10,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Radio"
 
 ShellRoot {
@@ -28,6 +29,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         // Closing the window leaves the radio playing; takumi radio stop, or Stop here, ends it.
         onVisibleChanged: if (!visible) Qt.quit()
 

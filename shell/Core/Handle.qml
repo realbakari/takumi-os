@@ -1,11 +1,5 @@
-// The handle of a floating window: a narrow bar in the gap above the window you are in, when it floats. At its left
-// the three lights a Mac window has (close, minimise, fill the screen and back), in the theme's red, yellow and
-// green; then what the window is and its size; then putting it back on the strip. Drag the bar to move the window
-// anywhere. Minimise has no niri action of its own: takumi window act minimise parks the window on the empty
-// workspace at the end of its screen, and the capsule shows it waiting (Core/Rest.qml). Only the window
-// you are in has one, so the desktop stays quiet; a click on another floating window brings its own. While you
-// hover a control the reading says what it will do, so no tooltip is needed. The lights are the one place colour is
-// used: chosen to be read at a glance as a Mac's are, and the theme's own, so they sit in every palette.
+// A floating window's handle combines a three-light control bank, a stable drag grip and a return to the strip.
+// Minimise parks the window on the last workspace. The Core keeps its place until it is restored.
 // Where the window is comes from niri's event stream (Sources/Niri.qml: layout.tile_pos_in_workspace_view, which
 // niri gives only floating windows). Every action goes through takumi window act (commands/window/act). A move is
 // sent as you drag, a few times a second, and the bar follows the pointer, not niri, until you let go.
@@ -67,13 +61,14 @@ PanelWindow {
 
     // Dragging: the bar follows the pointer from where it was; what niri has not been sent yet goes out on a timer.
     property bool dragging: false
+    property int dragId: -1
     property point from: Qt.point(0, 0)          // the bar's place when the drag began
     property point sent: Qt.point(0, 0)          // how far niri has been asked to move it in this drag
     property point moved: Qt.point(0, 0)         // how far the pointer has gone
     property bool settling: false                // let go: niri's next reading takes over
     function send() {
         const dx = Math.round(moved.x - sent.x), dy = Math.round(moved.y - sent.y);
-        if (!w || (dx === 0 && dy === 0)) return;
+        if (!shown || target.id !== dragId || (dx === 0 && dy === 0)) return;
         sent = Qt.point(sent.x + dx, sent.y + dy);
         Quickshell.execDetached(["takumi", "window", "act", "shift", String(w.id), String(dx), String(dy)]);
     }
@@ -82,22 +77,29 @@ PanelWindow {
     onPosChanged: if (!dragging) settling = false
 
     function act(verb) {
-        if (!w) return;
+        if (!shown) return;
         Quickshell.execDetached(["takumi", "window", "act", verb, String(w.id)]);
     }
 
     // The bar's place by niri: centred over the window in the gap above it; under it when there is no room above,
-    // and inside its top edge when there is no room either side (a tall or filled window). The Core's band (the
+    // then beside tall windows before covering their controls. The Core's band (the
     // capsule at the bottom, or the top) is never room: the capsule is drawn over the handle.
     readonly property real band: Style.coreHeight + Style.gap * 2
     readonly property real topLimit: Style.coreTop ? band : Style.gap
     readonly property real bottomLimit: height - (Style.coreTop ? Style.gap : band)
-    readonly property real restX: Math.max(Style.gap, Math.min(width - bar.width - Style.gap, pos[0] + (tile[0] - bar.width) / 2))
+    readonly property bool tall: pos[1] - Style.gap - bar.height < topLimit
+        && pos[1] + tile[1] + Style.gap + bar.height > bottomLimit
+    readonly property real restX: {
+        const leftGap = pos[0], rightGap = width - pos[0] - tile[0];
+        if (tall && Math.max(leftGap, rightGap) >= bar.width + Style.gap * 2)
+            return leftGap > rightGap ? pos[0] - bar.width - Style.gap : pos[0] + tile[0] + Style.gap;
+        return Math.max(Style.gap, Math.min(width - bar.width - Style.gap, pos[0] + (tile[0] - bar.width) / 2));
+    }
     readonly property real restY: {
         const above = pos[1] - Style.gap - bar.height, below = pos[1] + tile[1] + Style.gap;
         if (above >= topLimit) return above;
         if (below + bar.height <= bottomLimit) return below;
-        return Math.max(topLimit, pos[1] + Style.gap);
+        return Math.max(topLimit, Math.min(bottomLimit - bar.height, pos[1] + Style.gap));
     }
 
     Rectangle {
@@ -106,9 +108,20 @@ PanelWindow {
         y: win.dragging || win.settling ? win.from.y + win.moved.y : win.restY
         width: row.implicitWidth + Style.stepItem * 2
         height: Style.handleHeight
+        enabled: win.shown
         radius: height / 2
         color: Theme.withAlpha(Theme.surface, Style.coreFillOpen)
-        border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
+        border.width: Style.hairline; border.color: win.dragging ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
+        Behavior on border.color { ColorAnimation { duration: Style.recolor } }
+        Rectangle {
+            anchors.fill: parent; anchors.margins: Style.hairline
+            radius: height / 2
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.tint(Style.fillField) }
+                GradientStop { position: 1; color: Theme.accentTint(Style.fillSelected) }
+            }
+        }
         Elevation { anchors.fill: parent; radius: parent.radius; level: 8; z: -1 }
         // It explains a change of focus, so the fade stays with reduced motion; it does not travel to its place:
         // the window does not wait for it.
@@ -125,21 +138,20 @@ PanelWindow {
             cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             onActiveChanged: {
                 if (active) {
+                    win.dragId = win.target?.id ?? -1;
                     win.from = Qt.point(bar.x, bar.y);
                     win.sent = Qt.point(0, 0); win.moved = Qt.point(0, 0);
                     win.dragging = true;
                 } else {
                     win.send();
                     win.dragging = false;
-                    win.settling = true; settle.restart();
+                    win.settling = win.dragId === win.target?.id; settle.restart();
                 }
             }
-            onTranslationChanged: if (active) win.moved = Qt.point(translation.x, translation.y)
+            onTranslationChanged: if (active) win.moved = Qt.point(activeTranslation.x, activeTranslation.y)
         }
 
-        // At its left the three lights, as a window's own on a Mac: close, minimise, fill the screen, each in the
-        // theme's own red, yellow and green. Their marks show only while the pointer is over the three, so at rest
-        // they are three quiet points. Then what the window is, then putting it back on the strip.
+        // Each light has a visible symbol as well as its own colour, including at rest.
         Row {
             id: row
             anchors.centerIn: parent
@@ -150,7 +162,6 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.handleLightGap
                 leftPadding: Style.stepTight
-                HoverHandler { id: overLights }
                 component Light: Rectangle {
                     id: light
                     property color ink
@@ -162,9 +173,10 @@ PanelWindow {
                     onWordChanged: if (said !== "" && win.hint === said) { said = Words.tr(word); win.hint = said; }
                     signal pressed()
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                    width: Style.handleLight; height: width; radius: width / 2
-                    color: lightArea.pressed ? Qt.darker(ink, 1.25) : ink
-                    border.width: Style.hairline; border.color: Qt.darker(ink, 1.4)
+                    width: Style.handleLight; height: width; radius: Style.stepSnug
+                    color: Theme.withAlpha(ink, lightArea.pressed ? Style.rimLit : lightArea.containsMouse ? Style.rimTop : Style.fillTileOn)
+                    border.width: Style.hairline; border.color: Theme.withAlpha(ink, lightArea.containsMouse ? Style.rimLit : Style.rimTop)
+                    Behavior on color { ColorAnimation { duration: Style.recolor } }
                     scale: lightArea.pressed ? Style.press : 1
                     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
                     Accessible.role: Accessible.Button
@@ -174,9 +186,7 @@ PanelWindow {
                         anchors.centerIn: parent
                         name: light.glyph
                         size: Style.handleLightMark
-                        color: Theme.withAlpha(Theme.background, Style.textDim)
-                        opacity: overLights.hovered ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Style.recolor } }
+                        color: Theme.foreground
                     }
                     MouseArea {
                         id: lightArea
@@ -197,29 +207,40 @@ PanelWindow {
             // The reading: its name and its size, or what the control under the pointer does. It keeps the width of
             // its longest words, so a hover never moves the controls out from under the pointer.
             Item {
-                width: Math.min(Style.handleWords, Math.max(readingRow.implicitWidth, longest.advanceWidth)) + Style.stepSnug
+                id: gripWords
+                readonly property real available: win.width - Style.gap * 2 - Style.stepItem * 2
+                                                 - lights.width - toStrip.width - row.spacing * 2
+                // Only the resting words determine geometry. Hints never shift a control under the pointer.
+                width: Math.max(0, Math.min(available, Style.handleWords, Math.max(
+                    Math.ceil(longest.advanceWidth), Math.ceil(nameMeasure.advanceWidth) + sizeLabel.implicitWidth + Style.stepGroup)))
                 height: bar.height
+                TextMetrics { id: nameMeasure; font.family: Style.uiFamily; font.pixelSize: Style.caption; font.weight: Font.DemiBold; text: win.appName }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: win.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onDoubleClicked: win.act("fill")
+                }
                 TextMetrics { id: longest; font.family: Style.uiFamily; font.pixelSize: Style.caption; text: Words.tr("Put back on the strip") }
                 Row {
                     id: readingRow
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.centerIn: parent
                     spacing: Style.stepSnug
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, Style.handleWords - (sizeLabel.visible ? sizeLabel.implicitWidth + Style.stepSnug : 0))
+                        width: Math.min(implicitWidth, gripWords.width - (sizeLabel.visible ? sizeLabel.implicitWidth + Style.stepSnug : 0))
                         elide: Text.ElideRight
                         text: win.reading
                         font.pixelSize: Style.caption
-                        color: win.hint !== "" ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
+                        font.weight: Font.DemiBold
                     }
                     Label {
                         id: sizeLabel
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: win.hint === "" && text !== ""
+                        visible: win.hint === "" && text !== "" && gripWords.width > implicitWidth + Style.iconSlot
                         text: win.sizeWords
                         font.family: Style.monoFamily
                         font.pixelSize: Style.micro
-                        color: Theme.withAlpha(Theme.foreground, Style.textFaint)
+                        color: Theme.tint(Style.textDim)
                     }
                 }
             }

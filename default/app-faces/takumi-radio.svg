@@ -17,5 +17,5 @@
   <path d="M32 33 V40" stroke="{{ink-hi}}" stroke-width="3.5" stroke-linecap="round"/>
   <!-- the station, on the earth, and its shadow -->
   <circle cx="32.75" cy="29.75" r="4.75" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <circle cx="32" cy="29" r="4.75" fill="{{spark}}"/>
+  <circle cx="32" cy="29" r="4.75" fill="{{spark}}" stroke="{{ink-md}}" stroke-width="2.5"/>
 </svg>

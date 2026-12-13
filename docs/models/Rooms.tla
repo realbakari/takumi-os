@@ -156,10 +156,12 @@ DesktopUp ==
 (* Then only a room on its first start is judged.                                                *)
 HealthSweep ==
   /\ Busy("health", "sweep")
-  /\ status' = [r \in Rooms |-> IF r # running /\ status[r] = "staged" THEN "failed" ELSE status[r]]
+  /\ status' = [r \in Rooms |-> IF r # running /\ status[r] \in {"staged", "accepting"} THEN "failed" ELSE status[r]]
   /\ IF status[running] = "staged"
        THEN /\ step' = "begin" /\ UNCHANGED <<cmd, arg, ret, fail, doomed>>
-       ELSE ToIdle
+       ELSE IF status[running] = "accepting"
+              THEN /\ cmd' = "accept" /\ step' = "default" /\ UNCHANGED <<arg, ret, fail, doomed>>
+              ELSE ToIdle
   /\ UNCHANGED <<rooms, entry, works, point, ships, lock, nextId, done, efi, power, running, desktop,
                  hibMark, stagedNow, login, ghost>>
 HealthUp ==
@@ -174,17 +176,24 @@ HealthTimeout ==
 HealthReboot == Busy("health", "reboot") /\ Down
 
 (* takumi room accept *)
-AcceptGood ==
+AcceptBegin ==
   /\ Busy("accept", "good")
-  /\ status' = [status EXCEPT ![running] = "good"]
+  /\ status' = [status EXCEPT ![running] = "accepting"]
   /\ Goto("default")
   /\ UNCHANGED <<rooms, entry, works, point, ships, lock, nextId, done, efi, power, running, desktop, login, ghost>>
 AcceptDefault ==
   /\ Busy("accept", "default")
   /\ dflt' = running /\ lastGood' = running /\ wasTry' = FALSE /\ landed' = None
-  /\ cmd' = "prune" /\ step' = "plan"
+  /\ step' = "finish" /\ UNCHANGED cmd
   /\ UNCHANGED <<disk, oneshot, power, running, desktop, arg, ret, fail, doomed, hibMark, stagedNow,
                  login, tryFailed, hibRoom, wokeElsewhere>>
+
+AcceptFinish ==
+  /\ Busy("accept", "finish")
+  /\ status' = [status EXCEPT ![running] = "good"]
+  /\ cmd' = "prune" /\ step' = "plan"
+  /\ UNCHANGED <<rooms, entry, works, point, ships, lock, nextId, done, efi, power, running, desktop,
+                 arg, ret, fail, doomed, hibMark, stagedNow, login, ghost>>
 
 (* takumi room prune: after an accept, or "Free up space" *)
 PruneStart ==
@@ -440,7 +449,7 @@ MigMark ==
 Next ==
   \/ PowerOn \/ Down \/ DesktopUp
   \/ HealthSweep \/ HealthUp \/ HealthTimeout \/ HealthReboot
-  \/ AcceptGood \/ AcceptDefault
+  \/ AcceptBegin \/ AcceptDefault \/ AcceptFinish
   \/ PruneStart \/ PrunePlan \/ PruneNext
   \/ Del1 \/ Del2 \/ Del3
   \/ Write1 \/ Write2 \/ Write3 \/ Write4
@@ -496,7 +505,7 @@ StagedWillBeTried ==
 
 TypeOK ==
   /\ rooms \subseteq Rooms
-  /\ status \in [Rooms -> {"none", "building", "staged", "good", "failed", "left"}]
+  /\ status \in [Rooms -> {"none", "building", "staged", "accepting", "good", "failed", "left"}]
   /\ entry \in [Rooms -> {"none", "ok", "broken"}]
   /\ power \in {"off", "on", "asleep"}
   /\ done \subseteq 1..MaxMig

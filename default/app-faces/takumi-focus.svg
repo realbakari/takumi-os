@@ -1,21 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="slate" data-spark="accent">
-  <!-- Focus: on the quiet tile, a lamp hung low over the desk and the pool of light it makes, in the
-       accent: the one place you are working, everything else gone dark. Takumi's drawing (shell/apps/focus.qml). -->
+  <!-- The shade, illuminated lip, and pool of light on the desk. -->
   <defs>
-    <linearGradient id="fo-ink" x1="19" y1="15" x2="44" y2="31" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="{{ink-hi}}"/>
-      <stop offset="1" stop-color="{{ink-lo}}"/>
+    <radialGradient id="fo-dome" cx="25" cy="18" r="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.65"/>
+      <stop offset="0.36" stop-color="{{ink-hi}}"/>
+      <stop offset="0.82" stop-color="{{ink-lo}}"/>
+      <stop offset="1" stop-color="{{tile-mid}}"/>
+    </radialGradient>
+    <linearGradient id="fo-light" x1="32" y1="28" x2="32" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.42" stop-color="{{spark-hi}}"/>
+      <stop offset="1" stop-color="{{spark}}" stop-opacity="0.32"/>
     </linearGradient>
-    <linearGradient id="fo-beam" x1="0" y1="30" x2="0" y2="46" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="{{spark}}" stop-opacity="0.5"/>
-      <stop offset="1" stop-color="{{spark}}" stop-opacity="0.15"/>
-    </linearGradient>
+    <radialGradient id="fo-pool">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.62" stop-color="{{spark-hi}}"/>
+      <stop offset="1" stop-color="{{spark-lo}}"/>
+    </radialGradient>
   </defs>
-  <!-- the light falling, and where it lands -->
-  <path d="M21 30h22l8.5 16h-39z" fill="url(#fo-beam)"/>
-  <ellipse cx="32" cy="46.5" rx="19.5" ry="5" fill="{{spark}}"/>
-  <!-- the lamp on its cord, with its shadow -->
-  <rect x="31" y="4.5" width="2" height="12.5" fill="{{ink-lo}}"/>
-  <path d="M18 30a14 14 0 0 1 28 0z" transform="translate(1.25 1)" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <path d="M18.5 30a13.5 13.5 0 0 1 27 0z" fill="url(#fo-ink)" stroke="url(#fo-ink)" stroke-width="1.5" stroke-linejoin="round"/>
+  <ellipse cx="32" cy="47" rx="22" ry="6" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <ellipse cx="32" cy="46" rx="21" ry="5.5" fill="url(#fo-pool)"/>
+  <path d="M19 28H45L53 46Q32 56 11 46Z" fill="url(#fo-light)"/>
+  <path d="M32 5V13" stroke="{{ink-lo}}" stroke-width="3"/>
+  <path d="M16 29A16 16 0 0 1 48 29Q32 36 16 29Z" fill="url(#fo-dome)" stroke="{{ink-hi}}" stroke-width="1.5"/>
+  <ellipse cx="32" cy="29.5" rx="12" ry="2.5" fill="{{spark-hi}}"/>
+  <ellipse cx="32" cy="29.5" rx="8" ry="1.5" fill="#ffffff"/>
 </svg>

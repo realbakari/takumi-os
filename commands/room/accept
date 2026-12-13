@@ -9,8 +9,14 @@ for l in /usr/share/takumi/lib/rooms.sh "$(dirname "$(readlink -f "$0")")/../../
 declare -F rooms_current >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
 # Runs after boot-complete.target (takumi-room-accept.service): the room on its first start reached it.
 cur=$(rooms_current); [[ -n "$cur" ]] || exit 0
-[[ "$(state_get "$cur" status)" == staged ]] || exit 0
-state_set "$cur" status good
-state_set "$cur" accepted "$(date -u +%FT%TZ)"
+# A crash on either side of set-default leaves an idempotent retry. The
+# desktop has already passed health, so a restart need not judge it again.
+case "$(state_get "$cur" status)" in
+  staged) state_set "$cur" status accepting ;;
+  accepting) ;;
+  *) exit 0 ;;
+esac
 bootctl set-default "takumi-$cur.conf"
+state_set "$cur" accepted "$(date -u +%FT%TZ)"
+state_set "$cur" status good
 takumi room prune --auto || true

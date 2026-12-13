@@ -94,7 +94,8 @@ PanelWindow {
         }
         anchors.horizontalCenter: parent.horizontalCenter
         // Hidden, it slides past the edge it rests on.
-        readonly property real edgeMargin: win.hidden ? -(height + Style.gap * 3) : Style.gap
+        // Leave the compositor's zoomed strips unobstructed without resizing them.
+        readonly property real edgeMargin: win.hidden || (win.niri.overviewOpen && win.resting) ? -(height + Style.gap * 3) : Style.gap
         anchors.bottom: parent.bottom   // at the top: the capsule's state
         anchors.topMargin: edgeMargin
         anchors.bottomMargin: edgeMargin
@@ -103,14 +104,14 @@ PanelWindow {
 
         width: Math.min(win.width - Style.gap * 2,
                         win.approving ? approval.implicitWidth : win.view === "quick" ? quick.implicitWidth
-                        : win.view === "today" ? today.implicitWidth : win.view === "keys" ? keysSheet.implicitWidth
+                        : win.view === "spaces" ? mapView.implicitWidth : win.view === "today" ? today.implicitWidth : win.view === "keys" ? keysSheet.implicitWidth
                         : win.view === "sound" ? soundDeck.implicitWidth : win.view === "display" ? displayDeck.implicitWidth
                         : win.view === "network" ? netDeck.implicitWidth : win.view === "cockpit" ? cockpitView.implicitWidth
                         : win.view === "messages" ? messagesView.implicitWidth
                         : win.open ? Style.coreOpenWidth : win.voicing ? voiceView.implicitWidth
                         : win.noticing ? notice.implicitWidth : rest.implicitWidth)
         height: win.approving ? approval.implicitHeight : win.view === "quick" ? quick.implicitHeight
-              : win.view === "today" ? today.implicitHeight : win.view === "keys" ? keysSheet.implicitHeight
+              : win.view === "spaces" ? mapView.implicitHeight : win.view === "today" ? today.implicitHeight : win.view === "keys" ? keysSheet.implicitHeight
               : win.view === "sound" ? soundDeck.implicitHeight : win.view === "display" ? displayDeck.implicitHeight
               : win.view === "network" ? netDeck.implicitHeight : win.view === "cockpit" ? cockpitView.implicitHeight
               : win.view === "messages" ? messagesView.implicitHeight
@@ -166,7 +167,8 @@ PanelWindow {
                 anchors.fill: parent
                 radius: parent.radius
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.tint(Style.sheen) }
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Theme.mode === "light" ? 0.62 : 0.17) }
+                    GradientStop { position: Math.min(0.4, Style.stepGroup / Math.max(1, body.height)); color: Theme.tint(Style.sheen) }
                     GradientStop { position: Math.min(1, Style.space(120) / Math.max(1, body.height)); color: Theme.tint(0) }
                 }
             }
@@ -181,6 +183,16 @@ PanelWindow {
                     GradientStop { position: Math.min(1, Style.space(220) / Math.max(1, body.height)); color: Theme.accentTint(0) }
                 }
             }
+            // Carry the emblem's colour across the capsule, falling away before the readings.
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.accentTint(win.open || win.approving ? Style.sheen : Style.fillTileOn) }
+                    GradientStop { position: 0.62; color: Theme.accentTint(0) }
+                }
+            }
             Grain { anchors.fill: parent; radius: parent.radius }
 
             Rest {
@@ -192,6 +204,11 @@ PanelWindow {
                 opacity: !win.open && !win.noticing && !win.approving && !win.voicing ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: rest.opacity > 0.5 ? 70 : Style.enter } }
+                onMapRequested: id => {
+                    win.core.view = "spaces";
+                    win.core.openOn = win.output;
+                    if (id >= 0) Qt.callLater(() => { if (mapView.active) mapView.beginMove(id); });
+                }
                 onOpenRequested: win.core.show()
                 onSearchRequested: text => win.core.search(text)
                 onQuickRequested: win.core.quick()
@@ -232,6 +249,13 @@ PanelWindow {
                 opacity: active ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: pane.active ? Style.enter : Style.exit } }
+            }
+            WorkspaceMap {
+                id: mapView
+                owner: rest
+                active: win.view === "spaces"
+                anchors.fill: parent
+                visible: active
             }
             Quick {
                 id: quick
@@ -329,7 +353,7 @@ PanelWindow {
         Item {
             id: rim
             anchors.fill: body
-            readonly property color lightTop: capsule.lit ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
+            readonly property color lightTop: capsule.lit ? Theme.accentTint(Style.rimLit) : Qt.rgba(1, 1, 1, Theme.mode === "light" ? 0.88 : 0.48)
             readonly property color lightMid: capsule.lit ? Theme.accentTint(0.24) : Theme.tint(Style.rimMid)
             readonly property color lightLow: Theme.tint(Style.rimLow)
             readonly property real azimuth: Style.solarAzimuth(Theme.phase)
@@ -419,6 +443,7 @@ PanelWindow {
     // the capsule (the Core opening, a notice, a question) puts it away.
     readonly property bool resting: !win.open && !win.noticing && !win.approving && !win.voicing && !win.hidden
     onRestingChanged: if (!resting) rest.closeMenu()
+    Connections { target: win.niri; function onOverviewOpenChanged() { if (win.niri.overviewOpen) rest.closeMenu(); } }
     WindowMenu {
         id: windowMenu
         owner: rest

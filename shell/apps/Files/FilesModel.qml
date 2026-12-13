@@ -124,6 +124,9 @@ Item {
     property bool draggingOut: false     // a drag that started here: let go on a folder here, it is a move
 
     // ------------------------------------------------------------------------------------------------
+    function placeGlyph(kind) {
+        return ({ home: "home", desktop: "display", documents: "doc", downloads: "down", pictures: "picture", music: "headphones", videos: "video" })[kind] ?? "";
+    }
     function home() { return Quickshell.env("HOME"); }
     function join(dir, n) { return dir === "/" ? "/" + n : dir + "/" + n; }
     function pathOf(item) { return join(folder, item.name); }
@@ -525,6 +528,58 @@ Item {
             readPlaces();
         });
     }
+    // Earlier keeps the index locally. Only restoring needs the backup drive.
+    readonly property string historyTarget: {
+        const t = targets();
+        if (seeking || inTrash || t.length !== 1 || ["folder", "link"].includes(t[0].kind)) return "";
+        const p = pathOf(t[0]);
+        return p.startsWith(home() + "/") ? p : "";
+    }
+    property bool showingHistory: false
+    property bool readingHistory: false
+    property bool restoringVersion: false
+    property var versions: []
+    property int versionAt: 0
+    property int historyRequest: 0
+    onHistoryTargetChanged: closeHistory()
+    function closeHistory() {
+        historyRequest++;
+        showingHistory = false;
+        readingHistory = false;
+        versions = [];
+    }
+    function showHistory() {
+        const path = historyTarget;
+        if (!path || restoringVersion) return;
+        const request = ++historyRequest;
+        versionAt = 0;
+        showingHistory = true;
+        readingHistory = true;
+        run(["takumi", "earlier", "versions", path], (lines, code, err) => {
+            if (request !== historyRequest) return;
+            readingHistory = false;
+            if (code !== 0) { closeHistory(); words(err); return; }
+            versions = lines;
+        });
+    }
+    function restoreVersion() {
+        const path = historyTarget, version = versions[versionAt], here = folder;
+        if (!showingHistory || !path || !version || !writable || restoringVersion) return;
+        restoringVersion = true;
+        run(["takumi", "earlier", "restore", "--json", version.snapshot, path], (lines, code, err) => {
+            restoringVersion = false;
+            if (code !== 0 || !lines[0]?.saved) { words(err || Words.tr("That version could not be read")); return; }
+            const copy = lines[0];
+            undos = undos.concat([{ what: "copy", copies: [copy.saved] }]);
+            if (path === historyTarget) closeHistory();
+            if (folder === here) {
+                if (view.some(i => i.name === copy.name)) pick(copy.name);
+                else pendingSelect = copy.name;
+            }
+            words(folder === here ? copy.words : copy.saved);
+        });
+    }
+
     function undo() {
         if (!undos.length) { words(Words.tr("Nothing to take back")); return; }
         const u = undos[undos.length - 1];

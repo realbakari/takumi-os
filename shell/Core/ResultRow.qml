@@ -41,7 +41,9 @@ Pressable {
 
     height: isName ? Style.sectionHeight : wrap ? Math.max(Style.rowHeight, words.implicitHeight + Style.space(18)) : detailed ? Style.rowHeight : Style.rowHeightCompact
     enabled: !isName
-    accessibleName: [modelData.title, modelData.subtitle].filter(s => s).join(". ")
+    accessibleName: [modelData.title, detail.text, (modelData.risk ?? 0) > 0 ? Words.tr("Asks first") : ""].filter(s => s).join(". ")
+    Accessible.role: isName ? Accessible.Heading : Accessible.Button
+    Accessible.selected: current && !isName
     selected: false                          // the list's own highlight sits under the current row
     color: hovered && !current && !isName ? Theme.tint(Style.fillHover) : "transparent"
     onClicked: activated()
@@ -94,10 +96,31 @@ Pressable {
     }
 
     Label {
+        id: heading
         visible: row.isName
-        anchors { left: parent.left; leftMargin: Style.space(14); bottom: parent.bottom; bottomMargin: Style.space(4) }
+        anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+        width: Math.min(implicitWidth, Math.max(0, row.width - Style.previewSlotWidth - Style.stepRegion))
         micro: true
+        dim: Style.textDim
         text: row.modelData.title ?? ""
+    }
+    Rectangle {
+        visible: row.isName
+        anchors { left: heading.right; right: countLabel.left; margins: Style.stepGroup; verticalCenter: heading.verticalCenter }
+        height: Style.hairline
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.tint(Style.lineHair) }
+            GradientStop { position: 1; color: Theme.tint(Style.lineHighlight) }
+        }
+    }
+    Label {
+        id: countLabel
+        anchors { right: parent.right; rightMargin: Style.stepBlock; verticalCenter: heading.verticalCenter }
+        visible: row.isName && row.modelData.total > 1
+        text: visible ? String(row.modelData.total) : ""
+        font.pixelSize: Style.caption
+        dim: Style.textMicro
     }
 
     Rectangle {   // working on it: the rail, still (the field's sweep under it is what moves)
@@ -112,8 +135,10 @@ Pressable {
         x: Style.space(12)
         anchors.verticalCenter: parent.verticalCenter
         width: row.previewPath ? Style.previewSlotWidth : Style.iconSlot; height: Style.iconSlot; radius: Style.slotRadius
-        // Glyphs stand bare, in the text's colour (the accent on the current row); only a picture gets a frame.
-        color: row.previewPath ? Theme.background : "transparent"
+        // A soft tile for line icons. App art, emoji and colour samples have their own silhouette.
+        readonly property bool tiled: !row.appPath && !row.modelData.swatch && !row.modelData.char && !row.previewPath
+        color: row.previewPath ? Theme.background : !tiled ? "transparent" : row.current ? Theme.accentTint(Style.fillSlotCurrent) : Theme.tint(Style.fillTile)
+        Behavior on color { ColorAnimation { duration: Style.recolor } }
         border.width: row.previewPath ? Style.hairline : 0
         border.color: row.current ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
         Image {
@@ -166,14 +191,20 @@ Pressable {
         id: words
         visible: !row.isName
         anchors { left: slot.right; leftMargin: Style.space(12); right: trailing.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-        Label { width: parent.width; text: row.titleMarkup; textFormat: Text.StyledText; font.pixelSize: Style.subtitle }
         Label {
+            width: parent.width; text: row.titleMarkup; textFormat: Text.StyledText
+            font.pixelSize: Style.subtitle
+            font.weight: row.current ? Font.DemiBold : Font.Medium
+        }
+        Label {
+            id: detail
             width: parent.width
             // Only the first letter goes lower case: "shut down", "get LocalSend". German keeps it: its nouns are capitals.
             readonly property string what: String(row.modelData.title ?? "")
             readonly property string lowered: /^de(_|$)/.test(Words.code) ? what : what.charAt(0).toLowerCase() + what.slice(1)
-            text: row.armed ? ((row.modelData.risk ?? 0) >= 2 ? Words.tr("A big change. Press Shift+Enter to {what}", { what: lowered }) : Words.tr("Press Enter again to {what}", { what: lowered })) : (row.modelData.subtitle ?? "")
-            color: row.armed ? Theme.waiting : row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
+            text: row.armed ? ((row.modelData.risk ?? 0) >= 2 ? Words.tr("A big change. Press Shift+Enter to {what}", { what: lowered }) : Words.tr("Press Enter again to {what}", { what: lowered }))
+                : !row.wrap && row.current && row.modelData.kind === "Intent" ? Words.tr("Press Enter to ask Intent instead") : (row.modelData.subtitle ?? "")
+            color: row.armed ? Theme.waiting : row.busy ? Theme.accent : row.modelData.tone === "error" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
             font.pixelSize: row.wrap ? Style.body : Style.caption; visible: text !== "" && (row.detailed || row.wrap)
             font.family: row.modelData.font ?? Style.uiFamily
             wrapMode: row.wrap ? Text.WordWrap : Text.NoWrap
@@ -189,6 +220,17 @@ Pressable {
         // A command that asks before it changes anything says so in a word, not a badge.
         Label { anchors.verticalCenter: parent.verticalCenter; micro: true; visible: (row.modelData.risk ?? 0) > 0; text: Words.tr("Asks first") }
         Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: row.modelData.kind ?? ""; visible: row.modelData.kindShown ?? true }
+        Icon {
+            visible: !row.showKey && !row.wrap && !!(row.modelData.search || row.modelData.view)
+            anchors.verticalCenter: parent.verticalCenter
+            name: "chevron"
+            size: Style.iconSmall
+            color: row.current ? Theme.accent : Theme.tint(Style.textMicro)
+            transform: Translate {
+                x: row.hovered ? Style.stepHair : 0
+                Behavior on x { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
+            }
+        }
         Rectangle {
             visible: row.showKey && row.ordinal < 9
             anchors.verticalCenter: parent.verticalCenter

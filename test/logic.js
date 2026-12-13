@@ -17,6 +17,22 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 const order = (rows, query, history) => Rank.rank(rows, query, history || {}).map(r => r.id);
 const scoreOf = (rows, query, id, history) => Rank.rank(rows, query, history || {}).find(r => r.id === id).score;
 
+{
+  const Disk = load("shell/Setup/Disk.js");
+  const a = { path: "/dev/sda", ok: true, beside: true, identity: "1" };
+  const b = { ...a, path: "/dev/sdb" };
+  check("first scan suggests a disk", Disk.afterScan(true, null, "erase", [a]) === a.path);
+  check("same disk survives a scan", Disk.afterScan(false, a, "beside", [{...a}]) === a.path);
+  for (const disks of [[b], [{...a, identity:"2"}], [{...a, beside:false}], []])
+    check("a changed choice clears the target", Disk.afterScan(false, a, "beside", disks) === "");
+  check("no automatic reselection", Disk.afterScan(false, null, "erase", [b]) === "");
+  check("approval binds the mode", Disk.confirmation(a, "erase") !== Disk.confirmation(a, "beside"));
+  check("no approval without a disk", !Disk.confirmation(null, "erase"));
+}
+
+check("Settings aliases", ["settings", "Preferences", "Control panel", "options"].every(Rank.settingsQuery));
+check("A specific query keeps its other providers", !Rank.settingsQuery("settings reset") && !Rank.settingsQuery("wifi"));
+
 // Ranking. Scores are as Providers.qml passes them: the provider's score times its weight.
 {
   const files = { id: "app:files", title: "Files", kind: "App", score: 1 };
@@ -121,6 +137,14 @@ const scoreOf = (rows, query, id, history) => Rank.rank(rows, query, history || 
   check("a column with two windows is named by the one you are in, and counts both",
         m[1].windowId === 12 && m[1].count === 2 && m[1].focused && m.filter(x => x.focused).length === 1);
   check("a floating window says so", m[3].floating && !m[0].floating);
+  const peers = (target, first, last, live = ws2) =>
+    Strip.neighbours(target, m, { first, last }, live).map(w => w.id).join(" ");
+  check("a stacked menu keeps its other tab", peers(m[1], 0, 4) === "13");
+  check("a closed tab is gone immediately", peers(m[1], 0, 4, ws2.filter(w => w.id !== 13)) === "");
+  check("left overflow starts with the rest of the nearest column",
+        peers({ windowId: 12, more: "before" }, 2, 4) === "13 11");
+  check("right overflow includes tabs and floating windows",
+        peers({ windowId: 12, more: "after" }, 0, 1) === "13 14 15");
   const gone = Strip.marks(ws2.filter(w => w.id !== 12), ws);
   check("a closed window niri still names as current is neither marked nor named",
         gone.every(x => x.windowId !== 12 && !x.focused) && gone[1].windowId === 13 && gone[1].count === 1);
@@ -136,6 +160,21 @@ const scoreOf = (rows, query, id, history) => Rank.rank(rows, query, history || 
   check("room enough: all, nothing counted", JSON.stringify(Strip.span(many.slice(0, 4), 7)) === JSON.stringify({ first: 0, last: 4, before: 0, after: 0 }));
   const spaces = [{ id: 1, idx: 1, output: "eDP-1", active_window_id: 3 }, { id: 2, idx: 2, output: "eDP-1", name: "Work", active_window_id: 4 },
                   { id: 3, idx: 3, output: "eDP-1", active_window_id: null }, { id: 4, idx: 1, output: "DP-1", active_window_id: 9 }];
+  const Atlas = load("shell/Look/Atlas.js");
+  const local = spaces.slice(0, 3);
+  const lanes = Atlas.rows(local, ws2.slice().reverse(), [], null);
+  check("map preserves column order, grouped tabs and floating windows",
+        lanes[0].tiles.map(t => t.id).join(",") === "11,12,13,14,15" && lanes[0].tiles[2].stacked && lanes[0].tiles[4].floating);
+  const mini = lanes[0].layout;
+  check("map draws a shared column as a stack, with floats left off the diagram",
+        mini.length === 4 && mini[1].x === mini[2].x && mini[2].y === 0.5 && mini[2].h === 0.5);
+  check("parked windows are omitted and an empty destination is marked",
+        Atlas.rows(local, ws2, [16], null).map(r => r.id).join(",") === "1,3" && lanes[2].fresh);
+  check("preview excludes the source and keeps stable IDs when a destination closes",
+        Atlas.rows(local.slice(0, 2), ws2, [], {home:1}).map(r => r.id).join(",") === "2");
+  check("the day rail clamps to midnight and now",
+        Atlas.minute(-0.1, 800) === 0 && Atlas.minute(0.5, 800) === 720 && Atlas.minute(1, 800) === 800);
+  check("Earlier receives unambiguous local time", Atlas.stamp(9) === "00:09" && Atlas.stamp(1381) === "23:01");
   const d = Strip.destinations(spaces, "eDP-1", 1);
   check("where it can go: the other workspaces on its screen, a name by its name, the last empty one is New",
         d.map(x => x.label + "=" + x.ref).join(" ") === "Work=Work New=3");

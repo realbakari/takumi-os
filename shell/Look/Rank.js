@@ -74,4 +74,9 @@ function rank(list, query, history) {
     return scored.slice(0, 40);
 }
 
-if (typeof module !== "undefined") module.exports = { fold: fold, rank: rank, near: near, matches: matches };
+function settingsQuery(query) {
+    const q = fold(query).trim();
+    return ["settings", "setting", "preferences", "options", "control panel", "system settings", "system preferences"].includes(q);
+}
+
+if (typeof module !== "undefined") module.exports = { settingsQuery, fold: fold, rank: rank, near: near, matches: matches };

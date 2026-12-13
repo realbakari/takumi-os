@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Count today's local app samples by half hour for the workspace map
+usage:
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; break; }; done
+# Return counts only. Never pass window titles, clipboard entries or app ids to the shell.
+if ! earlier_apps_on || [[ ! -s "$earlier_activity" ]]; then echo '[]'; exit 0; fi
+now=$(earlier_now)
+start=$(earlier_epoch "$(earlier_ymd "$now")")
+awk -F '\t' -v a="$start" -v b="$now" 'NF >= 2 && $1 ~ /^[0-9]+$/ && $1 >= a && $1 <= b {print $1}' "$earlier_activity" |
+  jq -sc 'reduce .[] as $t ([range(48) | 0];
+    ($t | localtime | .[3] * 2 + (.[4] / 30 | floor)) as $slot | .[$slot] += 1)'

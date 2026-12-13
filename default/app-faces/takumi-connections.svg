@@ -1,23 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="slate" data-spark="accent">
-  <!-- Connections: on the 64 grid, a point low on the left that is here, in the spark, and two lines rising
-       from it over a quiet horizon to two far points: where this computer is talking to.
-       Every shape is 3.5 units or more. Takumi's drawing (shell/apps/connections.qml). -->
+  <!-- Two routes from a single point on a curved horizon. -->
   <defs>
-    <linearGradient id="cn-ink" x1="15" y1="16" x2="49" y2="48" gradientUnits="userSpaceOnUse">
+    <linearGradient id="cn-horizon" x1="32" y1="41" x2="32" y2="55" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="{{ink-hi}}"/>
-      <stop offset="1" stop-color="{{ink-lo}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}" stop-opacity="0"/>
     </linearGradient>
+    <radialGradient id="cn-node" cx="0.32" cy="0.24" r="0.76">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.62" stop-color="{{spark-hi}}"/>
+      <stop offset="1" stop-color="{{spark-lo}}"/>
+    </radialGradient>
   </defs>
-  <!-- the horizon the lines rise over: one quiet line, edge to edge of the drawing -->
-  <path d="M12 47.5h40" fill="none" stroke="{{ink-lo}}" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>
-  <!-- two lines out from here; no shadow under them, which read as a second pair of lines -->
-  <path d="M19 42C22.500 22 35 15.500 46 20M19 42C27.500 31.500 37.500 31.500 45 37" fill="none" stroke="url(#cn-ink)" stroke-width="3.5" stroke-linecap="round"/>
-  <!-- the far points, each lifted a little off the tile -->
-  <circle cx="46.75" cy="21.25" r="4.25" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <circle cx="45.75" cy="38.25" r="4.25" fill="{{tile-deep}}" fill-opacity="0.3"/>
-  <circle cx="46" cy="20" r="4.25" fill="{{ink-lo}}"/>
-  <circle cx="45" cy="37" r="4.25" fill="{{ink-lo}}"/>
-  <!-- here: a ring of the tile round it, so the lines leave from it cleanly -->
-  <circle cx="19" cy="42" r="7" fill="{{tile}}"/>
-  <circle cx="19" cy="42" r="5.25" fill="{{spark}}"/>
+  <path d="M9 47Q32 37 55 47V55H9Z" fill="url(#cn-horizon)"/>
+  <path d="M9 47Q32 37 55 47" fill="none" stroke="{{spark-hi}}" stroke-width="1.5"/>
+  <path d="M18 43C18 23 31 10 46 18M18 43C26 29 36 28 45 34" fill="none" stroke="{{ink-hi}}" stroke-width="4"/>
+  <g fill="url(#cn-node)" stroke="{{ink-lo}}">
+    <circle cx="46" cy="18" r="5.5" stroke-width="2.5"/>
+    <circle cx="45" cy="34" r="5.5" stroke-width="2.5"/>
+    <circle cx="18" cy="43" r="7" stroke-width="3"/>
+  </g>
 </svg>

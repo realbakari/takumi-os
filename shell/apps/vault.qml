@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Vault"
 
 ShellRoot {
@@ -26,6 +27,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         onVisibleChanged: if (!visible) Qt.quit()
 
         VaultPage {

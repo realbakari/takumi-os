@@ -376,11 +376,20 @@ reset; touch "$FAKE/claude.signed-in"; rm -rf "$HOME/.claude"; setup claude > /d
 check "Claude Code gets Takumi's skill, linked into its skills folder" '[[ -L "$HOME/.claude/skills/takumi" ]] && grep -q "^name: takumi" "$HOME/.claude/skills/takumi/SKILL.md"'
 rm "$HOME/.claude/skills/takumi"; mkdir "$HOME/.claude/skills/takumi"; setup claude > /dev/null
 check "a skills folder of the same name that is yours is left alone" '[[ -d "$HOME/.claude/skills/takumi" && ! -L "$HOME/.claude/skills/takumi" ]]'
-rows=$(commands/palette/index commands assistant)
+rows=$(commands/palette/index commands assistant | jq -c 'select(.id | startswith("assistant:"))')
 check "four assistant rows, conversations, the one in use says so" '[[ "$(jq -sc "map([.title, .converse, (.run | join(\" \"))])" <<< "$rows")" == "[[\"Use Claude for the assistant\",true,\"takumi intent setup claude\"],[\"Use an Anthropic API key for the assistant\",true,\"takumi intent setup anthropic\"],[\"Use OpenAI for the assistant\",true,\"takumi intent setup openai\"],[\"Use a model on this computer for the assistant\",true,\"takumi intent setup local\"]]" && "$(jq -sr ".[0].subtitle" <<< "$rows")" == "In use · "* ]]'
 check "the words find them" '[[ "$(commands/palette/index commands openai | jq -r .title)" == "Use OpenAI for the assistant" && "$(commands/palette/index commands "api key" | jq -sr length)" == 2 ]]'
-check "no intent command is a row of its own" '[[ -z "$(commands/palette/index commands "" | jq -r "select(.id | startswith(\"cmd:intent\")) | .id")" ]]'
-check "the shell asks Intent as a conversation, and keeps the plan" 'grep -q "converse: true, run: \[\"takumi\", \"intent\", \"ask\", q\]" shell/Core/Providers.qml && grep -q "\"takumi\", \"intent\", \"--plan\"" shell/Core/Providers.qml && grep -q "runIntent(q) {.*\"takumi\", \"intent\", \"ask\", q" shell/Core/Open.qml'
+check "preview is the only direct Intent setting" '[[ "$(commands/palette/index commands "" | jq -r "select(.id | startswith(\"cmd:intent\")) | .id")" == "cmd:intent preview" ]]'
+check "only explicit conversations ask Intent and preview defaults off" 'grep -Fq "converse: true, run: [\"takumi\", \"intent\", \"ask\", q]" shell/Core/Providers.qml && grep -q "if (!Style.intentPreview) return" shell/Core/Providers.qml && grep -q "bool intentPreview: false" shell/Look/Style.qml && ! grep -q "runIntent(" shell/Core/Open.qml'
+
+# Preview is opt-in, including when the preference is absent.
+prefs="$HOME/.config/takumi/shell.toml"
+mkdir -p "${prefs%/*}"
+echo 'font_size = 16' > "$prefs"
+takumi intent preview >/dev/null
+check "first toggle enables preview and preserves other preferences" 'grep -qx "intent_preview = true" "$prefs" && grep -qx "font_size = 16" "$prefs"'
+takumi intent preview >/dev/null
+check "second toggle disables preview" 'grep -qx "intent_preview = false" "$prefs" && [[ $(grep -c "^intent_preview" "$prefs") == 1 ]]'
 
 # --- A key never appears in any command's arguments, the transcript or a log; it does reach curl on stdin.
 reset

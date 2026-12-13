@@ -10,6 +10,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Deck"
 
 ShellRoot {
@@ -31,6 +32,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         // Closing the window ends the Audio Deck, and with it the level's reader.
         onVisibleChanged: if (!visible) Qt.quit()
 

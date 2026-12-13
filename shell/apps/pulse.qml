@@ -10,6 +10,7 @@ import Quickshell
 import Quickshell.Io
 import "Look"
 import "Parts"
+import "Shared"
 import "Pulse"
 
 ShellRoot {
@@ -28,6 +29,7 @@ ShellRoot {
         implicitWidth: Sizes.windowWidth
         implicitHeight: Sizes.windowHeight
         color: Theme.background
+        AppSurface {}
         // Closing the window ends Pulse, and with it the reader.
         onVisibleChanged: if (!visible) Qt.quit()
 

@@ -56,7 +56,9 @@ charger, a BitLocker key), red only a mistake to fix or a disk being erased.
 5. **Where should Takumi go?** Every disk but the setup disc, with its
    size and what is on it now: "Windows is on it", "Empty". The chosen one
    says what erasing it takes away, in red. "Erase and install" turns red and
-   waits five seconds for a second press. A disk under 30 GB is listed but
+   waits five seconds for a fresh press. Holding Enter cannot confirm the choice.
+   A changed or missing disk clears the selection. Losing room beside Windows
+   also clears it and never authorizes erasing the disk. A disk under 30 GB is listed but
    cannot be chosen, and says why. On battery under 20%, it waits for the
    charger, and says so in amber with the battery's level; under 50% it
    suggests the charger, in grey. Red on this page means only erasing.
@@ -191,6 +193,9 @@ disc, which makes a new key.
 
 The screen sends the install its answers as one JSON line and the password
 on the next, on its input; the password is never on a command line. The
+answers require an explicit `mode` (erase or beside) and the `identity` from
+`takumi setup disks`. Setup checks the kernel disk sequence, device path, size
+and partition details before unmounting and again before partitioning. The
 answers carry `locale` (the language), and `"owner":"later"` for someone
 else. `takumi setup owner apply` is spoken to the same way. The
 install answers one line at a time: `step <words>`, `progress <0-100>`,

@@ -21,7 +21,14 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: Style.recolor } }
     scale: pressed ? Style.press : 1
     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-    Bevel { visible: root.raised; radius: root.radius; down: root.pressed }
+    Bevel {
+        visible: root.raised
+        radius: root.radius
+        down: root.pressed
+        lit: root.selected
+        tracking: root.hovered
+        focusX: area.mouseX / Math.max(1, root.width)
+    }
     MouseArea {
         id: area
         anchors.fill: parent
