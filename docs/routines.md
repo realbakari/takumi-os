@@ -18,20 +18,26 @@ call ask page ask|routines`, `... request <words>`) and niri's
 routine open`, found by "routine", "every morning", "at login"…).
 
 The top band has three pages. Use `Ctrl+1` for Ask, `Ctrl+2` for Routines
-and `Ctrl+3` for Models. The engine and model in use appear on the right
-when space permits. In a wide window with several conversations, **Earlier**
-jumps to a request in the transcript. Scrolling back or inspecting details
-pauses automatic scrolling. A new request or approval brings the live
-conversation back into view.
+and `Ctrl+3` for Models. Under the Ask field the current engine and
+model open Models. **Earlier** or Ctrl+B toggles the history sidebar, which
+overlays the transcript on narrow screens. Ctrl+F searches the loaded requests
+and replies locally. Enter goes to the first match. Escape clears a search,
+then closes the sidebar. Scrolling back or inspecting details pauses automatic
+scrolling. The down arrow, a new request or an approval returns to the latest
+conversation.
+
+The plus button or Ctrl+Space in the field opens shortcuts. Choose an example
+to put it in an empty draft, review it, then send. The menu also opens Routines
+or Models without replacing an existing draft.
 
 **Ask.** The conversations Intent wrote down, oldest at the top, the one going
 on now at the bottom, and the field under them. Each conversation is:
 
-- what was asked, with its time; "From the Core" when it was asked there
+- the request on the right, with its time; "From the Core" when it was asked there
   (typed, or `Super+Space` held and spoken: the window shows the words as
   they were heard, because Intent writes them down as the request);
 - a card per step. Before approval the full command and summary are visible.
-  Finished steps fold down to a title and result. Expand one to review the
+  Finished steps fold down to a quiet row with a title and result. Expand one to review the
   command, approval details and up to six lines of available output.
   A running step has a turning ring.
 - a step that waits on you has an amber line at its left, "Waits for you",
@@ -40,6 +46,11 @@ on now at the bottom, and the field under them. Each conversation is:
 - the answer in full ink; a failure in red, the only red in the window;
 - **Keep as a routine**, after a conversation in which something worked.
 
+Ask preserves paragraphs in longer answers, up to 12,000 characters.
+These use a single JSON card whose title is rendered as plain text. The Core
+keeps the short answer format. After an approval, both use the actual outcome.
+
+**Copy** copies only the answer, excluding commands and step output.
 **Edit request** puts a previous question back into the empty field. This
 starts a new request only when you send it. Previous answers, approvals
 and commands stay in history. Recording, an active request or a draft in
@@ -66,7 +77,7 @@ a request queued while that conversation was running.
 
 The microphone is available when the draft is empty. Stop or Esc
 cancels recording and transcription before a request is sent.
-The microphone left of the field listens while it is held, as `Super+Space`
+The microphone on the right of the field listens while it is held, as `Super+Space`
 does ([voice.md](voice.md)): five bars follow your voice in the accent, "Let
 go to send", "Writing it down on this computer…", and the words become the
 request. A short press listens until you stop speaking. Ask waits for the

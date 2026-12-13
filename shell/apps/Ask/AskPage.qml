@@ -7,6 +7,7 @@ import "../Parts"
 
 Item {
     id: page
+    clip: true
     property AskState store: null
     property Talk talk: null
     property Ear ear: null
@@ -19,70 +20,92 @@ Item {
     readonly property bool talkShown: talk.meta.kind === "ask" || talk.meta.kind === "routine"
     function focusField() { composer.focusField(); }
 
-    readonly property int measure: Math.max(1, Math.min(Style.space(820), width - history.width - AskStyle.pad * 2))
+    signal openModels()
+    readonly property bool wide: width >= Style.space(940)
+    property bool pinned: true
+    property bool overlay: false
+    property string selectedId: ""
+    readonly property string subject: {
+        const active = selectedId ? store.run(selectedId) : null;
+        const latest = store.runs[store.runs.length - 1];
+        const entry = active || (talkShown && talk.live ? talk.meta : latest);
+        return entry?.request || entry?.routine || "";
+    }
+    readonly property bool historyOpen: !needsSetup && list.count > 0 && (wide ? pinned : overlay)
+    readonly property int inset: wide && historyOpen ? history.width : 0
+    readonly property int measure: Math.max(1, Math.min(Style.space(740), width - inset - AskStyle.pad * 2))
+    onWideChanged: {
+        if (overlay) focusField();
+        overlay = false;
+    }
+    onVisibleChanged: if (!visible) overlay = false
 
-    // Jump within the same transcript. A live decision always stays in the
-    // conversation and its controls remain connected to the original Talk.
+    function toggleHistory() {
+        if (!list.count || needsSetup) return;
+        if (wide) pinned = !pinned;
+        else overlay = !overlay;
+        if (historyOpen && !wide) history.search();
+        else focusField();
+    }
+    function searchHistory() {
+        if (!list.count || needsSetup) return;
+        if (wide) pinned = true;
+        else overlay = true;
+        history.search();
+    }
+    function jumpTo(id) {
+        const index = store.runs.findIndex(r => r.id === id);
+        if (index < 0) return;
+        overlay = false;
+        focusField();
+        list.cancelFlick();
+        list.following = false;
+        selectedId = id;
+        if (talkShown && id === talk.runId) list.positionViewAtEnd();
+        else list.positionViewAtIndex(index, ListView.Beginning);
+    }
+
+    // Overlay the transcript on small screens so opening history never
+    // reflows the conversation or moves the draft's cursor.
     Rectangle {
+        anchors.fill: parent
+        visible: page.historyOpen && !page.wide
+        z: 2
+        color: Theme.withAlpha(Theme.background, Style.textFaint)
+        MouseArea { anchors.fill: parent; onClicked: page.toggleHistory(); onWheel: wheel => wheel.accepted = true }
+    }
+    HistoryRail {
         id: history
+        z: 3
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-        visible: !page.needsSetup && page.width >= Style.space(960) && list.count > 1
-        width: visible ? Math.min(Style.space(272), Math.round(page.width * 0.24)) : 0
-        color: Theme.surface
-        clip: true
-        Label {
-            id: heading
-            x: Style.stepBlock
-            y: AskStyle.pad
-            text: Words.tr("Earlier")
-            micro: true
-        }
-        ListView {
-            anchors { top: heading.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.stepItem }
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: history.visible ? page.store.runModel : null
-            delegate: AppAction {
-                id: jump
-                required property int index
-                required property string rid
-                required property string json
-                readonly property var entry: JSON.parse(json)
-                width: ListView.view.width
-                height: summary.implicitHeight + Style.stepGroup * 2
-                radius: Style.stepItem
-                flat: true
-                accessibleName: summary.text
-                onClicked: {
-                    list.cancelFlick();
-                    list.following = index === list.count - 1 || (page.talkShown && rid === page.talk.runId);
-                    if (list.following) list.positionViewAtEnd();
-                    else list.positionViewAtIndex(index, ListView.Beginning);
-                }
-                Label {
-                    id: summary
-                    anchors.centerIn: parent
-                    width: parent.width - Style.stepItem * 2
-                    text: jump.entry.request || jump.entry.routine || Words.tr("Ask")
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    maximumLineCount: 2
-                    font.pixelSize: Style.caption
-                }
-            }
-        }
+        visible: page.historyOpen
+        width: Math.min(Style.space(264), page.width - Style.stepRegionWide)
+        runs: page.store.runs
+        selectedId: page.selectedId || (runs.length ? runs[runs.length - 1].id : "")
+        onJump: rid => page.jumpTo(rid)
+        onDismiss: page.toggleHistory()
     }
 
     // Requests can also start through IPC or Routines, without Composer.send.
     Connections {
         target: page.talk
         function onLiveChanged() { if (page.talk.live) list.resume(); }
-        function onQuestionChanged() { if (page.talk.question) list.resume(); }
+        function onQuestionChanged() {
+            if (page.talk.question) {
+                list.resume();
+                if (page.visible) page.focusField();
+            }
+        }
     }
 
     ListView {
         id: list
-        anchors { top: parent.top; bottom: composerBox.top; left: history.right; right: parent.right }
+        // The software renderer can paint vector strokes outside a scrolled
+        // viewport. Isolate just the transcript on that renderer.
+        layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
+        anchors { top: parent.top; bottom: composerBox.top; left: parent.left; leftMargin: page.inset; right: parent.right }
         visible: !page.needsSetup
+        enabled: !(page.overlay && page.historyOpen)
         clip: true
         model: page.store.runModel
         spacing: Style.stepRegionWide
@@ -92,13 +115,20 @@ Item {
         property bool following: true
         function followEnd() { if (following && !moving) positionViewAtEnd(); }
         function resume() {
+            page.overlay = false;
+            page.selectedId = "";
             cancelFlick();
             following = true;
             Qt.callLater(followEnd);
         }
         onHeightChanged: if (following) Qt.callLater(followEnd)
         onMovementStarted: following = false
-        onMovementEnded: following = atYEnd
+        onMovementEnded: {
+            following = atYEnd;
+            const at = indexAt(width / 2, contentY + Style.stepRegionWide);
+            if (following) page.selectedId = "";
+            else if (at >= 0) page.selectedId = page.store.runModel.get(at).rid;
+        }
         onContentHeightChanged: if (following) Qt.callLater(followEnd)
         delegate: Item {
             id: row
@@ -216,16 +246,76 @@ Item {
         onSetUp: engine => page.setUp(engine)
     }
 
+    AppAction {
+        anchors { horizontalCenter: list.horizontalCenter; bottom: list.bottom; bottomMargin: Style.stepItem }
+        visible: list.visible && !list.atYEnd && !list.following && list.height > height * 2
+        width: Style.space(34); height: width
+        color: down || hovered ? Theme.surface : Theme.background
+        accessibleName: Words.tr("Now")
+        onClicked: { list.resume(); page.focusField(); }
+        Icon { anchors.centerIn: parent; name: "chevron"; rotation: 90; size: Style.iconSmall; color: Theme.foreground }
+    }
+
     // The field, at the bottom, on the window's ground.
     Rectangle {
         id: composerBox
+        enabled: !(page.overlay && page.historyOpen)
         color: Theme.background
-        anchors { left: history.right; right: parent.right; bottom: parent.bottom }
-        height: composer.implicitHeight + Style.stepGroup * 2
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: Style.hairline
-            color: Theme.tint(Style.lineHair)
+        anchors { left: parent.left; leftMargin: page.inset; right: parent.right; bottom: parent.bottom }
+        height: composer.implicitHeight + Style.stepGroup * 2 + (context.visible ? context.height : 0)
+        Item {
+            id: context
+            visible: !page.needsSetup && page.height >= Style.space(340)
+            anchors { top: composer.bottom; horizontalCenter: composer.horizontalCenter }
+            width: composer.width
+            height: Style.space(34)
+            AppAction {
+                id: earlier
+                flat: true
+                visible: list.count > 0
+                anchors.bottom: parent.bottom
+                height: Style.space(30)
+                radius: Style.stepItem
+                width: Math.min(parent.width * 0.44, earlierLabel.implicitWidth + Style.iconSmall + Style.stepRegionWide)
+                accessibleName: Words.tr("Earlier")
+                selected: page.historyOpen
+                onClicked: page.toggleHistory()
+                Icon {
+                    id: earlierIcon
+                    anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                    name: "history"; color: page.historyOpen ? Theme.accent : Theme.foreground; size: Style.iconSmall
+                }
+                Label {
+                    id: earlierLabel
+                    anchors { left: earlierIcon.right; leftMargin: Style.stepSnug; right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                    text: Words.tr("Earlier")
+                    font.pixelSize: Style.caption
+                    dim: page.historyOpen ? 1 : Style.textDim
+                }
+            }
+            AppAction {
+                id: engine
+                anchors { right: parent.right; bottom: parent.bottom }
+                width: Math.min(parent.width - (earlier.visible ? earlier.width : 0), engineLabel.implicitWidth + Style.iconSmall + Style.stepRegionWide)
+                height: earlier.height
+                radius: Style.stepItem
+                flat: true
+                accessibleName: Words.tr("Models") + " · " + engineLabel.text
+                onClicked: page.openModels()
+                Label {
+                    id: engineLabel
+                    anchors { left: parent.left; leftMargin: Style.stepItem; right: next.left; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
+                    text: page.store.engineWords || Words.tr("Models")
+                    font.pixelSize: Style.caption
+                    dim: Style.textDim
+                    elide: Text.ElideMiddle
+                }
+                Icon {
+                    id: next
+                    anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                    name: "chevron"; color: Theme.foreground; size: Style.iconSmall; opacity: Style.textDim
+                }
+            }
         }
         Composer {
             id: composer
@@ -235,6 +325,8 @@ Item {
             talk: page.talk
             ear: page.ear
             ready: !page.needsSetup || (page.talk.live && page.talk.meta.kind === "setup")
+            onOpenModels: page.openModels()
+            onOpenRoutines: page.openRoutines()
             onSend: text => { list.resume(); page.ask(text); }
             onApprove: page.talk.reply("yes")
             onSkip: page.talk.reply("no")

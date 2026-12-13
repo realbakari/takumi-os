@@ -332,5 +332,16 @@ JS
   check "History.js: conversations by id, steps in words, what Keep numbers, a routine that waits ($got)" '[[ "$got" == "[false,\"turn off bluetooth and install docker\",[[1,\"done\",\"Turn Bluetooth on or off\"],[2,\"done\",\"Install optional software by name\"]],[\"takumi switch bluetooth off\",\"takumi install docker\"],\"routine\",\"Morning\",[\"done\",\"waiting\"],\"Morning waits for you at step 2\",\"Turn off bluetooth and\",\"Yesterday\"]" ]]'
 fi
 
+# An answer containing protocol-looking text remains a single display card.
+paragraph=$(printf '%0350d\n\ndecide Review the second paragraph?\nstep {}' 1)
+reply=$(jq -cn --arg t "$paragraph" '{content:[{type:"text",text:$t}],stop_reason:"end_turn"}')
+printf '200 %s\n200 %s\n' "$reply" "$reply" > "$FAKE/replies"
+out=$(TAKUMI_CORE=1 TAKUMI_INTENT_STEPS=1 "$repo/commands/intent/ask" "explain")
+answer=$(sed -n 's/^card //p' <<< "$out" | jq -r .title)
+check "Ask keeps paragraphs in one inert card" '[[ "$answer" == "$paragraph" ]] && ! grep -qE "^(decide|step) " <<< "$out"'
+check "history keeps the same paragraphs" '[[ $(tail -n 1 "$state/transcript.jsonl" | jq -r .said) == "$paragraph" ]]'
+out=$(TAKUMI_CORE=1 "$repo/commands/intent/ask" "explain")
+check "the Core still has a single short answer" '[[ "$(said "$out")" == "done "* && ${#out} -lt 420 ]] && ! grep -qE "^(card|decide|step) " <<< "$out"'
+
 echo "   $(grep -c '^ *check ' "$0") routine checks against fake systemctl, notify-send, qs and the Anthropic API"
 exit $status

@@ -25,13 +25,14 @@ Rectangle {
         : summary.split(/:\s+|：/)[0] || Words.tr("Action")
     property bool expanded: false
     onStChanged: expanded = false
+    readonly property bool compact: settled && !expanded
 
     width: parent ? parent.width : 0
-    implicitHeight: body.implicitHeight + Style.stepItem * 2
+    implicitHeight: body.implicitHeight + body.y * 2
     height: implicitHeight
     radius: Style.fieldRadius
-    color: Theme.surface
-    border.width: Style.hairline
+    color: compact ? "transparent" : Theme.surface
+    border.width: compact ? 0 : Style.hairline
     border.color: waiting ? Theme.withAlpha(Theme.waiting, Style.rimLit) : Theme.tint(Style.lineHair)
     Accessible.role: Accessible.Grouping
     Accessible.name: action.text + ". " + stateWords.text
@@ -55,8 +56,9 @@ Rectangle {
 
     Column {
         id: body
-        x: Style.stepGroup; y: Style.stepItem
-        width: Math.max(1, card.width - Style.stepGroup * 2)
+        x: card.compact ? Style.stepTight : Style.stepGroup
+        y: card.compact ? Style.stepHair : Style.stepItem
+        width: Math.max(1, card.width - x * 2)
         spacing: Style.stepItem
 
         Item {
@@ -64,13 +66,14 @@ Rectangle {
             width: parent.width
             readonly property int rightInset: card.settled ? AskStyle.slot : 0
             readonly property int available: Math.max(1, width - action.x - rightInset)
-            readonly property bool stacked: available < Math.ceil(stateWords.implicitWidth) + Style.space(152)
+            readonly property bool stacked: available < Math.ceil(stateWords.implicitWidth)
+                + (card.compact ? Style.iconSlot * 2 : Style.space(152))
             height: Math.max(AskStyle.slot, heading.stacked ? action.height + Style.stepTight + stateWords.height : Math.max(action.height, stateWords.height))
 
             AppAction {
                 id: disclose
                 visible: card.settled
-                anchors { fill: parent; margins: -Style.stepTight }
+                anchors { fill: parent; margins: -body.y / 2 }
                 radius: card.radius - Style.stepTight
                 flat: true
                 accessibleName: (card.expanded ? Words.tr("Hide") : Words.tr("Show")) + " · " + card.title
@@ -87,9 +90,9 @@ Rectangle {
                     anchors.centerIn: parent
                     visible: card.st !== "running" && card.st !== "skipped"
                     name: card.st === "done" ? "check" : card.failed ? "cross" : card.waiting ? "bell" : "clock"
-                    size: Style.icon
+                    size: card.compact ? Style.iconSmall : Style.icon
                     color: card.failed ? Theme.danger : card.waiting ? Theme.waiting
-                        : card.st === "done" ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
+                        : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
                 Rectangle {
                     anchors.centerIn: parent
@@ -106,9 +109,10 @@ Rectangle {
                 y: heading.stacked ? 0 : (parent.height - height) / 2
                 width: heading.available - (heading.stacked ? 0 : stateWords.width + Style.stepGroup)
                 text: card.settled ? card.title : card.summary || card.title
-                dim: card.st === "skipped" ? Style.textDim : 1
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
+                font.pixelSize: card.compact ? Style.caption : Style.body
+                dim: card.compact ? Style.textDim : 1
+                wrapMode: card.compact ? Text.NoWrap : Text.Wrap
+                elide: card.compact ? Text.ElideRight : Text.ElideNone
             }
             Label {
                 id: stateWords
@@ -118,6 +122,7 @@ Rectangle {
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
                 micro: true
+                font.weight: card.compact ? Font.Normal : Font.DemiBold
                 text: card.waiting ? Words.tr("Waits for you")
                     : card.failed ? Words.tr("Did not work")
                     : card.st === "interrupted" ? Words.tr("Interrupted")
@@ -134,6 +139,7 @@ Rectangle {
                 anchors { right: parent.right; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
                 name: "chevron"
                 size: Style.iconSmall
+                color: Theme.tint(Style.textDim)
                 rotation: card.expanded ? 90 : 0
                 Behavior on rotation { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
             }

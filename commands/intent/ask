@@ -98,6 +98,19 @@ else
   done
   [[ $finished == yes ]] || said="I stopped after eight steps. ${said}"
 fi
+# Ask has room for paragraphs. A single JSON card keeps embedded line breaks
+# and protocol-like words inside the plain-text answer. Decisions below still
+# report only the command outcome, never the model's proposed result.
+if intent_steps && (( ${#queued[@]} == 0 )) && [[ "$said" == *$'\n'* || ${#said} -gt 300 ]]; then
+  answer=$(printf '%s' "$said" | intent_clean | tr -d '\000-\011\013-\037\177' |
+    jq -Rsc 'gsub("^\\s+|\\s+$"; "") | if length > 12000 then .[:11999] + "…" else . end | {title: .}')
+  if [[ $(jq -r '.title | length' <<< "$answer") != 0 ]]; then
+    intent_log "$(jq -c '{said: .title}' <<< "$answer")"
+    core_card "$answer"
+    exit 0
+  fi
+fi
+
 # The model finished before any decision. Its text can explain the proposal
 # now, but cannot describe what happened after the person answered.
 said=$(intent_say "$said")

@@ -1,4 +1,4 @@
-// One conversation: what was asked (or which routine ran), its steps as cards, and how it ended. The one going on
+// One conversation: what was asked (or which routine ran), its steps and how it ended. The one going on
 // now reads the live conversation (Talk.qml); the others are read back from Intent's transcript (History.js).
 // After one that did something, "Keep as a routine" opens the sheet that keeps its steps. See docs/routines.md.
 import QtQuick
@@ -37,26 +37,38 @@ Column {
     Item {
         width: view.width
         id: heading
-        readonly property bool stacked: kind.text !== "" && width < AskStyle.column * 0.75
-        height: Math.max(request.y + request.implicitHeight, kind.y + kind.implicitHeight)
-        Label {
-            id: request
-            y: heading.stacked ? kind.height + Style.stepTight : 0
-            width: heading.stacked ? parent.width : parent.width - kind.width - Style.stepGroup
-            text: view.isRoutine ? (view.run.routine || view.run.request) : (view.run.request ?? "")
-            font.pixelSize: Style.title
-            font.weight: Font.DemiBold
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
+        height: bubble.height + (kind.visible ? Style.stepTight + kind.height : 0) + Style.stepSnug
+        Rectangle {
+            id: bubble
+            anchors.right: parent.right
+            width: Math.min(Math.ceil(request.implicitWidth) + Style.stepBlock * 2,
+                            heading.width - Math.min(Style.stepRegionWide * 3, heading.width * 0.12))
+            height: request.text ? request.implicitHeight + Style.stepGroup * 2 : 0
+            radius: Style.tileRadius
+            color: Theme.accentTint(Style.fillSelected)
+            Label {
+                id: request
+                x: Style.stepBlock
+                y: Style.stepGroup
+                width: Math.max(1, parent.width - x * 2)
+                text: view.isRoutine ? (view.run.routine || view.run.request || "") : (view.run.request ?? "")
+                font.pixelSize: Style.subtitle
+                lineHeight: 1.14
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
         }
         Label {
             id: kind
-            x: heading.stacked ? 0 : parent.width - width
-            y: heading.stacked ? 0 : Style.stepTight
-            width: heading.stacked ? parent.width : Math.min(implicitWidth, parent.width * 0.45)
+            visible: text !== ""
+            anchors { right: parent.right; rightMargin: Style.stepSnug; top: bubble.bottom; topMargin: Style.stepTight }
+            width: parent.width - Style.stepSnug
+            horizontalAlignment: Text.AlignRight
             wrapMode: Text.Wrap
             elide: Text.ElideNone
-            micro: true
+            font.pixelSize: Style.caption
+            font.weight: Font.Normal
+            dim: Style.textMicro
             text: {
                 const parts = [];
                 if (view.isRoutine) parts.push(Words.tr("Routine"));
@@ -111,6 +123,7 @@ Column {
 
     // How it ended: the answer in full ink; a failure in red; a routine that waits for you in amber.
     Label {
+        id: response
         width: view.width
         visible: text !== ""
         topPadding: Style.stepTight
@@ -120,9 +133,19 @@ Column {
         color: failed ? Theme.danger : view.waits ? Theme.waiting : Theme.foreground
         font.pixelSize: Style.subtitle
         font.weight: Font.Normal
-        lineHeight: 1.2
+        lineHeight: 1.36
         wrapMode: Text.Wrap
         elide: Text.ElideNone
+    }
+
+    // Keep clipboard operations local to Qt. Only the visible answer is copied,
+    // never the step output or the command being reviewed.
+    TextEdit {
+        id: clipboard
+        visible: false
+        readOnly: true
+        textFormat: TextEdit.PlainText
+        Accessible.ignored: true
     }
 
     // What to do next with it. A Flow, so longer words go on to a second line rather than past the window.
@@ -130,6 +153,35 @@ Column {
         width: view.width
         spacing: Style.stepItem
         visible: !view.live && !view.keeping
+        AppAction {
+            flat: true
+            visible: response.text !== ""
+            height: AskStyle.button
+            width: Math.max(copyText.implicitWidth, copiedText.implicitWidth) + Style.stepGroup * 2
+            accessibleName: copied.running ? copiedText.text : copyText.text
+            onClicked: {
+                clipboard.text = response.text;
+                clipboard.selectAll();
+                clipboard.copy();
+                clipboard.text = "";
+                copied.restart();
+            }
+            Timer { id: copied; interval: Style.sweep }
+            Label {
+                id: copyText
+                visible: !copied.running
+                anchors.centerIn: parent
+                text: Words.tr("Copy")
+                dim: Style.textDim
+            }
+            Label {
+                id: copiedText
+                visible: copied.running
+                anchors.centerIn: parent
+                text: Words.tr("Copied")
+                dim: Style.textDim
+            }
+        }
         AskButton {
             visible: !view.isRoutine && !!view.run.request
             enabled: view.canRecall

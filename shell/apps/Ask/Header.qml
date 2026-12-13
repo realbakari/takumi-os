@@ -8,6 +8,7 @@ Item {
     id: header
     property string page: "ask"
     property string engine: ""
+    property string subject: ""
     property int waiting: 0              // routines that wait for you: said beside Routines, in amber
     signal pick(string page)
     readonly property int gap: width < Style.space(260) ? Style.stepHair : Style.stepItem
@@ -59,8 +60,10 @@ Item {
     Label {
         anchors { left: tabs.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
         visible: width >= Style.space(96)
-        horizontalAlignment: Text.AlignRight
-        micro: true
-        text: header.engine
+        horizontalAlignment: header.subject ? Text.AlignHCenter : Text.AlignRight
+        micro: !header.subject
+        font.weight: Font.Medium
+        dim: header.subject ? 1 : Style.textDim
+        text: header.subject || header.engine
     }
 }

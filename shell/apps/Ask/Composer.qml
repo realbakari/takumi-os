@@ -1,4 +1,4 @@
-// Where you ask: one field, the microphone at its left and the way to send at its right. Hold the microphone and
+// Where you ask: drafts and navigation on the left, voice and send on the right. Hold the microphone and
 // speak, let go, and what it heard is written above the field and asked; a short press listens until you stop.
 // While Intent asks something that is not a step (a password, "Keep this?"), the question stands over the field
 // in amber and the field answers it. While a step waits, Enter approves it and Esc skips it (Shift+Enter for a
@@ -15,6 +15,8 @@ Column {
     signal send(string text)
     signal approve()
     signal skip()
+    signal openRoutines()
+    signal openModels()
     spacing: Style.stepItem
 
     readonly property var question: talk && talk.question && !talk.waitingCard ? talk.question : null
@@ -41,6 +43,8 @@ Column {
     }
     function focusField() { input.forceActiveFocus(); }
     readonly property bool canRecall: !locked && !masking && !talk?.live && !input.inputMethodComposing && !input.text
+    readonly property bool canBrowse: visible && ready && !talk?.live && !question && !waitingCard && !masking && !recording && !input.inputMethodComposing
+    onCanBrowseChanged: if (!canBrowse && actions?.visible) actions.dismiss()
     function recall(request) {
         // Restore the question only. Answers, commands and past approvals
         // never enter the draft or leave the computer through this action.
@@ -112,15 +116,16 @@ Column {
     Rectangle {
         id: bar
         width: composer.width
-        height: Math.max(Style.field, (hint.visible ? hint.implicitHeight : input.height) + Style.stepBlock)
-        radius: Style.field / 2
+        readonly property int control: AskStyle.tab
+        readonly property int inset: Style.stepSnug
+        height: Math.max(control + inset * 2, (hint.visible ? hint.implicitHeight : input.height) + Style.stepBlock)
+        radius: Style.fieldRadius
         color: Theme.surface
         border.width: Style.hairline
         border.color: composer.talk?.wrong ? Theme.danger
             : composer.question || composer.waitingCard ? Theme.waiting
-            : input.activeFocus || composer.recording ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
+            : composer.recording ? Theme.accent : input.activeFocus ? Theme.accentTint(0.44) : Theme.tint(Style.lineHair)
         Behavior on border.color { ColorAnimation { duration: Style.recolor } }
-        readonly property real inset: (Style.field - AskStyle.mic) / 2
         transform: Translate { id: shakeAt; x: 0 }
         SequentialAnimation {
             id: shake
@@ -129,15 +134,37 @@ Column {
             NumberAnimation { target: shakeAt; property: "x"; to: 0; duration: AskStyle.shakeStep }
         }
 
+        AppAction {
+            id: more
+            x: bar.inset
+            anchors.verticalCenter: parent.verticalCenter
+            width: bar.control; height: width
+            radius: Style.slotRadius
+            visible: composer.ready && !composer.talk?.live && !composer.question && !composer.waitingCard && !composer.recording
+            enabled: composer.canBrowse
+            flat: true
+            color: down ? Theme.tint(Style.fillPressed) : actions.visible || hovered ? Theme.tint(Style.fillHover) : "transparent"
+            accessibleName: Words.tr("More actions")
+            Accessible.description: "Ctrl+Space"
+            onClicked: actions.show()
+            Icon {
+                anchors.centerIn: parent
+                name: "cross"
+                rotation: 45
+                color: Theme.foreground
+            }
+        }
+
         // The microphone: held, it listens until let go; its five bars follow your voice in the accent, the one
         // thing that moves while it listens.
         Pressable {
             id: mic
-            x: bar.inset
+            anchors.right: go.left
+            anchors.rightMargin: Style.stepHair
             anchors.verticalCenter: parent.verticalCenter
             visible: !composer.question && !composer.waitingCard && !composer.working
-            width: AskStyle.mic; height: AskStyle.mic
-            radius: height / 2
+            width: bar.control; height: width
+            radius: Style.slotRadius
             raised: false
             enabled: composer.ready && !!composer.ear && !input.text && !input.preeditText && !composer.talk?.live
             opacity: enabled ? 1 : Style.textFaint
@@ -181,8 +208,8 @@ Column {
             id: field
             anchors {
                 left: parent.left; right: parent.right
-                leftMargin: mic.visible ? mic.x + mic.width + Style.stepGroup : Style.stepRegion
-                rightMargin: go.visible ? bar.inset + go.width + Style.stepGroup : Style.stepRegion
+                leftMargin: more.visible ? more.x + more.width + Style.stepSnug : Style.stepBlock
+                rightMargin: go.visible ? bar.inset + go.width + (mic.visible ? mic.width + Style.stepHair : 0) + Style.stepSnug : Style.stepBlock
             }
             height: parent.height
             TextInput {
@@ -199,7 +226,7 @@ Column {
                 passwordCharacter: "•"
                 color: Theme.foreground
                 font.family: Style.uiFamily
-                font.pixelSize: Style.title
+                font.pixelSize: Style.subtitle
                 selectionColor: Theme.accentTint(Style.fillTileOn)
                 selectedTextColor: Theme.foreground
                 cursorDelegate: Rectangle { width: Style.stepHair; color: Theme.accent; visible: input.cursorVisible && !input.readOnly }
@@ -212,6 +239,11 @@ Column {
                 Keys.onPressed: event => {
                     if (input.inputMethodComposing) return;
                     if (Style.repeatedAction(event)) { event.accepted = true; return; }
+                    if (event.key === Qt.Key_Space && event.modifiers === Qt.ControlModifier && composer.canBrowse) {
+                        event.accepted = true;
+                        if (!event.isAutoRepeat) actions.show();
+                        return;
+                    }
                     switch (event.key) {
                     case Qt.Key_Return: case Qt.Key_Enter: composer.submit((event.modifiers & Qt.ShiftModifier) !== 0); break;
                     case Qt.Key_Escape: composer.backOut(); break;
@@ -233,8 +265,7 @@ Column {
                     : composer.question && composer.question.kind === "confirm" ? (composer.question.careful ? Words.tr("Shift+Enter for yes · Esc for no") : Words.tr("Enter for yes · Esc for no"))
                     : composer.question ? (composer.question.kind === "secret" ? Words.tr("Type it; it is never shown or sent to the assistant") : Words.tr("Type the answer, then Enter"))
                     : composer.working ? Words.tr("Working on it…")
-                    : field.width < AskStyle.column * 0.6 ? Words.tr("Ask for something")
-                    : Words.tr("Ask for something, or hold the microphone and say it")
+                    : field.width < Style.space(142) ? Words.tr("Ask") : Words.tr("Ask for something")
                 dim: Style.textDim
                 font.pixelSize: Style.subtitle
                 font.weight: Font.Normal
@@ -249,10 +280,10 @@ Column {
             anchors.right: parent.right
             anchors.rightMargin: bar.inset
             visible: !composer.confirming && !composer.waitingCard
-            width: stopping ? stopWord.implicitWidth + Style.stepRegion : AskStyle.mic
-            height: AskStyle.mic
+            width: stopping ? stopWord.implicitWidth + Style.stepBlock : bar.control
+            height: bar.control
             anchors.verticalCenter: parent.verticalCenter
-            radius: height / 2
+            radius: Style.slotRadius
             raised: false
             readonly property bool sendable: !composer.locked && !input.inputMethodComposing && (composer.question ? input.text.length > 0 : input.text.trim() !== "")
             enabled: stopping || sendable
@@ -277,6 +308,116 @@ Column {
                 visible: go.stopping
                 text: Words.tr("Stop")
                 font.weight: Font.DemiBold
+            }
+        }
+    }
+
+    // Keep the menu outside the Column's layout. Opening it must never move
+    // the transcript or resize the field. A short window scrolls the choices.
+    Item {
+        id: actions
+        parent: composer.Window.window?.contentItem ?? null
+        anchors.fill: parent
+        z: 1
+        visible: false
+        property point origin
+        readonly property var entries: (composer.canRecall ? [
+            { icon: "pulse", label: Words.tr("Which apps are running?") },
+            { icon: "drive", label: Words.tr("How much space is free?") }
+        ] : []).concat([
+            { icon: "history", label: Words.tr("Routines"), page: "routines" },
+            { icon: "chip", label: Words.tr("Models"), page: "models" }
+        ])
+        function show() {
+            if (!composer.canBrowse || !parent) return;
+            origin = bar.mapToItem(actions, bar.inset, 0);
+            visible = true;
+            choices.currentIndex = 0;
+            choices.positionViewAtBeginning();
+            choices.forceActiveFocus();
+        }
+        function dismiss() {
+            if (!visible) return;
+            visible = false;
+            if (composer.visible) composer.focusField();
+        }
+        function choose(entry) {
+            if (!visible || !composer.canBrowse || !entry) return;
+            dismiss();
+            if (entry.page === "routines") composer.openRoutines();
+            else if (entry.page === "models") composer.openModels();
+            else composer.recall(entry.label);
+        }
+        onWidthChanged: dismiss()
+        onHeightChanged: dismiss()
+        Window.onActiveChanged: if (!Window.active) dismiss()
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: actions.dismiss()
+            onWheel: wheel => wheel.accepted = true
+        }
+        Elevation { anchors.fill: palette; radius: palette.radius; level: 16 }
+        Rectangle {
+            id: palette
+            x: Math.min(actions.origin.x, actions.width - width - Style.stepItem)
+            y: actions.origin.y - height - Style.stepTight
+            width: Math.min(Style.space(256), actions.width - Style.stepItem * 2)
+            readonly property int room: Math.max(0, actions.origin.y - Style.stepItem)
+            readonly property int viewport: room >= Style.coreHeight + AskStyle.button * 2 ? room - Style.coreHeight : room
+            height: Math.min(choices.count * AskStyle.button + Style.stepTight * 2, viewport)
+            radius: Style.rowRadius
+            color: Theme.surface
+            border.width: Style.hairline
+            border.color: Theme.tint(Style.lineHair)
+            ListView {
+                id: choices
+                anchors { fill: parent; margins: Style.stepTight }
+                clip: true
+                model: actions.entries
+                keyNavigationWraps: true
+                boundsBehavior: Flickable.StopAtBounds
+                highlightMoveDuration: 0
+                Accessible.role: Accessible.PopupMenu
+                Accessible.name: more.accessibleName
+                onActiveFocusChanged: if (!activeFocus) actions.visible = false
+                Keys.onPressed: event => {
+                    switch (event.key) {
+                    case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
+                        if (event.isAutoRepeat) break;
+                        if (event.modifiers & Qt.ControlModifier) actions.dismiss();
+                        else actions.choose(actions.entries[currentIndex]);
+                        break;
+                    case Qt.Key_Escape: case Qt.Key_Tab: case Qt.Key_Backtab: actions.dismiss(); break;
+                    case Qt.Key_Up: case Qt.Key_Down: case Qt.Key_Control: case Qt.Key_Shift: return;
+                    default: actions.dismiss(); return;
+                    }
+                    event.accepted = true;
+                }
+                delegate: Pressable {
+                    id: choice
+                    required property int index
+                    required property var modelData
+                    width: choices.width
+                    height: AskStyle.button
+                    radius: Style.slotRadius
+                    selected: ListView.isCurrentItem
+                    Accessible.role: Accessible.MenuItem
+                    accessibleName: modelData.label
+                    onHoveredChanged: if (hovered) choices.currentIndex = index
+                    onClicked: actions.choose(modelData)
+                    Icon {
+                        id: mark
+                        anchors { left: parent.left; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                        name: choice.modelData.icon
+                        color: Theme.foreground
+                    }
+                    Label {
+                        anchors { left: mark.right; right: parent.right; margins: Style.stepItem; verticalCenter: parent.verticalCenter }
+                        text: choice.modelData.label
+                        font.weight: Font.Normal
+                    }
+                }
             }
         }
     }

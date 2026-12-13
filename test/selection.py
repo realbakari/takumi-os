@@ -1,4 +1,5 @@
 """Offscreen frame and keyboard regressions. Only Quickshell services are simulated."""
+import json
 import os
 from pathlib import Path
 from shutil import copyfile, copytree
@@ -21,8 +22,9 @@ def stage(folder):
     copytree("shell/Parts", folder / "Parts", dirs_exist_ok=True)
     copytree("shell/apps/Files", folder / "Files", dirs_exist_ok=True)
     copyfile("test/files-window.qml", folder / "FilesTest.qml")
-    for name in ("Ask/qmldir", "Ask/AskStyle.qml", "Ask/Header.qml", "Shared/AppWindow.qml"):
-        copyfile(Path("shell/apps") / name, folder / name)
+    copytree("shell/apps/Ask", folder / "Ask", dirs_exist_ok=True)
+    copytree("shell/apps/Shared", folder / "Shared", dirs_exist_ok=True)
+    copyfile("test/ask-window.qml", folder / "AskTest.qml")
     copyfile("test/appwindow.qml", folder / "AppWindowTest.qml")
     copyfile("test/selection.qml", folder / "Selection.qml")
     for part in ("Words.qml", "Words.js", "shadow-near.png", "shadow-far.png"):
@@ -42,6 +44,9 @@ def stage(folder):
         }""",
         "Io/Process": """QtObject {
             property bool running
+            property bool stdinEnabled
+            property var environment
+            function write(line) {}
             property var command
             property QtObject stdout
             property QtObject stderr
@@ -192,6 +197,98 @@ def check_window(folder):
     print("App frame resizing, narrow Ask tabs, maximise, minimise fallback and close passed")
 
 
+def check_ask(folder):
+    engine = QQmlApplicationEngine()
+    engine.addImportPath(str(folder))
+    engine.load(QUrl.fromLocalFile(str(folder / "AskTest.qml")))
+    window, = engine.rootObjects()
+    window.requestActivate()
+    records = [
+        {"id": "first", "request": "Remove KDE Connect"},
+        {"id": "first", "ran": "takumi phone status", "status": 0},
+        {"id": "first", "said": "No phones paired."},
+        {"id": "second", "request": "Which apps are running?"},
+        {"id": "second", "said": "People is open."},
+    ]
+    transcript = "\n".join(json.dumps(row) for row in records)
+    window.load(transcript, "{}", 13)
+    QTest.qWait(250)
+
+    def find(item, name):
+        if not item.isVisible():
+            return
+        if item.property("accessibleName") == name:
+            return item.mapRectToScene(item.boundingRect())
+        for child in item.childItems():
+            rect = find(child, name)
+            if rect is not None:
+                return rect
+
+    def click(name):
+        rect = find(window.contentItem(), name)
+        assert rect and window.contentItem().boundingRect().contains(rect), (name, rect)
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, rect.center().toPoint())
+        QTest.qWait(100)
+
+    def key(code, modifiers=Qt.NoModifier):
+        QTest.keyClick(window, code, modifiers)
+        QTest.qWait(70)
+
+    assert window.property("historyOpen")
+    click("Earlier")
+    assert not window.property("historyOpen")
+    window.searchHistory()
+    key(Qt.Key_K)
+    key(Qt.Key_Return)
+    assert window.property("selectedId") == "first"
+    click("Copy")
+    assert QGuiApplication.clipboard().text() == "No phones paired."
+
+    # Selecting a suggestion prepares an editable draft. A menu opened over
+    # that draft offers navigation instead, preserving every typed character.
+    click("More actions")
+    key(Qt.Key_Return)
+    assert window.activeFocusItem().property("text") == "Which apps are running?"
+    key(Qt.Key_Space, Qt.ControlModifier)
+    key(Qt.Key_Down)
+    key(Qt.Key_Return)
+    assert window.property("destination") == "models"
+    key(Qt.Key_A, Qt.ControlModifier)
+    key(Qt.Key_Backspace)
+    click("Edit request")
+    key(Qt.Key_Exclam)
+    draft = "Remove KDE Connect!"
+    assert window.activeFocusItem().property("text") == draft
+
+    window.load(transcript, "{}", 17)
+    window.resize(392, 660)
+    QTest.qWait(150)
+    click("Earlier")
+    key(Qt.Key_K)
+    key(Qt.Key_Escape)
+    assert window.property("historyOpen")
+    key(Qt.Key_Escape)
+    assert not window.property("historyOpen")
+    assert window.activeFocusItem().property("text") == draft
+
+    # An incoming decision must surface even while the search drawer owns
+    # focus. Wait out the initial guard to test deliberate approval separately.
+    window.searchHistory()
+    key(Qt.Key_K)
+    window.approval()
+    QTest.qWait(700)
+    assert not window.property("historyOpen")
+    approve = find(window.contentItem(), "Approve")
+    assert approve and window.contentItem().boundingRect().contains(approve)
+    key(Qt.Key_Return)
+    assert window.property("waiting")
+    key(Qt.Key_Escape)
+    assert window.property("declined") and not window.property("waiting")
+    assert window.activeFocusItem().property("text") == draft
+    window.close()
+    print("Ask search, copy, composer actions, edited draft and approval cancellation passed")
+
+
 def check_files(folder):
     view = QQuickView()
     view.engine().addImportPath(str(folder))
@@ -249,4 +346,5 @@ if __name__ == "__main__":
         stage(Path(temp))
         check(Path(temp))
         check_window(Path(temp))
+        check_ask(Path(temp))
         check_files(Path(temp))

@@ -83,7 +83,8 @@ ShellRoot {
         AppSurface {}
         toolbar: Header {
             page: root.page
-            engine: askStore.engineWords
+            subject: root.page === "ask" ? askPage.subject : ""
+            engine: root.page === "ask" ? "" : askStore.engineWords
             waiting: askStore.routines.filter(r => r.last && r.last.result === "waiting").length
             onPick: p => { root.page = p; if (p === "ask") askPage.focusField(); }
         }
@@ -95,7 +96,9 @@ ShellRoot {
             focus: true
             Keys.onPressed: event => {
                 if (!(event.modifiers & Qt.ControlModifier)) return;
-                if (event.key === Qt.Key_1) { root.page = "ask"; askPage.focusField(); event.accepted = true; }
+                if (root.page === "ask" && event.key === Qt.Key_B) { askPage.toggleHistory(); event.accepted = true; }
+                else if (root.page === "ask" && event.key === Qt.Key_F) { askPage.searchHistory(); event.accepted = true; }
+                else if (event.key === Qt.Key_1) { root.page = "ask"; askPage.focusField(); event.accepted = true; }
                 else if (event.key === Qt.Key_2) { root.page = "routines"; event.accepted = true; }
                 else if (event.key === Qt.Key_3) { root.page = "models"; event.accepted = true; }
             }
@@ -112,6 +115,7 @@ ShellRoot {
                 onSetUp: engine => root.setUp(engine)
                 onGoOn: (routine, step) => root.runRoutine(routine, routine, step)
                 onOpenRoutines: root.page = "routines"
+                onOpenModels: root.page = "models"
             }
             RoutinesPage {
                 anchors.fill: parent

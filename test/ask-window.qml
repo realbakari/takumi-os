@@ -1,0 +1,46 @@
+// Use the production transcript parser, approval protocol and controls without a backend.
+import QtQuick
+import "Look"
+import "Ask"
+import "Shared"
+
+AppWindow {
+    id: frame
+    preferredWidth: 1366
+    preferredHeight: 768
+    color: Theme.background
+    toolbar: Header { subject: askPage.subject }
+    readonly property bool historyOpen: askPage.historyOpen
+    readonly property string selectedId: askPage.selectedId
+    function searchHistory() { askPage.searchHistory(); }
+    property string destination: ""
+    readonly property bool waiting: session.question !== null
+    readonly property bool declined: session.declined
+    function load(records, manifest, pixels) {
+        Style.fontBase = pixels;
+        book.manifest = JSON.parse(manifest);
+        book.lastText = records;
+        book.parse();
+        askPage.focusField();
+    }
+    function approval() {
+        session.start(["mock"], {kind: "ask", request: "Remove KDE Connect", at: new Date().toISOString()});
+        session.heard("step " + JSON.stringify({n: 1, state: "waiting", risk: 2,
+            line: "takumi app remove kdeconnect", summary: "Remove an app"}), session.generation);
+        session.heard("decide Remove this app?", session.generation);
+    }
+
+    AppSurface {}
+    AskState { id: book; engine: "claude"; watching: true }
+    Talk { id: session }
+    Ear { id: mic }
+    AskPage {
+        id: askPage
+        anchors.fill: parent
+        talk: session
+        ear: mic
+        store: book
+        onOpenRoutines: frame.destination = "routines"
+        onOpenModels: frame.destination = "models"
+    }
+}
