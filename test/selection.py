@@ -1,6 +1,7 @@
 """Offscreen frame and keyboard regressions. Only Quickshell services are simulated."""
 import json
 import os
+import sys
 from pathlib import Path
 from shutil import copyfile, copytree
 from tempfile import TemporaryDirectory
@@ -214,13 +215,13 @@ def check_ask(folder):
     window.load(transcript, "{}", 13)
     QTest.qWait(250)
 
-    def find(item, name):
+    def find(item, name, role="accessibleName"):
         if not item.isVisible():
             return
-        if item.property("accessibleName") == name:
+        if item.property(role) == name:
             return item.mapRectToScene(item.boundingRect())
         for child in item.childItems():
-            rect = find(child, name)
+            rect = find(child, name, role)
             if rect is not None:
                 return rect
 
@@ -234,6 +235,15 @@ def check_ask(folder):
         QTest.keyClick(window, code, modifiers)
         QTest.qWait(70)
 
+    # A software layer can leave the whole conversation blank at 2× while
+    # item geometry and keyboard commands still work. Check actual text ink.
+    answer = find(window.contentItem(), "No phones paired.", "text")
+    assert answer and window.contentItem().boundingRect().contains(answer)
+    image = window.grabWindow()
+    scale = image.width() / window.width()
+    assert any(image.pixelColor(x, y).lightness() > 125
+               for y in range(round(answer.top() * scale), round(answer.bottom() * scale))
+               for x in range(round(answer.left() * scale), round(answer.right() * scale))), "Invisible Ask answer"
     assert window.property("historyOpen")
     click("Earlier")
     assert not window.property("historyOpen")
@@ -344,7 +354,8 @@ if __name__ == "__main__":
     app = QGuiApplication([])
     with TemporaryDirectory() as temp:
         stage(Path(temp))
-        check(Path(temp))
-        check_window(Path(temp))
+        if "--ask-only" not in sys.argv:
+            check(Path(temp))
+            check_window(Path(temp))
+            check_files(Path(temp))
         check_ask(Path(temp))
-        check_files(Path(temp))

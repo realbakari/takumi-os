@@ -60,6 +60,7 @@ jobs:
       - run: python -m pip install PySide6-Essentials==6.9.3 Pillow
       - run: ./test/run avatar
       - run: python test/selection.py
+      - run: QT_SCALE_FACTOR=2 python test/selection.py --ask-only
 
   # test/splash draws the boot screen with Arch's own plymouth in a virtual X screen, and keeps the pictures.
   splash:

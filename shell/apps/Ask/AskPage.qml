@@ -100,9 +100,6 @@ Item {
 
     ListView {
         id: list
-        // The software renderer can paint vector strokes outside a scrolled
-        // viewport. Isolate just the transcript on that renderer.
-        layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
         anchors { top: parent.top; bottom: composerBox.top; left: parent.left; leftMargin: page.inset; right: parent.right }
         visible: !page.needsSetup
         enabled: !(page.overlay && page.historyOpen)
@@ -173,6 +170,18 @@ Item {
                 onGoOn: (routine, step) => page.goOn(routine, step)
                 onOpenRoutines: page.openRoutines()
             }
+        }
+    }
+
+    // Fade partial lines at the scroll boundary. Leave the first request
+    // untouched when the transcript is at its beginning.
+    Rectangle {
+        anchors { left: list.left; right: list.right; top: list.top }
+        visible: list.visible && !list.atYBeginning && list.contentHeight > list.height
+        height: Style.stepRegion
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.background }
+            GradientStop { position: 1; color: Theme.withAlpha(Theme.background, 0) }
         }
     }
 

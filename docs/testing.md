@@ -156,7 +156,7 @@ Sky, theme gallery, app grid and profile bar. It samples intermediate frames,
 reverses preview replies, switches motion settings, pages by keyboard and
 checks confirmation before removal. It also resizes an app window, checks
 Ask tabs at normal and large text sizes and exercises the window controls.
-The Ask replay searches history, copies an answer, edits a draft and checks
+The Ask replay checks visible answer pixels at 1× and 2×, searches history, copies an answer, edits a draft and checks
 that a decision arriving during search can be declined from the keyboard.
 Files checks include a two-line name, its size, folder feedback, menu placement
 and keyboard selection across grid and list views.

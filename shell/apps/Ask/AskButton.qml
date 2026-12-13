@@ -23,6 +23,7 @@ AppAction {
         anchors.centerIn: parent
         spacing: Style.stepSnug
         Icon {
+            opacity: GraphicsInfo.api !== GraphicsInfo.Software || AskStyle.insideViewport(this) ? 1 : 0
             visible: button.icon !== ""
             anchors.verticalCenter: parent.verticalCenter
             name: button.icon || "cmd"

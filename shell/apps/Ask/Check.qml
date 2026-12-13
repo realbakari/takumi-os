@@ -29,6 +29,7 @@ Item {
         border.color: Theme.tint(check.locked ? Style.lineHair : Style.textFaint)
         Behavior on color { ColorAnimation { duration: Style.recolor } }
         Icon {
+            visible: GraphicsInfo.api !== GraphicsInfo.Software || AskStyle.insideViewport(this)
             anchors.centerIn: parent
             name: "check"
             size: parent.width - Style.stepTight
