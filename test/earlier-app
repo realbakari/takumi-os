@@ -11,6 +11,7 @@ command -v jq >/dev/null || { echo "   (jq not installed; earlier-app checks ski
 repo=$PWD; status=0; n=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-earlier-app.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
 t=$(cd "$t" && pwd -P)
+unset XDG_CONFIG_HOME XDG_DATA_HOME
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_STATE=$t/state
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$TAKUMI_STATE" "$HOME/.local/state/takumi" "$HOME/.config/takumi" "$HOME/.local/share/applications"
 jqdir=$(dirname "$(command -v jq)")
@@ -54,7 +55,7 @@ case "$*" in
 esac'
 fake pgrep '[[ -e "$FAKE/locked" ]]'
 fake wl-copy 'cat > "$FAKE/clipboard"'
-for f in gio gtk-launch gdbus xdg-open; do fake "$f" "printf '$f %s\n' \"\$*\" >> \"\$FAKE/calls\""; done
+for f in gio gtk-launch xdg-open; do fake "$f" "printf '$f %s\n' \"\$*\" >> \"\$FAKE/calls\""; done
 fake systemctl '
 printf "systemctl %s\n" "$*" >> "$FAKE/calls"
 case "$*" in *show-environment*) exit 0 ;; *is-active*) exit 1 ;; esac
@@ -215,7 +216,12 @@ printf '[{"id":7,"app_id":"firefox","title":"Docs"}]\n' > "$FAKE/windows"
 check "an app with a window open goes to it" '[[ "$(takumi earlier app firefox)" == "Went to Firefox" ]] && grep -q "niri msg action focus-window --id 7" "$FAKE/calls"'
 check "an app with none opens from its entry, found by its name" '[[ "$(takumi earlier app Mail)" == "Opened Mail" ]] && grep -q "gtk-launch org.gnome.Geary" "$FAKE/calls"'
 check "an app that is gone says so" '! takumi earlier app nothing-here >/dev/null 2>&1'
-check "Open opens the file; Show in Files asks the file manager" 'takumi earlier file "$d/draft.md" >/dev/null && grep -q "gio open $d/draft.md" "$FAKE/calls" && takumi earlier file --show "$d/Report (12.00).odt" >/dev/null && grep -q "ShowItems \[.file://$d/Report%20%2812.00%29.odt.\]" "$FAKE/calls"'
+touch "$FAKE/qs-open" "$FAKE/locked"
+check "Open opens the file; Show in Files selects it in Takumi" 'takumi earlier file "$d/draft.md" >/dev/null && grep -q "gio open $d/draft.md" "$FAKE/calls" && takumi earlier file --show "$d/Report (12.00).odt" >/dev/null && grep -Fq "ipc call files reveal $d [\"Report (12.00).odt\"] 0" "$FAKE/calls"'
+rm -f "$FAKE/qs-open" "$FAKE/locked"
+printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop\n' > "$HOME/.config/mimeapps.list"
+check "Show respects another folder app" 'takumi earlier file --show "$d/Report (12.00).odt" >/dev/null && grep -Fxq "gio open $d" "$FAKE/calls"'
+rm -f "$HOME/.config/mimeapps.list"
 
 # --- App history ---
 act=$HOME/.local/state/takumi/activity.tsv

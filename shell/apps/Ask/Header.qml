@@ -7,6 +7,7 @@ import "../Parts"
 Item {
     id: header
     property string page: "ask"
+    property bool waitingForReply: false
     property string engine: ""
     property string subject: ""
     property int waiting: 0              // routines that wait for you: said beside Routines, in amber
@@ -24,7 +25,7 @@ Item {
                 required property var modelData
                 readonly property bool current: header.page === modelData.id
                 readonly property int mark: dot.visible ? Style.threadNode + Style.stepSnug : 0
-                readonly property int room: Math.max(1, header.width - 2 * header.gap - 2 * tabs.spacing)
+                readonly property int room: Math.max(1, preferences.x - 2 * header.gap - 2 * tabs.spacing)
                 width: Math.min(Math.floor(room * [0.24, 0.42, 0.34][modelData.slot]),
                                 label.implicitWidth + mark + header.gap * 2)
                 height: AskStyle.tab
@@ -43,7 +44,7 @@ Item {
                         width: Math.max(1, Math.min(implicitWidth, tab.width - tab.mark - Style.stepTight))
                         font.pixelSize: header.width < Style.space(260) ? Style.micro : Style.body
                         text: tab.modelData.text
-                        font.weight: Font.DemiBold
+                        font.weight: tab.current ? Font.DemiBold : Font.Normal
                         opacity: tab.current ? 1 : Style.textDim
                     }
                     Rectangle {
@@ -57,8 +58,36 @@ Item {
             }
         }
     }
+    AppAction {
+        id: preferences
+        anchors { right: parent.right; rightMargin: header.gap; verticalCenter: parent.verticalCenter }
+        readonly property bool named: header.width >= Style.space(500)
+        width: AskStyle.tab + (named ? caption.implicitWidth + Style.stepSnug : 0)
+        height: AskStyle.tab
+        enabled: !header.waitingForReply
+        flat: true
+        accessibleName: Words.tr("Ask preferences")
+        Accessible.description: "Ctrl+,"
+        selected: header.page === "preferences"
+        onClicked: header.pick(selected ? "ask" : "preferences")
+        Icon {
+            anchors { left: parent.left; leftMargin: (AskStyle.tab - width) / 2; verticalCenter: parent.verticalCenter }
+            name: "toggle"
+            size: Style.icon
+            color: preferences.selected ? Theme.accent : Theme.foreground
+        }
+        Label {
+            id: caption
+            visible: preferences.named
+            anchors { left: parent.left; leftMargin: AskStyle.tab; verticalCenter: parent.verticalCenter }
+            text: Words.tr("Preferences")
+            font.weight: Font.Normal
+            font.pixelSize: Style.caption
+        }
+    }
+    Shortcut { sequence: "Ctrl+,"; enabled: preferences.enabled; onActivated: preferences.clicked() }
     Label {
-        anchors { left: tabs.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+        anchors { left: tabs.right; leftMargin: Style.stepItem; right: preferences.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
         visible: width >= Style.space(96)
         horizontalAlignment: header.subject ? Text.AlignHCenter : Text.AlignRight
         micro: !header.subject

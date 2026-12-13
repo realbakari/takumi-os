@@ -22,6 +22,7 @@ def stage(folder):
         copyfile(Path("shell") / name, folder / name)
     copytree("shell/Parts", folder / "Parts", dirs_exist_ok=True)
     copytree("shell/apps/Files", folder / "Files", dirs_exist_ok=True)
+    copyfile("test/chooser.qml", folder / "ChooserTest.qml")
     copyfile("test/files-window.qml", folder / "FilesTest.qml")
     copytree("shell/apps/Ask", folder / "Ask", dirs_exist_ok=True)
     copytree("shell/apps/Shared", folder / "Shared", dirs_exist_ok=True)
@@ -123,6 +124,16 @@ def check(folder):
     root.filter()
     QTest.qWait(450)
     assert root.property("preview") == "filtered"
+    # Restore the current theme among several choices. At 17px type and
+    # a narrow width, it should be on screen without previewing its neighbour.
+    root.appearance()
+    QTest.qWait(450)
+    assert root.property("themeIndex") == 1 and root.highlighted()
+    assert root.property("themeColumns") == 2
+    assert root.property("previews") == 2
+    QTest.keyClick(view, Qt.Key_Left)
+    QTest.qWait(450)
+    assert root.property("preview") == "other"
     root.setProperty("mode", 2)
     QTest.qWait(250)
     for key, index in [(Qt.Key_Right, 1), (Qt.Key_PageDown, 19), (Qt.Key_PageDown, 37),
@@ -270,9 +281,34 @@ def check_ask(folder):
     draft = "Remove KDE Connect!"
     assert window.activeFocusItem().property("text") == draft
 
+    # Reading width constrains both the conversation and the composer. A
+    # narrower window must still fit either selection without losing a draft.
+    assert window.property("measure") == 740
+    click("Ask preferences")
+    key(Qt.Key_Left)
+    assert window.property("measure") == 560
+    click("Conversation width · Wide")
+    assert window.property("measure") == 940
+    click("Motion · Reduced")
+    assert window.property("reduced")
+    window.systemMotion(True)
+    click("Motion · System")
+    assert window.property("reduced")
+    window.systemMotion(False)
+    assert not window.property("reduced")
+    click("Motion · Reduced")
+    key(Qt.Key_Escape)
+    assert not window.property("inPreferences")
+    assert window.activeFocusItem().property("text") == draft
+
     window.load(transcript, "{}", 17)
     window.resize(392, 660)
     QTest.qWait(150)
+    assert 0 < window.property("measure") < window.width()
+    key(Qt.Key_Comma, Qt.ControlModifier)
+    assert window.property("inPreferences")
+    click("Done")
+    assert window.activeFocusItem().property("text") == draft
     click("Earlier")
     key(Qt.Key_K)
     key(Qt.Key_Escape)
@@ -296,7 +332,28 @@ def check_ask(folder):
     assert window.property("declined") and not window.property("waiting")
     assert window.activeFocusItem().property("text") == draft
     window.close()
-    print("Ask search, copy, composer actions, edited draft and approval cancellation passed")
+    # A second engine reads the saved choices from the isolated test folder.
+    QTest.qWait(650)
+    saved = (folder / "test-ask.ini").read_text()
+    assert "readingWidth=wide" in saved and "reduced=true" in saved
+    fresh = QQmlApplicationEngine()
+    fresh.addImportPath(str(folder))
+    fresh.load(QUrl.fromLocalFile(str(folder / "AskTest.qml")))
+    window, = fresh.rootObjects()
+    window.requestActivate()
+    window.load(transcript, "{}", 13)
+    QTest.qWait(150)
+    assert window.property("measure") == 940 and window.property("reduced")
+    click("Ask preferences")
+    window.approval()
+    QTest.qWait(150)
+    assert not window.property("inPreferences") and window.property("waiting")
+    key(Qt.Key_Comma, Qt.ControlModifier)
+    assert not window.property("inPreferences") and window.property("waiting")
+    key(Qt.Key_Escape)
+    assert window.property("declined")
+    window.close()
+    print("Ask preferences, search, copy, composer actions, draft and approval cancellation passed")
 
 
 def check_files(folder):
@@ -346,8 +403,33 @@ def check_files(folder):
         QTest.keyClick(view, key, Qt.ControlModifier)
         QTest.qWait(50)
         assert root.property("lensName") == lens and root.property("cursor") == selected
+    assert root.downloaded()
     view.close()
     print("Files feedback, two-line tile sizes and keyboard selection passed")
+
+
+def check_chooser(folder):
+    view = QQuickView()
+    view.engine().addImportPath(str(folder))
+    view.setSource(QUrl.fromLocalFile(str(folder / "ChooserTest.qml")))
+    root = view.rootObject()
+    assert root, view.errors()
+    view.show()
+    view.requestActivate()
+    QTest.qWait(100)
+    QTest.keyClick(view, Qt.Key_Return)
+    assert root.property("confirming") and not root.property("response")
+    QTest.keyClick(view, Qt.Key_Escape)
+    assert not root.property("confirming") and not root.property("response")
+    root.narrow()
+    QTest.qWait(100)
+    QTest.keyClick(view, Qt.Key_A, Qt.ControlModifier)
+    QTest.keyClick(view, Qt.Key_X)
+    QTest.keyClick(view, Qt.Key_Return)
+    answer = json.loads(root.property("response"))
+    assert answer == dict(folder="/Downloads", name="x", filter=0, replace=False)
+    view.close()
+    print("Files chooser confirmation, Escape and keyboard save passed")
 
 
 if __name__ == "__main__":
@@ -358,4 +440,5 @@ if __name__ == "__main__":
             check(Path(temp))
             check_window(Path(temp))
             check_files(Path(temp))
+            check_chooser(Path(temp))
         check_ask(Path(temp))

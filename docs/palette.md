@@ -189,23 +189,25 @@ copies it. Any other search of three letters or more shows the three best at
 the bottom: "fire" finds 🔥 under Firefox.
 
 Typing `theme`, `themes` or `look` (or clicking **Look** in Quick settings)
-opens the **theme gallery** (`ThemeGrid.qml`): three columns of 16:9
-pictures, each the theme's own sky. Over it, All, Dark and Light filters,
-each with how many themes it holds (`Tab` and `Shift+Tab` step through them;
-"dark theme" or "theme light" chooses one by typing), and the phases Auto,
+opens the **theme gallery** (`ThemeGrid.qml`). Each picture shows a small
+window in the theme's colours over its sky. The gallery starts on the
+theme in use when it matches the filter. It fits up to three columns,
+wrapping the controls into two rows on narrow screens. The All, Dark and
+Light filters show their counts. Use `Tab` and `Shift+Tab` to step through
+them or type "dark theme" or "theme light". The phase control offers Auto,
 Dawn, Day, Dusk and Night. The chosen phase is the one in
 `~/.config/takumi/phase.toml` (`Theme.phasePin`): Auto while the sky follows
 the clock, or the pinned phase. A small mark sits under the phase the sky
 shows now (`Theme.phaseInUse`), so Auto never repeats its name. Resting the
-pointer on a phase shows it on the shell and Sky and leaving it puts the
+pointer on a phase for 350 ms shows it on the shell and Sky and leaving it puts the
 phase in use back (`Theme.endPhasePreview`). Page Up and Page Down move a
 screenful of cards. Only the gallery drives previews while it is visible.
 The Sky holds the last complete frame while the next picture loads, and
 late replies from older selections are discarded. Browsing keeps app
 icons cached until Takumi applies a theme. The filters are grey: the
-tab's one accent is a ring round the picture you are on. Under each picture,
-its name and its four colours (background, surface, accent, words); the
-theme you have says "In use" in words. A name does not change weight when
+tab's one accent is a ring round the picture you are on. Each name appears
+under its picture, with four colour swatches where space allows. The current
+theme shows "In use" instead of swatches. A name does not change weight when
 selected, so it never changes width, and nothing rises in when the gallery
 opens, because it opens many times a day. The arrow keys and the pointer
 move one selection, so the theme on show is always the one Enter applies; a

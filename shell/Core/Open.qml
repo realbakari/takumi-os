@@ -248,7 +248,7 @@ Item {
     readonly property int wantedHeight: {
         if (card) return Math.min(Style.coreOpenMax, Style.space(16) + cardView.implicitHeight + Style.field + Style.gap);
         if (browsing) return Math.min(Style.coreOpenMax, Style.space(16) + browseHead.height + Math.max(1, Math.ceil(apps.length / Style.appColumns)) * Style.appCell + Style.field + Style.gap);
-        if (browsingThemes) return Math.min(Style.coreOpenMax, Style.space(16) + themeHead.height + Math.max(1, Math.ceil(galleryThemes.length / Style.themeColumns)) * Style.themeCellH + Style.field + Style.gap);
+        if (browsingThemes) return Math.min(Style.coreOpenMax, Style.space(16) + themeHead.height + Math.max(1, Math.ceil(galleryThemes.length / themeGrid.columns)) * themeGrid.cellHeight + Style.field + Style.gap);
         if (browsingEmoji) return Math.min(Style.coreOpenMax, Style.space(16) + emojiHead.height + Math.max(1, Math.ceil(emojiItems.length / Style.emojiColumns)) * Style.emojiCell + Style.field + Style.gap);
         const n = list.count, plan = planRow.visible, stripHeight = showStrip ? Style.appCell + Style.space(6) : 0;
         if (n === 0) return Math.max(Style.coreOpenMin, Style.space(16) + stripHeight + (emptyHint.visible ? emptyHint.implicitHeight + Style.space(36) : 0) + Style.field + Style.gap);
@@ -721,16 +721,21 @@ Item {
         property bool chosen: false
         property string word: ""
         property string reading: ""     // a number or a mark beside the word, dimmer
-        width: pillRow.implicitWidth + Style.stepGroup * 2; height: Style.themePill; radius: height / 2
+        required property real limit
+        width: Math.min(limit, pillWord.implicitWidth + stat.implicitWidth + (reading ? Style.stepSnug : 0) + Style.stepGroup * 2)
+        height: Style.themePill; radius: Style.slotRadius
+        Accessible.checked: chosen
+        Accessible.role: Accessible.RadioButton
         color: chosen ? Theme.tint(Style.fillSelected) : hovered ? Theme.tint(Style.fillHover) : "transparent"
         Row {
-            id: pillRow
             anchors.centerIn: parent
             spacing: Style.stepSnug
-            Label { anchors.verticalCenter: parent.verticalCenter; text: pill.word; font.pixelSize: Style.caption
+            Label { id: pillWord; anchors.verticalCenter: parent.verticalCenter; text: pill.word; font.pixelSize: Style.caption
+                font.weight: Font.Normal
+                width: Math.max(0, Math.min(implicitWidth, pill.width - Style.stepItem - (stat.visible ? stat.width + Style.stepSnug : 0)))
                 color: pill.chosen ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim) }
-            Label { anchors.verticalCenter: parent.verticalCenter; visible: pill.reading !== ""; text: pill.reading
-                font.family: Style.monoFamily; font.pixelSize: Style.micro; dim: Style.textFaint }
+            Label { id: stat; anchors.verticalCenter: parent.verticalCenter; visible: pill.reading !== ""; text: pill.reading
+                font.weight: Font.Normal; font.pixelSize: Style.micro; dim: Style.textDim }
         }
     }
 
@@ -740,15 +745,30 @@ Item {
         id: themeHead
         visible: pane.browsingThemes
         anchors { left: parent.left; right: parent.right; top: pane.fromTop ? fieldBox.bottom : parent.top; leftMargin: Style.stepBlock + Style.stepHair; rightMargin: Style.stepBlock + Style.stepHair }
-        height: Style.themeHead
+        readonly property bool stacked: modes.implicitWidth + phases.implicitWidth + Style.stepBlock > width
+        height: stacked ? 2 * Style.themePill + 3 * Style.stepItem : Style.themeHead
+
+        Rectangle {
+            anchors { fill: modes; margins: -Style.stepHair }
+            radius: Style.slotRadius + Style.stepHair
+            color: Theme.tint(Style.fillTile)
+        }
+        Rectangle {
+            anchors { fill: phases; margins: -Style.stepHair }
+            radius: Style.slotRadius + Style.stepHair
+            color: Theme.tint(Style.fillTile)
+        }
 
         Row {
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            id: modes
+            x: themeHead.stacked ? Math.round((parent.width - width) / 2) : 0
+            y: Style.stepItem
             spacing: Style.stepHair
             Repeater {
                 model: [{ id: "all", label: Words.tr("All") }, { id: "dark", label: Words.tr("Dark") }, { id: "light", label: Words.tr("Light") }]
                 delegate: Pill {
                     required property var modelData
+                    limit: Math.max(1, Math.floor((themeHead.width - 2 * modes.spacing) / 3))
                     chosen: pane.galleryMode === modelData.id
                     word: modelData.label
                     reading: String(pane.galleryCounts[modelData.id] ?? "")
@@ -758,7 +778,9 @@ Item {
             }
         }
         Row {
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            id: phases
+            x: themeHead.stacked ? Math.round((parent.width - width) / 2) : parent.width - width
+            y: parent.height - Style.stepItem - height
             spacing: Style.stepHair
             // The chosen pill is what you chose: Auto while the sky follows the clock, or the phase you pinned. A
             // small mark sits under the phase showing now, so Auto never repeats its name. Resting on a phase shows
@@ -768,21 +790,24 @@ Item {
                 delegate: Pill {
                     id: phasePill
                     required property string modelData
+                    limit: Math.max(1, Math.floor((themeHead.width - 4 * phases.spacing) / 5))
                     readonly property string nowWord: Words.tr(Theme.phaseInUse.charAt(0).toUpperCase() + Theme.phaseInUse.slice(1))
                     readonly property bool now: modelData === Theme.phaseInUse
                     chosen: modelData === Theme.phasePin
                     word: Words.tr(modelData.charAt(0).toUpperCase() + modelData.slice(1))
                     accessibleName: modelData === "auto" ? (chosen ? Words.tr("Follow the clock, in use, {phase} now", { phase: nowWord }) : Words.tr("Follow the clock"))
                                                          : (chosen ? Words.tr("Keep it {phase}, in use", { phase: word }) : Words.tr("Keep it {phase}", { phase: word }))
-                    onHoveredChanged: {
-                        if (!pane.active || !pane.browsingThemes || modelData === "auto") return;
-                        if (hovered) Theme.previewPhase(modelData); else Theme.endPhasePreview();
+                    Timer {
+                        interval: Style.previewDwell
+                        running: phasePill.hovered && pane.active && pane.browsingThemes && phasePill.modelData !== "auto"
+                        onTriggered: Theme.previewPhase(phasePill.modelData)
                     }
+                    onHoveredChanged: if (!hovered && Theme.previewingPhase === modelData) Theme.endPhasePreview()
                     onClicked: { Theme.endPhasePreview(); pane.launch(["takumi", "phase", "set", modelData]); }
                     Rectangle {   // the phase the sky shows now
                         visible: phasePill.now
-                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.stepHair }
-                        width: Style.stepTight; height: width; radius: width / 2
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.hairline }
+                        width: Style.stepTight; height: Style.stepHair; radius: height / 2
                         color: Theme.withAlpha(Theme.foreground, Style.textDim)
                     }
                 }
@@ -794,7 +819,6 @@ Item {
         visible: pane.browsingThemes
         anchors { left: parent.left; right: parent.right; top: themeHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         themes: pane.galleryThemes
-        onThemesChanged: currentIndex = themes.length ? 0 : -1
         onPreviewRequested: slug => { if (pane.active && pane.browsingThemes) Theme.preview(slug); }
         onChosen: row => {
             if (!row) return;

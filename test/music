@@ -138,12 +138,50 @@ mv "$m" "$t/away"; rm -rf "$XDG_CACHE_HOME/takumi/music"
 check "an empty Music folder: 3, said" '[[ "$(said takumi music play)" == "3|No songs in $m yet" ]]'
 mv "$t/away" "$m"
 
+# Open the selection passed to Music by a desktop launcher, without a library or an existing window.
+mkdir -p "$HOME/Downloads" "$XDG_CONFIG_HOME"
+first="$HOME/Downloads/First track.mp3"; second="$HOME/Downloads/-Café.flac"; broken="$HOME/Downloads/"$'two\nlines.mp3'
+touch "$first" "$second" "$broken"
+printf '#!/bin/sh\ntest -f "$FAKE/open"\n' > "$t/b/pgrep"
+printf '#!/bin/sh\necho "$*" >> "$FAKE/music-qs"\n' > "$t/b/qs"
+cat > "$t/b/niri" <<'FAKE'
+#!/bin/sh
+if [ "$*" = "msg -j windows" ]; then echo '[{"title":"Music","id":7}]'; else echo "$*" >> "$FAKE/focus"; fi
+FAKE
+chmod +x "$t/b/"{pgrep,qs,niri}
+room="$XDG_RUNTIME_DIR/takumi/music"
+check "opening downloads starts playback in Music" '[[ "$(said takumi music open "$first" "$second")" == "0|Music is open" ]] && args --playlist-start=0'
+for _ in $(seq 30); do [[ -S "$room/mpv.sock" && -s "$FAKE/music-qs" ]] && break; sleep 0.1; done
+check "shows the tracks in order before a first library scan" 'takumi music now | jq -e --arg a "$first" --arg b "$second" ".playing and .count == 2 and .song.t == \"First track\" and .song.p == \$a and .next[0].p == \$b" >/dev/null'
+pid=$(cat "$room/mpv.pid")
+check "one missing file or a line break rejects the entire selection" '[[ "$(said takumi music open "$second" "$HOME/Missing")" == 2\|* && "$(said takumi music open "$broken")" == 2\|* ]]'
+touch "$FAKE/open"
+check "a bare launch brings the window forward" 'takumi music open >/dev/null && grep -q "ipc call music front" "$FAKE/music-qs" && grep -qx "msg action focus-window --id 7" "$FAKE/focus"'
+check "the queue and player survived both invalid selections and the bare launch" '[[ "$pid" == "$(cat "$room/mpv.pid")" && "$(cat "$room/queue.txt")" == "$(printf "%s\n" "$first" "$second")" ]]'
+takumi music stop >/dev/null
+
+types=$(grep '^audio/' config/mimeapps.list | cut -d= -f1 | tr '\n' ';')
+check "Music advertises every audio type assigned by Defaults" 'grep -qxF "MimeType=$types" default/applications/takumi-music.desktop && [[ "$(source lib/apps.sh; apps_kind_types music)" == "$(tr ";" " " <<< "${types%;}")" ]]'
+file="$XDG_CONFIG_HOME/mimeapps.list"; migration=migrations/20261214031000-music-opens-audio.sh
+{
+  echo '[Default Applications]'
+  printf '%s=io.github.celluloid_player.Celluloid.desktop\n' audio/mpeg audio/flac audio/ogg audio/x-wav video/mp4
+  echo '[Added Associations]'
+  echo 'audio/mpeg=other.desktop;'
+} > "$t/stock"
+cp "$t/stock" "$file"
+"$migration"; "$migration"
+check "upgrades stock audio once and keeps video, added associations and a backup" 'cmp "$t/stock" "$file".bak-music-* && grep -q "^video/mp4=io.github.celluloid_player.Celluloid.desktop$" "$file" && grep -qx "audio/mpeg=other.desktop;" "$file" && [[ "$(grep "^audio/.*=takumi-music.desktop$" "$file")" == "$(grep "^audio/" config/mimeapps.list)" ]]'
+sed 's|^audio/flac=.*|audio/flac=other.desktop;|' "$t/stock" > "$t/chosen"
+cp "$t/chosen" "$file"; "$migration"
+check "any user choice keeps the existing audio defaults" 'cmp "$t/chosen" "$file"'
+
 # The window, and the files.
 w="shell/apps/music.qml shell/apps/Music"
 check "the window runs nothing but takumi" '! grep -rqE "FileView|\"sh\"|\"bash\"|python|curl|\"mpv\"" $w && [[ -z "$(grep -rhoE "(execDetached|command:) *\[\"[a-z]+\"" $w | grep -v "\"takumi\"")" ]]'
 check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
 check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
-check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi music open" default/applications/takumi-music.desktop && [[ -f default/app-faces/takumi-music.svg ]] && grep -qE "^takumi[[:space:]]+Music[[:space:]]+takumi-music" default/app-faces/apps.tsv'
+check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi music open %F" default/applications/takumi-music.desktop && [[ -f default/app-faces/takumi-music.svg ]] && grep -qE "^takumi[[:space:]]+Music[[:space:]]+takumi-music" default/app-faces/apps.tsv'
 
 if command -v node >/dev/null; then check "a library error retains the previous albums until a successful refresh" 'node test/music-library.js'; fi
 

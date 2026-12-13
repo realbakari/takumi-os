@@ -4,6 +4,15 @@ sudo install -Dm644 "$TAKUMI_PATH/default/wayland-sessions/takumi.desktop" /usr/
 sudo install -Dm755 "$TAKUMI_PATH/default/takumi-session"                 /usr/bin/takumi-session
 for u in "$TAKUMI_PATH"/default/systemd/user/*; do sudo install -Dm644 "$u" "/usr/lib/systemd/user/$(basename "$u")"; done
 for a in "$TAKUMI_PATH"/default/applications/*.desktop; do [[ -f "$a" ]] && sudo install -Dm644 "$a" "/usr/share/applications/$(basename "$a")"; done   # /usr/share/applications/takumi-*.desktop: Takumi's own apps
+# /usr/share/applications/mimeinfo.cache, including new handlers on existing installations.
+if command -v update-desktop-database >/dev/null; then sudo update-desktop-database /usr/share/applications; fi
+# /usr/local/share takes precedence without replacing another file manager's packaged activator.
+sudo install -Dm644 "$TAKUMI_PATH/default/files/manager.py" /usr/share/takumi/files/manager.py
+sudo install -Dm644 "$TAKUMI_PATH/default/files/org.freedesktop.FileManager1.service" /usr/local/share/dbus-1/services/org.freedesktop.FileManager1.service
+sudo install -Dm644 "$TAKUMI_PATH/default/files/chooser.py" /usr/share/takumi/files/chooser.py
+sudo install -Dm644 "$TAKUMI_PATH/default/files/org.freedesktop.impl.portal.desktop.takumi.service" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.takumi.service
+sudo install -Dm644 "$TAKUMI_PATH/default/files/takumi.portal" /usr/share/xdg-desktop-portal/portals/takumi.portal
+sudo install -Dm644 "$TAKUMI_PATH/etc/xdg/xdg-desktop-portal/niri-portals.conf" /etc/xdg/xdg-desktop-portal/niri-portals.conf
 # The login screen: greetd with Takumi's greeter, unless another login manager is already in charge.
 . "$TAKUMI_PATH/lib/rooms.sh"
 # One password when the disk is encrypted: it was opened with its owner's password a moment ago, so the

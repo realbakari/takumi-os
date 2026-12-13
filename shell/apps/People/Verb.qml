@@ -18,7 +18,7 @@ AppAction {
         anchors.centerIn: parent
         text: verb.text
         font.pixelSize: verb.small ? Style.caption : Style.body
-        font.weight: verb.primary ? Font.DemiBold : Font.Medium
+        font.weight: verb.labelWeight
         color: verb.danger && !verb.primary ? Theme.danger : verb.ink
         elide: Text.ElideNone
     }

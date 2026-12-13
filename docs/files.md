@@ -3,16 +3,37 @@
 Your folders, in a window of Takumi's own. It opens on the folder itself at its most useful scale, is worked
 from the keys first, and every mark on it is a reading of something true: how big, how old, how full.
 
-It is the file manager, and the only one you meet: folders open in it (`inode/directory`, [apps.md](apps.md)),
-"Show in folder" elsewhere in Takumi opens it with the file chosen, and it does what GNOME Files did, archives
-and Open With included. GNOME Files (nautilus) is still installed, because xdg-desktop-portal-gnome needs it
-to draw every app's open and save dialogs, but it is out of sight: a migration hides its app entry
-(`~/.local/share/applications/org.gnome.Nautilus.desktop`, `Hidden=true`; delete the file to see it again).
+Files handles folders (`inode/directory`) and local browser downloads. A home migration
+repairs missing and old folder defaults, keeping explicit alternatives. A visible custom
+Nautilus launcher is preserved. The hidden compatibility entry lives at
+`~/.local/share/applications/org.gnome.Nautilus.desktop`.
+
+## Browser downloads
+
+The session starts `takumi-files.service` after importing the display environment. It handles
+[FileManager1](https://wiki.freedesktop.org/Specifications/file-manager-interface/) on the session bus.
+“Show in folder” selects local files together in their parent folder, including hidden items.
+“Properties” opens Peek. A single request must refer to one folder. Remote URLs are rejected.
+If a different file manager is selected, the folder opens through the system default.
+
+The [file chooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.FileChooser.html)
+starts `takumi-chooser.service` on demand. Single downloads, unfiltered single opens and folder
+selection use a separate Files window. Double-click a folder to enter it, use Alt+Up to go
+up, Ctrl+H for hidden items and Escape to cancel. Save asks before returning an existing
+filename. The portal returns the local file address to the app, which writes the download.
+Each request has its own private response directory in the session runtime folder.
+
+Multiple selection, filtered opens, batch saves and application-specific option controls
+go to the GTK portal. Firefox defaults to the portal. Applications using their own dialogs
+or a user portal override can still display a different chooser.
 
 ## What it does
 
 ```
 takumi files [folder or file]          the window, on a folder, or on a file's folder with the file chosen
+takumi files --reveal <path…>          select items in their containing folder
+takumi files --properties <path…>      select items and open Peek on the first
+takumi files --folders <folder>        open a folder using the configured manager
 takumi files list <folder>             what a folder holds, as JSON: name, kind, size, modified, hidden
 takumi files find [--json] [--hidden] [--most <n>] <folder> <words…>   names below a folder holding every word
 takumi files open [--with <app>] <file…>   open files in the apps chosen for them, or in another app

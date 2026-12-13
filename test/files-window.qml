@@ -26,6 +26,14 @@ FilesPage {
         browser.lens = "grid";
         browser.pick(filename);
     }
+    function downloaded() {
+        browser.startSeek();
+        browser.reveal("/Videos", [".new clip.mp4", filename], false);
+        const waiting = !browser.loaded && !browser.seeking;
+        browser.heard({ name: "Videos", folder: "/Videos", parent: "/", writable: true, disk: null,
+            items: browser.items.concat([{ name: ".new clip.mp4", hidden: true, kind: "video", size: 120, mtime: 1 }]) });
+        return waiting && browser.cursorName === ".new clip.mp4" && browser.chosenCount === 2;
+    }
     function narrow() {
         Style.fontBase = 17;
         Style.reduceMotion = true;

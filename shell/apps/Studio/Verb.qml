@@ -42,7 +42,7 @@ AppAction {
         // Longer words (German, French) shrink a little to fit the pane before anything is cut.
         fontSizeMode: Text.HorizontalFit
         minimumPixelSize: Style.caption
-        font.weight: verb.primary ? Font.DemiBold : Font.Medium
+        font.weight: verb.labelWeight
     }
     Label {
         id: hint

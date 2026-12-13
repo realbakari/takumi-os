@@ -231,6 +231,7 @@ window-rule {
 }
 // Open and Save dialogs float in the centre instead of pushing windows aside on the strip.
 window-rule {
+    match app-id=r#"^org\.quickshell$"# title=r#"^Choose in Files$"#
     match app-id=r#"^(xdg-desktop-portal-gtk|org\.gnome\.Nautilus)$"# title=r#"^(Open|Save|Choose|Select|All Files|.*wants to (open|save))"#
     open-floating true
     default-column-width { fixed 880; }

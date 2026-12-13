@@ -251,10 +251,34 @@ mkdir -p "$t/m/.config"; printf '[Default Applications]\ninode/directory=org.gno
 mkdir -p "$t/k/.config"; printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop\n' > "$t/k/.config/mimeapps.list"
 for h in m k; do HOME=$t/$h bash migrations/*-files-is-the-file-manager.sh; done
 check "a home still on GNOME Files moves to Files; one that chose another keeps it" 'grep -qx "inode/directory=takumi-files.desktop" "$t/m/.config/mimeapps.list" && grep -qx "text/plain=org.gnome.TextEditor.desktop" "$t/m/.config/mimeapps.list" && grep -qx "inode/directory=org.kde.dolphin.desktop" "$t/k/.config/mimeapps.list" && ls "$t/m/.config" | grep -q "mimeapps.list.bak-"'
-check "GNOME Files stays, for the open and save dialogs, so it is never offered for removal" 'grep -q "^nautilus .*open and save dialog" install/packages/desktop.txt'
+check "retain GNOME portal compatibility and route file dialogs to Takumi first" 'grep -q "^nautilus " install/packages/desktop.txt && grep -Fxq "org.freedesktop.impl.portal.FileChooser=takumi;gtk;" etc/xdg/xdg-desktop-portal/niri-portals.conf && grep -Fxq "DBusName=org.freedesktop.impl.portal.desktop.takumi" default/files/takumi.portal'
 mkdir -p "$t/o/.local/share/applications"; printf '[Desktop Entry]\nName=Mine\nExec=nautilus\n' > "$t/o/.local/share/applications/org.gnome.Nautilus.desktop"
 for h in m o; do HOME=$t/$h bash migrations/*-gnome-files-out-of-sight.sh; done
 check "GNOME Files is out of sight, unless you wrote its entry yourself" 'grep -qx "Hidden=true" "$t/m/.local/share/applications/org.gnome.Nautilus.desktop" && grep -qx "Name=Mine" "$t/o/.local/share/applications/org.gnome.Nautilus.desktop" && ! grep -q Hidden "$t/o/.local/share/applications/org.gnome.Nautilus.desktop"'
+
+# Folder defaults in homes that already ran the original migration.
+folder_migration=migrations/20261214032000-folder-defaults.sh
+mkdir -p "$t/prefs" "$t/legacy/.local/share/applications"
+pref=$t/prefs/mimeapps.list
+printf '[Added Associations]\ninode/directory=org.gnome.Nautilus.desktop;\n[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;fallback.desktop;\n' > "$pref"
+cp "$pref" "$t/original"
+for _ in 1 2; do XDG_CONFIG_HOME=$t/prefs HOME=$t/m bash "$folder_migration"; done
+check "folder repair keeps a backup, fallback apps and the association list" 'cmp "$t/original" "$pref".bak-* && grep -Fxq "inode/directory=takumi-files.desktop;fallback.desktop;" "$pref" && grep -Fxq "inode/directory=org.gnome.Nautilus.desktop;" "$pref"'
+printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\n' > "$t/prefs/niri-mimeapps.list"
+printf '[Default Applications]\ninode/directory=other.desktop;\n' > "$t/prefs/takumi-mimeapps.list"
+HOME=$t/m XDG_CONFIG_HOME=$t/prefs bash "$folder_migration"
+check "only the stale desktop override changes and the current desktop wins" '( . lib/files.sh; export HOME=$t/m XDG_CONFIG_HOME=$t/prefs; grep -Fxq "inode/directory=takumi-files.desktop;" "$t/prefs/niri-mimeapps.list" && XDG_CURRENT_DESKTOP=niri files_takumi_is_default && ! XDG_CURRENT_DESKTOP=Takumi:niri files_takumi_is_default )'
+printf '[Added Associations]\ninode/directory=other.desktop;\n' > "$t/k/.config/mimeapps.list"
+HOME=$t/k bash "$folder_migration"
+check "an association alone still needs a folder default" '( . lib/files.sh; [[ $(files_folder_choice "$t/k/.config/mimeapps.list") == takumi-files.desktop ]] && grep -Fxq "inode/directory=other.desktop;" "$t/k/.config/mimeapps.list" )'
+printf '[Default Applications]\ninode/directory=other.desktop;\n' > "$t/legacy/.local/share/applications/mimeapps.list"
+HOME=$t/legacy bash "$folder_migration"
+check "an older explicit default is not masked" '( . lib/files.sh; [[ ! -e "$t/legacy/.config/mimeapps.list" ]] && ! HOME=$t/legacy files_takumi_is_default )'
+mkdir -p "$t/o/.config"
+printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\n' > "$t/o/.config/mimeapps.list"
+HOME=$t/o bash "$folder_migration"
+check "a custom visible launcher for the previous manager is respected" '( . lib/files.sh; ! HOME=$t/o files_takumi_is_default )'
+check "without any preference, reveals still use Takumi" '( . lib/files.sh; HOME=$t/unconfigured files_takumi_is_default )'
 
 # Archives, emptying the Trash, and opening with another app.
 A=$t/arch; mkdir -p "$A/one/sub"; echo hi > "$A/one/a.txt"; echo yo > "$A/b.txt"
@@ -273,5 +297,18 @@ printf '[Desktop Entry]\nType=Application\nName=Files\nExec=takumi files %%U\nMi
 printf '#!/bin/sh\ncase "$1 $2" in "query filetype") echo text/markdown ;; "query default") echo plain.desktop ;; esac\n' > "$W2/bin/xdg-mime"; chmod +x "$W2/bin/xdg-mime"
 check "open with: the apps for its type, and for plain text, the one in use first, never Files" '[[ "$(PATH="$W2/bin:$PATH" TAKUMI_APPS_DIRS="$W2/apps" takumi files with "$W2/n.md" | jq -sc "map([.name, .default])")" == "[[\"Anything Text\",true],[\"Writer\",false]]" ]]'
 
+# Exercise the running window path with an encoded URL and a literal sibling.
+mkdir -p "$t/bridge/.config/niri/takumi"
+printf '#!/bin/sh\nexit 0\n' > "$t/bin/pgrep"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/args"\n' > "$t/bin/qs"
+printf '#!/bin/sh\necho "[]"\n' > "$t/bin/niri"
+chmod +x "$t/bin/pgrep" "$t/bin/qs" "$t/bin/niri"
+touch "$W/A #1" "$W/-100%"
+HOME="$t/bridge" takumi files --reveal "file://localhost$W/A%20%231" "$W/-100%" >/dev/null
+check "browser reveal reuses Files over IPC, keeping names literal" 'grep -qx reveal "$t/bridge/args" && grep -Fxq "[\"A #1\",\"-100%\"]" "$t/bridge/args"'
+rule=$t/bridge/.config/niri/takumi/defaults.kdl
+sed '/Choose in Files/d' config/niri/takumi/defaults.kdl > "$rule"
+for _ in 1 2; do HOME="$t/bridge" migrations/20261214033000-files-dialog.sh; done
+check "an existing desktop floats the chooser exactly once" 'cmp -s "$rule" config/niri/takumi/defaults.kdl'
 echo "   $n files checks"
 exit $status

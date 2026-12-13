@@ -1,0 +1,9 @@
+[Unit]
+Description=Show downloads and folders in Takumi Files
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.FileManager1
+ExecStart=/usr/bin/python /usr/share/takumi/files/manager.py
+Restart=on-failure

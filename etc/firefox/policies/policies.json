@@ -17,6 +17,10 @@
         "Value": false,
         "Status": "default"
       },
+      "widget.use-xdg-desktop-portal.file-picker": {
+        "Value": 1,
+        "Status": "default"
+      },
       "widget.wayland.fractional-scale.enabled": {
         "Value": true,
         "Status": "default"

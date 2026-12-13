@@ -26,6 +26,9 @@ Item {
     property var forth: []
     property string pendingSelect: ""    // a name to choose once the folder has been read
 
+    property var pendingReveal: null
+    signal revealed()
+
     // --- How it is shown ---
     property string lens: "list"         // list or grid: one body, two lenses, the same choice in both
     property string order: "name"        // name, changed or size
@@ -89,7 +92,7 @@ Item {
         const start = d.getTime() / 1000;
         return view.filter(i => i.modified >= start).length;
     }
-    readonly property bool inTrash: places !== null && places.trash && folder === places.trash.path
+    readonly property bool inTrash: !!places?.trash && folder === places.trash.path
 
     // --- The side ---
     property var places: null            // { places, trash, drives, disk }
@@ -218,7 +221,39 @@ Item {
         if (folder !== "" && path !== folder) { back = back.concat([location()]); forth = []; }
         open(path, select ?? "");
     }
+    // A browser may have just finished renaming a partial download. Re-read
+    // even the current folder if the last watcher snapshot predates the file.
+    function reveal(path, names, details) {
+        if (seeking) endSeek();
+        typingPath = false;
+        finding = "";
+        renaming = "";
+        withFor = "";
+        peeking = false;
+        if (names.some(n => n.startsWith("."))) showHidden = true;
+        if (folder !== path) go(path, "");
+        else if (!loaded || names.some(n => positions[n] === undefined)) open(path, "", true);
+        pendingSelect = "";
+        pendingReveal = { names, details };
+        if (loaded) finishReveal();
+    }
+    function finishReveal() {
+        const request = pendingReveal;
+        pendingReveal = null;
+        clearSelection();
+        if (items.some(i => i.hidden && request.names.includes(i.name))) showHidden = true;
+        const visibleNames = request.names.filter(n => positions[n] !== undefined);
+        if (visibleNames.length) {
+            pick(visibleNames[0]);
+            const selected = Object.create(null);
+            for (const n of visibleNames) selected[n] = true;
+            chosen = selected;
+            if (request.details) togglePeek();
+        }
+        revealed();
+    }
     function open(path, select, force) {
+        pendingReveal = null;
         if (!force && path === folder && loaded) { if (select) pick(select); return; }
         pendingSelect = select;
         if (folder !== path) { clearSelection(); items = []; renaming = ""; finding = ""; if (seeking) endSeek(); }
@@ -237,6 +272,7 @@ Item {
         if (!Array.isArray(j.items)) return;
         folder = j.folder; name = j.name; parentFolder = j.parent; writable = j.writable; disk = j.disk;
         items = j.items; loaded = true; problem = "";
+        if (pendingReveal) { finishReveal(); return; }
         if (pendingSelect !== "") { pick(pendingSelect); pendingSelect = ""; }
         if (peeking) peekNow();
     }
@@ -811,6 +847,9 @@ Item {
 
     Component.onCompleted: {
         readPlaces();
-        go(Quickshell.env("TAKUMI_FILES_START") || home(), Quickshell.env("TAKUMI_FILES_SELECT") || "");
+        const start = Quickshell.env("TAKUMI_FILES_START") || home();
+        const batch = Quickshell.env("TAKUMI_FILES_NAMES");
+        if (batch) reveal(start, JSON.parse(batch), Quickshell.env("TAKUMI_FILES_DETAILS") === "1");
+        else go(start, Quickshell.env("TAKUMI_FILES_SELECT") || "");
     }
 }

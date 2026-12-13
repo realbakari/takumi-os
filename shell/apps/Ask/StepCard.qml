@@ -87,7 +87,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 Ring { anchors.centerIn: parent; visible: card.st === "running" }
                 Icon {
-                    opacity: GraphicsInfo.api !== GraphicsInfo.Software || AskStyle.insideViewport(this) ? 1 : 0
+                    opacity: GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
                     anchors.centerIn: parent
                     visible: card.st !== "running" && card.st !== "skipped"
                     name: card.st === "done" ? "check" : card.failed ? "cross" : card.waiting ? "bell" : "clock"
@@ -136,7 +136,7 @@ Rectangle {
                     : card.failed && Theme.mode !== "light" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
             Icon {
-                opacity: GraphicsInfo.api !== GraphicsInfo.Software || AskStyle.insideViewport(this) ? 1 : 0
+                opacity: GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
                 visible: card.settled
                 anchors { right: parent.right; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
                 name: "chevron"

@@ -1,0 +1,8 @@
+[Unit]
+Description=Takumi Files chooser
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.takumi
+ExecStart=/usr/bin/python /usr/share/takumi/files/chooser.py

@@ -157,7 +157,9 @@ Rest details:
 - **Numbers** are measured against their widest value ("100%") so the
   capsule never shifts as they change.
 - When the focused column fills the strip (maximized or fullscreen), the
-  Core slides below the edge and gives its space back.
+  Core slides past its edge and gives its space back. Overview also hides
+  the resting Core, keeping the existing layout. Both clear the input and
+  blur regions immediately. The blur follows the moving capsule on return.
 
 Notices replace popups and the on-screen display. Any command can send one:
 
@@ -576,8 +578,11 @@ wash. The highlight follows the phase across the header, dims on inactive
 windows and jumps directly to its destination with reduced motion.
 Sketch keeps its drawing paper.
 
-`Parts/AppAction.qml` gives Calendar, Focus, People, Health, Phone,
+`Parts/AppAction.qml` gives Ask, Calendar, Focus, People, Health, Phone,
 Move In and Studio a shared keyboard focus ring and button material.
+Primary buttons use a semibold label on an accent capsule. Secondary
+actions use regular text and a single fine border. Groups in the Files
+toolbar share a tinted background and use the accent for selection.
 Tab reaches each enabled action. Space, Return and keypad Enter activate
 it on release. Auto-repeat, focus loss and disabling cancel further input.
 Headings use `Style.headingTracking` multiplied by the chosen type size.

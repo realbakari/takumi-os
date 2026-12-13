@@ -35,16 +35,4 @@ Singleton {
     readonly property int modelActions: Style.space(132)   // its buttons, right of the scale, as wide on every lane
     readonly property int modelsEvery:  4000               // ms between readings of the models while the page shows
     readonly property int deleteWindow: 3000               // ms a pressed Delete waits for the second press
-
-    // Qt's software renderer can paint Shape strokes outside a scrolled
-    // viewport. Cull only the clipped glyphs, keeping the text and controls
-    // in the ordinary scene graph at every display scale.
-    function insideViewport(item) {
-        let top = 0;
-        for (let node = item; node && node.parent; node = node.parent) {
-            top += node.y;
-            if (node.parent.clip && (top < 0 || top + item.height > node.parent.height)) return false;
-        }
-        return true;
-    }
 }

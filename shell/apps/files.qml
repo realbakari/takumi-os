@@ -22,6 +22,12 @@ ShellRoot {
     IpcHandler {
         target: "files"
         function go(folder: string, name: string): void { root.choosing = false; fileStore.go(folder, name); win.visible = true; }
+        function reveal(folder: string, names: string, details: int): void {
+            root.choosing = false;
+            fileStore.reveal(folder, JSON.parse(names), details === 1);
+            win.visible = true;
+            page.refocus();
+        }
         function profile(folder: string): void { fileStore.go(folder, ""); root.choosing = true; win.visible = true; }
     }
 

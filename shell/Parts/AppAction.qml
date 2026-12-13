@@ -11,13 +11,19 @@ Pressable {
     readonly property bool down: pressed || heldKey !== 0
     activeFocusOnTab: true
     scale: down ? Style.press : 1
-    radius: height / 2
-    raised: !flat && !primary && enabled
+    radius: primary || flat ? height / 2 : Math.min(height / 2, Style.slotRadius)
+    // Keep the primary verb prominent. Secondary actions have a single
+    // quiet edge instead of a raised surface inside another surface.
+    readonly property int labelWeight: primary ? Font.DemiBold : Font.Normal
+    border.width: !flat && !primary && enabled ? Style.hairline : 0
+    border.color: selected ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
     opacity: enabled ? 1 : Style.textFaint
     Behavior on opacity { NumberAnimation { duration: Style.fade } }
 
     color: primary && enabled ? (down ? Qt.darker(Theme.accent, 1.09) : hovered ? Qt.lighter(Theme.accent, 1.04) : Theme.accent)
-         : down ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover)
+         : down ? Theme.tint(Style.fillPressed)
+         : !flat && selected ? Theme.accentTint(Style.fillTileOn)
+         : hovered ? Theme.tint(flat ? Style.fillHover : Style.fillCurrent)
          : flat ? "transparent" : Theme.tint(Style.fillTile)
     readonly property color ink: primary && enabled ? Theme.background : Theme.foreground
     // A filled action catches light along the same edge as a raised one.
@@ -26,9 +32,9 @@ Pressable {
         radius: action.radius
         visible: action.primary && action.enabled
         gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, action.down ? 0 : 0.17) }
+            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, action.down ? 0 : 0.08) }
             GradientStop { position: 0.55; color: Qt.rgba(1, 1, 1, 0) }
-            GradientStop { position: 1; color: Qt.rgba(0, 0, 0, action.down ? 0 : 0.06) }
+            GradientStop { position: 1; color: Qt.rgba(0, 0, 0, action.down ? 0 : 0.03) }
         }
     }
     // Keep the ring inside the hit area so clipping a scrolling row cannot cut it off.

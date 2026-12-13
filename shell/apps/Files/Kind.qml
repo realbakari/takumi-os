@@ -44,6 +44,11 @@ Item {
     width: side
     height: side
 
+    // Vector strokes can escape a scrolled row on the software renderer.
+    component Mark: Icon {
+        opacity: !visible || GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
+    }
+
     // A picture, as itself: the shape it has, inside the cell, with a hairline round it.
     Image {
         id: pic
@@ -108,7 +113,7 @@ Item {
                     GradientStop { position: 0.65; color: Theme.accent }
                     GradientStop { position: 1; color: Qt.darker(Theme.accent, 1.12) }
                 }
-                Icon {
+                Mark {
                     visible: kind.placeMark !== ""
                     anchors.centerIn: parent
                     name: kind.placeMark
@@ -119,7 +124,7 @@ Item {
         }
     }
     // The compact mark in a ledger row.
-    Icon {
+    Mark {
         anchors.centerIn: parent
         visible: kind.small && kind.k !== "folder" && kind.tint === ""
         name: kind.glyph
@@ -165,7 +170,7 @@ Item {
             color: Theme.tint(Style.lineHair)
             radius: Style.stepHair
         }
-        Icon {
+        Mark {
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.round(parent.height * 0.24)
             visible: kind.mark === ""

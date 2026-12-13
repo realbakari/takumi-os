@@ -231,7 +231,9 @@ music_now() {
     rm -f "$music_room/mpv.pid" "$(music_socket)" 2>/dev/null
     echo '{"playing":false}'; return 0
   fi
-  local said
+  # A download can start before the library has ever been indexed.
+  local said index=$music_index
+  [[ -r "$index" ]] || index=/dev/null
   said=$(music_ask '[["get_property","pause"],["get_property","time-pos"],["get_property","duration"],["get_property","playlist-pos"],["get_property","playlist"]]' || true)
   jq -e 'type == "array"' >/dev/null 2>&1 <<< "${said:-}" || said='[false,0,0,0,[]]'
   jq -c --argjson said "$said" --argjson covers "$(music_cover_map)" --arg shuffle "$([[ -e "$music_room/shuffle" ]] && echo yes)" -s '
@@ -243,6 +245,6 @@ music_now() {
     | {playing: true, paused: ($paused == true), at: (($at // 0) | floor), length: (($length // 0) | floor),
      place: ($place // 0), count: ($list | length), shuffle: ($shuffle == "yes"),
      song: (if ($place // -1) >= 0 and ($place // -1) < ($list | length) then song($by; $list[$place].filename) else null end),
-     next: [$list[(($place // 0) + 1):(($place // 0) + 6)][] | song($by; .filename)]}' "$music_index" 2>/dev/null \
+     next: [$list[(($place // 0) + 1):(($place // 0) + 6)][] | song($by; .filename)]}' "$index" 2>/dev/null \
     || echo '{"playing":true,"paused":false,"song":null,"next":[]}'
 }

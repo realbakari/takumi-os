@@ -17,7 +17,7 @@ it, one row each:
 | PDFs: Papers | PDF documents |
 | Images: Image Viewer | pictures and photos |
 | Video: Celluloid | films and clips |
-| Music: Celluloid | songs and recordings |
+| Music: Music | songs and recordings |
 | Files: Files | folders, and Super+E: Takumi's own ([files.md](files.md)); GNOME Files is installed only for the open and save dialogs, and hidden |
 
 Enter on one lists the apps installed that can be it, the one in use first.

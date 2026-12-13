@@ -33,23 +33,14 @@ FocusScope {
     }
     function refocus() { page.forceActiveFocus(); }
 
-    // Each tool family shares one rim. Keep the buttons inset so keyboard
-    // selection and hover stay inside its contour at every text size.
+    // A single wash groups related controls. Preserve a full pointer target
+    // at each size, including when a narrow window hides the lens labels.
     component ToolGroup: Rectangle {
         default property alias controls: tools.data
         width: tools.implicitWidth + Style.stepHair * 2
         height: Sizes.segment + Style.stepHair * 2
-        radius: height / 2
-        gradient: Gradient {
-            GradientStop { position: 0; color: Theme.tint(Style.fillCurrent) }
-            GradientStop { position: 1; color: Theme.tint(Style.fillTile) }
-        }
-        HoverHandler { id: pointer }
-        Bevel {
-            radius: parent.radius
-            tracking: pointer.hovered
-            focusX: pointer.point.position.x / Math.max(1, width)
-        }
+        radius: Style.slotRadius + Style.stepHair
+        color: Theme.tint(Style.fillTile)
         Row {
             id: tools
             anchors.centerIn: parent
@@ -68,13 +59,12 @@ FocusScope {
         width: Math.min(limit, !showLabel ? Sizes.segment + Style.stepItem
                         : segmentWords.implicitWidth + Style.stepGroup * 2 + (lensName ? Style.iconSmall + Style.stepSnug : 0))
         height: Sizes.segment
-        radius: height / 2
+        radius: Style.slotRadius
         accessibleName: words
         Accessible.checkable: true
         Accessible.checked: on
         selected: on
         color: pressed ? Theme.tint(Style.fillPressed) : on ? Theme.accentTint(Style.fillTileOn) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-        Bevel { visible: segment.on; radius: segment.radius; lit: true; down: segment.pressed }
         Row {
             anchors.centerIn: parent
             spacing: Style.stepSnug
@@ -103,7 +93,7 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 text: segment.words
                 font.pixelSize: Style.caption
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 dim: segment.on ? 1 : Style.textDim
             }
         }
@@ -113,7 +103,7 @@ FocusScope {
         property string glyph: ""
         property bool can: true
         width: Sizes.segment; height: Sizes.segment
-        radius: height / 2
+        radius: Style.slotRadius
         opacity: can ? 1 : Style.textFaint
         Icon { anchors.centerIn: parent; name: step.glyph; size: Style.icon; color: step.selected ? Theme.accent : Theme.foreground }
     }
@@ -434,30 +424,32 @@ FocusScope {
         Item {
             id: header
             anchors { left: parent.left; right: parent.right; top: bar.bottom; leftMargin: Style.stepRegion; rightMargin: Style.stepRegion }
-            height: Math.max(heading.height, actions.height)
-            Column {
-                id: heading
-                anchors { left: parent.left; right: actions.visible ? actions.left : parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                spacing: Style.stepHair
-                Label {
-                    id: title
-                    width: parent.width
-                    text: page.store.folder === "" ? "" : page.store.placeName(page.store.folder)
-                    font.pixelSize: header.width < Sizes.nameRoom * 2 ? Style.heading : Style.display
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: (header.width < Sizes.nameRoom * 2 ? Style.heading : Style.display) * Style.headingTracking
-                    elide: Text.ElideMiddle
-                }
-                Label {
-                    width: parent.width
-                    text: page.chosenSaid() || page.said()
-                    font.pixelSize: Style.caption
-                    dim: Style.textDim
-                }
+            readonly property bool stacked: actions.visible && width < Sizes.nameRoom * 2
+            readonly property real room: Math.max(0, width - (actions.visible ? actions.width + Style.stepItem : 0))
+            height: Math.max(summary.y + summary.height, actions.height)
+            Label {
+                id: title
+                width: header.room
+                y: header.stacked ? (actions.height - height) / 2 : 0
+                text: page.store.folder === "" ? "" : page.store.placeName(page.store.folder)
+                font.pixelSize: Style.heading
+                font.weight: Font.DemiBold
+                font.letterSpacing: Style.heading * Style.headingTracking
+                elide: Text.ElideMiddle
+            }
+            Label {
+                id: summary
+                y: (header.stacked ? actions.height : title.height) + Style.stepHair
+                width: header.stacked ? parent.width : header.room
+                text: page.chosenSaid() || page.said()
+                font.pixelSize: Style.caption
+                font.weight: Font.Normal
+                dim: Style.textDim
             }
             ToolGroup {
                 id: actions
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors.right: parent.right
+                y: header.stacked ? 0 : (parent.height - height) / 2
                 visible: !page.store.inTrash || !!page.store.historyTarget
                 Step {
                     glyph: "history"

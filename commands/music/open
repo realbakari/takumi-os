@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Open Music: your albums, and what is playing
+summary: Open Music: your albums, and what is playing, optionally playing local files
+usage: [file…]
 risk: 0
 hidden: yes
 ABOUT
@@ -10,14 +11,28 @@ set -euo pipefail
 # comes to the front; niri knows it by its title. Exit status: 0 open · 1 Quickshell or the window is missing ·
 # 2 usage.
 here=$(dirname "$(readlink -f "$0")")
-[[ $# -eq 0 ]] || { echo "usage: takumi music open" >&2; exit 2; }
 qml=""
 for c in "$here/../../shell/apps/music.qml" /usr/share/takumi/shell/apps/music.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/music.qml; break; }; done
 [[ -n "$qml" ]] || { echo "Music is not installed (shell/apps/music.qml)" >&2; exit 1; }
 command -v qs >/dev/null || { echo "Music needs Quickshell (qs)" >&2; exit 1; }
+# A desktop %F selection is a list of local paths, never a library search.
+# Validate the whole selection before replacing the queue or stopping playback.
+if (( $# )); then
+  paths=()
+  for path in "$@"; do
+    [[ "$path" == /* ]] || path="$PWD/$path"
+    if [[ ! -f "$path" || ! -r "$path" || "$path" == *$'\n'* || "$path" == *$'\r'* ]]; then
+      echo "Music needs readable local files with single-line names" >&2
+      exit 2
+    fi
+    paths+=("$path")
+  done
+  "$here/play" "${paths[@]}" >/dev/null
+fi
 if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
   id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Music") | .id) // empty' 2>/dev/null || true)
   if [[ -n "$id" ]]; then
+    qs -p "$qml" ipc call music front >/dev/null 2>&1 || true
     niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
     echo "Music is open"
     exit 0

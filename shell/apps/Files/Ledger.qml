@@ -255,6 +255,7 @@ Item {
     onHeightChanged: Qt.callLater(revealCursor)
     Connections {
         target: ledger.store
+        function onRevealed() { Qt.callLater(ledger.revealCursor); }
         function onCurrentChanged() { Qt.callLater(ledger.revealCursor); }
     }
 }

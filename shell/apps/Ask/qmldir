@@ -18,3 +18,4 @@ RoutinesPage 1.0 RoutinesPage.qml
 RoutineRow 1.0 RoutineRow.qml
 ModelsPage 1.0 ModelsPage.qml
 HistoryRail 1.0 HistoryRail.qml
+AskPreferences 1.0 AskPreferences.qml

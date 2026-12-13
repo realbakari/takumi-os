@@ -143,6 +143,7 @@ entry "$SYS" org.gnome.TextEditor.desktop "Name=Text Editor" "Exec=gnome-text-ed
 entry "$SYS" code.desktop "Name=Visual Studio Code" "Exec=code %F" "Categories=TextEditor;Development;IDE;" "MimeType=text/plain;inode/directory;application/json;"
 entry "$SYS" org.gnome.Papers.desktop Name=Papers "Exec=papers %U" "Categories=GNOME;GTK;Graphics;Viewer;" "MimeType=application/pdf;"
 entry "$SYS" org.gnome.Loupe.desktop "Name=Image Viewer" "Exec=loupe %U" "Categories=GNOME;GTK;Graphics;Viewer;" "MimeType=image/png;image/jpeg;image/webp;image/heic;"
+cp default/applications/takumi-music.desktop "$SYS/"
 entry "$SYS" io.github.celluloid_player.Celluloid.desktop Name=Celluloid "Exec=celluloid %U" "Categories=GTK;AudioVideo;Video;Player;" "MimeType=video/mp4;video/webm;audio/mpeg;audio/flac;"
 entry "$SYS" gimp.desktop "Name=GNU Image Manipulation Program" "Exec=gimp %U" "Categories=Graphics;2DGraphics;RasterGraphics;GTK;" "MimeType=image/png;image/jpeg;application/pdf;"
 entry "$SYS" libreoffice-draw.desktop "Name=LibreOffice Draw" "Exec=libreoffice --draw %U" "Categories=Office;FlowChart;Graphics;2DGraphics;VectorGraphics;" "MimeType=application/pdf;"
@@ -178,9 +179,10 @@ check "terminals: the terminal emulators a person can see" '[[ "$(lib apps_candi
 check "PDFs: viewers and browsers, not a drawing app" '[[ "$(lib apps_candidates pdf | names)" == "Chromium|Firefox|Papers|" ]]'
 check "images: image apps, not a browser" '[[ "$(lib apps_candidates images | names)" == "GNU Image Manipulation Program|Image Viewer|" ]]'
 check "editors and files" '[[ "$(lib apps_candidates editor | names)" == "Text Editor|Visual Studio Code|" && "$(lib apps_candidates files | names)" == "Files|GNOME Files|" ]]'
+check "Music is a real alternative to Celluloid for audio only" '[[ "$(lib apps_candidates music | names)" == "Celluloid|Music|" && "$(lib apps_candidates video | names)" == "Celluloid|" ]]'
 check "a name comes from the main entry, not an action" '[[ "$(lib apps_name firefox.desktop)" == Firefox && "$(lib apps_name firefox)" == Firefox ]]'
 list=$(commands/app/default)
-check "the defaults a new home has (config/mimeapps.list)" '[[ "$(tr -s " " <<< "$list" | tr "\n" "|")" == "Browser Firefox (firefox.desktop)|Mail none chosen|Terminal Foot (foot.desktop)|Editor Text Editor (org.gnome.TextEditor.desktop)|PDFs Papers (org.gnome.Papers.desktop)|Images Image Viewer (org.gnome.Loupe.desktop)|Video Celluloid (io.github.celluloid_player.Celluloid.desktop)|Music Celluloid (io.github.celluloid_player.Celluloid.desktop)|Files Files (takumi-files.desktop)|" ]]'
+check "the defaults a new home has (config/mimeapps.list)" '[[ "$(tr -s " " <<< "$list" | tr "\n" "|")" == "Browser Firefox (firefox.desktop)|Mail none chosen|Terminal Foot (foot.desktop)|Editor Text Editor (org.gnome.TextEditor.desktop)|PDFs Papers (org.gnome.Papers.desktop)|Images Image Viewer (org.gnome.Loupe.desktop)|Video Celluloid (io.github.celluloid_player.Celluloid.desktop)|Music Music (takumi-music.desktop)|Files Files (takumi-files.desktop)|" ]]'
 check "the defaults as JSON" '[[ "$(commands/app/default --json | jq -sc "map(.kind + \"=\" + .id) | .[0:2]")" == "[\"browser=firefox.desktop\",\"mail=\"]" ]]'
 check "a kind lists its apps, the one in use marked" '[[ "$(commands/app/default browser | tr -s " " | tr "\n" "|")" == " Chromium chromium.desktop| * Firefox firefox.desktop|" ]]'
 res=$(last commands/app/default browser chromium)
@@ -250,7 +252,7 @@ check "only email links: 2" '[[ "${res%%|*}" == 2 ]]'
 reset
 d() { commands/palette/defaults "$1"; }
 r=$(d default)
-check "default: one row a kind, in order" '[[ "$(jq -r .title <<< "$r" | tr "\n" "|")" == "Browser: Firefox|Mail: none chosen|Terminal: Foot|Editor: Text Editor|PDFs: Papers|Images: Image Viewer|Video: Celluloid|Music: Celluloid|Files: Files|" ]]'
+check "default: one row a kind, in order" '[[ "$(jq -r .title <<< "$r" | tr "\n" "|")" == "Browser: Firefox|Mail: none chosen|Terminal: Foot|Editor: Text Editor|PDFs: Papers|Images: Image Viewer|Video: Celluloid|Music: Music|Files: Files|" ]]'
 check "a kind row says Enter chooses, and searches for its apps" '[[ "$(jq -c "select(.id == \"default:browser\") | [.subtitle, .run[-1], .kind]" <<< "$r")" == "[\"Web links and pages · Enter to choose\",\"default browser\",\"Defaults\"]" ]]'
 r=$(d browser)
 check "browser: the one in use, then the others, then more" '[[ "$(jq -r ".title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "Browser: Firefox · In use for web links and pages|Browser: Chromium · Enter to use it for web links and pages|Get another browser · Apps you can get by name|" ]]'

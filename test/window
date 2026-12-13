@@ -214,7 +214,8 @@ check "the handle keeps its width while a hover changes its words, and nothing o
 check "the handle has three lights in the theme's red, yellow and green: close, minimise, fill" 'grep -q "ink: Theme.red; glyph: \"cross\"; word: \"Close\"; onPressed: win.act(\"close\")" shell/Core/Handle.qml && grep -q "ink: Theme.yellow; glyph: \"minus\"; word: \"Minimise\"; onPressed: win.act(\"minimise\")" shell/Core/Handle.qml && grep -q "ink: Theme.green" shell/Core/Handle.qml && ! grep -Eq "#[0-9a-fA-F]{6}" shell/Core/Handle.qml'
 check "the capsule hides a workspace of minimised windows, counts them, and a press restores the last" 'grep -q "/takumi/minimised" shell/Core/Rest.qml && grep -q "minimisedIds.includes" shell/Core/Rest.qml && grep -q "\"window\", \"act\", \"restore\", String(rest.minimisedOnScreen" shell/Core/Rest.qml'
 check "the menu acts only through takumi window act" 'grep -q "\"takumi\", \"window\", \"act\", verb" shell/Core/Rest.qml && ! grep -q "execDetached" shell/Core/WindowMenu.qml'
-check "the menu is inside the input mask of the Core, and never bound to itself" 'grep -q "Region { item: windowMenu.visible ? windowMenu : null }" shell/Core/Core.qml && grep -q "owner: rest" shell/Core/Core.qml'
+check "the Core input mask leaves no menu or capsule over a full-screen app" 'grep -Fq "item: win.withdrawn ? null : capsule" shell/Core/Core.qml && grep -Fq "Region { item: !win.withdrawn && windowMenu.visible ? windowMenu : null }" shell/Core/Core.qml && grep -q "owner: rest" shell/Core/Core.qml'
+check "the blur follows the capsule itself as it slides" 'grep -Fq "Region { id: glass; item: capsule; radius: body.radius }" shell/Core/Core.qml'
 
 # --- Where niri is installed (the VM), the whole home config is read by niri itself.
 if [[ -x /usr/bin/niri ]]; then

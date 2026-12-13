@@ -104,6 +104,44 @@ feed({ WindowOpenedOrChanged: { window: { id: 8, is_focused: true } } });
 feed({ WindowClosed: { id: 6 } });
 ok("another window closing leaves focus where it is", niri.focusedWindowId === 8);
 
+// Replay focus and layout changes through the Core's bindings. A hidden capsule
+// must not keep a compositor effect on the browser underneath.
+{
+  const lines = read("shell/Core/Core.qml").split("\n");
+  const binding = name => block(lines, after(lines, 0, new RegExp(" " + name + ": "))).split(/: (.*)/s)[1];
+  const hidden = binding("hidden"), resting = binding("resting"), withdrawn = binding("withdrawn");
+  const blur = binding("BackgroundEffect.blurRegion"), margin = binding("edgeMargin");
+  const check = new Function("niri", "output", "Style", "Theme", "noticing", "open", `
+    const approving = false, voicing = false, width = 1366, height = 52, glass = {};
+    const hidden = (() => ${hidden})();
+    const win = { approving, voicing, noticing, open, hidden };
+    const resting = ${resting};
+    win.withdrawn = ${withdrawn};
+    return { effect: !!(${blur}), offscreen: (${margin}) < 0, hidden };
+  `);
+  oneLiners(niriSrc, ["focusedWindow"], niri, {});
+  const style = { glow: true, gap: 10, niriGap: 10, coreTucked: false };
+  const theme = { glassAllowed: true };
+  const state = (output = "eDP-1", noticing = false, open = false) => check(niri, output, style, theme, noticing, open);
+  const absent = () => state().offscreen && !state().effect;
+  feed({ WorkspacesChanged: { workspaces: [{id: 1, output: "eDP-1"}] } });
+  feed({ WindowOpenedOrChanged: { window: {id: 8, workspace_id: 1, is_focused: true, is_fullscreen: true} } });
+  ok("fullscreen clears blur before tile size arrives, only on the affected output", absent() && state("DP-1").effect);
+  ok("a notice or opened Palette can return over fullscreen", state("eDP-1", true).effect && state("eDP-1", false, true).effect);
+  feed({ WindowOpenedOrChanged: { window: {id: 8, workspace_id: 1, is_focused: true, layout: {tile_size: [1346, 720]}} } });
+  ok("maximising with a layout gap leaves no Core blur", absent());
+  feed({ WindowLayoutsChanged: {changes: [[8, {tile_size: [700, 720]}]]} });
+  ok("restoring the browser brings back the capsule and blur", !state().offscreen && state().effect);
+  feed({OverviewOpenedOrClosed: {is_open: true}});
+  ok("overview clears blur without reclaiming the layout gap", absent() && !state().hidden);
+  feed({OverviewOpenedOrClosed: {is_open: false}});
+  style.coreTucked = true;
+  ok("whole screen mode also clears blur", absent());
+  style.coreTucked = false;
+  theme.glassAllowed = false;
+  ok("an opaque theme restores controls without blur", !state().offscreen && !state().effect);
+}
+
 // ---- Companion.qml: lines from an ear cancelled, or a voice stopped, do not move the face
 const comp = read("shell/Sources/Companion.qml"), cl = comp.split("\n");
 const handler = from => {

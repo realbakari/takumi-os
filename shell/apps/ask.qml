@@ -83,6 +83,7 @@ ShellRoot {
         AppSurface {}
         toolbar: Header {
             page: root.page
+            waitingForReply: !!askTalk.question
             subject: root.page === "ask" ? askPage.subject : ""
             engine: root.page === "ask" ? "" : askStore.engineWords
             waiting: askStore.routines.filter(r => r.last && r.last.result === "waiting").length
@@ -106,6 +107,7 @@ ShellRoot {
             AskPage {
                 id: askPage
                 anchors.fill: parent
+                maximumMeasure: preferences.measure
                 visible: root.page === "ask"
                 store: askStore
                 talk: askTalk
@@ -116,6 +118,13 @@ ShellRoot {
                 onGoOn: (routine, step) => root.runRoutine(routine, routine, step)
                 onOpenRoutines: root.page = "routines"
                 onOpenModels: root.page = "models"
+            }
+            AskPreferences {
+                id: preferences
+                talk: askTalk
+                anchors.fill: parent
+                visible: root.page === "preferences"
+                onDismiss: { root.page = "ask"; askPage.focusField(); }
             }
             RoutinesPage {
                 anchors.fill: parent

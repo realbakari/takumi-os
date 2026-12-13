@@ -74,7 +74,7 @@ it or leaving the field cancels that request.
 ## Tests
 
 `test/notes` runs the commands in a home of its own against fake `gio`,
-`nautilus` and `xdg-user-dir`: notes from words and from standard input,
+`qs` and `xdg-user-dir`: notes from words and from standard input,
 names for awkward titles, the list's order and wording, renaming without loss
 and never over another note, a save refused when the file changed, finding
 with accents, pins, the Trash through `gio` and by hand, ids that try to

@@ -21,6 +21,6 @@ AppAction {
         text: act.text
         color: act.danger ? Theme.danger : act.ink
         font.pixelSize: Style.body
-        font.weight: act.strong ? Font.DemiBold : Font.Medium
+        font.weight: act.labelWeight
     }
 }

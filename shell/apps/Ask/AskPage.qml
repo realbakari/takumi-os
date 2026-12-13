@@ -33,7 +33,8 @@ Item {
     }
     readonly property bool historyOpen: !needsSetup && list.count > 0 && (wide ? pinned : overlay)
     readonly property int inset: wide && historyOpen ? history.width : 0
-    readonly property int measure: Math.max(1, Math.min(Style.space(740), width - inset - AskStyle.pad * 2))
+    property int maximumMeasure: Style.space(740)
+    readonly property int measure: Math.max(1, Math.min(maximumMeasure, width - inset - AskStyle.pad * 2))
     onWideChanged: {
         if (overlay) focusField();
         overlay = false;

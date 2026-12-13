@@ -9,7 +9,24 @@ AppWindow {
     preferredWidth: 1366
     preferredHeight: 768
     color: Theme.background
-    toolbar: Header { subject: askPage.subject }
+    toolbar: Header {
+        subject: askPage.subject
+        waitingForReply: !!session.question
+        page: preferences.visible ? "preferences" : "ask"
+        onPick: p => { preferences.visible = p === "preferences"; if (!preferences.visible) askPage.focusField(); }
+    }
+    readonly property bool inPreferences: preferences.visible
+    readonly property int measure: askPage.measure
+    readonly property bool reduced: Style.reduceMotion
+    function systemMotion(reduce) { Style.apply("reduce_motion = " + reduce); }
+    AskPreferences {
+        id: preferences
+        talk: session
+        location: Qt.resolvedUrl("test-ask.ini")
+        anchors.fill: parent
+        visible: false
+        onDismiss: { visible = false; askPage.focusField(); }
+    }
     readonly property bool historyOpen: askPage.historyOpen
     readonly property string selectedId: askPage.selectedId
     function searchHistory() { askPage.searchHistory(); }
@@ -21,7 +38,7 @@ AppWindow {
         book.manifest = JSON.parse(manifest);
         book.lastText = records;
         book.parse();
-        askPage.focusField();
+        if (askPage.visible) askPage.focusField();
     }
     function approval() {
         session.start(["mock"], {kind: "ask", request: "Remove KDE Connect", at: new Date().toISOString()});
@@ -36,6 +53,8 @@ AppWindow {
     Ear { id: mic }
     AskPage {
         id: askPage
+        maximumMeasure: preferences.measure
+        visible: !preferences.visible
         anchors.fill: parent
         talk: session
         ear: mic

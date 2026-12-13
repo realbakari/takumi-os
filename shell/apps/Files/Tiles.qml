@@ -140,6 +140,7 @@ Item {
     onHeightChanged: Qt.callLater(revealCursor)
     Connections {
         target: tiles.store
+        function onRevealed() { Qt.callLater(tiles.revealCursor); }
         function onCurrentChanged() { Qt.callLater(tiles.revealCursor); }
     }
 }

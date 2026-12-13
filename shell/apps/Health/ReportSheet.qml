@@ -97,7 +97,7 @@ Item {
                 spacing: Style.stepItem
                 visible: sheet.written !== ""
                 Verb { text: Words.tr("Open it"); glyph: "doc"; onClicked: Quickshell.execDetached(["gio", "open", sheet.written]) }
-                Verb { text: Words.tr("Show in Files"); glyph: "folder"; onClicked: Quickshell.execDetached(["gio", "open", sheet.written.replace(/\/[^\/]*$/, "")]) }
+                Verb { text: Words.tr("Show in Files"); glyph: "folder"; onClicked: Quickshell.execDetached(["takumi", "files", "--reveal", sheet.written]) }
                 Verb { text: Words.tr("Done"); onClicked: sheet.closed() }
             }
         }

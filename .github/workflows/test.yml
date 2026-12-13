@@ -18,9 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # bsdtar: Files makes and opens archives with it (lib/files.sh); Arch has it in libarchive, Ubuntu apart.
-      - name: Tools on Linux (shellcheck, jq, bsdtar)
+      - name: Tools on Linux (shellcheck, jq, bsdtar, D-Bus and GIO)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y shellcheck jq libarchive-tools
+        run: sudo apt-get update && sudo apt-get install -y shellcheck jq libarchive-tools dbus-daemon python3-gi gir1.2-glib-2.0
+      - name: Browser downloads and save dialogs on a private session bus
+        if: runner.os == 'Linux'
+        run: dbus-run-session -- /usr/bin/python3 test/files-desktop.py
       # Takumi's commands call timeout, which every Arch system has (coreutils) and this macOS does not. Only
       # timeout is added, as a link to coreutils' gtimeout; sed, date and the rest stay the BSD ones.
       - name: Tools on macOS (jq, timeout; bash stays the shipped 3.2)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Contract checks for Notes (lib/notes.sh, commands/notes/*, commands/palette/notes, the window's files) in a home
-# of its own, against fake gio, nautilus and xdg-user-dir: a note from words and from standard input, the file's
+# of its own, against fake gio, qs and xdg-user-dir: a note from words and from standard input, the file's
 # name and what it holds, the list's order and what each note carries, a new first line renaming the file without
 # loss and never over another note, awkward titles, a save refused when the file changed underneath, finding
 # with accents and several words, the pin kept apart from the note, a note taken out through gio trash and, with
@@ -26,7 +26,8 @@ fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin
 
 # --- The fakes: each writes its arguments to $FAKE/args, which must never hold a note's text ---
 fake gio 'printf "gio %s\n" "$*" >> "$FAKE/args"; [[ "$1" == trash && "$2" == -- ]] || exit 1; mv "$3" "$FAKE/trash/"'
-fake nautilus 'printf "nautilus %s\n" "$*" >> "$FAKE/args"'
+fake pgrep 'exit 1'
+fake qs 'printf "files %s/%s\n" "$TAKUMI_FILES_START" "$TAKUMI_FILES_SELECT" >> "$FAKE/args"'
 fake xdg-open 'printf "xdg-open %s\n" "$*" >> "$FAKE/args"'
 fake xdg-user-dir '[[ -n "${FAKE_DOCUMENTS:-}" ]] && echo "$FAKE_DOCUMENTS" || echo "$HOME"'   # as it answers with no Documents set
 
@@ -181,7 +182,15 @@ check "the Core asks for them" 'grep -q "\"takumi\", \"palette\", \"notes\"" she
 check "add is the one command the Palette lists" '[[ "$(takumi --manifest | jq -c "[.[] | select(.group == \"notes\") | .name]")" == "[\"add\"]" ]]'
 
 # --- Showing a note in Files ---
-check "Show in Files selects the note" 'WAYLAND_DISPLAY=fake takumi notes files "Groceries.md" >/dev/null; wait 2>/dev/null; for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q "^nautilus" "$FAKE/args" 2>/dev/null && break; sleep 0.2; done; grep -qx "nautilus --select $N/Groceries.md" "$FAKE/args"'
+shown_in_files() {
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    grep -Fxq "files $1" "$FAKE/args" 2>/dev/null && return 0
+    sleep 0.2
+  done
+  return 1
+}
+check "Show in Files selects the note" 'WAYLAND_DISPLAY=fake takumi notes files "Groceries.md" >/dev/null && shown_in_files "$N/Groceries.md"'
+check "without a selection, Files opens the notes folder" 'WAYLAND_DISPLAY=fake takumi notes files >/dev/null && shown_in_files "$N/"'
 check "no such note to show (4)" 'rc=0; takumi notes files "nothing.md" >/dev/null 2>&1 || rc=$?; (( rc == 4 ))'
 
 # --- Taking a note out: to the Trash, never past it ---

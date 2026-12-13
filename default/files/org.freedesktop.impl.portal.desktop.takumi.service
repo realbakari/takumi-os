@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.takumi
+Exec=/usr/bin/python /usr/share/takumi/files/chooser.py
+SystemdService=takumi-chooser.service

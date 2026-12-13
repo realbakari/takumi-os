@@ -1,5 +1,5 @@
 // A button that says what it does ("Free up space", "Back up now"): its mark and its words. primary is the one
-// prominent action in the window, the accent's capsule; every other verb is a quiet capsule with a control's outline.
+// prominent action in the window, the accent's capsule; other actions have a quiet outline.
 // A verb that cannot run says why in its place.
 import QtQuick
 import "../Look"
@@ -31,7 +31,7 @@ AppAction {
             text: verb.why !== "" ? verb.text + " · " + verb.why : verb.text
             color: verb.ink
             font.pixelSize: Style.body
-            font.weight: verb.primary ? Font.DemiBold : Font.Medium
+            font.weight: verb.labelWeight
         }
     }
 }

@@ -10,7 +10,7 @@ Item {
     property color color: Theme.withAlpha(Theme.foreground, Style.textDim)
     width: size; height: size
     Shape {
-        visible: GraphicsInfo.api !== GraphicsInfo.Software || AskStyle.insideViewport(this)
+        visible: GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this)
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         RotationAnimation on rotation { running: ring.visible && Style.continuousMotion; from: 0; to: 360; duration: Style.sweep; loops: Animation.Infinite }

@@ -18,6 +18,6 @@ AppAction {
         text: button.text
         color: button.ink
         font.pixelSize: button.small ? Style.body : Style.subtitle
-        font.weight: Font.DemiBold
+        font.weight: button.labelWeight
     }
 }

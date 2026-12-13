@@ -47,9 +47,12 @@ PanelWindow {
         if (!w) return false;
         const ws = niri.workspaces.find(x => x.id === w.workspace_id);
         if (!ws || ws.output !== output) return false;
+        if (w.is_fullscreen === true) return true;
         const size = w.layout?.tile_size;
         return !!size && size[0] >= width - Style.niriGap * 2 - 1;
     }
+    // Overview also takes the capsule offscreen, but must leave the strip layout intact.
+    readonly property bool withdrawn: hidden || (niri.overviewOpen && resting)
 
     // Where it rests: every shape grows away from this edge, and the room it keeps for itself is on it, so niri
     // lays the windows out on the other side.
@@ -65,11 +68,14 @@ PanelWindow {
     // typing. A click anywhere else closes the Core (Scrim.qml), which gives the keyboard back.
     WlrLayershell.keyboardFocus: approving || open || hearingKey ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // A window's menu (WindowMenu.qml) sits above the capsule and takes clicks while it shows.
-    mask: Region { item: capsule; Region { item: windowMenu.visible ? windowMenu : null } }
-    // Frosted glass: niri blurs exactly the capsule's shape behind it. Without a GPU nothing is blurred and
-    // the body stays nearly opaque (Style.coreFill).
-    BackgroundEffect.blurRegion: Style.glow && Theme.glassAllowed ? glass : null
-    Region { id: glass; item: body; radius: body.radius }
+    mask: Region {
+        item: win.withdrawn ? null : capsule
+        Region { item: !win.withdrawn && windowMenu.visible ? windowMenu : null }
+    }
+    // Track the moving item directly. Its child body stays at (0, 0) during an
+    // edge slide, which can leave the compositor blurring the last resting spot.
+    BackgroundEffect.blurRegion: !win.withdrawn && Style.glow && Theme.glassAllowed ? glass : null
+    Region { id: glass; item: capsule; radius: body.radius }
 
     Item {
         id: capsule
@@ -94,8 +100,7 @@ PanelWindow {
         }
         anchors.horizontalCenter: parent.horizontalCenter
         // Hidden, it slides past the edge it rests on.
-        // Leave the compositor's zoomed strips unobstructed without resizing them.
-        readonly property real edgeMargin: win.hidden || (win.niri.overviewOpen && win.resting) ? -(height + Style.gap * 3) : Style.gap
+        readonly property real edgeMargin: win.withdrawn ? -(height + Style.gap * 3) : Style.gap
         anchors.bottom: parent.bottom   // at the top: the capsule's state
         anchors.topMargin: edgeMargin
         anchors.bottomMargin: edgeMargin
@@ -398,7 +403,7 @@ PanelWindow {
     // a mark means. It sits above the capsule (below it at the top), outside its input mask, so it never takes a click.
     Rectangle {
         id: peek
-        readonly property bool want: rest.peekText !== "" && !win.open && !win.noticing && !win.approving && !win.hidden && !windowMenu.shown
+        readonly property bool want: rest.peekText !== "" && win.resting && !win.withdrawn && !windowMenu.shown
         property bool shown: false
         onWantChanged: if (want) dwell.restart(); else { dwell.stop(); shown = false; }
         Timer { id: dwell; interval: Style.peekDwell; onTriggered: peek.shown = true }

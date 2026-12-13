@@ -127,7 +127,7 @@ apps_kind_types() {
     pdf)     echo "application/pdf" ;;
     images)  echo "image/png image/jpeg image/gif image/webp image/bmp image/tiff image/svg+xml image/heic image/heif image/avif image/jxl" ;;
     video)   echo "video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg video/ogg video/3gpp" ;;
-    music)   echo "audio/mpeg audio/flac audio/ogg audio/x-vorbis+ogg audio/opus audio/x-wav audio/wav audio/mp4 audio/aac audio/x-m4a" ;;
+    music)   echo "audio/mpeg audio/flac audio/ogg audio/x-vorbis+ogg audio/x-opus+ogg audio/opus audio/x-wav audio/wav audio/mp4 audio/aac audio/x-m4a audio/x-aiff audio/x-ms-wma audio/x-ape audio/x-matroska" ;;
     files)   echo "inode/directory" ;;
   esac
 }
@@ -150,7 +150,8 @@ apps_kind_rule() {
 # Takumi's own choice, for a kind nobody chose (config/mimeapps.list says the same). Mail has none.
 apps_takumi_default() {
   case "$1" in browser) echo firefox.desktop ;; terminal) echo foot.desktop ;; editor) echo org.gnome.TextEditor.desktop ;;
-    pdf) echo org.gnome.Papers.desktop ;; images) echo org.gnome.Loupe.desktop ;; video|music) echo io.github.celluloid_player.Celluloid.desktop ;;
+    pdf) echo org.gnome.Papers.desktop ;; images) echo org.gnome.Loupe.desktop ;; video) echo io.github.celluloid_player.Celluloid.desktop ;;
+    music) echo takumi-music.desktop ;;
     files) echo takumi-files.desktop ;; esac
 }
 

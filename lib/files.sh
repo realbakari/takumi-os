@@ -69,19 +69,17 @@ files_beside() {
   printf '%s\n' "$out"
 }
 
-# files_show <file>: Files opens on its folder with it selected (Takumi's Files when it is the file manager, else
-# GNOME Files); without either, its folder opens. Nothing happens without a desktop to open it on.
+# All reveals use the same route as a browser download. The launcher honours
+# a different file manager if one was chosen. Saving a file also works headless.
 files_show() {
   [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] || return 0
-  if files_takumi_is_default && command -v takumi >/dev/null; then files_detach takumi files "$1"
-  elif command -v nautilus >/dev/null; then files_detach nautilus --select "$1"
-  elif command -v xdg-open >/dev/null; then files_detach xdg-open "$(dirname "$1")"; fi
-  return 0
+  files_detach takumi files --reveal "$1"
 }
 # files_open <file>: it opens in the app for its kind.
 files_open() {
   [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] || return 0
-  command -v xdg-open >/dev/null && files_detach xdg-open "$1"
+  if [[ -d "$1" ]]; then files_detach takumi files --folders "$1"
+  elif command -v xdg-open >/dev/null; then files_detach xdg-open "$1"; fi
   return 0
 }
 files_detach() {
@@ -1008,10 +1006,44 @@ files_paste() {
   files_transfer copy "$json" "$dir" "${list[@]}"
 }
 
-# files_takumi_is_default: Takumi's Files is the file manager chosen (takumi app default files).
+# Read the person's choice, not the first installed app advertised for
+# directories. Added/Removed Associations are not defaults. Some desktop
+# tools write a semicolon-separated list even for a single choice.
+files_folder_choice() {
+  [[ -r "$1" && -f "$1" ]] || return 0
+  awk '
+    /^[[:space:]]*\[/ { defaults = ($0 ~ /^[[:space:]]*\[Default Applications\][[:space:]]*$/); next }
+    defaults && /^[[:space:]]*inode\/directory[[:space:]]*=/ {
+      sub(/^[^=]*=[[:space:]]*/, ""); sub(/;.*/, ""); sub(/[[:space:]]*$/, "")
+      if (length) { print; exit }
+    }
+  ' "$1"
+}
+
+# The old manager's hidden entry shipped with Takumi. A visible launcher
+# written in its place belongs to the person using it.
+files_old_default() {
+  local launcher="${XDG_DATA_HOME:-$HOME/.local/share}/applications/org.gnome.Nautilus.desktop"
+  [[ "$1" == org.gnome.Nautilus.desktop ]] || return 1
+  [[ ! -e "$launcher" ]] && return 0
+  grep -qx 'Hidden=true' "$launcher"
+}
+
+# Desktop-specific preferences take precedence over the generic file.
+# Older homes can still have the preference under applications/.
 files_takumi_is_default() {
-  local f="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"
-  [[ -f "$f" ]] && awk -F '=' '/^\[/ { g = ($0 == "[Default Applications]"); next } g && $1 == "inode/directory" { found = ($2 ~ /^takumi-files\.desktop/); exit } END { exit !found }' "$f"
+  local base desktop choice desktops
+  desktops=$(files_lower "${XDG_CURRENT_DESKTOP:-takumi:niri}" | tr : '\n')
+  for base in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"; do
+    while IFS= read -r desktop; do
+      [[ "$desktop" =~ ^[a-z0-9_.-]+$ ]] || continue
+      choice=$(files_folder_choice "$base/$desktop-mimeapps.list")
+      [[ -n "$choice" ]] && break 2
+    done <<< "$desktops"
+    choice=$(files_folder_choice "$base/mimeapps.list")
+    [[ -n "$choice" ]] && break
+  done
+  [[ -z "$choice" || "$choice" == takumi-files.desktop ]] || files_old_default "$choice"
 }
 
 # files_keep <folder> [--remove]: the folder kept down the side of Files, or no longer: a line in GTK's bookmarks

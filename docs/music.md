@@ -20,7 +20,7 @@ takumi music seek <seconds>           jump to a whole second while playing or pa
 takumi music stop                     stop
 takumi music list [--json]            read what changed, then the albums (the window reads --json)
 takumi music folder                   open the Music folder in Files, made first if it is not there yet
-takumi music open                     the window (hidden: its way in is the Palette row "Music")
+takumi music open [file…]             open Music and play the selected local audio files, in order
 takumi music now                      what the window reads every second, as JSON (hidden)
 ```
 
@@ -34,6 +34,17 @@ song" are Palette rows too.
 | `pause`, `next`, `back`, `seek` | 0 · 1 nothing is playing · 2 usage |
 | `list` | 0 · 1 ffprobe is missing and nothing was read before · 2 usage |
 | `folder` | 0 · 1 the folder could not be made · 2 usage · 3 no app opens folders |
+
+## Opening a download
+
+Music is the initial audio player. Opening files from Downloads queues them in selection order
+without copying them to the Music folder. A missing or unreadable file or a line break in a name
+rejects the selection before playback changes. For files outside the index, Music shows the filename
+without its extension. Opening Music without files leaves playback alone.
+
+Existing homes move from the previous four stock Celluloid audio associations only when that
+set is unchanged. A customised audio selection is left alone. Choose another player through
+`takumi app default music`. Video still opens in Celluloid.
 
 ## The library
 

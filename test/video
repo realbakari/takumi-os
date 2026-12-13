@@ -8,6 +8,8 @@ cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; video checks skipped)"; exit 0; }
 repo=$PWD; status=0; n=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-video.XXXXXX"); trap 'sleep 0.3; rm -rf "${t:?}" 2>/dev/null || true' EXIT
+t=$(cd "$t" && pwd -P)
+unset XDG_CONFIG_HOME XDG_DATA_HOME
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run WAYLAND_DISPLAY=wayland-test
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR"
 export PATH="$t/bin:$repo/bin:$PATH"
@@ -32,7 +34,7 @@ printf 'trimmed' > "$last"
 case "$*" in *"-progress pipe:1"*) printf 'frame=1\nout_time_us=5000000\nout_time_us=12000000\nout_time_us=26000000\nprogress=end\n' ;; esac
 exit 0
 FAKE
-printf '#!/bin/sh\nprintf "nautilus %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/nautilus"
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/pgrep"
 printf '#!/bin/sh\necho "$HOME/Videos"\n' > "$t/bin/xdg-user-dir"
 cat > "$t/bin/zenity" <<'FAKE'
 #!/bin/sh
@@ -40,7 +42,14 @@ printf 'zenity %s\n' "$*" >> "$FAKE/calls"
 [ -s "$FAKE/chosen" ] || exit 1
 cat "$FAKE/chosen"
 FAKE
-printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"
+cat > "$t/bin/qs" <<'FAKE'
+#!/bin/sh
+if [ -n "${TAKUMI_FILES_START:-}" ]; then
+  printf 'files %s/%s\n' "$TAKUMI_FILES_START" "$TAKUMI_FILES_SELECT" >> "$FAKE/calls"
+else
+  printf 'qs %s\n' "$*" >> "$FAKE/calls"
+fi
+FAKE
 printf '#!/bin/sh\nexit 1\n' > "$t/bin/wl-paste"
 chmod +x "$t/bin/"*
 
@@ -77,7 +86,7 @@ want=$(said "confirm Trim clip.mp4, your newest video?" "ask Keep from when? Lik
 check "the newest video, the first 30 seconds, without re-encoding" '[[ "$out" == "$want" ]]'
 check "ffmpeg copies the part, never over anything, ready to play before it has all arrived" '[[ "$(cut)" == "ffmpeg [-nostdin] [-hide_banner] [-loglevel] [error] [-n] [-ss] [0] [-i] [$v/clip.mp4] [-t] [30.000] [-map] [0] [-dn] [-c] [copy] [-avoid_negative_ts] [make_zero] [-movflags] [+faststart] [$v/clip (trimmed).mp4]" ]]'
 check "the start of the video needs no keyframe search" '! grep -q "^ffprobe" "$FAKE/calls"'
-check "the original is never changed; Files opens with the copy selected" '[[ "$(cksum < "$v/clip.mp4")" == "$before" ]] && waitfor "grep -qx \"nautilus --select $v/clip (trimmed).mp4\" \"$FAKE/calls\""'
+check "the original is never changed; Files opens with the copy selected" '[[ "$(cksum < "$v/clip.mp4")" == "$before" ]] && waitfor "grep -qx \"files $v/clip (trimmed).mp4\" \"$FAKE/calls\""'
 
 # --- A start between keyframes: re-encoded to start exactly there, and said. Enter for the end.
 : > "$FAKE/calls"
@@ -219,7 +228,7 @@ chmod +x "$t/bin/yt-dlp"; rm -rf "${FAKE:?}"/* "$HOME/Videos"; : > "$FAKE/calls"
 said=$(TAKUMI_CORE=1 commands/video/save "https://www.youtube.com/watch?v=abc" < /dev/null 2>&1; echo "rc=$?")
 check "save: from the link to Videos/Saved, the Core told how far ($said)" '[[ "$said" == "note Saving from youtube.com…"*"progress 61 100 Saving"*"done Saved to Videos: A walk by the sea.mp4"*"rc=0" && -s "$HOME/Videos/Saved/A walk by the sea.mp4" ]]'
 check "save: one video, never the playlist, as one MP4 that plays everywhere" 'grep -q "\[--no-playlist\].*\[--merge-output-format\] \[mp4\]" "$FAKE/calls" && grep -q "\[--\] \[https://www.youtube.com/watch?v=abc\]$" "$FAKE/calls"'
-check "save: Files opens with it selected" 'grep -q "nautilus .*A walk by the sea.mp4" "$FAKE/calls"'
+check "save: Files opens with it selected" 'waitfor "grep -q \"files .*A walk by the sea.mp4\" \"$FAKE/calls\""'
 said=$(TAKUMI_CORE=1 commands/video/save --sound "https://vimeo.com/42" < /dev/null 2>&1; echo "rc=$?")
 check "save --sound: only the sound, to Music/Saved ($said)" '[[ "$said" == *"done Saved the sound to Music: A walk by the sea.m4a"*"rc=0" ]] && grep -q "\[--audio-format\] \[m4a\]" "$FAKE/calls"'
 touch "$FAKE/yt-fail"; said=$(TAKUMI_CORE=1 commands/video/save "https://www.youtube.com/watch?v=abc" < /dev/null 2>&1; echo "rc=$?"); rm -f "$FAKE/yt-fail"

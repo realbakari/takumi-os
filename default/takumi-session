@@ -20,6 +20,8 @@ takumi keys input start >/dev/null 2>&1 || true
 systemctl --user start takumi-shell.service takumi-phase.timer takumi-idle.service takumi-screensaver.service takumi-battery.timer takumi-clipboard.service takumi-clipboard-hold.service \
   takumi-tuning.service takumi-micled.service pipewire-pulse.service takumi-crash.service takumi-update-check.timer \
   takumi-printer.service takumi-drives.service takumi-docks.service
+# Claim Show in Folder before a browser's first download, after importing Wayland.
+systemctl --user start --no-block takumi-files.service || true
 # The apps you chose to open at login (takumi app login, docs/apps.md): niri-session starts them through
 # xdg-desktop-autostart.target; where niri runs on its own (a VM, or drawing on the CPU) nothing does, so here.
 # The target itself cannot be started by hand, so its apps are, one by one.

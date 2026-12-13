@@ -17,6 +17,15 @@ call ask page ask|routines`, `... request <words>`) and niri's
 `default/app-faces/takumi-ask.svg`) and the **Routines** row (`takumi
 routine open`, found by "routine", "every morning", "at login"…).
 
+Choose **Preferences** in the top bar or press `Ctrl+,` to adjust Ask.
+Narrow, Standard and Wide cap the width of both the conversation and
+the message field. Use the arrow keys to choose a width, then press
+Escape or choose Done to return. Reduced motion limits movement in
+Ask even when the system allows it. System follows Takumi’s setting.
+Ask remembers both choices in `$XDG_CONFIG_HOME/takumi/ask.ini`
+(usually `~/.config/takumi/ask.ini`). A request for approval brings
+the conversation back without accepting the request.
+
 The top band has three pages. Use `Ctrl+1` for Ask, `Ctrl+2` for Routines
 and `Ctrl+3` for Models. Under the Ask field the current engine and
 model open Models. **Earlier** or Ctrl+B toggles the history sidebar, which
@@ -214,7 +223,7 @@ changes: `{n, line, title, summary, risk, state}`, the state `queued`,
 after its `waiting` card, instead of Intent's one question for all of them.
 The Core never sets the variable and never sees these lines.
 
-The window keeps no store of its own: it reads the last 1200 lines of the
+The window reads the last 1200 lines of the
 transcript when it changes (grouped by run id in `shell/apps/Ask/History.js`)
 and `takumi routine list --json`.
 
@@ -222,7 +231,7 @@ and `takumi routine list --json`.
 
 `shell/apps/ask.qml` (the entry; `Look` and `Parts` in `shell/apps/` are links
 to the shell's own, because Quickshell loads nothing outside the entry file's
-folder), `shell/apps/Ask/` (AskStyle, the window's few sizes; AskState;
+folder), `shell/apps/Ask/` (AskStyle, AskPreferences, AskState,
 Talk, one conversation; Ear, the microphone; the pages, cards and sheet;
 History.js), `lib/routine.sh`, `commands/routine/*`, `commands/ask/open`,
 `test/routines`.

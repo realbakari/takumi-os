@@ -84,11 +84,10 @@ Singleton {
     readonly property real plateInset:    0.17
     readonly property real plateInsetSmall: 0.12
     readonly property int plateSmall:     32
-    readonly property int themeColumns:   3           // visual Theme gallery grid
-    readonly property int themeCellH:     space(138)
+    readonly property int themeColumns:   3           // maximum columns in the theme gallery
     readonly property int themeChip:      space(8)
     readonly property int themeHead:      space(42)   // the gallery's filters over it
-    readonly property int themePill:      space(26)   // one filter: its word and its count    // one of a theme's four colours under its picture
+    readonly property int themePill:      space(26)   // one filter: its word and its count
     readonly property int emojiColumns:   9           // visual Emoji picker grid
     readonly property int emojiCell:      space(62)
     readonly property int emojiGlyph:     space(26)
@@ -234,7 +233,9 @@ Singleton {
     // shape keeps a little spring (about 2% overshoot): the one deliberate flourish.
     // Reduce motion removes movement, scaling, pulses and loops (duration(), press, continuousMotion) and keeps
     // changes of opacity and colour (gentle(): fade, recolor, retint), which carry meaning.
-    property bool reduceMotion: false
+    property bool systemReduceMotion: false
+    property bool appReduceMotion: false
+    property bool reduceMotion: systemReduceMotion || appReduceMotion
     // A held key can outlive the action it started and reach a different prompt.
     function repeatedAction(event) {
         return event.isAutoRepeat && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Escape);
@@ -336,6 +337,18 @@ Singleton {
         onFileChanged: { Date.timeZoneUpdated(); style.tzRevision++; }
     }
 
+    // Qt's software renderer can paint Shape strokes outside a scrolled
+    // viewport. Cull only the clipped glyphs, keeping the text and controls
+    // in the ordinary scene graph at every display scale.
+    function insideViewport(item) {
+        let top = 0;
+        for (let node = item; node && node.parent; node = node.parent) {
+            top += node.y;
+            if (node.parent.clip && (top < 0 || top + item.height > node.parent.height)) return false;
+        }
+        return true;
+    }
+
     // ~/.config/takumi/shell.toml, watched.
     property FileView config: FileView {
         path: Quickshell.env("HOME") + "/.config/takumi/shell.toml"
@@ -350,7 +363,7 @@ Singleton {
             const fs = text.match(/^font_size\s*=\s*([\d.]+)/m);
             if (fs) fontBase = Math.max(10, Math.min(20, Number(fs[1])));
             const rm = text.match(/^reduce_motion\s*=\s*(true|false)/m);
-            if (rm) reduceMotion = rm[1] === "true";
+            if (rm) systemReduceMotion = rm[1] === "true";
             const fu = text.match(/^font_ui\s*=\s*"([^"]+)"/m); uiFamily = fu ? fu[1] : "Inter";   // words: a font
             const fm = text.match(/^font_mono\s*=\s*"([^"]+)"/m); monoFamily = fm ? fm[1] : "JetBrains Mono";   // words: a font
             const ip = text.match(/^intent_preview\s*=\s*(true|false)/m);

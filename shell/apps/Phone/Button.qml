@@ -1,4 +1,4 @@
-// A verb: a capsule with its mark and what it does in words. primary is the one prominent action of a page (the
+// An action with its mark and a label. primary is the one prominent action of a page (the
 // accent's capsule); danger is red, only for what takes something away. A verb never shows dead: where it cannot
 // run, the page says why instead of showing it.
 import QtQuick
@@ -30,7 +30,7 @@ AppAction {
             text: verb.text
             color: verb.danger && !verb.primary ? Theme.danger : verb.ink
             font.pixelSize: verb.big ? Style.subtitle : Style.body
-            font.weight: verb.primary ? Font.DemiBold : Font.Medium
+            font.weight: verb.labelWeight
         }
     }
 }

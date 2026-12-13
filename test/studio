@@ -12,6 +12,8 @@ repo=$PWD; status=0; n=0
 t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-studio.XXXXXX")
 sleeper=""
 trap '[[ -z "$sleeper" ]] || kill "$sleeper" 2>/dev/null || true; rm -rf "${t:?}" 2>/dev/null || true' EXIT
+t=$(cd "$t" && pwd -P)
+unset XDG_CONFIG_HOME XDG_DATA_HOME
 export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run WAYLAND_DISPLAY=wayland-test
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands/notice" "$t/commands/video"
 export PATH="$t/bin:$repo/bin:$PATH"
@@ -69,8 +71,15 @@ printf 'gio %s\n' "$*" >> "$FAKE/calls"
 for last; do :; done
 mkdir -p "$FAKE/trash" && mv "$last" "$FAKE/trash/"
 FAKE
-printf '#!/bin/sh\nprintf "nautilus %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/nautilus"
-printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/pgrep"
+cat > "$t/bin/qs" <<'FAKE'
+#!/bin/sh
+if [ -n "${TAKUMI_FILES_START:-}" ]; then
+  printf 'files %s/%s\n' "$TAKUMI_FILES_START" "$TAKUMI_FILES_SELECT" >> "$FAKE/calls"
+else
+  printf 'qs %s\n' "$*" >> "$FAKE/calls"
+fi
+FAKE
 printf '#!/bin/sh\nprintf "niri %%s\\n" "$*" >> "$FAKE/calls"\ncase "$*" in *" --path "*) for last; do :; done; printf png > "$last" ;; esac\nexit 0\n' > "$t/bin/niri"
 printf '#!/bin/sh\necho "$HOME/Videos"\n' > "$t/bin/xdg-user-dir"
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
@@ -204,7 +213,7 @@ check "the words in a screenshot, copied, blank runs closed up" '[[ "$res" == "0
 check "no words: 3" '[[ "$(run text "$p")" == "3|No words found in shot one.png" ]]'
 check "words from a video: 3" '[[ "$(run text "$v")" == "3|talk #1.mp4 is not a picture" ]]'
 
-check "Show in Files: selected in its folder" '[[ "$(run show "$p")" == "0|Files shows shot one.png" ]] && wait_for_studio_call "nautilus --select $p"'
+check "Show in Files: selected in its folder" '[[ "$(run show "$p")" == "0|Files shows shot one.png" ]] && wait_for_studio_call "files $p"'
 
 lines --make >/dev/null
 keyed=$(ls "$cache" | wc -l | tr -d " ")

@@ -31,6 +31,14 @@ Rectangle {
     function phasePreview() { Theme.previewPhase("night"); return Theme.peekSerial; }
     function leavePhase() { Theme.endPhasePreview(); return Theme.peekSerial; }
     function filter() { gallery.themes = [{id:"theme:filtered",title:"Filtered"}]; }
+    function appearance() {
+        gallery.width = 370;
+        gallery.themes = ["other", Theme.name, "test"].map(t => ({
+            id: "theme:" + t, title: "Theme " + t, swatch: ["#101010", "#222222", "#ee33aa", "#cccccc"]
+        }));
+    }
+    property int themeIndex: gallery.currentIndex
+    property int themeColumns: gallery.columns
     function highlighted() {
         const card = gallery.currentItem;
         return card && card.y >= gallery.contentY - 1
@@ -77,6 +85,7 @@ Rectangle {
     Keys.onPressed: event => {
         const grid = mode === 1 ? gallery : apps;
         switch (event.key) {
+        case Qt.Key_Left: grid.moveCurrentIndexLeft(); break;
         case Qt.Key_Right: grid.moveCurrentIndexRight(); break;
         case Qt.Key_Down: grid.moveCurrentIndexDown(); break;
         case Qt.Key_PageDown: grid.page(1); break;
