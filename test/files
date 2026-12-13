@@ -96,6 +96,9 @@ check "a folder copied whole" 'takumi files copy "$P/trip" "$D" >/dev/null && [[
 check "never into itself" 'rc=0; takumi files copy "$D" "$D/Taxes" 2>/dev/null || rc=$?; (( rc == 2 )) && [[ ! -e "$D/Taxes/Documents" ]]'
 takumi files move --json "$W/big.bin" "$D" > "$t/move"
 check "moved, never over what is there: the second is numbered, the first left alone" '[[ ! -e "$W/big.bin" && -f "$D/big 2.bin" && -f "$D/big.bin" ]] && jq -s -e ".[-1].event == \"done\" and .[-1].items == 1" "$t/move" >/dev/null'
+if command -v node >/dev/null; then
+  check "the window reports numbered names and keeps the actual paths for undo" 'node test/files-transfer.js "$t/copy" "$t/move"'
+fi
 check "moving into the folder it is in moves nothing" 'takumi files move "$D/big.bin" "$D" >/dev/null && [[ -f "$D/big.bin" && ! -e "$D/big 3.bin" ]]'
 check "copy and move want a folder at the end" 'rc=0; takumi files copy "$D/big.bin" 2>/dev/null || rc=$?; r2=0; takumi files move "$D/big.bin" "$t/none" 2>/dev/null || r2=$?; (( rc == 2 && r2 == 4 ))'
 check "without --json the words say what happened" 'takumi files copy "$D/big.bin" "$W" | tail -n 1 | grep -qx "Copied 1 item to $W"'

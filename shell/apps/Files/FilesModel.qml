@@ -693,9 +693,25 @@ Item {
             if (job.verb === "move" && real.length) undos = undos.concat([{ what: "move", moves: real }]);
             if (job.verb === "copy" && real.length) undos = undos.concat([{ what: "copy", copies: real.map(m => m.to) }]);
             const n = moved.length;
-            const said = job.verb === "back" ? Words.tr("Taken back")
+            let said = job.verb === "back" ? Words.tr("Taken back")
                 : job.verb === "move" ? Words.n(n, "{n} item moved to {into}", "{n} items moved to {into}", { into: into })
                                       : Words.n(n, "{n} item copied to {into}", "{n} items copied to {into}", { into: into });
+            // Report the names the filesystem actually accepted. Undo can restore
+            // a previous name deliberately, so it is not a collision report.
+            if (job.verb === "copy" || job.verb === "move") {
+                const leaf = path => path.slice(path.lastIndexOf("/") + 1);
+                const numbered = real.filter(m => leaf(m.from) !== leaf(m.to));
+                if (numbered.length === 1) {
+                    const name = leaf(numbered[0].to);
+                    if (n === 1) {
+                        said = job.verb === "move"
+                            ? Words.tr("Moved as {name} to {into}", { name: name, into: into })
+                            : Words.tr("Copied as {name} to {into}", { name: name, into: into });
+                    } else said += " · " + Words.tr("Saved as {name}", { name: name });
+                } else if (numbered.length > 1) {
+                    said += " · " + Words.n(numbered.length, "{n} name numbered", "{n} names numbered");
+                }
+            }
             // What did not go is said with it, and why.
             words(!job.failed ? said
                   : said + " · " + (job.failed === 1 ? moveFail : Words.n(job.failed, "{n} item did not go", "{n} items did not go") + ": " + moveFail));

@@ -138,7 +138,8 @@ chosen; Escape comes back to the folder. Typing in the folder itself still finds
 there, as before.
 
 **The news line.** A copy or move under way, with a line for how far it has got; afterwards the last act, its
-time, and "Ctrl+Z takes it back". Trashing, renaming, new folders, moves and copies can all be taken back; a
+time, and "Ctrl+Z takes it back". When a destination name is taken, Files keeps both
+items and shows the new name, or the number of names changed in a batch. Trashing, renaming, new folders, moves and copies can all be taken back; a
 move numbered on the way ("photo 2.jpg") goes back under the name it had (`move --as`), numbered only if
 that name has been taken since. What did not go is said with the rest, and why ("notes.txt is no longer
 there"); a copy or move that stops before its end always says why.
