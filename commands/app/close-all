@@ -17,7 +17,7 @@ declare -F core_confirm >/dev/null || { echo "takumi: lib/core.sh is missing" >&
 command -v jq >/dev/null || core_fail 1 "takumi: jq is missing"
 wait_secs=${TAKUMI_CLOSE_WAIT:-5}
 
-all=$(niri msg --json windows 2>/dev/null) || core_fail 3 "niri is not running"
+all=$(niri msg --json windows 2>/dev/null) || core_fail 3 "The desktop is unavailable"
 n=$(jq 'length' <<< "${all:-[]}" 2>/dev/null || echo 0)
 if [[ "$n" == 0 ]]; then core_done "No windows are open"; exit 0; fi
 if [[ "$n" == 1 ]]; then q="Close the one window that is open?"; else words -v q "Close all {n} windows? Apps with unsaved work will ask about it" n="$n"; fi

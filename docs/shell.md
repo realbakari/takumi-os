@@ -191,8 +191,8 @@ urgent ones aside, and turning it off says how many came in. While the
 focused window is full screen, or while you share the screen in a call,
 messages wait instead and come in after; urgent ones and Takumi's own notices
 still show. When niri cannot read its settings (a mistake in a file of yours)
-and keeps the ones before, the Core says so once, with `niri validate` to find
-the mistake (niri's own banner for it is off: `config-notification`). When
+and keeps the ones before, the Core says once that previous settings were retained.
+For details use `niri validate` (niri's own banner for it is off: `config-notification`). When
 one of your apps crashes, the Core says so, with See why and Copy details;
 when the memory ran out and the system closed it, the Core says that
 instead. See [notifications.md](notifications.md).
@@ -626,10 +626,10 @@ already on screen move point to point in 167 to 333 ms (the values in
 `Look/Style.qml`). Raised buttons share a curved highlight that reverses on press. Search,
 Workspaces and system status use it in the resting Core. Launcher icons
 retain full colour and lift on hover when motion is enabled. The Core's
-dual-stroke solar rim and control bevels (`Parts/Bevel.qml`) are GPU Scene Graph
-surfaces (zero CPU Canvas repaints on 120 Hz morphs): the upper specular catch
-glides with the Sky's phase azimuth (`Style.solarAzimuth`). Tiles reflect the
-pointer on hover. The thumb in `Level.qml` magnifies nearby scale marks using
+rim and raised controls share a curved outline (`Parts/GlassEdge.qml`).
+Two rounded paths leave the middle clear. The light follows the Sky’s phase
+and tilts with the pointer, keeping the text and hit area fixed. Reduced
+motion keeps the direction fixed and software rendering uses a simple border. The thumb in `Level.qml` magnifies nearby scale marks using
 their distance from its centre. Reduced motion keeps the marks fixed and
 software drawing uses a solid thumb. Neither path samples the desktop.
 The open scrim draws an optical smoke gradient (`Scrim.qml`), and the Sky shifts with subtle Strip-coupled depth parallax as you move across

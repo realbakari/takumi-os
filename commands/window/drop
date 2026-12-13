@@ -15,8 +15,8 @@ set -euo pipefail
 # installed it runs one tmux session, takumi-drop, which outlives the window: what you left running is there
 # the next time it drops down. Exit status: 0 done · 1 niri did not answer · 3 foot is not installed.
 id=takumi-drop
-command -v jq >/dev/null || { echo "jq is needed to read niri's windows"; exit 1; }
-wins=$(niri msg --json windows 2>/dev/null) || { echo "niri did not answer"; exit 1; }
+command -v jq >/dev/null || { echo "Takumi needs jq to read the desktop’s windows"; exit 1; }
+wins=$(niri msg --json windows 2>/dev/null) || { echo "The desktop did not respond."; exit 1; }
 row=$(jq -r --arg a "$id" '[.[] | select(.app_id == $a)] | first // empty | "\(.id) \(.is_focused)"' <<< "$wins")
 if [[ -n "$row" ]]; then
   wid=${row% *} focused=${row#* }

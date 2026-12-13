@@ -12,7 +12,7 @@ Type "update" in the Palette. The rows come from `commands/palette/time`:
 
 | When | Row | Enter |
 |---|---|---|
-| updates are waiting | Update Takumi · 42 waiting · Firefox and Linux among them · yours is not touched until you restart | `takumi update` (asks first) |
+| updates are waiting | Update Takumi · 42 waiting · Firefox and the Takumi kernel among them · yours is not touched until you restart | `takumi update` (asks first) |
 | none are | No updates waiting · Looked at 09:12 · Enter to verify the desktop | `takumi update check` |
 | it never looked | Update Takumi, and Look for updates | either |
 | a new system is ready | Restart to use the update · the one you use now stays one restart away | restart (asks first) |
@@ -23,7 +23,7 @@ Once a day at most, when updates are waiting, the Core says "Updates are ready:
 42 · Press to update". It is a message like an app's: do not disturb holds it,
 and a press opens the Palette on "update".
 
-"Among them" names what a person knows: Linux, Firefox, Chromium, the graphics
+"Among them" names what a person knows: the Takumi kernel, Firefox, Chromium, the graphics
 or NVIDIA drivers, device firmware, LibreOffice, the desktop.
 
 ## Looking for updates
@@ -42,7 +42,7 @@ lists in a temporary folder and compares it with what is installed: nothing on
 the computer changes, no password is asked, and it also checks the Takumi repository for desktop changes. What it finds goes to `~/.local/state/takumi/updates.json`:
 
 ```json
-{"count": 42, "checked": 1794218400, "important": ["Firefox", "Linux"], "ready": false, "room": "20261101-201512", "source": "1e90190b709dacfc818ec550303b1988f19e11e8"}
+{"count": 42, "checked": 1794218400, "important": ["Firefox", "the Takumi kernel"], "ready": false, "room": "20261101-201512", "source": "1e90190b709dacfc818ec550303b1988f19e11e8"}
 ```
 
 `checked` is when it last looked (seconds), `ready` is true while a new system

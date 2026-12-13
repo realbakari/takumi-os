@@ -61,7 +61,7 @@ ShellRoot {
         target: niriService
         function onConfigFailedChanged() {
             if (niriService.configFailed)
-                coreState.announce("warn", Words.tr("Window settings not read"), Words.tr("niri kept the ones before · niri validate, in a terminal, shows the mistake"), 10);
+                coreState.announce("warn", Words.tr("Window settings not read"), Words.tr("Takumi kept your previous settings. Check your window preferences."), 10);
         }
     }
 

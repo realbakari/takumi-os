@@ -1001,8 +1001,8 @@ Item {
                     else if (pane.stripIndex >= 0) pane.stripIndex = Math.min(strip.count - 1, pane.stripIndex + 1);
                     else return;
                     break;
-                case Qt.Key_PageUp: if (!pane.card) pane.move(list.currentIndex + 6); break;
-                case Qt.Key_PageDown: if (!pane.card) pane.move(list.currentIndex - 6); break;
+                case Qt.Key_PageUp: if (pane.browsing) browse.page(-1); else if (!pane.card) pane.move(list.currentIndex + 6); break;
+                case Qt.Key_PageDown: if (pane.browsing) browse.page(1); else if (!pane.card) pane.move(list.currentIndex - 6); break;
                 case Qt.Key_Return: case Qt.Key_Enter:
                     if (pane.card && pane.card.copy && !pane.card.secret) pane.copyCard();
                     else if (pane.card) pane.cardReveal = !pane.cardReveal;

@@ -172,7 +172,7 @@ QtObject {
     }
     function isAction(r) { return String(r.id ?? "").indexOf(":action:") > 0; }
     // "menu" alone, while the app shares one: its commands and nothing else.
-    function menuOnly(l) { return menuWords.includes(l) && menuRows.some(r => !!r.search); }
+    function menuOnly(l) { return menuWords.includes(l) && menuRows.some(r => isAction(r) || !!r.search); }
     // The app's rows for a query: its actions and the Menu row when nothing is typed, else the commands it matches.
     function menuFor(q) {
         if (q === "") return menuRows.filter(r => isAction(r) || !!r.search);

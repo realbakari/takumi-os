@@ -353,48 +353,23 @@ PanelWindow {
         Item {
             id: rim
             anchors.fill: body
-            readonly property color lightTop: capsule.lit ? Theme.accentTint(Style.rimLit) : Qt.rgba(1, 1, 1, Theme.mode === "light" ? 0.88 : 0.48)
-            readonly property color lightMid: capsule.lit ? Theme.accentTint(0.24) : Theme.tint(Style.rimMid)
-            readonly property color lightLow: Theme.tint(Style.rimLow)
-            readonly property real azimuth: Style.solarAzimuth(Theme.phase)
+            HoverHandler { id: rimPointer; blocking: false }
             Rectangle {
                 anchors.fill: parent
                 radius: body.radius
                 color: "transparent"
                 border.width: Style.hairline
-                border.color: rim.lightMid
+                border.color: capsule.lit ? Theme.accentTint(0.24) : Theme.tint(Style.rimMid)
                 Behavior on border.color { ColorAnimation { duration: Style.enter } }
             }
-            // Upper horizon specular catch positioned by the Sky's solar azimuth (strictly inside straight edge).
-            Item {
-                readonly property real span: Math.max(0, rim.width - body.radius * 2)
-                visible: span > Style.space(8)
-                x: body.radius; y: 0; width: span; height: Style.hairline
-                clip: true
-                Rectangle {
-                    width: Math.max(Style.space(96), parent.width * 0.72)
-                    height: parent.height
-                    x: Math.max(0, Math.min(parent.width - width, parent.width * rim.azimuth - width / 2))
-                    Behavior on x { NumberAnimation { duration: Style.duration(Style.retint); easing.type: Easing.InOutSine } }
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.3; color: rim.lightTop }
-                        GradientStop { position: 0.7; color: rim.lightTop }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-            }
-            // Subtle lower optical refraction bounce strictly inside the straight lower edge.
-            Rectangle {
-                readonly property real span: Math.max(0, rim.width - body.radius * 2)
-                visible: span > Style.space(8)
-                x: body.radius; y: rim.height - height; width: span; height: Style.hairline
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.5; color: rim.lightLow }
-                    GradientStop { position: 1.0; color: "transparent" }
+            Loader {
+                anchors.fill: parent
+                active: Style.glow
+                sourceComponent: GlassEdge {
+                    radius: body.radius
+                    lit: capsule.lit
+                    tracking: rimPointer.hovered
+                    focusX: rimPointer.point.position.x / Math.max(1, rim.width)
                 }
             }
         }

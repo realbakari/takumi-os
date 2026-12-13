@@ -86,7 +86,7 @@ layout {
 // block in an included file changes only what it says.
 include optional=true "gaps.kdl"
 
-prefer-no-csd
+// Let applications retain their own header controls.
 overview {
     workspace-shadow {
         off

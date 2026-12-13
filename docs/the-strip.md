@@ -144,9 +144,8 @@ of the strip and switch to a window by title. Long menus scroll.
 
 ## Floating windows
 
-niri draws no title bars, and Takumi asks apps to leave theirs off
-(`prefer-no-csd` in `config/niri/takumi/defaults.kdl`): the strip is how a
-tiled window is moved, sized and put away. A floating window (a dialog, an
+Applications can keep their own title bars, menus and window controls.
+The Strip also moves, sizes and puts away tiled windows. A floating window (a dialog, an
 app that opens floating, one lifted off the strip with `Super+Ctrl+Up` or
 from its menu in the Core) has no strip, so the shell gives the window you
 are in a **handle** (`shell/Core/Handle.qml`): a capsule in the surface's

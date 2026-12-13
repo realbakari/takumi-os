@@ -128,5 +128,30 @@ check "the Palette asks for the focused window's app and process, and keeps the 
   'grep -q "\"takumi\", \"app\", \"menu\", \"rows\"" "$p" && grep -q "menuCache\[" "$p" && grep -q "providers.readMenu(pane.niri.focusedWindow())" shell/Core/Open.qml'
 check "a row's group names its heading" 'grep -q "r.group ? String(r.group)" shell/Core/Open.qml'
 
+# The app header opens only the menu of the browser still in focus.
+cat > "$t/bin/niri" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$*" == "msg --json focused-window" ]]
+cat "$FAKE/focus"
+SH
+cat > "$t/bin/wtype" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$FAKE/keys"
+SH
+chmod +x "$t/bin/niri" "$t/bin/wtype"
+echo '{"id":42,"app_id":"org.mozilla.Firefox"}' > "$FAKE/focus"
+check "Firefox menu on the active window" 'takumi app header 42 && grep -qx -- "-k F10" "$FAKE/keys"'
+echo '{"id":51,"app_id":"google-chrome"}' > "$FAKE/focus"
+check "no key goes to another window" '! takumi app header 42 && [[ $(wc -l < "$FAKE/keys") -eq 1 ]]'
+check "Chrome opens its own menu" 'takumi app header 51 && grep -qx -- "-M alt -k f -m alt" "$FAKE/keys"'
+echo '{"id":51,"app_id":"org.example.Editor"}' > "$FAKE/focus"
+check "an unsupported app or bad id never gets a key" '! takumi app header 51 && ! takumi app header bad && [[ $(wc -l < "$FAKE/keys") -eq 2 ]]'
+k="$HOME/.config/niri/takumi"
+mkdir -p "$k"
+printf 'prefer-no-csd\noverview {\n}\n// custom\n' > "$k/defaults.kdl"
+check "existing desktops retain personal settings and get the app header preference once" 'bash migrations/20261214020000-app-headers.sh && bash migrations/20261214020000-app-headers.sh && ! grep -qx prefer-no-csd "$k/defaults.kdl" && grep -qx "// custom" "$k/defaults.kdl" && [[ $(find "$k" -name "*.bak-headers-*" | wc -l) -eq 1 ]]'
+
 echo "   $n app menu checks"
 exit $status

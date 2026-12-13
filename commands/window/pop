@@ -19,17 +19,17 @@ case $# in
   2) [[ "$1" =~ ^[1-9][0-9]*$ && "$2" =~ ^[1-9][0-9]*$ ]] || usage; w=$1; h=$2 ;;
   *) usage ;;
 esac
-command -v niri >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
-win=$(niri msg --json focused-window 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+command -v niri >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || { echo "The desktop did not respond. Nothing changed."; exit 1; }
+win=$(niri msg --json focused-window 2>/dev/null) || { echo "The desktop did not respond. Nothing changed."; exit 1; }
 [[ -n "$win" && "$win" != null ]] || { echo "No window is in use"; exit 3; }
 id=$(jq -r '.id // empty' <<< "$win")
 floating=$(jq -r '.is_floating // false' <<< "$win")
 [[ "$id" =~ ^[0-9]+$ ]] || { echo "No window is in use"; exit 3; }
 if [[ "$floating" == true ]]; then
-  niri msg action move-window-to-tiling --id "$id" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+  niri msg action move-window-to-tiling --id "$id" >/dev/null 2>&1 || { echo "The desktop did not respond. Nothing changed."; exit 1; }
   echo "Back on the strip"
 else
-  niri msg action move-window-to-floating --id "$id" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+  niri msg action move-window-to-floating --id "$id" >/dev/null 2>&1 || { echo "The desktop did not respond. Nothing changed."; exit 1; }
   niri msg action set-window-width --id "$id" "$w" >/dev/null 2>&1 || true
   niri msg action set-window-height --id "$id" "$h" >/dev/null 2>&1 || true
   echo "Popped out"

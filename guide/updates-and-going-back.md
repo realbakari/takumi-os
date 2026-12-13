@@ -21,7 +21,7 @@ holds it like any other message.
 
 To update, press `Super+Space` and type `update`. The row says how many are
 waiting and names the ones you know: "Update Takumi · 42 waiting · Firefox
-and Linux among them · yours is not touched until you restart". When nothing
+and the Takumi kernel among them · yours is not touched until you restart". When nothing
 is waiting it says "No updates waiting". Press Enter to check again and verify the desktop.
 
 Enter on the row starts it. The Core asks "Prepare it?", then for your

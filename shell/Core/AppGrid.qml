@@ -13,6 +13,12 @@ GridView {
     property bool selecting: true          // false: no tile is current (the selection is in the list)
     signal opened(var app)
 
+    function page(direction) {
+        if (!count) return;
+        const rows = Math.max(1, Math.floor(height / cellHeight));
+        currentIndex = Math.max(0, Math.min(count - 1, currentIndex + direction * rows * columns));
+    }
+
     cellWidth: Math.max(1, Math.floor(width / columns))
     cellHeight: Style.appCell
     // Keep neighbouring rows ready. The Core owns the opening animation,

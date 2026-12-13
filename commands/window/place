@@ -16,10 +16,10 @@ set -euo pipefail
 # is the app of the window you are in; without a workspace it asks. Exit status: 0 done · 1 niri did not
 # answer · 2 usage · 3 no answer, or no named workspace · 4 no such workspace, or not an app id.
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/window.sh" ]] && { . "$l/core.sh"; . "$l/window.sh"; break; }; done
-command -v jq >/dev/null || { echo "jq is needed to read niri's windows"; exit 1; }
+command -v jq >/dev/null || { echo "Takumi needs jq to read the desktop’s windows"; exit 1; }
 app=${1:-}; where=${2:-}
 if [[ -z "$app" ]]; then
-  win=$(niri msg --json focused-window 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+  win=$(niri msg --json focused-window 2>/dev/null) || { echo "The desktop did not respond. Nothing changed."; exit 1; }
   app=$(jq -r '.app_id // ""' <<< "$win" 2>/dev/null || true)
   [[ -n "$app" ]] || core_fail 3 "No window is in use; open the app first"
 fi

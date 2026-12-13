@@ -88,7 +88,14 @@ opens `guide/README.md`.
 
 ## The app you are in
 
-Takumi has no menu bar. Its place is taken by the Palette: when it opens, it
+The Core shows a menu button beside the focused browser’s name. It opens
+[Firefox’s menu bar](https://support.mozilla.org/en-US/kb/restore-menu-bar-firefox)
+with F10 or the [Chrome or Chromium menu](https://support.google.com/chrome/answer/157179)
+with Alt+F. `takumi app header` checks the focused window again before sending
+the shortcut. The adjacent arrow still opens Takumi’s window actions.
+Searching for `menu` also lists desktop actions when an app exports no menu.
+
+When the Palette opens, it
 knows the window you were in and shows that app's own commands, under a
 heading with the app's name, as rows like any other. Typing finds them by
 their words ("new private", "export", "undo"), whatever menu they live in.
@@ -268,7 +275,7 @@ For a password that button becomes **Show** or **Hide**.
 | `Ctrl+Enter` | Run and keep the Palette open |
 | `Up` / `Down` | Move away from / towards the field; results stack upward. From the nearest row, `Down` reaches the app row. With the capsule at the top the rows run downward from the field, so `Down` moves away from it and `Up` towards it and to the app row ([shell.md](shell.md#capsule-at-the-top)) |
 | `Left` / `Right` | Move along the app row, or through the grid of every app |
-| `PageUp` / `PageDown` | Six rows at a time |
+| `PageUp` / `PageDown` | One visible page in All apps, six rows in lists |
 | `Ctrl+Up` / `Ctrl+Down` | Cross the nearest group heading in that direction and select the first result beyond it |
 | `Alt+1..9` | Run the nth row (`Super+1..9` stays with niri's workspaces) |
 | `Ctrl+U` | Clear |

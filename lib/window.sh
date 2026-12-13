@@ -49,7 +49,7 @@ window_name_why() {
   local n=$1
   if [[ -z "$n" ]]; then echo "A name needs a word"
   elif (( ${#n} > 24 )); then echo "Up to 24 letters"
-  elif [[ "$n" =~ ^[+-]?[0-9]+$ ]]; then echo "A name is more than a number: niri reads numbers as places"
+  elif [[ "$n" =~ ^[+-]?[0-9]+$ ]]; then echo "A name is more than a number. Use a word to distinguish it from a workspace position."
   elif [[ "$n" == *[[:cntrl:]]* ]]; then echo "Only letters, numbers, spaces and marks"
   fi
 }

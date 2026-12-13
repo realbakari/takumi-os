@@ -39,6 +39,13 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
+    Process {
+        id: browserMenu
+        onExited: code => {
+            if (code === 1 || code === 127) rest.searchRequested("menu");
+        }
+    }
+
     // Each screen shows its own: the window its workspace is on, that window's app, and its title without
     // the app's name repeated at the end ("… — Mozilla Firefox").
     readonly property var workspace: niri.activeWorkspace(output)
@@ -316,6 +323,29 @@ Item {
                 text: rest.title
                 dim: Style.textDim
                 width: Math.min(implicitWidth, Math.min(Style.restTitle, rest.screenWidth * 0.2))
+            }
+        }
+        // Browser menus often stay inside their windows instead of being
+        // exported to the Palette. Keep a direct route alongside the title.
+        Segment {
+            id: browserActions
+            readonly property string appId: String(rest.window?.app_id ?? "").toLowerCase()
+            visible: !!rest.window && rest.niri.focusedWindowId === rest.window.id
+                && ["firefox", "firefox-esr", "org.mozilla.firefox", "google-chrome", "google-chrome-stable",
+                    "com.google.chrome", "chromium", "chromium-browser", "org.chromium.chromium"].includes(appId)
+            pad: Style.stepSnug
+            hint: Words.tr("Open {app} menu", { app: rest.appName })
+            onHoveredChanged: rest.hover(browserActions, hovered)
+            onClicked: {
+                if (!rest.window || browserMenu.running) return;
+                rest.closeMenu();
+                browserMenu.command = ["takumi", "app", "header", String(rest.window.id)];
+                browserMenu.running = true;
+            }
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "menu"; size: Style.icon
+                color: Theme.foreground
             }
         }
         // Window actions remain reachable by pointer even with one stacked column.

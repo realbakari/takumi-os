@@ -125,7 +125,7 @@ check "manual check distinguishes the running desktop from the installation" '[[
 printf '#!/bin/sh\nexit 2\n' > "$t/bin/checkupdates"
 out=$(LIVE=$third TAKUMI_CORE=1 takumi update check | tail -n 1)
 check "matching build survives replacement of progress notes ($out)" '[[ "$out" == "done Desktop running ${third:0:7} · Takumi is up to date" ]]'
-out=$(LIVE= TAKUMI_CORE=1 takumi update check | tail -n 1)
+out=$(LIVE='' TAKUMI_CORE=1 takumi update check | tail -n 1)
 check "no IPC answer does not claim a verified desktop ($out)" '[[ "$out" == "done Installed ${third:0:7} · Running desktop unverified" ]]'
 out=$(LIVE=$second TAKUMI_CORE=1 takumi update check | tail -n 1)
 check "a stale desktop shows both revisions ($out)" '[[ "$out" == "done Installed ${third:0:7} · Running ${second:0:7} · Sign out and back in to load it." ]]'

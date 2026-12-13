@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open the focused browser's own menu from its button in the Core
+usage: <window-id>
+example: takumi app header 42
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+# Only fixed menu shortcuts, and only for the browser window just clicked.
+# Firefox: https://support.mozilla.org/en-US/kb/restore-menu-bar-firefox
+# Chrome: https://support.google.com/chrome/answer/157179
+[[ $# == 1 && $1 =~ ^[0-9]+$ ]] || exit 2
+active=$(niri msg --json focused-window 2>/dev/null) || exit 1
+app=$(jq -er --arg id "$1" 'select((.id | tostring) == $id) | .app_id | ascii_downcase' <<< "$active") || exit 4
+case "$app" in
+  firefox|firefox-esr|org.mozilla.firefox) exec wtype -k F10 ;;
+  google-chrome|google-chrome-stable|com.google.chrome|chromium|chromium-browser|org.chromium.chromium)
+    exec wtype -M alt -k f -m alt ;;
+  *) exit 4 ;;
+esac

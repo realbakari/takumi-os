@@ -19,6 +19,6 @@ case "${1:-}" in
   "")  args=(toggle-column-tabbed-display); said="" ;;
   *) echo "usage: takumi window tabs [on|off]" >&2; exit 2 ;;
 esac
-niri msg action "${args[@]}" >/dev/null 2>&1 || { echo "niri did not answer; nothing changed"; exit 1; }
+niri msg action "${args[@]}" >/dev/null 2>&1 || { echo "The desktop did not respond. Nothing changed."; exit 1; }
 [[ -n "$said" ]] && echo "$said"
 exit 0

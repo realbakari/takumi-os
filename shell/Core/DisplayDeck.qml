@@ -20,8 +20,24 @@ FocusScope {
     implicitHeight: Math.min(Style.coreSurface, column.implicitHeight + Style.space(32))
 
     property var outputs: []
-    property int selectedIndex: 0
-    readonly property var selectedOut: outputs[selectedIndex] ?? outputs[0] ?? null
+    // Connector order can change while the deck is open.
+    property string picked: ""
+    readonly property int selectedIndex: Math.max(0, outputs.findIndex(o => o.name === picked))
+    readonly property var selectedOut: outputs[selectedIndex] ?? null
+    readonly property string connectors: Quickshell.screens.map(s => s.name).sort().join("|")
+    onConnectorsChanged: if (active) {
+        dragging = ""; landing = null; settling = "";
+        refreshScreens.restart();
+    }
+    Timer {
+        id: refreshScreens
+        interval: 150
+        onTriggered: {
+            if (!studio.active) return;
+            if (reader.running || mirrorReader.running) restart();
+            else studio.read();
+        }
+    }
     property string mirror: "off"          // takumi display mirror status: "on" while the first screen is copied
     readonly property bool canArrange: outputs.length > 1 && mirror !== "on"
     property string dragging: ""           // the screen under the pointer
@@ -44,6 +60,7 @@ FocusScope {
     }
 
     function fit(list) {
+        if (!list.length) return { minX: 0, minY: 0, spanX: 1, spanY: 1 };
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, big = 0;
         for (const o of list) {
             minX = Math.min(minX, o.x); minY = Math.min(minY, o.y);
@@ -84,7 +101,7 @@ FocusScope {
                     const same = list.length === studio.outputs.length && list.every((o, i) => o.name === studio.outputs[i].name);
                     if (!studio.framed || !same || !studio.inside(list)) { studio.frame = studio.fit(list); studio.framed = true; }
                     studio.outputs = list; studio.placing = "";
-                    if (studio.selectedIndex >= list.length) studio.selectedIndex = 0;
+                    studio.picked = studio.selectedName;
                 } catch (e) {}
             }
         }
@@ -102,7 +119,7 @@ FocusScope {
     readonly property string selectedName: selectedOut ? selectedOut.name : ""
     property int bright: -1
     property int wantBright: -1
-    onSelectedNameChanged: { bright = -1; readBright(); }
+    onSelectedNameChanged: { wantBright = -1; bright = -1; readBright(); }
     function readBright() {
         if (!selectedName || brightReader.running) return;
         brightReader.asked = selectedName;
@@ -162,8 +179,8 @@ FocusScope {
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace) { core.quick(); event.accepted = true; }
-        else if (event.key === Qt.Key_Left && outputs.length > 1) { selectedIndex = (selectedIndex + outputs.length - 1) % outputs.length; event.accepted = true; }
-        else if (event.key === Qt.Key_Right && outputs.length > 1) { selectedIndex = (selectedIndex + 1) % outputs.length; event.accepted = true; }
+        else if (event.key === Qt.Key_Left && outputs.length > 1) { picked = outputs[(selectedIndex + outputs.length - 1) % outputs.length].name; event.accepted = true; }
+        else if (event.key === Qt.Key_Right && outputs.length > 1) { picked = outputs[(selectedIndex + 1) % outputs.length].name; event.accepted = true; }
         else if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             core.search(event.text); event.accepted = true;
         }
@@ -295,7 +312,7 @@ FocusScope {
                         cursorShape: studio.canArrange ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
                         property point grab: Qt.point(0, 0)      // where in the screen it was taken
                         property point from: Qt.point(0, 0)      // where on the map the press began
-                        onPressed: m => { studio.selectedIndex = mon.index; grab = Qt.point(m.x, m.y); from = mapToItem(stage, m.x, m.y); }
+                        onPressed: m => { studio.picked = mon.modelData.name; grab = Qt.point(m.x, m.y); from = mapToItem(stage, m.x, m.y); }
                         onPositionChanged: m => {
                             if (!pressed || !studio.canArrange) return;
                             const p = mapToItem(stage, m.x, m.y);

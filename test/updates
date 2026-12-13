@@ -97,8 +97,8 @@ reset
 
 # ---- Looking
 out=$(last takumi update check)
-check "the count and the names a person knows ($out)" '[[ "$out" == "3 updates are waiting, Firefox and Linux among them · Installed 0000000 · Running desktop unverified" ]] && [[ "$(json "[.count, .important, .ready, .room, .checked]")" == "[3,[\"Firefox\",\"Linux\"],false,\"20261101-000000\",$now]" ]]'
-check "the update row says how many and what (asks twice: it updates)" '[[ "$(row update update:main)" == "Update Takumi|3 waiting · Firefox and Linux among them · yours is not touched until you restart|2|true|takumi update" ]]'
+check "the count and the names a person knows ($out)" '[[ "$out" == "3 updates are waiting, Firefox and the Takumi kernel among them · Installed 0000000 · Running desktop unverified" ]] && [[ "$(json "[.count, .important, .ready, .room, .checked]")" == "[3,[\"Firefox\",\"the Takumi kernel\"],false,\"20261101-000000\",$now]" ]]'
+check "the update row says how many and what (asks twice: it updates)" '[[ "$(row update update:main)" == "Update Takumi|3 waiting · Firefox and the Takumi kernel among them · yours is not touched until you restart|2|true|takumi update" ]]'
 echo 2 > "$FAKE/checkupdates-rc"; : > "$FAKE/updates"
 out=$(last takumi update check)
 check "nothing new ($out)" '[[ "$out" == "Installed 0000000 · Running desktop unverified" && "$(json .count)" == 0 ]]'

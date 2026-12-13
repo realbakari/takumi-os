@@ -25,12 +25,12 @@ set -euo pipefail
 usage() { echo "usage: takumi window act <close|float|tile|fill|minimise|restore|move|send|shift> <window-id> [workspace | source-id destination-id | dx dy]" >&2; exit 2; }
 verb=${1:-}; id=${2:-}; ref=${3:-}; dy=${4:-}
 held="${XDG_RUNTIME_DIR:-$HOME/.cache}/takumi/minimised"
-fail() { echo "niri did not answer; nothing changed"; exit 1; }
+fail() { echo "The desktop did not respond. Nothing changed."; exit 1; }
 # Without an id, the newest that still waits: a window that has closed, or one you went to yourself, is not
 # waiting any more, and its line goes.
 if [[ "$verb" == restore && -z "$id" ]]; then
   if [[ -s "$held" ]]; then
-    wins=$(niri msg --json windows 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+    wins=$(niri msg --json windows 2>/dev/null) || { echo "The desktop did not respond. Nothing changed."; exit 1; }
     waiting=$(jq -r '.[] | select(.is_focused | not) | .id' <<< "$wins")
     awk 'NR == FNR { w[$1] = 1; next } NF == 2 && ($1 in w)' <(printf '%s\n' "$waiting") "$held" > "$held.tmp" && mv -f "$held.tmp" "$held"
   fi

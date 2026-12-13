@@ -15,7 +15,7 @@ declare -F updates_ready >/dev/null && declare -F rooms_current >/dev/null && de
 # already uses. What it finds goes to ~/.local/state/takumi/updates.json, which the Core, Today and the Palette
 # read: {count, checked (epoch), important (names a person knows), ready (a new system is staged), room (the
 # one running when it was counted)}. See docs/updates.md.
-#   (none)    look now, as a conversation: "42 updates are waiting, Firefox and Linux among them"
+#   (none)    look now, as a conversation: "42 updates are waiting, Firefox and the Takumi kernel among them"
 #   --auto    takumi-update-check.timer, every hour: looks when a day has passed since the last look, only
 #             online and not on a metered connection, and says "Updates are ready: 42" once a day at most
 #   --local   no network: what is ready, a count gone stale because the running system changed, and what is
@@ -31,7 +31,7 @@ ready=false; if updates_ready >/dev/null; then ready=true; fi
 important() {
   awk '{ print $1 }' | while read -r p; do
     case "$p" in
-      linux|linux-lts|linux-zen|linux-hardened) echo Linux ;;
+      linux|linux-lts|linux-zen|linux-hardened) echo "the Takumi kernel" ;;
       firefox) echo Firefox ;; chromium) echo Chromium ;;
       mesa|vulkan-radeon|vulkan-intel) echo "graphics drivers" ;; nvidia|nvidia-open|nvidia-utils|nvidia-open-dkms) echo "NVIDIA drivers" ;;
       linux-firmware) echo "device firmware" ;; libreoffice-fresh) echo LibreOffice ;; niri|quickshell) echo "the desktop" ;;
@@ -44,7 +44,7 @@ write() {  # <count> <important as JSON> <checked>
     '{count: $count, checked: $checked, important: $important, ready: $ready, room: $room, source: $source}' > "$updates_file.tmp"
   mv "$updates_file.tmp" "$updates_file"
 }
-# "Firefox and Linux among them"
+# "Firefox and the Takumi kernel among them"
 among() {
   local n names last
   n=$(jq -r 'length' <<< "$1")

@@ -129,11 +129,14 @@ the night light comes back at login.
 
 ## The map in the Display deck
 
-The Display deck (Quick settings, the Mirror switch's arrow) draws the
+The Display deck (Quick settings, the arrow beside Brightness or Mirror) draws the
 screens niri has on, in proportion, where niri places them, each named. The
 map's frame is every screen with half the largest one's size around them, so
 a screen can be dragged past any side; it is held while the deck is open, so
-moving one screen does not shift the others on the map.
+moving one screen does not shift the others on the map. Connecting or removing a
+screen refreshes the open map. Selection stays with the same connector while
+it exists. When the selected screen changes, pending brightness adjustments
+for the old screen are discarded.
 
 A screen follows the pointer exactly once it has moved a few pixels (a click
 only chooses it). While it moves, an outline in the accent shows where it

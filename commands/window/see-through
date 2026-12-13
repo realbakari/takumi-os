@@ -24,8 +24,8 @@ for a; do
   esac
 done
 if [[ -z "$app" ]]; then
-  command -v jq >/dev/null || { echo "jq is needed to read niri's windows"; exit 1; }
-  win=$(niri msg --json focused-window 2>/dev/null) || { echo "niri did not answer; nothing changed"; exit 1; }
+  command -v jq >/dev/null || { echo "Takumi needs jq to read the desktop’s windows"; exit 1; }
+  win=$(niri msg --json focused-window 2>/dev/null) || { echo "The desktop did not respond. Nothing changed."; exit 1; }
   app=$(jq -r '.app_id // ""' <<< "$win" 2>/dev/null || true)
   [[ -n "$app" ]] || { echo "No window is in use"; exit 3; }
 fi
