@@ -42,6 +42,10 @@ fetch
 check "fetching moves the checkout forward ($rc: $out)" '(( rc == 0 )) && [[ "$out" == "new $second" ]] && grep -qx two "$TAKUMI_SOURCE/install/steps/20-system.sh"'
 
 # Your own changes are never thrown away.
+git -C "$TAKUMI_SOURCE" commit -q --allow-empty -m "ahead"
+fetch
+check "a local commit ahead of the remote is never offered as an update" '(( rc == 3 ))'
+git -C "$TAKUMI_SOURCE" reset -q --hard "$second"
 third=$(next three)
 echo mine > "$TAKUMI_SOURCE/install/steps/20-system.sh"
 fetch
@@ -66,7 +70,11 @@ mkdir -p "$t/commands/notice"; cp "$t/fake/notice" "$t/commands/notice/main"
 (PATH="$t/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands" TAKUMI_CORE=0 takumi update check >/dev/null 2>&1) || true
 f=$HOME/.local/state/takumi/updates.json
 check "the check counts Firefox and Takumi itself, Takumi first ($(cat "$f" 2>/dev/null))" '[[ "$(jq -r .count "$f")" == 2 && "$(jq -r ".important[0]" "$f")" == "Takumi itself" ]]'
+PATH="$t/bin:$PATH" takumi update check --local
+check "a local recount keeps the desktop update" '[[ "$(jq -r .count "$f")" == 2 && "$(jq -r .source "$f")" == "$third" ]]'
 echo "$third" > "$TAKUMI_COMMIT_FILE"
+PATH="$t/bin:$PATH" takumi update check --local
+check "a local recount removes the installed revision" '[[ "$(jq -r .count "$f")" == 1 ]]'
 (PATH="$t/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands" TAKUMI_CORE=0 takumi update check >/dev/null 2>&1) || true
 check "installed from the newest commit, Takumi is not counted" '[[ "$(jq -r .count "$f")" == 1 && "$(jq -r ".important | index(\"Takumi itself\")" "$f")" == null ]]'
 

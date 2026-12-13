@@ -64,7 +64,7 @@ free_up_space() {
 
 # Takumi itself (docs/updates.md): the copy of its code in your home moves to the newest version, and the
 # system being prepared gets it. new_takumi is that commit when it is newer than the one in use; nothing when
-# it is the same, or when it could not be fetched (then the packages update anyway, and the note says so).
+# it is the same. Resolve the source before changing packages or creating a room.
 new_takumi=""
 fetch_takumi() {
   local out rc=0
@@ -72,10 +72,11 @@ fetch_takumi() {
   printf '%s\n' "$out" >> "$log"
   case $rc in
     0) new_takumi=$(tail -n 1 <<< "$out" | sed -n 's/^new \([0-9a-f]\{40\}\)$/\1/p')
-       [[ -n "$new_takumi" ]] && core_note "A new version of Takumi itself is included." ;;
+       [[ -n "$new_takumi" ]] || core_fail 1 "Could not identify the new Takumi version. Update stopped."
+       core_note "A new version of Takumi itself is included." ;;
     4) ;;
-    3) core_note "Your copy of Takumi has changes of your own, so Takumi itself is not updated; the software is." ;;
-    *) core_note "Takumi itself could not be fetched, so only the software is updated." ;;
+    3) core_fail 1 "Update stopped to protect local changes in the Takumi checkout. See ~/.local/state/takumi/update.log." ;;
+    *) core_fail 1 "Could not download Takumi. Update stopped before installing packages. Try again later." ;;
   esac
   return 0
 }
@@ -91,6 +92,7 @@ if ! takumi room enabled; then
   # In place changes the system you are using, with no room to go back to: no default in the Core.
   if core_in_core; then core_decide "Update in place?" || core_fail 1 "Nothing changed."
   else yes_or_no "Update in place?" || core_fail 1 "Nothing changed."; fi
+  fetch_takumi
   # pacman as root on the running system: in English, so its words can be read back, in its own scope, and with
   # files no package owns moved aside once when they are in its way (update_pacman in lib/update.sh).
   # sudo: pacman changes /usr, /etc and /var/lib/pacman; files in its way, and a stray
@@ -129,7 +131,6 @@ if ! takumi room enabled; then
     core_fail 1 "$(words "The update did not finish. {why_said}" why_said="$why_said")"
   done
   if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
-  fetch_takumi
   if [[ -n "$new_takumi" ]]; then
     core_note "Installing the new version of Takumi…"
     start=$(lines)
@@ -144,6 +145,7 @@ fi
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
 if declare -F updates_ready >/dev/null && updates_ready >/dev/null 2>&1; then
   if (( unattended )); then core_done "An update is ready. Restart to use it."; exit 0; fi
+  core_note "Restart to finish the prepared update. Run takumi update again after restart to include any newer changes."
   if yes_or_no "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one."; then systemctl reboot; fi
   core_done "The update starts the next time you restart."
   exit 0

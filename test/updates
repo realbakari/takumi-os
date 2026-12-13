@@ -46,7 +46,9 @@ case "$*" in
   "--user disable --now takumi-update-prepare.timer") rm -f "${wants:?}/takumi-update-prepare.timer" ;;
   "start --no-ask-password takumi-update-build.service")
     [[ -f "$FAKE/build-fails" ]] && exit 1
-    if [[ -f "$FAKE/build-slow" ]]; then for _ in $(seq 1 300); do [[ -f "$FAKE/stopped" ]] && exit 1; /bin/sleep 0.1; done; exit 1; fi
+    if [[ -f "$FAKE/build-slow" ]]; then
+      echo 0 > "$TAKUMI_POWER_SUPPLY/AC/online"
+      for _ in $(seq 1 300); do [[ -f "$FAKE/stopped" ]] && exit 1; /bin/sleep 0.1; done; exit 1; fi
     printf 'status=staged\nparent=20261101-000000\n' > "$TAKUMI_STATE/20261109-100000" ;;
   "stop --no-ask-password takumi-update-build.service") : > "$FAKE/stopped" ;;
   *) exit 0 ;;
@@ -67,7 +69,17 @@ printf '#!/bin/sh\nexit 0\n' > "$t/fast/sleep"   # the build's watch loop, witho
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
 printf '#!/bin/sh\necho "migrate $*" >> "$FAKE/calls"\n' > "$t/commands/migrate/main"
 printf '#!/bin/sh\n[ ! -f "$FAKE/space-low" ]\n' > "$t/commands/update/check-space"
-chmod +x "$t/bin/"* "$t/fast/sleep" "$t/commands/notice/main" "$t/commands/migrate/main" "$t/commands/update/check-space"
+printf '%040d\n' 0 > "$TAKUMI_COMMIT_FILE"
+# The fake notification returns immediately, including on hosts without GNU timeout.
+printf '#!/bin/sh\nshift\nexec "$@"\n' > "$t/bin/timeout"
+cat > "$t/commands/update/fetch" <<'FETCH'
+#!/bin/sh
+[ ! -f "$FAKE/offline" ] || exit 1
+if [ -f "$FAKE/new" ]; then printf 'new %040d\n' 1; exit 0; fi
+printf 'same %040d\n' 0
+exit 4
+FETCH
+chmod +x "$t/commands/update/fetch" "$t/bin/"* "$t/fast/sleep" "$t/commands/notice/main" "$t/commands/migrate/main" "$t/commands/update/check-space"
 
 reset() {
   rm -rf "${FAKE:?}"/* "${HOME:?}"/.config "${HOME:?}"/.local "${TAKUMI_STATE:?}"/* "${XDG_RUNTIME_DIR:?}"/*
@@ -93,6 +105,8 @@ check "nothing new ($out)" '[[ "$out" == "Takumi is up to date" && "$(json .coun
 check "the row then offers to look again" '[[ "$(row updates update:main)" == "Takumi is up to date|Looked at 10:00 · Enter to look again|0|true|takumi update check" ]]'
 echo 1 > "$FAKE/checkupdates-rc"; rc=0; out=$(last takumi update check) || rc=$?
 check "no answer from the mirrors: 1, in words, and what was known stays ($out)" '[[ $rc -eq 1 && "$out" == "The package mirrors did not answer: try again when the internet works" && "$(json .checked)" == "$now" ]]'
+echo 2 > "$FAKE/checkupdates-rc"; touch "$FAKE/offline"; rc=0; out=$(last takumi update check) || rc=$?
+check "a repository failure never says current ($out)" '[[ $rc == 1 && "$out" == *"repository"* && "$(json .checked)" == 0 ]]'
 reset; mv "$t/bin/checkupdates" "$t/checkupdates"; rc=0; out=$(last takumi update check) || rc=$?; mv "$t/checkupdates" "$t/bin/checkupdates"
 check "without pacman-contrib: 1, in words ($out)" '[[ $rc -eq 1 && "$out" == "Looking for updates needs pacman-contrib" ]]'
 check "never looked: update, or look first" '[[ "$(row update update:main | cut -d"|" -f1,3)" == "Update Takumi|2" && "$(row update update:check | cut -d"|" -f1,5)" == "Look for updates|takumi update check" ]]'
@@ -141,6 +155,11 @@ out=$(last takumi update prepare on)
 check "on: its half-hourly timer enabled for this person ($out)" '[[ "$out" == "Updates are prepared on the charger from now on · yours is not touched until you restart" ]] && grep -qx "systemctl --user enable --now takumi-update-prepare.timer" "$FAKE/calls"'
 auto() { : > "$FAKE/calls"; takumi update prepare --auto || true; }
 takumi update check >/dev/null
+touch "$FAKE/new"; auto
+check "a desktop release since the package check blocks package-only staging" '[[ $(calls "systemctl start") -eq 0 ]]'
+takumi update check >/dev/null; rm -f "$FAKE/new"; auto
+check "a pending desktop release needs a full update" '[[ $(calls "systemctl start") -eq 0 ]]'
+takumi update check >/dev/null
 echo 0 > "$t/supply/AC/online"; mkdir -p "$t/supply/BAT0"; echo 80 > "$t/supply/BAT0/capacity"; echo Discharging > "$t/supply/BAT0/status"; auto
 check "on battery: nothing built" '[[ $(calls "systemctl start") -eq 0 ]]'
 echo 1 > "$t/supply/AC/online"; echo "u 1" > "$FAKE/metered"; auto
@@ -161,8 +180,7 @@ check "the prepare row then says it is ready" '[[ "$(row update update:prepare |
 auto
 check "one ready already: not built again" '[[ $(calls "systemctl start") -eq 0 ]]'
 rm -f "${TAKUMI_STATE:?}"/*; touch "$FAKE/build-slow"; rm -f "${FAKE:?}/stopped"
-( /bin/sleep 0.5; echo 0 > "$t/supply/AC/online" ) &
-PATH="$t/fast:$PATH" takumi update prepare --auto; wait
+PATH="$t/fast:$PATH" takumi update prepare --auto
 check "unplugged while building: stopped, and the half-built system thrown away" 'grep -qx "systemctl stop --no-ask-password takumi-update-build.service" "$FAKE/calls" && grep -q "unplugged: stopped, the half-built system is thrown away" "$state/update-prepare.log"'
 rm -f "${FAKE:?}/build-slow"; echo 1 > "$t/supply/AC/online"
 out=$(last takumi update prepare off)

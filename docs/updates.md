@@ -39,11 +39,10 @@ or NVIDIA drivers, device firmware, LibreOffice, the desktop.
 
 It runs `checkupdates` from pacman-contrib, which syncs a copy of the package
 lists in a temporary folder and compares it with what is installed: nothing on
-the computer changes, no password is asked, and only the mirrors pacman already
-uses are asked. What it finds goes to `~/.local/state/takumi/updates.json`:
+the computer changes, no password is asked, and it also checks the Takumi repository for desktop changes. What it finds goes to `~/.local/state/takumi/updates.json`:
 
 ```json
-{"count": 42, "checked": 1794218400, "important": ["Firefox", "Linux"], "ready": false, "room": "20261101-201512"}
+{"count": 42, "checked": 1794218400, "important": ["Firefox", "Linux"], "ready": false, "room": "20261101-201512", "source": "1e90190b709dacfc818ec550303b1988f19e11e8"}
 ```
 
 `checked` is when it last looked (seconds), `ready` is true while a new system
@@ -60,7 +59,16 @@ and "restart to use it" until the hourly look.
 "42 updates are waiting, Firefox and Linux among them" or "Takumi is up to
 date".
 
+The last remote commit is stored in `source`. A local recount compares it
+with the installed commit so pending desktop updates survive a login.
+If the repository check fails, Takumi retains the last list, clears
+`checked` to allow a retry and reports the failure on a manual check.
+
 ## Preparing on the charger
+
+Background preparation only handles packages. It waits if the last check
+found a desktop update or a fresh repository check cannot confirm the
+installed version is current. Run `takumi update` to include desktop changes.
 
 Off until you turn it on. `takumi update prepare on` enables
 `takumi-update-prepare.timer` for you (every half hour), which runs
@@ -189,7 +197,7 @@ the new system, never the one in use, so going back undoes it.
 | When | What happens | Where |
 |---|---|---|
 | The daily look | `takumi update fetch --check` asks the repository for the newest commit of `main` and compares it with `/usr/share/takumi/commit`, the commit the system in use was installed from. A newer one counts as one update, named first: "Takumi itself" | `commands/update/check` |
-| After "Prepare it?" | `takumi update fetch` moves your copy, `~/.local/share/takumi`, to the newest commit: a checkout only forward, and never when you have changed it yourself (it says so, and the packages update anyway). The setup disc leaves a copy that is not a checkout; it is replaced by one (`git clone --filter=blob:none`) and kept as `~/.local/state/takumi/source-before-<time>` | `commands/update/fetch`, `lib/source.sh` |
+| After "Prepare it?" | `takumi update fetch` moves your copy, `~/.local/share/takumi`, to the newest commit: a checkout only forward, and never when you have changed it yourself (local changes or a failed fetch stop the update before package installation). The setup disc leaves a copy that is not a checkout; it is replaced by one (`git clone --filter=blob:none`) and kept as `~/.local/state/takumi/source-before-<time>` | `commands/update/fetch`, `lib/source.sh` |
 | After the new system is made | `takumi room takumi <room> copy` puts the copy in the room's `/usr/share/takumi/source` and its package lists in `/usr/share/takumi/packages`, so the room's upgrade installs what the new version lists | `commands/room/takumi` |
 | After its packages | `takumi room takumi <room> install` runs the installer's system steps inside the room (20, 25, 27, 30, 40: commands, shell, services, the boot screen and its initramfs, the session), with `TAKUMI_ROOM_BUILD=1` so nothing touches the boot partition; staging the room puts its kernel and initramfs there. A step that fails throws the room away and says the system is as it was | `commands/room/takumi`, `install/steps/30-boot.sh` |
 | The next login | your home's part: the new version's migrations | `commands/session/start` |

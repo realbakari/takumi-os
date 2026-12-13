@@ -7,7 +7,7 @@ risk: 0
 converse: yes
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/rooms.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/source.sh"; . "$l/rooms.sh"; . "$l/core.sh"; break; }; done
 declare -F updates_ready >/dev/null && declare -F rooms_current >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # Takumi's own code is asked of its repository too (takumi update fetch --check). checkupdates (pacman-contrib) syncs a copy of the package lists in /tmp and compares it with what is
@@ -40,8 +40,8 @@ important() {
 }
 write() {  # <count> <important as JSON> <checked>
   mkdir -p "$state"
-  jq -cn --argjson count "$1" --argjson important "$2" --argjson checked "$3" --argjson ready "$ready" --arg room "$cur" \
-    '{count: $count, checked: $checked, important: $important, ready: $ready, room: $room}' > "$updates_file.tmp"
+  jq -cn --argjson count "$1" --argjson important "$2" --argjson checked "$3" --argjson ready "$ready" --arg room "$cur" --arg source "$remote" \
+    '{count: $count, checked: $checked, important: $important, ready: $ready, room: $room, source: $source}' > "$updates_file.tmp"
   mv "$updates_file.tmp" "$updates_file"
 }
 # "Firefox and Linux among them"
@@ -52,18 +52,30 @@ among() {
   elif (( n == 1 )); then words "{name} among them" name="$(jq -r '.[0]' <<< "$1")"
   else names=$(jq -r '.[0:-1] | join(", ")' <<< "$1"); last=$(jq -r '.[-1]' <<< "$1"); words "{names} and {last} among them" names="$names" last="$last"; fi
 }
+remote=$(updates_get source)
 count=$(updates_get count); count=${count:-0}
 checked=$(updates_get checked); checked=${checked:-0}
 imp=$(jq -c '.important // []' "$updates_file" 2>/dev/null || echo '[]')
 # The running room is not the one counted against: an update was used or undone, so the count is stale.
-if [[ -n "$(updates_get room)" && "$(updates_get room)" != "$cur" ]]; then count=0; checked=0; imp='[]'; fi
+if [[ -n "$(updates_get room)" && "$(updates_get room)" != "$cur" ]]; then count=0; checked=0; remote=''; imp='[]'; fi
 
 if [[ $mode == local ]]; then
   # Recounted against the package lists the last look fetched (checkupdates --nosync, no network): after an
   # update made in place, what is left; with rooms, the same until the restart.
   if (( checked > 0 )) && command -v checkupdates >/dev/null; then
     rc=0; out=$(checkupdates --nosync 2>/dev/null) || rc=$?
-    if (( rc == 0 || rc == 2 )); then list=$(grep -e ' -> ' <<< "$out" || true); count=$(grep -c . <<< "$list" || true); imp=$(important <<< "$list"); fi
+    if (( rc == 0 || rc == 2 )); then
+      list=$(grep -e ' -> ' <<< "$out" || true)
+      count=$(grep -c . <<< "$list" || true)
+      # Older caches only recorded the name. Keep it until the next complete check.
+      if [[ -n "$remote" && "$remote" != "$(source_installed)" ]] ||
+         { [[ -z "$remote" ]] && jq -e 'index("Takumi itself") != null' <<< "$imp" >/dev/null; }; then
+        count=$((count + 1))
+        imp=$(important <<< "$list" | jq -c '["Takumi itself"] + .')
+      else
+        imp=$(important <<< "$list")
+      fi
+    fi
   fi
   write "$count" "$imp" "$checked"; exit 0
 fi
@@ -85,10 +97,18 @@ case $rc in
 esac
 list=$(grep -e ' -> ' <<< "$out" || true)
 n=$(grep -c . <<< "$list" || true)
-imp=$(important <<< "$list")
 # Takumi itself: a commit the system in use was not installed from counts as one update, named first
 # (takumi update fetch --check asks the repository and changes nothing).
-if takumi update fetch --check >/dev/null 2>&1; then
+rc=0; result=$(takumi update fetch --check 2>/dev/null) || rc=$?
+if [[ ! "$rc $result" =~ ^(0\ new|4\ same)\ [0-9a-f]{40}$ ]]; then
+  # Keep the last known list, but retry at the next timer tick.
+  write "$count" "$imp" 0
+  [[ $mode == auto ]] && exit 0
+  core_fail 1 "Could not check the Takumi repository. Try again later."
+fi
+remote=${result#* }
+imp=$(important <<< "$list")
+if (( rc == 0 )); then
   n=$((n + 1)); imp=$(jq -c '["Takumi itself"] + .' <<< "$imp")
 fi
 write "$n" "$imp" "$now"

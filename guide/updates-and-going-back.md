@@ -36,7 +36,11 @@ An update brings a new version of Takumi itself too, when there is one: the
 row names "Takumi itself" first, and it arrives in the new system with
 everything else, so going back undoes it.
 
-From a terminal: `takumi update`.
+Run `takumi update` to include desktop changes. Background preparation
+waits when a new version of Takumi is available. If a previous update is
+already prepared, restart to finish it and run `takumi update` again.
+If Takumi cannot fetch the desktop, the update stops before installing
+packages. Your local changes are preserved.
 
 ## A new system beside yours
 

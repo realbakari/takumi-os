@@ -32,7 +32,7 @@ enabled() { [[ -e "$wants" ]]; }
 can_build() { systemctl cat "$build_unit" >/dev/null 2>&1; }
 
 auto() {
-  local count checked now room job aside i=0
+  local count checked now room job aside i=0 rc=0
   enabled || exit 0
   takumi room enabled >/dev/null 2>&1 || exit 0
   can_build || exit 0
@@ -43,6 +43,10 @@ auto() {
   [[ "$(updates_get room)" == "$(rooms_current)" ]] || exit 0
   updates_online || exit 0
   if updates_metered; then exit 0; fi
+  # The background service can only install packages. Leave desktop updates for takumi update.
+  if jq -e '.important | index("Takumi itself") != null' "$updates_file" >/dev/null; then exit 0; fi
+  takumi update fetch --check >/dev/null 2>&1 || rc=$?
+  (( rc == 4 )) || exit 0
   takumi update check-space >/dev/null 2>&1 || { note "not built: the disk needs 8 GiB free"; exit 0; }
   exec 9> "${XDG_RUNTIME_DIR:-/tmp}/takumi-update.lock"
   flock -n 9 || exit 0

@@ -92,6 +92,7 @@ check "sizes in words" '[[ "$(update_human 4404019)" == "4.2 GB" && "$(update_hu
 # ---- takumi update says why, and offers the fix
 reset
 cmd "$t/upd/update/check-space" '[ ! -f "$FAKE/space-low" ] || { echo "takumi update: only 3 GiB free on /, need 8 GiB" >&2; exit 1; }'
+cmd "$t/upd/update/fetch" '[ ! -f "$FAKE/offline" ] || exit 1; exit 4'
 cmd "$t/upd/update/check" 'exit 0'
 cmd "$t/upd/update/clean" 'echo "clean held=$TAKUMI_UPDATE_LOCK_HELD" >> "$FAKE/calls"; echo "done 4.2 GB freed"'
 cmd "$t/upd/room/enabled" '[ ! -f "$FAKE/no-rooms" ]'
@@ -101,6 +102,10 @@ cmd "$t/upd/room/upgrade" 'n=$(( $(cat "$FAKE/up" 2>/dev/null || echo 0) + 1 ));
 cmd "$t/upd/room/discard" 'echo "discard $1" >> "$FAKE/calls"'
 cmd "$t/upd/room/stage" 'echo "stage $1" >> "$FAKE/calls"; [ ! -f "$FAKE/stage-says" ] || { cat "$FAKE/stage-says"; exit 1; }'
 update() { TAKUMI_CORE=1 TAKUMI_COMMANDS="$t/upd:$TAKUMI_COMMANDS" takumi update; }
+reset; echo 20261101-000000 > "$FAKE/current"; touch "$FAKE/offline"
+rc=0; out=$(printf 'yes\n' | update) || rc=$?
+check "no package-only snapshot when fetching Takumi failed ($out)" '[[ $rc == 1 && "$out" == *"Could not download"* && $(calls snapshot) == 0 ]]'
+reset
 echo 20261101-000000 > "$FAKE/current"
 printf '%s\n' "error: Partition / too full: 63128 blocks needed, 21009 blocks free" "error: failed to commit transaction (not enough free disk space)" > "$FAKE/upgrade-says-1"
 rc=0; out=$(printf 'yes\nno\n' | update) || rc=$?

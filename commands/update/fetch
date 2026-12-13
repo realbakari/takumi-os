@@ -35,7 +35,8 @@ if [[ -d "$dir/.git" ]]; then
     echo "your copy of Takumi in $dir has changes of your own; it is left as it is" >&2; exit 3
   fi
   GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch -q origin "$ref" 2>/dev/null || { echo "the repository did not answer: $(source_repo)" >&2; exit 1; }
-  if ! git -C "$dir" merge -q --ff-only FETCH_HEAD >/dev/null 2>&1; then
+  if ! git -C "$dir" merge -q --ff-only FETCH_HEAD >/dev/null 2>&1 ||
+     [[ "$(git -C "$dir" rev-parse HEAD)" != "$(git -C "$dir" rev-parse FETCH_HEAD)" ]]; then
     echo "your copy of Takumi in $dir has gone its own way from $ref; it is left as it is" >&2; exit 3
   fi
 else
