@@ -154,12 +154,21 @@ then 21%, then 19% again warns once, and only plugging in starts the
 warnings over. A battery that is already below 20% when it is unplugged
 warns at the level it is at, not at every level above it.
 
+Type “battery” in the Palette to set a one-time charge reminder. The row
+offers 80% or the current charging limit if lower. Once above 80%, it offers
+the limit or 100%. You can also choose a target with `takumi power remind 75`.
+The battery timer checks every two minutes during this session. A draining
+battery on a weak charger does not trigger the reminder. Cancel in the same
+row or with `takumi power remind off`. A reminder does not change charging.
+
 Takumi checks all mains, USB and wireless power inputs before choosing the
 power profile and idle times or preparing updates. An unused adapter cannot
 hide a live USB-C dock. Device-only power supplies are ignored. Both fixed
 and programmable charging count as online under the
 [kernel power supply interface](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power).
 If no active input is reported, a charging battery still counts as plugged in.
+When the battery reading is unavailable, an explicitly disconnected adapter
+keeps firmware updates blocked.
 
 A charger too weak for the computer (a phone's, or a thin cable) leaves it
 plugged in while the battery still goes down. The battery says so, and the

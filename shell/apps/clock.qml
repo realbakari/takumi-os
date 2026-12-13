@@ -1,4 +1,4 @@
-// Clock & World Time: live 24-hour solar horizon scrubbing, world cities synced with Today,
+// Clock & World Time: live 24-hour solar horizon scrubbing, world cities seeded from Today,
 // precision timer wired to `takumi timer`, and a centisecond chronometer.
 // A standalone Quickshell window (qs -p, started by takumi clock open).
 //

@@ -9,9 +9,12 @@ message and settles back.
 A message widens the Core with the app's icon (a bell when the icon theme
 has no icon of that name), the message's title and its first line, for five
 seconds, or eight when it carries buttons. The app's own
-buttons sit at the right end, up to three: "Reply", "Mark as read", "See
-why". A one-time code ("Your verification code is 482913") gets a **Copy
-482913** button. The pointer resting on the notice keeps it.
+buttons sit at the right end, up to three. A one-time code such as
+“Your verification code is 482913” gets a **Copy 482913** button.
+When space runs short, the message can use a second line and the buttons
+wrap below it. Resting the pointer on the notice keeps it open. If the
+notice changes during a press, releasing the button leaves the new notice
+untouched.
 
 | You see | It means |
 |---|---|

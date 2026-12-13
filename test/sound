@@ -124,6 +124,37 @@ check "the sink PipeWire makes up is no output" '[[ "$devs" != *auto_null* ]]'
 check "a Bluetooth codec in words" '[[ "$(jq -r "select(.bluetooth) | .short + \" · \" + .codecWords" <<< "$devs")" == "WH-1000XM4 · AAC · good quality" ]]'
 check "the state line: volume, muted, output, microphone in use" '[[ "$(lib audio_state)" == "60 no Speakers yes" ]]'
 check "privacy marks: the microphone in use, no camera, not muted" '[[ "$(lib audio_marks)" == "yes no no" ]]'
+# A consumer can say "Camera" even when the active source is the screen.
+cat > "$FAKE/dump.json" <<'JSON'
+[
+ {"type":"PipeWire:Interface:Node","id":1,"info":{"state":"running","props":{"media.class":"Stream/Input/Video","media.role":"Camera"}}},
+ {"type":"PipeWire:Interface:Node","id":2,"info":{"state":"running","props":{"media.class":"Video/Source","media.role":"Screen"}}},
+ {"type":"PipeWire:Interface:Node","id":3,"info":{"state":"running","props":{"media.class":"Video/Source","device.api":"libcamera"}}},
+ {"type":"PipeWire:Interface:Link","info":{"state":"active","output-node-id":2,"input-node-id":1}},
+ {"type":"PipeWire:Interface:Link","info":{"state":"paused","output-node-id":3,"input-node-id":1}}
+]
+JSON
+check "a screen share is not a camera, even with an idle camera link" '[[ "$(commands/audio/state --privacy)" == "no no no yes no no" ]]'
+jq '.[4].info.state="active"' "$FAKE/dump.json" > "$t/dual"
+cp "$t/dual" "$FAKE/dump.json"
+check "simultaneous screen and camera links both count" '[[ "$(commands/audio/state --privacy)" == "no yes no yes no no" ]]'
+jq '.[0:1]' "$t/dual" > "$FAKE/dump.json"
+check "an explicit camera role works without a visible source" '[[ "$(lib audio_marks)" == "no yes no" ]]'
+jq '.[0:1] | .[0].info.props["media.role"]="Screen"' "$t/dual" > "$FAKE/dump.json"
+check "a screen role without links is still screen capture" '[[ "$(lib audio_marks --privacy)" == "no no no yes no no" ]]'
+jq '.[0:1] | del(.[0].info.props["media.role"])' "$t/dual" > "$FAKE/dump.json"
+check "unknown video stays visible without guessing a camera" '[[ "$(lib audio_marks --privacy)" == "no no no no yes no" ]]'
+echo '[]' > "$FAKE/dump.json"
+record="$XDG_RUNTIME_DIR/takumi-recording"
+printf '%s 123 movie.mp4\n' "$$" > "$record"
+printf 'sound mic\ncamera film\n' > "$record.parts"
+check "direct camera recording with a live marker" '[[ "$(commands/audio/state --privacy)" == "yes yes no no no film" ]]'
+printf 'sound computer\ncamera yes\n' > "$record.parts"
+check "a camera bubble and desktop sound" '[[ "$(commands/audio/state --privacy)" == "no yes no no no yes" ]]'
+printf '99999999 123 movie.mp4\n' > "$record"
+check "a stale camera recording does not light the camera mark" '[[ "$(commands/audio/state --privacy)" == "no no no no no no" ]]'
+rm -f "$record" "$record.parts"
+reset
 check "a recorder taking the desktop is not the microphone" '[[ "$(jq -r "select(.dir == \"in\" and (.monitor | not)) | .app" <<< "$(lib audio_streams < "$FAKE/dump.json")")" == "Zoom" ]]'
 check "a bridge inside the sound server is no app" '[[ "$(lib audio_streams < "$FAKE/dump.json")" != *bridge* ]]'
 check "the built-in speakers, by their route" '[[ "$(lib audio_speakers < "$FAKE/dump.json")" == "{\"id\":60,\"name\":\"alsa_output.pci.analog-stereo\",\"route\":\"analog-output-speaker\"}" ]]'

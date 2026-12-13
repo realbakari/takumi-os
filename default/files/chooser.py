@@ -49,7 +49,10 @@ def selection(method, options, result):
         raise ValueError("Choose a file")
     answer = {"uris": GLib.Variant("as", [path.as_uri()])}
     if options.get("filters"):
-        choice = options["filters"][result["filter"]]
+        index = result["filter"]
+        if type(index) is not int or not 0 <= index < len(options["filters"]):
+            raise ValueError("Invalid file type")
+        choice = options["filters"][index]
         answer["current_filter"] = GLib.Variant("(sa(us))", choice)
     return answer
 
@@ -63,21 +66,28 @@ class Dialog:
         self.registration = bus.register_object(handle, close_spec.interfaces[0], self.close, None, None)
         try:
             options = self.options
+            current = options.get("current_filter")
+            # A filter without a list applies unconditionally.
+            filters = options.get("filters") or ([current] if current else [])
+            rules = [patterns for _, patterns in filters]
+            labels = json.dumps([item[0] for item in filters])
+            matches = json.dumps(rules) if method == "OpenFile" else ""
             # Preserve app-specific controls and multiple-selection semantics.
             if (method == "SaveFiles" or options.get("choices") or options.get("multiple")
-                    or (method == "OpenFile" and options.get("filters"))):
+                    or (options.get("directory") and filters)
+                    or any(not patterns or any(kind not in (0, 1) for kind, _ in patterns) for patterns in rules)
+                    or len(labels) + len(matches) > 65536):
                 bus.call(GTK, PATH, IFACE, method, args, GLib.VariantType.new(RESULT),
                          Gio.DBusCallFlags.NONE, 2147483647, None, self.forwarded)
                 return
+            options["filters"] = filters
             folder, name = initial(options)
-            filters = options.get("filters", [])
-            current = options.get("current_filter")
             self.temp = tempfile.TemporaryDirectory(prefix="takumi-choose-", dir=os.environ["XDG_RUNTIME_DIR"])
             self.result = Path(self.temp.name) / "answer"
             mode = "save" if method == "SaveFile" else "folder" if options.get("directory") else "open"
             env = dict(os.environ, TAKUMI_FILES_START=folder, TAKUMI_CHOOSER_NAME=name,
                        TAKUMI_CHOOSER_MODE=mode, TAKUMI_CHOOSER_APP=app, TAKUMI_CHOOSER_TITLE=title,
-                       TAKUMI_CHOOSER_FILTERS=json.dumps([item[0] for item in filters]),
+                       TAKUMI_CHOOSER_FILTERS=labels, TAKUMI_CHOOSER_RULES=matches,
                        TAKUMI_CHOOSER_FILTER=str(filters.index(current) if current in filters else 0),
                        TAKUMI_CHOOSER_RESULT=str(self.result))
             self.child = subprocess.Popen(["qs", "-p", QML], env=env)

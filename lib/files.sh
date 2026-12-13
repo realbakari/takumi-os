@@ -373,6 +373,28 @@ def entries(folder):
             out.append((e, st, link, broken))
     return out
 
+# The portal supplies each format's alternatives. Match once per snapshot so
+# switching the format in the chooser never restarts the watcher or reads a file.
+rules = json.loads(os.environ.get("TAKUMI_CHOOSER_RULES") or "[]")
+if rules:
+    from fnmatch import fnmatchcase
+    want_mime = any(kind == 1 for group in rules for kind, _ in group)
+    if want_mime:
+        try:
+            from gi.repository import Gio
+            def mime_for(name):
+                content, _ = Gio.content_type_guess(name, None)
+                return Gio.content_type_get_mime_type(content) or ""
+        except ImportError:
+            import mimetypes
+            def mime_for(name):
+                return mimetypes.guess_type(name)[0] or ""
+
+    def matches(name):
+        mime = mime_for(name) if want_mime else ""
+        return [i for i, group in enumerate(rules)
+                if any(fnmatchcase(mime if kind == 1 else name, pattern) for kind, pattern in group)]
+
 def listing(folder):
     folder = os.path.abspath(folder)
     items, hide = [], hidden_names(folder)
@@ -385,6 +407,8 @@ def listing(folder):
         if k == "folder":
             try: item["count"] = sum(1 for n in os.listdir(e.path) if not n.startswith("."))
             except OSError: item["count"] = None
+        elif rules:
+            item["filters"] = matches(e.name)
         items.append(item)
     items.sort(key=lambda i: (i["kind"] != "folder", i["name"].casefold()))
     parent = os.path.dirname(folder) if folder != "/" else ""

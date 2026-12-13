@@ -23,13 +23,16 @@ clock_setting() {
   printf '%s' "$line"
 }
 
-# clock_save <format> <auto> <cities, one "City|Area/Zone" per line>
+# clock_save <format> <auto> <cities, one "City|Area/Zone" per line> [lock face]
 clock_save() {
-  local list="" c
+  local list="" c face
+  face=${4:-$(clock_setting face)}
+  case "$face" in light|bold|digital) ;; *) face=light ;; esac
   while IFS= read -r c; do [[ -n "$c" ]] && list+="${list:+, }\"$c\""; done <<< "$3"
   mkdir -p "${clock_config%/*}"
   {
     printf '# The clock, as set from the Core. See docs/time.md.\n\n'
+    printf 'face = "%s"\n' "$face"
     printf 'format = "%s"   # 24h or 12h; empty: as your language writes the time\n' "$1"
     printf 'auto = %s   # true: the time zone follows the network (takumi clock auto)\n' "$2"
     printf 'cities = [%s]   # clocks for other places in Today, "City|Area/Zone"\n' "$list"

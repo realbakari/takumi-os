@@ -14,6 +14,8 @@ FocusScope {
 
     property string mode: "world"         // "world" | "timer" | "stopwatch" | "weather"
     property int scrubMinutes: 0
+    property bool choosingFace: false
+    onModeChanged: choosingFace = false
     property bool addingCity: false
     property string cityQuery: ""
 
@@ -26,6 +28,8 @@ FocusScope {
     property double swNowMs: 0
     property var swLaps: []
 
+    readonly property bool compact: width < Style.space(460)
+    readonly property int viewMinute: Math.floor(viewEpoch / 60)
     readonly property bool wide: page.width >= Sizes.wideAbove
 
     // The wide layout's measure grows with the window, so a full screen is used and not left as margins.
@@ -59,7 +63,7 @@ FocusScope {
         var out = [];
         for (var i = 0; i < list.length; i++) {
             var c = list[i];
-            var info = store.formatAtOffset(viewEpoch, Number(c.offset) || 0, store.localOffset);
+            var info = store.formatAtOffset(viewMinute * 60, Number(c.offset) || 0, store.localOffset);
             var at = World.findCoords(c.city, "") || (c.lat !== undefined ? c : null) || World.findCoords("", c.zone);
             out.push({
                 city: c.city,
@@ -158,6 +162,7 @@ FocusScope {
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
+            if (page.choosingFace) { page.choosingFace = false; faceToggle.forceActiveFocus(); event.accepted = true; return; }
             if (page.addingCity) { page.addingCity = false; page.cityQuery = ""; event.accepted = true; return; }
             if (page.scrubMinutes !== 0) { page.scrubMinutes = 0; event.accepted = true; return; }
             page.closeRequested(); event.accepted = true;
@@ -185,10 +190,11 @@ FocusScope {
     // keeps a measure, centred, so a full screen is not one long line.
     Item {
         id: frame
-        width: page.wide ? Math.min(page.width - Sizes.pad * 2, page.measure) : page.width - Sizes.pad * 2
-        height: page.height - Sizes.pad * 2
+        readonly property int inset: page.compact ? Style.stepGroup : Sizes.pad
+        width: Math.min(page.width - inset * 2, page.wide ? page.measure : page.width)
+        height: page.height - inset * 2
         x: Math.round((page.width - width) / 2)
-        y: Sizes.pad
+        y: inset
 
         // Top borderless header with hairline underline tabs
         Item {
@@ -201,7 +207,7 @@ FocusScope {
             Row {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepRegion
+                spacing: page.compact ? Style.stepGroup : Style.stepRegion
 
                 Repeater {
                     model: [
@@ -222,7 +228,7 @@ FocusScope {
                             text: modelData.label
                             color: chosen ? Theme.foreground : (tMa.containsMouse ? Theme.tint(0.75) : Theme.muted)
                             font.family: Style.uiFamily
-                            font.pixelSize: Style.body
+                            font.pixelSize: page.compact ? Style.caption : Style.body
                             font.weight: chosen ? 600 : 400
                         }
                         Rectangle {
@@ -284,6 +290,7 @@ FocusScope {
         // MODE 1: WORLD TIME + VISUALIZATIONS + UNLIMITED CITIES
         // ============================================================
         Item {
+            id: worldPage
             visible: page.mode === "world"
             anchors.top: headBar.bottom
             anchors.topMargin: Style.stepBlock
@@ -301,6 +308,7 @@ FocusScope {
                 // Hero local time + scrub snap + Add city trigger
                 Item {
                     width: parent.width
+                    id: hero
                     height: heroCol.implicitHeight
 
                     Column {
@@ -315,7 +323,7 @@ FocusScope {
                                 text: page.localInfo.hm
                                 color: Theme.foreground
                                 font.family: Style.uiFamily
-                                font.pixelSize: page.wide ? Sizes.heroClockWide : Sizes.heroClock
+                                font.pixelSize: page.compact ? Style.space(44) : page.wide ? Sizes.heroClockWide : Sizes.heroClock
                                 font.weight: 200
                                 font.letterSpacing: page.wide ? -4 : -3
                             }
@@ -347,24 +355,56 @@ FocusScope {
                             spacing: Style.stepItem
                             Text {
                                 text: page.store.localCity
+                                width: Math.min(implicitWidth, hero.width * 0.42)
+                                elide: Text.ElideRight
                                 color: Theme.foreground
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.body
                                 font.weight: 500
                             }
                             Text {
+                                visible: !page.compact
                                 text: "·  " + page.store.formatDateLine(page.viewEpoch, page.store.localOffset)
                                 color: Theme.muted
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.body
                             }
                             Text {
+                                visible: hero.width > Style.space(550)
                                 text: "·  " + page.store.formatUtcOffset(page.store.localOffset)
                                 color: Theme.muted
                                 font.family: Style.monoFamily
                                 font.pixelSize: Style.caption
                                 anchors.verticalCenter: parent.verticalCenter
                             }
+                        }
+                    }
+
+                    AppAction {
+                        id: faceToggle
+                        objectName: "lockClockButton"
+                        visible: !page.addingCity && page.scrubMinutes === 0
+                        anchors { right: parent.right; top: parent.top }
+                        height: Style.space(32)
+                        width: faceText.visible ? faceText.implicitWidth + Style.space(42) : height
+                        accessibleName: page.choosingFace ? Words.tr("Done") : Words.tr("Lock screen clock")
+                        selected: page.choosingFace
+                        onClicked: {
+                            page.choosingFace = !page.choosingFace;
+                            if (page.choosingFace) styles.focusSelected();
+                            else forceActiveFocus();
+                        }
+                        Icon {
+                            anchors { left: parent.left; leftMargin: (parent.height - width) / 2; verticalCenter: parent.verticalCenter }
+                            name: "lock"; size: Style.iconSmall
+                            color: page.choosingFace ? Theme.accent : Theme.foreground
+                        }
+                        Label {
+                            id: faceText
+                            visible: hero.width > Style.space(430) && implicitWidth < hero.width * 0.38
+                            anchors { left: parent.left; leftMargin: parent.height; verticalCenter: parent.verticalCenter }
+                            text: faceToggle.accessibleName
+                            font.pixelSize: Style.caption
                         }
                     }
 
@@ -405,7 +445,7 @@ FocusScope {
                                 anchors.margins: -6
                                 hoverEnabled: true
                                 onClicked: {
-                                    page.addingCity = !page.addingCity;
+                                    page.choosingFace = false; page.addingCity = !page.addingCity;
                                     if (page.addingCity) cityInput.forceActiveFocus();
                                     else page.cityQuery = "";
                                 }
@@ -416,14 +456,28 @@ FocusScope {
 
                 // The cities in a sentence: how many, and in how many of them it is night at the hour shown.
                 Label {
-                    visible: page.cityEntries.length > 0
+                    id: summary
+                    visible: !page.choosingFace && (page.store.noticeText !== "" || page.cityEntries.length > 0)
                     width: parent.width
-                    dim: Style.textDim
-                    text: page.citiesSaid()
+                    dim: page.store.noticeText ? 1 : Style.textDim
+                    text: page.store.noticeText || (cityList.activeFocus && cityList.count > 1
+                        ? Words.tr("Move a city with Alt + ↑ or ↓") : page.citiesSaid())
                 }
 
-                TerminatorMap {
+                LockStyles {
+                    id: styles
+                    previewTime: page.localInfo.hm
                     width: parent.width
+                    visible: page.choosingFace
+                    onFinished: { page.choosingFace = false; faceToggle.forceActiveFocus(); }
+                }
+                TerminatorMap {
+                    // Keep the map in proportion and reserve at least two rows for the list.
+                    readonly property real room: worldPage.height - hero.height - summary.height
+                        - 4 * Style.stepBlock - 2 * Sizes.cityRowHeight
+                    visible: !page.choosingFace && !page.addingCity && width >= Style.space(228)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.max(0, Math.min(parent.width, room * 360 / (north - south)))
                     epochSec: page.viewEpoch
                     scrubMinutes: page.scrubMinutes
                     homeCity: page.store.localCity
@@ -575,101 +629,140 @@ FocusScope {
             // The cities, a hairline between them
             ListView {
                 id: cityList
+                objectName: "worldClocks"
                 anchors.top: topBlock.bottom
                 anchors.topMargin: Style.stepBlock
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                model: page.cityEntries
+                // Time and offsets are row data, not the model. Replacing the model
+                // every second discards focus, pointer presses and scroll position.
+                model: page.cityEntries.length
                 clip: true
-
-                delegate: Item {
+                activeFocusOnTab: count > 0
+                keyNavigationEnabled: true
+                highlightMoveDuration: 0
+                boundsBehavior: Flickable.StopAtBounds
+                Accessible.role: Accessible.List
+                Accessible.name: Words.tr("World clocks")
+                Keys.onPressed: event => {
+                    if (event.modifiers !== Qt.AltModifier || (event.key !== Qt.Key_Up && event.key !== Qt.Key_Down)) return;
+                    event.accepted = true;
+                    if (!event.isAutoRepeat && currentItem) currentItem.shift(event.key === Qt.Key_Up ? -1 : 1);
+                }
+                Connections {
+                    target: page.store
+                    function onCityMoved(city) {
+                        const next = page.store.cities.findIndex(c => c.city === city);
+                        if (next < 0) return;
+                        cityList.currentIndex = next;
+                        cityList.positionViewAtIndex(next, ListView.Contain);
+                    }
+                }
+                delegate: Rectangle {
                     id: cityRow
-                    required property var modelData
+                    required property int index
+                    readonly property var entry: page.cityEntries[index] ?? {}
+                    readonly property bool focused: ListView.isCurrentItem && cityList.activeFocus
                     width: cityList.width
                     height: Sizes.cityRowHeight
-
+                    radius: Style.rowRadius
+                    color: focused ? Theme.accentTint(Style.fillSelected) : rowHover.hovered ? Theme.tint(Style.fillHover) : "transparent"
+                    border.color: focused ? Theme.accent : "transparent"
+                    border.width: Style.hairline
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: title.text + ", " + time.text + " " + period.text + ", " + detail.text
+                    Accessible.selected: focused
                     HoverHandler { id: rowHover }
-
-                    Rectangle {
-                        anchors.top: parent.top
-                        width: parent.width
-                        height: Style.hairline
-                        color: Theme.tint(0.08)
+                    MouseArea {
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: actions.left }
+                        onClicked: cityRow.selectRow()
                     }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.topMargin: 1
-                        color: rowHover.hovered ? Theme.tint(0.03) : "transparent"
-                        Behavior on color { ColorAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    function selectRow() {
+                        cityList.currentIndex = index;
+                        cityList.forceActiveFocus();
+                    }
+                    function shift(delta) {
+                        if (index + delta < 0 || index + delta >= cityList.count) return;
+                        selectRow();
+                        page.store.moveCity(entry.city, delta);
                     }
 
                     Column {
                         anchors.left: parent.left
+                        anchors.right: actions.left
+                        anchors.margins: Style.stepItem
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: Style.stepHair
-
-                        Text {
-                            text: modelData.city
-                            color: Theme.foreground
-                            font.family: Style.uiFamily
-                            font.pixelSize: Style.subtitle
-                            font.weight: 500
+                        Label {
+                            id: title
+                            width: parent.width
+                            text: cityRow.entry.city || ""
+                            font.pixelSize: page.compact ? Style.body : Style.subtitle
+                            font.weight: Font.Medium
                         }
-                        Text {
-                            text: modelData.dayShift !== 0 ? modelData.dayLabel + " · " + modelData.diff : modelData.diff
-                            color: Theme.muted
-                            font.family: Style.uiFamily
+                        Label {
+                            id: detail
+                            width: parent.width
+                            text: (cityRow.entry.dayShift ? cityRow.entry.dayLabel + " · " : "") + (cityRow.entry.diff || "")
                             font.pixelSize: Style.caption
+                            dim: Style.textDim
                         }
                     }
 
                     Row {
+                        id: actions
                         anchors.right: parent.right
+                        anchors.rightMargin: Style.stepTight
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: Style.stepRegion
-
-
+                        spacing: page.compact ? Style.stepTight : Style.stepGroup
                         Row {
                             spacing: Style.stepTight
                             anchors.verticalCenter: parent.verticalCenter
-                            Text {
-                                text: modelData.hm
-                                color: Theme.foreground
-                                font.family: Style.uiFamily
-                                font.pixelSize: Style.display
-                                font.weight: 300
-                                font.letterSpacing: -0.8
+                            Label {
+                                id: time
+                                text: cityRow.entry.hm || ""
+                                font.pixelSize: page.compact ? Style.title : Style.display
+                                font.weight: Font.Light
                             }
-                            Text {
-                                visible: modelData.ampm !== ""
-                                text: modelData.ampm
-                                color: Theme.muted
-                                font.family: Style.monoFamily
+                            Label {
+                                id: period
+                                visible: text !== ""
+                                text: cityRow.entry.ampm || ""
+                                dim: Style.textDim
                                 font.pixelSize: Style.micro
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: Style.stepTight
                             }
                         }
-
-                        Item {
-                            width: Style.space(22); height: Style.space(22)
+                        Row {
                             anchors.verticalCenter: parent.verticalCenter
-                            opacity: rowHover.hovered || rmMa.containsMouse ? 1.0 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-
-                            Icon {
-                                anchors.centerIn: parent
-                                name: "cross"
-                                size: Style.iconSmall
-                                color: rmMa.containsMouse ? Theme.foreground : Theme.muted
-                            }
-                            MouseArea {
-                                id: rmMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: page.store.removeCity(modelData.city)
+                            Repeater {
+                                model: [-1, 1, 0]
+                                delegate: Pressable {
+                                    id: control
+                                    required property int modelData
+                                    width: Style.space(page.compact ? 27 : 30)
+                                    height: width
+                                    radius: Style.slotRadius
+                                    visible: !modelData || cityList.count > 1
+                                    enabled: cityRow.index + modelData >= 0 && cityRow.index + modelData < cityList.count
+                                    accessibleName: modelData === 0 ? Words.tr("Remove {city}", { city: cityRow.entry.city })
+                                        : modelData < 0 ? Words.tr("Move {city} up", { city: cityRow.entry.city })
+                                        : Words.tr("Move {city} down", { city: cityRow.entry.city })
+                                    onClicked: {
+                                        if (modelData) cityRow.shift(modelData);
+                                        else page.store.removeCity(cityRow.entry.city);
+                                    }
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        name: control.modelData ? "chevron" : "cross"
+                                        rotation: 90 * control.modelData
+                                        size: Style.iconSmall
+                                        color: control.hovered ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
+                                        opacity: control.enabled ? 1 : Style.signalOff
+                                    }
+                                }
                             }
                         }
                     }

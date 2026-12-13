@@ -696,7 +696,9 @@ Item {
             id: recSeg
             visible: rest.poll.recording
             pad: Style.space(10)
-            hint: Words.tr("Recording the screen · press to stop")
+            hint: rest.poll.recorderCamera === "film" ? Words.tr("Recording the camera · press to stop")
+                : rest.poll.recorderCamera === "yes" ? Words.tr("Recording the screen and camera · press to stop")
+                : Words.tr("Recording the screen · press to stop")
             onHoveredChanged: rest.hover(recSeg, hovered)
             onClicked: Quickshell.execDetached(["takumi", "screen", "record", "stop"])
             Rectangle {
@@ -816,13 +818,24 @@ Item {
         // Dictation's own listening has its mark above.
         Segment {
             id: privacySeg
-            visible: rest.poll.cameraInUse || (rest.poll.micInUse && !rest.poll.dictating)
+            readonly property bool microphone: rest.poll.micInUse && !rest.poll.dictating
+            readonly property bool screen: rest.poll.screenInUse && !rest.niri.sharing && rest.poll.remote === 0
+            readonly property bool video: rest.poll.cameraInUse || rest.poll.videoUnclassified
+            visible: microphone || screen || video
             pad: Style.space(8)
-            hint: rest.poll.cameraInUse && rest.poll.micInUse ? Words.tr("Camera and microphone in use") : rest.poll.cameraInUse ? Words.tr("Camera in use") : Words.tr("Microphone in use")
+            hint: {
+                const marks = [];
+                if (rest.poll.cameraInUse) marks.push(Words.tr("Camera in use"));
+                if (screen) marks.push(Words.tr("Screen capture in progress"));
+                if (rest.poll.videoUnclassified) marks.push(Words.tr("Video capture · source unknown"));
+                if (microphone) marks.push(Words.tr("Microphone in use"));
+                return marks.join(" · ");
+            }
             onHoveredChanged: rest.hover(privacySeg, hovered)
-            onClicked: rest.searchRequested("microphone")
-            Icon { visible: rest.poll.cameraInUse; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: Theme.accent }
-            Icon { visible: rest.poll.micInUse && !rest.poll.dictating; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.restIcon; color: Theme.accent }
+            onClicked: rest.searchRequested(microphone ? "microphone" : screen ? "screen sharing" : "camera")
+            Icon { visible: privacySeg.screen; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.waiting }
+            Icon { visible: privacySeg.video; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: rest.poll.cameraInUse ? Theme.accent : Theme.waiting }
+            Icon { visible: privacySeg.microphone; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.restIcon; color: Theme.accent }
         }
         // A USB drive or card is open: a press offers to eject it.
         Segment {

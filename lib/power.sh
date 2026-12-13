@@ -50,7 +50,7 @@ power_battery() {
   printf '%s %s %s\n' "$cap" "$st" "$m"
 }
 
-# power_source: battery or power. A computer with no battery is always on power.
+# Respect an explicitly offline input even when battery telemetry is missing.
 power_source() {
   # A barrel adapter and several USB-C ports can coexist. An offline
   # connector says nothing about the other connectors. Ignore peripherals.
@@ -73,7 +73,7 @@ power_source() {
   done
   battery=$(power_battery)
   case "$battery" in
-    ""|*" charging "*) echo power ;;
+    *" charging "*) echo power ;;
     *" discharging "*) echo battery ;;
     *) if (( offline )); then echo battery; else echo power; fi ;;
   esac

@@ -229,9 +229,11 @@ Item {
                     id: bigTime
                     readonly property real size: Math.min(Style.space(150), face.height * 0.15)
                     text: Style.formatLockTime(clock.date)
-                    font.pixelSize: size
-                    font.weight: Font.Light
-                    font.letterSpacing: size * Style.displayTracking
+                    readonly property string lettering: face.canStop ? "light" : Style.lockClock
+                    font.pixelSize: Math.min(size, face.width * 0.23)
+                    font.family: Style.lockFamily(lettering)
+                    font.weight: Style.lockWeight(lettering)
+                    font.letterSpacing: lettering === "digital" ? 0 : size * Style.displayTracking
                     elide: Text.ElideNone
                 }
                 Label {

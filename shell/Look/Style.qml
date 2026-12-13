@@ -296,6 +296,9 @@ Singleton {
 
     // ~/.config/takumi/clock.toml + /etc/localtime, watched: shared 12h / 24h setting and live TZ refresh
     // for Rest, LockFace and Today so every clock in the shell agrees immediately.
+    property string lockClock: "light"
+    function lockFamily(kind) { return kind === "digital" ? monoFamily : uiFamily; }
+    function lockWeight(kind) { return kind === "digital" ? Font.Medium : kind === "bold" ? Font.DemiBold : Font.Light; }
     property string clockFormat: ""
     property int tzRevision: 0
     readonly property bool twelveHour: clockFormat !== "" ? clockFormat === "12h"
@@ -328,6 +331,8 @@ Singleton {
         onLoaded: {
             const m = text().match(/^format\s*=\s*"(12h|24h)"/m);
             style.clockFormat = m ? m[1] : "";
+            const face = text().match(/^face\s*=\s*"(light|bold|digital)"/m);
+            style.lockClock = face ? face[1] : "light";
         }
     }
     property FileView tzWatch: FileView {

@@ -151,6 +151,9 @@ rc=0; printf '' | TAKUMI_CORE=1 takumi clock zone >/dev/null || rc=$?
 check "no answer: 3" '[[ $rc -eq 3 ]]'
 
 # ---- The clock's format and clocks for other places
+takumi clock face digital
+rc=0; takumi clock face nonsense >/dev/null 2>&1 || rc=$?
+check "an invalid face is rejected without replacing the chosen one" '[[ $rc == 2 ]] && grep -qx "face = \"digital\"" "$HOME/.config/takumi/clock.toml"'
 out=$(takumi clock format 12h)
 check "the 12-hour clock, kept for the shell ($out)" '[[ "$out" == "The 12-hour clock: 10:00 AM" ]] && grep -q "^format = \"12h\"" "$HOME/.config/takumi/clock.toml" && [[ "$(lib clock_hm "$now")" == "10:00 AM" ]]'
 rc=0; takumi clock format 13h >/dev/null 2>&1 || rc=$?
@@ -159,6 +162,7 @@ takumi clock format 24h >/dev/null
 out=$(takumi clock add Tokyo); again=$(takumi clock add tokyo)
 check "a world clock in Today, once ($out / $again)" '[[ "$out" == "Tokyo · 19:00 · +9 h · in Today" && "$again" == "Tokyo is in Today already" ]] && grep -q "^cities = \[\"Tokyo|Asia/Tokyo\"\]" "$HOME/.config/takumi/clock.toml"'
 takumi clock add New York >/dev/null
+check "hour format and city changes preserve the lock clock" 'grep -qx "face = \"digital\"" "$HOME/.config/takumi/clock.toml"'
 check "the format survives a clock added" 'grep -q "^format = \"24h\"" "$HOME/.config/takumi/clock.toml"'
 today=$(takumi clock today)
 check "Today: the clocks with their offsets and differences" '[[ "$(jq -c "[.zone, .city, .offset, (.clocks | map([.city, .offset, .diff]))]" <<< "$today")" == "[\"Europe/Lisbon\",\"Lisbon\",0,[[\"Tokyo\",32400,\"+9 h\"],[\"New York\",-18000,\"−5 h\"]]]" ]]'
@@ -347,6 +351,7 @@ check "every row is JSON with an id, a title, a kind and a glyph" '[[ -z "$(for 
 
 check "all four forecast drawings refresh with the active palette" 'w=shell/apps/Clock/WeatherPage.qml; [[ $(grep -c "ForecastDrawing {" "$w") == 4 ]] && grep -q "paletteRevision: Theme.revision" "$w" && grep -q "onPaletteRevisionChanged: requestPaint()" "$w"'
 
+check "Clock saves an independent ordered city list and keeps unreadable data intact" 'python3 test/clock-cities.py'
 if command -v node >/dev/null; then check "stopwatch laps use press time and exclude pauses" 'node test/clock-stopwatch.js'; fi
 
 echo "   $n time checks against fake timedated, systemd, curl and NetworkManager"

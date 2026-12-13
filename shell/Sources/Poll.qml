@@ -16,7 +16,10 @@ QtObject {
     property int signal: 0            // the Wi-Fi network in use, 0-100
     property string connectivity: "unknown"   // full, portal, limited, none or unknown
     property bool micInUse: false     // an app is recording the microphone
-    property bool cameraInUse: false  // an app takes video through PipeWire
+    property bool cameraInUse: false
+    property bool screenInUse: false
+    property bool videoUnclassified: false
+    property string recorderCamera: "no"
     // Modes you turned on that change how the computer behaves: each shows a mark in the Core at rest.
     property bool dnd: false          // ~/.local/state/takumi/dnd (takumi switch dnd)
     property bool awake: false        // takumi power awake: no lock, no sleep
@@ -58,7 +61,7 @@ QtObject {
             "d=$(nmcli -t -f TYPE,STATE device 2>/dev/null); " +
             "case \"$d\" in *wifi:connected*) l=wifi ;; *ethernet:connected*) l=wired ;; *) l=none ;; esac; " +
             "g=; [ \"$l\" = wifi ] && g=$(nmcli -t -f IN-USE,SIGNAL device wifi list --rescan no 2>/dev/null | sed -n 's/^\\*://p' | head -1); " +
-            "p=$(takumi audio state --marks 2>/dev/null); " +
+            "p=$(takumi audio state --privacy 2>/dev/null); " +
             "r=${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}; m=no; [ -e \"$HOME/.local/state/takumi/dnd\" ] && m=yes; " +
             "a=no; read -r ap _ 2>/dev/null < \"$r/takumi-awake\" && kill -0 \"$ap\" 2>/dev/null && a=yes; " +
             "t=no; tp=$(cat \"$r/nightlight.pid\" 2>/dev/null) && kill -0 \"$tp\" 2>/dev/null && t=yes; " +
@@ -89,6 +92,8 @@ QtObject {
                 poll.dnd = on[0] === "yes"; poll.awake = on[1] === "yes"; poll.nightLight = on[2] === "yes";
                 poll.recordingSince = Number(on[3]) || 0; poll.recorderPid = Number(on[4]) || 0;
                 poll.micInUse = marks[0] === "yes"; poll.cameraInUse = marks[1] === "yes";
+                poll.screenInUse = marks[3] === "yes"; poll.videoUnclassified = marks[4] === "yes";
+                poll.recorderCamera = marks[5] ?? "no";
                 poll.battery = Number(b); poll.charging = s === "Charging";
                 const m = (v ?? "").match(/Volume:\s*([\d.]+)(.*MUTED)?/);
                 poll.volume = m ? Math.round(Number(m[1]) * 100) : -1;

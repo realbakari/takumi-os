@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Choose the clock lettering on your lock screen
+usage: <light|bold|digital>
+example: takumi clock face digital
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
+declare -F clock_save >/dev/null || { echo "takumi: the clock library is missing" >&2; exit 1; }
+if (( $# != 1 )) || [[ ! "$1" =~ ^(light|bold|digital)$ ]]; then
+  echo "usage: takumi clock face <light|bold|digital>" >&2; exit 2
+fi
+clock_save "$(clock_setting format)" "$(clock_auto_word)" "$(clock_cities)" "$1"

@@ -120,7 +120,7 @@ PanelWindow {
               : win.view === "sound" ? soundDeck.implicitHeight : win.view === "display" ? displayDeck.implicitHeight
               : win.view === "network" ? netDeck.implicitHeight : win.view === "cockpit" ? cockpitView.implicitHeight
               : win.view === "messages" ? messagesView.implicitHeight
-              : win.open ? pane.wantedHeight : Style.coreHeight
+              : win.open ? pane.wantedHeight : win.noticing ? notice.implicitHeight : Style.coreHeight
         Behavior on width  { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
         Behavior on height { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.spring } }
 

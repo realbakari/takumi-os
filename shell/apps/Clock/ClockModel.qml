@@ -14,7 +14,7 @@ QtObject {
     property int localOffset: 0          // seconds east of UTC
     property var cities: []              // [{ city, zone, offset, diff, lat, lon }]
     property var homePlace: null         // { lat, lon } of the time zone's own city, from tzdata's zone.tab
-    property var todayCities: []         // the <=3 cities synced with Core Today
+    property var todayCities: []         // the initial cities from Core Today
     property var activeTimers: []        // [{ id, at, made, text }]
     property string weatherLine: ""
     property string noticeText: ""
@@ -66,7 +66,7 @@ QtObject {
         var low = clean.toLowerCase();
         for (var i = 0; i < World.CITIES.length; i++) {
             var c = World.CITIES[i];
-            if (c.city.toLowerCase() === low || (zoneOpt && c.zone === zoneOpt)) { match = c; break; }
+            if (c.city.toLowerCase() === low) { match = c; break; }
         }
         if (!match) {
             for (var j = 0; j < World.CITIES.length; j++) {
@@ -84,89 +84,29 @@ QtObject {
             }
         }
 
-        // Resolve live DST offset via python3 zoneinfo and persist to world-clocks.json
-        addProc.command = [
-            "python3", "-c",
-            "import json, os, sys, datetime; from zoneinfo import ZoneInfo\n" +
-            "p, city, z, base_off = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])\n" +
-            "try:\n" +
-            "    tz = ZoneInfo(z)\n" +
-            "except Exception:\n" +
-            "    sys.stderr.write('Unknown time zone: ' + z + '\\n'); sys.exit(1)\n" +
-            "off = int(datetime.datetime.now(tz).utcoffset().total_seconds())\n" +
-            "data = []\n" +
-            "if os.path.exists(p):\n" +
-            "    try: data = json.load(open(p))\n" +
-            "    except Exception: data = []\n" +
-            "if not any(x.get('city','').lower() == city.lower() for x in data):\n" +
-            "    data.append({'city': city, 'zone': z})\n" +
-            "os.makedirs(os.path.dirname(p), exist_ok=True)\n" +
-            "json.dump(data, open(p, 'w'), indent=2)\n" +
-            "print(json.dumps({'city': city, 'zone': z, 'offset': off}))\n",
-            storePath, targetCity, targetZone, String(localOffset)
-        ];
-        addProc.running = true;
+        cityRequest("add", targetCity, targetZone);
     }
 
-    function removeCity(name) {
-        var clean = String(name || "").trim();
-        if (!clean) return;
-        rmProc.targetName = clean;
-        rmProc.command = [
-            "python3", "-c",
-            "import json, os, sys\n" +
-            "p, city = sys.argv[1], sys.argv[2].lower()\n" +
-            "data = []\n" +
-            "if os.path.exists(p):\n" +
-            "    try: data = json.load(open(p))\n" +
-            "    except Exception: data = []\n" +
-            "data = [x for x in data if x.get('city','').lower() != city]\n" +
-            "os.makedirs(os.path.dirname(p), exist_ok=True)\n" +
-            "json.dump(data, open(p, 'w'), indent=2)\n",
-            storePath, clean
-        ];
-        rmProc.running = true;
+    function removeCity(city) { cityRequest("remove", city, ""); }
+    function moveCity(city, delta) { cityRequest("move", city, String(delta)); }
+    signal cityMoved(string city)
+    property var requests: []
+    function cityRequest(action, city, value) {
+        // Serialize edits with the 15 second refresh. A late read must never
+        // restore an older order or disturb keyboard focus.
+        if (action === "load" && requests.some(r => r.action === "load")) return;
+        requests.push({ action, city, value });
+        nextRequest();
     }
-
-    function loadCitiesWithOffsets() {
-        if (loadProc.running) return;
-        var seedJson = JSON.stringify(todayCities || []);
-        loadProc.command = [
-            "python3", "-c",
-            "import json, os, re, sys, datetime; from zoneinfo import ZoneInfo\n" +
-            "p, seed_raw, base_off, home = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]\n" +
-            // Where a zone's city is, from tzdata's own table: +DDMM+DDDMM or +DDMMSS+DDDMMSS (ISO 6709)
-            "where = {}\n" +
-            "def deg(t, n): return (-1 if t[0] == '-' else 1) * (int(t[1:1+n]) + int(t[1+n:3+n]) / 60 + int(t[3+n:] or 0) / 3600)\n" +
-            "try:\n" +
-            "    for line in open(os.path.join(os.environ.get('TAKUMI_ZONEINFO', '/usr/share/zoneinfo'), 'zone.tab')):\n" +
-            "        f = line.rstrip('\\n').split('\\t')\n" +
-            "        m = len(f) > 2 and re.match(r'([+-]\\d+)([+-]\\d+)$', f[1])\n" +
-            "        if m: where[f[2]] = (round(deg(m.group(1), 2), 2), round(deg(m.group(2), 3), 2))\n" +
-            "except OSError: pass\n" +
-            "if not os.path.exists(p):\n" +
-            "    seed = [{'city': x['city'], 'zone': x['zone']} for x in json.loads(seed_raw) if x.get('city') and x.get('zone')]\n" +
-            "    os.makedirs(os.path.dirname(p), exist_ok=True)\n" +
-            "    json.dump(seed, open(p, 'w'), indent=2)\n" +
-            "try: items = json.load(open(p))\n" +
-            "except Exception: items = []\n" +
-            "out = []\n" +
-            "for x in items:\n" +
-            "    c, z = x.get('city',''), x.get('zone','')\n" +
-            "    if not c or not z: continue\n" +
-            "    try: off = int(datetime.datetime.now(ZoneInfo(z)).utcoffset().total_seconds())\n" +
-            "    except Exception: continue\n" +
-            "    d = off - base_off\n" +
-            "    sign = '+' if d >= 0 else '\u2212'\n" +
-            "    ad = abs(d); hh = ad // 3600; mm = (ad % 3600) // 60\n" +
-            "    diff = 'Same time' if d == 0 else (f'{sign}{hh} h' if mm == 0 else f'{sign}{hh} h {mm} min')\n" +
-            "    row = {'city': c, 'zone': z, 'offset': off, 'diff': diff}\n" +
-            "    if z in where: row['lat'], row['lon'] = where[z]\n" +
-            "    out.append(row)\n" +
-            "print(json.dumps({'cities': out, 'home': where.get(home)}))\n",
-            storePath, seedJson, String(localOffset), localZone
-        ];
-        loadProc.running = true;
+    function nextRequest() {
+        if (!requests.length || cityProc.running) return;
+        const request = requests.shift();
+        const script = decodeURIComponent(Qt.resolvedUrl("cities.py").toString().replace(/^file:\/\//, ""));
+        cityProc.action = request.action;
+        cityProc.city = request.city;
+        cityProc.command = ["python3", script, storePath, JSON.stringify(todayCities),
+                            String(localOffset), localZone, request.action, request.city, request.value];
+        cityProc.running = true;
     }
 
     function startTimer(seconds, label) {
@@ -253,52 +193,31 @@ QtObject {
                         if (coming[i] && coming[i].kind === "timer") timers.push(coming[i]);
                     }
                     model.activeTimers = timers;
-                    model.loadCitiesWithOffsets();
+                    model.cityRequest("load", "", "");
                 } catch (e) {}
             }
         }
     }
 
-    property Process loadProc: Process {
+    property Process cityProc: Process {
+        property string action: ""
+        property string city: ""
         stdout: StdioCollector {
             onStreamFinished: {
-                var raw = this.text.trim();
-                if (!raw) return;
-                try {
-                    var got = JSON.parse(raw);
-                    if (Array.isArray(got.cities)) model.cities = got.cities;
-                    model.homePlace = Array.isArray(got.home) ? { lat: got.home[0], lon: got.home[1] } : null;
-                } catch (e) {}
+                let result;
+                try { result = JSON.parse(this.text); } catch (e) { result = {}; }
+                if (!Array.isArray(result.cities)) {
+                    model.flash(result.error || "Could not load cities");
+                    return;
+                }
+                model.cities = result.cities;
+                model.homePlace = result.home ? { lat: result.home[0], lon: result.home[1] } : null;
+                if (cityProc.action === "move") model.cityMoved(cityProc.city);
+                if (cityProc.action === "remove") model.flash("Removed " + cityProc.city);
+                if (cityProc.action === "add") model.flash("Added " + cityProc.city);
             }
         }
-    }
-
-    property Process addProc: Process {
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var raw = this.text.trim();
-                if (!raw) return;
-                try {
-                    var added = JSON.parse(raw);
-                    model.flash("Added " + added.city);
-                    model.loadCitiesWithOffsets();
-                } catch (e) {}
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                var err = this.text.trim();
-                if (err) model.flash(err.split("\n")[0]);
-            }
-        }
-    }
-
-    property Process rmProc: Process {
-        property string targetName: ""
-        onExited: {
-            model.flash("Removed " + rmProc.targetName);
-            model.loadCitiesWithOffsets();
-        }
+        onExited: Qt.callLater(model.nextRequest)
     }
 
     property Process actProc: Process {

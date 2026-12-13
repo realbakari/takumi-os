@@ -36,6 +36,19 @@ level=$last_level id=$last_id
 cap="" status=unknown
 if line=$(power_battery) && [[ -n "$line" ]]; then
   read -r cap status _ <<< "$line"
+  reminder="$power_run/takumi-charge-reminder"
+  if [[ "$src" == power && "$status" != discharging && -f "$reminder" ]] &&
+      read -r target < "$reminder" && [[ "$target" =~ ^([1-9][0-9]?|100)$ ]] && (( cap >= target )); then
+    # Claim it once even when a manual check overlaps the timer.
+    if mv "$reminder" "$reminder.$$" 2>/dev/null; then
+      if takumi notice bolt "Battery at $cap%" "Charge reminder · reached $target%" -1 8 >/dev/null 2>&1; then
+        rm -f "$reminder.$$"
+      else
+        mv -n "$reminder.$$" "$reminder"
+        rm -f "$reminder.$$"
+      fi
+    fi
+  fi
   # The history the Core draws (takumi power history): a line every run, kept seven days.
   power_history_add "$cap" "$status" "$(power_screen)" "$(power_watts)" 2>/dev/null || true
   # What the battery holds full, once a day for two years: Computer Health's line of months (docs/health.md).

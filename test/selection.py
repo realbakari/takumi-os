@@ -1,6 +1,7 @@
 """Offscreen frame and keyboard regressions. Only Quickshell services are simulated."""
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from shutil import copyfile, copytree
@@ -428,8 +429,43 @@ def check_chooser(folder):
     QTest.keyClick(view, Qt.Key_Return)
     answer = json.loads(root.property("response"))
     assert answer == dict(folder="/Downloads", name="x", filter=0, replace=False)
+    # Run the same folder reader as the watcher. Globs are case-sensitive.
+    uploads = folder / "Uploads"
+    uploads.mkdir()
+    (uploads / "Subfolder").mkdir()
+    for name in ("Light.JPG", "Report.pdf", "Upper.PDF", "notes.txt", "tablet.bin"):
+        (uploads / name).touch()
+    rules = [[[1, "image/*"]], [[0, "*.pdf"], [1, "text/plain"]], [[0, "*"]]]
+    listing = subprocess.check_output(["bin/takumi", "files", "list", str(uploads)],
+                                      env=dict(os.environ, TAKUMI_CHOOSER_RULES=json.dumps(rules)), text=True)
+    root.upload(listing)
+    QTest.qWait(80)
+    assert root.property("visibleNames") == "Subfolder|notes.txt|Report.pdf", root.property("visibleNames")
+    def types():
+        QTest.keyClick(view, Qt.Key_Down, Qt.AltModifier)
+        QTest.qWait(40)
+    types()
+    QTest.keyClick(view, Qt.Key_Up)
+    QTest.keyClick(view, Qt.Key_Escape)
+    assert root.property("selectedFormat") == 1 and not root.property("response")
+    types()
+    QTest.keyClick(view, Qt.Key_Up)
+    QTest.keyClick(view, Qt.Key_Return)
+    assert root.property("visibleNames") == "Subfolder|Light.JPG"
+    QTest.keyClick(view, Qt.Key_Down)
+    assert not root.property("valid")
+    QTest.keyClick(view, Qt.Key_Down)
+    assert root.property("valid")
+    types()
+    QTest.keyClick(view, Qt.Key_Down)
+    QTest.keyClick(view, Qt.Key_Return)
+    assert root.property("selectedFormat") == 1 and not root.property("valid")
+    QTest.keyClick(view, Qt.Key_Down)
+    QTest.keyClick(view, Qt.Key_Down)
+    QTest.keyClick(view, Qt.Key_Return)
+    assert json.loads(root.property("response")) == dict(folder=str(uploads), name="notes.txt", filter=1, replace=False)
     view.close()
-    print("Files chooser confirmation, Escape and keyboard save passed")
+    print("Files chooser confirmation, Escape, keyboard save, MIME and glob changes and filtered upload passed")
 
 
 if __name__ == "__main__":

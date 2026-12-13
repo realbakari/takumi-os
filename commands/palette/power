@@ -42,6 +42,21 @@ limit=$(power_charge_limit_now)
                  elif env.S == "full" then (if env.M != "100" and (env.C | tonumber) < 100 then "Plugged in · kept at " + env.M + "% so it lasts" else "Full, plugged in" end)
                  else "On battery" + env.L end),
       run: ["true"], score: 0.95}'
+    reminder="$power_run/takumi-charge-reminder"
+    if [[ -f "$reminder" ]] && read -r goal < "$reminder" && [[ "$goal" =~ ^([1-9][0-9]?|100)$ ]]; then
+      GOAL=$goal jq -cn '{id: "power:reminder", title: "Cancel charge reminder", kind: "Power", glyph: "battery",
+        keywords: "battery charge charging reminder notify power", subtitle: ("Set for " + env.GOAL + "%"),
+        run: ["takumi", "power", "remind", "off"], score: 0.91}'
+    else
+      goal=100
+      if [[ "$limit" =~ ^[1-9][0-9]?$ ]]; then goal=$limit; fi
+      if (( cap < 80 && goal > 80 )); then goal=80; fi
+      if (( cap < goal )); then
+        GOAL=$goal jq -cn '{id: "power:reminder", title: ("Remind me at " + env.GOAL + "%"), kind: "Power", glyph: "battery",
+          keywords: "battery charge charging reminder notify power", subtitle: "One alert when the battery reaches this level",
+          run: ["takumi", "power", "remind", env.GOAL], score: 0.78}'
+      fi
+    fi
   fi
   if until=$(power_awake_until); then
     U=$(power_clock "$until") jq -cn '{id: "power:awake", title: ("Awake until " + env.U), subtitle: "No lock, no sleep · Enter to stop", glyph: "cup", kind: "Power",

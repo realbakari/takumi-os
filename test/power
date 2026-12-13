@@ -135,6 +135,9 @@ rm -f "$TAKUMI_POWER_SUPPLY"/BAT*/energy_full
 check "without full figures, the percents averaged" '[[ "$(lib power_battery)" == "80 charging -1" ]]'
 reset
 rm -rf "${TAKUMI_POWER_SUPPLY:?}"; mkdir -p "$TAKUMI_POWER_SUPPLY"
+mkdir -p "$TAKUMI_POWER_SUPPLY/AC"; echo 0 > "$TAKUMI_POWER_SUPPLY/AC/online"
+check "missing battery telemetry must not override a disconnected adapter" '[[ "$(lib power_source)" == battery ]]'
+rm -f "$TAKUMI_POWER_SUPPLY/AC/online"
 check "a computer with no battery is on power and has no battery line" '[[ "$(lib power_source)" == power && -z "$(lib power_battery)" ]]'
 reset
 check "the profiles offered, the one in use marked" '[[ "$(lib power_profiles | tr "\n" " ")" == "*balanced power-saver " ]]'
@@ -178,6 +181,24 @@ check "once Takumi says what sleep means, logind's sleep ($idle)" '[[ "$idle" ==
 commands/power/sleep >/dev/null 2>&1 || true
 check "the Sleep row locks, then asks for the same sleep" 'grep -qx lock "$FAKE/calls" && grep -qx "systemctl sleep" "$FAKE/calls"'
 
+reset; battery 62 Discharging 0
+reminder_row=$(commands/palette/power battery | jq -r 'select(.id == "power:reminder") | .run[3]')
+check "offer a one-time charge reminder" '[[ "$reminder_row" == 80 ]]'
+commands/power/remind 80 >/dev/null
+check "a pending reminder is cancellable" 'commands/palette/power battery | grep -q "Cancel charge reminder"'
+check "a percentage below the current level is rejected" '! commands/power/remind 50 >/dev/null 2>&1'
+battery 82 Discharging 1; commands/power/battery
+check "a weak charger cannot trigger a charge reminder" '[[ ! -s "$FAKE/notices" ]]'
+battery 83 Charging 1; commands/power/battery; commands/power/battery
+check "reaching the target sends one notification, including on a jump" '[[ $(grep -c "reached 80%" "$FAKE/notices") == 1 ]]'
+commands/power/remind 95 >/dev/null
+commands/power/remind off >/dev/null
+battery 99 Charging 1; commands/power/battery
+check "cancelling suppresses the next alert" '! grep -q "reached 95%" "$FAKE/notices"'
+battery 61 Charging 1
+echo 80 > "$TAKUMI_POWER_SUPPLY/BAT0/charge_control_end_threshold"
+check "do not promise a charge beyond the limit" '! commands/power/remind 90 >/dev/null 2>&1'
+rm -f "$TAKUMI_POWER_SUPPLY/BAT0/charge_control_end_threshold"
 reset; battery 25 Discharging 0
 commands/power/battery
 check "above 20%: nothing said" '[[ ! -s "$FAKE/notices" ]]'

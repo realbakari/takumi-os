@@ -19,9 +19,12 @@ FocusScope {
     readonly property int pad: Style.stepBlock
     readonly property int row: Math.max(Style.space(32), Style.body + Style.stepGroup)
     readonly property string verb: saving ? Words.tr("Save") : folders ? Words.tr("Choose") : Words.tr("Open")
+    readonly property var visibleItems: store.view.filter(item => item.kind === "folder" ||
+        (!folders && item.kind !== "link" && (saving || !formats.length || item.filters?.includes(formatIndex))))
+    readonly property int visibleIndex: visibleItems.findIndex(item => item.name === store.cursorName)
     readonly property bool valid: store.loaded && !store.problem && (saving
         ? store.writable && filename.trim() !== "" && filename !== "." && filename !== ".." && !filename.includes("/")
-        : folders || (store.currentItem !== null && store.currentItem.kind !== "folder"))
+        : folders || (visibleIndex >= 0 && visibleItems[visibleIndex].kind !== "folder"))
     signal cancelled()
     signal accepted(var answer)
     focus: true
@@ -36,7 +39,7 @@ FocusScope {
         const existing = saving && store.items.find(i => i.name === filename);
         if (existing && existing.kind === "folder") { activate(existing); filename = ""; return; }
         if (existing && !confirming) { confirming = true; cancel.forceActiveFocus(); return; }
-        accepted({ folder: store.folder, name: saving ? filename : folders && !store.currentItem ? "" : store.cursorName,
+        accepted({ folder: store.folder, name: saving ? filename : folders && visibleIndex < 0 ? "" : store.cursorName,
                    filter: formatIndex, replace: !!existing && confirming });
     }
     function dismiss() {
@@ -50,7 +53,9 @@ FocusScope {
     }
     Keys.onEscapePressed: dismiss()
     Keys.onPressed: event => {
-        if ((event.modifiers & Qt.AltModifier) && event.key === Qt.Key_Up) {
+        if ((event.modifiers & Qt.AltModifier) && event.key === Qt.Key_Down && formatButton.visible && formatButton.enabled) {
+            menu.open(); event.accepted = true;
+        } else if ((event.modifiers & Qt.AltModifier) && event.key === Qt.Key_Up) {
             store.up(); event.accepted = true;
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_H) {
             store.showHidden = !store.showHidden; event.accepted = true;
@@ -59,13 +64,17 @@ FocusScope {
     component Button: AppAction {
         id: button
         property string text: ""
+        property int trailing: 0
+        readonly property real naturalWidth: Math.max(picker.row, caption.implicitWidth + Style.stepGroup * 2 + trailing)
         accessibleName: text
-        width: Math.max(picker.row, caption.implicitWidth + Style.stepGroup * 2)
+        width: naturalWidth
         height: picker.row
         Label {
             id: caption
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - Style.stepItem * 2)
+            anchors.horizontalCenterOffset: -button.trailing / 2
+            width: Math.max(0, Math.min(implicitWidth, parent.width - Style.stepItem * 2 - button.trailing))
+            visible: width > 0
             text: button.text
             color: button.ink
             font.weight: button.labelWeight
@@ -163,28 +172,30 @@ FocusScope {
     }
     ListView {
         id: entries
-        anchors { left: header.left; right: header.right; top: header.bottom; bottom: footer.top; bottomMargin: Style.stepItem }
+        anchors { left: header.left; right: header.right; top: header.bottom; bottom: footer.top }
         clip: true
+        snapMode: ListView.SnapToItem
         focus: !picker.saving
         activeFocusOnTab: true
         boundsBehavior: Flickable.StopAtBounds
-        model: picker.folders ? picker.store.view.filter(i => i.kind === "folder") : picker.store.view
-        currentIndex: picker.folders ? model.findIndex(item => item.name === picker.store.cursorName) : picker.store.current
+        model: picker.visibleItems
+        currentIndex: picker.visibleIndex
         function move(delta) {
-            if (count > 0) picker.store.pick(model[Math.max(0, Math.min(count - 1, currentIndex + delta))].name);
+            if (count > 0) picker.store.pick(model[Math.max(0, Math.min(count - 1, picker.visibleIndex + delta))].name);
         }
         keyNavigationEnabled: false
-        Keys.onDownPressed: move(1)
-        Keys.onUpPressed: move(-1)
-        Keys.onReturnPressed: if (currentItem) picker.activate(currentItem.modelData)
-        Keys.onEnterPressed: if (currentItem) picker.activate(currentItem.modelData)
+        Keys.onDownPressed: event => { if (event.modifiers & Qt.AltModifier) event.accepted = false; else move(1); }
+        Keys.onUpPressed: event => { if (event.modifiers & Qt.AltModifier) event.accepted = false; else move(-1); }
+        Keys.onReturnPressed: if (picker.visibleIndex >= 0) picker.activate(model[picker.visibleIndex])
+        Keys.onEnterPressed: if (picker.visibleIndex >= 0) picker.activate(model[picker.visibleIndex])
         Label {
             anchors.centerIn: parent
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             visible: !entries.count
             dim: Style.textDim
-            text: picker.store.problem || (picker.store.loaded ? Words.tr("Empty folder") : "")
+            text: picker.store.problem || (!picker.store.loaded ? "" : picker.store.view.length
+                ? (picker.folders ? Words.tr("No folders") : Words.tr("No matching files")) : Words.tr("Empty folder"))
         }
         delegate: Rectangle {
             id: entry
@@ -247,15 +258,26 @@ FocusScope {
         }
         Button {
             id: formatButton
-            visible: picker.formats.length > 0 && !picker.confirming
+            visible: picker.formats.length > 1 && !picker.confirming
             anchors { left: parent.left; leftMargin: picker.pad; verticalCenter: accept.verticalCenter }
-            text: (picker.formats[picker.formatIndex] || "") + (picker.formats.length > 1 ? "  ›" : "")
-            width: Math.min(implicitLabelWidth, cancel.x - x - Style.stepItem)
-            readonly property real implicitLabelWidth: metrics.advanceWidth + Style.stepBlock * 2
-            TextMetrics { id: metrics; text: formatButton.text; font.pixelSize: Style.body }
-            enabled: picker.formats.length > 1
+            text: picker.formats[picker.formatIndex] || Words.tr("File type")
+            trailing: Style.iconSmall + Style.stepTight
+            width: Math.max(0, Math.min(naturalWidth, cancel.x - x - Style.stepItem))
+            Icon {
+                anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                size: Style.iconSmall
+                name: "chevron"
+                rotation: 90
+                visible: parent.width >= size + Style.stepItem
+            }
             flat: true
-            onClicked: picker.formatIndex = (picker.formatIndex + 1) % picker.formats.length
+            onClicked: menu.open()
+        }
+        Label {
+            visible: picker.formats.length === 1 && !picker.confirming
+            anchors { left: parent.left; leftMargin: picker.pad; right: cancel.left; rightMargin: Style.stepItem; verticalCenter: accept.verticalCenter }
+            text: picker.formats[0] || ""
+            dim: Style.textDim
         }
         Button {
             id: cancel
@@ -270,6 +292,76 @@ FocusScope {
             primary: true
             enabled: picker.valid
             onClicked: picker.submit()
+        }
+    }
+    Item {
+        id: menu
+        anchors.fill: parent
+        visible: false
+        function open() {
+            visible = true;
+            types.currentIndex = picker.formatIndex;
+            types.forceActiveFocus();
+            types.positionViewAtIndex(types.currentIndex, ListView.Contain);
+        }
+        function close(index) {
+            visible = false;
+            if (index < 0) { formatButton.forceActiveFocus(); return; }
+            picker.formatIndex = index;
+            if (picker.visibleIndex < 0) picker.store.clearSelection();
+            if (picker.saving) field.forceActiveFocus();
+            else entries.forceActiveFocus();
+        }
+        MouseArea { anchors.fill: parent; onClicked: menu.close(-1) }
+        Rectangle {
+            x: picker.pad
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: picker.pad + picker.row + Style.stepItem
+            width: Math.min(Style.space(320), menu.width - 2 * picker.pad)
+            height: Math.min(menu.height - anchors.bottomMargin - picker.pad, picker.row * picker.formats.length + 2 * Style.stepItem)
+            color: Theme.surface
+            radius: Style.tileRadius
+            border.width: Style.hairline
+            border.color: Theme.tint(Style.rimMid)
+            ListView {
+                id: types
+                anchors { fill: parent; margins: Style.stepItem }
+                clip: true
+                model: picker.formats
+                boundsBehavior: Flickable.StopAtBounds
+                Keys.onReturnPressed: menu.close(currentIndex)
+                Keys.onEnterPressed: menu.close(currentIndex)
+                Keys.onSpacePressed: menu.close(currentIndex)
+                Keys.onEscapePressed: menu.close(-1)
+                Keys.onTabPressed: menu.close(-1)
+                Keys.onBacktabPressed: menu.close(-1)
+                delegate: Pressable {
+                    id: option
+                    required property string modelData
+                    required property int index
+                    width: ListView.view.width
+                    height: picker.row
+                    selected: ListView.isCurrentItem
+                    accessibleName: modelData || Words.tr("File type")
+                    Accessible.role: Accessible.ListItem
+                    Accessible.selected: index === picker.formatIndex
+                    onClicked: menu.close(index)
+                    Label {
+                        anchors { left: parent.left; leftMargin: Style.stepGroup; right: check.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                        text: option.accessibleName
+                        font.weight: option.index === picker.formatIndex ? Font.DemiBold : Font.Normal
+                    }
+                    Icon {
+                        id: check
+                        anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                        visible: option.index === picker.formatIndex
+                        opacity: !visible || GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
+                        name: "check"
+                        size: Style.iconSmall
+                        color: Theme.accent
+                    }
+                }
+            }
         }
     }
 }

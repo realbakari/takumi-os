@@ -282,21 +282,43 @@ audio_state() {
   printf '%s %s\n' "${out:--1 no No output}" "${mic:-no}"
 }
 
-# Three words for the resting Core's privacy marks: <microphone in use yes|no> <camera in use yes|no>
-# <microphone muted yes|no>. A camera counts when an app takes video through PipeWire (the way the camera
-# portal hands it over); an app that opens /dev/video itself is not seen.
+# --marks keeps the first three fields. --privacy also reports screen capture,
+# unclassified video and our own recorder's camera mode (no, yes or film).
 audio_marks() {
-  local dump
-  dump=$(audio_dump) || { echo "no no no"; return 0; }
-  jq -r "$audio_jq"'
+  local dump marker pid camera=no sound=none key value
+  marker="${XDG_RUNTIME_DIR:-$HOME/.local/state/takumi}/takumi-recording"
+  # Direct capture may bypass PipeWire. Ignore a dead recorder's leftover files.
+  if [[ -r "$marker" && -r "$marker.parts" ]] && read -r pid _ < "$marker" &&
+      [[ "$pid" =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid" 2>/dev/null; then
+    while read -r key value; do
+      case "$key:$value" in
+        camera:film|camera:yes) camera=$value ;;
+        sound:mic|sound:both) sound=$value ;;
+      esac
+    done < "$marker.parts"
+  fi
+  dump=$(audio_dump) || dump='[]'
+  jq -r --arg camera "$camera" --arg sound "$sound" --arg mode "${1:-}" "$audio_jq"'
+    def kind:
+      if prop("media.role") == "Screen" then "screen"
+      elif prop("media.role") == "Camera" or prop("device.api") == "v4l2" or prop("device.api") == "libcamera"
+        or prop("api.v4l2.path") != null then "camera"
+      else null end;
     ([.[] | select(.type == "PipeWire:Interface:Metadata" and .props["metadata.name"] == "default") | .metadata[]?
        | select(.key == "default.audio.source") | .value.name] | first) as $source
     | [.[] | select(.type == "PipeWire:Interface:Node")] as $nodes
-    | [$nodes[] | select(.info.state == "running") | .info.props // {}] as $on
-    | [any($on[]; .["media.class"] == "Stream/Input/Audio" and .["node.link-group"] == null and ((.["stream.capture.sink"] | truthy) | not)),
-       any($on[]; .["media.class"] == "Stream/Input/Video"),
-       any($nodes[]; $source != null and prop("node.name") == $source and ((first(.info.params.Props[]? | select(has("mute"))) // {}) | .mute == true))]
-    | map(if . then "yes" else "no" end) | join(" ")' <<< "$dump"
+    | [$nodes[] | select(.info.state == "running")] as $on
+    | [.[] | select(.type == "PipeWire:Interface:Link" and .info.state == "active") | .info] as $links
+    | [$on[] | select(prop("media.class") == "Stream/Input/Video") as $stream
+       | ([$links[] | select(.["input-node-id"] == $stream.id) | .["output-node-id"]]) as $inputs
+       | ([$on[] | select(.id as $id | $inputs | index($id)) | kind | select(. != null)]) as $sources
+       | if ($sources | length) > 0 then $sources[] else ($stream | kind) // "unknown" end] as $video
+    | [($sound != "none" or any($on[]; prop("media.class") == "Stream/Input/Audio" and prop("node.link-group") == null and ((prop("stream.capture.sink") | truthy) | not))),
+       ($camera != "no" or any($video[]; . == "camera")),
+       any($nodes[]; $source != null and prop("node.name") == $source and ((first(.info.params.Props[]? | select(has("mute"))) // {}) | .mute == true)),
+       any($video[]; . == "screen"), any($video[]; . == "unknown")]
+    | map(if . then "yes" else "no" end)
+    | if $mode == "--privacy" then . + [$camera] else .[:3] end | join(" ")' <<< "${dump:-[]}"
 }
 
 # Media players (MPRIS), through playerctl. The one the media keys control is remembered by name in

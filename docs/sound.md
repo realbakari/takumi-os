@@ -161,13 +161,16 @@ takes it away.
 
 ## Privacy marks
 
-While any app records the microphone, a microphone mark in the accent sits
-in the resting Core; a click on it opens the microphone rows. While an app
-takes the camera through the camera portal, a camera mark shows beside it.
-A screen recorder taking the desktop sound does not count as the
-microphone, and neither does the sound server's own bridge to a headset.
-An app that opens the camera device directly, without the portal, is not
-seen; most browsers on Wayland use the portal.
+The Core shows separate marks for microphone, camera and screen capture. The
+[PipeWire media role](https://docs.pipewire.org/group__pw__keys.html) on a
+linked, running source takes precedence over the receiving app's role. Amber
+video with an unknown source means Takumi sees video but cannot identify it.
+A screen share already shown by the desktop has just one screen mark.
+Desktop audio and headset bridges do not count as microphone use.
+
+Takumi also checks its own live recorder for direct camera or microphone
+capture. The stop control names the camera, the screen or both. Other apps
+opening a camera device directly can still bypass these indicators.
 
 A left click on the speaker opens the sound rows; a right click mutes.
 
@@ -185,7 +188,7 @@ takumi audio codec                             how a Bluetooth headset's sound t
 takumi audio quality [studio|balanced]         alone, the one in use
 takumi audio tuning [on [<tuning>] [--for <output>] | off | list]
 takumi audio tuning default <tuning|none>      the computer's own tuning (root)
-takumi audio state [--marks|--json]            resting Core, privacy marks or Sound panel graph
+takumi audio state [--marks|--privacy|--json]            resting Core, privacy marks or Sound panel graph
 ```
 
 A command that changes something says what happened in its last line, and

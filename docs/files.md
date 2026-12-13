@@ -22,14 +22,21 @@ The session starts `takumi-files.service` after importing the display environmen
 If a different file manager is selected, the folder opens through the system default.
 
 The [file chooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.FileChooser.html)
-starts `takumi-chooser.service` on demand. Single downloads, unfiltered single opens and folder
+starts `takumi-chooser.service` on demand. Single downloads, single opens and ordinary folder
 selection use a separate Files window. Double-click a folder to enter it, use Alt+Up to go
 up, Ctrl+H for hidden items and Escape to cancel. Save asks before returning an existing
 filename. The portal returns the local file address to the app, which writes the download.
 Each request has its own private response directory in the session runtime folder.
 
-Multiple selection, filtered opens, batch saves and application-specific option controls
-go to the GTK portal. Firefox defaults to the portal. Applications using their own dialogs
+For uploads, Files shows the app’s requested file type and keeps folders visible.
+Click the type or press Alt+Down to choose another. Use the arrow keys and Enter to
+apply a type or Escape to keep the original. Changing types clears a selection that
+no longer matches. The folder reader checks case-sensitive filename patterns and
+MIME types inferred from the filename without opening file contents.
+
+Multiple selection, batch saves, filtered folder requests, unsupported or oversized
+filter lists and application-specific option controls go to the GTK portal.
+Firefox defaults to the portal. Applications using their own dialogs
 or a user portal override can still display a different chooser.
 
 ## What it does

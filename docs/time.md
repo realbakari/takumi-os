@@ -7,6 +7,15 @@ Today.
 
 ## What you see
 
+### Lock screen clock
+
+In Clock, open World and press the lock beside your local time. The three
+previews use your current hour format. Use Left or Right to compare them,
+Enter to apply one, or Escape to close without changing the clock.
+The choice applies to your next lock screen. The shared login screen keeps
+its original lettering. The command is `takumi clock face light`, `bold` or
+`digital`. Other clock settings leave the saved face in place.
+
 ### In the Palette
 
 The rows come from `commands/palette/time`. A row that sets something says
@@ -77,7 +86,12 @@ Its first page is the time here, large, and under it the world as it is lit at t
 - **Dragging the map sideways**, or scrolling on it, moves the hour for the map and every city, twelve
   hours either way; a double press, or Esc, comes back to now.
 
-Clock keeps its cities in `~/.config/takumi/world-clocks.json`, started from Today's clocks. The other two
+Clock starts with the cities in Today and keeps its own list in `~/.config/takumi/world-clocks.json`.
+Use the up and down buttons beside a city, or press Tab to focus the list, choose a city with the arrows
+and press Alt+Up or Alt+Down to move it. The cross removes a city from Clock. Changes to Clock leave
+Today's three slots alone. Edits replace the saved file only after the new list has been written.
+
+The next two
 pages are a timer, which is `takumi timer` and so counts down in Today too, and a stopwatch with laps.
 On the stopwatch page, Space starts or pauses, L records a lap while running, and R resets
 while paused. Each lap uses the press time rather than the last dial refresh.

@@ -57,18 +57,30 @@ Item {
         Quickshell.execDetached(["gio", "open", href]);
         core.dismissNotice();
     }
-    // The words give way first, so the notice never grows past the screen's edges.
-    readonly property int room: (notice.Window.width > 0 ? notice.Window.width : Style.space(1280)) - Style.gap * 2
-                                - Style.corePadLeft - Style.corePadRight - Style.space(6)
-    readonly property int others: slot.width + titleLabel.width + row.spacing * 2
-                                  + (timesLabel.visible ? timesLabel.width + row.spacing : 0)
-                                  + (meter.visible ? meter.width + valueText.width + row.spacing * 2 : 0)
-                                  + (codeChip.visible ? codeChip.width + row.spacing : 0)
-                                  + (chips.visible ? chips.width + row.spacing : 0)
-                                  + (moreChip.visible ? moreChip.width + row.spacing : 0)
-                                  + (linkChip.visible ? linkChip.width + row.spacing : 0)
-    implicitWidth: row.implicitWidth + Style.corePadLeft + Style.corePadRight + Style.space(4)
-    implicitHeight: Style.coreHeight
+    // Measure against the output, never the capsule while it is animating.
+    readonly property int inset: Style.corePadLeft + Style.corePadRight + Style.stepTight
+    readonly property int room: Math.max(1, (notice.Window.width || Style.space(1280)) - Style.gap * 2 - inset)
+    readonly property int controlsWidth: {
+        let width = 0;
+        for (const chip of controls.children) {
+            if (chip.visible && chip.width > 0)
+                width += chip.width + (width > 0 ? controls.spacing : 0);
+        }
+        return Math.ceil(width);
+    }
+    readonly property int fixedWidth: slot.width + row.spacing
+        + (meter.visible ? meter.width + row.spacing : 0)
+        + (valueText.visible ? valueText.width + row.spacing : 0)
+    readonly property int titleWidth: Math.ceil(Math.min(titleLabel.implicitWidth, Style.space(360)))
+    readonly property int detailWidth: Math.ceil(Math.min(detailLabel.implicitWidth, Style.space(520)))
+    readonly property int repeats: timesLabel.visible ? Math.ceil(timesLabel.width) + row.spacing : 0
+    readonly property bool stacked: controlsWidth > 0 && controlsWidth + row.spacing + fixedWidth + repeats
+        + Math.min(titleWidth, Style.space(176)) + (detailWidth ? row.spacing + Math.min(detailWidth, Style.space(100)) : 0) > room
+    readonly property int textRoom: Math.max(0, room - fixedWidth - (!stacked && controlsWidth ? controlsWidth + row.spacing : 0))
+    readonly property int titleRoom: Math.max(0, textRoom - repeats)
+    readonly property bool splitText: detailWidth > 0 && titleWidth + row.spacing + Math.min(detailWidth, Style.space(100)) > titleRoom
+    implicitWidth: inset + (stacked ? room : Math.min(room, Math.ceil(row.implicitWidth) + (controlsWidth ? controlsWidth + row.spacing : 0)))
+    implicitHeight: row.height + (stacked ? controls.implicitHeight + Style.stepGroup : 0)
     width: implicitWidth
     height: implicitHeight
 
@@ -88,14 +100,20 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        onClicked: mouse => mouse.button === Qt.LeftButton ? notice.core.activateNotice() : notice.core.dismissNotice()
+        property int serial
+        onPressed: serial = notice.core.noticeSerial
+        onClicked: mouse => {
+            if (serial !== notice.core.noticeSerial) return;
+            if (mouse.button === Qt.LeftButton) notice.core.activateNotice();
+            else notice.core.dismissNotice();
+        }
     }
 
     Row {
         id: row
         x: Style.corePadLeft + Style.space(2)
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(12)
+        height: Math.max(Style.coreHeight, words.height + Style.stepGroup * 2)
+        spacing: Style.stepGroup
 
         // The icon: a stroke icon, a colour, an app's icon with the number of its messages, or a screenshot.
         Item {
@@ -138,33 +156,56 @@ Item {
                 Label { id: groupCount; anchors.centerIn: parent; text: String(notice.core.noticeGroup); color: Theme.surface; font.pixelSize: Style.micro; font.weight: Font.DemiBold }
             }
         }
-        Label { id: titleLabel; anchors.verticalCenter: parent.verticalCenter; text: notice.core.noticeTitle; font.weight: Font.DemiBold; width: Math.min(implicitWidth, Style.space(360)) }
-        // The same message said again: how many times, in place of another card. Grey: a count is a reading,
-        // not a call to look.
-        Label {
-            id: timesLabel
-            anchors.verticalCenter: parent.verticalCenter; visible: notice.core.noticeTimes > 1
-            text: Words.tr("{n} times", { n: notice.core.noticeTimes }); font.pixelSize: Style.caption; dim: Style.textDim
+        Item {
+            id: words
+            anchors.verticalCenter: parent.verticalCenter
+            width: notice.splitText ? notice.textRoom : titleLabel.width + notice.repeats
+                + (detailLabel.width > 0 ? row.spacing + detailLabel.width : 0)
+            height: titleLabel.height + (notice.splitText ? Style.stepTight + detailLabel.height : 0)
+            Label {
+                id: titleLabel
+                text: notice.core.noticeTitle
+                font.weight: Font.DemiBold
+                width: Math.min(notice.titleWidth, notice.titleRoom)
+                maximumLineCount: notice.splitText || notice.stacked ? 2 : 1
+                wrapMode: Text.Wrap
+            }
+            Label {
+                id: timesLabel
+                visible: notice.core.noticeTimes > 1
+                x: titleLabel.width + row.spacing
+                y: Math.round((titleLabel.height - height) / 2)
+                width: Math.min(implicitWidth, notice.room * 0.3)
+                text: Words.tr("{n} times", { n: notice.core.noticeTimes })
+                font.pixelSize: Style.caption
+                dim: Style.textDim
+            }
+            Label {
+                id: detailLabel
+                dim: Style.textDim
+                visible: width > 0
+                // Takumi's own notices stay plain text. App links are escaped above.
+                textFormat: notice.core.noticeSource ? Text.StyledText : Text.PlainText
+                text: notice.core.noticeSource ? notice.detailMarkup : notice.core.noticeDetail
+                linkColor: Theme.accent
+                onLinkActivated: link => notice.openLink(link)
+                x: notice.splitText ? 0 : titleLabel.width + notice.repeats + row.spacing
+                y: notice.splitText ? titleLabel.height + Style.stepTight : 0
+                width: notice.splitText ? notice.textRoom : Math.max(0, Math.min(notice.detailWidth, notice.titleRoom - titleLabel.width - row.spacing))
+                maximumLineCount: notice.splitText ? 2 : 1
+                wrapMode: Text.Wrap
+            }
         }
-        Label {
-            anchors.verticalCenter: parent.verticalCenter; dim: Style.textDim; visible: notice.core.noticeDetail !== ""
-            // Takumi's own notices stay plain text; an app's message may carry links, escaped here.
-            textFormat: notice.core.noticeSource ? Text.StyledText : Text.PlainText
-            text: notice.core.noticeSource ? notice.detailMarkup : notice.core.noticeDetail
-            linkColor: Theme.accent
-            onLinkActivated: link => notice.openLink(link)
-            width: Math.max(0, Math.min(implicitWidth, Style.space(520), notice.room - notice.others))
-        }
-        // The level as twenty segments that light one by one, the last lit one brightest. They change at once:
+        // The level as up to twenty segments that light one by one, the last lit one brightest. They change at once:
         // the volume and brightness keys are pressed many times an hour, and motion there reads as lag.
         Row {
             id: meter
             visible: notice.core.noticeValue >= 0
             anchors.verticalCenter: parent.verticalCenter
-            readonly property int count: 20
+            readonly property int count: Math.min(20, Math.max(1, Math.floor(width / Style.space(5))))
             readonly property int lit: Math.ceil(Math.max(0, Math.min(100, notice.core.noticeValue)) / (100 / count))
             spacing: Style.space(2)
-            width: Style.space(120)
+            width: Math.min(Style.space(120), Math.floor(notice.room * 0.34))
             Repeater {
                 model: meter.count
                 Rectangle {
@@ -188,30 +229,52 @@ Item {
             TextMetrics { id: widest; font: valueText.font; text: "100" }
             width: widest.width
         }
+    }
+
+    component ActionChip: NoticeChip {
+        serial: notice.core.noticeSerial
+        limit: notice.room
+    }
+
+    Flow {
+        id: controls
+        spacing: Style.stepSnug
+        x: notice.stacked ? row.x : row.x + Math.ceil(row.width) + row.spacing
+        y: notice.stacked ? row.height : Math.round((row.height - implicitHeight) / 2)
+        width: notice.stacked ? notice.room : notice.controlsWidth
         // "Your code is 482913": copy it without opening the app.
-        NoticeChip { id: codeChip; visible: notice.core.noticeCode !== ""; text: Words.tr("Copy {code}", { code: notice.core.noticeCode }); onActivated: notice.core.copyCode() }
+        ActionChip {
+            id: codeChip
+            visible: notice.core.noticeCode !== ""
+            text: Words.tr("Copy {code}", { code: notice.core.noticeCode })
+            onActivated: notice.core.copyCode()
+        }
         // The app's own buttons ("Reply", "Mark as read", "See why"), at most three. Only the first is in the
         // accent, and none when Copy is there: one action speaks.
-        Row {
-            id: chips
-            visible: notice.actions.length > 0
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(6)
-            Repeater {
-                model: notice.actions
-                delegate: NoticeChip {
-                    required property var modelData
-                    required property int index
-                    strong: index === 0 && !codeChip.visible
-                    text: modelData.text
-                    onActivated: notice.core.invokeNoticeAction(modelData.id)
-                }
+        Repeater {
+            model: notice.actions
+            delegate: ActionChip {
+                required property var modelData
+                required property int index
+                strong: index === 0 && !codeChip.visible
+                text: modelData.text
+                onActivated: notice.core.invokeNoticeAction(modelData.id)
             }
         }
         // A link further down the message than the line on show.
-        NoticeChip { id: linkChip; visible: notice.hiddenLink !== ""; strong: false; text: Words.tr("Open link"); onActivated: notice.openLink(notice.hiddenLink) }
+        ActionChip {
+            visible: notice.hiddenLink !== ""
+            strong: false
+            text: Words.tr("Open link")
+            onActivated: notice.openLink(notice.hiddenLink)
+        }
         // Others waiting behind this one: a press brings the next.
-        NoticeChip { id: moreChip; visible: notice.core.noticeMore > 0; strong: false; text: Words.tr("{n} more", { n: notice.core.noticeMore }); onActivated: notice.core.nextNotice() }
+        ActionChip {
+            visible: notice.core.noticeMore > 0
+            strong: false
+            text: Words.tr("{n} more", { n: notice.core.noticeMore })
+            onActivated: notice.core.nextNotice()
+        }
     }
 
     // The pointer resting anywhere on the notice keeps it. On top and taking no button, so presses reach the

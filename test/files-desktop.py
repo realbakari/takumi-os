@@ -49,8 +49,13 @@ env = os.environ
 folder = env['TAKUMI_FILES_START']
 if 'TAKUMI_CHOOSER_RESULT' in env:
     if not Path('cancel').exists():
+        index = int(env["TAKUMI_CHOOSER_FILTER"])
+        if Path("filter-switch").exists():
+            assert json.loads(env["TAKUMI_CHOOSER_RULES"]) == [[[0, "*.pdf"]], [[1, "image/*"]]]
+            assert index == 1
+            index = int(Path("filter-switch").read_text())
         Path(env['TAKUMI_CHOOSER_RESULT']).write_text(json.dumps(dict(
-            folder=folder, name=env['TAKUMI_CHOOSER_NAME'], filter=0, replace=False)))
+            folder=folder, name=env['TAKUMI_CHOOSER_NAME'], filter=index, replace=False)))
 else:
     Path('launch.tmp').write_text(json.dumps([folder, json.loads(env['TAKUMI_FILES_NAMES']), env['TAKUMI_FILES_DETAILS']]))
     Path('launch.tmp').rename('launch')
@@ -105,14 +110,26 @@ with TemporaryDirectory() as tmp:
             raise AssertionError("A remote address reached Files")
     with service("chooser.py", CHOOSER):
         assert choose("OpenFile", current_file=GLib.Variant("ay", bytes(a) + b"\0")) == (0, {"uris": [a.as_uri()]})
+        pdf, image = ("Documents", [(0, "*.pdf")]), ("Pictures", [(1, "image/*")])
+        upload = GLib.Variant("ay", bytes(a) + b"\0")
+        filtered = dict(current_file=upload, filters=GLib.Variant("a(sa(us))", [pdf, image]),
+                        current_filter=GLib.Variant("(sa(us))", image))
+        Path("filter-switch").write_text("0")
+        assert choose("OpenFile", **filtered) == (0, {"uris": [a.as_uri()], "current_filter": pdf})
+        Path("filter-switch").write_text("-1")
+        assert choose("OpenFile", **filtered) == (2, {})
+        Path("filter-switch").unlink()
+        assert choose("OpenFile", current_file=upload, current_filter=GLib.Variant("(sa(us))", pdf)) == (
+            0, {"uris": [a.as_uri()], "current_filter": pdf})
         folder = GLib.Variant("ay", bytes(downloads) + b"\0")
         assert choose("OpenFile", current_folder=folder, directory=GLib.Variant("b", True)) == (0, {"uris": [downloads.as_uri()]})
         target = downloads / "New #1.pdf"
         assert save(target) == (0, {"uris": [target.as_uri()], "current_filter": ("PDF", [(0, "*.pdf")])})
         assert save(a) == (2, {})
         Path("cancel").touch()
+        assert choose("OpenFile", **filtered) == (1, {})
         assert save(target) == (1, {})
         assert not target.exists() and a.read_text() == "original"
         assert not list(home.glob("takumi-choose-*"))
     os.chdir(ROOT)
-    print("Files handled browser reveal, properties, folder, save, conflict and cancel on D-Bus")
+    print("Files handled browser reveal, properties, filtered upload, folder, save, conflict and cancel on D-Bus")

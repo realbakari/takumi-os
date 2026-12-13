@@ -9,11 +9,23 @@ Rectangle {
     color: Theme.background
     property string response: ""
     readonly property bool confirming: dialog.confirming
+    readonly property int selectedFormat: dialog.formatIndex
+    readonly property bool valid: dialog.valid
+    readonly property string visibleNames: dialog.visibleItems.map(i => i.name).join("|")
+    function upload(snapshot) {
+        response = "";
+        dialog.heading = "Choose a file";
+        dialog.mode = "open";
+        dialog.formats = ["Images", "Documents", "All files"];
+        dialog.formatIndex = 1;
+        model.heard(JSON.parse(snapshot));
+    }
     function narrow() {
         width = 480;
         height = 440;
         Style.fontBase = 17;
         Theme.background = "#faf9f7";
+        Theme.surface = "#fffdfb";
         Theme.foreground = "#252322";
         Theme.accent = "#1f65ba";
     }
