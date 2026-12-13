@@ -527,7 +527,7 @@ the picture, the name and the field stand on the ground just under the horizon
 (`SkyCanvas.horizonY` and `ridgeTop`), never across it. A theme's picture has
 no known horizon, so over a picture, and on a screen too short for the split,
 they sit as one centred column. Over a photo the theme background fades out
-from behind the clock and sign-in field to keep the text legible. A screen smaller than 640 by 720 (a VM's
+from behind the clock and sign-in field to keep the text legible. A screen smaller than 480 by 600 (a VM's
 window before it is made full screen) gets the whole face drawn smaller
 (`LockFace.fit`), never one part over another. Once something is typed the field
 shows an arrow at its end, which does what Enter does. Left of where the arrow

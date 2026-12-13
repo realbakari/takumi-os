@@ -66,6 +66,14 @@ FAKE
   commands/theme/set ion >/dev/null
   grep -qx 'glass = "true"' "$look/palette.toml"
   grep -qx 'alpha=0.86' "$look/foot-theme.ini"
+  # The open terminal receives all 16 indexed colours, cursor, selection
+  # and text. A malformed value cannot become a control sequence.
+  seq=$(theme_foot_sequences "$look")
+  [[ "$seq" == *$'\033]12;#5ad7ff\033\\'* && "$seq" == *$'\033]19;#d9e2ec\033\\'* ]]
+  for i in {0..15}; do [[ "$seq" == *$'\033]4;'"$i;"* ]]; done
+  printf 'selection-foreground=123456\nregular3=bad-value\n' >> "$look/foot-theme.ini"
+  seq=$(theme_foot_sequences "$look")
+  [[ "$seq" == *$'\033]19;#123456\033\\'* && "$seq" != *bad-value* ]]
   grep -q -- 'alpha(#0b0f14, 0.86)' "$look/gtk.css"
   for phase in dawn day dusk night; do
     palette="$TAKUMI_GREETER_DIR/$phase/palette.toml"

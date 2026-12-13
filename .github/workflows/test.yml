@@ -55,6 +55,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # QtQuick links EGL even when the scene graph draws offscreen in software.
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libopengl0 libxkbcommon0 libfontconfig1
       - run: python -m pip install PySide6-Essentials==6.9.3 Pillow
       - run: ./test/run avatar
       - run: python test/selection.py

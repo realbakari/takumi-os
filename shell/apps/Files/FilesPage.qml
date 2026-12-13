@@ -9,6 +9,7 @@ import "../Parts"
 
 FocusScope {
     id: page
+    property var photoBar: null
     property var store: null
     focus: true
     readonly property var lens: store && store.lens === "grid" ? tiles : ledger
@@ -170,6 +171,10 @@ FocusScope {
         else if (shift && e.key === Qt.Key_Delete && s.inTrash) { if (!e.isAutoRepeat) emptier.holdStart(); }
         else if (e.key === Qt.Key_Delete || (ctrl && e.key === Qt.Key_Backspace)) s.trash();
         else if (e.key === Qt.Key_F2) s.startRename();
+        else if (photoBar?.visible && ctrl && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) photoBar.save(false);
+        else if (photoBar?.visible && e.key === Qt.Key_Escape && !s.peeking && !s.finding) {
+            if (!photoBar.saving) photoBar.dismissed();
+        }
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || (ctrl && e.key === Qt.Key_Down)) { if (s.inTrash) s.restore(); else s.openChosen(); }
         else if (e.key === Qt.Key_Backspace && s.finding !== "") { s.finding = s.finding.slice(0, -1); }
         else if (e.key === Qt.Key_Backspace || (alt && e.key === Qt.Key_Up) || (ctrl && e.key === Qt.Key_Up)) s.up();

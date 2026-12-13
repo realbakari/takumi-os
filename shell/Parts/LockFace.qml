@@ -95,7 +95,7 @@ Item {
         avatarPath = "";
         if (user && !avatarProbe.running) avatarProbe.running = true;
     }
-    Component.onCompleted: readAvatar()
+    Component.onCompleted: Qt.callLater(readAvatar)
     onUserChanged: Qt.callLater(readAvatar)
 
     // Arriving: the corner marks draw out from each corner and the great 匠 comes up behind (0 to 1).

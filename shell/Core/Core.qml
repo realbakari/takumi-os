@@ -156,10 +156,13 @@ PanelWindow {
             anchors.fill: parent
             radius: win.open || win.approving ? Style.coreOpenRadius : Style.coreRadius
             Behavior on radius { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
-            color: Theme.withAlpha(Theme.surface, !Theme.glassAllowed ? 1 : Style.glow ? Style.glassAlpha(win.open || win.approving, Theme.mode === "light")
-                                                              : (win.open || win.approving ? Style.coreFillOpen : Style.coreFill))
-            clip: true
             // Change ink and its backing together, even when switching between light and dark.
+            readonly property bool expanded: win.open || win.approving
+            readonly property real fillAlpha: !Theme.glassAllowed ? 1
+                : Style.glow ? Style.glassAlpha(expanded, Theme.mode === "light")
+                : expanded ? Style.coreFillOpen : Style.coreFill
+            color: Theme.withAlpha(Theme.surface, fillAlpha)
+            clip: true
 
             // Glass: a sheen that fades down from the top. It keeps the body's corners: clip cuts only to the
             // bounding box, so a square sheen showed its corners above the rounded capsule.

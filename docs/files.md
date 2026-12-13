@@ -260,7 +260,7 @@ migrations/20261208123000-gnome-files-out-of-sight.sh    GNOME Files' app entry 
 `takumi settings avatar` opens Files in Pictures (Home if missing) with
 a circular preview. An open window handles the request over its profile
 IPC method. The context menu on a single picture also opens the chooser.
-Use picture sends the selected path as one argument. The command corrects
+Use picture or Ctrl+Enter sends the selected path as one argument. Escape closes the chooser. The command corrects
 orientation, crops a 256 px square and writes a PNG without source metadata
 to `~/.config/takumi/avatar`. The account-specific login copy under
 `/var/lib/takumi/greeter` is readable before login. Clear removes the
