@@ -1,30 +1,34 @@
 """Offscreen frame and keyboard regressions. Only Quickshell services are simulated."""
 import os
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfile, copytree
 from tempfile import TemporaryDirectory
 
 os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtGui import QGuiApplication, QImage, QWindow
+from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickView
 from PySide6.QtTest import QTest
 
 
 def stage(folder):
-    for name in ("Look", "Parts", "Core", "Sky", "Files", "Quickshell/Io", "Quickshell/Widgets"):
+    for name in ("Look", "Parts", "Core", "Sky", "Files", "Ask", "Shared", "Quickshell/Io", "Quickshell/Widgets"):
         (folder / name).mkdir(parents=True)
     for name in ("Look/Style.qml Look/Theme.qml Look/qmldir Look/Sky.js Look/Icons.js "
-                 "Core/AppGrid.qml Core/ThemeGrid.qml Sky/SkyCanvas.qml Parts/AppIcon.qml "
-                 "Parts/Pressable.qml Parts/Label.qml Parts/Bevel.qml Parts/Icon.qml Parts/GlassEdge.qml").split():
+                 "Core/AppGrid.qml Core/ThemeGrid.qml Sky/SkyCanvas.qml").split():
         copyfile(Path("shell") / name, folder / name)
-    for part in ("AppAction", "ProfilePhoto"):
-        copyfile(f"shell/Parts/{part}.qml", folder / f"Parts/{part}.qml")
-    copyfile("shell/apps/Files/PhotoBar.qml", folder / "Files/PhotoBar.qml")
+    copytree("shell/Parts", folder / "Parts", dirs_exist_ok=True)
+    copytree("shell/apps/Files", folder / "Files", dirs_exist_ok=True)
+    copyfile("test/files-window.qml", folder / "FilesTest.qml")
+    for name in ("Ask/qmldir", "Ask/AskStyle.qml", "Ask/Header.qml", "Shared/AppWindow.qml"):
+        copyfile(Path("shell/apps") / name, folder / name)
+    copyfile("test/appwindow.qml", folder / "AppWindowTest.qml")
     copyfile("test/selection.qml", folder / "Selection.qml")
-    (folder / "Look/Words.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject { function tr(s) { return s } }")
+    for part in ("Words.qml", "Words.js", "shadow-near.png", "shadow-far.png"):
+        copyfile(Path("shell/Look") / part, folder / "Look" / part)
     mocks = {
-        "Singleton": "QtObject {}",
+        "Singleton": "Item {}",
         "Quickshell": 'QtObject { function env(s) { return "" } }',
         "Io/FileView": """QtObject {
             property string path
@@ -40,6 +44,7 @@ def stage(folder):
             property bool running
             property var command
             property QtObject stdout
+            property QtObject stderr
             signal started()
             signal exited(int code)
         }""",
@@ -131,8 +136,117 @@ def check(folder):
     print("Sky frame continuity, preview ordering, gallery filtering, paging and photo selection passed")
 
 
+def check_window(folder):
+    engine = QQmlApplicationEngine()
+    engine.addImportPath(str(folder))
+    engine.load(QUrl.fromLocalFile(str(folder / "AppWindowTest.qml")))
+    window, = engine.rootObjects()
+    window.requestActivate()
+    QTest.qWait(100)
+    assert window.isVisible() and window.flags() & Qt.FramelessWindowHint
+
+    def controls(item):
+        if not item.isVisible():
+            return
+        name = item.property("accessibleName")
+        if name or item.property("text") == "Claude Code":
+            yield name or "Claude Code", item.mapRectToScene(item.boundingRect())
+        for child in item.childItems():
+            yield from controls(child)
+
+    def click(name):
+        rect = dict(controls(window.contentItem()))[name]
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, rect.center().toPoint())
+        QTest.qWait(50)
+
+    for pixels in (13, 17):
+        window.setFontSize(pixels)
+        for width in (1100, window.minimumWidth()):
+            window.resize(width, 480)
+            QTest.qWait(100)
+            assert window.width() == width and window.property("bodyWidth") == width
+            targets = dict(controls(window.contentItem()))
+            if width == 1100:
+                assert "Claude Code" in targets
+            previous = 0
+            for name, rect in sorted(targets.items(), key=lambda pair: pair[1].left()):
+                assert previous <= rect.left() < rect.right() <= width, (name, targets)
+                previous = rect.right()
+            for page in ("Routines", "Models", "Ask"):
+                click(page)
+                assert window.property("page") == page.lower()
+
+    click("Fill the screen")
+    assert window.visibility() == QWindow.Visibility.Maximized
+    click("Back to its size")
+    assert window.visibility() == QWindow.Visibility.Windowed
+    click("Minimise")
+    assert window.property("minimising")
+    window.failMinimise()
+    QTest.qWait(50)
+    assert window.visibility() == QWindow.Visibility.Minimized and window.isVisible()
+    window.showNormal()
+    QTest.qWait(50)
+    click("Close window")
+    assert not window.isVisible()
+    print("App frame resizing, narrow Ask tabs, maximise, minimise fallback and close passed")
+
+
+def check_files(folder):
+    view = QQuickView()
+    view.engine().addImportPath(str(folder))
+    view.setSource(QUrl.fromLocalFile(str(folder / "FilesTest.qml")))
+    root = view.rootObject()
+    assert root, view.errors()
+    view.show()
+    view.requestActivate()
+    root.trash()
+    assert root.property("feedback")
+    root.videos()
+    assert not root.property("feedback")
+    root.setY(36)  # Position the page below the title bar.
+
+    def labels(item):
+        if item.isVisible():
+            if item.property("text") == root.property("filename"):
+                yield item
+            for child in item.childItems():
+                yield from labels(child)
+
+    for narrow in (False, True):
+        if narrow:
+            root.narrow()
+        QTest.qWait(150)
+        # Locate the two-line grid label, then measure the size in the same cell.
+        name = next(item for item in labels(root) if item.property("maximumLineCount") == 2)
+        cell = name.parentItem()
+        size = next(item for item in cell.childItems() if item.property("text") == root.property("sizeLabel"))
+        assert name.y() + name.height() <= size.y()
+        assert size.y() + size.height() < cell.height()
+        assert root.property("cursor") == root.property("filename")
+        point = name.mapRectToScene(name.boundingRect()).center().toPoint()
+        QTest.mouseClick(view, Qt.RightButton, Qt.NoModifier, point)
+        QTest.qWait(40)
+        menu = next(child for child in root.childItems() if child.property("atY") is not None)
+        assert menu.property("open") and abs(menu.property("atY") + root.y() - point.y()) <= 1
+        QTest.keyClick(view, Qt.Key_Escape)
+        assert not menu.property("open")
+    QTest.keyClick(view, Qt.Key_End)
+    QTest.qWait(50)
+    selected = root.property("cursor")
+    assert selected == "Walking in the mountains at sunset.mp4"
+    for key, lens in ((Qt.Key_2, "list"), (Qt.Key_1, "grid")):
+        QTest.keyClick(view, key, Qt.ControlModifier)
+        QTest.qWait(50)
+        assert root.property("lensName") == lens and root.property("cursor") == selected
+    view.close()
+    print("Files feedback, two-line tile sizes and keyboard selection passed")
+
+
 if __name__ == "__main__":
     app = QGuiApplication([])
     with TemporaryDirectory() as temp:
         stage(Path(temp))
         check(Path(temp))
+        check_window(Path(temp))
+        check_files(Path(temp))

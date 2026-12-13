@@ -154,6 +154,9 @@ The selection job uses PySide6 Essentials 6.9.3 and Pillow. From the root run
 `python3 test/selection.py` for an offscreen Qt window with the production
 Sky, theme gallery, app grid and profile bar. It samples intermediate frames,
 reverses preview replies, switches motion settings, pages by keyboard and
-checks confirmation before removal. Quickshell services are simulated.
+checks confirmation before removal. It also resizes an app window, checks
+Ask tabs at normal and large text sizes and exercises the window controls.
+Quickshell services are simulated. Dragging and resizing through the compositor
+still need checking in a desktop session.
 `./test/run avatar` exercises the chooser entry point in a temporary home
 and uses Pillow for real orientation, crop, metadata and failed decode checks.

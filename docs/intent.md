@@ -259,12 +259,14 @@ goes to it, never to the model; anywhere else nothing answers it (stdin is
 empty, two minutes at most). The model reads what it printed, colours
 removed, 4 KB at most. Risk 1 and 2 never run while the model works: the call
 answers "needs the person's approval: takumi install docker", the line is
-queued, and the model goes on. When it is done, one question names every
-queued line; on yes they run in order where you can answer them, and the
+queued, and the model goes on. When it finishes, Ask offers each queued
+line for approval separately. The Core and terminal ask once for the whole
+batch. Approved commands run in order where you can answer them, and the
 first that fails stops the rest.
 
-**Rounds.** At most eight. The model's last words are one or two plain
-sentences about what it did; Intent adds what an approved command said last.
+**Rounds.** At most eight. If nothing needs approval, the model's last words
+are the answer. When actions need approval, these words appear before the
+decision. Intent then reports the commands' results, skips or failure.
 
 **Claude Code** runs as `claude -p` from `~/.local/state/takumi/intent`, the
 request on stdin, with these flags from its
@@ -340,8 +342,11 @@ that place is left as it is.
 `~/.local/state/takumi/intent/transcript.jsonl` gets one JSON line per event,
 each with the time and the run's id: the request with the engine and model,
 each command that ran with its exit status, what you were asked and your
-answer, the last words, or why it stopped. Never a key, and never what a
-command printed. A plan writes nothing. `install.log` beside it keeps what
+answer, the last words, or why it stopped. Ask records steps skipped after a
+failure as `skipped`. The `outcome` flag distinguishes final results from
+older entries that could include a proposal. The final answer can include a
+command's closing message. Keys and full command output stay out of the log.
+A plan writes nothing. `install.log` beside it keeps what
 Anthropic's installer said.
 
 The model sees the request, the tools, and what the risk 0 commands it ran

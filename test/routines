@@ -13,6 +13,7 @@ t=$(cd "$t" && pwd -P)
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands"
 jqdir=$(dirname "$(command -v jq)")
+node_bin=$(command -v node || true)
 export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir"
 export TAKUMI_COMMANDS="$t/commands"
 unset TAKUMI_CORE TAKUMI_INTENT_STEPS TAKUMI_MCP_LOG TAKUMI_MCP_ALLOW_RISK
@@ -97,12 +98,12 @@ check "steps: 1 runs at once, 2 queues, waits, runs after yes ($(steps_of "$out"
 check "a step names its line, its words and its risk" '[[ "$(grep "^step " <<< "$out" | sed -n 4p | sed "s/^step //" | jq -c "[.line, .summary, .risk]")" == "[\"takumi install docker\",\"Install optional software by name\",1]" ]]'
 check "a step done carries its exit status and what it said" '[[ "$(grep "^step " <<< "$out" | sed -n 2p | sed "s/^step //" | jq -c "[.status, .out]")" == "[0,\"Bluetooth is off\"]" ]]'
 check "each risky step is its own question, right after its waiting card" '[[ "$(grep -A1 "\"state\":\"waiting\"" <<< "$out" | tail -n 1)" == "confirm Run takumi install docker?" && "$(said "$out")" == "rc=0" ]]'
-check "the answer comes last" '[[ "$(tail -n 2 <<< "$out" | head -n 1)" == "done Bluetooth is off. Installed docker." ]]'
+check "the answer comes last" '[[ "$(tail -n 2 <<< "$out" | head -n 1)" == "done Installed docker." ]]'
 check "both ran, in order" '[[ "$(cat "$FAKE/ran")" == "$(printf "%s\n" "switch bluetooth off" "install docker")" ]]'
 
 printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"; : > "$FAKE/ran"
 out=$(printf 'no\n' | TAKUMI_CORE=1 TAKUMI_INTENT_STEPS=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker")
-check "Skip: the step is skipped, nothing risky ran ($(steps_of "$out"))" '[[ "$(steps_of "$out")" == "[[1,\"running\"],[1,\"done\"],[2,\"queued\"],[2,\"waiting\"],[2,\"skipped\"]]" && "$(said "$out")" == "done Bluetooth is off. Nothing else changed." ]] && ! grep -q install "$FAKE/ran"'
+check "Skip: the step is skipped, nothing risky ran ($(steps_of "$out"))" '[[ "$(steps_of "$out")" == "[[1,\"running\"],[1,\"done\"],[2,\"queued\"],[2,\"waiting\"],[2,\"skipped\"]]" && "$(said "$out")" == "done No proposed changes were approved." ]] && ! grep -q install "$FAKE/ran"'
 printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
 out=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker")
 check "the Core is never sent a step or a run line" '! grep -qE "^(step|run) " <<< "$out"'
@@ -269,16 +270,58 @@ check "the install puts Takumi's apps where the Palette finds them" 'grep -q "de
 check "the approval card never limits command lines, even at narrow widths" '! grep -q "maximumLineCount" shell/apps/Ask/StepCard.qml && grep -q "wrapMode: Text.WrapAnywhere" shell/apps/Ask/StepCard.qml'
 check "recording blocks typed submission, and Stop cancels dictation" 'grep -q "if (!ready || recording || input.inputMethodComposing) return" shell/apps/Ask/Composer.qml && grep -q "if (composer.recording) composer.ear.cancel()" shell/apps/Ask/Composer.qml'
 
+# --- A command may ask its own question after approval. A cancelled removal
+# stops the batch, and a proposal never becomes the result.
+fake_command app/remove $'summary: Remove an app\nusage: <name>\nrisk: 1\nconverse: yes\ntitle: Remove app' \
+  'echo "confirm Remove the app?"; IFS= read -r answer || answer=no
+   [[ $answer == yes ]] || { echo "Nothing changed."; exit 3; }
+   echo "remove $1" >> "$FAKE/ran"; echo "done Removed Test App."'
+plan='{"content":[{"type":"tool_use","id":"t1","name":"app_remove","input":{"args":["example"]}},{"type":"tool_use","id":"t2","name":"install_main","input":{"args":["docker"]}}],"stop_reason":"tool_use"}'
+pending='{"content":[{"type":"text","text":"This will happen once you approve it."}],"stop_reason":"end_turn"}'
+try_batch() {
+  printf '%s\n' "200 $plan" "200 $pending" > "$FAKE/replies"
+  : > "$FAKE/ran"
+  rc=0
+  out=$(printf '%b' "$1" | TAKUMI_CORE=1 TAKUMI_INTENT_STEPS="$2" "$repo/commands/intent/ask" "remove example then install docker") || rc=$?
+}
+try_batch 'yes\nyes\nno\n' 1
+check "mixed decisions report only actual outcomes ($out)" '[[ $rc == 0 && $(cat "$FAKE/ran") == "remove example" && $(said "$out") == "done Skipped 1 of 2 proposed steps. Removed Test App." ]]'
+check "the history contains the final outcome" 'tail -n 1 "$state/transcript.jsonl" | jq -e ".outcome and .said == \"Skipped 1 of 2 proposed steps. Removed Test App.\"" >/dev/null'
+try_batch 'no\nno\n' 1
+check "declining both actions leaves both untouched" '[[ $rc == 0 && ! -s "$FAKE/ran" && $(said "$out") == "done No proposed changes were approved." ]]'
+for mode in 1 0; do
+  try_batch 'yes\nno\n' "$mode"
+  check "declining inside the command stops the batch ($out)" '[[ $rc == 1 && ! -s "$FAKE/ran" && $(said "$out") == "The action did not finish. Nothing changed." ]]'
+done
+
 # --- The window's reading of the transcript (shell/apps/Ask/History.js), under node.
-if command -v node >/dev/null; then
-  check "Ask retires interrupted steps, guards late replies and preserves failures" 'node test/ask-talk.js'
+if [[ -n "$node_bin" ]]; then
+  check "Ask retires interrupted steps, guards late replies and preserves failures" '"$node_bin" test/ask-talk.js'
   sed '/^\.pragma/d' shell/apps/Ask/History.js > "$t/history.js"
+  "$node_bin" - "$t/history.js" "$state/transcript.jsonl" <<'JS'
+const h = require(process.argv[2]), assert = require("node:assert/strict");
+const map = h.index([{group:"app",name:"remove",title:"Remove app",risk:1}]);
+const runs = h.runs(require("fs").readFileSync(process.argv[3],"utf8"),4,map);
+assert.equal(runs[0].said,"Skipped 1 of 2 proposed steps. Removed Test App.");
+assert.equal(runs[0].steps[0].title,"Remove app");
+for (const r of runs.slice(2)) {
+    assert.deepEqual(r.steps.map(s => s.state),["failed","skipped"]);
+    assert.deepEqual(r.kept,[]);
+    assert.equal(r.stopped,"The action did not finish. Nothing changed.");
+}
+const replay = events => h.runs(events.map(e => JSON.stringify({id:"old",...e})).join("\n"),1,map)[0];
+const proposal = "It will happen once you approve it. No phone is paired.";
+const actions = [{asked:["takumi app remove example"],approved:true},{ran:"takumi app remove example",status:0}];
+assert.equal(replay([...actions,{said:proposal+" Removed Test App."}]).said,"No phone is paired. Removed Test App.");
+assert.equal(replay([{request:"Explain approval"},{said:proposal}]).said,proposal);
+assert.equal(replay([...actions,{said:proposal,outcome:true}]).said,proposal);
+JS
   cp "$state/transcript.jsonl" "$t/transcript.jsonl"
   printf '%s\n' '{"at":"x","id":"mcp-1","via":"mcp","ran":"takumi switch bluetooth","status":0}' \
     '{"at":"2026-12-07T08:00:00Z","id":"w1","via":"routine","routine":"Morning","scheduled":true}' \
     '{"at":"x","id":"w1","ran":"takumi switch bluetooth off","status":0}' '{"at":"x","id":"w1","asked":["takumi install docker"],"waiting":true}' \
     '{"at":"x","id":"w1","stopped":"Morning waits for you at step 2"}' >> "$t/transcript.jsonl"
-  got=$(node -e '
+  got=$("$node_bin" -e '
     const h = require(process.argv[1]), fs = require("fs");
     const map = h.index([{group: "switch", name: "bluetooth", summary: "Turn Bluetooth on or off.", risk: 0}, {group: "install", name: "main", summary: "Install optional software by name", risk: 1}]);
     const runs = h.runs(fs.readFileSync(process.argv[2], "utf8"), 50, map);

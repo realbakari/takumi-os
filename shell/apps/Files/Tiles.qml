@@ -11,18 +11,23 @@ Item {
     signal menu(real x, real y)
     readonly property int columns: Math.max(1, Math.floor(width / Sizes.tile))
 
+    FontMetrics { id: captionFont; font.family: Style.uiFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
+    FontMetrics { id: metaFont; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
+    readonly property int rowHeight: Math.max(Sizes.tileHeight, Style.stepGroup * 2 + Sizes.thumb
+        + Style.stepSnug + 2 * Math.ceil(captionFont.height) + Style.stepHair + Math.ceil(metaFont.height))
+
     GridView {
         id: grid
         anchors.fill: parent
         clip: true
         cellWidth: Math.floor(width / tiles.columns)
-        cellHeight: Sizes.tileHeight
+        cellHeight: tiles.rowHeight
         model: tiles.store ? tiles.store.view : []
         currentIndex: tiles.store ? tiles.store.current : -1
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: false
         highlightFollowsCurrentItem: false
-        cacheBuffer: Sizes.tileHeight * 4
+        cacheBuffer: tiles.rowHeight * 4
         property real keepY: 0
         property string keepFolder: ""
         onContentYChanged: if (count > 0) keepY = contentY
@@ -87,7 +92,9 @@ Item {
                 centred: true
             }
             Label {
-                anchors { horizontalCenter: parent.horizontalCenter; top: cellName.bottom; topMargin: Style.stepHair }
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.stepGroup }
+                width: parent.width - Style.stepItem * 2
+                horizontalAlignment: Text.AlignHCenter
                 text: cell.modelData.kind === "folder" ? tiles.store.count(cell.modelData) : cell.modelData.kind === "link" ? tiles.store.kindWords("link") : tiles.store.size(cell.modelData.size)
                 font.family: Style.monoFamily
                 font.pixelSize: Style.caption

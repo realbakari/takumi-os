@@ -1493,7 +1493,7 @@
   "Do not disturb, off": "勿扰模式，关闭",
   "Do not disturb, on": "勿扰模式，开启",
   "Done adding": "添加完成",
-  "Each step shows here before it runs. Anything that changes the system waits for your Approve. What worked can be kept as a routine, to run again every morning, at login, or when you plug in.": "每个步骤都会在运行前显示在这里。凡是会更改系统的步骤，都要等你点“批准”。成功的操作可以保存为例行任务，每天早上、登录时或接通电源时再次运行。",
+  "Review each step before it runs. Changes need your approval. Save what worked as a routine to run every morning, at login or when you plug in.": "每个步骤都会在运行前显示在这里。凡是会更改系统的步骤，都要等你点“批准”。成功的操作可以保存为例行任务，每天早上、登录时或接通电源时再次运行。",
   "Edit": "编辑",
   "End early": "提前结束",
   "Ends at {time} · do not disturb stays as it is": "{time} 结束 · 勿扰模式保持不变",

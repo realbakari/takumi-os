@@ -23,13 +23,13 @@ ShellRoot {
         root.mode = "blur";
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Capture Studio"    // words: commands/studio/open finds the window by this title
         // Out of the way while a capture is taken, then back on what was taken (Studio/Library.qml, take()).
         visible: !store.away
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         // Closed by its owner (Super+W, niri's close): the app ends, as an app does.

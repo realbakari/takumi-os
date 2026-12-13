@@ -228,7 +228,7 @@ d=default/applications/takumi-phone.desktop
 check "its app entry: the name, the command, its face" 'grep -qx "Name=Phone" "$d" && grep -qx "Exec=takumi phone open" "$d" && grep -qx "Icon=takumi-phone" "$d" && [[ -f default/app-faces/takumi-phone.svg ]] && grep -q "	takumi-phone	takumi-phone	" default/app-faces/apps.tsv'
 check "the Palette finds it by phone, my phone, texts and ring" 'kw=$(sed -n "s/^Keywords=//p" "$d" | tr ";" "\n"); for w in phone "my phone" texts ring; do grep -qx "$w" <<< "$kw" || exit 1; done'
 q=shell/apps/phone.qml
-check "a window of its own, titled as its entry is named, apart from the shell" 'grep -q "FloatingWindow" "$q" && grep -q "title: \"Phone\"" "$q" && ! grep -qE "import \"\.\./(Core|Sky)\"" "$q"'
+check "a window of its own, titled as its entry is named, apart from the shell" 'grep -q "AppWindow" "$q" && grep -q "title: \"Phone\"" "$q" && ! grep -qE "import \"\.\./(Core|Sky)\"" "$q"'
 check "its folder imports the shell's Look and Parts through the links beside it" '! grep -qE "import \"\.\./\.\./" shell/apps/Phone/*.qml && [[ -L shell/apps/Look && -L shell/apps/Parts ]]'
 check "every file in its folder is in its qmldir" 'for f in shell/apps/Phone/*.qml; do b=$(basename "$f" .qml); grep -qE "(^| )$b 1.0 $b.qml" shell/apps/Phone/qmldir || exit 1; done'
 check "red only where something failed or is taken away" '[[ "$(grep -l "Theme.danger" shell/apps/phone.qml shell/apps/Phone/*.qml | tr "\n" " ")" == "shell/apps/phone.qml shell/apps/Phone/Bubble.qml shell/apps/Phone/Button.qml shell/apps/Phone/PairPage.qml shell/apps/Phone/ThreadRow.qml " ]]'

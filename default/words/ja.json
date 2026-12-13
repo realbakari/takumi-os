@@ -1499,7 +1499,7 @@
   "Do not disturb, off": "おやすみモード、オフ",
   "Do not disturb, on": "おやすみモード、オン",
   "Done adding": "追加を終了",
-  "Each step shows here before it runs. Anything that changes the system waits for your Approve. What worked can be kept as a routine, to run again every morning, at login, or when you plug in.": "各手順は実行前にここに表示されます。システムを変更するものは、あなたが「承認」するまで待ちます。うまくいったものはルーティンとして保存でき、毎朝、ログイン時、電源につないだときなどに再び実行できます。",
+  "Review each step before it runs. Changes need your approval. Save what worked as a routine to run every morning, at login or when you plug in.": "各手順は実行前にここに表示されます。システムを変更するものは、あなたが「承認」するまで待ちます。うまくいったものはルーティンとして保存でき、毎朝、ログイン時、電源につないだときなどに再び実行できます。",
   "Edit": "編集",
   "End early": "早めに終了",
   "Ends at {time} · do not disturb stays as it is": "{time} に終了 · おやすみモードはそのまま",

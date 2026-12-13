@@ -9,6 +9,7 @@
 //   TAKUMI_SKETCH_OPEN                        a sketch's .json to open at the start
 //   qs -p <this file> ipc call sketch load <json>   the open window opens that sketch and comes forward
 import QtQuick
+import "Shared"
 import Quickshell
 import Quickshell.Io
 import "Look"
@@ -43,11 +44,11 @@ ShellRoot {
     function choose(t) { wordsField.keep(); store.tool = t; }
     function paste() { wordsField.keep(); store.paste(board.viewBox(), null, []); }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Sketch"  // words: the window's title is the app entry's name, which the Core matches to its face
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         // Never narrower than the tools on their own row, with New and Use it on the row above: nothing is cut off.
         minimumSize: Qt.size(Math.max(tools.width + Sizes.edge * 2, leftBar.width + rightBar.width + Sizes.edge * 3), Sizes.windowLeast)
         color: Theme.codePaper

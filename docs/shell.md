@@ -564,6 +564,13 @@ larger text size gives the controls more room too. Shared labels use slightly
 tighter spacing for body text and wider spacing for small labels. The clock
 uses light numerals with its own spacing and a separate AM or PM mark.
 
+Takumi applications share the themed title bar and resize handles in
+`apps/Shared/AppWindow.qml`. Drag the bar to move, double-click to
+maximise or restore, or use the controls at the right. Minimise targets
+the focused window only after checking its process. Close routes through
+each application's existing hide and cleanup handlers. Ask places its tabs
+in the bar. Other clients keep their own window decorations.
+
 Native windows use `apps/Shared/AppSurface.qml` for the top edge and header
 wash. The highlight follows the phase across the header, dims on inactive
 windows and jumps directly to its destination with reduced motion.

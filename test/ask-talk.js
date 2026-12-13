@@ -37,6 +37,15 @@ api.heard("done stale",2);
 api.heard("Connection failed",3);
 api.finish(1);
 assert.equal(state.said,"Connection failed");
+Object.assign(state,{live:true,ended:false,said:"",lastLine:"",generation:4});
+api.heard('card {"title":"Earlier result"}',4);
+api.heard("The action did not finish. Nothing changed.",4);
+api.finish(1);
+assert.equal(state.said,"The action did not finish. Nothing changed.");
+Object.assign(state,{live:true,ended:false,said:"",lastLine:"",generation:5});
+api.heard("note Waiting for approval.",5);
+api.finish(1);
+assert.equal(state.said,"That did not work.");
 
 // Partial answers cannot become new requests after a failed or stopped run.
 const composer = require("node:fs").readFileSync("shell/apps/Ask/Composer.qml", "utf8");

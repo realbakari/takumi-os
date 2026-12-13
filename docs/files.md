@@ -75,6 +75,9 @@ Delete, Enter or a paste shortcut performs the action once per press.
 
 Navigation, view and sort each share a rounded control group. At narrow
 widths the view labels collapse together and one button cycles the order.
+The grid reserves two lines for names and a separate line for sizes or
+counts, using the current font metrics. The sidebar stacks each place's
+icon over its name when the two no longer fit side by side.
 List and grid share a theme-coloured folder shape. In the grid, a standard
 place such as Downloads carries its sidebar symbol. Files matches the
 exact path reported by `takumi files places`, including localised paths.
@@ -88,6 +91,7 @@ narrower in a window under 960 points wide. In the bar, the path's middle folder
 (to the deepest of them) before the first step or the folder you are in does, and where the bar is short the
 three orders are one step that says the order and moves to the next. Below 400 scaled pixels
 of toolbar space, the view and sort controls move below the path.
+When even the first and last steps cannot fit, the current folder stays visible.
 
 **Languages.** Where a folder holds code, the news line carries its languages the way Linguist shows a
 repository: one bar of their shares by bytes, each in its colour, and the three largest named ("Python
@@ -143,6 +147,8 @@ there, as before.
 time, and "Ctrl+Z takes it back". When a destination name is taken, Files keeps both
 items and shows the new name, or the number of names changed in a batch.
 The status wraps to three lines when needed and the undo hint moves below it.
+Changing folders or waiting twelve seconds clears the message. The undo
+history stays available after the message disappears.
 A transfer selects its last destination in the current folder even if the
 folder already refreshed before the command finished. Trashing, renaming, new folders, moves and copies can all be taken back; a
 move numbered on the way ("photo 2.jpg") goes back under the name it had (`move --as`), numbered only if

@@ -67,7 +67,8 @@ Item {
     }
     // From the pointer it grows from where it was opened; from the keys it is simply there, as keys want.
     function show(x, y, keyed) {
-        atX = x; atY = y; at = 0; mode = ""; open = true;
+        const point = mapFromItem(null, x, y);
+        atX = point.x; atY = point.y; at = 0; mode = ""; open = true;
         if (keyed) { grow.stop(); card.scale = 1; card.opacity = 1; } else grow.restart();
         const t = store ? store.targets() : [];
         if (t.length === 1 && t[0].kind !== "folder" && t[0].kind !== "link" && !store.inTrash) store.readWith(t[0]);

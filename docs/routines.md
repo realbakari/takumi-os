@@ -18,7 +18,11 @@ call ask page ask|routines`, `... request <words>`) and niri's
 routine open`, found by "routine", "every morning", "at login"…).
 
 The top band has three pages. Use `Ctrl+1` for Ask, `Ctrl+2` for Routines
-and `Ctrl+3` for Models. The engine and model in use appear on the right.
+and `Ctrl+3` for Models. The engine and model in use appear on the right
+when space permits. In a wide window with several conversations, **Earlier**
+jumps to a request in the transcript. Scrolling back or inspecting details
+pauses automatic scrolling. A new request or approval brings the live
+conversation back into view.
 
 **Ask.** The conversations Intent wrote down, oldest at the top, the one going
 on now at the bottom, and the field under them. Each conversation is:
@@ -26,11 +30,10 @@ on now at the bottom, and the field under them. Each conversation is:
 - what was asked, with its time; "From the Core" when it was asked there
   (typed, or `Super+Space` held and spoken: the window shows the words as
   they were heard, because Intent writes them down as the request);
-- a card per step: the command's summary in plain words, the exact `takumi`
-  line under it in mono, and on the right how it ran ("Ran at once",
-  "Asked first", "Big change", "Skipped", "Did not work"). A step that runs
-  has a turning ring, the one thing that moves; when it is done, a check,
-  and the last lines it printed (six at most) come in under it;
+- a card per step. Before approval the full command and summary are visible.
+  Finished steps fold down to a title and result. Expand one to review the
+  command, approval details and up to six lines of available output.
+  A running step has a turning ring.
 - a step that waits on you has an amber line at its left, "Waits for you",
   and **Approve** and **Skip**. Enter approves and Esc skips, except for a
   big change (risk 2): Shift+Enter or a press on Approve, never Enter alone;

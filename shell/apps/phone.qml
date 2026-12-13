@@ -22,11 +22,11 @@ ShellRoot {
         onFinished: c => { phone.say(c === 0 ? Words.tr("sshfs is installed") : setup.said, c !== 0 && !setup.stopped); phone.loadPhotos(); }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Phone"             // words: commands/phone/open finds the window by this title
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         // Closed by its owner (Super+W, niri's close): the app ends, as an app does.

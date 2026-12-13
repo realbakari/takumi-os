@@ -253,7 +253,7 @@ check "its app entry: the name, the command, its face" 'grep -qx "Name=Capture S
 check "the Palette finds it by capture, screenshots, blur and my recordings" 'kw=$(sed -n "s/^Keywords=//p" "$d" | tr ";" "\n"); for w in capture screenshots blur "my recordings"; do grep -qx "$w" <<< "$kw" || exit 1; done'
 check "the install copies Takumi's app entries" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
 q=shell/apps/studio.qml
-check "a window of its own, titled as niri finds it, apart from the shell" 'grep -q "FloatingWindow" "$q" && grep -q "title: \"Capture Studio\"" "$q" && ! grep -qE "import \"\.\./(Core|Sky)\"" "$q"'
+check "a window of its own, titled as niri finds it, apart from the shell" 'grep -q "AppWindow" "$q" && grep -q "title: \"Capture Studio\"" "$q" && ! grep -qE "import \"\.\./(Core|Sky)\"" "$q"'
 check "red only where something failed or is taken away" '[[ "$(grep -l "Theme.danger" shell/apps/studio.qml shell/apps/Studio/*.qml | tr "\n" " ")" == "shell/apps/Studio/Detail.qml shell/apps/Studio/Verb.qml " ]]'
 check "every command the window runs exists" 'for c in "studio list" "studio copy" "studio text" "studio trim" "studio show" "studio delete" "studio blur" "studio faces" "screen markup" "screen shot" "screen record" "screen text" "video camera" "share shrink"; do [[ -x "commands/${c% *}/${c#* }" ]] || exit 1; done'
 

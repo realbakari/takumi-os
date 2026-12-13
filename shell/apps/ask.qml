@@ -74,14 +74,19 @@ ShellRoot {
         if (asked) Qt.callLater(() => root.ask(asked));
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Ask"  // words: the window's title is its desktop entry's Name, so the Core names it
-        implicitWidth: AskStyle.windowWidth
-        implicitHeight: AskStyle.windowHeight
+        preferredWidth: AskStyle.windowWidth
+        preferredHeight: AskStyle.windowHeight
         color: Theme.background
         AppSurface {}
-        visible: true
+        toolbar: Header {
+            page: root.page
+            engine: askStore.engineWords
+            waiting: askStore.routines.filter(r => r.last && r.last.result === "waiting").length
+            onPick: p => { root.page = p; if (p === "ask") askPage.focusField(); }
+        }
         // Closing the window ends it: a conversation still going is stopped, and nothing listens any more.
         onVisibleChanged: if (!visible) { askTalk.stop(); askEar.cancel(); Qt.quit(); }
 
@@ -95,17 +100,9 @@ ShellRoot {
                 else if (event.key === Qt.Key_3) { root.page = "models"; event.accepted = true; }
             }
 
-            Header {
-                id: header
-                anchors { top: parent.top; left: parent.left; right: parent.right }
-                page: root.page
-                engine: askStore.engineWords
-                waiting: askStore.routines.filter(r => r.last && r.last.result === "waiting").length
-                onPick: p => { root.page = p; if (p === "ask") askPage.focusField(); }
-            }
             AskPage {
                 id: askPage
-                anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors.fill: parent
                 visible: root.page === "ask"
                 store: askStore
                 talk: askTalk
@@ -117,14 +114,14 @@ ShellRoot {
                 onOpenRoutines: root.page = "routines"
             }
             RoutinesPage {
-                anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors.fill: parent
                 visible: root.page === "routines"
                 store: askStore
                 onRunIt: (id, name, from) => root.runRoutine(id, name, from)
                 onAsk: { root.page = "ask"; askPage.focusField(); }
             }
             ModelsPage {
-                anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors.fill: parent
                 visible: root.page === "models"
                 talk: askTalk
                 onRun: (argv, name) => root.runModel(argv, name)

@@ -5,18 +5,18 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+AppAction {
     id: button
     property string text: ""
-    property bool primary: false
+    // The composer owns guarded confirmations, including Shift+Enter.
+    property bool guarded: false
+    activeFocusOnTab: !guarded
+    function activationKey(key) {
+        return !guarded && (key === Qt.Key_Space || key === Qt.Key_Enter || key === Qt.Key_Return);
+    }
     property string icon: ""
     width: row.implicitWidth + Style.space(primary ? 32 : 24)
     height: AskStyle.button
-    radius: height / 2
-    raised: !primary
-    color: !enabled ? Theme.tint(Style.fillField)
-        : primary ? Theme.accent
-        : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     accessibleName: text
     Row {
         id: row

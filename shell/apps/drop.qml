@@ -22,11 +22,11 @@ ShellRoot {
         function front(): void { win.visible = true; }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Drop"  // words: desktop entry Name, so the Core names it
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         // Closing the window ends Drop, and with it the page.

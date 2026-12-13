@@ -11,13 +11,13 @@ import "MoveIn"
 ShellRoot {
     MoveInState { id: moveState }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: Words.tr("Move in")
         // Its first size, before the strip gives it a column: room for the longest page (sharing over the
         // network) at the default text size. Local to Move in; no other surface has this shape.
-        implicitWidth: Style.space(760)
-        implicitHeight: Style.space(720)
+        preferredWidth: Style.space(760)
+        preferredHeight: Style.space(720)
         color: Theme.background
         AppSurface {}
         onVisibleChanged: if (!visible) Qt.quit()

@@ -187,8 +187,8 @@ check "plan with no network: 5, nothing printed ($rc)" '[[ $rc == 5 && -z "$out"
 reset; setup anthropic "$ANT" > /dev/null
 printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker"; echo "rc=$?")
-want=$(printf '%s\n' "note Thinking…" "note takumi switch bluetooth…" "note Thinking…" "confirm Run takumi install docker?" \
-  "note takumi install docker…" "note Installing docker…" "note Installed docker." "done Bluetooth is off. Installed docker." "rc=0")
+want=$(printf '%s\n' "note Thinking…" "note takumi switch bluetooth…" "note Thinking…" "note Bluetooth is off." "confirm Run takumi install docker?" \
+  "note takumi install docker…" "note Installing docker…" "note Installed docker." "done Installed docker." "rc=0")
 check "ask in the Core: notes, one question, the nested conversation, done" '[[ "$said" == "$want" ]]'
 check "risk 0 ran at once, the risky one only after yes" '[[ "$(cat "$FAKE/ran")" == "$(printf "%s\n" "switch bluetooth " "install docker")" ]]'
 b=$(body 2)
@@ -196,19 +196,19 @@ check "the whole first answer went back, thinking block and all" '[[ "$(jq -c ".
 check "all three results in one user message" '[[ "$(jq -c ".messages[2] | [.role, (.content | map(.type)), (.content | map(.tool_use_id))]" <<< "$b")" == "[\"user\",[\"tool_result\",\"tool_result\",\"tool_result\"],[\"toolu_1\",\"toolu_2\",\"toolu_3\"]]" ]]'
 check "risk 0 output went back; the risky one waits; an unknown tool is an error" '[[ "$(jq -c ".messages[2].content | map([.content, (.is_error // false)])" <<< "$b")" == "[[\"Bluetooth is off\",false],[\"needs the person'"'"'s approval: takumi install docker\",false],[\"There is no tool called wifi_share.\",true]]" ]]'
 check "the agent asks at medium effort" '[[ "$(jq -r .output_config.effort <<< "$b")" == medium ]]'
-check "the transcript: request, what ran, what was asked and approved, the last words" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"asked,approved\",\"ran,status,approved\",\"said\"]" ]]'
+check "the transcript: request, what ran, what was asked and approved, the last words" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"asked,approved\",\"ran,status,approved\",\"said,outcome\"]" ]]'
 check "one id for the whole run" '[[ "$(jq -r .id "$state/transcript.jsonl" | sort -u | wc -l | tr -d " ")" == 1 ]]'
 
 reset; setup anthropic "$ANT" > /dev/null
 printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
 said=$(printf 'no\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker"; echo "rc=$?")
-check "a no: nothing risky runs" '[[ "$said" == *"confirm Run takumi install docker?"$'"'"'\n'"'"'"done Bluetooth is off. Nothing else changed."$'"'"'\n'"'"'"rc=0" ]] && ! grep -q install "$FAKE/ran"'
+check "a no: nothing risky runs" '[[ "$said" == *"confirm Run takumi install docker?"$'"'"'\n'"'"'"done No proposed changes were approved."$'"'"'\n'"'"'"rc=0" ]] && ! grep -q install "$FAKE/ran"'
 check "a no is written down" 'grep -q "\"approved\":false" "$state/transcript.jsonl"'
 
 reset; setup anthropic "$ANT" > /dev/null
 printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
 out=$(printf 'yes\n' | "$repo/commands/intent/ask" "turn off bluetooth and install docker")
-check "at a terminal: the words, then the risky one runs there ($(said "$out"))" '[[ "$out" == *"Bluetooth is off."*"Installed docker."* && "$(said "$out")" == "Bluetooth is off." ]] && grep -q "install docker" "$FAKE/ran"'
+check "at a terminal: the words, then the risky one runs there ($(said "$out"))" '[[ "$out" == *"Bluetooth is off."*"Installed docker."* && "$(said "$out")" == "Done." ]] && grep -q "install docker" "$FAKE/ran"'
 
 # A risk 0 command that asks ("Keep this?") asks the person in the Core, and the model reads how it ended;
 # with nobody to answer, it goes back.
@@ -258,7 +258,7 @@ check "openai plan: exact lines ($plan)" '[[ "$plan" == "[\"takumi display brigh
 check "openai request: the model, function tools, auto" '[[ "$(jq -c "[.model, .tool_choice, .tools[0].type, (.tools | map(.function.name) | sort | index(\"switch_bluetooth\") != null), .messages[0].role]" <<< "$(body 1)")" == "[\"gpt-5.2\",\"auto\",\"function\",true,\"system\"]" ]]'
 printf '%s\n' "200 $oturn1" "200 $oturn2" > "$FAKE/replies"; : > "$FAKE/curl.bodies"; : > "$FAKE/ran"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "dim the screen to 30 and restart"; echo "rc=$?")
-check "openai ask: brightness at once, restart after yes ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"note takumi display brightness 30…"*"confirm Run takumi power restart?"*"done The screen is at 30 percent."*"rc=0" && "$(cat "$FAKE/ran")" == "$(printf "%s\n" "display brightness 30" "power restart ")" ]]'
+check "openai ask: brightness at once, restart after yes ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"note takumi display brightness 30…"*"note The screen is at 30 percent."*"confirm Run takumi power restart?"*"done Done."*"rc=0" && "$(cat "$FAKE/ran")" == "$(printf "%s\n" "display brightness 30" "power restart ")" ]]'
 b=$(body 2)
 check "openai: the assistant turn with its tool calls, then one tool message each" '[[ "$(jq -c ".messages[2:] | map([.role, (.tool_call_id // (.tool_calls | length))])" <<< "$b")" == "[[\"assistant\",2],[\"tool\",\"call_1\"],[\"tool\",\"call_2\"]]" && "$(jq -r ".messages[3].content, .messages[4].content" <<< "$b")" == "$(printf "%s\n" "Brightness 30%" "needs the person'"'"'s approval: takumi power restart")" ]]'
 
@@ -267,7 +267,7 @@ oturn3='{"choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"a
 printf '%s\n' "200 $oturn3" "200 $oturn2" > "$FAKE/replies"; : > "$FAKE/ran"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "clean up old rooms"; echo "rc=$?")
 for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$FAKE/ran" ]] && break; sleep 0.2; done
-check "risk 2 that needs a terminal: asked with no default (decide), then opened in one ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"decide Run takumi room prune --auto?"*"done The screen is at 30 percent. Opened in a terminal: takumi room prune --auto."*"rc=0" && "$(cat "$FAKE/ran")" == "room prune --auto" ]] && grep -q "\"-e\",\"sh\",\"-c\"" "$FAKE/foot.args"'
+check "risk 2 that needs a terminal: asked with no default (decide), then opened in one ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"decide Run takumi room prune --auto?"*"done Opened in a terminal: takumi room prune --auto."*"rc=0" && "$(cat "$FAKE/ran")" == "room prune --auto" ]] && grep -q "\"-e\",\"sh\",\"-c\"" "$FAKE/foot.args"'
 echo "200 $oturn2" > "$FAKE/replies"
 check "takumi intent <request> is ask" '[[ "$("$repo/commands/intent/main" "how bright is it" | tail -n 1)" == "The screen is at 30 percent." ]]'
 
@@ -319,15 +319,15 @@ printf '%s\n' '{"name":"switch_bluetooth","arguments":{"args":[]}}' '{"name":"in
 echo '{"type":"result","subtype":"success","is_error":false,"num_turns":3,"result":"Bluetooth is off."}' > "$FAKE/claude.result"
 : > "$FAKE/claude.args"; : > "$FAKE/ran"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker"; echo "rc=$?")
-want=$(printf '%s\n' "note Asking Claude…" "note takumi switch bluetooth…" "confirm Run takumi install docker?" "note takumi install docker…" \
-  "note Installing docker…" "note Installed docker." "done Bluetooth is off. Installed docker." "rc=0")
+want=$(printf '%s\n' "note Asking Claude…" "note takumi switch bluetooth…" "note Bluetooth is off." "confirm Run takumi install docker?" "note takumi install docker…" \
+  "note Installing docker…" "note Installed docker." "done Installed docker." "rc=0")
 check "claude ask in the Core: its commands as notes, one question, done" '[[ "$said" == "$want" ]]'
 check "risk 0 ran in the MCP server, the risky one only after yes" '[[ "$(cat "$FAKE/ran")" == "$(printf "%s\n" "switch bluetooth " "install docker")" ]]'
 a=$(tail -n 1 "$FAKE/claude.args")
 check "claude agent flags: Takumi's MCP server only, its tools allowed, eight turns, no session" '[[ "$(jq -c "[(index(\"--strict-mcp-config\") != null), .[index(\"--allowedTools\") + 1], .[index(\"--max-turns\") + 1], (index(\"--no-session-persistence\") != null), .[index(\"--tools\") + 1], (index(\"--json-schema\") == null)]" <<< "$a")" == "[true,\"mcp__takumi__*\",\"8\",true,\"\",true]" ]]'
 check "the MCP config: takumi mcp serve with an events file" '[[ "$(jq -c ".mcpServers.takumi | [.args, (.env.TAKUMI_MCP_LOG | length > 0), (.env.TAKUMI_COMMANDS == \"$t/commands\")]" "$FAKE/claude.mcp-config")" == "[[\"mcp\",\"serve\"],true,true]" ]]'
 check "the model was told the risky call waits" 'grep -q "needs the person'"'"'s approval: takumi install docker" "$FAKE/claude.mcp"'
-check "the claude run is written down" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"asked,approved\",\"ran,status,approved\",\"said\"]" ]]'
+check "the claude run is written down" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"asked,approved\",\"ran,status,approved\",\"said,outcome\"]" ]]'
 printf '%s\n' '{"name":"display_scale","arguments":{"args":["bigger"]}}' > "$FAKE/claude.calls"
 echo '{"type":"result","subtype":"success","is_error":false,"result":"Everything is bigger now."}' > "$FAKE/claude.result"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "make everything bigger"; echo "rc=$?")

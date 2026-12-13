@@ -11,6 +11,15 @@ Item {
     property var store: null
     readonly property var info: store ? store.places : null
     readonly property string here: store ? store.folder : ""
+    readonly property bool compact: width < Sizes.nameMin
+
+    component Section: Head {
+        width: parent.width
+        leftPadding: side.compact ? 0 : Style.stepGroup
+        bottomPadding: Style.stepTight
+        horizontalAlignment: side.compact ? Text.AlignHCenter : Text.AlignLeft
+        wrapMode: Text.WordWrap
+    }
 
     // Follow the most specific place when descending a folder. An exact
     // match still wins, and mounted drives and the Trash have their own rows.
@@ -32,7 +41,7 @@ Item {
         property bool keepable: false        // kept by you: the menu can let it go
         signal dropped(var paths, bool fromHere)
         width: parent ? parent.width : 0
-        height: Sizes.sideRow
+        height: side.compact ? Style.stepItem * 2 + placeGlyph.height + Style.stepTight + placeName.height + (reading ? placeReading.height : 0) : Sizes.sideRow
         radius: Style.rowRadius
         accessibleName: label
         selected: path !== "" && (side.here === path || side.branch === path)
@@ -48,13 +57,18 @@ Item {
         }
         Icon {
             id: placeGlyph
-            anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+            x: side.compact ? (parent.width - width) / 2 : Style.stepGroup
+            y: side.compact ? Style.stepItem : (parent.height - height) / 2
             name: place.glyph
             size: side.width < Sizes.sideNarrow ? Style.iconSmall : Style.icon
             color: place.selected ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
         }
         Label {
-            anchors { left: placeGlyph.right; leftMargin: Style.stepItem; right: place.reading ? placeReading.left : parent.right; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
+            id: placeName
+            x: side.compact ? Style.stepTight : placeGlyph.x + placeGlyph.width + Style.stepItem
+            y: side.compact ? placeGlyph.y + placeGlyph.height + Style.stepTight : (parent.height - height) / 2
+            width: (place.reading && !side.compact ? placeReading.x : parent.width) - x - Style.stepTight
+            horizontalAlignment: side.compact ? Text.AlignHCenter : Text.AlignLeft
             text: place.label
             font.pixelSize: side.width < Sizes.sideNarrow ? Style.caption : Style.body
             font.weight: place.selected ? Font.DemiBold : Font.Medium
@@ -62,7 +76,10 @@ Item {
         }
         Label {
             id: placeReading
-            anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: side.compact ? Style.stepTight : Style.stepGroup }
+            y: side.compact ? placeName.y + placeName.height : (parent.height - height) / 2
+            width: side.compact ? parent.width - Style.stepTight * 2 : implicitWidth
+            horizontalAlignment: side.compact ? Text.AlignHCenter : Text.AlignRight
             text: place.reading
             font.family: Style.monoFamily
             font.pixelSize: Style.caption
@@ -94,7 +111,7 @@ Item {
             width: parent.width
             spacing: Style.rowGap
 
-            Head { text: Words.tr("Your folders"); leftPadding: Style.stepGroup; bottomPadding: Style.stepTight }
+            Section { text: Words.tr("Your folders") }
             Repeater {
                 model: side.info ? side.info.places.filter(p => p.kind !== "kept") : []
                 Place {
@@ -105,7 +122,7 @@ Item {
                 }
             }
 
-            Head { visible: kept.count > 0; text: Words.tr("Kept"); leftPadding: Style.stepGroup; topPadding: Style.stepGroup; bottomPadding: Style.stepTight }
+            Section { visible: kept.count > 0; text: Words.tr("Kept"); topPadding: Style.stepGroup }
             Repeater {
                 id: kept
                 model: side.info ? side.info.places.filter(p => p.kind === "kept") : []
@@ -118,7 +135,7 @@ Item {
                 }
             }
 
-            Head { visible: drives.count > 0; text: Words.tr("Drives"); leftPadding: Style.stepGroup; topPadding: Style.stepGroup; bottomPadding: Style.stepTight }
+            Section { visible: drives.count > 0; text: Words.tr("Drives"); topPadding: Style.stepGroup }
             Repeater {
                 id: drives
                 model: side.info ? side.info.drives : []
@@ -128,7 +145,7 @@ Item {
                     readonly property bool open: modelData.state === "open"
                     readonly property bool here: open && side.here !== "" && (side.here === modelData.mount || side.here.startsWith(modelData.mount + "/"))
                     width: parent.width
-                    height: Sizes.driveRow
+                    height: Math.max(Sizes.driveRow, driveStatus.y + driveStatus.height + Style.stepItem)
                     accessibleName: modelData.name
                     selected: here
                     onClicked: side.store.drive("open", modelData)
@@ -146,7 +163,9 @@ Item {
                     }
                     Label {
                         id: driveName
-                        anchors { left: driveGlyph.right; leftMargin: Style.stepItem; right: eject.left; rightMargin: Style.stepTight; verticalCenter: driveGlyph.verticalCenter }
+                        anchors { left: side.compact ? parent.left : driveGlyph.right; leftMargin: Style.stepItem; right: side.compact || !drive.open ? parent.right : eject.left; rightMargin: Style.stepTight }
+                        y: side.compact ? driveGlyph.y + driveGlyph.height + Style.stepItem : driveGlyph.y + (driveGlyph.height - height) / 2
+                        font.pixelSize: side.compact ? Style.caption : Style.body
                         text: drive.modelData.label || drive.modelData.name
                         dim: drive.here ? 1 : Style.textDim
                     }
@@ -159,9 +178,11 @@ Item {
                         lit: drive.here
                     }
                     Label {
+                        id: driveStatus
                         anchors { left: driveName.left; right: parent.right; rightMargin: Style.stepGroup; top: driveGauge.bottom; topMargin: Style.stepTight }
                         font.pixelSize: Style.caption
                         font.family: drive.open ? Style.monoFamily : Style.uiFamily
+                        wrapMode: side.compact ? Text.WordWrap : Text.NoWrap
                         dim: Style.textFaint
                         text: drive.modelData.state === "open" ? Words.tr("{free} free of {size}", { free: side.store.size(drive.modelData.free ?? 0), size: side.store.size(drive.modelData.size) })
                             : drive.modelData.state === "locked" ? Words.tr("Locked: open it from the Core")
@@ -202,11 +223,11 @@ Item {
     }
     Column {
         id: foot
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup; bottomMargin: Style.stepRegion }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: side.compact ? Style.stepTight : Style.stepGroup; rightMargin: anchors.leftMargin; bottomMargin: Style.stepRegion }
         spacing: Style.stepItem
-        visible: side.info !== null && side.info.disk !== null
+        visible: !!disk
         readonly property var disk: side.info ? side.info.disk : null
-        Head { width: parent.width; text: Words.tr("This computer"); dim: Style.textDim }
+        Head { width: parent.width; text: Words.tr("This computer"); dim: Style.textDim; wrapMode: Text.WordWrap; horizontalAlignment: side.compact ? Text.AlignHCenter : Text.AlignLeft }
         Gauge {
             width: parent.width
             size: foot.disk ? foot.disk.size : 0
@@ -217,7 +238,8 @@ Item {
             width: parent.width
             font.pixelSize: Style.caption
             font.features: { "tnum": 1 }   // the UI face fits the narrow side; its figures still keep their width
-            wrapMode: Text.Wrap
+            wrapMode: Text.WordWrap
+            horizontalAlignment: side.compact ? Text.AlignHCenter : Text.AlignLeft
             dim: Style.textDim
             text: foot.disk ? Words.tr("{free} free of {size}", { free: side.store.size(foot.disk.free).replace(/ /g, "\u00a0"), size: side.store.size(foot.disk.size).replace(/ /g, "\u00a0") }) : ""
         }

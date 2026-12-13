@@ -1503,7 +1503,7 @@
   "Do not disturb, off": "No molestar, desactivado",
   "Do not disturb, on": "No molestar, activado",
   "Done adding": "Ya está",
-  "Each step shows here before it runs. Anything that changes the system waits for your Approve. What worked can be kept as a routine, to run again every morning, at login, or when you plug in.": "Cada paso aparece aquí antes de ejecutarse. Todo lo que cambia el sistema espera a que pulses Aprobar. Lo que funcionó puede guardarse como rutina, para repetirlo cada mañana, al iniciar sesión o al enchufar el cargador.",
+  "Review each step before it runs. Changes need your approval. Save what worked as a routine to run every morning, at login or when you plug in.": "Cada paso aparece aquí antes de ejecutarse. Todo lo que cambia el sistema espera a que pulses Aprobar. Lo que funcionó puede guardarse como rutina, para repetirlo cada mañana, al iniciar sesión o al enchufar el cargador.",
   "Edit": "Editar",
   "End early": "Terminar antes",
   "Ends at {time} · do not disturb stays as it is": "Termina a las {time} · No molestar se queda como está",

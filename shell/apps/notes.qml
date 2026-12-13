@@ -32,12 +32,12 @@ ShellRoot {
         }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         // The Core names a window by its title, matched to its entry's Name (takumi-notes.desktop).
         title: "Notes"  // words: the window's title is its desktop entry's Name, so the Core names it
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         onVisibleChanged: if (!visible) page.close()

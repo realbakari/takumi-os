@@ -27,7 +27,7 @@ intent_step_run
 printf '%s' "$request" > "$intent_tmp/request"
 model=$(intent_model)
 intent_log "$(jq -cn --rawfile r "$intent_tmp/request" --arg e "$engine" --arg m "$model" '{engine: $e, model: $m, request: $r}')"
-stop() { intent_log "$(jq -cn --arg w "$2" '{stopped: $w}')"; core_fail "$1" "$2"; }
+stop() { intent_log "$(jq -cn --arg w "$2" '{stopped: $w, outcome: true}')"; core_fail "$1" "$2"; }
 manifest=$(intent_manifest)
 
 queued=()   # calls waiting for the person's yes, once each
@@ -98,18 +98,38 @@ else
   done
   [[ $finished == yes ]] || said="I stopped after eight steps. ${said}"
 fi
+# The model finished before any decision. Its text can explain the proposal
+# now, but cannot describe what happened after the person answered.
 said=$(intent_say "$said")
+skipped=0 failed=""
+if (( ${#queued[@]} )); then
+  [[ -z "$said" ]] || core_note "$said"
+  said=""
+fi
+
+record_result() {  # <call> <line> <status>
+  local detail
+  intent_log "$(jq -cn --arg l "$2" --argjson s "$3" '{ran: $l, status: $s, approved: true}')"
+  detail=$(intent_say "$intent_said")
+  if [[ "$3" != 0 ]]; then
+    failed=$(intent_say "The action did not finish.${detail:+ $detail}")
+  elif [[ -n "$detail" && "$(jq -r '.converse or .interactive' <<< "$1")" == true ]]; then
+    said="${said:+$said }$detail"
+  fi
+}
 
 # Everything risky at once: one question that names each exact line, then each runs where the person can
 # answer it, in the order the model asked, stopping at the first that fails.
 if (( ${#queued[@]} )) && intent_steps; then
   # Ask's window shows each step as a card with Approve and Skip, so each is asked on its own, in order: a
   # skipped one leaves the rest to their own answers, and the first that fails stops the rest.
-  [[ -z "$said" ]] || core_note "$said"
-  skipped=0 failed=""
   for c in "${queued[@]}"; do
     line=$(jq -r .line <<< "$c")
-    if [[ -n "$failed" ]]; then intent_step "$c" skipped; continue; fi
+    if [[ -n "$failed" ]]; then
+      intent_step "$c" skipped
+      intent_log "$(jq -cn --arg l "$line" '{skipped: $l}')"
+      continue
+    fi
     intent_step "$c" waiting
     ask=core_confirm; [[ "$(jq -r '.risk // 0' <<< "$c")" -lt 2 ]] || ask=core_decide
     if ! $ask "Run $line?"; then
@@ -123,17 +143,10 @@ if (( ${#queued[@]} )) && intent_steps; then
     intent_clean < "$intent_tmp/said" | head -c 4000 > "$intent_tmp/out"
     [[ -s "$intent_tmp/out" || -z "$intent_said" ]] || printf '%s\n' "$intent_said" > "$intent_tmp/out"
     intent_step "$c" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
-    intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s, approved: true}')"
-    words=$(intent_say "$intent_said")
-    if (( rc != 0 )); then failed="$line did not work${words:+: $words}"; continue; fi
-    [[ -z "$words" || "$(jq -r '.converse or .interactive' <<< "$c")" != true ]] || said="${said:+$said }$words"
+    record_result "$c" "$line" "$rc"
   done
-  [[ -z "$failed" ]] || stop 1 "${said:+$said }$failed"
-  if (( skipped == ${#queued[@]} )); then said="${said:+$said }Nothing else changed."
-  elif (( skipped )); then said="${said:+$said }Skipped $skipped of the ${#queued[@]} steps that needed your yes."; fi
 elif (( ${#queued[@]} )); then
   lines=$(printf '%s\n' "${queued[@]}" | jq -sr 'map(.line) | if length == 1 then .[0] else (.[:-1] | join(", ")) + ", then " + .[-1] end')
-  [[ -z "$said" ]] || core_in_core || core_note "$said"
   # One risk 2 line among them and the question has no default (core_decide).
   ask=core_confirm; printf '%s\n' "${queued[@]}" | jq -se 'any(.[]; (.risk // 0) >= 2)' >/dev/null && ask=core_decide
   if $ask "Run $lines?"; then
@@ -142,17 +155,19 @@ elif (( ${#queued[@]} )); then
       line=$(jq -r .line <<< "$c")
       core_note "${line}…"
       rc=0; intent_run_for_person "$c" || rc=$?
-      intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s, approved: true}')"
-      words=$(intent_say "$intent_said")
-      (( rc == 0 )) || stop 1 "${said:+$said }$line did not work${words:+: $words}"
-      # What a command that talks said last, or where one that needs a terminal went, is worth repeating.
-      [[ -z "$words" || "$(jq -r '.converse or .interactive' <<< "$c")" != true ]] || said="${said:+$said }$words"
+      record_result "$c" "$line" "$rc"
+      [[ -z "$failed" ]] || break
     done
   else
     intent_log "$(printf '%s\n' "${queued[@]}" | jq -sc '{asked: map(.line), approved: false}')"
-    said="${said:+$said }Nothing else changed."
+    skipped=${#queued[@]}
   fi
 fi
+[[ -z "$failed" ]] || stop 1 "$failed"
+if (( skipped )); then
+  if (( skipped == ${#queued[@]} )); then said="No proposed changes were approved."
+  else said="Skipped $skipped of ${#queued[@]} proposed steps.${said:+ $said}"; fi
+fi
 said=$(intent_say "${said:-Done.}")
-intent_log "$(jq -cn --arg s "$said" '{said: $s}')"
+intent_log "$(jq -cn --arg s "$said" --argjson n "${#queued[@]}" '{said: $s} + (if $n > 0 then {outcome: true} else {} end)')"
 core_done "$said"

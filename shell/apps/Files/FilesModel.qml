@@ -130,6 +130,10 @@ Item {
 
     // --- What is going, and what was done ---
     property var job: null               // { verb, into, done, total, name, items }
+    // Feedback belongs to the folder in which it appeared. Undo has its own lifetime.
+    onFolderChanged: last = null
+    onLastChanged: if (last) feedback.restart()
+    Timer { id: feedback; interval: 12000; onTriggered: store.last = null }
     property var last: null              // { words, when, undo: bool }
     property var undos: []               // newest last: { what, … }
     property bool draggingOut: false     // a drag that started here: let go on a folder here, it is a move

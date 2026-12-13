@@ -23,11 +23,11 @@ ShellRoot {
         function front(): void { win.visible = true; radio.read(); }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Radio"  // words: desktop entry Name, so the Core names it
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         // Closing the window leaves the radio playing; takumi radio stop, or Stop here, ends it.

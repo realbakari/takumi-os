@@ -1499,7 +1499,7 @@
   "Do not disturb, off": "Ne pas déranger, désactivé",
   "Do not disturb, on": "Ne pas déranger, activé",
   "Done adding": "Ajout terminé",
-  "Each step shows here before it runs. Anything that changes the system waits for your Approve. What worked can be kept as a routine, to run again every morning, at login, or when you plug in.": "Chaque étape s'affiche ici avant de s'exécuter. Tout ce qui modifie le système attend votre Approuver. Ce qui a marché peut être gardé comme routine, pour le refaire chaque matin, à la connexion ou au branchement du secteur.",
+  "Review each step before it runs. Changes need your approval. Save what worked as a routine to run every morning, at login or when you plug in.": "Chaque étape s'affiche ici avant de s'exécuter. Toute modification du système nécessite votre accord. Ce qui a marché peut être gardé comme routine, pour le refaire chaque matin, à la connexion ou au branchement du secteur.",
   "Edit": "Modifier",
   "End early": "Terminer plus tôt",
   "Ends at {time} · do not disturb stays as it is": "Se termine à {time} · Ne pas déranger reste tel quel",

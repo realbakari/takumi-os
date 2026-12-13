@@ -112,7 +112,7 @@ Column {
     Rectangle {
         id: bar
         width: composer.width
-        height: Math.max(Style.field, hint.visible ? hint.implicitHeight + Style.stepBlock : 0)
+        height: Math.max(Style.field, (hint.visible ? hint.implicitHeight : input.height) + Style.stepBlock)
         radius: Style.field / 2
         color: Theme.surface
         border.width: Style.hairline
@@ -138,7 +138,7 @@ Column {
             visible: !composer.question && !composer.waitingCard && !composer.working
             width: AskStyle.mic; height: AskStyle.mic
             radius: height / 2
-            raised: true
+            raised: false
             enabled: composer.ready && !!composer.ear && !input.text && !input.preeditText && !composer.talk?.live
             opacity: enabled ? 1 : Style.textFaint
             accessibleName: Words.tr("Hold to talk")
@@ -189,6 +189,11 @@ Column {
                 id: input
                 property var heldDraft
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                // Keep a draft behind a live approval without covering the
+                // approval shortcuts or losing keyboard focus.
+                opacity: composer.locked ? 0 : 1
+                wrapMode: composer.masking ? TextInput.NoWrap : TextInput.Wrap
+                height: Math.min(implicitHeight, Style.field * 2)
                 readOnly: composer.locked
                 echoMode: composer.masking ? TextInput.Password : TextInput.Normal
                 passwordCharacter: "•"
@@ -218,7 +223,7 @@ Column {
             Label {
                 id: hint
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                visible: !input.text && !input.preeditText
+                visible: composer.locked || (!input.text && !input.preeditText)
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
                 Accessible.ignored: true
@@ -248,7 +253,7 @@ Column {
             height: AskStyle.mic
             anchors.verticalCenter: parent.verticalCenter
             radius: height / 2
-            raised: !sendable
+            raised: false
             readonly property bool sendable: !composer.locked && !input.inputMethodComposing && (composer.question ? input.text.length > 0 : input.text.trim() !== "")
             enabled: stopping || sendable
             color: sendable ? Theme.accent : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
@@ -282,6 +287,6 @@ Column {
         spacing: Style.stepSnug
         visible: composer.question !== null && composer.question.kind === "confirm"
         AskButton { text: Words.tr("Not now"); onClicked: composer.talk.reply("no") }
-        AskButton { text: Words.tr("Go ahead"); primary: true; onClicked: composer.submit(true) }
+        AskButton { text: Words.tr("Go ahead"); primary: true; guarded: true; onClicked: composer.submit(true) }
     }
 }

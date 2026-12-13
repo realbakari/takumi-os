@@ -1516,7 +1516,7 @@
   "Do not disturb, off": "Nicht stören, aus",
   "Do not disturb, on": "Nicht stören, an",
   "Done adding": "Fertig hinzugefügt",
-  "Each step shows here before it runs. Anything that changes the system waits for your Approve. What worked can be kept as a routine, to run again every morning, at login, or when you plug in.": "Jeder Schritt erscheint hier, bevor er ausgeführt wird. Alles, was das System ändert, wartet auf dein Zulassen. Was geklappt hat, kannst du als Ablauf behalten, um es jeden Morgen, beim Anmelden oder beim Einstecken wieder auszuführen.",
+  "Review each step before it runs. Changes need your approval. Save what worked as a routine to run every morning, at login or when you plug in.": "Jeder Schritt erscheint hier, bevor er ausgeführt wird. Änderungen am System erfordern deine Zustimmung. Was geklappt hat, kannst du als Ablauf behalten, um es jeden Morgen, beim Anmelden oder beim Einstecken wieder auszuführen.",
   "Edit": "Bearbeiten",
   "End early": "Früher beenden",
   "Ends at {time} · do not disturb stays as it is": "Endet um {time} · Nicht stören bleibt, wie es ist",

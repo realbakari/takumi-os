@@ -20,11 +20,11 @@ ShellRoot {
         }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Calculator"  // words: desktop entry Name, so the Core names it
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         onVisibleChanged: if (!visible) Qt.quit()

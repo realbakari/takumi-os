@@ -150,7 +150,7 @@ FocusScope {
             else { e.accepted = false; return; }
             e.accepted = true; return;
         }
-        const cols = s.lens === "grid" ? tiles.columns : 1, rows = Math.max(1, Math.floor(lens.height / (s.lens === "grid" ? Sizes.tileHeight : Sizes.row)));
+        const cols = s.lens === "grid" ? tiles.columns : 1, rows = Math.max(1, Math.floor(lens.height / (s.lens === "grid" ? tiles.rowHeight : Sizes.row)));
         let done = true;
         if (ctrl && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) Qt.quit();
         else if (ctrl && e.key === Qt.Key_L) { s.typingPath = true; }
@@ -246,7 +246,7 @@ FocusScope {
             }
             // The path, a step a folder; the one you are in is not a step but where you are. Where the bar is short
             // the folders between give way to one "…" step (to the deepest of them), from the outside in: the first
-            // step and the folder you are in stay, and that one gives way at its end only when nothing else is left.
+            // step and the current folder stay together as long as they both fit.
             FontMetrics { id: crumbType; font.family: Style.uiFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
             FontMetrics { id: slashType; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
             Row {
@@ -266,7 +266,10 @@ FocusScope {
                     if (k >= 1) used += gap;
                     // The folder you are in takes what is left, at least a little.
                     const out = all.map(p => Object.assign({ fit: Infinity }, p));
-                    out[last].fit = Math.max(Sizes.segment, room - (used - w(all[last], last)) - pad - slash);
+                    const remaining = room - (used - w(all[last], last)) - pad - (last > 0 && all[last - 1].path !== "/" ? slash : 0);
+                    if (remaining < Sizes.segment)
+                        return [Object.assign(out[last], { fit: Math.max(0, room - pad) })];
+                    out[last].fit = remaining;
                     if (k < 1) return out;
                     return [out[0], { words: "…", path: all[k].path, name: all[k].words, fit: Infinity }].concat(out.slice(k + 1));
                 }

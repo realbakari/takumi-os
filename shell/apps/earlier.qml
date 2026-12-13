@@ -29,11 +29,11 @@ ShellRoot {
         }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: Words.tr("Earlier")
-        implicitWidth: Style.space(900)
-        implicitHeight: Style.space(640)
+        preferredWidth: Style.space(900)
+        preferredHeight: Style.space(640)
         color: Theme.background
         AppSurface {}
         // Closing the window ends Earlier; nothing of it stays running.

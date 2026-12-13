@@ -28,11 +28,11 @@ ShellRoot {
         }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Computer Health"  // words: the window's title is the app entry's name, which the Core matches to its face
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         // Closing the window ends Computer Health; nothing of it stays running.

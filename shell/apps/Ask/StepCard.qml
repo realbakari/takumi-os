@@ -1,7 +1,5 @@
-// One step Intent proposed, or a routine holds: what it does in plain words, the exact takumi line under it,
-// its risk, and how it went. A step that waits on you has the amber line at its left and two buttons, Approve
-// and Skip; a big change (risk 2) is approved only by a press or Shift+Enter, never by Enter alone. What it
-// printed comes in under it when it is done. Red is only for a step that did not work. See docs/routines.md.
+// A short receipt after a step ends. Its exact command is always open before approval.
+// Only the active question has working buttons. Composer guards keyboard approval.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -10,27 +8,34 @@ Rectangle {
     id: card
     property var step: ({})
     property string words: ""
-    property bool answerable: false     // its question is the one open now: Approve and Skip work
+    property bool answerable: false
     signal approve()
     signal skip()
+    signal disclosureChanged()
     readonly property string st: step.state ?? ""
     readonly property int risk: step.risk ?? 0
     readonly property bool waiting: st === "waiting"
     readonly property bool failed: st === "failed"
+    readonly property bool settled: ["done", "failed", "interrupted", "skipped"].includes(st)
     readonly property string out: String(step.out ?? "").split("\n").filter(l => l.trim() !== "").slice(-AskStyle.outLines).join("\n")
+    readonly property string summary: words ? Words.tr(words) : ""
+    // A manifest summary often has a short name followed by a colon and usage notes.
+    // Keep every word before approval and when inspecting a receipt.
+    readonly property string title: step.title ? Words.tr(step.title)
+        : summary.split(/:\s+|：/)[0] || Words.tr("Action")
+    property bool expanded: false
+    onStChanged: expanded = false
 
     width: parent ? parent.width : 0
-    implicitHeight: body.implicitHeight + Style.stepGroup * 2
+    implicitHeight: body.implicitHeight + Style.stepItem * 2
     height: implicitHeight
     radius: Style.fieldRadius
-    color: Theme.withAlpha(Theme.surface, 1)
+    color: Theme.surface
     border.width: Style.hairline
     border.color: waiting ? Theme.withAlpha(Theme.waiting, Style.rimLit) : Theme.tint(Style.lineHair)
     Accessible.role: Accessible.Grouping
-    Accessible.name: (words || step.line || "") + ". " + stateWords.text
+    Accessible.name: action.text + ". " + stateWords.text
 
-    // A step arrives as it is proposed: it fades in where it will stay and, with motion, rises a few points. Steps
-    // read back from the transcript are simply there.
     property bool arriving: false
     opacity: arriving ? 0 : 1
     transform: Translate { id: rise; y: card.arriving && !Style.reduceMotion ? Style.stepSnug : 0 }
@@ -41,7 +46,6 @@ Rectangle {
         NumberAnimation { target: rise; property: "y"; to: 0; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter }
     }
 
-    // Waits on you: one amber line, the length of the card's straight edge.
     Rectangle {
         visible: card.waiting
         x: 0; y: card.radius
@@ -51,19 +55,33 @@ Rectangle {
 
     Column {
         id: body
-        x: Style.stepGroup; y: Style.stepGroup
-        width: card.width - Style.stepGroup * 2
+        x: Style.stepGroup; y: Style.stepItem
+        width: Math.max(1, card.width - Style.stepGroup * 2)
         spacing: Style.stepItem
 
         Item {
+            id: heading
             width: parent.width
-            id: detail
-            readonly property bool stacked: width < AskStyle.column * 0.75
-            height: Math.max(AskStyle.slot, stepText.implicitHeight + stepText.y, stateWords.y + stateWords.height)
-            // The state, at the left: a ring while it runs, a check when done, a cross in red when it failed.
+            readonly property int rightInset: card.settled ? AskStyle.slot : 0
+            readonly property int available: Math.max(1, width - action.x - rightInset)
+            readonly property bool stacked: available < Math.ceil(stateWords.implicitWidth) + Style.space(152)
+            height: Math.max(AskStyle.slot, heading.stacked ? action.height + Style.stepTight + stateWords.height : Math.max(action.height, stateWords.height))
+
+            AppAction {
+                id: disclose
+                visible: card.settled
+                anchors { fill: parent; margins: -Style.stepTight }
+                radius: card.radius - Style.stepTight
+                flat: true
+                accessibleName: (card.expanded ? Words.tr("Hide") : Words.tr("Show")) + " · " + card.title
+                Accessible.description: stateWords.text
+                Accessible.checkable: true
+                Accessible.checked: card.expanded
+                onClicked: { card.disclosureChanged(); card.expanded = !card.expanded; }
+            }
             Item {
-                id: slot
                 width: AskStyle.slot; height: AskStyle.slot
+                anchors.verticalCenter: parent.verticalCenter
                 Ring { anchors.centerIn: parent; visible: card.st === "running" }
                 Icon {
                     anchors.centerIn: parent
@@ -71,7 +89,7 @@ Rectangle {
                     name: card.st === "done" ? "check" : card.failed ? "cross" : card.waiting ? "bell" : "clock"
                     size: Style.icon
                     color: card.failed ? Theme.danger : card.waiting ? Theme.waiting
-                        : card.st === "done" ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textFaint)
+                        : card.st === "done" ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
                 Rectangle {
                     anchors.centerIn: parent
@@ -79,40 +97,24 @@ Rectangle {
                     width: Style.threadNode; height: width; radius: width / 2
                     color: "transparent"
                     border.width: Style.hairline
-                    border.color: Theme.tint(Style.textFaint)
-                }
-            }
-            Column {
-                id: stepText
-                x: AskStyle.slot + Style.stepItem
-                y: detail.stacked ? stateWords.height + Style.stepTight : Math.max(0, (AskStyle.slot - implicitHeight) / 2)
-                width: parent.width - x - (detail.stacked ? 0 : stateWords.width + Style.stepGroup)
-                spacing: Style.stepHair
-                Label {
-                    width: parent.width
-                    text: card.words || card.step.line || ""
-                    font.pixelSize: Style.subtitle
-                    opacity: card.st === "skipped" ? Style.textFaint : 1
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
-                }
-                Label {
-                    width: parent.width
-                    visible: !!card.step.line && card.words !== ""
-                    text: card.step.line ?? ""
-                    font.family: Style.monoFamily
-                    font.pixelSize: Style.caption
-                    dim: Style.textDim
-                    wrapMode: Text.WrapAnywhere
-                    elide: Text.ElideNone
+                    border.color: Theme.tint(Style.textDim)
                 }
             }
             Label {
+                id: action
+                x: AskStyle.slot + Style.stepSnug
+                y: heading.stacked ? 0 : (parent.height - height) / 2
+                width: heading.available - (heading.stacked ? 0 : stateWords.width + Style.stepGroup)
+                text: card.settled ? card.title : card.summary || card.title
+                dim: card.st === "skipped" ? Style.textDim : 1
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Label {
                 id: stateWords
-                x: detail.stacked ? stepText.x : parent.width - width
-                y: detail.stacked ? 0 : Math.max(0, (AskStyle.slot - height) / 2)
-                TextMetrics { id: statusMetrics; font: stateWords.font; text: stateWords.text }
-                width: detail.stacked ? parent.width - stepText.x : Math.min(Math.ceil(statusMetrics.advanceWidth), parent.width * 0.4)
+                x: heading.stacked ? action.x : parent.width - heading.rightInset - width
+                y: heading.stacked ? action.height + Style.stepTight : (parent.height - height) / 2
+                width: heading.stacked ? heading.available : Math.ceil(implicitWidth) + Style.stepHair
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
                 micro: true
@@ -120,43 +122,79 @@ Rectangle {
                     : card.failed ? Words.tr("Did not work")
                     : card.st === "interrupted" ? Words.tr("Interrupted")
                     : card.st === "skipped" ? Words.tr("Skipped")
-                    : card.st === "queued" ? (card.risk > 0 ? Words.tr("Asks before it runs") : Words.tr("Next"))
                     : card.st === "approved" ? Words.tr("Approved")
                     : card.st === "running" ? Words.tr("Running")
-                    : card.risk === 2 ? Words.tr("Big change") : card.risk === 1 ? Words.tr("Asked first") : Words.tr("Ran at once")
-                color: card.waiting ? (Theme.mode === "light" ? Theme.foreground : Theme.waiting) : card.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                    : card.st === "done" ? Words.tr("Done")
+                    : card.risk > 0 ? Words.tr("Asks before it runs") : Words.tr("Next")
+                color: card.waiting && Theme.mode !== "light" ? Theme.waiting
+                    : card.failed && Theme.mode !== "light" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+            }
+            Icon {
+                visible: card.settled
+                anchors { right: parent.right; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
+                name: "chevron"
+                size: Style.iconSmall
+                rotation: card.expanded ? 90 : 0
+                Behavior on rotation { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
             }
         }
 
-        // What it printed, the last lines of it, as it was.
-        Label {
-            x: AskStyle.slot + Style.stepItem
+        Column {
+            x: heading.stacked ? 0 : action.x
             width: parent.width - x
-            visible: card.out !== "" && (card.st === "done" || card.failed)
-            text: card.out
-            font.family: Style.monoFamily
-            font.pixelSize: Style.caption
-            dim: Style.textDim
-            wrapMode: Text.WrapAnywhere
-            elide: Text.ElideNone
-            verticalAlignment: Text.AlignTop
+            visible: !card.settled || card.expanded
+            spacing: Style.stepSnug
+            Label {
+                width: parent.width
+                visible: card.expanded && text !== ""
+                text: card.summary !== card.title ? card.summary : ""
+                dim: Style.textDim
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Label {
+                width: parent.width
+                visible: text !== ""
+                text: card.step.line ?? ""
+                font.family: Style.monoFamily
+                font.pixelSize: Style.caption
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Label {
+                width: parent.width
+                visible: card.expanded && text !== ""
+                text: card.out
+                font.family: Style.monoFamily
+                font.pixelSize: Style.caption
+                dim: Style.textDim
+                wrapMode: Text.WrapAnywhere
+                elide: Text.ElideNone
+            }
+            Label {
+                visible: card.st === "done"
+                width: parent.width
+                micro: true
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+                text: card.risk === 2 ? Words.tr("Big change") : card.risk === 1 ? Words.tr("Asked first") : Words.tr("Ran at once")
+            }
         }
 
-        // Approve or skip, when this is the question open now.
         Item {
             width: parent.width
             id: decision
-            readonly property bool stacked: width < buttons.width + AskStyle.column * 0.5
+            readonly property bool stacked: width < buttons.width + Style.space(220)
             height: stacked ? howWords.height + Style.stepItem + buttons.height : Math.max(buttons.height, howWords.height)
             visible: card.waiting && card.answerable
             Label {
                 id: howWords
-                x: decision.stacked ? 0 : AskStyle.slot + Style.stepItem
+                x: heading.stacked ? 0 : action.x
                 y: decision.stacked ? 0 : (parent.height - height) / 2
                 width: parent.width - x - (decision.stacked ? 0 : buttons.width + Style.stepGroup)
                 text: card.risk >= 2 ? Words.tr("A big change: Approve with a press, or Shift+Enter") : card.risk === 1 ? Words.tr("Changes the system; it may ask for your password") : Words.tr("Enter approves, Esc skips")
                 font.pixelSize: Style.caption
-                dim: Style.textMicro
+                dim: Style.textDim
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
             }
@@ -165,8 +203,8 @@ Rectangle {
                 anchors.right: parent.right
                 y: decision.stacked ? howWords.height + Style.stepItem : (parent.height - height) / 2
                 spacing: Style.stepSnug
-                AskButton { text: Words.tr("Skip"); onClicked: card.skip() }
-                AskButton { text: Words.tr("Approve"); primary: true; onClicked: card.approve() }
+                AskButton { text: Words.tr("Skip"); flat: true; onClicked: card.skip() }
+                AskButton { text: Words.tr("Approve"); primary: true; guarded: true; onClicked: card.approve() }
             }
         }
     }

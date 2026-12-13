@@ -26,11 +26,11 @@ ShellRoot {
         }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Audio Deck"  // words: desktop entry Name, so the Core names it
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         // Closing the window ends the Audio Deck, and with it the level's reader.

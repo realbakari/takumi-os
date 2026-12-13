@@ -14,6 +14,7 @@ Column {
     property bool fromHere: true         // started in this window, not in the Core
     property bool canRecall: false
     signal recall(string request)
+    signal inspecting()
     signal approve()
     signal skip()
     signal goOn(string routine, int step)
@@ -85,6 +86,7 @@ Column {
             arriving: view.liveView
             words: s.summary || (view.store && view.store.manifest ? view.store.words(s.line ?? "") : "")
             answerable: view.live && s.state === "waiting" && view.talk.waitingCard?.n === s.n
+            onDisclosureChanged: view.inspecting()
             onApprove: view.approve()
             onSkip: view.skip()
         }
@@ -126,19 +128,22 @@ Column {
     // What to do next with it. A Flow, so longer words go on to a second line rather than past the window.
     Flow {
         width: view.width
-        spacing: Style.stepSnug
+        spacing: Style.stepItem
         visible: !view.live && !view.keeping
         AskButton {
             visible: !view.isRoutine && !!view.run.request
             enabled: view.canRecall
+            flat: true
+            icon: "edit"
             text: Words.tr("Edit request")
             onClicked: view.recall(view.run.request)
         }
         AskButton {
             visible: !view.isRoutine && view.run.id !== undefined && (view.run.kept ?? []).length > 0 && view.keptWords === ""
+            flat: true
             text: Words.tr("Keep as a routine")
             icon: "history"
-            onClicked: { view.keeping = true; Qt.callLater(() => sheet.reset()); }
+            onClicked: { view.inspecting(); view.keeping = true; Qt.callLater(() => sheet.reset()); }
         }
         AskButton {
             visible: view.waitingAt > 0

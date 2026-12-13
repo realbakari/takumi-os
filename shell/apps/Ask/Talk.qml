@@ -132,7 +132,8 @@ Item {
         });
         cards = settled;
         if (stopped) said = Words.tr("Stopped. What already ran stays done.");
-        else if (exitCode !== 0 && said === "") said = lastLine || note || Words.tr("That did not work.");
+        // A proposal or an earlier card is never the outcome of a failed run.
+        else if (exitCode !== 0) said = lastLine || Words.tr("That did not work.");
         finished(exitCode);
     }
     Timer { id: killer; interval: 2000; onTriggered: if (proc.running) proc.signal(9) }

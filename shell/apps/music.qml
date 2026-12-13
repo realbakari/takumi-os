@@ -22,11 +22,11 @@ ShellRoot {
         function front(): void { win.visible = true; music.read(); }
     }
 
-    FloatingWindow {
+    AppWindow {
         id: win
         title: "Music"  // words: desktop entry Name, so the Core names it
-        implicitWidth: Sizes.windowWidth
-        implicitHeight: Sizes.windowHeight
+        preferredWidth: Sizes.windowWidth
+        preferredHeight: Sizes.windowHeight
         color: Theme.background
         AppSurface {}
         // Closing the window leaves the music playing; takumi music stop, or Stop here, ends it.

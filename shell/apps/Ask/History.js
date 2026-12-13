@@ -25,6 +25,17 @@ function find(map, line) {
 function words(map, line) { var c = find(map, line); return c ? c.summary : ""; }
 function risk(map, line) { var c = find(map, line); return c ? c.risk : 0; }
 
+// Older runs joined the model's proposal and the command's answer in one line.
+// Hide only an obsolete approval sentence, keeping other findings and the
+// command's own words. The transcript on disk is never rewritten.
+function legacyAnswer(text) {
+    var pending = /\b(?:(?:once|when|after|if) you (?:approve|confirm)|(?:needs?|pending|awaiting|waiting for|requires?) (?:your )?(?:approval|confirmation)|(?:approve|confirm) (?:it|this|the action) to (?:continue|proceed))\b/i;
+    return text.split(/([.!?]+(?:\s+|$))/).reduce(function (out, part, i, all) {
+        if (i % 2 || pending.test(part)) return out;
+        return out + part + (all[i + 1] || "");
+    }, "").trim();
+}
+
 function runs(text, keep, map) {
     var byId = {}, order = [];
     var lines = String(text).split("\n");
@@ -48,15 +59,20 @@ function runs(text, keep, map) {
             var step = { n: 0, line: e.ran, state: ok ? "done" : "failed", status: e.status };
             if (at >= 0) r.steps[at] = step; else r.steps.push(step);
             if (ok) r.kept.push(e.ran);
+            else if (e.approved) r.batchFailed = true;
+        } else if (typeof e.skipped === "string") {
+            r.steps.push({ n: 0, line: e.skipped, state: "skipped", status: null });
         } else if (e.asked !== undefined) {
+            if (typeof e.approved === "boolean") r.decided = true;
             var asked = Array.isArray(e.asked) ? e.asked : [e.asked];
             for (var k = 0; k < asked.length; k++) {
                 var state = e.waiting ? "waiting" : e.approved === false ? "skipped" : "approved";
                 r.steps.push({ n: 0, line: String(asked[k]), state: state, status: null });
             }
         }
-        if (typeof e.said === "string") r.said = e.said;
-        if (typeof e.stopped === "string") r.stopped = e.stopped;
+        var legacy = r.kind === "ask" && r.decided && !e.outcome;
+        if (typeof e.said === "string") r.said = legacy ? legacyAnswer(e.said) : e.said;
+        if (typeof e.stopped === "string") r.stopped = legacy ? legacyAnswer(e.stopped) : e.stopped;
     }
     var out = [];
     for (var m = Math.max(0, order.length - keep); m < order.length; m++) {
@@ -64,7 +80,9 @@ function runs(text, keep, map) {
         for (var s = 0; s < run.steps.length; s++) {
             var st = run.steps[s], c = map ? find(map, st.line) : null;
             st.n = s + 1;
-            if (c) { st.summary = c.summary; st.risk = c.risk; }
+            if (c) { st.title = c.title; st.summary = c.summary; st.risk = c.risk; }
+            // The Core approves a batch at once, but stops on the first error.
+            if (run.batchFailed && st.state === "approved") st.state = "skipped";
         }
         if (!run.request && run.steps.length === 0) continue;
         out.push(run);

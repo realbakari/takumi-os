@@ -4,26 +4,28 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Rectangle {
+Item {
     id: header
     property string page: "ask"
     property string engine: ""
     property int waiting: 0              // routines that wait for you: said beside Routines, in amber
     signal pick(string page)
-    height: AskStyle.header
-    color: Theme.surface
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
-
+    readonly property int gap: width < Style.space(260) ? Style.stepHair : Style.stepItem
     Row {
-        anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-        spacing: Style.stepTight
+        id: tabs
+        anchors { left: parent.left; leftMargin: header.gap; verticalCenter: parent.verticalCenter }
+        spacing: Style.stepHair
         Repeater {
-            model: [{ id: "ask", text: Words.tr("Ask") }, { id: "routines", text: Words.tr("Routines") }, { id: "models", text: Words.tr("Models") }]
-            delegate: Pressable {
+            model: [{ slot: 0, id: "ask", text: Words.tr("Ask") }, { slot: 1, id: "routines", text: Words.tr("Routines") }, { slot: 2, id: "models", text: Words.tr("Models") }]
+            delegate: AppAction {
+                flat: true
                 id: tab
                 required property var modelData
                 readonly property bool current: header.page === modelData.id
-                width: tabRow.implicitWidth + Style.stepRegion
+                readonly property int mark: dot.visible ? Style.threadNode + Style.stepSnug : 0
+                readonly property int room: Math.max(1, header.width - 2 * header.gap - 2 * tabs.spacing)
+                width: Math.min(Math.floor(room * [0.24, 0.42, 0.34][modelData.slot]),
+                                label.implicitWidth + mark + header.gap * 2)
                 height: AskStyle.tab
                 radius: height / 2
                 color: current ? Theme.tint(Style.fillCurrent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
@@ -36,12 +38,16 @@ Rectangle {
                     spacing: Style.stepSnug
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
+                        id: label
+                        width: Math.max(1, Math.min(implicitWidth, tab.width - tab.mark - Style.stepTight))
+                        font.pixelSize: header.width < Style.space(260) ? Style.micro : Style.body
                         text: tab.modelData.text
                         font.weight: Font.DemiBold
                         opacity: tab.current ? 1 : Style.textDim
                     }
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
+                        id: dot
                         visible: tab.modelData.id === "routines" && header.waiting > 0
                         width: Style.threadNode; height: width; radius: width / 2
                         color: Theme.waiting
@@ -51,7 +57,9 @@ Rectangle {
         }
     }
     Label {
-        anchors { right: parent.right; rightMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
+        anchors { left: tabs.right; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+        visible: width >= Style.space(96)
+        horizontalAlignment: Text.AlignRight
         micro: true
         text: header.engine
     }

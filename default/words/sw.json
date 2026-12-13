@@ -1569,7 +1569,7 @@
   "Do not disturb, off": "Usinisumbue, imezimwa",
   "Do not disturb, on": "Usinisumbue, imewashwa",
   "Done adding": "Nimemaliza kuongeza",
-  "Each step shows here before it runs. Anything that changes the system waits for your Approve. What worked can be kept as a routine, to run again every morning, at login, or when you plug in.": "Kila hatua huonekana hapa kabla haijaendeshwa. Chochote kinachobadilisha mfumo husubiri uidhinishe. Kilichofanikiwa kinaweza kuhifadhiwa kama ratiba, kiendeshwe tena kila asubuhi, unapoingia, au unapochomeka chaja.",
+  "Review each step before it runs. Changes need your approval. Save what worked as a routine to run every morning, at login or when you plug in.": "Kila hatua huonekana hapa kabla haijaendeshwa. Chochote kinachobadilisha mfumo husubiri uidhinishe. Kilichofanikiwa kinaweza kuhifadhiwa kama ratiba, kiendeshwe tena kila asubuhi, unapoingia, au unapochomeka chaja.",
   "Edit": "Hariri",
   "End early": "Maliza mapema",
   "Ends at {time} · do not disturb stays as it is": "Inaisha saa {time} · usinisumbue inabaki ilivyo",
