@@ -34,10 +34,10 @@ sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/app.slice.d/10-takumi.conf"  
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/user/session.slice.d/10-takumi.conf" /etc/systemd/user/session.slice.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/pam/takumi-lock"         /etc/pam.d/takumi-lock
 sudo mkdir -p /usr/share/takumi
-sudo rsync -a --delete "$TAKUMI_PATH/themes/"         /usr/share/takumi/themes/
-sudo rsync -a --delete "$TAKUMI_PATH/default/app-colours/" /usr/share/takumi/app-colours/
-sudo rsync -a --delete "$TAKUMI_PATH/default/app-icons/" /usr/share/takumi/app-icons/   # /usr/share/takumi/app-icons: the icons inside apps
-sudo rsync -a --delete "$TAKUMI_PATH/default/app-faces/" /usr/share/takumi/app-faces/   # /usr/share/takumi/app-faces: Takumi's own app icons
+sudo rsync -ac --delete "$TAKUMI_PATH/themes/"         /usr/share/takumi/themes/
+sudo rsync -ac --delete "$TAKUMI_PATH/default/app-colours/" /usr/share/takumi/app-colours/
+sudo rsync -ac --delete "$TAKUMI_PATH/default/app-icons/" /usr/share/takumi/app-icons/   # /usr/share/takumi/app-icons: the icons inside apps
+sudo rsync -ac --delete "$TAKUMI_PATH/default/app-faces/" /usr/share/takumi/app-faces/   # /usr/share/takumi/app-faces: Takumi's own app icons
 sudo rm -rf /usr/share/takumi/default/themed   # /usr/share/takumi/default/themed: where the templates lived before app-colours
 sudo rsync -a --delete "$TAKUMI_PATH/default/shell/" /usr/share/takumi/default/shell/   # /usr/share/takumi/default/shell/title.bash, title.zsh: terminal titles
 sudo rsync -a --delete "$TAKUMI_PATH/default/palette/" /usr/share/takumi/default/palette/   # /usr/share/takumi/default/palette/emoji.tsv
@@ -86,7 +86,7 @@ fi
 sudo rsync -a --delete "$TAKUMI_PATH/migrations/"     /usr/share/takumi/migrations/
 sudo rsync -a --delete "$TAKUMI_PATH/install/packages/" /usr/share/takumi/packages/   # the lists a room upgrade reads
 sudo rsync -a --delete "$TAKUMI_PATH/config/"         /usr/share/takumi/config/
-sudo rsync -a --delete "$TAKUMI_PATH/shell/"          /usr/share/takumi/shell/
+sudo rsync -ac --delete "$TAKUMI_PATH/shell/"          /usr/share/takumi/shell/
 sudo install -m644 "$TAKUMI_PATH/version" /usr/share/takumi/version
 # The commit this system was installed from, so an update knows when Takumi itself is newer (docs/updates.md):
 # given by takumi room takumi, else read from the checkout.
@@ -95,7 +95,7 @@ if [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then printf '%s\n' "$commit" | sudo tee /u
 sudo install -m755 "$TAKUMI_PATH/bin/takumi" /usr/bin/takumi
 sudo ln -sf takumi /usr/bin/tk
 sudo mkdir -p /usr/lib/takumi
-sudo rsync -a --delete "$TAKUMI_PATH/commands/" /usr/lib/takumi/commands/   # /usr/lib/takumi/commands/<group>/<name>
+sudo rsync -ac --delete "$TAKUMI_PATH/commands/" /usr/lib/takumi/commands/   # /usr/lib/takumi/commands/<group>/<name>
 # Commands lived in /usr/bin as takumi-<group>-<name> before; those copies go. takumi-session is not a command.
 for old in /usr/bin/takumi-*; do
   if [[ -f "$old" && "$old" != /usr/bin/takumi-session ]]; then sudo rm -f -- "$old"; fi   # /usr/bin/takumi-<group>-<name>

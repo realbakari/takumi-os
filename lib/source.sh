@@ -26,3 +26,13 @@ source_remote() {
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
   printf '%s\n' "$sha"
 }
+
+# Ask the process drawing the Core. A checkout or install marker cannot
+# tell us which version a running session actually started.
+source_desktop() {
+  local live
+  command -v qs >/dev/null && command -v timeout >/dev/null || return 1
+  live=$(timeout 3 qs -c takumi ipc --any-display call core desktopRevision 2>/dev/null) || return 1
+  [[ "$live" =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '%s\n' "$live"
+}

@@ -42,6 +42,10 @@ already prepared, restart to finish it and run `takumi update` again.
 If Takumi cannot fetch the desktop, the update stops before installing
 packages. Your local changes are preserved.
 
+After a desktop update, look for **Desktop loaded** and the seven-character
+build number. Run `takumi update check` to see the running build again.
+If it reports a different build installed, sign out and back in.
+
 ## A new system beside yours
 
 An update does not change the system you are using. It copies it, puts the

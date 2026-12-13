@@ -73,8 +73,10 @@ night = "20:30"
 ```
 
 `takumi phase tick` runs from a systemd user timer every 10 minutes and at
-login. It computes the phase, and if it changed, re-renders the theme and
-notifies the shell. The shell crossfades over 1.5 seconds; nothing flashes. Choosing
+login. It renders and applies the theme when the phase or installed commit
+changes, or the palette is missing. It records the phase and `look-commit`
+after both commands succeed, so a failed refresh is retried. The Sky fades
+over 1.5 seconds. Text switches with the background to stay legible. Choosing
 a theme is the one moment that is not quiet: the Sky opens along its horizon
 (see [shell.md](shell.md#the-sky)).
 

@@ -81,6 +81,8 @@ ShellRoot {
     // (open, not "show": qs ipc reads that word as its own and never passes it on)
     IpcHandler {
         target: "core"
+        // Captured by the launcher, so an in-place install cannot change the answer.
+        function desktopRevision(): string { return Quickshell.env("TAKUMI_DESKTOP_COMMIT") || ""; }
         function toggle(): void { coreState.toggle(); }
         function open(): void { coreState.show(); }
         function close(): void { coreState.close(); }

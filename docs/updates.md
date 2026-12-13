@@ -64,6 +64,12 @@ with the installed commit so pending desktop updates survive a login.
 If the repository check fails, Takumi retains the last list, clears
 `checked` to allow a retry and reports the failure on a manual check.
 
+After login, `takumi room report` asks the running Core for its revision.
+Once per change, **Desktop loaded** shows the short revision when it matches
+the installed system. A rollback warning takes priority. A manual check
+shows the running revision when the Core answers and calls out a mismatch
+after an in-place installation.
+
 ## Preparing on the charger
 
 Background preparation only handles packages. It waits if the last check

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Start the desktop from the running system and keep its Quickshell link current
+risk: 1
+hidden: yes
+ABOUT
+set -euo pipefail
+# Keep the named configuration for qs -c takumi IPC. The checkout in a home may
+# already be ahead of this room or behind it after a rollback.
+shell=${TAKUMI_SHELL_DIR:-/usr/share/takumi/shell}
+[[ -r "$shell/shell.qml" ]] || { echo "Cannot read $shell/shell.qml" >&2; exit 1; }
+config=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell
+link=$config/takumi
+if [[ ! "$link" -ef "$shell" ]]; then
+  case "$config/" in
+    */../*) echo "Invalid configuration path" >&2; exit 1 ;;
+    "$HOME"/*) ;;
+    *) echo "The desktop link must be in your home" >&2; exit 1 ;;
+  esac
+  mkdir -p "$config"
+  if [[ -e "$link" || -L "$link" ]]; then
+    # Move the entry itself, never its target. Keep any local edits beside
+    # it, including the original spelling of relative links.
+    saved=$(mktemp -d "$config/.takumi-before.XXXXXX")
+    mv "$link" "$saved/original"
+    echo "Previous desktop configuration saved at $saved/original" >&2
+    if ! ln -s "$shell" "$link"; then
+      mv "$saved/original" "$link"
+      exit 1
+    fi
+  else
+    ln -s "$shell" "$link"
+  fi
+fi
+# A system update can preserve the mtime and size of a changed QML file.
+# Keep compiled components separate per installed revision, only for this login.
+commit=$(head -n 1 "${TAKUMI_COMMIT_FILE:-/usr/share/takumi/commit}" 2>/dev/null || true)
+if [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+  export TAKUMI_DESKTOP_COMMIT="$commit"
+  if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+    export QML_DISK_CACHE_PATH="$XDG_RUNTIME_DIR/takumi/qml/$commit"
+    mkdir -p "$QML_DISK_CACHE_PATH"
+  fi
+fi
+exec qs -c takumi

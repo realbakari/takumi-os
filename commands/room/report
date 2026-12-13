@@ -5,17 +5,26 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
-for l in /usr/share/takumi/lib/rooms.sh "$(dirname "$(readlink -f "$0")")/../../lib/rooms.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/rooms.sh" ]] && { . "$l/rooms.sh"; . "$l/source.sh"; break; }; done
 declare -F rooms_current >/dev/null || { echo "takumi: the rooms library is missing" >&2; exit 1; }
-cur=$(rooms_current); [[ -n "$cur" ]] || exit 0
+report_desktop() {
+  local live seen="$HOME/.local/state/takumi/desktop-revision"
+  live=$(source_desktop) || return 0
+  [[ "$live" == "$(source_installed)" && "$live" != "$(cat "$seen" 2>/dev/null || true)" ]] || return 0
+  takumi notice restart "Desktop loaded" "Takumi · ${live:0:7}" -1 7
+  mkdir -p "${seen%/*}"
+  printf '%s\n' "$live" > "$seen"
+}
+cur=$(rooms_current 2>/dev/null || true)
+if [[ -z "$cur" ]]; then report_desktop; exit 0; fi
 newest=$(rooms_names | tail -n 1)
-[[ -n "$newest" && "$newest" != "$cur" ]] || exit 0
+if [[ -z "$newest" || "$newest" == "$cur" ]]; then report_desktop; exit 0; fi
 seen="$HOME/.local/state/takumi/room-reported-$newest"
-[[ -e "$seen" ]] && exit 0
+if [[ -e "$seen" ]]; then report_desktop; exit 0; fi
 when=$(rooms_label "$cur")
 case "$(state_get "$newest" status)" in
   failed) takumi notice restart "Update undone, nothing lost" "$(state_get "$newest" reason) · back on $when" -1 10 ;;
   staged) takumi notice restart "Update did not start, nothing lost" "back on $when" -1 10 ;;
-  *) exit 0 ;;
+  *) report_desktop; exit 0 ;;
 esac
 mkdir -p "${seen%/*}"; : > "$seen"

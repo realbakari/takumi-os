@@ -28,7 +28,7 @@ case "$what" in
     from=${3:-}; commit=${4:-}
     [[ -d "$from/install/steps" && "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: takumi room takumi <name> copy <source> <commit>" >&2; exit 2; }
     mkdir -p "$src" "$r/usr/share/takumi/packages"
-    rsync -a --delete --no-owner --no-group --exclude .git "$from/" "$src/"            # <room>/usr/share/takumi/source
+    rsync -ac --delete --no-owner --no-group --exclude .git "$from/" "$src/"            # <room>/usr/share/takumi/source
     rsync -a --delete "$from/install/packages/" "$r/usr/share/takumi/packages/"         # <room>/usr/share/takumi/packages
     printf '%s\n' "$commit" > "$src/.commit"
     echo "Takumi $(cat "$src/version" 2>/dev/null || echo "?") (${commit:0:7}) copied into room $name"

@@ -78,6 +78,49 @@ check "a local recount removes the installed revision" '[[ "$(jq -r .count "$f")
 (PATH="$t/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands" TAKUMI_CORE=0 takumi update check >/dev/null 2>&1) || true
 check "installed from the newest commit, Takumi is not counted" '[[ "$(jq -r .count "$f")" == 1 && "$(jq -r ".important | index(\"Takumi itself\")" "$f")" == null ]]'
 
+# Boot from a received update, including a stale user shell, same phase and rollback.
+export TAKUMI_SHELL_DIR="$t/system/shell" XDG_RUNTIME_DIR="$t/run" XDG_CONFIG_HOME="$HOME/.config"
+mkdir -p "$TAKUMI_SHELL_DIR" "$t/run" "$t/commands/phase" "$t/commands/theme"
+touch "$TAKUMI_SHELL_DIR/shell.qml"
+export PATH="$t/bin:$PATH" TAKUMI_COMMANDS="$t/commands:$repo/commands"
+printf '#!/bin/sh\necho "$TAKUMI_DESKTOP_COMMIT $QML_DISK_CACHE_PATH $*"\n' > "$t/bin/qs"
+printf '#!/bin/sh\necho day\n' > "$t/commands/phase/current"
+printf '#!/bin/sh\necho "$*" >> "$HOME/rendered"\nmkdir -p "$HOME/.local/state/takumi/look"\necho day > "$HOME/.local/state/takumi/look/palette.toml"\n' > "$t/commands/theme/render"
+printf '#!/bin/sh\n[ ! -e "$HOME/fail-apply" ]\n' > "$t/commands/theme/apply"
+chmod +x "$t/bin/qs" "$t/commands/phase/current" "$t/commands/theme/"*
+link=$XDG_CONFIG_HOME/quickshell/takumi
+mkdir -p "$link"
+echo original > "$link/shell.qml"
+out=$(takumi session desktop)
+check "desktop uses the installed shell and a cache for its own revision" '[[ "$link" -ef "$TAKUMI_SHELL_DIR" && "$out" == "$third $t/run/takumi/qml/$third -c takumi" ]]'
+check "previous desktop files are preserved" 'grep -qx original "$XDG_CONFIG_HOME"/quickshell/.takumi-before.*/original/shell.qml'
+unlink "$link"; ln -s "$t/missing" "$link"
+takumi session desktop >/dev/null
+check "a dangling shell link is repaired on start" '[[ "$link" -ef "$TAKUMI_SHELL_DIR" ]]'
+takumi phase tick
+takumi phase tick
+check "same phase and revision render only once" '[[ $(wc -l < "$HOME/rendered") -eq 1 ]]'
+echo "$second" > "$TAKUMI_COMMIT_FILE"
+touch "$HOME/fail-apply"; rc=0; takumi phase tick || rc=$?
+check "a failed appearance refresh stays pending" '[[ $rc != 0 && "$(cat "$HOME/.local/state/takumi/look-commit")" == "$third" ]]'
+rm "$HOME/fail-apply"; takumi phase tick
+echo "$third" > "$TAKUMI_COMMIT_FILE"; takumi phase tick
+check "both rollback and update refresh the same phase" '[[ $(wc -l < "$HOME/rendered") -eq 4 && "$(cat "$HOME/.local/state/takumi/look-commit")" == "$third" ]]'
+
+# A download alone never counts as a successful desktop launch.
+printf '#!/bin/sh\nshift; exec "$@"\n' > "$t/bin/timeout"
+printf '#!/bin/sh\necho "$LIVE"\n' > "$t/bin/qs"
+printf '#!/bin/sh\nexit 1\n' > "$t/bin/findmnt"
+printf '#!/bin/sh\necho "$*" >> "$HOME/reports"\n' > "$t/commands/notice/main"
+chmod +x "$t/bin/timeout" "$t/bin/findmnt"
+LIVE=$second takumi room report
+check "a different running desktop cannot report success" '[[ ! -e "$HOME/reports" ]]'
+LIVE=$third takumi room report
+LIVE=$third takumi room report
+check "the running desktop reports its revision only once" '[[ $(wc -l < "$HOME/reports") -eq 1 ]] && grep -q "${third:0:7}" "$HOME/reports"'
+out=$(WAYLAND_DISPLAY=wayland-test LIVE=$second TAKUMI_CORE=0 takumi update check)
+check "manual check distinguishes the running desktop from the installation" '[[ "$out" == *"Sign out and back in"* ]]'
+
 # The contract: takumi update copies before the packages and installs after them, into the room it prepares.
 u=commands/update/main; rt=commands/room/takumi
 check "takumi update fetches after the question, copies before the room's upgrade, installs after it" '

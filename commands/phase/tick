@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Re-render the theme if the phase changed (run by a user timer)
+summary: Re-render the theme when the phase or installed desktop changes (run by a user timer)
 risk: 0
 hidden: yes
 ABOUT
@@ -8,7 +8,11 @@ set -euo pipefail
 state="$HOME/.local/state/takumi"; mkdir -p "$state"
 phase=$(takumi phase current)
 last=$(cat "$state/phase" 2>/dev/null || true)
-[[ "$phase" == "$last" && "${1:-}" != "--force" ]] && exit 0
-printf '%s\n' "$phase" > "$state/phase"
+commit=$(head -n 1 "${TAKUMI_COMMIT_FILE:-/usr/share/takumi/commit}" 2>/dev/null || true)
+rendered=$(cat "$state/look-commit" 2>/dev/null || true)
+if [[ "$phase" == "$last" && "$commit" == "$rendered" && -s "$state/look/palette.toml" && "${1:-}" != "--force" ]]; then exit 0; fi
 takumi theme render "$(cat "$HOME/.config/takumi/theme" 2>/dev/null || echo ion)" "$phase"
 takumi theme apply
+# A failed render or apply must be retried on the next tick.
+printf '%s\n' "$phase" > "$state/phase"
+printf '%s\n' "$commit" > "$state/look-commit"
