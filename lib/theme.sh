@@ -306,6 +306,28 @@ theme_title_of() {
   printf '%s%s' "$first" "${t:1}"
 }
 
+# theme_foot_sequences <look>: OSC for existing foot windows. Use only six
+# hex digits from the rendered files. An explicit selection foreground in
+# an app-colours override takes precedence over the ordinary text colour.
+theme_foot_sequences() {
+  local look=$1 accent
+  [[ -r "$look/foot-theme.ini" ]] || return 0
+  accent=$(sed -n 's/^accent = "#\([0-9a-fA-F]\{6\}\)"/\1/p' "$look/palette.toml" 2>/dev/null | head -n 1 || true)
+  awk -F= -v accent="$accent" '
+    function colour(key, value) { printf "\033]%s;#%s\033\\", key, value }
+    BEGIN { if (accent != "") colour(12, accent) }
+    NF == 2 && length($2) == 6 && $2 ~ /^[0-9a-fA-F]+$/ {
+      if ($1 == "foreground") { fg = $2; colour(10, fg) }
+      else if ($1 == "background") colour(11, $2)
+      else if ($1 == "selection-background") colour(17, $2)
+      else if ($1 == "selection-foreground") sel = $2
+      else if ($1 ~ /^regular[0-7]$/) colour("4;" substr($1, 8), $2)
+      else if ($1 ~ /^bright[0-7]$/) colour("4;" (substr($1, 7) + 8), $2)
+    }
+    END { if (sel != "" || fg != "") colour(19, sel != "" ? sel : fg) }
+  ' "$look/foot-theme.ini"
+}
+
 # Folder icons in the theme's colour. Papirus ships its folders in two dozen colours (folder-blue.svg,
 # folder-blue-documents.svg, user-blue-home.svg, ...); Takumi points a small icon theme of its own,
 # ~/.local/share/icons/Takumi, at the colour nearest the accent and inherits the rest of Papirus. Papirus's
@@ -487,8 +509,21 @@ theme_faces_print() {
   local d
   while IFS= read -r d; do
     [[ -d "$d" ]] || continue
-    printf '%s\n' "$d"; cat "$d"/*.svg "$d"/apps.tsv 2>/dev/null || true
+    printf '%s\n' "$d"/*.svg; cat "$d"/*.svg "$d"/apps.tsv 2>/dev/null || true
   done < <(theme_face_dirs)
+}
+
+# An interrupted install or a removed file can leave the stamp intact.
+theme_icons_present() {
+  local d f
+  [[ -s "$theme_icon_dir/index.theme" && -e "$theme_icon_dir/48x48/places/folder.svg" ]] || return 1
+  while IFS= read -r d; do
+    for f in "$d"/*.svg; do
+      [[ -f "$f" && "${f##*/}" != tile.svg ]] || continue
+      [[ -s "$theme_icon_dir/scalable/apps/${f##*/}" ]] || return 1
+    done
+  done < <(theme_face_dirs)
+  return 0
 }
 
 # theme_folders <accent> <dark|light> [surface] [background] [foreground] [palette]: build the Takumi icon
@@ -506,7 +541,7 @@ theme_folders() {
   colour=$(theme_folder_colour "$accent") || return 1
   inherit=Papirus-Dark; [[ "$mode" == light ]] && inherit=Papirus-Light
   stamp="$colour $inherit $accent $sf $bg $fg v6 $({ printf '%s\n' "$palette"; theme_faces_print; } | cksum | tr ' ' -)"
-  if [[ "$(cat "$theme_icon_dir/.takumi" 2>/dev/null)" == "$stamp" ]]; then printf '%s\n' "$colour"; return 0; fi
+  if [[ "$(cat "$theme_icon_dir/.takumi" 2>/dev/null)" == "$stamp" ]] && theme_icons_present; then printf '%s\n' "$colour"; return 0; fi
   mkdir -p "$(dirname "$theme_icon_dir")"
   new="$theme_icon_dir.new"; rm -rf "$new"; mkdir -p "$new"
   for d in "$theme_icons_root/Papirus"/*x*/places; do
@@ -544,7 +579,12 @@ theme_folders() {
   printf '%s\n' "$stamp" > "$new/.takumi"
   rm -rf "$theme_icon_dir.old"
   [[ -d "$theme_icon_dir" ]] && mv "$theme_icon_dir" "$theme_icon_dir.old"
-  mv "$new" "$theme_icon_dir"; rm -rf "$theme_icon_dir.old"
+  if ! mv "$new" "$theme_icon_dir"; then
+    [[ ! -d "$theme_icon_dir.old" ]] || mv "$theme_icon_dir.old" "$theme_icon_dir"
+    rm -rf "$new"; return 1
+  fi
+  rm -rf "$theme_icon_dir.old"
+  theme_icons_changed=yes
   printf '%s\n' "$colour"
 }
 
@@ -628,6 +668,17 @@ theme_chromium_flags() {
   fi
 }
 
+# The login account must be able to read these copies even under umask 077.
+# Only publish completed files. Drop old overrides when the source is gone.
+theme_greeter_copy() {
+  local src=$1 dst=$2 tmp
+  if [[ ! -f "$src" ]]; then rm -f "$dst"; return; fi
+  tmp=$(mktemp "$dst.XXXXXX") || return 1
+  if ! cp -fL "$src" "$tmp" || ! chmod 0644 "$tmp" || ! mv -f "$tmp" "$dst"; then
+    rm -f "$tmp"; return 1
+  fi
+}
+
 # theme_sync_greeter <name> [look folder]: keep the login screen's copy of the theme (one palette per phase,
 # each phase's sky picture and the current sky) current in /var/lib/takumi/greeter (TAKUMI_GREETER_DIR in tests).
 theme_sync_greeter() {
@@ -637,19 +688,11 @@ theme_sync_greeter() {
   for p in dawn day dusk night; do
     mkdir -p "$g/$p" 2>/dev/null || true
     chmod 2775 "$g/$p" 2>/dev/null || true
-    TAKUMI_RENDER_OUT="$g/$p" TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render "$name" "$p" >/dev/null 2>&1 || true
+    TAKUMI_RENDER_OUT="$g/$p" TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render "$name" "$p" >/dev/null 2>&1 || continue
     bg=""
     [[ -n "$theme_dir" ]] && bg=$(theme_sky "$name" "$theme_dir" "$p")
-    if [[ -n "$bg" && -d "$g/$p" && -w "$g/$p" ]]; then
-      { cp -f "$bg" "$g/$p/sky.tmp" && chmod 0644 "$g/$p/sky.tmp" && mv -f "$g/$p/sky.tmp" "$g/$p/sky"; } 2>/dev/null || true
-    else
-      rm -f "$g/$p/sky" "$g/$p/sky.tmp" 2>/dev/null || true
-    fi
+    theme_greeter_copy "$bg" "$g/$p/sky" 2>/dev/null || true
   done
-  if [[ -e "$look/sky" ]]; then
-    { cp -fL "$look/sky" "$g/sky.tmp" && chmod 0644 "$g/sky.tmp" && mv -f "$g/sky.tmp" "$g/sky"; } 2>/dev/null || true
-  else
-    rm -f "$g/sky" "$g/sky.tmp" 2>/dev/null || true
-  fi
-  cp "$HOME/.config/takumi/phase.toml" "$g/phase.toml" 2>/dev/null || true
+  theme_greeter_copy "$look/sky" "$g/sky" 2>/dev/null || true
+  theme_greeter_copy "$HOME/.config/takumi/phase.toml" "$g/phase.toml" 2>/dev/null || true
 }

@@ -16,6 +16,18 @@ function searching(ready, paused, text, query, listedQuery) {
 // Section labels are rows too, so a note's index in the store is not its position on screen.
 function rowIndex(listed, id) { return listed.findIndex(r => r.note !== null && r.note.id === id); }
 
+// Keep only coordinates, scoped to the file version read or saved in this window.
+function remember(positions, id, seen, position) {
+    if (!id || !seen) return positions;
+    const recent = positions.filter(p => p.id !== id).slice(-31);
+    recent.push({ id: id, seen: seen, position: position });
+    return recent;
+}
+function positionFor(positions, doc) {
+    const mark = positions.find(p => p.id === doc.id && p.seen === doc.seen);
+    return mark ? mark.position : null;
+}
+
 function blank(text) { return !/\S/.test(text || ""); }
 
 // A note on the desk: the name its file has ("" until it is first kept), the mark of that file as it was read
@@ -161,7 +173,7 @@ function done(desk, code, out, err) {
             ev.said = (answered && v.said) || last(err);
         }
     } else if (job.what === "show") {
-        ev.ok = code === 0 && answered && typeof v.text === "string";
+        ev.ok = code === 0 && answered && v.id === job.id && typeof v.text === "string" && typeof v.seen === "string" && v.seen !== "";
         if (ev.ok) {
             desk.doc = Object.assign(sheet(), { id: v.id, seen: v.seen || "", kept: v.text, title: v.title || "", words: v.words || 0, pinned: v.pinned === true });
             ev.text = v.text; ev.open = true;

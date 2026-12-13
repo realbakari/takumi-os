@@ -22,6 +22,7 @@ Scope {
     // The open note, as Desk.js has it.
     readonly property var desk: Desk.make()
     property string openId: ""               // its file's name; "" for a note not kept yet
+    property string revision: ""             // mark belonging to the visible note
     property string keptText: ""             // its text as last read or kept
     property string title: ""
     property int words: 0
@@ -39,7 +40,7 @@ Scope {
     signal held()                            // closing was stopped: something could not be kept
 
     function mirror() {
-        openId = desk.doc.id; keptText = desk.doc.kept; title = desk.doc.title; words = desk.doc.words;
+        openId = desk.doc.id; revision = desk.doc.seen; keptText = desk.doc.kept; title = desk.doc.title; words = desk.doc.words;
         pinned = desk.doc.pinned; clash = desk.doc.clash;
         moving = Desk.moving(desk); keeping = Desk.keeping(desk);
     }
@@ -150,7 +151,7 @@ Scope {
         }
         if (ev.what === "save") {
             if (ev.ok) { failed = false; said = ev.beside ? Words.tr("Its file had changed, so yours is a new note beside it") : ""; }
-            else if (ev.code !== 7) { said = ev.said || Words.tr("The note could not be written"); failed = true; stay(); }
+            else if (ev.code !== 7) { said = ev.said || Words.tr("The note could not be written"); failed = true; missed(); stay(); }
             return;
         }
         if (ev.what === "remove" && ev.quiet) return;

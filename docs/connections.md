@@ -30,7 +30,10 @@ stands on zero, a faint wash under it, the newest reading a dot at its right end
 same length in every row, for its part of the busiest program's count; and the count, right-aligned.
 Pressing one lists its connections: where, the
 address and port, and what the port is for in words ("the web, sealed", "fetching mail"). Up and Down move
-the pick; Escape lets it go, and then closes the window.
+the pick. Ctrl+F filters program names, ignoring case. The map and counts still describe the whole
+computer. Enter leaves the field and picks the first match if nothing is chosen. Escape clears the
+filter, then the choice, then closes the window. In a narrow window, scroll past the program list for
+listeners and recent changes.
 
 **Listening.** What on this computer waits to be reached, a line a port: whether the network can reach it or
 only this computer, and which program holds it.
@@ -39,7 +42,7 @@ only this computer, and which program holds it.
 reading logs nothing: those were already open when you looked. The log is gone when the window closes.
 
 **Hold.** Space, or the Hold button, keeps the picture still; the time it was read turns to the waiting
-colour. Go on reads again.
+colour. Pending results are ignored while held. Go on reads again.
 
 ## What it shows, and from where
 

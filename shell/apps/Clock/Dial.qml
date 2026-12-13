@@ -87,14 +87,15 @@ Item {
             font.family: Style.uiFamily
             font.pixelSize: Sizes.dialReadout
             font.weight: 200
-            font.letterSpacing: -1.5
+            font.features: { "tnum": 1 }
+            font.letterSpacing: Sizes.dialReadout * Style.headingTracking
         }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: dial.subtext !== ""
             text: dial.subtext
-            color: dial.active ? Theme.accent : Theme.muted
+            color: dial.active ? Theme.accent : Theme.tint(Style.textDim)
             font.family: Style.uiFamily
             font.pixelSize: Style.caption
         }

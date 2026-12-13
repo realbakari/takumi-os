@@ -19,12 +19,23 @@ Item {
     readonly property bool beside: width >= Sizes.sideAbove
     focus: true
 
-    function pick(name) { store.chosen = store.chosen === name ? "\n" : name; }
+    function pick(name) { following = false; page.forceActiveFocus(); store.chosen = store.chosen === name ? "\n" : name; }
+    property bool following: false
     function move(by) {
-        const list = store.programs;
+        const list = store.matches;
         if (list.length === 0) return;
+        following = true;
         const at = list.findIndex(p => p.name === store.chosen);
         store.chosen = list[Math.max(0, Math.min(list.length - 1, at < 0 ? (by > 0 ? 0 : list.length - 1) : at + by))].name;
+    }
+    // Wait for expanded entries to settle before revealing a keyboard pick.
+    function reveal() {
+        if (!ready || !following) return;
+        const i = store.matches.findIndex(p => p.name === store.chosen);
+        const row = i < 0 ? null : entries.itemAt(i);
+        if (!row) return;
+        if (row.y < ledger.offset || row.y + Sizes.rowHeight > ledger.offset + ledger.height)
+            ledger.offset = Math.min(ledger.room, row.y);
     }
     function said() {
         const n = store.links.length;
@@ -34,7 +45,17 @@ Item {
              + (c > 0 ? " · " + Words.n(c, "{n} country", "{n} countries") : "");
     }
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Escape) { if (store.chosen !== "\n") store.chosen = "\n"; else page.closeRequested(); event.accepted = true; }
+        if (event.matches(StandardKey.Find)) {
+            search.forceActiveFocus();
+            search.selectAll();
+            event.accepted = true;
+        }
+        else if (event.key === Qt.Key_Escape && (search.activeFocus || search.text.length)) {
+            search.clear();
+            page.forceActiveFocus();
+            event.accepted = true;
+        }
+        else if (event.key === Qt.Key_Escape) { if (store.chosen !== "\n") store.chosen = "\n"; else page.closeRequested(); event.accepted = true; }
         else if (event.key === Qt.Key_Space) { if (!event.isAutoRepeat) store.held = !store.held; event.accepted = true; }
         else if (event.key === Qt.Key_Down) { page.move(1); event.accepted = true; }
         else if (event.key === Qt.Key_Up) { page.move(-1); event.accepted = true; }
@@ -45,9 +66,9 @@ Item {
         property string name: ""
         property int count: 0
         property bool quiet: false
-        width: Sizes.readout
+        width: Math.min(Sizes.readout, counts.width / counts.columns)
         spacing: Style.stepHair
-        Label { micro: true; text: parent.name }
+        Label { micro: true; text: parent.name; width: parent.width; elide: Text.ElideRight }
         Roll {
             text: String(parent.count)
             color: Theme.withAlpha(Theme.foreground, parent.quiet || parent.count === 0 ? Style.textFaint : 1)
@@ -66,6 +87,7 @@ Item {
         Item { id: inner; width: scroll.width; height: scroll.height; y: -scroll.offset }
         WheelHandler {
             onWheel: event => {
+                page.following = false;
                 const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
                 scroll.offset = Math.max(0, Math.min(scroll.room, scroll.offset - d));
             }
@@ -117,7 +139,7 @@ Item {
                 id: readAt
                 anchors.right: hold.left; anchors.rightMargin: Style.stepGroup
                 anchors.baseline: titleWord.baseline
-                visible: page.ready
+                visible: page.ready && x > titleWord.width + Style.stepGroup
                 text: page.store ? (page.store.held ? Words.tr("held at {time}", { time: page.store.readAt }) : Words.tr("read {time}", { time: page.store.readAt })) : ""
                 color: page.store && page.store.held ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
             }
@@ -134,7 +156,7 @@ Item {
                     activeFocusOnTab: true
                     border.width: activeFocus ? Style.hairline : 0
                     border.color: Theme.accent
-                    onClicked: page.store.held = !page.store.held
+                    onClicked: { page.forceActiveFocus(); page.store.held = !page.store.held; }
                     Keys.onReturnPressed: holder.clicked()
                     Text {
                         id: holdWord
@@ -153,7 +175,7 @@ Item {
             id: map
             anchors.top: head.bottom; anchors.topMargin: Style.stepItem
             anchors.left: parent.left; anchors.right: parent.right   // in the column: its edges are the page's edges
-            height: Math.min(Math.round(width * shape), Math.round(page.height * Sizes.mapShare))
+            height: Math.max(0, Math.min(Math.round(width * shape), Math.round(page.height * Sizes.mapShare), page.height - counts.height - Sizes.titleRow - Sizes.pad * 2 - Sizes.rowHeight * 5))
             here: page.ready ? page.store.here : null
             picking: page.ready && page.store.chosen !== "\n"
             spots: !page.ready ? [] : page.store.spots.map(s => ({ lat: s.lat, lon: s.lon, count: s.count, label: s.country + "  " + s.count,
@@ -181,9 +203,12 @@ Item {
             id: counts
             anchors.top: note.bottom; anchors.topMargin: Style.stepBlock
             anchors.left: parent.left; anchors.right: parent.right
-            height: Sizes.readouts
-            Row {
+            readonly property int columns: width < Sizes.readout * 4 ? 2 : 4
+            height: Sizes.readouts * (columns === 2 ? 2 : 1)
+            Grid {
                 id: countRow
+                columns: counts.columns
+                rowSpacing: Style.stepItem
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 Readout { name: Words.tr("The world"); count: page.ready ? page.store.world : 0 }
@@ -237,9 +262,55 @@ Item {
         }
 
         // --- The programs ---
+        Item {
+            id: programHead
+            anchors.top: rule.bottom; anchors.topMargin: Style.stepItem
+            anchors.left: ledger.left
+            width: ledger.width
+            height: Sizes.buttonHeight
+            Label { id: programsLabel; anchors.verticalCenter: parent.verticalCenter; micro: true; text: Words.tr("Programs") }
+            Rectangle {
+                anchors.right: parent.right
+                width: Math.min(Sizes.readout * 2, parent.width - programsLabel.width - Style.stepGroup)
+                height: parent.height
+                color: Theme.tint(Style.fillHover)
+                radius: Style.rowRadius
+                border.width: search.activeFocus ? Style.hairline : 0
+                border.color: Theme.accent
+                TextInput {
+                    id: search
+                    anchors { left: parent.left; leftMargin: Style.stepGroup; right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.body
+                    selectionColor: Theme.accentTint(Style.fillTileOn)
+                    selectedTextColor: Theme.foreground
+                    color: Theme.foreground
+                    selectByMouse: true
+                    clip: true
+                    Accessible.name: Words.tr("Filter programs")
+                    onTextChanged: {
+                        if (!page.store) return;
+                        page.store.query = text;
+                        if (!page.store.matches.some(p => p.name === page.store.chosen)) page.store.chosen = "\n";
+                        ledger.offset = 0;
+                    }
+                    Keys.onReturnPressed: {
+                        page.forceActiveFocus();
+                        if (page.store.chosen === "\n") page.move(1);
+                    }
+                    Label {
+                        anchors.fill: parent
+                        visible: !search.text && !search.preeditText
+                        text: Words.tr("Filter programs")
+                        dim: Style.textDim
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+        }
         Scroll {
             id: ledger
-            anchors.top: rule.bottom; anchors.topMargin: Style.stepGroup
+            anchors.top: programHead.bottom; anchors.topMargin: Style.stepTight
             anchors.left: parent.left
             anchors.right: page.beside ? side.left : parent.right
             anchors.rightMargin: page.beside ? Style.stepRegion : 0
@@ -247,14 +318,22 @@ Item {
             Column {
                 width: ledger.width
                 spacing: Style.stepHair
-                Label { micro: true; text: Words.tr("Programs"); height: Sizes.lineHeight }
+                onPositioningComplete: Qt.callLater(page.reveal)
+                Label {
+                    visible: page.ready && page.store.programs.length > 0 && !page.store.matches.length
+                    dim: Style.textDim
+                    text: Words.tr("No matching programs")
+                }
                 Label {
                     visible: page.ready && page.store.programs.length === 0
                     dim: Style.textDim
+                    width: parent.width
+                    wrapMode: Text.WordWrap
                     text: Words.tr("Nothing is connected. A program that reaches out will appear here.")
                 }
                 Repeater {
-                    model: page.ready ? page.store.programs : []
+                    id: entries
+                    model: page.ready ? page.store.matches : []
                     Column {
                         id: entry
                         required property var modelData
@@ -321,27 +400,31 @@ Item {
                             Item {
                                 id: line
                                 required property var modelData
-                                width: entry.width; height: Sizes.lineHeight
+                                readonly property bool stacked: width < Sizes.readout * 4
+                                width: entry.width; height: Sizes.lineHeight * (stacked ? 2 : 1)
                                 Label {
                                     id: lineFar
                                     anchors.left: parent.left; anchors.leftMargin: Style.stepGroup
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.round(parent.width * 0.26)
+                                    height: Sizes.lineHeight
+                                    width: Math.round(parent.width * (line.stacked ? 0.42 : 0.26))
                                     font.pixelSize: Style.caption
                                     dim: Style.textDim
                                     text: (line.modelData.way === "in" ? Words.tr("from {place}", { place: page.store.far(line.modelData) }) : page.store.far(line.modelData))
                                 }
                                 Fixed {
                                     id: lineTo
-                                    anchors.left: lineFar.right; anchors.leftMargin: Style.stepItem
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.round(parent.width * 0.40)
+                                    anchors.left: line.stacked ? lineFar.left : lineFar.right
+                                    anchors.leftMargin: line.stacked ? 0 : Style.stepItem
+                                    anchors.bottom: parent.bottom
+                                    height: Sizes.lineHeight
+                                    width: line.stacked ? parent.width - Style.stepGroup * 2 : Math.round(parent.width * 0.40)
                                     text: line.modelData.to + "  " + line.modelData.proto + " " + line.modelData.port
                                 }
                                 Label {
-                                    anchors.left: lineTo.right; anchors.leftMargin: Style.stepItem
+                                    anchors.left: line.stacked ? lineFar.right : lineTo.right
+                                    anchors.leftMargin: Style.stepItem
                                     anchors.right: parent.right; anchors.rightMargin: Style.stepGroup
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    height: Sizes.lineHeight
                                     font.pixelSize: Style.caption
                                     dim: Style.textMicro
                                     text: line.modelData.what
@@ -351,6 +434,7 @@ Item {
                         Item { width: 1; height: entry.open ? Style.stepItem : 0 }
                     }
                 }
+                Item { id: narrowHome; width: ledger.width; height: page.beside ? 0 : sideContent.height }
             }
         }
 
@@ -362,8 +446,11 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             width: Sizes.sideWidth
+            Item { id: sideHome; width: side.width; height: page.beside ? sideContent.height : 0 }
             Column {
-                width: side.width
+                id: sideContent
+                parent: page.beside ? sideHome : narrowHome
+                width: parent.width
                 Label { micro: true; text: Words.tr("Listening"); height: Sizes.lineHeight }
                 Label {
                     visible: page.ready && page.store.doors.length === 0
@@ -378,7 +465,7 @@ Item {
                         id: door
                         required property var modelData
                         readonly property bool open: modelData.kind !== "self"
-                        width: side.width; height: Sizes.lineHeight
+                        width: sideContent.width; height: Sizes.lineHeight
                         Fixed {
                             id: doorPort
                             anchors.verticalCenter: parent.verticalCenter
@@ -418,7 +505,7 @@ Item {
                     Item {
                         id: change
                         required property var modelData
-                        width: side.width; height: Sizes.lineHeight
+                        width: sideContent.width; height: Sizes.lineHeight
                         Fixed {
                             id: changeAt
                             anchors.verticalCenter: parent.verticalCenter

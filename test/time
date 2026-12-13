@@ -345,5 +345,9 @@ check "timers: each one counting down, Enter stops" '[[ "$(rows timer | jq -r "s
 check "unrelated words, or under three letters: nothing" '[[ -z "$(rows zebra)" && -z "$(rows ti)" ]]'
 check "every row is JSON with an id, a title, a kind and a glyph" '[[ -z "$(for w in time remind timer weather tokyo; do rows $w; done | jq -c "select((.id and .title and .kind and .glyph) | not)")" ]]'
 
+check "all four forecast drawings refresh with the active palette" 'w=shell/apps/Clock/WeatherPage.qml; [[ $(grep -c "ForecastDrawing {" "$w") == 4 ]] && grep -q "paletteRevision: Theme.revision" "$w" && grep -q "onPaletteRevisionChanged: requestPaint()" "$w"'
+
+if command -v node >/dev/null; then check "stopwatch laps use press time and exclude pauses" 'node test/clock-stopwatch.js'; fi
+
 echo "   $n time checks against fake timedated, systemd, curl and NetworkManager"
 exit $status

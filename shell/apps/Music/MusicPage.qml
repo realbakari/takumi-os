@@ -19,7 +19,43 @@ Item {
     // The Music folder has no songs (read, not still reading): the page says where songs come from instead.
     readonly property bool bare: store !== null && !store.reading && store.albums.length === 0
 
-    function find() { input.forceActiveFocus(); input.selectAll(); }
+    function find() { if (!bare) { input.forceActiveFocus(); input.selectAll(); } }
+    function showAlbum(a, path, takeFocus) {
+        open = a;
+        if (!a) { if (takeFocus && !bare) grid.forceActiveFocus(); return; }
+        const i = a.songs.findIndex(s => s.p === path);
+        list.currentIndex = Math.max(0, i);
+        if (takeFocus) list.forceActiveFocus();
+        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+    }
+    function browse(index) {
+        if (index < 0 || index >= shown.length) return;
+        grid.currentIndex = index;
+        showAlbum(shown[index], song ? song.p : "", true);
+    }
+    function back() {
+        if (!open) return;
+        const i = shown.findIndex(a => a.id === open.id);
+        open = null;
+        if (i >= 0) grid.currentIndex = i;
+        grid.forceActiveFocus();
+    }
+    function playTrack(i) {
+        if (!open || i < 0 || i >= open.songs.length) return;
+        list.currentIndex = i;
+        list.forceActiveFocus();
+        if (song && song.p === open.songs[i].p) store.act(["pause"]);
+        else store.playAlbum(open.id, i);
+    }
+    Connections {
+        target: page.store
+        function onAlbumsChanged() {
+            if (!page.open) return;
+            const path = page.open.songs[list.currentIndex]?.p ?? "";
+            const current = page.store.albums.find(a => a.id === page.open.id);
+            page.showAlbum(current ?? null, path, list.activeFocus);
+        }
+    }
     readonly property var shown: {
         if (!store) return [];
         const q = words.trim().toLowerCase();
@@ -29,6 +65,8 @@ Item {
     }
     function said() {
         if (!store) return "";
+        if (store.libraryFailed) return Words.tr("Could not read your Music folder");
+        if (store.reading && store.albums.length > 0) return Words.tr("Refreshing albums");
         if (song) return Words.tr("{song} by {artist}", { song: song.t, artist: song.a || Words.tr("someone unnamed") }) + (now.paused ? " · " + Words.tr("paused") : "");
         if (store.reading && store.albums.length === 0) return Words.tr("Reading your Music folder");
         if (store.albums.length === 0) return Words.tr("No songs yet");
@@ -47,6 +85,11 @@ Item {
         raised: true
         selected: lit
         accessibleName: words
+        activeFocusOnTab: true
+        border.width: activeFocus ? Style.hairline : 0
+        border.color: Theme.accent
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
         Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accent : Theme.foreground }
     }
     // An album's picture, or its first letter on a faint tile when it has none.
@@ -83,10 +126,18 @@ Item {
     Item {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: title.implicitHeight
-        Label { id: title; text: Words.tr("Music"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
+        height: Math.max(title.implicitHeight, refresh.height)
+        Verb {
+            id: refresh
+            anchors.right: parent.right
+            words: page.store && page.store.libraryFailed ? Words.tr("Try again") : Words.tr("Refresh")
+            enabled: page.store !== null && !page.store.reading
+            opacity: enabled ? 1 : Style.textDim
+            onClicked: page.store.look()
+        }
+        Label { id: title; anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Music"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
         Label {
-            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
+            anchors { left: title.right; leftMargin: Style.stepGroup; right: refresh.left; rightMargin: Style.stepGroup; baseline: title.baseline }
             text: page.said()
             font.pixelSize: Style.body
             dim: Style.textDim
@@ -132,39 +183,10 @@ Item {
                                 : Words.tr("It keeps playing with this window closed, and its volume is in the Audio Deck as Music.")
             }
         }
-        // Where it is in the song: a hairline that fills, and the two times in figures that keep their width.
-        Item {
+        SeekBar {
             visible: page.song !== null
             width: parent.width
-            height: Sizes.track + Style.stepItem + times.implicitHeight
-            Rectangle {
-                id: line
-                width: parent.width
-                height: Sizes.track
-                radius: height / 2
-                color: Theme.tint(Style.lineHair)
-                Rectangle {
-                    width: page.now.length > 0 ? parent.width * Math.min(1, page.now.at / page.now.length) : 0
-                    height: parent.height
-                    radius: parent.radius
-                    color: page.now.paused ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.accent
-                }
-            }
-            Label {
-                id: times
-                anchors { left: parent.left; top: line.bottom; topMargin: Style.stepItem }
-                text: page.store ? page.store.clock(page.now.at) : ""
-                font.pixelSize: Style.caption
-                font.family: Style.monoFamily
-                dim: Style.textDim
-            }
-            Label {
-                anchors { right: parent.right; baseline: times.baseline }
-                text: page.store ? page.store.clock(page.now.length) : ""
-                font.pixelSize: Style.caption
-                font.family: Style.monoFamily
-                dim: Style.textFaint
-            }
+            store: page.store
         }
         Flow {
             width: parent.width
@@ -210,7 +232,7 @@ Item {
         spacing: Style.stepGroup
         Label {
             width: parent.width
-            text: Words.tr("Your Music folder has no songs yet")
+            text: page.store && page.store.libraryFailed ? Words.tr("Your library is unavailable") : Words.tr("Your Music folder has no songs yet")
             font.pixelSize: Style.title
             font.weight: Font.DemiBold
             wrapMode: Text.WordWrap
@@ -218,7 +240,7 @@ Item {
         Label {
             width: parent.width
             bottomPadding: Style.stepTight
-            text: Words.tr("Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.")
+            text: page.store && page.store.libraryFailed ? Words.tr("Check that your Music folder is available and try again.") : Words.tr("Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.")
             font.pixelSize: Style.body
             dim: Style.textDim
             wrapMode: Text.WordWrap
@@ -267,7 +289,12 @@ Item {
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
                 onTextChanged: { page.words = text; page.open = null; }
-                onAccepted: if (page.shown.length === 1) page.open = page.shown[0]
+                Accessible.name: Words.tr("Find an album, artist or song")
+                onAccepted: {
+                    if (page.shown.length === 1) page.browse(0);
+                    else if (page.shown.length) grid.forceActiveFocus();
+                }
+                Keys.onDownPressed: { if (page.open) list.forceActiveFocus(); else if (page.shown.length) grid.forceActiveFocus(); }
                 Keys.onEscapePressed: { text = ""; focus = false; }
             }
         }
@@ -285,29 +312,35 @@ Item {
             id: grid
             visible: page.open === null
             anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+            anchors.rightMargin: -gutter
             clip: true
-            readonly property int across: Math.max(1, Math.floor(width / (Sizes.tile + Style.stepRegion)))
+            readonly property int gutter: page.wide ? Style.stepRegion : Style.stepItem
+            readonly property int across: Math.max(1, Math.floor(width / (Sizes.tile + gutter)))
             cellWidth: Math.floor(width / across)
-            cellHeight: cellWidth - Style.stepRegion + Style.stepItem + Style.stepHair * 2 + Style.body * 2 + Style.caption * 2
+            cellHeight: cellWidth - gutter + Style.stepItem + Style.stepHair * 2 + Style.body * 2 + Style.caption * 2
             model: page.shown
+            activeFocusOnTab: activeFocus || count > 0
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) page.browse(currentIndex); }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) page.browse(currentIndex); }
             boundsBehavior: Flickable.StopAtBounds
             delegate: Pressable {
                 id: tile
                 required property var modelData
                 readonly property bool on: page.song !== null && page.song.k === modelData.id
-                width: grid.cellWidth - Style.stepRegion
+                width: grid.cellWidth - grid.gutter
                 height: grid.cellHeight - Style.stepItem
                 color: "transparent"
                 radius: Style.rowRadius
                 accessibleName: modelData.title + ", " + modelData.artist
-                onClicked: page.open = modelData
+                required property int index
+                onClicked: page.browse(index)
                 Cover {
                     id: art
                     width: parent.width
                     height: width
                     source: tile.modelData.cover
                     letter: tile.modelData.title
-                    border.width: tile.on ? Style.hairline * 2 : 0
+                    border.width: grid.activeFocus && tile.GridView.isCurrentItem ? Style.stepTight : tile.on ? Style.hairline * 2 : 0
                     border.color: Theme.accent
                     opacity: tile.pressed ? 0.85 : 1
                 }
@@ -356,7 +389,7 @@ Item {
                         height: backWords.implicitHeight + Style.stepTight * 2
                         radius: Style.rowRadius
                         accessibleName: backWords.text
-                        onClicked: page.open = null
+                        onClicked: page.back()
                         Label { id: backWords; anchors.centerIn: parent; text: Words.tr("‹ All albums"); font.pixelSize: Style.caption; dim: Style.textDim }
                     }
                     Label {
@@ -388,6 +421,9 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: album.a ? album.a.songs : []
+                activeFocusOnTab: activeFocus || count > 0
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) page.playTrack(currentIndex); }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) page.playTrack(currentIndex); }
                 delegate: Pressable {
                     id: row
                     required property var modelData
@@ -398,7 +434,9 @@ Item {
                     radius: Style.rowRadius
                     selected: on
                     accessibleName: modelData.t
-                    onClicked: on ? page.store.act(["pause"]) : page.store.playAlbum(album.a.id, index)
+                    border.width: list.activeFocus && row.ListView.isCurrentItem ? Style.hairline : 0
+                    border.color: Theme.accent
+                    onClicked: page.playTrack(index)
                     // The playing song's mark, else its number.
                     Rectangle {
                         visible: row.on

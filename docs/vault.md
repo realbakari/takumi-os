@@ -15,7 +15,10 @@ and is not undone.
 
 The window keeps the same margin as every Takumi app, 28 pixels on each side,
 with the four pages named across its top: **Logins**, **Codes**, **New
-password** and **Backup**.
+password** and **Backup**. The tabs wrap as needed and feedback has its own
+line beneath them. Sign-in keys are masked while editing. Leaving a form
+clears its secret fields. Switching tabs or leaving the window hides revealed
+passwords and backup keys, including a reply that has not arrived yet.
 
 **Codes.** The six digits (or eight, if the site says so) an authenticator app
 would show: [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238), SHA-1, SHA-256

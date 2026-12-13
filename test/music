@@ -71,7 +71,9 @@ while True:
         elif cmd == ["cycle", "pause"]: props["pause"] = not props["pause"]
         elif cmd[0] == "playlist-next": props["playlist-pos"] += 1; log("next")
         elif cmd[0] == "playlist-prev": props["playlist-pos"] -= 1; log("prev")
-        elif cmd[0] == "seek": props["time-pos"] = 0; log("seek " + str(cmd[1]))
+        elif cmd[0] == "seek":
+            if cmd[1] > props["duration"]: out["error"] = "command failed"
+            else: props["time-pos"] = cmd[1]; log("seek " + str(cmd[1]))
         c.sendall((json.dumps({"event": "noise"}) + "\n" + json.dumps(out) + "\n").encode())
     c.close()
 PY
@@ -104,6 +106,7 @@ check "a changed song is read again, a song gone leaves the library ($(tail -n 1
 : > "$kob/02 Freddie Freeloader.flac"; takumi music list >/dev/null
 
 # Playing.
+check "seeking needs playback and a non-negative whole second" '[[ "$(said takumi music seek 12)" == "1|No music is playing" && "$(said takumi music seek -1)" == 2\|* && "$(said takumi music seek 3.5)" == 2\|* ]]'
 check "nothing plays before something is played" '[[ "$(takumi music now)" == "{\"playing\":false}" && "$(said takumi music)" == "0|No music is playing. Type takumi music and an album, an artist or a song." ]]'
 check "words that match nothing: 1, said" '[[ "$(said takumi music play bossa nova)" == "1|Nothing in your music is called bossa nova" ]]'
 check "anything else: usage" '[[ "$(said takumi music play --loud)" == 2\|usage:* && "$(said takumi music list --all)" == 2\|usage:* ]]'
@@ -116,6 +119,8 @@ now=$(takumi music now)
 check "what plays, read back: the song, its album and picture, where it is, what comes next" '[[ "$(jq -c "[.playing, .paused, .at, .length, .place, .count, .song.t, .song.b, (.song.cover | length > 0), [.next[].t]]" <<< "$now")" == "[true,false,10,562,0,2,\"So What\",\"Kind of Blue\",true,[\"Freddie Freeloader\"]]" ]]'
 check "takumi music says it in words" '[[ "$(takumi music)" == "Playing So What by Miles Davis, from Kind of Blue" ]]'
 check "pause, and pause again plays on" '[[ "$(takumi music pause)" == "Paused" && "$(takumi music now | jq .paused)" == true && "$(takumi music pause)" == "Playing on" ]]'
+check "seeking preserves pause and reads back the chosen position" 'takumi music pause >/dev/null && takumi music seek 045 >/dev/null && takumi music now | jq -e ".paused and .at == 45" >/dev/null && takumi music pause >/dev/null'
+check "a rejected seek leaves the position alone" '[[ "$(said takumi music seek 600)" == "1|Could not seek in this song" && "$(takumi music now | jq .at)" == 45 ]]'
 check "next" '[[ "$(takumi music next)" == "Next song" ]] && grep -qx next "$FAKE/mpv-log" && [[ "$(takumi music now | jq -r .song.t)" == "Freddie Freeloader" ]]'
 check "back, ten seconds in: the song from its start" '[[ "$(takumi music back)" == "From the start" ]] && grep -qx "seek 0" "$FAKE/mpv-log"'
 check "back, at its start: the song before" '[[ "$(takumi music back)" == "Previous song" ]] && grep -qx prev "$FAKE/mpv-log"'
@@ -139,6 +144,8 @@ check "the window runs nothing but takumi" '! grep -rqE "FileView|\"sh\"|\"bash\
 check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
 check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
 check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi music open" default/applications/takumi-music.desktop && [[ -f default/app-faces/takumi-music.svg ]] && grep -qE "^takumi[[:space:]]+Music[[:space:]]+takumi-music" default/app-faces/apps.tsv'
+
+if command -v node >/dev/null; then check "a library error retains the previous albums until a successful refresh" 'node test/music-library.js'; fi
 
 echo "   $n music checks"
 exit $status

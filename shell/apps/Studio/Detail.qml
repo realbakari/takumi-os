@@ -5,12 +5,42 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Item {
+Flickable {
     id: pane
     property var library
     readonly property var capture: library ? library.current : null
     readonly property bool picture: library ? library.isPicture(capture) : false
     signal blur()
+    clip: true
+    contentWidth: width
+    contentHeight: Math.max(height, capture ? body.height : 0)
+    boundsBehavior: Flickable.StopAtBounds
+    flickableDirection: Flickable.VerticalFlick
+    function page(direction) {
+        contentY = Math.max(0, Math.min(contentHeight - height, contentY + direction * Math.max(1, height - Sizes.verbHeight)));
+    }
+    function revealEnd() {
+        // A reply can replace a short confirmation with the full action list in one frame.
+        body.forceLayout();
+        contentY = Math.max(0, contentHeight - height);
+    }
+    Connections {
+        target: pane.library
+        function onSelectedChanged() { pane.contentY = 0; }
+        function onAskingChanged() { if (pane.library.asking) Qt.callLater(pane.revealEnd); }
+        function onSaidChanged() { if (pane.library.said) Qt.callLater(pane.revealEnd); }
+    }
+    Connections {
+        target: pane.Window.window
+        function onActiveFocusItemChanged() {
+            const item = pane.Window.window?.activeFocusItem;
+            if (!item || (item.parent !== verbs && item.parent !== confirm)) return;
+            const top = item.mapToItem(pane.contentItem, 0, 0).y;
+            if (top < pane.contentY) pane.contentY = Math.max(0, top - Style.stepHair);
+            else if (top + item.height > pane.contentY + pane.height)
+                pane.contentY = Math.min(pane.contentHeight - pane.height, top + item.height + Style.stepHair - pane.height);
+        }
+    }
 
     // Nothing yet: say how captures get here.
     Column {
@@ -124,12 +154,13 @@ Item {
 
         // Moving to the Trash, asked in place of the verbs. The red is for the verb that takes it away.
         Column {
+            id: confirm
             width: parent.width
             spacing: Style.stepItem
             visible: pane.library && pane.library.asking === "delete"
             Label {
                 width: parent.width
-                wrapMode: Text.WordWrap; elide: Text.ElideNone
+                wrapMode: Text.Wrap; elide: Text.ElideNone
                 text: pane.capture ? Words.tr("Move “{name}” to the Trash? Files can put it back.", { name: pane.library.name(pane.capture.path) }) : ""
                 font.pixelSize: Style.body
             }
@@ -139,6 +170,7 @@ Item {
 
         // What the last verb said, under the verbs, so it never covers one.
         Label {
+            visible: !!text
             width: parent.width
             leftPadding: Style.stepGroup
             wrapMode: Text.WordWrap; elide: Text.ElideNone

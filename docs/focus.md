@@ -19,7 +19,9 @@ disturb until 10:50 · urgent messages and alarms still come". Then:
 - a kind, if you chose one, opens its apps, changes the look, and lets its
   people through (below).
 
-**During.** The window shows the intention and the time left as the one large
+**During.** Ctrl+P pauses or resumes a timed session. It leaves a quiet-only
+session alone. Only the current page accepts input while the view fades.
+The window shows the intention and the time left as the one large
 number, in minutes until the last minute, when it shows seconds: nothing ticks
 while there is more than a minute to go. Under it, do not disturb and who still
 gets through, then **Pause** and **End early**. Paused, the line says "Paused ·

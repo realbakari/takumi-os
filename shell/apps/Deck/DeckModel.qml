@@ -12,6 +12,7 @@ Item {
     id: store
     visible: false
 
+    property bool adjusting: false    // a fader has the pointer
     property bool loaded: false
     property bool running: false       // the sound server answers
     property string failed: ""         // why the last reading gave nothing, in words; "" when it worked
@@ -59,9 +60,13 @@ Item {
             store.failed = "";
             stuck.gaveUp = false;
             store.running = j.running === true;
+            // A data poll must not destroy a delegate mid-grab. The next read
+            // (also scheduled after a release) catches any deferred changes.
+            if (store.adjusting) return;
             store.outputs = j.outputs ?? [];
             store.inputs = j.inputs ?? [];
-            store.playing = j.playing ?? [];
+            const playing = j.playing ?? [];
+            if (JSON.stringify(playing) !== JSON.stringify(store.playing)) store.playing = playing;
             store.listening = j.listening ?? [];
             store.players = j.players ?? [];
             store.loaded = true;

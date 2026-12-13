@@ -111,12 +111,14 @@ Rectangle {
                 id: stateWords
                 x: detail.stacked ? stepText.x : parent.width - width
                 y: detail.stacked ? 0 : Math.max(0, (AskStyle.slot - height) / 2)
-                width: detail.stacked ? parent.width - x : Math.min(implicitWidth, parent.width * 0.4)
+                TextMetrics { id: statusMetrics; font: stateWords.font; text: stateWords.text }
+                width: detail.stacked ? parent.width - stepText.x : Math.min(Math.ceil(statusMetrics.advanceWidth), parent.width * 0.4)
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
                 micro: true
                 text: card.waiting ? Words.tr("Waits for you")
                     : card.failed ? Words.tr("Did not work")
+                    : card.st === "interrupted" ? Words.tr("Interrupted")
                     : card.st === "skipped" ? Words.tr("Skipped")
                     : card.st === "queued" ? (card.risk > 0 ? Words.tr("Asks before it runs") : Words.tr("Next"))
                     : card.st === "approved" ? Words.tr("Approved")

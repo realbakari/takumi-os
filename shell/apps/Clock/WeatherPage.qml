@@ -22,6 +22,8 @@ Item {
     readonly property bool has: got !== null && got.now !== undefined
     readonly property bool off: got !== null && got.shown === false && !has
     readonly property bool twelve: got !== null && got.format === "12h"
+    // The small forecast labels are information, including on pale backgrounds.
+    readonly property color detailInk: Theme.tint(0.86)
     readonly property bool wide: width >= Style.space(760)
     readonly property real leftWidth: wide ? Math.round((width - Style.stepRegionWide) * 0.52) : width
     readonly property real rightWidth: wide ? width - leftWidth - Style.stepRegionWide : width
@@ -67,6 +69,14 @@ Item {
         }
     }
 
+    // A Canvas retains pixels until painted again. Use the finished palette, including
+    // phase and preview changes, even when this forecast stays cached for half an hour.
+    component ForecastDrawing: Canvas {
+        readonly property int paletteRevision: Theme.revision
+        onPaletteRevisionChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
+    }
+
     // A word you press: a place, or one of the two things the off page offers.
     component Word: Pressable {
         id: word
@@ -92,8 +102,10 @@ Item {
         height: partText.implicitHeight + Style.stepItem
         Text {
             id: partText
+            width: parent.width
+            wrapMode: Text.WordWrap
             text: parent.text
-            color: Theme.muted
+            color: weather.detailInk
             font.family: Style.uiFamily
             font.pixelSize: Style.caption
         }
@@ -113,10 +125,12 @@ Item {
             anchors.right: slot.left; anchors.rightMargin: Style.stepItem
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.stepHair
-            Text { text: measure.label; color: Theme.muted; font.family: Style.uiFamily; font.pixelSize: Style.caption }
+            Text { text: measure.label; color: weather.detailInk; font.family: Style.uiFamily; font.pixelSize: Style.caption }
             Text {
                 width: parent.width
                 text: measure.value
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: Style.body
                 color: Theme.foreground
                 elide: Text.ElideRight
                 font.family: Style.uiFamily
@@ -125,7 +139,7 @@ Item {
             Text {
                 width: parent.width
                 text: measure.note
-                color: Theme.muted
+                color: weather.detailInk
                 elide: Text.ElideRight
                 font.family: Style.uiFamily
                 font.pixelSize: Style.caption
@@ -175,7 +189,7 @@ Item {
                 wrapMode: Text.Wrap
                 lineHeight: 1.25
                 text: "It comes from Open-Meteo. Asking sends the name of your city, " + (weather.got ? weather.got.place : "") + ", and where on the map that is; nothing else, and no account."
-                color: Theme.muted
+                color: weather.detailInk
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
             }
@@ -200,9 +214,11 @@ Item {
         Item {
             visible: weather.has
             width: parent.width
-            height: Math.max(degrees.implicitHeight, said.height)
+            readonly property bool stacked: width - degrees.implicitWidth < Style.space(200)
+            height: stacked ? degrees.implicitHeight + Style.stepItem + said.height : Math.max(degrees.implicitHeight, said.height)
             Text {
                 id: degrees
+                y: parent.stacked ? 0 : Math.round((parent.height - height) / 2)
                 text: weather.has ? weather.got.now.temp + "°" : ""
                 color: Theme.foreground
                 font.family: Style.uiFamily
@@ -211,14 +227,17 @@ Item {
             }
             Column {
                 id: said
-                anchors.left: degrees.right; anchors.leftMargin: Style.stepRegion
-                anchors.right: parent.right
-                anchors.verticalCenter: degrees.verticalCenter
+                x: parent.stacked ? 0 : degrees.width + Style.stepRegion
+                y: parent.stacked ? degrees.height + Style.stepItem : Math.round((parent.height - height) / 2)
+                width: Math.max(0, parent.width - x)
                 spacing: Style.stepSnug
                 Row {
+                    width: parent.width
                     spacing: Style.stepItem
-                    Icon { anchors.verticalCenter: parent.verticalCenter; name: weather.has ? weather.got.now.glyph : "sun"; size: Style.space(22); color: Theme.accent }
+                    Icon { id: currentSky; anchors.verticalCenter: parent.verticalCenter; name: weather.has ? weather.got.now.glyph : "sun"; size: Style.space(22); color: Theme.accent }
                     Text {
+                        width: Math.max(0, parent.width - currentSky.width - parent.spacing)
+                        wrapMode: Text.Wrap
                         text: weather.has ? weather.cap(weather.got.now.words) + " in " + weather.got.place : ""
                         color: Theme.foreground
                         font.family: Style.uiFamily
@@ -238,7 +257,7 @@ Item {
                     wrapMode: Text.Wrap
                     text: weather.has ? "High " + weather.got.now.high + "° · low " + weather.got.now.low + "° · feels like " + weather.got.now.feels + "°: "
                         + weather.got.now.feels_why.charAt(0).toLowerCase() + weather.got.now.feels_why.slice(1) : ""
-                    color: Theme.muted
+                    color: weather.detailInk
                     font.family: Style.uiFamily
                     font.pixelSize: Style.caption
                 }
@@ -254,18 +273,18 @@ Item {
             Item {
                 id: day
                 width: parent.width
-                height: Style.space(168)
+                height: Style.space(188)
                 readonly property var hours: weather.has ? weather.got.hours : []
-                readonly property real edge: Style.space(18)
+                readonly property real edge: Style.space(weather.twelve ? 22 : 18)
                 readonly property real step: hours.length > 1 ? (width - edge * 2) / (hours.length - 1) : 0
                 readonly property real ceiling: Style.space(50)         // room for a glyph and a number over the line
-                readonly property real floor: height - Style.space(24)   // the hours are written under this
+                readonly property real floor: height - Style.space(44)   // rain and hours each have a line below the plot
                 readonly property int coolest: hours.length ? Math.min.apply(null, hours.map(h => h.temp)) : 0
                 readonly property int warmest: hours.length ? Math.max.apply(null, hours.map(h => h.temp)) : 1
                 function across(i) { return edge + i * step; }
                 function up(t) { return floor - Style.space(26) - (warmest === coolest ? 0.5 : (t - coolest) / (warmest - coolest)) * (floor - Style.space(26) - ceiling); }
 
-                Canvas {
+                ForecastDrawing {
                     id: drawn
                     anchors.fill: parent
                     antialiasing: true
@@ -323,11 +342,11 @@ Item {
                         id: mark
                         required property var modelData
                         required property int index
-                        visible: index % 3 === 0
+                        visible: index % (day.step * 3 < width ? 6 : 3) === 0
                         x: day.across(index) - width / 2
                         width: Style.space(48)
                         height: day.height
-                        Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 0; name: mark.modelData.glyph; size: Style.iconSmall; color: Theme.muted }
+                        Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 0; name: mark.modelData.glyph; size: Style.iconSmall; color: weather.detailInk }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: day.up(mark.modelData.temp) - implicitHeight - Style.stepSnug
@@ -345,18 +364,18 @@ Item {
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: day.floor - implicitHeight - Style.stepHair
+                            y: day.floor + Style.stepHair
                             visible: mark.modelData.rain >= 20
                             text: mark.modelData.rain + "%"
-                            color: Theme.accent
+                            color: Theme.foreground
                             font.family: Style.uiFamily
                             font.pixelSize: Style.caption
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: day.floor + Style.stepSnug
+                            y: day.floor + Style.space(20)
                             text: mark.index === 0 ? "Now" : weather.hourWord(mark.modelData.hour)
-                            color: mark.index === 0 ? Theme.foreground : Theme.muted
+                            color: mark.index === 0 ? Theme.foreground : weather.detailInk
                             font.family: Style.uiFamily
                             font.pixelSize: Style.caption
                         }
@@ -383,12 +402,14 @@ Item {
                         required property int index
                         readonly property real span: Math.max(1, weather.spanHigh - weather.spanLow)
                         width: days.width
-                        height: Style.space(40)
+                        readonly property bool compact: width < Style.space(360)
+                        height: Style.space(compact ? 58 : 40)
                         Rectangle { visible: row.index > 0; width: parent.width; height: Style.hairline; color: Theme.tint(0.06) }
                         Text {
                             id: name
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Style.space(98)
+                            anchors.verticalCenterOffset: row.compact ? -Style.stepItem : 0
+                            width: row.compact ? Math.max(0, low.x - sky.width - Style.stepGroup) : Math.min(Style.space(98), Math.floor(parent.width * 0.25))
                             text: weather.dayWord(row.modelData, row.index)
                             color: Theme.foreground
                             elide: Text.ElideRight
@@ -396,14 +417,15 @@ Item {
                             font.pixelSize: Style.body
                             font.weight: row.index === 0 ? 600 : 400
                         }
-                        Icon { id: sky; anchors.left: name.right; anchors.verticalCenter: parent.verticalCenter; name: row.modelData.glyph; size: Style.iconSmall; color: row.modelData.rain >= 50 ? Theme.accent : Theme.muted }
+                        Icon { id: sky; anchors.left: name.right; anchors.verticalCenter: name.verticalCenter; name: row.modelData.glyph; size: Style.iconSmall; color: row.modelData.rain >= 50 ? Theme.accent : weather.detailInk }
                         Text {
-                            anchors.left: sky.right; anchors.leftMargin: Style.stepItem
+                            anchors.left: row.compact ? parent.left : sky.right
+                            anchors.leftMargin: row.compact ? 0 : Style.stepItem
                             anchors.right: low.left; anchors.rightMargin: Style.stepItem
-                            anchors.verticalCenter: parent.verticalCenter
+                            y: row.compact ? name.y + name.height : Math.round((parent.height - height) / 2)
                             text: row.modelData.words + (row.modelData.rain >= 20 ? " · " + row.modelData.rain + "%" : "")
                                 + (row.modelData.wet >= 1 ? " · " + row.modelData.wet + " " + weather.got.unit.rain : "")
-                            color: Theme.muted
+                            color: weather.detailInk
                             elide: Text.ElideRight
                             font.family: Style.uiFamily
                             font.pixelSize: Style.caption
@@ -415,7 +437,7 @@ Item {
                             width: Style.space(30)
                             horizontalAlignment: Text.AlignRight
                             text: row.modelData.low + "°"
-                            color: Theme.muted
+                            color: weather.detailInk
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body
                         }
@@ -423,7 +445,7 @@ Item {
                             id: track
                             anchors.right: high.left; anchors.rightMargin: Style.stepItem
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Style.space(weather.wide ? 120 : 96); height: Sizes.miniBarHeight; radius: height / 2
+                            width: Math.min(Style.space(120), Math.floor(parent.width * 0.21)); height: Sizes.miniBarHeight; radius: height / 2
                             color: Theme.tint(0.08)
                             Rectangle {
                                 x: Math.round(parent.width * (row.modelData.low - weather.spanLow) / row.span)
@@ -456,8 +478,8 @@ Item {
                 Grid {
                     id: grid
                     width: parent.width
-                    columns: 2
-                    readonly property real cell: Math.floor(width / 2)
+                    columns: width >= Style.space(440) ? 2 : 1
+                    readonly property real cell: Math.floor(width / columns)
 
                     Measure {
                         width: grid.cell
@@ -465,7 +487,7 @@ Item {
                         value: weather.has ? weather.got.wind.speed + " " + weather.got.unit.wind + " " + weather.got.wind.compass : ""
                         note: weather.has ? weather.cap(weather.got.wind.words) + " · gusts " + weather.got.wind.gusts : ""
                         // A compass: north is up, and the arrow flies the way the wind blows
-                        Canvas {
+                        ForecastDrawing {
                             anchors.fill: parent
                             antialiasing: true
                             property real from: weather.has ? weather.got.wind.from : 0
@@ -495,7 +517,7 @@ Item {
                         value: weather.has ? weather.clockWord(weather.got.sun.rise) + " to " + weather.clockWord(weather.got.sun.set) : ""
                         note: weather.has ? weather.got.sun.light + " of daylight" : ""
                         // The day's arc over the horizon, and the sun where it is on it
-                        Canvas {
+                        ForecastDrawing {
                             anchors.fill: parent
                             antialiasing: true
                             property var sun: weather.has ? weather.got.sun : null
@@ -553,7 +575,7 @@ Item {
                         value: weather.has ? weather.cap(weather.got.moon.words) : ""
                         note: weather.has ? Math.round(weather.got.moon.lit * 100) + "% lit" : ""
                         // The moon as it is lit tonight: waxing lit on the right, waning on the left
-                        Canvas {
+                        ForecastDrawing {
                             anchors.fill: parent
                             antialiasing: true
                             property real phase: weather.has ? weather.got.moon.phase : 0
@@ -581,8 +603,8 @@ Item {
             width: parent.width
             text: "From Open-Meteo, asked at " + (weather.has ? Qt.formatTime(new Date(weather.got.fetched * 1000), weather.twelve ? "h:mm ap" : "HH:mm") : "")
                 + " by this computer's clock; the hours above are " + (weather.has ? weather.got.place : "") + "'s" + (weather.busy ? " · asking…" : "")
-            color: Theme.muted
-            elide: Text.ElideRight
+            color: weather.detailInk
+            wrapMode: Text.WordWrap
             font.family: Style.uiFamily
             font.pixelSize: Style.caption
         }

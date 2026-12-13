@@ -15,6 +15,7 @@ trap 'rm -rf "${t:?}"' EXIT
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run TAKUMI_PHONE_WAIT=0.05 TAKUMI_PHONE_LISTEN=0.1
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands/notice"
 jqdir=$(dirname "$(command -v jq)")
+node_path=$(command -v node || true)
 export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir"
 . test/hide.sh; hide_tools "$t" kdeconnect-cli kdeconnectd sshfs qs niri xdg-user-dir
 export TAKUMI_COMMANDS="$t/commands:$repo/commands"
@@ -234,5 +235,8 @@ check "red only where something failed or is taken away" '[[ "$(grep -l "Theme.d
 check "amber only for a low battery" '[[ "$(grep -l "Theme.waiting" shell/apps/phone.qml shell/apps/Phone/*.qml | tr "\n" " ")" == "shell/apps/Phone/Rail.qml " ]]'
 check "every command the window runs exists" 'for c in "phone status" "phone texts" "phone reply" "phone notifications" "phone photos" "phone copy" "phone send" "phone clipboard" "phone ring" "phone feature" "phone forget" "phone pair"; do [[ -x "commands/${c% *}/${c#* }" ]] || exit 1; grep -rq "\"takumi\", \"phone\", \"${c#* }\"" shell/apps/phone.qml shell/apps/Phone || exit 1; done'
 
+if [[ -n $node_path ]]; then
+  check "switching conversations and phones isolates drafts and stale reads" '"$node_path" test/phone-drafts.js'
+fi
 echo "   $n phone checks"
 exit $status

@@ -39,8 +39,16 @@ QtObject {
     function copy(id, what) { run(["takumi", "vault", "copy", id, what]); }
     function remove(id) { if (shownId === id) hide(); run(["takumi", "vault", "remove", id]); }
     function scan() { run(["takumi", "vault", "scan"]); }
-    function show(id) { hide(); showProc.id = id; showProc.command = ["takumi", "vault", "show", id, "password"]; showProc.running = true; }
-    function hide() { shownId = ""; shown = ""; }
+    function reveal(id, command) {
+        hide();
+        if (showProc.running) { say("Wait for Vault to finish reading, then try again"); return; }
+        showProc.id = id;
+        showProc.command = command;
+        showProc.running = true;
+    }
+    function show(id) { reveal(id, ["takumi", "vault", "show", id, "password"]); }
+    // Ignore a late reply after a tab change, cancellation or focus loss.
+    function hide() { showProc.id = ""; shownId = ""; shown = ""; }
     function make() {
         if (makeProc.running) return;
         makeProc.command = ["takumi", "vault", "generate", String(length), "--json"].concat(symbols ? [] : ["--no-symbols"]);
@@ -49,7 +57,7 @@ QtObject {
     // A sealed copy: written to Documents; its key shown like a password; one brought in, with its key if it came
     // from another computer (the key goes to the command's input, then the copy is opened).
     function exportCopy() { run(["takumi", "vault", "export"], "A sealed copy is at "); }
-    function showKey() { hide(); showProc.id = "key"; showProc.command = ["takumi", "vault", "key", "show"]; showProc.running = true; }
+    function showKey() { reveal("key", ["takumi", "vault", "key", "show"]); }
     function copyKey() { if (shownId === "key" && shown) send(["takumi", "vault", "clip"], null, shown); }
     function importCopy(file, key) {
         if (key) { then = ["takumi", "vault", "import", file]; send(["takumi", "vault", "key", "use"], null, key); }
@@ -112,18 +120,18 @@ QtObject {
                     const at = Math.floor(Date.now() / 1000), next = {};
                     for (const c of JSON.parse(text)) next[c.id] = { code: c.code, next: c.next || "", period: c.period, step: Math.floor(at / c.period) };
                     model.now = next;
-                } catch (e) { console.warn("vault codes:", e, text.slice(0, 80)); }
+                } catch (e) { console.warn("Vault could not read the code list"); }
             }
         }
-        stderr: StdioCollector { onStreamFinished: { const t = text.trim(); if (t) console.warn("vault codes:", t); } }
+        stderr: StdioCollector { onStreamFinished: { if (text.trim()) console.warn("Vault could not refresh codes"); } }
         onExited: code => { if (code !== 0) console.warn("vault codes: status", code); }
     }
     property Process showProc: Process {
         property string id: ""
         stdout: StdioCollector {
-            onStreamFinished: { const t = text.replace(/\n$/, ""); if (t) { model.shown = t; model.shownId = showProc.id; } }
+            onStreamFinished: { const t = text.replace(/\n$/, ""); if (t && showProc.id !== "") { model.shown = t; model.shownId = showProc.id; } }
         }
-        onExited: code => { if (code !== 0) model.say(showProc.id === "key" ? "The key could not be read" : "Vault has no password for that login"); }
+        onExited: code => { if (code !== 0 && showProc.id !== "") model.say(showProc.id === "key" ? "The key could not be read" : "Vault has no password for that login"); }
     }
     property Process makeProc: Process {
         stdout: StdioCollector {

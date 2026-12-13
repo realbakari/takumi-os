@@ -116,6 +116,15 @@ this computer has one any more, the approvals stop asking for a finger.
 
 ### The Lock
 
+Esc or Ctrl+U clears the password. With more than one keyboard layout,
+Ctrl+Space or the layout button switches to the next one. Switching
+layouts or leaving the display hides any revealed text. Submitting clears
+every display. While the field says “Checking…”, it ignores keystrokes,
+including a held Enter. The next attempt starts with an empty field.
+
+Play and Pause work without displaying the media title, artist or app.
+The connection indicator shows whether a VPN is active without naming it.
+
 While fingerprint unlock is on and the lid is open, the Lock shows a finger
 mark under the field, dim, with "Touch the sensor or type your password" in
 the field. A touch that matches unlocks at once. A finger that does not

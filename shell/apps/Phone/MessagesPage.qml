@@ -110,6 +110,7 @@ Item {
             font.weight: Font.DemiBold
         }
         Label {
+            id: addresses
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: who.bottom
@@ -129,7 +130,7 @@ Item {
             id: lines
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: who.bottom
+            anchors.top: addresses.visible ? addresses.bottom : who.bottom
             anchors.topMargin: Style.stepRegion
             anchors.bottom: answerRow.top
             anchors.bottomMargin: Style.stepGroup
@@ -169,7 +170,12 @@ Item {
                 id: answer
                 width: answerRow.width - sendButton.width - answerRow.spacing
                 hint: page.ps && page.ps.current ? Words.tr("Answer {who} from {name}", { who: page.ps.current.who, name: page.ps.name }) : ""
-                onSubmitted: words => { if (page.ps.reply(words)) answer.value = ""; }
+                value: page.ps ? (page.ps.drafts[page.ps.openThread] ?? "") : ""
+                onSubmitted: words => page.ps.reply(words)
+                Connections {
+                    target: answer.input
+                    function onTextEdited() { page.ps.saveDraft(page.ps.openThread, answer.value); }
+                }
             }
             Button {
                 id: sendButton
@@ -177,7 +183,7 @@ Item {
                 primary: answer.value.trim() !== ""
                 glyph: "send"
                 text: Words.tr("Send")
-                onClicked: { if (answer.value.trim() === "") { answer.take(); return; } if (page.ps.reply(answer.value)) answer.value = ""; }
+                onClicked: { if (answer.value.trim() === "") { answer.take(); return; } page.ps.reply(answer.value); }
             }
         }
     }

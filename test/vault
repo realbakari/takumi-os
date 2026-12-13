@@ -119,6 +119,7 @@ check "without a keyring the password is a file only its owner reads" '[[ "$(cat
 check "and the list says so" '[[ "$(takumi vault list | jq -r .store)" == file ]]'
 
 # --- The window ---
+if command -v node >/dev/null; then check "a late password stays hidden after cancellation" 'node test/vault-reveal.js'; fi
 check "the window asks takumi vault and keeps nothing itself" 'grep -q "\"takumi\", \"vault\", \"list\"" shell/apps/Vault/VaultModel.qml && ! grep -q "vault.json\|python" shell/apps/Vault/*.qml'
 check "what the window sends that is secret goes by standard input" 'grep -q "stdinEnabled: true" shell/apps/Vault/VaultModel.qml && ! grep -q "\"save\", JSON\|\"clip\", " shell/apps/Vault/VaultModel.qml'
 

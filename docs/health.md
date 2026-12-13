@@ -145,6 +145,11 @@ battery` and brings it to the front through niri. Up and Down move between
 parts at once; Esc closes the report or a finished verb; Ctrl+W closes the
 window.
 
+Ctrl+R checks the computer and disk space again. A failed first check offers
+**Look again** and retries each minute. A failed refresh keeps the previous
+readings and timestamp visible with a warning until a complete check succeeds.
+The report sheet blocks interaction with the readings behind it.
+
 ## Testing
 
 `test/health` runs against a fake computer: a battery and its months, hwmon

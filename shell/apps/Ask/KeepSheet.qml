@@ -62,7 +62,8 @@ Column {
                 color: Theme.foreground
                 font.family: Style.uiFamily
                 font.pixelSize: Style.subtitle
-                selectionColor: Theme.accentTint(0.35)
+                selectionColor: Theme.accentTint(Style.fillTileOn)
+                selectedTextColor: Theme.foreground
                 maximumLength: 60
                 clip: true
                 Accessible.role: Accessible.EditableText

@@ -16,6 +16,7 @@ takumi music play [--shuffle] [--album <id> [--from <n>] | --artist <name> | fil
 takumi music pause                    pause, or play on
 takumi music next                     the next song
 takumi music back                     the song from its start, or the one before in its first three seconds
+takumi music seek <seconds>           jump to a whole second while playing or paused
 takumi music stop                     stop
 takumi music list [--json]            read what changed, then the albums (the window reads --json)
 takumi music folder                   open the Music folder in Files, made first if it is not there yet
@@ -30,7 +31,7 @@ song" are Palette rows too.
 | Command | Exit |
 |---|---|
 | `play` | 0 playing · 1 mpv missing, or nothing matched · 2 usage · 3 no songs in the Music folder |
-| `pause`, `next`, `back` | 0 · 1 nothing is playing · 2 usage |
+| `pause`, `next`, `back`, `seek` | 0 · 1 nothing is playing · 2 usage |
 | `list` | 0 · 1 ffprobe is missing and nothing was read before · 2 usage |
 | `folder` | 0 · 1 the folder could not be made · 2 usage · 3 no app opens folders |
 
@@ -64,6 +65,9 @@ Davis".
 **What plays**, on the left: its album's picture, the song's name large, who and from what album, a hairline
 that fills in the accent as the song goes (grey while paused) with where it is and how long it is in figures
 that keep their width, then Back, Pause, Next and Stop, "Song 2 of 5 · shuffled", and the next five songs.
+Click or drag the track to preview a position and release to seek. A song change during
+a drag cancels the seek. With the track focused, the left and right arrows move five seconds
+and Home and End go to the beginning or the last full second. Seeking preserves pause.
 With nothing playing it says the music keeps playing with the window closed, and offers "Shuffle
 everything".
 
@@ -73,6 +77,11 @@ opens the one left. The album playing has its picture ringed and its name in the
 opens its songs: its picture, name, artist, year, how many songs and how long, Play and Shuffle, then its
 songs by disc and track, their numbers and lengths in figures. A song pressed plays the album from there;
 the playing one is marked with the accent's dot and pressing it pauses. Esc or "‹ All albums" goes back.
+
+Refresh or Ctrl+R reads the library again without stopping playback. An album still in the library
+stays open. The selected song follows its file if the order changes. A failed read keeps the previous
+albums and offers Try again. Down from search moves into the results. Arrow keys move through albums
+and songs. Enter opens the album or starts the selected song, and toggles pause on the playing song.
 
 With no songs in the Music folder, the page says so in place of both: Music plays the songs in your Music
 folder, by album and artist, from their tags; copy songs or whole albums into it and they show here; and
@@ -102,4 +111,3 @@ window runs nothing but takumi and uses only the shell's sizes and colours.
 ## Not yet
 
 - Playlists of your own, and a song's place remembered across a restart.
-- Seeking by pressing the line.

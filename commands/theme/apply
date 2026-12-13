@@ -8,27 +8,17 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
 look="$HOME/.local/state/takumi/look"
-name=$(cat "$HOME/.config/takumi/theme" 2>/dev/null || echo ion)
+# Apply the render that actually completed, including after a manual render.
+name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$look/palette.toml")
+[[ -n "$name" ]] || name=$(theme_current)
 # foot reads its config once, when it starts (its signals only switch between the two themes it read then:
 # foot(1), SIGNALS). Open terminals take the new colours as the escape sequences every terminal answers to
 # (OSC 4, 10, 11, 12, 17, 19; foot-ctlseqs(7)), written to each foot's terminals; new ones read the file.
 foot_live() {
-  local ini="$look/foot-theme.ini" seq="" k v pid tty acc=""
-  [[ -f "$ini" ]] || return 0
-  acc=$(sed -n 's/^accent = "#\([0-9a-fA-F]\{6\}\)"/\1/p' "$look/palette.toml" 2>/dev/null | head -n 1 || true)
-  [[ -n "$acc" ]] && seq+=$(printf '\033]12;#%s\033\\' "$acc")
-  while IFS='=' read -r k v; do
-    [[ "$v" =~ ^[0-9a-fA-F]{6}$ ]] || continue
-    case "$k" in
-      foreground)           seq+=$(printf '\033]10;#%s\033\\\033]19;#%s\033\\' "$v" "$v") ;;
-      background)           seq+=$(printf '\033]11;#%s\033\\' "$v") ;;
-      selection-background) seq+=$(printf '\033]17;#%s\033\\' "$v") ;;
-      regular[0-7])         seq+=$(printf '\033]4;%d;#%s\033\\' "${k#regular}" "$v") ;;
-      bright[0-7])          seq+=$(printf '\033]4;%d;#%s\033\\' "$(( ${k#bright} + 8 ))" "$v") ;;
-    esac
-  done < "$ini"
+  local seq pid tty
+  seq=$(theme_foot_sequences "$look")
   [[ -n "$seq" ]] || return 0
-  for pid in $(pgrep -x foot 2>/dev/null || true); do
+  for pid in $(pgrep -u "$UID" -x foot 2>/dev/null || true); do
     for tty in $(ps -o tty= --ppid "$pid" 2>/dev/null | sort -u); do
       [[ "$tty" == pts/* && -w "/dev/$tty" ]] && printf '%s' "$seq" > "/dev/$tty" || true
     done
@@ -40,13 +30,21 @@ mode=$(sed -n 's/^mode = "\(.*\)"/\1/p' "$look/palette.toml")
 want_scheme="prefer-${mode:-dark}"
 if command -v gsettings >/dev/null; then
   cur_scheme=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'" || true)
-  if [[ "$cur_scheme" == "$want_scheme" ]]; then
+  # Reapplying the same look (for example after an icon repair) should not
+  # flash every open GTK window through the opposite appearance.
+  css=$(cksum < "$look/gtk.css" 2>/dev/null || true)
+  previous_css=$(cat "$look/.gtk-applied" 2>/dev/null || true)
+  if [[ "$cur_scheme" == "$want_scheme" && "$css" != "$previous_css" ]]; then
     # Libadwaita only reloads gtk.css when color-scheme crosses between dark and light; briefly flip it on
     # same-mode switches (dark->dark, light->light) so open GTK4 apps drop the previous theme's colours.
     other_scheme="prefer-light"; [[ "$want_scheme" == prefer-light ]] && other_scheme="prefer-dark"
     gsettings set org.gnome.desktop.interface color-scheme "$other_scheme" 2>/dev/null || true
   fi
-  gsettings set org.gnome.desktop.interface color-scheme "$want_scheme" 2>/dev/null || true
+  if [[ "$cur_scheme" != "$want_scheme" || "$css" != "$previous_css" ]]; then
+    if gsettings set org.gnome.desktop.interface color-scheme "$want_scheme" 2>/dev/null; then
+      printf '%s\n' "$css" > "$look/.gtk-applied"
+    fi
+  fi
   # Match GNOME's portal accent-color to the theme's accent so libadwaita never falls back to stock blue.
   acc_hex=$(sed -n 's/^accent = "#\([0-9a-fA-F]\{6\}\)"/\1/p' "$look/palette.toml" 2>/dev/null | head -n 1 || true)
   if [[ -n "$acc_hex" ]]; then
@@ -108,7 +106,7 @@ if declare -F theme_find >/dev/null && dir=$(theme_find "$name"); then theme_tom
 # Takumi's icon theme, from the theme's day palette: Papirus folders in the colour nearest the accent and
 # Takumi's own app icons (default/app-faces, docs/look.md); every other app keeps its maker's icon.
 # Built before asking the shell to reload, so AppIcon.qml reads the newly rendered SVGs right away.
-icon_stamp_before=$(cat "$theme_icon_dir/.takumi" 2>/dev/null || true)
+theme_icons_changed=no
 if [[ -n "$theme_toml_file" ]] && day_pal=$(theme_merged "$theme_toml_file" day) &&
    accent=$(sed -n 's/^accent=//p' <<< "$day_pal") &&
    sf=$(sed -n 's/^surface=//p' <<< "$day_pal") &&
@@ -116,11 +114,10 @@ if [[ -n "$theme_toml_file" ]] && day_pal=$(theme_merged "$theme_toml_file" day)
    fg=$(sed -n 's/^foreground=//p' <<< "$day_pal") &&
    theme_folders "$accent" "${mode:-dark}" "$sf" "$bg" "$fg" "$day_pal" >/dev/null 2>&1 && command -v gsettings >/dev/null; then
   icons=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'" || true)
-  icon_stamp_after=$(cat "$theme_icon_dir/.takumi" 2>/dev/null || true)
   case "$icons" in
     ''|Adwaita|hicolor|Papirus|Papirus-Dark|Papirus-Light) gsettings set org.gnome.desktop.interface icon-theme Takumi 2>/dev/null || true ;;
     Takumi)
-      if [[ "$icon_stamp_before" != "$icon_stamp_after" ]]; then
+      if [[ "$theme_icons_changed" == yes ]]; then
         # Briefly bounce icon-theme so running GTK apps drop cached old-theme folder and app icons.
         gsettings set org.gnome.desktop.interface icon-theme hicolor 2>/dev/null || true
         gsettings set org.gnome.desktop.interface icon-theme Takumi 2>/dev/null || true
@@ -147,5 +144,5 @@ if [[ -n "$theme_toml_file" && -f "$theme_browsers_flag" ]]; then
 fi
 # The login screen wears your theme too: keep its copy (one palette per phase and the optional sky picture) current.
 declare -F theme_sync_greeter >/dev/null && theme_sync_greeter "$name" "$look" || true
-. "$theme_lib_dir/hooks.sh"; hooks_run theme-change "$(cat "$HOME/.config/takumi/theme" 2>/dev/null || echo "$name")"
+. "$theme_lib_dir/hooks.sh"; hooks_run theme-change "$name"
 exit 0

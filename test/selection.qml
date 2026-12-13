@@ -1,0 +1,86 @@
+// Loaded with the real controls and an inert Quickshell service boundary by selection.py.
+import QtQuick
+import "Look"
+import "Core"
+import "Sky"
+import "Files"
+
+Rectangle {
+    id: root
+    width: 600; height: 360
+    color: "#ff00ff"   // exposed only when the Sky drops a frame
+    property string preview: ""
+    property int previews: 0
+    property int mode: 0
+    property int appIndex: apps.currentIndex
+    property int icons: Theme.iconRevision
+    property string wallpaper: Theme.previewWallpaper
+    property string phase: Theme.phase
+    property string iconFile: ""
+    function large() { Style.fontBase = 17; Style.reduceMotion = true; }
+    function selectPhoto(path) {
+        Theme.previewing = "test";
+        Theme.previewWallpaper = path;
+        Theme.revision++;
+    }
+    function request(name) { Theme.preview(name); return Theme.peekSerial; }
+    function finish(serial, path) {
+        Theme.peek.stdout.text = serial + "\n__TAKUMI_WP__=" + path + "\n[palette]\naccent = \"#336699\"";
+        Theme.peek.stdout.streamFinished();
+    }
+    function phasePreview() { Theme.previewPhase("night"); return Theme.peekSerial; }
+    function leavePhase() { Theme.endPhasePreview(); return Theme.peekSerial; }
+    function filter() { gallery.themes = [{id:"theme:filtered",title:"Filtered"}]; }
+    function highlighted() {
+        const card = gallery.currentItem;
+        return card && card.y >= gallery.contentY - 1
+            && card.y + card.height <= gallery.contentY + gallery.height + 1;
+    }
+    SkyCanvas {
+        anchors.fill: parent
+        visible: root.mode === 0
+        Component.onCompleted: { probed = true; beginTransition(); }
+    }
+    ThemeGrid {
+        id: gallery
+        visible: root.mode === 1
+        width: parent.width; height: cellHeight * 2
+        themes: Array.from({length: 24}, (_, i) => ({ id: "theme:t" + i, title: "Theme " + i }))
+        onPreviewRequested: slug => { root.preview = slug; root.previews++; }
+    }
+    AppGrid {
+        id: apps
+        visible: root.mode === 2
+        width: parent.width; height: cellHeight * 3
+        currentIndex: 0
+        apps: Array.from({length: 53}, (_, i) => ({
+            title: i === 3 ? "Conference room presentation tools" : "App " + i, icon: root.iconFile
+        }))
+    }
+    property string saved: ""
+    function usePhoto() { bar.save(false); }
+    function removePhoto() { bar.save(true); }
+    PhotoBar {
+        id: bar
+        width: Style.space(340)
+        visible: root.mode === 3
+        model: QtObject {
+            property bool inTrash: false
+            property int chosenCount: 1
+            property var chosenItems: [{kind:"picture", name:"sky.png"}]
+            function pathOf(item) { return root.iconFile; }
+            function url(path) { return "file://" + path; }
+            function words(text) {}
+            function run(argv, done) { root.saved = argv[3]; done([], 0, ""); }
+        }
+    }
+    Keys.onPressed: event => {
+        const grid = mode === 1 ? gallery : apps;
+        switch (event.key) {
+        case Qt.Key_Right: grid.moveCurrentIndexRight(); break;
+        case Qt.Key_Down: grid.moveCurrentIndexDown(); break;
+        case Qt.Key_PageDown: grid.page(1); break;
+        case Qt.Key_PageUp: grid.page(-1); break;
+        }
+    }
+}

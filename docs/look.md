@@ -134,7 +134,17 @@ writes `~/.config/takumi/glass`, and `takumi theme render` writes
 on by default once blur is, blurs the sky once and reuses it, so it costs
 little, and an opaque window simply hides it. Until you choose, a theme that
 says `glass = true` in its `[meta]` turns it on (none does now). High
-contrast (Kuro, Shiro) is always solid.
+contrast (Kuro, Shiro) is always solid. Each rendered palette records this
+effective glass setting, including the four copies used by the login screen.
+
+**Applying a theme.** Takumi checks that the current phase has a valid mode
+and all eleven colours. It renders the templates in a private directory
+before replacing changed files and publishes the palette last. Only after
+a successful render does `takumi theme set` save the choice for next login.
+Applying a manual render uses its palette name for icons, the login screen
+and the theme-change hook. The greeter receives readable copies even when
+your default permissions are private. Removing the phase file clears the
+greeter’s copy on the next sync.
 
 **The window you are in.** Its focus ring turns from the theme's accent
 toward its blue, mixed in Oklch (`in="oklch shorter hue"`), so the colours
@@ -248,7 +258,8 @@ follow the theme. KDE apps also read colours a Qt palette does not hold
 (quiet, positive, neutral and negative text, focus and hover) from
 `~/.config/kdeglobals`; `takumi theme apply` puts the look's `kdeglobals`
 groups ([KColorScheme](https://api.kde.org/frameworks/kcolorscheme/html/classKColorScheme.html))
-and the icon theme there and keeps every other group of yours.
+and the icon theme there. It keeps unrelated groups and settings such as
+the icon size in `[Icons]` and the title font in `[WM]`.
 
 **Editors, terminals, IME and TUIs.** Alongside GTK, foot, btop, Neovim and
 starship, `takumi theme render` renders matching theme files in
@@ -260,11 +271,13 @@ is present), **Helix** (`helix.toml`, linked when Helix is present), **VS Code**
 present), **Lazygit** (`lazygit.yml`) and **Tmux** (`tmux.conf`).
 `takumi theme apply` recolours open foot terminals in place (foot reads its
 config only when it starts, so the colours are sent to each terminal as the
-escape sequences it answers to), reloads running Kitty, Ghostty, btop and
-Tmux, sets GNOME's `accent-color` and nudges `color-scheme` and `icon-theme`
-so open GTK4/libadwaita apps drop the previous theme's colours and icons
-without restarting, and reloads the shell after Takumi's SVG app icons finish
-rendering.
+escape sequences it answers to). Open terminals also take a custom
+`selection-foreground` from your foot template. The command reloads running Kitty, Ghostty, btop and
+Tmux and sets GNOME's `accent-color`. For a change within the same light
+or dark mode, Takumi switches `color-scheme` briefly only when the GTK
+stylesheet differs from the last applied one. A missing generated app icon
+triggers a rebuild even if the palette is unchanged. Takumi refreshes the
+icon theme after a rebuild, then asks the shell to reload.
 
 ## Takumi's app icons
 
@@ -464,6 +477,11 @@ For scripts, each says how it ended in its exit status and its last line:
   computers.
 
 ## Testing
+
+`test/themes` runs the render and apply commands with a temporary home
+and stand-ins for desktop services and terminals. It checks rejection of an
+incomplete theme, glass overrides, unchanged GTK colours, Qt and KDE settings,
+a lost icon and login-screen files made under a restrictive umask.
 
 `test/look` runs on any machine with fake ImageMagick, zenity, fontconfig,
 pacman, sudo, GNOME settings, Quickshell and a fake /sys and /proc. It makes

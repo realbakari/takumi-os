@@ -121,5 +121,7 @@ check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"
 check "the tuner's scale runs from ten kilometres to half the way round" 'grep -q "far: 20015" shell/apps/Radio/Tuner.qml && grep -q "Math.max(10," shell/apps/Radio/Tuner.qml'
 check "its app entry opens it, its icon is there, and mpv is installed and kept off the grid" 'grep -qx "Exec=takumi radio open" default/applications/takumi-radio.desktop && [[ -f default/app-faces/takumi-radio.svg ]] && grep -qE "^mpv( |$)" install/packages/desktop.txt && grep -qE "^desktop[[:space:]]+mpv[[:space:]]+hidden" default/app-faces/apps.tsv'
 
+if command -v node >/dev/null; then check "a newer search supersedes a delayed result, Escape cancels, retry recovers" 'node test/radio-search.js'; fi
+
 echo "   $n radio checks"
 exit $status

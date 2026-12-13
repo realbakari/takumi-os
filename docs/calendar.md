@@ -11,6 +11,10 @@ week, to lay a year's months out and to step from one week to the next.
 
 ## What it does
 
+Ctrl+L focuses the quick event field in Week, Month or Year. Ctrl+N opens
+the detailed form. While editing an event, navigation waits until you save
+or leave the form with Escape. Holding Escape cannot also close the window.
+
 Week, Month and Year are the same days at three distances. They share one
 heading with three quiet words to move through them (before, **Today**,
 after; Left, Right and T do the same while no line is being typed on), and

@@ -13,6 +13,8 @@ Page {
     property string picked: ""
     readonly property var drive: move.drives.find(d => d.id === picked) ?? null
     readonly property bool locked: drive !== null && drive.state === "locked"
+    onLockedChanged: if (!locked) password.clear()
+    onPickedChanged: password.clear()
     readonly property bool busy: move.reaching !== "" || move.looking
     next: busy ? Words.tr("Opening") : locked ? Words.tr("Unlock") : Words.tr("Open")
     canGo: !busy && drive !== null && drive.why === "" && (!locked || password.text !== "")
@@ -27,12 +29,11 @@ Page {
     onShown: { move.reachError = ""; picked = move.drives.length === 1 ? move.drives[0].id : picked; }
     Connections {
         target: page.move
-        function onReachWrongChanged() { if (page.move.reachWrong) { password.wrong = true; password.clear(); password.input.forceActiveFocus(); } }
+        function onReachWrongChanged() { if (page.current && page.move.reachWrong) password.reject(); }
         function onPageChanged() { if (page.move.page !== "drive") password.clear(); }
     }
 
-    Column {
-        width: parent.width
+    EntryForm {
         spacing: Style.stepTight
         Label {
             visible: move.placesRead && move.drives.length === 0
@@ -52,11 +53,11 @@ Page {
                 // "Open" here is a state, not the verb on the button: another language says it apart.
                 tag: modelData.state !== "open" ? "" : Words.code !== "" ? Words.tr("Already open") : "Open"  // words: English says Open; others say Already open
                 chosen: page.picked === modelData.id
-                enabled: modelData.why === ""
+                enabled: !page.busy && modelData.why === ""
                 onClicked: { page.picked = modelData.id; move.reachError = ""; if (modelData.state === "locked") password.input.forceActiveFocus(); }
             }
         }
         Item { width: 1; height: Style.stepItem; visible: page.locked }
-        Field { id: password; visible: page.locked; hint: Words.tr("The drive's password or recovery key"); secret: true }
+        Field { id: password; visible: page.locked; hint: Words.tr("The drive's password or recovery key"); secret: true; onCorrected: page.move.reachError = "" }
     }
 }

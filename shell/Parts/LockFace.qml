@@ -2,7 +2,7 @@
 // it is. Typing goes straight to the field; Enter or the field's arrow submits; a failure shakes the field and outlines it red;
 // Caps Lock says so under it; the eye at the field's right end shows the password typed, and hides it again.
 // Given the sky's horizon, the face keeps off the painting's lines: the emblem, time and date in the sky above
-// the ridges, whose computer it is and the field on the open ground below the horizon. On the Lock, the bottom of the screen holds what is playing, the keyboard
+// the ridges, whose computer it is and the field on the open ground below the horizon. On the Lock, the bottom of the screen holds media controls, the keyboard
 // layout (a press goes to the next, so the password is typed in the right one) and the battery. On the login
 // screen, the bottom left holds Restart and Shut down.
 import QtQuick
@@ -19,7 +19,8 @@ Item {
     property var poll: null               // the Lock passes these; the login screen has neither
     property var niri: null
     property bool capsOn: false           // seen from what typing produces: a capital without Shift
-    readonly property var player: poll ? (Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values.find(p => (p.trackTitle ?? "") !== "") ?? null) : null
+    readonly property var player: poll ? (Mpris.players.values.find(p => p.isPlaying && p.canTogglePlaying)
+        ?? Mpris.players.values.find(p => p.canTogglePlaying) ?? null) : null
     property bool busy: false
     property bool failed: false
     property string failText: ""           // what to say instead of Words.tr("Try again") (the Lock: "Locked for 2 minutes")
@@ -30,6 +31,20 @@ Item {
     property string typed: ""
     property string avatarPath: ""
     property bool shown: false             // the password is shown in letters, not dots (the eye)
+    readonly property bool showFailure: failed && !busy && !typed.length
+    readonly property bool hasLayouts: !!niri && niri.layouts.length > 1
+    // A submit on any display clears the fields on every display.
+    onBusyChanged: if (busy) { typed = ""; shown = false; }
+    onTypedChanged: if (!typed.length) shown = false
+    onVisibleChanged: if (!visible) { typed = ""; shown = false; }
+    Window.onActiveChanged: if (!Window.active) shown = false
+    function togglePassword() { if (!busy && typed.length) shown = !shown; }
+    function switchLayout() {
+        if (!hasLayouts || busy) return;
+        shown = false;
+        capsOn = false;
+        niri.nextLayout();
+    }
     // Where the sky's horizon falls on this face, and the top of what is painted on it (SkyCanvas.horizonY and
     // ridgeTop); -1 when not known: then everything sits centred as one column.
     property real horizon: -1
@@ -38,7 +53,7 @@ Item {
     // It fills the item it is put in. A screen smaller than the face is laid out for (a VM's window before it is
     // made full screen, a small panel) keeps the face whole: laid out at the size it needs and drawn smaller,
     // never one part over another. The horizon and ridge above are given in the screen's own units.
-    readonly property real fit: parent ? Math.max(0.2, Math.min(1, parent.width / Style.space(640), parent.height / Style.space(720))) : 1
+    readonly property real fit: parent ? Math.max(0.2, Math.min(1, parent.width / Style.space(480), parent.height / Style.space(600))) : 1
     x: 0; y: 0
     width: parent ? parent.width / fit : 0
     height: parent ? parent.height / fit : 0
@@ -59,24 +74,29 @@ Item {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
-    // Resolve user profile picture: TAKUMI_AVATAR (greeter), ~/.config/takumi/avatar, ~/.face, or AccountsService.
+    // Greeter identity arrives asynchronously. Resolve only this account's picture.
     Process {
         id: avatarProbe
-        running: true
         command: [
             "sh", "-c",
-            'for p in "${TAKUMI_AVATAR:-}" "$HOME/.config/takumi/avatar" "$HOME/.face" "/var/lib/takumi/greeter/avatar" "/var/lib/AccountsService/icons/$1"; do ' +
-            '[ -n "$p" ] && [ -r "$p" ] && [ -s "$p" ] && { printf "%s" "$p"; exit 0; }; done',
-            "_", face.user || Quickshell.env("USER") || ""
+            'if [ "$2" = true ]; then set -- "/var/lib/takumi/greeter/avatar-$1" "${TAKUMI_AVATAR:-}" "/var/lib/AccountsService/icons/$1"; ' +
+            'else set -- "$HOME/.config/takumi/avatar" "$HOME/.face" "/var/lib/AccountsService/icons/$1"; fi; ' +
+            'for p do [ -f "$p" ] && [ -r "$p" ] && [ -s "$p" ] && { printf "%s" "$p"; break; }; done',
+            "_", face.user, String(face.canStop)
         ]
         stdout: StdioCollector {
             onStreamFinished: {
-                const p = this.text.trim();
-                face.avatarPath = p ? ("file://" + p) : "";
+                const p = this.text;
+                face.avatarPath = p ? "file://" + p.split("/").map(encodeURIComponent).join("/") : "";
             }
         }
     }
-    onUserChanged: if (user && !avatarProbe.running) avatarProbe.running = true
+    function readAvatar() {
+        avatarPath = "";
+        if (user && !avatarProbe.running) avatarProbe.running = true;
+    }
+    Component.onCompleted: readAvatar()
+    onUserChanged: Qt.callLater(readAvatar)
 
     // Arriving: the corner marks draw out from each corner and the great 匠 comes up behind (0 to 1).
     property real frame: 0
@@ -160,7 +180,7 @@ Item {
             micro: true
             text: !face.poll ? "" : face.poll.link === "none" ? Words.tr("Offline")
                 : (face.poll.link === "wifi" ? Words.tr("Wi-Fi") : Words.tr("Wired")) + (face.poll.attention ? " · " + Words.tr("no internet") : "")
-                  + (face.poll.vpn ? " · " + Words.tr("through {vpn}", { vpn: face.poll.vpn }) : "")
+                  + (face.poll.vpn ? " · " + Words.tr("VPN") : "")
         }
     }
 
@@ -172,8 +192,10 @@ Item {
     readonly property real bottomKeep: Style.space(78)     // the bottom row: what is playing, the layout, the battery
     readonly property real lowerAt: hz < 0 ? -1
         : Math.max(hz + Style.space(8), Math.min(hz + Style.space(28), height - bottomKeep - lowerMost))
-    readonly property bool split: lowerAt >= 0 && lowerAt + lowerMost <= height - Style.space(20)
-    readonly property real stackTop: Math.max(Style.space(24), (height - upper.height - Style.space(44) - lower.height) / 2)
+    readonly property bool split: lowerAt >= Math.max(Style.space(48), (skyRoom - upper.height) / 2) + upper.height + Style.space(44)
+        && lowerAt + lowerMost <= height - bottomKeep
+    readonly property real stackSpace: height - upper.height - Style.space(44) - lowerMost
+    readonly property real stackTop: Math.max(Style.space(48), Math.min(stackSpace / 2, stackSpace - bottomKeep))
     readonly property real skyRoom: (rt > 0 ? rt : hz) - Style.space(16)
 
     Column {
@@ -251,34 +273,18 @@ Item {
                 border.color: face.typed.length > 0 && !face.failed ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
                 Behavior on border.color { ColorAnimation { duration: Style.recolor } }
                 Label {
-                    visible: !avatarCanvas.loaded
+                    visible: !portrait.ready
                     anchors.centerIn: parent
                     text: face.user ? face.user.charAt(0).toUpperCase() : "匠"
                     font.pixelSize: Style.space(26); font.weight: Font.Light
                     color: Theme.withAlpha(Theme.foreground, 0.88)
                     elide: Text.ElideNone
                 }
-                Canvas {
-                    id: avatarCanvas
+                ProfilePhoto {
+                    id: portrait
                     anchors.fill: parent
                     anchors.margins: Style.hairline
-                    property bool loaded: false
-                    property string src: face.avatarPath
-                    onSrcChanged: { loaded = false; if (src !== "") loadImage(src); else requestPaint(); }
-                    Component.onCompleted: if (src !== "") loadImage(src)
-                    onImageLoaded: { loaded = isImageLoaded(src); requestPaint(); }
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.clearRect(0, 0, width, height);
-                        if (!loaded || !src || !isImageLoaded(src)) return;
-                        ctx.save();
-                        ctx.beginPath();
-                        ctx.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, Math.PI * 2);
-                        ctx.closePath();
-                        ctx.clip();
-                        ctx.drawImage(src, 0, 0, width, height);
-                        ctx.restore();
-                    }
+                    path: face.avatarPath
                 }
             }
         }
@@ -286,20 +292,22 @@ Item {
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
             text: face.capsOn ? Words.tr("Caps Lock is on") : face.user
+            width: Math.min(implicitWidth, face.width - Style.stepRegionWide * 2)
             font.pixelSize: Style.subtitle; font.weight: Font.Medium
             color: face.capsOn ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.88)
         }
         Item { width: 1; height: Style.space(16) }
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Style.lockField; height: Style.space(44)
+            width: Math.min(face.width - Style.stepRegionWide * 2, Math.max(Style.lockField, Style.space(352)))
+            height: Style.space(50)
         // Glass with the accent's light under it while you type. A wrong try reddens the outline alone: one red.
         RectangularShadow {
             visible: Style.glow
             anchors.fill: field
             radius: field.radius; blur: Style.space(36)
             color: Theme.accentTint(Style.auraAlpha)
-            opacity: face.typed.length > 0 && !face.failed ? 1 : 0
+            opacity: face.typed.length > 0 && !face.showFailure ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Style.enter } }
         }
         Rectangle {
@@ -307,8 +315,10 @@ Item {
             anchors.fill: parent
             radius: height / 2
             color: Theme.withAlpha(Theme.surface, Style.lockGlass)
-            border.width: 1
-            border.color: face.failed ? Theme.danger : face.typed.length > 0 ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
+            // Keep the retry outline at least one physical pixel on a scaled face.
+            border.width: Style.hairline / face.fit
+            border.pixelAligned: false
+            border.color: face.showFailure ? Theme.danger : face.typed.length > 0 ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
             Behavior on border.color { ColorAnimation { duration: Style.recolor } }
             transform: Translate { id: shakeX }
             Row {
@@ -328,7 +338,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: Style.space(20)
                 width: eyeButton.x - x - Style.space(8)
-                text: face.typed
+                text: visible ? face.typed : ""
+                Accessible.ignored: true
                 elide: Text.ElideLeft
                 font.pixelSize: Style.body
             }
@@ -336,20 +347,23 @@ Item {
                 visible: face.typed.length === 0
                 anchors.verticalCenter: parent.verticalCenter
                 x: Style.space(20)
-                width: eyeButton.x - x - Style.space(8)
-                text: face.busy ? Words.tr("Checking…") : face.failed ? Words.tr(face.failText || "Try again") : face.hint
-                // After a wrong try the reason is what matters: brighter than the hint.
-                dim: face.failed && !face.busy ? Style.textDim : Style.textFaint; font.pixelSize: Style.caption
+                width: parent.width - x * 2
+                text: face.busy ? Words.tr("Checking…") : face.showFailure ? Words.tr(face.failText || "Try again") : face.hint
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                dim: face.showFailure || face.busy ? 1 : Style.textDim
+                font.pixelSize: Style.caption
             }
             // Show or hide what is typed. It stays in one place, left of where the arrow comes, so nothing moves
             // as typing starts; a press does not take the keys from the field.
             Item {
                 id: eyeButton
+                visible: face.typed.length > 0 && !face.busy
                 anchors { right: parent.right; rightMargin: Style.space(5) + go.width + Style.space(6); verticalCenter: parent.verticalCenter }
                 width: Style.space(28); height: width
                 Accessible.role: Accessible.Button
                 Accessible.name: Words.tr(face.shown ? "Hide password" : "Show password")  // words: both said through Words
-                Accessible.onPressAction: face.shown = !face.shown
+                Accessible.onPressAction: face.togglePassword()
                 // The eye, drawn as Icon.qml draws (a 24 grid, a 1.6 stroke, round ends) from Takumi's own path: open
                 // while the password shows, struck through while it is hidden. Kept in this file, not a new Part, so
                 // a running shell reloads it in place.
@@ -377,7 +391,7 @@ Item {
                         }
                     }
                 }
-                MouseArea { id: eyeArea; anchors.fill: parent; anchors.margins: -Style.space(4); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: face.shown = !face.shown }
+                MouseArea { id: eyeArea; anchors.fill: parent; anchors.margins: -Style.space(3); hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: face.togglePassword() }
             }
             // For a hand on the pointer or a finger on the screen: the same as Enter.
             Rectangle {
@@ -393,7 +407,7 @@ Item {
                 Accessible.name: Words.tr("Unlock")
                 Accessible.onPressAction: face.submit()
                 Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.background }
-                MouseArea { id: goArea; anchors.fill: parent; anchors.margins: -Style.space(5); cursorShape: Qt.PointingHandCursor; onClicked: face.submit() }
+                MouseArea { id: goArea; anchors.fill: parent; anchors.margins: -Style.space(3); cursorShape: Qt.PointingHandCursor; onClicked: face.submit() }
             }
         }
         }
@@ -437,46 +451,56 @@ Item {
     }
     onFingerMissedChanged: if (fingerMissed && !Style.reduceMotion) fingerShake.restart()
 
+    function handleKey(event) {
+        face.keyActivity();
+        event.accepted = true;
+        if (face.busy) return;
+        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+        const alt = (event.modifiers & Qt.AltModifier) !== 0;
+        const shortcut = ctrl && !alt && !(event.modifiers & Qt.GroupSwitchModifier);
+        if (event.key === Qt.Key_Escape || (shortcut && event.key === Qt.Key_U)) {
+            face.typed = ""; face.shown = false;
+        } else if (event.key === Qt.Key_CapsLock) {
+            if (!event.isAutoRepeat) face.capsOn = !face.capsOn;
+        } else if (event.modifiers & Qt.MetaModifier) {
+            return;
+        } else if (shortcut) {
+            if (!event.isAutoRepeat && event.key === Qt.Key_Space) face.switchLayout();
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (!event.isAutoRepeat) face.submit();
+        } else if (event.key === Qt.Key_Backspace) {
+            // Never leave half of a supplementary Unicode character in the field.
+            face.typed = Array.from(face.typed).slice(0, -1).join("");
+        } else if (event.text && !/[\u0000-\u001f\u007f-\u009f]/.test(event.text)) {
+            const t = event.text;
+            if (t.length === 1 && t.toLowerCase() !== t.toUpperCase())
+                face.capsOn = (t === t.toUpperCase()) !== ((event.modifiers & Qt.ShiftModifier) !== 0);
+            face.typed += t;
+        }
+    }
     Item {
         anchors.fill: parent
         focus: true
         Component.onCompleted: forceActiveFocus()
-        Keys.onPressed: event => {
-            face.keyActivity();
-            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) face.submit();
-            else if (event.key === Qt.Key_Backspace) face.typed = face.typed.slice(0, -1);
-            else if (event.key === Qt.Key_Escape) { face.typed = ""; face.shown = false; }
-            else if (event.text && !face.busy) {
-                const t = event.text;
-                if (t.length === 1 && t.toLowerCase() !== t.toUpperCase())
-                    face.capsOn = (t === t.toUpperCase()) !== ((event.modifiers & Qt.ShiftModifier) !== 0);
-                face.typed += t;
-            }
-            event.accepted = true;
-        }
+        Keys.onPressed: event => face.handleKey(event)
     }
 
-    // What is playing, with a way to pause it, without unlocking.
-    Rectangle {
-        visible: face.player !== null
+    // Playback controls without revealing the title, artist or app to a passer-by.
+    Pressable {
+        visible: face.player !== null && !face.canStop
         opacity: face.reveal
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.space(28) }
-        width: media.implicitWidth + Style.space(28); height: Style.space(38); radius: height / 2
-        color: Theme.withAlpha(Theme.surface, Style.lockGlass)
-        border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
+        anchors { left: parent.left; leftMargin: Style.space(40); bottom: parent.bottom; bottomMargin: Style.space(28) }
+        width: media.implicitWidth + Style.space(26); height: Style.space(38); radius: height / 2
+        raised: true
+        color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
+        accessibleName: face.player?.isPlaying ? Words.tr("Pause") : Words.tr("Play")
+        onClicked: if (face.player?.canTogglePlaying) face.player.togglePlaying()
         Row {
             id: media
             anchors.centerIn: parent
-            spacing: Style.space(10)
-            Label { anchors.verticalCenter: parent.verticalCenter; text: face.player?.trackTitle ?? ""; font.weight: Font.DemiBold; width: Math.min(implicitWidth, Style.space(260)) }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: face.player?.trackArtist ?? ""; dim: Style.textDim; visible: text !== ""; width: Math.min(implicitWidth, Style.space(200)) }
-            Item {
-                width: Style.space(22); height: width
-                anchors.verticalCenter: parent.verticalCenter
-                Icon { anchors.centerIn: parent; name: face.player?.isPlaying ? "pause" : "play"; size: Style.iconSmall; color: Theme.foreground }
-                MouseArea { anchors.fill: parent; anchors.margins: -Style.space(6); cursorShape: Qt.PointingHandCursor
-                    onClicked: if (face.player?.canTogglePlaying) face.player.togglePlaying() }
-            }
+            spacing: Style.stepItem
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: face.player?.isPlaying ? "pause" : "play"; size: Style.iconSmall; color: Theme.foreground }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: media.parent.accessibleName; font.pixelSize: Style.caption }
         }
     }
 
@@ -511,13 +535,16 @@ Item {
         opacity: face.reveal
         anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.space(40); bottomMargin: Style.space(34) }
         spacing: Style.space(16)
-        Rectangle {
-            visible: !!face.niri && face.niri.layouts.length > 1
+        Pressable {
+            visible: face.hasLayouts
+            enabled: !face.busy
             anchors.verticalCenter: parent.verticalCenter
-            width: code.implicitWidth + Style.space(16); height: Style.space(24); radius: Style.space(6)
-            color: "transparent"; border.width: Style.hairline; border.color: Theme.tint(0.2)
+            width: code.implicitWidth + Style.space(24); height: Style.space(34); radius: height / 2
+            raised: true
+            accessibleName: Words.tr("Next keyboard layout") + " · " + code.text
+            color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
+            onClicked: face.switchLayout()
             Label { id: code; anchors.centerIn: parent; text: face.niri ? face.niri.layoutShort(face.niri.layout) : ""; font.pixelSize: Style.caption; font.weight: Font.DemiBold; dim: Style.textDim }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: face.niri.nextLayout() }
         }
         Row {
             visible: !!face.poll && face.poll.battery >= 0

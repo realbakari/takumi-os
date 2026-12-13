@@ -47,6 +47,7 @@ Item {
     property bool drawn: false          // the first painting (or the theme's picture) is on screen
     property string committedWallpaper: ""
     property string shownWallpaper: ""
+    property string lastPhoto: ""  // Keep the last decoded image until the first painted frame is ready.
     readonly property string targetWallpaper: Theme.previewing !== ""
         ? (Theme.previewWallpaper !== "" ? ("file://" + Theme.previewWallpaper) : "")
         : committedWallpaper
@@ -87,8 +88,8 @@ Item {
         onStarted: { probe.out = ""; sky.probeQueued = false; }
         onExited: code => {
             const p = probe.out.trim();
-            sky.committedWallpaper = p ? ("file://" + p + "?r=" + Theme.revision) : "";
             if (sky.probeQueued) { probe.running = true; return; }
+            sky.committedWallpaper = p ? ("file://" + p + "?r=" + Theme.revision) : "";
             sky.probed = true;
             if (Theme.previewing === "") sky.beginTransition();
         }
@@ -106,21 +107,25 @@ Item {
         Image {
             id: wallpaper
             anchors.fill: parent
-            source: sky.shownWallpaper
+            z: 1
+            source: sky.shownWallpaper || sky.lastPhoto
+            retainWhileLoading: true
             cache: true
             asynchronous: true
             sourceSize: Screen.width > 0 && Screen.height > 0
                 ? Qt.size(Math.ceil(Screen.width * Screen.devicePixelRatio), Math.ceil(Screen.height * Screen.devicePixelRatio))
                 : undefined
             fillMode: Image.PreserveAspectCrop
-            visible: sky.shownWallpaper !== "" && status === Image.Ready
+            visible: source.toString() !== "" && status !== Image.Error
             onStatusChanged: {
                 if (sky.shownWallpaper === "") return;
                 if (status === Image.Ready) {
+                    sky.lastPhoto = sky.shownWallpaper;
                     sky.drawn = true;
                     if (previous.visible && !fade.running) sky.reveal();
                 } else if (status === Image.Error) {
                     if (sky.committedWallpaper === sky.shownWallpaper) sky.committedWallpaper = "";
+                    sky.lastPhoto = "";
                     sky.shownWallpaper = "";
                     canvas.requestPaint();
                 }
@@ -132,9 +137,10 @@ Item {
             anchors.fill: parent
             // Never paint the procedural sky before the initial wallpaper probe finishes or whenever a wallpaper
             // is targeted or decoding: otherwise boot and login flash the painted mountains over it.
-            visible: sky.probed && sky.targetWallpaper === "" && sky.shownWallpaper === ""
+            // A requested photo is not a frame. Keep the painting underneath until decode completes.
+            visible: sky.probed && (sky.drawn || sky.targetWallpaper === "") && (sky.shownWallpaper === "" || wallpaper.status === Image.Loading)
             onPaint: {
-                if (!sky.probed || sky.targetWallpaper !== "" || sky.shownWallpaper !== "") return;
+                if (!sky.probed || sky.shownWallpaper !== "" || (!sky.drawn && sky.targetWallpaper !== "")) return;
                 sky.paintedName = sky.effectiveTheme;
                 const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
                 const follows = SkyPaint.phaseAt(m, sky.sched) === Theme.phase;
@@ -148,7 +154,8 @@ Item {
                     Theme.phase, SkyPaint.arc(Theme.phase, m, sky.sched, follows), sky.effectiveTheme);
             }
             onPainted: {
-                if (!sky.probed || sky.targetWallpaper !== "" || sky.shownWallpaper !== "") return;
+                if (!sky.probed || sky.shownWallpaper !== "") return;
+                sky.lastPhoto = "";
                 sky.drawn = true;
                 if (previous.visible && !fade.running) sky.reveal();
             }
@@ -242,7 +249,11 @@ Item {
     Timer {
         id: revealGuard
         interval: 450
-        onTriggered: if (previous.visible && !fade.running && !part.running) sky.reveal()
+        onTriggered: {
+            if (!previous.visible || fade.running || part.running) return;
+            if (wallpaper.status === Image.Loading) restart();
+            else sky.reveal();
+        }
     }
     function reveal() {
         revealGuard.stop();
@@ -253,7 +264,7 @@ Item {
     NumberAnimation {
         id: fade
         target: previous; property: "opacity"; from: 1; to: 0
-        duration: Style.retint; easing.type: Easing.InOutQuad
+        duration: Theme.previewing !== "" ? Math.min(Style.retint, Style.quick) : Style.retint; easing.type: Easing.InOutQuad
         onFinished: { previous.visible = false; previous.source = ""; sky.grab = null; }
     }
 
@@ -278,7 +289,9 @@ Item {
             if (nextUrl === "") canvas.requestPaint();
             return;
         }
-        const ok = stage.grabToImage(result => {
+        // Interrupted fades start from the visible composite, including the previous frame.
+        const capture = previous.visible ? sky : stage;
+        const ok = capture.grabToImage(result => {
             if (tok !== sky.retintToken) return;
             sky.grab = result;
             revealGuard.stop(); fade.stop(); part.stop(); parted.visible = false;

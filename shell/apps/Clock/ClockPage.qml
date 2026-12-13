@@ -131,8 +131,11 @@ FocusScope {
     }
 
     function lapStopwatch() {
-        if (swElapsedMs <= 0) return;
+        if (!swRunning) return;
+        // Take the time of the press, independent of the display refresh timer.
+        swNowMs = Date.now();
         var prevTotal = swLaps.length > 0 ? swLaps[0].totalMs : 0;
+        if (swElapsedMs <= prevTotal) return;
         var next = swLaps.slice();
         next.unshift({ num: next.length + 1, splitMs: swElapsedMs - prevTotal, totalMs: swElapsedMs });
         swLaps = next;
@@ -166,8 +169,14 @@ FocusScope {
             page.mode = "stopwatch"; event.accepted = true;
         } else if (event.key === Qt.Key_4 && (event.modifiers & Qt.ControlModifier)) {
             page.mode = "weather"; event.accepted = true;
-        } else if (event.key === Qt.Key_Space && page.mode === "stopwatch") {
-            if (!event.isAutoRepeat) page.toggleStopwatch();
+        } else if (page.mode === "stopwatch" && event.modifiers === Qt.NoModifier) {
+            if (event.key === Qt.Key_Space) {
+                if (!event.isAutoRepeat) page.toggleStopwatch();
+            } else if (event.key === Qt.Key_L) {
+                if (!event.isAutoRepeat) page.lapStopwatch();
+            } else if (event.key === Qt.Key_R && !page.swRunning) {
+                if (!event.isAutoRepeat) page.resetStopwatch();
+            } else return;
             event.accepted = true;
         }
     }
@@ -450,6 +459,8 @@ FocusScope {
                             anchors.rightMargin: Style.stepGroup
                             text: page.cityQuery
                             onTextEdited: page.cityQuery = text
+                            selectionColor: Theme.accentTint(Style.fillTileOn)
+                            selectedTextColor: Theme.foreground
                             color: Theme.foreground
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body
@@ -748,6 +759,8 @@ FocusScope {
                         horizontalAlignment: Text.AlignHCenter
                         text: page.timerLabel
                         onTextEdited: page.timerLabel = text
+                        selectionColor: Theme.accentTint(Style.fillTileOn)
+                        selectedTextColor: Theme.foreground
                         color: Theme.foreground
                         font.family: Style.uiFamily
                         font.pixelSize: Style.body
@@ -826,15 +839,19 @@ FocusScope {
                 active: page.swRunning
                 progress: (page.swElapsedMs % 60000) / 60000.0
                 readout: page.formatSwMs(page.swElapsedMs)
-                subtext: page.swRunning ? "Running" : (page.swElapsedMs > 0 ? "Paused" : "Space to start")
+                subtext: page.swRunning ? "L for lap" : (page.swElapsedMs > 0 ? "Paused · R to reset" : "Space to start")
             }
 
             Row {
+                id: stopwatchActions
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: Style.stepGroup
+                readonly property int room: Math.max(0, parent.width - 2 * spacing)
+                readonly property int secondaryWidth: Math.min(Style.space(88), Math.floor(room / 3))
+                readonly property int primaryWidth: Math.min(Style.space(128), room - 2 * secondaryWidth)
 
                 Rectangle {
-                    height: Sizes.buttonHeight; width: Style.space(128); radius: height / 2
+                    height: Sizes.buttonHeight; width: stopwatchActions.primaryWidth; radius: height / 2
                     color: page.swRunning ? Theme.tint(0.06) : Theme.accentTint(0.16)
                     border.width: Style.hairline
                     border.color: page.swRunning ? Theme.tint(0.14) : Theme.accentTint(0.45)
@@ -842,6 +859,7 @@ FocusScope {
                     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                     Text {
+                        id: swStartLabel
                         anchors.centerIn: parent
                         text: page.swRunning ? "Pause" : (page.swElapsedMs > 0 ? "Resume" : "Start")
                         color: page.swRunning ? Theme.foreground : Theme.accent
@@ -849,41 +867,54 @@ FocusScope {
                         font.pixelSize: Style.body
                         font.weight: 500
                     }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: swStartLabel.text
+                    Accessible.onPressAction: if (enabled) page.toggleStopwatch()
                     MouseArea { id: swStartMa; anchors.fill: parent; onClicked: page.toggleStopwatch() }
                 }
 
                 Rectangle {
-                    height: Sizes.buttonHeight; width: Style.space(88); radius: height / 2
+                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth; radius: height / 2
                     color: Theme.tint(0.04)
                     border.width: Style.hairline; border.color: Theme.tint(0.08)
-                    opacity: page.swElapsedMs > 0 ? 1.0 : 0.35
+                    enabled: page.swRunning
+                    opacity: enabled ? 1.0 : 0.35
                     scale: swLapMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
                     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                     Text {
+                        id: swLapLabel
                         anchors.centerIn: parent
                         text: "Lap"
                         color: Theme.foreground
                         font.family: Style.uiFamily
                         font.pixelSize: Style.body
                     }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: swLapLabel.text
+                    Accessible.onPressAction: if (enabled) page.lapStopwatch()
                     MouseArea { id: swLapMa; anchors.fill: parent; onClicked: page.lapStopwatch() }
                 }
 
                 Rectangle {
-                    height: Sizes.buttonHeight; width: Style.space(88); radius: height / 2
+                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth; radius: height / 2
                     color: "transparent"
-                    opacity: page.swElapsedMs > 0 ? 1.0 : 0.35
+                    enabled: page.swElapsedMs > 0 && !page.swRunning
+                    opacity: enabled ? 1.0 : 0.35
                     scale: swResetMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
                     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
 
                     Text {
+                        id: swResetLabel
                         anchors.centerIn: parent
                         text: "Reset"
-                        color: Theme.muted
+                        color: Theme.tint(Style.textDim)
                         font.family: Style.uiFamily
                         font.pixelSize: Style.body
                     }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: swResetLabel.text
+                    Accessible.onPressAction: if (enabled) page.resetStopwatch()
                     MouseArea { id: swResetMa; anchors.fill: parent; onClicked: page.resetStopwatch() }
                 }
             }

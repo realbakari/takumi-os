@@ -35,6 +35,7 @@ Item {
             add(Words.tr("Open"), "Enter", () => store.openChosen());
             add(Words.tr("Open with…"), "", () => { store.readWith(one); menu.mode = "with"; menu.at = 0; menu.open = true; grow.restart(); },
                 one !== null && one.kind !== "folder" && one.kind !== "link");
+            add(Words.tr("Use as profile picture…"), "", () => store.choosePhoto(), one?.kind === "picture");
             add(Words.tr("Show"), "Space", () => store.togglePeek(), one !== null);
             add(Words.tr("Earlier versions"), "Ctrl+E", () => store.showHistory(), !!store.historyTarget);
             add(Words.tr("Rename"), "F2", () => store.startRename(), one !== null && store.writable);

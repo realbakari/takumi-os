@@ -282,10 +282,12 @@ Item {
     property bool keepPreview: false
     Timer {
         id: previewDwell; interval: Style.previewDwell
-        onTriggered: { const r = pane.shownRows[list.currentIndex]; if (pane.active && r && String(r.id).startsWith("theme:")) Theme.preview(String(r.id).slice(6)); }
+        onTriggered: { const r = pane.shownRows[list.currentIndex]; if (pane.active && !pane.browsingThemes && r && String(r.id).startsWith("theme:")) Theme.preview(String(r.id).slice(6)); }
     }
     Timer { id: previewSafety; interval: 5000; onTriggered: Theme.endPreview() }
     function previewCheck() {
+        // The hidden results list continues to receive provider updates while the gallery owns selection.
+        if (!active || browsingThemes) { previewDwell.stop(); return; }
         const r = shownRows[list.currentIndex];
         if (active && !talk && r && String(r.id).startsWith("theme:")) previewDwell.restart();
         else { previewDwell.stop(); Theme.endPreview(); }
@@ -293,6 +295,7 @@ Item {
 
     onActiveChanged: {
         if (active) {
+            previewSafety.stop();
             opening = true; openingDone.restart();
             field.text = pane.core.query; pane.core.query = "";
             providers.warmCache();
@@ -1001,8 +1004,8 @@ Item {
                     else if (pane.stripIndex >= 0) pane.stripIndex = Math.min(strip.count - 1, pane.stripIndex + 1);
                     else return;
                     break;
-                case Qt.Key_PageUp: if (pane.browsing) browse.page(-1); else if (!pane.card) pane.move(list.currentIndex + 6); break;
-                case Qt.Key_PageDown: if (pane.browsing) browse.page(1); else if (!pane.card) pane.move(list.currentIndex - 6); break;
+                case Qt.Key_PageUp: if (pane.browsing) browse.page(-1); else if (pane.browsingThemes) themeGrid.page(-1); else if (!pane.card) pane.move(list.currentIndex + 6); break;
+                case Qt.Key_PageDown: if (pane.browsing) browse.page(1); else if (pane.browsingThemes) themeGrid.page(1); else if (!pane.card) pane.move(list.currentIndex - 6); break;
                 case Qt.Key_Return: case Qt.Key_Enter:
                     if (pane.card && pane.card.copy && !pane.card.secret) pane.copyCard();
                     else if (pane.card) pane.cardReveal = !pane.cardReveal;

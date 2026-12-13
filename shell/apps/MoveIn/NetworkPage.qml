@@ -19,26 +19,36 @@ Page {
     reasonFails: move.reachError !== "" && move.reachFailed
     onGoBack: { move.reachError = ""; move.page = "where"; }
     onGo: move.reach({ kind: "computer", id: computer.text.trim(), host: computer.text.trim(), label: computer.text.trim() }, user.text.trim(), password.text)
-    onShown: { move.reachError = ""; computer.input.forceActiveFocus(); }
+    onShown: {
+        move.reachError = "";
+        Qt.callLater(() => {
+            if (!page.current) return;
+            if (form.contentHeight > form.height) {
+                form.contentY = 0;
+                tabs.itemAt(page.from === "windows" ? 0 : 1)?.forceActiveFocus();
+            } else computer.input.forceActiveFocus();
+        });
+    }
     Connections {
         target: page.move
-        function onReachWrongChanged() { if (page.move.reachWrong) { password.wrong = true; password.clear(); password.input.forceActiveFocus(); } }
+        function onReachWrongChanged() { if (page.current && page.move.reachWrong) password.reject(); }
         function onPageChanged() { if (page.move.page !== "network") password.clear(); }
     }
 
-    Column {
-        width: parent.width
+    EntryForm {
+        id: form
         spacing: Style.stepGroup
         // Which old computer: its steps differ.
         Row {
             spacing: Style.stepTight
             Repeater {
+                id: tabs
                 model: [{ key: "windows", name: Words.tr("From Windows") }, { key: "mac", name: Words.tr("From a Mac") }]
-                delegate: Pressable {
+                delegate: AppAction {
+                    flat: !selected
                     required property var modelData
                     width: tabLabel.implicitWidth + Style.space(24)
                     height: Style.space(30)
-                    radius: height / 2
                     selected: page.from === modelData.key
                     accessibleName: modelData.name
                     onClicked: page.from = modelData.key
@@ -90,15 +100,16 @@ Page {
         // Found on the network, or open already: a press fills in the name, or goes on with the open one.
         Column {
             width: parent.width
-            visible: move.nearby.length + move.shares.length > 0
+            visible: page.move.nearby.length + page.move.shares.length > 0
             Repeater {
-                model: move.shares.concat(move.nearby).slice(0, 3)
+                model: page.move.shares.concat(page.move.nearby).slice(0, 3)
                 delegate: Choice {
                     required property var modelData
                     compact: true
                     icon: "laptop"
                     title: modelData.label
                     tag: modelData.state !== "open" ? Words.tr("Use this") : Words.code !== "" ? Words.tr("Already open") : "Open"  // words: English says Open; others say Already open
+                    enabled: !page.busy
                     chosen: modelData.state !== "open" && computer.text === modelData.host
                     onClicked: {
                         if (modelData.state === "open") move.reach(modelData, "", "");
@@ -107,8 +118,8 @@ Page {
                 }
             }
         }
-        Field { id: computer; hint: Words.tr("The computer's name, like DESKTOP-4KQ2 or Miras-MacBook.local") }
-        Field { id: user; hint: Words.tr("Your user name on it") }
-        Field { id: password; hint: Words.tr("Its password"); secret: true }
+        Field { id: computer; onTextChanged: password.clear(); hint: Words.tr("The computer's name, like DESKTOP-4KQ2 or Miras-MacBook.local") }
+        Field { id: user; onTextChanged: password.clear(); hint: Words.tr("Your user name on it") }
+        Field { id: password; hint: Words.tr("Its password"); secret: true; onCorrected: page.move.reachError = "" }
     }
 }

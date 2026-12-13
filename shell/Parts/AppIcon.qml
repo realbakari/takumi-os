@@ -34,7 +34,7 @@ Item {
     }
     Rectangle {
         id: plate
-        visible: appIcon.lettered || (!appIcon.own && picture.status === Image.Ready)
+        visible: appIcon.lettered || !appIcon.own
         x: appIcon.pad; y: appIcon.pad
         width: appIcon.size - 2 * appIcon.pad; height: width
         radius: appIcon.size * Style.plateRadius
@@ -52,15 +52,16 @@ Item {
         }
     }
     // The icon itself: Takumi's own fills the box (its tile is drawn in), another maker's sits in the safe area.
-    // File icons are re-rendered in place on every theme change, so append Theme.revision to force Qt to reload them.
+    // File icons are re-rendered in place on every theme change, so append Theme.iconRevision to force Qt to reload them.
     readonly property string resolvedSource: appIcon.source.startsWith("file://")
-        ? (appIcon.source + (appIcon.source.indexOf("?") >= 0 ? "&" : "?") + "r=" + Theme.revision)
+        ? (appIcon.source + (appIcon.source.indexOf("?") >= 0 ? "&" : "?") + "r=" + Theme.iconRevision)
         : appIcon.source
     Image {
         id: picture
         x: appIcon.own ? 0 : appIcon.inset; y: x
         width: appIcon.size - 2 * x; height: width
-        visible: appIcon.source !== "" && status === Image.Ready
+        visible: !appIcon.lettered
+        retainWhileLoading: true
         source: appIcon.resolvedSource
         fillMode: Image.PreserveAspectFit
         sourceSize: Qt.size(width * 2, height * 2)

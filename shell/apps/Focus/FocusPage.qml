@@ -14,6 +14,25 @@ Item {
     onModeChanged: {
         if (mode === "none") { editing = false; start.reset(); }
         if (mode === "ended") ending.reset();
+        Qt.callLater(page.takeKeys);
+    }
+
+    // The outgoing page can still be visible as it fades. Only the current
+    // page handles input, including while the transition is in progress.
+    function takeKeys() {
+        if (!ready) return;
+        if (mode === "none" && !editing) start.take();
+        else if (mode === "ended") ending.take();
+        else if (sessionView.enabled) sessionView.forceActiveFocus();
+    }
+    onReadyChanged: Qt.callLater(page.takeKeys)
+    onEditingChanged: Qt.callLater(page.takeKeys)
+    Component.onCompleted: Qt.callLater(page.takeKeys)
+    Keys.onPressed: event => {
+        if (!sessionView.enabled || event.modifiers !== Qt.ControlModifier || event.key !== Qt.Key_P) return;
+        event.accepted = true;
+        if (event.isAutoRepeat || store.busy !== "" || store.session.quiet) return;
+        if (mode === "paused") store.resume(); else store.pause();
     }
 
     StartPage {
@@ -21,9 +40,10 @@ Item {
         anchors.fill: parent
         store: page.store
         visible: opacity > 0
-        opacity: page.ready && page.mode === "none" && !page.editing ? 1 : 0
+        enabled: page.ready && page.mode === "none" && !page.editing
+        opacity: enabled ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
-        onEditKind: k => { editor.open(k); page.editing = true; }
+        onEditKind: k => { page.editing = true; editor.open(k); }
     }
     KindEditor {
         id: editor
@@ -31,15 +51,18 @@ Item {
         store: page.store
         visible: opacity > 0
         focus: page.editing
-        opacity: page.ready && page.mode === "none" && page.editing ? 1 : 0
+        enabled: page.ready && page.mode === "none" && page.editing
+        opacity: enabled ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
         onClosed: page.editing = false
     }
     SessionView {
+        id: sessionView
         anchors.fill: parent
         store: page.store
         visible: opacity > 0
-        opacity: page.ready && (page.mode === "running" || page.mode === "paused") ? 1 : 0
+        enabled: page.ready && (page.mode === "running" || page.mode === "paused")
+        opacity: enabled ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
     }
     EndPage {
@@ -47,7 +70,8 @@ Item {
         anchors.fill: parent
         store: page.store
         visible: opacity > 0
-        opacity: page.ready && page.mode === "ended" ? 1 : 0
+        enabled: page.ready && page.mode === "ended"
+        opacity: enabled ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
     }
 }

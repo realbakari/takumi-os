@@ -4,8 +4,13 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Item {
+Flickable {
     id: empty
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    contentWidth: width
+    contentHeight: Math.max(height, explanation.implicitHeight + 2 * Style.stepItem)
+    onNarrowedChanged: contentY = 0
     property var earlier: null                         // EarlierModel
     readonly property var info: earlier ? earlier.info : ({})
     readonly property var sources: info.sources ?? ({})
@@ -27,7 +32,15 @@ Item {
     readonly property string shellName: "takumi"       // the running shell, asked to open the Palette on backups
     signal chore(var argv)
 
+    // Keep vector marks out of the header and footer on software renderers.
+    function inside(mark, scroll) {
+        let y = -scroll;
+        for (let item = mark; item && item !== empty.contentItem; item = item.parent)
+            y += item.y;
+        return y >= 0 && y + mark.height <= height;
+    }
     Column {
+        id: explanation
         anchors.centerIn: parent
         width: Math.min(parent.width - Style.space(40), empty.listWidth)
         spacing: Style.space(16)
@@ -35,7 +48,11 @@ Item {
         Column {
             width: parent.width
             spacing: Style.space(6)
-            Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "history"; size: Style.icon }
+            Item {
+                width: Style.icon; height: width
+                anchors.horizontalCenter: parent.horizontalCenter
+                Icon { name: "history"; size: Style.icon; visible: empty.inside(this, empty.contentY) }
+            }
             Label {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
@@ -87,7 +104,7 @@ Item {
                     required property var modelData
                     width: parent.width
                     height: Math.max(Style.rowHeight, words.implicitHeight + Style.space(12))
-                    Icon { id: mark; anchors.verticalCenter: parent.verticalCenter; name: modelData.glyph; size: Style.icon }
+                    Icon { id: mark; visible: empty.inside(mark, empty.contentY); anchors.verticalCenter: parent.verticalCenter; name: modelData.glyph; size: Style.icon }
                     Column {
                         id: words
                         anchors { left: mark.right; leftMargin: Style.space(12); right: turn.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }

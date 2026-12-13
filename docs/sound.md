@@ -42,6 +42,18 @@ microphone's or an output's jack is unplugged (its route's `available` is
 `no`), that device is left out of the Palette and the Sound deck, unless it
 is the one in use, so "Headset microphone" shows only while a headset is in.
 
+The Sound panel opened from Quick settings reads the graph every two
+seconds while open. Each app has a separate 60 ms volume timer. Readings
+wait for a drag to finish and for the change to settle, so a new stream
+cannot take over the slider mid-drag. An unchanged graph leaves the rows
+alone.
+
+The panel sends the serial it saw alongside each PipeWire ID. If the
+graph now shows a different serial for that ID, the command refuses the
+change with exit 3. Callers that only pass an ID keep the original
+behaviour. On servers without object serials, the ID itself is the
+fallback and reuse cannot be detected.
+
 ## Keys
 
 None of these use Super, so they never meet Harmony's keys.
@@ -162,18 +174,18 @@ A left click on the speaker opens the sound rows; a right click mutes.
 ## Commands
 
 ```
-takumi audio output <name|id|next>             send sound to an output; "hdmi" finds "HDMI 1"
-takumi audio input <name|id|next>              use a microphone
+takumi audio output <name|id|next> [serial]    send sound to an output; "hdmi" finds "HDMI 1"
+takumi audio input <name|id|next> [serial]     use a microphone
 takumi audio volume <0-100|up|down|mute|unmute> [--fine|--max|--min]
 takumi audio mic <mute|unmute|toggle>          the microphone in use
-takumi audio app <stream id> <0-100|mute|unmute>   one app's own volume
+takumi audio app <stream id> <0-100|mute|unmute> [serial]  one app's own volume
 takumi audio player [next|previous|<name>]     which app the media keys control; alone, the list
 takumi audio media <play-pause|next|previous|forward|back|pause-all>
 takumi audio codec                             how a Bluetooth headset's sound travels
 takumi audio quality [studio|balanced]         alone, the one in use
 takumi audio tuning [on [<tuning>] [--for <output>] | off | list]
 takumi audio tuning default <tuning|none>      the computer's own tuning (root)
-takumi audio state [--marks]                   one line for the resting Core
+takumi audio state [--marks|--json]            resting Core, privacy marks or Sound panel graph
 ```
 
 A command that changes something says what happened in its last line, and

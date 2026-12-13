@@ -65,7 +65,9 @@ programming language wears that language's dot in the colour GitHub's
 the order: Name, Size, Changed, folders always first. The grid (Ctrl+1) shows pictures as themselves, folders with a
 visible sheet when their count is positive, and every other file as a sheet with its kind's glyph and its ending; code as a sheet with its language's short
 name ("py", "rs", "qml") and its dot. Switching lens keeps what is chosen and
-the item under the keys. Sorting, filtering and rereading the folder keep
+the item under the keys. Opening Peek and resizing the window bring that
+item into view as columns change. Back and Forward remember the cursor's
+filename for each visit and restore it when the file still exists. Sorting, filtering and rereading the folder keep
 the cursor and Shift anchor on the same visible filenames. A file that
 disappears or becomes hidden leaves the selection. Clicking empty space
 clears the selection and makes a right-click act on the folder. Holding
@@ -139,10 +141,16 @@ there, as before.
 
 **The news line.** A copy or move under way, with a line for how far it has got; afterwards the last act, its
 time, and "Ctrl+Z takes it back". When a destination name is taken, Files keeps both
-items and shows the new name, or the number of names changed in a batch. Trashing, renaming, new folders, moves and copies can all be taken back; a
+items and shows the new name, or the number of names changed in a batch.
+The status wraps to three lines when needed and the undo hint moves below it.
+A transfer selects its last destination in the current folder even if the
+folder already refreshed before the command finished. Trashing, renaming, new folders, moves and copies can all be taken back; a
 move numbered on the way ("photo 2.jpg") goes back under the name it had (`move --as`), numbered only if
 that name has been taken since. What did not go is said with the rest, and why ("notes.txt is no longer
-there"); a copy or move that stops before its end always says why.
+there"). If the transfer stops before the command returns its summary,
+Files reports the interruption. Ctrl+Z can still undo the copies or moves
+the command confirmed individually. An unfinished item is never added to
+that undo action.
 
 **The menu** (the right button, the Menu key or Shift+F10) grows from where it was opened and says each
 act's key, so it teaches the keys; opened from the keys it is simply there. Besides opening, renaming,
@@ -246,3 +254,14 @@ migrations/20261208123000-gnome-files-out-of-sight.sh    GNOME Files' app entry 
 ```
 
 `test/files` checks it all on a folder of its own ([testing.md](testing.md)).
+
+## Profile picture
+
+`takumi settings avatar` opens Files in Pictures (Home if missing) with
+a circular preview. An open window handles the request over its profile
+IPC method. The context menu on a single picture also opens the chooser.
+Use picture sends the selected path as one argument. The command corrects
+orientation, crops a 256 px square and writes a PNG without source metadata
+to `~/.config/takumi/avatar`. The account-specific login copy under
+`/var/lib/takumi/greeter` is readable before login. Clear removes the
+Takumi copies and preserves independently managed `~/.face` files.

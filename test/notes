@@ -224,7 +224,7 @@ fi
 
 # --- The order the window does things in, under node ---
 if [[ -n "$node" ]]; then
-  { sed '/^\.pragma/d' shell/apps/Notes/Desk.js; echo 'module.exports = { searching, rowIndex, blank, make, moving, keeping, keep, leave, go, again, fresh, quit, takeOut, pin, files, next, done };'; } > "$t/Desk.cjs"
+  { sed '/^\.pragma/d' shell/apps/Notes/Desk.js; echo 'module.exports = { searching, rowIndex, remember, positionFor, blank, make, moving, keeping, keep, leave, go, again, fresh, quit, takeOut, pin, files, next, done };'; } > "$t/Desk.cjs"
   cat > "$t/desk.js" <<'JS'
 const D = require(process.argv[2]), bad = [];
 const is = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ": " + JSON.stringify(got)); };
@@ -242,6 +242,28 @@ is("Return waits for the debounce and the matching search", [
 ], [true, true, true, false, true]);
 const rows = [{note:null}, {note:{id:"A"}}, {note:null}, {note:{id:"B"}}];
 is("scrolling includes date headings and skips missing rows", ["A","B","C"].map(id => D.rowIndex(rows,id)), [1,3,-1]);
+
+const long = "Log\n" + "a long line of notes\n".repeat(3000);
+d = D.make();
+D.go(d, "Log.md", ""); D.next(d); D.done(d, 0, shown("Log.md", long), "");
+D.keep(d, long + "edited", false);
+D.go(d, "Log.md", long + "edited");
+is("selecting the same note from a filter keeps the editor and its cursor", [D.moving(d), d.jobs.length], [false,1]);
+D.next(d); D.done(d, 0, kept("Log.md", "10-10"), "");
+is("a long edit survives returning to the same note", d.doc.kept === long + "edited", true);
+
+const mark = {anchor:900, cursor:850, offset:320};
+let positions = D.remember([], d.doc.id, d.doc.seen, mark);
+D.go(d, "Other.md", d.doc.kept); D.next(d);
+e = D.done(d, 0, shown("Wrong.md", "wrong file"), "");
+is("a mismatched open result leaves the current document alone", [e.ok, d.doc.id], [false, "Log.md"]);
+D.go(d, "Other.md", d.doc.kept); D.next(d); D.done(d, 0, shown("Other.md", "Other"), "");
+is("another file does not inherit the selection", D.positionFor(positions, d.doc), null);
+D.go(d, "Log.md", "Other"); D.next(d); D.done(d, 0, shown("Log.md", long + "edited").replace("9-9","10-10"), "");
+is("reopening the same revision restores the backward selection and scroll", D.positionFor(positions, d.doc), mark);
+is("external edits invalidate the saved position", D.positionFor(positions, {id:"Log.md",seen:"11-11"}), null);
+for (let i = 0; i < 40; ++i) positions = D.remember(positions, i+".md", "1", mark);
+is("return positions stay bounded", positions.length, 32);
 
 // Typing in a new note: nothing kept while it is empty, then one save, with the text on its input alone.
 d = D.make();

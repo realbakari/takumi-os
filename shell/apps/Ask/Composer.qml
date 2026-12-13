@@ -28,10 +28,27 @@ Column {
     property bool masking: false
     onQuestionChanged: {
         const secret = question?.kind === "secret";
-        if (masking || secret) input.text = "";
+        // A routine can ask for input while an unsent request is parked here.
+        // Never promote a partial answer to a request on failure or Stop.
+        const answering = question?.kind === "ask";
+        if (answering && !masking && input.heldDraft === undefined) input.heldDraft = input.text;
+        if (masking || secret || answering || input.heldDraft !== undefined) input.text = "";
         masking = secret;
+        if (!question && input.heldDraft !== undefined) {
+            input.text = input.heldDraft;
+            input.heldDraft = undefined;
+        }
     }
     function focusField() { input.forceActiveFocus(); }
+    readonly property bool canRecall: !locked && !masking && !talk?.live && !input.inputMethodComposing && !input.text
+    function recall(request) {
+        // Restore the question only. Answers, commands and past approvals
+        // never enter the draft or leave the computer through this action.
+        if (!canRecall || !request || request.length > input.maximumLength) return;
+        input.text = request;
+        input.cursorPosition = input.length;
+        focusField();
+    }
     function submit(deliberate) {
         if (!ready || recording || input.inputMethodComposing) return;
         if (waitingCard) {
@@ -170,6 +187,7 @@ Column {
             height: parent.height
             TextInput {
                 id: input
+                property var heldDraft
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                 readOnly: composer.locked
                 echoMode: composer.masking ? TextInput.Password : TextInput.Normal
@@ -177,7 +195,7 @@ Column {
                 color: Theme.foreground
                 font.family: Style.uiFamily
                 font.pixelSize: Style.title
-                selectionColor: Theme.accentTint(0.35)
+                selectionColor: Theme.accentTint(Style.fillTileOn)
                 selectedTextColor: Theme.foreground
                 cursorDelegate: Rectangle { width: Style.stepHair; color: Theme.accent; visible: input.cursorVisible && !input.readOnly }
                 clip: true

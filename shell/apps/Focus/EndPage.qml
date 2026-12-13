@@ -13,7 +13,7 @@ Item {
     readonly property bool asking: store !== null && store.busy === "draft"
     function keep() { if (store && store.busy === "") store.note(answer.text); }
     function reset() { answer.clear(); answer.take(); }
-    Component.onCompleted: answer.take()
+    function take() { answer.take(); }
 
     Connections {
         target: page.store

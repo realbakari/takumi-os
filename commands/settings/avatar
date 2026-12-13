@@ -10,55 +10,60 @@ words: avatar photo picture face account lock login profile
 glyph: person
 ABOUT
 set -euo pipefail
+(( $# <= 1 )) || { echo "usage: takumi settings avatar [image | clear]" >&2; exit 2; }
+arg=${1:-}
+[[ -n "$arg" ]] || exec takumi files --profile
 dest="$HOME/.config/takumi/avatar"
 face="$HOME/.face"
-greeter="/var/lib/takumi/greeter/avatar"
-
-arg=${1:-}
-if [[ -z "$arg" ]]; then
-  if command -v zenity >/dev/null 2>&1; then
-    arg=$(zenity --file-selection --title="Choose profile picture" --file-filter="Images | *.png *.jpg *.jpeg *.webp" 2>/dev/null || true)
-  elif command -v kdialog >/dev/null 2>&1; then
-    arg=$(kdialog --getopenfilename "$HOME/Pictures" "Images (*.png *.jpg *.jpeg *.webp)" 2>/dev/null || true)
-  fi
-  if [[ -z "$arg" ]]; then
-    echo "usage: takumi settings avatar <image | clear>" >&2
-    exit 1
-  fi
-fi
-
+shared=${TAKUMI_GREETER_DIR:-/var/lib/takumi/greeter}
+greeter="$shared/avatar-$(id -un)"
+notice() { takumi notice person "Profile picture" "$1" >/dev/null 2>&1 || true; }
+fail() { notice "$1"; echo "$1" >&2; exit 1; }
+# Respect an independently managed .face, including a symlink. Only retire copies made by older versions.
+legacy_copy() { [[ -f "$dest" && -f "$1" && ! -L "$1" ]] && cmp -s "$dest" "$1"; }
 if [[ "$arg" == clear || "$arg" == reset || "$arg" == remove ]]; then
-  rm -f "$dest" "$face"
-  [[ -w "$(dirname "$greeter")" ]] && rm -f "$greeter" || true
-  command -v takumi >/dev/null 2>&1 && takumi notice person "Profile picture" "Cleared" >/dev/null 2>&1 || true
-  echo "profile picture cleared"
+  if [[ -e "$greeter" || -L "$greeter" ]]; then
+    rm -f "$greeter" || fail "Could not remove the login picture"
+  fi
+  if legacy_copy "$shared/avatar"; then rm -f "$shared/avatar" || fail "Could not remove the login picture"; fi
+  if legacy_copy "$face"; then rm -f "$face"; fi
+  rm -f "$dest"
+  notice "Profile picture cleared"
+  echo "Profile picture cleared"
   exit 0
 fi
-
-[[ -f "$arg" && -r "$arg" ]] || { echo "takumi settings avatar: cannot read $arg" >&2; exit 1; }
+[[ -f "$arg" && -r "$arg" ]] || fail "Cannot read this picture"
+umask 077
 mkdir -p "$(dirname "$dest")"
-
-# Center-crop to a clean 256x256 square PNG when Pillow is available; otherwise copy the image directly.
-if command -v python3 >/dev/null 2>&1 && python3 -c "import PIL" 2>/dev/null; then
-  python3 - "$arg" "$dest.tmp" <<'PY'
-import sys
+tmp=$(mktemp "$dest.XXXXXXXX")
+copy=""
+trap 'rm -f "$tmp"; if [[ -n "$copy" ]]; then rm -f "$copy"; fi' EXIT
+# Decode before replacing either copy. Normalise orientation and strip location and camera metadata.
+if ! python3 - "$arg" "$tmp" <<'PY'
+import sys, warnings
 from PIL import Image, ImageOps
-im = ImageOps.exif_transpose(Image.open(sys.argv[1])).convert("RGB")
-w, h = im.size
-s = min(w, h)
-im = im.crop(((w - s) // 2, (h - s) // 2, (w + s) // 2, (h + s) // 2))
-im = im.resize((256, 256), Image.Resampling.LANCZOS)
-im.save(sys.argv[2], format="PNG", optimize=True)
+warnings.simplefilter("error", Image.DecompressionBombWarning)
+try:
+    with Image.open(sys.argv[1]) as source:
+        image = ImageOps.fit(ImageOps.exif_transpose(source), (256, 256), method=Image.Resampling.LANCZOS)
+        image = image.convert("RGBA")
+        image.info.clear()
+        image.save(sys.argv[2], format="PNG")
+except (OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+    sys.exit(1)
 PY
+then fail "Could not open this picture. Try a PNG or JPEG."; fi
+if legacy_copy "$face"; then rm -f "$face"; fi
+if legacy_copy "$shared/avatar"; then rm -f "$shared/avatar" || fail "Could not replace the login picture"; fi
+mv -f "$tmp" "$dest"
+if [[ -d "$shared" ]]; then
+  if ! { copy=$(mktemp "$shared/.avatar.XXXXXXXX") && cp "$dest" "$copy" && chmod 0644 "$copy" && mv -f "$copy" "$greeter"; }; then
+    fail "Lock picture saved. Could not update the login picture."
+  fi
+  copy=""
+  message="Lock and login pictures updated"
 else
-  cp -f "$arg" "$dest.tmp"
+  message="Lock picture updated"
 fi
-mv -f "$dest.tmp" "$dest"
-cp -f "$dest" "$face"
-
-if [[ -d "$(dirname "$greeter")" && -w "$(dirname "$greeter")" ]]; then
-  cp -f "$dest" "$greeter.tmp" && chmod 0644 "$greeter.tmp" && mv -f "$greeter.tmp" "$greeter"
-fi
-
-command -v takumi >/dev/null 2>&1 && takumi notice person "Profile picture" "Updated for lock and login screens" >/dev/null 2>&1 || true
-echo "profile picture updated -> $dest"
+notice "$message"
+echo "$message"

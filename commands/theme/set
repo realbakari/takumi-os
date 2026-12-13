@@ -12,8 +12,13 @@ declare -F theme_find >/dev/null || { echo "takumi: the theme library is missing
 name=${1:?theme name}
 dir=$(theme_find "$name") || { echo "no theme named $name" >&2; exit 1; }
 mkdir -p "$HOME/.config/takumi"
-printf '%s\n' "$name" > "$HOME/.config/takumi/theme"
-takumi theme render "$name" "$(takumi phase current)"
+# Do not make a rejected theme the one used at every login.
+phase=$(takumi phase current 2>/dev/null || echo day)
+takumi theme render "$name" "$phase"
+choice=$(mktemp "$HOME/.config/takumi/.theme.XXXXXX")
+trap 'rm -f "$choice"' EXIT
+printf '%s\n' "$name" > "$choice"
+mv -f "$choice" "$HOME/.config/takumi/theme"
 takumi theme apply
 title=$(theme_meta "$dir/theme.toml" title)
 # Chromium's colour is a file only root writes (takumi theme browsers), so a new theme reaches it when you

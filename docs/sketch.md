@@ -63,7 +63,8 @@ whole sketch.
   stays crisp over it. With black in hand it is the theme's yellow.
 - **Eraser**: takes away each part it touches, whole; one stroke of it is one
   undo. A pen's other end erases whatever the tool.
-- **Words**: press where they go and type; Enter or a press elsewhere keeps
+- **Words**: press where they go and type. Shift+Enter starts a new line
+  in the same part. Enter or a press elsewhere keeps
   them, Esc lets them go. Pressing words already there writes them again;
   emptied, they are taken away. Words being written are kept first, in the
   sketch they were written on, when New, a recent sketch, Undo or Redo

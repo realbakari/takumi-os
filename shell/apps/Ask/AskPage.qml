@@ -50,6 +50,8 @@ Item {
                 run: row.run
                 store: page.store
                 fromHere: page.store.mine[row.rid] === true
+                canRecall: composer.canRecall
+                onRecall: request => composer.recall(request)
                 onGoOn: (routine, step) => page.goOn(routine, step)
                 onOpenRoutines: page.openRoutines()
             }
@@ -68,6 +70,8 @@ Item {
                 run: page.store.run(page.talk.runId) ?? { request: page.talk.meta.request ?? "", kind: page.talk.meta.kind, routine: page.talk.meta.routine ?? "", at: page.talk.meta.at ?? "" }
                 onApprove: page.talk.reply("yes")
                 onSkip: page.talk.reply("no")
+                canRecall: composer.canRecall
+                onRecall: request => composer.recall(request)
                 onGoOn: (routine, step) => page.goOn(routine, step)
                 onOpenRoutines: page.openRoutines()
             }
@@ -151,7 +155,7 @@ Item {
             talk: page.talk
             ear: page.ear
             ready: !page.needsSetup || (page.talk.live && page.talk.meta.kind === "setup")
-            onSend: text => page.ask(text)
+            onSend: text => { list.following = true; page.ask(text); Qt.callLater(list.positionViewAtEnd); }
             onApprove: page.talk.reply("yes")
             onSkip: page.talk.reply("no")
         }

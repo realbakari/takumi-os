@@ -27,7 +27,7 @@ Item {
         own = [25, 50, 90].indexOf(k.minutes) < 0;
         if (own) ownField.text = String(k.minutes); else minutes = k.minutes;
     }
-    Component.onCompleted: intent.take()
+    function take() { intent.take(); }
 
     Scroller {
         anchors.fill: parent

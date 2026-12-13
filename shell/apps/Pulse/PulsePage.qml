@@ -49,7 +49,7 @@ Item {
     readonly property real shareTop: listed.reduce((m, p) => Math.max(m, p.cpu), store ? store.ceiling : 1)
     readonly property var listed: {
         if (!now) return [];
-        const fit = Math.max(1, Math.floor(rows.height / Sizes.row)), list = now.programs.slice(0, fit);
+        const fit = Math.max(1, Math.floor(rows.height / Sizes.row)), list = store.programs.slice(0, fit);
         const chosen = store.chosen;
         if (chosen && !list.includes(chosen)) list[list.length - 1] = chosen;
         return list;
@@ -63,6 +63,28 @@ Item {
     }
 
     component Head: Label { micro: true; dim: Style.textMicro }
+    component Sort: Pressable {
+        id: sort
+        property bool memory: false
+        selected: page.store !== null && page.store.byMemory === memory
+        accessibleName: memory ? Words.tr("Sort by memory") : Words.tr("Sort by processor")
+        activeFocusOnTab: true
+        width: Math.max(Sizes.figure, caption.implicitWidth) + Style.stepItem
+        height: Sizes.verb
+        radius: height / 2
+        border.width: activeFocus ? Style.hairline : 0
+        border.color: Theme.accent
+        onClicked: page.store.byMemory = memory
+        Keys.onReturnPressed: clicked()
+        Keys.onSpacePressed: clicked()
+        Label {
+            id: caption
+            anchors.centerIn: parent
+            font.pixelSize: Style.caption
+            font.weight: sort.selected ? Font.DemiBold : Font.Normal
+            text: sort.memory ? Words.tr("Memory") : Words.tr("Processor")
+        }
+    }
     component Note: Label { font.pixelSize: Style.caption; dim: Style.textFaint; wrapMode: Text.WordWrap }
     // One reading with its name over it.
     component Reading: Column {
@@ -97,7 +119,7 @@ Item {
                color: wait.share >= wait.loud ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim) }
     }
     // A button. `held` true makes it one that must be kept pressed until it fills.
-    component Verb: Pressable {
+    component Verb: Rectangle {
         id: verb
         property string words: ""
         property bool held: false
@@ -106,16 +128,54 @@ Item {
         width: verbWords.implicitWidth + Style.stepGroup * 2
         height: Sizes.verb
         radius: height / 2
-        raised: true
-        accessibleName: words
-        onClicked: if (!held) done()
-        onPressedChanged: {
-            if (!held) return;
-            if (pressed) filling.restart(); else { filling.stop(); filled = 0; }
+        color: Theme.tint(press.pressed ? Style.fillPressed : press.containsMouse ? Style.fillHover : 0)
+        border.width: Style.hairline
+        border.color: Theme.tint(Style.lineHair * 2)
+        Accessible.role: Accessible.Button
+        Accessible.name: words
+        Accessible.onPressAction: if (!held && visible && enabled) done()
+        // A reordered row is harmless. A different selection cancels even if the user moves back.
+        readonly property int targetId: page.store ? page.store.chosenId : -1
+        property bool armed: false
+        function cancel() {
+            armed = false;
+            filling.stop();
+            filled = 0;
         }
-        NumberAnimation { id: filling; target: verb; property: "filled"; from: 0; to: 1; duration: Sizes.hold; onFinished: if (verb.pressed) { verb.filled = 0; verb.done(); } }
+        onTargetIdChanged: cancel()
+        onVisibleChanged: if (!visible) cancel()
+        onEnabledChanged: if (!enabled) cancel()
+        MouseArea {
+            id: press
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPressed: {
+                verb.armed = true;
+                if (verb.held) filling.restart();
+            }
+            onExited: verb.cancel()
+            onCanceled: verb.cancel()
+            onReleased: {
+                if (!verb.held && verb.armed && containsMouse) verb.done();
+                verb.cancel();
+            }
+        }
+        NumberAnimation {
+            id: filling
+            target: verb
+            property: "filled"
+            from: 0
+            to: 1
+            duration: Sizes.hold
+            onFinished: {
+                if (verb.armed && press.pressed && press.containsMouse) verb.done();
+                verb.armed = false;
+                verb.filled = 0;
+            }
+        }
         Rectangle { visible: verb.held; width: Math.round(parent.width * verb.filled); height: parent.height; radius: parent.radius; color: Theme.withAlpha(Theme.danger, Style.fillSelected) }
-        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.held ? Theme.danger : Theme.foreground }
+        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.held ? Qt.tint(Theme.danger, Theme.tint(0.32)) : Theme.foreground }
     }
 
     // --- The name, and the sentence ---
@@ -216,9 +276,18 @@ Item {
         anchors { left: parent.left; top: bandBox.bottom; topMargin: Style.stepRegion }
         width: page.wide ? Math.round((page.width - page.gap) * Sizes.listShare) : page.width
         height: page.wide ? page.height - y : Math.round((page.height - y) * 0.5)
-        Head { id: listHead; text: now ? Words.n(now.programs.length + now.rest.programs, "{n} program", "{n} programs") : Words.tr("Programs") }
-        Head { anchors { right: parent.right; rightMargin: Style.stepItem } width: Sizes.figure; horizontalAlignment: Text.AlignRight; text: Words.tr("memory"); dim: Style.textFaint }
-        Head { anchors { right: parent.right; rightMargin: Style.stepItem + Sizes.figure + Style.stepItem } width: Sizes.figure; horizontalAlignment: Text.AlignRight; text: Words.tr("processor"); dim: Style.textFaint }
+        Item {
+            id: listHead
+            width: parent.width
+            height: Sizes.verb
+            Head {
+                anchors { left: parent.left; right: processor.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                text: now ? Words.n(now.programs.length + now.rest.programs, "{n} program", "{n} programs") : Words.tr("Programs")
+                elide: Text.ElideRight
+            }
+            Sort { id: processor; anchors { right: memorySort.left; rightMargin: Style.stepHair } }
+            Sort { id: memorySort; memory: true; anchors { right: parent.right; rightMargin: Style.stepTight } }
+        }
         Item {
             id: rows
             anchors { left: parent.left; right: parent.right; top: listHead.bottom; topMargin: Style.stepTight; bottom: parent.bottom; bottomMargin: Style.stepBlock }
@@ -242,7 +311,7 @@ Item {
                         Label {
                             id: lineName
                             anchors { left: swatch.right; leftMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                            width: Math.max(0, Math.min(implicitWidth, shareTrack.x - x - lineKind.width - Style.stepItem - Style.stepGroup))
+                            width: Math.max(0, Math.min(implicitWidth, shareTrack.x - x - (lineKind.visible ? lineKind.width : 0) - Style.stepItem - Style.stepGroup))
                             text: line.modelData.name
                             font.pixelSize: Style.body
                             font.weight: line.modelData.cpu >= Sizes.quietBelow ? Font.Medium : Font.Normal
@@ -252,6 +321,7 @@ Item {
                         Label {
                             id: lineKind
                             anchors { left: lineName.right; leftMargin: Style.stepItem; baseline: lineName.baseline }
+                            visible: rows.width >= Sizes.figure * 8
                             text: [page.kindWords(line.modelData.kind), line.modelData.processes > 1 ? Words.n(line.modelData.processes, "{n} process", "{n} processes") : ""].filter(s => s !== "").join(" · ")
                             font.pixelSize: Style.caption
                             dim: Style.textFaint
@@ -265,7 +335,8 @@ Item {
                         Rectangle {
                             id: shareTrack
                             anchors { right: lineMem.left; rightMargin: Style.stepItem + Sizes.figure + Style.stepGroup; verticalCenter: parent.verticalCenter }
-                            width: Sizes.share
+                            width: rows.width >= Sizes.figure * 7 ? Sizes.share : 0
+                            visible: width > 0
                             height: Sizes.bar - Style.stepHair
                             radius: height / 2
                             color: Theme.tint(Style.fillHover)
@@ -288,20 +359,29 @@ Item {
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
             visible: page.unlisted.count > 0
-            text: Words.n(page.unlisted.count, "{n} more is quiet", "{n} more are quiet") + Words.tr(", holding {size}", { size: page.store ? page.store.size(page.unlisted.memory) : "" })
+            text: Words.n(page.unlisted.count, "{n} more program", "{n} more programs") + Words.tr(", holding {size}", { size: page.store ? page.store.size(page.unlisted.memory) : "" })
         }
     }
 
     // --- Beside them: the chosen program, memory, waiting, passing through ---
-    Item {
+    Flickable {
         id: sideBox
+        contentWidth: width
+        contentHeight: details.height
+        boundsBehavior: Flickable.StopAtBounds
+        onContentHeightChanged: returnToBounds()
         x: page.wide ? listBox.width + page.gap : 0
         y: page.wide ? listBox.y : listBox.y + listBox.height + Style.stepRegion
         width: page.wide ? page.width - x : page.width   // to the column's right edge, as the band above it
         height: page.height - y
         clip: true
         visible: now !== null
+        Connections {
+            target: page.store
+            function onChosenIdChanged() { sideBox.contentY = 0; }
+        }
         Column {
+            id: details
             width: parent.width
             spacing: Style.stepRegion
 
@@ -336,7 +416,9 @@ Item {
                                                 Words.tr("{n} of the processor", { n: page.store.share(chosenBox.who.cpu) }), Words.tr("{size} in memory", { size: page.store.size(chosenBox.who.memory) })].join(" · ")
                 }
                 Trail { width: parent.width; height: Sizes.trail; store: page.store; programId: chosenBox.who ? chosenBox.who.id : -1; lit: true }
-                Row {
+                Flow {
+                    width: parent.width
+                    enabled: page.store !== null && !page.store.failed
                     visible: chosenBox.who !== null && chosenBox.who.kind === "mine"
                     spacing: Style.stepItem
                     topPadding: Style.stepTight

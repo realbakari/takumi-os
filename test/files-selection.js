@@ -41,3 +41,26 @@ api.toggle(1);
 api.clearSelection();
 assert.equal(state.current, -1);
 assert.equal(api.targets().length, 0);
+
+// Back and Forward restore the cursor by name, independent of row ordering.
+const navigation = src.slice(src.indexOf("    function location()"), src.indexOf("    function up()"));
+Object.assign(state, {back: [], forth: [], pendingSelect: "", watcher: {}, loaded: true,
+    folder: "/a", items: [], renaming: "", finding: "", seeking: false, problem: "", withFor: ""});
+const history = new Function("state", "with(state) {" + functions + navigation + "return {go, goBack, goForth};}")(state);
+show("paper", "chapter");
+api.pick("chapter");
+history.go("/a/chapter");
+show("one", "two");
+api.pick("two");
+history.goBack();
+assert.equal(state.folder, "/a");
+assert.equal(state.pendingSelect, "chapter");
+show("chapter", "paper");
+api.pick(state.pendingSelect);
+assert.equal(state.current, 0);
+history.goForth();
+assert.equal(state.folder, "/a/chapter");
+assert.equal(state.pendingSelect, "two");
+show("one");
+api.pick(state.pendingSelect);
+assert.equal(state.current, -1);

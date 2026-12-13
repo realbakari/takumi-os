@@ -69,7 +69,8 @@ Column {
                 font.family: Style.monoFamily
                 font.pixelSize: Style.body
                 font.features: { "tnum": 1 }
-                selectionColor: Theme.accentTint(0.35)
+                selectionColor: Theme.accentTint(Style.fillTileOn)
+                selectedTextColor: Theme.foreground
                 maximumLength: 5
                 Accessible.role: Accessible.EditableText
                 Accessible.name: Words.tr("Time, hours and minutes")

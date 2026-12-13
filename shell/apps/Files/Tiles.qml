@@ -53,6 +53,9 @@ Item {
             }
             Kind {
                 id: face
+                // Software rendering can draw vector paths outside the grid's
+                // clip when only a tile's caption is still in the viewport.
+                visible: cell.y + y + height > grid.contentY && cell.y + y < grid.contentY + grid.height
                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Style.stepGroup }
                 item: cell.modelData
                 path: tiles.store.pathOf(cell.modelData)
@@ -118,8 +121,18 @@ Item {
         const it = i >= 0 ? grid.itemAtIndex(i) : null;
         return it ? it.mapToItem(null, Style.stepRegionWide, it.height) : grid.mapToItem(null, Style.stepRegion, Style.stepRegion);
     }
+    // Position after the model has restored its scroll offset, and again when
+    // resizing, opening Peek or switching lenses changes the visible rows.
+    function revealCursor() {
+        if (!visible || !store || store.current < 0) return;
+        grid.forceLayout();
+        show(store.current);
+    }
+    onVisibleChanged: if (visible) Qt.callLater(revealCursor)
+    onWidthChanged: Qt.callLater(revealCursor)
+    onHeightChanged: Qt.callLater(revealCursor)
     Connections {
         target: tiles.store
-        function onCurrentChanged() { tiles.show(tiles.store.current); }
+        function onCurrentChanged() { Qt.callLater(tiles.revealCursor); }
     }
 }

@@ -93,7 +93,7 @@ Item {
         onFileChanged: reload()
         onLoaded: {
             const f = text().trim().split(" ");
-            if (f[2]) ps.chosen = f[2];
+            if (f[2]) ps.choose(f[2]);
             if (f[0] === "ring") ps.ringAsked++;
             else if (["messages", "notifications", "photos", "send"].includes(f[0])) ps.go(f[0]);
         }
@@ -111,7 +111,28 @@ Item {
         else if (section === "photos" && can("photos")) loadPhotos();
         else if (section === "send") loadCopied();
     }
-    function choose(id) { chosen = id; threads = []; openThread = ""; messages = []; notes = []; photos = []; picked = ({}); sectionOpened(); }
+    function choose(id) { chosen = id; sectionOpened(); }
+
+    // A device can also change through IPC or automatic fallback after disconnect.
+    // Old reads may finish later, even after switching back to the original phone.
+    readonly property string deviceId: phone ? phone.id : ""
+    property int generation: 0
+    onDeviceIdChanged: resetDevice()
+    function resetDevice() {
+        generation++;
+        threadsJob = messagesJob = notesJob = photosJob = null;
+        threadsState = notesState = photosState = "";
+        threads = []; openThread = ""; messages = []; messagesLoading = false;
+        drafts = ({}); pending = ({});
+        notes = []; photos = []; picked = ({}); shown = Sizes.pageSize;
+        said = "";
+    }
+    function readDevice(argv, then) {
+        const started = generation;
+        return run(argv, (code, out, err) => {
+            if (started === generation) then(code, out, err);
+        });
+    }
     readonly property var phoneArgs: phone ? ["--to", phone.id] : []
 
     // --- Running a command ---
@@ -176,20 +197,25 @@ Item {
     readonly property var current: threads.find(t => String(t.thread) === openThread) ?? null
     property var messages: []              // the open conversation: {uid, body, time, mine, failed, from, attachments}
     property bool messagesLoading: false
-    property string sending: ""            // the answer on its way
+    property var drafts: ({})
+    property var pending: ({})
+    readonly property string sending: pending[openThread] ?? ""
+    function saveDraft(id, text) {
+        if (id) drafts = Object.assign({}, drafts, { [id]: text });
+    }
 
     function loadThreads(fresh) {
         if (threadsJob) return;
         if (!threads.length) threadsState = "loading";
-        threadsJob = run(["takumi", "phone", "texts", "--json"].concat(fresh ? ["--refresh"] : [], phoneArgs), (code, out, err) => {
+        threadsJob = readDevice(["takumi", "phone", "texts", "--json"].concat(fresh ? ["--refresh"] : [], phoneArgs), (code, out, err) => {
             threadsJob = null;
             if (code !== 0) { threadsState = threads.length ? "ok" : "failed"; threadsWhy = told(code, out, err, Words.tr("{name} did not answer", { name: name })); return; }
             const list = [];
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
             threads = list;
             threadsState = "ok";
-            if (!openThread && list.length) openThread = String(list[0].thread);
-            if (openThread) loadMessages();
+            if (!current) openConversation(list.length ? list[0].thread : "");
+            else loadMessages();
         });
     }
     property var threadsJob: null
@@ -205,25 +231,35 @@ Item {
         if (!openThread || messagesJob) return;
         messagesLoading = messages.length === 0;
         const want = openThread;
-        messagesJob = run(["takumi", "phone", "texts", "--json", want].concat(phoneArgs), (code, out, err) => {
+        messagesJob = readDevice(["takumi", "phone", "texts", "--json", want].concat(phoneArgs), (code, out, err) => {
             messagesJob = null;
             messagesLoading = false;
-            if (want !== openThread || code !== 0) return;
+            if (want !== openThread) { loadMessages(); return; }
+            if (code !== 0) return;
             const list = [];
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
             // A text just sent stays shown until the phone's own copy of it arrives.
-            if (sending && list.some(m => m.mine && m.body === sending)) sending = "";
+            if (sending && list.some(m => m.mine && m.body === sending)) pending = Object.assign({}, pending, { [want]: "" });
             messages = list;
         });
     }
     function reply(text) {
         const t = text.trim();
-        if (!t || !openThread) return false;
+        if (!t || !current || !can("texts") || drafts[openThread] !== text) return false;
         if (busy) { say(oneAtATime()); return false; }
-        sending = t;
-        act(Words.tr("Sending…"), ["takumi", "phone", "reply", openThread, t].concat(phoneArgs), (code, out, err) => {
-            if (code === 0) { say(Words.tr("Sent from {name}", { name: name })); loadMessages(); loadThreads(false); }
-            else { sending = ""; say(told(code, out, err, Words.tr("{name} did not take the text. Try once more", { name: name })), true); }
+        const id = openThread, started = generation;
+        pending = Object.assign({}, pending, { [id]: t });
+        act(Words.tr("Sending…"), ["takumi", "phone", "reply", id, t].concat(phoneArgs), (code, out, err) => {
+            if (started !== generation) return;
+            if (code === 0) {
+                if (drafts[id] === text) saveDraft(id, "");
+                say(Words.tr("Sent from {name}", { name: name }));
+                loadMessages();
+                loadThreads(false);
+            } else {
+                pending = Object.assign({}, pending, { [id]: "" });
+                say(told(code, out, err, Words.tr("{name} did not take the text. Try once more", { name: name })), true);
+            }
         });
         return true;
     }
@@ -246,7 +282,7 @@ Item {
     function loadNotes() {
         if (notesJob) return;
         if (!notes.length) notesState = "loading";
-        notesJob = run(["takumi", "phone", "notifications", "--json"].concat(phoneArgs), (code, out, err) => {
+        notesJob = readDevice(["takumi", "phone", "notifications", "--json"].concat(phoneArgs), (code, out, err) => {
             notesJob = null;
             if (code !== 0) { notesState = notes.length ? "ok" : "failed"; return; }
             const list = [];
@@ -281,7 +317,7 @@ Item {
     function loadPhotos() {
         if (photosJob) return;
         if (!photos.length) photosState = "loading";
-        photosJob = run(["takumi", "phone", "photos", "--json"].concat(phoneArgs), (code, out, err) => {
+        photosJob = readDevice(["takumi", "phone", "photos", "--json"].concat(phoneArgs), (code, out, err) => {
             photosJob = null;
             if (code === 5) { photosState = "sshfs"; return; }
             if (code !== 0) { photosState = "failed"; photosWhy = told(code, out, err, Words.tr("{name} did not open its folders", { name: name })); return; }

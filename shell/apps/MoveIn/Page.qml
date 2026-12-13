@@ -35,8 +35,13 @@ FocusScope {
     transform: Translate { id: lift }
     NumberAnimation { id: rise; target: lift; property: "y"; from: Style.space(8); to: 0; duration: Style.enter; easing.type: Easing.OutCubic }
     onCurrentChanged: if (current) { rise.restart(); forceActiveFocus(); shown(); }
-    Component.onCompleted: if (current) Qt.callLater(() => { forceActiveFocus(); shown(); })
+    Component.onCompleted: if (current) Qt.callLater(() => { if (current) { forceActiveFocus(); shown(); } })
     Keys.onPressed: event => {
+        // One physical key press advances at most one step, including across fades.
+        if (event.isAutoRepeat && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape].includes(event.key)) {
+            event.accepted = true;
+            return;
+        }
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && page.canGo && page.next !== "") page.go();
         else if (event.key === Qt.Key_Escape && page.back !== "") page.goBack();
         else return;

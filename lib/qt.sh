@@ -35,15 +35,24 @@ qt_settings() {
 # qt_kdeglobals <rendered kdeglobals> <icon theme>: the theme's colour groups and icon theme into
 # ~/.config/kdeglobals, every other group there kept as it was.
 qt_kdeglobals() {
-  local src=$1 icons=$2 f="$HOME/.config/kdeglobals" kept=""
+  local src=$1 icons=$2 f="$HOME/.config/kdeglobals" kept="" wm="" other=""
   [[ -f "$src" ]] || return 0
   mkdir -p "${f%/*}"
-  # Yours: every group but the colours, the window titles' and the icons', without blank lines at its end.
-  [[ -f "$f" ]] && kept=$(awk '/^\[/ { skip = ($0 ~ /^\[(Colors:[^]]*|WM|Icons)\]/) } !skip' "$f")
+  # Preserve preferences within Icons and WM as well as unrelated groups.
+  # The rendered template ends in [WM]. Its four colour keys are replaced.
+  if [[ -f "$f" ]]; then
+    kept=$(awk '/^\[/ { skip = ($0 ~ /^\[Colors:[^]]*\]/ || $0 == "[WM]" || $0 == "[Icons]") } !skip' "$f")
+    wm=$(awk '/^\[/ { inside = ($0 == "[WM]"); next }
+      inside && !/^(in)?active(Background|Foreground)[[:space:]]*=/ && NF' "$f")
+    other=$(awk '/^\[/ { inside = ($0 == "[Icons]"); next }
+      inside && !/^Theme[[:space:]]*=/ && NF' "$f")
+  fi
   {
     [[ -n "$kept" ]] && printf '%s\n\n' "$kept"
     grep -v '^#' "$src"
+    if [[ -n "$wm" ]]; then printf '%s\n' "$wm"; fi
     printf '\n[Icons]\nTheme=%s\n' "$icons"
+    if [[ -n "$other" ]]; then printf '%s\n' "$other"; fi
   } > "$f.takumi.tmp"
   if cmp -s "$f.takumi.tmp" "$f"; then rm -f "$f.takumi.tmp"
   elif [[ -L "$f" ]]; then cat "$f.takumi.tmp" > "$f"; rm -f "$f.takumi.tmp"
@@ -54,7 +63,7 @@ qt_kdeglobals() {
 # Takumi's (or nudge the folder when they are yours, so open apps still read the new colours), and put the
 # theme into kdeglobals. Run at every theme and phase change, and when the fonts change.
 qt_apply() {
-  local look=${1:-$qt_look} icons ui mono pt v dir conf
+  local look=${1:-$qt_look} icons ui mono pt v dir conf nudge
   [[ -f "$look/qt6ct.conf" ]] || return 0
   icons=$(qt_icon_theme)
   ui=$(font_ui); mono=$(font_mono); pt=$(font_points "$(font_size)")
@@ -66,7 +75,7 @@ qt_apply() {
       qt_settings "$dir/colors/takumi.conf" "$icons" "$ui" "$mono" "$pt" > "$conf.tmp"
       mv -f "$conf.tmp" "$conf"
     else
-      : > "$dir/.takumi-nudge"; rm -f "$dir/.takumi-nudge"
+      nudge=$(mktemp "$dir/.takumi-nudge.XXXXXX") && rm -f "$nudge"
     fi
   done
   qt_kdeglobals "$look/kdeglobals" "$icons"

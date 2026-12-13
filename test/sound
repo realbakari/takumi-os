@@ -214,6 +214,25 @@ check "one app's volume, unmuted" 'called "wpctl set-volume -l 1.0 70 40%" && ca
 rc=0; commands/audio/app 70 loud >/dev/null 2>&1 || rc=$?
 check "not a level: 2" '[[ $rc -eq 2 ]]'
 
+# Sound deck snapshots and the actions taken from them. Simulate a headset
+# disappearing and PipeWire reusing the old device and app ids.
+reset
+commands/audio/state --json > "$t/initial"
+check "state gives the deck device and stream serials" 'jq -e "any(.outputs[]; .id == 62 and .serial == 162) and any(.streams[]; .id == 70 and .serial == 170)" "$t/initial" >/dev/null'
+jq 'map(select(.id != 62 and .id != 70))' "$t/dump.orig" > "$FAKE/dump.json"
+check "unplugged devices and closed streams leave the deck" 'commands/audio/state --json | jq -e "all(.outputs[]; .id != 62) and (.streams | length == 0)" >/dev/null'
+rc=0; commands/audio/output 62 162 >/dev/null || rc=$?
+check "choosing a disconnected device leaves the default alone" '[[ $rc -eq 3 ]] && ! called "wpctl set-default 62"'
+jq 'map(if .id == 62 or .id == 70 then .info.props["object.serial"] += 100 else . end)' "$t/dump.orig" > "$FAKE/dump.json"
+rc=0; commands/audio/output 62 162 >/dev/null || rc=$?
+check "a reused output id is not the old headset" '[[ $rc -eq 3 ]] && ! called "wpctl set-default 62"'
+rc=0; commands/audio/app 70 40 170 >/dev/null || rc=$?
+check "a delayed slider change cannot unmute a replacement stream" '[[ $rc -eq 3 ]] && ! called "wpctl set-volume -l 1.0 70 40%" && ! called "wpctl set-mute 70 0"'
+rc=0; commands/audio/input 64 264 >/dev/null || rc=$?
+check "a changed microphone is not selected by a stale row" '[[ $rc -eq 3 ]] && ! called "wpctl set-default 64"'
+check "reselecting a reconnected headset routes playback by its new serial" 'commands/audio/output 62 262 >/dev/null && called "wpctl set-default 62" && called "pw-metadata 70 target.object 262"'
+check "mute on the replacement stream works with its new serial" 'commands/audio/app 70 mute 270 >/dev/null && called "wpctl set-mute 70 1"'
+
 # The volume keys.
 reset
 out=$(commands/audio/volume up)

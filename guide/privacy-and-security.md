@@ -23,7 +23,12 @@ itself after some minutes without use, and right before the computer sleeps;
 
 The lock screen shows the time, the date, your picture and name, and one
 field. Type your password and press Enter; typing goes straight to the field.
-Along the bottom it shows what is playing, the keyboard layout when you have
+Open Quick settings and choose the person button to change the picture.
+Select a photo in Files, check the circular crop and choose **Use picture**.
+To clear your photo, choose the bin and confirm **Remove**.
+
+Along the bottom it shows playback controls without track or artist names,
+the keyboard layout when you have
 more than one (a press moves to the next, so your password goes in the layout
 you made it in) and the battery. When your typing comes out in capitals, it
 says "Caps Lock is on".

@@ -17,7 +17,9 @@ Item {
     signal opened()
     signal revealed(Item item)
 
-    onSelectedChanged: if (selected) revealed(tile)
+    function revealSelection() { if (selected) revealed(tile); }
+    onSelectedChanged: if (selected) Qt.callLater(revealSelection)
+    Component.onCompleted: if (selected) Qt.callLater(revealSelection)
     Accessible.role: Accessible.Button
     Accessible.name: (library ? library.kindWord(library.byPath[path]) : "") + ". " + path.split("/").pop()
 

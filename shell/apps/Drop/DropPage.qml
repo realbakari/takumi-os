@@ -8,14 +8,35 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Item {
+Flickable {
     id: page
+    focus: true
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    flickableDirection: Flickable.VerticalFlick
+    contentWidth: width
+    contentHeight: Math.max(height, codeBox.y + codeBox.height, lists.y + lists.height)
+    Keys.onPressed: event => {
+        let y = contentY;
+        switch (event.key) {
+        case Qt.Key_Up: y -= Sizes.row; break;
+        case Qt.Key_Down: y += Sizes.row; break;
+        case Qt.Key_PageUp: y -= height; break;
+        case Qt.Key_PageDown: y += height; break;
+        case Qt.Key_Home: y = 0; break;
+        case Qt.Key_End: y = contentHeight; break;
+        default: return;
+        }
+        cancelFlick();
+        contentY = Math.max(0, Math.min(contentHeight - height, y));
+        event.accepted = true;
+    }
     property var store: null
     readonly property bool wide: width >= Sizes.stackBelow
     readonly property bool live: store !== null && store.opened && !store.closed
     // The code is as large as the page lets it be: it is what the window is for.
     readonly property int side: Math.max(Sizes.codeMin, Math.min(Sizes.codeMax, wide ? Math.min(Math.round(width * Sizes.codeShare), height - header.height - Style.stepRegion - under.implicitHeight - Sizes.ringGap * 2 - Style.stepGroup)
-                                                                                     : Math.min(width, Math.round(height * 0.42))))
+                                                                                     : Math.min(width - 2 * Sizes.ringGap, Math.round(height * 0.42))))
 
     function time(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
     function said() {
@@ -93,7 +114,7 @@ Item {
         // In a window larger than the code and the lists need, they sit together in the middle of it.
         readonly property int spare: page.wide ? Math.max(0, page.width - page.side - Style.stepRegionWide - Sizes.listMax) : 0
         readonly property int slack: page.wide ? Math.max(0, page.height - header.height - Style.stepRegion - height) : 0
-        x: Math.round(spare / 2) + Sizes.ringGap
+        x: page.wide ? Math.round(spare / 2) + Sizes.ringGap : Math.round((page.width - width) / 2)
         y: header.height + Style.stepRegion + Sizes.ringGap + Math.round(slack / 3)
         width: page.side
         // Opening, it takes no room: what Drop does, under Offered, is the first thing read.
@@ -129,13 +150,14 @@ Item {
         }
         Column {
             id: under
-            anchors { left: parent.left; right: parent.right; top: face.bottom; topMargin: Sizes.ringGap + Style.stepGroup }
+            width: page.wide ? parent.width : Math.min(page.width, Sizes.listMax)
+            anchors { horizontalCenter: parent.horizontalCenter; top: face.bottom; topMargin: Sizes.ringGap + Style.stepGroup }
             spacing: Style.stepTight
             visible: page.live
             // Two readings: the time the page has left, and where it is.
             Item {
                 width: parent.width
-                height: leftWords.height
+                height: Math.max(leftWords.height, addressWords.implicitHeight)
                 Column {
                     id: leftWords
                     spacing: Style.stepHair
@@ -144,14 +166,16 @@ Item {
                            color: page.live && page.store.remaining < 60 ? Theme.waiting : Theme.foreground }
                 }
                 Column {
+                    id: addressWords
                     anchors { left: leftWords.right; leftMargin: Style.stepRegion; right: parent.right; top: leftWords.top }
                     spacing: Style.stepHair
                     Head { text: Words.tr("Address") }
-                    Label { id: address; width: parent.width; text: page.store ? page.store.url.replace(/^http:\/\//, "") : ""; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim; elide: Text.ElideMiddle; height: leftWords.height - Style.stepHair - y; verticalAlignment: Text.AlignVCenter }
+                    Label { id: address; width: parent.width; text: page.store ? page.store.url.replace(/^http:\/\//, "") : ""; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
                 }
             }
             // What the page is doing now, with a dot that is lit while a phone has it open.
             Row {
+                width: parent.width
                 readonly property var seen: page.store ? page.store.visitors : []
                 spacing: Style.stepItem
                 topPadding: Style.stepTight
@@ -159,6 +183,7 @@ Item {
                             color: parent.seen.length ? Theme.accent : "transparent"; border.width: parent.seen.length ? 0 : Style.hairline; border.color: Theme.withAlpha(Theme.foreground, Style.textFaint) }
                 Label {
                     font.pixelSize: Style.caption
+                    width: Math.max(0, parent.width - Sizes.dot - parent.spacing)
                     dim: parent.seen.length ? 1 : Style.textDim
                     text: parent.seen.length === 0 ? Words.tr("Waiting for a phone to scan it")
                         : parent.seen.length === 1 ? Words.tr("{who} has it open", { who: page.store.from(parent.seen[0]) })
@@ -179,9 +204,9 @@ Item {
         x: page.wide ? codeBox.x + codeBox.width + Sizes.ringGap + Style.stepRegionWide : 0
         y: page.wide ? codeBox.y : codeBox.height > 0 ? codeBox.y + codeBox.height + Style.stepRegion : header.height + Style.stepRegion
         width: Math.min(Sizes.listMax, page.width - x)
-        height: page.height - y
-        clip: true
+        height: transfers.implicitHeight
         Column {
+            id: transfers
             width: parent.width
             spacing: Style.stepRegion
 
@@ -225,6 +250,7 @@ Item {
                                 Rectangle { x: Style.stepTight; y: parent.height / 2; width: Sizes.tie; height: Style.hairline; color: Theme.tint(Style.lineHair * 2) }
                                 Label {
                                     id: takerWho
+                                    width: Math.min(implicitWidth, Math.max(0, parent.width - x - (takerShare.visible ? takerShare.width + Style.stepRegionWide : 0)))
                                     x: Style.stepTight + Sizes.tie + Style.stepTight
                                     anchors.verticalCenter: parent.verticalCenter
                                     font.pixelSize: Style.caption
@@ -270,6 +296,7 @@ Item {
                         Label { id: cameSize; anchors { right: parent.right; rightMargin: Style.stepItem; baseline: cameName.baseline } text: page.store.size(came.modelData.size); font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim }
                         Label {
                             id: cameFrom
+                            width: Math.min(implicitWidth, Math.max(0, parent.width - Style.stepItem * 2 - (came.modelData.done ? 0 : Style.stepRegionWide)))
                             anchors { left: cameName.left; top: cameName.bottom }
                             font.pixelSize: Style.caption
                             dim: Style.textFaint
@@ -290,7 +317,7 @@ Item {
     // Files held over the window: the page says what letting go will do.
     Rectangle {
         anchors.fill: parent
-        anchors.margins: -Style.stepGroup
+        parent: page
         visible: letGo.containsDrag
         radius: Style.tileRadius
         color: Theme.accentTint(Style.fillHover)

@@ -73,6 +73,14 @@ Ink.paint(ctx, [pen, { kind: "highlighter", color: "#ffd166", width: 16, points:
 const seq = calls.filter(c => /^(alpha|ellipse|fillText|quadraticCurveTo)/.test(c));
 check("highlighter first and see-through, then the pen, the ellipse by its box, the words (" + seq.slice(0, 3).join("|") + ")", seq[0] === "alpha 0.32" && seq[1] === "quadraticCurveTo" && seq.includes("ellipse 10,10,30,20") && seq[seq.length - 1] === "fillText");
 
+const paragraph = { ...words, text: "A\n\nHello" };
+const lines = [];
+ctx.fillText = (...args) => lines.push(args);
+Ink.paint(ctx, [paragraph]);
+check("blank lines keep their space on the canvas", j(lines) === j([["A",10,10],["",10,35],["Hello",10,60]]));
+check("the widest line and full height determine fit and selection", j(Ink.bounds([paragraph])) === "[10,10,66,85]" && j(Ink.box(paragraph)) === "[10,10,66,85]");
+check("the final line can be reopened and edited as one part", Ink.textAt([paragraph], [50,75]) === 0 && Ink.textAt([paragraph], [50,90]) === -1 && Ink.rewritten([paragraph], paragraph, "A\nB")[0].text === "A\nB");
+
 // Pictures: under everything, drawn once loaded, touched anywhere on them, in the box round the ink.
 const pic = { kind: "image", src: "a pictures/1.png", at: [10, 20], size: [100, 50] };
 const calls2 = [];

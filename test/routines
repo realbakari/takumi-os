@@ -271,6 +271,7 @@ check "recording blocks typed submission, and Stop cancels dictation" 'grep -q "
 
 # --- The window's reading of the transcript (shell/apps/Ask/History.js), under node.
 if command -v node >/dev/null; then
+  check "Ask retires interrupted steps, guards late replies and preserves failures" 'node test/ask-talk.js'
   sed '/^\.pragma/d' shell/apps/Ask/History.js > "$t/history.js"
   cp "$state/transcript.jsonl" "$t/transcript.jsonl"
   printf '%s\n' '{"at":"x","id":"mcp-1","via":"mcp","ran":"takumi switch bluetooth","status":0}' \

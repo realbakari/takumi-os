@@ -144,7 +144,8 @@ Item {
                             value: strip.modelData.percent
                             muted: strip.modelData.muted
                             name: Words.tr("{app}'s volume", { app: strip.modelData.app })
-                            onMoved: level => page.store.act(["app", String(strip.modelData.id), String(level)])
+                            onDraggingChanged: page.store.adjusting = dragging
+                            onMoved: level => page.store.act(["app", String(strip.modelData.id), String(level), String(strip.modelData.serial)])
                         }
                         Roll {
                             id: figure
@@ -159,7 +160,7 @@ Item {
                             glyph: strip.modelData.muted ? "mute" : "vol"
                             lit: strip.modelData.muted
                             accessibleName: strip.modelData.muted ? Words.tr("Unmute {app}", { app: strip.modelData.app }) : Words.tr("Mute {app}", { app: strip.modelData.app })
-                            onClicked: page.store.act(["app", String(strip.modelData.id), strip.modelData.muted ? "unmute" : "mute"])
+                            onClicked: page.store.act(["app", String(strip.modelData.id), strip.modelData.muted ? "unmute" : "mute", String(strip.modelData.serial)])
                         }
                     }
                 }
@@ -267,6 +268,7 @@ Item {
                         value: page.store && page.store.out ? page.store.out.percent : 0
                         muted: page.store && page.store.out ? page.store.out.muted : false
                         name: Words.tr("The output's volume")
+                        onDraggingChanged: page.store.adjusting = dragging
                         onMoved: level => page.store.act(["volume", String(level)])
                     }
                     Roll {
@@ -315,7 +317,7 @@ Item {
                     width: outColumn.width
                     height: Sizes.row
                     accessibleName: modelData.default ? Words.tr("{out}, sound goes here", { out: modelData.plain }) : Words.tr("Send sound to {out}", { out: modelData.plain })
-                    onClicked: if (!modelData.default) page.store.act(["output", String(modelData.id)])
+                    onClicked: if (!modelData.default) page.store.act(["output", String(modelData.id), String(modelData.serial)])
                     Rectangle {
                         id: here
                         anchors { left: parent.left; leftMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
@@ -410,7 +412,7 @@ Item {
                     width: micColumn.width
                     height: Sizes.verb + Style.stepTight
                     accessibleName: modelData.default ? Words.tr("{mic}, your microphone", { mic: modelData.plain }) : Words.tr("Use {mic}", { mic: modelData.plain })
-                    onClicked: if (!modelData.default) page.store.act(["input", String(modelData.id)])
+                    onClicked: if (!modelData.default) page.store.act(["input", String(modelData.id), String(modelData.serial)])
                     Icon {
                         id: micGlyph
                         anchors { left: parent.left; leftMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }

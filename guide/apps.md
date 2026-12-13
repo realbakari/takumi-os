@@ -165,6 +165,7 @@ four inks, and undo and redo.
   moment at the end. It straightens. A line with a little hook at its end
   becomes an arrow. The Shapes tool straightens everything you draw.
 - **Words**: choose Words, press where they go, type, and press Enter.
+  Shift+Enter adds a line. Escape cancels the edit.
 - **More room**: move the paper with two fingers, or hold Space and drag.
   Pinch, or hold Ctrl and turn the wheel, to bring it closer. Ctrl+0 shows it
   all.

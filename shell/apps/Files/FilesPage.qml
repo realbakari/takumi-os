@@ -473,28 +473,34 @@ FocusScope {
             anchors { left: parent.left; right: parent.right; top: header.bottom; leftMargin: Style.stepRegion; rightMargin: Style.stepRegion }
             readonly property var job: page.store.job
             readonly property bool extra: emptier.visible || languages.visible
-            height: news.job ? Sizes.job : Math.max(Style.stepGroup, (latest.visible ? Sizes.job : 0) + (extra ? Sizes.job : 0))
-            Row {
+            height: news.job ? Sizes.job : Math.max(Style.stepGroup, (latest.visible ? latest.height : 0) + (extra ? Sizes.job : 0))
+            Item {
                 id: latest
                 width: parent.width
-                height: Sizes.job
-                spacing: Style.stepItem
+                readonly property bool stacked: message.implicitWidth + Style.stepItem + stamp.implicitWidth > width
+                height: stacked ? message.height + Style.stepHair + stamp.height + Style.stepTight : Sizes.job
                 visible: news.job === null && page.store.last !== null
                 Label {
-                    width: Math.max(0, parent.width - parent.spacing - stamp.width)
-                    height: parent.height
+                    id: message
+                    width: latest.stacked ? parent.width : Math.max(0, parent.width - Style.stepItem - stamp.width)
+                    height: latest.stacked ? implicitHeight : Sizes.job
                     text: page.store.last ? page.store.last.words : ""
                     font.pixelSize: Style.caption
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    Accessible.name: text
                     dim: Style.textDim
                 }
                 Label {
                     id: stamp
-                    width: Math.min(implicitWidth, parent.width / 2)
-                    height: parent.height
+                    x: latest.stacked ? 0 : parent.width - width
+                    y: latest.stacked ? message.height + Style.stepHair : 0
+                    width: Math.min(implicitWidth, parent.width)
+                    height: latest.stacked ? implicitHeight : Sizes.job
                     text: page.store.last ? Qt.formatTime(new Date(page.store.last.when * 1000), "hh:mm") + (page.store.undos.length ? "  ·  " + Words.tr("Ctrl+Z takes it back") : "") : ""
                     font.pixelSize: Style.caption
                     font.family: Style.monoFamily
-                    dim: Style.textFaint
+                    dim: Style.textDim
                 }
             }
             // Emptying the Trash: the one act that cannot be taken back, so it is held, not pressed. The fill shows how

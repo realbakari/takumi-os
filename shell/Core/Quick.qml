@@ -148,6 +148,13 @@ FocusScope {
                 id: headActions
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: Style.space(6)
+                AppAction {
+                    visible: !quick.stopping && !quick.history
+                    width: Style.space(36); height: width
+                    accessibleName: Words.tr("Profile picture")
+                    onClicked: { Quickshell.execDetached(["takumi", "settings", "avatar"]); quick.core.close(); }
+                    Icon { anchors.centerIn: parent; name: "person"; size: Style.iconSmall; color: Theme.foreground }
+                }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
                     accessibleName: Words.tr("Intent Cockpit"); raised: true

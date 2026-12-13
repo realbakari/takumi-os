@@ -35,6 +35,74 @@ for t in themes/*/theme.toml; do
 done
 # Render every theme in every phase into a scratch HOME and check the output.
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+# Exercise apply without touching a running desktop, its terminals or its settings.
+(
+  export HOME="$tmp/session" TAKUMI_ICONS="$tmp/papirus" TAKUMI_GREETER_DIR="$tmp/greeter"
+  export PATH="$tmp/fake:$PATH"
+  unset TAKUMI_RENDER_OUT TAKUMI_RENDER_PALETTE_ONLY
+  mkdir -p "$tmp/fake" "$HOME/.config/takumi/themes/incomplete" "$TAKUMI_GREETER_DIR" "$TAKUMI_ICONS/Papirus/48x48/places"
+  : > "$TAKUMI_ICONS/Papirus/48x48/places/folder-blue.svg"
+  cat > "$tmp/fake/service" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+tool=${0##*/}
+printf '%s %s\n' "$tool" "$*" >> "$HOME/calls"
+case "$tool $1" in
+  "takumi theme") action=$2; shift 2; exec commands/theme/"$action" "$@" ;;
+  "takumi phase") echo day ;;
+  "gsettings get") cat "$HOME/$3" 2>/dev/null || echo Adwaita ;;
+  "gsettings set") echo "$4" > "$HOME/$3" ;;
+esac
+FAKE
+  chmod +x "$tmp/fake/service"
+  for tool in gsettings pgrep pkill niri tmux qs takumi; do ln -s service "$tmp/fake/$tool"; done
+  printf 'phase = "night"\n' > "$HOME/.config/takumi/phase.toml"
+  printf 'on\n' > "$HOME/.config/takumi/glass"
+  printf '[Icons]\nTheme=Old\nSize=32\n[WM]\nfont=Example\n' > "$HOME/.config/kdeglobals"
+  printf '[meta]\nmode = "dark"\n[palette]\naccent = "#abcdef"\n' > "$HOME/.config/takumi/themes/incomplete/theme.toml"
+  look="$HOME/.local/state/takumi/look"
+  icons="$HOME/.local/share/icons/Takumi"
+  umask 077
+  commands/theme/set ion >/dev/null
+  grep -qx 'glass = "true"' "$look/palette.toml"
+  grep -qx 'alpha=0.86' "$look/foot-theme.ini"
+  grep -q -- 'alpha(#0b0f14, 0.86)' "$look/gtk.css"
+  for phase in dawn day dusk night; do
+    palette="$TAKUMI_GREETER_DIR/$phase/palette.toml"
+    grep -qx "phase = \"$phase\"" "$palette"
+    grep -qx 'glass = "true"' "$palette"
+    [[ "$(LC_ALL=C ls -l "$palette")" == -rw-r--r--* ]]
+  done
+  cmp "$HOME/.config/takumi/phase.toml" "$TAKUMI_GREETER_DIR/phase.toml"
+  [[ "$(LC_ALL=C ls -l "$TAKUMI_GREETER_DIR/phase.toml")" == -rw-r--r--* ]]
+  for version in qt5ct qt6ct; do
+    grep -qx 'icon_theme=Takumi' "$HOME/.config/$version/$version.conf"
+    cmp "$look/qt6ct.conf" "$HOME/.config/$version/colors/takumi.conf"
+  done
+  grep -qx 'Size=32' "$HOME/.config/kdeglobals"
+  grep -qx 'font=Example' "$HOME/.config/kdeglobals"
+  grep -qx 'Theme=Takumi' "$HOME/.config/kdeglobals"
+  grep -qx 'pkill -SIGUSR1 -x kitty' "$HOME/calls"
+  grep -qx 'pkill -SIGUSR2 -x ghostty' "$HOME/calls"
+  grep -qx "tmux source-file $look/tmux.conf" "$HOME/calls"
+  rm "$icons/scalable/apps/takumi-ask.svg" "$HOME/.config/takumi/phase.toml"
+  : > "$HOME/calls"
+  commands/theme/apply
+  [[ -s "$icons/scalable/apps/takumi-ask.svg" && ! -e "$TAKUMI_GREETER_DIR/phase.toml" ]]
+  if grep -q '^gsettings set .* color-scheme' "$HOME/calls"; then echo "Unchanged theme flashed GTK"; exit 1; fi
+  grep -qx 'gsettings set org.gnome.desktop.interface icon-theme Takumi' "$HOME/calls"
+  cp "$look/palette.toml" "$HOME/before"
+  if commands/theme/set incomplete >/dev/null 2>&1; then echo "An incomplete palette was accepted"; exit 1; fi
+  cmp "$HOME/before" "$look/palette.toml"
+  grep -qx ion "$HOME/.config/takumi/theme"
+  commands/theme/render kuro day >/dev/null
+  commands/theme/apply
+  grep -qx 'glass = "false"' "$look/palette.toml"
+  grep -qx 'name = "kuro"' "$TAKUMI_GREETER_DIR/day/palette.toml"
+  grep -qx 'gsettings set org.gnome.desktop.interface color-scheme prefer-light' "$HOME/calls"
+  grep -qx prefer-dark "$HOME/color-scheme"
+  echo "   Theme switching, rollback, GTK, Qt, greeter, icon recovery and terminal reloads"
+)
 for t in themes/*/; do
   n=$(basename "$t")
   for p in dawn day dusk night; do

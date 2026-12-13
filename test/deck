@@ -67,6 +67,7 @@ deck=$(takumi audio deck)
 check "one line of JSON, sound running, stamped" '[[ $(wc -l <<< "$deck") -eq 1 ]] && jq -e ".running == true and .at == 1796810400" <<< "$deck" >/dev/null'
 check "outputs, the one in use first, in plain names" '[[ "$(jq -r "[.outputs[].plain] | join(\"|\")" <<< "$deck")" == "Speakers|Bluetooth: WH-1000XM4" ]] && jq -e ".outputs[0].default" <<< "$deck" >/dev/null'
 check "the microphone is an input" '[[ "$(jq -r "[.inputs[].plain] | join(\"|\")" <<< "$deck")" == "Built-in microphone" ]]'
+check "the deck identifies streams by serial across graph changes" '[[ "$(jq -r ".playing[] | select(.id == 70) | .serial" <<< "$deck")" == 170 ]]'
 check "each app that plays, with its own volume" '[[ "$(jq -r "[.playing[] | \"\(.app) \(.percent)\"] | join(\"|\")" <<< "$deck")" == "Firefox 75|Player 100|Game 100" ]]'
 check "an app is tied to the output it is linked to" '[[ "$(jq -c "[.playing[].to]" <<< "$deck")" == "[60,62,null]" ]]'
 check "an app that listens, with the microphone it takes" '[[ "$(jq -c "[.listening[] | [.app, .from]]" <<< "$deck")" == "[[\"Zoom\",64]]" ]]'

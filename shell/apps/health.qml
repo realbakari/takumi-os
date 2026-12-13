@@ -53,6 +53,11 @@ ShellRoot {
                     return;
                 }
                 if (store.report || store.talk.live) return;
+                if (ctrl && event.key === Qt.Key_R) {
+                    if (!event.isAutoRepeat) { store.refresh(); store.refreshSpace(); }
+                    event.accepted = true;
+                    return;
+                }
                 switch (event.key) {
                 case Qt.Key_Up: store.step(-1); break;
                 case Qt.Key_Down: store.step(1); break;
@@ -63,16 +68,26 @@ ShellRoot {
                 event.accepted = true;
             }
 
-            // While it looks for the first time: one line in the middle of the window.
-            Label {
+            Column {
                 anchors.centerIn: parent
                 width: Math.min(parent.width - Sizes.pad * 2, Sizes.readable)
                 visible: !store.loaded
-                horizontalAlignment: Text.AlignHCenter
-                text: Words.tr("Looking at this computer…")
-                font.pixelSize: Style.subtitle
-                dim: Style.textDim
-                wrapMode: Text.WordWrap
+                spacing: Style.stepBlock
+                Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: store.readFailed && !store.reading ? Words.tr("Couldn’t check this computer") : Words.tr("Looking at this computer…")
+                    font.pixelSize: Style.subtitle
+                    dim: Style.textDim
+                    wrapMode: Text.WordWrap
+                }
+                Verb {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: store.readFailed
+                    enabled: !store.reading
+                    text: Words.tr("Look again")
+                    onClicked: store.refresh()
+                }
             }
 
             Item {
@@ -80,6 +95,7 @@ ShellRoot {
                 anchors.fill: parent
                 anchors.margins: Sizes.pad
                 visible: opacity > 0
+                enabled: !store.report
                 opacity: store.loaded ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
 
@@ -114,13 +130,13 @@ ShellRoot {
                         spacing: Style.stepTight
                         Label {
                             width: parent.width
-                            text: store.summary.summary
+                            text: store.readFailed ? Words.tr("Showing the last check") : store.summary.summary
                             font.pixelSize: Style.display
                             font.weight: Font.DemiBold
                         }
                         Label {
                             width: Math.min(parent.width, Sizes.readable * 1.6)
-                            text: store.summary.first !== "" ? store.summary.first
+                            text: store.readFailed ? Words.tr("Couldn’t check this computer") : store.summary.first !== "" ? store.summary.first
                                 : Words.tr("Battery, storage, updates, backups, security, temperatures, memory and drives all look right")
                             font.pixelSize: Style.body
                             dim: Style.textDim
@@ -134,10 +150,10 @@ ShellRoot {
                         id: action
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         visible: !store.talk.live && !store.talk.ended
-                        primary: store.summary.needs > 0
-                        text: store.summary.needs > 0 ? Words.tr("Fix what's safe") : Words.tr("Look again")
-                        glyph: store.summary.needs > 0 ? "" : "restart"
-                        onClicked: store.summary.needs > 0 ? store.fixSafe() : store.refresh()
+                        primary: !store.readFailed && store.summary.needs > 0
+                        text: action.primary ? Words.tr("Fix what's safe") : Words.tr("Look again")
+                        glyph: action.primary ? "" : "restart"
+                        onClicked: action.primary ? store.fixSafe() : store.refresh()
                     }
                 }
 
@@ -217,6 +233,7 @@ ShellRoot {
                 id: report
                 anchors.fill: parent
                 visible: opacity > 0
+                enabled: store.report
                 opacity: store.report ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
                 onClosed: store.report = false

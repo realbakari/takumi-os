@@ -66,7 +66,6 @@ Item {
             anchors.fill: parent
             radius: face.size * Style.emblemRadius
             color: face.tile
-            Behavior on color { ColorAnimation { duration: Style.retint } }
         }
         Text {
             anchors.centerIn: parent

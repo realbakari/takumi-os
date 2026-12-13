@@ -133,6 +133,9 @@ PY
   check "real: --transparent leaves nothing behind the ink" '[[ "$(pix "$HOME/clear.png" 0 0)" == *",0" ]]'
   run render "$s" "$HOME/plan.pdf" >/dev/null
   check "real: a PDF page" '[[ "$(head -c 5 "$HOME/plan.pdf")" == "%PDF-" ]]'
+  sketch "lines" '[{"kind":"text","color":"#14161b","size":20,"at":[10,10],"text":"A\n\nHello"}]'
+  run render "$dir/lines.json" >/dev/null
+  check "real: three lines including a blank line, five characters wide" '[[ "$(pix "$dir/lines.png")" == 208x246 ]]'
   sketch "empty" "[]"; : > "$dir/empty.png"
   check "real: nothing drawn is 3, and an old picture of it goes" '[[ "$(run render "$dir/empty.json")" == "3|Nothing is drawn yet" && ! -e "$dir/empty.png" ]]'
 else

@@ -49,6 +49,12 @@ Connect (with **Turn on texts** and the like); or not offered by the phone at
 all (an iPhone never shares its texts, notifications or folders with a
 computer; an Android phone shares texts once KDE Connect may read SMS there).
 
+Unsent replies stay in memory with their conversation, including when the
+phone refuses a send. A successful send clears the matching draft unless it
+has since been edited. Changing phones discards the drafts and pending
+previews, and ignores late conversation, notification and photo reads from
+the previous device.
+
 Keys: `Ctrl+1` to `Ctrl+4` the sections; Up and Down move between
 conversations or notifications at once (nothing glides for a key pressed
 often); Enter goes to the answer field, and sends from it; Esc leaves it;

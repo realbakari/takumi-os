@@ -30,6 +30,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         color: Theme.foreground
         selectionColor: Theme.accentTint(Style.fillTileOn)
+        selectedTextColor: Theme.foreground
         font.family: Style.uiFamily
         font.pixelSize: field.size
         font.features: { "tnum": 1 }

@@ -39,6 +39,8 @@ ShellRoot {
             Keys.onPressed: event => {
                 const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                 if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
+                else if (!ctrl && event.key === Qt.Key_M) { reading.byMemory = true; event.accepted = true; }
+                else if (!ctrl && event.key === Qt.Key_P) { reading.byMemory = false; event.accepted = true; }
                 else if (event.key === Qt.Key_Down) { reading.step(1); event.accepted = true; }
                 else if (event.key === Qt.Key_Up) { reading.step(-1); event.accepted = true; }
                 else if (event.key === Qt.Key_Escape) { reading.chosenId = -1; event.accepted = true; }

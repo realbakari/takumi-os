@@ -151,6 +151,7 @@ Item {
             }
             Kind {
                 id: mark
+                visible: ledger.visible && row.y + y + height > rows.contentY && row.y + y < rows.contentY + rows.height
                 anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                 item: row.modelData
                 side: Style.iconSmall
@@ -242,8 +243,18 @@ Item {
         const it = i >= 0 ? rows.itemAtIndex(i) : null;
         return it ? it.mapToItem(null, Style.stepRegionWide, it.height) : rows.mapToItem(null, Style.stepRegion, Style.stepRegion);
     }
+    // Position after the model has restored its scroll offset, and again when
+    // resizing, opening Peek or switching lenses changes the visible rows.
+    function revealCursor() {
+        if (!visible || !store || store.current < 0) return;
+        rows.forceLayout();
+        show(store.current);
+    }
+    onVisibleChanged: if (visible) Qt.callLater(revealCursor)
+    onWidthChanged: Qt.callLater(revealCursor)
+    onHeightChanged: Qt.callLater(revealCursor)
     Connections {
         target: ledger.store
-        function onCurrentChanged() { ledger.show(ledger.store.current); }
+        function onCurrentChanged() { Qt.callLater(ledger.revealCursor); }
     }
 }

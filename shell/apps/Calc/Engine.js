@@ -201,17 +201,17 @@ function parseTokens(tokens, scope) {
     }
 
     function parseTerm() {
-        var left = parsePower();
+        var left = parseUnary();
         while (peek()) {
             var tk = peek();
             if (tk.t === "op" && (tk.v === "*" || tk.v === "/" || tk.v === "%")) {
                 var op = next().v;
-                var right = parsePower();
+                var right = parseUnary();
                 if (op !== "*" && right === 0) fail("Nothing divides by zero");
                 left = op === "*" ? left * right : (op === "/" ? left / right : left - right * Math.floor(left / right));
             } else if (tk.t === "id" || (tk.t === "op" && tk.v === "(")) {
                 // Implicit multiplication: 2pi, 3(x+1), 2sin(x)
-                left = left * parsePower();
+                left = left * parseUnary();
             } else {
                 break;
             }
@@ -220,10 +220,11 @@ function parseTokens(tokens, scope) {
     }
 
     function parsePower() {
-        var base = parseUnary();
+        // The sign wraps the power on the left. The exponent itself can be signed.
+        var base = parsePostfix();
         if (peek() && peek().t === "op" && peek().v === "^") {
             next();
-            return Math.pow(base, parsePower());
+            return Math.pow(base, parseUnary());
         }
         return base;
     }
@@ -231,7 +232,7 @@ function parseTokens(tokens, scope) {
     function parseUnary() {
         if (peek() && peek().t === "op" && peek().v === "+") { next(); return parseUnary(); }
         if (peek() && peek().t === "op" && peek().v === "-") { next(); return -parseUnary(); }
-        return parsePostfix();
+        return parsePower();
     }
 
     function parsePostfix() {
@@ -366,14 +367,13 @@ function evaluateLine(rawLine, scope) {
         if (tokens[i].t === "id" && tokens[i].v === "x") { usesX = true; break; }
     }
     if (usesX && (!scope || !Object.prototype.hasOwnProperty.call(scope, "x"))) {
-        // Test evaluate at x = 1 to verify it's a valid function of x
+        // Probe the visible range on both sides of zero. sqrt(-x) and log(-x)
+        // are both real curves even though neither has an answer at x = 1.
         var testScope = {};
         for (var k in scope) testScope[k] = scope[k];
-        testScope.x = 1;
-        var y1 = parseTokens(tokens, testScope);
-        testScope.x = 0.5;
-        var y2 = parseTokens(tokens, testScope);
-        if (isFinite(y1) || isFinite(y2)) {
+        for (var probe = 0; probe <= 40; probe++) {
+            testScope.x = probe === 0 ? 0 : (probe % 2 ? 1 : -1) * Math.ceil(probe / 2) / 2;
+            if (!isFinite(parseTokens(tokens, testScope))) continue;
             return {
                 ok: true,
                 value: NaN,
@@ -434,29 +434,40 @@ function sampleGraph(expr, scope, xMin, xMax, count) {
 
 // Scrub the first numeric literal in a line by delta steps (smart step sizing).
 function scrubLine(line, steps) {
-    var m = String(line || "").match(/(^|[^a-zA-Z0-9_.])(-?\d+(?:\.\d+)?)/);
-    if (!m) return line;
-    var prefix = m[1];
+    // Keep exponents, comments, variable names and base prefixes intact.
+    var body = String(line || "").split(/\/\/|#/)[0];
+    var m = body.match(/(^|[^a-zA-Z0-9_.])(-?(?:\d+\.\d+|\.\d+|\d+))/);
+    if (!m || !steps) return line;
+    var start = m.index + m[1].length;
     var numStr = m[2];
-    var start = m.index + prefix.length;
+    if (/^-?0[xbo]/i.test(body.slice(start)) || body[start + numStr.length] === "_") return line;
+    // The minus in "rent-2" belongs to the expression, not the number.
+    if (numStr[0] === "-" && /[a-zA-Z0-9_)]\s*$/.test(body.slice(0, start))) {
+        start++;
+        numStr = numStr.slice(1);
+    }
     var val = Number(numStr);
     if (!isFinite(val)) return line;
     var dot = numStr.indexOf(".");
-    var step = dot >= 0 ? Math.pow(10, -(numStr.length - dot - 1)) : (Math.abs(val) >= 1000 ? 10 : 1);
-    var nextVal = Number((val + steps * step).toFixed(dot >= 0 ? numStr.length - dot - 1 : 0));
-    return line.slice(0, start) + String(nextVal) + line.slice(start + numStr.length);
+    var places = dot >= 0 ? numStr.length - dot - 1 : 0;
+    var scale = Math.pow(10, places);
+    var ticks = Math.round(val * scale) + steps * (!places && Math.abs(val) >= 1000 ? 10 : 1);
+    if (!Number.isSafeInteger(ticks)) return line;
+    var nextVal = (ticks / scale).toFixed(places);
+    return line.slice(0, start) + nextVal + line.slice(start + numStr.length);
 }
 
 // Alternate representations for the Result Lens.
 function representations(val) {
     if (typeof val !== "number" || !isFinite(val)) return null;
     var intVal = Math.round(val);
-    var isInt = Math.abs(val - intVal) < 1e-9 && Math.abs(intVal) <= 0x1fffffffffffff;
+    var isInt = Number.isSafeInteger(val);
+    var sign = val < 0 ? "-" : "";
     return {
         plain: String(Number(val.toPrecision(12))),
         sci: val.toExponential(4),
-        hex: isInt ? "0x" + (intVal < 0 ? "-" : "") + Math.abs(intVal).toString(16).toUpperCase() : "",
-        bin: isInt && Math.abs(intVal) <= 0xffff ? "0b" + Math.abs(intVal).toString(2) : "",
+        hex: isInt ? sign + "0x" + Math.abs(intVal).toString(16).toUpperCase() : "",
+        bin: isInt && Math.abs(intVal) <= 0xffff ? sign + "0b" + Math.abs(intVal).toString(2) : "",
         pct: formatNumber(val * 100) + "%"
     };
 }

@@ -38,7 +38,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: bevel.visible && Style.glow
+        active: bevel.visible && Style.glow && Theme.glassAllowed
         sourceComponent: GlassEdge {
             radius: bevel.effectiveRadius
             tracking: bevel.tracking

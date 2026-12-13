@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Ask a program to quit, every process of it; --force ends it without asking
-usage: <id> [--force]
+usage: <id> [--force] [--start-ticks=N]
 example: takumi pulse quit 4127
 risk: 0
 ABOUT
@@ -11,14 +11,17 @@ declare -F pulse_read >/dev/null || { echo "takumi: the Takumi libraries are mis
 # The id is the one `takumi pulse --json` gives a program. Asking is SIGTERM: the program may save and close.
 # --force is SIGKILL: it ends now and what it had not saved is lost. Only this person's programs, and never
 # the desktop itself. Exit status: 0 asked · 1 no such program of yours, or it is the desktop · 2 usage.
-id="" sig=TERM
+id="" sig=TERM expected=""
 for a in "$@"; do
   case "$a" in
     --force) sig=KILL ;;
-    *) [[ "$a" =~ ^[0-9]+$ && -z "$id" ]] || { echo "usage: takumi pulse quit <id> [--force]" >&2; exit 2; }; id=$a ;;
+    --start-ticks=*)
+      [[ -z "$expected" && "${a#*=}" =~ ^[0-9]+$ ]] || exit 2
+      expected=${a#*=} ;;
+    *) [[ "$a" =~ ^[0-9]+$ && -z "$id" ]] || { echo "usage: takumi pulse quit <id> [--force] [--start-ticks=N]" >&2; exit 2; }; id=$a ;;
   esac
 done
-[[ -n "$id" ]] || { echo "usage: takumi pulse quit <id> [--force]" >&2; exit 2; }
+[[ -n "$id" ]] || { echo "usage: takumi pulse quit <id> [--force] [--start-ticks=N]" >&2; exit 2; }
 proc=$(pulse_proc)
 name=$(cat "$proc/$id/comm" 2>/dev/null || true)
 case "$name" in
@@ -28,11 +31,16 @@ case "$name" in
       echo "$name is part of the desktop; ending it would end your session" >&2; exit 1
     fi ;;
 esac
-pids=$(pulse_members "$id") || pids=""
+pids=$(pulse_members "$id" "$expected") || pids=""
 [[ -n "$pids" ]] || { echo "No program of yours has the id $id" >&2; exit 1; }
 n=0
-while IFS= read -r p; do
+while read -r p ticks; do
   [[ "$p" == "$$" || "$p" == "$PPID" ]] && continue
+  # A PID can be reused between the group reading and this request. Field 22 follows the final ")".
+  IFS= read -r line < "$proc/$p/stat" || continue
+  read -ra fields <<< "${line##*) }"
+  [[ -n "$ticks" && "${fields[19]:-}" == "$ticks" ]] || continue
   ${TAKUMI_KILL:-kill} "-$sig" "$p" 2>/dev/null && n=$((n + 1)) || true
 done <<< "$pids"
+(( n > 0 )) || { echo "The program could not be reached" >&2; exit 1; }
 if [[ $sig == KILL ]]; then echo "Ended ${name:-the program} ($n processes)"; else echo "Asked ${name:-the program} to quit ($n processes)"; fi

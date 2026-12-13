@@ -96,14 +96,14 @@ audio_devices() {
 # (a screen recorder taking the desktop sound) is not a microphone in use: monitor says so. The streams a
 # filter runs inside the sound server (the speaker tuning, a headset's microphone bridge) share a link
 # group and belong to no app, so they are left out.
-#   {dir, id, app, what, percent, muted, running, monitor}
+#   {dir, id, serial, app, what, percent, muted, running, monitor}
 audio_streams() {
   jq -c "$audio_jq"'
     .[] | select(.type == "PipeWire:Interface:Node" and prop("node.link-group") == null)
     | (prop("media.class") // "") as $class
     | (if $class == "Stream/Output/Audio" then "out" elif $class == "Stream/Input/Audio" then "in" else empty end) as $dir
     | (first(.info.params.Props[]? | select(has("channelVolumes"))) // {}) as $p
-    | {dir: $dir, id: .id, app: (prop("application.name") // prop("node.name") // "An app"), what: (prop("media.name") // ""),
+    | {dir: $dir, id: .id, serial: (prop("object.serial") // .id), app: (prop("application.name") // prop("node.name") // "An app"), what: (prop("media.name") // ""),
        percent: ($p | percent), muted: ($p.mute == true), running: (.info.state == "running"),
        monitor: (prop("stream.capture.sink") | truthy)}'
 }
@@ -132,7 +132,7 @@ audio_move() {
   done <<< "$(audio_streams <<< "$dump" | jq -r --arg d "$dir" 'select(.dir == $d and (.monitor | not)) | .id')"
 }
 
-# audio_switch <out|in> <id|name>: send sound to an output, or use a microphone, by name. Exit 1 sound is
+# audio_switch <out|in> <id|name> [serial]: send sound to an output, or use a microphone, by name. Exit 1 sound is
 # not running, 3 no such device.
 audio_switch() {
   local dir=$1 q=$2 dump dev plain glyph
@@ -141,6 +141,10 @@ audio_switch() {
   if [[ -z "$dev" ]]; then
     [[ $dir == out ]] && audio_fail 3 "There is no output called $q"
     audio_fail 3 "There is no microphone called $q"
+  fi
+  # PipeWire can reuse an id between drawing a row and clicking it.
+  if [[ -n "${3:-}" && "$(jq -r .serial <<< "$dev")" != "$3" ]]; then
+    audio_fail 3 "That sound device has changed. Choose it again."
   fi
   audio_move "$dir" "$dev" "$dump"
   IFS=$'\t' read -r plain glyph <<< "$(jq -r '[.plain, .glyph] | @tsv' <<< "$dev")"
@@ -187,7 +191,7 @@ audio_level() {
   awk '{ printf "%d %s\n", $2 * 100 + 0.5, (index($0, "MUTED") ? "yes" : "no") }' <<< "$v"
 }
 
-# audio_set_app <stream id> <0-100|mute|unmute>: one app's own volume. Setting a level also unmutes, so
+# audio_set_app <stream id> <0-100|mute|unmute> [serial]: one app's own volume. Setting a level also unmutes, so
 # a person who asks for 50% hears it. Exit 1 sound is not running, 2 not a level, 3 no such stream.
 audio_set_app() {
   local id=$1 level=$2 dump line app pct
@@ -198,6 +202,9 @@ audio_set_app() {
   dump=$(audio_dump) || audio_fail 1 "Sound is not running"
   line=$(audio_streams <<< "$dump" | jq -cn --arg id "$id" 'first(inputs | select((.id | tostring) == $id))')
   [[ -n "$line" ]] || audio_fail 3 "No app is playing with the number $id"
+  if [[ -n "${3:-}" && "$(jq -r .serial <<< "$line")" != "$3" ]]; then
+    audio_fail 3 "That audio stream has changed. Choose it again."
+  fi
   IFS=$'\t' read -r app pct <<< "$(jq -r '[.app, .percent] | @tsv' <<< "$line")"
   case "$level" in
     mute)

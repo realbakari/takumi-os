@@ -12,6 +12,7 @@ Rectangle {
     property bool secret: false
     property bool reveal: false
     property bool wrong: false
+    signal corrected()
     implicitHeight: Style.space(44)
     width: parent ? parent.width : implicitWidth
     height: implicitHeight
@@ -20,7 +21,8 @@ Rectangle {
     border.width: 1
     border.color: wrong ? Theme.danger : input.activeFocus ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
     Behavior on border.color { ColorAnimation { duration: Style.recolor } }
-    function clear() { input.text = ""; reveal = false; }
+    function clear() { reveal = false; input.text = ""; wrong = false; }
+    function reject() { clear(); wrong = true; input.forceActiveFocus(); }
 
     TextInput {
         id: input
@@ -35,7 +37,7 @@ Rectangle {
         font.family: field.secret && field.reveal ? Style.monoFamily : Style.uiFamily
         font.pixelSize: Style.subtitle
         font.weight: Font.Medium
-        selectionColor: Theme.accentTint(0.35)
+        selectionColor: Theme.accentTint(Style.fillTileOn)
         selectedTextColor: Theme.foreground
         cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: input.cursorVisible }
         clip: true
@@ -43,9 +45,10 @@ Rectangle {
         Accessible.role: Accessible.EditableText
         Accessible.name: field.hint
         Accessible.passwordEdit: field.secret
-        onTextChanged: field.wrong = false
+        onTextEdited: { if (field.wrong) field.corrected(); field.wrong = false; }
         Label {
             anchors.fill: parent
+            anchors.leftMargin: input.activeFocus ? Style.stepTight : 0
             text: field.hint
             dim: Style.textFaint
             visible: !input.text && !input.preeditText

@@ -91,6 +91,13 @@ and where, how many were here already, how many came under a new name, and
 in red any the old disk could not read, with Show which. Open Files is the
 way on.
 
+Each press of Enter or Esc advances or backs up one page. A held key
+cannot confirm the next step. Changing the selected drive, network computer
+or user clears the password. A rejected password is hidden and cleared, and
+the active page returns focus to the field for another attempt. Drive and
+network forms scroll to the focused field, leaving Back and the next action
+within reach when the window is short.
+
 ## Never over a file
 
 `movein_plan` compares the old folder with the one here, file by file, by

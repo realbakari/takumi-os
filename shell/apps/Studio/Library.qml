@@ -136,6 +136,25 @@ Item {
         i = i < 0 ? 0 : Math.max(0, Math.min(captures.length - 1, i + by));
         select(captures[i].path);
     }
+    // Days start a new row, even when the last row of the previous day was short.
+    function stepRow(direction) {
+        const at = where[selected];
+        if (!at) { step(0); return; }
+        let day = at[0];
+        const column = at[1] % columns;
+        let row = Math.floor(at[1] / columns) + direction;
+        if (row < 0) {
+            if (day === 0) return;
+            day--;
+            row = Math.floor((days.get(day).items.count - 1) / columns);
+        } else if (row * columns >= days.get(day).items.count) {
+            if (day + 1 >= days.count) return;
+            day++;
+            row = 0;
+        }
+        const items = days.get(day).items;
+        select(items.get(Math.min(row * columns + column, items.count - 1)).path);
+    }
 
     // --- Words for a capture ---
 
@@ -285,7 +304,7 @@ Item {
                 lib.run(Words.tr("Taking a screenshot…"), ["takumi", "screen", "shot", w, "--wait"], (code, out, err) => {
                     const got = out.filter(l => l.startsWith("/")).pop();
                     if (code === 0 && got) { lib.wanted = got; lib.say(Words.tr("Taken, and copied")); }
-                    else if (code !== 3) lib.say(lib.told(code, out, err, Words.tr("niri did not take the screenshot")), true);
+                    else if (code !== 3) lib.say(lib.told(code, out, err, Words.tr("Takumi could not take the screenshot")), true);
                     lib.comeBack();
                 });
             } else if (w === "text") {

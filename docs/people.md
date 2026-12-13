@@ -71,6 +71,9 @@ moved away.
 
 The keyboard: the field has the keys when the window opens. The arrows walk
 the list, Return opens the person, Tab goes from field to field in the form.
+Ctrl+F returns to search, Ctrl+N adds a person, and Ctrl+E edits the selected
+person. While editing, list navigation and these shortcuts leave the draft
+alone. An outside request to open a person waits for the form to close.
 Esc steps back one thing at a time: out of "Remove?", out of the form, from a
 person to the list (narrow), then it clears what was typed. A page that is
 not on show never holds the keys.

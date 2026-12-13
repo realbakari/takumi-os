@@ -32,7 +32,9 @@ yours (the desktop, the system, the kernel), how many processes it is, its share
 memory. A short bar before the figure, the same length in every row, is its share now on the band's scale;
 a dot before the name, in its ribbon's ink, is there for the programs the band names. What does not fit is counted in one
 line at the foot. Pressing a program chooses it: its ribbon, its row and its part of memory turn to the
-accent. Up and Down move the choice, Escape lets go.
+accent. The Processor and Memory headings sort the reported programs, up to sixty, by the selected
+figure, largest first. P and M switch the order. Up and Down move the choice in that order. Escape lets
+go. The details column scrolls when there is too little room for everything.
 
 **Chosen.** With no program chosen, one line says how to choose one; the one doing the most is already in
 the sentence at the top. Chosen: its name, and under it whose it is when it is not yours; how many
@@ -77,7 +79,10 @@ in the file it runs, and otherwise by what `/proc` calls it.
 each of them, so the programs add up to more than is in use; the bar's own length comes from `meminfo`
 (all of it, less what is there to use).
 
-**Quitting.** `takumi pulse quit` finds the program's processes again at the moment it is run and sends each
+**Quitting.** Changing the selection or leaving a held button cancels the press. A program disappearing
+or its id being reused clears the selection. The window sends `--start-ticks=N` from the reading's
+`startTicks` so that a replacement program with the same id is rejected. Each member's start time is
+checked again just before signalling it. `takumi pulse quit` finds the program's processes again at the moment it is run and sends each
 SIGTERM, or SIGKILL with `--force`. It touches only your own processes, never the kernel or another
 person's, and refuses the session, the compositor, the shell and the sound server: ending those ends your
 session.

@@ -10,6 +10,7 @@ import "../Look"
 
 Item {
     id: store
+    signal choosePhoto()
     visible: false
 
     // --- Where it is ---
@@ -205,11 +206,12 @@ Item {
     }
 
     // --- Going places -----------------------------------------------------------------------------------
+    function location() { return { path: folder, selected: cursorName }; }
     function go(path, select) {
         if (!path) return;
         if (path.startsWith("~")) path = home() + path.slice(1);
         if (path.length > 1) path = path.replace(/\/+$/, "");
-        if (folder !== "" && path !== folder) { back = back.concat([folder]); forth = []; }
+        if (folder !== "" && path !== folder) { back = back.concat([location()]); forth = []; }
         open(path, select ?? "");
     }
     function open(path, select, force) {
@@ -221,8 +223,8 @@ Item {
         watcher.command = ["takumi", "files", "watch", path];
         watcher.running = true;
     }
-    function goBack() { if (!back.length) return; forth = forth.concat([folder]); const p = back[back.length - 1]; back = back.slice(0, -1); open(p, ""); }
-    function goForth() { if (!forth.length) return; back = back.concat([folder]); const p = forth[forth.length - 1]; forth = forth.slice(0, -1); open(p, ""); }
+    function goBack() { if (!back.length) return; forth = forth.concat([location()]); const p = back[back.length - 1]; back = back.slice(0, -1); open(p.path, p.selected); }
+    function goForth() { if (!forth.length) return; back = back.concat([location()]); const p = forth[forth.length - 1]; forth = forth.slice(0, -1); open(p.path, p.selected); }
     function up() { if (parentFolder !== "") go(parentFolder, name); }
 
     function heard(j) {
@@ -664,7 +666,9 @@ Item {
     property var moved: []
     property string moveErr: ""
     function nextTransfer() {
-        if (mover.running || !transfers.length) return;
+        // running goes false before the last lines drain. Keep ownership of the
+        // receipts until the exit handler releases this job.
+        if (job !== null || mover.running || !transfers.length) return;
         const t = transfers[0]; transfers = transfers.slice(1);
         moved = []; moveErr = ""; moveFail = "";
         // A paste is a copy, or a move of what was cut: its first line says which.
@@ -687,7 +691,7 @@ Item {
         else if (j.event === "progress") job = Object.assign({}, job, { done: j.done, total: j.total, name: j.name });
         else if (j.event === "item") { moved.push({ from: j.from, to: j.to }); job = Object.assign({}, job, { name: j.to.replace(/^.*\//, "") }); }
         else if (j.event === "failed") { moveFail = failWords(j); job = Object.assign({}, job, { failed: job.failed + 1 }); }
-        else if (j.event === "done") {
+        else if (j.event === "done" || j.event === "stopped") {
             const into = j.into.replace(/^.*\//, "") || "/";
             const real = moved.filter(m => m.from !== m.to);
             if (job.verb === "move" && real.length) undos = undos.concat([{ what: "move", moves: real }]);
@@ -713,12 +717,32 @@ Item {
                 }
             }
             // What did not go is said with it, and why.
+            if (j.event === "stopped") said = j.error + " · " + said;
             words(!job.failed ? said
                   : said + " · " + (job.failed === 1 ? moveFail : Words.n(job.failed, "{n} item did not go", "{n} items did not go") + ": " + moveFail));
-            if (j.into === folder && moved.length) pendingSelect = moved[moved.length - 1].to.replace(/^.*\//, "");
+            if (j.into === folder && moved.length) {
+                // The final watcher snapshot may already have arrived before done.
+                const target = moved[moved.length - 1].to.replace(/^.*\//, "");
+                pendingSelect = positions[target] === undefined ? target : "";
+                if (!pendingSelect) pick(target);
+            }
             // A paste has used what was cut, or found the clipboard holding something else: either way it is let go.
-            if (job.paste) { cut = []; cutFrom = ""; }
+            if (job.paste && j.event === "done") { cut = []; cutFrom = ""; }
             job = Object.assign({}, job, { ended: true });
+        }
+    }
+    function finishTransfer(code) {
+        if (!job || job.ended) return;
+        // An item line confirms the destination exists. If the worker stops
+        // before its summary, only these confirmed items are safe to undo.
+        if (moved.length) {
+            moverHeard({event: "stopped", into: job.into,
+                error: moveErr || Words.tr("It stopped before it was done")});
+        } else if (code === 6 && job.paste) {
+            words(Words.tr("The clipboard holds no files"));
+            uncut();
+        } else {
+            words(moveErr || moveFail || Words.tr("It stopped before it was done: nothing more was moved or copied"));
         }
     }
     Process {
@@ -727,10 +751,7 @@ Item {
         stderr: SplitParser { onRead: line => { if (line.trim() !== "") store.moveErr = line.trim(); } }
         onExited: code => {
             Qt.callLater(() => {
-                const j = store.job;
-                // A copy or move that stopped before saying it was done always says why, in words.
-                if (code === 6) { store.words(Words.tr("The clipboard holds no files")); if (j && j.paste) store.uncut(); }
-                else if (code !== 0 && !(j && j.ended)) store.words(store.moveErr || Words.tr("It stopped before it was done: nothing more was moved or copied"));
+                store.finishTransfer(code);
                 store.job = null;
                 store.readPlaces();
                 store.nextTransfer();

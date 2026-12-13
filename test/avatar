@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Use the real chooser command, file decoder and crop. The desktop services only record launches.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-avatar.XXXXXXXX")
+trap 'rm -rf "${t:?}"' EXIT
+export HOME="$t/home" TAKUMI_GREETER_DIR="$t/greeter" XDG_RUNTIME_DIR="$t/run"
+mkdir -p "$HOME/Pictures" "$TAKUMI_GREETER_DIR" "$XDG_RUNTIME_DIR" "$t/bin"
+export PATH="$t/bin:$PWD/bin:$PATH"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$t/bin/pgrep"
+printf '#!/usr/bin/env bash\necho "$TAKUMI_FILES_PROFILE|$TAKUMI_FILES_START" > "$HOME/launch"\n' > "$t/bin/qs"
+chmod +x "$t/bin/"*
+takumi settings avatar >/dev/null
+for _ in {1..60}; do [[ -s "$HOME/launch" ]] && break; sleep 0.05; done
+[[ $(cat "$HOME/launch") == "1|$HOME/Pictures" ]]
+if ! python3 -c 'from PIL import Image' 2>/dev/null; then
+  echo '   Files chooser passed (Pillow absent, image checks run in CI)'
+  exit 0
+fi
+# Notices must stay inside this fixture.
+printf '#!/usr/bin/env bash\nexit 0\n' > "$t/bin/takumi"
+chmod +x "$t/bin/takumi"
+picture="$HOME/Pictures/face #1.jpg"
+dest="$HOME/.config/takumi/avatar"
+shared="$TAKUMI_GREETER_DIR/avatar-$(id -un)"
+python3 - "$picture" <<'PY'
+from PIL import Image
+import sys
+im = Image.new("RGB", (600, 200), "red")
+im.paste("blue", (200, 0, 300, 200))
+im.paste("green", (300, 0, 400, 200))
+exif = Image.Exif()
+exif[274] = 6
+im.save(sys.argv[1], exif=exif)
+PY
+echo keep > "$HOME/original"
+ln -s "$HOME/original" "$HOME/.face"
+commands/settings/avatar "$picture" >/dev/null
+cmp "$shared" "$dest"
+python3 - "$dest" <<'PY'
+from PIL import Image
+import sys
+with Image.open(sys.argv[1]) as im:
+    assert im.size == (256, 256) and im.format == "PNG" and not im.getexif()
+    assert im.getpixel((128, 32))[2] > 200 and im.getpixel((128, 210))[1] > 90
+PY
+echo broken > "$picture"
+if commands/settings/avatar "$picture" >/dev/null 2>&1; then exit 1; fi
+cmp "$shared" "$dest"
+commands/settings/avatar clear >/dev/null
+[[ ! -e "$shared" && ! -e "$dest" && -L "$HOME/.face" && $(cat "$HOME/original") == keep ]]
+echo '   Profile chooser, orientation, crop, metadata, login copy, invalid image and clear passed'

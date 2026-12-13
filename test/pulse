@@ -90,6 +90,11 @@ check "pulse takes no other word (2)" 'rc=0; takumi pulse now >/dev/null 2>&1 ||
 check "watch and open take no words (2)" 'rc=0; takumi pulse watch now >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse open now >/dev/null 2>&1 || rd=$?; (( rc == 2 && rd == 2 ))'
 check "quit needs an id (2)" 'rc=0; takumi pulse quit >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit firefox >/dev/null 2>&1 || rd=$?; (( rc == 2 && rd == 2 ))'
 : > "$t/killed"
+check "the precise start tick is available even within one second" '[[ "$(p Firefox .startTicks)" == 2000 ]]'
+check "a reused PID cancels a held action" 'rc=0; takumi pulse quit 1100 --start-ticks=2001 --force >/dev/null 2>&1 || rc=$?; (( rc == 1 )) && [[ ! -s "$t/killed" ]]'
+check "malformed start ticks fail closed" 'rc=0; takumi pulse quit 1100 --start-ticks=no >/dev/null 2>&1 || rc=$?; (( rc == 2 )) && [[ ! -s "$t/killed" ]]'
+check "an unchanged program still receives the request" 'takumi pulse quit 1202 --start-ticks=3200 >/dev/null && [[ "$(cat "$t/killed")" == "-TERM 1202" ]]'
+: > "$t/killed"
 check "quit asks every process of the program" '[[ "$(takumi pulse quit 1100)" == "Asked firefox to quit (3 processes)" && "$(sort "$t/killed" | tr "\n" " ")" == "-TERM 1100 -TERM 1101 -TERM 1102 " ]]'
 : > "$t/killed"
 check "quit --force ends it" '[[ "$(takumi pulse quit 1202 --force)" == "Ended vim (1 processes)" && "$(cat "$t/killed")" == "-KILL 1202" ]]'
@@ -111,6 +116,10 @@ check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" 
 check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
 check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi pulse open" default/applications/takumi-pulse.desktop && [[ -f default/app-faces/takumi-pulse.svg ]]'
 check "it asks nobody anything" '! grep -qE "curl|wget|nc |ping" lib/pulse.sh commands/pulse/*'
+
+if command -v node >/dev/null; then
+  check "program identity and reading changes" 'node test/pulse-model.js'
+fi
 
 echo "   $n pulse checks"
 exit $status

@@ -31,15 +31,17 @@ Scope {
     signal finished()
 
     function lock() {
-        secret = ""; failed = false; busy = false; locked = true;
+        if (locked) return;
+        secret = ""; failed = false; busy = false; lockout = ""; locked = true;
         fingerMisses = 0; fingerMissed = false; fingerRetries = 0;
         if (!fingerCheck.running) fingerCheck.running = true;
     }
     function submit(s) { if (busy || !s) return; secret = s; busy = true; failed = false; lockout = ""; pam.start(); }
     function unlocked() {
+        secret = "";
         if (pam.active) pam.abort();
         if (finger.active) finger.abort();
-        fingerOn = false; retry.stop();
+        fingerOn = false; retry.stop(); missedReset.stop();
         locked = false;
         finished();
     }

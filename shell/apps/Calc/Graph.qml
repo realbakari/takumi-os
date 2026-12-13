@@ -20,6 +20,7 @@ Rectangle {
     clip: true
 
     onExprChanged: canvas.requestPaint()
+    onScopeDataChanged: canvas.requestPaint()
     onXMinChanged: canvas.requestPaint()
     onXMaxChanged: canvas.requestPaint()
     onHoverNormChanged: canvas.requestPaint()
@@ -31,13 +32,15 @@ Rectangle {
     Canvas {
         id: canvas
         anchors.fill: parent
+        anchors.topMargin: caption.height + Style.stepItem * 2
         onPaint: {
             var ctx = getContext("2d");
             var w = width, h = height;
             ctx.clearRect(0, 0, w, h);
             if (w <= 4 || h <= 4 || !graph.expr) return;
 
-            var pts = Engine.sampleGraph(graph.expr, graph.scopeData || {}, graph.xMin, graph.xMax, Math.max(96, Math.round(w / 2)));
+            // An odd sample count includes x=0, so a pole there breaks the curve.
+            var pts = Engine.sampleGraph(graph.expr, graph.scopeData || {}, graph.xMin, graph.xMax, 2 * Math.max(48, Math.round(w / 4)) + 1);
             var yMin = Infinity, yMax = -Infinity;
             for (var i = 0; i < pts.length; i++) {
                 var py = pts[i].y;
@@ -75,13 +78,17 @@ Rectangle {
             ctx.beginPath();
             var started = false, lastX = 0;
             for (var f = 0; f < pts.length; f++) {
-                if (pts[f].y === null || !isFinite(pts[f].y)) continue;
+                if (pts[f].y === null || !isFinite(pts[f].y)) {
+                    if (started) { ctx.lineTo(lastX, zeroY); ctx.closePath(); started = false; }
+                    continue;
+                }
                 var fx = toX(pts[f].x), fy = toY(pts[f].y);
                 if (!started) { ctx.moveTo(fx, zeroY); ctx.lineTo(fx, fy); started = true; }
                 else ctx.lineTo(fx, fy);
                 lastX = fx;
             }
-            if (started) { ctx.lineTo(lastX, zeroY); ctx.closePath(); ctx.fill(); }
+            if (started) { ctx.lineTo(lastX, zeroY); ctx.closePath(); }
+            ctx.fill();
 
             // Crisp curve stroke
             ctx.strokeStyle = Theme.accent;
@@ -127,12 +134,17 @@ Rectangle {
 
     // Top-left expression & range tag
     Row {
+        id: caption
         anchors.left: parent.left
+        anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: Style.stepItem
         spacing: Style.stepItem
+        visible: graph.probeLabel === ""
 
         Text {
+            width: Math.max(0, Math.min(implicitWidth, caption.width - range.width - caption.spacing))
+            elide: Text.ElideRight
             text: "y = " + graph.expr
             color: Theme.accent
             font.family: Style.monoFamily
@@ -140,8 +152,9 @@ Rectangle {
             font.weight: 500
         }
         Text {
+            id: range
             text: "[" + graph.xMin + ", " + graph.xMax + "]"
-            color: Theme.muted
+            color: Theme.withAlpha(Theme.foreground, Style.textDim)
             font.family: Style.monoFamily
             font.pixelSize: Style.micro
         }

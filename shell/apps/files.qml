@@ -17,10 +17,12 @@ ShellRoot {
     id: root
 
     FilesModel { id: store }
+    property bool choosing: Quickshell.env("TAKUMI_FILES_PROFILE") === "1"
 
     IpcHandler {
         target: "files"
-        function go(folder: string, name: string): void { store.go(folder, name); win.visible = true; }
+        function go(folder: string, name: string): void { root.choosing = false; store.go(folder, name); win.visible = true; }
+        function profile(folder: string): void { store.go(folder, ""); root.choosing = true; win.visible = true; }
     }
 
     FloatingWindow {
@@ -32,8 +34,19 @@ ShellRoot {
         AppSurface {}
         onVisibleChanged: if (!visible) Qt.quit()
 
+        PhotoBar {
+            id: photo
+            visible: root.choosing
+            width: parent.width
+            model: store
+            onDismissed: root.choosing = false
+        }
         FilesPage {
-            anchors.fill: parent
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; top: photo.visible ? photo.bottom : parent.top }
+            Connections {
+                target: store
+                function onChoosePhoto() { root.choosing = true; }
+            }
             store: store
         }
     }

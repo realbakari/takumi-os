@@ -60,7 +60,7 @@ FocusScope {
     // go: to a page, and on the month's to a day (takumi calendar open month 2026-12-24).
     function go(to, day) {
         if (["week", "month", "year", "agenda", "reminders"].indexOf(to) < 0) to = "month";
-        if (pane.writing) pane.stepBack();
+        if (pane.writing) return;
         pane.askId = "";
         mode = to;
         if (day && store) store.choose(day);
@@ -84,10 +84,15 @@ FocusScope {
         function onFinished(what, ok, id) { if (what === "add" && ok) { quick.text = ""; page.rest(); } }
     }
     Keys.onPressed: event => {
+        if (event.isAutoRepeat && (event.key === Qt.Key_Escape || event.modifiers & Qt.ControlModifier)) {
+            event.accepted = true;
+            return;
+        }
         if (event.key === Qt.Key_Escape) { if (!page.back()) page.closeRequested(); event.accepted = true; }
         else if (event.modifiers & Qt.ControlModifier) {
             const to = { [Qt.Key_1]: "week", [Qt.Key_2]: "month", [Qt.Key_3]: "year", [Qt.Key_4]: "agenda", [Qt.Key_5]: "reminders" }[event.key];
             if (to) { page.go(to, ""); event.accepted = true; }
+            else if (event.key === Qt.Key_L && page.dated && page.writable && !pane.writing) { quick.take(); event.accepted = true; }
             else if (event.key === Qt.Key_N && page.writable && !pane.writing) { page.write(); event.accepted = true; }
         }
     }
@@ -119,6 +124,7 @@ FocusScope {
             height: Sizes.headerHeight
             Row {
                 id: tabs
+                enabled: !pane.writing
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.stepRegion
                 Repeater {
@@ -212,6 +218,7 @@ FocusScope {
 
                 Item {
                     id: column
+                    enabled: !pane.writing
                     visible: monthPage.gridShown
                     width: monthPage.columnWidth
                     height: parent.height

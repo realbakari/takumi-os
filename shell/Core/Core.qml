@@ -68,7 +68,7 @@ PanelWindow {
     mask: Region { item: capsule; Region { item: windowMenu.visible ? windowMenu : null } }
     // Frosted glass: niri blurs exactly the capsule's shape behind it. Without a GPU nothing is blurred and
     // the body stays nearly opaque (Style.coreFill).
-    BackgroundEffect.blurRegion: Style.glow ? glass : null
+    BackgroundEffect.blurRegion: Style.glow && Theme.glassAllowed ? glass : null
     Region { id: glass; item: body; radius: body.radius }
 
     Item {
@@ -156,10 +156,10 @@ PanelWindow {
             anchors.fill: parent
             radius: win.open || win.approving ? Style.coreOpenRadius : Style.coreRadius
             Behavior on radius { NumberAnimation { duration: Style.morph; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
-            color: Theme.withAlpha(Theme.surface, Style.glow ? Style.glassAlpha(win.open || win.approving, Theme.mode === "light")
+            color: Theme.withAlpha(Theme.surface, !Theme.glassAllowed ? 1 : Style.glow ? Style.glassAlpha(win.open || win.approving, Theme.mode === "light")
                                                               : (win.open || win.approving ? Style.coreFillOpen : Style.coreFill))
             clip: true
-            Behavior on color { ColorAnimation { duration: Style.retint } }
+            // Change ink and its backing together, even when switching between light and dark.
 
             // Glass: a sheen that fades down from the top. It keeps the body's corners: clip cuts only to the
             // bounding box, so a square sheen showed its corners above the rounded capsule.
@@ -364,7 +364,7 @@ PanelWindow {
             }
             Loader {
                 anchors.fill: parent
-                active: Style.glow
+                active: Style.glow && Theme.glassAllowed
                 sourceComponent: GlassEdge {
                     radius: body.radius
                     lit: capsule.lit

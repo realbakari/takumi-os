@@ -27,6 +27,7 @@ Item {
     property int generation: 0
     readonly property bool working: live && question === null
     readonly property var waitingCard: {
+        if (!live || stopped || question?.kind !== "confirm") return null;
         for (const c of cards) if (c.state === "waiting") return c;
         return null;
     }
@@ -57,6 +58,7 @@ Item {
         case "step": {
             let s = null;
             try { s = JSON.parse(rest); } catch (e) { return; }
+            if (!s || !Number.isInteger(s.n)) return;
             const next = cards.slice();
             const i = next.findIndex(c => c.n === s.n);
             if (i < 0) next.push(s); else next[i] = Object.assign({}, next[i], s);
@@ -120,6 +122,15 @@ Item {
         live = false;
         ended = true;
         question = null;
+        // A killed command cannot send its final step. Retire only the live
+        // cards, preserving completed work and the historical transcript.
+        const settled = cards.map((card, i) => {
+            if (!["running", "waiting", "queued"].includes(card.state)) return card;
+            const next = Object.assign({}, card, { state: card.state === "running" ? "interrupted" : "skipped" });
+            cardModel.setProperty(i, "json", JSON.stringify(next));
+            return next;
+        });
+        cards = settled;
         if (stopped) said = Words.tr("Stopped. What already ran stays done.");
         else if (exitCode !== 0 && said === "") said = lastLine || note || Words.tr("That did not work.");
         finished(exitCode);

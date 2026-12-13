@@ -12,6 +12,8 @@ Column {
     property Talk talk: null             // the live conversation, when this is it
     property AskState store: null
     property bool fromHere: true         // started in this window, not in the Core
+    property bool canRecall: false
+    signal recall(string request)
     signal approve()
     signal skip()
     signal goOn(string routine, int step)
@@ -82,7 +84,7 @@ Column {
             step: s
             arriving: view.liveView
             words: s.summary || (view.store && view.store.manifest ? view.store.words(s.line ?? "") : "")
-            answerable: view.live && s.state === "waiting" && view.talk.question !== null
+            answerable: view.live && s.state === "waiting" && view.talk.waitingCard?.n === s.n
             onApprove: view.approve()
             onSkip: view.skip()
         }
@@ -126,6 +128,12 @@ Column {
         width: view.width
         spacing: Style.stepSnug
         visible: !view.live && !view.keeping
+        AskButton {
+            visible: !view.isRoutine && !!view.run.request
+            enabled: view.canRecall
+            text: Words.tr("Edit request")
+            onClicked: view.recall(view.run.request)
+        }
         AskButton {
             visible: !view.isRoutine && view.run.id !== undefined && (view.run.kept ?? []).length > 0 && view.keptWords === ""
             text: Words.tr("Keep as a routine")

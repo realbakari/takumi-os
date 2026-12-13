@@ -55,7 +55,7 @@ Item {
         seek();
     }
     function seek() {
-        if (wanted === "" || !ready || !store.people.some(p => p.id === wanted)) return;
+        if (editing || wanted === "" || !ready || !store.people.some(p => p.id === wanted)) return;
         const id = wanted;
         wanted = "";
         search.clear();
@@ -73,6 +73,7 @@ Item {
     function add() { editing = true; editor.open(null); }
     function change() { if (current) { chosen = current.id; editing = true; editor.open(current); } }
 
+    onEditingChanged: if (!editing && wanted !== "") Qt.callLater(page.seek)
     onListShownChanged: later()
     onSideShownChanged: later()
     onReadyChanged: { seek(); later(); }
@@ -84,7 +85,18 @@ Item {
             if (what === "remove" && ok) { page.chosen = ""; page.opened = false; page.later(); }
         }
     }
+    Keys.onPressed: event => {
+        if (!ready || broken || event.modifiers !== Qt.ControlModifier) return;
+        if (![Qt.Key_F, Qt.Key_E, Qt.Key_N].includes(event.key)) return;
+        event.accepted = true;
+        if (event.isAutoRepeat || editing || store.busy !== "") return;
+        personView.asking = false;
+        if (event.key === Qt.Key_N) add();
+        else if (event.key === Qt.Key_E) change();
+        else if (!nobody) { mapped = false; opened = false; later(); }
+    }
     Keys.onEscapePressed: event => {
+        if (event.isAutoRepeat) { event.accepted = true; return; }
         if (editing) { editing = false; later(); }
         else if (mapped) { mapped = false; opened = false; later(); }
         else if (personView.asking) personView.asking = false;
@@ -202,6 +214,7 @@ Item {
     Item {
         id: listPane
         visible: page.listShown
+        enabled: !page.editing
         anchors.top: header.bottom
         anchors.topMargin: Style.stepRegion
         anchors.bottom: parent.bottom
@@ -246,7 +259,7 @@ Item {
                 width: ListView.view.width
                 person: modelData
                 store: page.store
-                selected: page.wide && page.current !== null && page.current.id === modelData.id
+                selected: page.current !== null && page.current.id === modelData.id
                 onClicked: page.open(modelData.id)
             }
         }

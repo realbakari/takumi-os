@@ -383,5 +383,7 @@ check "the app wears its own face" 'grep -q "^takumi	Move in	takumi-movein	takum
 check "the session step puts Takumi's own apps in /usr/share/applications" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
 check "status before any move: nothing" '[[ "$(HOME=$t/empty takumi movein status)" == "{}" ]]'
 
+check "only the visible password field rejects and refocuses" 'grep -q "page.current && page.move.reachWrong" shell/apps/MoveIn/DrivePage.qml && grep -q "page.current && page.move.reachWrong" shell/apps/MoveIn/NetworkPage.qml && grep -q "clear(); wrong = true; input.forceActiveFocus()" shell/apps/MoveIn/Field.qml'
+check "held Enter and Escape cannot run through several steps" 'grep -q "event.isAutoRepeat.*Qt.Key_Enter.*Qt.Key_Escape" shell/apps/MoveIn/Page.qml'
 echo "   $n Move in checks against fake rsync, gio, udisks, nmcli, flatpak and avahi"
 exit $status

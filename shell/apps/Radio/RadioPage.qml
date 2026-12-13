@@ -19,6 +19,8 @@ Item {
     readonly property var now: store ? store.now : ({ playing: false })
 
     function find() { input.forceActiveFocus(); input.selectAll(); }
+    function clearSearch() { input.clear(); input.forceActiveFocus(); }
+    readonly property bool compact: !wide && height < Sizes.row * 17
     function km(a, b) {
         const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
         const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
@@ -44,6 +46,7 @@ Item {
     }
     function said() {
         if (!store) return "";
+        if (store.failedStation !== "") return Words.tr("Station unavailable. Try again.");
         if (page.station) {
             const parts = [Words.tr("{station} from {place}", { station: page.station.name, place: page.station.place || Words.tr("somewhere unsaid") })];
             const d = far(page.station), k = sky(page.station);
@@ -111,13 +114,18 @@ Item {
         id: verb
         property string words: ""
         property bool lit: false
-        width: verbWords.implicitWidth + Style.stepGroup * 2
+        width: Math.min(page.width, verbWords.implicitWidth + Style.stepGroup * 2)
         height: Sizes.verb
         radius: height / 2
         raised: true
         selected: lit
         accessibleName: words
-        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accent : Theme.foreground }
+        activeFocusOnTab: true
+        border.width: activeFocus ? Style.hairline : 0
+        border.color: Theme.accent
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
+        Label { id: verbWords; width: Math.min(implicitWidth, parent.width - Style.stepGroup * 2); anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accent : Theme.foreground }
     }
     component Reading: Column {
         property string over: ""
@@ -138,19 +146,60 @@ Item {
         clip: true
         property real offset: 0
         readonly property real most: Math.max(0, listColumn.height - height)
-        WheelHandler { onWheel: event => list.offset = Math.max(0, Math.min(list.most, list.offset - event.angleDelta.y / 2)) }
+        property string picked: ""
+        readonly property int position: picked ? entries.findIndex(e => e.s.id === picked) : -1
+        activeFocusOnTab: activeFocus || entries.length > 0
+        onMostChanged: offset = Math.min(offset, most)
+        onEntriesChanged: {
+            if (!entries.some(e => e.s.id === picked)) picked = "";
+            if (!picked) offset = 0;
+        }
+        onActiveFocusChanged: {
+            if (!activeFocus || !entries.length) return;
+            if (position < 0) {
+                const current = page.station && entries.find(e => e.s.id === page.station.id);
+                picked = (current || entries[0]).s.id;
+            }
+            reveal();
+        }
+        function move(by) {
+            if (!entries.length) return;
+            const i = position < 0 ? (by > 0 ? 0 : entries.length - 1) : Math.min(entries.length - 1, Math.max(0, position + by));
+            picked = entries[i].s.id;
+            reveal();
+        }
+        function reveal() {
+            const row = position >= 0 ? stations.itemAt(position) : null;
+            if (!row) return;
+            if (row.y < offset) offset = row.y;
+            else if (row.y + row.height > offset + height) offset = Math.min(most, row.y + row.height - height);
+        }
+        function focusRetry() { retryButton.forceActiveFocus(); }
+        function activate() {
+            if (position < 0) return;
+            if (page.station && picked === page.station.id) page.store.act(["pause"]);
+            else page.store.play(picked);
+        }
+        Keys.onUpPressed: move(-1)
+        Keys.onDownPressed: move(1)
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) activate(); }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) activate(); }
+        Keys.onEscapePressed: page.clearSearch()
+        WheelHandler { onWheel: event => list.offset = Math.max(0, Math.min(list.most, list.offset - (event.pixelDelta.y || event.angleDelta.y / 2))) }
         Column {
             visible: list.entries.length === 0 && list.empty !== ""
             width: parent.width
             spacing: Style.stepItem
             Note { width: parent.width; text: list.empty }
-            Verb { visible: list.again; words: Words.tr("Try again"); onClicked: page.store.retry() }
+            Verb { id: retryButton; visible: list.again; words: Words.tr("Try again"); onClicked: page.store.retry() }
         }
         Column {
             id: listColumn
+            onPositioningComplete: if (list.activeFocus && list.picked) list.reveal()
             y: -list.offset
             width: parent.width
             Repeater {
+                id: stations
                 model: list.entries
                 Column {
                     id: entry
@@ -174,7 +223,9 @@ Item {
                         radius: Style.rowRadius
                         selected: entry.on
                         accessibleName: entry.s.name
-                        onClicked: entry.on ? page.store.act(["pause"]) : page.store.play(entry.s.id)
+                        border.width: list.activeFocus && list.picked === entry.s.id ? Style.hairline : 0
+                        border.color: Theme.accent
+                        onClicked: { list.picked = entry.s.id; list.forceActiveFocus(); list.activate(); }
                         Rectangle { id: mark; x: Style.stepItem; anchors.verticalCenter: parent.verticalCenter; width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
                                     color: entry.on ? Theme.accent : "transparent"; border.width: entry.on ? 0 : Style.hairline
                                     border.color: page.store.starting === entry.s.id ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textFaint) }
@@ -198,12 +249,15 @@ Item {
                         Label {
                             id: distance
                             anchors { right: parent.right; rightMargin: Style.stepItem; baseline: stationName.baseline }
+                            width: Math.max(implicitWidth, listeners.implicitWidth)
+                            horizontalAlignment: Text.AlignRight
                             text: page.shortWay(entry.s)
                             font.pixelSize: Style.caption
                             font.family: Style.monoFamily
                             dim: Style.textDim
                         }
                         Label {
+                            id: listeners
                             anchors { right: distance.right; top: distance.bottom }
                             visible: entry.s.listeners > 0
                             text: Words.tr("{n} today", { n: page.store.size(entry.s.listeners) })
@@ -298,7 +352,7 @@ Item {
             spacing: Style.stepGroup
             // The stream as it arrives, and the sound as it leaves.
             Flow {
-                visible: page.station !== null
+                visible: page.station !== null && !page.compact
                 width: parent.width
                 spacing: Style.stepRegion
                 Reading { over: Words.tr("Arriving"); words: now.bitrate > 0 ? now.bitrate + " kbit/s" : "" }
@@ -343,7 +397,7 @@ Item {
         id: tune
         anchors { left: parent.left; leftMargin: -tune.pad; right: parent.right; rightMargin: -tune.pad }
         y: air.y + Math.max(air.height, page.wide ? world.height : 0) + (visible ? Style.stepRegion : 0)
-        visible: marks.length > 0
+        visible: marks.length > 0 && (!page.compact || !page.station)
         height: visible ? Sizes.tuner : 0
         here: page.store ? page.store.here : null
         stations: page.wide ? page.theirs.concat(page.mine).map(r => r.s) : page.rows.map(r => r.s)
@@ -396,19 +450,25 @@ Item {
                 maximumLength: 80
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
-                onAccepted: page.store.search(text)
-                onTextChanged: if (text === "") page.store.search("")
+                Accessible.name: Words.tr("Find a station, genre or place")
+                onAccepted: { results.offset = 0; page.store.search(text); }
+                Keys.onDownPressed: {
+                    if (results.entries.length) results.forceActiveFocus();
+                    else if (results.again) results.focusRetry();
+                }
+                onTextChanged: if (text === "") { results.offset = 0; page.store.search(""); }
                 Keys.onEscapePressed: { text = ""; focus = false; }
             }
         }
         StationList {
+            id: results
             anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepGroup; bottom: parent.bottom }
             entries: page.wide ? page.theirs : page.rows
             heads: page.store !== null && (page.store.words === "" || !page.wide)
             empty: !page.store ? ""
                  : page.store.asking ? Words.tr("Asking the station directory")
                  : page.store.failed ? Words.tr("The station directory did not answer. Is this computer online?")
-                 : page.store.words !== "" ? Words.tr("No station is called that or plays it. Try a genre, like jazz, or a city.") : ""
+                 : page.store.words !== "" ? Words.tr("No station is called that or plays it. Try a genre, like jazz, or a city.") : Words.tr("No stations nearby. Search for a genre or a city.")
             again: page.store !== null && page.store.failed && !page.store.asking
         }
     }

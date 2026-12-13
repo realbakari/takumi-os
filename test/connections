@@ -121,5 +121,9 @@ check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi con
 check "the place table is installed with the system" 'grep -q "default/connections/" install/steps/20-system.sh'
 check "the country table's packages are on the install list" 'grep -qE "^geoip( |$)" install/packages/desktop.txt && grep -qE "^geoip-database( |$)" install/packages/desktop.txt'
 
+if command -v node >/dev/null; then
+  check "program identity and reading changes" 'node test/connections-model.js'
+fi
+
 echo "   $n connections checks"
 exit $status

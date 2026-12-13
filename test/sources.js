@@ -142,6 +142,47 @@ ok("the voice moves the face while it speaks", c.level === 0.9);
       return new Function("state", "Qt", ...args, "with(state)" + source.slice(source.indexOf("{"))).bind(null, state, Qt);
     };
   }
+  const recall = {canRecall: false, input: {text: "draft", maximumLength: 32}, focusField() { this.focused = true; }};
+  bind("apps/Ask/Composer", recall, ["recall"]);
+  recall.recall("previous");
+  ok("history never replaces an active draft", recall.input.text === "draft");
+  recall.canRecall = true;
+  recall.input.text = "";
+  recall.recall("x".repeat(33));
+  ok("history never truncates a request", !recall.input.text);
+  recall.recall("previous");
+  ok("recalling a request only fills the field", recall.input.text === "previous" && recall.focused);
+
+  Object.assign(Qt, {ControlModifier: 16, Key_P: 80, Key_F: 70, Key_E: 69, Key_N: 78});
+  const focus = {sessionView: {enabled: true}, mode: "running",
+    store: {busy:"", session:{quiet: false}, pause: () => focus.mode = "paused", resume: () => focus.mode = "running"}};
+  const pause = bind("apps/Focus/FocusPage", focus, [])(/Keys.onPressed:/, ["event"]);
+  const key = {modifiers: Qt.ControlModifier, key: Qt.Key_P};
+  pause(key); pause({...key, isAutoRepeat: true});
+  ok("holding pause toggles a session only once", focus.mode === "paused");
+  pause(key);
+  focus.store.session.quiet = true;
+  pause(key);
+  ok("resume works but quiet-only mode cannot pause", focus.mode === "running");
+
+  const people = {ready:true, broken:false, editing:true, store:{busy:""}, personView:{asking:false},
+    add: () => people.added = true, change: () => people.changed = true};
+  const personKey = bind("apps/People/PeoplePage", people, [])(/Keys.onPressed:/, ["event"]);
+  personKey({...key, key: Qt.Key_N});
+  ok("a new contact cannot displace an edit", !people.added);
+  people.editing = false;
+  personKey({...key, key: Qt.Key_E});
+  ok("edit opens the chosen person", people.changed);
+
+  const calendar = {pane:{writing:true}, mode:"month", page:{settle:()=>{}}};
+  bind("apps/Calendar/CalendarPage", calendar, ["go"]);
+  calendar.go("week", "");
+  ok("switching views cannot discard an event draft", calendar.mode === "month");
+  calendar.pane.writing = false;
+  calendar.go("week", "");
+  ok("switching views works after closing the form", calendar.mode === "week");
+  later.shift()();
+
   const style = {};
   bind("Look/Style", style, ["repeatedAction"]);
   for (const key of [1,2,3,4]) {
@@ -182,7 +223,7 @@ ok("the voice moves the face while it speaks", c.level === 0.9);
 
   const writes = [], done = [];
   const t = {proc:{gen:1,running:true,signal:()=>{},write:v=>writes.push(v)}, generation:1,
-    pending:null, live:true, stopped:false, question:null, said:"", note:"", lastLine:"",
+    pending:null, live:true, stopped:false, question:null, said:"", note:"", lastLine:"", cards:[],
     code:0, ended:false, declined:false, wrong:false, killer:{stop:()=>{},restart:()=>{}},
     Words:{tr:x=>x}, finished:code=>done.push(code)};
   t.talk = t;

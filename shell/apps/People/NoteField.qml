@@ -40,6 +40,7 @@ Column {
             anchors.topMargin: Style.stepGroup
             color: Theme.foreground
             selectionColor: Theme.accentTint(Style.fillTileOn)
+            selectedTextColor: Theme.foreground
             selectByMouse: true
             activeFocusOnTab: true
             wrapMode: TextInput.Wrap

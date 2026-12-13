@@ -41,6 +41,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.foreground
             selectionColor: Theme.accentTint(Style.fillTileOn)
+            selectedTextColor: Theme.foreground
             selectByMouse: true
             activeFocusOnTab: true
             font.family: Style.uiFamily

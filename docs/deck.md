@@ -37,7 +37,10 @@ A section with nothing in it says in one quiet line what would appear there and 
 connected over Bluetooth, a microphone, an app that plays music or video, an app that uses a microphone.
 
 A fader sets its level when it is let go, so a drag is one change and one notice. Space plays or pauses, M
-mutes the output, the arrows move a fader that has the keys.
+mutes the output. Left and right adjust a focused fader by five points, or one with Shift.
+Home and End set zero or 100. While dragging, graph refreshes wait to replace the rows.
+App and device actions carry the serial from the displayed graph so a reused PipeWire ID
+cannot silently select a replacement in the command’s next reading.
 
 A window too narrow for three columns puts the trace on top, the apps and the outputs side by side under
 it, and who listens under the outputs. A short trace does not name its lines.

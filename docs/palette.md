@@ -198,7 +198,11 @@ Dawn, Day, Dusk and Night. The chosen phase is the one in
 the clock, or the pinned phase. A small mark sits under the phase the sky
 shows now (`Theme.phaseInUse`), so Auto never repeats its name. Resting the
 pointer on a phase shows it on the shell and Sky and leaving it puts the
-phase in use back (`Theme.endPhasePreview`). The filters are grey: the
+phase in use back (`Theme.endPhasePreview`). Page Up and Page Down move a
+screenful of cards. Only the gallery drives previews while it is visible.
+The Sky holds the last complete frame while the next picture loads, and
+late replies from older selections are discarded. Browsing keeps app
+icons cached until Takumi applies a theme. The filters are grey: the
 tab's one accent is a ring round the picture you are on. Under each picture,
 its name and its four colours (background, surface, accent, words); the
 theme you have says "In use" in words. A name does not change weight when

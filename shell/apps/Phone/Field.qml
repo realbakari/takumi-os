@@ -25,7 +25,7 @@ Rectangle {
         anchors.rightMargin: Style.stepBlock
         anchors.verticalCenter: parent.verticalCenter
         color: Theme.foreground
-        selectionColor: Theme.accentTint(0.35)
+        selectionColor: Theme.accentTint(Style.fillTileOn)
         selectedTextColor: Theme.foreground
         font.family: Style.uiFamily
         font.pixelSize: Style.body
@@ -33,8 +33,8 @@ Rectangle {
         activeFocusOnTab: true
         Accessible.role: Accessible.EditableText
         Accessible.name: field.hint
-        Keys.onReturnPressed: field.submitted(entry.text)
-        Keys.onEnterPressed: field.submitted(entry.text)
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) field.submitted(entry.text); }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) field.submitted(entry.text); }
     }
     Label {
         anchors.left: entry.left

@@ -50,6 +50,11 @@ ShellRoot {
                     event.accepted = true;
                     return;
                 }
+                if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                    pane.page(event.key === Qt.Key_PageDown ? 1 : -1);
+                    event.accepted = true;
+                    return;
+                }
                 if (store.asking === "delete") {
                     if (event.key === Qt.Key_Escape) store.asking = "";
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) store.act("delete");
@@ -60,8 +65,8 @@ ShellRoot {
                 switch (event.key) {
                 case Qt.Key_Left: store.step(-1); break;
                 case Qt.Key_Right: store.step(1); break;
-                case Qt.Key_Up: store.step(-store.columns); break;
-                case Qt.Key_Down: store.step(store.columns); break;
+                case Qt.Key_Up: store.stepRow(-1); break;
+                case Qt.Key_Down: store.stepRow(1); break;
                 case Qt.Key_Home: store.step(-store.captures.length); break;
                 case Qt.Key_End: store.step(store.captures.length); break;
                 case Qt.Key_Return: case Qt.Key_Enter: store.act("open"); break;
@@ -129,6 +134,15 @@ ShellRoot {
                     readonly property real tileWidth: Math.floor((inner - Style.stepGroup * (columns - 1)) / columns)
                     onColumnsChanged: store.columns = columns
                     Component.onCompleted: store.columns = columns
+                    // Home and End can land on a day that has no delegate yet.
+                    Connections {
+                        target: store
+                        function onSelectedChanged() {
+                            const at = store.where[store.selected];
+                            if (at && !shelf.itemAtIndex(at[0]))
+                                shelf.positionViewAtIndex(at[0], ListView.Visible);
+                        }
+                    }
                     // A tile chosen by the keys comes into view at once: nothing glides for a key pressed often.
                     function reveal(item) {
                         if (height <= 0 || item.height <= 0) return;

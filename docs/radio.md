@@ -23,6 +23,11 @@ takumi radio world [--json]           the most listened to stations everywhere t
 
 ## The window
 
+Submitting a new search while the directory is still answering replaces the pending query.
+Only the latest search publishes results. Clearing the field or pressing Escape returns to
+nearby stations and ignores outstanding search results. If a station has not started after
+15 seconds the pending marker clears and the heading offers a retry by selecting it again.
+
 One sentence at the top: "FIP from France · 16,563 km from here, day there".
 
 **On air.** The station's name, large; where it is, how far that is from here, and whether it is day, dusk
@@ -47,7 +52,12 @@ most listened to near here, or what a search found, with the line to type a name
 Each row gives its distance and how many plays it had today. Pressing the station playing pauses it. When
 the directory does not answer, its list says so once, with **Try again**.
 
-A narrow window drops the world and puts the two lists together under the tuner.
+A narrow window drops the world and puts the two lists together. During playback in a short,
+narrow window, the tuner and stream statistics make room for station rows.
+
+Down from the search field enters the results. Use Up and Down to move through stations and Enter
+to play or pause the highlighted station. The selection follows the station when the list changes.
+Tab reaches the separate list of kept and recent stations in a wide window.
 
 Keys: Ctrl+F goes to the search line, Escape clears it, Space pauses, Ctrl+W closes the window (the radio
 keeps playing).

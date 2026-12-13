@@ -117,7 +117,7 @@ function paintItem(ctx, it, picture) {
     case "text":
         ctx.font = textFont(it);
         ctx.textBaseline = "top";
-        ctx.fillText(it.text, it.at[0], it.at[1]);
+        it.text.split("\n").forEach((line, i) => ctx.fillText(line, it.at[0], it.at[1] + i * lineHeight(it)));
         break;
     case "image": {
         const from = picture ? picture(it) : "";
@@ -242,7 +242,12 @@ function nearSegment(p, a, b) {
     t = Math.max(0, Math.min(1, t));
     return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
-function textWidth(item) { return item.text.length * item.size * 0.56; }
+function lineHeight(item) { return item.size * 1.25; }
+function textBox(item) {
+    const lines = item.text.split("\n");
+    const longest = lines.reduce((n, line) => Math.max(n, line.length), 0);
+    return [item.at[0], item.at[1], item.at[0] + longest * item.size * 0.56, item.at[1] + lineHeight(item) * lines.length];
+}
 
 // touches(item, p, r): whether a circle of radius r at p touches the part's ink.
 function touches(item, p, r) {
@@ -312,7 +317,7 @@ function bounds(items) {
         if (it.kind === "image") { take(it.at[0], it.at[1], 0); take(it.at[0] + it.size[0], it.at[1] + it.size[1], 0); }
         else if (it.points) for (const p of it.points) take(p[0], p[1], widthAt(it, p) / 2);
         else if (it.from) { take(it.from[0], it.from[1], it.width); take(it.to[0], it.to[1], it.width * 4); }
-        else if (it.at) { take(it.at[0], it.at[1], 0); take(it.at[0] + textWidth(it), it.at[1] + it.size * 1.25, 0); }
+        else if (it.at) { const b = textBox(it); take(b[0], b[1], 0); take(b[2], b[3], 0); }
     }
     return x0 === Infinity ? null : [x0, y0, x1, y1];
 }
@@ -324,7 +329,7 @@ function r1(v) { return Math.round(v * 10) / 10; }
 // box(item): the box round one part, its width taken in, [x0, y0, x1, y1]: what a chosen part is outlined by.
 function box(it) {
     if (it.kind === "image") return [it.at[0], it.at[1], it.at[0] + it.size[0], it.at[1] + it.size[1]];
-    if (it.kind === "text") return [it.at[0], it.at[1], it.at[0] + textWidth(it), it.at[1] + it.size * 1.25];
+    if (it.kind === "text") return textBox(it);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const take = (p, r) => { x0 = Math.min(x0, p[0] - r); y0 = Math.min(y0, p[1] - r); x1 = Math.max(x1, p[0] + r); y1 = Math.max(y1, p[1] + r); };
     if (it.points) for (const p of it.points) take(p, widthAt(it, p) / 2);

@@ -5,4 +5,5 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v node >/dev/null || { echo "   (node not installed; logic checks skipped)"; exit 0; }
+node test/calc.js
 exec node test/logic.js

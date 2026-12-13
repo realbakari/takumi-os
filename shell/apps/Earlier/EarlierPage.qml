@@ -60,6 +60,9 @@ FocusScope {
         target: page.earlier
         function onSelectedChanged() { Qt.callLater(page.keepInSight); }
         function onShownChanged() { Qt.callLater(page.keepInSight); }
+        function onQueryChanged() {
+            if (search.text !== page.earlier.query) search.text = page.earlier.query;
+        }
     }
 
     function keepInSight() { if (page.earlier && page.earlier.selected >= 0 && page.earlier.selected < list.count) list.positionViewAtIndex(page.earlier.selected, ListView.Contain); }
@@ -67,16 +70,21 @@ FocusScope {
     // --- The day, the days around it, and the search ---
     Item {
         id: head
-        x: page.pad; width: parent.width - page.pad * 2; height: page.headHeight
+        x: page.pad; width: parent.width - page.pad * 2
+        readonly property bool stacked: width < page.searchWidth + days.implicitWidth + Style.space(200)
+        height: page.headHeight + (stacked ? days.implicitHeight + Style.stepItem : 0)
         Column {
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            y: (page.headHeight - height) / 2
+            width: Math.max(0, (head.stacked ? field.x : days.x) - Style.stepGroup)
             spacing: Style.space(1)
             // "Today" and "Yesterday" come in English from takumi earlier day; a weekday comes in the formats' language.
-            Label { text: Words.tr(page.info.title ?? ""); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
-            Label { text: page.info.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
+            Label { width: parent.width; text: Words.tr(page.info.title ?? ""); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
+            Label { width: parent.width; text: page.info.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
         }
         Row {
-            anchors { right: field.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
+            id: days
+            x: head.stacked ? 0 : field.x - Style.stepGroup - width
+            y: head.stacked ? page.headHeight : (page.headHeight - height) / 2
             spacing: Style.space(6)
             ActionButton {
                 visible: !!page.info.prev
@@ -91,8 +99,9 @@ FocusScope {
         }
         Rectangle {
             id: field
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            width: page.searchWidth; height: page.fieldHeight
+            anchors.right: parent.right
+            y: (page.headHeight - height) / 2
+            width: Math.min(page.searchWidth, head.width / 2); height: page.fieldHeight
             radius: height / 2
             color: Theme.tint(Style.fillField)
             border.width: Style.hairline
@@ -101,9 +110,11 @@ FocusScope {
             Icon { id: lens; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: "search"; size: Style.iconSmall }
             TextInput {
                 id: search
+                Component.onCompleted: if (page.earlier) text = page.earlier.query
                 anchors { left: lens.right; leftMargin: Style.space(8); right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
                 color: Theme.foreground
                 selectionColor: Theme.accentTint(Style.fillTileOn)
+                selectedTextColor: Theme.foreground
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
                 clip: true
@@ -115,7 +126,7 @@ FocusScope {
                 Keys.onEnterPressed: page.earlier.act(page.earlier.current, page.earlier.action)
             }
             Label {
-                anchors { left: search.left; verticalCenter: parent.verticalCenter }
+                anchors { left: search.left; right: search.right; verticalCenter: parent.verticalCenter }
                 visible: search.text === ""
                 text: Words.tr("Search this day")
                 dim: Style.textFaint
@@ -124,8 +135,9 @@ FocusScope {
     }
 
     // --- What to show: every kind, or one, each with how many ---
-    Row {
+    Flow {
         id: kinds
+        width: head.width
         x: page.pad
         anchors.top: head.bottom
         spacing: Style.space(4)
@@ -173,6 +185,7 @@ FocusScope {
     // --- The moments ---
     ListView {
         id: list
+        onHeightChanged: Qt.callLater(page.keepInSight)
         x: page.pad - Style.space(8)
         anchors { top: rule.bottom; topMargin: Style.space(4); bottom: foot.top }
         width: parent.width - (page.pad - Style.space(8)) * 2
@@ -200,15 +213,17 @@ FocusScope {
     Item {
         id: foot
         anchors.bottom: parent.bottom
-        width: parent.width; height: page.footHeight
+        width: parent.width; height: Math.max(page.footHeight, footRow.implicitHeight + Style.stepGroup)
         Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
-        Row {
+        Flow {
             id: footRow
+            width: parent.width - page.pad * 2
             x: page.pad
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(10)
+            spacing: Style.stepSnug
             Label {
-                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, footRow.width)
+                height: Style.space(24)
                 font.pixelSize: Style.caption
                 dim: Style.textMicro
                 text: page.earlier && page.earlier.indexing && page.sources.backups === "on" ? Words.tr("Reading the backups on {place}…", { place: page.sources.place })
@@ -216,19 +231,13 @@ FocusScope {
                     : (page.sources.backupWords ?? "")
             }
             Label {
-                anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: Style.caption
-                dim: Style.textFaint
-                text: "·"
-            }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, footRow.width)
+                height: Style.space(24)
                 font.pixelSize: Style.caption
                 dim: Style.textMicro
                 text: page.sources.apps === "off" ? Words.tr("App history is off") : Words.tr("App history stays on this computer")
             }
             ActionButton {
-                anchors.verticalCenter: parent.verticalCenter
                 quiet: true
                 visible: page.sources.apps !== undefined
                 text: page.sources.apps === "off" ? Words.tr("Turn on") : Words.tr("Turn off")
@@ -242,7 +251,7 @@ FocusScope {
             dim: Style.textFaint
             text: Words.tr("↑↓ moments · ←→ hours · PgUp PgDn days · Tab, Enter act")
             // The keys only where there is room beside where the sources stand: never drawn over them.
-            visible: footRow.x + footRow.width + Style.space(24) + implicitWidth + page.pad <= foot.width
+            visible: footRow.x + footRow.childrenRect.width + Style.space(24) + implicitWidth + page.pad <= foot.width
         }
     }
 }

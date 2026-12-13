@@ -15,13 +15,37 @@ out=${TAKUMI_RENDER_OUT:-$HOME/.local/state/takumi/look}; mkdir -p "$out"
 
 # theme.toml flattened: [palette] keys with [phase.<phase>] over them, then mode, name, phase and glass.
 merged=$(theme_merged "$theme_dir/theme.toml" "$phase")
+# Reject an incomplete or malformed theme before touching the current look.
+if ! awk -F= -v keys="$theme_keys" '
+  $1 == "mode" { mode = $2 }
+  $2 ~ /^#[0-9a-fA-F]+$/ && length($2) == 7 { have[$1] = 1 }
+  END {
+    if (mode != "light" && mode != "dark") exit 1
+    n = split(keys, required, " ")
+    for (i = 1; i <= n; i++) if (!have[required[i]]) exit 1
+  }' <<< "$merged"; then
+  echo "Cannot render $name/$phase. Check the theme mode and palette colours." >&2
+  exit 1
+fi
+# The greeter, shell and app templates must see the same effective choice.
+glass=$(sed -n 's/^glass=//p' <<< "$merged")
+case "$(head -n 1 "$HOME/.config/takumi/glass" 2>/dev/null || true)" in on) glass=true ;; off) glass=false ;; esac
+case "$name" in kuro|shiro) glass=false ;; esac
+merged=$(awk -v name="$name" -v glass="$glass" '/^glass=/ { $0 = "glass=" glass } /^name=/ { $0 = "name=" name } { print }' <<< "$merged")
+
+# Each render has its own staging directory. Failed templates leave the last
+# good look in place. Only changed files are replaced once all have rendered.
+work=$(mktemp -d "$out/.render.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+
 # The shell watches palette.toml and reads the sky picture when it changes, so the palette is written
 # last and whole (a temporary file moved over it): the shell never sees half a palette, nor a new palette
 # with the old picture.
 write_palette() {
   { echo "# rendered by takumi theme render, do not edit"; echo "[look]"
-    while IFS='=' read -r k v; do printf '%s = "%s"\n' "$k" "$v"; done <<< "$merged"; } > "$out/palette.toml.tmp"
-  mv -f "$out/palette.toml.tmp" "$out/palette.toml"
+    while IFS='=' read -r k v; do printf '%s = "%s"\n' "$k" "$v"; done <<< "$merged"; } > "$work/palette.toml"
+  if [[ -n "${TAKUMI_RENDER_PALETTE_ONLY:-}" ]]; then chmod 0644 "$work/palette.toml"; fi
+  mv -f "$work/palette.toml" "$out/palette.toml"
 }
 
 # The greeter only needs the palette.
@@ -34,9 +58,6 @@ write_palette() {
 # Glass is yours to choose (takumi switch glass writes ~/.config/takumi/glass: on or off); until you do, the
 # theme's [meta] glass decides. High contrast (Kuro, Shiro) is always solid: words over a picture are harder
 # to read.
-glass=$(sed -n 's/^glass=//p' <<< "$merged")
-case "$(head -n 1 "$HOME/.config/takumi/glass" 2>/dev/null || true)" in on) glass=true ;; off) glass=false ;; esac
-case "$name" in kuro|shiro) glass=false ;; esac
 opacity=1.0; [[ "$glass" == true ]] && opacity=0.86
 # With glass, niri blurs what is behind every window (its wiki, Window Effects; niri 26.04): a see-through
 # window shows the sky softly, never the window behind it sharply. xray, niri's own choice once blur is on,
@@ -47,8 +68,7 @@ opacity=1.0; [[ "$glass" == true ]] && opacity=0.86
   if [[ "$glass" == true ]]; then
     printf 'window-rule {\n    background-effect {\n        blur true\n    }\n}\n'
   fi
-} > "$out/niri-glass.kdl.tmp"
-if cmp -s "$out/niri-glass.kdl.tmp" "$out/niri-glass.kdl"; then rm -f "$out/niri-glass.kdl.tmp"; else mv -f "$out/niri-glass.kdl.tmp" "$out/niri-glass.kdl"; fi
+} > "$work/niri-glass.kdl"
 size=$(font_size)
 # Two colours made from the palette for apps that cannot mix their own (Qt, KDE): on_accent, text on the
 # accent as readable as body text (4.5:1): the background or the text, whichever reads better, moved lighter
@@ -73,21 +93,21 @@ expr=$(theme_sed_tokens <<< "$tokens")
 
 # A file is replaced only when it changes, so apps that watch one (fontconfig, starship) are not woken
 # for nothing at every phase.
-render_tmpl() {
-  local target
-  target="$out/$(basename "$1")"
-  sed "$expr" "$1" > "$target.tmp"
-  if cmp -s "$target.tmp" "$target"; then rm -f "$target.tmp"; else mv -f "$target.tmp" "$target"; fi
-}
 rendered=" "
 for d in "$HOME/.config/takumi/app-colours" /usr/share/takumi/app-colours "$here/../../default/app-colours"; do
   [[ -d "$d" ]] || continue
   for t in "$d"/*; do
     [[ -f "$t" ]] || continue
-    case "$(basename "$t")" in README*) continue ;; esac
-    b=$(basename "$t"); [[ "$rendered" == *" $b "* ]] && continue
-    rendered+="$b "; render_tmpl "$t"
+    b=${t##*/}
+    case "$b" in README*|palette.toml|sky) continue ;; esac
+    [[ "$rendered" == *" $b "* ]] && continue
+    rendered+="$b "; sed "$expr" "$t" > "$work/$b"
   done
+done
+
+for file in "$work"/*; do
+  target="$out/${file##*/}"
+  if ! cmp -s "$file" "$target"; then mv -f "$file" "$target"; fi
 done
 
 # The sky's picture: the one you chose (takumi theme sky), else the phase's, else the theme's default.
@@ -96,7 +116,7 @@ bg=$(theme_sky "$name" "$theme_dir" "$phase")
 # paints the drawn sky for a moment before the photo comes back (shell/Sky/SkyCanvas.qml).
 if [[ -n "$bg" ]]; then
   if [[ "$(readlink "$out/sky" 2>/dev/null)" != "$bg" ]]; then
-    ln -sfn "$bg" "$out/sky.tmp" && mv -f "$out/sky.tmp" "$out/sky"
+    ln -sfn "$bg" "$work/sky" && mv -f "$work/sky" "$out/sky"
   fi
 else
   rm -f "$out/sky"

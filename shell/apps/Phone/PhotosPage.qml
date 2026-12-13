@@ -65,7 +65,7 @@ Item {
              : page.ps.photosState === "ok" ? Words.tr("No photos in {name}'s camera yet", { name: page.ps.name })
              : Words.tr("Opening {name}'s camera…", { name: page.ps.name })
         detail: !page.ps ? "" : page.blocked !== "" ? page.blocked
-              : page.ps.photosState === "sshfs" ? Words.tr("KDE Connect opens a phone's folders with sshfs, from Arch's packages. Installing it asks for your password in the Core.")
+              : page.ps.photosState === "sshfs" ? Words.tr("To browse photos on your phone, install sshfs. The Core will ask for your password.")
               : page.ps.photosState === "failed" ? page.ps.photosWhy
               : page.ps.photosState === "ok" ? Words.tr("Photos and videos the phone takes show here, newest first.")
               : Words.tr("The phone opens its folders to this computer over your Wi-Fi. It can take a few seconds.")

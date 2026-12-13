@@ -158,7 +158,7 @@ music_socket() { printf '%s/mpv.sock' "$music_room"; }
 music_ask() {
   local sock; sock=$(music_socket)
   [[ -S "$sock" ]] || return 1
-  python3 -I - "$sock" "$1" <<'PY' 2>/dev/null
+  python3 -I - "$sock" "$1" "${2:-}" <<'PY' 2>/dev/null
 import json, socket, sys
 s = socket.socket(socket.AF_UNIX)
 s.settimeout(1.5)
@@ -180,8 +180,12 @@ while len(seen) < len(cmds):
         rid = m.get("request_id")
         if "event" in m or not rid or rid in seen:
             continue
+        if sys.argv[3] == "strict" and m.get("error") != "success":
+            sys.exit(1)
         seen.add(rid)
         out[rid - 1] = m.get("data")
+if sys.argv[3] == "strict" and len(seen) != len(cmds):
+    sys.exit(1)
 print(json.dumps(out))
 PY
 }

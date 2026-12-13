@@ -88,12 +88,15 @@ Item {
             }
         }
     }
-    // The hours: a tick each, longer with its time every three.
+    // Every hour gets a tick. Reduce the number of labels when the first
+    // left-aligned time and its centred neighbour would run together.
+    readonly property int hourStep: width < Style.space(Style.twelveHour ? 300 : 144) ? 12
+        : width < Style.space(Style.twelveHour ? 560 : 260) ? 6 : 3
     Repeater {
         model: 25
         delegate: Item {
             required property int index
-            readonly property bool major: index % 3 === 0
+            readonly property bool major: index % dayScale.hourStep === 0
             x: index * dayScale.width / 24
             y: band.y + band.height + Style.space(2)
             Rectangle {

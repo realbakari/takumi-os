@@ -123,13 +123,13 @@ Rectangle {
             x: rail.position - radius
             anchors.verticalCenter: parent.verticalCenter
             Behavior on width { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
-            color: Style.glow ? Theme.withAlpha(Theme.surface, level.dragging ? 0.18 : 0.38) : Theme.foreground
+            color: (Style.glow && Theme.glassAllowed) ? Theme.withAlpha(Theme.surface, level.dragging ? 0.18 : 0.38) : Theme.foreground
             border.width: Style.hairline
-            border.color: Style.glow ? Theme.tint(0.85) : Theme.surface
+            border.color: (Style.glow && Theme.glassAllowed) ? Theme.tint(0.85) : Theme.surface
             Rectangle {
                 anchors.fill: parent; anchors.margins: Style.hairline
                 radius: width / 2
-                visible: Style.glow
+                visible: (Style.glow && Theme.glassAllowed)
                 gradient: Gradient {
                     GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.78) }
                     GradientStop { position: 0.4; color: Qt.rgba(1, 1, 1, 0.08) }

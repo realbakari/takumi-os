@@ -19,8 +19,12 @@ Item {
     property var near: []
     property var found: []
     property string words: ""          // what was searched for; empty, the stations near here
-    property bool asking: false
-    property bool failed: false        // the directory did not answer
+    readonly property bool asking: words === "" ? nearby.running : finder.running
+    readonly property bool failed: words === "" ? nearFailed : searchFailed
+    property bool nearFailed: false
+    property bool searchFailed: false
+    property string requested: ""
+    property string failedStation: ""
     property string starting: ""       // the id of a station asked to play, until it does
     readonly property bool playing: now.playing === true
     readonly property var station: playing ? now.station : null
@@ -32,26 +36,69 @@ Item {
     property int beat: 0
 
     function read() { if (!reading.running) reading.running = true; }
-    function act(words) { Quickshell.execDetached(["takumi", "radio"].concat(words)); again.restart(); }
-    function play(id) { starting = id; act(["play", id]); }
+    function act(args) {
+        if (args[0] === "stop") { starting = ""; failedStation = ""; patience.stop(); }
+        Quickshell.execDetached(["takumi", "radio"].concat(args));
+        again.restart();
+    }
+    function play(id) {
+        starting = id;
+        failedStation = "";
+        patience.restart();
+        act(["play", id]);
+    }
     function search(w) {
         words = w.trim();
-        failed = false;
-        if (words === "") return;
-        asking = true;
+        failedStation = "";
+        searchFailed = false;
+        found = [];
+        if (words !== "" && !finder.running) startSearch();
+    }
+    function startSearch() {
+        if (words === "" || finder.running) return;
+        requested = words;
         finder.command = ["takumi", "radio", "find", "--json"].concat(words.split(/\s+/));
         finder.running = true;
     }
-    // Asks the directory again, after it did not answer: what was searched for, or the stations near here.
+    function finishSearch(code, text) {
+        // Only publish a response for the query still shown. Coalesce rapid
+        // submissions and forget an outstanding response on Escape.
+        if (requested !== words) {
+            if (words !== "") Qt.callLater(store.startSearch);
+            return;
+        }
+        let stations = null;
+        try { if (code === 0) stations = JSON.parse(text); } catch (e) {}
+        searchFailed = !Array.isArray(stations);
+        found = searchFailed ? [] : stations;
+    }
     function retry() {
         if (words !== "") { search(words); return; }
-        failed = false;
-        asking = true;
+        nearFailed = false;
         nearby.running = true;
+    }
+    function playback(j) {
+        if (!j || typeof j.playing !== "boolean" || (j.playing && !j.station)) return;
+        now = j;
+        // Recreating these rows destroys an in-progress press and resets keyboard focus.
+        if (JSON.stringify(kept) !== JSON.stringify(j.kept ?? [])) kept = j.kept ?? [];
+        if (JSON.stringify(heard) !== JSON.stringify(j.heard ?? [])) heard = j.heard ?? [];
+        here = j.here ?? null;
+        country = j.country ?? "";
+        if (j.playing && (j.station.id === starting || j.station.id === failedStation)) {
+            patience.stop(); starting = ""; failedStation = "";
+        }
     }
     function size(n) { return n >= 1000 ? (Math.round(n / 100) / 10) + "k" : String(n); }
 
-    Component.onCompleted: { read(); asking = true; nearby.running = true; }
+    Component.onCompleted: { read(); nearby.running = true; }
+    // Play is detached so it can outlive the window. Clear an unanswered
+    // request, including a stream that never reached playback.
+    Timer {
+        id: patience
+        interval: 15000
+        onTriggered: { store.failedStation = store.starting; store.starting = ""; }
+    }
     Timer { interval: Sizes.every; running: true; repeat: true; onTriggered: store.read() }
     Timer { id: again; interval: 600; onTriggered: store.read() }
 
@@ -62,25 +109,25 @@ Item {
             onStreamFinished: {
                 let j = null;
                 try { j = JSON.parse(text); } catch (e) { return; }
-                store.now = j;
-                store.kept = j.kept ?? [];
-                store.heard = j.heard ?? [];
-                store.here = j.here ?? null;
-                store.country = j.country ?? "";
-                if (j.playing && j.station && j.station.id === store.starting) store.starting = "";
+                store.playback(j);
             }
         }
     }
     Process {
         id: nearby
         command: ["takumi", "radio", "near", "--json"]
-        stdout: StdioCollector { onStreamFinished: { try { store.near = JSON.parse(text); } catch (e) { store.failed = true; } store.asking = false; } }
-        onExited: code => { if (code !== 0) { store.failed = true; store.asking = false; } }
+        stdout: StdioCollector { id: nearResult }
+        onExited: code => {
+            let stations = null;
+            try { if (code === 0) stations = JSON.parse(nearResult.text); } catch (e) {}
+            store.nearFailed = !Array.isArray(stations);
+            if (!store.nearFailed) store.near = stations;
+        }
     }
     Process {
         id: finder
-        stdout: StdioCollector { onStreamFinished: { try { store.found = JSON.parse(text); } catch (e) { store.found = []; } store.asking = false; } }
-        onExited: code => { if (code !== 0) { store.failed = true; store.asking = false; } }
+        stdout: StdioCollector { id: result }
+        onExited: code => store.finishSearch(code, result.text)
     }
     Process {
         id: meter

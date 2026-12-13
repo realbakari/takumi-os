@@ -17,7 +17,8 @@ Item {
     property var titles: ({})              // id -> name, for every program seen while the window is open
     property int beat: 0                   // counts readings: the band repaints on it
     property int chosenId: -1
-    readonly property var programs: now ? now.programs : []
+    property bool byMemory: false
+    readonly property var programs: !now ? [] : byMemory ? now.programs.slice().sort((a, b) => b.memory - a.memory || b.cpu - a.cpu || a.id - b.id) : now.programs
     readonly property var chosen: programs.find(p => p.id === chosenId) ?? null
 
     // The programs the band names: the ones that took the most of the last two minutes, the busiest first.
@@ -56,7 +57,22 @@ Item {
         const at = list.findIndex(p => p.id === chosenId);
         chosenId = list[Math.max(0, Math.min(list.length - 1, at < 0 ? 0 : at + by))].id;
     }
-    function quit(id, force) { Quickshell.execDetached(["takumi", "pulse", "quit", String(id)].concat(force ? ["--force"] : [])); }
+    function quit(id, force) {
+        if (failed || !chosen || chosen.id !== id || chosen.kind !== "mine" || !Number.isInteger(chosen.startTicks)) return;
+        Quickshell.execDetached(["takumi", "pulse", "quit", String(id), "--start-ticks=" + chosen.startTicks].concat(force ? ["--force"] : []));
+    }
+    function take(j) {
+        if (!j || !Array.isArray(j.programs)) return;
+        if (chosen && !j.programs.some(p => p.id === chosen.id && p.startTicks === chosen.startTicks && p.kind === chosen.kind)) chosenId = -1;
+        const by = {};
+        for (const p of j.programs) { if (p.cpu > 0) by[p.id] = p.cpu; titles[p.id] = p.name; }
+        // The first two readings include the cost of opening Pulse itself.
+        if (beat >= 2) past.push({ cpu: j.cpu, by: by });
+        if (past.length > Sizes.kept) past.shift();
+        now = j;
+        loaded = true;
+        beat++;
+    }
 
     Process {
         id: watch
@@ -66,15 +82,7 @@ Item {
             onRead: line => {
                 let j = null;
                 try { j = JSON.parse(line); } catch (e) { return; }
-                const by = {};
-                for (const p of j.programs) { if (p.cpu > 0) by[p.id] = p.cpu; store.titles[p.id] = p.name; }
-                // The first two readings are this window opening, which is Pulse's own work: they are shown in
-                // the list but do not start the band.
-                if (store.beat >= 2) store.past.push({ cpu: j.cpu, by: by });
-                if (store.past.length > Sizes.kept) store.past.shift();
-                store.now = j;
-                store.loaded = true;
-                store.beat++;
+                store.take(j);
             }
         }
         onExited: store.failed = true

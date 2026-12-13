@@ -69,7 +69,7 @@ Item {
             }
         }
     }
-    Connections { target: Theme; function onRevisionChanged() { if (!ownIconList.running) ownIconList.running = true; } }
+    Connections { target: Theme; function onIconRevisionChanged() { if (!ownIconList.running) ownIconList.running = true; } }
     // An app's icon, found as the Palette's app grid finds it: Takumi's own drawing, else the icon its .desktop
     // file names, else one named like the app; "" when the icon theme has none (a name it lacks draws a
     // checkerboard, so iconPath is asked to check).
@@ -84,7 +84,7 @@ Item {
     function iconFor(appId, entry) {
         const e = entry === undefined ? entryOf(appId) : entry;
         // The theme's revision rides along so a redrawn icon is read again, not taken from the picture cache.
-        for (const n of [e?.icon ?? "", appId ?? ""]) if (n && ownIcons[n]) return "file://" + ownIconDir + "/" + n + ".svg#" + Theme.revision;
+        for (const n of [e?.icon ?? "", appId ?? ""]) if (n && ownIcons[n]) return "file://" + ownIconDir + "/" + n + ".svg";
         if (e?.icon) return Quickshell.iconPath(e.icon, true);
         return appId ? Quickshell.iconPath(appId, true) : "";
     }

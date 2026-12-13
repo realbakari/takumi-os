@@ -89,8 +89,8 @@ def font(size):
         except Exception:
             return ImageFont.load_default()
 
-def text_width(it):
-    return len(it["text"]) * it["size"] * 0.56
+def line_height(it):
+    return it["size"] * 1.25
 
 # The box round the ink, as Ink.js bounds() finds it.
 x0 = y0 = math.inf
@@ -107,7 +107,9 @@ for it in items:
     elif "from" in it:
         take(*it["from"], it["width"]); take(*it["to"], it["width"] * 4)
     elif "at" in it:
-        take(*it["at"], 0); take(it["at"][0] + text_width(it), it["at"][1] + it["size"] * 1.25, 0)
+        lines = it["text"].split("\n")
+        width = max(map(len, lines)) * it["size"] * 0.56
+        take(*it["at"], 0); take(it["at"][0] + width, it["at"][1] + len(lines) * line_height(it), 0)
 if x0 == math.inf:
     sys.exit(3)
 
@@ -206,7 +208,10 @@ def paint(base, it):
         w = it["width"] * k
         d.ellipse((px - w / 2, py - w / 2, qx + w / 2, qy + w / 2), outline=fill, width=max(1, round(w)))
     elif kind == "text":
-        d.text(xy(it["at"]), it["text"], fill=fill, font=font(max(1, round(it["size"] * k))), anchor="la")
+        face = font(max(1, round(it["size"] * k)))
+        x, y = it["at"]
+        for i, line in enumerate(it["text"].split("\n")):
+            d.text(xy((x, y + i * line_height(it))), line, fill=fill, font=face, anchor="la")
 
 big = Image.new("RGBA", (size[0] * 1, size[1] * 1), (0, 0, 0, 0) if clear else (255, 255, 255, 255))
 # As Ink.js layers(): pictures, then highlighters, then the rest of the ink in the order it was drawn.

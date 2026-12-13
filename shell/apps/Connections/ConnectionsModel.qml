@@ -43,8 +43,16 @@ Item {
         return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds());
     }
 
+    property string query: ""
+    readonly property var matches: filtered(programs, query)
+    function filtered(list, text) {
+        const word = text.trim().toLocaleLowerCase();
+        return word === "" ? list : list.filter(p => named(p.name).toLocaleLowerCase().includes(word));
+    }
     function take(v) {
-        const links = v.links ?? [], by = {}, at = {}, now = {}, when = stamp();
+        if (held) return;
+        // These keys come from outside QML. Even "constructor" is a valid program name.
+        const links = v.links ?? [], by = Object.create(null), at = Object.create(null), now = Object.create(null), when = stamp();
         let world = 0, network = 0, self = 0, unplaced = 0;
         for (const l of links) {
             if (l.kind === "world") { world++; if (!l.code) unplaced++; } else if (l.kind === "network") network++; else self++;
@@ -92,6 +100,7 @@ Item {
         command: ["takumi", "connections", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (store.held) return;
                 let v = null;
                 try { v = JSON.parse(this.text); } catch (e) { v = null; }
                 if (v && Array.isArray(v.links)) store.take(v);
@@ -99,7 +108,7 @@ Item {
             }
         }
     }
-    function read() { if (!reader.running) reader.running = true; }
+    function read() { if (!held && !reader.running) reader.running = true; }
     Timer {
         interval: Sizes.every
         repeat: true

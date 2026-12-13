@@ -29,6 +29,7 @@ ShellRoot {
         color: Theme.background
         AppSurface {}
         onVisibleChanged: if (!visible) Qt.quit()
+        onActiveChanged: if (!active) vaultModel.hide()
 
         VaultPage {
             id: page

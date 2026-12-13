@@ -6,8 +6,10 @@ import QtQuick
 import "../Look"
 import "Ink.js" as Ink
 
-TextInput {
+TextEdit {
     id: words
+    textFormat: TextEdit.PlainText
+    selectByMouse: true
     property var paper            // the Board it is written on
     property var model
     property real atX: 0             // where, in the sketch's units
@@ -48,7 +50,7 @@ TextInput {
     }
     function keep() {
         if (!visible) return;
-        const t = text.trim();
+        const t = text.replace(/\r\n?|\u2028|\u2029/g, "\n").trim();
         visible = false;
         paper.editing = null;
         if (part) {
@@ -70,7 +72,14 @@ TextInput {
         function onLeaving() { words.keep(); }
     }
 
-    onAccepted: keep()
+    // Let the editor handle Shift+Enter, including selection replacement and undo.
+    Keys.onPressed: event => {
+        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                && !(event.modifiers & Qt.ShiftModifier) && !inputMethodComposing) {
+            event.accepted = true;
+            keep();
+        }
+    }
     Keys.onEscapePressed: drop()
     onActiveFocusChanged: if (!activeFocus && visible) keep()
 }

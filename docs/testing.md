@@ -147,3 +147,13 @@ on both of its edges: 3 in 60 seconds with the watchers. A new timer that
 starts processes shows up as a failure. The count is a floor: a process
 that starts and ends between two samples is missed, and one started with
 `execDetached` is not the shell's child.
+
+## Selection and profile photos
+
+The selection job uses PySide6 Essentials 6.9.3 and Pillow. From the root run
+`python3 test/selection.py` for an offscreen Qt window with the production
+Sky, theme gallery, app grid and profile bar. It samples intermediate frames,
+reverses preview replies, switches motion settings, pages by keyboard and
+checks confirmation before removal. Quickshell services are simulated.
+`./test/run avatar` exercises the chooser entry point in a temporary home
+and uses Pillow for real orientation, crop, metadata and failed decode checks.

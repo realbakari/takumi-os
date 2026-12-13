@@ -518,7 +518,7 @@ can never strand `ext-session-lock`), falling back to the running shell's IPC
 lock and then `swaylock`. The Lock face (`Parts/LockFace.qml`) shows the emblem (quiet here: a glass tile,
 the glyph in dim ink and a hairline, so the time is the one thing that speaks), the time at up to 150 px,
 the date, a 68 px circular profile picture (from `~/.config/takumi/avatar`,
-`~/.face`, `/var/lib/AccountsService/icons/<user>`, or `/var/lib/takumi/greeter/avatar`,
+`~/.face`, `/var/lib/AccountsService/icons/<user>`, or `/var/lib/takumi/greeter/avatar-<user>` on the login screen,
 falling back to a frosted-glass initial monogram when none is set via
 `takumi settings avatar`), the user name, and one password field, in front of 匠
 as a faint shade most of the screen tall. The face keeps off the painted sky's
@@ -539,7 +539,7 @@ computer is connected (Wi-Fi, Wired or Offline, "no internet", the VPN; the dot 
 something waits on you). Typing
 goes straight to the field.
 When what you type comes out in capitals without Shift, "Caps Lock is on" takes the user name's place, in amber: it waits on you. Along
-the bottom: what is playing, with play and pause, and at the right the keyboard layout (when there is more
+the bottom has play and pause without media titles or artists. The VPN name stays private. At the right is the keyboard layout (when there is more
 than one; a press goes to the next, so the password goes in the layout it was made in) and the battery ("82% · charging").
 PAM checks it through `/etc/pam.d/takumi-lock` (the `login` stack). A wrong
 password shakes the field and outlines it in red, the one red on the screen (the
@@ -633,7 +633,7 @@ motion keeps the direction fixed and software rendering uses a simple border. Th
 their distance from its centre. Reduced motion keeps the marks fixed and
 software drawing uses a solid thumb. Neither path samples the desktop.
 The open scrim draws an optical smoke gradient (`Scrim.qml`), and the Sky shifts with subtle Strip-coupled depth parallax as you move across
-columns. Glass opacity adapts automatically to light vs. dark themes (tunable
+columns. An explicit Glass off setting and the high-contrast themes keep the Core solid. Otherwise glass opacity adapts automatically to light vs. dark themes (tunable
 via `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`). The Core's
 morph is 333 ms on a slight spring. Retints are 1.5 s.
 Press scale is 0.975, given on press-down, quick and without bounce (Quick

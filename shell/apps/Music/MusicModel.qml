@@ -15,6 +15,7 @@ Item {
     property int seconds: 0
     property string root: ""
     property bool reading: true        // the library is being read
+    property bool libraryFailed: false
     property var now: ({ playing: false })
     readonly property bool playing: now.playing === true
     readonly property var song: playing ? now.song : null
@@ -37,6 +38,19 @@ Item {
         return h > 0 ? Words.tr("{h} h {m} min", { h: h, m: m }) : Words.tr("{m} min", { m: m });
     }
 
+    function finishLibrary(code, text) {
+        let j = null;
+        try { if (code === 0) j = JSON.parse(text); } catch (e) {}
+        libraryFailed = !j || !Array.isArray(j.albums);
+        if (!libraryFailed) {
+            songs = j.songs ?? 0;
+            seconds = j.seconds ?? 0;
+            root = j.root ?? "";
+            albums = j.albums;
+        }
+        reading = false;
+    }
+
     Component.onCompleted: { read(); look(); }
     Timer { interval: Sizes.every; running: true; repeat: true; onTriggered: store.read() }
     Timer { id: again; interval: 400; onTriggered: store.read() }
@@ -53,18 +67,7 @@ Item {
     Process {
         id: library
         command: ["takumi", "music", "list", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const j = JSON.parse(text);
-                    store.albums = j.albums ?? [];
-                    store.songs = j.songs ?? 0;
-                    store.seconds = j.seconds ?? 0;
-                    store.root = j.root ?? "";
-                } catch (e) {}
-                store.reading = false;
-            }
-        }
-        onExited: store.reading = false
+        stdout: StdioCollector { id: libraryResult }
+        onExited: code => store.finishLibrary(code, libraryResult.text)
     }
 }

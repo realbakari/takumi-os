@@ -13,6 +13,7 @@ import "Desk.js" as Desk
 FocusScope {
     id: page
     property var store: null                 // NotesModel
+    property var positions: []
     property string cursorId: ""             // the row the arrows are on; it follows the open note
     property bool reading: true              // narrow: the note is in front of the list
     property bool drawn: false               // the note is shown as its Markdown draws, not as its letters: for reading, not writing
@@ -131,13 +132,25 @@ FocusScope {
 
     Connections {
         target: page.store
+        // TextEdit moves the caret when switching readOnly. Capture the
+        // outgoing selection first and restore after editing is enabled again.
+        function onMovingChanged() {
+            if (page.store.moving) sheet.mark = sheet.capture();
+            page.setting = true;
+            edit.readOnly = page.store.moving;
+            page.setting = false;
+            if (!page.store.moving) sheet.restore();
+        }
         function onOpened(text) {
+            // opened arrives before the model mirrors the incoming document.
+            if (!page.store.clash && !page.unkept)
+                page.positions = Desk.remember(page.positions, page.store.openId, page.store.revision, sheet.mark ?? sheet.capture());
+            sheet.mark = Desk.positionFor(page.positions, page.store.desk.doc);
             page.setting = true;
             edit.text = text;
-            edit.cursorPosition = 0;
             page.setting = false;
             pause.stop();
-            sheet.offset = 0;
+            if (!page.store.moving) sheet.restore();
             page.asking = false;
         }
         function onMissed() { page.cursorId = page.store.openId; }
@@ -457,6 +470,36 @@ FocusScope {
             property real offset: 0
             readonly property real room: Math.max(0, (page.drawn ? drawing.height : edit.height) - height)
             onRoomChanged: offset = Math.min(offset, room)
+            // A shorter window can cover a stationary caret without changing
+            // cursorRectangle. Follow only a caret that was already in view,
+            // leaving a manual scroll away from the insertion point alone.
+            property real previousHeight: 0
+            Component.onCompleted: previousHeight = height
+            onHeightChanged: {
+                const r = edit.cursorRectangle;
+                if (edit.activeFocus && !page.drawn && height < previousHeight
+                        && r.y >= offset && r.y + r.height <= offset + previousHeight)
+                    Qt.callLater(sheet.follow);
+                previousHeight = height;
+            }
+            property var mark: null
+            function capture() {
+                const r = edit.cursorRectangle;
+                return {
+                    anchor: edit.cursorPosition === edit.selectionStart ? edit.selectionEnd : edit.selectionStart,
+                    cursor: edit.cursorPosition, offset: offset, width: edit.width, drawn: page.drawn,
+                    inView: r.y >= offset && r.y + r.height <= offset + height
+                };
+            }
+            function restore() {
+                page.setting = true;
+                if (mark) edit.select(mark.anchor, mark.cursor);
+                else edit.cursorPosition = 0;
+                page.setting = false;
+                offset = mark && mark.drawn === page.drawn ? Math.min(room, mark.offset) : 0;
+                if (mark && !page.drawn && (mark.inView || mark.width !== edit.width || mark.drawn)) follow();
+                mark = null;
+            }
             function follow() {
                 const r = edit.cursorRectangle, edge = Style.stepBlock;
                 if (r.y - edge < offset) offset = Math.max(0, r.y - edge);
@@ -473,7 +516,6 @@ FocusScope {
                 height: Math.max(sheet.height, implicitHeight)
                 topPadding: 0
                 bottomPadding: Style.stepRegionWide
-                readOnly: page.store !== null && page.store.moving
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 color: Theme.withAlpha(Theme.foreground, Sizes.bodyInk)
@@ -486,7 +528,7 @@ FocusScope {
                 Accessible.name: Words.tr("The note")
                 onTextChanged: if (!page.setting) { page.store.hush(); pause.restart(); }
                 onActiveFocusChanged: if (!activeFocus) page.keepNow()
-                onCursorRectangleChanged: sheet.follow()
+                onCursorRectangleChanged: if (!page.setting) sheet.follow()
             }
             // The first line is the note's title: the same letters in the same place, in the full ink. Plain text
             // has one size and one weight, so the title is told from the rest by strength alone.

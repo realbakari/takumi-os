@@ -23,6 +23,8 @@ Item {
     property var byId: ({})
     property var summary: ({ summary: "", first: "", needs: 0, failed: 0 })
     property bool loaded: false
+    property bool readFailed: false
+    readonly property bool reading: all.running
     property string selected: Quickshell.env("TAKUMI_HEALTH_AREA") || ""
     readonly property var current: byId[selected] ?? (shown.length ? shown[0] : null)
     property var space: []             // what fills the disk, biggest first
@@ -41,7 +43,7 @@ Item {
         id: all
         command: ["takumi", "health", "--json"]
         stdout: StdioCollector { id: allOut }
-        onExited: code => { if (code === 0) store.apply(allOut.text, true); }
+        onExited: code => { store.readFailed = code !== 0 || !store.apply(allOut.text, true); }
     }
     Process {
         id: live
@@ -64,8 +66,9 @@ Item {
     // out again from all of them (the same rule as health_json: what failed first, then what waits).
     function apply(text, whole) {
         let j = null;
-        try { j = JSON.parse(text); } catch (e) { return; }
-        if (!j || !Array.isArray(j.areas)) return;
+        try { j = JSON.parse(text); } catch (e) { return false; }
+        if (!j || !Array.isArray(j.areas) || !j.areas.length || j.areas.some(a =>
+            !a || !a.id || !a.title || !["ok", "none", "waits", "failed"].includes(a.status))) return false;
         let list;
         if (whole || !areas.length) list = j.areas;
         else {
@@ -87,9 +90,10 @@ Item {
         if (whole) { checkedAt = Date.now(); now = checkedAt; }
         if (!byId[selected]) selected = need.length ? need[0].id : (list.length ? list[0].id : "");
         loaded = true;
+        return true;
     }
 
-    Timer { interval: Sizes.refresh; running: store.loaded && !talker.live; repeat: true; onTriggered: store.refresh() }
+    Timer { interval: Sizes.refresh; running: (store.loaded || store.readFailed) && !talker.live; repeat: true; onTriggered: store.refresh() }
     Timer {
         interval: Sizes.live
         running: store.loaded && !talker.live && (store.selected === "load" || store.selected === "heat")

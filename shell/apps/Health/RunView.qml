@@ -89,6 +89,8 @@ Item {
                         id: answer
                         anchors { fill: parent; leftMargin: Style.stepGroup; rightMargin: Style.stepGroup }
                         verticalAlignment: TextInput.AlignVCenter
+                        selectionColor: Theme.accentTint(Style.fillTileOn)
+                        selectedTextColor: Theme.foreground
                         color: Theme.foreground
                         font.family: Style.uiFamily
                         font.pixelSize: Style.body

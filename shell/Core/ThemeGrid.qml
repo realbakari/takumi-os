@@ -15,6 +15,13 @@ GridView {
     signal chosen(var row)
     signal previewRequested(string slug)
 
+    function page(direction) {
+        if (!count) return;
+        const rows = Math.max(1, Math.floor(height / cellHeight));
+        currentIndex = Math.max(0, Math.min(count - 1, currentIndex + direction * rows * columns));
+    }
+
+    cacheBuffer: 2 * cellHeight
     cellWidth: Math.floor(width / columns)
     cellHeight: Style.themeCellH
     model: themes
@@ -22,7 +29,7 @@ GridView {
     boundsBehavior: Flickable.StopAtBounds
     currentIndex: themes.length ? 0 : -1
     keyNavigationEnabled: false
-    highlightFollowsCurrentItem: false   // the selection is the ring on the picture itself, and it jumps: no glide
+    highlightMoveDuration: Style.quick
 
     // The pointer takes the selection only when it moves to a card: a card scrolled under a resting pointer by the
     // arrows does not take it back from them.
@@ -35,12 +42,17 @@ GridView {
         byPointer = false;
         previewRest.restart();
     }
-    onVisibleChanged: if (!visible) previewRest.stop()
+    onVisibleChanged: if (!visible) previewRest.stop(); else previewRest.restart()
+    onThemesChanged: {
+        if (!themes.length) { previewRest.stop(); if (visible) Theme.endPreview(); return; }
+        // Filtering can replace the selected card without changing its index.
+        if (visible) previewRest.restart();
+    }
     onChosen: previewRest.stop()
     Timer {
         id: previewRest
         interval: Style.previewDwell
-        onTriggered: { const r = grid.themes[grid.currentIndex]; if (r && String(r.id).startsWith("theme:")) grid.previewRequested(String(r.id).slice(6)); }
+        onTriggered: { const r = grid.themes[grid.currentIndex]; if (grid.visible && r && String(r.id).startsWith("theme:")) grid.previewRequested(String(r.id).slice(6)); }
     }
 
     delegate: Pressable {
@@ -89,7 +101,8 @@ GridView {
             Image {
                 id: pic
                 anchors.fill: parent
-                visible: card.previewPath !== "" && status === Image.Ready
+                visible: card.previewPath !== "" && status !== Image.Error
+                retainWhileLoading: true
                 source: card.previewPath ? "file://" + card.previewPath : ""
                 fillMode: Image.PreserveAspectCrop
                 sourceSize: Qt.size(Math.round(width * 2), Math.round(height * 2))

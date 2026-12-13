@@ -49,6 +49,31 @@ Singleton {
     }
     // Bumped once per applied file, so painters (the Sky) repaint once, not once per colour.
     property int revision: 0
+    // Only the apply command regenerates icons. Browsing colours leaves the icon cache intact.
+    property int iconRevision: 0
+    property int peekSerial: 0
+    property string iconStamp: ""
+    property FileView icons: FileView {
+        path: Quickshell.env("HOME") + "/.local/share/icons/Takumi/.takumi"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            if (theme.iconStamp === text()) return;
+            theme.iconStamp = text();
+            theme.iconRevision++;
+        }
+    }
+    property bool solid: false
+    readonly property bool glassAllowed: !solid && !["kuro", "shiro"].includes(previewing || name)
+    property FileView material: FileView {
+        path: Quickshell.env("HOME") + "/.config/takumi/glass"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: theme.solid = text().trim() === "off"
+        onLoadFailed: theme.solid = false
+    }
 
     function tint(alpha) { return Qt.rgba(foreground.r, foreground.g, foreground.b, alpha); }
     function accentTint(alpha) { return Qt.rgba(accent.r, accent.g, accent.b, alpha); }
@@ -68,7 +93,13 @@ Singleton {
         onLoaded: { theme.reloadRetry.stop(); theme.apply(text()); }
         onLoadFailed: theme.reloadRetry.restart()
     }
-    function reload() { peek.running = false; previewing = ""; previewingPhase = ""; previewWallpaper = ""; file.reload(); }
+    function reload() {
+        // The palette watcher may already have delivered the new look. A late
+        // apply must not clear a preview that the user has since started.
+        icons.reload();
+        material.reload();
+        file.reload();
+    }
 
     // A look at another theme or phase before choosing it: the Palette calls preview(name) or
     // previewPhase(phase) while browsing, and endPreview() when leaving. Both shell colours and the Sky
@@ -78,7 +109,7 @@ Singleton {
     function preview(targetName) {
         if (!/^[a-z0-9-]+$/.test(targetName) || (targetName === previewing && previewingPhase === "")) return;
         previewing = targetName;
-        runPeek(targetName, previewingPhase || theme.phase);
+        runPeek(targetName, previewingPhase || theme.phaseInUse);
     }
     function previewPhase(targetPhase) {
         if (!["dawn", "day", "dusk", "night"].includes(targetPhase)) return;
@@ -89,14 +120,15 @@ Singleton {
     }
     function runPeek(targetName, targetPhase) {
         peek.running = false;
+        peekSerial++;
         peek.command = [
             "sh", "-c",
             't=""; for d in "$HOME/.config/takumi/themes" /usr/share/takumi/themes "$3"; do [ -f "$d/$1/theme.toml" ] && { t="$d/$1"; break; }; done; ' +
             '[ -n "$t" ] || exit 0; ' +
             'bg=""; for cand in "$t/skies/$2".* "$t/skies/default".*; do [ -f "$cand" ] || continue; ' +
             'case "$cand" in *.[Pp][Nn][Gg]|*.[Jj][Pp][Gg]|*.[Jj][Pp][Ee][Gg]|*.[Ww][Ee][Bb][Pp]|*.[Bb][Mm][Pp]) bg=$cand; break ;; esac; done; ' +
-            'printf "__TAKUMI_WP__=%s\\n" "$bg"; cat "$t/theme.toml"',
-            "_", targetName, targetPhase, theme.repoThemesDir
+            'printf "%s\\n" "$4"; printf "__TAKUMI_WP__=%s\\n" "$bg"; cat "$t/theme.toml"',
+            "_", targetName, targetPhase, theme.repoThemesDir, String(peekSerial)
         ];
         peek.running = true;
     }
@@ -105,16 +137,17 @@ Singleton {
         if (previewingPhase === "") return;
         previewingPhase = "";
         if (previewing === "" || previewing === name) { endPreview(); return; }
-        runPeek(previewing, phase);
+        runPeek(previewing, phaseInUse);
     }
     function endPreview() { if (previewing === "" && previewingPhase === "") return; peek.running = false; previewing = ""; previewingPhase = ""; previewWallpaper = ""; file.reload(); }
     property Process peek: Process {
         stdout: StdioCollector {
             onStreamFinished: {
-                if (theme.previewing === "") return;
-                const activePhase = theme.previewingPhase || theme.phase;
+                const lines = this.text.split("\n");
+                if (theme.previewing === "" || lines.shift() !== String(theme.peekSerial)) return;
+                const activePhase = theme.previewingPhase || theme.phaseInUse;
                 const out = {}; let sect = "", wp = "";
-                for (const line of this.text.split("\n")) {
+                for (const line of lines) {
                     if (line.startsWith("__TAKUMI_WP__=")) { wp = line.slice(14).trim(); continue; }
                     const s = line.match(/^\[([a-z.]+)\]/);
                     if (s) { sect = s[1]; continue; }
@@ -124,7 +157,7 @@ Singleton {
                     else if (sect === "phase." + activePhase) out[m[1]] = m[2];
                     else if (sect === "meta" && m[1] === "mode") out.mode = m[2];
                 }
-                if (theme.previewingPhase) out.phase = theme.previewingPhase;
+                out.phase = activePhase;
                 theme.previewWallpaper = wp;
                 // Phase keys win over the palette whichever comes first in the file.
                 theme.apply(Object.keys(out).map(k => k + ' = "' + out[k] + '"').join("\n"), true);
@@ -157,7 +190,7 @@ Singleton {
         if (ok(next.blue))       blue = next.blue;
         if (ok(next.magenta))    magenta = next.magenta;
         if (next.mode)  mode = next.mode;
-        if (next.phase && (!isPreview || previewingPhase !== "")) phase = next.phase;
+        if (next.phase) phase = next.phase;
         if (next.phase && !isPreview) phaseInUse = next.phase;
         if (next.name && !isPreview)  name = next.name;
         if (!isPreview) title = next.title || next.name || title;

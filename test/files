@@ -98,6 +98,26 @@ takumi files move --json "$W/big.bin" "$D" > "$t/move"
 check "moved, never over what is there: the second is numbered, the first left alone" '[[ ! -e "$W/big.bin" && -f "$D/big 2.bin" && -f "$D/big.bin" ]] && jq -s -e ".[-1].event == \"done\" and .[-1].items == 1" "$t/move" >/dev/null'
 if command -v node >/dev/null; then
   check "the window reports numbered names and keeps the actual paths for undo" 'node test/files-transfer.js "$t/copy" "$t/move"'
+  # Stop the transfer worker immediately after its first confirmed move,
+  # before the second file or the normal summary. Undo uses the real CLI.
+  interrupted_move() {
+    local dest=$t/interrupted rc=0
+    mkdir -p "$dest/from" "$dest/to"
+    echo source > "$dest/from/a.txt"
+    echo other > "$dest/from/b.txt"
+    echo original > "$dest/to/a.txt"
+    bash -c '
+      set -euo pipefail
+      . lib/files.sh
+      files_say() { files_json_line "$@"; if [[ "$1" == event=item ]]; then exit 143; fi; }
+      files_transfer move yes "$1/to" "$1/from/a.txt" "$1/from/b.txt"
+    ' _ "$dest" > "$dest/events" || rc=$?
+    (( rc == 143 )) && [[ ! -e "$dest/from/a.txt" && -f "$dest/to/a 2.txt" ]] &&
+      node test/files-transfer.js "$t/copy" "$t/move" --interrupted "$dest" &&
+      [[ "$(cat "$dest/to/a.txt")" == original && "$(cat "$dest/from/a.txt")" == source &&
+         "$(cat "$dest/from/b.txt")" == other && ! -e "$dest/to/a 2.txt" && ! -e "$dest/to/b.txt" ]]
+  }
+  check "an interrupted move can still undo the numbered file that arrived" interrupted_move
 fi
 check "moving into the folder it is in moves nothing" 'takumi files move "$D/big.bin" "$D" >/dev/null && [[ -f "$D/big.bin" && ! -e "$D/big 3.bin" ]]'
 check "copy and move want a folder at the end" 'rc=0; takumi files copy "$D/big.bin" 2>/dev/null || rc=$?; r2=0; takumi files move "$D/big.bin" "$t/none" 2>/dev/null || r2=$?; (( rc == 2 && r2 == 4 ))'
@@ -146,6 +166,23 @@ check "copied since, in another app: that wins, the paste copies it, and the cut
 check "one of what was cut renamed since: the rest still move, it is said to be gone, and the end is said" 'echo d > "$X/from/d.txt"; clipped takumi files clip --cut "$X/from/b.txt" "$X/from/d.txt" && mv "$X/from/d.txt" "$X/from/e.txt" && { rc=0; clipped takumi files paste --json "$X/to" > "$t/p3" || rc=$?; (( rc == 3 )); } && [[ -f "$X/to/b.txt" && -f "$X/from/e.txt" ]] && jq -s -e ".[0].verb == \"move\" and (map(select(.event == \"failed\"))[0].reason == \"gone\") and .[-1].event == \"done\" and .[-1].items == 1 and .[-1].failed == 1" "$t/p3" >/dev/null'
 check "a cut let go (Escape) pastes as a copy" 'echo f > "$X/from/f.txt"; clipped takumi files clip --cut "$X/from/f.txt" && clipped takumi files clip --forget && clipped takumi files paste "$X/to" >/dev/null && [[ -f "$X/from/f.txt" && -f "$X/to/f.txt" ]]'
 check "a paste into a folder that is not there keeps the cut" 'echo g > "$X/from/g.txt"; clipped takumi files clip --cut "$X/from/g.txt" && { rc=0; clipped takumi files paste "$t/none" 2>/dev/null || rc=$?; (( rc == 4 )); } && [[ "$(clipped takumi files clip --held)" == "[\"$X/from/g.txt\"]" ]]'
+
+if command -v node >/dev/null; then
+  duplicate_undo() {
+    local rc=0
+    mkdir -p "$t/collision/in" "$t/collision/out"
+    echo original > "$t/collision/out/draft.txt"
+    echo incoming > "$t/collision/in/draft.txt"
+    echo missing > "$t/collision/in/missing.txt"
+    clipped takumi files clip "$t/collision/in/draft.txt" "$t/collision/in/missing.txt"
+    rm "$t/collision/in/missing.txt"
+    clipped takumi files paste --json "$t/collision/out" > "$t/pasted" || rc=$?
+    (( rc == 3 )) && [[ "$(cat "$t/collision/out/draft 2.txt")" == incoming ]] &&
+      node test/files-transfer.js "$t/copy" "$t/move" "$t/pasted" &&
+      [[ ! -e "$t/collision/out/draft 2.txt" && "$(cat "$t/collision/out/draft.txt")" == original && "$(cat "$t/collision/in/draft.txt")" == incoming ]]
+  }
+  check "mixed duplicate paste selects the numbered copy and undo leaves both originals intact" duplicate_undo
+fi
 
 # --- The side, keeping, a preview ---
 takumi files places > "$t/places"

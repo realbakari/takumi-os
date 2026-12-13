@@ -37,6 +37,15 @@ on now at the bottom, and the field under them. Each conversation is:
 - the answer in full ink; a failure in red, the only red in the window;
 - **Keep as a routine**, after a conversation in which something worked.
 
+**Edit request** puts a previous question back into the empty field. This
+starts a new request only when you send it. Previous answers, approvals
+and commands stay in history. Recording, an active request or a draft in
+the field prevents recall. Sending returns the view to the newest request.
+
+If a process ends before its last update, the live view marks an unfinished
+running step as interrupted and unstarted steps as skipped. Finished steps
+retain their results. Only a confirmation can enable a waiting step.
+
 Questions that are not steps (a Wi-Fi password, "Keep this?" with its
 countdown, Claude Code's install) stand over the field in amber, and the
 field answers them; a secret is typed as dots and leaves the field as soon
@@ -45,7 +54,9 @@ shows the keyboard choices across as many lines as needed. In narrow
 windows the date, step status and approval actions each have their own
 line. Long commands wrap in full before approval. Ask also clears a secret
 before the field returns to ordinary text if the question changes or the
-command exits. Holding Enter or Esc
+command exits. An ordinary follow-up has its own input. When it ends
+or the command fails, any partial answer is cleared and a request drafted
+before the follow-up returns. Holding Enter or Esc
 cannot answer successive questions. Esc clears a draft first. On an empty
 text prompt or during work, Esc stops the conversation. Stop also discards
 a request queued while that conversation was running.

@@ -552,6 +552,51 @@ check "the eye shows the password only when asked, and dots come back after each
 check "the eye has a screen-reader name and does not move as typing starts" 'grep -q "\"Hide password\" : \"Show password\"" shell/Parts/LockFace.qml && grep -q "rightMargin: Style.space(5) + go.width" shell/Parts/LockFace.qml'
 check "the Lock and the login screen keep their face off the sky's horizon" 'grep -q "horizon: lockSky.horizonY" shell/Lock/Lock.qml && grep -q "horizon: sky.horizonY" shell/greeter.qml && grep -q "readonly property real horizonY" shell/Sky/SkyCanvas.qml'
 check "the Lock's PAM answers stay as they were" 'grep -q "if (this.responseRequired) this.respond(root.secret);" shell/Lock/Lock.qml && grep -q "if (this.responseRequired) this.respond(\"\");" shell/Lock/Lock.qml'
+check "the Lock omits media metadata, the VPN name and hidden password text" '! grep -Eq "trackTitle|trackArtist|trackAlbum|vpn: face.poll.vpn" shell/Parts/LockFace.qml && grep -q "text: visible ? face.typed : " shell/Parts/LockFace.qml'
+check "every display clears on submit and masks on focus loss" 'grep -q "onBusyChanged: if (busy) { typed = \"\"; shown = false;" shell/Parts/LockFace.qml && grep -q "Window.onActiveChanged: if (!Window.active) shown = false" shell/Parts/LockFace.qml'
+lock_keys() {
+  command -v node >/dev/null || { echo "   (node not installed; lock input replay skipped)"; return 0; }
+  node <<'JS'
+const assert = require("node:assert/strict");
+const src = require("node:fs").readFileSync("shell/Parts/LockFace.qml", "utf8");
+const Qt = {ControlModifier:1, AltModifier:2, ShiftModifier:4, MetaModifier:8, GroupSwitchModifier:16,
+    Key_Escape:10, Key_U:11, Key_CapsLock:12, Key_Space:13, Key_Return:14, Key_Enter:15, Key_Backspace:16};
+const received = [];
+const face = {keyActivity(){}, typed:"", shown:false, busy:false, capsOn:false,
+    submitted(value){received.push(value); face.busy=true;}, hasLayouts:true, niri:{count:0,nextLayout(){this.count++;}}};
+const read = name => src.slice(src.indexOf("    function " + name + "(")).split("\n    }")[0] + "\n    }";
+const submit = src.split("\n").find(line => line.startsWith("    function submit("));
+face.submit = new Function("face", "with (face) {" + submit + "return submit;}")(face);
+face.switchLayout = new Function("face", "with (face) {" + read("switchLayout") + "return switchLayout;}")(face);
+const handle = new Function("face", "Qt", read("handleKey") + "return handleKey;")(face, Qt);
+function press(key, text="", modifiers=0, isAutoRepeat=false) {
+    const event = {key, text, modifiers, isAutoRepeat};
+    handle(event);
+    assert.equal(event.accepted, true);
+}
+press(0,"\t"); press(0,"v",1); press(0,"z",8);
+assert.equal(face.typed,"");
+press(0,"€",3); press(0,"🔑"); press(Qt.Key_Backspace);
+assert.equal(face.typed,"€");
+face.shown=true;
+press(Qt.Key_Space," ",1); press(Qt.Key_Space," ",1,true);
+assert.equal(face.niri.count,1);
+assert.equal(face.shown,false);
+press(Qt.Key_Return,"",0,true);
+assert.equal(received.length,0);
+press(Qt.Key_Return); press(0,"x"); press(Qt.Key_Enter);
+assert.deepEqual(received,["€"]);
+assert.equal(face.typed,"");
+face.busy=false;
+press(0,"x"); press(Qt.Key_U,"u",1);
+assert.equal(face.typed,"");
+press(0,"a"); press(Qt.Key_Escape);
+assert.equal(face.typed,"");
+press(0,"b"); press(Qt.Key_Enter);
+assert.deepEqual(received,["€","b"]);
+JS
+}
+check "the lock field accepts AltGr and Unicode, ignores shortcuts, clears and retries without duplicate submits" lock_keys
 
 # --- A security key (takumi security key, docs/security.md): pam_u2f's lines marked apart from the finger's,
 # the keys in one file root writes, a second key beside the first.

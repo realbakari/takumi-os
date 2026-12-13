@@ -22,8 +22,27 @@ hooks_run() {
     rc=0
     if command -v timeout >/dev/null; then
       timeout -k 5 "$seconds" "$h" "$@" < /dev/null >> "$log" 2>&1 || rc=$?
+    elif command -v python3 >/dev/null; then
+      # A development host without GNU timeout must still stop the hook and its children.
+      python3 -c '
+import os, signal, subprocess, sys
+limit = float(sys.argv[1])
+child = subprocess.Popen(sys.argv[2:], start_new_session=True)
+try:
+    sys.exit(child.wait(timeout=limit))
+except subprocess.TimeoutExpired:
+    try:
+        os.killpg(child.pid, signal.SIGTERM)
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        os.killpg(child.pid, signal.SIGKILL)
+        child.wait()
+    except ProcessLookupError:
+        child.wait()
+    sys.exit(124)
+' "$seconds" "$h" "$@" < /dev/null >> "$log" 2>&1 || rc=$?
     else
-      "$h" "$@" < /dev/null >> "$log" 2>&1 || rc=$?
+      printf '  skipped: cannot enforce time limit\n' >> "$log" 2>/dev/null || true
     fi
     if (( rc == 124 )); then printf '  stopped after %s seconds\n' "$seconds" >> "$log" 2>/dev/null || true
     elif (( rc )); then printf '  exit %s\n' "$rc" >> "$log" 2>/dev/null || true; fi

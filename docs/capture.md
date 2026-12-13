@@ -390,6 +390,11 @@ tabular figures, and its verbs:
 | Show in Files | `takumi studio show`: Files with it selected |
 | Move to Trash, Delete | asks in place ("Files can put it back"), then `takumi studio delete`: `gio trash`, only for a file the library shows |
 
+Up and Down move one visible row, including across days. On a short row
+the last tile is the nearest choice if the same column is missing.
+Page Up and Page Down scroll the right pane in a short window. Tabbing
+to an action reveals it, as does asking to move a capture to the Trash.
+
 What a verb says shows at the foot of the pane, red only when it failed; the
 verbs that run a command run one at a time. The commands are told
 `TAKUMI_STUDIO=1`, so they leave notices in the Core to commands run from

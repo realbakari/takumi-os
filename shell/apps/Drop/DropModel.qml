@@ -49,6 +49,7 @@ Item {
     function reveal(path) { Quickshell.execDetached(["takumi", "app", "open", "files", path.replace(/\/[^\/]*$/, "")]); }
     function start() {
         opened = false; closed = false; trouble = ""; shut = false; code = []; url = ""; visitors = []; going = []; arrivals = [];
+        offered = []; address = ""; into = ""; until = 0; clock = Math.floor(Date.now() / 1000);
         startedWith = first.slice();
         page.command = ["takumi", "drop", "serve", "--minutes", String(Sizes.minutes)].concat(first);
         page.running = true;

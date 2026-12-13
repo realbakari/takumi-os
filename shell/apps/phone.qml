@@ -54,7 +54,8 @@ ShellRoot {
                 anchors.fill: parent
                 ps: phone
                 visible: opacity > 0
-                opacity: phone.loaded && !phone.paired ? 1 : 0
+                enabled: phone.loaded && !phone.paired
+                opacity: enabled ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
             }
 
@@ -63,7 +64,8 @@ ShellRoot {
                 anchors.fill: parent
                 anchors.margins: Sizes.pad
                 visible: opacity > 0
-                opacity: phone.loaded && phone.paired ? 1 : 0
+                enabled: phone.loaded && phone.paired
+                opacity: enabled ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
 
                 Rail {
@@ -99,7 +101,8 @@ ShellRoot {
                         anchors.fill: parent
                         ps: phone
                         visible: opacity > 0
-                        opacity: phone.section === "messages" ? 1 : 0
+                        enabled: phone.section === "messages"
+                        opacity: enabled ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Style.fade } }
                     }
                     NotificationsPage {
@@ -107,7 +110,8 @@ ShellRoot {
                         anchors.fill: parent
                         ps: phone
                         visible: opacity > 0
-                        opacity: phone.section === "notifications" ? 1 : 0
+                        enabled: phone.section === "notifications"
+                        opacity: enabled ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Style.fade } }
                     }
                     PhotosPage {
@@ -115,7 +119,8 @@ ShellRoot {
                         anchors.fill: parent
                         ps: phone
                         visible: opacity > 0
-                        opacity: phone.section === "photos" ? 1 : 0
+                        enabled: phone.section === "photos"
+                        opacity: enabled ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Style.fade } }
                         onSetupWanted: setup.start(["takumi", "phone", "photos", "--setup"])
                     }
@@ -124,7 +129,8 @@ ShellRoot {
                         anchors.fill: parent
                         ps: phone
                         visible: opacity > 0
-                        opacity: phone.section === "send" ? 1 : 0
+                        enabled: phone.section === "send"
+                        opacity: enabled ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Style.fade } }
                     }
                 }

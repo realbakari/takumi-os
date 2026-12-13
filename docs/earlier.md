@@ -46,6 +46,11 @@ stay quiet.
 
 ## The window
 
+When space is tight, day navigation sits below the date and search. Filters
+and source controls wrap, and hour labels thin out while the ticks stay in
+place. The empty day's explanation scrolls in the space between the timeline
+and source controls. Clearing an empty search also clears the field.
+
 From the top:
 
 - **The day** ("Today", "Monday 7 December"), **Go to yesterday** and, on an

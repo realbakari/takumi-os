@@ -79,7 +79,7 @@ pulse_look() {
 # up is the desktop itself (the session, the compositor, the shell's Quickshell), the computer's first process,
 # or a command line's shell. So a browser's helpers are the browser, and what you run in a terminal is itself.
 #   H at cores cpu memTotal memUsed swapTotal swapUsed waitCpu waitMemory waitDisk diskRead diskWrite netIn netOut processes
-#   P id name pids cpu memory started kind      kind: mine | desktop | system | kernel
+#   P id name pids cpu memory started kind startTicks      kind: mine | desktop | system | kernel
 pulse_gather() {
   awk -F '\t' -v me="$4" -v tick="$(getconf CLK_TCK 2>/dev/null || echo 100)" -v page="$(getconf PAGESIZE 2>/dev/null || echo 4096)" '
     function stat(line, into,    a, b, rest, f) {
@@ -143,14 +143,14 @@ pulse_gather() {
           kind = (uid[g] != me) ? "system" : (((c in desk) && !(g in window)) ? "desktop" : "mine")
         }
         gsub(/[\t\n]/, " ", name)
-        printf "P\t%d\t%s\t%d\t%.1f\t%.0f\t%.0f\t%s\n", g, name, members[g], 100 * took[g] / span, held[g], boot + start[g] / tick, kind
+        printf "P\t%d\t%s\t%d\t%.1f\t%.0f\t%.0f\t%s\t%.0f\n", g, name, members[g], 100 * took[g] / span, held[g], boot + start[g] / tick, kind, start[g]
       }
     }' "$1" "$2" "$3"
 }
 
 # What Pulse draws, as one JSON line, from two looks ($1 earlier, $2 later; each a file):
 #   {at, cores, cpu, memory: {total, used, swapTotal, swapUsed}, waiting: {cpu, memory, disk},
-#    disk: {read, write}, net: {in, out}, processes, programs: [{id, name, processes, cpu, memory, started, kind}]}
+#    disk: {read, write}, net: {in, out}, processes, programs: [{id, name, processes, cpu, memory, started, kind, startTicks}]}
 # cpu is a share of the whole processor, every core together, 0 to 100. memory is what a program holds in
 # memory now in bytes; what programs share is counted for each. disk and net are bytes a second. Programs
 # come busiest first, then by memory, sixty at most; `rest` says what the others add up to.
@@ -163,7 +163,7 @@ pulse_read() {
     [split("\n")[] | select(length > 0) | split("\t")] as $l
     | ($l[] | select(.[0] == "H")) as $h
     | [$l[] | select(.[0] == "P") | {id: (.[1] | tonumber), name: .[2], processes: (.[3] | tonumber), cpu: (.[4] | tenth),
-                                     memory: (.[5] | tonumber), started: (.[6] | tonumber), kind: .[7]}]
+                                     memory: (.[5] | tonumber), started: (.[6] | tonumber), kind: .[7], startTicks: (.[8] | tonumber)}]
       | sort_by([-.cpu, -.memory]) as $p
     | {at: ($h[1] | tonumber), cores: ($h[2] | tonumber), cpu: ($h[3] | tenth),
        memory: {total: ($h[4] | tonumber), used: ($h[5] | tonumber), swapTotal: ($h[6] | tonumber), swapUsed: ($h[7] | tonumber)},
@@ -178,27 +178,27 @@ pulse_read() {
   return $rc
 }
 
-# The pids of one program that are this person's, a line each: $1 the program's id as pulse_read gave it.
+# The pids of one program and their start ticks: $1 the program's id, $2 its start ticks when selected.
 # Nothing for the kernel, another person's program, or an id that is no longer there.
 pulse_members() {
   local look
   look=$(pulse_look) || return 1
-  awk -v want="$1" -v me="${TAKUMI_UID:-$(id -u)}" '
+  awk -v want="$1" -v expected="${2:-}" -v me="${TAKUMI_UID:-$(id -u)}" '
     BEGIN {
       n = split("systemd init niri greetd sshd login sddm gdm qs quickshell kthreadd tmux: server", r, " "); for (i = 1; i <= n; i++) root[r[i]] = 1
       n = split("bash zsh sh fish dash nu ksh tmux", r, " "); for (i = 1; i <= n; i++) shell[r[i]] = 1
     }
     /^S / { line = substr($0, 3); a = index(line, "("); b = 0
             while ((f = index(substr(line, b + 1), ")")) > 0) b += f
-            p = substr(line, 1, a - 2) + 0; comm[p] = substr(line, a + 1, b - a - 1); split(substr(line, b + 2), rest, " "); ppid[p] = rest[2] + 0 }
+            p = substr(line, 1, a - 2) + 0; comm[p] = substr(line, a + 1, b - a - 1); split(substr(line, b + 2), rest, " "); ppid[p] = rest[2] + 0; start[p] = rest[20] }
     /^U / { uid[$2] = $3 }
     END {
-      if (want <= 2 || !(want in comm)) exit
+      if (want <= 2 || !(want in comm) || (expected != "" && expected != start[want])) exit
       for (p in comm) {
         if (p == 2 || ppid[p] == 2 || uid[p] != me) continue
         g = p
         while (1) { up = ppid[g]; if (up <= 2 || !(up in comm) || (comm[up] in root) || (comm[up] in shell)) break; g = up }
-        if (g == want) print p
+        if (g == want) print p, start[p]
       }
     }' <<< "$look"
 }

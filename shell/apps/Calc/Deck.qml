@@ -11,7 +11,11 @@ Item {
     signal pressBackspace()
     signal pressClear()
 
-    implicitHeight: sciRow.height + Style.stepGroup + mainGrid.height
+    readonly property real fixedHeight: Sizes.sciKeyHeight + Style.stepGroup + Style.stepItem * 4
+    readonly property real idealHeight: fixedHeight + Sizes.keyHeight * 5
+    property real available: idealHeight
+    readonly property real keyHeight: Math.max(Sizes.sciKeyHeight, Math.floor((available - fixedHeight) / 5))
+    implicitHeight: fixedHeight + keyHeight * 5
 
     Column {
         anchors.fill: parent
@@ -107,7 +111,7 @@ Item {
                 delegate: Rectangle {
                     required property var modelData
                     width: (mainGrid.width - Style.stepItem * 3) / 4
-                    height: Sizes.keyHeight
+                    height: deck.keyHeight
                     radius: Style.rowRadius
                     color: {
                         if (modelData.kind === "primary") {

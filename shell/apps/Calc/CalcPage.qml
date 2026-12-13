@@ -20,6 +20,8 @@ FocusScope {
     property bool showDeck: true
     property bool hideGraph: false
     property string copyFlash: ""
+    property bool copyFailed: false
+    property var cleared: null
 
     readonly property bool wide: page.width >= Sizes.wideAbove
     readonly property bool splitDeck: wide && showDeck
@@ -61,6 +63,7 @@ FocusScope {
     function setLineText(idx, txt) {
         if (idx < 0 || idx >= lines.length) return;
         if (lines[idx] === txt) return;
+        cleared = null;
         var next = lines.slice();
         next[idx] = txt;
         lines = next;
@@ -106,11 +109,29 @@ FocusScope {
     }
 
     function clearSheet() {
+        if (lines.length === 1 && !lines[0]) return;
+        cleared = { lines: lines.slice(), index: activeIdx, lens: lensIdx, hidden: hideGraph };
         lines = [""];
         activeIdx = 0;
         lensIdx = -1;
         hideGraph = false;
         recompute();
+    }
+
+    function undoClear() {
+        if (!cleared) return;
+        lines = cleared.lines;
+        activeIdx = cleared.index;
+        lensIdx = cleared.lens;
+        hideGraph = cleared.hidden;
+        cleared = null;
+        recompute();
+        Qt.callLater(revealLine);
+    }
+
+    function revealLine() {
+        sheetList.forceLayout();
+        sheetList.positionViewAtIndex(activeIdx, ListView.Contain);
     }
 
     function scrubRow(idx, steps) {
@@ -120,15 +141,29 @@ FocusScope {
     }
 
     function copyText(txt) {
-        if (!txt) return;
-        clipProc.command = ["sh", "-c", "printf '%s' \"$1\" | wl-copy 2>/dev/null || true", "_", String(txt)];
+        if (!txt || clipProc.running) return;
+        flashTimer.stop();
+        copyFailed = false;
+        copyFlash = "";
+        clipProc.value = String(txt);
         clipProc.running = true;
-        copyFlash = String(txt);
-        flashTimer.restart();
     }
 
-    Process { id: clipProc }
-    Timer { id: flashTimer; interval: 1400; onTriggered: page.copyFlash = "" }
+    Process {
+        id: clipProc
+        property string value: ""
+        command: ["env", "wl-copy"]
+        stdinEnabled: true
+        onStarted: { write(value); stdinEnabled = false; }
+        onExited: code => {
+            stdinEnabled = true;
+            page.copyFailed = code !== 0;
+            page.copyFlash = code === 0 ? value : "";
+            value = "";
+            flashTimer.restart();
+        }
+    }
+    Timer { id: flashTimer; interval: 2000; onTriggered: { page.copyFlash = ""; page.copyFailed = false; } }
 
     Component.onCompleted: recompute()
 
@@ -140,6 +175,8 @@ FocusScope {
             showDeck = !showDeck; event.accepted = true;
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_L) {
             clearSheet(); event.accepted = true;
+        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && cleared) {
+            undoClear(); event.accepted = true;
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_G) {
             hideGraph = !hideGraph; event.accepted = true;
         }
@@ -147,6 +184,7 @@ FocusScope {
 
     // What the header says beside the name: what was just copied, or how many lines have an answer.
     function said() {
+        if (copyFailed) return Words.tr("Could not copy");
         if (copyFlash !== "") return Words.tr("Copied {value}", { value: copyFlash });
         const answered = results.filter(r => r && r.ok).length;
         return answered === 0 ? Words.tr("Nothing worked out yet") : Words.n(answered, "{n} answer", "{n} answers");
@@ -166,33 +204,35 @@ FocusScope {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: Math.max(title.implicitHeight, acts.height)
+            readonly property bool stacked: width < Style.space(420) || title.width + acts.width + status.implicitWidth + Style.stepRegion > width
+            height: Math.max(title.implicitHeight, acts.height) + (stacked ? Style.stepTight + status.implicitHeight : 0)
 
             Label {
                 id: title
                 anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: acts.verticalCenter
                 text: Words.tr("Calculator")
                 font.pixelSize: Style.heading
                 font.letterSpacing: Style.heading * Style.headingTracking
                 font.weight: Font.DemiBold
             }
             Label {
-                anchors.left: title.right
-                anchors.leftMargin: Style.stepGroup
-                anchors.right: acts.left
-                anchors.rightMargin: Style.stepItem
-                anchors.baseline: title.baseline
+                id: status
+                anchors.left: headBar.stacked ? parent.left : title.right
+                anchors.leftMargin: headBar.stacked ? 0 : Style.stepGroup
+                anchors.right: headBar.stacked ? parent.right : acts.left
+                anchors.rightMargin: headBar.stacked ? 0 : Style.stepItem
+                y: headBar.stacked ? parent.height - height : title.y + title.baselineOffset - baselineOffset
                 text: page.said()
+                color: page.copyFailed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
                 font.pixelSize: Style.body
-                dim: Style.textDim
                 elide: Text.ElideRight
             }
             Row {
                 id: acts
                 anchors.right: parent.right
                 anchors.rightMargin: -Style.stepGroup   // the words line up with the page's edge, their wash in the margin
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.top: parent.top
                 spacing: Style.stepHair
                 Act {
                     visible: page.graphExpr !== ""
@@ -206,9 +246,9 @@ FocusScope {
                     onClicked: page.showDeck = !page.showDeck
                 }
                 Act {
-                    text: Words.tr("Clear")
-                    lit: false
-                    onClicked: page.clearSheet()
+                    text: page.cleared ? Words.tr("Undo clear") : Words.tr("Clear")
+                    lit: !!page.cleared
+                    onClicked: page.cleared ? page.undoClear() : page.clearSheet()
                 }
             }
         }
@@ -235,7 +275,7 @@ FocusScope {
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    visible: page.lines.length === 1
+                    visible: page.lines.length === 1 && sheetList.y >= implicitHeight + Style.stepTight
                     wrapMode: Text.WordWrap
                     elide: Text.ElideNone
                     font.pixelSize: Style.caption
@@ -245,6 +285,10 @@ FocusScope {
 
                 Column {
                     id: bottomStack
+                    // Leave the expression and its open result lens reachable before allocating the keypad.
+                    readonly property real sheetSpace: Sizes.rowHeight + Style.stepItem + (page.lensIdx >= 0
+                        ? Sizes.lensHeight + Style.stepTight : mainPane.height >= Style.space(440) ? Sizes.rowHeight + Style.stepHair : 0)
+                    readonly property real freeHeight: mainPane.height - sheetSpace - (answer.visible ? Sizes.heroHeight + spacing : 0)
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
@@ -252,6 +296,8 @@ FocusScope {
 
                     // The answer: right-aligned, in figures that keep their width, its unit dimmer than it
                     Item {
+                        id: answer
+                        visible: !(page.graphShown && page.heroResult && page.heroResult.graphable)
                         width: parent.width
                         height: Sizes.heroHeight
 
@@ -305,21 +351,35 @@ FocusScope {
 
                     // Inline Vector Grapher
                     Graph {
+                        id: graphView
                         visible: page.graphShown
                         width: parent.width
-                        height: page.wide ? Sizes.graphWideH : Sizes.graphHeight
+                        height: Math.max(Style.space(88), Math.min(page.wide ? Sizes.graphWideH : Sizes.graphHeight,
+                            bottomStack.freeHeight - (deckViewport.visible ? narrowDeck.idealHeight + bottomStack.spacing : 0)))
                         expr: page.graphExpr
                         scopeData: page.graphScope
                     }
 
                     // Narrow-mode stacked keypad
-                    Deck {
+                    Flickable {
+                        id: deckViewport
                         visible: !page.wide && page.showDeck
                         width: parent.width
-                        onPressToken: tok => page.insertToken(tok)
-                        onPressEval: page.commitLine()
-                        onPressBackspace: page.backspaceToken()
-                        onPressClear: page.clearSheet()
+                        height: Math.max(0, Math.min(narrowDeck.idealHeight, bottomStack.freeHeight
+                            - (page.graphShown ? graphView.height + bottomStack.spacing : 0)))
+                        contentHeight: narrowDeck.implicitHeight
+                        contentWidth: width
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        Deck {
+                            id: narrowDeck
+                            width: parent.width
+                            available: deckViewport.height
+                            onPressToken: tok => page.insertToken(tok)
+                            onPressEval: page.commitLine()
+                            onPressBackspace: page.backspaceToken()
+                            onPressClear: page.clearSheet()
+                        }
                     }
                 }
 
@@ -331,9 +391,12 @@ FocusScope {
                     anchors.right: parent.right
                     anchors.bottom: bottomStack.top
                     anchors.bottomMargin: Style.stepItem
-                    height: Math.min(contentHeight, mainPane.height - bottomStack.height - Style.stepItem)
+                    height: Math.max(0, Math.min(contentHeight, mainPane.height - bottomStack.height - Style.stepItem))
+                    onHeightChanged: Qt.callLater(page.revealLine)
                     spacing: Style.stepHair
                     model: page.lines.length
+                    currentIndex: page.activeIdx
+                    focus: true
                     clip: true
 
                     delegate: Column {
@@ -367,8 +430,8 @@ FocusScope {
                                 anchors.leftMargin: Style.stepGroup
                                 anchors.rightMargin: Style.stepItem
                                 text: page.lines[rowCol.index] || ""
-                                color: rowCol.isCurrent ? Theme.foreground : Theme.muted
-                                selectionColor: Theme.accentTint(0.28)
+                                color: Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? 1 : Style.textDim)
+                                selectionColor: Theme.accentTint(Style.fillTileOn)
                                 selectedTextColor: Theme.foreground
                                 font.family: Style.monoFamily
                                 font.pixelSize: Style.subtitle
@@ -383,7 +446,10 @@ FocusScope {
                                 Keys.onUpPressed: { if (rowCol.index > 0) page.activeIdx = rowCol.index - 1; }
                                 Keys.onDownPressed: { if (rowCol.index < page.lines.length - 1) page.activeIdx = rowCol.index + 1; }
                                 Keys.onPressed: event => {
-                                    if (event.key === Qt.Key_Backspace && text === "" && page.lines.length > 1 && rowCol.index > 0) {
+                                    if (event.key === Qt.Key_Z && (event.modifiers & Qt.ControlModifier) && page.cleared) {
+                                        page.undoClear();
+                                        event.accepted = true;
+                                    } else if (event.key === Qt.Key_Backspace && text === "" && page.lines.length > 1 && rowCol.index > 0) {
                                         page.backspaceToken();
                                         event.accepted = true;
                                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && selectedText === "" && rowCol.res && rowCol.res.ok) {
@@ -403,8 +469,7 @@ FocusScope {
 
                             WheelHandler {
                                 onWheel: event => {
-                                    var steps = event.angleDelta.y > 0 ? 1 : -1;
-                                    page.scrubRow(rowCol.index, steps);
+                                    if (event.angleDelta.y) page.scrubRow(rowCol.index, Math.sign(event.angleDelta.y));
                                 }
                             }
 
@@ -445,11 +510,13 @@ FocusScope {
                             }
                         }
 
-                        Row {
+                        Flow {
                             visible: rowCol.lensOpen
+                            width: parent.width
+                            layoutDirection: Qt.RightToLeft
                             anchors.right: parent.right
                             spacing: Style.stepItem
-                            height: Sizes.lensHeight
+                            height: Math.max(implicitHeight, Sizes.lensHeight)
 
                             Repeater {
                                 model: {
@@ -460,13 +527,12 @@ FocusScope {
                                     if (rep.hex) items.push({ label: rep.hex, val: rep.hex });
                                     if (rep.bin) items.push({ label: rep.bin, val: rep.bin });
                                     items.push({ label: rep.sci, val: rep.sci });
-                                    return items;
+                                    return items.reverse();
                                 }
                                 delegate: Text {
                                     required property var modelData
-                                    anchors.verticalCenter: parent.verticalCenter
                                     text: modelData.label
-                                    color: lensMa.containsMouse ? Theme.accent : Theme.muted
+                                    color: lensMa.containsMouse ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
                                     font.family: Style.monoFamily
                                     font.pixelSize: Style.micro
                                     MouseArea {

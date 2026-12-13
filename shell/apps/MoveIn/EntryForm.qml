@@ -1,0 +1,47 @@
+// A list of sources can grow while someone is typing. Keep the focused
+// choice or field in view, with the page actions outside the scrolling area.
+import QtQuick
+import "../Look"
+
+Flickable {
+    id: form
+    default property alias entries: rows.data
+    property alias spacing: rows.spacing
+    readonly property Item focused: Window.activeFocusItem
+    anchors.fill: parent
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    contentWidth: width
+    contentHeight: rows.implicitHeight
+
+    function revealFocus() {
+        if (!visible || !focused || height <= 0) return;
+        let item = focused;
+        while (item && item !== rows) item = item.parent;
+        if (!item) return;
+        const target = focused instanceof TextInput ? focused.parent : focused;
+        const top = target.mapToItem(rows, 0, 0).y;
+        const bottom = top + target.height;
+        if (top < contentY) contentY = top;
+        else if (bottom > contentY + height) contentY = Math.max(0, bottom - height);
+    }
+    // A quiet indicator stays in the form margin, away from the field rim.
+    Rectangle {
+        parent: form
+        visible: form.contentHeight > form.height
+        width: Style.stepHair
+        height: Math.max(Style.stepGroup, form.visibleArea.heightRatio * form.height)
+        x: form.width - width
+        y: form.visibleArea.yPosition * form.height
+        radius: width / 2
+        color: Theme.tint(Style.fillPressed)
+    }
+    onFocusedChanged: Qt.callLater(revealFocus)
+    onContentHeightChanged: Qt.callLater(revealFocus)
+    onHeightChanged: Qt.callLater(revealFocus)
+    onVisibleChanged: if (visible) Qt.callLater(revealFocus)
+    Column {
+        id: rows
+        width: form.width - Style.stepItem
+    }
+}

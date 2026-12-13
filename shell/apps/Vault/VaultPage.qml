@@ -26,7 +26,16 @@ FocusScope {
     readonly property var foundLogins: (store.logins || []).filter(l => matches([l.name, l.username, l.url]))
     readonly property var foundCodes: (store.codes || []).filter(c => matches([c.issuer, c.account]))
 
+    function switchPage(target) {
+        askId = "";
+        store.hide();
+        form = null;
+        addingCode = false;
+        mode = target;
+        if (search.visible) search.take();
+    }
     function writeLogin(login, password) {
+        store.hide();
         form = login ? { id: login.id, code: login.code === true } : { id: "", code: false };
         dropCode = false;
         nameField.text = login ? login.name : "";
@@ -74,9 +83,9 @@ FocusScope {
         if (event.key === Qt.Key_Escape) { if (!page.back()) page.closeRequested(); event.accepted = true; }
         else if (event.modifiers & Qt.ControlModifier) {
             const to = { [Qt.Key_1]: "logins", [Qt.Key_2]: "codes", [Qt.Key_3]: "make", [Qt.Key_4]: "copy" }[event.key];
-            if (to) { page.form = null; page.addingCode = false; page.mode = to; event.accepted = true; }
+            if (to) { page.switchPage(to); event.accepted = true; }
             else if (event.key === Qt.Key_N) { if (page.mode === "codes") { page.addingCode = true; codeText.take(); } else page.writeLogin(null, ""); event.accepted = true; }
-            else if (event.key === Qt.Key_F) { search.take(); event.accepted = true; }
+            else if (event.key === Qt.Key_F && search.visible) { search.take(); event.accepted = true; }
         }
     }
 
@@ -109,6 +118,9 @@ FocusScope {
         property alias text: input.text
         property string hint: ""
         property bool secret: false
+        onVisibleChanged: if (!visible && secret) { input.text = ""; plain = false; }
+        onTextChanged: if (secret && !text) plain = false
+        Window.onActiveChanged: if (!Window.active && secret) plain = false
         property bool plain: false
         property bool mono: false
         property bool find: false
@@ -148,9 +160,11 @@ FocusScope {
             anchors.right: peek.visible ? peek.left : parent.right; anchors.rightMargin: field.find ? Style.stepGroup : 0
             anchors.verticalCenter: parent.verticalCenter
             enabled: field.visible
+            Accessible.name: field.hint
+            inputMethodHints: field.secret ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase : Qt.ImhNone
             clip: true
             color: Theme.foreground
-            selectionColor: Theme.accentTint(0.28)
+            selectionColor: Theme.accentTint(Style.fillTileOn)
             selectedTextColor: Theme.foreground
             echoMode: field.secret && !field.plain ? TextInput.Password : TextInput.Normal
             font.family: field.mono || (field.secret && field.plain) ? Style.monoFamily : Style.uiFamily
@@ -215,10 +229,11 @@ FocusScope {
         Item {
             id: head
             width: parent.width
-            height: Sizes.headerHeight
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepRegion
+            height: tabs.implicitHeight + Math.max(Style.stepRegion, feedback.implicitHeight + Style.stepTight)
+            Flow {
+                id: tabs
+                width: parent.width
+                spacing: Style.stepGroup
                 Repeater {
                     model: [{ id: "logins", label: Words.tr("Logins") }, { id: "codes", label: Words.tr("Codes") }, { id: "make", label: Words.tr("New password") }, { id: "copy", label: Words.tr("Backup") }]
                     delegate: Item {
@@ -231,7 +246,7 @@ FocusScope {
                             id: tabText
                             anchors.verticalCenter: parent.verticalCenter
                             text: tab.modelData.label
-                            color: tab.chosen || tabArea.containsMouse ? Theme.foreground : Theme.muted
+                            color: tab.chosen || tabArea.containsMouse ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body
                             font.weight: tab.chosen ? 600 : 400
@@ -246,18 +261,21 @@ FocusScope {
                             id: tabArea
                             anchors.fill: parent; anchors.margins: -Style.stepTight
                             hoverEnabled: true
-                            onClicked: { page.form = null; page.addingCode = false; page.mode = tab.modelData.id; }
+                            onClicked: page.switchPage(tab.modelData.id)
                         }
                     }
                 }
             }
             Text {
-                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                width: parent.width * 0.5
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideLeft
+                id: feedback
+                anchors.top: tabs.bottom
+                width: parent.width
+                visible: text !== ""
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideMiddle
                 text: page.store.notice
-                color: Theme.muted
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                 font.family: Style.uiFamily
                 font.pixelSize: Style.caption
             }
@@ -478,7 +496,7 @@ FocusScope {
                         id: passField
                         anchors.left: parent.left; anchors.right: makeOne.left; anchors.rightMargin: Style.stepItem
                         secret: true
-                        hint: page.form !== null && page.form.id !== "" ? "A new password, or nothing to keep the one it has" : "Password"
+                        hint: page.form !== null && page.form.id !== "" ? "New password (optional)" : "Password"
                         onAccepted: urlField.take()
                     }
                     Act {
@@ -491,10 +509,11 @@ FocusScope {
                 Field { id: urlField; width: parent.width; hint: "Its address, if you like"; onAccepted: seedField.take() }
                 Field {
                     id: seedField
+                    secret: true
                     width: parent.width
                     mono: true
-                    hint: page.form !== null && page.form.code && !page.dropCode ? "A new sign-in code key, or nothing to keep the one it has"
-                        : "Its sign-in code's key, if it has one: the letters under the site's QR code"
+                    hint: page.form !== null && page.form.code && !page.dropCode ? "New sign-in code key (optional)"
+                        : "Sign-in key under the QR code (optional)"
                     onAccepted: notesField.take()
                 }
                 Field { id: notesField; width: parent.width; hint: "A note"; onAccepted: page.keepLogin() }
@@ -517,7 +536,7 @@ FocusScope {
                 visible: page.mode === "codes" && page.addingCode
                 width: parent.width
                 spacing: Style.stepTight
-                Field { id: codeText; width: parent.width; mono: true; hint: "The key the site shows, or its otpauth:// address"; onAccepted: page.keepCode() }
+                Field { id: codeText; secret: true; width: parent.width; mono: true; hint: "The key the site shows, or its otpauth:// address"; onAccepted: page.keepCode() }
                 Field { id: codeSite; width: parent.width; hint: "The site: GitHub"; onAccepted: page.keepCode() }
                 Field { id: codeAccount; width: parent.width; hint: "Your account there"; onAccepted: page.keepCode() }
                 Row {
@@ -721,7 +740,7 @@ FocusScope {
                 font.pixelSize: Style.caption
             }
             Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
-            Field { id: copyFile; width: parent.width; hint: "A copy to bring in: ~/Documents/Takumi Vault 2026-01-31.age"; onAccepted: copyKeyField.take() }
+            Field { id: copyFile; width: parent.width; hint: "Path to a sealed copy (.age)"; onAccepted: copyKeyField.take() }
             Field { id: copyKeyField; width: parent.width; secret: true; hint: "Its key, if the copy was made on another computer"; onAccepted: bring.clicked() }
             Row {
                 Act {
@@ -744,7 +763,7 @@ FocusScope {
             visible: page.store.store !== ""
             text: page.store.store === "keyring" ? "Passwords and code keys are in your login keyring, locked with your password."
                 : "No keyring answered, so passwords and code keys are in files only you can read."
-            color: page.store.store === "keyring" ? Theme.muted : Theme.waiting
+            color: page.store.store === "keyring" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.waiting
             font.family: Style.uiFamily
             font.pixelSize: Style.caption
         }

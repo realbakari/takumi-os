@@ -257,5 +257,6 @@ check "a window of its own, titled as niri finds it, apart from the shell" 'grep
 check "red only where something failed or is taken away" '[[ "$(grep -l "Theme.danger" shell/apps/studio.qml shell/apps/Studio/*.qml | tr "\n" " ")" == "shell/apps/Studio/Detail.qml shell/apps/Studio/Verb.qml " ]]'
 check "every command the window runs exists" 'for c in "studio list" "studio copy" "studio text" "studio trim" "studio show" "studio delete" "studio blur" "studio faces" "screen markup" "screen shot" "screen record" "screen text" "video camera" "share shrink"; do [[ -x "commands/${c% *}/${c#* }" ]] || exit 1; done'
 
+if command -v node >/dev/null; then check "up and down honour short rows and day boundaries" "node test/studio-navigation.js"; fi
 echo "   $n studio checks"
 exit $status

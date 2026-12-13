@@ -16,32 +16,42 @@ FocusScope {
     implicitHeight: Math.min(Style.coreSurface, column.implicitHeight + Style.space(32))
 
     property var audio: ({ outputs: [], inputs: [], streams: [] })
-    property int wantAppId: -1
-    property int wantAppVol: -1
-
+    // Keep the same delegates across polls so focus and a grabbed slider survive
+    // volume updates. Never swap the target underneath a press.
+    function busy() {
+        if (settle.running) return true;
+        for (const rows of [outputs, streams, inputs]) {
+            for (let i = 0; i < rows.count; i++) {
+                const row = rows.itemAt(i);
+                if (row && row.held) return true;
+            }
+        }
+        return false;
+    }
     onActiveChanged: if (active) { read(); Qt.callLater(() => deck.forceActiveFocus()); }
-    function read() { if (!reader.running) reader.running = true; }
-
+    function read() { if (active && !reader.running && !busy()) reader.running = true; }
+    function applyState(next) {
+        if (!active || busy()) return;
+        if (JSON.stringify(audio) !== JSON.stringify(next)) audio = next;
+    }
+    function act(verb, node, value) {
+        const args = ["takumi", "audio", verb, String(node.id)];
+        if (value !== undefined) args.push(String(value));
+        if (node.serial !== undefined) args.push(String(node.serial));
+        Quickshell.execDetached(args);
+        settle.restart();
+    }
     Process {
         id: reader
         command: ["takumi", "audio", "state", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { deck.audio = JSON.parse(this.text); } catch (e) {}
+                try { deck.applyState(JSON.parse(this.text)); } catch (e) {}
             }
         }
     }
-    Timer { id: settle; interval: 450; onTriggered: deck.read() }
-    Timer {
-        id: appVolTimer; interval: 60
-        onTriggered: {
-            if (deck.wantAppId >= 0 && deck.wantAppVol >= 0) {
-                Quickshell.execDetached(["takumi", "audio", "app", String(deck.wantAppId), String(deck.wantAppVol)]);
-                deck.wantAppId = -1; deck.wantAppVol = -1;
-                settle.restart();
-            }
-        }
-    }
+    Timer { interval: 2000; repeat: true; running: deck.active; onTriggered: deck.read() }
+    Timer { id: settle; interval: 450; onTriggered: { deck.read(); deck.poll.refresh(); } }
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape || event.key === Qt.Key_Left || event.key === Qt.Key_Backspace) {
@@ -87,16 +97,19 @@ FocusScope {
             width: parent.width; spacing: Style.space(4)
             Label { micro: true; text: Words.tr("Output") }
             Repeater {
-                model: (deck.audio.outputs ?? []).slice(0, 4)
+                id: outputs
+                model: Math.min(4, (deck.audio.outputs ?? []).length)
                 delegate: Pressable {
                     id: outDev
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: deck.audio.outputs?.[index] ?? {}
+                    readonly property bool held: pressed
                     readonly property bool isCur: !!modelData.default
                     width: parent.width; height: Style.rowHeightCompact
                     radius: Style.rowRadius; raised: isCur
                     accessibleName: (modelData.plain ?? "") + (isCur ? ", active output" : "")
                     color: isCur ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                    onClicked: { Quickshell.execDetached(["takumi", "audio", "output", String(modelData.id)]); settle.restart(); deck.poll.refresh(); }
+                    onClicked: deck.act("output", modelData)
                     Icon { id: outIcon; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: outDev.modelData.glyph || "vol"; size: Style.iconSmall
                            color: outDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78) }
                     Label {
@@ -119,17 +132,27 @@ FocusScope {
             width: parent.width; spacing: Style.space(6)
             Label { micro: true; text: Words.tr("App volumes") }
             Repeater {
-                model: (deck.audio.streams ?? []).slice(0, 4)
+                id: streams
+                model: Math.min(4, (deck.audio.streams ?? []).length)
                 delegate: Level {
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: deck.audio.streams?.[index] ?? {}
+                    id: stream
+                    readonly property bool held: dragging || flush.running
+                    property int pending: -1
+                    Timer {
+                        id: flush
+                        interval: 60
+                        onTriggered: deck.act("app", stream.modelData, stream.pending)
+                    }
                     width: parent.width
                     icon: modelData.muted ? "mute" : "vol"
                     iconAction: true
                     label: modelData.app ?? Words.tr("App")
                     detail: modelData.app ?? Words.tr("App")
                     value: modelData.percent ?? 100
-                    onMoved: v => { deck.wantAppId = modelData.id; deck.wantAppVol = v; if (!appVolTimer.running) appVolTimer.start(); }
-                    onIconClicked: { Quickshell.execDetached(["takumi", "audio", "app", String(modelData.id), modelData.muted ? "unmute" : "mute"]); settle.restart(); }
+                    onMoved: v => { pending = v; if (!flush.running) flush.start(); }
+                    onIconClicked: { flush.stop(); deck.act("app", modelData, modelData.muted ? "unmute" : "mute"); }
                 }
             }
         }
@@ -140,16 +163,19 @@ FocusScope {
             width: parent.width; spacing: Style.space(4)
             Label { micro: true; text: Words.tr("Microphone") }
             Repeater {
-                model: (deck.audio.inputs ?? []).slice(0, 3)
+                id: inputs
+                model: Math.min(3, (deck.audio.inputs ?? []).length)
                 delegate: Pressable {
                     id: inDev
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: deck.audio.inputs?.[index] ?? {}
+                    readonly property bool held: pressed
                     readonly property bool isCur: !!modelData.default
                     width: parent.width; height: Style.rowHeightCompact
                     radius: Style.rowRadius; raised: isCur
                     accessibleName: (modelData.plain ?? "") + (isCur ? ", active microphone" : "")
                     color: isCur ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                    onClicked: { Quickshell.execDetached(["takumi", "audio", "input", String(modelData.id)]); settle.restart(); deck.poll.refresh(); }
+                    onClicked: deck.act("input", modelData)
                     Icon { id: inIcon; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: inDev.modelData.muted ? "micOff" : "mic"; size: Style.iconSmall
                            color: inDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78) }
                     Label {

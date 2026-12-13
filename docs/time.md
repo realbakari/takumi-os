@@ -79,6 +79,8 @@ Its first page is the time here, large, and under it the world as it is lit at t
 
 Clock keeps its cities in `~/.config/takumi/world-clocks.json`, started from Today's clocks. The other two
 pages are a timer, which is `takumi timer` and so counts down in Today too, and a stopwatch with laps.
+On the stopwatch page, Space starts or pauses, L records a lap while running, and R resets
+while paused. Each lap uses the press time rather than the last dial refresh.
 
 **Weather** is Clock's fourth page (`takumi clock open weather`). It is for knowing what the sky will do and
 when, so it reads from the top:
@@ -86,14 +88,17 @@ when, so it reads from the top:
 - **Now**: the temperature, the sky, and one sentence saying what changes next and at what hour ("Light rain
   until about 11:00. Gusts up to 48 km/h."), then the day's high and low and what it feels like, with why.
 - **The next 24 hours** as one drawing: the temperature as a line through every hour, the chance of rain as
-  bars under it, the night as shade behind it, and every third hour its sky, its number and its hour, in the
-  place's own time.
+  bars under it and the night as shade behind it. Labels show the local time and sky every three hours,
+  or every six when the window is narrow.
 - **Ten days**: each with its sky in words, its chance of rain from 20% and its amount from a millimetre, and
   its low and high drawn against the whole stretch's range.
 - **Now, measured**: the wind on a compass with its gusts, the sun's rise and set on its arc with the length
   of the day, rain today and tomorrow, ultraviolet now and at its highest, the air (humidity and dew point,
   in a word), how far you can see, the pressure and which way it is going, and the moon as it is lit. The
   moon is worked out here; nothing is asked for it.
+
+Changing the palette or time-of-day colours redraws the graph, compass, sun and moon without
+requesting another forecast.
 
 Above them are the place Today's weather is for and your other cities; pressing one asks about it. The page
 scrolls when the window is short, and puts the ten days above the measures when it is narrow. In a wide window the page keeps to a share of
