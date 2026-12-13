@@ -18,7 +18,7 @@ FocusScope {
     property var niri: null
     property bool active: false
     implicitWidth: Style.quickWidth
-    implicitHeight: column.implicitHeight + Style.space(32)
+    implicitHeight: column.implicitHeight + 2 * Style.stepBlock
 
     property var st: ({})
     property real changedAt: 0             // a read that started before the last press is out of date
@@ -115,9 +115,9 @@ FocusScope {
 
     Column {
         id: column
-        x: Style.space(16); y: Style.space(16)
-        width: parent.width - Style.space(32)
-        spacing: Style.space(14)
+        x: Style.stepBlock; y: Style.stepBlock
+        width: parent.width - 2 * Style.stepBlock
+        spacing: Style.stepGroup
 
         // What the computer is running on, then the cockpit, lock and power buttons.
         Item {
@@ -176,7 +176,7 @@ FocusScope {
             id: tiles
             visible: !quick.aside
             columns: Style.switchColumns
-            columnSpacing: Style.space(4); rowSpacing: Style.space(12)
+            columnSpacing: Style.stepTight; rowSpacing: Style.stepItem
             readonly property real cell: (width - columnSpacing * (columns - 1)) / columns
             width: parent.width
 
@@ -284,7 +284,7 @@ FocusScope {
                     iconAction: true
                     label: Words.tr("Volume")
                     value: quick.poll.volume
-                    detail: quick.poll.muted ? Words.tr("Muted") : (quick.st.output ?? "")
+                    detail: quick.poll.muted ? Words.tr("Muted") : (quick.st.output || label)
                     onMoved: v => { quick.wantVolume = v; if (!levelTimer.running) levelTimer.start(); }
                     onIconClicked: { Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]); pollSoon.restart(); }
                 }
@@ -297,13 +297,26 @@ FocusScope {
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                 }
             }
-            Level {
+            Row {
                 width: parent.width
                 visible: (quick.st.brightness ?? -1) >= 0
-                icon: "sun"
-                label: Words.tr("Brightness")
-                value: quick.st.brightness ?? 0
-                onMoved: v => { quick.wantBright = v; if (!levelTimer.running) levelTimer.start(); }
+                spacing: Style.tileGap
+                Level {
+                    width: parent.width - displayMore.width - parent.spacing
+                    icon: "sun"
+                    label: Words.tr("Brightness")
+                    detail: label
+                    value: quick.st.brightness ?? 0
+                    onMoved: v => { quick.wantBright = v; if (!levelTimer.running) levelTimer.start(); }
+                }
+                Pressable {
+                    id: displayMore
+                    width: Style.levelHeight; height: Style.levelHeight; radius: height / 2
+                    accessibleName: Words.tr("Displays"); raised: true
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    onClicked: quick.core.display()
+                    Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
+                }
             }
         }
 

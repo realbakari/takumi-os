@@ -148,7 +148,7 @@ Singleton {
     readonly property int parallaxMax:    space(42)
     readonly property int switchColumns:  4           // Quick settings' switches: two rows of four discs
     readonly property int switchDisc:     space(48)
-    readonly property int switchCell:     space(92)   // the disc, its name and what it is doing
+    readonly property int switchCell:     space(86)   // the disc, its name and what it is doing
     readonly property int tileRadius:     space(14)   // harmonised concentrically inside coreOpenRadius (24)
     readonly property int tileGap:        space(8)
     readonly property int iconDisc:       space(34)   // the round field a switch's icon sits in

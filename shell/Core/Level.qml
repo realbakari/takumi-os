@@ -13,7 +13,7 @@ Rectangle {
     property string label: ""             // what a screen reader calls it: "Volume", "Brightness"
     Accessible.role: Accessible.Slider
     Accessible.name: label
-    Accessible.description: (detail ? detail + ", " : "") + shown + "%"
+    Accessible.description: (detail && detail !== label ? detail + ", " : "") + shown + "%"
     Accessible.onIncreaseAction: set(shown + 5)
     Accessible.onDecreaseAction: set(shown - 5)
     signal moved(int value)               // while you drag; the caller decides how often to act on it
@@ -68,7 +68,8 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         text: level.detail
         font.pixelSize: Style.caption
-        width: text ? Math.min(implicitWidth, level.width * 0.28) : 0
+        // Reserve the same column across devices, mute changes and app rows.
+        width: text ? Math.min(Style.space(96), Math.round(level.width * 0.28)) : 0
     }
     LevelReading {
         id: reading

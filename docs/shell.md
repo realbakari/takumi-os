@@ -328,6 +328,9 @@ Quick settings details:
   icon mutes. In Quick settings and the Sound and Display decks, the scale runs
   from zero to 100 between the label and the fixed-width reading. Clicking the label
   or the percentage leaves the level alone. Home and End jump to the limits.
+  Quick settings aligns the two tracks even when the sound output changes or
+  mutes. The arrows beside them open Sound and Displays. Switch names sit
+  under their discs, with room for the arrow when a name fills its column.
   Brightness shows only with a backlight: external monitors answer
   too slowly over DDC/CI to follow a drag here, so each has its own level in
   the Display deck, and they keep their keys and the Palette's display rows

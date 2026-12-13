@@ -86,20 +86,25 @@ Item {
 
     Column {
         id: words
-        anchors { top: disc.bottom; topMargin: Style.space(7); left: parent.left; right: parent.right }
+        anchors { top: disc.bottom; topMargin: Style.stepTight; left: parent.left; right: parent.right }
         spacing: Style.space(1)
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Style.space(1)
+        Item {
+            width: parent.width
+            height: name.implicitHeight
             Label {
                 id: name
+                // Centre the text under the disc. Let only long names move
+                // left to make room for their disclosure arrow.
+                x: Math.min((tile.width - width) / 2, tile.width - width - arrowSpace)
+                readonly property int arrowSpace: tile.more ? Style.space(11) : 0
                 text: tile.label; font.pixelSize: Style.caption
                 dim: !tile.available ? Style.textFaint : tile.overWords ? 1 : Style.textDim + 0.2
-                width: Math.min(implicitWidth, tile.width - (tile.more ? Style.space(11) : 0))
+                width: Math.min(implicitWidth, tile.width - arrowSpace)
                 // A longer word in another language ("Nicht stören") shrinks a point before it is cut short.
                 fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
             }
             Icon {
+                anchors.left: name.right; anchors.leftMargin: Style.space(1)
                 visible: tile.more
                 anchors.verticalCenter: parent.verticalCenter
                 name: "chevron"; size: Style.space(10)
