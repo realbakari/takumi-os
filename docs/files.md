@@ -8,6 +8,11 @@ repairs missing and old folder defaults, keeping explicit alternatives. A visibl
 Nautilus launcher is preserved. The hidden compatibility entry lives at
 `~/.local/share/applications/org.gnome.Nautilus.desktop`.
 
+Opening a ZIP, tar archive, 7z or RAR file uses Peek in Files unless another
+handler was chosen. This lists the contents without extracting them. “Take out
+here” is a separate action. A browser reveal selects the archive without opening
+the preview.
+
 ## Browser downloads
 
 The session starts `takumi-files.service` after importing the display environment. It handles

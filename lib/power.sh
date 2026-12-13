@@ -52,14 +52,31 @@ power_battery() {
 
 # power_source: battery or power. A computer with no battery is always on power.
 power_source() {
-  local a
-  for a in "$power_supply"/A* "$power_supply"/*AC*; do
+  # A barrel adapter and several USB-C ports can coexist. An offline
+  # connector says nothing about the other connectors. Ignore peripherals.
+  local a type scope online offline=0 battery
+  for a in "$power_supply"/*; do
     [[ -r "$a/online" ]] || continue
-    [[ "$(cat "$a/online")" == 1 ]] && { echo power; return; }
-    echo battery; return
+    scope=$(cat "$a/scope" 2>/dev/null || true)
+    [[ "$scope" != Device ]] || continue
+    type=$(cat "$a/type" 2>/dev/null || true)
+    case "$type" in
+      Mains|USB*|Wireless) ;;
+      ""|Unknown) case "${a##*/}" in AC*|ADP*|*AC*|ucsi-source-*|usb*) ;; *) continue ;; esac ;;
+      *) continue ;;
+    esac
+    online=$(cat "$a/online" 2>/dev/null || true)
+    case "$online" in
+      1|2) echo power; return ;; # fixed or programmable supply
+      0) offline=1 ;;
+    esac
   done
-  [[ -n "$(power_battery)" && "$(power_battery | cut -d' ' -f2)" == discharging ]] && { echo battery; return; }
-  echo power
+  battery=$(power_battery)
+  case "$battery" in
+    ""|*" charging "*) echo power ;;
+    *" discharging "*) echo battery ;;
+    *) if (( offline )); then echo battery; else echo power; fi ;;
+  esac
 }
 
 # power_duration <minutes>: "2 h 10 min", "45 min".

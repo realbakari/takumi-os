@@ -174,7 +174,11 @@ printf '%s\n' "error: Partition / too full: 63128 blocks needed, 21009 blocks fr
 rc=0; takumi update prepare --auto || rc=$?; takumi update prepare --auto || true
 check "a build that fails for want of space: said in words, in the log and once a day in the Core" '[[ $rc -eq 1 ]] && grep -q "the build did not finish: There is not enough space on the disk for the update. Free up space, then update again" "$state/update-prepare.log" && [[ "$(cat "$FAKE/notices")" == "warn|Update not prepared|There is not enough space on the disk for the update. Free up space, then update again|-1|10|" ]]'
 rm -f "$t/build.log"; : > "$FAKE/notices"
+# The barrel adapter is idle while a dock supplies power over USB-C.
+echo 0 > "$t/supply/AC/online"; mkdir -p "$t/supply/dock"
+echo USB_PD > "$t/supply/dock/type"; echo 1 > "$t/supply/dock/online"
 rm -f "${FAKE:?}/build-fails"; auto
+echo 0 > "$t/supply/dock/online"; echo 1 > "$t/supply/AC/online"
 check "on the charger, online, room to spare: built, staged, said" 'grep -qx "systemctl start --no-ask-password takumi-update-build.service" "$FAKE/calls" && grep -qx "migrate --stage" "$FAKE/calls" && [[ "$(json .ready)" == true ]] && grep -q "^restart|Update ready|restart to use it|-1|6|" "$FAKE/notices"'
 check "the prepare row then says it is ready" '[[ "$(row update update:prepare | cut -d"|" -f1,2)" == "Prepare updates on the charger: on|Ready · restart to use it" ]]'
 auto

@@ -31,7 +31,8 @@ FocusScope {
     property bool altHeld: false
     property bool firmwareOffered: false
     Process { id: canFirmware; command: ["takumi", "power", "restart", "--can-firmware"]; onExited: code => quick.firmwareOffered = code === 0 }
-    onStoppingChanged: { altHeld = false; if (stopping && !canFirmware.running) canFirmware.running = true; }
+    onAltHeldChanged: armed = ""
+    onStoppingChanged: { armed = ""; altHeld = false; if (stopping && !canFirmware.running) canFirmware.running = true; }
     Keys.onReleased: event => { if (event.key === Qt.Key_Alt) altHeld = false; }
     readonly property bool aside: stopping || history
 
@@ -103,7 +104,7 @@ FocusScope {
     Timer { id: captureTimer; interval: 350; onTriggered: Quickshell.execDetached(quick.captureArgv) }
 
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Alt) { if (stopping && firmwareOffered) { altHeld = true; if (armed === "restart") armed = ""; } return; }
+        if (event.key === Qt.Key_Alt) { if (stopping && firmwareOffered) { altHeld = true; } return; }
         if (event.key === Qt.Key_Escape) {
             if (stopping || history) { stopping = false; history = false; armed = ""; altHeld = false; } else core.close();
             event.accepted = true;
@@ -367,8 +368,13 @@ FocusScope {
                     accessibleName: modelData.title + ". " + (isArmed ? modelData.again : modelData.detail)
                     activeFocusOnTab: true
                     selected: isArmed || activeFocus
-                    onClicked: way.go()
-                    Keys.onPressed: event => { if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { way.go(); event.accepted = true; } }
+                    onClicked: { forceActiveFocus(); way.go(); }
+                    onActiveFocusChanged: { if (!activeFocus && isArmed) quick.armed = ""; }
+                    Keys.onPressed: event => {
+                        if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space) return;
+                        event.accepted = true;
+                        if (!event.isAutoRepeat) way.go();
+                    }
                     function go() {
                         if (modelData.asks && !isArmed) { quick.armed = modelData.id; return; }
                         quick.armed = ""; quick.core.close();

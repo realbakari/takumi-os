@@ -288,4 +288,33 @@ ok("the voice moves the face while it speaks", c.level === 0.9);
   ok("late success cannot replace a stop", t.ended && !t.live && done.length === 2 && done[1] !== 0);
 }
 
+// Drive Quick settings with a recording dispatcher. A held key is only one press.
+{
+  const lines = read("shell/Core/Quick.qml").split("\n");
+  const row = after(lines, 0, /id: way$/);
+  const ctx = { Qt: { Key_Return: 1, Key_Enter: 2, Key_Space: 3 }, activeFocus: false,
+    quick: { armed: "", core: { close() {} } }, get isArmed() { return this.quick.armed === this.modelData.id; },
+    sent: [], Quickshell: { execDetached: run => ctx.sent.push(run) } };
+  const bindRow = re => new Function("scope", "with (scope) { return " +
+      block(lines, after(lines, row, re)).trim().replace(/^\w+(?:\.\w+)?: /, "") + "; }")(ctx);
+  ctx.way = { go: bindRow(/^\s*function go\(/) };
+  const key = bindRow(/Keys.onPressed:/);
+  const blur = new Function("scope", "with (scope) " +
+    block(lines, after(lines, row, /onActiveFocusChanged:/)).split("onActiveFocusChanged:")[1]);
+  for (const id of ["restart", "firmware", "off", "logout"]) {
+    ctx.modelData = { id, asks: true, run: id };
+    for (const code of Object.values(ctx.Qt)) {
+      ctx.sent = [];
+      key({ key: code });
+      key({ key: code, isAutoRepeat: true });
+      ok(id + " must wait for a second press", ctx.isArmed && !ctx.sent.length);
+      blur(ctx);
+      key({ key: code });
+      ok(id + " disarms when focus leaves", ctx.isArmed && !ctx.sent.length);
+      key({ key: code });
+      ok(id + " dispatches once", !ctx.isArmed && ctx.sent.length === 1 && ctx.sent[0] === id);
+    }
+  }
+}
+
 if (fails.length) { console.log(fails.map(f => "sources: " + f).join("\n")); process.exit(1); }

@@ -60,7 +60,10 @@ if [[ "$mode" != open ]] && ! files_takumi_is_default; then
 fi
 select=${names[0]:-}
 details=0
-if [[ "$mode" == properties ]]; then details=1; fi
+# Opening an archive previews it. A browser reveal should only select it.
+if [[ "$mode" == properties ]] || { [[ "$mode" == open ]] && files_has_ext "$select" zip tar tgz tar.gz tar.bz2 tar.xz tar.zst 7z rar; }; then
+  details=1
+fi
 batch='[]'
 if (( ${#names[@]} )); then batch=$(jq -cn --args '$ARGS.positional' -- "${names[@]}"); fi
 qml=""

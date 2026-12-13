@@ -13,7 +13,9 @@ virtualisation, without hunting for the setup key as it starts. It shows only
 where the computer can do it: logind says so (`CanRebootToFirmwareSetup` in
 [org.freedesktop.login1](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html)),
 or, failing an answer, the firmware's `OsIndicationsSupported` variable has
-its "boot to firmware UI" bit. It asks for a second press, as Restart does.
+its "boot to firmware UI" bit. Restart, firmware restart, Shut down and Log out each need two distinct presses.
+Holding the key counts once. Moving focus away or switching the Alt modifier
+clears the pending confirmation.
 
 ## What you see
 
@@ -151,6 +153,13 @@ completely. Each warning shows once per discharge: a battery that reads 19%,
 then 21%, then 19% again warns once, and only plugging in starts the
 warnings over. A battery that is already below 20% when it is unplugged
 warns at the level it is at, not at every level above it.
+
+Takumi checks all mains, USB and wireless power inputs before choosing the
+power profile and idle times or preparing updates. An unused adapter cannot
+hide a live USB-C dock. Device-only power supplies are ignored. Both fixed
+and programmable charging count as online under the
+[kernel power supply interface](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power).
+If no active input is reported, a charging battery still counts as plugged in.
 
 A charger too weak for the computer (a phone's, or a thin cable) leaves it
 plugged in while the battery still goes down. The battery says so, and the

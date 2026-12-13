@@ -106,6 +106,19 @@ lidconf=$root/etc/systemd/logind.conf.d/takumi-lid.conf sleepconf=$root/etc/syst
 reset
 check "the battery: percent, state, minutes left" '[[ "$(lib power_battery)" == "83 discharging 130" && "$(lib power_duration 130)" == "2 h 10 min" ]]'
 check "on battery, then on power" '[[ "$(lib power_source)" == battery ]] && battery 83 Charging 1 && [[ "$(lib power_source)" == power ]]'
+battery 46 Discharging 0
+port="$TAKUMI_POWER_SUPPLY/ucsi-source-psy-USB000:001"
+mkdir -p "$port"
+echo USB > "$port/type"; echo 1 > "$port/online"
+check "a second live USB-C port wins over the offline AC adapter even on a weak charger" '[[ "$(lib power_source)" == power ]]'
+echo 2 > "$port/online"
+check "a programmable supply also counts" '[[ "$(lib power_source)" == power ]]'
+echo Device > "$port/scope"
+check "a powered peripheral does not power the computer" '[[ "$(lib power_source)" == battery ]]'
+echo System > "$port/scope"; echo 0 > "$port/online"
+check "unplugging the last live adapter restores battery mode" '[[ "$(lib power_source)" == battery ]]'
+echo Charging > "$TAKUMI_POWER_SUPPLY/BAT0/status"
+check "a charging battery can identify an unreported input" '[[ "$(lib power_source)" == power ]]'
 # Two batteries, the inside one nearly empty and drawing, the removable one full and resting: together.
 second() {  # <dir> <capacity> <Status> <energy_now> <energy_full> <power_now>
   mkdir -p "$TAKUMI_POWER_SUPPLY/$1"; echo "$2" > "$TAKUMI_POWER_SUPPLY/$1/capacity"; echo "$3" > "$TAKUMI_POWER_SUPPLY/$1/status"

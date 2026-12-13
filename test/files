@@ -244,7 +244,7 @@ check "what moves or renames your files asks an assistant first (risk 1)" '( for
 
 # --- The file manager ---
 e=default/applications/takumi-files.desktop
-check "its app entry opens folders and the addresses it is given, as a file manager, with its icon" 'grep -qx "Exec=takumi files %U" $e && grep -qx "MimeType=inode/directory;" $e && grep -q "^Categories=.*FileManager;" $e && grep -qx "Icon=takumi-files" $e && [[ -f default/app-faces/takumi-files.svg ]] && grep -q "^takumi	Files	takumi-files	takumi-files	" default/app-faces/apps.tsv'
+check "its app entry opens folders and the addresses it is given, as a file manager, with its icon" 'grep -qx "Exec=takumi files %U" $e && grep -q "^MimeType=inode/directory;application/zip;" $e && grep -q "^Categories=.*FileManager;" $e && grep -qx "Icon=takumi-files" $e && [[ -f default/app-faces/takumi-files.svg ]] && grep -q "^takumi	Files	takumi-files	takumi-files	" default/app-faces/apps.tsv'
 check "it is Takumi's file manager, in a new home and when none was chosen" 'grep -qx "inode/directory=takumi-files.desktop" config/mimeapps.list && bash -c ". lib/apps.sh; [[ \$(apps_takumi_default files) == takumi-files.desktop ]]"'
 check "takumi files opens on an address as on a path" 'grep -q "file://\*) target=\$(files_unuri" commands/files/main'
 mkdir -p "$t/m/.config"; printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop\ntext/plain=org.gnome.TextEditor.desktop\n' > "$t/m/.config/mimeapps.list"
@@ -306,6 +306,15 @@ chmod +x "$t/bin/pgrep" "$t/bin/qs" "$t/bin/niri"
 touch "$W/A #1" "$W/-100%"
 HOME="$t/bridge" takumi files --reveal "file://localhost$W/A%20%231" "$W/-100%" >/dev/null
 check "browser reveal reuses Files over IPC, keeping names literal" 'grep -qx reveal "$t/bridge/args" && grep -Fxq "[\"A #1\",\"-100%\"]" "$t/bridge/args"'
+touch "$W/Travel photos.ZIP"
+HOME="$t/bridge" takumi files "file://$W/Travel%20photos.ZIP" >/dev/null
+check "opening a ZIP requests Peek without extracting it" '[[ "$(tail -1 "$t/bridge/args")" == 1 ]] && grep -Fxq "[\"Travel photos.ZIP\"]" "$t/bridge/args"'
+HOME="$t/bridge" takumi files --reveal "$W/Travel photos.ZIP" >/dev/null
+check "Show in folder selects the archive without opening Peek" '[[ "$(tail -1 "$t/bridge/args")" == 0 ]]'
+mime=$t/bridge/.config/mimeapps.list
+printf '[Default Applications]\napplication/zip=mine.desktop;\n[Added Associations]\napplication/x-tar=other.desktop;\n' > "$mime"
+for _ in 1 2; do HOME="$t/bridge" migrations/20261214034000-files-archives.sh; done
+check "archive defaults preserve the existing ZIP handler and added associations" 'grep -qx "application/zip=mine.desktop;" "$mime" && ! grep -q "application/zip=takumi-files" "$mime" && grep -qx "application/x-tar=other.desktop;" "$mime" && [[ $(grep -cx "application/x-tar=takumi-files.desktop" "$mime") == 1 ]]'
 rule=$t/bridge/.config/niri/takumi/defaults.kdl
 sed '/Choose in Files/d' config/niri/takumi/defaults.kdl > "$rule"
 for _ in 1 2; do HOME="$t/bridge" migrations/20261214033000-files-dialog.sh; done

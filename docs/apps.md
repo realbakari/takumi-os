@@ -288,7 +288,7 @@ The code: `lib/apps.sh`, `commands/app/*`, `commands/install/windows`,
 - The Wayland window name is Chromium's own rule, worked out here; if a
   Chromium release changes it, the resting Core shows the address instead of
   the web app's name.
-- Other file types (documents, archives) are opened in another app from
+- Files previews common archive formats by default. Other file types can be opened from
   Files' Open with ([files.md](files.md)), once; the Core covers the nine
   kinds above, and making another app the default for them is not here yet.
 
