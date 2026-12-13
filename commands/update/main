@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Prepare a new system with the latest software; yours is not touched until you restart
-usage: [-y]
+usage: [-y | --bootstrap]
 example: takumi update
 example: takumi update -y
 risk: 2
@@ -17,7 +17,22 @@ declare -F rooms_current >/dev/null && declare -F update_why >/dev/null || { ech
 # See docs/atomic-rooms.md. Every step is its own command so it can be run and re-run alone. In the Core
 # (TAKUMI_CORE=1, from the Palette) this is a conversation: one question, a note for each step, the
 # password asked in the Core, and the steps' own output kept in the log. At a terminal it prints as it goes.
-unattended=0; [[ "${1:-}" == "-y" ]] && unattended=1
+unattended=0; bootstrap=""
+case "${1:-}" in
+  "") ;;
+  -y) unattended=1 ;;
+  --bootstrap)
+    # A package-only installation has neither update fetch nor room takumi.
+    # Use one explicit checkout for both sides of sudo, without replacing
+    # the running system's router or touching an existing home checkout.
+    bootstrap=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd -P)
+    [[ -d "$bootstrap/.git" && -x "$bootstrap/bin/takumi" && -x "$bootstrap/commands/room/takumi" ]] ||
+      core_fail 1 "Run --bootstrap from a fresh Takumi checkout."
+    unset TAKUMI_COMMANDS
+    export PATH="$bootstrap/bin:$PATH" TAKUMI_SOURCE="$bootstrap"
+    ;;
+  *) echo "usage: takumi update [-y | --bootstrap]" >&2; exit 2 ;;
+esac
 exec 9> "${XDG_RUNTIME_DIR:-/tmp}/takumi-update.lock"
 flock -n 9 || core_fail 1 "An update is already being prepared."
 # Not asleep halfway: an update stopped by sleep starts again from the beginning (lib/power.sh).
@@ -30,7 +45,15 @@ else
   exec > >(tee -a "$log") 2>&1
   quiet() { "$@"; }
 fi
-admin() { core_sudo "Updating Takumi needs your password" "$@"; }
+admin() {
+  if [[ -n "$bootstrap" && "$1" == takumi && "${2:-}" == room ]]; then
+    # sudo resets PATH. Use the new room commands for /var/lib/takumi and the ESP.
+    shift
+    core_sudo "Updating Takumi needs your password" "$bootstrap/bin/takumi" "$@"
+  else
+    core_sudo "Updating Takumi needs your password" "$@"
+  fi
+}
 # yes_or_no <question>: the Core asks with Enter for yes; a terminal keeps the old default of no.
 yes_or_no() {
   (( unattended )) && return 0
@@ -68,6 +91,17 @@ free_up_space() {
 new_takumi=""
 fetch_takumi() {
   local out rc=0
+  if [[ -n "$bootstrap" ]]; then
+    # Install exactly the clone the user chose, never merge changes into
+    # the running script. Reject extra files before copying into the room.
+    new_takumi=$(source_head)
+    [[ "$new_takumi" =~ ^[0-9a-f]{40}$ ]] || core_fail 1 "Cannot identify the Takumi checkout."
+    if ! out=$(git -C "$bootstrap" status --porcelain --ignored --untracked-files=all) || [[ -n "$out" ]]; then
+      core_fail 1 "The checkout has local files or edits. Use a fresh clone for this upgrade."
+    fi
+    core_note "Including the Takumi desktop and updater from ${new_takumi:0:7}."
+    return 0
+  fi
   out=$(takumi update fetch 2>&1) || rc=$?
   printf '%s\n' "$out" >> "$log"
   case $rc in
@@ -88,6 +122,7 @@ if ! quiet takumi update check-space; then
 fi
 
 if ! takumi room enabled; then
+  [[ -z "$bootstrap" ]] || core_fail 1 "This upgrade requires rooms. Nothing changed."
   core_note "This computer is not using rooms, so the update happens in place and cannot be undone."
   # In place changes the system you are using, with no room to go back to: no default in the Core.
   if core_in_core; then core_decide "Update in place?" || core_fail 1 "Nothing changed."
@@ -144,6 +179,7 @@ fi
 # An update already prepared, by you or on the charger, is waiting for a restart: offer that, not a second one.
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
 if declare -F updates_ready >/dev/null && updates_ready >/dev/null 2>&1; then
+  [[ -z "$bootstrap" ]] || core_fail 1 "Restart to finish the previous update, then repeat the bootstrap command."
   if (( unattended )); then core_done "An update is ready. Restart to use it."; exit 0; fi
   core_note "Restart to finish the prepared update. Run takumi update again after restart to include any newer changes."
   if yes_or_no "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one."; then systemctl reboot; fi

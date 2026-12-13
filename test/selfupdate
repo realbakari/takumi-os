@@ -130,6 +130,50 @@ check "no IPC answer does not claim a verified desktop ($out)" '[[ "$out" == "do
 out=$(LIVE=$second TAKUMI_CORE=1 takumi update check | tail -n 1)
 check "a stale desktop shows both revisions ($out)" '[[ "$out" == "done Installed ${third:0:7} · Running ${second:0:7} · Sign out and back in to load it." ]]'
 
+# A package-only room has no installed "room takumi". Simulate sudo's
+# reset of PATH and require the new router for every privileged operation.
+bridge=$(cd "$t" && pwd -P)/upgrade
+mkdir -p "$bridge/bin" "$bridge/commands/"{room,update,notice,migrate} "$t/esp" "$t/states"
+cp bin/takumi "$bridge/bin/"
+cp -R lib "$bridge/"
+cp commands/update/main "$bridge/commands/update/"
+cp commands/room/{enabled,takumi} "$bridge/commands/room/"
+for cmd in update/check-space update/check notice/main migrate/main; do
+  printf '#!/bin/sh\nexit 0\n' > "$bridge/commands/$cmd"
+  chmod +x "$bridge/commands/$cmd"
+done
+printf '#!/bin/sh\necho rw,subvol=/@rooms/20261213-152947\n' > "$t/bin/findmnt"
+for cmd in bootctl flock systemd-inhibit; do printf '#!/bin/sh\nexit 0\n' > "$t/bin/$cmd"; done
+cat > "$t/bin/sudo" <<'FAKE'
+#!/bin/sh
+[ "$1" != -A ] || shift
+[ "$1" = "$BRIDGE/bin/takumi" ] && [ "$2" = room ] || exit 1
+echo "$*" >> "$HOME/room-actions"
+[ "$3" != takumi ] || [ "$5" != install ] || [ ! -e "$HOME/install-fails" ]
+FAKE
+chmod +x "$t/bin/"*
+export BRIDGE=$bridge TAKUMI_TOP=$t/top TAKUMI_STATE=$t/states TAKUMI_ESP=$t/esp
+git -C "$bridge" init -q; git -C "$bridge" add .; git -C "$bridge" commit -qm bootstrap
+rev=$(git -C "$bridge" rev-parse HEAD)
+run_bridge() {
+  rc=0
+  out=$(printf 'yes\nno\n' | TAKUMI_COMMANDS="" TAKUMI_CORE=1 "$bridge/bin/takumi" update --bootstrap 2>&1) || rc=$?
+}
+run_bridge
+check "bootstrap refuses in-place updates ($out)" '[[ $rc == 1 && "$out" == *"requires rooms"* && ! -e "$HOME/room-actions" ]]'
+mkdir -p "$t/top/@rooms"; echo status=staged > "$t/states/20261214-120000"
+run_bridge
+check "bootstrap keeps an already prepared room ($out)" '[[ $rc == 1 && "$out" == *"previous update"* && ! -e "$HOME/room-actions" ]]'
+rm "$t/states/20261214-120000"; touch "$bridge/extra"
+run_bridge
+check "bootstrap refuses to install untracked files ($out)" '[[ $rc == 1 && "$out" == *"fresh clone"* && ! -e "$HOME/room-actions" ]]'
+rm "$bridge/extra"; touch "$HOME/install-fails"
+run_bridge
+check "a failed bootstrap discards the partial room ($out)" '[[ $rc == 1 ]] && grep -q "room discard" "$HOME/room-actions" && ! grep -q "room stage" "$HOME/room-actions"'
+rm "$HOME/install-fails"; : > "$HOME/room-actions"
+run_bridge
+check "bootstrap uses the checkout across sudo, installs before staging ($out)" '[[ $rc == 0 && "$(cut -d" " -f3 "$HOME/room-actions" | paste -sd, -)" == "snapshot,takumi,upgrade,takumi,stage" ]] && grep -q "copy $bridge $rev" "$HOME/room-actions" && grep -q " install$" "$HOME/room-actions"'
+
 # The contract: takumi update copies before the packages and installs after them, into the room it prepares.
 u=commands/update/main; rt=commands/room/takumi
 check "takumi update fetches after the question, copies before the room's upgrade, installs after it" '

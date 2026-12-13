@@ -49,6 +49,27 @@ If it reports a different build installed, sign out and back in.
 build but could not confirm which desktop is on screen. Run the check
 again from a terminal in your desktop session.
 
+## Upgrade from a package-only release
+
+An early release can finish a full package upgrade without installing a
+new desktop. If `/usr/share/takumi/commit` is missing and `takumi update`
+goes straight from the snapshot to packages without checking Takumi itself,
+use this one-time upgrade on a computer with rooms.
+
+Finish any already prepared update by restarting first. From a terminal,
+get a clean copy of Takumi and use its updater as your regular user.
+
+```bash
+git clone --depth 1 https://github.com/realbakari/takumi-os.git "$HOME/takumi-upgrade" &&
+  "$HOME/takumi-upgrade/bin/takumi" update --bootstrap
+```
+
+The destination must be new. The updater asks before preparing a room,
+then asks for your password to build it. Look for “Including the Takumi
+desktop and updater” followed by the build number. Restart when ready.
+After login, `takumi update check` shows the running build. Future updates
+use `takumi update` as usual.
+
 ## A new system beside yours
 
 An update does not change the system you are using. It copies it, puts the

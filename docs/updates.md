@@ -197,6 +197,17 @@ update is being prepared; `takumi update` offers it when it runs out of space
 and passes its lock on. With rooms, old downloads still shared with an older
 room come back only when that room is deleted, which is why the rooms go first.
 
+## Starting from a package-only installation
+
+The [one-time upgrade](../guide/updates-and-going-back.md#upgrade-from-a-package-only-release)
+runs `takumi update --bootstrap` from a fresh checkout. Older routers lack
+`room takumi` and `update fetch`. This mode places the checkout first on
+PATH and names its router by absolute path for privileged room operations.
+It installs the chosen checkout HEAD without fetching again. Local edits,
+extra files, a staged room or a system without rooms stop preparation.
+The ordinary update path still uses the installed router and fetches the
+configured branch. Neither path replaces the running room.
+
 ## Takumi itself
 
 An update brings Takumi's own code too, the same way it brings packages: into
