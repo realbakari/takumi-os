@@ -325,7 +325,10 @@ Quick settings details:
 - A switch that cannot work here (no Bluetooth service, no power profiles)
   says "Not available" and greys out.
 - The sound level drags, clicks, wheels and steps with the arrow keys; its
-  icon mutes. Brightness shows only with a backlight: external monitors answer
+  icon mutes. In Quick settings and the Sound and Display decks, the scale runs
+  from zero to 100 between the label and the fixed-width reading. Clicking the label
+  or the percentage leaves the level alone. Home and End jump to the limits.
+  Brightness shows only with a backlight: external monitors answer
   too slowly over DDC/CI to follow a drag here, so each has its own level in
   the Display deck, and they keep their keys and the Palette's display rows
   ([display.md](display.md)).
@@ -622,10 +625,11 @@ Workspaces and system status use it in the resting Core. Launcher icons
 retain full colour and lift on hover when motion is enabled. The Core's
 dual-stroke solar rim and control bevels (`Parts/Bevel.qml`) are GPU Scene Graph
 surfaces (zero CPU Canvas repaints on 120 Hz morphs): the upper specular catch
-glides with the Sky's phase azimuth (`Style.solarAzimuth`), sliders and tiles
-activate localized specular refraction while hovered or dragged (`Level.qml`,
-`Tile.qml`), the open scrim draws an optical smoke gradient (`Scrim.qml`), and
-the Sky shifts with subtle Strip-coupled depth parallax as you move across
+glides with the Sky's phase azimuth (`Style.solarAzimuth`). Tiles reflect the
+pointer on hover. The thumb in `Level.qml` magnifies nearby scale marks using
+their distance from its centre. Reduced motion keeps the marks fixed and
+software drawing uses a solid thumb. Neither path samples the desktop.
+The open scrim draws an optical smoke gradient (`Scrim.qml`), and the Sky shifts with subtle Strip-coupled depth parallax as you move across
 columns. Glass opacity adapts automatically to light vs. dark themes (tunable
 via `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`). The Core's
 morph is 333 ms on a slight spring. Retints are 1.5 s.

@@ -112,10 +112,10 @@ grep -q 'onMissesChanged: if (misses > 0 && !Style.reduceMotion) shake.restart()
   && grep -q 'Behavior on strokeColor { ColorAnimation { duration: Style.gentle(' shell/Core/Fingerprint.qml \
   || { echo "shell/Core/Fingerprint.qml: the shake must respect reduced motion and the ridges light by colour"; status=1; }
 
-# Hot-path Core morph surfaces stay GPU-native (no imperative 2D Canvas repaints in Core.qml or Bevel.qml),
+# Hot-path Core morph surfaces stay GPU-native (no imperative 2D Canvas repaints in Core.qml, Level.qml or Bevel.qml),
 # and standalone shell/lock.qml stays isolated from Core and Sky.
-if grep -qE '^\s*Canvas\s*\{' shell/Core/Core.qml shell/Parts/Bevel.qml; then
-  echo "hot-path rim/bevel uses CPU Canvas instead of GPU Scene Graph"; status=1
+if grep -qE '^\s*Canvas\s*\{' shell/Core/Core.qml shell/Core/Level.qml shell/Parts/Bevel.qml; then
+  echo "hot-path rim/level/bevel uses CPU Canvas instead of GPU Scene Graph"; status=1
 fi
 if [[ ! -f shell/lock.qml ]] || grep -qE 'import "(Core|Sky)"' shell/lock.qml; then
   echo "shell/lock.qml is missing or not isolated from Core/Sky"; status=1

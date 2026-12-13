@@ -1,6 +1,5 @@
-// A level in Quick settings: the sound, or the screen's brightness. Drag or click along it; the wheel and
-// the arrow keys step by five, Home and End go to the ends. The fill never shrinks past its icon, which is
-// a button of its own where the level has one (the sound: mute). The value is written at the far end.
+// Shared by Quick settings and the Sound and Display decks. The icon, track
+// and reading each have their own space, including at the ends of a drag.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -9,19 +8,19 @@ Rectangle {
     id: level
     property string icon: "vol"
     property int value: 0                 // 0..100, as the system last said
-    property string detail: ""            // before the number: the output in use
+    property string detail: ""            // output or application name
     property bool iconAction: false
     property string label: ""             // what a screen reader calls it: "Volume", "Brightness"
     Accessible.role: Accessible.Slider
     Accessible.name: label
-    Accessible.description: shown + "%"
+    Accessible.description: (detail ? detail + ", " : "") + shown + "%"
     Accessible.onIncreaseAction: set(shown + 5)
     Accessible.onDecreaseAction: set(shown - 5)
     signal moved(int value)               // while you drag; the caller decides how often to act on it
     signal iconClicked()
 
     property int shown: value             // follows the pointer while dragging, the system otherwise
-    readonly property bool dragging: area.pressed && !area.onIcon
+    readonly property bool dragging: area.pressed
     onValueChanged: if (!dragging) shown = value
     function set(v) { shown = Math.max(0, Math.min(100, Math.round(v))); moved(shown); }
 
@@ -33,8 +32,8 @@ Rectangle {
         down: level.dragging
         lit: level.dragging
         tracking: area.containsMouse || level.dragging
-        focusX: level.dragging ? Math.max(0, Math.min(1, level.shown / 100))
-              : (level.width > 0 ? Math.max(0, Math.min(1, area.mouseX / level.width)) : 0.5)
+        focusX: level.dragging ? (rail.x + rail.position) / Math.max(1, level.width)
+              : (level.width > 0 ? Math.max(0, Math.min(1, (area.x + area.mouseX) / level.width)) : 0.5)
     }
     activeFocusOnTab: true
 
@@ -56,67 +55,116 @@ Rectangle {
         visible: level.activeFocus
     }
 
-    // A quarter, a half and three quarters: faint ticks on the track, as on an instrument's scale, so a level
-    // reads at a glance. The fill covers them; its own copy below is in the fill's ink.
-    Repeater {
-        model: [25, 50, 75]
-        delegate: Rectangle {
-            required property int modelData
-            x: Math.round(level.width * modelData / 100)
-            anchors.verticalCenter: parent.verticalCenter
-            width: Style.hairline; height: Math.round(level.height * 0.28)
-            color: Theme.withAlpha(Theme.foreground, 0.16)
-        }
-    }
-
-    Rectangle {
-        id: fill
-        width: Math.max(height, level.width * level.shown / 100)
-        height: parent.height; radius: height / 2
-        // The level in the accent, as the notice's segments are: a bright grey slab outshone the panel.
-        color: Theme.withAlpha(Theme.accent, 0.9)
-        Behavior on width { enabled: !level.dragging; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-        // The same ticks in the fill's ink, where the fill has covered them.
-        clip: true
-        Repeater {
-            model: [25, 50, 75]
-            delegate: Rectangle {
-                required property int modelData
-                x: Math.round(level.width * modelData / 100)
-                anchors.verticalCenter: parent.verticalCenter
-                width: Style.hairline; height: Math.round(level.height * 0.28)
-                color: Theme.withAlpha(Theme.background, 0.22)
-            }
-        }
-    }
     Icon {
         x: (level.height - size) / 2
         anchors.verticalCenter: parent.verticalCenter
         name: level.icon; size: Style.iconSmall
-        color: Theme.background
-        scale: area.onIcon && area.pressed ? Style.press : 1
+        color: mute.containsMouse ? Theme.accent : Theme.foreground
+        scale: mute.pressed ? Style.press : 1
     }
-    // The output's name and the number, written twice (LevelReading.qml): in the panel's ink, and in the
-    // fill's ink clipped to the fill, so each letter takes the colour of what is under it wherever the
-    // level stands.
-    LevelReading { ink: Theme.withAlpha(Theme.foreground, Style.textDim); detail: level.detail; shown: level.shown; span: level.width }
+    Label {
+        id: output
+        x: level.height
+        anchors.verticalCenter: parent.verticalCenter
+        text: level.detail
+        font.pixelSize: Style.caption
+        width: text ? Math.min(implicitWidth, level.width * 0.28) : 0
+    }
+    LevelReading {
+        id: reading
+        anchors.right: parent.right; anchors.rightMargin: Style.space(12)
+        ink: Theme.foreground; shown: level.shown
+    }
+
     Item {
-        width: fill.width; height: parent.height; clip: true
-        LevelReading { ink: Theme.background; detail: level.detail; shown: level.shown; span: level.width }
+        id: rail
+        readonly property real clearance: level.height / 2
+        x: output.x + output.width + clearance
+        width: Math.max(1, reading.x - clearance - x)
+        height: Style.space(6)
+        anchors.verticalCenter: parent.verticalCenter
+        property real position: width * Math.max(0, Math.min(1, level.shown / 100))
+        Behavior on position { enabled: !level.dragging; NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: Theme.tint(0.19)
+        }
+        Rectangle {
+            width: rail.position; height: parent.height
+            radius: height / 2
+            color: Theme.accent
+        }
+        // Bend the three graduations inside the lens. Displacement falls to
+        // zero at its edge so a mark never jumps as the lens passes over it.
+        Repeater {
+            model: [0.25, 0.5, 0.75]
+            delegate: Rectangle {
+                required property real modelData
+                readonly property real mark: rail.width * modelData
+                readonly property real distance: mark - rail.position
+                readonly property real gain: Style.continuousMotion
+                    ? Math.max(0, 1 - Math.abs(distance) / lens.radius) : 0
+                x: mark + distance * gain * 0.65 - width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.hairline * (1 + gain)
+                height: rail.height * (0.7 + gain)
+                color: distance < 0 ? Theme.withAlpha(Theme.background, 0.64) : Theme.tint(0.62)
+            }
+        }
+        Rectangle {
+            id: lens
+            readonly property bool near: area.containsMouse && Math.abs(area.mouseX - rail.clearance - rail.position) < rail.clearance
+            width: Style.space(level.dragging ? 28 : near || level.activeFocus ? 24 : 20)
+            height: width
+            radius: width / 2
+            x: rail.position - radius
+            anchors.verticalCenter: parent.verticalCenter
+            Behavior on width { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
+            color: Style.glow ? Theme.withAlpha(Theme.surface, level.dragging ? 0.18 : 0.38) : Theme.foreground
+            border.width: Style.hairline
+            border.color: Style.glow ? Theme.tint(0.85) : Theme.surface
+            Rectangle {
+                anchors.fill: parent; anchors.margins: Style.hairline
+                radius: width / 2
+                visible: Style.glow
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.78) }
+                    GradientStop { position: 0.4; color: Qt.rgba(1, 1, 1, 0.08) }
+                    GradientStop { position: 0.7; color: Theme.accentTint(0.12) }
+                    GradientStop { position: 1; color: Theme.accentTint(0.66) }
+                }
+            }
+        }
     }
 
     MouseArea {
-        id: area
-        anchors.fill: parent
+        id: mute
+        width: level.height; height: level.height
+        enabled: level.iconAction
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        property bool onIcon: false
-        onPressed: mouse => {
-            onIcon = level.iconAction && mouse.x < level.height;
-            if (!onIcon) level.set(mouse.x / level.width * 100);
+        onClicked: level.iconClicked()
+    }
+    MouseArea {
+        id: area
+        x: rail.x - rail.clearance
+        width: rail.width + 2 * rail.clearance
+        height: level.height
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        // Keep the grabbed point under the finger, including off-centre grabs.
+        property real grabOffset: 0
+        function seek(px) {
+            level.set((px - rail.clearance - grabOffset) * 100 / rail.width);
         }
-        onPositionChanged: mouse => { if (pressed && !onIcon) level.set(mouse.x / level.width * 100); }
-        onClicked: if (onIcon) level.iconClicked()
+        onPressed: mouse => {
+            const delta = mouse.x - rail.clearance - rail.position;
+            grabOffset = Math.abs(delta) <= lens.radius ? delta : 0;
+            if (!grabOffset) seek(mouse.x);
+        }
+        onPositionChanged: mouse => { if (pressed) seek(mouse.x); }
     }
     WheelHandler {
         property real acc: 0
