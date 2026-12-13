@@ -116,6 +116,12 @@ the Core. The menu names its target at the top. Click that heading to
 focus the window, or choose a different window from the same column
 under **Open windows**. This also works when the column uses tabs.
 
+When there is room, up to five icons under the heading follow the strip
+in order. The outline stays on the window whose menu you opened. Hover
+over another icon to read its title, then click to focus it. Floating
+windows have round surrounds. The workspace name and window count return
+when the pointer leaves the icons.
+
 - **Float** lifts the window off the strip. A floating window offers
   **Back to the strip** and **Fill the screen** or **Back to its size**.
 - **Minimise** works for a tiled or floating window. Click the count

@@ -134,6 +134,60 @@ Rectangle {
                 }
             }
             Rectangle { width: body.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
+            // Keep the menu target fixed as the pointer explores neighbouring columns.
+            Column {
+                id: vicinity
+                width: body.width
+                spacing: Style.stepTight
+                visible: destinations.count > 1
+                readonly property int side: Style.restMarkFace + Style.stepBlock
+                readonly property string preview: {
+                    for (let i = 0; i < destinations.count; ++i) {
+                        const item = destinations.itemAt(i);
+                        if (item?.hovered) return item.accessibleName;
+                    }
+                    return "";
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: Style.stepTight
+                    Repeater {
+                        id: destinations
+                        model: menu.visible ? Strip.vicinity(menu.owner.marks, menu.m,
+                            Math.min(5, Math.floor((body.width + Style.stepTight) / (vicinity.side + Style.stepTight)))) : []
+                        delegate: Pressable {
+                            id: slot
+                            required property var modelData
+                            readonly property var columnMark: modelData.mark
+                            readonly property string app: modelData.target ? menu.appName : menu.owner.nameFor(columnMark.appId)
+                            width: vicinity.side
+                            height: width
+                            radius: columnMark.floating ? height / 2 : Style.slotRadius
+                            selected: modelData.target
+                            raised: true
+                            border.width: selected ? Style.hairline : 0
+                            border.color: Theme.accent
+                            accessibleName: (modelData.target ? menu.title : columnMark.title) || app
+                            onClicked: menu.go(modelData.id)
+                            AppIcon {
+                                anchors.centerIn: parent
+                                size: Style.restMarkFace
+                                name: slot.app
+                                source: menu.owner.iconFor(slot.modelData.target ? (menu.m?.appId ?? "") : slot.columnMark.appId)
+                                lit: slot.selected
+                            }
+                        }
+                    }
+                }
+                Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: Style.caption
+                    dim: vicinity.preview ? 1 : Style.textDim
+                    text: vicinity.preview || menu.owner.spaceWords(menu.owner.workspace,
+                        menu.owner.windowsOn(menu.owner.workspace?.id))
+                }
+            }
             Choice {
                 word: menu.m?.floating ? Words.tr("Back to the strip") : Words.tr("Float")
                 glyph: menu.m?.floating ? "strip" : "unfill"

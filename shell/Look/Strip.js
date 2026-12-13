@@ -42,6 +42,19 @@ function span(marks, room) {
     return { first: first, last: first + r, before: first, after: n - first - r };
 }
 
+// Centre the menu on the window it owns, including a non-front tab.
+// Overflow menus already list their hidden windows by title.
+function vicinity(marks, target, capacity) {
+    if (!target || target.more || capacity < 2 || marks.length < 2) return [];
+    const at = marks.findIndex(m => m.ids.includes(target.windowId));
+    if (at < 0) return [];
+    const start = Math.max(0, Math.min(at - Math.floor(capacity / 2), marks.length - capacity));
+    return marks.slice(start, start + capacity).map((m, i) => ({
+        id: start + i === at ? target.windowId : m.windowId,
+        target: start + i === at, mark: m
+    }));
+}
+
 // A column lists the other windows in it. An overflow menu lists that end
 // of the strip, nearest first. Resolve IDs against the current window list.
 function neighbours(target, marks, shown, windows) {
@@ -95,4 +108,4 @@ function spaceWords(ws, count) {
     return name + " · " + (count > 0 ? count + (count === 1 ? " window" : " windows") : "nothing open");
 }
 
-if (typeof module !== "undefined") module.exports = { marks: marks, neighbours: neighbours, span: span, destinations: destinations, held: held, spaceWords: spaceWords, favourites: favourites };
+if (typeof module !== "undefined") module.exports = { vicinity: vicinity, marks: marks, neighbours: neighbours, span: span, destinations: destinations, held: held, spaceWords: spaceWords, favourites: favourites };

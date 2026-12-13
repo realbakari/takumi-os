@@ -132,6 +132,11 @@ check("A specific query keeps its other providers", !Rank.settingsQuery("setting
                                                     layout: { pos_in_scrolling_layout: col ? [col, row || 1] : null } }, o || {});
   const ws2 = [win(11, 1), win(12, 2, 1), win(13, 2, 2), win(14, 3), win(15, 0, 0, { is_floating: true }), win(16, 1, 1, { workspace_id: 2 })];
   const m = Strip.marks(ws2, ws);
+  const nearTab = Strip.vicinity(m, { windowId: 13 }, 3);
+  check("menu tracks its tab independently of focus", nearTab.length === 3 && nearTab[1].target && nearTab[1].id === 13);
+  check("menu reaches the floating end in strip order", Strip.vicinity(m, m[3], 2).map(x => x.mark.key).join(" ") === "c3 f15");
+  check("no targets for stale, overflow or cramped menus", !Strip.vicinity(m, {windowId: 999}, 5).length &&
+        !Strip.vicinity(m, {more: "after", windowId: 12}, 5).length && !Strip.vicinity(m, m[0], 1).length);
   check("a mark per column, left to right, then the floating ones, other workspaces left out",
         m.map(x => x.key).join(" ") === "c1 c2 c3 f15");
   check("a column with two windows is named by the one you are in, and counts both",

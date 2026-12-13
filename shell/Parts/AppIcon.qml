@@ -34,7 +34,7 @@ Item {
     }
     Rectangle {
         id: plate
-        visible: !appIcon.own && (picture.status === Image.Ready || appIcon.lettered)
+        visible: appIcon.lettered || (!appIcon.own && picture.status === Image.Ready)
         x: appIcon.pad; y: appIcon.pad
         width: appIcon.size - 2 * appIcon.pad; height: width
         radius: appIcon.size * Style.plateRadius
@@ -72,7 +72,7 @@ Item {
     Label {
         visible: appIcon.lettered
         anchors.centerIn: parent
-        text: String(appIcon.name || "?").trim().charAt(0).toUpperCase()
+        text: (Array.from(appIcon.name.trim())[0] || "?").toUpperCase()
         font.pixelSize: Math.max(Style.micro, Math.round(appIcon.size * 0.4))
         font.weight: Font.Medium
         color: appIcon.lit ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
