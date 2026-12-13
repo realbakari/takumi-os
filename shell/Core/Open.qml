@@ -82,7 +82,14 @@ Item {
                 for (const line of this.text.split("\n")) { if (!line) continue; try { out.push(JSON.parse(line)); } catch (e) {} }
                 out.sort((a, b) => String(a.title).localeCompare(String(b.title)));
                 // A read that came back empty (a slow start, a failed index) never replaces a good list.
-                if (out.length > 0 || !pane.appsRead) pane.apps = out;
+                // A refresh must not rebuild the delegates or take the selection
+                // back to the first tile while someone is moving through apps.
+                if (out.length && JSON.stringify(out) !== JSON.stringify(pane.apps)) {
+                    const selected = pane.browsing ? pane.apps[browse.currentIndex]?.id : undefined;
+                    pane.apps = out;
+                    if (selected !== undefined)
+                        browse.currentIndex = Math.max(0, out.findIndex(app => app.id === selected));
+                }
                 pane.appsRead = true;
             }
         }
@@ -666,7 +673,6 @@ Item {
         height: visible ? Style.appCell : 0
         interactive: false
         apps: pane.stripApps
-        entering: pane.opening
         selecting: pane.stripIndex >= 0
         currentIndex: pane.stripIndex
         onOpened: app => pane.openApp(app)
@@ -699,14 +705,9 @@ Item {
     }
     AppGrid {
         id: browse
-        // Fit whole rows when the field shares the Core with the launcher.
-        // The small app strip keeps its original, more generous spacing.
-        readonly property int rowsInView: Math.max(1, Math.floor(height / Style.space(96)))
-        cellHeight: Math.min(Style.appCell, Math.max(Style.space(96), Math.floor(height / rowsInView)))
         visible: pane.browsing
         anchors { left: parent.left; right: parent.right; top: browseHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         apps: pane.browsing ? pane.apps : []
-        entering: true
         onOpened: app => pane.openApp(app)
         onAppsChanged: currentIndex = apps.length ? 0 : -1
     }

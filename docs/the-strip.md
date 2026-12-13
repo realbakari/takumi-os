@@ -5,6 +5,14 @@ scrolling Wayland compositor written in Rust. We call its layout the Strip.
 Every niri setting named here is in niri's own wiki
 (<https://github.com/niri-wm/niri/wiki>), and Takumi uses only what 26.04 has.
 
+## Switching windows
+
+Tap Alt+Tab or Super+Tab to switch directly. Hold the modifier for 200 ms
+to see [recent windows](https://github.com/niri-wm/niri/blob/v26.04/docs/wiki/Configuration%3A-Recent-Windows.md).
+Previews occupy at most 24% of the output height and at most 180 logical
+pixels, with 10 pixels of highlight padding. Tab advances, Shift+Tab goes
+back, Escape cancels and releasing the modifier commits the selection.
+
 ## The model
 
 - Each monitor shows a **strip**: an endless horizontal row of columns.

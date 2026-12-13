@@ -64,7 +64,8 @@ Item {
         source: appIcon.resolvedSource
         fillMode: Image.PreserveAspectFit
         sourceSize: Qt.size(width * 2, height * 2)
-        cache: !appIcon.source.startsWith("file://")
+        // The revision above invalidates local icons when the theme changes.
+        cache: true
         asynchronous: true
         smooth: true
         mipmap: true

@@ -11,11 +11,14 @@ GridView {
     property var apps: []                  // rows from `takumi palette index apps`: { id, title, icon, run }
     property int columns: Style.appColumns
     property bool selecting: true          // false: no tile is current (the selection is in the list)
-    property bool entering: false          // the Core just opened: tiles rise in after the field
     signal opened(var app)
 
     cellWidth: Math.max(1, Math.floor(width / columns))
     cellHeight: Style.appCell
+    // Keep neighbouring rows ready. The Core owns the opening animation,
+    // so a delegate returning to view is fully opaque on its first frame.
+    cacheBuffer: 2 * cellHeight
+    highlightMoveDuration: Style.quick
     model: apps
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -47,23 +50,11 @@ GridView {
             border.width: Style.hairline
             border.color: tile.current ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
         }
-        opacity: 1
-        transform: Translate { id: rise }
-        Component.onCompleted: if (grid.entering && !Style.reduceMotion && index < 12) { opacity = 0; rise.y = Style.coreTop ? -Style.space(6) : Style.space(6); appear.start(); }
-        SequentialAnimation {
-            id: appear
-            PauseAnimation { duration: tile.index * Style.stagger * 0.6 }
-            ParallelAnimation {
-                NumberAnimation { target: tile; property: "opacity"; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-                NumberAnimation { target: rise; property: "y"; to: 0; duration: Style.enter * 1.4; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-            }
-        }
-
         Item {
             id: face
             anchors.horizontalCenter: parent.horizontalCenter
-            y: grid.cellHeight < Style.appCell ? Style.stepTight : Style.stepItem
-            width: Math.max(1, Math.min(Style.appIcon + Style.stepItem, tile.width - Style.stepGroup)); height: width
+            y: Style.stepTight
+            width: Math.max(1, Math.min(Style.appIcon, tile.width - Style.stepGroup)); height: width
             // Translate only the art. The caption and hit area stay put and Pressable scales the whole tile once.
             transform: Translate {
                 y: tile.hovered && !tile.pressed && !Style.reduceMotion ? -Style.stepHair : 0
@@ -90,7 +81,7 @@ GridView {
         }
         Label {
             id: caption
-            anchors { top: face.bottom; topMargin: grid.cellHeight < Style.appCell ? Style.stepHair : Style.stepSnug; horizontalCenter: parent.horizontalCenter }
+            anchors { top: face.bottom; topMargin: Style.stepTight; horizontalCenter: parent.horizontalCenter }
             width: Math.max(0, parent.width - Style.space(10))
             horizontalAlignment: Text.AlignHCenter
             text: tile.modelData.title ?? ""

@@ -299,3 +299,11 @@ caches static catalogues (`apps`, `commands`, `keys`, `themes`) in memory per
 session for instant synchronous filtering, gates dynamic topic providers by
 query relevance (debounced at 40 ms under a generation counter), and merges
 rows as they arrive. Sizes, colours and motion are in [shell.md](shell.md).
+
+## Moving through All apps
+
+The launcher uses 88-pixel rows with 44-pixel icon boxes at the default
+text size. Two rows on either side of the view can stay loaded while the
+grid scrolls. Returning tiles appear at full opacity. An unchanged app
+index leaves the grid alone, and a changed index keeps the selected app
+by ID when it is still present.

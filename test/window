@@ -311,5 +311,16 @@ echo '[{"id":11},{"id":12}]' > "$FAKE/windows.json"
 res=$(run window close-all)
 check "close-all: asks every open window to close and goes to workspace 1 ($res)" '[[ "$res" == "0|Asked 2 windows to close" ]] && grep -qx "niri msg action close-window --id 11" "$FAKE/calls" && grep -qx "niri msg action close-window --id 12" "$FAKE/calls" && grep -qx "niri msg action focus-workspace 1" "$FAKE/calls"'
 
+# A previously installed bindings-only switcher gets the same sizing, once.
+switch_home="$t/switch-home"
+switch_file="$switch_home/.config/niri/takumi/defaults.kdl"
+mkdir -p "$(dirname "$switch_file")"
+stock=config/niri/takumi/defaults.kdl
+upgrade_switcher() { HOME="$switch_home" bash migrations/20261214010000-compact-switcher.sh; }
+sed '/^    \/\/ Keep a tap invisible/,/^    binds {/ { /^    binds {/!d; }' "$stock" > "$switch_file"
+check "compact previews install once and preserve the eight bindings" '! cmp -s "$switch_file" "$stock" && upgrade_switcher && upgrade_switcher && cmp -s "$switch_file" "$stock"'
+sed 's/max-height 180/max-height 222/' "$stock" > "$switch_file"
+check "personal switcher sizes stay personal" 'upgrade_switcher && grep -q "max-height 222" "$switch_file"'
+
 echo "   $n window checks against a fake niri, udev and screen shares"
 exit $status

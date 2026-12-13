@@ -100,6 +100,16 @@ config-notification { disable-failed; }
 // Super+Tab (or Alt+Tab) goes back to the last window; keep holding Super (or Alt) and press Tab again to
 // choose among the recent ones, with Shift to go back. Super+` does the same among one app's windows.
 recent-windows {
+    // Keep a tap invisible. A hold shows a compact row of live previews.
+    open-delay-ms 200
+    highlight {
+        padding 10
+        corner-radius 14
+    }
+    previews {
+        max-height 180
+        max-scale 0.24
+    }
     binds {
         Mod+Tab         { next-window; }
         Mod+Shift+Tab   { previous-window; }

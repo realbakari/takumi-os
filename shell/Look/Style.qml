@@ -72,7 +72,7 @@ Singleton {
     readonly property int sectionHeight:  space(26)   // a group's name over its rows in the Palette
     readonly property int rowRadius:      space(12)   // concentric with coreOpenRadius (24) at 12 px inset
     readonly property int iconSlot:       space(30)
-    readonly property int appCell:        space(106)  // an app tile on the empty Palette and in the grid of every app
+    readonly property int appCell:        space(88)  // an app tile on the empty Palette and in the grid of every app
     readonly property int appIcon:        space(44)
     readonly property int appColumns:     6
     // Another maker's icon on Takumi's plate (Parts/AppIcon.qml): the plate's margin and corner, the same box as
