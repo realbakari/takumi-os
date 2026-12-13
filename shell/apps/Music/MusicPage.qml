@@ -62,6 +62,7 @@ Item {
             visible: art.status !== Image.Ready
             text: cover.letter.charAt(0).toUpperCase()
             font.pixelSize: Style.display
+            font.letterSpacing: Style.display * Style.headingTracking
             font.weight: Font.DemiBold
             dim: Style.textFaint
         }
@@ -83,7 +84,7 @@ Item {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: title.implicitHeight
-        Label { id: title; text: Words.tr("Music"); font.pixelSize: Style.heading; font.weight: Font.DemiBold; font.letterSpacing: Style.displayTracking }
+        Label { id: title; text: Words.tr("Music"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
         Label {
             anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
             text: page.said()
@@ -116,8 +117,8 @@ Item {
                 width: parent.width
                 text: page.song ? page.song.t : Words.tr("Choose an album")
                 font.pixelSize: Style.display
+                font.letterSpacing: Style.display * Style.headingTracking
                 font.weight: Font.DemiBold
-                font.letterSpacing: Style.displayTracking
                 dim: page.song ? 1 : Style.textFaint
                 elide: Text.ElideRight
             }

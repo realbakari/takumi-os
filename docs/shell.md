@@ -1,7 +1,14 @@
 # The shell
 
 One Quickshell instance, `shell/shell.qml`, started by `takumi-shell.service`
-at login. It draws three things and nothing else:
+at login through `takumi session desktop`. The launcher points the named
+Quickshell configuration at the running system's `/usr/share/takumi/shell`.
+It preserves a displaced link or directory under
+`~/.config/quickshell/.takumi-before.*/original`. The Qt cache lives under
+`$XDG_RUNTIME_DIR/takumi/qml/<commit>` when both are available.
+The Core exposes its launch revision through `desktopRevision` over IPC.
+
+It draws three things and nothing else:
 
 - **the Sky**, the background of every screen
 - **the Core**, the only object on top of your windows: status at rest, a
@@ -552,8 +559,16 @@ tighter spacing for body text and wider spacing for small labels. The clock
 uses light numerals with its own spacing and a separate AM or PM mark.
 
 Native windows use `apps/Shared/AppSurface.qml` for the top edge and header
-wash. The brightest point follows the phase, as it does on the Core. It dims
-on an inactive window. Sketch keeps its drawing paper.
+wash. The highlight follows the phase across the header, dims on inactive
+windows and jumps directly to its destination with reduced motion.
+Sketch keeps its drawing paper.
+
+`Parts/AppAction.qml` gives Calendar, Focus, People, Health, Phone,
+Move In and Studio a shared keyboard focus ring and button material.
+Tab reaches each enabled action. Space, Return and keypad Enter activate
+it on release. Auto-repeat, focus loss and disabling cancel further input.
+Headings use `Style.headingTracking` multiplied by the chosen type size.
+Keep the size independent of the Text item's grouped font binding.
 
 | Token | Value |
 |---|---|

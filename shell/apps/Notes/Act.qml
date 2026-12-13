@@ -9,7 +9,8 @@ Pressable {
     property string text: ""
     property bool strong: false
     property bool danger: false
-    implicitWidth: word.implicitWidth + Style.stepGroup * 2
+    property int inset: Style.stepGroup
+    implicitWidth: word.implicitWidth + inset * 2
     implicitHeight: Sizes.act
     accessibleName: text
     opacity: enabled ? 1 : Style.textFaint
@@ -20,6 +21,7 @@ Pressable {
         anchors.centerIn: parent
         text: act.text
         elide: Text.ElideNone
-        color: act.danger ? Theme.danger : act.strong ? Theme.accent : Theme.foreground
+        font.weight: act.strong ? Font.DemiBold : Font.Medium
+        color: act.danger ? Theme.danger : act.strong && Theme.mode !== "light" ? Theme.accent : Theme.foreground
     }
 }

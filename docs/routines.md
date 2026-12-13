@@ -17,8 +17,8 @@ call ask page ask|routines`, `... request <words>`) and niri's
 `default/app-faces/takumi-ask.svg`) and the **Routines** row (`takumi
 routine open`, found by "routine", "every morning", "at login"…).
 
-Two pages, Ask and Routines, in a band at the top (`Ctrl+1`, `Ctrl+2`); at
-the band's right, the engine and model in use.
+The top band has three pages. Use `Ctrl+1` for Ask, `Ctrl+2` for Routines
+and `Ctrl+3` for Models. The engine and model in use appear on the right.
 
 **Ask.** The conversations Intent wrote down, oldest at the top, the one going
 on now at the bottom, and the field under them. Each conversation is:
@@ -40,12 +40,18 @@ on now at the bottom, and the field under them. Each conversation is:
 Questions that are not steps (a Wi-Fi password, "Keep this?" with its
 countdown, Claude Code's install) stand over the field in amber, and the
 field answers them; a secret is typed as dots and leaves the field as soon
-as it is sent. Ask also clears it before the field returns to ordinary
-text if the question changes or the command exits. Holding Enter or Esc
+as it is sent. Send and Enter both submit a typed answer. The field
+shows the keyboard choices across as many lines as needed. In narrow
+windows the date, step status and approval actions each have their own
+line. Long commands wrap in full before approval. Ask also clears a secret
+before the field returns to ordinary text if the question changes or the
+command exits. Holding Enter or Esc
 cannot answer successive questions. Esc clears a draft first. On an empty
 text prompt or during work, Esc stops the conversation. Stop also discards
 a request queued while that conversation was running.
 
+The microphone is available when the draft is empty. Stop or Esc
+cancels recording and transcription before a request is sent.
 The microphone left of the field listens while it is held, as `Super+Space`
 does ([voice.md](voice.md)): five bars follow your voice in the accent, "Let
 go to send", "Writing it down on this computer…", and the words become the

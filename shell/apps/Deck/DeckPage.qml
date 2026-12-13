@@ -60,7 +60,7 @@ Item {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: title.implicitHeight
-        Label { id: title; text: Words.tr("Audio Deck"); font.pixelSize: Style.heading; font.weight: Font.DemiBold; font.letterSpacing: Style.displayTracking }
+        Label { id: title; text: Words.tr("Audio Deck"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
         Label {
             anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
             text: page.said()

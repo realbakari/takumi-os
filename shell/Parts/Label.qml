@@ -17,5 +17,5 @@ Text {
     renderType: Text.NativeRendering
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
-    Behavior on color { ColorAnimation { duration: Style.retint } }
+    // Text and its background must switch palettes in the same frame.
 }

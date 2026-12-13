@@ -33,6 +33,7 @@ Pressable {
             width: parent.width
             text: row.note.title ?? ""
             font.pixelSize: Style.subtitle
+            font.weight: row.current ? Font.DemiBold : Font.Medium
         }
         Row {
             width: parent.width
@@ -41,8 +42,8 @@ Pressable {
                 id: day
                 text: row.note.when ?? ""
                 font.pixelSize: Style.caption
-                dim: Style.textFaint
-                elide: Text.ElideNone
+                dim: Style.textDim
+                width: Math.min(implicitWidth, parent.width * 0.55)
             }
             Label {
                 width: Math.max(0, parent.width - day.width - parent.spacing)
@@ -60,6 +61,7 @@ Pressable {
         anchors.verticalCenter: parent.verticalCenter
         visible: row.note.pinned === true
         name: "pin"
+        color: row.current ? Theme.accent : Theme.foreground
         size: Style.iconSmall
     }
 }

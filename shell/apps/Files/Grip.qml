@@ -17,7 +17,7 @@ MouseArea {
     drag.target: carried
     drag.threshold: Style.stepItem
     onPressed: m => {
-        if (!store.chosen[item.name] && !(m.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) store.moveTo(index, false);
+        if (store.chosen[item.name] !== true && (m.button === Qt.RightButton || !(m.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))) store.moveTo(index, false);
         carried.Drag.mimeData = { "text/uri-list": store.targetPaths().map(p => store.url(p)).join("\r\n") };
     }
     onClicked: m => {

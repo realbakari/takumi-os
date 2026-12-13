@@ -65,7 +65,11 @@ programming language wears that language's dot in the colour GitHub's
 the order: Name, Size, Changed, folders always first. The grid (Ctrl+1) shows pictures as themselves, folders with a
 visible sheet when their count is positive, and every other file as a sheet with its kind's glyph and its ending; code as a sheet with its language's short
 name ("py", "rs", "qml") and its dot. Switching lens keeps what is chosen and
-the item under the keys.
+the item under the keys. Sorting, filtering and rereading the folder keep
+the cursor and Shift anchor on the same visible filenames. A file that
+disappears or becomes hidden leaves the selection. Clicking empty space
+clears the selection and makes a right-click act on the folder. Holding
+Delete, Enter or a paste shortcut performs the action once per press.
 
 Navigation, view and sort each share a rounded control group. At narrow
 widths the view labels collapse together and one button cycles the order.

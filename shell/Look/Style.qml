@@ -30,6 +30,7 @@ Singleton {
     readonly property int display:  space(28)     // the one large size: the number that matters
     readonly property real microTracking: 0.028   // em, for small labels
     readonly property real bodyTracking: -0.008
+    readonly property real headingTracking: -0.022 // em, titles at 20 px and above
     readonly property int skyClock: space(92)
     readonly property int skyDial: space(284)
     readonly property real displayTracking: -0.055 // em, for the lock clock

@@ -25,7 +25,7 @@ Rectangle {
     radius: Style.fieldRadius
     color: Theme.withAlpha(Theme.surface, 1)
     border.width: Style.hairline
-    border.color: Theme.tint(Style.lineHair)
+    border.color: waiting ? Theme.withAlpha(Theme.waiting, Style.rimLit) : Theme.tint(Style.lineHair)
     Accessible.role: Accessible.Grouping
     Accessible.name: (words || step.line || "") + ". " + stateWords.text
 
@@ -57,12 +57,13 @@ Rectangle {
 
         Item {
             width: parent.width
-            height: Math.max(AskStyle.slot, stepText.implicitHeight)
+            id: detail
+            readonly property bool stacked: width < AskStyle.column * 0.75
+            height: Math.max(AskStyle.slot, stepText.implicitHeight + stepText.y, stateWords.y + stateWords.height)
             // The state, at the left: a ring while it runs, a check when done, a cross in red when it failed.
             Item {
                 id: slot
                 width: AskStyle.slot; height: AskStyle.slot
-                anchors.verticalCenter: parent.verticalCenter
                 Ring { anchors.centerIn: parent; visible: card.st === "running" }
                 Icon {
                     anchors.centerIn: parent
@@ -83,16 +84,17 @@ Rectangle {
             }
             Column {
                 id: stepText
-                anchors { left: slot.right; leftMargin: Style.stepItem; right: stateWords.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                x: AskStyle.slot + Style.stepItem
+                y: detail.stacked ? stateWords.height + Style.stepTight : Math.max(0, (AskStyle.slot - implicitHeight) / 2)
+                width: parent.width - x - (detail.stacked ? 0 : stateWords.width + Style.stepGroup)
                 spacing: Style.stepHair
                 Label {
                     width: parent.width
                     text: card.words || card.step.line || ""
                     font.pixelSize: Style.subtitle
                     opacity: card.st === "skipped" ? Style.textFaint : 1
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     elide: Text.ElideNone
-                    maximumLineCount: 3
                 }
                 Label {
                     width: parent.width
@@ -100,15 +102,18 @@ Rectangle {
                     text: card.step.line ?? ""
                     font.family: Style.monoFamily
                     font.pixelSize: Style.caption
-                    dim: Style.textMicro
+                    dim: Style.textDim
                     wrapMode: Text.WrapAnywhere
                     elide: Text.ElideNone
-                    maximumLineCount: 2
                 }
             }
             Label {
                 id: stateWords
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                x: detail.stacked ? stepText.x : parent.width - width
+                y: detail.stacked ? 0 : Math.max(0, (AskStyle.slot - height) / 2)
+                width: detail.stacked ? parent.width - x : Math.min(implicitWidth, parent.width * 0.4)
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
                 micro: true
                 text: card.waiting ? Words.tr("Waits for you")
                     : card.failed ? Words.tr("Did not work")
@@ -117,7 +122,7 @@ Rectangle {
                     : card.st === "approved" ? Words.tr("Approved")
                     : card.st === "running" ? Words.tr("Running")
                     : card.risk === 2 ? Words.tr("Big change") : card.risk === 1 ? Words.tr("Asked first") : Words.tr("Ran at once")
-                color: card.waiting ? Theme.waiting : card.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                color: card.waiting ? (Theme.mode === "light" ? Theme.foreground : Theme.waiting) : card.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textMicro)
             }
         }
 
@@ -138,20 +143,25 @@ Rectangle {
         // Approve or skip, when this is the question open now.
         Item {
             width: parent.width
-            height: Math.max(AskStyle.button, howWords.implicitHeight)
+            id: decision
+            readonly property bool stacked: width < buttons.width + AskStyle.column * 0.5
+            height: stacked ? howWords.height + Style.stepItem + buttons.height : Math.max(buttons.height, howWords.height)
             visible: card.waiting && card.answerable
             Label {
                 id: howWords
-                anchors { left: parent.left; leftMargin: AskStyle.slot + Style.stepItem; right: buttons.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                x: decision.stacked ? 0 : AskStyle.slot + Style.stepItem
+                y: decision.stacked ? 0 : (parent.height - height) / 2
+                width: parent.width - x - (decision.stacked ? 0 : buttons.width + Style.stepGroup)
                 text: card.risk >= 2 ? Words.tr("A big change: Approve with a press, or Shift+Enter") : card.risk === 1 ? Words.tr("Changes the system; it may ask for your password") : Words.tr("Enter approves, Esc skips")
                 font.pixelSize: Style.caption
                 dim: Style.textMicro
-                wrapMode: Text.WordWrap
+                wrapMode: Text.Wrap
                 elide: Text.ElideNone
             }
             Row {
                 id: buttons
                 anchors.right: parent.right
+                y: decision.stacked ? howWords.height + Style.stepItem : (parent.height - height) / 2
                 spacing: Style.stepSnug
                 AskButton { text: Words.tr("Skip"); onClicked: card.skip() }
                 AskButton { text: Words.tr("Approve"); primary: true; onClicked: card.approve() }

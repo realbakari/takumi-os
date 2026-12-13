@@ -121,6 +121,10 @@ FocusScope {
     Keys.onReleased: e => { if (e.key === Qt.Key_Delete && !e.isAutoRepeat) emptier.holdStop(); }
     Keys.onPressed: e => {
         const s = store, ctrl = (e.modifiers & Qt.ControlModifier) !== 0, shift = (e.modifiers & Qt.ShiftModifier) !== 0, alt = (e.modifiers & Qt.AltModifier) !== 0;
+        // A held key may move through rows, but must never act again on the next file.
+        if (e.isAutoRepeat && (ctrl || alt || [Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape,
+            Qt.Key_Copy, Qt.Key_Cut, Qt.Key_Paste, Qt.Key_F2, Qt.Key_F5, Qt.Key_Menu].includes(e.key) ||
+            (e.key === Qt.Key_Space && s.finding === ""))) { e.accepted = true; return; }
         if (menu.open) {
             if (e.key === Qt.Key_Escape) menu.back();
             else if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) menu.walk(1);
@@ -162,7 +166,7 @@ FocusScope {
         else if (ctrl && shift && e.key === Qt.Key_N) s.newFolder();
         else if (ctrl && e.key === Qt.Key_D) s.keep(s.folder, true);
         else if (ctrl && e.key === Qt.Key_O) s.openChosen();
-        else if (ctrl && e.key === Qt.Key_R || e.key === Qt.Key_F5) s.open(s.folder, "");
+        else if (ctrl && e.key === Qt.Key_R || e.key === Qt.Key_F5) s.open(s.folder, "", true);
         else if (shift && e.key === Qt.Key_Delete && s.inTrash) { if (!e.isAutoRepeat) emptier.holdStart(); }
         else if (e.key === Qt.Key_Delete || (ctrl && e.key === Qt.Key_Backspace)) s.trash();
         else if (e.key === Qt.Key_F2) s.startRename();
@@ -172,7 +176,7 @@ FocusScope {
         else if (alt && e.key === Qt.Key_Left) s.goBack();
         else if (alt && e.key === Qt.Key_Right) s.goForth();
         else if (e.key === Qt.Key_Space && s.finding === "") s.togglePeek();
-        else if (e.key === Qt.Key_Escape) { if (s.peeking) s.peeking = false; else if (s.finding !== "") s.finding = ""; else { s.chosen = ({}); s.uncut(); } }
+        else if (e.key === Qt.Key_Escape) { if (s.peeking) s.peeking = false; else if (s.finding !== "") s.finding = ""; else { s.clearSelection(); s.uncut(); } }
         else if (e.key === Qt.Key_Menu || (shift && e.key === Qt.Key_F10)) page.menuAtCurrent();
         else if (e.key === Qt.Key_Down) s.moveTo(s.current < 0 ? 0 : s.current + cols, shift);
         else if (e.key === Qt.Key_Up) s.moveTo(s.current < 0 ? 0 : s.current - cols, shift);
@@ -354,6 +358,7 @@ FocusScope {
                     onTextChanged: if (page.store.seeking) page.store.seek(text)
                     Keys.onPressed: e => {
                         const s = page.store, shift = (e.modifiers & Qt.ShiftModifier) !== 0, many = Math.max(1, Math.floor(found.height / Sizes.foundRow));
+                        if (e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { e.accepted = true; return; }
                         if (e.key === Qt.Key_Escape) s.endSeek();
                         else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && shift) s.revealFound(s.foundAt);
                         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) s.openFound(s.foundAt);
@@ -432,7 +437,7 @@ FocusScope {
                     text: page.store.folder === "" ? "" : page.store.placeName(page.store.folder)
                     font.pixelSize: header.width < Sizes.nameRoom * 2 ? Style.heading : Style.display
                     font.weight: Font.DemiBold
-                    font.letterSpacing: font.pixelSize * Style.displayTracking / 2
+                    font.letterSpacing: (header.width < Sizes.nameRoom * 2 ? Style.heading : Style.display) * Style.headingTracking
                     elide: Text.ElideMiddle
                 }
                 Label {

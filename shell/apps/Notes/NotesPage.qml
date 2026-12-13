@@ -35,7 +35,7 @@ FocusScope {
     // looked for there are no headings: the notes come in the order they were found.
     readonly property var listed: {
         const notes = store ? store.notes : [], out = [];
-        if (!store || store.query !== "") return notes.map(n => ({ note: n, heading: "" }));
+        if (!store || store.listedQuery !== "") return notes.map(n => ({ note: n, heading: "" }));
         const start = new Date(); start.setHours(0, 0, 0, 0);
         const today = start.getTime() / 1000, day = 86400;
         let last = "";
@@ -57,8 +57,12 @@ FocusScope {
     readonly property bool bare: Desk.blank(edit.text)
     readonly property bool unkept: store !== null && edit.text !== store.keptText
 
+    readonly property bool pending: !store || Desk.searching(ready, seek.running, search.text, store.query, store.listedQuery)
+    property bool openResult: false
+
     // --- What the person does ---
     function open(id) {
+        openResult = false;
         asking = false;
         cursorId = id;
         store.go(id, edit.text);
@@ -66,6 +70,7 @@ FocusScope {
         edit.take();
     }
     function fresh() {
+        openResult = false;
         asking = false;
         cursorId = "";
         store.fresh(edit.text);
@@ -76,15 +81,24 @@ FocusScope {
     // A note asked for from outside (takumi notes open <id>).
     function reveal(id) { if (id !== "") open(id); }
     function move(by) {
+        if (pending) return;
         const all = store.notes;
         if (all.length === 0) return;
         const at = all.findIndex(n => n.id === cursorId);
         const to = at < 0 ? 0 : Math.max(0, Math.min(all.length - 1, at + by));
         cursorId = all[to].id;
-        rows.positionViewAtIndex(to, ListView.Contain);
+        showCursor();
         if (wide) store.go(cursorId, edit.text);
     }
     function accept() {
+        if (pending) {
+            // Return can precede both the typing pause and the matching process reply.
+            openResult = true;
+            seek.stop();
+            store.find(search.text);
+            if (pending) return;
+            openResult = false;
+        }
         const all = store.notes;
         if (all.length === 0) return;
         const at = all.findIndex(n => n.id === cursorId);
@@ -94,6 +108,11 @@ FocusScope {
         asking = false;
         reading = false;
         search.take();
+    }
+    function toggleRead() {
+        drawn = !drawn;
+        edit.take();
+        if (!drawn) Qt.callLater(sheet.follow);
     }
     function keepNow() {
         pause.stop();
@@ -124,7 +143,14 @@ FocusScope {
         function onMissed() { page.cursorId = page.store.openId; }
         function onOpenIdChanged() { if (page.store.openId !== "") page.cursorId = page.store.openId; }
         function onNotesChanged() { Qt.callLater(page.showCursor); }
-        function onListRead() { page.markFound(); }
+        function onListRead() {
+            if (page.pending) return;
+            page.markFound();
+            if (page.openResult) {
+                page.openResult = false;
+                if (search.active && !page.broken) page.accept();
+            }
+        }
     }
     // While the field has the keys and something is being looked for, the first note found is the marked one
     // until the arrows move it, so Return opens the first.
@@ -134,24 +160,30 @@ FocusScope {
     }
     // The list changed: the marked row stays in view.
     function showCursor() {
-        const at = listed.findIndex(r => r.note !== null && r.note.id === cursorId);
+        const at = Desk.rowIndex(listed, cursorId);
         if (at >= 0) rows.positionViewAtIndex(at, ListView.Contain);
     }
     function sought() {
+        openResult = false;
         if (search.text.trim() === "") { seek.stop(); cursorId = store.openId; store.find(""); }
         else { cursorId = ""; seek.restart(); }
     }
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
+            if (event.isAutoRepeat) { event.accepted = true; return; }
             if (page.asking) page.asking = false;
             else if (search.text !== "") search.clear();
             else page.close();
             event.accepted = true;
         } else if (event.modifiers & Qt.ControlModifier) {
+            if (event.isAutoRepeat && [Qt.Key_N, Qt.Key_F, Qt.Key_R].includes(event.key)) {
+                event.accepted = true;
+                return;
+            }
             if (event.key === Qt.Key_N) { page.fresh(); event.accepted = true; }
             else if (event.key === Qt.Key_F) { page.look(); event.accepted = true; }
-            else if (event.key === Qt.Key_R) { page.drawn = !page.drawn; if (!page.drawn) edit.take(); event.accepted = true; }
+            else if (event.key === Qt.Key_R && page.noteShown) { page.toggleRead(); event.accepted = true; }
         }
     }
 
@@ -178,6 +210,7 @@ FocusScope {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: Style.heading
+            font.letterSpacing: Style.heading * Style.headingTracking
             text: Words.tr("Notes cannot open its folder")
         }
         Label {
@@ -198,6 +231,7 @@ FocusScope {
         if (noteShown && (store.openId !== "" || !bare)) {
             const kept = store.clash || store.failed || bare ? ""
                        : unkept || store.keeping ? Words.tr("Keeping…") : store.openId !== "" ? Words.tr("Kept") : "";
+            if (!wide && kept !== "" && (unkept || store.keeping)) return kept;
             return [store.openId !== "" ? Words.n(store.words, "{n} word", "{n} words") : "", kept].filter(t => t !== "").join(" · ");
         }
         if (!ready) return "";
@@ -216,14 +250,16 @@ FocusScope {
             id: title
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, Math.max(0, (page.wide ? Sizes.listWidth : header.width) - (back.visible ? back.width : newAct.width) - Style.stepGroup))
             text: Words.tr("Notes")
             font.pixelSize: Style.heading
+            font.letterSpacing: Style.heading * Style.headingTracking
             font.weight: Font.DemiBold
-            font.letterSpacing: Style.displayTracking
         }
         Label {
-            anchors.left: title.right
-            anchors.leftMargin: Style.stepGroup
+            visible: page.wide || back.visible
+            anchors.left: page.wide ? parent.left : title.right
+            anchors.leftMargin: page.wide ? notePane.x + notePane.columnX - Sizes.pad : Style.stepGroup
             anchors.right: back.visible ? back.left : parent.right
             anchors.rightMargin: back.visible ? Style.stepItem : 0
             anchors.baseline: title.baseline
@@ -231,6 +267,15 @@ FocusScope {
             font.pixelSize: Style.body
             dim: Style.textDim
             elide: Text.ElideRight
+        }
+        Act {
+            id: newAct
+            visible: page.listShown
+            x: (page.wide ? Sizes.listWidth : header.width) - width
+            anchors.verticalCenter: parent.verticalCenter
+            strong: true
+            text: Words.tr("New note")
+            onClicked: page.fresh()
         }
         Act {
             id: back
@@ -255,20 +300,13 @@ FocusScope {
         anchors.leftMargin: Sizes.pad
         width: page.wide ? Sizes.listWidth : parent.width - Sizes.pad * 2
 
-        Act {
-            id: newAct
-            anchors.right: parent.right
-            anchors.verticalCenter: search.verticalCenter
-            strong: true
-            text: Words.tr("New note")
-            onClicked: page.fresh()
-        }
         Field {
             id: search
             anchors.top: parent.top
             anchors.left: parent.left
-            anchors.right: newAct.left
-            anchors.rightMargin: Style.stepGroup
+            anchors.right: parent.right
+            anchors.leftMargin: -Sizes.inset
+            onActiveChanged: if (!active) page.openResult = false
             hint: Words.tr("Find in notes")
             onTextChanged: page.sought()
             onMoved: by => page.move(by)
@@ -285,6 +323,9 @@ FocusScope {
             clip: true
             spacing: Style.rowGap
             boundsBehavior: Flickable.StopAtBounds
+            enabled: !page.pending
+            opacity: page.pending ? Style.textFaint : 1
+            Behavior on opacity { NumberAnimation { duration: Style.quick } }
             model: page.listed
             delegate: Item {
                 id: listedRow
@@ -315,7 +356,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             spacing: Style.stepSnug
-            visible: page.ready && page.store.notes.length === 0
+            visible: !page.pending && page.store.notes.length === 0
             Label {
                 width: parent.width
                 wrapMode: Text.Wrap
@@ -407,7 +448,9 @@ FocusScope {
         Item {
             id: sheet
             anchors.top: notice.bottom
+            anchors.topMargin: notice.height > 0 ? Style.stepGroup : 0
             anchors.bottom: foot.top
+            anchors.bottomMargin: foot.height > 0 ? Style.stepGroup : 0
             anchors.left: parent.left
             anchors.right: parent.right
             clip: true
@@ -423,7 +466,7 @@ FocusScope {
             TextEdit {
                 id: edit
                 visible: !page.drawn
-                function take() { forceActiveFocus(); }
+                function take() { if (page.drawn) drawing.forceActiveFocus(); else forceActiveFocus(); }
                 x: notePane.columnX
                 y: -sheet.offset
                 width: notePane.measure
@@ -451,7 +494,7 @@ FocusScope {
                 x: edit.x
                 y: edit.y + edit.topPadding
                 width: edit.width
-                visible: !page.drawn && edit.text !== "" && edit.selectedText === ""
+                visible: !page.drawn && !edit.inputMethodComposing && edit.text !== "" && edit.selectedText === ""
                 text: edit.text.split("\n", 1)[0]
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -477,6 +520,19 @@ FocusScope {
                 font.family: Style.uiFamily
                 font.pixelSize: Sizes.writing
                 onLinkActivated: link => Qt.openUrlExternally(link)
+                Keys.onPressed: event => {
+                    const jump = Math.max(Style.stepBlock, sheet.height - Sizes.writing * 2);
+                    let next = sheet.offset;
+                    if (event.key === Qt.Key_PageDown) next += jump;
+                    else if (event.key === Qt.Key_PageUp) next -= jump;
+                    else if (event.key === Qt.Key_Down) next += Sizes.writing * Sizes.leading;
+                    else if (event.key === Qt.Key_Up) next -= Sizes.writing * Sizes.leading;
+                    else if (event.key === Qt.Key_Home) next = 0;
+                    else if (event.key === Qt.Key_End) next = sheet.room;
+                    else return;
+                    sheet.offset = Math.max(0, Math.min(sheet.room, next));
+                    event.accepted = true;
+                }
             }
             Label {
                 x: edit.x
@@ -489,6 +545,14 @@ FocusScope {
                 font.pixelSize: Sizes.writing
                 dim: Style.textFaint
                 text: Words.tr("Write here. The first line is the note’s title.")
+            }
+            Rectangle {
+                visible: sheet.room > 0
+                anchors.right: parent.right; anchors.rightMargin: Style.stepSnug
+                width: Sizes.rail; radius: width / 2
+                height: Math.min(sheet.height, Math.max(Style.stepRegion, sheet.height * sheet.height / (sheet.height + sheet.room)))
+                y: sheet.room > 0 ? sheet.offset / sheet.room * (sheet.height - height) : 0
+                color: Theme.tint(Style.textFaint)
             }
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -509,29 +573,42 @@ FocusScope {
             width: notePane.column
             spacing: Style.stepSnug
 
-            Item {
-                width: parent.width
-                height: Sizes.act
+            Rectangle {
+                width: Math.min(parent.width, verbs.naturalWidth + Style.stepTight * 2)
+                height: verbs.implicitHeight + Style.stepTight * 2
                 visible: !page.asking && page.store !== null && page.store.openId !== ""
-                Row {
+                color: Theme.surface
+                radius: Style.fieldRadius
+                border.color: Theme.tint(Style.lineHair)
+                border.width: Style.hairline
+                Flow {
                     id: verbs
-                    anchors.left: parent.left
-                    anchors.leftMargin: -Style.stepGroup   // the words line up with the writing, their wash in the margin
-                    anchors.verticalCenter: parent.verticalCenter
+                    readonly property int inset: notePane.column < Sizes.listWidth + Sizes.act ? Style.stepSnug : Style.stepGroup
+                    readonly property real naturalWidth: readButton.width + pinButton.width + filesButton.width + trashButton.width + spacing * 3
+                    x: Style.stepTight; y: Style.stepTight
+                    width: parent.width - Style.stepTight * 2
                     spacing: Style.stepTight
                     Act {
+                        id: readButton
+                        inset: verbs.inset
                         text: page.drawn ? Words.tr("Write") : Words.tr("Read")
-                        onClicked: { page.drawn = !page.drawn; if (!page.drawn) edit.take(); }
+                        onClicked: page.toggleRead()
                     }
                     Act {
+                        id: pinButton
+                        inset: verbs.inset
                         text: page.store && page.store.pinned ? Words.tr("Unpin") : Words.tr("Pin")
                         onClicked: page.store.pin(edit.text, !page.store.pinned)
                     }
                     Act {
+                        id: filesButton
+                        inset: verbs.inset
                         text: Words.tr("Show in Files")
                         onClicked: page.store.files(edit.text)
                     }
                     Act {
+                        id: trashButton
+                        inset: verbs.inset
                         text: Words.tr("Take out")
                         onClicked: page.asking = true
                     }

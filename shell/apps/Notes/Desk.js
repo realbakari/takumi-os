@@ -9,6 +9,13 @@
 // is kept. If that fails, the jobs behind it are dropped and the text stays in the window. A note whose file
 // changed underneath is asked about while it is open, and kept as a new note beside the file when it is left.
 
+// The requested search, visible field and result must agree, including when the field is cleared.
+function searching(ready, paused, text, query, listedQuery) {
+    return !ready || paused || query !== text.trim() || listedQuery !== query;
+}
+// Section labels are rows too, so a note's index in the store is not its position on screen.
+function rowIndex(listed, id) { return listed.findIndex(r => r.note !== null && r.note.id === id); }
+
 function blank(text) { return !/\S/.test(text || ""); }
 
 // A note on the desk: the name its file has ("" until it is first kept), the mark of that file as it was read

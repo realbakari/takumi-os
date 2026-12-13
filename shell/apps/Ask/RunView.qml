@@ -33,20 +33,26 @@ Column {
     // What was asked, or the routine that ran, and when.
     Item {
         width: view.width
-        height: Math.max(request.implicitHeight, kind.implicitHeight)
+        id: heading
+        readonly property bool stacked: kind.text !== "" && width < AskStyle.column * 0.75
+        height: Math.max(request.y + request.implicitHeight, kind.y + kind.implicitHeight)
         Label {
             id: request
-            anchors { left: parent.left; right: kind.left; rightMargin: Style.stepGroup }
+            y: heading.stacked ? kind.height + Style.stepTight : 0
+            width: heading.stacked ? parent.width : parent.width - kind.width - Style.stepGroup
             text: view.isRoutine ? (view.run.routine || view.run.request) : (view.run.request ?? "")
             font.pixelSize: Style.title
             font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             elide: Text.ElideNone
-            maximumLineCount: 4
         }
         Label {
             id: kind
-            anchors { right: parent.right; top: parent.top; topMargin: Style.stepTight }
+            x: heading.stacked ? 0 : parent.width - width
+            y: heading.stacked ? 0 : Style.stepTight
+            width: heading.stacked ? parent.width : Math.min(implicitWidth, parent.width * 0.45)
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
             micro: true
             text: {
                 const parts = [];
@@ -86,10 +92,14 @@ Column {
     Row {
         visible: view.live && view.talk.question === null && !view.talk.cards.some(c => c.state === "running")
         spacing: Style.stepItem
-        height: AskStyle.slot
+        height: Math.max(AskStyle.slot, progressWords.implicitHeight)
         Item { width: AskStyle.slot; height: AskStyle.slot; Ring { anchors.centerIn: parent } }
         Label {
             anchors.verticalCenter: parent.verticalCenter
+            id: progressWords
+            width: view.width - AskStyle.slot - Style.stepItem
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
             text: view.talk ? (view.talk.note || Words.tr("Thinking…")) : ""
             dim: Style.textDim
         }
@@ -105,7 +115,9 @@ Column {
             : (!view.run.said && !!view.run.stopped && !view.waits)
         color: failed ? Theme.danger : view.waits ? Theme.waiting : Theme.foreground
         font.pixelSize: Style.subtitle
-        wrapMode: Text.WordWrap
+        font.weight: Font.Normal
+        lineHeight: 1.2
+        wrapMode: Text.Wrap
         elide: Text.ElideNone
     }
 
@@ -132,7 +144,7 @@ Column {
             height: Math.max(AskStyle.button, implicitHeight)
             text: view.keptWords
             dim: Style.textDim
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             elide: Text.ElideNone
         }
         AskButton { visible: view.keptWords !== ""; text: Words.tr("See routines"); onClicked: view.openRoutines() }

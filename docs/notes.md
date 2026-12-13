@@ -27,15 +27,21 @@ accent, which open when pressed. The first line is drawn as the note's
 heading whether or not it was marked as one, and every line end is kept as
 one. Nothing is changed in the file: this is only how it is read
 (`asDrawn` in `shell/apps/Notes/NotesPage.qml`; `TAKUMI_NOTES_VIEW=read`
-opens the window that way).
+opens the window that way). In Read, use the arrows, Page Up, Page Down,
+Home and End to move through the note. A slim marker on the right shows
+where you are in longer notes.
 
-**The list.** A field to find with, **New note**, then the notes under small
+**The list.** **New note** sits beside the name. Below it is a full-width
+search field (Ctrl+F), then the notes under small
 headings: **Pinned**, then **Today**, **Yesterday**, **This week**, **This
 month** and **Earlier**, by when each was last changed. A row is a note: its
 title, under it when it was last changed ("Today 14:05", "Yesterday",
 "3 December", with the year when it is another) and its next line. A small
 pin marks the pinned ones. The open note has the accent's rail. While words
-are being looked for there are no headings.
+are being looked for there are no headings. Arrows move by note and keep
+the selected row visible. Return waits for the current search to finish
+before opening a result. Changing the search, pressing Escape to clear
+it or leaving the field cancels that request.
 
 
 ## What it leaves out

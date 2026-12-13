@@ -4,7 +4,7 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+AppAction {
     id: act
     property string text: ""
     property bool strong: false
@@ -12,22 +12,15 @@ Pressable {
     implicitWidth: word.implicitWidth + Style.stepGroup * 2
     implicitHeight: Sizes.buttonHeight
     accessibleName: text
-    activeFocusOnTab: true
-    opacity: enabled ? 1 : Style.textFaint
-    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : (strong ? Theme.accentTint(Style.fillSelected) : "transparent")
-    border.width: activeFocus ? Style.hairline : 0
-    border.color: Theme.accent
-    Keys.onSpacePressed: act.clicked()
-    Keys.onReturnPressed: act.clicked()
-    Keys.onEnterPressed: act.clicked()
 
-    Text {
+    primary: strong && !danger
+    flat: !primary
+    Label {
         id: word
         anchors.centerIn: parent
         text: act.text
-        color: act.danger ? Theme.danger : (act.strong ? Theme.accent : Theme.foreground)
-        font.family: Style.uiFamily
+        color: act.danger ? Theme.danger : act.ink
         font.pixelSize: Style.body
-        font.weight: act.strong ? Font.Medium : Font.Normal
+        font.weight: act.strong ? Font.DemiBold : Font.Medium
     }
 }

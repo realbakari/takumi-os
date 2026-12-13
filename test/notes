@@ -224,7 +224,7 @@ fi
 
 # --- The order the window does things in, under node ---
 if [[ -n "$node" ]]; then
-  { sed '/^\.pragma/d' shell/apps/Notes/Desk.js; echo 'module.exports = { blank, make, moving, keeping, keep, leave, go, again, fresh, quit, takeOut, pin, files, next, done };'; } > "$t/Desk.cjs"
+  { sed '/^\.pragma/d' shell/apps/Notes/Desk.js; echo 'module.exports = { searching, rowIndex, blank, make, moving, keeping, keep, leave, go, again, fresh, quit, takeOut, pin, files, next, done };'; } > "$t/Desk.cjs"
   cat > "$t/desk.js" <<'JS'
 const D = require(process.argv[2]), bad = [];
 const is = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ": " + JSON.stringify(got)); };
@@ -232,6 +232,16 @@ const kept = (id, seen) => JSON.stringify({ id: id, seen: seen, title: "T", word
 const shown = (id, text) => JSON.stringify({ id: id, seen: "9-9", text: text, title: "T", words: 2, pinned: true });
 const sent = step => step ? [step.argv.join(" "), step.input ? JSON.parse(step.input) : null] : null;
 let d, s, e;
+
+is("Return waits for the debounce and the matching search", [
+  D.searching(false, false, "", "", ""),
+  D.searching(true, true, "trip", "", ""),
+  D.searching(true, false, "trip", "trip", "old"),
+  D.searching(true, false, " trip ", "trip", "trip"),
+  D.searching(true, false, "", "", "trip")
+], [true, true, true, false, true]);
+const rows = [{note:null}, {note:{id:"A"}}, {note:null}, {note:{id:"B"}}];
+is("scrolling includes date headings and skips missing rows", ["A","B","C"].map(id => D.rowIndex(rows,id)), [1,3,-1]);
 
 // Typing in a new note: nothing kept while it is empty, then one save, with the text on its input alone.
 d = D.make();

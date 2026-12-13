@@ -186,8 +186,8 @@ Item {
             id: title
             text: Words.tr("People")
             font.pixelSize: Style.heading
+            font.letterSpacing: Style.heading * Style.headingTracking
             font.weight: Font.DemiBold
-            font.letterSpacing: Style.displayTracking
         }
         Label {
             anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }

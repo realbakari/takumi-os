@@ -174,8 +174,8 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Words.tr("Calculator")
                 font.pixelSize: Style.heading
+                font.letterSpacing: Style.heading * Style.headingTracking
                 font.weight: Font.DemiBold
-                font.letterSpacing: Style.displayTracking
             }
             Label {
                 anchors.left: title.right
@@ -279,7 +279,7 @@ FocusScope {
                                 text: page.heroNumber
                                 elide: Text.ElideLeft
                                 font.pixelSize: page.wide ? Sizes.heroValueWide : Sizes.heroValue
-                                font.letterSpacing: font.pixelSize * Style.displayTracking / 2
+                                font.letterSpacing: (page.wide ? Sizes.heroValueWide : Sizes.heroValue) * Style.displayTracking / 2
                                 dim: page.heroResult ? 1 : Style.textFaint
                             }
                             Label {

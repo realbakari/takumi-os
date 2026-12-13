@@ -5,21 +5,15 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+AppAction {
     id: verb
     property string glyph: ""
     property string text: ""
     property string why: ""              // why it cannot run now
-    property bool primary: false
     implicitWidth: row.implicitWidth + Style.stepBlock * 2
     implicitHeight: Sizes.verb
-    radius: height / 2
-    raised: !primary
     enabled: why === ""
     accessibleName: text + (why ? ". " + why : "")
-    color: primary ? (pressed ? Qt.darker(Theme.accent, 1.08) : hovered ? Qt.lighter(Theme.accent, 1.04) : Theme.accent)
-         : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-    readonly property color ink: primary ? Theme.background : Theme.foreground
 
     Row {
         id: row
@@ -30,12 +24,12 @@ Pressable {
             anchors.verticalCenter: parent.verticalCenter
             glyph: verb.glyph
             size: Style.iconSmall
-            color: Theme.withAlpha(verb.ink, verb.primary ? 1 : (verb.enabled ? Style.textDim : Style.textFaint))
+            color: Theme.withAlpha(verb.ink, verb.primary ? 1 : Style.textDim)
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
             text: verb.why !== "" ? verb.text + " · " + verb.why : verb.text
-            color: Theme.withAlpha(verb.ink, verb.enabled ? 1 : Style.textFaint)
+            color: verb.ink
             font.pixelSize: Style.body
             font.weight: verb.primary ? Font.DemiBold : Font.Medium
         }

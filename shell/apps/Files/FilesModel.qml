@@ -50,9 +50,19 @@ Item {
         }
         return (x.length - y.length) || (a < b ? -1 : a > b ? 1 : 0);
     }
-    property int current: -1             // the item the keys are on
-    property var chosen: ({})            // name → true: what is chosen, in either lens
-    property int anchor: -1              // where a Shift range starts
+    // Rows move when the sort changes or the watcher sends a new listing.
+    // Resolve the cursor and Shift anchor by filename before another action can use them.
+    property string cursorName: ""
+    property string anchorName: ""
+    property var chosen: Object.create(null)
+    readonly property var positions: {
+        const indices = Object.create(null);
+        for (let i = 0; i < view.length; ++i) indices[view[i].name] = i;
+        return indices;
+    }
+    readonly property int current: positions[cursorName] ?? -1
+    readonly property int anchor: positions[anchorName] ?? -1
+    onPositionsChanged: reconcile()
     readonly property var chosenItems: view.filter(i => chosen[i.name] === true)
     readonly property int chosenCount: chosenItems.length
     readonly property var currentItem: current >= 0 && current < view.length ? view[current] : null
@@ -202,10 +212,10 @@ Item {
         if (folder !== "" && path !== folder) { back = back.concat([folder]); forth = []; }
         open(path, select ?? "");
     }
-    function open(path, select) {
-        if (path === folder && loaded) { if (select) pick(select); return; }
+    function open(path, select, force) {
+        if (!force && path === folder && loaded) { if (select) pick(select); return; }
         pendingSelect = select;
-        if (folder !== path) { chosen = ({}); current = -1; anchor = -1; renaming = ""; finding = ""; if (seeking) endSeek(); }
+        if (folder !== path) { clearSelection(); items = []; renaming = ""; finding = ""; if (seeking) endSeek(); }
         folder = path; loaded = false; problem = ""; peeking = false; withFor = "";
         watcher.running = false;
         watcher.command = ["takumi", "files", "watch", path];
@@ -217,18 +227,11 @@ Item {
 
     function heard(j) {
         if (j.event === "gone") { problem = Words.tr("This folder has gone."); if (parentFolder !== "") open(parentFolder, ""); return; }
-        if (j.event === "refused") { problem = Words.tr("This folder cannot be read: it belongs to someone else."); return; }
+        if (j.event === "refused") { items = []; loaded = false; writable = false; problem = Words.tr("This folder cannot be read: it belongs to someone else."); return; }
         if (!Array.isArray(j.items)) return;
-        const keep = currentItem ? currentItem.name : "";
         folder = j.folder; name = j.name; parentFolder = j.parent; writable = j.writable; disk = j.disk;
         items = j.items; loaded = true; problem = "";
-        // What was chosen stays chosen while it is still there.
-        const names = {}; for (const i of items) names[i.name] = true;
-        const left = {}; for (const n in chosen) if (names[n]) left[n] = true;
-        chosen = left;
         if (pendingSelect !== "") { pick(pendingSelect); pendingSelect = ""; }
-        else if (keep !== "") { const at = view.findIndex(i => i.name === keep); current = at >= 0 ? at : Math.min(current, view.length - 1); }
-        else if (current >= view.length) current = view.length - 1;
         if (peeking) peekNow();
     }
     Process {
@@ -244,31 +247,54 @@ Item {
     }
 
     // --- Choosing --------------------------------------------------------------------------------------
+    function clearSelection() {
+        chosen = Object.create(null);
+        cursorName = ""; anchorName = ""; peeking = false;
+    }
+    function reconcile() {
+        if (!chosen) return;
+        const left = Object.create(null);
+        for (const n of Object.keys(chosen)) if (positions[n] !== undefined) left[n] = true;
+        chosen = left;
+        if (positions[cursorName] === undefined) {
+            cursorName = Object.keys(left)[0] ?? "";
+            if (!cursorName) peeking = false;
+            else if (peeking) peekNow();
+        }
+        if (positions[anchorName] === undefined) anchorName = cursorName;
+    }
     function pick(n) {
-        const at = view.findIndex(i => i.name === n);
-        if (at < 0) return;
-        current = at; anchor = at;
-        const c = {}; c[n] = true; chosen = c;
+        if (positions[n] !== undefined) moveTo(positions[n], false);
     }
     function moveTo(at, extend) {
         if (!view.length) return;
         at = Math.max(0, Math.min(view.length - 1, at));
+        const c = Object.create(null);
         if (extend) {
-            if (anchor < 0) anchor = current < 0 ? at : current;
-            const c = {}, a = Math.min(anchor, at), b = Math.max(anchor, at);
-            for (let k = a; k <= b; k++) c[view[k].name] = true;
-            chosen = c; current = at;
-        } else { current = at; anchor = at; const c = {}; c[view[at].name] = true; chosen = c; }
+            const start = anchor < 0 ? (current < 0 ? at : current) : anchor;
+            anchorName = view[start].name;
+            for (let k = Math.min(start, at); k <= Math.max(start, at); k++) c[view[k].name] = true;
+        } else { anchorName = view[at].name; c[anchorName] = true; }
+        cursorName = view[at].name; chosen = c;
         if (peeking) peekNow();
     }
     function toggle(at) {
         if (at < 0 || at >= view.length) return;
-        const c = Object.assign({}, chosen), n = view[at].name;
+        const c = Object.assign(Object.create(null), chosen), n = view[at].name;
         if (c[n]) delete c[n]; else c[n] = true;
-        chosen = c; current = at; anchor = at;
+        chosen = c;
+        cursorName = c[n] ? n : (Object.keys(c)[0] ?? "");
+        anchorName = cursorName;
+        if (!cursorName) peeking = false;
+        else if (peeking) peekNow();
     }
-    function chooseAll() { const c = {}; for (const i of view) c[i.name] = true; chosen = c; }
-    function targets() { return chosenItems.length ? chosenItems : currentItem ? [currentItem] : []; }
+    function chooseAll() {
+        const c = Object.create(null);
+        for (const i of view) c[i.name] = true;
+        chosen = c;
+        if (!cursorName && view.length) { cursorName = view[0].name; anchorName = cursorName; }
+    }
+    function targets() { return chosenItems; }
     function targetPaths() { return targets().map(i => pathOf(i)); }
 
     // Letters typed find the first name that starts with them; a pause starts a new word.

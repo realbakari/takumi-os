@@ -4,34 +4,19 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Pressable {
+AppAction {
     id: button
     property string text: ""
-    property bool primary: false
+    flat: !primary
     property bool small: false            // inside a row: a little lower
     width: label.implicitWidth + Style.space(primary ? 40 : 24)
     height: small ? Style.rowHeightCompact - Style.stepItem : Style.setupButton
-    radius: height / 2
-    color: primary ? Theme.accent : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-    opacity: enabled ? 1 : 0.4
-    Behavior on opacity { NumberAnimation { duration: Style.fade } }
     accessibleName: text
-    Keys.onSpacePressed: button.clicked()
-    activeFocusOnTab: true
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -Style.stepHair
-        radius: height / 2
-        color: "transparent"
-        border.width: 2
-        border.color: Theme.accentTint(Style.rimLit)
-        visible: button.activeFocus
-    }
     Label {
         id: label
         anchors.centerIn: parent
         text: button.text
-        color: button.primary ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textDim)
+        color: button.ink
         font.pixelSize: button.small ? Style.body : Style.subtitle
         font.weight: Font.DemiBold
     }

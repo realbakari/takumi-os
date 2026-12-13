@@ -106,7 +106,7 @@ Item {
             height: Math.max(grid.height, grid.contentHeight)
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: m => {
-                tiles.store.chosen = ({});
+                tiles.store.clearSelection();
                 if (m.button === Qt.RightButton) { const p = mapToItem(null, m.x, m.y); tiles.menu(p.x, p.y); }
             }
         }

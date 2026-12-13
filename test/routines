@@ -266,6 +266,9 @@ check "the window runs Intent with steps, and the commands it names exist" 'grep
 check "Ask is an app with its face" 'grep -q "^Exec=takumi ask open$" default/applications/takumi-ask.desktop && grep -q "^Icon=takumi-ask$" default/applications/takumi-ask.desktop && [[ -f default/app-faces/takumi-ask.svg ]] && grep -q "	takumi-ask	takumi-ask	" default/app-faces/apps.tsv'
 check "the install puts Takumi's apps where the Palette finds them" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
 
+check "the approval card never limits command lines, even at narrow widths" '! grep -q "maximumLineCount" shell/apps/Ask/StepCard.qml && grep -q "wrapMode: Text.WrapAnywhere" shell/apps/Ask/StepCard.qml'
+check "recording blocks typed submission, and Stop cancels dictation" 'grep -q "if (!ready || recording || input.inputMethodComposing) return" shell/apps/Ask/Composer.qml && grep -q "if (composer.recording) composer.ear.cancel()" shell/apps/Ask/Composer.qml'
+
 # --- The window's reading of the transcript (shell/apps/Ask/History.js), under node.
 if command -v node >/dev/null; then
   sed '/^\.pragma/d' shell/apps/Ask/History.js > "$t/history.js"

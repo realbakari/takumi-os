@@ -37,7 +37,7 @@ glyphs=$( { grep -ohE 'glyph: ?"[a-zA-Z]+"' commands/*/* | sed -E 's/.*"([a-zA-Z
 for g in $glyphs; do grep -qx "$g" <<< "$icons" || { echo "glyph \"$g\" is used by a row but not in Icons.js"; status=1; }; done
 
 builtin=" Item Rectangle Text TextInput TextEdit Image Canvas Row Column Repeater ListView GridView BorderImage CaptureSession ScreencopyView VideoOutput MouseArea Timer NumberAnimation ColorAnimation
- SequentialAnimation ParallelAnimation PauseAnimation PropertyAction ScriptAction Behavior Connections Gradient GradientStop TextMetrics Translate Shape ShapePath PathSvg PathText RectangularShadow QtObject Component
+ SequentialAnimation ParallelAnimation PauseAnimation PropertyAction ScriptAction Behavior Connections Gradient GradientStop TextMetrics Translate Shape ShapePath PathLine RadialGradient PathSvg PathText RectangularShadow QtObject Component
  Process SplitParser StdioCollector FileView IpcHandler PanelWindow Variants Scope ShellRoot Singleton SystemClock Region LazyLoader 
  WlSessionLock WlSessionLockSurface PamContext FloatingWindow NotificationServer IconImage Grid FocusScope WheelHandler Flow Loader HoverHandler Component DropArea Flickable PointHandler PinchHandler DragHandler ClippingRectangle AnchorChanges State FontMetrics ListModel "
 local=" $(find shell -name '*.qml' -exec basename {} .qml \; | tr '\n' ' ') "
@@ -120,6 +120,15 @@ fi
 if [[ ! -f shell/lock.qml ]] || grep -qE 'import "(Core|Sky)"' shell/lock.qml; then
   echo "shell/lock.qml is missing or not isolated from Core/Sky"; status=1
 fi
+
+# A grouped font binding that reads font.pixelSize while setting
+# font.letterSpacing can loop at runtime, even when qmlcachegen succeeds.
+if grep -nE 'font\.letterSpacing:.*font\.pixelSize' $qml; then
+  echo "derive letter spacing from the type scale, independent of the font binding"; status=1
+fi
+for f in Calendar/Act Focus/Verb Health/Verb MoveIn/Button People/Verb Phone/Button Studio/Verb; do
+  grep -q '^AppAction {' "shell/apps/$f.qml" || { echo "$f lost shared keyboard activation"; status=1; }
+done
 
 # An app's icon is drawn one way (shell/Parts/AppIcon.qml, docs/look.md): Takumi's own whole, another maker's
 # untouched on Takumi's plate. Everywhere the shell draws an app's icon uses it; the system tray's status icons

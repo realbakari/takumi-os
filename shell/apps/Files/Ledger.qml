@@ -230,7 +230,7 @@ Item {
             height: Math.max(rows.height, rows.contentHeight)
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: m => {
-                ledger.store.chosen = ({});
+                ledger.store.clearSelection();
                 if (m.button === Qt.RightButton) { const p = mapToItem(null, m.x, m.y); ledger.menu(p.x, p.y); }
             }
         }

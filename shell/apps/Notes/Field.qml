@@ -1,4 +1,4 @@
-// A line to type on, with what belongs there said faintly until you do, and a hairline under it that takes the
+// A line to type on, with what belongs there said faintly until you do, and a rim that takes the
 // accent while it has the keys. Return says accepted; the up and down arrows say moved, for walking the list.
 import QtQuick
 import "../Look"
@@ -15,18 +15,31 @@ Item {
     function clear() { input.text = ""; }
     implicitHeight: Sizes.field
 
+    Rectangle {
+        anchors.fill: parent
+        radius: Style.fieldRadius
+        color: input.activeFocus ? Theme.accentTint(Style.fillHover) : Theme.tint(Style.fillHover)
+        border.width: Style.hairline
+        border.color: input.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
+        Behavior on border.color { ColorAnimation { duration: Style.recolor } }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: field.take() }
+    }
     Label {
         anchors.left: parent.left
+        anchors.leftMargin: Sizes.inset
         anchors.right: parent.right
+        anchors.rightMargin: Sizes.inset
         anchors.verticalCenter: parent.verticalCenter
         visible: input.text === ""
         text: field.hint
-        dim: Style.textFaint
+        dim: Style.textDim
     }
     TextInput {
         id: input
         anchors.left: parent.left
+        anchors.leftMargin: Sizes.inset
         anchors.right: parent.right
+        anchors.rightMargin: Sizes.inset
         anchors.verticalCenter: parent.verticalCenter
         clip: true
         color: Theme.foreground
@@ -42,12 +55,5 @@ Item {
         Keys.onEnterPressed: field.accepted()
         Keys.onUpPressed: field.moved(-1)
         Keys.onDownPressed: field.moved(1)
-    }
-    Rectangle {
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: Style.hairline
-        color: input.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
-        Behavior on color { ColorAnimation { duration: Style.recolor } }
     }
 }

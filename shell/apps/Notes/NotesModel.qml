@@ -65,6 +65,7 @@ Scope {
     // --- Reading the list: an answer that is not the list never replaces a list that was read. ---
     property bool again: false
     property string listed: ""
+    property string listedQuery: ""          // the query whose rows are actually on screen
     Process {
         id: reader
         stdout: StdioCollector {
@@ -78,6 +79,7 @@ Scope {
                     // The same list again (the minute's reading) is not given again: the rows stay where they are.
                     const now = JSON.stringify(v.notes);
                     if (now !== store.listed) { store.listed = now; store.notes = v.notes; }
+                    store.listedQuery = store.query;
                     store.loaded = true;
                     store.listRead();
                 }
