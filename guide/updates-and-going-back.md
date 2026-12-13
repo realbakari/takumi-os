@@ -22,7 +22,7 @@ holds it like any other message.
 To update, press `Super+Space` and type `update`. The row says how many are
 waiting and names the ones you know: "Update Takumi · 42 waiting · Firefox
 and Linux among them · yours is not touched until you restart". When nothing
-is waiting it says "Takumi is up to date", and Enter looks again.
+is waiting it says "No updates waiting". Press Enter to check again and verify the desktop.
 
 Enter on the row starts it. The Core asks "Prepare it?", then for your
 password, then shows each step under the row. At the end it asks whether to
@@ -45,6 +45,9 @@ packages. Your local changes are preserved.
 After a desktop update, look for **Desktop loaded** and the seven-character
 build number. Run `takumi update check` to see the running build again.
 If it reports a different build installed, sign out and back in.
+“Running desktop unverified” means the check could read the installed
+build but could not confirm which desktop is on screen. Run the check
+again from a terminal in your desktop session.
 
 ## A new system beside yours
 

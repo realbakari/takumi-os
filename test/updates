@@ -97,12 +97,12 @@ reset
 
 # ---- Looking
 out=$(last takumi update check)
-check "the count and the names a person knows ($out)" '[[ "$out" == "3 updates are waiting, Firefox and Linux among them" ]] && [[ "$(json "[.count, .important, .ready, .room, .checked]")" == "[3,[\"Firefox\",\"Linux\"],false,\"20261101-000000\",$now]" ]]'
+check "the count and the names a person knows ($out)" '[[ "$out" == "3 updates are waiting, Firefox and Linux among them · Installed 0000000 · Running desktop unverified" ]] && [[ "$(json "[.count, .important, .ready, .room, .checked]")" == "[3,[\"Firefox\",\"Linux\"],false,\"20261101-000000\",$now]" ]]'
 check "the update row says how many and what (asks twice: it updates)" '[[ "$(row update update:main)" == "Update Takumi|3 waiting · Firefox and Linux among them · yours is not touched until you restart|2|true|takumi update" ]]'
 echo 2 > "$FAKE/checkupdates-rc"; : > "$FAKE/updates"
 out=$(last takumi update check)
-check "nothing new ($out)" '[[ "$out" == "Takumi is up to date" && "$(json .count)" == 0 ]]'
-check "the row then offers to look again" '[[ "$(row updates update:main)" == "Takumi is up to date|Looked at 10:00 · Enter to look again|0|true|takumi update check" ]]'
+check "nothing new ($out)" '[[ "$out" == "Installed 0000000 · Running desktop unverified" && "$(json .count)" == 0 ]]'
+check "the row then offers to look again" '[[ "$(row updates update:main)" == "No updates waiting|Looked at 10:00 · Enter to verify the desktop|0|true|takumi update check" ]]'
 echo 1 > "$FAKE/checkupdates-rc"; rc=0; out=$(last takumi update check) || rc=$?
 check "no answer from the mirrors: 1, in words, and what was known stays ($out)" '[[ $rc -eq 1 && "$out" == "The package mirrors did not answer: try again when the internet works" && "$(json .checked)" == "$now" ]]'
 echo 2 > "$FAKE/checkupdates-rc"; touch "$FAKE/offline"; rc=0; out=$(last takumi update check) || rc=$?

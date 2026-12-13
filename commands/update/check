@@ -114,18 +114,38 @@ fi
 write "$n" "$imp" "$now"
 
 if [[ $mode == manual ]]; then
-  # Only a live shell can confirm which revision it started from.
-  if [[ -n "${WAYLAND_DISPLAY:-}" ]] && live=$(source_desktop); then
-    core_note "Desktop running ${live:0:7}"
-    if [[ "$live" != "$(source_installed)" && "$ready" != true ]]; then
-      core_done "A different desktop is installed. Sign out and back in to load it."
-      exit 0
-    fi
+  # The Core replaces progress notes with the last line. Keep the evidence
+  # on that line, even when this terminal has no WAYLAND_DISPLAY of its own.
+  installed=$(source_installed)
+  if [[ "$installed" =~ ^[0-9a-f]{40}$ ]]; then
+    desktop=$(words "Installed {build}" build="${installed:0:7}")
+  else
+    desktop=$(words "Installed build unknown")
   fi
-  w=$(among "$imp"); w=${w:+, $w}
-  if [[ $ready == true ]]; then core_done "An update is ready: restart to use it"
-  elif (( n == 0 )); then core_done "Takumi is up to date"
-  else core_done "$(words_n "$n" "{n} update is waiting" "{n} updates are waiting")$w"; fi
+  if live=$(source_desktop); then
+    if [[ "$live" == "$installed" ]]; then
+      desktop=$(words "Desktop running {build}" build="${live:0:7}")
+    else
+      desktop+=" · $(words "Running {build}" build="${live:0:7}")"
+      if [[ $ready != true ]]; then
+        desktop+=" · $(words "Sign out and back in to load it.")"
+      fi
+    fi
+  else
+    desktop+=" · $(words "Running desktop unverified")"
+  fi
+  if [[ $ready == true ]]; then
+    core_done "$(words "An update is ready: restart to use it") · $desktop"
+  elif (( n == 0 )); then
+    if [[ -n "$live" && "$live" == "$installed" ]]; then
+      core_done "$desktop · $(words "Takumi is up to date")"
+    else
+      core_done "$desktop"
+    fi
+  else
+    w=$(among "$imp"); w=${w:+, $w}
+    core_done "$(words_n "$n" "{n} update is waiting" "{n} updates are waiting")$w · $desktop"
+  fi
   exit 0
 fi
 # Once a day at most, and not when a new system is already staged (prepare says that itself).

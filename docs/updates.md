@@ -13,7 +13,7 @@ Type "update" in the Palette. The rows come from `commands/palette/time`:
 | When | Row | Enter |
 |---|---|---|
 | updates are waiting | Update Takumi · 42 waiting · Firefox and Linux among them · yours is not touched until you restart | `takumi update` (asks first) |
-| none are | Takumi is up to date · Looked at 09:12 · Enter to look again | `takumi update check` |
+| none are | No updates waiting · Looked at 09:12 · Enter to verify the desktop | `takumi update check` |
 | it never looked | Update Takumi, and Look for updates | either |
 | a new system is ready | Restart to use the update · the one you use now stays one restart away | restart (asks first) |
 | preparing is possible here | Prepare updates on the charger · Off · builds the next system while plugged in | turns it on (asks first) |
@@ -55,9 +55,11 @@ look fetched (`checkupdates --nosync`). `takumi session start` runs it at
 every login, so a restart into the new system no longer shows the old count
 and "restart to use it" until the hourly look.
 
-`takumi update check` by hand is a conversation: "Looking for updates…", then
-"42 updates are waiting, Firefox and Linux among them" or "Takumi is up to
-date".
+A manual `takumi update check` keeps the build in the final result.
+Only a running Core matching the installed revision with no pending
+updates earns “Takumi is up to date”. A mismatch shows both revisions.
+If IPC cannot confirm a build, the result says “Running desktop unverified”.
+The Palette uses the cached update count without making an IPC request.
 
 The last remote commit is stored in `source`. A local recount compares it
 with the installed commit so pending desktop updates survive a login.

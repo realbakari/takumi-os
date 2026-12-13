@@ -203,7 +203,7 @@ if has update updates upgrade software; then
     N=$count M=$M row '{id: "update:main", title: "Update Takumi", subtitle: ([env.N + " waiting", env.M, "yours is not touched until you restart"] | map(select(. != "")) | join(" · ")),
       glyph: "restart", kind: "Update", keywords: "update updates upgrade software new version", risk: 2, converse: true, run: ["takumi", "update"], score: 0.9}'
   elif [[ -n "$checked" && "$checked" != 0 ]]; then
-    W=$(clock_say_when "$checked") row '{id: "update:main", title: "Takumi is up to date", subtitle: ("Looked " + env.W + " · Enter to look again"),
+    W=$(clock_say_when "$checked") row '{id: "update:main", title: "No updates waiting", subtitle: ("Looked " + env.W + " · Enter to verify the desktop"),
       glyph: "restart", kind: "Update", keywords: "update updates upgrade software new version check", converse: true, run: ["takumi", "update", "check"], score: 0.85}'
   else
     row '{id: "update:main", title: "Update Takumi", subtitle: "A new system with the latest software; yours is not touched until you restart",
