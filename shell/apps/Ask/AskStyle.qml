@@ -10,7 +10,7 @@ Singleton {
     readonly property int windowHeight: Style.space(760)
     readonly property int column:       Style.space(640)   // the conversation's measure: the Palette's width
     readonly property int pad:          Style.stepRegion   // the window's margin
-    readonly property int header:       Style.coreHeight   // the band at the top, as tall as the Core
+    readonly property int header:       Style.barHeight    // the band at the top: the window's bar
     readonly property int tab:          Style.space(30)    // Ask and Routines in the band
     readonly property int button:       Style.space(34)    // a capsule button on a card
     readonly property int chip:         Style.space(30)    // a choice in the schedule

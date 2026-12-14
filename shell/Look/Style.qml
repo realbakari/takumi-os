@@ -49,6 +49,7 @@ Singleton {
     readonly property int niriGap:        10          // unscaled niri layout gap (defaults.kdl)
     readonly property int gap:            space(10)   // niri's layout gap; the Core floats by this much
     readonly property int hairline:       1
+    readonly property int barHeight:      space(46)   // an app window's bar, its page header: as tall as a GTK header
     readonly property int coreHeight:     space(52)   // the Core at rest: a capsule, its radius half of this
     readonly property int coreRadius:     space(26)
     readonly property int coreOpenRadius: space(24)   // concentric outer curve; nested radii subtract their inset

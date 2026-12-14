@@ -1,5 +1,8 @@
 // One frame for Takumi apps. Only this window opts out of platform decorations.
 // Browsers and other clients keep their own toolbars and menus.
+// The bar is the page's header, one 46 px band, the height of a GTK header: the page's name (heading) and a
+// sentence of what it shows now ("12 items · 182 KB"), or a toolbar of the page's own (its tabs, its one
+// primary action), then the window's controls. A page never prints its name again below it.
 import QtQuick
 import QtQuick.Window
 import Quickshell.Io
@@ -12,6 +15,8 @@ Window {
     property int preferredHeight: Style.space(640)
     property size minimumSize: Qt.size(Style.space(300), Style.space(240))
     property Component toolbar: null
+    property string heading: Words.tr(title)   // the page's name in the bar; a page may name where it is
+    property string sentence: ""               // what the page shows now, dim beside the heading
     default property alias pages: body.data
     flags: Qt.Window | Qt.FramelessWindowHint
     minimumWidth: minimumSize.width
@@ -41,7 +46,7 @@ Window {
         Rectangle {
             id: bar
             width: parent.width
-            height: frame.toolbar ? Style.coreHeight : Style.space(38)
+            height: Style.barHeight
             color: Theme.surface
             MouseArea {
                 anchors.fill: parent
@@ -58,12 +63,27 @@ Window {
                 sourceComponent: frame.toolbar
                 active: !!frame.toolbar
             }
-            Label {
+            Row {
                 visible: !frame.toolbar
-                anchors { left: parent.left; leftMargin: Style.stepBlock; right: controls.left; verticalCenter: parent.verticalCenter }
-                text: Words.tr(frame.title)
-                font.weight: Font.DemiBold
-                dim: frame.active ? 1 : Style.textDim
+                anchors { left: parent.left; leftMargin: Style.stepBlock; right: controls.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                spacing: Style.stepItem
+                Label {
+                    id: headingLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, parent.width)
+                    elide: Text.ElideRight
+                    text: frame.heading
+                    font.weight: Font.DemiBold
+                    dim: frame.active ? 1 : Style.textDim
+                }
+                Label {
+                    visible: frame.sentence !== "" && width > Style.space(40)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - headingLabel.width - parent.spacing)
+                    elide: Text.ElideRight
+                    text: frame.sentence
+                    dim: Style.textDim
+                }
             }
             Row {
                 id: controls
@@ -102,9 +122,9 @@ Window {
                     flat: true
                     width: Style.space(30); height: width
                     accessibleName: Words.tr("Close window")
-                    color: hovered || pressed ? Theme.withAlpha(Theme.danger, Style.fillTileOn) : "transparent"
+                    // Closing loses nothing (drafts are kept), so it is not red: red is for what fails or destroys.
                     onClicked: frame.close()
-                    Icon { anchors.centerIn: parent; name: "cross"; size: Style.iconSmall; color: closeButton.hovered ? Theme.danger : Theme.foreground }
+                    Icon { anchors.centerIn: parent; name: "cross"; size: Style.iconSmall; color: Theme.foreground }
                 }
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
