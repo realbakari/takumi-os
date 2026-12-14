@@ -3283,5 +3283,9 @@
   "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Hakuna programu iliyoomba kamera, mahali ulipo, picha za skrini, mandharinyuma au kufanya kazi chinichini",
   "Open “{name}” with": "Fungua “{name}” kwa",
   "Open with": "Fungua kwa",
-  "Last used": "Ilitumika mwisho"
+  "Last used": "Ilitumika mwisho",
+  "{app} wants to put this picture on your sky": "{app} inataka kuweka picha hii kwenye anga lako",
+  "An app wants to put this picture on your sky": "Programu inataka kuweka picha hii kwenye anga lako",
+  "Only the sky changes; the colours stay": "Anga pekee hubadilika; rangi zinabaki",
+  "Put it on the sky": "Iweke angani"
 }

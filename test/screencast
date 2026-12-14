@@ -7,7 +7,8 @@
 # The same backend asks the Core when an app wants the camera, your location and the like (Access): the
 # portal's sentence and a mark go to the Core, yes and no go back, choices go on to GTK, and an app giving up
 # ends the question. And which app opens a file (AppChooser): the apps offered go to the Core with the last one
-# chosen first, the one chosen goes back, and one that was not offered is refused.
+# chosen first, the one chosen goes back, and one that was not offered is refused. Screenshots (an area niri
+# draws, or the whole screen), a colour from the screen and a picture for the sky go to Takumi's own tools.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 status=0; n=0
@@ -15,7 +16,9 @@ check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
 p=default/portal/core.py
 
 check "ScreenCast goes to Takumi's backend first, GNOME's after" 'grep -qx "org.freedesktop.impl.portal.ScreenCast=takumi-core;gnome;" etc/xdg/xdg-desktop-portal/niri-portals.conf'
-check "its portal file names the backend, ScreenCast, Access and AppChooser, for niri" '[[ "$(sed -n "s/^DBusName=//p; s/^Interfaces=//p; s/^UseIn=//p" default/portal/takumi-core.portal | tr "\n" " ")" == "org.freedesktop.impl.portal.desktop.takumi.core org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.AppChooser; niri; " ]]'
+check "its portal file names the backend and the five it answers, for niri" '[[ "$(sed -n "s/^DBusName=//p; s/^Interfaces=//p; s/^UseIn=//p" default/portal/takumi-core.portal | tr "\n" " ")" == "org.freedesktop.impl.portal.desktop.takumi.core org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.AppChooser;org.freedesktop.impl.portal.Screenshot;org.freedesktop.impl.portal.Wallpaper; niri; " ]]'
+check "Screenshot and Wallpaper go to Takumi's backend first, GNOME's after" 'grep -qx "org.freedesktop.impl.portal.Screenshot=takumi-core;gnome;" etc/xdg/xdg-desktop-portal/niri-portals.conf && grep -qx "org.freedesktop.impl.portal.Wallpaper=takumi-core;gnome;" etc/xdg/xdg-desktop-portal/niri-portals.conf'
+check "the Core takes a picture for the sky and shows it" 'grep -q "function sky(fifo: string, picture: string, app: string)" shell/shell.qml && grep -q "confirmPicture" shell/Core/Approval.qml'
 check "AppChooser goes to Takumi's backend first, GTK's after" 'grep -qx "org.freedesktop.impl.portal.AppChooser=takumi-core;gtk;" etc/xdg/xdg-desktop-portal/niri-portals.conf && grep -q "org.freedesktop.impl.portal.AppChooser;" default/portal/takumi-core.portal'
 check "the Core takes an open-with question and lists the apps" 'grep -q "function choose(fifo: string, what: string, last: string, apps: string)" shell/shell.qml && grep -q "function chosen(id)" shell/Sources/Approvals.qml && grep -q "AppPick {" shell/Core/Approval.qml'
 check "Access goes to Takumi's backend first, GTK's after" 'grep -qx "org.freedesktop.impl.portal.Access=takumi-core;gtk;" etc/xdg/xdg-desktop-portal/niri-portals.conf'
@@ -239,6 +242,68 @@ r=$(opn "late org.inkscape.Inkscape" "" more)
 check "an app offered while you chose may be the choice" '[[ "$r" == "0 [('"'"'choice'"'"', '"'"'org.inkscape.Inkscape'"'"')]" ]]'
 r=$(opn wait "" close)
 check "the app gives up while you choose: cancelled" '[[ "$r" == "1 []" ]]'
+
+# --- Screenshot, PickColor and Wallpaper, against stand-ins for takumi and niri.
+cat > "$t/takumi" <<'K'
+#!/bin/bash
+printf 'takumi %s\n' "$*" >> "$T/tools"
+case "$1 $2" in
+  "screen shot") [[ -s "$T/shot" ]] || exit 3; cat "$T/shot" ;;
+  "theme sky") [[ -f "$3" ]] ;;
+esac
+K
+cat > "$t/niri" <<'K'
+#!/bin/bash
+printf 'niri %s\n' "$*" >> "$T/tools"; cat "$T/color" 2>/dev/null
+K
+chmod +x "$t/takumi" "$t/niri"
+cat > "$t/tools.py" <<'C'
+import sys
+from gi.repository import Gio, GLib
+what, arg, then = sys.argv[1], sys.argv[2], sys.argv[3]
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+N, P = "org.freedesktop.impl.portal.desktop.takumi.core", "/org/freedesktop/portal/desktop"
+if what == "wallpaper":
+    I, m = "org.freedesktop.impl.portal.Wallpaper", "SetWallpaperURI"
+    args = GLib.Variant("(osssa{sv})", ("/r/5", "org.example.Photos", "", arg, {"show-preview": GLib.Variant("b", then in ("preview", "close")),
+                                                                                 "set-on": GLib.Variant("s", "both")}))
+else:
+    I, m = "org.freedesktop.impl.portal.Screenshot", what
+    args = GLib.Variant("(ossa{sv})", ("/r/5", "org.example.Notes", "", {"interactive": GLib.Variant("b", arg == "yes")}))
+if then == "close":
+    GLib.timeout_add(1500, lambda: bus.call_sync(N, "/r/5", "org.freedesktop.impl.portal.Request", "Close", None, None, 0, 5000, None) and False)
+loop = GLib.MainLoop(); out = []
+bus.call(N, P, I, m, args, None, 0, 20000, None, lambda c, r: (out.append(c.call_finish(r).unpack()), loop.quit()))
+loop.run(); r = out[0]
+print(r[0], sorted(r[1].items()) if len(r) > 1 else "")
+C
+cat > "$t/trun" <<'R'
+TAKUMI_PORTAL_ASK=$T/ask TAKUMI_PORTAL_TAKUMI=$T/takumi TAKUMI_PORTAL_NIRI=$T/niri python3 "$P" & sleep 0.8
+python3 "$T/tools.py" "$@"
+R
+tool() { : > "$t/tools"; : > "$t/asked"; printf '%s\n' "$1" > "$t/answer"; shift
+  T=$t P=$PWD/$p timeout 40 dbus-run-session -- bash "$t/trun" "$@" 2>/dev/null | tail -n 1; }
+pic="$t/Beach day.png"; printf 'png' > "$pic"; echo "$pic" > "$t/shot"
+r=$(tool "" Screenshot yes plain)
+check "a screenshot to choose: niri draws the area, the picture goes back by its address ($r)" '[[ "$r" == "0 [('"'"'uri'"'"', '"'"'file://$t/Beach%20day.png'"'"')]" && "$(cat "$t/tools")" == "takumi screen shot area --wait" ]]'
+r=$(tool "" Screenshot no plain)
+check "a screenshot not to choose: the whole screen" '[[ "$r" == 0* && "$(cat "$t/tools")" == "takumi screen shot screen --wait" ]]'
+: > "$t/shot"; r=$(tool "" Screenshot yes plain)
+check "Esc while drawing: cancelled" '[[ "$r" == "1 []" ]]'
+echo '{"rgb":[1.0,0.5,0.25]}' > "$t/color"; r=$(tool "" PickColor no plain)
+check "a colour from the screen goes back as three fractions" '[[ "$r" == "0 [('"'"'color'"'"', (1.0, 0.5, 0.25))]" && "$(cat "$t/tools")" == "niri msg --json pick-color" ]]'
+: > "$t/color"; r=$(tool "" PickColor no plain)
+check "no colour picked: cancelled" '[[ "$r" == "1 []" ]]'
+r=$(tool yes wallpaper "file://$t/Beach%20day.png" preview)
+check "a picture for the sky, with a preview: asked in the Core with the picture, then put on the sky ($r)" '[[ "$r" == "0 " && "$(cat "$t/asked")" == "sky|$pic|||" && "$(cat "$t/tools")" == "takumi theme sky $pic" ]]'
+r=$(tool "" wallpaper "file://$t/Beach%20day.png" preview)
+check "said no to the preview: cancelled, the sky untouched" '[[ "$r" == "1 " && ! -s "$t/tools" ]]'
+r=$(tool "" wallpaper "file://$t/Beach%20day.png" plain)
+check "no preview asked: put on the sky without a question" '[[ "$r" == "0 " && ! -s "$t/asked" && "$(cat "$t/tools")" == "takumi theme sky $pic" ]]'
+r=$(tool yes wallpaper "https://example.com/x.png" plain)
+check "a picture that is not a file here: refused" '[[ "$r" == "2 " && ! -s "$t/tools" ]]'
+r=$(tool wait wallpaper "file://$t/Beach%20day.png" close)
+check "the app gives up while you look: cancelled, the sky untouched" '[[ "$r" == "1 " && ! -s "$t/tools" ]]'
 
 echo "   $n screencast checks"
 exit $status

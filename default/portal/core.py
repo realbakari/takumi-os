@@ -4,7 +4,9 @@
 # background or to run in the background (org.freedesktop.impl.portal.Access: a yes or no in the Core, which
 # xdg-desktop-portal keeps in its permission store; takumi privacy lists and takes those back), and an app
 # asking which app should open a file or a link (org.freedesktop.impl.portal.AppChooser: the apps it offers, in
-# the Core, the last one you chose first). xdg-desktop-portal hands the request here (takumi-core.portal and
+# the Core, the last one you chose first). Screenshots, a colour from the screen and a picture for the sky are
+# Takumi's own tools (org.freedesktop.impl.portal.Screenshot and Wallpaper): takumi screen shot, where niri draws
+# the selection, niri's colour picker, and takumi theme sky, after a yes in the Core when the app wants a preview. xdg-desktop-portal hands the request here (takumi-core.portal and
 # niri-portals.conf); the Core shows the screens and windows (shell/Core/SharePick.qml) through a private FIFO,
 # as takumi approve askpass does; the choice is recorded through niri's screencast service, which speaks
 # Mutter's org.gnome.Mutter.ScreenCast, and the PipeWire streams go back to the app. Nothing is recorded before
@@ -12,7 +14,10 @@
 # https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.ScreenCast.html
 # https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Access.html
 # https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.AppChooser.html
+# https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Screenshot.html
+# https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Wallpaper.html
 # TAKUMI_PORTAL_ASK names another asker (the tests), TAKUMI_PORTAL_MUTTER another screencast service.
+import json
 import os
 import subprocess
 import tempfile
@@ -25,6 +30,10 @@ PATH = "/org/freedesktop/portal/desktop"
 CAST = "org.freedesktop.impl.portal.ScreenCast"
 ACCESS = "org.freedesktop.impl.portal.Access"
 CHOOSER = "org.freedesktop.impl.portal.AppChooser"
+SHOT = "org.freedesktop.impl.portal.Screenshot"
+WALLPAPER = "org.freedesktop.impl.portal.Wallpaper"
+TAKUMI = os.environ.get("TAKUMI_PORTAL_TAKUMI") or "takumi"   # the tests' stand-ins for takumi and niri
+NIRI = os.environ.get("TAKUMI_PORTAL_NIRI") or "niri"
 GTK = os.environ.get("TAKUMI_PORTAL_GTK") or "org.freedesktop.impl.portal.desktop.gtk"
 REQUEST = "org.freedesktop.impl.portal.Request"
 SESSION = "org.freedesktop.impl.portal.Session"
@@ -59,12 +68,29 @@ XML = f"""<node>
   <method name="ChooseApplication"><arg type="o"/><arg type="s"/><arg type="s"/><arg type="as"/><arg type="a{{sv}}"/>{OUT}</method>
   <method name="UpdateChoices"><arg type="o"/><arg type="as"/></method>
 </interface>
+<interface name="{SHOT}">
+  <method name="Screenshot"><arg type="o"/><arg type="s"/><arg type="s"/><arg type="a{{sv}}"/>{OUT}</method>
+  <method name="PickColor"><arg type="o"/><arg type="s"/><arg type="s"/><arg type="a{{sv}}"/>{OUT}</method>
+  <property name="version" type="u" access="read"/>
+</interface>
+<interface name="{WALLPAPER}">
+  <method name="SetWallpaperURI"><arg type="o"/><arg type="s"/><arg type="s"/><arg type="s"/><arg type="a{{sv}}"/>
+    <arg type="u" direction="out"/></method>
+</interface>
 <interface name="{REQUEST}"><method name="Close"/></interface>
 <interface name="{SESSION}"><method name="Close"/><signal name="Closed"/>
   <property name="version" type="u" access="read"/></interface>
 </node>"""
 NODE = Gio.DBusNodeInfo.new_for_xml(XML)
 IFACES = {i.name: i for i in NODE.interfaces}
+
+
+def run(cmd, timeout=60):
+    """A command's output, or "" when it failed, is missing or took too long."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
 
 
 def app_name(app_id):
@@ -236,6 +262,8 @@ class Portal:
         self.offered = {}   # the apps each open-with request may answer with
 
     def get(self, conn, sender, path, iface, prop):
+        if iface == SHOT:
+            return GLib.Variant("u", 2)
         return GLib.Variant("u", {"AvailableSourceTypes": MONITOR | WINDOW, "AvailableCursorModes": 1 | 2,
                                   "version": 4}[prop])
 
@@ -314,10 +342,58 @@ class Portal:
             return 0, {"choice": GLib.Variant("s", answer)}
         self.question(handle, inv, ["choose", what, last, " ".join(apps)], result)
 
-    def question(self, handle, inv, args, result):
-        """One question in the Core for a request: its answer turned into the request's (status, results);
-        the app closing the request stops the question and cancels."""
-        asking = Asking()
+    def shot(self, conn, sender, path, iface, method, params, inv):
+        handle, app_id, _parent, options = params.unpack()
+        if method == "PickColor":
+            def pick():
+                out = run([NIRI, "msg", "--json", "pick-color"])
+                try:
+                    rgb = [float(x) for x in json.loads(out)["rgb"]][:3]
+                except (ValueError, KeyError, TypeError, IndexError):
+                    return 1, {}
+                if len(rgb) != 3 or not all(0 <= x <= 1 for x in rgb):
+                    return 2, {}
+                return 0, {"color": GLib.Variant("(ddd)", tuple(rgb))}
+            self.job(handle, inv, pick)
+            return
+        # Asked to choose (interactive): niri draws the area, Esc takes nothing. Not asked: the whole screen, as
+        # xdg-desktop-portal has already asked you once (Access) whether this app may.
+        what = "area" if options.get("interactive", False) else "screen"
+
+        def take():
+            out = run([TAKUMI, "screen", "shot", what, "--wait"], timeout=150).strip()
+            if not out.startswith("/") or not os.path.isfile(out):
+                return 1, {}
+            return 0, {"uri": GLib.Variant("s", GLib.filename_to_uri(out, None))}  # plain, waking no VFS daemon
+        self.job(handle, inv, take)
+
+    def wallpaper(self, conn, sender, path, iface, method, params, inv):
+        handle, app_id, _parent, uri, options = params.unpack()
+        try:
+            picture = GLib.filename_from_uri(uri)[0] if uri.startswith("file://") else ""
+        except GLib.Error:
+            picture = ""
+        if not picture or not os.path.isfile(picture):
+            inv.return_value(GLib.Variant("(u)", (2,)))
+            return
+        name = app_name(app_id)
+
+        def put(answer):
+            if answer != "yes":
+                return 1, {}
+            # takumi theme sky copies the picture into your own skies, so the app's copy may go.
+            ok = subprocess.run([TAKUMI, "theme", "sky", picture], stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL).returncode == 0
+            return (0 if ok else 2), {}
+        if options.get("show-preview", False):
+            self.question(handle, None, ["sky", picture, name], put,
+                          reply=lambda status, values: inv.return_value(GLib.Variant("(u)", (status,))))
+        else:
+            self.job(handle, None, lambda: put("yes"), reply=lambda status, values: inv.return_value(GLib.Variant("(u)", (status,))))
+
+    def job(self, handle, inv, work, reply=None, stop=None):
+        """Work for a request, away from the bus: its (status, results) go back, or 1 when the app closes the
+        request first. reply, when given, answers in place of the usual (ua{sv})."""
         done = [False]
 
         def finish(status, values):
@@ -328,19 +404,32 @@ class Portal:
                 self.bus.unregister_object(reg)
             except Exception:
                 pass
-            inv.return_value(GLib.Variant(RESULT, (status, values)))
+            if reply:
+                reply(status, values)
+            else:
+                inv.return_value(GLib.Variant(RESULT, (status, values)))
 
         def closed(conn, sender, path, iface, method, params, cinv):
             cinv.return_value(None)
-            asking.stop()
+            if stop:
+                stop()
             self.offered.pop(handle, None)
             finish(1, {})
         reg = self.bus.register_object(handle, IFACES[REQUEST], closed, None, None)
 
-        def work():
-            answer = asking.run(args)
-            GLib.idle_add(lambda: finish(*result(answer or "")) and False)
-        threading.Thread(target=work, daemon=True).start()
+        def worker():
+            try:
+                status, values = work()
+            except Exception:
+                status, values = 2, {}
+            GLib.idle_add(lambda: finish(status, values) and False)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def question(self, handle, inv, args, result, reply=None):
+        """One question in the Core for a request: its answer turned into the request's (status, results);
+        the app closing the request stops the question and cancels."""
+        asking = Asking()
+        self.job(handle, inv, lambda: result(asking.run(args) or ""), reply=reply, stop=asking.stop)
 
     def start(self, s, handle, inv):
         asking = Asking()
@@ -392,6 +481,8 @@ def main():
     bus.register_object(PATH, IFACES[CAST], portal.call, portal.get, None)
     bus.register_object(PATH, IFACES[ACCESS], portal.access, None, None)
     bus.register_object(PATH, IFACES[CHOOSER], portal.choose, None, None)
+    bus.register_object(PATH, IFACES[SHOT], portal.shot, portal.get, None)
+    bus.register_object(PATH, IFACES[WALLPAPER], portal.wallpaper, None, None)
     loop = GLib.MainLoop()
     Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE, None, lambda *a: loop.quit())
     loop.run()

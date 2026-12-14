@@ -39,6 +39,7 @@ QtObject {
     property string confirmYes: ""
     property string confirmNo: ""      // the word for no; Cancel when empty
     property string confirmGlyph: ""   // the card's mark; the lock when empty
+    property string confirmPicture: "" // a picture the question is about, shown on the card (an app's sky)
 
     // What an app may see: its name, the kinds it asked for (1 screens, 2 windows, 3 both) and whether it may
     // have more than one.
@@ -137,7 +138,7 @@ QtObject {
     function confirmed(yes) {
         if (kind !== "confirm") return;
         writer.queue = writer.queue.concat([{ text: yes ? "yes" : "", fifo: confirmFifo }]);
-        confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; confirmNo = ""; confirmGlyph = "";
+        confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; confirmNo = ""; confirmGlyph = ""; confirmPicture = "";
         writer.next();
     }
     // The sources chosen, as the portal reads them; an empty list for no.
@@ -146,6 +147,13 @@ QtObject {
         writer.queue = writer.queue.concat([{ text: picked.join(" "), fifo: shareFifo }]);
         shareFifo = ""; shareApp = "";
         writer.next();
+    }
+    // An app asking to put a picture on the sky (default/portal/core.py, Wallpaper): the picture itself.
+    function sky(fifo, picture, app) {
+        confirmNo = ""; confirmGlyph = "picture"; confirmPicture = picture || "";
+        confirmTitle = app ? Words.tr("{app} wants to put this picture on your sky", { app: app }) : Words.tr("An app wants to put this picture on your sky");
+        confirmDetail = "Only the sky changes; the colours stay";
+        confirmYes = "Put it on the sky"; confirmFifo = fifo;
     }
     // The app chosen, by its desktop id, as the portal reads it; nothing for no.
     function chosen(id) {
@@ -164,13 +172,13 @@ QtObject {
         shareDynamic = /^[0-9]+$/.test(dynamic || "") ? dynamic : ""; shareFifo = fifo;
     }
     function confirm(fifo, title, detail, yes) {
-        confirmNo = ""; confirmGlyph = "";
+        confirmNo = ""; confirmGlyph = ""; confirmPicture = "";
         confirmTitle = title; confirmDetail = detail; confirmYes = yes; confirmFifo = fifo;
     }
     // An app asking for the camera, your location and the like (default/portal/core.py): the portal's own
     // sentence for who wants what, already in your language, and Takumi's word on where the answer goes.
     function access(fifo, glyph, title) {
-        confirmNo = "Don't allow"; confirmGlyph = glyph || "shield";
+        confirmNo = "Don't allow"; confirmGlyph = glyph || "shield"; confirmPicture = "";
         confirmTitle = title || Words.tr("An app wants your permission");
         confirmDetail = "Takumi remembers your answer; change it in App permissions";
         confirmYes = "Allow"; confirmFifo = fifo;
@@ -203,7 +211,7 @@ QtObject {
         if (fifo !== "" && fifo === agentFifo) { agentFifo = ""; agentWho = ""; agentTitle = ""; agentLine = ""; agentGrantable = false; return; }
         if (fifo !== "" && fifo === shareFifo) { shareFifo = ""; shareApp = ""; return; }
         if (fifo !== "" && fifo === chooseFifo) { chooseFifo = ""; chooseWhat = ""; chooseApps = []; chooseLast = ""; return; }
-        if (fifo !== "" && fifo === confirmFifo) { confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; confirmNo = ""; confirmGlyph = ""; return; }
+        if (fifo !== "" && fifo === confirmFifo) { confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; confirmNo = ""; confirmGlyph = ""; confirmPicture = ""; return; }
         if (fifo !== askFifo) return;
         askFifo = ""; askWhy = ""; askWho = ""; askWhat = ""; askFailed = false; askTitle = ""; askDetail = ""; askHint = ""; askName = ""; askWrong = "";
     }

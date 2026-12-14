@@ -3145,5 +3145,9 @@
   "No app has asked for the camera, your location, screenshots, the background or to run in the background": "还没有应用请求摄像头、位置、截图、背景或后台运行",
   "Open “{name}” with": "打开“{name}”的方式",
   "Open with": "打开方式",
-  "Last used": "上次使用"
+  "Last used": "上次使用",
+  "{app} wants to put this picture on your sky": "{app} 想把这张图片放到你的天空上",
+  "An app wants to put this picture on your sky": "有应用想把这张图片放到你的天空上",
+  "Only the sky changes; the colours stay": "只换天空，颜色不变",
+  "Put it on the sky": "放到天空上"
 }

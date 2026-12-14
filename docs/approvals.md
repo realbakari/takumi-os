@@ -122,6 +122,29 @@ Takumi's own Files has its own **Open with…** ([files.md](files.md)). The
 portal's backend interface:
 [AppChooser](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.AppChooser.html).
 
+## Screenshots, a colour, a picture for the sky
+
+The same backend answers Screenshot and Wallpaper (`niri-portals.conf`, GNOME's
+portal behind them), with Takumi's own tools rather than a dialog of its own:
+
+- An app asking for a screenshot it lets you choose gets `takumi screen shot
+  area`: niri draws the selection, Esc takes nothing and cancels. One that does
+  not ask you to choose gets the whole screen, as xdg-desktop-portal has
+  already asked you, once, whether that app may (the Access card above). The
+  picture is saved where every screenshot goes and its address goes back.
+- An app asking for a colour from the screen gets niri's colour picker.
+- An app asking to put a picture on the sky with a preview shows it in the
+  Core: **{app} wants to put this picture on your sky**, the picture as it
+  will be cropped, "Only the sky changes; the colours stay", and **Put it on
+  the sky**. Yes runs `takumi theme sky <picture>`, which keeps a copy among
+  your own skies. Without a preview, it is put on the sky at once.
+
+Remote desktop through the portal needs Mutter's remote desktop service,
+which niri does not have; Takumi's remote help is `takumi screen remote`
+([capture.md](capture.md)). The portal's backend interfaces:
+[Screenshot](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Screenshot.html),
+[Wallpaper](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Wallpaper.html).
+
 ## An agent's request
 
 An AI agent asking Takumi's MCP server for a command that changes something
@@ -168,7 +191,10 @@ stand-in for GTK's backend with its answer back to the app, and an app giving
 up cancels. For AppChooser it checks the Core is given the file's name, the last
 app first and only ids it can pass on, the app chosen goes back, one not offered
 is refused, one added while you chose is taken, and cancelling and giving up
-both cancel. `test/privacy` reads and takes back answers in a fake permission
+both cancel. Against stand-ins for takumi and niri it checks a screenshot to
+choose (an area) and one not to (the screen), Esc, a colour and none, and a
+picture for the sky asked with its preview, refused, put without a question,
+not a file here, and given up. `test/privacy` reads and takes back answers in a fake permission
 store.
 
 `test/keyring` checks the prompter is installed before gcr-prompter's own and

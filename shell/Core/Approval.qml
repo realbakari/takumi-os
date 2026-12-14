@@ -7,6 +7,7 @@
 // the screen gets the screens and windows to choose from (SharePick), then Cancel and Share; one asking which app
 // opens a file gets the apps it offers (AppPick), then Cancel and Open. See docs/approvals.md.
 import QtQuick
+import Quickshell.Widgets
 import "../Look"
 import "../Parts"
 
@@ -58,6 +59,21 @@ Item {
                 Label { width: parent.width; text: face.approvals.title; font.weight: Font.DemiBold; font.pixelSize: Style.subtitle }
                 Label { width: parent.width; text: face.approvals.detail; dim: Style.textDim; font.pixelSize: Style.caption; visible: text !== ""
                     wrapMode: Text.WordWrap; maximumLineCount: 3 }
+            }
+        }
+
+        // The picture an app wants on the sky, as it will be seen.
+        ClippingRectangle {
+            visible: face.confirming && face.approvals.confirmPicture !== ""
+            width: parent.width; height: visible ? Math.round(width * 9 / 16) : 0
+            radius: Style.tileRadius
+            color: Theme.tint(Style.fillField)
+            Image {
+                anchors.fill: parent
+                source: parent.visible ? "file://" + face.approvals.confirmPicture : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                sourceSize.width: Math.round(parent.width * 2)
             }
         }
 

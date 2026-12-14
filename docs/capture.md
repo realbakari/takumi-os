@@ -30,7 +30,9 @@ niri draws the selection and saves the picture in `~/Pictures/Screenshots`
 shell hears niri's `ScreenshotCaptured` event and the Core shows the picture,
 small, with "Screenshot copied · Saved in Pictures": a press opens it in the
 image viewer, and Mark up beside it opens it to draw on. `takumi screen shot
-[area|window|screen]` does the same from a command.
+[area|window|screen]` does the same from a command. An app asking through the
+desktop portal for a screenshot or a colour from the screen gets the same
+tools ([approvals.md](approvals.md#screenshots-a-colour-a-picture-for-the-sky)).
 
 ## Marking up
 

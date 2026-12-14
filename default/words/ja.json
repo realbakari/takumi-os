@@ -3151,5 +3151,9 @@
   "No app has asked for the camera, your location, screenshots, the background or to run in the background": "カメラ、位置情報、スクリーンショット、背景、バックグラウンド実行を求めたアプリはありません",
   "Open “{name}” with": "「{name}」を開くアプリ",
   "Open with": "開くアプリ",
-  "Last used": "前回使用"
+  "Last used": "前回使用",
+  "{app} wants to put this picture on your sky": "{app} がこの画像を空に表示しようとしています",
+  "An app wants to put this picture on your sky": "アプリがこの画像を空に表示しようとしています",
+  "Only the sky changes; the colours stay": "変わるのは空だけで、色はそのままです",
+  "Put it on the sky": "空に表示"
 }

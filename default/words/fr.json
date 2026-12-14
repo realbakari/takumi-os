@@ -3213,5 +3213,9 @@
   "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Aucune app n'a demandé la caméra, votre position, des captures d'écran, le fond d'écran ni de tourner en arrière-plan",
   "Open “{name}” with": "Ouvrir « {name} » avec",
   "Open with": "Ouvrir avec",
-  "Last used": "Utilisée la dernière fois"
+  "Last used": "Utilisée la dernière fois",
+  "{app} wants to put this picture on your sky": "{app} veut mettre cette image dans ton ciel",
+  "An app wants to put this picture on your sky": "Une app veut mettre cette image dans ton ciel",
+  "Only the sky changes; the colours stay": "Seul le ciel change ; les couleurs restent",
+  "Put it on the sky": "La mettre dans le ciel"
 }
