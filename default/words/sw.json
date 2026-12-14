@@ -3328,5 +3328,21 @@
   "12 or 24 hours": "Saa 12 au 24",
   "{n} commands": "amri {n}",
   "may run {what} without asking for this task": "inaweza kuendesha {what} bila kuuliza kwa kazi hii",
-  "may run {what} without asking until {time}, {left} left": "inaweza kuendesha {what} bila kuuliza hadi {time}, zimebaki {left}"
+  "may run {what} without asking until {time}, {left} left": "inaweza kuendesha {what} bila kuuliza hadi {time}, zimebaki {left}",
+  "{n} s": "sekunde {n}",
+  "{m} min {s} s": "dakika {m} sekunde {s}",
+  "Worked for {time}": "Ilifanya kazi kwa {time}",
+  "Looked at one thing": "Iliangalia jambo moja",
+  "Looked at {n} things": "Iliangalia mambo {n}",
+  "Changed one thing": "Ilibadilisha jambo moja",
+  "Changed {n} things": "Ilibadilisha mambo {n}",
+  "put back": "imerudishwa",
+  "cannot be taken back": "haiwezi kurudishwa",
+  "{n} cannot be taken back": "{n} haziwezi kurudishwa",
+  "Putting it back…": "Inarudisha…",
+  "Put back": "Imerudishwa",
+  "Source: {name}": "Chanzo: {name}",
+  "now": "sasa",
+  "Tab": "Tab",
+  "Run {what} now": "Endesha {what} sasa"
 }

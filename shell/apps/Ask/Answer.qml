@@ -1,8 +1,9 @@
 // The answer, paragraph by paragraph, each with the steps it rests on under it. The model ends a sentence that
 // rests on what a step printed with that step's number, [2] (lib/intent.sh, intent_agent_prompt); here the
-// numbers leave the words and become a line each: "from takumi wifi list · 12 s ago". A press shows what that
-// step printed; a command that only reads (risk 0) can be run again, here, and its answer read fresh. A number
-// that names no step that ran is dropped, never shown as a source. See docs/ask.md.
+// numbers leave the words and become small chips on one line under the paragraph: the command's name and how long
+// ago it ran, "Wi-Fi status · 12 s ago". A press opens one under them, framed: its exact line, what it printed and,
+// for a command that only reads (risk 0), Run again, here, its answer read fresh. A number that names no step that
+// ran is dropped, never shown as a source. See docs/intent.md.
 import QtQuick
 import Quickshell.Io
 import "../Look"
@@ -34,8 +35,10 @@ Column {
         delegate: Column {
             id: para
             required property string modelData
+            readonly property var cited: answer.cites(modelData)
+            property int openN: -1          // the source opened under this paragraph, by its step number
             width: answer.width
-            spacing: Style.stepHair
+            spacing: Style.stepSnug
             Label {
                 width: para.width
                 text: answer.clean(para.modelData)
@@ -46,121 +49,152 @@ Column {
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
             }
-            Repeater {
-                model: answer.cites(para.modelData)
-                delegate: Source {
-                    required property int modelData
-                    width: para.width
-                    step: answer.steps.find(s => s.n === modelData) ?? ({})
-                    store: answer.store
+            Flow {
+                width: para.width
+                visible: para.cited.length > 0
+                spacing: Style.stepSnug
+                Repeater {
+                    model: para.cited
+                    delegate: SourceChip {
+                        required property int modelData
+                        step: answer.steps.find(s => s.n === modelData) ?? ({})
+                        store: answer.store
+                        open: para.openN === modelData
+                        onToggled: para.openN = open ? -1 : modelData
+                    }
                 }
+            }
+            SourcePanel {
+                width: para.width
+                visible: para.openN >= 0
+                step: para.openN >= 0 ? (answer.steps.find(s => s.n === para.openN) ?? ({})) : ({})
+                store: answer.store
             }
         }
     }
 
-    component Source: Column {
-        id: src
+    // The name a source goes by, as the Palette says it, and how long ago it ran.
+    function nameOf(step) {
+        if (step.title) return Words.tr(step.title);
+        const w = step.summary || (store && store.manifest ? store.words(step.line ?? "") : "");
+        return w ? Words.tr(w).split(/:\s+|：/)[0] : String(step.line ?? "").replace(/^takumi\s+/, "");
+    }
+    function ageOf(at, now) {
+        if (!at) return "";
+        // Rounded as said aloud, and never "60 min": past 59 and a half minutes it is "1 h".
+        const s = Math.max(0, Math.round(now - at)), m = Math.round(s / 60), h = Math.round(s / 3600);
+        return s < 60 ? Words.tr("{n} s ago", { n: s }) : m < 60 ? Words.tr("{n} min ago", { n: m })
+            : h < 24 ? Words.tr("{n} h ago", { n: h }) : Words.tr("{n} d ago", { n: Math.round(s / 86400) });
+    }
+
+    component SourceChip: Pressable {
+        id: chip
         property var step: ({})
         property AskState store: null
         property bool open: false
+        property real now: Date.now() / 1000
+        signal toggled()
+        readonly property string name: answer.nameOf(step)
+        readonly property string age: answer.ageOf(Number(step.at || 0), now)
+        height: Math.max(Style.space(24), chipRow.implicitHeight + Style.stepHair * 2)
+        width: chipRow.implicitWidth + Style.stepItem * 2
+        radius: Style.slotRadius
+        raised: true
+        selected: open
+        activeFocusOnTab: true
+        accessibleName: Words.tr("Source: {name}", { name: name }) + (age ? ", " + age : "")
+        Accessible.checkable: true
+        Accessible.checked: open
+        onClicked: chip.toggled()
+        Keys.onSpacePressed: chip.toggled()
+        FocusRing {}
+        Timer { interval: 30000; repeat: true; running: chip.visible && Number(chip.step.at || 0) > 0; onTriggered: chip.now = Date.now() / 1000 }
+        Row {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: Style.stepTight
+            Label { anchors.verticalCenter: parent.verticalCenter; text: chip.name; font.pixelSize: Style.caption; dim: chip.open || chip.hovered ? 1 : Style.textDim }
+            Label { anchors.verticalCenter: parent.verticalCenter; visible: chip.age !== ""; text: "· " + chip.age; font.pixelSize: Style.caption; font.features: { "tnum": 1 }; dim: Style.textDim }
+        }
+    }
+
+    // What an opened source says, framed under its chips: the exact line in mono, what it printed, and Run again.
+    component SourcePanel: Rectangle {
+        id: panel
+        property var step: ({})
+        property AskState store: null
         property string fresh: ""        // what it printed when run again here
         property real freshAt: 0
-        property real now: Date.now() / 1000
-        readonly property real at: freshAt || Number(step.at || 0)
-        // The source by its name, as the Palette says it ("Wi-Fi networks"); its exact line shows when it opens.
-        readonly property string name: {
-            if (step.title) return Words.tr(step.title);
-            const w = step.summary || (store && store.manifest ? store.words(step.line ?? "") : "");
-            return w ? Words.tr(w).split(/:\s+|：/)[0] : String(step.line ?? "").replace(/^takumi\s+/, "");
-        }
         readonly property int risk: step.risk !== undefined ? step.risk : (store ? store.risk(step.line ?? "") : 1)
-        readonly property string age: {
-            if (!at) return "";
-            const s = Math.max(0, Math.round(now - at));
-            return s < 60 ? Words.tr("{n} s ago", { n: s }) : s < 3600 ? Words.tr("{n} min ago", { n: Math.floor(s / 60) })
-                : s < 86400 ? Words.tr("{n} h ago", { n: Math.floor(s / 3600) }) : Words.tr("{n} d ago", { n: Math.floor(s / 86400) });
-        }
-        spacing: Style.stepHair
-        Timer { interval: 1000; repeat: true; running: src.visible && src.at > 0; onTriggered: src.now = Date.now() / 1000 }
-        Row {
-            spacing: Style.stepTight
-            Pressable {
-                id: from
-                height: Math.max(Style.space(22), fromRow.implicitHeight + Style.stepHair * 2)
-                width: fromRow.implicitWidth + Style.stepSnug * 2
-                radius: Style.slotRadius
-                raised: true
-                activeFocusOnTab: true
-                accessibleName: Words.tr("Source: {name}", { name: src.name }) + ", " + (src.step.line ?? "")
-                onClicked: src.open = !src.open
-                Keys.onSpacePressed: src.open = !src.open
-                FocusRing {}
-                Row {
-                    id: fromRow
+        readonly property bool kept: fresh !== "" || step.out !== undefined
+        onStepChanged: { fresh = ""; freshAt = 0; }
+        height: inside.implicitHeight + Style.stepGroup * 2
+        radius: Style.rowRadius
+        color: Theme.tint(Style.fillHover)
+        border.width: Style.hairline
+        border.color: Theme.tint(Style.lineHair)
+        Column {
+            id: inside
+            x: Style.stepGroup; y: Style.stepGroup
+            width: panel.width - Style.stepGroup * 2
+            spacing: Style.stepItem
+            Item {
+                width: inside.width
+                height: Math.max(lineWords.implicitHeight, againButton.visible ? againButton.height : 0)
+                Label {
+                    id: lineWords
                     anchors.verticalCenter: parent.verticalCenter
-                    x: Style.stepSnug
-                    spacing: Style.stepTight
-                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "cmd"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
-                    Label { id: fromWords; anchors.verticalCenter: parent.verticalCenter; text: src.name; font.pixelSize: Style.caption; dim: Style.textDim }
-                    Label { anchors.verticalCenter: parent.verticalCenter; visible: src.age !== ""; text: "· " + src.age; font.pixelSize: Style.caption; font.features: { "tnum": 1 }; dim: Style.textFaint }
+                    width: parent.width - (againButton.visible ? againButton.width + Style.stepItem : 0)
+                    text: panel.step.line ?? ""
+                    font.family: Style.monoFamily
+                    font.pixelSize: Style.caption
+                    wrapMode: Text.WrapAnywhere
+                    elide: Text.ElideNone
+                }
+                AskButton {
+                    id: againButton
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    visible: panel.risk === 0 && (panel.step.line ?? "").startsWith("takumi ")
+                    enabled: !again.running
+                    text: again.running ? Words.tr("Running…") : Words.tr("Run again")
+                    onClicked: again.running = true
                 }
             }
-            AppAction {
-                visible: src.risk === 0 && (src.step.line ?? "").startsWith("takumi ")
-                flat: true
-                enabled: !again.running
-                height: from.height
-                width: againWords.implicitWidth + Style.stepItem * 2
-                accessibleName: againWords.text
-                onClicked: { src.open = true; again.running = true; }
-                Label { id: againWords; anchors.centerIn: parent; text: again.running ? Words.tr("Running…") : Words.tr("Run again"); font.pixelSize: Style.caption; color: parent.ink }
+            Label {
+                width: inside.width
+                // A conversation read back from the transcript kept what ran, not what it printed: said in words.
+                text: panel.fresh ? panel.fresh.trim() || Words.tr("It printed nothing")
+                    : panel.step.out === undefined ? Words.tr("What it printed was not kept: run it again to see")
+                    : String(panel.step.out).trim() || Words.tr("It printed nothing")
+                font.family: panel.kept && text.length ? Style.monoFamily : Style.uiFamily
+                font.pixelSize: Style.caption
+                dim: Style.textDim
+                wrapMode: panel.kept ? Text.WrapAnywhere : Text.Wrap
+                elide: Text.ElideNone
+                maximumLineCount: 12
             }
         }
-        Label {
-            visible: src.open
-            x: Style.stepSnug
-            width: src.width - Style.stepSnug
-            text: src.step.line ?? ""
-            font.family: Style.monoFamily
-            font.pixelSize: Style.caption
-            wrapMode: Text.WrapAnywhere
-            elide: Text.ElideNone
-        }
-        Label {
-            visible: src.open
-            x: Style.stepSnug
-            width: src.width - Style.stepSnug
-            // A conversation read back from the transcript kept what ran, not what it printed.
-            text: src.fresh ? src.fresh.trim() || Words.tr("It printed nothing")
-                : src.step.out === undefined ? Words.tr("What it printed was not kept: run it again to see")
-                : String(src.step.out).trim() || Words.tr("It printed nothing")
-            font.family: Style.monoFamily
-            font.pixelSize: Style.caption
-            dim: Style.textDim
-            wrapMode: Text.WrapAnywhere
-            elide: Text.ElideNone
-            maximumLineCount: 12
-        }
-        // Run again: the same takumi line, its words as they were (the step's line, split on its spaces, quotes
-        // honoured), in a process of its own; only a command that reads (risk 0) is offered.
+        // Run again: the same takumi line, its words as they were (split on its spaces, quotes honoured), in a
+        // process of its own; only a command that reads (risk 0) is offered.
         Process {
             id: again
-            command: ["takumi"].concat(src.words(src.step.line ?? ""))
-            stdout: StdioCollector { onStreamFinished: { src.fresh = text.slice(0, 4000); src.freshAt = Date.now() / 1000; } }
+            command: ["takumi"].concat(answer.words(panel.step.line ?? ""))
+            stdout: StdioCollector { onStreamFinished: { panel.fresh = text.slice(0, 4000); panel.freshAt = Date.now() / 1000; } }
         }
-        function words(line) {
-            const out = []; let w = "", q = "", have = false;
-            const s = line.replace(/^takumi\s+/, "");
-            for (let i = 0; i < s.length; i++) {
-                const c = s[i];
-                if (q) { if (c === q) q = ""; else if (c === "\\" && q === '"' && i + 1 < s.length) w += s[++i]; else w += c; continue; }
-                if (c === "'" || c === '"') { q = c; have = true; }
-                else if (c === "\\" && i + 1 < s.length) { w += s[++i]; have = true; }
-                else if (c === " ") { if (have) { out.push(w); w = ""; have = false; } }
-                else { w += c; have = true; }
-            }
-            if (have) out.push(w);
-            return out;
+    }
+
+    function words(line) {
+        const out = []; let w = "", q = "", have = false;
+        const s = line.replace(/^takumi\s+/, "");
+        for (let i = 0; i < s.length; i++) {
+            const c = s[i];
+            if (q) { if (c === q) q = ""; else if (c === "\\" && q === '"' && i + 1 < s.length) w += s[++i]; else w += c; continue; }
+            if (c === "'" || c === '"') { q = c; have = true; }
+            else if (c === "\\" && i + 1 < s.length) { w += s[++i]; have = true; }
+            else if (c === " ") { if (have) { out.push(w); w = ""; have = false; } }
+            else { w += c; have = true; }
         }
+        if (have) out.push(w);
+        return out;
     }
 }

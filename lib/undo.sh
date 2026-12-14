@@ -63,9 +63,11 @@ undo_words() {
 # A change is a run that worked and was approved, or one whose command declared an inverse; each carries its state:
 # left (it can be put back), undone (it was), never (it cannot be), none (its command says nothing). left is what
 # is still to put back, newest first, the order it goes back in. An agent's calls (ids mcp-…) are takumi agent undo's.
+# Two conversations begun in the same second keep the transcript's order: the one written later is newer.
 # shellcheck disable=SC2016
 undo_jq_asked='
-  map(select(type == "object" and ((.id // "") | tostring) != "" and ((.id | tostring) | startswith("mcp-") | not)))
+  map(select(type == "object")) | to_entries | map(.value + {_n: .key})
+  | map(select( ((.id // "") | tostring) != "" and ((.id | tostring) | startswith("mcp-") | not)))
   | group_by(.id)
   | map(. as $all
       | ([$all[] | select(.ran != null and .status == 0 and (.approved == true or (.undo // "") != ""))]) as $c
@@ -74,8 +76,8 @@ undo_jq_asked='
       | ($c | map({ran, undo: (.undo // ""), at: (.at | fromdateiso8601? // 0)}
           | . + {state: (if .undo == "never" then "never" elif .undo == "" then "none"
                          elif (.ran as $r | $gone | index($r)) != null then "undone" else "left" end)})) as $ch
-      | {id: ($all[0].id | tostring), t: $ch[0].at,
+      | {id: ($all[0].id | tostring), t: $ch[0].at, _n: ($all | map(._n) | max),
          request: ([$all[] | select(.request != null) | .request | tostring][0] // ""),
          changes: $ch, left: ($ch | map(select(.state == "left")) | reverse),
          never: ($ch | map(select(.state == "never")) | length)})
-  | sort_by(-.t)'
+  | sort_by(-.t, -._n) | map(del(._n))'

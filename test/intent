@@ -30,6 +30,8 @@ fake_command() {  # <group/name> <about lines> <body>
 }
 fake_command switch/bluetooth $'summary: Turn Bluetooth on or off\nrisk: 0\ntitle: Bluetooth' \
   'echo "switch bluetooth $*" >> "$FAKE/ran"; echo "Bluetooth is off"'
+fake_command switch/dnd $'summary: Hold notices until you are ready\nrisk: 0\ntitle: Do not disturb\nundo: switch dnd' \
+  'echo "switch dnd $*" >> "$FAKE/ran"; echo "Notices are held"'
 fake_command display/brightness $'summary: Set or step brightness\nusage: <0-100|up|down>\nexample: takumi display brightness 30\nrisk: 0' \
   'echo "display brightness $*" >> "$FAKE/ran"; echo "Brightness $1%"'
 fake_command display/scale $'summary: Make everything bigger or smaller; it goes back unless you keep it\nusage: <bigger|smaller> [screen]\nrisk: 0' \
@@ -178,7 +180,7 @@ check "anthropic plan: exact lines, the secret-printing command dropped ($plan)"
 b=$(body 1)
 check "the request: opus 5.5, effort set, fallbacks, no thinking or temperature" '[[ "$(jq -c "[.model, .output_config.effort, .fallbacks, has(\"thinking\"), has(\"temperature\"), .tool_choice.type, .max_tokens]" <<< "$b")" == "[\"claude-opus-5-5\",\"low\",\"default\",false,false,\"auto\",16000]" ]]'
 check "the headers: API version and the fallback beta" 'jq -e "index(\"anthropic-version: 2026-10-21\") and index(\"anthropic-beta: server-side-fallback-2026-07-01\")" <<< "$(tail -n 1 "$FAKE/curl.args")" >/dev/null'
-check "tools: one per command, args a list, risk in the description, no secrets offered" '[[ "$(jq -c "[.tools[].name] | sort" <<< "$b")" == "[\"display_brightness\",\"display_scale\",\"install_main\",\"power_restart\",\"room_prune\",\"switch_bluetooth\",\"uninstall_main\"]" ]] && jq -e ".tools[] | select(.name == \"install_main\") | (.description | contains(\"Risk 1\")) and .input_schema.properties.args.type == \"array\"" <<< "$b" >/dev/null'
+check "tools: one per command, args a list, risk in the description, no secrets offered" '[[ "$(jq -c "[.tools[].name] | sort" <<< "$b")" == "[\"display_brightness\",\"display_scale\",\"install_main\",\"power_restart\",\"room_prune\",\"switch_bluetooth\",\"switch_dnd\",\"uninstall_main\"]" ]] && jq -e ".tools[] | select(.name == \"install_main\") | (.description | contains(\"Risk 1\")) and .input_schema.properties.args.type == \"array\"" <<< "$b" >/dev/null'
 check "the system prompt is cached" '[[ "$(jq -r ".system[0].cache_control.type" <<< "$b")" == ephemeral ]]'
 check "a plan writes nothing down" '[[ ! -f "$state/transcript.jsonl" ]]'
 echo "000" > "$FAKE/replies"
@@ -239,6 +241,20 @@ touch "$FAKE/uninstall.fails"; rc=0; err=$(takumi intent undo --json "$cid" 2>&1
 check "undo: one that fails exits 4, says which, and stays to put back ($rc)" '[[ $rc == 4 && "$(tail -n 1 <<< "$err")" == "install docker could not be put back (exit 7)" && "$(takumi intent undo --json | jq ".[0].left | length")" == 1 ]]'
 out=$(takumi intent undo --json "$cid" 2>/dev/null)
 check "undo: by id, the last line is Earlier's words ($out)" '[[ "$(tail -n 1 <<< "$out")" == "{\"words\":\"Put back: install docker\",\"again\":true}" ]]'
+
+# takumi intent run (Ask's instant command): a risk 0 command, checked against the manifest, run at once and kept
+# in the transcript as a conversation of its own, with the way back; anything that needs approval is refused.
+: > "$FAKE/ran"; out=$(TAKUMI_CORE=1 takumi intent run --said "do not disturb" switch dnd)
+check "intent run: runs it, says run <id> first and its last words as done ($out)" '[[ "$(head -n 1 <<< "$out")" == "run "* && "$(tail -n 1 <<< "$out")" == "done Notices are held" && "$(cat "$FAKE/ran")" == "switch dnd " ]]'
+got=$(jq -sc '[.[-3:][] | del(.at, .id)]' "$state/transcript.jsonl")
+check "intent run: its own conversation, what was typed, what ran, the way back, what it said ($got)" '[[ "$got" == "[{\"request\":\"do not disturb\",\"via\":\"instant\"},{\"ran\":\"takumi switch dnd\",\"status\":0,\"undo\":\"takumi switch dnd\"},{\"said\":\"Notices are held\"}]" ]]'
+check "intent run: Undo offers it" '[[ "$(takumi intent undo --json | jq -r ".[0] | .request, (.left[0].undo)")" == "do not disturb"$'"'"'\n'"'"'"takumi switch dnd" ]]'
+: > "$FAKE/ran"; rc=0; err=$(takumi intent run install docker 2>&1) || rc=$?
+check "intent run: one that needs approval is refused, exit 3, nothing ran ($err)" '[[ $rc == 3 && "$err" == *"approve first"* && ! -s "$FAKE/ran" ]]'
+rc=0; takumi intent run intent ask hello >/dev/null 2>&1 || rc=$?
+check "intent run: never the assistant's own commands ($rc)" '[[ $rc == 3 ]]'
+rc=0; takumi intent run >/dev/null 2>&1 || rc=$?
+check "intent run: nothing to run is a usage error ($rc)" '[[ $rc == 2 ]]'
 
 reset; setup anthropic "$ANT" > /dev/null
 printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
@@ -395,7 +411,7 @@ check "one answer per request, none for the notification" '(( $(wc -l <<< "$out"
 check "initialize: the client's version kept, tools offered" '[[ "$(r 1 | jq -c "[.result.protocolVersion, .result.capabilities.tools.listChanged, .result.serverInfo.name]")" == "[\"2025-03-26\",false,\"takumi\"]" ]]'
 check "initialize: an unknown version gets ours" '[[ "$(mcp "$(init 2099-01-01)" | jq -r .result.protocolVersion)" == 2025-11-25 ]]'
 check "ping" '[[ "$(r "\"p\"" | jq -c .result)" == "{}" ]]'
-check "tools/list: the same tools, with an args list and the risk" '[[ "$(r 2 | jq -c "[.result.tools[].name] | sort")" == "[\"display_brightness\",\"display_scale\",\"install_main\",\"power_restart\",\"room_prune\",\"switch_bluetooth\",\"uninstall_main\"]" ]] && r 2 | jq -e ".result.tools[] | select(.name == \"room_prune\") | (.description | contains(\"Risk 2\")) and .inputSchema.required == [\"args\"]" >/dev/null'
+check "tools/list: the same tools, with an args list and the risk" '[[ "$(r 2 | jq -c "[.result.tools[].name] | sort")" == "[\"display_brightness\",\"display_scale\",\"install_main\",\"power_restart\",\"room_prune\",\"switch_bluetooth\",\"switch_dnd\",\"uninstall_main\"]" ]] && r 2 | jq -e ".result.tools[] | select(.name == \"room_prune\") | (.description | contains(\"Risk 2\")) and .inputSchema.required == [\"args\"]" >/dev/null'
 check "tools/call risk 0 runs and answers what it printed" '[[ "$(r 3 | jq -c "[.result.content[0].text, .result.isError]")" == "[\"Bluetooth is off\",false]" ]]'
 check "tools/call risk 1 answers the exact line and runs nothing" '[[ "$(r 4 | jq -r .result.content[0].text)" == "needs the person'"'"'s approval: takumi install docker" && "$(cat "$FAKE/ran")" == "switch bluetooth " ]]'
 check "an unknown tool is an error" '[[ "$(r 5 | jq -c .error.code)" == -32602 ]]'

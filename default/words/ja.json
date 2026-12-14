@@ -3196,5 +3196,21 @@
   "12 or 24 hours": "12時間または24時間",
   "{n} commands": "{n} 個のコマンド",
   "may run {what} without asking for this task": "このタスクの間は確認なしで {what} を実行できます",
-  "may run {what} without asking until {time}, {left} left": "{time} まで確認なしで {what} を実行できます（残り {left}）"
+  "may run {what} without asking until {time}, {left} left": "{time} まで確認なしで {what} を実行できます（残り {left}）",
+  "{n} s": "{n}秒",
+  "{m} min {s} s": "{m}分{s}秒",
+  "Worked for {time}": "{time}作業しました",
+  "Looked at one thing": "1件を確認しました",
+  "Looked at {n} things": "{n}件を確認しました",
+  "Changed one thing": "1件を変更しました",
+  "Changed {n} things": "{n}件を変更しました",
+  "put back": "元に戻しました",
+  "cannot be taken back": "元に戻せません",
+  "{n} cannot be taken back": "{n}件は元に戻せません",
+  "Putting it back…": "元に戻しています…",
+  "Put back": "元に戻しました",
+  "Source: {name}": "出典: {name}",
+  "now": "現在",
+  "Tab": "Tab",
+  "Run {what} now": "{what}を今すぐ実行"
 }

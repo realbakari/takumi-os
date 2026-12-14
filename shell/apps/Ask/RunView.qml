@@ -20,6 +20,7 @@ Column {
     signal skip()
     signal goOn(string routine, int step)
     signal openRoutines()
+    signal act(var argv, string words)      // a reading's verb, pressed: it runs here, as a conversation
     readonly property bool live: talk !== null && talk.live
     readonly property bool liveView: talk !== null
     readonly property bool isRoutine: (run.kind ?? "") === "routine"
@@ -38,8 +39,11 @@ Column {
     readonly property var allSteps: liveView ? talk.cards : (run.steps ?? [])
     readonly property bool finished: !live
     function riskOf(s) { return s.risk !== undefined ? s.risk : (store ? store.risk(s.line ?? "") : 1); }
-    function isLook(s) { return s.state === "done" && !s.approved && !s.undo && riskOf(s) === 0; }
+    function isLook(s) { return s.state === "done"; }
     readonly property var looks: finished ? allSteps.filter(s => isLook(s)) : []
+    // The health it looked at, drawn as readings under the answer (Reading.qml), once each.
+    readonly property var readings: finished && !isRoutine
+        ? allSteps.filter(s => s.state === "done" && String(s.line ?? "").startsWith("takumi health")).map(s => s.line).filter((l, i, a) => a.indexOf(l) === i) : []
     readonly property var kept: finished ? allSteps.filter(s => !isLook(s)) : []
     // The record of what it changed, read back from the transcript (History.js): for the live one once it is written.
     readonly property var record: liveView ? (store ? store.run(talk.runId) : null) : run
@@ -111,6 +115,7 @@ Column {
         width: view.width
         steps: view.looks
         startedAt: view.run.at ? Date.parse(view.run.at) / 1000 : 0
+        endedAt: view.allSteps.reduce((m, s) => Math.max(m, Number(s.at || 0)), 0)
         store: view.store
         onDisclosureChanged: view.inspecting()
     }
@@ -172,6 +177,16 @@ Column {
         store: view.store
     }
 
+    Repeater {
+        model: view.readings
+        delegate: Reading {
+            required property string modelData
+            width: view.width
+            line: modelData
+            onActed: (argv, words) => view.act(argv, words)
+        }
+    }
+
     // What it changed, and the way back (takumi intent undo, lib/undo.sh): "Changed 2 things" with Undo while any
     // of it can be put back; once it is, "put back"; a change that cannot be taken back (a text sent) says so.
     Row {
@@ -185,6 +200,8 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             name: "history"; size: Style.iconSmall
             color: Theme.withAlpha(Theme.foreground, Style.textDim)
+            // The software renderer draws a Shape scrolled out of the list over what is outside it: hide it there.
+            opacity: GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
         }
         Label {
             id: changeWords
@@ -202,7 +219,6 @@ Column {
             id: undoButton
             anchors.verticalCenter: parent.verticalCenter
             visible: view.leftToUndo > 0 && !undoing.running
-            flat: true
             text: Words.tr("Undo")
             onClicked: { changes.said = ""; changes.failed = false; undoing.running = true; }
         }
@@ -239,42 +255,14 @@ Column {
     }
 
     // What to do next with it. A Flow, so longer words go on to a second line rather than past the window.
+    // It reaches past the conversation's edge by a quiet button's inset, so the first words sit on the answer's edge.
     Flow {
-        width: view.width
-        spacing: Style.stepItem
+        x: -Style.space(12)
+        width: view.width + Style.space(12)
+        spacing: Style.stepTight
         visible: !view.live && !view.keeping
         opacity: view.reveal || view.waitingAt > 0 || view.keptWords !== "" ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.calmFade; easing.type: Easing.OutCubic } }
-        AppAction {
-            id: copyButton
-            flat: true
-            visible: response.text !== ""
-            height: AskStyle.button
-            width: Math.max(copyText.implicitWidth, copiedText.implicitWidth) + Style.stepGroup * 2
-            accessibleName: copied.running ? copiedText.text : copyText.text
-            onClicked: {
-                clipboard.text = response.plain;
-                clipboard.selectAll();
-                clipboard.copy();
-                clipboard.text = "";
-                copied.restart();
-            }
-            Timer { id: copied; interval: Style.sweep }
-            Label {
-                id: copyText
-                visible: !copied.running
-                anchors.centerIn: parent
-                text: Words.tr("Copy")
-                dim: Style.textDim
-            }
-            Label {
-                id: copiedText
-                visible: copied.running
-                anchors.centerIn: parent
-                text: Words.tr("Copied")
-                dim: Style.textDim
-            }
-        }
         AskButton {
             id: editButton
             visible: !view.isRoutine && !!view.run.request
@@ -289,8 +277,24 @@ Column {
             visible: !view.isRoutine && view.run.id !== undefined && (view.run.kept ?? []).length > 0 && view.keptWords === ""
             flat: true
             text: Words.tr("Keep as a routine")
-            icon: "history"
+            icon: "clock"
             onClicked: { view.inspecting(); view.keeping = true; Qt.callLater(() => sheet.reset()); }
+        }
+        // Copy last, so Copied, a word longer, moves nothing after it.
+        AskButton {
+            id: copyButton
+            flat: true
+            visible: response.text !== ""
+            icon: "doc"
+            text: copied.running ? Words.tr("Copied") : Words.tr("Copy")
+            onClicked: {
+                clipboard.text = response.plain;
+                clipboard.selectAll();
+                clipboard.copy();
+                clipboard.text = "";
+                copied.restart();
+            }
+            Timer { id: copied; interval: Style.sweep }
         }
         AskButton {
             visible: view.waitingAt > 0

@@ -3254,5 +3254,21 @@
   "12 or 24 hours": "12 ou 24 horas",
   "{n} commands": "{n} comandos",
   "may run {what} without asking for this task": "pode executar {what} sem perguntar nesta tarefa",
-  "may run {what} without asking until {time}, {left} left": "pode executar {what} sem perguntar até {time}, faltam {left}"
+  "may run {what} without asking until {time}, {left} left": "pode executar {what} sem perguntar até {time}, faltam {left}",
+  "{n} s": "{n} s",
+  "{m} min {s} s": "{m} min {s} s",
+  "Worked for {time}": "Trabalhou por {time}",
+  "Looked at one thing": "Olhou uma coisa",
+  "Looked at {n} things": "Olhou {n} coisas",
+  "Changed one thing": "Mudou uma coisa",
+  "Changed {n} things": "Mudou {n} coisas",
+  "put back": "desfeito",
+  "cannot be taken back": "não pode ser desfeito",
+  "{n} cannot be taken back": "{n} não podem ser desfeitos",
+  "Putting it back…": "Desfazendo…",
+  "Put back": "Desfeito",
+  "Source: {name}": "Fonte: {name}",
+  "now": "agora",
+  "Tab": "Tab",
+  "Run {what} now": "Executar {what} agora"
 }

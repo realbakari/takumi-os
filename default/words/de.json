@@ -3275,5 +3275,21 @@
   "12 or 24 hours": "12 oder 24 Stunden",
   "{n} commands": "{n} Befehle",
   "may run {what} without asking for this task": "darf {what} ohne Nachfrage ausführen, für diese Aufgabe",
-  "may run {what} without asking until {time}, {left} left": "darf {what} ohne Nachfrage ausführen bis {time}, noch {left}"
+  "may run {what} without asking until {time}, {left} left": "darf {what} ohne Nachfrage ausführen bis {time}, noch {left}",
+  "{n} s": "{n} s",
+  "{m} min {s} s": "{m} min {s} s",
+  "Worked for {time}": "Gearbeitet: {time}",
+  "Looked at one thing": "Eine Sache angesehen",
+  "Looked at {n} things": "{n} Dinge angesehen",
+  "Changed one thing": "Eine Sache geändert",
+  "Changed {n} things": "{n} Dinge geändert",
+  "put back": "zurückgenommen",
+  "cannot be taken back": "lässt sich nicht zurücknehmen",
+  "{n} cannot be taken back": "{n} lassen sich nicht zurücknehmen",
+  "Putting it back…": "Wird zurückgenommen …",
+  "Put back": "Zurückgenommen",
+  "Source: {name}": "Quelle: {name}",
+  "now": "jetzt",
+  "Tab": "Tab",
+  "Run {what} now": "{what} jetzt ausführen"
 }

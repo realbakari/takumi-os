@@ -100,22 +100,39 @@ Rectangle {
             AppAction {
                 id: entry
                 width: parent.width
-                height: Math.max(Style.space(34), summary.implicitHeight + Style.stepBlock)
-                radius: Style.stepItem
+                height: Math.max(Style.space(34), lines.implicitHeight + Style.stepGroup * 2)
+                radius: Style.rowRadius
                 flat: true
                 selected: row.modelData.id === rail.selectedId
-                color: down ? Theme.tint(Style.fillPressed) : selected ? Theme.accentTint(Style.fillTileOn)
+                // The chosen conversation takes the grey of the Palette's current row; the accent stays the focus ring's.
+                color: down ? Theme.tint(Style.fillPressed) : selected ? Theme.tint(Style.fillCurrent)
                     : hovered ? Theme.tint(Style.fillHover) : "transparent"
-                accessibleName: summary.text
+                accessibleName: summary.text + (preview.text ? ". " + preview.text : "")
                 onClicked: rail.jump(row.modelData.id)
-                Label {
-                    id: summary
+                // Its title, and under it how it ended in a fainter ink: what it said, or why it stopped.
+                Column {
+                    id: lines
                     anchors.centerIn: parent
-                    width: parent.width - Style.stepItem * 2
-                    text: row.modelData.request || row.modelData.routine || Words.tr("Ask")
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    maximumLineCount: 2
-                    font.weight: entry.selected ? Font.DemiBold : Font.Normal
+                    width: parent.width - Style.stepGroup * 2
+                    spacing: Style.stepHair
+                    Label {
+                        id: summary
+                        width: parent.width
+                        text: row.modelData.routine || row.modelData.title || row.modelData.request || Words.tr("Ask")
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        id: preview
+                        width: parent.width
+                        visible: text !== ""
+                        text: String(row.modelData.said || row.modelData.stopped || "").replace(/\s*(\[\d+\])+/g, "").replace(/\s+/g, " ").trim()
+                        font.pixelSize: Style.caption
+                        dim: Style.textDim
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
                 }
             }
         }

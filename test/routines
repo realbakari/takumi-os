@@ -330,6 +330,31 @@ JS
       w.kind, w.routine, w.steps.map(s => s.state), w.stopped, h.name("turn off bluetooth and install docker"), h.day(new Date(2026, 11, 7), new Date(2026, 11, 8))]));
   ' "$t/history.js" "$t/transcript.jsonl" "$run_id")
   check "History.js: conversations by id, steps in words, what Keep numbers, a routine that waits ($got)" '[[ "$got" == "[false,\"turn off bluetooth and install docker\",[[1,\"done\",\"Turn Bluetooth on or off\"],[2,\"done\",\"Install optional software by name\"]],[\"takumi switch bluetooth off\",\"takumi install docker\"],\"routine\",\"Morning\",[\"done\",\"waiting\"],\"Morning waits for you at step 2\",\"Turn off bluetooth and\",\"Yesterday\"]" ]]'
+  # Short titles, and what a conversation changed and can still put back.
+  got=$("$node_bin" -e '
+    const h = require(process.argv[1]);
+    const t = ["How much space is free, and which network am I on?", "Hey, could you please remove KDE Connect", "Install Docker and start it at login"].map(h.title);
+    const lines = [{id:"c",at:"2026-12-14T09:00:00Z",request:"Install docker and text Sam"},{id:"c",asked:["takumi install docker"],approved:true},
+      {id:"c",ran:"takumi install docker",status:0,approved:true,undo:"takumi uninstall docker"},{id:"c",ran:"takumi phone send Sam hi",status:0,approved:true,undo:"never"},
+      {id:"c",ran:"takumi wifi list",status:0},{id:"c",undone:"takumi install docker",with:"takumi uninstall docker",status:0}].map(x => JSON.stringify(x)).join("\n");
+    const r = h.runs(lines, 5, {})[0];
+    console.log(JSON.stringify([t, r.changes.length, r.left, r.steps.map(s => !!s.undone)]));
+  ' "$t/history.js")
+  check "History.js: short titles; changes, what is left to put back, what was ($got)" '[[ "$got" == "[[\"How much space is free\",\"Remove KDE Connect\",\"Install Docker and start it at login\"],2,0,[true,false,false]]" ]]'
+
+  # The instant command (shell/apps/Ask/Instant.js): what the words already name, against the real commands.
+  sed '/^\.pragma/d' shell/apps/Ask/Instant.js > "$t/instant.js"
+  TAKUMI_COMMANDS="$repo/commands" "$repo/bin/takumi" --manifest > "$t/manifest.json"
+  got=$("$node_bin" -e '
+    const i = require(process.argv[1]), m = require(process.argv[2]);
+    const said = q => { const r = i.match(m, q); return r ? r.argv.concat(r.chosen ? [r.chosen] : []).join(" ") : "-"; };
+    console.log(["night light", "turn on high contrast", "glass off", "health", "battery", "screenshot", "files",
+      "how much space is free", "install docker", "turn off bluetooth", "restore my files from last week and then email them"].map(said).join("|"));
+  ' "$t/instant.js" "$t/manifest.json")
+  check "Instant.js names a command only when the words already do, risk 0 and a choice at most ($got)" '[[ "$got" == "takumi switch nightlight|takumi switch contrast on|takumi switch glass off|takumi health|takumi health battery|takumi screen shot|takumi files|-|-|-|-" ]]'
+  got=$("$node_bin" -e 'const i = require(process.argv[1]); console.log(JSON.stringify(["", "[on|off]", "[--json] [a|b|c...]", "<name>", "[place] [--json]", "[--with <app id>] <file…>"].map(i.choicesOf)));' "$t/instant.js")
+  check "Instant.js reads a usage: choices, nothing needed, or more than a choice ($got)" '[[ "$got" == "[[],[\"on\",\"off\"],[\"a\",\"b\",\"c\"],null,[],null]" ]]'
+
 fi
 
 # An answer containing protocol-looking text remains a single display card.

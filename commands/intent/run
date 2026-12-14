@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Run one takumi command that is safe to run at once, as Ask's instant command does, and keep it in the transcript with the way to put it back
+usage: [--said <words>] <group> [name] [argument…]
+example: takumi intent run --said "glass off" switch glass off
+risk: 0
+title: Run a command for Ask
+words: instant run command ask assistant intent now
+glyph: cmd
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done
+declare -F intent_log >/dev/null && declare -F core_in_core >/dev/null && declare -F undo_resolve >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: this needs jq" >&2; exit 1; }
+# What Ask's window runs when you press Tab on the command your words already name (shell/apps/Ask/Instant.js),
+# without the assistant. The command must be one of risk 0, checked here against the manifest as a model's call
+# is (intent_call), so this never runs anything that would need your approval; anything else is the assistant's
+# to propose. It goes into the transcript as a conversation of its own, what you typed as its request and the
+# line as what ran, with the line that puts it back when its command declares one, so it shows in Ask's history
+# and Earlier and `takumi intent undo` can take it back. In the window (TAKUMI_CORE=1) it first says
+# `run <id>`, then speaks as the command does. See docs/intent.md, "The instant command".
+# Exit status: the command's own · 2 usage · 3 not a command that runs at once.
+usage() { echo "usage: takumi intent run [--said <words>] <group> [name] [argument…]" >&2; exit 2; }
+said=""
+if [[ "${1:-}" == "--said" ]]; then [[ $# -ge 2 ]] || usage; said=$2; shift 2; fi
+[[ $# -ge 1 && "$1" != -* ]] || usage
+
+manifest=$(intent_manifest)
+group=$1; shift
+call=""
+# "switch glass off": group switch, command glass, the rest its arguments; "health battery": health's own.
+if [[ $# -ge 1 ]]; then
+  call=$(intent_call "$manifest" "${group}_$1" "$(jq -cn '{args: $ARGS.positional}' --args "${@:2}")")
+  jq -e 'has("unknown")' >/dev/null <<< "$call" && call=""
+fi
+[[ -n "$call" ]] || call=$(intent_call "$manifest" "${group}_main" "$(jq -cn '{args: $ARGS.positional}' --args "$@")")
+why=$(jq -r '.why // ""' <<< "$call")
+if [[ -n "$why" ]]; then echo "takumi: $why" >&2; exit 3; fi
+if [[ "$(jq -r '.risk // 1' <<< "$call")" != 0 ]]; then
+  echo "takumi: $(jq -r .line <<< "$call") changes something you approve first: ask for it instead" >&2
+  exit 3
+fi
+line=$(jq -r .line <<< "$call")
+
+intent_begin
+trap intent_end EXIT
+[[ "${TAKUMI_CORE:-}" != 1 ]] || printf 'run %s\n' "$intent_id"
+intent_log "$(jq -cn --arg r "${said:-$line}" '{request: $r, via: "instant"}')"
+intent_undo_arm
+rc=0
+intent_run_now "$call" || rc=$?
+intent_undo_read "$call" "$rc"
+intent_log "$(intent_ran_json "$line" "$rc" 0)"
+# Its last words are the conversation's answer, as the assistant's would be.
+last=$(grep -v '^[[:space:]]*$' "$intent_tmp/out" | tail -n 1 | head -c 300 || true)
+[[ -z "$last" ]] || intent_log "$(jq -cn --arg s "$last" '{said: $s}')"
+if [[ "${TAKUMI_CORE:-}" == 1 ]]; then
+  [[ -z "$last" ]] || printf 'done %s\n' "$last"
+else
+  cat "$intent_tmp/out"
+fi
+exit "$rc"

@@ -178,14 +178,14 @@ for f in themes/*/theme.toml; do
         for (k = 1; k <= 2; k++) { a = (k == 1 ? c["text_dim"] : c["text_faint"]) + 0
           if (min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) < 4.5) ok = 0 }
         if (c["text_dim"] + 0 < c["text_faint"] + 0) ok = 0
-        for (k = 1; k <= 2; k++) { x = c[k == 1 ? "text_accent" : "text_danger"]; if (min(ratio(x, bg), ratio(x, sf)) < 4.5) ok = 0 }
+        for (k = 1; k <= 3; k++) { x = c[k == 1 ? "text_accent" : k == 2 ? "text_danger" : "text_waiting"]; if (min(ratio(x, bg), ratio(x, sf)) < 4.5) ok = 0 }
         exit ok ? 0 : 1
       }' || roles_bad+=" $(basename "$(dirname "$f")")/$p"
   done
 done
 check "fitted roles read in every theme and phase:${roles_bad:- all}" '[[ -z "$roles_bad" ]]'
 TAKUMI_RENDER_OUT=$t/roles TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render kiln dusk >/dev/null
-check "palette.toml carries the fitted roles for the shell" 'grep -q "^on_accent = \"#" "$t/roles/palette.toml" && grep -q "^on_danger = " "$t/roles/palette.toml" && grep -q "^text_dim = \"0\.[0-9][0-9]\"" "$t/roles/palette.toml" && grep -q "^text_faint = " "$t/roles/palette.toml" && grep -q "^text_accent = \"#" "$t/roles/palette.toml" && grep -q "^text_danger = \"#" "$t/roles/palette.toml"'
+check "palette.toml carries the fitted roles for the shell" 'grep -q "^on_accent = \"#" "$t/roles/palette.toml" && grep -q "^on_danger = " "$t/roles/palette.toml" && grep -q "^text_dim = \"0\.[0-9][0-9]\"" "$t/roles/palette.toml" && grep -q "^text_faint = " "$t/roles/palette.toml" && grep -q "^text_accent = \"#" "$t/roles/palette.toml" && grep -q "^text_danger = \"#" "$t/roles/palette.toml" && grep -q "^text_waiting = \"#" "$t/roles/palette.toml"'
 
 check "Takumi's ion reads well; no such theme: 3" '[[ "$(run takumi theme check ion)" == "0|Ion reads well in every phase" && "$(run takumi theme check nosuch)" == "3|No theme called nosuch" ]]'
 

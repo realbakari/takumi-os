@@ -70,13 +70,49 @@ variable, nothing changes.
 **Sources.** In the window, each result that ran goes back to the model as
 "Step 2. …", and the model is told to end a sentence that rests on it with
 `[2]`. The answer (`shell/apps/Ask/Answer.qml`) takes the numbers out of the
-words and puts a line under the paragraph instead: "from `takumi wifi list` ·
-12 s ago". A press shows what that step printed; a command that only reads
+words and puts a small chip under the paragraph instead: the command's name
+and how long ago it ran, "Wi-Fi networks · 12 s ago". A press shows its exact
+line and what it printed; a command that only reads
 (risk 0) has **Run again**, which runs the same line and shows its answer
 fresh. A number that names no step that ran is dropped. The transcript keeps
 each step's number (`{ran, status, step}`), so a conversation read back shows
 its sources too. Copy copies the words without the numbers. In the Core,
 where there are no steps, the model is not told to cite.
+
+**A finished conversation** reads as its words. What it did only to look
+(risk 0 steps that worked and changed nothing) folds behind one quiet line,
+"Worked for 4 s", with the names of what it looked at beside it; a press opens
+the receipts (`WorkFold.qml`). A change, a failure, a skipped step or one that
+waits never folds. A step that worked says nothing more than its name: no
+"Done". What was asked sits in a grey bubble; its time, and Copy, **Edit
+request** and **Keep as a routine**, show under the pointer or with the keys.
+While it runs, the line beside the ring counts the seconds.
+
+**Readings.** A conversation that ran `takumi health [area…]` draws what it
+read under the answer (`Reading.qml`): Ask reads `takumi health --json` for
+those areas again as it shows, and draws each as the Computer Health window
+does, its name and word, its sentence, its figures in tabular numbers with the
+unit dimmer than the value, marked "now", and what can be done ("Stop charging
+at 80%"), which runs in Ask on a press. Only a status that waits on you
+(amber) or failed (red) takes a colour.
+
+**Changes.** Under a conversation that changed something: "Changed 2 things",
+with **Undo** while any of it can be put back (`takumi intent undo --json
+<id>`, below), "put back" once it is, and what cannot be taken back said so.
+The history beside the conversation lists each one by a short title ("How
+much space is free") over the first lines of its answer.
+
+**The instant command.** While you type, the one Takumi command your words
+already name shows under the field, found on this computer without the
+assistant (`shell/apps/Ask/Instant.js`): "night light" is `takumi switch
+nightlight`, "glass off" is `takumi switch glass off`, "battery" is `takumi
+health battery`. It is offered only for a command of risk 0 that needs no
+more than a choice its usage lists (`[on|off]`), shown as chips to press,
+and only when no word is left over and no other command says it as well;
+anything longer is the assistant's. **Tab** (or a press) runs it in Ask
+through `takumi intent run`, which checks it again and writes it down as a
+conversation of its own, so it is in the history and **Undo** puts it back;
+Enter still asks the assistant.
 
 ## Talking
 
@@ -232,6 +268,7 @@ install or start); `use` and `remove` 0, 1 not on this computer, 2 usage.
 | `takumi intent --plan <request>` | prints the lines the model would run first as one JSON array, `["takumi switch bluetooth"]`; runs and writes nothing |
 | `takumi intent setup [claude\|anthropic\|openai\|local]` | sets it up; with no word, the engine in use, else Claude |
 | `takumi intent model [model\|default]` | shows the model, or chooses another: `takumi intent model gpt-5.2` |
+| `takumi intent run [--said <words>] <group> [name] [argument…]` | runs one risk 0 command at once, checked against the manifest as a model's call is, and keeps it in the transcript as a conversation of its own (what was typed, what ran, its inverse, its last words); a command that needs approval is refused with exit 3. Ask's instant command runs through it |
 | `takumi intent undo [number\|conversation] [--json]` | today's conversations that changed something, each change with what puts it back; with a number (or a conversation's id, as Earlier passes) puts that conversation's changes back |
 | `takumi mcp serve` | Takumi's commands as MCP tools, on stdin and stdout |
 

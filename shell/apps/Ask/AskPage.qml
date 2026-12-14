@@ -4,6 +4,7 @@
 import QtQuick
 import "../Look"
 import "../Parts"
+import "History.js" as History
 
 Item {
     id: page
@@ -16,8 +17,9 @@ Item {
     signal setUp(string engine)
     signal goOn(string routine, int step)
     signal openRoutines()
+    signal act(var argv, string words)
     readonly property bool needsSetup: !store.ready || why !== ""
-    readonly property bool talkShown: talk.meta.kind === "ask" || talk.meta.kind === "routine"
+    readonly property bool talkShown: talk.meta.kind === "ask" || talk.meta.kind === "routine" || talk.meta.kind === "act"
     function focusField() { composer.focusField(); }
 
     signal openModels()
@@ -29,7 +31,8 @@ Item {
         const active = selectedId ? store.run(selectedId) : null;
         const latest = store.runs[store.runs.length - 1];
         const entry = active || (talkShown && talk.live ? talk.meta : latest);
-        return entry?.request || entry?.routine || "";
+        // Its title, not the whole sentence: the sentence is right there under the bar.
+        return entry?.routine || History.title(entry?.request || "");
     }
     readonly property bool historyOpen: !needsSetup && list.count > 0 && (wide ? pinned : overlay)
     readonly property int inset: wide && historyOpen ? history.width : 0
@@ -149,6 +152,7 @@ Item {
                 onRecall: request => composer.recall(request)
                 onGoOn: (routine, step) => page.goOn(routine, step)
                 onOpenRoutines: page.openRoutines()
+                onAct: (argv, words) => page.act(argv, words)
             }
         }
         footer: Item {
@@ -170,6 +174,7 @@ Item {
                 onRecall: request => composer.recall(request)
                 onGoOn: (routine, step) => page.goOn(routine, step)
                 onOpenRoutines: page.openRoutines()
+                onAct: (argv, words) => page.act(argv, words)
             }
         }
     }
@@ -276,6 +281,9 @@ Item {
         Item {
             id: context
             visible: !page.needsSetup && page.height >= Style.space(340)
+            // The instant command takes this line's room while it shows (Composer.qml).
+            opacity: composer.instantShown ? 0 : 1
+            enabled: !composer.instantShown
             anchors { top: composer.bottom; horizontalCenter: composer.horizontalCenter }
             width: composer.width
             height: Style.space(34)
@@ -340,6 +348,8 @@ Item {
             onSend: text => { list.resume(); page.ask(text); }
             onApprove: page.talk.reply("yes")
             onSkip: page.talk.reply("no")
+            commands: page.store ? page.store.commands : []
+            onAct: (argv, words) => { list.resume(); page.act(argv, words); }
         }
     }
 }

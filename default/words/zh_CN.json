@@ -3190,5 +3190,21 @@
   "12 or 24 hours": "12 或 24 小时",
   "{n} commands": "{n} 条命令",
   "may run {what} without asking for this task": "在此任务中可不经询问运行 {what}",
-  "may run {what} without asking until {time}, {left} left": "可不经询问运行 {what}，直到 {time}，还剩 {left}"
+  "may run {what} without asking until {time}, {left} left": "可不经询问运行 {what}，直到 {time}，还剩 {left}",
+  "{n} s": "{n} 秒",
+  "{m} min {s} s": "{m} 分 {s} 秒",
+  "Worked for {time}": "工作了 {time}",
+  "Looked at one thing": "查看了 1 项",
+  "Looked at {n} things": "查看了 {n} 项",
+  "Changed one thing": "更改了 1 项",
+  "Changed {n} things": "更改了 {n} 项",
+  "put back": "已撤销",
+  "cannot be taken back": "无法撤销",
+  "{n} cannot be taken back": "{n} 项无法撤销",
+  "Putting it back…": "正在撤销…",
+  "Put back": "已撤销",
+  "Source: {name}": "来源：{name}",
+  "now": "现在",
+  "Tab": "Tab",
+  "Run {what} now": "立即运行{what}"
 }

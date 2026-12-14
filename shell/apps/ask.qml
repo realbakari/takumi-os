@@ -48,6 +48,12 @@ ShellRoot {
         if (from > 1) argv.push("--from", String(from));
         askTalk.start(argv, { kind: "routine", routine: name, request: name, at: new Date().toISOString() });
     }
+    // A reading's verb ("Stop charging at 80%"), pressed: the takumi line it names runs here, where it can ask.
+    function act(argv, words) {
+        if (askTalk.live || !Array.isArray(argv) || argv[0] !== "takumi") return;
+        page = "ask";
+        askTalk.start(argv, { kind: "act", request: words, at: new Date().toISOString() });
+    }
     function setUp(engine) {
         if (askTalk.live) return;
         askTalk.start(engine ? ["takumi", "intent", "setup", engine] : ["takumi", "intent", "setup"], { kind: "setup" });
@@ -117,6 +123,7 @@ ShellRoot {
                 onGoOn: (routine, step) => root.runRoutine(routine, routine, step)
                 onOpenRoutines: root.page = "routines"
                 onOpenModels: root.page = "models"
+                onAct: (argv, words) => root.act(argv, words)
             }
             AskPreferences {
                 id: preferences

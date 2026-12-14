@@ -14,6 +14,7 @@ Item {
     property string model: ""
     readonly property bool ready: engine !== ""
     property var manifest: ({})         // "takumi group name" (or "takumi group") → {summary, title, risk}
+    property var commands: []           // the same, as takumi --manifest gave it: for the instant command
     // The steps carry their words and risk, so a conversation read before the commands were is read again after.
     onManifestChanged: parse()
     property string lastText: ""
@@ -57,7 +58,7 @@ Item {
         command: ["takumi", "--manifest"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { book.manifest = History.index(JSON.parse(this.text)); } catch (e) { console.warn("ask: manifest:", e); }
+                try { const all = JSON.parse(this.text); book.commands = all; book.manifest = History.index(all); } catch (e) { console.warn("ask: manifest:", e); }
             }
         }
     }

@@ -2,10 +2,12 @@
 // speak, let go, and what it heard is written above the field and asked; a short press listens until you stop.
 // While Intent asks something that is not a step (a password, "Keep this?"), the question stands over the field
 // in amber and the field answers it. While a step waits, Enter approves it and Esc skips it (Shift+Enter for a
-// big change); while it works, the button stops it.
+// big change); while it works, the button stops it. While you type, the one Takumi command your words already name
+// shows under the field (Instant.js): Tab runs it here, without the assistant; Enter still asks.
 import QtQuick
 import "../Look"
 import "../Parts"
+import "Instant.js" as Instant
 
 Column {
     id: composer
@@ -17,6 +19,24 @@ Column {
     signal skip()
     signal openRoutines()
     signal openModels()
+    signal act(var argv, string words)    // an instant command, run: here, as a conversation of its own
+    property var commands: []             // takumi --manifest, as it is
+    property string pick: ""              // the choice pressed under the field, over the one typed
+    readonly property bool canInstant: !question && !waitingCard && !working && !masking && !recording && !talk?.live
+    readonly property bool instantShown: instant !== null
+    readonly property var instant: canInstant && input.text.length > 1 && !input.inputMethodComposing ? Instant.match(commands, input.text) : null
+    readonly property string instantChoice: instant ? (pick && instant.choices.indexOf(pick) >= 0 ? pick : instant.chosen) : ""
+    function runInstant() {
+        if (!instant) return false;
+        // Through takumi intent run, which checks it is still a command that runs at once and keeps it in the
+        // transcript with the way back, so it is in the history and Undo puts it back.
+        const said = input.text.trim();
+        const argv = ["takumi", "intent", "run", "--said", said].concat(instant.argv.slice(1), instantChoice ? [instantChoice] : []);
+        input.text = "";
+        pick = "";
+        composer.act(argv, said);
+        return true;
+    }
     spacing: Style.stepItem
 
     readonly property var question: talk && talk.question && !talk.waitingCard ? talk.question : null
@@ -45,6 +65,7 @@ Column {
     readonly property bool canRecall: !locked && !masking && !talk?.live && !input.inputMethodComposing && !input.text
     readonly property bool canBrowse: visible && ready && !talk?.live && !question && !waitingCard && !masking && !recording && !input.inputMethodComposing
     onCanBrowseChanged: if (!canBrowse && actions?.visible) actions.dismiss()
+    Connections { target: input; function onTextChanged() { if (!composer.instant) composer.pick = ""; } }
     function recall(request) {
         // Restore the question only. Answers, commands and past approvals
         // never enter the draft or leave the computer through this action.
@@ -247,6 +268,7 @@ Column {
                     switch (event.key) {
                     case Qt.Key_Return: case Qt.Key_Enter: composer.submit((event.modifiers & Qt.ShiftModifier) !== 0); break;
                     case Qt.Key_Escape: composer.backOut(); break;
+                    case Qt.Key_Tab: if (!composer.runInstant()) return; break;
                     default: return;
                     }
                     event.accepted = true;
@@ -271,6 +293,75 @@ Column {
                 font.weight: Font.Normal
             }
             MouseArea { anchors.fill: parent; z: -1; cursorShape: Qt.IBeamCursor; onPressed: input.forceActiveFocus() }
+        }
+
+        // The command your words name, said as the Palette says it, its exact line beside it, its choices to press;
+        // Tab (or a press) runs it. It hangs under the field in the room of the line under it (AskPage hides
+        // Earlier and the engine while it shows), so nothing moves as it comes and goes.
+        Pressable {
+            id: instantRow
+            visible: composer.instant !== null
+            x: -Style.stepTight
+            y: bar.height + Style.stepSnug
+            width: Math.min(bar.width + Style.stepTight * 2, instantLine.implicitWidth + Style.stepTight * 2)
+            height: AskStyle.button
+            clip: true
+            radius: Style.slotRadius
+            keyboard: true
+            accessibleName: Words.tr("Run {what} now", { what: instantTitle.text }) + (composer.instantChoice ? ", " + composer.instantChoice : "")
+            onClicked: composer.runInstant()
+            Row {
+                id: instantLine
+                x: Style.stepTight
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.stepItem
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: tabWord.implicitWidth + Style.stepSnug * 2
+                    height: tabWord.implicitHeight + Style.stepHair * 2
+                    radius: Style.stepTight
+                    color: Theme.tint(Style.fillTile)
+                    border.width: Style.hairline
+                    border.color: Theme.tint(Style.lineHair)
+                    Label { id: tabWord; anchors.centerIn: parent; text: Words.tr("Tab"); font.pixelSize: Style.micro; font.weight: Font.Medium; dim: Style.textDim }
+                }
+                Label {
+                    id: instantTitle
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: composer.instant ? Words.tr(composer.instant.title) : ""
+                    font.weight: Font.Medium
+                }
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Style.stepSnug
+                    visible: composer.instant !== null && composer.instant.choices.length > 0 && composer.instant.choices.length <= 4
+                    Repeater {
+                        model: composer.instant ? composer.instant.choices : []
+                        delegate: Pressable {
+                            required property string modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: choiceWord.implicitWidth + Style.stepItem * 2
+                            height: choiceWord.implicitHeight + Style.stepSnug * 2
+                            radius: Style.stepTight
+                            raised: true
+                            selected: composer.instantChoice === modelData
+                            accessibleName: modelData
+                            onClicked: composer.pick = composer.instantChoice === modelData ? "" : modelData
+                            Label { id: choiceWord; anchors.centerIn: parent; text: parent.modelData; font.pixelSize: Style.caption; dim: parent.selected ? 1 : Style.textDim }
+                        }
+                    }
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    // Ends in an ellipsis where the field ends, never a letter cut in half.
+                    width: Math.max(0, Math.min(implicitWidth, bar.width - Style.stepTight - x))
+                    elide: Text.ElideRight
+                    text: composer.instant ? composer.instant.line + (composer.instantChoice ? " " + composer.instantChoice : "") : ""
+                    font.family: Style.monoFamily
+                    font.pixelSize: Style.caption
+                    dim: Style.textFaint
+                }
+            }
         }
 
         // Send, or stop while it works.

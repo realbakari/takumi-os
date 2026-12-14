@@ -28,6 +28,7 @@ Singleton {
     property color dangerInk: "#0b0f14"
     property color accentText: accent
     property color dangerText: red
+    property color waitingText: yellow
     property real textDim:   0.78
     property real textFaint: 0.59
     readonly property color danger:  red
@@ -209,6 +210,7 @@ Singleton {
         dangerInk = ok(next.on_danger) ? next.on_danger : background;
         accentText = ok(next.text_accent) ? next.text_accent : accent;
         dangerText = ok(next.text_danger) ? next.text_danger : red;
+        waitingText = ok(next.text_waiting) ? next.text_waiting : yellow;
         textDim = alpha(next.text_dim) || 0.78;
         textFaint = alpha(next.text_faint) || 0.59;
         if (next.mode)  mode = next.mode;
