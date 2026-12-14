@@ -825,10 +825,11 @@ Item {
             pad: Style.space(8)
             hint: {
                 const marks = [];
-                if (rest.poll.cameraInUse) marks.push(Words.tr("Camera in use"));
+                if (rest.poll.cameraInUse && microphone) marks.push(Words.tr("Camera and microphone in use"));
+                else if (rest.poll.cameraInUse) marks.push(Words.tr("Camera in use"));
+                else if (microphone) marks.push(Words.tr("Microphone in use"));
                 if (screen) marks.push(Words.tr("Screen capture in progress"));
                 if (rest.poll.videoUnclassified) marks.push(Words.tr("Video capture · source unknown"));
-                if (microphone) marks.push(Words.tr("Microphone in use"));
                 return marks.join(" · ");
             }
             onHoveredChanged: rest.hover(privacySeg, hovered)
