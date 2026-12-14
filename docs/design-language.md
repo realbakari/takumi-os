@@ -137,7 +137,8 @@ boundary between floating controls and work content:
   through.
 - **One hairline, concentric corners:** every surface and raised control has
   one hairline edge (`Parts/Bevel.qml`), the accent's only while it is on or
-  chosen. No sheen, grain, specular catch or light that follows the pointer:
+  chosen, stronger on light themes; a raised control also keeps a faint fill
+  at rest (`fillTile`), so it reads as a control and not as text. No sheen, grain, specular catch or light that follows the pointer:
   a press scales and tints, and that says enough. Nested corners grow by their
   padding (`coreOpenRadius 24` → `fieldRadius 14`, `tileRadius 14`,
   `rowRadius 12`, Strip windows `14` at `10` px gap). A slider's thumb is a

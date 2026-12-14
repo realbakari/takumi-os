@@ -42,7 +42,7 @@ Rectangle {
     Bevel {
         radius: card.radius
         down: seekArea.pressed
-        lit: !!card.player?.isPlaying
+        lit: false   // the pause glyph and the moving bar already say it plays
     }
 
     // The position is read when asked for; asking once a second moves the seek bar and timestamp.

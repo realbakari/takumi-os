@@ -15,7 +15,8 @@ Item {
         radius: bevel.effectiveRadius
         color: "transparent"
         border.width: Style.hairline
-        border.color: bevel.lit ? Theme.accentTint(bevel.down ? 0.44 : 0.32) : Theme.tint(bevel.down ? 0.18 : 0.15)
+        // Stronger on a light ground, where a 15% line all but vanishes (about 1.3:1).
+        border.color: bevel.lit ? Theme.accentTint(bevel.down ? 0.5 : 0.4) : Theme.tint(Theme.mode === "light" ? (bevel.down ? 0.3 : 0.24) : (bevel.down ? 0.18 : 0.15))
         Behavior on border.color { ColorAnimation { duration: Style.recolor } }
     }
 }

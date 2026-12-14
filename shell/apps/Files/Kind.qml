@@ -104,7 +104,10 @@ Item {
                 anchors { fill: parent; topMargin: Math.round(folder.height * 0.2); leftMargin: folder.corner; rightMargin: folder.corner }
                 visible: !!kind.item && kind.item.count > 0
                 radius: folder.corner / 2
-                color: Qt.tint(Theme.background, Theme.tint(0.62))   // paper: it holds something
+                // Paper, lighter than the front in either mode: it holds something.
+                color: Theme.mode === "light" ? Qt.tint(Theme.background, Qt.rgba(1, 1, 1, 0.7)) : Qt.tint(Theme.background, Theme.tint(0.62))
+                border.width: Style.hairline
+                border.color: Theme.tint(Style.lineHair)
             }
             Rectangle {
                 anchors { fill: parent; topMargin: Math.round(folder.height * 0.3) }

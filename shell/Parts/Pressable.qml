@@ -17,7 +17,10 @@ Rectangle {
     Accessible.name: accessibleName
     Accessible.onPressAction: if (root.visible && root.enabled) root.clicked()
     radius: Style.rowRadius
-    color: pressed ? Theme.tint(Style.fillPressed) : selected ? Theme.accentTint(Style.fillSelected) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+    // A raised control keeps a faint fill at rest, so on a light theme it still reads as a control and not
+    // as text with a ghost outline; hover and press add to it.
+    readonly property real restFill: raised ? Style.fillTile : 0
+    color: pressed ? Theme.tint(restFill + Style.fillPressed) : selected ? Theme.accentTint(Style.fillSelected) : hovered ? Theme.tint(restFill + Style.fillHover) : restFill > 0 ? Theme.tint(restFill) : "transparent"
     Behavior on color { ColorAnimation { duration: Style.recolor } }
     scale: pressed ? Style.press : 1
     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }

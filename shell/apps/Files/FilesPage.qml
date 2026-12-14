@@ -202,14 +202,6 @@ FocusScope {
         // In a narrow window the side gives way, so the folder keeps the room.
         width: page.width >= Sizes.roomy ? Sizes.side : Math.min(Sizes.sideNarrow, Math.round(page.width * 0.29))
         color: Theme.withAlpha(Theme.surface, Style.glassFill)
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.accentTint(Style.fillSelected) }
-                GradientStop { position: 0.55; color: Theme.accentTint(0) }
-                GradientStop { position: 1; color: Theme.tint(Style.lockGhost) }
-            }
-        }
         Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
         Places {
             anchors { fill: parent; topMargin: Style.stepBlock; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
