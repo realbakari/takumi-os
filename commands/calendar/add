@@ -36,7 +36,15 @@ if (( rc == 0 )) && [[ -n "$ev" ]]; then
   elif [[ "$(jq -r '.to // ""' <<< "$ev")" != "" ]]; then
     words -v done_ "Added {title}: {day}, {from} to {to}" title="$what" day="$long" from="$(jq -r .time <<< "$ev")" to="$(jq -r .until <<< "$ev")"
   else words -v done_ "Added {title}: {day} at {time}" title="$what" day="$long" time="$(jq -r .time <<< "$ev")"; fi
-  again=$(jq -r '.again // ""' <<< "$ev"); [[ -z "$again" ]] || done_+=", $(words "$again")"
+  # Each repeat said whole, so every one is in the catalogues.
+  case "$(jq -r '.again // ""' <<< "$ev")" in
+    "every day") done_+=", $(words "every day")" ;; "every week") done_+=", $(words "every week")" ;;
+    "every month") done_+=", $(words "every month")" ;; "every year") done_+=", $(words "every year")" ;;
+    "every Monday") done_+=", $(words "every Monday")" ;; "every Tuesday") done_+=", $(words "every Tuesday")" ;;
+    "every Wednesday") done_+=", $(words "every Wednesday")" ;; "every Thursday") done_+=", $(words "every Thursday")" ;;
+    "every Friday") done_+=", $(words "every Friday")" ;; "every Saturday") done_+=", $(words "every Saturday")" ;;
+    "every Sunday") done_+=", $(words "every Sunday")" ;;
+  esac
   rc=0; out=$(calendar_engine save <<< "$(jq -c 'del(.long, .time, .until, .again)' <<< "$ev")") || rc=$?
   (( rc == 0 )) || core_fail "$rc" "$out"
   calendar_arm >/dev/null 2>&1 || true
