@@ -4,6 +4,7 @@ summary: Turn animations off or on: windows, workspaces and the Core appear and 
 usage: [on|off]
 example: takumi switch motion off
 risk: 0
+undo: said
 title: Animations
 words: accessibility a11y animations animation motion reduce movement effects still fast slow graphics
 glyph: pulse
@@ -22,6 +23,9 @@ case "${1:-}" in
   "") if [[ $off == yes ]]; then want=on; else want=off; fi ;;
   *) echo "usage: takumi switch motion [on|off]" >&2; exit 2 ;;
 esac
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+was=on; [[ $off == no ]] || was=off
+[[ $want == "$was" ]] || ! declare -F undo_note >/dev/null || undo_note switch motion "$was"   # the way back, for the record of what an agent or Ask changed (lib/undo.sh)
 
 mkdir -p "${file%/*}" "${shell_toml%/*}"
 if [[ $want == off ]]; then

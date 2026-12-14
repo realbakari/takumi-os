@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Put back what the assistant changed: today's conversations that changed something, or undo one by its number
+usage: [number|conversation] [--json]
+example: takumi intent undo 1
+risk: 1
+title: Undo what Ask changed
+words: undo put back revert reverse take back ask assistant intent changed setting
+glyph: history
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; . "$l/undo.sh"; break; }; done
+declare -F undo_words >/dev/null && declare -F intent_log >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || { echo "takumi: undo needs jq" >&2; exit 1; }
+# Each change Ask made is in its transcript beside the takumi line that puts it back (lib/undo.sh: the command's
+# ABOUT block declares it, or the command said it as it ran, such as the old brightness). Without a word: today's
+# conversations that changed something, newest first, numbered. With a number, or a conversation's id (Earlier
+# passes one, from any day): what is left of that conversation goes back, newest first, stopping at the first
+# that fails. Each inverse's words are read back by undo_words, so nothing in them is run by a shell. A change
+# that cannot be taken back (a message sent) is said, never tried. See docs/intent.md, "Undo".
+# Exit status: 0 · 1 nothing to put back by that · 2 usage · 4 a change could not be put back.
+usage() { echo "usage: takumi intent undo [number|conversation] [--json]" >&2; exit 2; }
+pick="" json=""
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    -*) usage ;;
+    *) [[ -z "$pick" ]] || usage; pick=$a ;;
+  esac
+done
+id_re='^[0-9]{14}-[0-9]+$' n_re='^[1-9][0-9]{0,3}$'
+[[ -z "$pick" || "$pick" =~ $n_re || "$pick" =~ $id_re ]] || usage
+from=$(date -d "today 00:00" +%s 2>/dev/null || date -j -f "%Y-%m-%d %H:%M:%S" "$(date +%Y-%m-%d) 00:00:00" +%s 2>/dev/null || echo 0)
+all='[]'
+if [[ -s "$intent_state/transcript.jsonl" ]]; then
+  all=$(jq -cR 'fromjson? // empty' "$intent_state/transcript.jsonl" | jq -sc "$undo_jq_asked")
+fi
+today=$(jq -c --argjson f "$from" 'map(select(.t >= $f)) | to_entries | map(.value + {number: (.key + 1)})' <<< "$all")
+
+if [[ -z "$pick" ]]; then
+  if [[ -n "$json" ]]; then printf '%s\n' "$today"; exit 0; fi
+  [[ "$(jq length <<< "$today")" != 0 ]] || { echo "Ask has changed nothing today"; exit 0; }
+  # One line a conversation (c, its number, time, request), then one a change (l, what ran, its state, its inverse).
+  jq -r '.[] | "c\t\(.number)\t\(.t)\t\(.request | gsub("\\s+"; " ") | .[0:70])", (.changes[] | "l\t\(.ran)\t\(.state)\t\(.undo)")' <<< "$today" |
+    while IFS=$'\t' read -r kind a b c; do
+      if [[ "$kind" == c ]]; then
+        printf '%2s  %s  %s\n' "$a" "$(date -d "@$b" +%H:%M 2>/dev/null || date -r "$b" +%H:%M)" "$c"
+        continue
+      fi
+      what=$a state=$b undo=$c
+      case "$state" in
+        left) printf '      %s\n        puts back: %s\n' "$what" "$undo" ;;
+        undone) printf '      %s\n        put back\n' "$what" ;;
+        never) printf '      %s\n        cannot be taken back\n' "$what" ;;
+        *) printf '      %s\n' "$what" ;;
+      esac
+    done
+  exit 0
+fi
+
+if [[ "$pick" =~ $n_re ]]; then c=$(jq -c --argjson n "$pick" '.[$n - 1] // empty' <<< "$today")
+else c=$(jq -c --arg id "$pick" 'map(select(.id == $id)) | first // empty' <<< "$all"); fi
+[[ -n "$c" ]] || { echo "Ask changed nothing by $pick; takumi intent undo lists what it changed today" >&2; exit 1; }
+never=$(jq -r .never <<< "$c")
+[[ "$(jq '.left | length' <<< "$c")" != 0 ]] || {
+  if [[ "$never" != 0 ]]; then echo "Nothing left to put back: what is left cannot be taken back" >&2
+  else echo "Nothing left to put back from that conversation" >&2; fi
+  exit 1
+}
+intent_id=$(jq -r .id <<< "$c")   # what goes back is written in the conversation it came from
+done_n=0 total=$(jq '.left | length' <<< "$c") last=""
+while IFS=$'\t' read -r ran undo; do
+  words=()
+  while IFS= read -r -d '' x; do words+=("$x"); done < <(undo_words "${undo#takumi }" || true)
+  rc=0
+  if (( ${#words[@]} )); then
+    if [[ -n "$json" ]]; then takumi "${words[@]}" </dev/null >&2 || rc=$?; else takumi "${words[@]}" || rc=$?; fi
+  else rc=1; fi
+  intent_log "$(jq -cn --arg r "$ran" --arg u "$undo" --argjson s "$rc" '{undone: $r, with: $u, status: $s}')"
+  if [[ $rc != 0 ]]; then
+    what=${ran#takumi }
+    if (( done_n )); then echo "Put back $done_n of $total; $what could not be put back (exit $rc)" >&2
+    else echo "$what could not be put back (exit $rc)" >&2; fi
+    exit 4
+  fi
+  done_n=$((done_n + 1)); last=${ran#takumi }
+  [[ -n "$json" ]] || echo "Put back: $last"
+done < <(jq -r '.left[] | "\(.ran)\t\(.undo)"' <<< "$c")
+words="Put back $done_n changes"; (( done_n > 1 )) || words="Put back: $last"
+if [[ "$never" == 1 ]]; then words+=" · 1 cannot be taken back"
+elif [[ "$never" != 0 ]]; then words+=" · $never cannot be taken back"; fi
+if [[ -n "$json" ]]; then jq -cn --arg w "$words" '{words: $w, again: true}'; fi
+exit 0

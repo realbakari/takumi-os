@@ -111,6 +111,28 @@ intent_log() {  # <json object>: one line of the transcript: what was asked, run
   jq -c --arg id "$intent_id" '{at: (now | todate), id: $id} + .' <<< "$1" >> "$intent_state/transcript.jsonl" 2>/dev/null || true
 }
 
+# Undo (lib/undo.sh, docs/intent.md "Undo"): intent_undo_arm before a run lets the command say its own inverse
+# (an old brightness) in this run's folder; intent_undo_read after it sets intent_undo to the takumi line that puts
+# it back, "never" for one that cannot be taken back, or nothing (it failed, or its command declares no inverse).
+# The transcript keeps it beside what ran, for takumi intent undo and Earlier. The caller sources lib/undo.sh.
+intent_undo=""
+intent_undo_arm() {
+  intent_undo=""
+  if [[ -n "$intent_tmp" ]]; then : > "$intent_tmp/undo"; export TAKUMI_UNDO_FILE="$intent_tmp/undo"; fi
+  return 0
+}
+intent_undo_read() {  # <call> <exit status>
+  intent_undo=""
+  if [[ "$2" == 0 ]] && declare -F undo_resolve >/dev/null; then intent_undo=$(undo_resolve "$1" "${TAKUMI_UNDO_FILE:-}"); fi
+  unset TAKUMI_UNDO_FILE
+  return 0
+}
+intent_ran_json() {  # <line> <exit status> <step number> [approved]: what ran, for the transcript
+  jq -cn --arg l "$1" --argjson s "$2" --argjson n "${3:-0}" --arg a "${4:-}" --arg u "$intent_undo" \
+    '{ran: $l, status: $s} + (if $n > 0 then {step: $n} else {} end) + (if $a == "" then {} else {approved: true} end)
+     + (if $u == "" then {} else {undo: $u} end)'
+}
+
 intent_say() {  # <text>: one line for the Core: no control characters or markdown marks, at most 300 characters
   local s
   s=$(printf '%s' "$1" | tr '\n\r\t' '   ' | tr -d '\000-\010\013\014\016-\037\177`' | sed 's/\*\*//g; s/  */ /g; s/^ //; s/ $//')
@@ -528,9 +550,11 @@ intent_follow() {
     [[ -n "$reply" ]] || continue
     intent_number "$(jq -c .call <<< "$ev")"; call=$intent_numbered
     intent_step "$call" running
+    intent_undo_arm
     rc=0; intent_run_now "$call" <&3 || rc=$?
+    intent_undo_read "$call" "$rc"
     intent_step "$call" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
-    intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" --argjson n "$(jq '.n // 0' <<< "$call")" '{ran: $l, status: $s} + (if $n > 0 then {step: $n} else {} end)')"
+    intent_log "$(intent_ran_json "$line" "$rc" "$(jq '.n // 0' <<< "$call")")"
     { intent_step_label "$call"; cat "$intent_tmp/out"; } | jq -Rsc --argjson s "$rc" '{status: $s, out: .}' > "$reply.new" && mv "$reply.new" "$reply"
   done < "$intent_tmp/events.new"
 }

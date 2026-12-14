@@ -4,6 +4,7 @@ summary: Erase a USB drive or memory card as exFAT (Mac, Windows, Linux), FAT32 
 usage: <name> <exfat|fat32|ext4>
 example: takumi drive format SanDisk exfat
 risk: 2
+undo: never
 converse: yes
 ABOUT
 set -euo pipefail

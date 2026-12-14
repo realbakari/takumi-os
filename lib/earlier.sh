@@ -15,6 +15,7 @@ earlier_state="$HOME/.local/state/takumi/earlier"
 earlier_activity="$HOME/.local/state/takumi/activity.tsv"
 earlier_clip_times="$HOME/.local/state/takumi/clipboard-times.tsv"
 earlier_notices="$HOME/.local/state/takumi/notices.jsonl"
+earlier_asked="$HOME/.local/state/takumi/intent/transcript.jsonl"   # what Ask ran and changed (lib/intent.sh)
 earlier_apps_off="$HOME/.config/takumi/app-history-off"
 earlier_keep_days=14          # app history older than this is let go
 earlier_per_backup=300        # files listed per backup; more are counted in one row
@@ -362,6 +363,27 @@ earlier_day_json() {
          detail: (if .point then (if .name != "" then .name + " · " else "" end) + "a system to go back to"
                   else "A new system to start from; the one before stays" end),
          actions: [{label: "Show the systems", run: ["qs", "-c", $shell, "ipc", "--any-display", "call", "core", "search", "rooms"]}]}' \
+      >> "$tmp/m" 2>/dev/null || true
+  fi
+
+  # What Ask changed: one moment a conversation that changed something, what ran in it, and Undo while any of it
+  # can be put back (lib/undo.sh, takumi intent undo, docs/intent.md "Undo"). The title stays as it was once it is
+  # put back, so the words under the row stay with it.
+  if [[ -s "$earlier_asked" && -n "${undo_jq_asked:-}" ]]; then
+    jq -cR 'fromjson? // empty' "$earlier_asked" 2>/dev/null | jq -sc "$undo_jq_asked" 2>/dev/null |
+      jq -c --argjson a "$start" --argjson b "$end" '
+        .[] | select(.t >= $a and .t < $b)
+        | (.changes | length) as $n | (.left | length) as $left
+        | (.changes | map(select(.state == "undone")) | length) as $undone
+        | {t, kind: "change", glyph: "history",
+           title: ("Ask changed " + ($n | tostring) + (if $n == 1 then " thing" else " things" end)),
+           detail: ([(if $left == 0 and $undone > 0 then "Put back" else empty end),
+                     (.changes | map(.ran | ltrimstr("takumi ")) | join(", ")),
+                     (if .never == 0 then empty elif .never == $n then (if $n == 1 then "cannot be taken back" else "none can be taken back" end)
+                      else (.never | tostring) + " cannot be taken back" end),
+                     (.request | gsub("\\s+"; " ") | if . == "" then empty elif length > 60 then "\u201c" + .[0:59] + "…\u201d" else "\u201c" + . + "\u201d" end)]
+                    | join(" · ")),
+           actions: (if $left > 0 then [{label: "Undo", run: ["takumi", "intent", "undo", "--json", .id]}] else [] end)}' \
       >> "$tmp/m" 2>/dev/null || true
   fi
 

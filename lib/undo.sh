@@ -57,3 +57,25 @@ undo_words() {
   (( ${#out[@]} )) && printf '%s\0' "${out[@]}"
   return 0
 }
+
+# What Ask changed (takumi intent undo, Earlier): jq over the transcript's lines (lib/intent.sh, intent_log), as one
+# array. One object a conversation that changed something, newest first: {id, t, request, changes, left, never}.
+# A change is a run that worked and was approved, or one whose command declared an inverse; each carries its state:
+# left (it can be put back), undone (it was), never (it cannot be), none (its command says nothing). left is what
+# is still to put back, newest first, the order it goes back in. An agent's calls (ids mcp-…) are takumi agent undo's.
+# shellcheck disable=SC2016
+undo_jq_asked='
+  map(select(type == "object" and ((.id // "") | tostring) != "" and ((.id | tostring) | startswith("mcp-") | not)))
+  | group_by(.id)
+  | map(. as $all
+      | ([$all[] | select(.ran != null and .status == 0 and (.approved == true or (.undo // "") != ""))]) as $c
+      | select(($c | length) > 0)
+      | ([$all[] | select(.undone != null and .status == 0) | .undone]) as $gone
+      | ($c | map({ran, undo: (.undo // ""), at: (.at | fromdateiso8601? // 0)}
+          | . + {state: (if .undo == "never" then "never" elif .undo == "" then "none"
+                         elif (.ran as $r | $gone | index($r)) != null then "undone" else "left" end)})) as $ch
+      | {id: ($all[0].id | tostring), t: $ch[0].at,
+         request: ([$all[] | select(.request != null) | .request | tostring][0] // ""),
+         changes: $ch, left: ($ch | map(select(.state == "left")) | reverse),
+         never: ($ch | map(select(.state == "never")) | length)})
+  | sort_by(-.t)'

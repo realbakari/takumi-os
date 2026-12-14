@@ -343,14 +343,14 @@ check "ask: allowed once, the card says who, what for and the exact line, with g
 echo no > "$FAKE/answer"
 check "ask: no is 4" '[[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 4 ]]'
 echo tonight > "$FAKE/answer"
-check "ask: until tonight keeps a grant with an end, and the next time asks nothing" '[[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 0 ]] && grep -qE "^claude	wifi off	[0-9]+$" "$HOME/.config/takumi/agent-grants" && : > "$FAKE/card" && [[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 0 && ! -s "$FAKE/card" ]]'
+check "ask: until tonight keeps a grant with an end, and the next time asks nothing" '[[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 0 ]] && grep -qE "^claude	wifi off	[0-9]+	[0-9]+$" "$HOME/.config/takumi/agent-grants" && : > "$FAKE/card" && [[ "$(ask 1 "wifi off" "Turn Wi-Fi off" takumi wifi off)" == 0 && ! -s "$FAKE/card" ]]'
 end=$(cut -f3 "$HOME/.config/takumi/agent-grants")
 check "ask: a grant past its end allows nothing" '! TAKUMI_NOW=$((end + 1)) gl agents_granted claude "wifi off" && TAKUMI_NOW=$((end - 1)) gl agents_granted claude "wifi off"'
 printf 'claude\twifi on\n' >> "$HOME/.config/takumi/agent-grants"
 check "ask: a grant with no end (from before grants ended) allows nothing" '! gl agents_granted claude "wifi on"'
 echo task > "$FAKE/answer"
 ask_session=s1
-check "ask: for this task allows it within the turn only" '[[ "$(ask 1 "bluetooth off" "Turn Bluetooth off" takumi bluetooth off)" == 0 ]] && grep -qx "claude	bluetooth off	turn:s1" "$HOME/.config/takumi/agent-grants" && TAKUMI_AGENT_SESSION=s1 gl agents_granted claude "bluetooth off" && ! TAKUMI_AGENT_SESSION=s2 gl agents_granted claude "bluetooth off"'
+check "ask: for this task allows it within the turn only" '[[ "$(ask 1 "bluetooth off" "Turn Bluetooth off" takumi bluetooth off)" == 0 ]] && grep -qE "^claude	bluetooth off	turn:s1	[0-9]+$" "$HOME/.config/takumi/agent-grants" && TAKUMI_AGENT_SESSION=s1 gl agents_granted claude "bluetooth off" && ! TAKUMI_AGENT_SESSION=s2 gl agents_granted claude "bluetooth off"'
 gl agents_ungrant_turn s1
 check "ask: the turn's end takes its grants, and the ones with no end, and keeps tonight's" '! grep -q "bluetooth off" "$HOME/.config/takumi/agent-grants" && ! grep -q "wifi on" "$HOME/.config/takumi/agent-grants" && grep -q "wifi off" "$HOME/.config/takumi/agent-grants"'
 ask_session=

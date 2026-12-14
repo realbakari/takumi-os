@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Make a debug report and, when you say yes, put it on GitHub as a secret gist, so someone helping can read it from a link
 risk: 1
+undo: never
 converse: yes
 title: Share a debug report
 words: debug logs share upload send help support report link gist paste problem

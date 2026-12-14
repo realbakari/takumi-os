@@ -142,10 +142,28 @@ printf '%s\t12\n%s\t11\n%s\t9\n' "$(at "$today" 10:00)" "$(at "$today" 10:30)" "
 printf 'status=good\npoint=yes\nname=Before trying Docker\n' > "$TAKUMI_STATE/$(TZ=UTC earlier_fmt "$(at "$today" 08:00)" %Y%m%d-%H%M%S)"
 printf 'status=good\n' > "$TAKUMI_STATE/$(TZ=UTC earlier_fmt "$(at "$yesterday" 08:00)" %Y%m%d-%H%M%S)"
 
+# What Ask changed (lib/intent.sh writes the transcript; lib/undo.sh reads it): a conversation with something left to
+# put back and something that cannot be, one already put back, one with nothing changed, an agent's (its own
+# record), and yesterday's.
+iso() { TZ=UTC earlier_fmt "$(at "$1" "$2")" %Y-%m-%dT%H:%M:%SZ; }
+mkdir -p "$HOME/.local/state/takumi/intent"
+{
+  printf '{"at":"%s","id":"20261214160000-1","request":"turn off bluetooth and tell Ada I am late"}\n' "$(iso "$today" 16:00)"
+  printf '{"at":"%s","id":"20261214160000-1","ran":"takumi switch bluetooth","status":0,"undo":"takumi switch bluetooth"}\n' "$(iso "$today" 16:00)"
+  printf '{"at":"%s","id":"20261214160000-1","ran":"takumi wifi list","status":0}\n' "$(iso "$today" 16:00)"
+  printf '{"at":"%s","id":"20261214160000-1","ran":"takumi phone reply Ada \\"late\\"","status":0,"approved":true,"undo":"never"}\n' "$(iso "$today" 16:01)"
+  printf '{"at":"%s","id":"20261214170000-2","request":"warmer screen"}\n' "$(iso "$today" 17:00)"
+  printf '{"at":"%s","id":"20261214170000-2","ran":"takumi switch nightlight","status":0,"undo":"takumi switch nightlight"}\n' "$(iso "$today" 17:00)"
+  printf '{"at":"%s","id":"20261214170000-2","undone":"takumi switch nightlight","with":"takumi switch nightlight","status":0}\n' "$(iso "$today" 17:05)"
+  printf '{"at":"%s","id":"20261214180000-3","request":"what is my ip"}\n{"at":"%s","id":"20261214180000-3","ran":"takumi network","status":0}\n' "$(iso "$today" 18:00)" "$(iso "$today" 18:00)"
+  printf '{"at":"%s","id":"mcp-9","ran":"takumi switch wifi","status":0,"undo":"takumi switch wifi","via":"mcp"}\n' "$(iso "$today" 18:30)"
+  printf 'not json\n{"at":"%s","id":"20261213120000-4","ran":"takumi switch dnd","status":0,"undo":"takumi switch dnd"}\n' "$(iso "$yesterday" 12:00)"
+} > "$HOME/.local/state/takumi/intent/transcript.jsonl"
+
 check "the map receives only today's 48 counts" 'takumi earlier rhythm | jq -e "length == 48 and .[26] == 9 and add == 9" >/dev/null'
 full=$(takumi earlier day)
 q() { jq -r "$1" <<< "$full"; }
-check "every source is in the day ($(q '[.moments[].kind] | unique | join(" ")'))" '[[ "$(q "[.moments[].kind] | unique | join(\" \")")" == "app copy file notice room version" ]]'
+check "every source is in the day ($(q '[.moments[].kind] | unique | join(" ")'))" '[[ "$(q "[.moments[].kind] | unique | join(\" \")")" == "app change copy file notice room version" ]]'
 check "a message: its words, its app, Copy again and Open Mail" '[[ "$(q ".moments[] | select(.kind == \"notice\") | [.title, .detail, (.actions | map(.label) | join(\",\")), .icon] | join(\"|\")")" == "Invoice from Ada|Mail · Your invoice is ready|Copy again,Open Mail|org.gnome.Geary" ]]'
 check "Copy again copies the message whole" '[[ "$(q ".moments[] | select(.kind == \"notice\") | .actions[0].run[-1]")" == "Invoice from Ada"$'"'"'\n'"'"'"Your invoice is ready"$'"'"'\n'"'"'"Second line" ]]'
 check "yesterday's message stays in yesterday" '! q ".moments[].title" | grep -qx Standup'
@@ -156,6 +174,10 @@ check "app history folds the same window into one moment, with how long" '[[ "$(
 check "a new window is a new moment, and an app with no entry keeps its id" '[[ "$(q "[.moments[] | select(.kind == \"app\") | .title] | join(\"|\")")" == "Docs — Mozilla Firefox|Mail — Mozilla Firefox|Documents" ]] && [[ "$(q ".moments[] | select(.title == \"Documents\") | .detail")" == "org.gnome.Nautilus · 2 min" ]]'
 check "Open the app names it" '[[ "$(q ".moments[] | select(.title == \"Docs — Mozilla Firefox\") | .actions[0] | [.label, (.run | join(\" \"))] | join(\"|\")")" == "Open Firefox|takumi earlier app firefox" ]]'
 check "a restore point made today, by its name" '[[ "$(q ".moments[] | select(.kind == \"room\") | [.title, .detail] | join(\"|\")")" == "Restore point saved|Before trying Docker · a system to go back to" ]]'
+check "Ask: one moment a conversation that changed something, never an agent's or one that only looked" '[[ "$(q "[.moments[] | select(.kind == \"change\") | .title] | join(\"|\")")" == "Ask changed 2 things|Ask changed 1 thing" ]]'
+check "Ask: what ran, what cannot be taken back, what was asked, and Undo for the rest" '[[ "$(q ".moments[] | select(.kind == \"change\" and .title == \"Ask changed 2 things\") | [.detail, (.actions | map(.label + \" \" + (.run | join(\" \"))) | join(\",\"))] | join(\"|\")")" == "switch bluetooth, phone reply Ada \"late\" · 1 cannot be taken back · “turn off bluetooth and tell Ada I am late”|Undo takumi intent undo --json 20261214160000-1" ]]'
+check "Ask: one put back says so and offers Undo no more" '[[ "$(q ".moments[] | select(.kind == \"change\" and .title == \"Ask changed 1 thing\") | [.detail, (.actions | length | tostring)] | join(\"|\")")" == "Put back · switch nightlight · “warmer screen”|0" ]]'
+check "Ask: yesterday's change stays in yesterday" '[[ "$(takumi earlier day yesterday | jq "[.moments[] | select(.kind == \"change\")] | length")" == 1 ]]'
 check "every moment can be found by its words" '[[ "$(q "[.moments[] | select(.find | contains(\"invoice\"))] | length")" == 1 ]]'
 check "every action is a takumi command or the Core" '[[ -z "$(q ".moments[].actions[].run[0]" | grep -vxE "takumi|qs")" ]]'
 
@@ -165,7 +187,7 @@ check "a native moment offers its own launcher" 'takumi earlier day | jq -e ".mo
 printf '[{"id":8,"app_id":"org.quickshell","title":"Files"},{"id":9,"app_id":"org.quickshell","title":"Notes"}]\n' > "$FAKE/windows"
 check "focus the right native app even with a shared runtime" '[[ "$(takumi earlier app takumi-notes)" == "Went to Notes" ]] && grep -q "niri msg action focus-window --id 9" "$FAKE/calls"'
 yday=$(takumi earlier day yesterday)
-check "yesterday: its words, the days around it, its update and its message" '[[ "$(jq -r "[.title, .next, .nextName, (.today | tostring), ([.moments[].title] | join(\",\"))] | join(\"|\")" <<< "$yday")" == "Yesterday|$today|Today|false|Takumi updated,Standup" ]]'
+check "yesterday: its words, the days around it, its update and its message" '[[ "$(jq -r "[.title, .next, .nextName, (.today | tostring), ([.moments[].title] | join(\",\"))] | join(\"|\")" <<< "$yday")" == "Yesterday|$today|Today|false|Takumi updated,Ask changed 1 thing,Standup" ]]'
 check "an older day is named by its weekday and its date" '[[ "$(takumi earlier day "$(earlier_day_before "$yesterday")" | jq -r .subtitle)" =~ ^[0-9]{1,2}\ [A-Z][a-z]+\ [0-9]{4}$ ]]'
 check "tomorrow is not a day yet" '[[ "$(takumi earlier day "$(earlier_day_after "$today")" | jq -r .day)" == "$today" ]]'
 check "a day nobody can name is refused" '! takumi earlier day "the day after the party" >/dev/null 2>&1'

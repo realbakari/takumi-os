@@ -4,6 +4,7 @@ summary: Put the Core's capsule at the top centre of the screen, or back at the 
 usage: [top|bottom]
 example: takumi switch capsule top
 risk: 0
+undo: said
 title: Capsule at the top
 words: core capsule top bottom place position move up down edge screen palette bar panel status above below
 glyph: display
@@ -21,6 +22,8 @@ case "${1:-}" in
   "") if [[ $now == top ]]; then want=bottom; else want=top; fi ;;
   *) echo "usage: takumi switch capsule [top|bottom]" >&2; exit 2 ;;
 esac
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+[[ $want == "$now" ]] || ! declare -F undo_note >/dev/null || undo_note switch capsule "$now"   # the way back, for the record of what an agent or Ask changed (lib/undo.sh)
 mkdir -p "${shell_toml%/*}"
 # Only the core_place line changes; the rest of the file is yours. "bottom" is written, not left out: the shell
 # keeps the last value it read when the line goes.

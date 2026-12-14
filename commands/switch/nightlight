@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Warm the screen for the evening, or turn it back
 risk: 0
+undo: switch nightlight
 title: Night light
 words: night light warm blue light
 glyph: moon

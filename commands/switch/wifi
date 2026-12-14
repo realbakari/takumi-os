@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Turn Wi-Fi on or off
 risk: 0
+undo: switch wifi
 title: Wi-Fi
 words: wifi wireless internet network
 glyph: wifi

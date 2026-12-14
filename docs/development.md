@@ -173,8 +173,8 @@ text sent from the phone or a forgotten Wi-Fi password, says so in
 `takumi agent back`, above.
 
 **Grants.** Either adds the agent, the command and its end to
-`~/.config/takumi/agent-grants` (`turn:<session>`, or a time in seconds);
-until then that agent runs that command without a card. A turn's end
+`~/.config/takumi/agent-grants` (`turn:<session>`, or a time in seconds),
+with when you said so; until then that agent runs that command without a card. A turn's end
 (`takumi agent report idle`) takes that turn's grants and every grant whose
 time has passed; a line with no end, from before grants ended, allows
 nothing. `takumi agent grants` lists the live ones with their end, and

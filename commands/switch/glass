@@ -4,6 +4,7 @@ summary: Glass: the terminal and apps let the sky show through, softly blurred, 
 usage: [on|off]
 example: takumi switch glass on
 risk: 0
+undo: said
 title: Glass windows
 words: glass blur blurred transparent transparency translucent see through frosted acrylic vibrancy opacity solid look
 glyph: drop
@@ -21,6 +22,8 @@ case "${1:-}" in
   "") if [[ $now == on ]]; then want=off; else want=on; fi ;;
   *) echo "usage: takumi switch glass [on|off]" >&2; exit 2 ;;
 esac
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+[[ $want == "$now" ]] || ! declare -F undo_note >/dev/null || undo_note switch glass "$now"   # the way back, for the record of what an agent or Ask changed (lib/undo.sh)
 mkdir -p "${file%/*}"
 echo "$want" > "$file.new" && mv -f "$file.new" "$file"
 theme=$(head -n 1 "$HOME/.config/takumi/theme" 2>/dev/null || echo ion)

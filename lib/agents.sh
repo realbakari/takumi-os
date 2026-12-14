@@ -24,18 +24,32 @@ agents_write() {
   agents_sum
 }
 
-# agents_sum: agents.json from the live sessions; the files of ended ones go.
+# agents_sum: agents.json from the live sessions; the files of ended ones go. Each carries the grants it holds
+# now (agents_grant): [{command, until, from}], until "task" for the rest of its turn or a time in seconds, from
+# when you said so (0 for a grant from before that was kept), for the ring that shows the time left.
 agents_sum() {
-  local f pid out="" one
+  local f pid out="" one grants='[]'
   mkdir -p "$agents_dir"
+  if [[ -s "${agents_grants:-}" ]]; then
+    grants=$(jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
+      | {agent: .[0], command: (.[1] // ""), until: (.[2] // ""), from: ((.[3] // "0") | tonumber? // 0)})' "$agents_grants" 2>/dev/null || echo '[]')
+  fi
   for f in "$agents_dir"/*.json; do
     [[ -f "$f" ]] || continue
     pid=$(jq -r '.pid // 0' "$f" 2>/dev/null || echo 0)
     # In the Pen the agent's own process is in another pid space: the Core outside drops ended ones.
-    if [[ -n "${TAKUMI_PEN:-}" ]] || agents_alive "$pid"; then one=$(jq -c . "$f" 2>/dev/null) && out+="$one"$'\n'; else rm -f "$f"; fi
+    if [[ -n "${TAKUMI_PEN:-}" ]] || agents_alive "$pid"; then
+      one=$(jq -c --argjson g "$grants" --argjson now "$(agents_now)" '. as $s
+        | . + {grants: [$g[] | select(.agent == $s.agent)
+            | if .until == ("turn:" + ($s.session | tostring)) then {command, until: "task", from}
+              elif (.until | test("^[0-9]+$")) and (.until | tonumber) > $now then {command, until: (.until | tonumber), from}
+              else empty end]}' "$f" 2>/dev/null) && out+="$one"$'\n'
+    else rm -f "$f"; fi
   done
   printf '%s' "$out" | jq -sc 'sort_by(-.since)' > "$agents_summary.tmp" && mv -f "$agents_summary.tmp" "$agents_summary"
 }
+
+agents_sum_if_live() { if [[ -d "$agents_dir" ]]; then agents_sum 2>/dev/null || true; fi; return 0; }   # after a grant changes
 
 # agents_window <pid>: the niri window whose process is this one or one it came from (the terminal the agent
 # runs in), by walking up the parents. Prints nothing when none is found.
@@ -70,10 +84,11 @@ agents_where() { local d=$1; [[ "$d" == "$HOME"* ]] && d="~${d#"$HOME"}"; printf
 # Kept in your home, never sent anywhere:
 #   ~/.local/state/takumi/agents/ledger.tsv   one line an event: time, agent, folder, kind, what, outcome
 #   ~/.local/state/takumi/agents/turns/       one private git store a folder, its snapshots on refs/heads/turns
-#   ~/.config/takumi/agent-grants             agent <TAB> Takumi command (group name) <TAB> until: what you let
-#                                             it run without asking, and when that ends ("turn:<session>", the
-#                                             end of that agent's turn, or a time in seconds: tonight). Nothing
-#                                             is allowed for ever.
+#   ~/.config/takumi/agent-grants             agent <TAB> Takumi command (group name) <TAB> until <TAB> from:
+#                                             what you let it run without asking, when that ends ("turn:<session>",
+#                                             the end of that agent's turn, or a time in seconds: tonight), and
+#                                             when you said so, which the agent's ring in the Core counts down
+#                                             from. Nothing is allowed for ever.
 agents_state=${TAKUMI_AGENT_STATE:-$HOME/.local/state/takumi/agents}
 agents_ledger="$agents_state/ledger.tsv"
 agents_grants=${TAKUMI_AGENT_GRANTS:-$HOME/.config/takumi/agent-grants}
@@ -127,8 +142,9 @@ agents_grant() {
   [[ -n "${3:-}" ]] || return 1
   mkdir -p "${agents_grants%/*}"
   { [[ -f "$agents_grants" ]] && awk -F '\t' -v a="$1" -v c="$2" -v u="$3" '!($1 == a && $2 == c && $3 == u)' "$agents_grants"
-    printf '%s\t%s\t%s\n' "$1" "$2" "$3"; } > "$agents_grants.tmp"
+    printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(agents_now)"; } > "$agents_grants.tmp"
   mv -f "$agents_grants.tmp" "$agents_grants"
+  agents_sum_if_live
 }
 # A turn's grants end with it (takumi agent report idle), and every grant whose time has passed goes too.
 agents_ungrant_turn() {
@@ -139,10 +155,11 @@ agents_ungrant_turn() {
 }
 agents_ungrant() {
   [[ -f "$agents_grants" ]] || return 0
-  if [[ "$1" == all ]]; then rm -f "$agents_grants"; return 0; fi
+  if [[ "$1" == all ]]; then rm -f "$agents_grants"; agents_sum_if_live; return 0; fi
   awk -F '\t' -v a="$1" -v c="${2:-}" '!($1 == a && (c == "" || $2 == c))' "$agents_grants" > "$agents_grants.tmp" || true
   mv -f "$agents_grants.tmp" "$agents_grants"
   [[ -s "$agents_grants" ]] || rm -f "$agents_grants"
+  agents_sum_if_live
 }
 
 # --- Turns: snapshots of the folder an agent works in -------------------------------------------------------

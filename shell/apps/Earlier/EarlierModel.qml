@@ -181,9 +181,10 @@ Scope {
         if (runCode < 0 || runHeard < 2 || busy === "") return;
         const lastLine = t => String(t ?? "").trim().split("\n").filter(s => s.trim() !== "").pop() ?? "";
         const out = { state: "done", words: "", saved: "" };
+        let reread = false;
         if (runCode === 0) {
             const s = lastLine(said.text);
-            try { const j = JSON.parse(s); out.words = j.words ?? ""; out.saved = j.saved ?? ""; }
+            try { const j = JSON.parse(s); out.words = j.words ?? ""; out.saved = j.saved ?? ""; reread = j.again === true; }
             catch (e) { out.words = s; }
         } else {
             out.state = runCode === 3 ? "waits" : "failed";
@@ -192,7 +193,8 @@ Scope {
         tell(runKey, out);
         busy = "";
         // A copy saved beside the file is a file of today: read the day again, the same moment kept.
-        if (out.saved !== "") load();
+        // So does a change put back (takumi intent undo says again): its row then says so, and offers Undo no more.
+        if (out.saved !== "" || reread) load();
     }
     function tell(key, o) { const n = Object.assign({}, outcome); n[key] = o; outcome = n; }
     function act(m, i) {

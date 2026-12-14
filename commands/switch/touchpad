@@ -4,6 +4,7 @@ summary: Turn the touchpad off or on, so a palm never moves the pointer while yo
 usage: [on|off]
 example: takumi switch touchpad off
 risk: 0
+undo: said
 title: Touchpad
 words: touchpad trackpad touch pad palm pointer mouse
 glyph: touchpad
@@ -22,6 +23,9 @@ case "${1:-}" in
   "") if [[ $off == yes ]]; then want=on; else want=off; fi ;;
   *) echo "usage: takumi switch touchpad [on|off]" >&2; exit 2 ;;
 esac
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/undo.sh" ]] && { . "$l/undo.sh"; break; }; done
+was=on; [[ $off == no ]] || was=off
+[[ $want == "$was" ]] || ! declare -F undo_note >/dev/null || undo_note switch touchpad "$was"   # the way back, for the record of what an agent or Ask changed (lib/undo.sh)
 grep -qF 'include "takumi/touchpad.kdl"' "$cfg" 2>/dev/null || { echo "The touchpad switch works after you log out and back in"; exit 3; }
 mkdir -p "${file%/*}"
 {

@@ -113,6 +113,7 @@ window never flashes empty.
 | A message | `notices.jsonl`, what apps said | **Copy again**, **Open Mail** (the app, when this computer has it) |
 | An app | app history: the app and window in front, once a minute, one moment while the same window stays in front, with how long | **Open Firefox** |
 | An update or a restore point | the rooms' state, `/var/lib/takumi/state` (names only) | **Show the systems** (the Palette's rooms) |
+| What Ask changed | the assistant's transcript: one moment a conversation that changed something, "Ask changed 2 things", with what ran, what cannot be taken back and what you asked | **Undo** (`takumi intent undo --json <id>`, [intent.md](intent.md)), while any of it can be put back; then the row says "Put back" |
 
 **Versions.** `takumi earlier index` lists the backups (`restic snapshots
 --json`) and, for each backup not read yet, what changed since the one before

@@ -48,7 +48,7 @@ file's place in `commands/`, so they are never written down twice.
 | `glyph` | no | the row's stroke icon, a name from `shell/Look/Icons.js` |
 | `interactive` | no | `yes` when it asks questions or needs a password, so the Palette runs it in a terminal |
 | `converse` | no | `yes` when it talks through `lib/core.sh`, so the Palette runs it as a conversation in the Core |
-| `undo` | no | what puts it back, for the record of what an agent ran (`lib/undo.sh`, `takumi agent undo`): the inverse with the call's words, `undo: firewall deny {1}` (`{1}`..`{9}`, `{*}` for all); `said`, when the command says its inverse as it runs (`undo_note voice replies off`, an old value); or `never`, when it cannot be taken back (a message sent, a key replaced), which the record says |
+| `undo` | no | what puts it back, for the record of what an agent or Ask ran (`lib/undo.sh`, `takumi agent undo`, `takumi intent undo`): the inverse with the call's words, `undo: firewall deny {1}` (`{1}`..`{9}`, `{*}` for all); `said`, when the command says its inverse as it runs (`undo_note voice replies off`, an old value); or `never`, when it cannot be taken back (a message sent, a key replaced), which the record says |
 
 A file without an ABOUT block, a `summary` or a `risk` is not a command, and
 `./test/run lint` fails.

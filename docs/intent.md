@@ -232,6 +232,7 @@ install or start); `use` and `remove` 0, 1 not on this computer, 2 usage.
 | `takumi intent --plan <request>` | prints the lines the model would run first as one JSON array, `["takumi switch bluetooth"]`; runs and writes nothing |
 | `takumi intent setup [claude\|anthropic\|openai\|local]` | sets it up; with no word, the engine in use, else Claude |
 | `takumi intent model [model\|default]` | shows the model, or chooses another: `takumi intent model gpt-5.2` |
+| `takumi intent undo [number\|conversation] [--json]` | today's conversations that changed something, each change with what puts it back; with a number (or a conversation's id, as Earlier passes) puts that conversation's changes back |
 | `takumi mcp serve` | Takumi's commands as MCP tools, on stdin and stdout |
 
 Exit statuses, for scripts. `ask` and `--plan`: 0 done, 2 no request, 3 not
@@ -240,7 +241,29 @@ reached, 6 the model declined, 1 anything else; a failed plan prints nothing.
 `setup`: 0 set up, 2 not an engine, 3 an answer was needed and none came (or
 Claude Code is still missing or signed out), 4 the key did not work, 5 the
 service could not be reached, 1 anything else. `model`: 0, 2 not a model
-name, 3 not set up.
+name, 3 not set up. `undo`: 0, 1 nothing to put back by that, 2 usage, 4 a
+change could not be put back.
+
+## Undo
+
+Each change Ask makes is written down beside the line that puts it back
+(`lib/undo.sh`): the inverse its command declares in its ABOUT block
+(`undo: switch bluetooth`, a toggle that undoes itself), or the one it says as
+it runs (`undo: said`: `takumi switch glass` notes the state it had), or
+`never` for one that cannot be taken back (a text sent, the computer turned
+off). A change is a run that worked and that you approved, or one whose
+command declares an inverse; a risk 0 command that only looks is not one.
+
+`takumi intent undo` lists today's conversations that changed something,
+newest first, numbered, each change with what puts it back, `put back`, or
+`cannot be taken back`. `takumi intent undo 1` puts the first one's changes
+back, newest first, stopping at the first that fails, and writes
+`{undone, with, status}` into the conversation it came from, so a change put
+back is not offered again. The inverse's words are read back without a shell
+(`undo_words`). Earlier shows each such conversation as one moment, "Ask
+changed 2 things", with **Undo** while any of it can be put back
+([earlier.md](earlier.md)). An agent's calls through `takumi mcp serve` are
+put back by `takumi agent undo` ([development.md](development.md)).
 
 ## How it works
 
@@ -352,8 +375,8 @@ that place is left as it is.
 
 `~/.local/state/takumi/intent/transcript.jsonl` gets one JSON line per event,
 each with the time and the run's id: the request with the engine and model,
-each command that ran with its exit status, what you were asked and your
-answer, the last words, or why it stopped. Ask records steps skipped after a
+each command that ran with its exit status (and `undo`, what puts it back),
+what you were asked and your answer, each change put back (`undone`), the last words, or why it stopped. Ask records steps skipped after a
 failure as `skipped`. The `outcome` flag distinguishes final results from
 older entries that could include a proposal. The final answer can include a
 command's closing message. Keys and full command output stay out of the log.

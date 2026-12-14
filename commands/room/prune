@@ -3,6 +3,7 @@
 summary: Delete old rooms, keeping the last three good ones
 usage: [--auto]
 risk: 2
+undo: never
 sudo: yes
 interactive: yes
 ABOUT

@@ -8,7 +8,7 @@ risk: 0
 converse: yes
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/intent.sh" ]] && { . "$l/intent.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done
 declare -F intent_call >/dev/null && declare -F core_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # A conversation (lib/core.sh, docs/intent.md). The model works through tools, one per routed command, for at
@@ -57,7 +57,7 @@ if [[ $engine == claude ]]; then
     while IFS= read -r ev; do
       case "$(jq -r 'if has("asked") then "asked" elif has("ran") then "ran" else "" end' <<< "$ev" 2>/dev/null || true)" in
         asked) queue "$(jq -c .asked <<< "$ev")" ;;
-        ran) intent_log "$(jq -c '{ran, status}' <<< "$ev")" ;;
+        ran) intent_log "$(jq -c '{ran, status} + (if (.undo // "") != "" then {undo} else {} end)' <<< "$ev")" ;;
       esac
     done < "$intent_tmp/events"
   fi
@@ -89,9 +89,11 @@ else
       core_note "${line}…"
       intent_number "$call"; call=$intent_numbered
       intent_step "$call" running
+      intent_undo_arm
       rc=0; intent_run_now "$call" <&3 || rc=$?; ran=yes
+      intent_undo_read "$call" "$rc"
       intent_step "$call" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
-      intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" --argjson n "$(jq '.n // 0' <<< "$call")" '{ran: $l, status: $s} + (if $n > 0 then {step: $n} else {} end)')"
+      intent_log "$(intent_ran_json "$line" "$rc" "$(jq '.n // 0' <<< "$call")")"
       { intent_step_label "$call"; intent_result_text "$rc" "$(cat "$intent_tmp/out")"; } | intent_result "$id" "$([[ $rc == 0 ]] && echo false || echo true)"
     done < <(jq -c '.calls[]' "$intent_tmp/turn.json")
     intent_api_results "$engine"
@@ -120,9 +122,10 @@ if (( ${#queued[@]} )); then
   said=""
 fi
 
-record_result() {  # <call> <line> <status>
+record_result() {  # <call> <line> <status>, after intent_undo_arm and the run
   local detail
-  intent_log "$(jq -cn --arg l "$2" --argjson s "$3" '{ran: $l, status: $s, approved: true}')"
+  intent_undo_read "$1" "$3"
+  intent_log "$(intent_ran_json "$2" "$3" "$(jq '.n // 0' <<< "$1")" approved)"
   detail=$(intent_say "$intent_said")
   if [[ "$3" != 0 ]]; then
     failed=$(intent_say "The action did not finish.${detail:+ $detail}")
@@ -152,7 +155,7 @@ if (( ${#queued[@]} )) && intent_steps; then
     intent_log "$(jq -cn --arg l "$line" '{asked: [$l], approved: true}')"
     intent_step "$c" running
     : > "$intent_tmp/out"; : > "$intent_tmp/said"
-    rc=0; intent_run_for_person "$c" || rc=$?
+    intent_undo_arm; rc=0; intent_run_for_person "$c" || rc=$?
     intent_clean < "$intent_tmp/said" | head -c 4000 > "$intent_tmp/out"
     [[ -s "$intent_tmp/out" || -z "$intent_said" ]] || printf '%s\n' "$intent_said" > "$intent_tmp/out"
     intent_step "$c" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
@@ -167,7 +170,7 @@ elif (( ${#queued[@]} )); then
     for c in "${queued[@]}"; do
       line=$(jq -r .line <<< "$c")
       core_note "${line}…"
-      rc=0; intent_run_for_person "$c" || rc=$?
+      intent_undo_arm; rc=0; intent_run_for_person "$c" || rc=$?
       record_result "$c" "$line" "$rc"
       [[ -z "$failed" ]] || break
     done

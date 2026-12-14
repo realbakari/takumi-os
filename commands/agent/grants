@@ -19,7 +19,7 @@ case "${1:-}" in
   "")
     now=$(agents_now); shown=0
     if [[ -s "$agents_grants" ]]; then
-      while IFS=$'\t' read -r a c u; do
+      while IFS=$'\t' read -r a c u _; do
         case "$u" in
           turn:*) when="for this task" ;;
           *[!0-9]*|"") continue ;;

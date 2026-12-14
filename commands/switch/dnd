@@ -2,6 +2,7 @@
 : <<'ABOUT'
 summary: Hold notices until you are ready
 risk: 0
+undo: switch dnd
 title: Do not disturb
 words: dnd quiet focus notifications
 glyph: moon

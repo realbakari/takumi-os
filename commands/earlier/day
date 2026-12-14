@@ -13,7 +13,7 @@ set -euo pipefail
 # See docs/earlier.md for the moments and their actions.
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do
-  [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; [[ -f "$l/backup.sh" ]] && . "$l/backup.sh"; break; }
+  [[ -f "$l/earlier.sh" ]] && { . "$l/earlier.sh"; [[ -f "$l/backup.sh" ]] && . "$l/backup.sh"; [[ -f "$l/undo.sh" ]] && . "$l/undo.sh"; break; }
 done
 declare -F earlier_day_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "takumi: Earlier needs jq" >&2; exit 1; }
