@@ -4,6 +4,7 @@ summary: Forget a paired Bluetooth device
 usage: <address>
 risk: 1
 hidden: yes
+undo: never
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/bluetooth.sh" ]] && { . "$l/bluetooth.sh"; break; }; done

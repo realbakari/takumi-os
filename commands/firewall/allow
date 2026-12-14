@@ -6,6 +6,7 @@ example: takumi firewall allow LocalSend
 risk: 1
 sudo: yes
 converse: yes
+undo: firewall deny {1}
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/firewall.sh" ]] && { . "$l/firewall.sh"; . "$l/core.sh"; break; }; done

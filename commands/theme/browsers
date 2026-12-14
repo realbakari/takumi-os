@@ -10,10 +10,11 @@ title: Colour the browsers with the theme
 words: browser browsers firefox chromium chrome brave web theme colours colors toolbar tabs look
 glyph: globe
 converse: yes
+undo: said
 ABOUT
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; . "$l/core.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done
 declare -F theme_firefox_wire >/dev/null && declare -F core_sudo >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # A conversation (lib/core.sh). Firefox: each profile's user.js lets it read a stylesheet, and its
@@ -25,6 +26,8 @@ declare -F theme_firefox_wire >/dev/null && declare -F core_sudo >/dev/null || {
 # Exit status: 0 done · 1 no browser to colour · 2 usage · 3 no password, so Chromium kept its colours.
 what=${1:-on}
 case "$what" in on|off) ;; *) echo "usage: takumi theme browsers [on|off]" >&2; exit 2 ;; esac
+was=off; [[ -f "$theme_browsers_flag" ]] && was=on
+[[ $was == "$what" ]] || undo_note theme browsers "$was"   # the way back, for an agent's record (lib/undo.sh)
 files=()
 while IFS= read -r f; do [[ -n "$f" ]] && files+=("$f"); done < <(theme_chromium_policies)
 profiles=$(theme_firefox_profiles)

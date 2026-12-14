@@ -369,6 +369,21 @@ check "grants: listed in words, with their end ($out)" '[[ "$out" == "Claude Cod
 takumi agent grants remove claude wifi off >/dev/null
 check "grants: taken back" '[[ ! -s "$HOME/.config/takumi/agent-grants" ]] && [[ "$(takumi agent grants)" == "No agent may run anything without asking" ]]'
 check "mcp serve: an agent's risky call goes to the card, its answer to the ledger" 'grep -q "takumi agent ask" commands/mcp/serve && grep -q "refused by you" commands/mcp/serve && grep -q "allowed by you" commands/mcp/serve'
+# Undo for an agent's Takumi commands (lib/undo.sh, commands/agent/undo): declared in the ABOUT block, or said by
+# the command as it ran; "never" is said beside it in the ledger.
+check "undo: the manifest carries each command's inverse" '[[ "$(takumi --manifest | jq -r ".[] | select(.group == \"firewall\" and .name == \"allow\") | .undo")" == "firewall deny {1}" && "$(takumi --manifest | jq -r ".[] | select(.group == \"wifi\" and .name == \"forget\") | .undo")" == never ]]'
+ur() { bash -c '. lib/undo.sh; undo_resolve "$@"' _ "$@"; }
+check "undo: an inverse takes the call's words, quoted" '[[ "$(ur "{\"undo\":\"firewall deny {1}\",\"args\":[\"Local Send\"]}")" == "takumi firewall deny '"'"'Local Send'"'"'" ]]'
+said="$t/said"; TAKUMI_UNDO_FILE=$said bash -c '. lib/undo.sh; undo_note voice replies off'
+check "undo: one the command says as it runs" '[[ "$(ur "{\"undo\":\"said\"}" "$said")" == "takumi voice replies off" && -z "$(ur "{\"undo\":\"said\"}" "$t/none")" && -z "$(ur "{\"args\":[]}")" ]]'
+led="$HOME/.local/state/takumi/agents/ledger.tsv"; now=$(date +%s)
+printf '%s\tclaude\t%s\ttakumi\ttakumi theme browsers on\tran, exit 0\ttakumi theme browsers off\n%s\tclaude\t%s\ttakumi\ttakumi wifi forget Cafe\tran, exit 0\tnever\n' "$now" "$w" "$now" "$w" >> "$led"
+out=$(takumi agent undo)
+check "undo: today's list, what ran and what puts it back, never the ones that cannot be" '[[ "$out" == *" 1  "*"Claude Code takumi theme browsers on"*"puts back: takumi theme browsers off"* && "$out" != *"wifi forget"* ]]'
+check "ledger: what cannot be taken back says so" '[[ "$(takumi agent ledger)" == *"takumi wifi forget Cafe  · ran, exit 0  · cannot be taken back"* ]]'
+mkdir -p "$t/cmds/theme"; printf '#!/usr/bin/env bash\n: <<'"'"'ABOUT'"'"'\nsummary: fake\nrisk: 1\nABOUT\necho "$@" > "%s/ran"\n' "$t" > "$t/cmds/theme/browsers"; chmod +x "$t/cmds/theme/browsers"
+check "undo: by its number, through the router, and recorded as undone" 'TAKUMI_COMMANDS="$t/cmds:$repo/commands" takumi agent undo 1 >/dev/null && [[ "$(cat "$t/ran")" == off ]] && grep -q "	undone	takumi theme browsers on	put back	" "$led"'
+check "undo: one put back is not offered again" '[[ "$(takumi agent undo)" == "Nothing an agent changed today can be put back" ]] && ! takumi agent undo 1 >/dev/null'
 rm -f "$BIN/qs"
 
 # The Pen: the bwrap arguments shut the agent in with its folder.

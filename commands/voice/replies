@@ -10,9 +10,10 @@ title: Spoken replies
 words: spoken replies voice speak aloud answer read out talk back tts text to speech rhvoice assistant
 glyph: vol
 converse: yes
+undo: said
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; . "$l/core.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/voice.sh" ]] && { . "$l/voice.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done
 declare -F voice_put >/dev/null && declare -F core_confirm >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # A conversation (lib/core.sh, docs/voice.md). On: when the computer lacks the voice, one question with its size,
@@ -27,6 +28,7 @@ case "${1:-}" in
   *) core_fail 2 "usage: takumi voice replies [on|off]" ;;
 esac
 trap 'exit 143' TERM INT
+[[ $want == "$now" ]] || undo_note voice replies "$now"   # the way back, for an agent's record (lib/undo.sh)
 if [[ $want == off ]]; then
   voice_put replies off
   core_done "Spoken replies are off: Takumi's answers show in the Core"

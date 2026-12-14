@@ -6,6 +6,7 @@ example: takumi phone reply 42 "On my way"
 risk: 1
 words: text reply answer sms message phone
 glyph: send
+undo: never
 ABOUT
 set -euo pipefail
 # The conversation is its number in takumi phone texts --json. The phone sends the text through its own SIM, as if

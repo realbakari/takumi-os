@@ -5,6 +5,7 @@ usage: <name>
 example: takumi vpn forget "Old Work"
 risk: 1
 words: vpn forget remove delete
+undo: never
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vpn.sh" ]] && { . "$l/vpn.sh"; break; }; done

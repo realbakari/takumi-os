@@ -4,6 +4,7 @@ summary: Turn the firewall off, after asking: other devices could then connect t
 risk: 1
 sudo: yes
 converse: yes
+undo: firewall on
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/firewall.sh" ]] && { . "$l/firewall.sh"; . "$l/core.sh"; break; }; done

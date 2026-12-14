@@ -4,6 +4,7 @@ summary: Delete a model from this computer, to get its space back
 usage: <model>
 example: takumi model remove gpt-oss:20b
 risk: 1
+undo: never
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/models.sh" ]] && { . "$l/models.sh"; . "$l/intent.sh"; . "$l/core.sh"; break; }; done

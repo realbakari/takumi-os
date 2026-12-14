@@ -160,6 +160,18 @@ the next dawn) are offered for risk 1 only: a command that can lose work or
 money is asked every time. Nothing is allowed for ever. With no shell to ask, the agent gets the line to
 give you, as before.
 
+**Undo.** Each Takumi command an agent runs goes into the ledger with the line
+that puts it back, when the command declares one (`undo:` in its ABOUT
+block, [commands.md](commands.md)): `takumi firewall allow LocalSend` is put
+back by `takumi firewall deny LocalSend`, and spoken replies turned on by
+turning them back to what they were. `takumi agent undo` lists today's,
+newest first; `takumi agent undo 1` runs the first through the router (its
+quoted words read back by `undo_words`, never by a shell) and records it as
+undone, so it is not offered again. One that cannot be taken back, such as a
+text sent from the phone or a forgotten Wi-Fi password, says so in
+`takumi agent ledger`. A coding agent's files are put back by
+`takumi agent back`, above.
+
 **Grants.** Either adds the agent, the command and its end to
 `~/.config/takumi/agent-grants` (`turn:<session>`, or a time in seconds);
 until then that agent runs that command without a card. A turn's end
