@@ -3166,5 +3166,8 @@
   "your city": "你的城市",
   "Ask again": "再问一次",
   "All parts": "所有部分",
-  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "无法连接 Open-Meteo · 显示 {time} 的预报"
+  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "无法连接 Open-Meteo · 显示 {time} 的预报",
+  "camera and microphone": "摄像头和麦克风",
+  "microphone": "麦克风",
+  "screen": "屏幕"
 }

@@ -124,6 +124,13 @@ check "the sink PipeWire makes up is no output" '[[ "$devs" != *auto_null* ]]'
 check "a Bluetooth codec in words" '[[ "$(jq -r "select(.bluetooth) | .short + \" · \" + .codecWords" <<< "$devs")" == "WH-1000XM4 · AAC · good quality" ]]'
 check "the state line: volume, muted, output, microphone in use" '[[ "$(lib audio_state)" == "60 no Speakers yes" ]]'
 check "privacy marks: the microphone in use, no camera, not muted" '[[ "$(lib audio_marks)" == "yes no no" ]]'
+cp "$FAKE/dump.json" "$FAKE/dump.kept"
+cat > "$FAKE/dump.json" <<'JSON'
+[{"type":"PipeWire:Interface:Node","id":9,"info":{"state":"running","props":{"media.class":"Stream/Input/Audio","application.name":"Studio\tTake|2","node.name":"studio-in"}}}]
+JSON
+check "the privacy line names the app that captures, last, tabs and bars made spaces" '[[ "$(commands/audio/state --privacy)" == "yes no no no no no Studio Take 2" ]]'
+check "the short marks stay three words" '[[ "$(lib audio_marks)" == "yes no no" ]]'
+mv "$FAKE/dump.kept" "$FAKE/dump.json"
 # A consumer can say "Camera" even when the active source is the screen.
 cat > "$FAKE/dump.json" <<'JSON'
 [

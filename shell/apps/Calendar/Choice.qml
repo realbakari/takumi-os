@@ -33,8 +33,7 @@ Column {
                 selected: choice.value === modelData.value
                 accessibleName: modelData.label
                 activeFocusOnTab: true
-                border.width: activeFocus ? Style.hairline : 0
-                border.color: Theme.accent
+                FocusRing {}
                 onClicked: choice.picked(modelData.value)   // whoever asked sets value: it stays theirs to bind
                 Keys.onSpacePressed: option.clicked()
 

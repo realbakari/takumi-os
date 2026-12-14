@@ -3172,5 +3172,8 @@
   "your city": "あなたの街",
   "Ask again": "もう一度聞く",
   "All parts": "すべての部分",
-  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Open-Meteo に接続できません · {time} の予報を表示中"
+  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Open-Meteo に接続できません · {time} の予報を表示中",
+  "camera and microphone": "カメラとマイク",
+  "microphone": "マイク",
+  "screen": "画面"
 }

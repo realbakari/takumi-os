@@ -8,7 +8,6 @@ AppAction {
     id: act
     property string text: ""
     property bool strong: false
-    property bool danger: false
     implicitWidth: word.implicitWidth + Style.stepGroup * 2
     implicitHeight: Sizes.buttonHeight
     accessibleName: text
@@ -19,7 +18,7 @@ AppAction {
         id: word
         anchors.centerIn: parent
         text: act.text
-        color: act.danger ? Theme.danger : act.ink
+        color: act.ink
         font.pixelSize: Style.body
         font.weight: act.labelWeight
     }

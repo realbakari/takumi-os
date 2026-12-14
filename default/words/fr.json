@@ -3234,5 +3234,8 @@
   "your city": "ta ville",
   "Ask again": "Redemander",
   "All parts": "Toutes les parties",
-  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Open-Meteo injoignable · prévisions de {time}"
+  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Open-Meteo injoignable · prévisions de {time}",
+  "camera and microphone": "caméra et micro",
+  "microphone": "micro",
+  "screen": "écran"
 }

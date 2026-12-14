@@ -161,10 +161,16 @@ takes it away.
 
 ## Privacy marks
 
-The Core shows separate marks for microphone, camera and screen capture. The
+The Core shows separate marks for microphone, camera and screen capture, in
+full ink and still, followed by words: the app capturing, what it takes and
+for how long ("Studio · microphone · 4:12"). Ink, because the accent means
+"chosen" and amber means something waits on you; a capture is neither. While
+the Core is away over a full-screen window, a small pill with the same marks
+and the app's name stays at its edge. `--privacy` ends with that app's name
+(the capturing stream's `application.name`), when PipeWire knows it. The
 [PipeWire media role](https://docs.pipewire.org/group__pw__keys.html) on a
-linked, running source takes precedence over the receiving app's role. Amber
-video with an unknown source means Takumi sees video but cannot identify it.
+linked, running source takes precedence over the receiving app's role. Video
+with an unknown source means Takumi sees video but cannot identify it.
 A screen share already shown by the desktop has just one screen mark.
 Desktop audio and headset bridges do not count as microphone use.
 

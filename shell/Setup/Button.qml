@@ -11,7 +11,7 @@ Pressable {
     property bool warn: false
     width: label.implicitWidth + Style.space(primary ? 44 : 28)
     height: Style.setupButton
-    radius: height / 2
+    radius: Math.min(height / 2, Style.buttonRadius)   // a text button: one corner, capsules are the Core's
     color: primary ? (warn ? Theme.danger : Theme.accent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     opacity: enabled ? 1 : 0.4
     Behavior on opacity { NumberAnimation { duration: Style.quick } }

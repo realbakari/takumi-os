@@ -53,6 +53,10 @@ PanelWindow {
     }
     // Overview also takes the capsule offscreen, but must leave the strip layout intact.
     readonly property bool withdrawn: hidden || (niri.overviewOpen && resting)
+    // An app is capturing the microphone, the camera or the screen (the same reading as Rest's privacy mark).
+    // While the Core is away its mark stays: a small pill at the same edge (keptMark, below).
+    readonly property bool capturing: (poll.micInUse && !poll.dictating) || poll.cameraInUse || poll.videoUnclassified
+                                      || (poll.screenInUse && !niri.sharing && poll.remote === 0)
 
     // Where it rests: every shape grows away from this edge, and the room it keeps for itself is on it, so niri
     // lays the windows out on the other side.
@@ -71,6 +75,35 @@ PanelWindow {
     mask: Region {
         item: win.withdrawn ? null : capsule
         Region { item: !win.withdrawn && windowMenu.visible ? windowMenu : null }
+        Region { item: keptMark.visible ? keptMark : null }
+    }
+    // The privacy mark while the Core is away (a full-screen window, takumi window full): still, in ink, at the
+    // edge the Core rests on. A press brings nothing up; the Core itself says more when it returns.
+    Rectangle {
+        id: keptMark
+        visible: win.withdrawn && win.capturing && !niri.overviewOpen
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: win.atTop ? Style.gap : parent.height - height - Style.gap
+        width: keptRow.implicitWidth + Style.space(20)
+        height: Style.space(26)
+        radius: height / 2
+        color: Theme.surface
+        border.width: Style.hairline
+        border.color: Theme.tint(Style.rimMid)
+        Row {
+            id: keptRow
+            anchors.centerIn: parent
+            spacing: Style.space(6)
+            Icon { visible: win.poll.screenInUse && !win.poll.cameraInUse; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.iconSmall; color: Theme.foreground }
+            Icon { visible: win.poll.cameraInUse || win.poll.videoUnclassified; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.iconSmall; color: Theme.foreground }
+            Icon { visible: win.poll.micInUse && !win.poll.dictating; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.iconSmall; color: Theme.foreground }
+            Label {
+                visible: win.poll.captureApp !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                text: win.poll.captureApp
+                font.pixelSize: Style.restSmall; font.weight: Font.Medium
+            }
+        }
     }
     // Track the moving item directly. Its child body stays at (0, 0) during an
     // edge slide, which can leave the compositor blurring the last resting spot.

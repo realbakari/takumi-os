@@ -71,6 +71,7 @@ Singleton {
     readonly property int rowGap:         space(2)
     readonly property int sectionHeight:  space(26)   // a group's name over its rows in the Palette
     readonly property int rowRadius:      space(12)   // concentric with coreOpenRadius (24) at 12 px inset
+    readonly property int buttonRadius:   space(10)   // every text button (Parts/AppAction.qml); capsules are the Core's
     readonly property int iconSlot:       space(30)
     readonly property int appCell:        space(88)  // an app tile on the empty Palette and in the grid of every app
     readonly property int appIcon:        space(44)
@@ -183,6 +184,9 @@ Singleton {
     // Solar azimuth along the horizon (0..1) so optical glass rims follow dawn -> day -> dusk light.
     // Washes stay faint, 4 to 10%: a highlight seen from across the room is too strong.
     readonly property real fillField:     0.06
+    // Keyboard focus (Parts/FocusRing.qml): 2 px of the accent, 2 px outside the control.
+    readonly property int focusGap: 2
+    readonly property int focusWidth: 2
     readonly property real fillHover:     0.05
     readonly property real fillSelected:  0.10    // of the accent
     readonly property real fillCurrent:   0.09    // the Palette's current row, of the foreground (its rail is the accent)

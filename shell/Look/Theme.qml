@@ -22,9 +22,12 @@ Singleton {
     // else is coloured. danger: it failed, or it destroys work. waiting: it waits on you (low battery,
     // something to approve or answer, a request declined).
     // Made from the palette by takumi theme render (theme_roles in lib/theme.sh): text on an accent or red fill
-    // at 4.5:1, and the alphas at which secondary and faint text still read at 4.5:1 in this theme and phase.
+    // at 4.5:1, the alphas at which secondary and faint text still read at 4.5:1 in this theme and phase, and
+    // the accent and red as text (a link, a red "Remove"), moved toward the foreground until they read.
     property color accentInk: "#0b0f14"
     property color dangerInk: "#0b0f14"
+    property color accentText: accent
+    property color dangerText: red
     property real textDim:   0.78
     property real textFaint: 0.59
     readonly property color danger:  red
@@ -204,6 +207,8 @@ Singleton {
         const alpha = s => { const v = Number(s); return v >= 0.5 && v <= 1 ? v : NaN; };
         accentInk = ok(next.on_accent) ? next.on_accent : background;
         dangerInk = ok(next.on_danger) ? next.on_danger : background;
+        accentText = ok(next.text_accent) ? next.text_accent : accent;
+        dangerText = ok(next.text_danger) ? next.text_danger : red;
         textDim = alpha(next.text_dim) || 0.78;
         textFaint = alpha(next.text_faint) || 0.59;
         if (next.mode)  mode = next.mode;

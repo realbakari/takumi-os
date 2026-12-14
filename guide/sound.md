@@ -71,8 +71,8 @@ microphone** brings it back.
 
 ## Who is listening
 
-While any app records from the microphone, a microphone mark in the accent
-colour sits in the capsule. Click it to see who: a row such as "Zoom is
+While any app records from the microphone, a microphone mark sits in the
+capsule with the app's name and how long it has listened. Click it to see who: a row such as "Zoom is
 using the microphone" comes first. While an app uses the camera, a camera
 mark shows beside it.
 

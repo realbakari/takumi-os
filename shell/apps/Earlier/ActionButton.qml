@@ -11,7 +11,7 @@ Pressable {
     property bool quiet: false               // a smaller word, for the footer and a moment's after-words
     implicitWidth: word.implicitWidth + Style.space(22)
     implicitHeight: Style.space(quiet ? 24 : 28)
-    radius: height / 2
+    radius: Math.min(height / 2, Style.buttonRadius)   // a text button: one corner, capsules are the Core's
     raised: true
     accessibleName: text
     border.width: picked ? Style.hairline : 0

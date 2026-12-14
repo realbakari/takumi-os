@@ -114,7 +114,9 @@ schedule, so one file controls both.
   at 14% over the background; and `{{text_dim}}` and `{{text_faint}}`, the
   alphas secondary and faint text are drawn at: the least, from 0.78 and
   0.59, that read at 4.5:1 over the background and the surface, dim halfway
-  in contrast between the text and faint. A file is replaced only when
+  in contrast between the text and faint; and `{{text_accent}}` and
+  `{{text_danger}}`, the accent and red as text (a link, a red "Remove"),
+  moved toward the text only as far as it takes to read at 4.5:1. A file is replaced only when
   its text changes, so apps that watch one are not woken at every phase
 - the `sky` symlink: the picture you chose with `takumi theme sky`, else
   `skies/<phase>.*` (image extensions only) if the theme has one, else

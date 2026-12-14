@@ -814,8 +814,10 @@ Item {
                 Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: rest.poll.timerAt > 0; onTriggered: timerLeft.nowSecs = Date.now() / 1000 }
             }
         }
-        // Privacy: while an app records the microphone or takes the camera, its mark shows in the accent.
-        // Dictation's own listening has its mark above.
+        // Privacy: while an app records the microphone, takes the camera or captures the screen, its mark shows
+        // in full ink, still, with words: who, what, for how long ("Studio · microphone · 4:12"). Ink, not the
+        // accent (that is for what is chosen) and not amber (nothing waits on you). Dictation's own listening
+        // has its mark above.
         Segment {
             id: privacySeg
             readonly property bool microphone: rest.poll.micInUse && !rest.poll.dictating
@@ -834,9 +836,27 @@ Item {
             }
             onHoveredChanged: rest.hover(privacySeg, hovered)
             onClicked: rest.searchRequested(microphone ? "microphone" : screen ? "screen sharing" : "camera")
-            Icon { visible: privacySeg.screen; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.waiting }
-            Icon { visible: privacySeg.video; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: rest.poll.cameraInUse ? Theme.accent : Theme.waiting }
-            Icon { visible: privacySeg.microphone; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.restIcon; color: Theme.accent }
+            // Since when: set as the mark appears, so the time counts what this capture has run.
+            property real since: 0
+            property real now: 0
+            onVisibleChanged: since = visible ? Date.now() : 0
+            Component.onCompleted: if (visible) since = Date.now()
+            Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: privacySeg.visible; onTriggered: privacySeg.now = Date.now() }
+            readonly property string what: video && microphone ? Words.tr("camera and microphone")
+                : video ? Words.tr("camera") : microphone ? Words.tr("microphone") : Words.tr("screen")
+            readonly property string ran: {
+                const s = since > 0 ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
+                return s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0")
+                                 : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+            }
+            Icon { visible: privacySeg.screen; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.foreground }
+            Icon { visible: privacySeg.video; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: Theme.foreground }
+            Icon { visible: privacySeg.microphone; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.restIcon; color: Theme.foreground }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: [rest.poll.captureApp, privacySeg.what, privacySeg.ran].filter(w => w !== "").join(" · ")
+                font.pixelSize: Style.restSmall; font.weight: Font.Medium
+            }
         }
         // A USB drive or card is open: a press offers to eject it.
         Segment {

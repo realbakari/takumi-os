@@ -431,10 +431,7 @@ FocusScope {
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                     onClicked: stop ? Quickshell.execDetached(["takumi", "screen", "record", "stop"]) : quick.capture(modelData.run)
                     Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { cap.clicked(); event.accepted = true; } }
-                    Rectangle {
-                        anchors.fill: parent; anchors.margins: -Style.space(3); radius: parent.radius + Style.space(3)
-                        color: "transparent"; border.width: 2; border.color: Theme.accentTint(0.7); visible: cap.activeFocus
-                    }
+                    FocusRing {}
                     Row {
                         anchors.centerIn: parent
                         spacing: Style.space(5)

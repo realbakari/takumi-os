@@ -23,14 +23,7 @@ Pressable {
     accessibleName: detail ? title + ", " + detail : title
     activeFocusOnTab: true
     Keys.onSpacePressed: row.clicked()
-    Rectangle {
-        anchors.fill: parent
-        radius: row.radius
-        color: "transparent"
-        border.width: 2
-        border.color: Theme.accentTint(Style.rimLit)
-        visible: row.activeFocus
-    }
+    FocusRing {}
     Icon {
         id: glyph
         visible: row.icon !== ""

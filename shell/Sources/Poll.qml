@@ -16,6 +16,7 @@ QtObject {
     property int signal: 0            // the Wi-Fi network in use, 0-100
     property string connectivity: "unknown"   // full, portal, limited, none or unknown
     property bool micInUse: false     // an app is recording the microphone
+    property string captureApp: ""    // the name of the app capturing the microphone, camera or screen, when known
     property bool cameraInUse: false
     property bool screenInUse: false
     property bool videoUnclassified: false
@@ -94,6 +95,7 @@ QtObject {
                 poll.micInUse = marks[0] === "yes"; poll.cameraInUse = marks[1] === "yes";
                 poll.screenInUse = marks[3] === "yes"; poll.videoUnclassified = marks[4] === "yes";
                 poll.recorderCamera = marks[5] ?? "no";
+                poll.captureApp = marks.slice(6).join(" ").trim();
                 poll.battery = Number(b); poll.charging = s === "Charging";
                 const m = (v ?? "").match(/Volume:\s*([\d.]+)(.*MUTED)?/);
                 poll.volume = m ? Math.round(Number(m[1]) * 100) : -1;

@@ -318,7 +318,11 @@ audio_marks() {
        any($nodes[]; $source != null and prop("node.name") == $source and ((first(.info.params.Props[]? | select(has("mute"))) // {}) | .mute == true)),
        any($video[]; . == "screen"), any($video[]; . == "unknown")]
     | map(if . then "yes" else "no" end)
-    | if $mode == "--privacy" then . + [$camera] else .[:3] end | join(" ")' <<< "${dump:-[]}"
+    # --privacy adds the recorder'"'"'s camera and, last, the name of the app that is capturing (its words may
+    # hold spaces, so it is the rest of the line), for the Core'"'"'s privacy mark.
+    | ([$on[] | select(prop("media.class") == "Stream/Input/Audio" or prop("media.class") == "Stream/Input/Video")
+        | (prop("application.name") // prop("node.name") // empty) | tostring | gsub("[\\n\\t|]"; " ")] | first // "") as $who
+    | if $mode == "--privacy" then . + [$camera] + (if $who != "" then [$who] else [] end) else .[:3] end | join(" ")' <<< "${dump:-[]}"
 }
 
 # Media players (MPRIS), through playerctl. The one the media keys control is remembered by name in

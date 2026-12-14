@@ -136,9 +136,11 @@ on this computer and never leave it.
 
 ## The microphone and camera
 
-While any app records the microphone, a microphone mark in your accent colour
-sits in the capsule at the bottom of the screen; a click on it opens the
-microphone rows. While an app uses the camera through the system's camera
+While any app records the microphone, a microphone mark sits in the capsule
+at the bottom of the screen with words such as "Studio · microphone · 4:12":
+who is listening, and for how long. A click on it opens the microphone rows.
+When a window fills the screen and the capsule steps away, a small pill with
+the same mark stays. While an app uses the camera through the system's camera
 permission, a camera mark shows beside it. An app that opens the camera
 directly, without asking, is not seen; most browsers ask.
 

@@ -578,9 +578,15 @@ of their own: the accent marks what is selected or the one thing to do, and
 niri's edge marks the window you are in. Sketch keeps its drawing paper.
 
 `Parts/AppAction.qml` gives Ask, Calendar, Focus, People, Health, Phone,
-Move In and Studio a shared keyboard focus ring and button material.
-Primary buttons use a semibold label on an accent capsule. Secondary
-actions use regular text and a single fine border. Groups in the Files
+Move In and Studio one button. Every text button has the same corner,
+`Style.buttonRadius` (10): capsules are the Core's alone. Primary buttons
+use a semibold label on the accent, in `Theme.accentInk`. Secondary actions
+use regular text and a single fine border. A button that takes something
+away (`danger`) has red words (`Theme.dangerText`, fitted to read) and a red
+hairline; it is filled red, with `primary`, only for a final act that cannot
+be undone. Keyboard focus everywhere is `Parts/FocusRing.qml`: 2 px of the
+accent, 2 px outside the control, its corners grown by the gap, as niri rings
+the focused window. Groups in the Files
 toolbar share a tinted background and use the accent for selection.
 Tab reaches each enabled action. Space, Return and keypad Enter activate
 it on release. Auto-repeat, focus loss and disabling cancel further input.

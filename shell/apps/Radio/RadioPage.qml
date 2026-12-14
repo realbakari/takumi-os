@@ -121,8 +121,7 @@ Item {
         selected: lit
         accessibleName: words
         activeFocusOnTab: true
-        border.width: activeFocus ? Style.hairline : 0
-        border.color: Theme.accent
+        FocusRing {}
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
         Label { id: verbWords; width: Math.min(implicitWidth, parent.width - Style.stepGroup * 2); anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accent : Theme.foreground }

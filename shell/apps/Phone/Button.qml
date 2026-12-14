@@ -9,7 +9,6 @@ AppAction {
     id: verb
     property string glyph: ""
     property string text: ""
-    property bool danger: false
     property bool big: false
     height: big ? Sizes.buttonBig : Sizes.button
     width: row.implicitWidth + (big ? Style.stepRegion : Style.stepBlock) * 2
@@ -23,12 +22,12 @@ AppAction {
             anchors.verticalCenter: parent.verticalCenter
             name: verb.glyph || "cmd"
             size: Style.iconSmall
-            color: verb.danger && !verb.primary ? Theme.danger : Theme.withAlpha(verb.ink, verb.primary ? 1 : Style.textDim)
+            color: verb.danger && !verb.primary ? Theme.dangerText : Theme.withAlpha(verb.ink, verb.primary ? 1 : Style.textDim)
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
             text: verb.text
-            color: verb.danger && !verb.primary ? Theme.danger : verb.ink
+            color: verb.ink
             font.pixelSize: verb.big ? Style.subtitle : Style.body
             font.weight: verb.labelWeight
         }

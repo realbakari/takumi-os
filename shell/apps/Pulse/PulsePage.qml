@@ -72,8 +72,7 @@ Item {
         width: Math.max(Sizes.figure, caption.implicitWidth) + Style.stepItem
         height: Sizes.verb
         radius: height / 2
-        border.width: activeFocus ? Style.hairline : 0
-        border.color: Theme.accent
+        FocusRing {}
         onClicked: page.store.byMemory = memory
         Keys.onReturnPressed: clicked()
         Keys.onSpacePressed: clicked()

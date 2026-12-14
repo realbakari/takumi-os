@@ -22,6 +22,6 @@ Pressable {
         text: act.text
         elide: Text.ElideNone
         font.weight: act.strong ? Font.DemiBold : Font.Medium
-        color: act.danger ? Theme.danger : act.strong && Theme.mode !== "light" ? Theme.accent : Theme.foreground
+        color: act.danger ? Theme.dangerText : act.strong && Theme.mode !== "light" ? Theme.accent : Theme.foreground
     }
 }

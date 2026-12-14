@@ -3230,5 +3230,8 @@
   "your city": "sua cidade",
   "Ask again": "Perguntar de novo",
   "All parts": "Todas as partes",
-  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Não foi possível falar com o Open-Meteo · previsão das {time}"
+  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Não foi possível falar com o Open-Meteo · previsão das {time}",
+  "camera and microphone": "câmera e microfone",
+  "microphone": "microfone",
+  "screen": "tela"
 }

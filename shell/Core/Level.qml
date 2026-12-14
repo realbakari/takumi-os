@@ -45,12 +45,7 @@ Rectangle {
         event.accepted = true;
     }
 
-    Rectangle {
-        anchors.fill: parent; anchors.margins: -Style.space(3)
-        radius: parent.radius + Style.space(3)
-        color: "transparent"; border.width: 2; border.color: Theme.accentTint(0.7)
-        visible: level.activeFocus
-    }
+    FocusRing {}
 
     Icon {
         x: (level.height - size) / 2

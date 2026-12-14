@@ -10,12 +10,10 @@ AppAction {
     property string text: ""
     property string keys: ""             // its shortcut, said quietly at the end
     property string why: ""              // why it cannot run now
-    property bool danger: false
     width: parent ? parent.width : implicitWidth
     implicitWidth: words.implicitWidth + Sizes.verbHeight + Style.stepBlock
     height: Sizes.verbHeight
     flat: !primary
-    radius: primary ? height / 2 : Style.rowRadius
     enabled: why === ""
     accessibleName: text + (why ? ". " + why : "")
 
@@ -25,7 +23,7 @@ AppAction {
         anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
         glyph: verb.glyph
         size: Style.icon
-        color: verb.danger ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+        color: verb.danger ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
     }
     Label {
         id: words
@@ -37,7 +35,7 @@ AppAction {
         }
         width: verb.primary ? Math.min(implicitWidth, verb.width - Style.stepBlock * 2) : Math.min(implicitWidth, verb.width - Sizes.verbHeight - hint.implicitWidth - Style.stepBlock)
         text: verb.text
-        color: verb.danger && !verb.primary ? Theme.danger : verb.ink
+        color: verb.ink
         font.pixelSize: Style.body
         // Longer words (German, French) shrink a little to fit the pane before anything is cut.
         fontSizeMode: Text.HorizontalFit

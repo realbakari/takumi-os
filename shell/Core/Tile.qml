@@ -75,13 +75,7 @@ Item {
             color: !tile.available ? Theme.withAlpha(Theme.foreground, Style.textFaint * 0.7) : tile.on ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
             Behavior on color { ColorAnimation { duration: Style.recolor } }
         }
-        // Keyboard focus: a ring in the accent, just outside the disc.
-        Rectangle {
-            anchors.fill: parent; anchors.margins: -Style.space(4)
-            radius: width / 2
-            color: "transparent"; border.width: 2; border.color: Theme.accentTint(0.7)
-            visible: tile.activeFocus
-        }
+        FocusRing { shown: tile.activeFocus }
     }
 
     Column {

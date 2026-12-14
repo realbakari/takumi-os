@@ -161,6 +161,12 @@ theme_roles() {
       if (ratio(b, f) < 4.5) { d = lum(b) > lum(f) ? 1 : -1; on = refit(b, f, 4.5, d); if (ratio(on, f) < 4.5) on = refit(b, f, 4.5, -d) }
       return on
     }
+    # A colour used as text (a link in the accent, a red "Remove"): the colour, moved toward the foreground
+    # only as far as it takes to read at 4.5:1 on both the background and the surface.
+    function astext(col,   t, x) {
+      for (t = 0; t <= 1; t += 0.02) { x = mixhex(fg, col, t); if (min(ratio(x, bg), ratio(x, sf)) >= 4.5) return x }
+      return fg
+    }
     function reads(a) { return min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) }
     { split($0, kv, "="); c[kv[1]] = kv[2] }
     END {
@@ -168,7 +174,7 @@ theme_roles() {
       for (faint = 0.59; faint < 1 && reads(faint) < 4.5; faint += 0.01) ;
       want = sqrt(reads(1) * reads(faint)); if (want < 4.5) want = 4.5
       for (dim = max(0.78, faint); dim < 1 && reads(dim) < want; dim += 0.01) ;
-      printf "on_accent=%s\non_danger=%s\nhairline=%s\ntext_dim=%.2f\ntext_faint=%.2f\n", onfill(c["accent"]), onfill(c["red"]), mixhex(fg, bg, 0.14), min(dim, 1), min(faint, 1)
+      printf "on_accent=%s\non_danger=%s\nhairline=%s\ntext_dim=%.2f\ntext_faint=%.2f\ntext_accent=%s\ntext_danger=%s\n", onfill(c["accent"]), onfill(c["red"]), mixhex(fg, bg, 0.14), min(dim, 1), min(faint, 1), astext(c["accent"]), astext(c["red"])
     }'
 }
 

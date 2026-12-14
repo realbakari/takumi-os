@@ -7,7 +7,6 @@ import "../Parts"
 AppAction {
     id: verb
     property string text: ""
-    property bool danger: false
     property bool small: false
     implicitWidth: word.implicitWidth + Style.space(small ? 22 : 32)
     implicitHeight: small ? Sizes.verbSmall : Sizes.verb
@@ -19,7 +18,7 @@ AppAction {
         text: verb.text
         font.pixelSize: verb.small ? Style.caption : Style.body
         font.weight: verb.labelWeight
-        color: verb.danger && !verb.primary ? Theme.danger : verb.ink
+        color: verb.ink
         elide: Text.ElideNone
     }
 }

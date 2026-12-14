@@ -154,8 +154,7 @@ Item {
                     height: Sizes.buttonHeight
                     accessibleName: holdWord.text
                     activeFocusOnTab: true
-                    border.width: activeFocus ? Style.hairline : 0
-                    border.color: Theme.accent
+                    FocusRing {}
                     onClicked: { page.forceActiveFocus(); page.store.held = !page.store.held; }
                     Keys.onReturnPressed: holder.clicked()
                     Text {

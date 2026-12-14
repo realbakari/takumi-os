@@ -21,14 +21,7 @@ Pressable {
     activeFocusOnTab: true
     onClicked: row.toggled()
     Keys.onSpacePressed: row.toggled()
-    Rectangle {
-        anchors.fill: parent
-        radius: row.radius
-        color: "transparent"
-        border.width: 2
-        border.color: Theme.accentTint(Style.rimLit)
-        visible: row.activeFocus
-    }
+    FocusRing {}
     // The box: filled with the accent when the row is taken. It changes at once: rows are ticked many in a row.
     Rectangle {
         id: box
