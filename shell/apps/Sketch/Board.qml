@@ -498,6 +498,7 @@ Item {
     // The wheel and the touchpad's two-finger scroll move the paper; with Ctrl they bring it closer.
     WheelHandler {
         id: wheel
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         target: null
         onWheel: event => {
             if (event.modifiers & Qt.ControlModifier) {

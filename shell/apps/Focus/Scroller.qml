@@ -18,6 +18,7 @@ Item {
         y: -scroller.offset
     }
     WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
             scroller.offset = Math.max(0, Math.min(scroller.room, scroller.offset - d));

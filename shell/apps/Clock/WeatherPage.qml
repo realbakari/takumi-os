@@ -63,6 +63,7 @@ Item {
     Process { id: turnOn; command: ["takumi", "weather", "on"]; onExited: weather.look("", true) }
 
     WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
             weather.offset = Math.max(0, Math.min(weather.room, weather.offset - d));

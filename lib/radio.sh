@@ -201,19 +201,21 @@ radio_now() {
   codec=$(radio_get audio-codec-name || true); rate=$(radio_get audio-bitrate || true); cache=$(radio_get paused-for-cache || true)
   # Whether it can be heard: mpv tries PipeWire first and leaves it only when PipeWire has no output to play on
   # (no speakers, headphones or HDMI it can use), so another output means it plays into nothing. ao-mute and
-  # ao-volume are Radio's own stream in the Audio Deck.
-  local ao mute vol
+  # ao-volume are Radio's own stream in the Audio Deck. PipeWire's "Dummy Output", its stand-in when it found no
+  # sound card, takes the sound and plays it nowhere too.
+  local ao mute vol dummy=no
   ao=$(radio_get current-ao || true); mute=$(radio_get ao-mute || true); vol=$(radio_get ao-volume || true)
+  if [[ "$ao" == *pipewire* && "$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)" == *'node.name = "auto_null"'* ]]; then dummy=yes; fi
   jq -e . >/dev/null 2>&1 <<< "${meta:-null}" || meta=null
   jq -cn --argjson st "$st" --argjson meta "${meta:-null}" --arg paused "${paused:-false}" --arg codec "${codec:-}" \
-    --arg rate "${rate:-0}" --arg cache "${cache:-false}" --arg ao "${ao:-}" --arg mute "${mute:-false}" --arg vol "${vol:-}" '
+    --arg rate "${rate:-0}" --arg cache "${cache:-false}" --arg ao "${ao:-}" --arg mute "${mute:-false}" --arg vol "${vol:-}" --arg dummy "$dummy" '
     {playing: true, station: $st, since: ($st.since // null),
      title: (($meta // {}) | (.["icy-title"] // .title // .StreamTitle // "") | gsub("^\\s+|\\s+$"; "")),
      paused: ($paused == "true"), buffering: ($cache == "true"),
      codec: (($codec | fromjson? // $codec) // ""), bitrate: ((($rate | tonumber? // 0) / 1000) | round),
      quiet: (($ao | fromjson? // $ao) as $out
              | if $codec == "" or $out == null or $out == "" then ""
-               elif $out != "pipewire" then "nowhere"
+               elif $out != "pipewire" or $dummy == "yes" then "nowhere"
                elif $mute == "true" or (($vol | tonumber? // 1) == 0) then "muted"
                else "" end)}'
 }

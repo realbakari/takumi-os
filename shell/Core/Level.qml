@@ -150,6 +150,7 @@ Rectangle {
         onPositionChanged: mouse => { if (pressed) seek(mouse.x); }
     }
     WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         property real acc: 0
         onWheel: event => {
             acc += event.angleDelta.y;

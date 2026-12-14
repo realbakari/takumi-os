@@ -405,6 +405,7 @@ Item {
             leftPadding: Style.space(2)
             spacing: Style.space(2)
             WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 property real acc: 0
                 onWheel: event => {
                     acc += event.angleDelta.y;
@@ -537,6 +538,7 @@ Item {
             leftPadding: Style.space(4)
             spacing: Style.space(4)
             WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 property real acc: 0
                 onWheel: event => {
                     acc += event.angleDelta.y;
@@ -984,6 +986,7 @@ Item {
             Icon { visible: rest.poll.awake || rest.poll.heldBy.length > 0; anchors.verticalCenter: parent.verticalCenter; name: "cup"; size: Style.restIcon }
             Icon { visible: rest.poll.nightLight; anchors.verticalCenter: parent.verticalCenter; name: "moon"; size: Style.restIcon }
             WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 property real acc: 0
                 onWheel: event => {
                     acc += event.angleDelta.y;

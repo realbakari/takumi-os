@@ -183,7 +183,7 @@ Item {
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) activate(); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) activate(); }
         Keys.onEscapePressed: page.clearSearch()
-        WheelHandler { onWheel: event => list.offset = Math.max(0, Math.min(list.most, list.offset - (event.pixelDelta.y || event.angleDelta.y / 2))) }
+        WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: event => list.offset = Math.max(0, Math.min(list.most, list.offset - (event.pixelDelta.y || event.angleDelta.y / 2))) }
         Column {
             visible: list.entries.length === 0 && list.empty !== ""
             width: parent.width

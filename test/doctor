@@ -14,7 +14,7 @@ export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notic
 echo 40000 > "$t/ps/BAT0/energy_full"; echo 50000 > "$t/ps/BAT0/energy_full_design"
 fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$t/bin/$1"; chmod +x "$t/bin/$1"; }
 fake nmcli 'case "$*" in *CONNECTIVITY*) cat "$FAKE/conn" ;; "radio wifi") cat "$FAKE/radio" ;; "radio wifi on") echo enabled > "$FAKE/radio"; echo full > "$FAKE/conn" ;; esac'
-fake wpctl 'case "$1" in inspect) exit 0 ;; get-volume) cat "$FAKE/vol" ;; esac'
+fake wpctl 'case "$1" in inspect) [[ -f "$FAKE/dummy" ]] && echo "  * node.name = \"auto_null\""; exit 0 ;; get-volume) cat "$FAKE/vol" ;; esac'
 fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/x 100000000 60000000 %s 60%% /\n" "$(cat "$FAKE/free")"'
 fake systemctl 'echo "systemctl $*" >> "$FAKE/calls"; case "$*" in *--failed*) cat "$FAKE/failed" 2>/dev/null ;; "--user list-units"*) cat "$FAKE/units" 2>/dev/null ;; "--user show -p Id -p NRestarts"*) cat "$FAKE/restarts" 2>/dev/null ;; "--user is-enabled --quiet takumi-phone.service") [[ -f "$FAKE/phone-paired" ]] || exit 1 ;; "--user cat takumi-shell.service") [[ -f "$FAKE/shell-unit" ]] || exit 1 ;; esac; exit 0'
 fake timedatectl 'echo yes'
@@ -33,6 +33,8 @@ check "the report is kept" 'grep -q "^ok    Online$" "$HOME/.local/state/takumi/
 reset; echo disabled > "$FAKE/radio"; echo none > "$FAKE/conn"; out=$(run)
 check "Wi-Fi left off is switched back on" 'grep -q "^note Wi-Fi was off; it is on again$" <<< "$out" && [[ "$(tail -n 1 <<< "$out")" == "done Fixed 1; the rest is fine" ]]'
 
+reset; : > "$FAKE/dummy"; out=$(run); rm -f "${FAKE:?}/dummy"
+check "only PipeWire's Dummy Output: not said to work ($out)" '[[ "$out" == *"No sound card found: sound plays into nothing"* && "$out" != *"Sound works"* ]]'
 reset; echo "Volume: 0.40 [MUTED]" > "$FAKE/vol"; printf '[2020-01-01T09:00:00+0000] [PACMAN] starting full system upgrade\n' > "$TAKUMI_PACMAN_LOG"
 echo "bluetooth.service loaded failed failed Bluetooth service" > "$FAKE/failed"; out=$(run)
 check "what needs you is counted, the first said" '[[ "$(tail -n 1 <<< "$out")" == "done 3 need you: Sound works but is muted: the speaker mark in the Core, right button" ]]'

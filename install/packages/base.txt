@@ -32,6 +32,7 @@ brightnessctl
 man-db
 openssh
 sudo
+alsa-utils         # each sound card's own volume kept from one start to the next (alsactl), and amixer to look at it
 rtkit              # realtime scheduling for PipeWire, so sound never stutters under load
 libpulse           # pactl: the microphone light hears about mute changes
 sbctl              # Secure Boot with this computer's own keys (takumi security secure-boot)

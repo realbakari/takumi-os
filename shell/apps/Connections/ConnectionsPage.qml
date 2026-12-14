@@ -88,6 +88,7 @@ Item {
         onRoomChanged: offset = Math.min(offset, room)
         Item { id: inner; width: scroll.width; height: scroll.height; y: -scroll.offset }
         WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: event => {
                 page.following = false;
                 const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;

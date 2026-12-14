@@ -81,7 +81,13 @@ while True:
     else: out = {"error": "invalid parameter"}
     c.sendall((json.dumps(out) + "\n").encode()); c.close()
 PY
-chmod +x "$t/bin/mpv" "$t/bin/timedatectl"
+# The output PipeWire plays on: a speaker, or its stand-in "Dummy Output" when the file "dummy" is there.
+cat > "$t/bin/wpctl" <<'SH'
+#!/usr/bin/env bash
+[[ "$1" == inspect ]] || exit 0
+if [[ -f "$TMPDIR_RADIO/dummy" ]]; then printf '  * node.name = "auto_null"\n'; else printf '  * node.name = "alsa_output.pci-0000_00_1f.3.analog-stereo"\n'; fi
+SH
+chmod +x "$t/bin/mpv" "$t/bin/timedatectl" "$t/bin/wpctl"
 export TMPDIR_RADIO=$t
 
 check "a play without an id, a keep with a bad one and a find without words are refused (2)" 'r1=0; takumi radio play >/dev/null 2>&1 || r1=$?; r2=0; takumi radio keep "a/b" >/dev/null 2>&1 || r2=$?; r3=0; takumi radio find >/dev/null 2>&1 || r3=$?; (( r1 == 2 && r2 == 2 && r3 == 2 ))'
@@ -115,6 +121,9 @@ if command -v setsid >/dev/null; then
   echo pipewire > "$t/ao"; : > "$t/muted"
   check "Radio muted in the Audio Deck: said" '[[ "$(takumi radio now | jq -r .quiet)" == muted ]]'
   rm -f "${t:?}/muted"
+  : > "$t/dummy"
+  check "PipeWire found no sound card and plays into its Dummy Output: said as nowhere" '[[ "$(takumi radio now | jq -r .quiet)" == nowhere ]]'
+  rm -f "${t:?}/dummy"
   takumi radio pause
   check "pause pauses" 'takumi radio now | jq -e .paused >/dev/null'
   check "the words say what plays" 'takumi radio | grep -q "^Playing Paris Jazz from France, paused"'

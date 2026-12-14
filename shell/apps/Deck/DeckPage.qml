@@ -82,6 +82,7 @@ Item {
             onRoomChanged: contentY = Math.min(contentY, room)
             clip: true
             WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 onWheel: event => {
                     const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
                     strips.contentY = Math.max(0, Math.min(strips.room, strips.contentY - d));

@@ -276,8 +276,14 @@ PanelWindow {
             onPressed: face.forceActiveFocus()
         }
         WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             enabled: !bubble.tuning
-            onWheel: event => bubble.grow(event.angleDelta.y > 0 ? Style.space(16) : -Style.space(16))
+            // A notch of the wheel, or as far on a touchpad, grows it a step.
+            property real acc: 0
+            onWheel: event => {
+                acc += event.angleDelta.y;
+                while (Math.abs(acc) >= 120) { bubble.grow(acc > 0 ? Style.space(16) : -Style.space(16)); acc -= acc > 0 ? 120 : -120; }
+            }
         }
 
         // The camera's look: two sliders under the picture, then Done.

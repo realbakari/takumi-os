@@ -62,7 +62,7 @@ Item {
         clip: true
         property real offset: 0
         readonly property real most: Math.max(0, body.height - height)
-        WheelHandler { onWheel: event => viewport.offset = Math.max(0, Math.min(viewport.most, viewport.offset - event.angleDelta.y / 2)) }
+        WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: event => viewport.offset = Math.max(0, Math.min(viewport.most, viewport.offset - (event.pixelDelta.y || event.angleDelta.y / 2))) }
 
         Column {
             id: body

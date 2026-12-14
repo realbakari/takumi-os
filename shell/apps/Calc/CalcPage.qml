@@ -412,6 +412,8 @@ FocusScope {
                             }
 
                             WheelHandler {
+                                // The mouse wheel only: two fingers on a touchpad over a number scroll the page, never change it.
+                                acceptedDevices: PointerDevice.Mouse
                                 onWheel: event => {
                                     if (event.angleDelta.y) page.scrubRow(rowCol.index, Math.sign(event.angleDelta.y));
                                 }

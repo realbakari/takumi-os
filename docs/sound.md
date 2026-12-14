@@ -226,6 +226,17 @@ and microphone keys ask `wpctl` alone, which answers faster than a whole
 dump. The media keys go through `playerctl`; the app they control is in
 `~/.local/state/takumi/player`.
 
+**Each card's own volume.** PipeWire sets a sound card's own volume and
+mute, and picks the path to the speakers or headphones, as it does by
+default. Takumi once told it to keep every card's volume in software only
+([`api.alsa.soft-mixer`](https://docs.pipewire.org/page_man_pipewire-props_7.html),
+meant as a workaround for cards that report their volume wrongly); that left
+each card where its driver started it, often muted, and nothing came out.
+The install step now removes that rule, and `alsa-utils` keeps each card's
+volume from one start to the next. When PipeWire finds no card at all it
+plays into a stand-in, "Dummy Output": `takumi doctor` says so as no
+output, and Radio says nothing can be heard.
+
 **Bluetooth.** `default/wireplumber/wireplumber.conf.d/60-takumi-bluetooth.conf`
 (installed in `/usr/share/wireplumber/wireplumber.conf.d/`) sets WirePlumber's
 own [settings](https://pipewire.pages.freedesktop.org/wireplumber/daemon/configuration/settings.html):
