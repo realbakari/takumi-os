@@ -12,7 +12,9 @@ Text {
     font.weight: micro ? Font.DemiBold : Font.Medium
     font.capitalization: Font.MixedCase
     font.letterSpacing: micro ? Style.micro * Style.microTracking : Style.body * Style.bodyTracking
-    font.features: { "tnum": 1 }
+    // Tabular figures line up columns of numbers. Inter's tabular set also widens the hyphen ("Open - Meteo"), so
+    // text with a hyphen keeps its proportional one; a column of sizes or times has none.
+    font.features: { "tnum": /[0-9]/.test(text) && text.indexOf("-") < 0 ? 1 : 0 }
     textFormat: Text.PlainText
     renderType: Text.NativeRendering
     elide: Text.ElideRight

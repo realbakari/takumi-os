@@ -3247,5 +3247,9 @@
   "Your passphrase": "Deine Passphrase",
   "A new passphrase": "Eine neue Passphrase",
   "Type the same passphrase again": "Gib dieselbe Passphrase noch einmal ein",
-  "Preview": "Vorschau"
+  "Preview": "Vorschau",
+  "your city": "deine Stadt",
+  "Ask again": "Erneut fragen",
+  "All parts": "Alle Teile",
+  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Open-Meteo nicht erreichbar · Vorhersage von {time}"
 }

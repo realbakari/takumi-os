@@ -120,7 +120,9 @@ the width, up to a limit, in the middle. All of it,
 sentences included, is one answer from `takumi weather days [place] --json` (`weather_days` in
 `lib/weather.sh`): one question to Open-Meteo, kept half an hour a place in `~/.cache/takumi/forecast/`.
 Opening the page asks nothing while the weather is off (`--if-on`): it says what asking would send, and offers
-**Ask once** and **Show it in Today too**.
+**Ask once** and **Show it in Today too**. While the first answer is on its way it says "Asking Open-Meteo
+about …"; when Open-Meteo does not answer it says why beside **Ask again**, and a forecast already on the
+page stays, the line saying it is the one asked at that time.
 
 ### In Calendar
 

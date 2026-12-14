@@ -76,12 +76,13 @@ Item {
             width: Style.space(34); height: width
             accessibleName: Words.tr("Remove profile picture")
             onClicked: bar.save(true)
-            Icon { anchors.centerIn: parent; name: "bin"; size: Style.iconSmall; color: bar.confirming ? Theme.danger : Theme.foreground }
+            Icon { anchors.centerIn: parent; name: "bin"; size: Style.iconSmall; color: Theme.foreground }   // the red Remove beside it says it once
         }
         AppAction {
             height: Style.space(34); width: saveLabel.implicitWidth + Style.stepGroup * 2
             enabled: !bar.saving && (bar.confirming || (!!bar.candidate && photo.ready))
             primary: true
+            danger: bar.confirming          // removing the picture takes it away
             accessibleName: saveLabel.text
             onClicked: bar.save(bar.confirming)
             Label {

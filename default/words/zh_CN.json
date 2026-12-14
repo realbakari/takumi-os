@@ -3162,5 +3162,9 @@
   "Your passphrase": "你的密码短语",
   "A new passphrase": "新的密码短语",
   "Type the same passphrase again": "再输入一次相同的密码短语",
-  "Preview": "预览"
+  "Preview": "预览",
+  "your city": "你的城市",
+  "Ask again": "再问一次",
+  "All parts": "所有部分",
+  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "无法连接 Open-Meteo · 显示 {time} 的预报"
 }

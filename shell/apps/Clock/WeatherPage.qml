@@ -200,14 +200,37 @@ Item {
             }
         }
 
-        Text {
-            visible: weather.problem !== ""
+        // Asking, with nothing on screen yet: say so, rather than a blank page.
+        Label {
+            visible: weather.busy && !weather.has && !weather.off
             width: parent.width
-            wrapMode: Text.Wrap
-            text: weather.problem
-            color: Theme.waiting
-            font.family: Style.uiFamily
-            font.pixelSize: Style.body
+            text: Words.tr("Asking Open-Meteo about {place}…", { place: weather.place || Words.tr("your city") })
+            dim: Style.textDim
+        }
+        // It did not answer: what went wrong, and a way on. A forecast already on screen stays under it, and the
+        // line says it is the last one and when it was asked, rather than that there is no weather.
+        Row {
+            visible: weather.problem !== "" && !weather.busy
+            width: parent.width
+            spacing: Style.stepGroup
+            Label {
+                width: Math.min(implicitWidth, parent.width - again.width - parent.spacing)
+                anchors.verticalCenter: parent.verticalCenter
+                text: weather.has && weather.got.fetched
+                    ? Words.tr("Couldn’t reach Open-Meteo · showing the forecast from {time}", { time: weather.clockWord(Qt.formatTime(new Date(weather.got.fetched * 1000), "HH:mm")) })
+                    : weather.problem
+                dim: weather.has ? Style.textDim : 1
+                wrapMode: Text.Wrap; elide: Text.ElideNone
+            }
+            AppAction {
+                id: again
+                anchors.verticalCenter: parent.verticalCenter
+                height: Sizes.chipHeight
+                width: againWords.implicitWidth + Style.stepBlock * 2
+                accessibleName: againWords.text
+                onClicked: weather.look(weather.place, true)
+                Label { id: againWords; anchors.centerIn: parent; text: Words.tr("Ask again"); color: again.ink }
+            }
         }
 
         // ---- Now: the number, the sky, and the sentence that says what changes

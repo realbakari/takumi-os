@@ -584,7 +584,12 @@ Item {
     function keep(path, on) {
         run(["takumi", "files", "keep"].concat(on ? [] : ["--remove"]).concat([path]), (lines, code, err) => {
             if (code !== 0) words(err);
-            else words(on ? Words.tr("{name} is kept in the side", { name: placeName(path) }) : Words.tr("{name} is no longer kept", { name: path.replace(/^.*\//, "") }));
+            else if (on) words(Words.tr("{name} is kept in the side", { name: placeName(path) }));
+            else {
+                // A right-click lets a kept folder go at once, so it is one Ctrl+Z from back.
+                undos = undos.concat([{ what: "unkeep", path: path }]);
+                words(Words.tr("{name} is no longer kept", { name: path.replace(/^.*\//, "") }));   // the stamp says Ctrl+Z
+            }
             readPlaces();
         });
     }
@@ -672,6 +677,8 @@ Item {
             for (const d in by) transfer(["takumi", "files", "move", "--json"].concat(by[d]).concat([d]), "back");
         } else if (u.what === "copy") {
             run(["takumi", "files", "trash"].concat(u.copies), (l, c, e) => done(c, e));
+        } else if (u.what === "unkeep") {
+            run(["takumi", "files", "keep", u.path], (l, c, e) => done(c, e));
         }
     }
 

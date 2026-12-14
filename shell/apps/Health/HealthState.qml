@@ -104,8 +104,8 @@ Item {
     // --- Choosing ---
 
     function select(id) { if (byId[id]) selected = id; }
-    function step(by) {
-        const list = shown;
+    function step(by, order) {         // order: the parts as the window lists them, when not as shown
+        const list = order || shown;
         if (!list.length) return;
         let i = list.findIndex(a => a.id === selected);
         i = Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + by));

@@ -3168,5 +3168,9 @@
   "Your passphrase": "パスフレーズ",
   "A new passphrase": "新しいパスフレーズ",
   "Type the same passphrase again": "同じパスフレーズをもう一度入力してください",
-  "Preview": "プレビュー"
+  "Preview": "プレビュー",
+  "your city": "あなたの街",
+  "Ask again": "もう一度聞く",
+  "All parts": "すべての部分",
+  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Open-Meteo に接続できません · {time} の予報を表示中"
 }

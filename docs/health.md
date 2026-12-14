@@ -36,7 +36,9 @@ in dashes, never with a made-up level.
 
 In a wider or taller window the drawing grows, wider up to a limit and each row
 taller, and the words on the right stay one column a person can read; the
-chosen part's detail keeps to a measure and does not stretch.
+chosen part's detail keeps to a measure and does not stretch. A window too narrow for both
+(under 980 points) shows them one at a time: the parts the whole width, scrolling when they do not fit, and
+a part pressed shows its own words with **All parts** (or Esc) to go back.
 
 Grey means fine. Amber on a part's drawing, its line and its words (with a
 small dot) means it waits on you; red means something failed (a backup that did

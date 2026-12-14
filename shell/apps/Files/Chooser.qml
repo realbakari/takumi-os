@@ -258,6 +258,7 @@ FocusScope {
                 anchors { left: mark.right; right: amount.left; margins: Style.stepItem; verticalCenter: parent.verticalCenter }
                 text: entry.modelData.name
                 font.weight: Font.Normal
+                horizontalAlignment: Text.AlignLeft     // an Arabic name stays beside its mark
                 elide: Text.ElideMiddle
             }
             Label {
@@ -318,6 +319,7 @@ FocusScope {
             text: picker.confirming ? Words.tr("Replace")
                 : picker.marked.length > 1 ? Words.n(picker.marked.length, "Open {n} file", "Open {n} files") : picker.verb
             primary: true
+            danger: picker.confirming      // replacing loses the file that is there
             enabled: picker.valid
             onClicked: picker.submit()
         }

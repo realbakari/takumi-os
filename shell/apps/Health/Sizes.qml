@@ -12,6 +12,7 @@ Singleton {
     readonly property int header:       Style.space(36)        // the name and the report button
     readonly property int list:         Style.space(520)       // the computer drawn part by part, a row each
     readonly property int row:          Style.space(56)        // a part: its drawing, its name, its state
+    readonly property int rowMin:       Style.space(44)        // a part's row when a short window must hold them all
     readonly property int rowMax:       Style.space(84)        // a part's row in a tall window
     readonly property int rail:         3                       // the selected area's rail, in the accent
     readonly property int dot:          Style.space(8)         // an area that waits on you, or failed
@@ -27,6 +28,8 @@ Singleton {
     // The drawing (Vessel.qml), and the case round the parts inside the computer.
     readonly property int inset:        Style.space(20)        // from the row's edge to the drawing
     readonly property int vessel:       Style.space(176)       // a part's drawing, at its narrowest
+    readonly property int vesselNarrow: Style.space(96)        // the narrowest that still reads as the parts; below it, names alone
+    readonly property int stackBelow:   Style.space(980)       // narrower than this, the parts and the chosen one take turns
     readonly property int vesselMax:    Style.space(420)       // and at its widest, in a window as wide as the screen
     readonly property real listShare:   0.46                   // of the window, for the drawing and its names
     readonly property int words:        Style.space(344)       // beside the drawing: the line, the name, the state

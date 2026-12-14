@@ -89,7 +89,7 @@ plymouth lets go of it. So the moment is made short and quiet instead:
 - nothing is printed there: `etc/sysctl.d/90-takumi.conf` holds `kernel.printk = 0 4 0 3`, `default/systemd/system/greetd.service.d/takumi.conf` sends greetd's output to the journal and resets the VT (`TTYReset`, `TTYVHangup`, `TTYVTDisallocate`), and the login screen's messages go to the journal
   (`journalctl -t takumi-greeter`), going straight to logind instead of
   trying seatd first;
-- left idle for five minutes, the login screen fades to true black (`shell/greeter.qml`) to protect OLED panels; any key or pointer movement lifts it;
+- left idle for five minutes, the login screen fades to true black (`shell/greeter.qml`) to protect OLED panels; any key or pointer movement lifts it, and the key that wakes it is not typed into the password;
 - the login screen's first picture is the splash's, drawn at the size and
   place plymouth draws it, twice as large on a screen at least 1200 pixels
   tall and denser than 192 dpi, as plymouth does;

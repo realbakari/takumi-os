@@ -12,9 +12,13 @@ Item {
     readonly property int columns: Math.max(1, Math.floor(width / Sizes.tile))
 
     FontMetrics { id: captionFont; font.family: Style.uiFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
+    FontMetrics { id: cjkFont; font.family: Style.cjkFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
     FontMetrics { id: metaFont; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
+    // The name's room: two lines of whichever is taller, Inter or the Japanese and Chinese face a name falls
+    // back to, so those names get both of their lines too.
+    readonly property int nameRoom: 2 * Math.ceil(Math.max(captionFont.height, cjkFont.height)) + Style.stepHair
     readonly property int rowHeight: Math.max(Sizes.tileHeight, Style.stepGroup * 2 + Sizes.thumb
-        + Style.stepSnug + 2 * Math.ceil(captionFont.height) + Style.stepHair + Math.ceil(metaFont.height))
+        + Style.stepSnug + nameRoom + Style.stepHair + Math.ceil(metaFont.height))
 
     GridView {
         id: grid
@@ -80,9 +84,14 @@ Item {
                 text: cell.modelData.name
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                maximumLineCount: 2
                 elide: Text.ElideRight  // Qt elides wrapped text only at its end; the ending is on the sheet above
                 font.pixelSize: Style.caption
+                // At most two lines, as many of the name's own lines as fit in its room whatever font it falls
+                // back to: a tall Arabic face gets one, ending in an ellipsis. The reading under it never moves.
+                maximumLineCount: Math.max(1, Math.min(2, Math.floor(tiles.nameRoom / Math.max(1, ownLine.implicitHeight))))
+                height: Math.min(implicitHeight, tiles.nameRoom)
+                clip: true
+                Text { id: ownLine; visible: false; text: cellName.text; font: cellName.font; maximumLineCount: 1; textFormat: Text.PlainText }
                 dim: (cell.modelData.hidden ? Style.textFaint : 1) * cell.ink
             }
             Rename {

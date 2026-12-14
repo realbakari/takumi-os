@@ -7,6 +7,7 @@ Pressable {
     id: action
     property bool primary: false
     property bool flat: false
+    property bool danger: false     // with primary: the act takes something away (replace, remove), so it is red
     property int heldKey: 0
     readonly property bool down: pressed || heldKey !== 0
     activeFocusOnTab: true
@@ -20,7 +21,8 @@ Pressable {
     opacity: enabled ? 1 : Style.textFaint
     Behavior on opacity { NumberAnimation { duration: Style.fade } }
 
-    color: primary && enabled ? (down ? Qt.darker(Theme.accent, 1.09) : hovered ? Qt.lighter(Theme.accent, 1.04) : Theme.accent)
+    readonly property color fill: danger ? Theme.danger : Theme.accent
+    color: primary && enabled ? (down ? Qt.darker(fill, 1.09) : hovered ? Qt.lighter(fill, 1.04) : fill)
          : down ? Theme.tint(Style.fillPressed)
          : !flat && selected ? Theme.accentTint(Style.fillTileOn)
          : hovered ? Theme.tint(flat ? Style.fillHover : Style.fillCurrent)

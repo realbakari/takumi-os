@@ -87,7 +87,7 @@ ShellRoot {
                     onGo: if (setupState.firstStart) setupState.finish(); else if (setupState.forOther) setupState.turnOff(); else setupState.restart()
                     onGoOther: if (setupState.forOther) setupState.restart(); else setupState.turnOff()
                 }
-                FailedPage { id: failed; setup: setupState; onGo: setupState.page = setupState.firstStart ? "you" : "disk"; onGoBack: setupState.turnOff() }
+                FailedPage { id: failed; setup: setupState; onGo: setupState.page = setupState.firstStart ? "you" : "disk"; onGoOther: setupState.turnOff() }
             }
         }
 

@@ -33,6 +33,7 @@ Rectangle {
     }
     Vessel {
         id: drawing
+        visible: row.drawn > 0
         anchors { left: parent.left; leftMargin: Sizes.inset; top: parent.top }
         width: row.drawn
         tall: row.height
@@ -41,13 +42,14 @@ Rectangle {
     }
     Rectangle {
         id: tie
+        visible: row.drawn > 0
         x: Sizes.inset + row.drawn + Style.stepItem
         anchors.verticalCenter: parent.verticalCenter
         width: Sizes.tie; height: Style.hairline
         color: row.status === "waits" || row.status === "failed" ? row.tone : Theme.tint(row.selected ? Sizes.caseInk : Style.lineHair)
     }
     Label {
-        anchors { left: tie.right; leftMargin: Style.stepItem; right: dotMark.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+        anchors { left: row.drawn > 0 ? tie.right : parent.left; leftMargin: row.drawn > 0 ? Style.stepItem : Style.stepGroup; right: dotMark.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
         text: row.area ? Words.tr(row.area.title) : ""
         font.pixelSize: Style.body
         font.weight: row.selected ? Font.DemiBold : Font.Medium

@@ -21,21 +21,26 @@ Item {
     clip: true
 
     // --- The columns, from the right ---
-    FontMetrics { id: figures; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }   // as Label draws them
+    // As Label draws them: its tabular figures and tracking. Native rendering hints each glyph to whole pixels,
+    // which the measure does not, so every column keeps a tight step of slack and never cuts its own reading.
+    FontMetrics { id: figures; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium
+                  font.features: { "tnum": 1 }; font.letterSpacing: Style.body * Style.bodyTracking }
     readonly property int gap: Style.stepGroup
     readonly property int lead: Style.stepGroup + Style.iconSmall + Style.stepItem    // where a name starts
     readonly property int whenW: {
+        void figures.font;      // measured again once the font is set, not with the default it starts with
         const old = new Date(2024, 11, 30, 23, 59), sat = new Date(2026, 0, 3, 23, 59);
         const said = [Words.tr("Yesterday {time}", { time: "00:00" }), Qt.formatDate(sat, "ddd") + " 00:00",
                       Qt.formatDate(old, "d MMM yyyy"), Words.tr("{n} min", { n: 59 })];
-        return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w))));
+        return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w)))) + Style.stepTight;
     }
     readonly property int sizeW: {
         if (!store) return 0;
+        void figures.font;
         // Every reading the column can say: the widest size, a folder of tens of thousands, one that cannot be
         // read, a link to nothing. Anything wider still is cut short with an ellipsis (Label), never over the name.
         const said = [store.size(1023), "1023 KB", Words.n(99999, "{n} item", "{n} items"), Words.tr("cannot be read"), Words.tr("nowhere")];
-        return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w))));
+        return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w)))) + Style.stepTight;
     }
     readonly property int room: width - lead - gap
     readonly property bool showSize: room - sizeW - gap >= Sizes.nameMin

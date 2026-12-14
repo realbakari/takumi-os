@@ -126,6 +126,7 @@ ShellRoot {
             emblemShown: arrival.landed
             reveal: arrival.reveal
             onSubmitted: s => root.submit(s)
+            asleep: root.blanked
             onKeyActivity: root.wake()
             // logind lets the person at the screen stop the computer without a password.
             canStop: true

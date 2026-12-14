@@ -74,16 +74,20 @@ Rectangle {
             border.width: Style.hairline
             border.color: Theme.tint(Style.lineHair)
         }
-        // Text: its first lines, as they are.
+        // Text: its first lines, as they are. Code keeps its lines, in mono, cut at the edge; prose (a note, a
+        // README) is set in the UI face and wraps at words, splitting only a run longer than the line.
         Text {
             anchors.fill: parent
             visible: peek.texty && !!peek.d && peek.d.text !== undefined
             text: peek.d && peek.d.text ? peek.d.text : ""
             textFormat: Text.PlainText
-            wrapMode: Text.WrapAnywhere
+            wrapMode: peek.k === "code" ? Text.NoWrap : Text.Wrap
             elide: Text.ElideRight
+            clip: true
             color: Theme.withAlpha(Theme.foreground, Style.textDim)
-            font.family: Style.monoFamily
+            font.family: peek.k === "code" ? Style.monoFamily : Style.uiFamily
+            font.features: peek.k === "code" ? { "liga": 0, "calt": 0 } : {}   // "->" stays two characters, as in the file
+            lineHeight: peek.k === "code" ? 1 : 1.25
             font.pixelSize: Style.caption
             renderType: Text.NativeRendering
         }

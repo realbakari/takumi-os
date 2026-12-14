@@ -11,7 +11,8 @@ Page {
     readonly property string where: page.setup.failure !== "" ? Words.tr("It stopped at “{step}”.", { step: Words.tr(page.setup.failure) }) : Words.tr("It stopped before it finished.")
     detail: page.where + " " + (page.setup.firstStart ? Words.tr("Nothing on this computer was lost. Trying again starts over.")
           : Words.tr("The disk may be partly erased; nothing else on this computer changed. Trying again starts over."))
-    back: Words.tr("Turn off")
+    back: ""                          // Esc must not turn the computer off: Turn off is the quiet way beside Try again
+    other: Words.tr("Turn off")
     next: Words.tr("Try again")
     Rectangle {
         width: parent.width
@@ -27,7 +28,7 @@ Page {
             color: Theme.withAlpha(Theme.foreground, Style.textDim)
             font.family: Style.monoFamily
             font.pixelSize: Style.caption
-            wrapMode: Text.WrapAnywhere
+            wrapMode: Text.Wrap
             textFormat: Text.PlainText
         }
     }

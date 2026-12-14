@@ -127,7 +127,8 @@ describes for `PAMName=` and `TTYPath=`.
 
 If `apply` stops, the account it made goes again; the disk keeps whichever
 password it took last, and the mark says which, so **Try again** starts
-over. A screen that stops comes back, three times at most; a computer turned
+over. On that page Esc goes nowhere: **Turn off** is the quiet word beside
+Try again, pressed on purpose. A screen that stops comes back, three times at most; a computer turned
 off in the middle starts here again.
 
 ## Erasing

@@ -48,6 +48,7 @@ ShellRoot {
                 if (event.key === Qt.Key_Escape) {
                     if (store.report) store.report = false;
                     else if (store.talk.ended) store.talk.ended = false;
+                    else if (page.stacked && page.showingDetail) page.showingDetail = false;
                     else return;
                     event.accepted = true;
                     return;
@@ -59,8 +60,8 @@ ShellRoot {
                     return;
                 }
                 switch (event.key) {
-                case Qt.Key_Up: store.step(-1); break;
-                case Qt.Key_Down: store.step(1); break;
+                case Qt.Key_Up: store.step(-1, page.order); break;
+                case Qt.Key_Down: store.step(1, page.order); break;
                 case Qt.Key_Home: store.step(-store.shown.length); break;
                 case Qt.Key_End: store.step(store.shown.length); break;
                 default: return;
@@ -92,6 +93,16 @@ ShellRoot {
 
             Item {
                 id: page
+                // Too narrow for the parts and the chosen one side by side: one at a time, the parts first; a
+                // part pressed shows its own words the whole width, and All parts (or Esc) goes back.
+                readonly property bool stacked: width < Sizes.stackBelow
+                property bool showingDetail: false
+                // The parts in the order the list draws them. Names alone (no drawing to keep in order): what
+                // waits on you or failed comes first, so a short window never hides it below the fold.
+                readonly property var order: list.drawn > 0 ? store.shown
+                    : store.shown.filter(a => a.status === "failed" || a.status === "waits").concat(store.shown.filter(a => a.status !== "failed" && a.status !== "waits"))
+                onStackedChanged: if (!stacked) showingDetail = false
+                readonly property bool listShown: !stacked || (!showingDetail && !store.talk.live && !store.talk.ended)
                 anchors.fill: parent
                 anchors.margins: Sizes.pad
                 visible: opacity > 0
@@ -131,6 +142,8 @@ ShellRoot {
                         Label {
                             width: parent.width
                             text: store.readFailed ? Words.tr("Showing the last check") : store.summary.summary
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: page.stacked ? 3 : 2
                             font.pixelSize: Style.display
                             font.weight: Font.DemiBold
                         }
@@ -142,7 +155,7 @@ ShellRoot {
                             dim: Style.textDim
                             wrapMode: Text.WordWrap
                             elide: Text.ElideRight
-                            maximumLineCount: 2
+                            maximumLineCount: page.stacked ? 4 : 2
                         }
                     }
                     // The one prominent action, when something needs you; a quiet look again when nothing does.
@@ -160,6 +173,17 @@ ShellRoot {
                 // --- The computer, part by part, and the one chosen ---
                 // The case: a line round the parts inside. Its lid runs through the security row, whose checks sit
                 // on it; updates come in above it and backups leave below. It takes the colour security has.
+                // In a narrow window the parts scroll; in a wide one they always fit, as their rows shrink to it.
+                Flickable {
+                    id: parts
+                    anchors { left: parent.left; top: summaryBox.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+                    width: list.width
+                    visible: page.listShown
+                    contentWidth: width
+                    contentHeight: list.height + Style.stepBlock + checked.height
+                    interactive: contentHeight > height
+                    clip: interactive
+                    boundsBehavior: Flickable.StopAtBounds
                 Rectangle {
                     id: chassis
                     readonly property var ids: store.shown.map(a => a.id)
@@ -168,7 +192,7 @@ ShellRoot {
                     readonly property int last: { let n = -1; for (let i = 0; i < ids.length; i++) if (store.inside.includes(ids[i])) n = i; return n; }
                     readonly property int pitch: list.tall + Style.rowGap
                     readonly property string guard: store.byId["security"] ? store.byId["security"].status : "none"
-                    visible: first >= 0
+                    visible: first >= 0 && list.drawn > 0
                     x: list.x + Sizes.inset - Style.stepSnug
                     width: list.drawn + Style.stepSnug * 2
                     y: list.y + (lid >= 0 && lid < first ? lid * pitch + list.tall / 2 : first * pitch)
@@ -180,27 +204,31 @@ ShellRoot {
                 }
                 Column {
                     id: list
-                    anchors { left: parent.left; top: summaryBox.bottom; topMargin: Style.stepRegion }
                     // The drawing grows with the window: a share of it, between the narrowest that reads and
                     // the widest that still looks like parts and not stripes.
-                    readonly property int drawn: Math.max(Sizes.vessel, Math.min(Sizes.vesselMax, Math.round(page.width * Sizes.listShare) - Sizes.words))
-                    width: drawn + Sizes.words
-                    // And its rows with the window's height, so a tall window is filled, not left half empty.
-                    readonly property int tall: Math.max(Sizes.row, Math.min(Sizes.rowMax, Math.floor((page.height - y - Style.stepRegionWide) / Math.max(1, store.shown.length)) - Style.rowGap))
+                    // Too narrow for a drawing that still reads as the parts, the list is the names alone.
+                    readonly property int drawn: page.stacked ? (page.width - Sizes.words < Sizes.vesselNarrow ? 0 : Math.min(Sizes.vessel, page.width - Sizes.words))
+                        : Math.max(Sizes.vessel, Math.min(Sizes.vesselMax, Math.round(page.width * Sizes.listShare) - Sizes.words))
+                    width: page.stacked ? page.width : drawn + Sizes.words
+                    // And its rows with the window's height, so a tall window is filled, not left half empty; the
+                    // line under them saying when it looked keeps its room.
+                    // Rows shrink to Sizes.rowMin so they fit; a window shorter still scrolls them, with a fade.
+                    readonly property int tall: Math.max(Sizes.rowMin, Math.min(Sizes.rowMax, Math.floor((parts.height - Style.stepBlock - checked.height) / Math.max(1, store.shown.length)) - Style.rowGap))
                     spacing: Style.rowGap
                     Repeater {
-                        model: store.shown
+                        model: page.order
                         AreaRow {
                             width: list.width
                             drawn: list.drawn
                             height: list.tall
                             area: modelData
                             selected: !store.talk.live && !store.talk.ended && store.current !== null && store.current.id === modelData.id
-                            onClicked: { if (!store.talk.live) { store.talk.ended = false; store.select(modelData.id); } }
+                            onClicked: { if (!store.talk.live) { store.talk.ended = false; store.select(modelData.id); page.showingDetail = page.stacked; } }
                         }
                     }
                 }
                 Label {
+                    id: checked
                     anchors { left: list.left; top: list.bottom; topMargin: Style.stepBlock }
                     width: list.width
                     text: store.checkedWords(store.now)
@@ -208,21 +236,45 @@ ShellRoot {
                     dim: Style.textFaint
                     leftPadding: Style.stepGroup
                 }
+                }
+                // There is more below: a soft fade at the foot of the parts while they scroll.
+                Rectangle {
+                    anchors { left: parts.left; right: parts.right; bottom: parts.bottom }
+                    height: Style.fadeEdge
+                    visible: parts.visible && parts.interactive && !parts.atYEnd
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Theme.withAlpha(Theme.background, 0) }
+                        GradientStop { position: 1.0; color: Theme.background }
+                    }
+                }
                 Rectangle {
                     id: divider
-                    anchors { left: list.right; leftMargin: Style.stepRegion; top: list.top; bottom: parent.bottom }
+                    anchors { left: parts.right; leftMargin: Style.stepRegion; top: parts.top; bottom: parent.bottom }
+                    visible: !page.stacked
                     width: Style.hairline
                     color: Theme.tint(Style.lineHair)
                 }
+                Verb {
+                    id: allParts
+                    anchors { left: parent.left; top: parts.top }
+                    visible: page.stacked && page.showingDetail && !store.talk.live && !store.talk.ended
+                    text: Words.tr("All parts")
+                    glyph: "prev"
+                    onClicked: page.showingDetail = false
+                }
                 Detail {
-                    anchors { left: divider.right; leftMargin: Style.stepRegionWide; top: list.top; bottom: parent.bottom }
-                    width: Math.min(Sizes.detailMax, parent.width - x)
+                    x: page.stacked ? 0 : divider.x + divider.width + Style.stepRegionWide
+                    y: page.stacked ? allParts.y + allParts.height + Style.stepBlock : parts.y
+                    height: parent.height - y
+                    width: page.stacked ? parent.width : Math.min(Sizes.detailMax, parent.width - x)
                     health: store
-                    visible: !store.talk.live && !store.talk.ended
+                    visible: !store.talk.live && !store.talk.ended && (!page.stacked || page.showingDetail)
                 }
                 RunView {
-                    anchors { left: divider.right; leftMargin: Style.stepRegionWide; top: list.top; bottom: parent.bottom }
-                    width: Math.min(Sizes.detailMax, parent.width - x)
+                    x: page.stacked ? 0 : divider.x + divider.width + Style.stepRegionWide
+                    y: parts.y
+                    height: parent.height - y
+                    width: page.stacked ? parent.width : Math.min(Sizes.detailMax, parent.width - x)
                     talk: store.talk
                     visible: store.talk.live || store.talk.ended
                     onClosed: store.talk.ended = false

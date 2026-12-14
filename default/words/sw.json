@@ -3300,5 +3300,9 @@
   "Your passphrase": "Kaulisiri yako",
   "A new passphrase": "Kaulisiri mpya",
   "Type the same passphrase again": "Andika kaulisiri ile ile tena",
-  "Preview": "Onyesho"
+  "Preview": "Onyesho",
+  "your city": "mji wako",
+  "Ask again": "Uliza tena",
+  "All parts": "Sehemu zote",
+  "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Imeshindwa kufikia Open-Meteo · utabiri wa saa {time}"
 }

@@ -67,6 +67,7 @@ Item {
     readonly property alias emblem: mark
     signal submitted(string secret)
     signal keyActivity()
+    property bool asleep: false     // the screen is blanked: the key that wakes it only wakes it
     function submit() { if (!busy && typed.length) { const s = typed; typed = ""; shown = false; submitted(s); } }
     // The login screen offers to restart or shut down: nobody is logged in, so nothing is open to lose.
     property bool canStop: false
@@ -454,8 +455,10 @@ Item {
     onFingerMissedChanged: if (fingerMissed && !Style.reduceMotion) fingerShake.restart()
 
     function handleKey(event) {
+        const waking = face.asleep;
         face.keyActivity();
         event.accepted = true;
+        if (waking) return;         // never typed into the password, so waking the screen is not a wrong try
         if (face.busy) return;
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
         const alt = (event.modifiers & Qt.AltModifier) !== 0;

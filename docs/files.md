@@ -153,7 +153,8 @@ without room keeps its tick.
 **The side.** Home, Documents, Downloads and Pictures; folders you kept (Ctrl+D, or the menu); drives, each
 with a gauge of how full it is and an eject button, or its state in words when it is not open
 ([drives.md](drives.md)); the Trash with its count; and at the foot this computer's disk, free of its size.
-A gauge turns amber past nine tenths. Files let go on any place go there.
+A gauge turns amber past nine tenths. Files let go on any place go there. A right-click on a kept folder lets it go
+at once, and Ctrl+Z keeps it again.
 
 **Peek** (Space). A panel at the right: a picture drawn whole, a PDF's first page, a video's frame, a text's
 first lines, a folder's first names, what an archive holds (its first 200 names with their sizes, "and 40
