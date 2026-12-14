@@ -232,8 +232,10 @@ for p in ("/org/freedesktop/ScreenSaver", "/ScreenSaver"):
 bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged", "/org/freedesktop/DBus",
                      None, Gio.DBusSignalFlags.NONE, gone)
 told()
+# niri answers for the screen saver itself, and lets another take the name (AllowReplacement): Takumi takes it
+# (replace existing, never queue), so who holds the screen awake shows in the Core and pauses the idle watcher.
 got = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
-                    GLib.Variant("(su)", ("org.freedesktop.ScreenSaver", 4)), GLib.VariantType("(u)"),
+                    GLib.Variant("(su)", ("org.freedesktop.ScreenSaver", 6)), GLib.VariantType("(u)"),
                     Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
 if got not in (1, 4):
     # Name it, so a debug report says who: the program that owns the name, from its process.

@@ -48,6 +48,11 @@ scrub() {
   echo; echo "## theme/phase"; cat "$HOME/.config/takumi/theme" 2>/dev/null || true; takumi phase current 2>&1 || true
   echo; echo "## versions"; for b in niri qs keyd foot; do printf '%s: ' "$b"; if command -v "$b" >/dev/null; then { "$b" --version 2>&1 || true; } | head -n 1; else echo missing; fi; done
   echo; echo "## this computer's parts"; takumi hardware 2>&1 || true
+  # Which fixes, by name, and what each did in this room; and drivers built outside the kernel (DKMS), which a
+  # fix or a hand may have added.
+  jq -r --arg r "$(findmnt -no OPTIONS / 2>/dev/null | sed -nE 's/.*subvol=\/?@rooms\/([^,]+).*/\1/p')" \
+    '.rooms[$r].fixes // [] | .[] | "fix: \(.id) (\(.status))"' /var/lib/takumi/hardware.json 2>/dev/null || true
+  command -v dkms >/dev/null && dkms status 2>/dev/null | sed 's/^/dkms: /' || true
   echo; echo "## hardware trial"
   # None saved: the trial runs now (it only reads), and what stopped it, if it stops, goes in the report.
   if [[ ! -s "$state/trial.txt" ]]; then

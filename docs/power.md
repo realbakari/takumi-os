@@ -346,8 +346,11 @@ cookie and `UnInhibit` for the app that holds it, and lets go of every hold an
 app had when it leaves the bus. Who holds it is kept in
 `$XDG_RUNTIME_DIR/takumi-held` (`<cookie> TAB <app> TAB <why>`); the first hold
 and the last one restart the idle watcher, which keeps no timeouts while the
-file names anyone, and ask the shell to read its marks again. When another
-program already owns the name, it says which one in the journal (its command
+file names anyone, and ask the shell to read its marks again. niri answers for the
+screen saver too, and lets another program take the name, so Takumi takes it
+over (`RequestName` with replace-existing); niri keeps it only while Takumi's
+service is not running. When another program owns the name and will not let
+go, it says which one in the journal (its command
 line and pid) and exits 3, which the service does not try again
 (`RestartPreventExitStatus=3`).
 
