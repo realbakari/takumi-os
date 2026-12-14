@@ -55,7 +55,8 @@ app asks for it:
 - **After a start that opened the disk** (the one-password start,
   [encryption.md](encryption.md)) nothing was typed at the login screen, so
   the keyring is still locked: the first time you unlock the Lock with your
-  password, it opens too. Before that, an app that needs it asks once.
+  password, it opens too. Before that, an app that needs it asks once, in the
+  Core ([approvals.md](approvals.md#the-keyrings-password)).
 - **At the Lock**, the right password opens it whenever it is locked.
 - A finger opens the Lock but not the keyring: it carries no password.
 

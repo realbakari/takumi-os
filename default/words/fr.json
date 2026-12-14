@@ -57,7 +57,8 @@
     "in {length}, {when}": "Said after \"Reminder\": \"Reminder in 10 minutes, at 15:10\". {length} and {when} come from lib/clock.sh.",
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
-    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded."
+    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
   },
   "Too many wrong tries: wait a few minutes": "Trop d'essais incorrects : patientez quelques minutes",
   "Wrong password. Try again": "Mot de passe incorrect. Réessayez",
@@ -3156,5 +3157,16 @@
   "It cannot be read: it may have gone, or not be yours to read": "Impossible de le lire : il a peut-être disparu, ou vous n’avez pas le droit de le lire",
   "Restarting": "Redémarrage",
   "Shutting down": "Arrêt en cours",
-  "Logging out": "Déconnexion"
+  "Logging out": "Déconnexion",
+  "Open your keyring": "Ouvrir ton trousseau",
+  "An app wants a password it keeps there. Your keyring opens with your password": "Une app veut un mot de passe qu'elle y garde. Ton trousseau s'ouvre avec ton mot de passe",
+  "Open a keyring": "Ouvrir un trousseau",
+  "Choose a password for the new keyring": "Choisis un mot de passe pour le nouveau trousseau",
+  "Choose a new password for the keyring": "Choisis un nouveau mot de passe pour le trousseau",
+  "Type the same password again": "Tape le même mot de passe encore une fois",
+  "A new password": "Un nouveau mot de passe",
+  "The same again": "La même encore",
+  "An app is making a keyring called {name}. This password opens it": "Une app crée un trousseau nommé {name}. Ce mot de passe l'ouvre",
+  "An app wants a password kept in the keyring {name}": "Une app veut un mot de passe gardé dans le trousseau {name}",
+  "Those were not the same. Choose again": "Ils n'étaient pas identiques. Choisis à nouveau"
 }

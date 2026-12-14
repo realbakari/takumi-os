@@ -2,7 +2,7 @@
 // sends it, Esc says no. It waits on you, so its mark is amber. A wrong password rings the field in red,
 // shakes it (unless motion is reduced) and empties it. An AI agent's request asks no password: the exact takumi line
 // in mono, then No, Always for the agent (when it may be offered) and Allow once; Enter allows once, Esc says no.
-// See docs/approvals.md.
+// A yes or no (the keyring's) is the same pair of answers with the asker's word for yes. See docs/approvals.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -16,7 +16,10 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    readonly property bool deciding: approvals.kind === "agent"
+    readonly property bool deciding: approvals.kind === "agent" || approvals.kind === "confirm"
+    readonly property bool confirming: approvals.kind === "confirm"
+    // An answer from the pair of buttons: the agent's once, always or no, or the keyring's yes or no.
+    function answer(how) { if (confirming) approvals.confirmed(how === "once"); else approvals.decide(how); }
     function focusField() { secret.text = ""; reveal = false; if (deciding) keys.forceActiveFocus(); else secret.forceActiveFocus(); }
     Connections {
         target: face.approvals
@@ -35,13 +38,14 @@ Item {
                 width: Style.iconSlot; height: width; radius: Style.slotRadius
                 color: Theme.withAlpha(Theme.waiting, Style.fillSlotCurrent)
                 anchors.verticalCenter: parent.verticalCenter
-                Icon { anchors.centerIn: parent; name: face.deciding ? "cmd" : "lock"; color: Theme.waiting }
+                Icon { anchors.centerIn: parent; name: face.approvals.kind === "agent" ? "cmd" : "lock"; color: Theme.waiting }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: body.width - Style.iconSlot - Style.space(12)
                 Label { width: parent.width; text: face.approvals.title; font.weight: Font.DemiBold; font.pixelSize: Style.subtitle }
-                Label { width: parent.width; text: face.approvals.detail; dim: Style.textDim; font.pixelSize: Style.caption; visible: text !== "" }
+                Label { width: parent.width; text: face.approvals.detail; dim: Style.textDim; font.pixelSize: Style.caption; visible: text !== ""
+                    wrapMode: Text.WordWrap; maximumLineCount: 3 }
             }
         }
 
@@ -53,27 +57,28 @@ Item {
             focus: face.deciding
             Keys.onPressed: event => {
                 if (Style.repeatedAction(event)) { event.accepted = true; return; }
-                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) face.approvals.decide("once");
-                else if (event.key === Qt.Key_Escape) face.approvals.decide("no");
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) face.answer("once");
+                else if (event.key === Qt.Key_Escape) face.answer("no");
                 else return;
                 event.accepted = true;
             }
             Rectangle {
                 id: line
-                width: parent.width; height: lineText.implicitHeight + Style.space(16)
+                visible: !face.confirming
+                width: parent.width; height: visible ? lineText.implicitHeight + Style.space(16) : 0
                 radius: Style.fieldRadius; color: Theme.tint(Style.fillField)
                 Label { id: lineText; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.space(12) }
                     text: face.approvals.agentLine; font.family: Style.monoFamily; font.pixelSize: Style.caption; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
             }
             Row {
                 id: choices
-                anchors { right: parent.right; top: line.bottom; topMargin: Style.space(12) }
+                anchors { right: parent.right; top: line.bottom; topMargin: face.confirming ? 0 : Style.space(12) }
                 spacing: Style.space(8)
                 Repeater {
                     model: [
-                        { how: "no", words: Words.tr("No"), shown: true },
-                        { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: face.approvals.agentGrantable },
-                        { how: "once", words: Words.tr("Allow once"), shown: true }
+                        { how: "no", words: face.confirming ? Words.tr("Cancel") : Words.tr("No"), shown: true },
+                        { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: !face.confirming && face.approvals.agentGrantable },
+                        { how: "once", words: face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: true }
                     ]
                     delegate: Pressable {
                         required property var modelData
@@ -83,7 +88,7 @@ Item {
                         accessibleName: modelData.words
                         width: choiceLabel.implicitWidth + Style.space(24); height: Style.space(32)
                         Label { id: choiceLabel; anchors.centerIn: parent; text: parent.modelData.words; font.weight: Font.Medium; elide: Text.ElideNone }
-                        onClicked: face.approvals.decide(modelData.how)
+                        onClicked: face.answer(modelData.how)
                     }
                 }
             }
@@ -112,7 +117,7 @@ Item {
                 clip: true
                 Label {
                     anchors.fill: parent; dim: Style.textFaint; visible: !secret.text; font.pixelSize: Style.title
-                    text: face.approvals.busy ? Words.tr("Checking…") : face.approvals.failed ? Words.tr("That was not it. Try again") : Words.tr("Your password")
+                    text: face.approvals.busy ? Words.tr("Checking…") : face.approvals.failed ? face.approvals.wrongWords : face.approvals.hint
                 }
                 Keys.onPressed: event => {
                     if (Style.repeatedAction(event)) { event.accepted = true; return; }

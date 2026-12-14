@@ -30,6 +30,35 @@ terminal or a separate dialog, and the password never travels as an argument.
   trusted as you made it, and one that hides from the walk is asked as any
   command is.
 
+## The keyring's password
+
+When an app wants a password kept in a keyring that is locked, or makes a new
+keyring, gnome-keyring asks through gcr's prompter. Takumi answers on that
+prompter's D-Bus name: `default/keyring/prompter.py`, installed as
+`/usr/share/takumi/keyring/prompter.py`, with activators for
+`org.gnome.keyring.SystemPrompter` and `org.gnome.keyring.PrivatePrompter` in
+`/usr/local/share/dbus-1/services`. The bus reads that folder before
+`/usr/share`, so gcr-prompter's own window never opens. The protocol is gcr's
+([gcr's prompter docs](https://gnome.pages.gitlab.gnome.org/gcr/gcr-3/class.SystemPrompter.html)):
+`BeginPrompting`, `PerformPrompt` and `StopPrompting` on
+`/org/gnome/keyring/Prompter`, and answers through `PromptReady` to the
+asker's callback. The password goes back sealed by gcr's secret exchange
+(`sx-aes-1`: a Diffie-Hellman key over RFC 3526's 1536-bit group, HKDF-SHA256,
+AES-128-CBC), with `python-cryptography` for the AES.
+
+The Core asks in Takumi's words through the same FIFO as a `sudo`
+(`qs ipc call approvals askWith <fifo> <title> <detail> <hint> <failed>
+<name>`): "Open your keyring" for the login keyring, "Open a keyring" with the
+keyring's name for another, "Choose a password for the new keyring" asked
+twice for a new one ("Those were not the same. Choose again" when the two
+differ). A wrong password is asked again with the field rung in red. The
+name travels apart, so the sentence around it is translated. A question that
+needs no password (gcr's confirm) is a yes or no (`approvals confirm <fifo>
+<title> <detail> <yes>`), the same pair of buttons as an agent's request.
+Esc, or the app giving up, cancels. A typed password is sent with a strength
+above zero, so gnome-keyring never asks "Store passwords unencrypted?" for a
+password that is there.
+
 ## An agent's request
 
 An AI agent asking Takumi's MCP server for a command that changes something
@@ -63,6 +92,14 @@ starts empty. With no shell answering, `takumi approve askpass` asks at the term
 when there is one, and otherwise fails, so `sudo` fails rather than hangs.
 
 ## Checked by
+
+`test/keyring` checks the prompter is installed before gcr-prompter's own and
+the Core takes its two kinds of question; the words for each keyring request;
+the secret exchange read back by gcr's own C library (`libgcr-base-3`
+through ctypes) for a plain, an accented and a long secret; and, where
+gnome-keyring is, the whole conversation on a bus of its own, with a stand-in
+for the Core: a new keyring made, locked, a wrong password asked again and
+the right one opening it, never asking "Store passwords unencrypted?".
 
 `test/approvals` runs `takumi approve askpass` against a fake shell: the answer comes
 back on standard output, Esc refuses, the why reaches the Core, the FIFO is

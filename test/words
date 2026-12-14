@@ -86,7 +86,8 @@ fi
 
 # ---- The shipped catalogues.
 src=$t/source.txt
-{ cat commands/*/* lib/*.sh bin/takumi; find shell \( -name "*.qml" -o -name "*.js" \) -exec cat {} +; } > "$src"
+# Takumi's own helpers in default/ (the keyring's prompter) say sentences the shell then translates.
+{ cat commands/*/* lib/*.sh bin/takumi; find shell \( -name "*.qml" -o -name "*.js" \) -exec cat {} +; find default -name "*.py" -exec cat {} +; } > "$src"
 # The English sentences the code marks for translation: Words.tr("…") and Words.n(…, "…", "…") in the shell;
 # words "…", words -v x "…", words_n n "…" "…" and the Core's lines (lib/core.sh) with a fixed sentence in the
 # commands. The key of a sentence with a number is its "other" form.

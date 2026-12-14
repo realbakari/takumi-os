@@ -55,7 +55,8 @@
     "in {length}, {when}": "Said after \"Reminder\": \"Reminder in 10 minutes, at 15:10\". {length} and {when} come from lib/clock.sh.",
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
-    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded."
+    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
   },
   "Too many wrong tries: wait a few minutes": "尝试次数过多：请等几分钟",
   "Wrong password. Try again": "密码错误，请重试",
@@ -3089,5 +3090,16 @@
   "It cannot be read: it may have gone, or not be yours to read": "无法读取：它可能已不在，或你无权读取",
   "Restarting": "正在重启",
   "Shutting down": "正在关机",
-  "Logging out": "正在注销"
+  "Logging out": "正在注销",
+  "Open your keyring": "打开你的密钥环",
+  "An app wants a password it keeps there. Your keyring opens with your password": "有应用需要它保存在那里的密码。你的密钥环用你的密码打开",
+  "Open a keyring": "打开密钥环",
+  "Choose a password for the new keyring": "为新的密钥环选择密码",
+  "Choose a new password for the keyring": "为密钥环选择新密码",
+  "Type the same password again": "再次输入相同的密码",
+  "A new password": "新密码",
+  "The same again": "再输入一次",
+  "An app is making a keyring called {name}. This password opens it": "有应用正在创建名为 {name} 的密钥环。这个密码用来打开它",
+  "An app wants a password kept in the keyring {name}": "有应用需要密钥环 {name} 中保存的密码",
+  "Those were not the same. Choose again": "两次不一致。请重新选择"
 }

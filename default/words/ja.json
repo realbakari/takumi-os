@@ -61,7 +61,8 @@
     "in {length}, {when}": "Said after \"Reminder\": \"Reminder in 10 minutes, at 15:10\". {length} and {when} come from lib/clock.sh.",
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
-    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded."
+    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
   },
   "Too many wrong tries: wait a few minutes": "試行回数が多すぎます。数分待ってください",
   "Wrong password. Try again": "パスワードが違います。もう一度お試しください",
@@ -3095,5 +3096,16 @@
   "It cannot be read: it may have gone, or not be yours to read": "読み込めません。なくなったか、読む権限がない可能性があります",
   "Restarting": "再起動しています",
   "Shutting down": "シャットダウンしています",
-  "Logging out": "ログアウトしています"
+  "Logging out": "ログアウトしています",
+  "Open your keyring": "キーリングを開く",
+  "An app wants a password it keeps there. Your keyring opens with your password": "アプリがそこに保存しているパスワードを必要としています。キーリングはあなたのパスワードで開きます",
+  "Open a keyring": "キーリングを開く",
+  "Choose a password for the new keyring": "新しいキーリングのパスワードを選んでください",
+  "Choose a new password for the keyring": "キーリングの新しいパスワードを選んでください",
+  "Type the same password again": "同じパスワードをもう一度入力してください",
+  "A new password": "新しいパスワード",
+  "The same again": "もう一度同じものを",
+  "An app is making a keyring called {name}. This password opens it": "アプリが {name} というキーリングを作っています。このパスワードで開きます",
+  "An app wants a password kept in the keyring {name}": "アプリがキーリング {name} に保存されたパスワードを必要としています",
+  "Those were not the same. Choose again": "同じではありませんでした。もう一度選んでください"
 }

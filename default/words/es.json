@@ -61,7 +61,8 @@
     "in {length}, {when}": "Said after \"Reminder\": \"Reminder in 10 minutes, at 15:10\". {length} and {when} come from lib/clock.sh.",
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
-    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded."
+    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
   },
   "Too many wrong tries: wait a few minutes": "Demasiados intentos fallidos: espera unos minutos",
   "Wrong password. Try again": "Contraseña incorrecta. Vuelve a intentarlo",
@@ -3160,5 +3161,16 @@
   "It cannot be read: it may have gone, or not be yours to read": "No se puede leer: puede que ya no esté o que no tengas permiso para leerlo",
   "Restarting": "Reiniciando",
   "Shutting down": "Apagando",
-  "Logging out": "Cerrando sesión"
+  "Logging out": "Cerrando sesión",
+  "Open your keyring": "Abrir tu llavero",
+  "An app wants a password it keeps there. Your keyring opens with your password": "Una app quiere una contraseña que guarda ahí. Tu llavero se abre con tu contraseña",
+  "Open a keyring": "Abrir un llavero",
+  "Choose a password for the new keyring": "Elige una contraseña para el nuevo llavero",
+  "Choose a new password for the keyring": "Elige una nueva contraseña para el llavero",
+  "Type the same password again": "Escribe la misma contraseña otra vez",
+  "A new password": "Una contraseña nueva",
+  "The same again": "La misma otra vez",
+  "An app is making a keyring called {name}. This password opens it": "Una app está creando un llavero llamado {name}. Esta contraseña lo abre",
+  "An app wants a password kept in the keyring {name}": "Una app quiere una contraseña guardada en el llavero {name}",
+  "Those were not the same. Choose again": "No eran iguales. Elige otra vez"
 }

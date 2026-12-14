@@ -2,7 +2,9 @@
 // Two sources. An app asks through polkit; this session's polkit agent is the shell itself. A command run
 // with `sudo -A` asks through takumi approve askpass, which hands the shell a FIFO to write the answer to.
 // A third asks no password: an AI agent wants to run one of Takumi's commands that changes something (takumi
-// agent ask, from takumi mcp serve); the answer is once, always or no, written the same way.
+// agent ask, from takumi mcp serve); the answer is once, always or no, written the same way. The keyring asks
+// through Takumi's prompter (default/keyring/prompter.py): a password with its own words (askWith), or a yes
+// or no (confirm), each answered through the same FIFO.
 // See docs/approvals.md.
 import QtQuick
 import Quickshell
@@ -21,6 +23,18 @@ QtObject {
     property string askWhat: ""            // what it wants to run
     property double lastAnswer: 0          // sudo asks again after a wrong password; a quick second ask means that
     property bool askFailed: false
+    property string askTitle: ""           // askWith: the asker's own title, detail and what the field holds
+    property string askDetail: ""
+    property string askHint: ""
+    property string askName: ""            // a keyring's name, put into the translated detail as {name}
+    property string askWrong: ""           // the asker's own sentence for a wrong answer
+
+    // A yes or no with no password (the keyring's "Store passwords unencrypted?"): its title, detail and the
+    // word for yes; "yes" or an empty line back.
+    property string confirmFifo: ""
+    property string confirmTitle: ""
+    property string confirmDetail: ""
+    property string confirmYes: ""
 
     // An agent's request (takumi agent ask): who, what for in words, the exact takumi line, and whether "always"
     // may be offered (never for a command that can lose work or money).
@@ -30,17 +44,23 @@ QtObject {
     property string agentLine: ""
     property bool agentGrantable: false
 
-    readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : (agent.isActive && flow ? "polkit" : "")
+    readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : confirmFifo !== "" ? "confirm"
+        : (agent.isActive && flow ? "polkit" : "")
     readonly property bool active: kind !== ""
     readonly property bool failed: kind === "polkit" ? !!flow.failed : askFailed
     readonly property bool busy: kind === "polkit" && !flow.isResponseRequired && !flow.isCompleted
     readonly property bool echo: kind === "polkit" && !!flow.responseVisible
-    readonly property string title: kind === "agent" ? Words.tr("{agent} wants to change something", { agent: agentWho }) : kind === "askpass" ? (askWho ? Words.tr("{agent} asks for your password", { agent: askWho })
+    readonly property string title: kind === "agent" ? Words.tr("{agent} wants to change something", { agent: agentWho })
+        : kind === "confirm" ? Words.tr(confirmTitle)
+        : kind === "askpass" && askTitle ? Words.tr(askTitle)
+        : kind === "askpass" ? (askWho ? Words.tr("{agent} asks for your password", { agent: askWho })
                                                           : askWhy ? Words.tr(askWhy) : Words.tr("Your password, to change the system"))
         : kind === "polkit" ? titleFor(flow.actionId) : ""
     // An action with no words of its own: polkit's message says what it is.
     // An agent's ask: why (when the command said) and what it wants to run, for you to weigh.
     readonly property string detail: kind === "agent" ? agentTitle : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
+        : kind === "confirm" ? Words.tr(confirmDetail)
+        : kind === "askpass" && askTitle ? Words.tr(askDetail, { name: askName })
         : kind === "askpass" && askWho ? [askWhy ? Words.tr(askWhy) : "", askWhat ? Words.tr("To run {command}", { command: askWhat }) : ""].filter(s => s !== "").join(" · ")
         : ""
 
@@ -63,6 +83,8 @@ QtObject {
         ["org.freedesktop.UPower.PowerProfiles.", Words.tr("Changing the power mode needs your password")],
         ["org.freedesktop.accounts.", Words.tr("Changing an account needs your password")]
     ]
+    // What the field holds, in its empty state.
+    readonly property string hint: kind === "askpass" && askHint ? Words.tr(askHint) : Words.tr("Your password")
     function hitFor(id) { return titles.find(t => String(id ?? "").startsWith(t[0])); }
     function titleFor(id) {
         const hit = hitFor(id);
@@ -88,21 +110,43 @@ QtObject {
         if (kind === "askpass") { answer(secret); return; }
         if (kind === "polkit" && flow.isResponseRequired) flow.submit(secret);
     }
+    // The yes or no, through the same writer: "yes", or an empty line for no.
+    function confirmed(yes) {
+        if (kind !== "confirm") return;
+        writer.queue = writer.queue.concat([{ text: yes ? "yes" : "", fifo: confirmFifo }]);
+        confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = "";
+        writer.next();
+    }
+    function confirm(fifo, title, detail, yes) {
+        confirmTitle = title; confirmDetail = detail; confirmYes = yes; confirmFifo = fifo;
+    }
     function cancel() {
         if (kind === "agent") { decide("no"); return; }
+        if (kind === "confirm") { confirmed(false); return; }
         if (kind === "askpass") { answer(""); return; }
         if (kind === "polkit") flow.cancelAuthenticationRequest();
     }
     function ask(fifo, why, who, what) {
         askFailed = Date.now() - lastAnswer < 20000;
+        askTitle = ""; askDetail = ""; askHint = ""; askName = ""; askWrong = "";
         askWhy = why; askWho = who || ""; askWhat = what || ""; askFifo = fifo;
     }
+    // A password asked in the asker's own words; the asker says whether the last one was wrong.
+    // failed: "no", "yes" (that was not it) or the asker's own sentence for what went wrong.
+    function askWith(fifo, title, detail, hint, failed, name) {
+        askFailed = failed !== "no" && failed !== "";
+        askWrong = failed === "yes" || failed === "no" ? "" : failed;
+        askWhy = ""; askWho = ""; askWhat = ""; askName = name || "";
+        askTitle = title; askDetail = detail; askHint = hint; askFifo = fifo;
+    }
+    readonly property string wrongWords: kind === "askpass" && askWrong ? Words.tr(askWrong) : Words.tr("That was not it. Try again")
     // takumi approve askpass ended without an answer (Ctrl-C on the sudo, the terminal closed): stop asking.
     // Only for the FIFO still being asked about; a later ask has its own.
     function gone(fifo) {
         if (fifo !== "" && fifo === agentFifo) { agentFifo = ""; agentWho = ""; agentTitle = ""; agentLine = ""; agentGrantable = false; return; }
+        if (fifo !== "" && fifo === confirmFifo) { confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; return; }
         if (fifo !== askFifo) return;
-        askFifo = ""; askWhy = ""; askWho = ""; askWhat = ""; askFailed = false;
+        askFifo = ""; askWhy = ""; askWho = ""; askWhat = ""; askFailed = false; askTitle = ""; askDetail = ""; askHint = ""; askName = ""; askWrong = "";
     }
     // The answer goes to the FIFO through dd's stdin, never as an argument, and only into a FIFO that is there:
     // conv=nocreat never makes a file, so an askpass that is gone cannot leave the password on disk, and a FIFO

@@ -74,7 +74,8 @@
     "the Terminal": "Accusative after \"für\" (\"für das Terminal\", \"für den Systemmonitor\"); fine in every sentence it fills, but check.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
     "{name} stays where it was": "\"er\" assumes a Bildschirm or a model name; check.",
-    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded."
+    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
   },
   "Too many wrong tries: wait a few minutes": "Zu viele falsche Versuche: Warte ein paar Minuten",
   "Wrong password. Try again": "Falsches Passwort. Versuch es noch einmal",
@@ -3173,5 +3174,16 @@
   "It cannot be read: it may have gone, or not be yours to read": "Es kann nicht gelesen werden: Vielleicht ist es weg, oder du darfst es nicht lesen",
   "Restarting": "Wird neu gestartet",
   "Shutting down": "Wird heruntergefahren",
-  "Logging out": "Wird abgemeldet"
+  "Logging out": "Wird abgemeldet",
+  "Open your keyring": "Deinen Schlüsselbund öffnen",
+  "An app wants a password it keeps there. Your keyring opens with your password": "Eine App möchte ein Passwort, das sie dort aufbewahrt. Dein Schlüsselbund öffnet sich mit deinem Passwort",
+  "Open a keyring": "Einen Schlüsselbund öffnen",
+  "Choose a password for the new keyring": "Wähle ein Passwort für den neuen Schlüsselbund",
+  "Choose a new password for the keyring": "Wähle ein neues Passwort für den Schlüsselbund",
+  "Type the same password again": "Gib dasselbe Passwort noch einmal ein",
+  "A new password": "Ein neues Passwort",
+  "The same again": "Noch einmal dasselbe",
+  "An app is making a keyring called {name}. This password opens it": "Eine App legt einen Schlüsselbund namens {name} an. Dieses Passwort öffnet ihn",
+  "An app wants a password kept in the keyring {name}": "Eine App möchte ein Passwort aus dem Schlüsselbund {name}",
+  "Those were not the same. Choose again": "Die waren nicht gleich. Wähle noch einmal"
 }

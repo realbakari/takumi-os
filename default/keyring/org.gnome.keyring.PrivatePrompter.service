@@ -1,0 +1,5 @@
+[D-BUS Service]
+# Takumi asks for the keyring's passwords in the Core (default/keyring/prompter.py), in place of gcr-prompter.
+# It is found before gcr's own file because /usr/local/share comes before /usr/share (docs/approvals.md).
+Name=org.gnome.keyring.PrivatePrompter
+Exec=/usr/bin/python3 /usr/share/takumi/keyring/prompter.py org.gnome.keyring.PrivatePrompter

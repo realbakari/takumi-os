@@ -127,7 +127,8 @@
     "in {length}, {when}": "Said after \"Reminder\": \"Reminder in 10 minutes, at 15:10\". {length} and {when} come from lib/clock.sh.",
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
-    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded."
+    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
   },
   "Too many wrong tries: wait a few minutes": "Umejaribu vibaya mara nyingi mno: subiri dakika chache",
   "Wrong password. Try again": "Nenosiri si sahihi. Jaribu tena",
@@ -3226,5 +3227,16 @@
   "It cannot be read: it may have gone, or not be yours to read": "Haiwezi kusomwa: huenda imeondoka, au huna ruhusa ya kuisoma",
   "Restarting": "Inawasha upya",
   "Shutting down": "Inazima",
-  "Logging out": "Inatoka"
+  "Logging out": "Inatoka",
+  "Open your keyring": "Fungua kifaa chako cha nywila",
+  "An app wants a password it keeps there. Your keyring opens with your password": "Programu inataka nywila inayohifadhi humo. Kifaa chako cha nywila hufunguka kwa nywila yako",
+  "Open a keyring": "Fungua kifaa cha nywila",
+  "Choose a password for the new keyring": "Chagua nywila ya kifaa kipya cha nywila",
+  "Choose a new password for the keyring": "Chagua nywila mpya ya kifaa cha nywila",
+  "Type the same password again": "Andika nywila ileile tena",
+  "A new password": "Nywila mpya",
+  "The same again": "Ileile tena",
+  "An app is making a keyring called {name}. This password opens it": "Programu inaunda kifaa cha nywila kiitwacho {name}. Nywila hii hukifungua",
+  "An app wants a password kept in the keyring {name}": "Programu inataka nywila iliyohifadhiwa kwenye kifaa cha nywila {name}",
+  "Those were not the same. Choose again": "Hazikuwa sawa. Chagua tena"
 }

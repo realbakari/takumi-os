@@ -69,6 +69,7 @@ qt5ct              # the same for Qt 5 apps
 qt5-wayland        # Qt 5 apps open on Wayland, where QT_QPA_PLATFORM sends them
 libsecret            # secret-tool: the assistant's keys in the login keyring (takumi intent setup)
 python-gobject     # the login keyring's password follows yours (takumi password, docs/security.md)
+python-cryptography # the keyring's password requests asked in the Core, sealed as gnome-keyring expects (docs/approvals.md)
 swh-plugins        # the speaker tuning's limiter (takumi audio tuning)
 fprintd            # unlock with your finger (takumi security fingerprint)
 satty              # mark up a screenshot: arrows, boxes, words, blur (takumi screen markup)

@@ -53,7 +53,8 @@
     "in {length}, {when}": "Said after \"Reminder\": \"Reminder in 10 minutes, at 15:10\". {length} and {when} come from lib/clock.sh.",
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
-    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded."
+    "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
   },
   "Too many wrong tries: wait a few minutes": "Tentativas erradas demais: espere alguns minutos",
   "Wrong password. Try again": "Senha errada. Tente de novo",
@@ -3152,5 +3153,16 @@
   "It cannot be read: it may have gone, or not be yours to read": "Não pode ser lido: pode ter sumido, ou você não tem permissão para lê-lo",
   "Restarting": "Reiniciando",
   "Shutting down": "Desligando",
-  "Logging out": "Saindo"
+  "Logging out": "Saindo",
+  "Open your keyring": "Abrir seu chaveiro",
+  "An app wants a password it keeps there. Your keyring opens with your password": "Um app quer uma senha que guarda ali. Seu chaveiro abre com a sua senha",
+  "Open a keyring": "Abrir um chaveiro",
+  "Choose a password for the new keyring": "Escolha uma senha para o novo chaveiro",
+  "Choose a new password for the keyring": "Escolha uma nova senha para o chaveiro",
+  "Type the same password again": "Digite a mesma senha de novo",
+  "A new password": "Uma senha nova",
+  "The same again": "A mesma de novo",
+  "An app is making a keyring called {name}. This password opens it": "Um app está criando um chaveiro chamado {name}. Esta senha o abre",
+  "An app wants a password kept in the keyring {name}": "Um app quer uma senha guardada no chaveiro {name}",
+  "Those were not the same. Choose again": "Não eram iguais. Escolha de novo"
 }

@@ -12,6 +12,11 @@ sudo install -Dm644 "$TAKUMI_PATH/default/files/org.freedesktop.FileManager1.ser
 sudo install -Dm644 "$TAKUMI_PATH/default/files/chooser.py" /usr/share/takumi/files/chooser.py
 sudo install -Dm644 "$TAKUMI_PATH/default/files/org.freedesktop.impl.portal.desktop.takumi.service" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.takumi.service
 sudo install -Dm644 "$TAKUMI_PATH/default/files/takumi.portal" /usr/share/xdg-desktop-portal/portals/takumi.portal
+# The keyring's passwords asked in the Core, found before gcr-prompter's own activators (docs/approvals.md).
+sudo install -Dm644 "$TAKUMI_PATH/default/keyring/prompter.py" /usr/share/takumi/keyring/prompter.py
+for n in SystemPrompter PrivatePrompter; do
+  sudo install -Dm644 "$TAKUMI_PATH/default/keyring/org.gnome.keyring.$n.service" "/usr/local/share/dbus-1/services/org.gnome.keyring.$n.service"
+done
 sudo install -Dm644 "$TAKUMI_PATH/etc/xdg/xdg-desktop-portal/niri-portals.conf" /etc/xdg/xdg-desktop-portal/niri-portals.conf
 # The login screen: greetd with Takumi's greeter, unless another login manager is already in charge.
 . "$TAKUMI_PATH/lib/rooms.sh"
