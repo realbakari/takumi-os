@@ -78,7 +78,14 @@ the one-time code is a card: the code in large type, and a square a phone
 can scan to do it there. The browser opens on GitHub's page for the code,
 `gh` waits in the background, and a notice says "Signed in to GitHub · as
 octocat: git uses it to push" (`gh auth setup-git`). At a terminal, `gh`
-signs you in right there.
+signs you in right there. On an encrypted disk `gh` keeps the sign-in in its
+own file in your home (`--insecure-storage`, `~/.config/gh/hosts.yml`), for
+the reason the SSH key below has no passphrase: the disk opens only with your
+password, and the login keyring is locked after the one-password start until
+the Lock is first unlocked ([encryption.md](encryption.md)), where `gh` would
+wait on a password request nothing shows and save nothing. Elsewhere it uses
+the keyring. A sign-in still waiting after fifteen minutes says it did not
+finish.
 
 "Set up an SSH key" (`takumi dev ssh`) makes one key for this computer,
 `~/.ssh/id_ed25519` ([ssh-keygen](https://man.archlinux.org/man/ssh-keygen.1)),

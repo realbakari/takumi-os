@@ -146,7 +146,7 @@ check "an email that cannot be one is asked again" '[[ "$said" == *"wrong That d
 check "both in ~/.gitconfig, main as the first branch" '[[ "$(sort "$FAKE/gitconfig" | tr "\t\n" "=|")" == "init.defaultBranch=main|user.email=ada@example.com|user.name=Ada Lovelace|" ]]'
 check "no GitHub: done with what Git knows" '[[ "$said" == *"done Git knows you as Ada Lovelace <ada@example.com>"*"rc=0" ]] && ! grep -q "^gh auth login" "$FAKE/calls"'
 : > "$FAKE/calls"
-said=$(talk 'Ada\nada@example.com\nyes\n' commands/dev/git)
+said=$(TAKUMI_DEV_ENCRYPTED=no talk 'Ada\nada@example.com\nyes\n' commands/dev/git)
 check "GitHub's tool installed first, with your password" 'grep -qx "sudo -A pacman -S --needed --noconfirm github-cli" "$FAKE/calls"'
 card=$(sed -n 's/^card //p' <<< "$said")
 check "the one-time code is a card, with a code for a phone ($said)" '[[ "$(jq -c "[.kicker, .title, .qr]" <<< "$card")" == "[\"Sign in to GitHub\",\"WXYZ-1234\",[\"101\",\"010\"]]" && "$said" == *"rc=0" ]]'
@@ -154,6 +154,11 @@ check "the browser opens on GitHub's page for it" 'grep -qx "gio open https://gi
 waitfor "Signed in to GitHub" "$FAKE/notices" || true
 check "a notice says when you are in, and git pushes with it" 'grep -q "^person|Signed in to GitHub|as octocat: git uses it to push|" "$FAKE/notices" && grep -qx "gh auth setup-git" "$FAKE/calls"'
 check "the sign-in leaves nothing behind" '[[ -z "$(ls "$XDG_RUNTIME_DIR" | grep gh-login || true)" ]]'
+check "on a disk that is not encrypted the sign-in goes in the keyring, gh's own choice" 'grep -qx "gh auth login --web --git-protocol https --hostname github.com" "$FAKE/calls"'
+rm -f "$FAKE/gh-in"; : > "$FAKE/calls"; : > "$FAKE/notices"
+said=$(TAKUMI_DEV_ENCRYPTED=yes talk 'Ada\nada@example.com\nyes\n' commands/dev/git)
+waitfor "Signed in to GitHub" "$FAKE/notices" || true
+check "on an encrypted disk it goes in gh's own file, never a keyring locked after the one-password start" 'grep -qx "gh auth login --web --git-protocol https --hostname github.com --insecure-storage" "$FAKE/calls" && grep -q "^person|Signed in to GitHub|" "$FAKE/notices"'
 res=$(printf 'Ada\nada@example.com\n' | last commands/dev/git)
 check "signed in already: no code ($res)" '[[ "$res" == "0|Git knows you as Ada <ada@example.com>, and you are signed in to GitHub" ]]'
 

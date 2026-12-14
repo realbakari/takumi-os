@@ -20,7 +20,9 @@ declare -F core_confirm >/dev/null || { echo "takumi: lib/core.sh is missing" >&
 report=$(TAKUMI_CORE="" takumi debug < /dev/null 2>/dev/null | tail -n 1) || true
 [[ -n "$report" && -f "$report" ]] || core_fail 1 "The report could not be made"
 shown=${report/#$HOME/\~}
-command -v gh >/dev/null && gh auth status >/dev/null 2>&1 ||
+# gh asked about a sign-in kept in a locked keyring can wait on a password request nothing shows: 15 s at most.
+gh_in() { command -v gh >/dev/null || return 1; if command -v timeout >/dev/null; then timeout 15 gh auth status; else gh auth status; fi >/dev/null 2>&1; }
+gh_in ||
   core_fail 3 "$(words "Sharing needs GitHub: sign in with takumi dev git. The report is in {path}" path="$shown")"
 
 copy=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/takumi-share.XXXXXX"); trap 'rm -rf "${copy:?}"' EXIT

@@ -130,7 +130,12 @@ password did not work.
   the login screen, so the login keyring is still locked when the session
   starts. It opens the first time you unlock the Lock with your password;
   before that, an app that keeps a password there asks for it once
-  ([security.md](security.md)).
+  ([security.md](security.md)). systemd's
+  [pam_systemd_loadkey](https://www.freedesktop.org/software/systemd/man/latest/pam_systemd_loadkey.html)
+  would hand the disk's password to it, but only in PAM's auth step, and
+  greetd starts its `initial_session` without one. `takumi dev git` keeps
+  GitHub's sign-in out of the keyring on an encrypted disk for this reason
+  ([development.md](development.md)).
 - **The chip trusts what Secure Boot trusts.** It checks Secure Boot's state
   and keys (PCR 7). With Takumi's own keys each room starts as one signed
   image, its initramfs and kernel options inside it
