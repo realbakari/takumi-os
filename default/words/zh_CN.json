@@ -3161,5 +3161,6 @@
   "An app wants to use the key {name}": "有应用想使用密钥 {name}",
   "Your passphrase": "你的密码短语",
   "A new passphrase": "新的密码短语",
-  "Type the same passphrase again": "再输入一次相同的密码短语"
+  "Type the same passphrase again": "再输入一次相同的密码短语",
+  "Preview": "预览"
 }

@@ -412,6 +412,7 @@ lib/files.sh                                  /usr/share/takumi/lib/            
 ~/.local/share/Trash/                         what was put in the Trash, and info/ records of where it was
 ~/.config/gtk-3.0/bookmarks                   the folders kept down the side
 $XDG_RUNTIME_DIR/takumi-files/peek/           a PDF's page or a video's frame being peeked at
+$XDG_RUNTIME_DIR/takumi-peek.*/               quick preview for other apps: the path shown and the arrows sent back
 ```
 
 See [files.md](files.md).

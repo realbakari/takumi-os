@@ -25,7 +25,8 @@ Rectangle {
     }
     function bytes(n) { return Number(n).toLocaleString(Qt.locale(), "f", 0); }
 
-    Rectangle { anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
+    property bool beside: true   // beside the folder in Files: a hairline between them; alone in a window, none
+    Rectangle { visible: peek.beside; anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
 
     Column {
         id: title

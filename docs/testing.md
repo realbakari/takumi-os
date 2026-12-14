@@ -159,7 +159,7 @@ Ask tabs at normal and large text sizes and exercises the window controls.
 The Ask replay checks visible answer pixels at 1× and 2×, searches history, copies an answer, edits a draft and checks
 that a decision arriving during search can be declined from the keyboard.
 Linux CI runs `dbus-run-session -- /usr/bin/python3 test/files-desktop.py` with PyGObject.
-It starts both Files services and substitutes a recording window for Quickshell. The Qt
+It starts the three Files services (Show in Folder, the file chooser, quick preview) and substitutes a recording window for Quickshell. The Qt
 suite exercises the chooser separately, including cancellation of an overwrite.
 
 Files checks include a two-line name, its size, folder feedback, menu placement

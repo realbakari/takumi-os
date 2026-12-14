@@ -28,7 +28,6 @@ desktop	satty	plated	satty	marking up a screenshot
 desktop	orca	plated	org.gnome.Orca,orca	the screen reader
 desktop	neovim	hidden	nvim	opened from a terminal, not the Palette
 desktop	mpv	hidden	mpv	Radio plays in it; it is not opened from the Palette
-desktop	sushi	hidden	org.gnome.Sushi	Space in Files
 desktop	cups	hidden	cups	printers are rows in the Palette (takumi printer)
 desktop	avahi	hidden	avahi-discover,bssh,bvnc	network browsers nobody opens by hand
 desktop	zbar,imagemagick	plated	zbar,display-im7.q16hdri	tools used by takumi commands

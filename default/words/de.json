@@ -3246,5 +3246,6 @@
   "An app wants to use the key {name}": "Eine App möchte den Schlüssel {name} verwenden",
   "Your passphrase": "Deine Passphrase",
   "A new passphrase": "Eine neue Passphrase",
-  "Type the same passphrase again": "Gib dieselbe Passphrase noch einmal ein"
+  "Type the same passphrase again": "Gib dieselbe Passphrase noch einmal ein",
+  "Preview": "Vorschau"
 }

@@ -3299,5 +3299,6 @@
   "An app wants to use the key {name}": "Programu inataka kutumia ufunguo {name}",
   "Your passphrase": "Kaulisiri yako",
   "A new passphrase": "Kaulisiri mpya",
-  "Type the same passphrase again": "Andika kaulisiri ile ile tena"
+  "Type the same passphrase again": "Andika kaulisiri ile ile tena",
+  "Preview": "Onyesho"
 }

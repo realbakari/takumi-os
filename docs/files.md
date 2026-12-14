@@ -165,6 +165,17 @@ why ("No page can be drawn without pdftoppm", "Its contents are not a picture th
 contents cannot be read as an archive"); a file that cannot be read at all, or went as it was read, says so
 rather than reading for ever.
 
+**Quick preview for other apps.** Nautilus, and GNOME apps that preview a file with Space, ask whoever owns
+`org.gnome.NautilusPreviewer`; GNOME's own answer is sushi, which Takumi no longer installs.
+`default/files/previewer.py` owns that name (its activator is in `/usr/local/share/dbus-1/services`, read
+before sushi's on a system that still has it) and opens the same Peek alone in a window of its own
+(`shell/apps/peek.qml`, titled with the file's name, no hairline at its side). As the app's selection
+moves it asks again, and the open window follows; the arrows in the window send the app `SelectionEvent`
+to move it. Space or Esc closes it, as does the app asking about the same file again or calling `Close`.
+Only files on this computer are shown; renaming and trashing from the preview are not offered. The
+previewer goes a minute after its last window closes. The interface is sushi's,
+`org.gnome.NautilusPreviewer2` and the first version's `ShowFile` for older callers.
+
 **Cut and paste.** Ctrl+X (or Cut in the menu) puts what is chosen on the clipboard as cut (`takumi files clip
 --cut`, which keeps the list in `$XDG_RUNTIME_DIR/takumi-files/cut`); nothing moves yet, and what is cut is
 drawn faint. Ctrl+V in another folder (`takumi files paste`) moves it there through the same move as a drag:
@@ -295,6 +306,7 @@ shell/apps/files.qml, shell/apps/Files/      the window: FilesModel (where it is
                                              ending), Found (what Ctrl+F finds)
 commands/files/                              the commands
 lib/files.sh                                 everything they do
+shell/apps/peek.qml, default/files/previewer.py   quick preview for other apps, in place of sushi
 default/applications/takumi-files.desktop    its app entry, the inode/directory default
 default/app-faces/takumi-files.svg           its icon
 ~/.local/share/Trash/                        the Trash

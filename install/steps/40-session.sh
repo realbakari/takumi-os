@@ -10,6 +10,9 @@ if command -v update-desktop-database >/dev/null; then sudo update-desktop-datab
 sudo install -Dm644 "$TAKUMI_PATH/default/files/manager.py" /usr/share/takumi/files/manager.py
 sudo install -Dm644 "$TAKUMI_PATH/default/files/org.freedesktop.FileManager1.service" /usr/local/share/dbus-1/services/org.freedesktop.FileManager1.service
 sudo install -Dm644 "$TAKUMI_PATH/default/files/chooser.py" /usr/share/takumi/files/chooser.py
+# Quick preview for other apps (Space in Nautilus and GNOME apps) shows Takumi's Peek, found before sushi's.
+sudo install -Dm644 "$TAKUMI_PATH/default/files/previewer.py" /usr/share/takumi/files/previewer.py
+sudo install -Dm644 "$TAKUMI_PATH/default/files/org.gnome.NautilusPreviewer.service" /usr/local/share/dbus-1/services/org.gnome.NautilusPreviewer.service
 sudo install -Dm644 "$TAKUMI_PATH/default/files/org.freedesktop.impl.portal.desktop.takumi.service" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.takumi.service
 sudo install -Dm644 "$TAKUMI_PATH/default/files/takumi.portal" /usr/share/xdg-desktop-portal/portals/takumi.portal
 # Sharing the screen asked in the Core (docs/approvals.md): Takumi's second portal backend.

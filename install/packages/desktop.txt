@@ -35,7 +35,6 @@ papers             # PDFs
 celluloid          # video and music
 gnome-text-editor  # plain text
 libreoffice-fresh  # documents, spreadsheets, slides
-sushi              # Space to preview in Files
 gvfs-mtp           # phones
 gvfs-smb           # network drives
 xdg-terminal-exec  # terminal apps (btop, ...) open from the Palette

@@ -13,6 +13,7 @@ from gi.repository import Gio, GLib
 ROOT = Path(__file__).resolve().parents[1]
 MANAGER = "org.freedesktop.FileManager1"
 CHOOSER = "org.freedesktop.impl.portal.desktop.takumi"
+PREVIEWER = "org.gnome.NautilusPreviewer"
 PORTAL = "/org/freedesktop/portal/desktop"
 DBUS = "org.freedesktop.DBus"
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -75,6 +76,49 @@ def show(method, *items):
     result = json.loads(launch.read_text())
     launch.unlink()
     return result
+
+
+# The preview window's stand-in: it logs how it was started and each path it was told to show, writes an arrow
+# when asked to, and closes when asked to or when stopped.
+PEEK = """#!/usr/bin/env python3
+import os, signal, sys, time
+from pathlib import Path
+env = os.environ
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+with open("peek-log", "a") as log:
+    log.write("start %s %s\\n" % (env.get("XDG_ACTIVATION_TOKEN", "-"), env["TAKUMI_FILES_START"]))
+shown = ""
+while not Path("peek-close").exists():
+    now = Path(env["TAKUMI_PEEK_SHOW"]).read_text()
+    if now != shown:
+        shown = now
+        with open("peek-log", "a") as log:
+            log.write("show %s\\n" % now)
+    if Path("peek-arrow").exists():
+        Path(env["TAKUMI_PEEK_EVENTS"]).write_text("1 right\\n")
+        Path("peek-arrow").unlink()
+    time.sleep(0.03)
+Path("peek-close").unlink()
+"""
+
+
+def preview(method, *args, iface="org.gnome.NautilusPreviewer2"):
+    sig = {"ShowFile": "(ssbs)" if iface.endswith("2") else "(sib)", "Close": "()"}[method]
+    call(PREVIEWER, "/org/gnome/NautilusPreviewer", iface, method, GLib.Variant(sig, args))
+
+
+def visible():
+    return call(PREVIEWER, "/org/gnome/NautilusPreviewer", "org.freedesktop.DBus.Properties", "Get",
+                GLib.Variant("(ss)", ("org.gnome.NautilusPreviewer2", "Visible")))[0]
+
+
+def wait(test, what):
+    for _ in range(200):
+        if test():
+            return
+        GLib.MainContext.default().iteration(False)
+        time.sleep(0.025)
+    raise AssertionError(what)
 
 
 def choose(method, **options):
@@ -140,5 +184,37 @@ with TemporaryDirectory() as tmp:
         assert save(target) == (1, {})
         assert not target.exists() and a.read_text() == "original"
         assert not list(home.glob("takumi-choose-*"))
+    # Quick preview for other apps: the window started once and following the app's selection, an arrow sent
+    # back as SelectionEvent, the same file again closing it, a file not here shown nowhere, Close, the old call.
+    Path("peek").write_text(PEEK)
+    Path("peek").chmod(0o755)
+    os.environ["TAKUMI_PEEK_QS"] = str(home / "peek")
+    log = Path("peek-log")
+    lines = lambda: log.read_text().splitlines() if log.exists() else []
+    moved = []
+    bus.signal_subscribe(PREVIEWER, "org.gnome.NautilusPreviewer2", "SelectionEvent", "/org/gnome/NautilusPreviewer",
+                         None, 0, lambda *a: moved.append(a[-1].unpack()[0]))
+    with service("previewer.py", PREVIEWER):
+        assert visible() is False
+        preview("ShowFile", a.as_uri(), "wayland:abc", False, "token-1")
+        wait(lambda: f"show {a}" in lines() and visible(), "the preview did not show the file")
+        assert lines()[0] == f"start token-1 {downloads}"
+        preview("ShowFile", b.as_uri(), "wayland:abc", False, "")
+        wait(lambda: f"show {b}" in lines(), "the preview did not follow the selection")
+        assert sum(1 for l in lines() if l.startswith("start")) == 1
+        Path("peek-arrow").touch()
+        wait(lambda: moved == [5], "an arrow did not reach the app")
+        preview("ShowFile", b.as_uri(), "wayland:abc", True, "")
+        wait(lambda: not visible(), "the same file again did not close the preview")
+        log.unlink()
+        preview("ShowFile", "smb://server/share/x.pdf", "", False, "")
+        time.sleep(0.3)
+        assert not lines() and not visible()
+        preview("ShowFile", a.as_uri(), 0, False, iface="org.gnome.NautilusPreviewer")
+        wait(lambda: f"show {a}" in lines() and visible(), "the first version's ShowFile did not show")
+        preview("Close")
+        wait(lambda: not visible(), "Close did not close the preview")
+        Path("peek-close").unlink(missing_ok=True)
+    assert not list(Path(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent")).glob("takumi-peek.*"))
     os.chdir(ROOT)
-    print("Files handled browser reveal, properties, filtered upload, several files, folder, save, conflict and cancel on D-Bus")
+    print("Files handled browser reveal, properties, filtered upload, several files, folder, save, conflict, cancel and quick preview on D-Bus")

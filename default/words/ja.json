@@ -3167,5 +3167,6 @@
   "An app wants to use the key {name}": "アプリが鍵 {name} を使おうとしています",
   "Your passphrase": "パスフレーズ",
   "A new passphrase": "新しいパスフレーズ",
-  "Type the same passphrase again": "同じパスフレーズをもう一度入力してください"
+  "Type the same passphrase again": "同じパスフレーズをもう一度入力してください",
+  "Preview": "プレビュー"
 }
