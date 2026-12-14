@@ -173,14 +173,15 @@ Singleton {
     readonly property real coreFillOpen:  0.985   // open over windows: their edges must not show through
     // With a GPU, niri blurs what is behind the Core (ext-background-effect, through Quickshell's
     // BackgroundEffect), so the body can be glass: the blur keeps words readable over any window.
-    // Adaptive tint raises opacity slightly on light themes to prevent bright-background whiteout.
+    // Adaptive tint raises opacity on light themes: their ink is the softer, so at rest over a black sky
+    // (blur keeps the average) the faintest theme, kanagawa-lotus, still reads its words at 4.5:1 at 0.88.
     property string glassTint: "adaptive"         // shell.toml: glass_tint = "adaptive" | "tinted" | "clear"
     readonly property real glassFill:     0.72
     readonly property real glassFillOpen: 0.84
     function glassAlpha(open, lightMode) {
-        if (glassTint === "tinted") return open ? (lightMode ? 0.94 : 0.91) : (lightMode ? 0.86 : 0.82);
+        if (glassTint === "tinted") return open ? (lightMode ? 0.94 : 0.91) : (lightMode ? 0.92 : 0.82);
         if (glassTint === "clear")  return open ? (lightMode ? 0.82 : 0.74) : (lightMode ? 0.68 : 0.60);
-        return open ? (lightMode ? 0.90 : glassFillOpen) : (lightMode ? 0.80 : glassFill);
+        return open ? (lightMode ? 0.90 : glassFillOpen) : (lightMode ? 0.88 : glassFill);
     }
     // Solar azimuth along the horizon (0..1) so optical glass rims follow dawn -> day -> dusk light.
     // Washes stay faint, 4 to 10%: a highlight seen from across the room is too strong.

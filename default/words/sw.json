@@ -3318,5 +3318,9 @@
   "from": "kutoka",
   "Run again": "Endesha tena",
   "Running…": "Inaendesha…",
-  "It printed nothing": "Haikuonyesha chochote"
+  "It printed nothing": "Haikuonyesha chochote",
+  "Allow once": "Ruhusu mara moja",
+  "{agent} wants to change something": "{agent} inataka kubadilisha kitu",
+  "What it printed was not kept: run it again to see": "Kilichoonyeshwa hakikuhifadhiwa: kiendeshe tena kuona",
+  "Edit request": "Hariri ombi"
 }

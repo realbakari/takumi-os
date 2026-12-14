@@ -90,6 +90,13 @@ PanelWindow {
         color: Theme.surface
         border.width: Style.hairline
         border.color: Theme.tint(Style.rimMid)
+        // The Core's own contour, so the pill keeps its edge on a white window or a black one.
+        Rectangle {
+            anchors.fill: parent; anchors.margins: -Style.hairline
+            radius: parent.radius + Style.hairline
+            color: "transparent"
+            border.width: Style.hairline; border.color: Qt.rgba(0, 0, 0, Theme.mode === "light" ? 0.11 : 0.42)
+        }
         Row {
             id: keptRow
             anchors.centerIn: parent

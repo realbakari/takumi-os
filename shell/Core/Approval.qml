@@ -1,7 +1,8 @@
 // The Core asking for your password on behalf of the system: what for, in words, and one field. Enter
 // sends it, Esc says no. It waits on you, so its mark is amber. A wrong password rings the field in red,
 // shakes it (unless motion is reduced) and empties it. An AI agent's request asks no password: the exact takumi line
-// in mono, then No, Always for the agent (when it may be offered) and Allow once; Enter allows once, Esc says no.
+// in mono, then No, For this task and Until tonight (when they may be offered) and Allow once; Enter allows once,
+// Esc says no. In a language whose answers do not fit one line, the first ones wrap to a second, still at the right.
 // A yes or no (the keyring's, or an app asking for the camera or your location) is the same pair of answers with
 // the asker's words and mark. An app asking to share
 // the screen gets the screens and windows to choose from (SharePick), then Cancel and Share; one asking which app
@@ -94,7 +95,7 @@ Item {
             onOpened: face.answer("once")
         }
 
-        // The agent's request: the line it would run, then the three answers, Allow once the one that speaks.
+        // The agent's request: the line it would run, then up to four answers, Allow once the one that speaks.
         Item {
             id: keys
             visible: face.deciding
@@ -118,8 +119,12 @@ Item {
                 Label { id: lineText; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.space(12) }
                     text: face.approvals.agentLine; font.family: Style.monoFamily; font.pixelSize: Style.caption; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
             }
-            Row {
+            // Laid out from the right, the answers in reverse, so they read No … Allow once and wrap, if they must,
+            // with Allow once staying where it is.
+            Flow {
                 id: choices
+                width: parent.width
+                layoutDirection: Qt.RightToLeft
                 anchors { right: parent.right; top: line.bottom; topMargin: face.confirming || face.sharing || face.choosing ? 0 : Style.space(12) }
                 spacing: Style.space(8)
                 Repeater {
@@ -129,7 +134,7 @@ Item {
                         { how: "task", words: Words.tr("For this task"), shown: !face.confirming && !face.sharing && !face.choosing && face.approvals.agentGrantable },
                         { how: "tonight", words: Theme.phase === "night" ? Words.tr("Until morning") : Words.tr("Until tonight"), shown: !face.confirming && !face.sharing && !face.choosing && face.approvals.agentGrantable },
                         { how: "once", words: face.choosing ? Words.tr("Open") : face.sharing ? Words.tr("Share") : face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: !face.choosing || appPick.apps.length > 0 }
-                    ]
+                    ].reverse()
                     delegate: Pressable {
                         required property var modelData
                         visible: modelData.shown

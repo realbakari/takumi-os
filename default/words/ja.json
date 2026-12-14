@@ -3186,5 +3186,9 @@
   "from": "出典",
   "Run again": "もう一度実行",
   "Running…": "実行中…",
-  "It printed nothing": "出力はありません"
+  "It printed nothing": "出力はありません",
+  "Allow once": "今回のみ許可",
+  "{agent} wants to change something": "{agent} が変更を求めています",
+  "What it printed was not kept: run it again to see": "出力は保存されていません。もう一度実行すると表示されます",
+  "Edit request": "依頼を編集"
 }

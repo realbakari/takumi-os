@@ -130,8 +130,9 @@ boundary between floating controls and work content:
   surface, 46 px tall like the Core; the sidebar sits halfway and ends in a
   hairline; the page is the background, the deepest.
 - **The Core is adaptive optical glass** over niri's background blur (`0.72` at
-  rest / `0.84` open on dark themes, automatically rising to `0.80` / `0.90` on
-  light themes so light skies never cause contrast whiteout, tunable via
+  rest / `0.84` open on dark themes, automatically rising to `0.88` / `0.90` on
+  light themes, whose ink is softer, so the words read at 4.5:1 even over a
+  black sky, tunable via
   `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`). Without a
   GPU it falls back cleanly to `0.94` / `0.985` so window edges never show
   through.

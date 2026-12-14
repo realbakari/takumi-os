@@ -3180,5 +3180,9 @@
   "from": "来自",
   "Run again": "再次运行",
   "Running…": "正在运行…",
-  "It printed nothing": "没有输出"
+  "It printed nothing": "没有输出",
+  "Allow once": "仅允许一次",
+  "{agent} wants to change something": "{agent} 想要更改某些内容",
+  "What it printed was not kept: run it again to see": "输出未保存：再次运行即可查看",
+  "Edit request": "编辑请求"
 }

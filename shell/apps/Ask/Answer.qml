@@ -11,7 +11,7 @@ import "../Parts"
 Column {
     id: answer
     property string text: ""
-    property var steps: []           // [{n, line, out, at, risk, status}]: the steps of this conversation
+    property var steps: []           // [{n, line, out, at, risk, state}]: the steps of this conversation
     property AskState store: null    // for a step read back from the transcript: its risk, from the manifest
     property color ink: Theme.foreground
     spacing: Style.stepGroup
@@ -96,7 +96,7 @@ Column {
                     Label { id: fromWords; anchors.verticalCenter: parent.verticalCenter; text: Words.tr("from"); font.pixelSize: Style.caption; dim: Style.textDim }
                     Label { id: lineWords; anchors.verticalCenter: parent.verticalCenter; text: src.step.line ?? ""; font.family: Style.monoFamily; font.pixelSize: Style.caption; dim: Style.textDim }
                     Label { anchors.verticalCenter: parent.verticalCenter; visible: src.age !== ""; text: "· " + src.age; font.pixelSize: Style.caption; dim: Style.textFaint }
-                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "down"; rotation: src.open ? 180 : 0; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "chevron"; rotation: src.open ? -90 : 90; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                 }
             }
             AppAction {
@@ -114,7 +114,10 @@ Column {
             visible: src.open
             x: Style.stepTight
             width: src.width - Style.stepTight
-            text: (src.fresh || String(src.step.out ?? "")).trim() || Words.tr("It printed nothing")
+            // A conversation read back from the transcript kept what ran, not what it printed.
+            text: src.fresh ? src.fresh.trim() || Words.tr("It printed nothing")
+                : src.step.out === undefined ? Words.tr("What it printed was not kept: run it again to see")
+                : String(src.step.out).trim() || Words.tr("It printed nothing")
             font.family: Style.monoFamily
             font.pixelSize: Style.caption
             dim: Style.textDim

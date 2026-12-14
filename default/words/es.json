@@ -3252,5 +3252,9 @@
   "from": "de",
   "Run again": "Ejecutar de nuevo",
   "Running…": "Ejecutando…",
-  "It printed nothing": "No mostró nada"
+  "It printed nothing": "No mostró nada",
+  "Allow once": "Permitir una vez",
+  "{agent} wants to change something": "{agent} quiere cambiar algo",
+  "What it printed was not kept: run it again to see": "Lo que mostró no se guardó: ejecútalo de nuevo para verlo",
+  "Edit request": "Editar petición"
 }
