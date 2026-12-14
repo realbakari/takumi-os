@@ -236,7 +236,20 @@ got = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freede
                     GLib.Variant("(su)", ("org.freedesktop.ScreenSaver", 4)), GLib.VariantType("(u)"),
                     Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
 if got not in (1, 4):
-    sys.stderr.write("another program already answers for the screen saver\n")
+    # Name it, so a debug report says who: the program that owns the name, from its process.
+    who = "another program"
+    try:
+        owner = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner",
+                              GLib.Variant("(s)", ("org.freedesktop.ScreenSaver",)), GLib.VariantType("(s)"),
+                              Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+        pid = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                            "GetConnectionUnixProcessID", GLib.Variant("(s)", (owner,)), GLib.VariantType("(u)"),
+                            Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            who = f.read().replace(b"\0", b" ").decode("utf-8", "replace").strip()[:120] + " (pid %d)" % pid
+    except (GLib.Error, OSError):
+        pass
+    sys.stderr.write("%s already answers for the screen saver\n" % who)
     sys.exit(3)
 loop = GLib.MainLoop()
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)

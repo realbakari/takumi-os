@@ -10,3 +10,5 @@ BusName=org.freedesktop.ScreenSaver
 ExecStart=/usr/bin/takumi power screensaver
 Restart=on-failure
 RestartSec=2
+# 3: another program answers for the screen saver already. Trying again changes nothing; the journal says who.
+RestartPreventExitStatus=3

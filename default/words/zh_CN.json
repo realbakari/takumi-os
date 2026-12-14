@@ -3112,5 +3112,7 @@
   "Built-in screen": "内置屏幕",
   "Share": "共享",
   "Choose as you go": "随时选择",
-  "Starts empty": "开始时为空"
+  "Starts empty": "开始时为空",
+  "These keep starting again: {names} (journalctl --user -u <name> says why)": "这些在不断重新启动：{names}（journalctl --user -u <name> 说明原因）",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "你的手机已配对，但此系统中没有 KDE Connect：\"takumi phone pair\" 可以装回"
 }

@@ -3249,5 +3249,7 @@
   "Built-in screen": "Skrini ya ndani",
   "Share": "Shiriki",
   "Choose as you go": "Chagua unapoendelea",
-  "Starts empty": "Huanza tupu"
+  "Starts empty": "Huanza tupu",
+  "These keep starting again: {names} (journalctl --user -u <name> says why)": "Hizi zinaendelea kuanza upya: {names} (journalctl --user -u <name> inaeleza kwa nini)",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Simu yako imeunganishwa, lakini KDE Connect haipo kwenye mfumo huu: \"takumi phone pair\" huirudisha"
 }

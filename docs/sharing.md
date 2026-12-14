@@ -193,7 +193,10 @@ smaller to send`, written by a migration; what it was given waits in
 first. The row is in the drives provider (`commands/palette/drives`), next to
 Files' other rows.
 
-**KDE Connect** is `kdeconnectd` in `takumi-phone.service`. Pairing turns
+**KDE Connect** is `kdeconnectd` in `takumi-phone.service`, which starts
+only where `/usr/bin/kdeconnectd` is: pairing installs KDE Connect into the
+system running then, and an older room started later waits for
+`takumi phone pair` instead of failing and starting again. Pairing turns
 KDE Connect's own autostart off for your account
 (`~/.config/autostart/org.kde.kdeconnect.daemon.desktop`, `Hidden=true`), so
 it never runs twice. Takumi talks to it through `kdeconnect-cli` and its D-Bus

@@ -49,6 +49,10 @@ scrub() {
   echo; echo "## versions"; for b in niri qs keyd foot; do printf '%s: ' "$b"; if command -v "$b" >/dev/null; then { "$b" --version 2>&1 || true; } | head -n 1; else echo missing; fi; done
   echo; echo "## this computer's parts"; takumi hardware 2>&1 || true
   echo; echo "## hardware trial"
+  # None saved: the trial runs now (it only reads), and what stopped it, if it stops, goes in the report.
+  if [[ ! -s "$state/trial.txt" ]]; then
+    err=$(takumi hardware trial --quiet 2>&1 >/dev/null) || echo "takumi hardware trial stopped: $(tail -n 3 <<< "$err")"
+  fi
   if [[ -s "$state/trial.txt" ]]; then cat "$state/trial.txt"; else echo "takumi hardware trial has not run"; fi
   echo; echo "## sleep this start and the one before"
   { journalctl -k -b -1 --no-pager -o short-monotonic 2>/dev/null; journalctl -k -b 0 --no-pager -o short-monotonic 2>/dev/null; } |

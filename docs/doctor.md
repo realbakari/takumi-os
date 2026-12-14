@@ -15,7 +15,8 @@ lines.
 | Sound | "Sound works" | a stopped sound service is restarted | no output at all, sound muted |
 | Space | "50 GB free" | under 5 GB: old downloaded packages are removed (asks for the password in the Core) | still under 5 GB: "Free up space" ([updates.md](updates.md)) |
 | Updates | "Updated 3 days ago" | | more than 30 days: "update" brings it up to date |
-| Services | "Every service is running" | | the ones that stopped, by name |
+| Services | "Every service is running" | | the ones that stopped, by name; then the ones that keep starting again (ten restarts or more: a service that fails at once and restarts is never "failed"), by name |
+| Phone | | | paired, but KDE Connect is not in this system (a room older than the pairing): "takumi phone pair" puts it back |
 | Clock | "The clock is right" | set to follow the network (asks for the password) | |
 | Battery | "The battery holds 80% of what it did when new" (each one, "The first battery…", when there are two) | | under 70%: it lasts less and can be replaced |
 | This computer | "Takumi's fixes for this computer are in place, and no firmware is missing" | | fixes this room lacks ("update" sets them up), firmware the kernel looked for ([hardware.md](hardware.md)) |

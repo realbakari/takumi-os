@@ -3118,5 +3118,7 @@
   "Built-in screen": "内蔵画面",
   "Share": "共有",
   "Choose as you go": "あとで選ぶ",
-  "Starts empty": "最初は空です"
+  "Starts empty": "最初は空です",
+  "These keep starting again: {names} (journalctl --user -u <name> says why)": "これらは何度も再起動しています: {names}（理由は journalctl --user -u <name>）",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "電話はペアリング済みですが、このシステムに KDE Connect がありません: \"takumi phone pair\" で戻せます"
 }

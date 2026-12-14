@@ -412,7 +412,7 @@ d=$t/trial/desk; lap desk; echo 3 > "$d/sys/class/dmi/id/chassis_type"; echo "s2
 dk=$(trial "$d")
 check "trial: on a desktop, what it has none of is none, not a problem" '[[ "$(row lid "$dk")" == "none     no lid" && "$(row battery "$dk")" == "none     no battery" && "$(row brightness "$dk")" == "none     no built-in screen" ]]'
 check "trial: without --quiet it lists the things to try; a wrong word is usage" '[[ "$(TAKUMI_TRIAL_ROOT=$good takumi hardware trial | grep -c "^  [0-9]\.")" == 8 ]] && { TAKUMI_TRIAL_ROOT=$good takumi hardware trial --x >/dev/null 2>&1; [[ $? == 2 ]]; }'
-check "the debug report carries the trial, the parts and the sleep lines" 'grep -q "## hardware trial" commands/debug/main && grep -q "takumi hardware 2>&1" commands/debug/main && grep -q "## sleep this start" commands/debug/main'
+check "the debug report carries the trial (run then when none is saved), the parts and the sleep lines" 'grep -q "## hardware trial" commands/debug/main && grep -q "takumi hardware trial --quiet" commands/debug/main && grep -q "takumi hardware 2>&1" commands/debug/main && grep -q "## sleep this start" commands/debug/main'
 rm -f "$t/bin/journalctl" "$t/bin/pactl"
 
 echo "   $n hardware checks against fake computers"

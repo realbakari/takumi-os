@@ -3183,5 +3183,7 @@
   "Built-in screen": "Pantalla integrada",
   "Share": "Compartir",
   "Choose as you go": "Elegir sobre la marcha",
-  "Starts empty": "Empieza vacío"
+  "Starts empty": "Empieza vacío",
+  "These keep starting again: {names} (journalctl --user -u <name> says why)": "Estos se reinician una y otra vez: {names} (journalctl --user -u <name> dice por qué)",
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Tu teléfono está vinculado, pero KDE Connect no está en este sistema: \"takumi phone pair\" lo vuelve a poner"
 }

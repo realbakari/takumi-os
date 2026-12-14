@@ -78,9 +78,23 @@ fi
 
 # Services that failed.
 failed=$( { systemctl --failed --plain --no-legend 2>/dev/null; systemctl --user --failed --plain --no-legend 2>/dev/null; } | awk '{print $1}' | sed 's/\.service$//' | sort -u | paste -sd ' ' - || true)
+# Services that keep starting again: one that fails at once and restarts is "activating", never failed, and
+# spends the battery for as long as it goes on.
+again=$( { for scope in --system --user; do
+    units=$(systemctl "$scope" list-units --type=service --plain --no-legend 2>/dev/null | awk '{print $1}')
+    [[ -n "$units" ]] || continue
+    # shellcheck disable=SC2086  # one unit name per word
+    systemctl "$scope" show -p Id -p NRestarts $units 2>/dev/null
+  done; } | awk -F= '$1 == "Id" { id = $2 } $1 == "NRestarts" && $2 + 0 >= 10 { print id }' | sed 's/\.service$//' | sort -u | paste -sd ' ' - || true)
 if [[ -n "$failed" ]]; then
   need "$(words "These stopped working: {names} (journalctl -u <name> says why)" names="$failed")"
+elif [[ -n "$again" ]]; then
+  need "$(words "These keep starting again: {names} (journalctl --user -u <name> says why)" names="$again")"
 else ok "Every service is running"; fi
+# A phone paired in a system that had KDE Connect, now started in one without it (an older room).
+if systemctl --user is-enabled --quiet takumi-phone.service 2>/dev/null && ! command -v kdeconnectd >/dev/null; then
+  need "$(words 'Your phone is paired, but KDE Connect is not in this system: "takumi phone pair" puts it back')"
+fi
 
 # The clock.
 if command -v timedatectl >/dev/null; then

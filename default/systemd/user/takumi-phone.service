@@ -2,6 +2,9 @@
 Description=Takumi: your phone through KDE Connect (its notifications in the Core, files, the clipboard, ringing it)
 PartOf=graphical-session.target
 After=graphical-session.target
+# KDE Connect is installed by takumi phone pair, into the system that was running then. Started in a system
+# without it (an older room), the phone waits instead of failing and starting again for ever.
+ConditionPathExists=/usr/bin/kdeconnectd
 
 [Service]
 # Enabled by takumi phone pair, stopped by forgetting the last phone. KDE Connect's own autostart entry is turned off
