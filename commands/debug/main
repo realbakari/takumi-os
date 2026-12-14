@@ -51,7 +51,7 @@ scrub() {
   echo; echo "## hardware trial"
   # None saved: the trial runs now (it only reads), and what stopped it, if it stops, goes in the report.
   if [[ ! -s "$state/trial.txt" ]]; then
-    err=$(takumi hardware trial --quiet 2>&1 >/dev/null) || echo "takumi hardware trial stopped: $(tail -n 3 <<< "$err")"
+    err=$(takumi hardware trial --quiet 2>&1 >/dev/null) || echo "takumi hardware trial stopped (exit $?)${err:+: $(tail -n 3 <<< "$err")}"
   fi
   if [[ -s "$state/trial.txt" ]]; then cat "$state/trial.txt"; else echo "takumi hardware trial has not run"; fi
   echo; echo "## sleep this start and the one before"

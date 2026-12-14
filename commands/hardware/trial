@@ -79,9 +79,10 @@ rfkill_state() {  # <type>: blocked by a switch, blocked in software, or empty
   local r
   for r in "$sys"/class/rfkill/rfkill*; do
     [[ "$(cat "$r/type" 2>/dev/null)" == "$1" ]] || continue
-    [[ "$(cat "$r/hard" 2>/dev/null)" == 1 ]] && { echo "switched off by a key or switch"; return; }
-    [[ "$(cat "$r/soft" 2>/dev/null)" == 1 ]] && { echo "turned off (airplane mode?)"; return; }
+    [[ "$(cat "$r/hard" 2>/dev/null)" == 1 ]] && { echo "switched off by a key or switch"; return 0; }
+    [[ "$(cat "$r/soft" 2>/dev/null)" == 1 ]] && { echo "turned off (airplane mode?)"; return 0; }
   done
+  return 0  # a radio that is on ends the loop on a false test: without this, set -e ends the trial silently
 }
 w=""
 for n in "$sys"/class/net/*; do [[ -e "$n/wireless" || -e "$n/phy80211" ]] && { w=$n; break; }; done

@@ -384,6 +384,9 @@ printf 'I: Bus=0018\nN: Name="ASUE120A:00 04F3:319B Touchpad"\n' > "$good/proc/b
 echo "Integrated_Webcam_HD" > "$good/sys/class/video4linux/video0/name"
 printf 'PM: suspend entry (deep)\nPM: suspend exit\n' > "$good/klog/0"; printf 'PM: suspend entry (deep)\nPM: suspend exit\n' > "$good/klog/-1"; : > "$good/klog/err"
 echo "alsa_output.pci-0000_00_1f.3.analog-stereo" > "$good/sink"
+# Radios that are on, as on every working laptop: rfkill entries, neither blocked.
+for r in 0:wlan 1:bluetooth; do mkdir -p "$good/sys/class/rfkill/rfkill${r%%:*}"; echo "${r#*:}" > "$good/sys/class/rfkill/rfkill${r%%:*}/type"
+  echo 0 > "$good/sys/class/rfkill/rfkill${r%%:*}/hard"; echo 0 > "$good/sys/class/rfkill/rfkill${r%%:*}/soft"; done
 bad=$t/trial/bad; lap bad
 mkdir -p "$bad/sys/class/net/wlp1s0/wireless" "$bad/sys/class/rfkill/rfkill0" "$bad/sys/class/power_supply/BAT1"
 echo "s2idle" > "$bad/sys/power/mem_sleep"; echo wlan > "$bad/sys/class/rfkill/rfkill0/type"; echo 1 > "$bad/sys/class/rfkill/rfkill0/hard"; echo 0 > "$bad/sys/class/rfkill/rfkill0/soft"
