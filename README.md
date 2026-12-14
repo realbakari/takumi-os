@@ -1,27 +1,43 @@
 # Takumi OS
 
-**匠 Takumi** (Japanese: *artisan, master craftsman*).
+**匠 Takumi**: *the master craftsman.*
 
-Takumi OS is an opinionated Arch Linux distribution for people who are done
-with macOS and Windows and want something that feels like it was built this
-decade. One repository, one installer, one coherent desktop, and a different
-bet at every layer of the stack.
+**An operating system for the years when software acts for you.** Calm by
+default, honest about everything it does, and built so that nothing you or
+your agents do is ever final.
 
-| Layer | Takumi OS | Why |
-|---|---|---|
-| Root filesystem | **Atomic rooms**: every update boots a new Btrfs root, old one kept, the new one is tried once and the computer goes back to the last good one if it does not reach its login screen | Updates should never be scary, and yesterday should always be one reboot away. |
-| Desktop | **The Strip**: a scrolling desktop on [niri](https://github.com/niri-wm/niri). Windows sit side by side on an endless horizontal strip, never overlap, never need tiling knowledge | Tiling WMs ask you to learn a layout language. A strip is a thing you scroll. |
-| Shell | **The Core**: the only object over your windows. A capsule of status that widens for notices, grows into the Palette on `Super+Space` (apps, windows, settings, every `takumi` command, emoji, what you copied, sentences), into Quick settings from its status marks and into Today from its clock | One object instead of a menu bar, dock, launcher, popups and settings app. |
-| Keys | **Harmony**: `Super` is the universal Command key via keyd. `Super+C/V/X/Z/A/S/F/W/T/N` do the same thing in every app, terminal included | Mac muscle memory should just work on day one. |
-| Look | **Phase themes and the Sky**: a theme is a palette plus four phases; the shell paints the background from it, a disc that crosses the sky over a shore of monoliths and sets at dusk. Fifty-five themes, each shown live as you move through them | A screen at 11pm should not look like a screen at 11am. |
-| AI | **Intent**: Claude or OpenAI, acting only through `takumi` commands with their risk tiers. "turn off bluetooth and dim the screen" runs two audited commands; anything riskier is asked once | Assistants should act through the same audited commands a person can see, and ask before anything risky |
-| CLI | **`takumi`** (alias `tk`): one router over every command in `commands/`, each describing itself in a few plain lines | The CLI is the API the Palette and Intent use. Nothing is hidden. |
+Takumi is one repository that becomes the whole computer. The boot, the
+desktop, the apps, the updates and the assistant are designed together, to one
+standard, by one hand.
+
+- **Nothing is final.** Every update boots a new system and keeps the last
+  one. An update that fails to reach the login screen goes back by itself.
+  Your files, the whole system and an agent's work each have a way back.
+- **Agents act in the open.** The assistant and coding agents work only
+  through the same `takumi` commands you can run, each with its risk written
+  on it. Anything that changes your computer asks first, in one place, and is
+  written down.
+- **One object, not ten.** The Core is the only thing over your windows: a
+  capsule of status that becomes the launcher, the command line, settings,
+  your day and every question the system asks. No menu bar, no dock.
+- **Every request is asked in one place.** Passwords and passphrases,
+  file pickers, screen sharing, camera and location: the system asks in the
+  Core, in its own words.
+- **Windows never overlap.** The Strip is a desk you slide along. Opening a
+  window never shrinks the one you were reading.
+- **A screen that knows the hour.** The Sky is drawn live from the real time
+  of day. Every theme has a dawn, a day, a dusk and a night, and moves
+  through them with you.
+- **One key does one thing, everywhere.** Copy, paste, undo, save, find and
+  close live under the same key in every app, the terminal included.
+- **Nothing is hidden.** Every action is a plain command with a few lines
+  saying what it does. The launcher, the assistant and you all use the same
+  ones.
 
 ## What it looks like
 
-These are screenshots of the real system: niri, the Quickshell shell and the
-login screen from this repository, running on Arch Linux ARM in the QEMU VM
-(`test/vm`). The design mock in `preview/` follows the same rules.
+Screenshots of the real system from this repository, running in the test VM
+(`test/vm`), not mock-ups.
 
 | | |
 |---|---|
@@ -142,6 +158,10 @@ The guide, for someone arriving from a Mac or a Windows PC, is in
 
 Run `./test/run` before opening a pull request. Agents working in this repo
 read [AGENTS.md](AGENTS.md) first.
+
+## Built on
+
+Arch Linux, [niri](https://github.com/niri-wm/niri) and Quickshell.
 
 ## License
 
