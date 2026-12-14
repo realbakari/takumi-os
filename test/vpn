@@ -108,8 +108,8 @@ esac
 FAKE
 printf '#!/bin/sh\nprintf "pacman %%s\\n" "$*" >> "$FAKE/calls"\ncp "%s/tsbin/tailscale" "%s/bin/tailscale"\n' "$t" "$t" > "$t/bin/pacman"
 printf '#!/bin/sh\nprintf "gio %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/gio"
-printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"
-printf '#!/bin/sh\nprintf "zenity\\n" >> "$FAKE/calls"\ncat "$FAKE/chosen"\n' > "$t/bin/zenity"
+export FAKE_CHOOSER=$repo/test/fake-chooser
+printf '#!/bin/sh\n[ -n "${TAKUMI_CHOOSER_RESULT:-}" ] && exec "$FAKE_CHOOSER"\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/bin/qs"
 printf '#!/bin/sh\ncat > /dev/null; printf "##  ##\\n  ##  \\n"\n' > "$t/bin/qrencode"
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
 chmod +x "$t/bin/"* "$t/tsbin/tailscale" "$t/commands/notice/main"
@@ -202,7 +202,7 @@ said=$(talk 'no\n' takumi vpn import "$HOME/files/home.conf")
 check "no: a WireGuard VPN that started by itself is stopped" '[[ "$said" == *"done Added VPN home. Type vpn to connect"* ]] && grep -q "connection down uuid 00000003-aaaa" "$FAKE/calls"'
 reset; echo "$HOME/files/work.ovpn" > "$FAKE/chosen"; printf 'client\nremote x 1194\n' > "$HOME/files/work.ovpn"
 said=$(printf 'ada\npw\nno\n' | WAYLAND_DISPLAY=wayland-1 TAKUMI_CORE=1 takumi vpn import 2>&1; echo "rc=$?")
-check "with no file, the Core steps aside for the file chooser" '[[ "$(grep -n "^qs .*call core close" "$FAKE/calls" | cut -d: -f1)" -lt "$(grep -n "^zenity" "$FAKE/calls" | cut -d: -f1)" ]] && [[ "$said" == *"done Added VPN work. Type vpn to connect"* ]]'
+check "with no file, the Core steps aside for the file chooser" '[[ "$(grep -n "^qs .*call core close" "$FAKE/calls" | cut -d: -f1)" -lt "$(grep -n "^chooser open|Choose a VPN file|$HOME" "$FAKE/calls" | cut -d: -f1)" ]] && [[ "$said" == *"done Added VPN work. Type vpn to connect"* ]]'
 reset; printf 'client\nremote x 1194\n' > "$HOME/files/office.ovpn"
 # shellcheck disable=SC2088 # the tilde is what a person types; the command expands it
 said=$(talk '~/files/office.ovpn\nada\npw\nno\n' takumi vpn import)

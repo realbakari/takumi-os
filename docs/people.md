@@ -182,10 +182,10 @@ takumi people remove <id>
 takumi people pin <id> on|off
 takumi people email <id>                xdg-open mailto:<their address>
 takumi people copy <id> email|phone|handle   through wl-copy's input
-takumi people photo <id> [file]         their photo from a picture; without a file, the chooser asks (zenity)
+takumi people photo <id> [file]         their photo from a picture; without a file, the chooser asks (Takumi's)
 takumi people photo <id> --remove       their photo taken off
 takumi people export [--stdout] [id]    a vCard file in Downloads: one person, or everyone
-takumi people import [file.vcf]         without a file, the chooser asks (zenity)
+takumi people import [file.vcf]         without a file, the chooser asks (Takumi's)
 takumi palette people <query>           the Palette's rows
 ```
 

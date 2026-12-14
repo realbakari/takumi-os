@@ -445,7 +445,7 @@ For scripts, each says how it ended in its exit status and its last line:
 
 | Command | Exit status |
 |---|---|
-| `theme from`, `theme pick` | 0 made (pick: or nothing chosen) · 2 usage · 3 no picture, or none ImageMagick can read · 4 ImageMagick (pick: zenity) is missing · 1 anything else |
+| `theme from`, `theme pick` | 0 made (pick: or nothing chosen) · 2 usage · 3 no picture, or none ImageMagick can read · 4 ImageMagick is missing (pick: no file chooser to open, without Quickshell or a display) · 1 anything else |
 | `theme check` | 0 reads well · 1 a phase breaks a rule · 3 no such theme |
 | `theme browsers` | 0 done · 1 no browser to colour · 2 usage · 3 no password: Chromium kept its colours |
 | `theme prompt` | 0 done · 1 starship did not install · 2 usage |
@@ -483,7 +483,7 @@ and stand-ins for desktop services and terminals. It checks rejection of an
 incomplete theme, glass overrides, unchanged GTK colours, Qt and KDE settings,
 a lost icon and login-screen files made under a restrictive umask.
 
-`test/look` runs on any machine with fake ImageMagick, zenity, fontconfig,
+`test/look` runs on any machine with fake ImageMagick, fontconfig,
 pacman, sudo, GNOME settings, Quickshell and a fake /sys and /proc. It makes
 themes from fixed colours (a beach, a night city, pure white, black, grey,
 yellow and blue) and checks each phase against the contrast rules, then

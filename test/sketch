@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Contract checks for Sketch (commands/sketch/*, lib/sketch.sh, shell/apps/Sketch/Ink.js) against fake tools: the
-# clipboard (wl-copy), the file chooser (zenity), the shell (qs), and takumi's own phone send and share. A sketch's
+# clipboard (wl-copy), Takumi's file chooser (test/fake-chooser), the shell (qs), and takumi's own phone send and share. A sketch's
 # parts drawn as a picture and a PDF by Pillow where Python has it (white paper or none, cut to the ink, highlighters
 # under the ink), the recent sketches, copy, save as, send, the signature asked before it is replaced, the drawing
 # handed to takumi pdf stamp, the window opened, its entry and face. The ink's own judgements run under node
@@ -48,14 +48,10 @@ for a; do ty=$a; done
 f="$FAKE/clip.$(printf '%s' "$ty" | tr '/' '_')"
 [ -f "$f" ] && cat "$f"
 FAKE
-cat > "$t/bin/zenity" <<'FAKE'
-#!/bin/sh
-{ printf 'zenity'; for a; do printf ' [%s]' "$a"; done; echo; } >> "$FAKE/calls"
-[ -s "$FAKE/chosen" ] || exit 1
-cat "$FAKE/chosen"
-FAKE
+export FAKE_CHOOSER=$repo/test/fake-chooser
 cat > "$t/bin/qs" <<'FAKE'
 #!/bin/sh
+[ -n "${TAKUMI_CHOOSER_RESULT:-}" ] && exec "$FAKE_CHOOSER"
 printf 'qs %s\n' "$*" >> "$FAKE/calls"
 [ -e "$FAKE/qs-fail" ] && exit 1
 exit 0
@@ -161,16 +157,14 @@ sleep 1; touch "$s"; : > "$FAKE/calls"; run copy "$s" >/dev/null
 check "copy after a change: drawn again" 'grep -q "^python" "$FAKE/calls"'
 check "copy: usage, no sketch" '[[ "$(run copy)" == 2\|usage:* && "$(run copy "$t/other.json")" == 2\|* ]]'
 
-echo "$HOME/Documents/plan" > "$FAKE/chosen"
+mkdir -p "$HOME/Documents"; echo "$HOME/Documents/plan" > "$FAKE/chosen"
 res=$(run save "$s" png)
-check "save: the chooser starts in Pictures with its name; .png added ($res)" '[[ "$res" == "0|Saved plan.png in ~/Documents" && -s "$HOME/Documents/plan.png" ]] && grep -qF "zenity [--file-selection] [--save] [--confirm-overwrite] [--title=Save the sketch as PNG] [--filename=$HOME/Pictures/Sketch s.png] [--file-filter=PNG | *.png]" "$FAKE/calls"'
+check "save: the chooser starts in Pictures with its name; .png added ($res)" '[[ "$res" == "0|Saved plan.png in ~/Documents" && -s "$HOME/Documents/plan.png" ]] && grep -qF "chooser save|Save the sketch as PNG|$HOME/Pictures|Sketch s.png|[\"PNG\"]||0" "$FAKE/calls"'
 rm -f "$FAKE/chosen"
 check "save: nothing chosen is 3, and said" '[[ "$(run save "$s" pdf)" == "3|Not saved: no place was chosen" ]]'
 check "save: a place outside the home folder is 2" '[[ "$(run save "$s" pdf /tmp/plan.pdf)" == "2|Only into your home folder: /tmp/plan.pdf" ]]'
-mv "$t/bin/zenity" "$t/zenity"
-res1=$(run save "$s" pdf); res2=$(run save "$s" pdf)
+res1=$(WAYLAND_DISPLAY="" run save "$s" pdf); res2=$(WAYLAND_DISPLAY="" run save "$s" pdf)
 check "save without a chooser: Pictures, never over a file ($res2)" '[[ "$res1" == "0|Saved Sketch s.pdf in ~/Pictures" && "$res2" == "0|Saved Sketch s 2.pdf in ~/Pictures" ]]'
-mv "$t/zenity" "$t/bin/zenity"
 sketch "blank" "[]"
 check "save: nothing drawn is 3" '[[ "$(run save "$dir/blank.json" png "$HOME/x.png")" == "3|Nothing is drawn yet" ]]'
 check "save: usage" '[[ "$(run save "$s")" == 2\|usage:* && "$(run save "$s" gif)" == 2\|usage:* ]]'

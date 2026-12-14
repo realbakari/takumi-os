@@ -464,8 +464,26 @@ def check_chooser(folder):
     QTest.keyClick(view, Qt.Key_Down)
     QTest.keyClick(view, Qt.Key_Return)
     assert json.loads(root.property("response")) == dict(folder=str(uploads), name="notes.txt", filter=1, replace=False)
+    # Several files: Shift+Down a run, Space takes one back, Ctrl+A every file (never a folder), Enter opens them.
+    root.several()
+    QTest.qWait(80)
+    for key, mods in ((Qt.Key_Down, Qt.NoModifier), (Qt.Key_Down, Qt.NoModifier), (Qt.Key_Down, Qt.ShiftModifier),
+                      (Qt.Key_Down, Qt.ShiftModifier)):
+        QTest.keyClick(view, key, mods)
+    assert root.property("markedNames") == "a.png|b.pdf|c.mp4", root.property("markedNames")
+    assert root.property("acceptText") == "Open 3 files", root.property("acceptText")
+    QTest.keyClick(view, Qt.Key_Space)
+    assert root.property("markedNames") == "a.png|b.pdf", root.property("markedNames")
+    QTest.keyClick(view, Qt.Key_Return)
+    answer = json.loads(root.property("response"))
+    assert answer["names"] == ["a.png", "b.pdf"] and answer["folder"] == "/Pictures", answer
+    root.several()
+    QTest.qWait(80)
+    QTest.keyClick(view, Qt.Key_Down)
+    QTest.keyClick(view, Qt.Key_A, Qt.ControlModifier)
+    assert root.property("markedNames") == "a.png|b.pdf|c.mp4", root.property("markedNames")
     view.close()
-    print("Files chooser confirmation, Escape, keyboard save, MIME and glob changes and filtered upload passed")
+    print("Files chooser confirmation, Escape, keyboard save, MIME and glob changes, filtered upload and several files passed")
 
 
 if __name__ == "__main__":

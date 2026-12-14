@@ -361,7 +361,7 @@ Item {
         act(Words.tr("Sending what you copied…"), ["takumi", "phone", "send"].concat(phoneArgs), (code, out, err) => say(told(code, out, err, Words.tr("Sent")), code !== 0));
     }
     function chooseFiles() {
-        run(["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=" + Words.tr("Send to {name}", { name: name })], (code, out, err) => {
+        run(["takumi", "files", "choose", "--several", "--title", Words.tr("Send to {name}", { name: name })], (code, out, err) => {
             if (code === 0) sendFiles(out.filter(l => l.trim()));
         });
     }

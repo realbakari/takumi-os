@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Takumi's file chooser (qs -p shell/apps/chooser.qml, lib/files.sh's files_pick) in the tests that ask through
+# it. A test's fake qs runs this for -p. It says what it was asked in $FAKE/calls ("chooser mode|title|folder|
+# name|types|rules|several") and answers with the paths in $FAKE/chosen, one a line; nothing there is a cancel.
+set -euo pipefail
+printf 'chooser %s|%s|%s|%s|%s|%s|%s\n' "$TAKUMI_CHOOSER_MODE" "$TAKUMI_CHOOSER_TITLE" "$TAKUMI_FILES_START" "$TAKUMI_CHOOSER_NAME" \
+  "$TAKUMI_CHOOSER_FILTERS" "$TAKUMI_CHOOSER_RULES" "$TAKUMI_CHOOSER_MULTIPLE" >> "$FAKE/calls"
+[[ -s "$FAKE/chosen" ]] || exit 0
+jq -Rn --arg several "$TAKUMI_CHOOSER_MULTIPLE" '[inputs | select(. != "")] as $p | ($p[0] | sub("/[^/]*$"; "")) as $f
+  | {folder: (if $f == "" then "/" else $f end), name: ($p[0] | sub(".*/"; "")), filter: 0, replace: false}
+  + (if $several == "1" then {names: [$p[] | sub(".*/"; "")]} else {} end)' < "$FAKE/chosen" > "$TAKUMI_CHOOSER_RESULT"

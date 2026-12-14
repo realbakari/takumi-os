@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Contract checks for signing a PDF (commands/pdf/sign, lib/pdf.sh, lib/files.sh, commands/palette/files) against fake
-# tools: Python with pikepdf, the shell's signature pad (qs), the file chooser (zenity), the clipboard (wl-paste),
+# tools: Python with pikepdf, the shell's signature pad (qs), Takumi's file chooser (test/fake-chooser), the clipboard (wl-paste),
 # ImageMagick and fontconfig. Which PDF is offered, the signature drawn, typed or kept, the page and corner, the
 # signed copy beside the original and never over anything, and what fails. Where a real Python has pikepdf and
 # Pillow, the signature is also stamped on real pages, turned ones included.
@@ -32,20 +32,16 @@ case "$1" in
 esac
 FAKE
 # The shell: the signature pad draws (writing the ink), is put away, or is not there.
+export FAKE_CHOOSER=$repo/test/fake-chooser
 cat > "$t/bin/qs" <<'FAKE'
 #!/bin/sh
+[ -n "${TAKUMI_CHOOSER_RESULT:-}" ] && exec "$FAKE_CHOOSER"
 printf 'qs %s\n' "$*" >> "$FAKE/calls"
 [ -e "$FAKE/qs-fail" ] && exit 1
 case "$*" in
   *"call signature draw"*) printf 'ink' > "$8"; echo true ;;
   *"call signature progress"*) if [ -e "$FAKE/pad-away" ]; then echo cancelled; else echo done; fi ;;
 esac
-FAKE
-cat > "$t/bin/zenity" <<'FAKE'
-#!/bin/sh
-printf 'zenity %s\n' "$*" >> "$FAKE/calls"
-[ -s "$FAKE/chosen" ] || exit 1
-cat "$FAKE/chosen"
 FAKE
 cat > "$t/bin/wl-paste" <<'FAKE'
 #!/bin/sh
@@ -126,7 +122,7 @@ check "the copied PDF is offered first; one page is the page ($out)" '[[ "$out" 
 reset; mkdir -p "$HOME/.local/share/takumi"; printf 'ink' > "$sig"
 printf '%%PDF-1.4' > "$t/elsewhere.pdf"; echo "$t/elsewhere.pdf" > "$FAKE/chosen"
 out=$(talk 'no\nyes\nyes\n')
-check "no to the newest: the chooser opens in Downloads, for PDFs" 'grep -q "^zenity --file-selection --title=Choose the PDF to sign --filename=$HOME/Downloads/ --file-filter=PDFs | \*.pdf \*.PDF" "$FAKE/calls" && [[ "$out" == *"done Signed at the bottom right of page 3: elsewhere (signed).pdf"*"rc=0" ]]'
+check "no to the newest: the chooser opens in Downloads, for PDFs" 'grep -qF "chooser open|Choose the PDF to sign|$HOME/Downloads||[\"PDFs\"]|[[[0,\"*.PDF\"],[0,\"*.pdf\"]]]|0" "$FAKE/calls" && [[ "$out" == *"done Signed at the bottom right of page 3: elsewhere (signed).pdf"*"rc=0" ]]'
 rm -f "$FAKE/chosen"
 check "nothing chosen: 3, and said" '[[ "$(talk "no\n" | tail -n 2)" == "$(said "No PDF was chosen, so nothing was signed" "rc=3")" ]]'
 

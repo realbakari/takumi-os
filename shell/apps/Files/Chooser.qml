@@ -12,9 +12,12 @@ FocusScope {
     property alias filename: field.text
     property var formats: []
     property int formatIndex: 0
+    // Opening several files at once (Drop, Phone): Ctrl or Space adds one, Shift a run, Ctrl+A every one shown.
+    property bool multiple: false
     property bool confirming: false
     readonly property bool saving: mode === "save"
     readonly property bool folders: mode === "folder"
+    readonly property bool several: multiple && mode === "open"
     readonly property bool wide: width >= Style.space(610)
     readonly property int pad: Style.stepBlock
     readonly property int row: Math.max(Style.space(32), Style.body + Style.stepGroup)
@@ -22,9 +25,10 @@ FocusScope {
     readonly property var visibleItems: store.view.filter(item => item.kind === "folder" ||
         (!folders && item.kind !== "link" && (saving || !formats.length || item.filters?.includes(formatIndex))))
     readonly property int visibleIndex: visibleItems.findIndex(item => item.name === store.cursorName)
+    readonly property var marked: several ? visibleItems.filter(item => item.kind !== "folder" && store.chosen[item.name] === true) : []
     readonly property bool valid: store.loaded && !store.problem && (saving
         ? store.writable && filename.trim() !== "" && filename !== "." && filename !== ".." && !filename.includes("/")
-        : folders || (visibleIndex >= 0 && visibleItems[visibleIndex].kind !== "folder"))
+        : folders || marked.length > 0 || (visibleIndex >= 0 && visibleItems[visibleIndex].kind !== "folder"))
     signal cancelled()
     signal accepted(var answer)
     focus: true
@@ -32,15 +36,28 @@ FocusScope {
     function activate(item) {
         if (item.kind === "folder") store.go(store.pathOf(item), "");
         else if (saving) { filename = item.name; field.forceActiveFocus(); }
-        else { store.pick(item.name); submit(); }
+        else { if (!several || !marked.length) store.pick(item.name); submit(); }  // Enter opens what is chosen
+    }
+    function chooseFiles() {  // every file shown; folders are gone into, never opened
+        const c = Object.create(null);
+        for (const item of visibleItems) if (item.kind !== "folder") c[item.name] = true;
+        store.chosen = c;
+        if (!store.cursorName && marked.length) store.cursorName = marked[0].name;
+    }
+    function mark(name, how) {  // a click with the keys held: Ctrl adds or takes away one, Shift a run
+        const at = store.positions[name];
+        if (at === undefined) return;
+        if (how === "one") store.toggle(at); else store.moveTo(at, true);
     }
     function submit() {
         if (!valid) return;
         const existing = saving && store.items.find(i => i.name === filename);
         if (existing && existing.kind === "folder") { activate(existing); filename = ""; return; }
         if (existing && !confirming) { confirming = true; cancel.forceActiveFocus(); return; }
-        accepted({ folder: store.folder, name: saving ? filename : folders && visibleIndex < 0 ? "" : store.cursorName,
-                   filter: formatIndex, replace: !!existing && confirming });
+        const answer = { folder: store.folder, name: saving ? filename : folders && visibleIndex < 0 ? "" : store.cursorName,
+                         filter: formatIndex, replace: !!existing && confirming };
+        if (several) answer.names = marked.length ? marked.map(item => item.name) : [store.cursorName];
+        accepted(answer);
     }
     function dismiss() {
         if (confirming) { confirming = false; field.forceActiveFocus(); }
@@ -59,6 +76,8 @@ FocusScope {
             store.up(); event.accepted = true;
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_H) {
             store.showHidden = !store.showHidden; event.accepted = true;
+        } else if (several && (event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_A) {
+            chooseFiles(); event.accepted = true;
         }
     }
     component Button: AppAction {
@@ -180,12 +199,15 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         model: picker.visibleItems
         currentIndex: picker.visibleIndex
-        function move(delta) {
-            if (count > 0) picker.store.pick(model[Math.max(0, Math.min(count - 1, picker.visibleIndex + delta))].name);
+        function move(delta, extend) {
+            if (count <= 0) return;
+            const name = model[Math.max(0, Math.min(count - 1, picker.visibleIndex + delta))].name;
+            if (extend && picker.several) picker.mark(name, "run"); else picker.store.pick(name);
         }
         keyNavigationEnabled: false
-        Keys.onDownPressed: event => { if (event.modifiers & Qt.AltModifier) event.accepted = false; else move(1); }
-        Keys.onUpPressed: event => { if (event.modifiers & Qt.AltModifier) event.accepted = false; else move(-1); }
+        Keys.onDownPressed: event => { if (event.modifiers & Qt.AltModifier) event.accepted = false; else move(1, event.modifiers & Qt.ShiftModifier); }
+        Keys.onUpPressed: event => { if (event.modifiers & Qt.AltModifier) event.accepted = false; else move(-1, event.modifiers & Qt.ShiftModifier); }
+        Keys.onSpacePressed: event => { if (picker.several && picker.visibleIndex >= 0) picker.mark(model[picker.visibleIndex].name, "one"); else event.accepted = false; }
         Keys.onReturnPressed: if (picker.visibleIndex >= 0) picker.activate(model[picker.visibleIndex])
         Keys.onEnterPressed: if (picker.visibleIndex >= 0) picker.activate(model[picker.visibleIndex])
         Label {
@@ -204,8 +226,11 @@ FocusScope {
             width: ListView.view.width
             height: picker.row
             radius: Style.slotRadius
-            color: picker.store.cursorName === modelData.name ? Theme.accentTint(Style.fillSelected)
-                 : pointer.containsMouse ? Theme.tint(Style.fillHover) : "transparent"
+            // Several: each file chosen is lit, and the cursor, when it is on something not chosen, is hovered.
+            readonly property bool lit: picker.several ? modelData.kind !== "folder" && picker.store.chosen[modelData.name] === true
+                                                       : picker.store.cursorName === modelData.name
+            color: lit ? Theme.accentTint(Style.fillSelected)
+                 : pointer.containsMouse || (picker.several && picker.store.cursorName === modelData.name) ? Theme.tint(Style.fillHover) : "transparent"
             Accessible.name: modelData.name
             Accessible.role: Accessible.ListItem
             Accessible.onPressAction: picker.activate(modelData)
@@ -213,8 +238,10 @@ FocusScope {
                 id: pointer
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: {
+                onClicked: mouse => {
                     entries.forceActiveFocus();
+                    if (picker.several && (mouse.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) { picker.mark(entry.modelData.name, "one"); return; }
+                    if (picker.several && (mouse.modifiers & Qt.ShiftModifier)) { picker.mark(entry.modelData.name, "run"); return; }
                     picker.store.pick(entry.modelData.name);
                     if (picker.saving && entry.modelData.kind !== "folder") picker.filename = entry.modelData.name;
                 }
@@ -288,7 +315,8 @@ FocusScope {
         Button {
             id: accept
             anchors { right: parent.right; bottom: parent.bottom; margins: picker.pad }
-            text: picker.confirming ? Words.tr("Replace") : picker.verb
+            text: picker.confirming ? Words.tr("Replace")
+                : picker.marked.length > 1 ? Words.n(picker.marked.length, "Open {n} file", "Open {n} files") : picker.verb
             primary: true
             enabled: picker.valid
             onClicked: picker.submit()

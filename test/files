@@ -319,5 +319,25 @@ rule=$t/bridge/.config/niri/takumi/defaults.kdl
 sed '/Choose in Files/d' config/niri/takumi/defaults.kdl > "$rule"
 for _ in 1 2; do HOME="$t/bridge" migrations/20261214033000-files-dialog.sh; done
 check "an existing desktop floats the chooser exactly once" 'cmp -s "$rule" config/niri/takumi/defaults.kdl'
+# takumi files choose: Takumi's chooser for commands and windows (shell/apps/chooser.qml), here test/fake-chooser.
+C=$t/choose; mkdir -p "$C/fake" "$C/bin" "$C/in/Sub"; : > "$C/in/a.png"; : > "$C/in/b b.PNG"; : > "$C/in/c.txt"
+printf '#!/bin/sh\n[ -n "${TAKUMI_CHOOSER_RESULT:-}" ] && exec "%s/test/fake-chooser"\nexit 0\n' "$repo" > "$C/bin/qs"; chmod +x "$C/bin/qs"
+choose() { FAKE=$C/fake PATH="$C/bin:$PATH" WAYLAND_DISPLAY=wayland-1 takumi files choose "$@"; }
+printf '%s\n' "$C/in/a.png" "$C/in/b b.PNG" > "$C/fake/chosen"
+check "choose --several: each file on a line, the type's extensions in either case" '[[ "$(choose --several --in "$C/in" --type Pictures png,.jpg)" == "$C/in/a.png"$'"'"'\n'"'"'"$C/in/b b.PNG" ]] && grep -qF "chooser open|Open|$C/in||[\"Pictures\"]|[[[0,\"*.JPG\"],[0,\"*.PNG\"],[0,\"*.jpg\"],[0,\"*.png\"]]]|1" "$C/fake/calls"'
+check "choose: one file, opening in Home when the folder is not there" ': > "$C/fake/calls"; [[ "$(choose --title "Pick one" --in "$C/nowhere")" == "$C/in/a.png" ]] && grep -qF "chooser open|Pick one|$HOME||[]||0" "$C/fake/calls"'
+echo "$C/in/Sub" > "$C/fake/chosen"
+check "choose: a folder chosen to open a file is not printed (1)" 'rc=0; out=$(choose) || rc=$?; (( rc == 1 )) && [[ -z "$out" ]]'
+check "choose --folder: the folder" '[[ "$(choose --folder)" == "$C/in/Sub" ]]'
+echo "$C/in/new.png" > "$C/fake/chosen"
+check "choose --save: where to save, its name filled in" ': > "$C/fake/calls"; [[ "$(choose --save "plan.png" --in "$C/in")" == "$C/in/new.png" ]] && grep -qF "chooser save|Save|$C/in|plan.png|" "$C/fake/calls"'
+printf '{"folder":"%s","name":"../x","filter":0,"replace":false}' "$C/in" > "$C/answer"
+printf '#!/bin/sh\ncp "%s" "$TAKUMI_CHOOSER_RESULT"\n' "$C/answer" > "$C/bin/qs"
+check "choose: a name with a slash in the answer is never printed" 'rc=0; out=$(choose --save x) || rc=$?; (( rc == 1 )) && [[ -z "$out" ]]'
+rm -f "$C/fake/chosen"; printf '#!/bin/sh\nexit 0\n' > "$C/bin/qs"
+check "choose: closed with nothing chosen is 1" 'rc=0; choose >/dev/null || rc=$?; (( rc == 1 ))'
+check "choose: no display is 3, and said" 'rc=0; err=$(FAKE=$C/fake PATH="$C/bin:$PATH" WAYLAND_DISPLAY= DISPLAY= takumi files choose 2>&1) || rc=$?; (( rc == 3 )) && [[ "$err" == *"needs Quickshell and a display"* ]]'
+check "choose: usage is 2; --several only opens" 'rc=0; choose --type x >/dev/null 2>&1 || rc=$?; r2=0; choose --save a --several >/dev/null 2>&1 || r2=$?; (( rc == 2 && r2 == 2 ))'
+check "choose: nothing is left in the runtime folder" '[[ -z "$(find "$XDG_RUNTIME_DIR" -name "takumi-choose.*")" ]]'
 echo "   $n files checks"
 exit $status

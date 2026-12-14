@@ -22,8 +22,8 @@ The session starts `takumi-files.service` after importing the display environmen
 If a different file manager is selected, the folder opens through the system default.
 
 The [file chooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.FileChooser.html)
-starts `takumi-chooser.service` on demand. Single downloads, single opens and ordinary folder
-selection use a separate Files window. Double-click a folder to enter it, use Alt+Up to go
+starts `takumi-chooser.service` on demand. Single downloads, opening one file or several, and
+ordinary folder selection use a separate Files window. Double-click a folder to enter it, use Alt+Up to go
 up, Ctrl+H for hidden items and Escape to cancel. Save asks before returning an existing
 filename. The portal returns the local file address to the app, which writes the download.
 Each request has its own private response directory in the session runtime folder.
@@ -34,7 +34,16 @@ apply a type or Escape to keep the original. Changing types clears a selection t
 no longer matches. The folder reader checks case-sensitive filename patterns and
 MIME types inferred from the filename without opening file contents.
 
-Multiple selection, batch saves, filtered folder requests, unsupported or oversized
+Takumi's own commands and windows open the same window with `takumi files choose`
+(`files_pick` in `lib/files.sh`): Drop and Phone to offer files, a VPN file, a
+picture for a theme or a photo, a PDF to sign, a video to trim, where a sketch is
+saved. In the Core, the Core steps aside for the chooser.
+
+When an app or Drop or Phone asks for several files: Ctrl+click or Space adds one,
+Shift+click or Shift+arrow a run, Ctrl+A every file shown (never a folder), and the
+button counts them ("Open 3 files"). Enter opens what is chosen.
+
+For apps, choosing several folders, batch saves, filtered folder requests, unsupported or oversized
 filter lists and application-specific option controls go to the GTK portal.
 Firefox defaults to the portal. Applications using their own dialogs
 or a user portal override can still display a different chooser.
@@ -64,6 +73,8 @@ takumi files paste [--json] <folder>   the files on the clipboard into a folder:
 takumi files keep [--remove] <folder>  keep a folder down the side, or let it go
 takumi files clip [--cut] <file…> | --held | --forget   the clipboard: files put on it, or cut; what is
                                        still cut; letting a cut go (hidden)
+takumi files choose [--save <name> | --folder | --several] [--title <words>] [--in <folder>] [--type <name> <ext,…>]
+                                       Takumi's file chooser for a script: prints each path chosen (hidden)
 takumi files watch | places | peek | with   what the window reads (hidden)
 ```
 

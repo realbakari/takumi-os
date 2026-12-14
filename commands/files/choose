@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Takumi's file chooser, for a script: prints the file or folder chosen
+usage: [--save <name>] [--folder] [--several] [--title <words>] [--in <folder>] [--type <name> <ext,ext…>]
+example: takumi files choose --several --in ~/Pictures --type Pictures jpg,png
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; . "$l/words.sh"; break; }; done
+declare -F files_pick >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# The window apps get through the desktop portal (shell/apps/chooser.qml), for Takumi's own commands and
+# windows: Drop and Phone offer the files chosen with --several. It opens in --in (Home when that is not a
+# folder); --save asks where to save, with <name> filled in; --folder asks for a folder. Each path chosen is
+# printed on a line of its own. Exit status: 0 chosen · 1 nothing chosen · 2 usage · 3 no chooser to open (no
+# Quickshell or no display).
+mode=open several=0 title="" dir=$HOME name="" type=()
+usage() { echo "usage: takumi files choose [--save <name>] [--folder] [--several] [--title <words>] [--in <folder>] [--type <name> <ext,ext…>]" >&2; exit 2; }
+while (( $# )); do
+  case "$1" in
+    --save) (( $# >= 2 )) || usage; mode=save name=$2; shift ;;
+    --folder) mode=folder ;;
+    --several) several=1 ;;
+    --title) (( $# >= 2 )) || usage; title=$2; shift ;;
+    --in) (( $# >= 2 )) || usage; dir=$2; shift ;;
+    --type) (( $# >= 3 )) || usage; IFS=, read -ra exts <<< "${3//./}"; type=("$2" "${exts[@]}"); shift 2 ;;
+    *) usage ;;
+  esac
+  shift
+done
+[[ "$mode" == open || "$several" == 0 ]] || { echo "takumi: --several is for opening files" >&2; exit 2; }
+if [[ -z "$title" ]]; then
+  case "$mode" in save) title=$(words "Save") ;; folder) title=$(words "Choose a folder") ;; *) title=$(words "Open") ;; esac
+fi
+rc=0; files_pick "$mode" "$title" "$dir" "$name" "$several" ${type[@]+"${type[@]}"} || rc=$?
+case "$rc" in 0|1) exit "$rc" ;; *) echo "takumi: the file chooser needs Quickshell and a display" >&2; exit 3 ;; esac

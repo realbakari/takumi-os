@@ -45,9 +45,19 @@ def selection(method, options, result):
     elif options.get("directory"):
         if not path.is_dir():
             raise ValueError("Choose a folder")
+    elif options.get("multiple") and "names" in result:
+        names = result["names"]
+        if (type(names) is not list or not names
+                or any(type(n) is not str or "/" in n or n in ("", ".", "..") or not (folder / n).is_file() for n in names)):
+            raise ValueError("Choose files")
+        return answer_for([folder / n for n in names], options, result)
     elif not path.is_file():
         raise ValueError("Choose a file")
-    answer = {"uris": GLib.Variant("as", [path.as_uri()])}
+    return answer_for([path], options, result)
+
+
+def answer_for(paths, options, result):
+    answer = {"uris": GLib.Variant("as", [p.as_uri() for p in paths])}
     if options.get("filters"):
         index = result["filter"]
         if type(index) is not int or not 0 <= index < len(options["filters"]):
@@ -73,7 +83,9 @@ class Dialog:
             labels = json.dumps([item[0] for item in filters])
             matches = json.dumps(rules) if method == "OpenFile" else ""
             # Preserve app-specific controls and multiple-selection semantics.
-            if (method == "SaveFiles" or options.get("choices") or options.get("multiple")
+            # Several files to open are chosen here too; several folders are not.
+            if (method == "SaveFiles" or options.get("choices")
+                    or (options.get("multiple") and (method != "OpenFile" or options.get("directory")))
                     or (options.get("directory") and filters)
                     or any(not patterns or any(kind not in (0, 1) for kind, _ in patterns) for patterns in rules)
                     or len(labels) + len(matches) > 65536):
@@ -89,6 +101,7 @@ class Dialog:
                        TAKUMI_CHOOSER_MODE=mode, TAKUMI_CHOOSER_APP=app, TAKUMI_CHOOSER_TITLE=title,
                        TAKUMI_CHOOSER_FILTERS=labels, TAKUMI_CHOOSER_RULES=matches,
                        TAKUMI_CHOOSER_FILTER=str(filters.index(current) if current in filters else 0),
+                       TAKUMI_CHOOSER_MULTIPLE="1" if options.get("multiple") else "",
                        TAKUMI_CHOOSER_RESULT=str(self.result))
             self.child = subprocess.Popen(["qs", "-p", QML], env=env)
             GLib.timeout_add(100, self.poll)

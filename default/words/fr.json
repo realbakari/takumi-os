@@ -3181,5 +3181,18 @@
   "Choose as you go": "Choisir au fur et à mesure",
   "Starts empty": "Commence vide",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "Ceux-ci redémarrent sans cesse : {names} (journalctl --user -u <name> dit pourquoi)",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Ton téléphone est associé, mais KDE Connect n'est pas dans ce système : \"takumi phone pair\" le remet"
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Ton téléphone est associé, mais KDE Connect n'est pas dans ce système : \"takumi phone pair\" le remet",
+  "Open {n} file": {
+    "one": "Ouvrir {n} fichier",
+    "other": "Ouvrir {n} fichiers"
+  },
+  "Choose a folder": "Choisir un dossier",
+  "Save": "Enregistrer",
+  "Choose a VPN file": "Choisir un fichier VPN",
+  "VPN files (.conf, .ovpn)": "Fichiers VPN (.conf, .ovpn)",
+  "Choose a picture for your theme": "Choisir une image pour votre thème",
+  "There is no file chooser to open": "Aucun sélecteur de fichiers ne peut s'ouvrir",
+  "Give a picture instead: takumi theme from <picture>": "Indiquez plutôt une image : takumi theme from <picture>",
+  "There is no file chooser to open. Give a picture instead: takumi theme from <picture>": "Aucun sélecteur de fichiers ne peut s'ouvrir. Indiquez plutôt une image : takumi theme from <picture>",
+  "No picture chosen": "Aucune image choisie"
 }

@@ -46,16 +46,51 @@ files_copied() {
   return 0
 }
 
-# files_choose <title> <folder> <filter name> <ext...>: the file chooser (zenity, GTK, so it wears the theme), opening
-# in that folder. Prints the path; returns 1 when nothing was chosen, 2 when there is no chooser to open.
-files_choose() {
-  local title=$1 dir=$2 name=$3 globs="" e; shift 3
-  command -v zenity >/dev/null && [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] || return 2
-  for e in "$@"; do globs="$globs *.$e *.$(printf '%s' "$e" | tr '[:lower:]' '[:upper:]')"; done
+# files_pick <mode> <title> <folder> <name> <several> [<type name> <ext…>]: Takumi's own file chooser
+# (shell/apps/chooser.qml, the window apps get through the desktop portal), a Quickshell window of its own,
+# opening in <folder>. mode is open, save (with <name> filled in) or folder; several is 1 to open more than one
+# file. With a type, only files with those extensions (either case) are shown. Prints each path chosen, one a
+# line: an existing file to open, a folder, or where to save in a folder that can be written to. Returns 1 when
+# nothing was chosen, 2 when there is no chooser to open (no Quickshell, no display, or the window missing).
+files_pick() {
+  local mode=$1 title=$2 dir=$3 name=$4 several=$5 labels="[]" rules="" qml="" c run p any=1
+  shift 5
+  for c in "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../shell/apps/chooser.qml" /usr/share/takumi/shell/apps/chooser.qml; do
+    [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/chooser.qml; break; }
+  done
+  [[ -n "$qml" ]] && command -v qs >/dev/null && command -v jq >/dev/null && [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] || return 2
+  if (( $# )); then
+    labels=$(jq -cn --arg l "$1" '[$l]'); shift
+    # The rules the folder reader matches each name against (lib/files.sh's listing): one type, its globs.
+    [[ "$mode" == open ]] && rules=$(printf '%s\n' "$@" | jq -Rsc '[[split("\n")[] | select(. != "") | (., ascii_upcase) | [0, "*." + .]] | unique]')
+  fi
+  [[ -d "$dir" ]] || dir=$HOME
+  run=$(mktemp -d "${XDG_RUNTIME_DIR:-/nonexistent}/takumi-choose.XXXXXX" 2>/dev/null || mktemp -d "${TMPDIR:-/tmp}/takumi-choose.XXXXXX") || return 2
   # In the Core, the Core steps aside for the chooser; its next question brings it back.
   if [[ "${TAKUMI_CORE:-}" == 1 ]]; then qs -c takumi ipc --any-display call core close >/dev/null 2>&1 || true; fi
-  zenity --file-selection --title="$title" --filename="$dir/" --file-filter="$name |$globs" 2>/dev/null
+  TAKUMI_FILES_START=$dir TAKUMI_CHOOSER_MODE=$mode TAKUMI_CHOOSER_TITLE=$title TAKUMI_CHOOSER_NAME=$name \
+    TAKUMI_CHOOSER_APP="" TAKUMI_CHOOSER_FILTERS=$labels TAKUMI_CHOOSER_RULES=$rules TAKUMI_CHOOSER_FILTER=0 \
+    TAKUMI_CHOOSER_MULTIPLE=$several TAKUMI_CHOOSER_RESULT=$run/answer qs -p "$qml" </dev/null >/dev/null 2>&1 || true
+  # The answer is a folder and names in it. Only what still holds is printed: a name with no slash or line
+  # break, a file that is there to open, a folder that is there, a folder that can be written to for a save.
+  while IFS= read -r p; do
+    case "$mode" in
+      open) [[ -f "$p" ]] || continue ;;
+      folder) [[ -d "$p" ]] || continue ;;
+      *) [[ -d "${p%/*}/" && -w "${p%/*}/" && ! -d "$p" ]] || continue ;;
+    esac
+    printf '%s\n' "$p"; any=0
+  done < <(jq -r 'def ok: type == "string" and . != "" and . != "." and . != ".." and (test("[/\n\r]") | not);
+      (.folder | select(type == "string" and startswith("/")) | rtrimstr("/")) as $f
+      | if (.names | type) == "array" then .names[] | select(ok) | "\($f)/\(.)"
+        elif .name == "" then (if $f == "" then "/" else $f end)
+        else .name | select(ok) | "\($f)/\(.)" end' "$run/answer" 2>/dev/null)
+  rm -rf "${run:?}"
+  return "$any"
 }
+
+# files_choose <title> <folder> <filter name> <ext…>: one file to open, in Takumi's chooser (files_pick).
+files_choose() { local title=$1 dir=$2; shift 2; files_pick open "$title" "$dir" "" 0 "$@"; }
 
 # files_beside <file> <word> [ext]: where what is made from it goes, next to it and never over anything:
 # "contract (signed).pdf", then "contract (signed 2).pdf". With an ext, that ending instead of its own. A folder

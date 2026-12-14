@@ -36,14 +36,10 @@ exit 0
 FAKE
 printf '#!/bin/sh\nexit 1\n' > "$t/bin/pgrep"
 printf '#!/bin/sh\necho "$HOME/Videos"\n' > "$t/bin/xdg-user-dir"
-cat > "$t/bin/zenity" <<'FAKE'
-#!/bin/sh
-printf 'zenity %s\n' "$*" >> "$FAKE/calls"
-[ -s "$FAKE/chosen" ] || exit 1
-cat "$FAKE/chosen"
-FAKE
+export FAKE_CHOOSER=$repo/test/fake-chooser
 cat > "$t/bin/qs" <<'FAKE'
 #!/bin/sh
+[ -n "${TAKUMI_CHOOSER_RESULT:-}" ] && exec "$FAKE_CHOOSER"
 if [ -n "${TAKUMI_FILES_START:-}" ]; then
   printf 'files %s/%s\n' "$TAKUMI_FILES_START" "$TAKUMI_FILES_SELECT" >> "$FAKE/calls"
 else
@@ -136,7 +132,7 @@ check "the video you copied comes first" '[[ "$(talk "yes\nfirst 5 seconds\n" | 
 printf '#!/bin/sh\nexit 1\n' > "$t/bin/wl-paste"
 reset; printf 'x' > "$t/other.mkv"; echo "$t/other.mkv" > "$FAKE/chosen"
 out=$(talk 'no\nfirst 5 seconds\n')
-check "no to the newest: the chooser opens in Videos, for videos" 'grep -q "^zenity --file-selection --title=Choose the video to trim --filename=$v/ --file-filter=Videos | \*.mp4 \*.MP4 \*.mov" "$FAKE/calls" && [[ "$out" == *"done Trimmed to 0:05, 0:00 to 0:05: other (trimmed).mkv"*"rc=0" ]]'
+check "no to the newest: the chooser opens in Videos, for videos" 'grep -q "^chooser open|Choose the video to trim|$v||\[\"Videos\"\]|.*\"\*\.MP4\".*|0$" "$FAKE/calls" && [[ "$out" == *"done Trimmed to 0:05, 0:00 to 0:05: other (trimmed).mkv"*"rc=0" ]]'
 rm -f "$FAKE/chosen"
 check "nothing chosen: 3" '[[ "$(talk "no\n" | tail -n 2)" == "$(said "No video was chosen, so nothing was trimmed" "rc=3")" ]]'
 check "the newest is found in Recordings too" 'sleep 1; printf r > "$v/Recordings/2026-12-07 10-00-00.mp4"; [[ "$(talk "no\n" | head -n 1)" == "confirm Trim 2026-12-07 10-00-00.mp4, your newest video?" ]]'

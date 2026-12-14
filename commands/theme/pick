@@ -7,17 +7,17 @@ words: theme look colours colors picture photo image wallpaper background make c
 glyph: picture
 ABOUT
 set -euo pipefail
-# zenity's file chooser (GTK, so it wears the theme), opening in Pictures; then takumi theme from, which
-# shows the new theme in the Core. Exit status: 0 made, or no picture chosen · 4 zenity is not installed ·
-# else takumi theme from's.
-if ! command -v zenity >/dev/null; then
-  takumi notice drop "Choosing a picture needs zenity" "or give one: takumi theme from <picture>" >/dev/null 2>&1 || true
-  echo "Choosing a picture needs zenity; or give one: takumi theme from <picture>"; exit 4
-fi
-start="$HOME/Pictures/"; [[ -d "$start" ]] || start="$HOME/"
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; . "$l/words.sh"; break; }; done
+declare -F files_choose >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
+# Takumi's file chooser (files_choose), opening in Pictures; then takumi theme from, which shows the new theme
+# in the Core. Exit status: 0 made, or no picture chosen · 4 there is no chooser to open (no Quickshell or no
+# display) · else takumi theme from's.
 rc=0
-pic=$(zenity --file-selection --title="Choose a picture for your theme" --filename="$start" \
-  --file-filter="Pictures | *.jpg *.jpeg *.png *.webp *.heic *.heif *.avif *.bmp *.gif *.tif *.tiff *.JPG *.JPEG *.PNG *.WEBP *.HEIC *.HEIF *.AVIF" \
-  2>/dev/null) || rc=$?
-if (( rc != 0 )) || [[ -z "$pic" ]]; then echo "No picture chosen"; exit 0; fi
+pic=$(files_choose "$(words "Choose a picture for your theme")" "$HOME/Pictures" "$(words "Pictures")" \
+  jpg jpeg png webp heic heif avif bmp gif tif tiff) || rc=$?
+if (( rc == 2 )); then
+  takumi notice drop "$(words "There is no file chooser to open")" "$(words "Give a picture instead: takumi theme from <picture>")" >/dev/null 2>&1 || true
+  words "There is no file chooser to open. Give a picture instead: takumi theme from <picture>"; exit 4
+fi
+if (( rc != 0 )) || [[ -z "$pic" ]]; then words "No picture chosen"; exit 0; fi
 exec takumi theme from "$pic"

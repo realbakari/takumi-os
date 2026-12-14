@@ -36,9 +36,9 @@ esac
 FAKE
 printf '#!/usr/bin/env bash\nprintf "sudo %%s\\n" "$*" >> "$FAKE/calls"\n[[ -f "$FAKE/refuse" ]] && exit 1\n[[ "$1" == -A ]] && shift\nexec "$@"\n' > "$BIN/sudo"
 printf '#!/bin/sh\nprintf "gsettings %%s\\n" "$*" >> "$FAKE/calls"\n[ "$1" = get ] && { cat "$FAKE/icon-theme" 2>/dev/null || echo "'"'"'Adwaita'"'"'"; }\nexit 0\n' > "$BIN/gsettings"
-printf '#!/bin/sh\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n[ -f "$FAKE/noshell" ] && exit 1\nexit 0\n' > "$BIN/qs"
+export FAKE_CHOOSER=$repo/test/fake-chooser
+printf '#!/bin/sh\n[ -n "${TAKUMI_CHOOSER_RESULT:-}" ] && exec "$FAKE_CHOOSER"\nprintf "qs %%s\\n" "$*" >> "$FAKE/calls"\n[ -f "$FAKE/noshell" ] && exit 1\nexit 0\n' > "$BIN/qs"
 printf '#!/bin/sh\ncat "$FAKE/fonts"\n' > "$BIN/fc-list"
-printf '#!/bin/sh\nprintf "zenity %%s\\n" "$*" >> "$FAKE/calls"\ncat "$FAKE/chosen" 2>/dev/null\nexit "$(cat "$FAKE/zenity-rc" 2>/dev/null || echo 0)"\n' > "$BIN/zenity"
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$FAKE/notices"; echo >> "$FAKE/notices"\n' > "$t/commands/notice/main"
 chmod +x "$BIN"/* "$t/commands/notice/main"
 
@@ -143,17 +143,15 @@ if ! command -v magick >/dev/null; then   # a computer with ImageMagick of its o
 fi
 mv "$BIN/magick.off" "$BIN/magick"
 
-# takumi theme pick: zenity's chooser, then takumi theme from.
+# takumi theme pick: Takumi's chooser, then takumi theme from.
 reset
 printf '%s\n' "$t/pics/beach.jpg" > "$FAKE/chosen"
-out=$(run takumi theme pick)
-check "a picture chosen: its theme made ($out)" '[[ -f "$HOME/.config/takumi/themes/beach/theme.toml" ]] && grep -q "^zenity --file-selection --title=Choose a picture for your theme" "$FAKE/calls"'
-: > "$FAKE/chosen"; echo 1 > "$FAKE/zenity-rc"
-out=$(run takumi theme pick)
+out=$(WAYLAND_DISPLAY=wayland-1 run takumi theme pick)
+check "a picture chosen: its theme made ($out)" '[[ -f "$HOME/.config/takumi/themes/beach/theme.toml" ]] && grep -q "^chooser open|Choose a picture for your theme|$HOME" "$FAKE/calls"'
+: > "$FAKE/chosen"
+out=$(WAYLAND_DISPLAY=wayland-1 run takumi theme pick)
 check "the chooser closed: nothing made, no failure" '[[ "$out" == "0|No picture chosen" ]]'
-mv "$BIN/zenity" "$BIN/zenity.off"
-if ! command -v zenity >/dev/null; then out=$(run takumi theme pick); check "no zenity: 4 ($out)" '[[ "${out%%|*}" == 4 ]]'; fi
-mv "$BIN/zenity.off" "$BIN/zenity"
+out=$(WAYLAND_DISPLAY="" DISPLAY="" run takumi theme pick); check "no chooser to open (no display): 4 ($out)" '[[ "${out%%|*}" == 4 ]]'
 
 # takumi theme check: Takumi's own themes pass; a theme with grey text on grey says what is wrong.
 mkdir -p "$HOME/.config/takumi/themes/murky"

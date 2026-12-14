@@ -3198,5 +3198,18 @@
   "Choose as you go": "Unterwegs wählen",
   "Starts empty": "Beginnt leer",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "Diese starten immer wieder neu: {names} (journalctl --user -u <name> sagt warum)",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Dein Handy ist gekoppelt, aber KDE Connect ist nicht in diesem System: \"takumi phone pair\" holt es zurück"
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Dein Handy ist gekoppelt, aber KDE Connect ist nicht in diesem System: \"takumi phone pair\" holt es zurück",
+  "Open {n} file": {
+    "one": "{n} Datei öffnen",
+    "other": "{n} Dateien öffnen"
+  },
+  "Choose a folder": "Ordner wählen",
+  "Save": "Speichern",
+  "Choose a VPN file": "VPN-Datei wählen",
+  "VPN files (.conf, .ovpn)": "VPN-Dateien (.conf, .ovpn)",
+  "Choose a picture for your theme": "Bild für dein Design wählen",
+  "There is no file chooser to open": "Es lässt sich keine Dateiauswahl öffnen",
+  "Give a picture instead: takumi theme from <picture>": "Gib stattdessen ein Bild an: takumi theme from <picture>",
+  "There is no file chooser to open. Give a picture instead: takumi theme from <picture>": "Es lässt sich keine Dateiauswahl öffnen. Gib stattdessen ein Bild an: takumi theme from <picture>",
+  "No picture chosen": "Kein Bild gewählt"
 }

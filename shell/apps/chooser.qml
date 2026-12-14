@@ -1,4 +1,5 @@
-// One process per portal request. The broker supplies a private response path.
+// One process per request: from the portal (default/files/chooser.py) or a command (takumi files choose).
+// Whoever starts it supplies a private response path.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -33,6 +34,7 @@ ShellRoot {
             filename: Quickshell.env("TAKUMI_CHOOSER_NAME")
             formats: JSON.parse(Quickshell.env("TAKUMI_CHOOSER_FILTERS") || "[]")
             formatIndex: Number(Quickshell.env("TAKUMI_CHOOSER_FILTER") || "0")
+            multiple: Quickshell.env("TAKUMI_CHOOSER_MULTIPLE") === "1"
             onCancelled: Qt.quit()
             onAccepted: answer => { response.setText(JSON.stringify(answer)); Qt.quit(); }
         }

@@ -44,7 +44,7 @@ Item {
         else if (closed || !page.running) start();
         // Still opening: what was added joins the offer once the page is open (heard, "open").
     }
-    // Files picked in the file chooser (zenity, GTK, so it wears the theme), offered as if let go on the window.
+    // Files picked in Takumi's file chooser (takumi files choose), offered as if let go on the window.
     function choose() { if (!chooser.running) chooser.running = true; }
     function reveal(path) { Quickshell.execDetached(["takumi", "app", "open", "files", path.replace(/\/[^\/]*$/, "")]); }
     function start() {
@@ -97,7 +97,7 @@ Item {
     }
     Process {
         id: chooser
-        command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=" + Words.tr("Offer files")]
+        command: ["takumi", "files", "choose", "--several", "--title", Words.tr("Offer files")]
         stdout: StdioCollector {
             onStreamFinished: store.add(text.split("\n").filter(f => f.trim() !== ""))
         }

@@ -30,8 +30,8 @@ camera will not do, and what the page is doing: "Waiting for a phone to scan it"
 
 **Offered.** Each file with its size. A device that takes one is tied to it: "going to iPhone at
 192.168.1.20" with a line for how far it has gone, then "taken by …". Files let go anywhere on the window
-are offered at once, under the same code, and so are files picked with "Choose files…" under the list (the
-file chooser is zenity's). With nothing offered, the list says what Drop does in one sentence instead: files
+are offered at once, under the same code, and so are files picked with "Choose files…" under the list (in
+Takumi's own file chooser, where Ctrl+click, Shift+click and Ctrl+A choose several). With nothing offered, the list says what Drop does in one sentence instead: files
 chosen or let go are taken by a phone that scans the code, and what a phone sends goes to Downloads.
 
 **Arrived.** What a phone sent back: the name, its size, who it came from and the folder it is in. Pressing

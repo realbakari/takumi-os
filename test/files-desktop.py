@@ -54,8 +54,10 @@ if 'TAKUMI_CHOOSER_RESULT' in env:
             assert json.loads(env["TAKUMI_CHOOSER_RULES"]) == [[[0, "*.pdf"]], [[1, "image/*"]]]
             assert index == 1
             index = int(Path("filter-switch").read_text())
-        Path(env['TAKUMI_CHOOSER_RESULT']).write_text(json.dumps(dict(
-            folder=folder, name=env['TAKUMI_CHOOSER_NAME'], filter=index, replace=False)))
+        answer = dict(folder=folder, name=env['TAKUMI_CHOOSER_NAME'], filter=index, replace=False)
+        if env.get("TAKUMI_CHOOSER_MULTIPLE") == "1":
+            answer["names"] = json.loads(Path("several").read_text())
+        Path(env['TAKUMI_CHOOSER_RESULT']).write_text(json.dumps(answer))
 else:
     Path('launch.tmp').write_text(json.dumps([folder, json.loads(env['TAKUMI_FILES_NAMES']), env['TAKUMI_FILES_DETAILS']]))
     Path('launch.tmp').rename('launch')
@@ -122,6 +124,13 @@ with TemporaryDirectory() as tmp:
         assert choose("OpenFile", current_file=upload, current_filter=GLib.Variant("(sa(us))", pdf)) == (
             0, {"uris": [a.as_uri()], "current_filter": pdf})
         folder = GLib.Variant("ay", bytes(downloads) + b"\0")
+        # Several files to upload: Takumi's window, every file in the answer; a name that is not a file there fails.
+        Path("several").write_text(json.dumps([a.name, b.name]))
+        many = dict(current_folder=folder, multiple=GLib.Variant("b", True))
+        assert choose("OpenFile", **many) == (0, {"uris": [a.as_uri(), b.as_uri()]})
+        Path("several").write_text(json.dumps([a.name, "../escape.pdf"]))
+        assert choose("OpenFile", **many) == (2, {})
+        Path("several").unlink()
         assert choose("OpenFile", current_folder=folder, directory=GLib.Variant("b", True)) == (0, {"uris": [downloads.as_uri()]})
         target = downloads / "New #1.pdf"
         assert save(target) == (0, {"uris": [target.as_uri()], "current_filter": ("PDF", [(0, "*.pdf")])})
@@ -132,4 +141,4 @@ with TemporaryDirectory() as tmp:
         assert not target.exists() and a.read_text() == "original"
         assert not list(home.glob("takumi-choose-*"))
     os.chdir(ROOT)
-    print("Files handled browser reveal, properties, filtered upload, folder, save, conflict and cancel on D-Bus")
+    print("Files handled browser reveal, properties, filtered upload, several files, folder, save, conflict and cancel on D-Bus")

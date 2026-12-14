@@ -3251,5 +3251,18 @@
   "Choose as you go": "Chagua unapoendelea",
   "Starts empty": "Huanza tupu",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "Hizi zinaendelea kuanza upya: {names} (journalctl --user -u <name> inaeleza kwa nini)",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Simu yako imeunganishwa, lakini KDE Connect haipo kwenye mfumo huu: \"takumi phone pair\" huirudisha"
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "Simu yako imeunganishwa, lakini KDE Connect haipo kwenye mfumo huu: \"takumi phone pair\" huirudisha",
+  "Open {n} file": {
+    "one": "Fungua faili {n}",
+    "other": "Fungua faili {n}"
+  },
+  "Choose a folder": "Chagua folda",
+  "Save": "Hifadhi",
+  "Choose a VPN file": "Chagua faili ya VPN",
+  "VPN files (.conf, .ovpn)": "Faili za VPN (.conf, .ovpn)",
+  "Choose a picture for your theme": "Chagua picha ya mandhari yako",
+  "There is no file chooser to open": "Hakuna kichagua faili cha kufungua",
+  "Give a picture instead: takumi theme from <picture>": "Badala yake toa picha: takumi theme from <picture>",
+  "There is no file chooser to open. Give a picture instead: takumi theme from <picture>": "Hakuna kichagua faili cha kufungua. Badala yake toa picha: takumi theme from <picture>",
+  "No picture chosen": "Hakuna picha iliyochaguliwa"
 }

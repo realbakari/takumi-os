@@ -85,7 +85,6 @@ orca               # the screen reader (takumi switch reader)
 speech-dispatcher
 espeak-ng
 xdg-utils          # default apps: browser, mail, files (takumi app default)
-zenity             # the file chooser a VPN file is picked with
 restic             # backups: encrypted, every hour (takumi backup)
 age                # a sealed copy of Vault, with post-quantum keys (takumi vault export)
 rclone             # backups to a cloud you sign in to

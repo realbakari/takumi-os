@@ -3114,5 +3114,17 @@
   "Choose as you go": "随时选择",
   "Starts empty": "开始时为空",
   "These keep starting again: {names} (journalctl --user -u <name> says why)": "这些在不断重新启动：{names}（journalctl --user -u <name> 说明原因）",
-  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "你的手机已配对，但此系统中没有 KDE Connect：\"takumi phone pair\" 可以装回"
+  "Your phone is paired, but KDE Connect is not in this system: \"takumi phone pair\" puts it back": "你的手机已配对，但此系统中没有 KDE Connect：\"takumi phone pair\" 可以装回",
+  "Open {n} file": {
+    "other": "打开 {n} 个文件"
+  },
+  "Choose a folder": "选择文件夹",
+  "Save": "保存",
+  "Choose a VPN file": "选择 VPN 文件",
+  "VPN files (.conf, .ovpn)": "VPN 文件 (.conf, .ovpn)",
+  "Choose a picture for your theme": "为主题选择一张图片",
+  "There is no file chooser to open": "没有可打开的文件选择器",
+  "Give a picture instead: takumi theme from <picture>": "请直接指定图片：takumi theme from <picture>",
+  "There is no file chooser to open. Give a picture instead: takumi theme from <picture>": "没有可打开的文件选择器。请直接指定图片：takumi theme from <picture>",
+  "No picture chosen": "未选择图片"
 }
