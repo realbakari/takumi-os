@@ -16,7 +16,7 @@ Item {
         color: "transparent"
         border.width: Style.hairline
         // Stronger on a light ground, where a 15% line all but vanishes (about 1.3:1).
-        border.color: bevel.lit ? Theme.accentTint(bevel.down ? 0.5 : 0.4) : Theme.tint(Theme.mode === "light" ? (bevel.down ? 0.3 : 0.24) : (bevel.down ? 0.18 : 0.15))
+        border.color: bevel.lit ? Theme.accentTint(bevel.down ? 0.5 : 0.4) : Theme.tint(Theme.mode === "light" ? (bevel.down ? 0.34 : 0.28) : (bevel.down ? 0.18 : 0.15))
         Behavior on border.color { ColorAnimation { duration: Style.recolor } }
     }
 }
