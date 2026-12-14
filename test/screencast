@@ -4,6 +4,9 @@
 # on a bus of its own, the whole request as xdg-desktop-portal makes it: a session, the sources, Start asking a
 # stand-in for the Core, then a stand-in for niri's screencast service recording the screen or the window
 # chosen, with its PipeWire stream, its place and size back to the app. Cancelled, refused, closed while asked.
+# The same backend asks the Core when an app wants the camera, your location and the like (Access): the
+# portal's sentence and a mark go to the Core, yes and no go back, choices go on to GTK, and an app giving up
+# ends the question.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 status=0; n=0
@@ -11,7 +14,9 @@ check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
 p=default/portal/core.py
 
 check "ScreenCast goes to Takumi's backend first, GNOME's after" 'grep -qx "org.freedesktop.impl.portal.ScreenCast=takumi-core;gnome;" etc/xdg/xdg-desktop-portal/niri-portals.conf'
-check "its portal file names the backend and ScreenCast, for niri" '[[ "$(sed -n "s/^DBusName=//p; s/^Interfaces=//p; s/^UseIn=//p" default/portal/takumi-core.portal | tr "\n" " ")" == "org.freedesktop.impl.portal.desktop.takumi.core org.freedesktop.impl.portal.ScreenCast; niri; " ]]'
+check "its portal file names the backend, ScreenCast and Access, for niri" '[[ "$(sed -n "s/^DBusName=//p; s/^Interfaces=//p; s/^UseIn=//p" default/portal/takumi-core.portal | tr "\n" " ")" == "org.freedesktop.impl.portal.desktop.takumi.core org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access; niri; " ]]'
+check "Access goes to Takumi's backend first, GTK's after" 'grep -qx "org.freedesktop.impl.portal.Access=takumi-core;gtk;" etc/xdg/xdg-desktop-portal/niri-portals.conf'
+check "the Core takes an access question, with the word for no and its mark" 'grep -q "function access(fifo: string, glyph: string, title: string)" shell/shell.qml && grep -q "function access(fifo, glyph, title)" shell/Sources/Approvals.qml && grep -q "confirmGlyph" shell/Core/Approval.qml'
 check "the bus starts it through its user unit" 'grep -qx "SystemdService=takumi-portal.service" default/portal/org.freedesktop.impl.portal.desktop.takumi.core.service && grep -qx "BusName=org.freedesktop.impl.portal.desktop.takumi.core" default/systemd/user/takumi-portal.service'
 check "installed with the session" 'grep -q "default/portal/core.py\" /usr/share/takumi/portal/core.py" install/steps/40-session.sh && grep -q "takumi-core.portal\" /usr/share/xdg-desktop-portal/portals/takumi-core.portal" install/steps/40-session.sh'
 check "the Core takes the question and draws the screens and windows" 'grep -q "function share(fifo: string, app: string, types: string, multiple: string, dynamic: string)" shell/shell.qml && grep -q "function shared(picked)" shell/Sources/Approvals.qml && grep -q "SharePick {" shell/Core/Approval.qml && grep -q "ScreencopyView" shell/Core/SharePick.qml'
@@ -141,6 +146,56 @@ r=$(req "window:42" 1 no keep)
 check "an answer the request did not allow: refused, nothing recorded" '[[ "$r" == "0 0 2 []" && ! -s "$t/mutter" ]]'
 r=$(req wait 1 no close)
 check "the app gives up while you choose: cancelled, nothing recorded" '[[ "$r" == "0 0 1 []" && ! -s "$t/mutter" ]]'
+
+# --- Access: the app's side as xdg-desktop-portal asks, and GTK's backend for choices.
+cat > "$t/access.py" <<'C'
+import sys
+from gi.repository import Gio, GLib
+icon, then = sys.argv[1], sys.argv[2]
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+N, P, I = "org.freedesktop.impl.portal.desktop.takumi.core", "/org/freedesktop/portal/desktop", "org.freedesktop.impl.portal.Access"
+opts = {"icon": GLib.Variant("s", icon), "deny_label": GLib.Variant("s", "Deny"), "grant_label": GLib.Variant("s", "Allow")}
+if then == "choices":
+    opts["choices"] = GLib.Variant("a(ssa(ss)s)", [("q", "Quality", [], "true")])
+args = GLib.Variant("(osssssa{sv})", ("/r/9", "org.example.Cam", "", "Allow Cam to Use the Camera?", "Cam wants to access the camera",
+                                      "This permission can be changed at any time from the privacy settings", opts))
+if then == "close":
+    GLib.timeout_add(1500, lambda: bus.call_sync(N, "/r/9", "org.freedesktop.impl.portal.Request", "Close", None, None, 0, 5000, None) and False)
+loop = GLib.MainLoop(); out = []
+bus.call(N, P, I, "AccessDialog", args, None, 0, 20000, None, lambda c, r: (out.append(c.call_finish(r).unpack()), loop.quit()))
+loop.run(); print(out[0][0], sorted(out[0][1].items()))
+C
+cat > "$t/gtk.py" <<'G'
+import os
+from gi.repository import Gio, GLib
+T = os.environ["T"]; I = "org.freedesktop.impl.portal.Access"
+x = f'<node><interface name="{I}"><method name="AccessDialog"><arg type="o"/><arg type="s"/><arg type="s"/><arg type="s"/><arg type="s"/><arg type="s"/><arg type="a{{sv}}"/><arg type="u" direction="out"/><arg type="a{{sv}}" direction="out"/></method></interface></node>'
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+def dialog(c, s, path, i, m, a, inv):
+    open(T + "/gtk", "a").write(a.unpack()[4] + "\n")
+    inv.return_value(GLib.Variant("(ua{sv})", (0, {"choices": GLib.Variant("a(ss)", [("q", "true")])})))
+bus.register_object("/org/freedesktop/portal/desktop", Gio.DBusNodeInfo.new_for_xml(x).interfaces[0], dialog, None, None)
+Gio.bus_own_name_on_connection(bus, "org.takumi.test.Gtk", 0, None, None)
+GLib.MainLoop().run()
+G
+cat > "$t/arun" <<'R'
+python3 "$T/gtk.py" & sleep 0.5
+TAKUMI_PORTAL_ASK=$T/ask TAKUMI_PORTAL_GTK=org.takumi.test.Gtk python3 "$P" & sleep 0.8
+python3 "$T/access.py" "$@"
+R
+acc() { : > "$t/asked"; : > "$t/gtk"; printf '%s\n' "$1" > "$t/answer"; shift
+  T=$t P=$PWD/$p timeout 40 dbus-run-session -- bash "$t/arun" "$@" 2>/dev/null | tail -n 1; }
+r=$(acc yes camera-web-symbolic plain)
+check "the camera, allowed in the Core: granted ($r)" '[[ "$r" == "0 []" ]]'
+check "the Core is asked with the camera's mark and the portal's own sentence" '[[ "$(cat "$t/asked")" == "access|video|Cam wants to access the camera||" ]]'
+r=$(acc "" find-location-symbolic plain)
+check "your location, not allowed: the app is told no, with the pin as its mark" '[[ "$r" == "1 []" && "$(cut -d"|" -f2 "$t/asked")" == pin ]]'
+r=$(acc yes some-other-symbolic plain)
+check "anything else wears the shield" '[[ "$r" == "0 []" && "$(cut -d"|" -f2 "$t/asked")" == shield ]]'
+r=$(acc yes camera-web-symbolic choices)
+check "choices to pick among go to GTK, its answer back to the app; the Core is not asked" '[[ "$r" == "0 [('"'"'choices'"'"', [('"'"'q'"'"', '"'"'true'"'"')])]" && "$(cat "$t/gtk")" == "Cam wants to access the camera" && ! -s "$t/asked" ]]'
+r=$(acc wait camera-web-symbolic close)
+check "the app gives up while you choose: cancelled" '[[ "$r" == "1 []" ]]'
 
 echo "   $n screencast checks"
 exit $status

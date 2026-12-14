@@ -34,7 +34,7 @@ default/app-faces/              /usr/share/takumi/app-faces/                Taku
 default/palette/emoji.tsv       /usr/share/takumi/default/palette/          the Palette's emoji
 default/words/<code>.json       /usr/share/takumi/default/words/            Takumi's own words in each language (docs/languages.md)
 default/keyring/                /usr/share/takumi/keyring/                  the keyring's password asked in the Core, in place of gcr-prompter (docs/approvals.md)
-default/portal/                 /usr/share/takumi/portal/                   the portal backend for what the Core asks for apps: sharing the screen (docs/approvals.md)
+default/portal/                 /usr/share/takumi/portal/                   the portal backend for what the Core asks for apps: sharing the screen, the camera, your location (docs/approvals.md)
 default/coding-agents/takumi/   /usr/share/takumi/coding-agents/takumi/     the skill Claude Code reads (linked into ~/.claude/skills)
 default/shell/title.*          /usr/share/takumi/default/shell/            terminal titles follow the running program (docs/the-strip.md)
 default/keyd/default.conf       /usr/share/takumi/default/keyd/             Harmony's layer, for turning it back on

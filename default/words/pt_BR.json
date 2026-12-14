@@ -3190,5 +3190,21 @@
   "There is no file chooser to open": "Não há seletor de arquivos para abrir",
   "Give a picture instead: takumi theme from <picture>": "Indique uma imagem: takumi theme from <picture>",
   "There is no file chooser to open. Give a picture instead: takumi theme from <picture>": "Não há seletor de arquivos para abrir. Indique uma imagem: takumi theme from <picture>",
-  "No picture chosen": "Nenhuma imagem escolhida"
+  "No picture chosen": "Nenhuma imagem escolhida",
+  "Don't allow": "Não permitir",
+  "Allow": "Permitir",
+  "An app wants your permission": "Um app pede sua permissão",
+  "Takumi remembers your answer; change it in App permissions": "O Takumi lembra sua resposta; mude-a em Permissões de apps",
+  "App permissions": "Permissões de apps",
+  "camera": "câmera",
+  "location": "localização",
+  "screenshots": "capturas de tela",
+  "background": "plano de fundo",
+  "running": "em segundo plano",
+  "allowed": "permitido",
+  "not allowed": "não permitido",
+  "asks each time": "pergunta sempre",
+  "Nothing is kept for {app}": "Nada está guardado para {app}",
+  "{app} asks again next time for: {what}": "{app} perguntará de novo na próxima vez: {what}",
+  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Nenhum app pediu a câmera, sua localização, capturas de tela, o plano de fundo ou rodar em segundo plano"
 }

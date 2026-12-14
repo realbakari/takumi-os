@@ -2,7 +2,8 @@
 // sends it, Esc says no. It waits on you, so its mark is amber. A wrong password rings the field in red,
 // shakes it (unless motion is reduced) and empties it. An AI agent's request asks no password: the exact takumi line
 // in mono, then No, Always for the agent (when it may be offered) and Allow once; Enter allows once, Esc says no.
-// A yes or no (the keyring's) is the same pair of answers with the asker's word for yes. An app asking to share
+// A yes or no (the keyring's, or an app asking for the camera or your location) is the same pair of answers with
+// the asker's words and mark. An app asking to share
 // the screen gets the screens and windows to choose from (SharePick), then Cancel and Share. See docs/approvals.md.
 import QtQuick
 import "../Look"
@@ -46,7 +47,7 @@ Item {
                 width: Style.iconSlot; height: width; radius: Style.slotRadius
                 color: Theme.withAlpha(Theme.waiting, Style.fillSlotCurrent)
                 anchors.verticalCenter: parent.verticalCenter
-                Icon { anchors.centerIn: parent; name: face.approvals.kind === "agent" ? "cmd" : face.sharing ? "display" : "lock"; color: Theme.waiting }
+                Icon { anchors.centerIn: parent; name: face.approvals.kind === "agent" ? "cmd" : face.sharing ? "display" : face.confirming && face.approvals.confirmGlyph ? face.approvals.confirmGlyph : "lock"; color: Theme.waiting }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -95,7 +96,7 @@ Item {
                 spacing: Style.space(8)
                 Repeater {
                     model: [
-                        { how: "no", words: face.confirming || face.sharing ? Words.tr("Cancel") : Words.tr("No"), shown: true },
+                        { how: "no", words: face.confirming ? Words.tr(face.approvals.confirmNo || "Cancel") : face.sharing ? Words.tr("Cancel") : Words.tr("No"), shown: true },
                         { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: !face.confirming && !face.sharing && face.approvals.agentGrantable },
                         { how: "once", words: face.sharing ? Words.tr("Share") : face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: true }
                     ]

@@ -3264,5 +3264,21 @@
   "There is no file chooser to open": "Hakuna kichagua faili cha kufungua",
   "Give a picture instead: takumi theme from <picture>": "Badala yake toa picha: takumi theme from <picture>",
   "There is no file chooser to open. Give a picture instead: takumi theme from <picture>": "Hakuna kichagua faili cha kufungua. Badala yake toa picha: takumi theme from <picture>",
-  "No picture chosen": "Hakuna picha iliyochaguliwa"
+  "No picture chosen": "Hakuna picha iliyochaguliwa",
+  "Don't allow": "Usiruhusu",
+  "Allow": "Ruhusu",
+  "An app wants your permission": "Programu inaomba ruhusa yako",
+  "Takumi remembers your answer; change it in App permissions": "Takumi inakumbuka jibu lako; libadilishe katika Ruhusa za programu",
+  "App permissions": "Ruhusa za programu",
+  "camera": "kamera",
+  "location": "mahali",
+  "screenshots": "picha za skrini",
+  "background": "mandharinyuma",
+  "running": "chinichini",
+  "allowed": "imeruhusiwa",
+  "not allowed": "haijaruhusiwa",
+  "asks each time": "inauliza kila mara",
+  "Nothing is kept for {app}": "Hakuna kilichohifadhiwa kwa {app}",
+  "{app} asks again next time for: {what}": "{app} itauliza tena wakati ujao kuhusu: {what}",
+  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Hakuna programu iliyoomba kamera, mahali ulipo, picha za skrini, mandharinyuma au kufanya kazi chinichini"
 }

@@ -3126,5 +3126,21 @@
   "There is no file chooser to open": "没有可打开的文件选择器",
   "Give a picture instead: takumi theme from <picture>": "请直接指定图片：takumi theme from <picture>",
   "There is no file chooser to open. Give a picture instead: takumi theme from <picture>": "没有可打开的文件选择器。请直接指定图片：takumi theme from <picture>",
-  "No picture chosen": "未选择图片"
+  "No picture chosen": "未选择图片",
+  "Don't allow": "不允许",
+  "Allow": "允许",
+  "An app wants your permission": "有应用请求你的许可",
+  "Takumi remembers your answer; change it in App permissions": "Takumi 会记住你的回答；可在“应用权限”中更改",
+  "App permissions": "应用权限",
+  "camera": "摄像头",
+  "location": "位置",
+  "screenshots": "截图",
+  "background": "背景",
+  "running": "后台运行",
+  "allowed": "已允许",
+  "not allowed": "不允许",
+  "asks each time": "每次询问",
+  "Nothing is kept for {app}": "没有为 {app} 保存任何内容",
+  "{app} asks again next time for: {what}": "{app} 下次会再次询问：{what}",
+  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "还没有应用请求摄像头、位置、截图、背景或后台运行"
 }

@@ -3132,5 +3132,21 @@
   "There is no file chooser to open": "開けるファイル選択画面がありません",
   "Give a picture instead: takumi theme from <picture>": "代わりに画像を指定してください: takumi theme from <picture>",
   "There is no file chooser to open. Give a picture instead: takumi theme from <picture>": "開けるファイル選択画面がありません。代わりに画像を指定してください: takumi theme from <picture>",
-  "No picture chosen": "画像は選ばれていません"
+  "No picture chosen": "画像は選ばれていません",
+  "Don't allow": "許可しない",
+  "Allow": "許可",
+  "An app wants your permission": "アプリが許可を求めています",
+  "Takumi remembers your answer; change it in App permissions": "Takumi はこの答えを覚えます。アプリの権限で変更できます",
+  "App permissions": "アプリの権限",
+  "camera": "カメラ",
+  "location": "位置情報",
+  "screenshots": "スクリーンショット",
+  "background": "背景",
+  "running": "バックグラウンド",
+  "allowed": "許可",
+  "not allowed": "不許可",
+  "asks each time": "毎回確認",
+  "Nothing is kept for {app}": "{app} について保存されているものはありません",
+  "{app} asks again next time for: {what}": "{app} は次回また確認します: {what}",
+  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "カメラ、位置情報、スクリーンショット、背景、バックグラウンド実行を求めたアプリはありません"
 }

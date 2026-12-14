@@ -37,6 +37,8 @@ QtObject {
     property string confirmTitle: ""
     property string confirmDetail: ""
     property string confirmYes: ""
+    property string confirmNo: ""      // the word for no; Cancel when empty
+    property string confirmGlyph: ""   // the card's mark; the lock when empty
 
     // What an app may see: its name, the kinds it asked for (1 screens, 2 windows, 3 both) and whether it may
     // have more than one.
@@ -127,7 +129,7 @@ QtObject {
     function confirmed(yes) {
         if (kind !== "confirm") return;
         writer.queue = writer.queue.concat([{ text: yes ? "yes" : "", fifo: confirmFifo }]);
-        confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = "";
+        confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; confirmNo = ""; confirmGlyph = "";
         writer.next();
     }
     // The sources chosen, as the portal reads them; an empty list for no.
@@ -143,7 +145,16 @@ QtObject {
         shareDynamic = /^[0-9]+$/.test(dynamic || "") ? dynamic : ""; shareFifo = fifo;
     }
     function confirm(fifo, title, detail, yes) {
+        confirmNo = ""; confirmGlyph = "";
         confirmTitle = title; confirmDetail = detail; confirmYes = yes; confirmFifo = fifo;
+    }
+    // An app asking for the camera, your location and the like (default/portal/core.py): the portal's own
+    // sentence for who wants what, already in your language, and Takumi's word on where the answer goes.
+    function access(fifo, glyph, title) {
+        confirmNo = "Don't allow"; confirmGlyph = glyph || "shield";
+        confirmTitle = title || Words.tr("An app wants your permission");
+        confirmDetail = "Takumi remembers your answer; change it in App permissions";
+        confirmYes = "Allow"; confirmFifo = fifo;
     }
     function cancel() {
         if (kind === "agent") { decide("no"); return; }
@@ -171,7 +182,7 @@ QtObject {
     function gone(fifo) {
         if (fifo !== "" && fifo === agentFifo) { agentFifo = ""; agentWho = ""; agentTitle = ""; agentLine = ""; agentGrantable = false; return; }
         if (fifo !== "" && fifo === shareFifo) { shareFifo = ""; shareApp = ""; return; }
-        if (fifo !== "" && fifo === confirmFifo) { confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; return; }
+        if (fifo !== "" && fifo === confirmFifo) { confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; confirmNo = ""; confirmGlyph = ""; return; }
         if (fifo !== askFifo) return;
         askFifo = ""; askWhy = ""; askWho = ""; askWhat = ""; askFailed = false; askTitle = ""; askDetail = ""; askHint = ""; askName = ""; askWrong = "";
     }

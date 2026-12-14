@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # Takumi's portal backend for the requests the Core answers: an app asking to share the screen
-# (org.freedesktop.impl.portal.ScreenCast). xdg-desktop-portal hands the request here (takumi-core.portal and
+# (org.freedesktop.impl.portal.ScreenCast), and an app asking for the camera, your location, screenshots, the
+# background or to run in the background (org.freedesktop.impl.portal.Access: a yes or no in the Core, which
+# xdg-desktop-portal keeps in its permission store; takumi privacy lists and takes those back). xdg-desktop-portal hands the request here (takumi-core.portal and
 # niri-portals.conf); the Core shows the screens and windows (shell/Core/SharePick.qml) through a private FIFO,
 # as takumi approve askpass does; the choice is recorded through niri's screencast service, which speaks
 # Mutter's org.gnome.Mutter.ScreenCast, and the PipeWire streams go back to the app. Nothing is recorded before
 # the choice, and nothing but the choice. The portal's backend interface:
 # https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.ScreenCast.html
+# https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Access.html
 # TAKUMI_PORTAL_ASK names another asker (the tests), TAKUMI_PORTAL_MUTTER another screencast service.
 import os
 import subprocess
@@ -17,6 +20,8 @@ from gi.repository import Gio, GLib
 NAME = "org.freedesktop.impl.portal.desktop.takumi.core"
 PATH = "/org/freedesktop/portal/desktop"
 CAST = "org.freedesktop.impl.portal.ScreenCast"
+ACCESS = "org.freedesktop.impl.portal.Access"
+GTK = os.environ.get("TAKUMI_PORTAL_GTK") or "org.freedesktop.impl.portal.desktop.gtk"
 REQUEST = "org.freedesktop.impl.portal.Request"
 SESSION = "org.freedesktop.impl.portal.Session"
 MUTTER = "org.gnome.Mutter.ScreenCast"                       # the interface niri speaks
@@ -27,6 +32,9 @@ ASK = os.environ.get("TAKUMI_PORTAL_ASK") or ""
 MONITOR, WINDOW = 1, 2
 CURSOR = {1: 0, 2: 1, 4: 2}  # the portal's hidden, embedded, metadata, as Mutter numbers them
 RESULT = "(ua{sv})"
+# The mark on the card, by the icon xdg-desktop-portal names for the request; anything else is a shield.
+GLYPHS = {"camera-web-symbolic": "video", "find-location-symbolic": "pin", "applets-screenshooter-symbolic": "shot",
+          "preferences-desktop-wallpaper-symbolic": "picture"}
 
 ARGS = '<arg type="o"/><arg type="o"/><arg type="s"/>'
 OUT = '<arg type="u" direction="out"/><arg type="a{sv}" direction="out"/>'
@@ -38,6 +46,10 @@ XML = f"""<node>
   <property name="AvailableSourceTypes" type="u" access="read"/>
   <property name="AvailableCursorModes" type="u" access="read"/>
   <property name="version" type="u" access="read"/>
+</interface>
+<interface name="{ACCESS}">
+  <method name="AccessDialog"><arg type="o"/><arg type="s"/><arg type="s"/><arg type="s"/><arg type="s"/><arg type="s"/>
+    <arg type="a{{sv}}"/>{OUT}</method>
 </interface>
 <interface name="{REQUEST}"><method name="Close"/></interface>
 <interface name="{SESSION}"><method name="Close"/><signal name="Closed"/>
@@ -246,6 +258,45 @@ class Portal:
             s.started = True
             self.start(s, handle, inv)
 
+    def access(self, conn, sender, path, iface, method, params, inv):
+        handle, app_id, _parent, title, subtitle, _body, options = params.unpack()
+        if options.get("choices"):
+            # Choices to pick among are GTK's to show; the Core asks only yes or no.
+            def forwarded(bus, result):
+                try:
+                    inv.return_value(bus.call_finish(result))
+                except GLib.Error:
+                    inv.return_value(GLib.Variant(RESULT, (2, {})))
+            self.bus.call(GTK, PATH, ACCESS, "AccessDialog", params, GLib.VariantType(RESULT),
+                          Gio.DBusCallFlags.NONE, 2147483647, None, forwarded)
+            return
+        # The portal's own sentence says who wants what ("Firefox wants to access the camera"), in your language.
+        what = (subtitle or title or "").strip()
+        glyph = GLYPHS.get(options.get("icon", ""), "shield")
+        asking = Asking()
+        done = [False]
+
+        def finish(status):
+            if done[0]:
+                return
+            done[0] = True
+            try:
+                self.bus.unregister_object(reg)
+            except Exception:
+                pass
+            inv.return_value(GLib.Variant(RESULT, (status, {})))
+
+        def closed(conn, sender, path, iface, method, params, cinv):
+            cinv.return_value(None)
+            asking.stop()
+            finish(1)
+        reg = self.bus.register_object(handle, IFACES[REQUEST], closed, None, None)
+
+        def work():
+            answer = asking.run(["access", glyph, what or app_name(app_id)])
+            GLib.idle_add(lambda: finish(0 if answer == "yes" else 1) and False)
+        threading.Thread(target=work, daemon=True).start()
+
     def start(self, s, handle, inv):
         asking = Asking()
         done = [False]
@@ -294,6 +345,7 @@ def main():
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     portal = Portal(bus)
     bus.register_object(PATH, IFACES[CAST], portal.call, portal.get, None)
+    bus.register_object(PATH, IFACES[ACCESS], portal.access, None, None)
     loop = GLib.MainLoop()
     Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE, None, lambda *a: loop.quit())
     loop.run()

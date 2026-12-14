@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Checks for takumi privacy (commands/privacy/main): the answers given in the Core when an app asked for the
+# camera, your location, screenshots, the background or to run in the background, read from a fake of
+# xdg-desktop-portal's permission store (busctl over a JSON file), in words and with the apps' own names; and
+# taking an answer back, for one thing or all, so the app asks again.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; privacy checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-privacy.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export HOME=$t/home XDG_DATA_HOME=$t/home/.local/share XDG_DATA_DIRS=$t/share STORE=$t/store.json PATH="$t/bin:$repo/bin:$PATH"
+unset LANG LANGUAGE LC_ALL LC_MESSAGES TAKUMI_LANGUAGE TAKUMI_CORE
+mkdir -p "$t/bin" "$t/share/applications" "$XDG_DATA_HOME"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+cat > "$t/bin/busctl" <<'B'
+#!/usr/bin/env bash
+# busctl --user [--json=short] call <name> <path> <interface> <method> <signature> <args…>
+while [[ "$1" != call ]]; do shift; done; shift 4
+m=$1; shift 2
+case "$m" in
+  Lookup) jq -ce --arg k "$1/$2" 'if has($k) then {type: "a{sas}v", data: [.[$k], {type: "y", data: 0}]} else error end' "$STORE" 2>/dev/null \
+            || { echo "Call failed: No entry for $2" >&2; exit 1; } ;;
+  DeletePermission) jq --arg k "$1/$2" --arg a "$3" '.[$k] |= del(.[$a])' "$STORE" > "$STORE.new" && mv "$STORE.new" "$STORE" ;;
+  *) exit 1 ;;
+esac
+B
+chmod +x "$t/bin/busctl"
+printf '[Desktop Entry]\nName=Firefox\n' > "$t/share/applications/org.mozilla.firefox.desktop"
+cat > "$STORE" <<'J'
+{ "devices/camera": { "org.mozilla.firefox": ["yes"], "us.zoom.Zoom": ["no"] },
+  "location/location": { "org.mozilla.firefox": ["EXACT", "1734170000"] },
+  "wallpaper/wallpaper": { "us.zoom.Zoom": ["ask"] } }
+J
+out=$(takumi privacy)
+check "each answer on a line: what, the app by its own name, and the answer in words ($out)" '[[ "$out" == "camera       Firefox                      allowed"$'"'"'\n'"'"'"camera       us.zoom.Zoom                 not allowed"$'"'"'\n'"'"'"location     Firefox                      allowed"$'"'"'\n'"'"'"background   us.zoom.Zoom                 asks each time" ]]'
+check "forget one thing: that answer goes, the app asks again" '[[ "$(takumi privacy forget org.mozilla.firefox camera)" == "Firefox asks again next time for: camera" ]] && [[ "$(jq -c ".\"devices/camera\"" "$STORE")" == "{\"us.zoom.Zoom\":[\"no\"]}" && "$(jq -c ".\"location/location\" | keys" "$STORE")" == "[\"org.mozilla.firefox\"]" ]]'
+check "forget every answer an app has" '[[ "$(takumi privacy forget us.zoom.Zoom)" == "us.zoom.Zoom asks again next time for: camera, background" ]]'
+check "nothing kept for that app: 4, and said" 'rc=0; err=$(takumi privacy forget us.zoom.Zoom 2>&1) || rc=$?; (( rc == 4 )) && [[ "$err" == "Nothing is kept for us.zoom.Zoom" ]]'
+check "usage: 2 (no app, a thing it does not know)" 'rc=0; takumi privacy forget >/dev/null 2>&1 || rc=$?; r2=0; takumi privacy forget x microphone >/dev/null 2>&1 || r2=$?; (( rc == 2 && r2 == 2 ))'
+takumi privacy forget org.mozilla.firefox >/dev/null
+check "nothing kept at all: said in a sentence" '[[ "$(takumi privacy)" == "No app has asked for the camera, your location, screenshots, the background or to run in the background" ]]'
+check "in the Palette, as App permissions" 'takumi --manifest | jq -e ".[] | select(.command == \"privacy\" or .group == \"privacy\") | select(.title == \"App permissions\")" >/dev/null'
+echo "   $n privacy checks"
+exit $status

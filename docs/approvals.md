@@ -82,6 +82,29 @@ Nothing is recorded before you choose. When the app gives up while you choose,
 the Core stops asking. The portal's backend interface:
 [ScreenCast](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.ScreenCast.html).
 
+## An app asking for the camera or your location
+
+A sandboxed app (a Flatpak, or a browser using the portal) that wants the
+camera, your location, to take screenshots, to change the background or to
+run in the background asks xdg-desktop-portal, which asks its Access backend.
+The same `default/portal/core.py` answers for Access (`niri-portals.conf` sends
+it there, with GTK's behind it) and asks the Core through the FIFO (`qs ipc call
+approvals access <fifo> <mark> <sentence>`): the portal's own sentence for who
+wants what ("Firefox wants to access the camera", already in your language),
+a mark for the kind (the camera, a pin for location, the screenshot mark, a
+picture for the background, else a shield), and **Don't allow** and **Allow**.
+Enter allows, Esc does not. xdg-desktop-portal keeps the answer in its
+permission store, so the app is not asked again; the card says where that is
+changed: **App permissions** in the Palette, `takumi privacy`, lists every
+answer kept and `takumi privacy forget <app> [camera|location|screenshots|
+background|running]` takes one back, so the app asks again. A request with
+choices to pick among goes on to GTK's backend; one the app gives up on stops
+the question. The portal's backend interface:
+[Access](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Access.html).
+The microphone has no portal question: apps reach it through PipeWire, and the
+microphone rows of the Core's sound say who is listening
+([sound.md](sound.md)).
+
 ## An agent's request
 
 An AI agent asking Takumi's MCP server for a command that changes something
@@ -122,7 +145,11 @@ makes the whole request as xdg-desktop-portal does, against stand-ins for the
 Core and for niri's screencast service: a screen, a window, Choose as you go
 and two at once recorded and handed back with their streams; cancelled,
 refused (an answer the app did not ask for) and given up while asked, with
-nothing recorded.
+nothing recorded. For Access it checks the Core is asked with the portal's sentence and
+the right mark, a yes grants and anything else refuses, choices go on to a
+stand-in for GTK's backend with its answer back to the app, and an app giving
+up cancels. `test/privacy` reads and takes back answers in a fake permission
+store.
 
 `test/keyring` checks the prompter is installed before gcr-prompter's own and
 the Core takes its two kinds of question; the words for each keyring request;
