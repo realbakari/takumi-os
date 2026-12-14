@@ -7,8 +7,7 @@ agents work on. Takumi makes its system changes through commands that declare
 their risk, a coding agent's work can be put back, and requests for passwords
 and permissions come to one place on screen.
 
-**Pre-alpha.** It runs, installs and updates in a test VM. It has not yet
-booted on real hardware.
+**Pre-alpha**, `0.1.0`: it runs every day, and it changes every day.
 
 ## What it does
 
@@ -74,7 +73,8 @@ Screenshots of the real system from this repository, running in the test VM
 
 ## Status
 
-`0.1.0`, pre-alpha. What is real today, tested in the VM:
+`0.1.0`, pre-alpha. What is real today, each part covered by the tests and
+the VM (`test/vm`):
 
 - the installer, the login screen, the session, the shell (Sky, Core, Lock)
   and the Palette with apps, windows, settings, power, keys, themes, the
@@ -120,17 +120,15 @@ Screenshots of the real system from this repository, running in the test VM
   one screen, and screen sharing that changes what the call sees as you go,
   holds your messages and hides passwords and codes while it runs
 
-Not yet: real hardware (so no real Wi-Fi card or Bluetooth adapter yet), and
-an x86_64 setup disc (the disc is built and tested for the ARM VM).
-[docs/roadmap.md](docs/roadmap.md) has the order.
+[docs/roadmap.md](docs/roadmap.md) has what comes next, in order.
 
 ## Install
 
 **From the setup disc** (a PC with UEFI, a USB stick of 8 GB or more): download
 the newest setup disc from [the releases](https://github.com/realbakari/takumi-os/releases)
 and follow [Installing Takumi](guide/installing.md), step by step, from the
-download to the first start. The disc has not yet been started on real
-hardware ([docs/iso.md](docs/iso.md) says what is proved).
+download to the first start ([docs/iso.md](docs/iso.md) says how the disc is
+built and checked).
 
 **On an Arch Linux you installed yourself** (Btrfs and systemd-boot keep
 updates undoable):
