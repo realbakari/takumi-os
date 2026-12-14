@@ -16,10 +16,13 @@ Row {
     activeFocusOnTab: true
     Accessible.role: Accessible.PageTabList
     readonly property int at: Math.max(0, tabs.findIndex(t => t.id === current))
+    // An app may hand the focus to the page it opens (Calendar's days, Vault's search); from the keys the
+    // focus stays on the tabs, so Left and Right go on walking them.
     function step(by) {
         if (!tabs.length) return;
         const next = (at + by + tabs.length) % tabs.length;
         chosen(tabs[next].id);
+        Qt.callLater(() => bar.forceActiveFocus());
     }
     Keys.onLeftPressed: step(-1)
     Keys.onRightPressed: step(1)

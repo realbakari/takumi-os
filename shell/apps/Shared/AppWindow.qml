@@ -24,10 +24,10 @@ Window {
     flags: Qt.Window | Qt.FramelessWindowHint
     // Never narrower than the bar needs: its tabs (a toolbar says its implicitWidth), or the name (up to
     // 120 px of it, the rest elides) beside the page's actions, then the window's controls.
-    readonly property int barNeeds: controls.width + Style.stepItem + (frame.toolbar
+    readonly property int barNeeds: Math.ceil(controls.width + Style.stepItem + (frame.toolbar
         ? (toolbarSlot.item ? toolbarSlot.item.implicitWidth : 0)
         : Style.stepBlock + Math.min(headingLabel.implicitWidth, Style.space(120))
-          + (actionsSlot.item && actionsSlot.item.visible ? Style.stepItem + actionsSlot.width + Style.stepGroup : 0))
+          + (actionsSlot.item && actionsSlot.item.visible ? Style.stepItem + actionsSlot.width + Style.stepGroup : 0)))
     minimumWidth: Math.max(minimumSize.width, barNeeds)
     minimumHeight: minimumSize.height
     Component.onCompleted: { width = preferredWidth; height = preferredHeight; }

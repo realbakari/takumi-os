@@ -90,6 +90,7 @@ Item {
         FocusRing {}
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) clicked(); }
         Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accent : Theme.foreground }
     }
     // An album's picture, or its first letter on a faint tile when it has none.

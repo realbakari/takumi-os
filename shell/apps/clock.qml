@@ -33,7 +33,7 @@ ShellRoot {
         onVisibleChanged: if (!visible) Qt.quit()
         // The four pages, a hairline under the one shown (Ctrl+1 to 4 from the keys), and 12- or 24-hour at the right
         toolbar: Item {
-            implicitWidth: Style.stepBlock + tabRow.implicitWidth + Style.stepRegion + format.implicitWidth + Style.stepBlock
+            implicitWidth: Style.stepBlock + tabRow.implicitWidth + Style.stepRegion + format.implicitWidth + Style.stepItem
             BarTabs {
                 id: tabRow
                 anchors { left: parent.left; leftMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
@@ -44,30 +44,26 @@ ShellRoot {
                 onChosen: id => page.mode = id
             }
 
-            Text {
+            // 12 or 24 hours: a small button, a Tab stop with the ring like every bar action.
+            Pressable {
                 id: format
+                keyboard: true
                 anchors.right: parent.right
-                anchors.rightMargin: Style.stepBlock
+                anchors.rightMargin: Style.stepItem
                 anchors.verticalCenter: parent.verticalCenter
-                text: clockModel.clockFormat + "h"
-                color: fmtMa.containsMouse ? Theme.foreground : Theme.muted
-                font.family: Style.monoFamily
-                font.pixelSize: Style.caption
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: Words.tr("12 or 24 hours")
-                Accessible.onPressAction: clockModel.toggleFormat()
-                Keys.onPressed: event => {
-                    if (event.isAutoRepeat) return;
-                    if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) { event.accepted = true; clockModel.toggleFormat(); }
-                }
-                FocusRing {}
-                MouseArea {
-                    id: fmtMa
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    hoverEnabled: true
-                    onClicked: clockModel.toggleFormat()
+                implicitWidth: formatWords.implicitWidth + Style.stepItem * 2
+                width: implicitWidth
+                height: Style.space(26)
+                radius: Style.buttonRadius
+                accessibleName: Words.tr("12 or 24 hours")
+                onClicked: clockModel.toggleFormat()
+                Label {
+                    id: formatWords
+                    anchors.centerIn: parent
+                    text: clockModel.clockFormat + "h"
+                    font.family: Style.monoFamily
+                    font.pixelSize: Style.caption
+                    dim: format.hovered || format.activeFocus ? 1 : Style.textDim
                 }
             }
         }

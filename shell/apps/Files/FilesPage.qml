@@ -124,6 +124,7 @@ FocusScope {
     }
     component Step: Pressable {
         id: step
+        keyboard: true
         property string glyph: ""
         property bool can: true
         width: Sizes.segment; height: Sizes.segment
