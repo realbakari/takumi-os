@@ -1,0 +1,8 @@
+[Unit]
+Description=Takumi portal: what the Core asks for apps (sharing the screen)
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.takumi.core
+ExecStart=/usr/bin/python /usr/share/takumi/portal/core.py

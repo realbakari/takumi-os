@@ -4,7 +4,9 @@
 // A third asks no password: an AI agent wants to run one of Takumi's commands that changes something (takumi
 // agent ask, from takumi mcp serve); the answer is once, always or no, written the same way. The keyring asks
 // through Takumi's prompter (default/keyring/prompter.py): a password with its own words (askWith), or a yes
-// or no (confirm), each answered through the same FIFO.
+// or no (confirm), each answered through the same FIFO. The screen-share picker (default/portal/core.py, for
+// xdg-desktop-portal's ScreenCast) asks which screens or windows an app may see: share(fifo, app, types,
+// multiple, dynamic), answered "monitor:<connector>" and "window:<id>" separated by spaces, or an empty line for no.
 // See docs/approvals.md.
 import QtQuick
 import Quickshell
@@ -36,6 +38,14 @@ QtObject {
     property string confirmDetail: ""
     property string confirmYes: ""
 
+    // What an app may see: its name, the kinds it asked for (1 screens, 2 windows, 3 both) and whether it may
+    // have more than one.
+    property string shareFifo: ""
+    property string shareApp: ""
+    property int shareTypes: 1
+    property bool shareMultiple: false
+    property string shareDynamic: ""       // niri's Dynamic Cast Target, when windows were asked: chosen as you go
+
     // An agent's request (takumi agent ask): who, what for in words, the exact takumi line, and whether "always"
     // may be offered (never for a command that can lose work or money).
     property string agentFifo: ""
@@ -44,7 +54,7 @@ QtObject {
     property string agentLine: ""
     property bool agentGrantable: false
 
-    readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : confirmFifo !== "" ? "confirm"
+    readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : confirmFifo !== "" ? "confirm" : shareFifo !== "" ? "share"
         : (agent.isActive && flow ? "polkit" : "")
     readonly property bool active: kind !== ""
     readonly property bool failed: kind === "polkit" ? !!flow.failed : askFailed
@@ -52,6 +62,8 @@ QtObject {
     readonly property bool echo: kind === "polkit" && !!flow.responseVisible
     readonly property string title: kind === "agent" ? Words.tr("{agent} wants to change something", { agent: agentWho })
         : kind === "confirm" ? Words.tr(confirmTitle)
+        : kind === "share" ? Words.tr(shareTypes === 2 ? "{app} wants to share a window" : shareTypes === 1 ? "{app} wants to share your screen"
+            : "{app} wants to share your screen or a window", { app: shareApp || Words.tr("An app") })
         : kind === "askpass" && askTitle ? Words.tr(askTitle)
         : kind === "askpass" ? (askWho ? Words.tr("{agent} asks for your password", { agent: askWho })
                                                           : askWhy ? Words.tr(askWhy) : Words.tr("Your password, to change the system"))
@@ -60,6 +72,7 @@ QtObject {
     // An agent's ask: why (when the command said) and what it wants to run, for you to weigh.
     readonly property string detail: kind === "agent" ? agentTitle : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
         : kind === "confirm" ? Words.tr(confirmDetail)
+        : kind === "share" ? Words.tr("It sees only what you choose, until it stops sharing")
         : kind === "askpass" && askTitle ? Words.tr(askDetail, { name: askName })
         : kind === "askpass" && askWho ? [askWhy ? Words.tr(askWhy) : "", askWhat ? Words.tr("To run {command}", { command: askWhat }) : ""].filter(s => s !== "").join(" · ")
         : ""
@@ -117,12 +130,25 @@ QtObject {
         confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = "";
         writer.next();
     }
+    // The sources chosen, as the portal reads them; an empty list for no.
+    function shared(picked) {
+        if (kind !== "share") return;
+        writer.queue = writer.queue.concat([{ text: picked.join(" "), fifo: shareFifo }]);
+        shareFifo = ""; shareApp = "";
+        writer.next();
+    }
+    function share(fifo, app, types, multiple, dynamic) {
+        const t = parseInt(types) & 3;
+        shareApp = app; shareTypes = t || 1; shareMultiple = multiple === "yes";
+        shareDynamic = /^[0-9]+$/.test(dynamic || "") ? dynamic : ""; shareFifo = fifo;
+    }
     function confirm(fifo, title, detail, yes) {
         confirmTitle = title; confirmDetail = detail; confirmYes = yes; confirmFifo = fifo;
     }
     function cancel() {
         if (kind === "agent") { decide("no"); return; }
         if (kind === "confirm") { confirmed(false); return; }
+        if (kind === "share") { shared([]); return; }
         if (kind === "askpass") { answer(""); return; }
         if (kind === "polkit") flow.cancelAuthenticationRequest();
     }
@@ -144,6 +170,7 @@ QtObject {
     // Only for the FIFO still being asked about; a later ask has its own.
     function gone(fifo) {
         if (fifo !== "" && fifo === agentFifo) { agentFifo = ""; agentWho = ""; agentTitle = ""; agentLine = ""; agentGrantable = false; return; }
+        if (fifo !== "" && fifo === shareFifo) { shareFifo = ""; shareApp = ""; return; }
         if (fifo !== "" && fifo === confirmFifo) { confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; return; }
         if (fifo !== askFifo) return;
         askFifo = ""; askWhy = ""; askWho = ""; askWhat = ""; askFailed = false; askTitle = ""; askDetail = ""; askHint = ""; askName = ""; askWrong = "";

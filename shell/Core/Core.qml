@@ -244,6 +244,8 @@ PanelWindow {
             Approval {
                 id: approval
                 approvals: win.approvals
+                niri: win.niri
+                screenName: win.output
                 anchors.bottom: parent.bottom   // at the top: the capsule's state
                 anchors.horizontalCenter: parent.horizontalCenter
                 opacity: win.approving ? 1 : 0

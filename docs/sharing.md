@@ -9,10 +9,12 @@ section: what the call sees, and what it never does.
 ## Your screen in a call
 
 An app that shares the screen (a video call, a stream, OBS) asks through the
-portal (`xdg-desktop-portal-gnome`) what to share: a screen, a window, or
-**niri Dynamic Cast Target**. That last one starts as an empty picture, so
-nothing shows by mistake, and you choose what it shows as you go, from the
-Palette ("share", "present", "meeting") or with `takumi screen share`:
+portal, and the Core asks you what it may see
+([approvals.md](approvals.md#sharing-the-screen)): a screen, shown as it is
+now, a window, or **Choose as you go** (niri's Dynamic Cast Target). That
+last one starts as an empty picture, so nothing shows by mistake, and you
+choose what it shows as you go, from the Palette ("share", "present",
+"meeting") or with `takumi screen share`:
 
 - **Share only the window I am in** (`window`): the call sees that window and
   nothing else, wherever it is and whatever covers it.

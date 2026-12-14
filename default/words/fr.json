@@ -58,7 +58,8 @@
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
     "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
-    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally.",
+    "Choose as you go": "The screen-share choice that starts as an empty picture; you pick what it shows later, from the Palette."
   },
   "Too many wrong tries: wait a few minutes": "Trop d'essais incorrects : patientez quelques minutes",
   "Wrong password. Try again": "Mot de passe incorrect. Réessayez",
@@ -3168,5 +3169,15 @@
   "The same again": "La même encore",
   "An app is making a keyring called {name}. This password opens it": "Une app crée un trousseau nommé {name}. Ce mot de passe l'ouvre",
   "An app wants a password kept in the keyring {name}": "Une app veut un mot de passe gardé dans le trousseau {name}",
-  "Those were not the same. Choose again": "Ils n'étaient pas identiques. Choisis à nouveau"
+  "Those were not the same. Choose again": "Ils n'étaient pas identiques. Choisis à nouveau",
+  "{app} wants to share your screen": "{app} veut partager ton écran",
+  "{app} wants to share a window": "{app} veut partager une fenêtre",
+  "{app} wants to share your screen or a window": "{app} veut partager ton écran ou une fenêtre",
+  "It sees only what you choose, until it stops sharing": "Elle ne voit que ce que tu choisis, jusqu'à ce qu'elle arrête de partager",
+  "Screens": "Écrans",
+  "Windows": "Fenêtres",
+  "Built-in screen": "Écran intégré",
+  "Share": "Partager",
+  "Choose as you go": "Choisir au fur et à mesure",
+  "Starts empty": "Commence vide"
 }

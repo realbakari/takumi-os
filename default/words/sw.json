@@ -128,7 +128,8 @@
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
     "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
-    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally.",
+    "Choose as you go": "The screen-share choice that starts as an empty picture; you pick what it shows later, from the Palette."
   },
   "Too many wrong tries: wait a few minutes": "Umejaribu vibaya mara nyingi mno: subiri dakika chache",
   "Wrong password. Try again": "Nenosiri si sahihi. Jaribu tena",
@@ -3238,5 +3239,15 @@
   "The same again": "Ileile tena",
   "An app is making a keyring called {name}. This password opens it": "Programu inaunda kifaa cha nywila kiitwacho {name}. Nywila hii hukifungua",
   "An app wants a password kept in the keyring {name}": "Programu inataka nywila iliyohifadhiwa kwenye kifaa cha nywila {name}",
-  "Those were not the same. Choose again": "Hazikuwa sawa. Chagua tena"
+  "Those were not the same. Choose again": "Hazikuwa sawa. Chagua tena",
+  "{app} wants to share your screen": "{app} inataka kushiriki skrini yako",
+  "{app} wants to share a window": "{app} inataka kushiriki dirisha",
+  "{app} wants to share your screen or a window": "{app} inataka kushiriki skrini yako au dirisha",
+  "It sees only what you choose, until it stops sharing": "Inaona tu unachochagua, hadi itakapoacha kushiriki",
+  "Screens": "Skrini",
+  "Windows": "Madirisha",
+  "Built-in screen": "Skrini ya ndani",
+  "Share": "Shiriki",
+  "Choose as you go": "Chagua unapoendelea",
+  "Starts empty": "Huanza tupu"
 }

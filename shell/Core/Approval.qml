@@ -2,7 +2,8 @@
 // sends it, Esc says no. It waits on you, so its mark is amber. A wrong password rings the field in red,
 // shakes it (unless motion is reduced) and empties it. An AI agent's request asks no password: the exact takumi line
 // in mono, then No, Always for the agent (when it may be offered) and Allow once; Enter allows once, Esc says no.
-// A yes or no (the keyring's) is the same pair of answers with the asker's word for yes. See docs/approvals.md.
+// A yes or no (the keyring's) is the same pair of answers with the asker's word for yes. An app asking to share
+// the screen gets the screens and windows to choose from (SharePick), then Cancel and Share. See docs/approvals.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -10,16 +11,23 @@ import "../Parts"
 Item {
     id: face
     required property var approvals
+    property var niri: null
+    property string screenName: ""
     property bool reveal: false
     implicitWidth: Style.approvalWidth
     implicitHeight: body.implicitHeight + Style.space(28)
     width: implicitWidth
     height: implicitHeight
 
-    readonly property bool deciding: approvals.kind === "agent" || approvals.kind === "confirm"
+    readonly property bool deciding: approvals.kind === "agent" || approvals.kind === "confirm" || sharing
     readonly property bool confirming: approvals.kind === "confirm"
+    readonly property bool sharing: approvals.kind === "share"
     // An answer from the pair of buttons: the agent's once, always or no, or the keyring's yes or no.
-    function answer(how) { if (confirming) approvals.confirmed(how === "once"); else approvals.decide(how); }
+    function answer(how) {
+        if (sharing) approvals.shared(how === "once" ? sharePick.picked : []);
+        else if (confirming) approvals.confirmed(how === "once");
+        else approvals.decide(how);
+    }
     function focusField() { secret.text = ""; reveal = false; if (deciding) keys.forceActiveFocus(); else secret.forceActiveFocus(); }
     Connections {
         target: face.approvals
@@ -38,7 +46,7 @@ Item {
                 width: Style.iconSlot; height: width; radius: Style.slotRadius
                 color: Theme.withAlpha(Theme.waiting, Style.fillSlotCurrent)
                 anchors.verticalCenter: parent.verticalCenter
-                Icon { anchors.centerIn: parent; name: face.approvals.kind === "agent" ? "cmd" : "lock"; color: Theme.waiting }
+                Icon { anchors.centerIn: parent; name: face.approvals.kind === "agent" ? "cmd" : face.sharing ? "display" : "lock"; color: Theme.waiting }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -49,22 +57,33 @@ Item {
             }
         }
 
+        SharePick {
+            id: sharePick
+            visible: face.sharing
+            width: parent.width
+            approvals: face.approvals
+            niri: face.niri
+            screenName: face.screenName
+        }
+
         // The agent's request: the line it would run, then the three answers, Allow once the one that speaks.
         Item {
             id: keys
             visible: face.deciding
-            width: parent.width; height: visible ? line.height + Style.space(12) + choices.height : 0
+            width: parent.width; height: visible ? (line.visible ? line.height + Style.space(12) : 0) + choices.height : 0
             focus: face.deciding
             Keys.onPressed: event => {
                 if (Style.repeatedAction(event)) { event.accepted = true; return; }
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) face.answer("once");
                 else if (event.key === Qt.Key_Escape) face.answer("no");
+                else if (face.sharing && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) { sharePick.keysShown = true; sharePick.move(event.key); }
+                else if (face.sharing && event.key === Qt.Key_Space && face.approvals.shareMultiple) sharePick.add();
                 else return;
                 event.accepted = true;
             }
             Rectangle {
                 id: line
-                visible: !face.confirming
+                visible: !face.confirming && !face.sharing
                 width: parent.width; height: visible ? lineText.implicitHeight + Style.space(16) : 0
                 radius: Style.fieldRadius; color: Theme.tint(Style.fillField)
                 Label { id: lineText; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.space(12) }
@@ -72,13 +91,13 @@ Item {
             }
             Row {
                 id: choices
-                anchors { right: parent.right; top: line.bottom; topMargin: face.confirming ? 0 : Style.space(12) }
+                anchors { right: parent.right; top: line.bottom; topMargin: face.confirming || face.sharing ? 0 : Style.space(12) }
                 spacing: Style.space(8)
                 Repeater {
                     model: [
-                        { how: "no", words: face.confirming ? Words.tr("Cancel") : Words.tr("No"), shown: true },
-                        { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: !face.confirming && face.approvals.agentGrantable },
-                        { how: "once", words: face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: true }
+                        { how: "no", words: face.confirming || face.sharing ? Words.tr("Cancel") : Words.tr("No"), shown: true },
+                        { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: !face.confirming && !face.sharing && face.approvals.agentGrantable },
+                        { how: "once", words: face.sharing ? Words.tr("Share") : face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: true }
                     ]
                     delegate: Pressable {
                         required property var modelData

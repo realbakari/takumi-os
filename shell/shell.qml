@@ -128,6 +128,7 @@ ShellRoot {
         function agentAsk(fifo: string, who: string, title: string, line: string, grantable: string): void { approvalsService.agentAsk(fifo, who, title, line, grantable); }
         function askWith(fifo: string, title: string, detail: string, hint: string, failed: string, name: string): void { approvalsService.askWith(fifo, title, detail, hint, failed, name); }
         function confirm(fifo: string, title: string, detail: string, yes: string): void { approvalsService.confirm(fifo, title, detail, yes); }
+        function share(fifo: string, app: string, types: string, multiple: string, dynamic: string): void { approvalsService.share(fifo, app, types, multiple, dynamic); }
         function gone(fifo: string): void { approvalsService.gone(fifo); }
     }
     // qs -c takumi ipc call notices dnd | act | clear | next | previous (docs/notifications.md)

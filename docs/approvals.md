@@ -59,6 +59,29 @@ Esc, or the app giving up, cancels. A typed password is sent with a strength
 above zero, so gnome-keyring never asks "Store passwords unencrypted?" for a
 password that is there.
 
+## Sharing the screen
+
+An app that wants to share the screen asks xdg-desktop-portal, and Takumi's
+second portal backend answers for ScreenCast: `default/portal/core.py`
+(`org.freedesktop.impl.portal.desktop.takumi.core`, started by
+`takumi-portal.service`; `takumi-core.portal` and `niri-portals.conf` send
+ScreenCast there, with GNOME's portal behind it). It asks the Core through the
+same FIFO (`qs ipc call approvals share <fifo> <app> <types> <multiple>
+<dynamic>`), and the Core shows what the app may see
+(`shell/Core/SharePick.qml`): the screens, each as it is now (live, through
+wlr-screencopy), then **Choose as you go** (niri's Dynamic Cast Target,
+[sharing.md](sharing.md#your-screen-in-a-call)) and the open windows by icon,
+title and app, the one you are in first. The screen the Core is on, or the
+window you are in, is chosen from the start; arrows move, Enter shares, Esc
+cancels, and when the app may have more than one, a click or Space adds one.
+The answer, `monitor:<connector>` or `window:<id>`, goes back through the
+FIFO; the backend checks it is one the app asked for, then records it through
+niri's screencast service (Mutter's `org.gnome.Mutter.ScreenCast`, which niri
+speaks), and hands the app its PipeWire streams with their place and size.
+Nothing is recorded before you choose. When the app gives up while you choose,
+the Core stops asking. The portal's backend interface:
+[ScreenCast](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.ScreenCast.html).
+
 ## An agent's request
 
 An AI agent asking Takumi's MCP server for a command that changes something
@@ -92,6 +115,14 @@ starts empty. With no shell answering, `takumi approve askpass` asks at the term
 when there is one, and otherwise fails, so `sudo` fails rather than hangs.
 
 ## Checked by
+
+`test/screencast` checks the backend is installed and chosen for ScreenCast,
+reads the Core's answers as the portal allows them, and on a bus of its own
+makes the whole request as xdg-desktop-portal does, against stand-ins for the
+Core and for niri's screencast service: a screen, a window, Choose as you go
+and two at once recorded and handed back with their streams; cancelled,
+refused (an answer the app did not ask for) and given up while asked, with
+nothing recorded.
 
 `test/keyring` checks the prompter is installed before gcr-prompter's own and
 the Core takes its two kinds of question; the words for each keyring request;

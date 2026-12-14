@@ -62,7 +62,8 @@
     "it did not answer in time": "Said after \"Could not join {name}:\", about a Wi-Fi network.",
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
     "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
-    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally.",
+    "Choose as you go": "The screen-share choice that starts as an empty picture; you pick what it shows later, from the Palette."
   },
   "Too many wrong tries: wait a few minutes": "試行回数が多すぎます。数分待ってください",
   "Wrong password. Try again": "パスワードが違います。もう一度お試しください",
@@ -3107,5 +3108,15 @@
   "The same again": "もう一度同じものを",
   "An app is making a keyring called {name}. This password opens it": "アプリが {name} というキーリングを作っています。このパスワードで開きます",
   "An app wants a password kept in the keyring {name}": "アプリがキーリング {name} に保存されたパスワードを必要としています",
-  "Those were not the same. Choose again": "同じではありませんでした。もう一度選んでください"
+  "Those were not the same. Choose again": "同じではありませんでした。もう一度選んでください",
+  "{app} wants to share your screen": "{app} が画面を共有しようとしています",
+  "{app} wants to share a window": "{app} がウインドウを共有しようとしています",
+  "{app} wants to share your screen or a window": "{app} が画面またはウインドウを共有しようとしています",
+  "It sees only what you choose, until it stops sharing": "共有を止めるまで、選んだものだけが見えます",
+  "Screens": "画面",
+  "Windows": "ウインドウ",
+  "Built-in screen": "内蔵画面",
+  "Share": "共有",
+  "Choose as you go": "あとで選ぶ",
+  "Starts empty": "最初は空です"
 }

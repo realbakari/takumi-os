@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.takumi.core
+Exec=/usr/bin/python /usr/share/takumi/portal/core.py
+SystemdService=takumi-portal.service

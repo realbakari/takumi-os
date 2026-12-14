@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+# Takumi's portal backend for the requests the Core answers: an app asking to share the screen
+# (org.freedesktop.impl.portal.ScreenCast). xdg-desktop-portal hands the request here (takumi-core.portal and
+# niri-portals.conf); the Core shows the screens and windows (shell/Core/SharePick.qml) through a private FIFO,
+# as takumi approve askpass does; the choice is recorded through niri's screencast service, which speaks
+# Mutter's org.gnome.Mutter.ScreenCast, and the PipeWire streams go back to the app. Nothing is recorded before
+# the choice, and nothing but the choice. The portal's backend interface:
+# https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.ScreenCast.html
+# TAKUMI_PORTAL_ASK names another asker (the tests), TAKUMI_PORTAL_MUTTER another screencast service.
+import os
+import subprocess
+import tempfile
+import threading
+
+from gi.repository import Gio, GLib
+
+NAME = "org.freedesktop.impl.portal.desktop.takumi.core"
+PATH = "/org/freedesktop/portal/desktop"
+CAST = "org.freedesktop.impl.portal.ScreenCast"
+REQUEST = "org.freedesktop.impl.portal.Request"
+SESSION = "org.freedesktop.impl.portal.Session"
+MUTTER = "org.gnome.Mutter.ScreenCast"                       # the interface niri speaks
+SERVICE = os.environ.get("TAKUMI_PORTAL_MUTTER") or MUTTER     # and the name it owns
+MUTTER_PATH = "/org/gnome/Mutter/ScreenCast"
+SHELL = os.environ.get("TAKUMI_PORTAL_SHELL") or "org.gnome.Shell"  # niri's window list, as GNOME Shell's
+ASK = os.environ.get("TAKUMI_PORTAL_ASK") or ""
+MONITOR, WINDOW = 1, 2
+CURSOR = {1: 0, 2: 1, 4: 2}  # the portal's hidden, embedded, metadata, as Mutter numbers them
+RESULT = "(ua{sv})"
+
+ARGS = '<arg type="o"/><arg type="o"/><arg type="s"/>'
+OUT = '<arg type="u" direction="out"/><arg type="a{sv}" direction="out"/>'
+XML = f"""<node>
+<interface name="{CAST}">
+  <method name="CreateSession">{ARGS}<arg type="a{{sv}}"/>{OUT}</method>
+  <method name="SelectSources">{ARGS}<arg type="a{{sv}}"/>{OUT}</method>
+  <method name="Start">{ARGS}<arg type="s"/><arg type="a{{sv}}"/>{OUT}</method>
+  <property name="AvailableSourceTypes" type="u" access="read"/>
+  <property name="AvailableCursorModes" type="u" access="read"/>
+  <property name="version" type="u" access="read"/>
+</interface>
+<interface name="{REQUEST}"><method name="Close"/></interface>
+<interface name="{SESSION}"><method name="Close"/><signal name="Closed"/>
+  <property name="version" type="u" access="read"/></interface>
+</node>"""
+NODE = Gio.DBusNodeInfo.new_for_xml(XML)
+IFACES = {i.name: i for i in NODE.interfaces}
+
+
+def app_name(app_id):
+    """The app's own name from its desktop entry, else nothing (the Core then says "An app")."""
+    try:
+        info = Gio.DesktopAppInfo.new(app_id + ".desktop") if app_id else None
+    except TypeError:
+        info = None
+    return info.get_name() if info else ""
+
+
+def dynamic_target(bus):
+    """niri's Dynamic Cast Target: a window in its list that starts empty and shows what you pick later
+    (takumi screen share), or "" when niri lists none."""
+    try:
+        windows = bus.call_sync(SHELL, "/org/gnome/Shell/Introspect", "org.gnome.Shell.Introspect", "GetWindows",
+                                None, GLib.VariantType("(a{ta{sv}})"), Gio.DBusCallFlags.NO_AUTO_START, 2000, None)[0]
+    except GLib.Error:
+        return ""
+    for wid, props in windows.items():
+        if props.get("app-id") == "rs.bxt.niri.desktop":
+            return str(wid)
+    return ""
+
+
+def parse(answer, types, multiple):
+    """The Core's answer as (kind, value) pairs, or None when it is not one the request allowed."""
+    picked = []
+    for word in answer.split():
+        kind, _, value = word.partition(":")
+        if kind == "monitor" and types & MONITOR and value and "/" not in value:
+            picked.append((MONITOR, value))
+        elif kind == "window" and types & WINDOW and value.isdigit():
+            picked.append((WINDOW, int(value)))
+        else:
+            return None
+    if not picked or (len(picked) > 1 and not multiple):
+        return None
+    return picked
+
+
+class Asking:
+    """One question in the Core, answered through a FIFO only you can open (the keyring's prompter has the
+    same, default/keyring/prompter.py); stop() ends it from outside (the app gave up)."""
+
+    def __init__(self):
+        d = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+        self.fifo = os.path.join(d, "takumi-portal.%d.%d" % (os.getpid(), id(self)))
+        self.stopped = False
+
+    def run(self, args):
+        try:
+            os.unlink(self.fifo)
+        except FileNotFoundError:
+            pass
+        os.mkfifo(self.fifo, 0o600)
+        try:
+            cmd = [ASK, *args[:1], self.fifo, *args[1:]] if ASK else \
+                ["qs", "-c", "takumi", "ipc", "--any-display", "call", "approvals", args[0], self.fifo, *args[1:]]
+            if self.stopped or subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+                return None
+            with open(self.fifo) as f:
+                line = f.readline().rstrip("\n")
+            return None if self.stopped else line
+        finally:
+            try:
+                os.unlink(self.fifo)
+            except FileNotFoundError:
+                pass
+
+    def stop(self):
+        self.stopped = True
+        if not ASK:
+            subprocess.run(["qs", "-c", "takumi", "ipc", "--any-display", "call", "approvals", "gone", self.fifo],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:  # the reader is waiting on the FIFO: an empty line lets it go
+            fd = os.open(self.fifo, os.O_WRONLY | os.O_NONBLOCK)
+            os.write(fd, b"\n")
+            os.close(fd)
+        except OSError:
+            pass
+
+
+class Session:
+    """A screencast session: what the app may record, and, once chosen, niri's session recording it."""
+
+    def __init__(self, portal, path, app_id):
+        self.portal, self.path, self.app_id = portal, path, app_id
+        self.types, self.multiple, self.cursor = MONITOR, False, CURSOR[1]
+        self.started = False
+        self.mutter = None          # niri's session, once recording
+        self.watch = 0
+        self.subs = []
+        self.reg = portal.bus.register_object(path, IFACES[SESSION], self.call, self.get, None)
+
+    def call(self, conn, sender, path, iface, method, params, inv):
+        inv.return_value(None)
+        self.close(signal=False)
+
+    def get(self, conn, sender, path, iface, prop):
+        return GLib.Variant("u", 1)
+
+    def close(self, signal=True):
+        if self.reg is None:
+            return
+        for sub in [self.watch, *self.subs]:
+            if sub:
+                self.portal.bus.signal_unsubscribe(sub)
+        self.watch, self.subs = 0, []
+        if self.mutter:
+            self.portal.bus.call(SERVICE, self.mutter, MUTTER + ".Session", "Stop", None, None,
+                                 Gio.DBusCallFlags.NO_AUTO_START, 2000, None, None)
+        if signal:
+            self.portal.bus.emit_signal(None, self.path, SESSION, "Closed", None)
+        self.portal.bus.unregister_object(self.reg)
+        self.reg = None
+        self.portal.sessions.pop(self.path, None)
+
+    def record(self, picked):
+        """Records each choice in one niri session and returns the streams, or raises GLib.Error."""
+        bus = self.portal.bus
+        flags = Gio.DBusCallFlags.NO_AUTO_START
+        self.mutter = bus.call_sync(SERVICE, MUTTER_PATH, MUTTER, "CreateSession",
+                                    GLib.Variant("(a{sv})", ({},)), GLib.VariantType("(o)"), flags, 5000, None)[0]
+        self.watch = bus.signal_subscribe(SERVICE, MUTTER + ".Session", "Closed", self.mutter, None,
+                                          Gio.DBusSignalFlags.NONE, lambda *a: GLib.idle_add(self.close))
+        nodes, ready = {}, threading.Event()
+        streams = []
+        for kind, value in picked:
+            props = {"cursor-mode": GLib.Variant("u", self.cursor)}
+            if kind == MONITOR:
+                path = bus.call_sync(SERVICE, self.mutter, MUTTER + ".Session", "RecordMonitor",
+                                     GLib.Variant("(sa{sv})", (value, props)), GLib.VariantType("(o)"), flags, 5000, None)[0]
+            else:
+                props["window-id"] = GLib.Variant("t", value)
+                path = bus.call_sync(SERVICE, self.mutter, MUTTER + ".Session", "RecordWindow",
+                                     GLib.Variant("(a{sv})", (props,)), GLib.VariantType("(o)"), flags, 5000, None)[0]
+            streams.append((kind, path))
+
+            def added(conn, sender, spath, iface, signal, params, _path=path):
+                nodes[_path] = params.unpack()[0]
+                if len(nodes) == len(picked):
+                    ready.set()
+            self.subs.append(bus.signal_subscribe(SERVICE, MUTTER + ".Stream", "PipeWireStreamAdded", path, None,
+                                                  Gio.DBusSignalFlags.NONE, added))
+        bus.call_sync(SERVICE, self.mutter, MUTTER + ".Session", "Start", None, None, flags, 5000, None)
+        if not ready.wait(5):
+            raise TimeoutError("niri started no stream")
+        out = []
+        for kind, path in streams:
+            info = {"source_type": GLib.Variant("u", kind)}
+            try:
+                params = bus.call_sync(SERVICE, path, "org.freedesktop.DBus.Properties", "Get",
+                                       GLib.Variant("(ss)", (MUTTER + ".Stream", "Parameters")),
+                                       GLib.VariantType("(v)"), flags, 2000, None)[0]
+                for key in ("position", "size"):
+                    if key in params:
+                        info[key] = GLib.Variant("(ii)", tuple(params[key]))
+            except GLib.Error:
+                pass
+            out.append((nodes[path], info))
+        return out
+
+
+class Portal:
+    def __init__(self, bus):
+        self.bus = bus
+        self.sessions = {}
+
+    def get(self, conn, sender, path, iface, prop):
+        return GLib.Variant("u", {"AvailableSourceTypes": MONITOR | WINDOW, "AvailableCursorModes": 1 | 2,
+                                  "version": 4}[prop])
+
+    def call(self, conn, sender, path, iface, method, params, inv):
+        args = params.unpack()
+        handle, session_path, app_id = args[0], args[1], args[2]
+        options = args[-1]
+        if method == "CreateSession":
+            if session_path in self.sessions:
+                inv.return_value(GLib.Variant(RESULT, (2, {})))
+                return
+            self.sessions[session_path] = Session(self, session_path, app_id)
+            inv.return_value(GLib.Variant(RESULT, (0, {})))
+            return
+        s = self.sessions.get(session_path)
+        if s is None:
+            inv.return_value(GLib.Variant(RESULT, (2, {})))
+            return
+        if method == "SelectSources":
+            types = int(options.get("types", MONITOR)) & (MONITOR | WINDOW)
+            s.types = types or MONITOR
+            s.multiple = bool(options.get("multiple", False))
+            s.cursor = CURSOR.get(int(options.get("cursor_mode", 1)), 0)
+            inv.return_value(GLib.Variant(RESULT, (0, {})))
+        elif method == "Start":
+            if s.started:
+                inv.return_value(GLib.Variant(RESULT, (2, {})))
+                return
+            s.started = True
+            self.start(s, handle, inv)
+
+    def start(self, s, handle, inv):
+        asking = Asking()
+        done = [False]
+
+        def finish(status, results=None):
+            if done[0]:
+                return
+            done[0] = True
+            try:
+                self.bus.unregister_object(reg)
+            except Exception:
+                pass
+            inv.return_value(GLib.Variant(RESULT, (status, results or {})))
+            if status != 0:
+                s.close()
+
+        def closed(conn, sender, path, iface, method, params, cinv):
+            cinv.return_value(None)
+            asking.stop()
+            finish(1)
+        reg = self.bus.register_object(handle, IFACES[REQUEST], closed, None, None)
+
+        def work():
+            dyn = dynamic_target(self.bus) if s.types & WINDOW else ""
+            answer = asking.run(["share", app_name(s.app_id), str(s.types), "yes" if s.multiple else "no", dyn])
+            if answer is None or answer == "":
+                GLib.idle_add(lambda: finish(1) and False)
+                return
+            picked = parse(answer, s.types, s.multiple)
+            if s.reg is None:   # the app closed the session while you chose
+                GLib.idle_add(lambda: finish(1) and False)
+                return
+            if picked is None:
+                GLib.idle_add(lambda: finish(2) and False)
+                return
+            try:
+                streams = s.record(picked)
+            except (GLib.Error, TimeoutError):
+                GLib.idle_add(lambda: finish(2) and False)
+                return
+            GLib.idle_add(lambda: finish(0, {"streams": GLib.Variant("a(ua{sv})", streams)}) and False)
+        threading.Thread(target=work, daemon=True).start()
+
+
+def main():
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    portal = Portal(bus)
+    bus.register_object(PATH, IFACES[CAST], portal.call, portal.get, None)
+    loop = GLib.MainLoop()
+    Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE, None, lambda *a: loop.quit())
+    loop.run()
+
+
+if __name__ == "__main__":
+    main()

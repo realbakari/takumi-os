@@ -75,7 +75,8 @@
     "{name} is on the left of {other}": "{other} is a screen's label such as \"the built-in screen\" or \"LG 27UL850\", said in English by lib/display.sh.",
     "{name} stays where it was": "\"er\" assumes a Bildschirm or a model name; check.",
     "{what} are smaller: {before} became {after}, next to the originals": "{what} is \"2 photos and a video\", said in English by lib/share.sh until it goes through words; gender and number agreement may need it reworded.",
-    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally."
+    "Open your keyring": "The keyring is where apps keep passwords (gnome-keyring); check the word for it reads naturally.",
+    "Choose as you go": "The screen-share choice that starts as an empty picture; you pick what it shows later, from the Palette."
   },
   "Too many wrong tries: wait a few minutes": "Zu viele falsche Versuche: Warte ein paar Minuten",
   "Wrong password. Try again": "Falsches Passwort. Versuch es noch einmal",
@@ -3185,5 +3186,15 @@
   "The same again": "Noch einmal dasselbe",
   "An app is making a keyring called {name}. This password opens it": "Eine App legt einen Schlüsselbund namens {name} an. Dieses Passwort öffnet ihn",
   "An app wants a password kept in the keyring {name}": "Eine App möchte ein Passwort aus dem Schlüsselbund {name}",
-  "Those were not the same. Choose again": "Die waren nicht gleich. Wähle noch einmal"
+  "Those were not the same. Choose again": "Die waren nicht gleich. Wähle noch einmal",
+  "{app} wants to share your screen": "{app} möchte deinen Bildschirm teilen",
+  "{app} wants to share a window": "{app} möchte ein Fenster teilen",
+  "{app} wants to share your screen or a window": "{app} möchte deinen Bildschirm oder ein Fenster teilen",
+  "It sees only what you choose, until it stops sharing": "Sie sieht nur, was du wählst, bis sie aufhört zu teilen",
+  "Screens": "Bildschirme",
+  "Windows": "Fenster",
+  "Built-in screen": "Eingebauter Bildschirm",
+  "Share": "Teilen",
+  "Choose as you go": "Unterwegs wählen",
+  "Starts empty": "Beginnt leer"
 }

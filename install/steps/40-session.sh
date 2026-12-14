@@ -12,6 +12,10 @@ sudo install -Dm644 "$TAKUMI_PATH/default/files/org.freedesktop.FileManager1.ser
 sudo install -Dm644 "$TAKUMI_PATH/default/files/chooser.py" /usr/share/takumi/files/chooser.py
 sudo install -Dm644 "$TAKUMI_PATH/default/files/org.freedesktop.impl.portal.desktop.takumi.service" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.takumi.service
 sudo install -Dm644 "$TAKUMI_PATH/default/files/takumi.portal" /usr/share/xdg-desktop-portal/portals/takumi.portal
+# Sharing the screen asked in the Core (docs/approvals.md): Takumi's second portal backend.
+sudo install -Dm644 "$TAKUMI_PATH/default/portal/core.py" /usr/share/takumi/portal/core.py
+sudo install -Dm644 "$TAKUMI_PATH/default/portal/org.freedesktop.impl.portal.desktop.takumi.core.service" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.takumi.core.service
+sudo install -Dm644 "$TAKUMI_PATH/default/portal/takumi-core.portal" /usr/share/xdg-desktop-portal/portals/takumi-core.portal
 # The keyring's passwords asked in the Core, found before gcr-prompter's own activators (docs/approvals.md).
 sudo install -Dm644 "$TAKUMI_PATH/default/keyring/prompter.py" /usr/share/takumi/keyring/prompter.py
 for n in SystemPrompter PrivatePrompter; do
