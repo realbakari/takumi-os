@@ -71,6 +71,11 @@ while True:
     c, _ = s.accept()
     line = c.makefile().readline()
     cmd = json.loads(line)["command"]
+    # Which output it plays on, and Radio's own mute, as the test sets them in files beside it.
+    here = os.environ["TMPDIR_RADIO"]
+    props["current-ao"] = open(os.path.join(here, "ao")).read().strip() if os.path.exists(os.path.join(here, "ao")) else "pipewire"
+    props["ao-mute"] = os.path.exists(os.path.join(here, "muted"))
+    props["ao-volume"] = 100
     if cmd[0] == "get_property": out = {"data": props.get(cmd[1]), "error": "success"}
     elif cmd == ["cycle", "pause"]: props["pause"] = not props["pause"]; out = {"error": "success"}
     else: out = {"error": "invalid parameter"}
@@ -104,6 +109,12 @@ if command -v setsid >/dev/null; then
   now=$(takumi radio now)
   check "what is playing is read back: station, its words, the stream" 'jq -e ".playing and .station.id == \"aa-1\" and .title == \"Miles Davis - So What\" and .codec == \"aac\" and .bitrate == 128 and (.paused | not) and .country == \"FR\"" <<< "$now" >/dev/null'
   check "it is heard" 'jq -e ".heard[0].id == \"aa-1\"" <<< "$now" >/dev/null'
+  check "on PipeWire with Radio unmuted, nothing keeps it quiet" '[[ "$(jq -r .quiet <<< "$now")" == "" ]]'
+  echo pulse > "$t/ao"
+  check "PipeWire has no output, so mpv plays into another: said, so the window can say nothing is heard" '[[ "$(takumi radio now | jq -r .quiet)" == nowhere ]]'
+  echo pipewire > "$t/ao"; : > "$t/muted"
+  check "Radio muted in the Audio Deck: said" '[[ "$(takumi radio now | jq -r .quiet)" == muted ]]'
+  rm -f "${t:?}/muted"
   takumi radio pause
   check "pause pauses" 'takumi radio now | jq -e .paused >/dev/null'
   check "the words say what plays" 'takumi radio | grep -q "^Playing Paris Jazz from France, paused"'

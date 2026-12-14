@@ -59,6 +59,10 @@ Column {
             required property var modelData
             readonly property color statusInk: modelData.status === "failed" ? Theme.dangerText
                 : modelData.status === "waits" ? Theme.waitingText : Theme.foreground
+            // Where its colour goes: on its name (a service that failed), or, for the whole system, on the line
+            // that says what failed, so the kernel's name never reads as the failure (SystemReading.js, loud).
+            readonly property bool lineLoud: modelData.loud === "line"
+            readonly property color nameInk: lineLoud ? Theme.foreground : statusInk
             width: reading.width
             height: body.implicitHeight + Style.stepGroup * 2
             radius: Style.fieldRadius
@@ -85,15 +89,16 @@ Column {
                         opacity: GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
                         size: Style.iconSmall
                         color: card.modelData.status === "ok" || card.modelData.status === "none"
-                            ? Theme.withAlpha(Theme.foreground, Style.textDim) : card.statusInk
+                            || card.lineLoud ? Theme.withAlpha(Theme.foreground, Style.textDim) : card.statusInk
                     }
                     Label {
                         id: title
-                        anchors { left: glyph.right; leftMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
+                        // On the step cards' column of words: their state sits in a wider slot than this glyph.
+                        anchors { left: glyph.right; leftMargin: Style.stepSnug + Style.stepTight; verticalCenter: parent.verticalCenter }
                         width: Math.min(implicitWidth, parent.width - glyph.width - now.width - Style.stepRegion)
                         text: Words.tr(card.modelData.title ?? "") + (card.modelData.word ? "  ·  " + card.modelData.word : "")
                         font.weight: Font.Medium
-                        color: card.statusInk
+                        color: card.nameInk
                         elide: Text.ElideRight
                     }
                     Label {
@@ -108,7 +113,7 @@ Column {
                     width: body.width
                     visible: text !== ""
                     text: card.modelData.line ?? ""
-                    dim: Style.textDim
+                    color: card.lineLoud && card.modelData.status !== "ok" ? card.statusInk : Theme.withAlpha(Theme.foreground, Style.textDim)
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                 }

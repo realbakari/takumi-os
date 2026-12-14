@@ -5,6 +5,7 @@
 #   test/vm iso              boot the archboot aarch64 installer with a fresh disk, in a window
 #   test/vm run [--headless] boot the installed disk, full screen (TAKUMI_VM_WINDOW=1: in a window;
 #                            headless: no window, serial log in the VM dir)
+#   test/vm run --sound      the same, with the VM's sound coming out of this computer (silent otherwise)
 #   test/vm serial           boot the installed disk on this terminal's serial console
 #   test/vm ssh [command]    a shell or a command in the running VM, as the takumi user
 #   test/vm shot <file.png>  save what the VM's screen shows
@@ -23,7 +24,7 @@
 set -euo pipefail
 
 cmd=${1:-run}; shift || true
-headless=0; for a in "$@"; do [[ "$a" == --headless ]] && headless=1; done
+headless=0 sound=0; for a in "$@"; do [[ "$a" == --headless ]] && headless=1; [[ "$a" == --sound ]] && sound=1; done
 serial_dev=${TAKUMI_VM_SERIAL:-}
 [[ "$cmd" == serial ]] && { cmd=run; headless=1; serial_dev=${serial_dev:-mon:stdio}; }
 
@@ -231,9 +232,18 @@ args=(
   -netdev user,id=n0,hostfwd=tcp:127.0.0.1:"$sport"-:22 -device virtio-net-pci,netdev=n0
   -virtfs local,path="$repo",mount_tag=takumi,security_model=mapped-xattr,id=takumi
   -device qemu-xhci -device usb-kbd
-  -audiodev none,id=snd0 -device intel-hda -device hda-output,audiodev=snd0
+  -device intel-hda -device hda-output,audiodev=snd0
   -monitor "tcp:127.0.0.1:$mport,server,nowait"
 )
+# The sound card is always there, so apps find speakers; it plays into nothing unless --sound asks for this
+# computer's own output (Core Audio on a Mac, PipeWire or PulseAudio on Linux). Headless never makes a sound.
+if (( sound && ! headless )); then
+  if [[ "$(uname -s)" == Darwin ]]; then args+=(-audiodev coreaudio,id=snd0)
+  elif [[ -S "${XDG_RUNTIME_DIR:-/nonexistent}/pipewire-0" ]]; then args+=(-audiodev pipewire,id=snd0)
+  else args+=(-audiodev pa,id=snd0); fi
+else
+  args+=(-audiodev none,id=snd0)
+fi
 # Explicit boot indexes: the firmware otherwise tries network boot first and can forget the CD.
 # shellcheck disable=SC2054
 [[ "$cmd" == iso ]] && args+=(-device virtio-scsi-pci -device scsi-cd,drive=cd0,bootindex=0 -drive if=none,id=cd0,file="$iso",format=raw,readonly=on)

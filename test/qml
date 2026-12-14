@@ -152,5 +152,15 @@ grep -qEi 'layer\.effect|MultiEffect|ColorOverlay|Colorize|OpacityMask|ShaderEff
   { echo "shell/Parts/AppIcon.qml paints over the logo: a maker's icon stays as made"; status=1; }
 grep -q 'fillMode: Image.PreserveAspectFit' shell/Parts/AppIcon.qml || { echo "shell/Parts/AppIcon.qml must keep a logo's proportions"; status=1; }
 
+# A folder with a qmldir knows only the types it lists: a component left out is "not a type" and the window
+# that uses it never opens (Ask's Answer once did). Every capitalised .qml beside a qmldir is listed in it.
+for q in $(find shell -name qmldir); do
+  for f in "$(dirname "$q")"/[A-Z]*.qml; do
+    [[ -f "$f" ]] || continue
+    b=$(basename "$f" .qml)
+    grep -qE "(^|[[:space:]])$b\.qml$" "$q" || { echo "$q does not list $b ($f), so it is not a type there"; status=1; }
+  done
+done
+
 echo "   $(echo "$qml" | wc -l | tr -d ' ') shell files, $(echo "$used" | wc -w | tr -d ' ') icons, $(echo "$glyphs" | wc -w | tr -d ' ') row glyphs, tokens checked"
 exit $status

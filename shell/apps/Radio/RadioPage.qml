@@ -311,6 +311,22 @@ Item {
                                        : Words.tr("Choose a station on the tuner or in a list. It keeps playing with this window closed, and its volume is in the Audio Deck as Radio.")
                 }
             }
+            // On air but heard nowhere: no speakers or headphones to play on, or Radio muted in the Audio Deck. Said
+            // in amber, since it waits on you, with the way to the Deck (takumi radio now, quiet).
+            Label {
+                id: quietLine
+                visible: page.station !== null && (now.quiet ?? "") !== ""
+                width: parent.width
+                text: now.quiet === "nowhere" ? Words.tr("Nothing can be heard: this computer has no speakers or headphones to play on")
+                    : Words.tr("Nothing can be heard: Radio is muted in the Audio Deck")
+                color: Theme.waitingText
+                wrapMode: Text.WordWrap
+            }
+            Verb {
+                visible: quietLine.visible
+                words: Words.tr("Open the Audio Deck")
+                onClicked: page.store.openDeck()
+            }
             // Off air, the station you last listened to, one press away.
             Verb {
                 visible: page.again !== null

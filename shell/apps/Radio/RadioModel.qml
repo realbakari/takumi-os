@@ -41,6 +41,7 @@ Item {
         Quickshell.execDetached(["takumi", "radio"].concat(args));
         again.restart();
     }
+    function openDeck() { Quickshell.execDetached(["takumi", "audio", "open"]); }
     function play(id) {
         starting = id;
         failedStation = "";

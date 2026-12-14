@@ -214,7 +214,7 @@ QtObject {
                 model.homePlace = result.home ? { lat: result.home[0], lon: result.home[1] } : null;
                 if (cityProc.action === "move") model.cityMoved(cityProc.city);
                 if (cityProc.action === "remove") model.flash("Removed " + cityProc.city);
-                if (cityProc.action === "add") model.flash("Added " + cityProc.city);
+                if (cityProc.action === "add") model.flash("Added " + (result.city || cityProc.city));
             }
         }
         onExited: Qt.callLater(model.nextRequest)

@@ -7,7 +7,8 @@ from pathlib import Path
 import re
 import sys
 import tempfile
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+import unicodedata
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 
 def coordinates():
@@ -32,19 +33,47 @@ def coordinates():
     return where
 
 
+def folded(text):
+    """Lower case, accents and the zone database's underscores gone: "São_Paulo" is "sao paulo"."""
+    text = unicodedata.normalize("NFD", text.replace("_", " ")).encode("ascii", "ignore").decode()
+    return " ".join(text.casefold().split())
+
+
+def zone_of(city, value):
+    """The city's name and time zone. The zone given is used when it is one; otherwise the city is looked for
+    among the zone database's cities (Kampala is Africa/Kampala), those with a place in zone.tab first. A zone
+    typed as the name (America/Chicago) is listed by its city (Chicago)."""
+    def valid(zone):
+        try:
+            ZoneInfo(zone)
+            return "/" in zone or zone == "UTC"
+        except (ZoneInfoNotFoundError, ValueError):
+            return False
+    if not valid(value):
+        zones = [z for z in available_timezones() if "/" in z and not z.startswith(("Etc/", "SystemV/", "posix/", "right/"))]
+        want = folded(city.split("/")[-1])
+        found = [z for z in zones if folded(z.split("/")[-1]) == want]
+        if not found:
+            raise ValueError("No city or time zone called " + city)
+        where = coordinates()
+        value = sorted(found, key=lambda z: (z not in where, len(z), z))[0]
+        if "/" not in city and city == city.lower():   # "seoul" is listed as the database spells it: Seoul
+            city = value.split("/")[-1].replace("_", " ")
+    if "/" in city:
+        city = city.split("/")[-1].replace("_", " ")
+    return city, value
+
+
 def edit(items, action, city, value):
     if action == "load":
-        return
+        return city
     names = [item["city"].casefold() for item in items]
     if action == "add":
+        city, value = zone_of(city, value)
         if city.casefold() in names:
-            raise ValueError("Already listed")
-        try:
-            ZoneInfo(value)
-        except (ZoneInfoNotFoundError, ValueError):
-            raise ValueError("Unknown time zone")
+            raise ValueError(city + " is already listed")
         items.append({"city": city, "zone": value})
-        return
+        return city
 
     if city.casefold() not in names:
         raise ValueError("City no longer listed")
@@ -57,6 +86,7 @@ def edit(items, action, city, value):
             items[i], items[j] = items[j], items[i]
     else:
         raise ValueError("Unknown city action")
+    return city
 
 
 def saved(path, seed, action, city, value):
@@ -73,7 +103,7 @@ def saved(path, seed, action, city, value):
                 isinstance(item, dict) and all(isinstance(item.get(k), str) and item[k]
                                                for k in ("city", "zone")) for item in items):
             raise ValueError("Invalid city list")
-        edit(items, action, city, value)
+        name = edit(items, action, city, value)
         if first or action != "load":
             with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as tmp:
                 try:
@@ -82,7 +112,7 @@ def saved(path, seed, action, city, value):
                     os.replace(tmp.name, path)
                 finally:
                     Path(tmp.name).unlink(missing_ok=True)
-        return items
+        return items, name
     finally:
         os.close(directory)
 
@@ -110,8 +140,8 @@ def describe(items, base, home):
 if __name__ == "__main__":
     path, seed, base, home, action, city, value = sys.argv[1:]
     try:
-        cities = saved(Path(path), json.loads(seed), action, city, value)
-        print(json.dumps(describe(cities, int(base), home)))
+        cities, name = saved(Path(path), json.loads(seed), action, city, value)
+        print(json.dumps(dict(describe(cities, int(base), home), city=name)))
     except (OSError, ValueError, KeyError, TypeError) as error:
         message = str(error) if type(error) is ValueError else "Could not read or save the city list"
         print(json.dumps({"error": message}))

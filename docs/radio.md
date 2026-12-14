@@ -39,6 +39,10 @@ how many times the station was played in the last day. Pause, Stop and Keep. Bes
 from here to the country of every station listed, thicker with more of them, the playing one in the accent,
 and night lying where it is night now. Off air there is no large name: a line says how to choose a
 station, and the one you last heard (or else the first you kept) is one press away.
+When a station plays but nothing can be heard, a line in amber says so, with **Open the Audio Deck**: this
+computer has no speakers or headphones to play on (mpv found no PipeWire output and played into another), or
+Radio is muted or at nothing in the Audio Deck. `takumi radio now` gives it as `quiet`: `nowhere`, `muted`, or
+empty.
 
 **The tuner.** Across the window, Radio's dial. Every station listed is a mark on one scale of distance from
 here, from 10 km to the far side of the world, ten times as far for each step of the scale. A mark is as

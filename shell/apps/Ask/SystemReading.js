@@ -34,13 +34,16 @@ function uptime(s, tr) {
     return tr("{m} min", { m: m });
 }
 
-// systemd's time ("2026-12-14 09:12:01 UTC", in this computer's zone): its hour today, else its day and hour.
-function when(s, now) {
+// systemd's time ("2026-12-14 09:12:01 UTC", in this computer's zone) as the rest of Ask says a time: its hour
+// today, "yesterday 09:12" (inside a sentence), else its date and hour.
+function when(s, now, tr) {
+    tr = tr || fill;
     var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(String(s || ""));
     if (!m) return String(s || "");
     var d = now || new Date();
-    var today = d.getFullYear() === +m[1] && d.getMonth() + 1 === +m[2] && d.getDate() === +m[3];
-    return today ? m[4] : m[1] + "-" + m[2] + "-" + m[3] + " " + m[4];
+    var day = new Date(+m[1], +m[2] - 1, +m[3]), today = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var ago = Math.round((today - day) / 86400000);
+    return ago === 0 ? m[4] : ago === 1 ? tr("yesterday {time}", { time: m[4] }) : m[1] + "-" + m[2] + "-" + m[3] + " " + m[4];
 }
 
 function gb(kb) { return (kb / 1048576).toFixed(1); }
@@ -51,19 +54,19 @@ function system(v, tr) {
     var failed = v.failed || [];
     var used = v.memory && v.memory.total > 0 ? v.memory.total - v.memory.available : -1;
     var line = tr("Running for {time}", { time: uptime(v.up || 0, tr) });
-    if (failed.length === 1) line += ". " + tr("{name} stopped by a failure", { name: failed[0].unit });
+    if (failed.length === 1) line += ". " + tr("{name} stopped by a failure", { name: failed[0].unit.replace(/\.service$/, "") });
     else if (failed.length > 1) line += ". " + tr("{n} services stopped by a failure", { n: failed.length });
     if ((v.marks || []).length) line += ". " + tr("The kernel is marked: {why}", { why: v.marks.join(", ") });
-    var figures = [{ label: tr("load, one minute"), value: (v.load || [0])[0].toFixed(2), unit: tr("on {n} cores", { n: v.cores || 1 }) }];
-    if (used >= 0) figures.push({ label: tr("memory in use"), value: gb(used), unit: tr("of {n} GB", { n: gb(v.memory.total) }) });
-    figures.push({ label: tr("errors this boot"), value: String(v.errors || 0), unit: "" });
+    var figures = [{ label: tr("Load, {n} cores", { n: v.cores || 1 }), value: (v.load || [0])[0].toFixed(2), unit: "" }];
+    if (used >= 0) figures.push({ label: tr("In use of {n} GB", { n: gb(v.memory.total) }), value: gb(used), unit: "GB" });
+    figures.push({ label: tr("Errors this boot"), value: String(v.errors || 0), unit: "" });
     var verbs = failed.slice(0, 2).map(function (f) {
         return verb(tr("Restart {name}", { name: f.unit.replace(/\.service$/, "") }), "restart", tr("Restart {name}", { name: f.unit }),
             ["system", "restart", f.unit, "--" + f.scope]);
     });
     if ((v.errors || 0) > 0) verbs.push(verb(tr("Errors this boot"), "doc", tr("Errors this boot"), ["system", "logs", "--errors"]));
     return [{
-        id: "system", title: "System", glyph: "chip", status: failed.length ? "failed" : "ok",
+        id: "system", title: "System", glyph: "chip", status: failed.length ? "failed" : "ok", loud: "line",
         word: "Linux " + (v.kernel || ""), line: line, figures: figures, verbs: verbs
     }];
 }
@@ -73,19 +76,27 @@ function service(v, tr) {
     var scope = "--" + (v.scope || "system"), u = v.unit || "";
     var word = v.state === "failed" ? tr("failed") : v.state === "active" ? (v.sub === "running" ? tr("running") : tr("on"))
         : v.state === "activating" ? tr("starting") : tr("off");
-    var line = v.state === "active" ? tr("Running since {since}", { since: when(v.since) }) + (v.pid > 0 ? ", " + tr("process {n}", { n: v.pid }) : "")
-        : v.state === "failed" ? tr("Stopped by a failure ({why}) at {since}", { why: v.result, since: when(v.since) })
-        : tr("Off");
-    var last = (v.lines || []).length ? v.lines[v.lines.length - 1].message : "";
-    if (v.state === "failed" && last) line += ": " + last;
-    line += ". " + (v.starts === "enabled" ? tr("It starts by itself") : v.starts === "disabled" ? tr("It starts only when asked")
-        : v.starts === "masked" ? tr("Masked: nothing can start it") : tr("Something else starts it when needed"));
+    var starts = v.starts === "enabled" ? tr("It starts by itself") : v.starts === "disabled" ? tr("It starts only when asked")
+        : v.starts === "masked" ? tr("Masked: nothing can start it") : tr("Something else starts it when needed");
+    var line;
+    if (v.state === "active") line = tr("Running since {since}", { since: when(v.since, null, tr) }) + (v.pid > 0 ? ", " + tr("process {n}", { n: v.pid }) : "") + ". " + starts;
+    else if (v.state === "failed") {
+        // systemd's result in words; the service's own last line says the rest. What starts it waits for later.
+        var at = { since: when(v.since, null, tr) };
+        line = v.result === "signal" || v.result === "core-dump" ? tr("Crashed at {since}", at)
+            : v.result === "timeout" ? tr("Took too long and was stopped at {since}", at)
+            : v.result === "oom-kill" ? tr("Ran out of memory at {since}", at)
+            : tr("Stopped by a failure at {since}", at);
+        var last = (v.lines || []).length ? v.lines[v.lines.length - 1].message : "";
+        if (last) line += ": " + last;
+    }
+    else line = starts;
     var figures = [];
-    if (v.memory !== null && v.memory !== undefined && v.state === "active") { var m = mb(v.memory); figures.push({ label: tr("memory"), value: m[0], unit: m[1] }); }
-    if (v.restarts > 0) figures.push({ label: tr("restarts"), value: String(v.restarts), unit: "" });
+    if (v.memory !== null && v.memory !== undefined && v.state === "active") { var m = mb(v.memory); figures.push({ label: tr("Memory"), value: m[0], unit: m[1] }); }
+    if (v.restarts > 0) figures.push({ label: tr("Restarts"), value: String(v.restarts), unit: "" });
     var verbs = [];
     function act(text, said, glyph, what) { verbs.push(verb(tr(text), glyph, tr(said, { name: u }), ["system", what, u, scope])); }
-    if (v.state === "active") { act("Restart", "Restart {name}", "restart", "restart"); act("Stop", "Stop {name}", "pause", "stop"); }
+    if (v.state === "active") { act("Restart", "Restart {name}", "restart", "restart"); act("Stop", "Stop {name}", "stop", "stop"); }
     else if (v.state === "failed") act("Restart", "Restart {name}", "restart", "restart");
     else if (v.starts !== "masked") act("Start", "Start {name}", "play", "start");
     if (v.starts === "enabled") act("Stop starting by itself", "Stop {name} starting by itself", "power", "disable");

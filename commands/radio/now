@@ -8,8 +8,10 @@ set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/radio.sh" ]] && { . "$l/radio.sh"; . "$l/core.sh"; break; }; done
 declare -F radio_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 command -v jq >/dev/null || core_fail 1 "Radio needs jq"
-# Read by the Radio window every two seconds: {playing, station, title, paused, buffering, codec, bitrate,
-# since, kept, heard, country, here}: here is the city the time zone is named for. Asks nobody but mpv. Exit status: 0 · 2 usage.
+# Read by the Radio window every two seconds: {playing, station, title, paused, buffering, codec, bitrate, quiet,
+# since, kept, heard, country, here}: here is the city the time zone is named for; quiet is "nowhere" when there is
+# no output to play on and "muted" when Radio is muted or at nothing in the Audio Deck. Asks nobody but mpv.
+# Exit status: 0 · 2 usage.
 [[ $# -eq 0 ]] || { echo "usage: takumi radio now" >&2; exit 2; }
 here=""
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/connections.sh" ]] && { . "$l/connections.sh"; here=$(connections_here); break; }; done

@@ -35,7 +35,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run("move", "Tokyo station", "1") == ["Tokyo", "Tokyo station", "Tokyo east"]
     assert run("remove", "Tokyo") == ["Tokyo station", "Tokyo east"]
     assert run() == ["Tokyo station", "Tokyo east"]
+    # A city outside the Clock's own list is found in the zone database, and a zone typed as the name is listed
+    # by its city; the same city again, under either name, is refused.
+    assert run("add", "seoul", "seoul") == ["Tokyo station", "Tokyo east", "Seoul"]
+    data = json.loads(path.read_text())
+    assert data[-1] == {"city": "Seoul", "zone": "Asia/Seoul"}, data
+    assert run("add", "Asia/Jayapura", "Asia/Jayapura") == ["Tokyo station", "Tokyo east", "Seoul", "Jayapura"]
+    run("add", "SEOUL", "Asia/Seoul", fail=True)
+    run("remove", "Seoul")
+    run("remove", "Jayapura")
     original = path.read_bytes()
+    run("add", "Nowhere at all", "Nowhere at all", fail=True)
     run("add", "Unknown", "Bad/Zone", fail=True)
     run("add", "TOKYO EAST", "Asia/Tokyo", fail=True)
     run("move", "Tokyo", "1", fail=True)
