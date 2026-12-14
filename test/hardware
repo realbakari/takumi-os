@@ -367,5 +367,53 @@ rm -f "$t/bin/stat"
 check "the setup disc applies the fixes after its packages are reachable in the target, before the installer" '[[ $(grep -n "takumi hardware apply --root \"\$target\"" commands/setup/install | cut -d: -f1) -gt $(grep -n "setup-pacman.conf\"$" commands/setup/install | head -n 1 | cut -d: -f1) && $(grep -n "takumi hardware apply" commands/setup/install | cut -d: -f1) -lt $(grep -n "install/run.sh" commands/setup/install | cut -d: -f1) ]]'
 check "an update applies them inside the room it builds, and a failure never stops it" 'grep -q "^takumi hardware apply --root \"\$r\" || " commands/room/upgrade'
 
+# --- takumi hardware trial against two fake laptops: one that works, one that fails at everything.
+lap() {  # <name>: an empty fake root
+  local d=$t/trial/$1; mkdir -p "$d/sys/class/dmi/id" "$d/sys/power" "$d/proc/asound" "$d/proc/bus/input" "$d/klog"; echo 10 > "$d/sys/class/dmi/id/chassis_type"; : > "$d/proc/bus/input/devices"
+}
+good=$t/trial/good; lap good
+mkdir -p "$good/sys/class/drm/card0/device" "$good/drv/i915" "$good/drv/iwlwifi" "$good/sys/class/net/wlan0/wireless" "$good/sys/class/net/wlan0/device" \
+  "$good/sys/class/bluetooth/hci0" "$good/sys/class/backlight/intel_backlight" "$good/sys/class/power_supply/BAT0" "$good/proc/acpi/button/lid/LID0" "$good/sys/class/video4linux/video0"
+ln -s "$good/drv/i915" "$good/sys/class/drm/card0/device/driver"; ln -s "$good/drv/iwlwifi" "$good/sys/class/net/wlan0/device/driver"
+echo "s2idle [deep]" > "$good/sys/power/mem_sleep"
+printf ' 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n' > "$good/proc/asound/cards"
+echo 96000 > "$good/sys/class/backlight/intel_backlight/max_brightness"; echo 48000 > "$good/sys/class/backlight/intel_backlight/brightness"
+b=$good/sys/class/power_supply/BAT0; echo 80 > "$b/capacity"; echo Discharging > "$b/status"; echo 45000 > "$b/energy_full"; echo 50000 > "$b/energy_full_design"; echo 80 > "$b/charge_control_end_threshold"
+echo "state:      open" > "$good/proc/acpi/button/lid/LID0/state"
+printf 'I: Bus=0018\nN: Name="ASUE120A:00 04F3:319B Touchpad"\n' > "$good/proc/bus/input/devices"
+echo "Integrated_Webcam_HD" > "$good/sys/class/video4linux/video0/name"
+printf 'PM: suspend entry (deep)\nPM: suspend exit\n' > "$good/klog/0"; printf 'PM: suspend entry (deep)\nPM: suspend exit\n' > "$good/klog/-1"; : > "$good/klog/err"
+echo "alsa_output.pci-0000_00_1f.3.analog-stereo" > "$good/sink"
+bad=$t/trial/bad; lap bad
+mkdir -p "$bad/sys/class/net/wlp1s0/wireless" "$bad/sys/class/rfkill/rfkill0" "$bad/sys/class/power_supply/BAT1"
+echo "s2idle" > "$bad/sys/power/mem_sleep"; echo wlan > "$bad/sys/class/rfkill/rfkill0/type"; echo 1 > "$bad/sys/class/rfkill/rfkill0/hard"; echo 0 > "$bad/sys/class/rfkill/rfkill0/soft"
+echo "--- no soundcards ---" > "$bad/proc/asound/cards"; echo 31 > "$bad/sys/class/power_supply/BAT1/capacity"
+printf 'PM: suspend entry (s2idle)\nPM: suspend exit\nPM: suspend entry (s2idle)\niwlwifi 0000:00:14.3: Direct firmware load for iwlwifi-ty-a0-gf-a0-89.ucode failed with error -2\niwlwifi 0000:00:14.3: Direct firmware load for iwlwifi-ty-a0-gf-a0-89.ucode failed with error -2\nfaux_driver regulatory: Direct firmware load for regulatory.db failed with error -2\n' > "$bad/klog/0"
+: > "$bad/klog/-1"; printf 'ucsi_acpi USBC000:00: error -ETIMEDOUT: PPM init failed\nucsi_acpi USBC000:00: error -ETIMEDOUT: PPM init failed\nACPI BIOS Error (bug): Could not resolve symbol\n' > "$bad/klog/err"
+fake journalctl 'r=$TAKUMI_TRIAL_ROOT; b=0; e=""; while [[ $# -gt 0 ]]; do case "$1" in -b) b=$2; shift ;; -p) e=err; shift ;; esac; shift; done
+if [[ -n "$e" ]]; then cat "$r/klog/err"; else cat "$r/klog/$b" 2>/dev/null; fi'
+fake pactl 'cat "$TAKUMI_TRIAL_ROOT/sink" 2>/dev/null || echo auto_null'
+trial() { TAKUMI_TRIAL_ROOT=$1 takumi hardware trial --quiet 2>&1; }
+g=$(trial "$good"); x=$(trial "$bad")
+row() { if [[ "$2" == /dev/stdin ]]; then grep "^$1 "; else grep "^$1 " <<< "$2"; fi | sed -E 's/^[a-z]+ +//'; }
+check "trial: a laptop that works has no problem line, and says so" '[[ "$g" != *" problem "* && "$g" == *"Nothing failed."* ]]'
+check "trial: sleep counts the sleeps of this start and the last, and the modes" '[[ "$(row sleep "$g")" == "ok       2 sleeps, all woke (modes: s2idle [deep])" ]]'
+check "trial: each part with the driver or the name it answers with" '[[ "$(row graphics "$g")" == "ok       card0 i915" && "$(row wifi "$g")" == "ok       wlan0 (iwlwifi)" && "$(row touchpad "$g")" == "ok       ASUE120A:00 04F3:319B Touchpad" && "$(row camera "$g")" == "ok       Integrated_Webcam_HD" ]]'
+check "trial: the sound card and where sound goes" '[[ "$(row sound "$g")" == "ok       HDA-Intel - HDA Intel PCH → alsa_output.pci-0000_00_1f.3.analog-stereo" ]]'
+check "trial: the battery says its charge, how much it holds of new and its charge limit" '[[ "$(row battery "$g")" == "ok       80%, discharging, holds 90% of new, charge limit 80%" && "$(row brightness "$g")" == "ok       intel_backlight, 48000 of 96000" && "$(row lid "$g")" == "ok       open" ]]'
+check "trial: a sleep that never woke is a problem" '[[ "$(row sleep "$x")" == "problem  2 sleeps, 1 woke: the last one did not come back (modes: s2idle)" ]]'
+check "trial: missing firmware is named once, as the doctor reads it, with its package" '[[ "$(row firmware "$x")" == "problem  missing: regulatory.db (in wireless-regdb), iwlwifi-ty-a0-gf-a0-89.ucode" ]]'
+mkdir -p "$t/trial/fw"; : > "$t/trial/fw/iwlwifi-ty-a0-gf-a0-86.ucode"
+check "trial: an older Intel Wi-Fi file that loaded means the newer one asked for first is not missing" '[[ "$(TAKUMI_HW_FIRMWARE=$t/trial/fw trial "$bad" | row firmware /dev/stdin)" == "problem  missing: regulatory.db (in wireless-regdb)" ]]'
+check "trial: kernel errors are counted, the most common first" '[[ "$(row kernel "$x")" == "problem  3 error lines; most: ucsi_acpi USBC000:00: error -ETIMEDOUT: PPM init failed;ACPI BIOS Error (bug): Could not resolve symbol" ]]'
+check "trial: Wi-Fi switched off by a key, no sound card, and what a laptop lacks are problems" '[[ "$(row wifi "$x")" == "problem  wlp1s0 (?): switched off by a key or switch" && "$(row sound "$x")" == problem* && "$(row brightness "$x")" == problem* && "$(row touchpad "$x")" == problem* && "$(row graphics "$x")" == problem* ]]'
+check "trial: it counts the problems and saves the lines for the debug report" '[[ "$x" == *"to look at."* && "$(sed -n 2p "$HOME/.local/state/takumi/trial.txt")" == "$(head -n 1 <<< "$x")" ]]'
+d=$t/trial/desk; lap desk; echo 3 > "$d/sys/class/dmi/id/chassis_type"; echo "s2idle" > "$d/sys/power/mem_sleep"
+dk=$(trial "$d")
+check "trial: on a desktop, what it has none of is none, not a problem" '[[ "$(row lid "$dk")" == "none     no lid" && "$(row battery "$dk")" == "none     no battery" && "$(row brightness "$dk")" == "none     no built-in screen" ]]'
+check "trial: without --quiet it lists the things to try; a wrong word is usage" '[[ "$(TAKUMI_TRIAL_ROOT=$good takumi hardware trial | grep -c "^  [0-9]\.")" == 8 ]] && { TAKUMI_TRIAL_ROOT=$good takumi hardware trial --x >/dev/null 2>&1; [[ $? == 2 ]]; }'
+check "the debug report carries the trial, the parts and the sleep lines" 'grep -q "## hardware trial" commands/debug/main && grep -q "takumi hardware 2>&1" commands/debug/main && grep -q "## sleep this start" commands/debug/main'
+rm -f "$t/bin/journalctl" "$t/bin/pactl"
+
 echo "   $n hardware checks against fake computers"
 exit $status

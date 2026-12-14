@@ -337,10 +337,39 @@ computer without rooms keeps one entry, `system`.
   title>: no longer needed with this kernel";
 - else one line: Takumi's fixes are in place and no firmware is missing.
 
+## A day on the laptop
+
+`takumi hardware` says what is in the computer and which driver drives it.
+`takumi hardware trial` says how those parts behaved since it started, for the
+first days on a new laptop. One line a part, `ok`, `problem` or `none`:
+
+- **sleep**: the ways the firmware can sleep (`/sys/power/mem_sleep`), and
+  every sleep in the kernel's messages this start and the one before, with
+  how many woke and any device that refused. Close the lid, open it, and run
+  it again to see whether that sleep woke;
+- **firmware**: files the kernel asked for this start and did not find
+  (`takumi doctor` names the package that has them);
+- **kernel**: how many error lines this start, and the two most common;
+- **graphics**, **wifi**, **bluetooth**: the driver each answers with, and a
+  radio switched off by a key or by airplane mode;
+- **sound**: a sound card, and an output that is not PipeWire's "nowhere";
+- **brightness**, **battery**, **lid**, **touchpad**, **camera**: each seen
+  or not. The battery line says its charge, how much it holds of new and
+  whether a charge limit can be set.
+
+A part a laptop should have and this one does not show is a `problem`; on a
+desktop it is `none`. After the lines comes a list of eight things to try in
+an ordinary day (the lid, the keys, headphones, the charger, a second screen,
+Bluetooth, a video call). The lines are saved in
+`~/.local/state/takumi/trial.txt`, and `takumi debug` puts them in its report
+beside `takumi hardware` and the kernel's sleep lines, so `takumi debug share`
+sends someone helping all of it.
+
 ## Commands
 
 ```
 takumi hardware [--json | --card <row>]                   the parts, as lines, as the Palette's rows, or one row's card
+takumi hardware trial [--quiet]                           how each part behaved since the start, saved for the debug report
 takumi hardware detect [--all] [--data <dir>]             hidden: the matching fixes and what they set up, and the retired ones, as JSON
 sudo takumi hardware apply [--root <dir>] [--data <dir>]  hidden: set them up in a root, and record it
 ```

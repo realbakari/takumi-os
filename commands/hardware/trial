@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: A day on this laptop, checked: whether sleep woke, firmware loaded, and Wi-Fi, Bluetooth, sound, brightness, battery, lid, touchpad and camera answer; saved for the debug report
+usage: [--quiet]
+example: takumi hardware trial
+risk: 0
+title: Try this laptop
+words: trial test laptop hardware check sleep wake lid battery firmware brightness touchpad camera real computer
+glyph: laptop
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hardware.sh" ]] && { . "$l/hardware.sh"; break; }; done
+declare -F hw_firmware_missing >/dev/null || { echo "takumi: the hardware library is missing" >&2; exit 1; }
+# What `takumi hardware` cannot say from the parts list: how they behaved since the computer started. Each line
+# is one part, "ok" (it answers), "problem" (it is there and failed, or is missing on a laptop) or "none" (this
+# computer has none). Sleep is read from the kernel's own lines in the journal, this start and the one before,
+# so closing the lid and running this again shows whether it woke. The lines are saved in
+# ~/.local/state/takumi/trial.txt, which takumi debug puts in its report. --quiet leaves out the list of
+# things to try. Exit: 0, also with problems (they are in the lines); 2 usage.
+root=${TAKUMI_TRIAL_ROOT:-}                       # tests read a fake /sys and /proc
+quiet=no
+case "${1:-}" in "") ;; --quiet) quiet=yes ;; *) echo "usage: takumi hardware trial [--quiet]" >&2; exit 2 ;; esac
+state="$HOME/.local/state/takumi"; mkdir -p "$state"
+sys=$root/sys proc=$root/proc
+lines=()
+say() { lines+=("$(printf '%-10s %-8s %s' "$1" "$2" "$3")"); }
+first() { local f; for f in "$@"; do [[ -e "$f" ]] && { printf '%s' "$f"; return 0; }; done; return 1; }
+driver_of() { local d; d=$(readlink "$1/driver" 2>/dev/null) || return 1; printf '%s' "${d##*/}"; }
+klog() { journalctl -k "$@" --no-pager -o cat 2>/dev/null || true; }
+
+laptop=no
+case "$(cat "$sys/class/dmi/id/chassis_type" 2>/dev/null || true)" in 8|9|10|14|31|32) laptop=yes ;; esac
+bat=$(first "$sys"/class/power_supply/BAT* || true)
+[[ -n "$bat" ]] && laptop=yes
+missing() { if [[ $laptop == yes ]]; then say "$1" problem "$2"; else say "$1" none "$3"; fi; }
+
+# Sleep: the modes the firmware offers, and every suspend since the last two starts.
+modes=$(cat "$sys/power/mem_sleep" 2>/dev/null || true)
+now=$(klog -b 0); before=$(klog -b -1)
+count() { grep -c "$1" <<< "$2" || true; }
+in=$(( $(count 'PM: suspend entry' "$now") + $(count 'PM: suspend entry' "$before") ))
+out=$(( $(count 'PM: suspend exit' "$now") + $(count 'PM: suspend exit' "$before") ))
+bad=$(grep -hE 'PM: (Some devices failed to suspend|Device .* failed to (suspend|resume)|suspend of devices aborted)|Freezing .* failed' <<< "$now"$'\n'"$before" | sed -E 's/^\[[^]]*\] //' | sort -u | head -n 3 || true)
+if [[ -z "$modes" ]]; then
+  say sleep problem "the firmware offers no way to sleep (/sys/power/mem_sleep is empty)"
+elif [[ -n "$bad" ]]; then
+  say sleep problem "$in sleeps, $out woke; failed: $(paste -sd ';' - <<< "$bad")"
+elif (( in > out )); then
+  say sleep problem "$in sleeps, $out woke: the last one did not come back (modes: $modes)"
+elif (( in == 0 )); then
+  say sleep ok "not tried since the last start (modes: $modes): close the lid for a minute, open it, run this again"
+else
+  say sleep ok "$in sleeps, all woke (modes: $modes)"
+fi
+
+# Firmware the kernel asked for and did not find, this start, read as takumi doctor reads it (hw_firmware_missing
+# in lib/hardware.sh: a newer file a driver tried before an older one it loaded is not missing), with the package
+# that has it.
+fw=$(TAKUMI_HW_KERNEL_LOG=<(printf '%s\n' "$now") hw_firmware_missing 2>/dev/null |
+  awk -F '\t' '{ printf "%s%s%s", (NR > 1 ? ", " : ""), $1, ($2 != "" ? " (in " $2 ")" : "") }' || true)
+if [[ -n "$fw" ]]; then say firmware problem "missing: ${fw:0:300}"; else say firmware ok "every file the kernel asked for loaded"; fi
+
+# Kernel errors this start, the most common first.
+errs=$(journalctl -k -b 0 -p err --no-pager -o cat 2>/dev/null || true)
+nerr=$(grep -c . <<< "$errs" || true)
+if (( nerr > 0 )); then
+  say kernel problem "$nerr error lines; most: $(sed -E 's/[0-9a-fx]{6,}/#/g' <<< "$errs" | sort | uniq -c | sort -rn | head -n 2 | sed -E 's/^ *[0-9]+ //' | paste -sd ';' - | cut -c1-240)"
+else
+  say kernel ok "no error lines this start"
+fi
+
+# Graphics: the driver bound to each card.
+g=""
+for c in "$sys"/class/drm/card[0-9]; do [[ -e "$c/device" ]] || continue; d=$(driver_of "$c/device") || d="no driver"; g+="${g:+, }${c##*/} $d"; done
+if [[ -z "$g" ]]; then say graphics problem "no graphics card has a driver (only the firmware's picture)"
+elif [[ "$g" == *"no driver"* ]]; then say graphics problem "$g"; else say graphics ok "$g"; fi
+
+rfkill_state() {  # <type>: blocked by a switch, blocked in software, or empty
+  local r
+  for r in "$sys"/class/rfkill/rfkill*; do
+    [[ "$(cat "$r/type" 2>/dev/null)" == "$1" ]] || continue
+    [[ "$(cat "$r/hard" 2>/dev/null)" == 1 ]] && { echo "switched off by a key or switch"; return; }
+    [[ "$(cat "$r/soft" 2>/dev/null)" == 1 ]] && { echo "turned off (airplane mode?)"; return; }
+  done
+}
+w=""
+for n in "$sys"/class/net/*; do [[ -e "$n/wireless" || -e "$n/phy80211" ]] && { w=$n; break; }; done
+if [[ -z "$w" ]]; then missing wifi "no Wi-Fi card answers: it may need a driver or firmware" "no Wi-Fi card"
+else
+  d=$(driver_of "$w/device") || d="?"; r=$(rfkill_state wlan)
+  if [[ -n "$r" ]]; then say wifi problem "${w##*/} ($d): $r"; else say wifi ok "${w##*/} ($d)"; fi
+fi
+
+h=$(first "$sys"/class/bluetooth/hci* || true)
+if [[ -z "$h" ]]; then missing bluetooth "no Bluetooth adapter answers" "no Bluetooth adapter"
+else r=$(rfkill_state bluetooth); if [[ -n "$r" ]]; then say bluetooth problem "${h##*/}: $r"; else say bluetooth ok "${h##*/}"; fi; fi
+
+cards=$(cat "$proc/asound/cards" 2>/dev/null || true)
+sink=$(pactl get-default-sink 2>/dev/null || true)
+if [[ -z "$cards" || "$cards" == *"no soundcards"* ]]; then say sound problem "no sound card: it may need sof-firmware"
+elif [[ -z "$sink" || "$sink" == *auto_null* || "$sink" == *dummy* || "$sink" == "@DEFAULT_SINK@" ]]; then say sound problem "a sound card, but sound goes nowhere (${sink:-no output})"
+else say sound ok "$(sed -nE 's/^ *[0-9]+ \[[^]]*\]: (.*)$/\1/p' <<< "$cards" | head -n 1 | cut -c1-60) → $sink"; fi
+
+b=""
+for l in "$sys"/class/backlight/*; do [[ "$(cat "$l/max_brightness" 2>/dev/null || echo 0)" -gt 0 ]] 2>/dev/null && { b=$l; break; }; done
+if [[ -n "$b" ]]; then say brightness ok "${b##*/}, $(cat "$b/brightness" 2>/dev/null || echo ?) of $(cat "$b/max_brightness")"
+else missing brightness "the screen's brightness cannot be set: the keys will do nothing" "no built-in screen"; fi
+
+if [[ -n "$bat" ]]; then
+  full=$(cat "$bat/energy_full" 2>/dev/null || cat "$bat/charge_full" 2>/dev/null || echo 0)
+  design=$(cat "$bat/energy_full_design" 2>/dev/null || cat "$bat/charge_full_design" 2>/dev/null || echo 0)
+  health="health unknown"; (( design > 0 )) && health="holds $(( full * 100 / design ))% of new"
+  limit="no charge limit"; [[ -e "$bat/charge_control_end_threshold" ]] && limit="charge limit $(cat "$bat/charge_control_end_threshold")%"
+  say battery ok "$(cat "$bat/capacity" 2>/dev/null || echo ?)%, $({ tr '[:upper:]' '[:lower:]' < "$bat/status"; } 2>/dev/null || echo unknown), $health, $limit"
+else say battery none "no battery"; fi
+
+lid=$(first "$proc"/acpi/button/lid/*/state || true)
+if [[ -n "$lid" ]]; then say lid ok "$(awk '{print $2}' "$lid")"; else missing lid "the lid switch is not seen: closing it may not sleep" "no lid"; fi
+
+if grep -qiE '^N: Name=.*(touchpad|trackpad)' "$proc/bus/input/devices" 2>/dev/null; then
+  say touchpad ok "$(grep -iE '^N: Name=.*(touchpad|trackpad)' "$proc/bus/input/devices" | head -n 1 | sed -E 's/^N: Name="?([^"]*)"?/\1/')"
+else missing touchpad "no touchpad is seen: it may need i2c_hid or a newer kernel" "no touchpad"; fi
+
+v=$(first "$sys"/class/video4linux/video* || true)
+if [[ -n "$v" ]]; then say camera ok "$(cat "$v/name" 2>/dev/null || echo "${v##*/}")"
+else missing camera "no camera is seen (an Intel IPU camera needs its own driver)" "no camera"; fi
+
+problems=$(printf '%s\n' "${lines[@]}" | awk '$2 == "problem"' | wc -l | tr -d ' ')
+{
+  echo "takumi hardware trial, $(date '+%Y-%m-%d %H:%M')"
+  printf '%s\n' "${lines[@]}"
+} > "$state/trial.txt"
+printf '%s\n' "${lines[@]}"
+echo
+if (( problems == 0 )); then echo "Nothing failed. Saved in ~/.local/state/takumi/trial.txt"
+else echo "$problems to look at. Saved in ~/.local/state/takumi/trial.txt; takumi debug share sends it with the rest"; fi
+[[ $quiet == yes ]] && exit 0
+cat <<'EOF'
+
+Then use the laptop for a while and try each of these; run this again after, and takumi debug share:
+  1. Close the lid for a minute and open it. Does the Lock come back, and Wi-Fi with it?
+  2. Brightness, volume, mute and keyboard-light keys. Does the Core show each?
+  3. Headphones in and out: does sound move to them and back?
+  4. Unplug the charger: does the Core say so, and does the screen dim later?
+  5. A second screen, if you have one: does it light, and go away cleanly when unplugged?
+  6. Bluetooth headphones or a mouse: pair, use, sleep, wake.
+  7. A video call in Firefox: camera, microphone, and the Core's mark for them.
+  8. Anything that felt slow, odd or wrong: say what you did just before.
+EOF

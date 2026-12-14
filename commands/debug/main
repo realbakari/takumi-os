@@ -9,8 +9,9 @@ ABOUT
 set -euo pipefail
 # One file in ~/.local/state/takumi that answers what someone helping asks next: which computer and firmware,
 # how it started, which room and how the last update went, what went wrong this boot, the last app that quit or
-# was closed to free memory, and the memory itself. Nothing is sent anywhere. Lines that look like a password,
-# a token, a key or a Wi-Fi passphrase are left out of the file (docs/notifications.md).
+# was closed to free memory, the memory, each part, the last hardware trial and how sleep went. Nothing is
+# sent anywhere. Lines that look like a password, a token, a key or a Wi-Fi passphrase are left out of the file
+# (docs/notifications.md).
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/core.sh" ]] && { . "$l/core.sh"; break; }; done
 declare -F core_confirm >/dev/null || { echo "takumi: lib/core.sh is missing" >&2; exit 1; }
 root=${TAKUMI_DEBUG_ROOT:-}                       # tests read a fake /sys and /proc
@@ -46,6 +47,12 @@ scrub() {
   if [[ -s "$state/update.log" ]]; then echo; echo "The end of update.log:"; tail -n 20 "$state/update.log"; fi
   echo; echo "## theme/phase"; cat "$HOME/.config/takumi/theme" 2>/dev/null || true; takumi phase current 2>&1 || true
   echo; echo "## versions"; for b in niri qs keyd foot; do printf '%s: ' "$b"; if command -v "$b" >/dev/null; then { "$b" --version 2>&1 || true; } | head -n 1; else echo missing; fi; done
+  echo; echo "## this computer's parts"; takumi hardware 2>&1 || true
+  echo; echo "## hardware trial"
+  if [[ -s "$state/trial.txt" ]]; then cat "$state/trial.txt"; else echo "takumi hardware trial has not run"; fi
+  echo; echo "## sleep this start and the one before"
+  { journalctl -k -b -1 --no-pager -o short-monotonic 2>/dev/null; journalctl -k -b 0 --no-pager -o short-monotonic 2>/dev/null; } |
+    grep -E "PM: (suspend|hibernation) (entry|exit)|PM: .*failed|ACPI: PM:|resume" | tail -n 40 || true
   echo; echo "## memory"; memory
   echo; echo "## last crash or closed to free memory"; takumi debug crash 2>&1 || true
   echo; echo "## doctor"
