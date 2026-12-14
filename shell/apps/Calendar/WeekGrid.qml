@@ -121,7 +121,7 @@ Item {
                             id: dayNumber
                             anchors.centerIn: parent
                             text: head.modelData.number
-                            color: head.modelData.today ? Theme.background : Theme.withAlpha(Theme.foreground, head.current ? 1 : Style.textDim)
+                            color: head.modelData.today ? Theme.accentInk : Theme.withAlpha(Theme.foreground, head.current ? 1 : Style.textDim)
                             font.family: Style.uiFamily
                             font.pixelSize: Style.subtitle
                             font.weight: head.modelData.today || head.current ? Font.DemiBold : Font.Normal

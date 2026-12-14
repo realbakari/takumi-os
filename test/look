@@ -160,6 +160,32 @@ for k in $keys; do printf '%s = "#777777"\n' "$k"; done >> "$HOME/.config/takumi
 sed -i.bak 's/^background = .*/background = "#555555"/; s/^surface = .*/surface = "#5a5a5a"/' "$HOME/.config/takumi/themes/murky/theme.toml"
 out=$(run takumi theme check murky)
 check "a theme that does not read: 1 and why ($out)" '[[ "$out" == "1|Murky is hard to read at dawn: text is 1.54:1, under 4.5:1" ]]'
+# Every theme Takumi ships keeps the rules in every phase, and what render makes from each palette reads:
+# text on the accent and on red at 4.5:1, dim and faint text at 4.5:1 over both grounds, dim between.
+ship_bad=""
+for f in themes/*/theme.toml; do lib theme_check "$f" >/dev/null || ship_bad+=" $(basename "$(dirname "$f")")"; done
+check "every shipped theme reads in every phase:${ship_bad:- all}" '[[ -z "$ship_bad" ]]'
+roles_bad=""; awkfns=$(lib eval 'printf %s "$theme_awk"')
+for f in themes/*/theme.toml; do
+  for p in dawn day dusk night; do
+    m=$(lib theme_merged "$f" "$p")
+    r=$(lib theme_roles <<< "$m")
+    printf '%s\n%s\n' "$m" "$r" | awk "$awkfns"'
+      { split($0, kv, "="); c[kv[1]] = kv[2] }
+      END {
+        bg = c["background"]; sf = c["surface"]; fg = c["foreground"]
+        ok = ratio(c["on_accent"], c["accent"]) >= 4.5 && ratio(c["on_danger"], c["red"]) >= 4.5
+        for (k = 1; k <= 2; k++) { a = (k == 1 ? c["text_dim"] : c["text_faint"]) + 0
+          if (min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) < 4.5) ok = 0 }
+        if (c["text_dim"] + 0 < c["text_faint"] + 0) ok = 0
+        exit ok ? 0 : 1
+      }' || roles_bad+=" $(basename "$(dirname "$f")")/$p"
+  done
+done
+check "fitted roles read in every theme and phase:${roles_bad:- all}" '[[ -z "$roles_bad" ]]'
+TAKUMI_RENDER_OUT=$t/roles TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render kiln dusk >/dev/null
+check "palette.toml carries the fitted roles for the shell" 'grep -q "^on_accent = \"#" "$t/roles/palette.toml" && grep -q "^on_danger = " "$t/roles/palette.toml" && grep -q "^text_dim = \"0\.[0-9][0-9]\"" "$t/roles/palette.toml" && grep -q "^text_faint = " "$t/roles/palette.toml"'
+
 check "Takumi's ion reads well; no such theme: 3" '[[ "$(run takumi theme check ion)" == "0|Ion reads well in every phase" && "$(run takumi theme check nosuch)" == "3|No theme called nosuch" ]]'
 
 # Fonts.
@@ -242,7 +268,7 @@ check "again, without a word: off, and yours back" '[[ "$said" == *"done The pla
 : > "$HOME/.zshrc"; talk '' takumi theme prompt on >/dev/null
 check "zsh, when it is used here" '[[ "$(grep -c "starship init zsh" "$HOME/.zshrc")" == 1 ]]'
 
-# Folder icons in the accent, from a fake Papirus.
+# Folder icons in Papirus's grey whatever the accent, from a fake Papirus.
 reset
 for c in blue cyan orange grey green; do
   for s in 16x16 48x48; do
@@ -254,7 +280,7 @@ done
 check "the nearest folder colour, among those installed" '[[ "$(lib theme_folder_colour "#5ad7ff") $(lib theme_folder_colour "#ff8a30") $(lib theme_folder_colour "#8e8e8e")" == "blue orange grey" ]]'
 takumi theme render ion day >/dev/null; takumi theme apply
 icons="$HOME/.local/share/icons/Takumi"
-check "Takumi's icon theme points at Papirus's blue folders" '[[ "$(readlink "$icons/48x48/places/folder.svg")" == "$TAKUMI_ICONS/Papirus/48x48/places/folder-blue.svg" && "$(readlink "$icons/16x16/places/folder-documents.svg")" == "$TAKUMI_ICONS/Papirus/16x16/places/folder-blue-documents.svg" && -L "$icons/48x48/places/user-home.svg" ]]'
+check "Takumi's icon theme points at Papirus's grey folders, not the accent's" '[[ "$(readlink "$icons/48x48/places/folder.svg")" == "$TAKUMI_ICONS/Papirus/48x48/places/folder-grey.svg" && "$(readlink "$icons/16x16/places/folder-documents.svg")" == "$TAKUMI_ICONS/Papirus/16x16/places/folder-grey-documents.svg" && -L "$icons/48x48/places/user-home.svg" ]]'
 l=$(ls "$icons/48x48/places")
 check "never a blue-grey folder for blue" '[[ "$l" != *bluegrey* && "$l" != *grey* ]]'
 check "it inherits the rest of Papirus, dark for a dark theme, ships Takumi's own app icons on the accent, and GTK uses it" 'grep -qx "Inherits=Papirus-Dark,Papirus,hicolor" "$icons/index.theme" && grep -qx "Directories=symbolic/actions,scalable/apps,16x16/places,48x48/places" "$icons/index.theme" && grep -q "#5ad7ff" "$icons/scalable/apps/takumi-ask.svg" && grep -qx "gsettings set org.gnome.desktop.interface icon-theme Takumi" "$FAKE/calls"'

@@ -285,7 +285,7 @@ Item {
                             radius: width / 2
                             anchors.verticalCenter: parent.verticalCenter
                             x: editor.dnd ? parent.width - width - Style.space(3) : Style.space(3)
-                            color: editor.dnd ? Theme.background : Theme.foreground
+                            color: editor.dnd ? Theme.accentInk : Theme.foreground
                             Behavior on x { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
                         }
                     }

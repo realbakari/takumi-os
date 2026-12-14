@@ -31,9 +31,6 @@ Rectangle {
         radius: parent.radius; z: 1
         down: level.dragging
         lit: level.dragging
-        tracking: area.containsMouse || level.dragging
-        focusX: level.dragging ? (rail.x + rail.position) / Math.max(1, level.width)
-              : (level.width > 0 ? Math.max(0, Math.min(1, (area.x + area.mouseX) / level.width)) : 0.5)
     }
     activeFocusOnTab: true
 
@@ -123,20 +120,10 @@ Rectangle {
             x: rail.position - radius
             anchors.verticalCenter: parent.verticalCenter
             Behavior on width { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
-            color: (Style.glow && Theme.glassAllowed) ? Theme.withAlpha(Theme.surface, level.dragging ? 0.18 : 0.38) : Theme.foreground
+            // A solid thumb in ink: it is the value, so it reads in every theme and over every mark.
+            color: Theme.foreground
             border.width: Style.hairline
-            border.color: (Style.glow && Theme.glassAllowed) ? Theme.tint(0.85) : Theme.surface
-            Rectangle {
-                anchors.fill: parent; anchors.margins: Style.hairline
-                radius: width / 2
-                visible: (Style.glow && Theme.glassAllowed)
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.78) }
-                    GradientStop { position: 0.4; color: Qt.rgba(1, 1, 1, 0.08) }
-                    GradientStop { position: 0.7; color: Theme.accentTint(0.12) }
-                    GradientStop { position: 1; color: Theme.accentTint(0.66) }
-                }
-            }
+            border.color: Theme.surface
         }
     }
 

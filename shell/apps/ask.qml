@@ -80,7 +80,6 @@ ShellRoot {
         preferredWidth: AskStyle.windowWidth
         preferredHeight: AskStyle.windowHeight
         color: Theme.background
-        AppSurface {}
         toolbar: Header {
             page: root.page
             waitingForReply: !!askTalk.question

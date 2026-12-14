@@ -26,7 +26,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width; height: Style.hairline
         color: Theme.tint(Style.rimTop)
-        Rectangle { width: rail.now / 1440 * parent.width; height: parent.height; color: Theme.accent }
+        Rectangle { width: rail.now / 1440 * parent.width; height: parent.height; color: Theme.tint(Style.textFaint) }   // the day so far, in ink: only now is the accent
     }
     Repeater {
         model: 49
@@ -36,7 +36,7 @@ Item {
             x: Math.round((rail.width - width) * index / 48)
             width: Style.hairline
             height: index % 12 === 0 ? Style.stepBlock : index % 2 === 0 ? Style.stepItem : Style.stepTight
-            color: index * 30 <= rail.now ? Theme.accent : Theme.tint(Style.textMicro)
+            color: Theme.tint(index * 30 <= rail.now ? Style.textDim : Style.signalOff)
         }
     }
     Repeater {
@@ -49,7 +49,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             height: modelData ? Style.stepItem + Style.stepRegion * Math.min(1, modelData / 30) : 0
             radius: Style.stepHair
-            color: Theme.accentTint(Style.shadow)
+            color: Theme.tint(Style.signalOff)
         }
     }
     Rectangle {

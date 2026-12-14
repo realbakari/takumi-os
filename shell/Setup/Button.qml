@@ -20,7 +20,7 @@ Pressable {
         id: label
         anchors.centerIn: parent
         text: button.text
-        color: button.primary ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textDim)
+        color: button.primary ? Theme.accentInk : Theme.withAlpha(Theme.foreground, Style.textDim)
         font.pixelSize: Style.subtitle
         font.weight: Font.DemiBold
     }

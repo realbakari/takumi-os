@@ -718,13 +718,6 @@ FocusScope {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Style.stepItem; rightMargin: Style.stepItem }
             height: page.store.showingHistory ? Sizes.ages + Sizes.segment : Sizes.ages
             Behavior on height { NumberAnimation { duration: Style.glide; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove } }
-            Rectangle {
-                anchors { fill: parent; leftMargin: -Style.stepItem; rightMargin: -Style.stepItem }
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.accentTint(page.store.showingHistory ? Style.fillSelected : Style.skyTint) }
-                    GradientStop { position: 1; color: Theme.accentTint(0) }
-                }
-            }
             Ages { anchors.fill: parent; visible: !page.store.showingHistory; store: page.store }
             Column {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.stepItem }

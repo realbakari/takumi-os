@@ -189,7 +189,7 @@ PanelWindow {
                         id: useLabel
                         anchors.centerIn: parent
                         text: Words.tr("Use this signature")
-                        color: pad.inked ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textFaint)
+                        color: pad.inked ? Theme.accentInk : Theme.withAlpha(Theme.foreground, Style.textFaint)
                     }
                 }
             }

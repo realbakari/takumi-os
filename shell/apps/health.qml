@@ -34,7 +34,6 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        AppSurface {}
         // Closing the window ends Computer Health; nothing of it stays running.
         onVisibleChanged: if (!visible) Qt.quit()
 

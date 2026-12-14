@@ -89,7 +89,7 @@ Item {
                 id: saveLabel
                 anchors.centerIn: parent
                 text: bar.confirming ? Words.tr("Remove") : Words.tr("Use picture")
-                color: parent.enabled ? Theme.background : Theme.foreground
+                color: parent.ink
             }
         }
     }

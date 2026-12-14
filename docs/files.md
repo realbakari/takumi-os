@@ -91,8 +91,8 @@ Emptying the Trash is risk 2 and the only act in Files that deletes: the command
 
 ## The window
 
-**The surface.** Files shares the phase light at the upper edge of Takumi's native
-windows (`shell/apps/Shared/AppSurface.qml`). It brightens with focus. The sidebar
+**The surface.** Files sits on the theme's plain background, as every Takumi window does: the
+window you are in is the one niri's edge marks, so the page needs no light of its own. The sidebar
 marks the closest place containing the current folder, so Documents stays highlighted
 inside a project. The storage gauge shows how much of the disk is in use. A change
 of folder or lens lifts the contents into place once. Reduced motion removes the lift.

@@ -41,7 +41,7 @@ Pressable {
         color: row.taken ? Theme.accent : "transparent"
         border.width: row.taken ? 0 : 1.5
         border.color: Theme.tint(Style.textFaint)
-        Icon { anchors.centerIn: parent; visible: row.taken; name: "check"; size: Style.iconSmall; color: Theme.background }
+        Icon { anchors.centerIn: parent; visible: row.taken; name: "check"; size: Style.iconSmall; color: Theme.accentInk }
     }
     Column {
         id: textCol

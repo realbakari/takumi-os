@@ -92,7 +92,7 @@ Item {
                             id: numberText
                             anchors.centerIn: parent
                             text: cell.modelData.number
-                            color: cell.modelData.today ? Theme.background
+                            color: cell.modelData.today ? Theme.accentInk
                                  : Theme.withAlpha(Theme.foreground, cell.modelData.inside ? (cell.items.length > 0 || cell.current ? 1 : Style.textDim) : Style.textFaint)
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body

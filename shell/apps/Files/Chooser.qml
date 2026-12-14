@@ -162,7 +162,7 @@ FocusScope {
                 focus: picker.saving
                 color: Theme.foreground
                 selectionColor: Theme.accent
-                selectedTextColor: Theme.background
+                selectedTextColor: Theme.accentInk
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
                 Accessible.name: Words.tr("File name")

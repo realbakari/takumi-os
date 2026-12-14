@@ -169,39 +169,8 @@ PanelWindow {
             color: Theme.withAlpha(Theme.surface, fillAlpha)
             clip: true
 
-            // Glass: a sheen that fades down from the top. It keeps the body's corners: clip cuts only to the
-            // bounding box, so a square sheen showed its corners above the rounded capsule.
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Theme.mode === "light" ? 0.62 : 0.17) }
-                    GradientStop { position: Math.min(0.4, Style.stepGroup / Math.max(1, body.height)); color: Theme.tint(Style.sheen) }
-                    GradientStop { position: Math.min(1, Style.space(120) / Math.max(1, body.height)); color: Theme.tint(0) }
-                }
-            }
-            // The sky's colour, faintly, along the top: the Core belongs to the picture behind it, as an
-            // opaque material tinted by the desktop does (Mica:
-            // https://learn.microsoft.com/windows/apps/design/style/mica), even where nothing can be blurred.
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.accentTint(Style.skyTint) }
-                    GradientStop { position: Math.min(1, Style.space(220) / Math.max(1, body.height)); color: Theme.accentTint(0) }
-                }
-            }
-            // Carry the emblem's colour across the capsule, falling away before the readings.
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.accentTint(win.open || win.approving ? Style.sheen : Style.fillTileOn) }
-                    GradientStop { position: 0.62; color: Theme.accentTint(0) }
-                }
-            }
-            Grain { anchors.fill: parent; radius: parent.radius }
+            // No sheen, sky tint, emblem wash or grain: the Core is its fill, its contour and what it says. The
+            // Sky shows through it where glass is on; the accent is kept for what is selected or to be done.
 
             Rest {
                 id: rest
@@ -357,31 +326,14 @@ PanelWindow {
             }
         }
 
-        // GPU Scene Graph solar-coupled optical rim: zero CPU Canvas repaints on 120 Hz morphs.
-        // Upper specular highlight shifts smoothly along the top edge with the active Sky phase (dawn -> day -> dusk),
-        // paired with a faint bottom counter-bounce for machined glass volume.
-        Item {
-            id: rim
+        // The Core's contour: one hairline, the accent's only while it is lit (an approval, a recording).
+        Rectangle {
             anchors.fill: body
-            HoverHandler { id: rimPointer; blocking: false }
-            Rectangle {
-                anchors.fill: parent
-                radius: body.radius
-                color: "transparent"
-                border.width: Style.hairline
-                border.color: capsule.lit ? Theme.accentTint(0.24) : Theme.tint(Style.rimMid)
-                Behavior on border.color { ColorAnimation { duration: Style.enter } }
-            }
-            Loader {
-                anchors.fill: parent
-                active: Style.glow && Theme.glassAllowed
-                sourceComponent: GlassEdge {
-                    radius: body.radius
-                    lit: capsule.lit
-                    tracking: rimPointer.hovered
-                    focusX: rimPointer.point.position.x / Math.max(1, rim.width)
-                }
-            }
+            radius: body.radius
+            color: "transparent"
+            border.width: Style.hairline
+            border.color: capsule.lit ? Theme.accentTint(0.24) : Theme.tint(Style.rimMid)
+            Behavior on border.color { ColorAnimation { duration: Style.enter } }
         }
         // Intent thinking: a light runs along the capsule's edge, over the top and back under the bottom.
         Shimmer {

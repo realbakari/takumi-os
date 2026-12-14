@@ -29,7 +29,6 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        AppSurface {}
         // Closing the window leaves the radio playing; takumi radio stop, or Stop here, ends it.
         onVisibleChanged: if (!visible) Qt.quit()
 

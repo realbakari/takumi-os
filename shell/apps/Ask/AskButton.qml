@@ -28,12 +28,12 @@ AppAction {
             anchors.verticalCenter: parent.verticalCenter
             name: button.icon || "cmd"
             size: Style.iconSmall
-            color: button.primary && button.enabled ? Theme.background : Theme.withAlpha(Theme.foreground, button.enabled ? Style.textDim : Style.textFaint)
+            color: button.primary && button.enabled ? Theme.accentInk : Theme.withAlpha(Theme.foreground, button.enabled ? Style.textDim : Style.textFaint)
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
             text: button.text
-            color: button.primary && button.enabled ? Theme.background : Theme.withAlpha(Theme.foreground, button.enabled ? 1 : Style.textFaint)
+            color: button.primary && button.enabled ? Theme.accentInk : Theme.withAlpha(Theme.foreground, button.enabled ? 1 : Style.textFaint)
             font.pixelSize: Style.body
             font.weight: button.labelWeight
         }

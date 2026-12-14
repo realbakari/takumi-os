@@ -10,12 +10,12 @@ credit = "Tokyo Night by folke (https://github.com/folke/tokyonight.nvim)"
 sky = "Minato City, Tokyo, Japan by David Kernan, CC BY 4.0 (https://commons.wikimedia.org/wiki/File:Minato_City,_Tokyo,_Japan.jpg)"
 
 [palette]
-accent     = "#2e7de9"
+accent     = "#2577e8"
 background = "#e1e2e7"
 surface    = "#d6d8df"
 foreground = "#28458a"
 muted      = "#777ea3"
-red        = "#f52a65"
+red        = "#f10b4e"
 yellow     = "#8c6c3e"
 green      = "#587539"
 cyan       = "#007197"
@@ -25,12 +25,15 @@ magenta    = "#9854f1"
 [phase.dawn]
 accent     = "#b15c00"
 background = "#ece7e5"
+red = "#f10b4e"
 
 [phase.dusk]
 accent     = "#c94a23"
+red = "#f10b4e"
 
 [phase.night]
 accent     = "#286cc8"
 background = "#d8dae2"
 surface    = "#cccfda"
 foreground = "#2d4273"
+red = "#e50b4a"

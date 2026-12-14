@@ -16,7 +16,7 @@ Item {
     property string mood: ""
     property int moodSerial: 0
     property color tile: Theme.accent
-    property color ink: Theme.background
+    property color ink: Theme.accentInk
 
     readonly property real wide: size * 2.6
     implicitWidth: size + (wide - size) * open

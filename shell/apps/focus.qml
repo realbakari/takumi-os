@@ -33,7 +33,6 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        AppSurface {}
         // Closing the window ends Focus's window only; a session goes on, its time in the Core.
         onVisibleChanged: if (!visible) Qt.quit()
 

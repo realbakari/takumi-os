@@ -573,10 +573,9 @@ the focused window only after checking its process. Close routes through
 each application's existing hide and cleanup handlers. Ask places its tabs
 in the bar. Other clients keep their own window decorations.
 
-Native windows use `apps/Shared/AppSurface.qml` for the top edge and header
-wash. The highlight follows the phase across the header, dims on inactive
-windows and jumps directly to its destination with reduced motion.
-Sketch keeps its drawing paper.
+Native windows sit on the theme's plain background, with no wash or glint
+of their own: the accent marks what is selected or the one thing to do, and
+niri's edge marks the window you are in. Sketch keeps its drawing paper.
 
 `Parts/AppAction.qml` gives Ask, Calendar, Focus, People, Health, Phone,
 Move In and Studio a shared keyboard focus ring and button material.
@@ -619,7 +618,7 @@ over the surface, and a wash stays between 4 and 10%:
 | a switch, off / on | 0.055 / 0.17 of the accent |
 | field fill | 0.06 |
 | hairline / top highlight | 0.11 / 0.07 |
-| dim / micro / faint text | 0.78 / 0.68 / 0.59 |
+| dim (and micro) / faint text | fitted per theme and phase, from 0.78 / 0.59, to read at 4.5:1 (`text_dim`, `text_faint`, [phase-themes.md](phase-themes.md)) |
 | scrim | 0.30 of the background |
 
 The same numbers serve kiln (light) and void (black); there is no light or
@@ -635,13 +634,10 @@ Entrances take 167 ms on a decelerating curve and exits take 133 ms, about
 press and selection tints take 120 ms (`recolor`), a label or glyph changing
 in place 220 ms (`swap`), a section opening 260 ms (`fold`), and things
 already on screen move point to point in 167 to 333 ms (the values in
-`Look/Style.qml`). Raised buttons share a curved highlight that reverses on press. Search,
-Workspaces and system status use it in the resting Core. Launcher icons
-retain full colour and lift on hover when motion is enabled. The Core's
-rim and raised controls share a curved outline (`Parts/GlassEdge.qml`).
-Two rounded paths leave the middle clear. The light follows the Sky’s phase
-and tilts with the pointer, keeping the text and hit area fixed. Reduced
-motion keeps the direction fixed and software rendering uses a simple border. The thumb in `Level.qml` magnifies nearby scale marks using
+`Look/Style.qml`). Raised controls and the Core's contour are one hairline
+(`Parts/Bevel.qml`), the accent's only while on or chosen: no sheen, grain or
+light that follows the pointer, since a press already scales and tints.
+Launcher icons retain full colour and lift on hover when motion is enabled. The thumb in `Level.qml` magnifies nearby scale marks using
 their distance from its centre. Reduced motion keeps the marks fixed and
 software drawing uses a solid thumb. Neither path samples the desktop.
 The open scrim draws an optical smoke gradient (`Scrim.qml`), and the Sky shifts with subtle Strip-coupled depth parallax as you move across

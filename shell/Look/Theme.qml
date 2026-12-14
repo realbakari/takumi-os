@@ -21,6 +21,12 @@ Singleton {
     // Colour is a signal. The accent says "look here" or "selected"; these two say the rest, and nothing
     // else is coloured. danger: it failed, or it destroys work. waiting: it waits on you (low battery,
     // something to approve or answer, a request declined).
+    // Made from the palette by takumi theme render (theme_roles in lib/theme.sh): text on an accent or red fill
+    // at 4.5:1, and the alphas at which secondary and faint text still read at 4.5:1 in this theme and phase.
+    property color accentInk: "#0b0f14"
+    property color dangerInk: "#0b0f14"
+    property real textDim:   0.78
+    property real textFaint: 0.59
     readonly property color danger:  red
     readonly property color waiting: yellow
     // A code a phone camera reads (sharing Wi-Fi) is dark on light in every theme and phase, so these
@@ -127,7 +133,11 @@ Singleton {
             '[ -n "$t" ] || exit 0; ' +
             'bg=""; for cand in "$t/skies/$2".* "$t/skies/default".*; do [ -f "$cand" ] || continue; ' +
             'case "$cand" in *.[Pp][Nn][Gg]|*.[Jj][Pp][Gg]|*.[Jj][Pp][Ee][Gg]|*.[Ww][Ee][Bb][Pp]|*.[Bb][Mm][Pp]) bg=$cand; break ;; esac; done; ' +
-            'printf "%s\\n" "$4"; printf "__TAKUMI_WP__=%s\\n" "$bg"; cat "$t/theme.toml"',
+            'printf "%s\\n" "$4"; printf "__TAKUMI_WP__=%s\\n" "$bg"; ' +
+            // The palette as render makes it, fitted roles and the phase's refits included; the raw file only
+            // when render cannot run.
+            'o="${XDG_RUNTIME_DIR:-/tmp}/takumi/peek/$1-$2"; ' +
+            'if TAKUMI_RENDER_OUT="$o" TAKUMI_RENDER_PALETTE_ONLY=1 takumi theme render "$1" "$2" >/dev/null 2>&1; then cat "$o/palette.toml"; else cat "$t/theme.toml"; fi',
             "_", targetName, targetPhase, theme.repoThemesDir, String(peekSerial)
         ];
         peek.running = true;
@@ -153,7 +163,8 @@ Singleton {
                     if (s) { sect = s[1]; continue; }
                     const m = line.match(/^([a-z_]+)\s*=\s*"([^"]*)"/);
                     if (!m) continue;
-                    if (sect === "palette" && !(m[1] in out)) out[m[1]] = m[2];
+                    if (sect === "look") out[m[1]] = m[2];
+                    else if (sect === "palette" && !(m[1] in out)) out[m[1]] = m[2];
                     else if (sect === "phase." + activePhase) out[m[1]] = m[2];
                     else if (sect === "meta" && m[1] === "mode") out.mode = m[2];
                 }
@@ -189,6 +200,12 @@ Singleton {
         if (ok(next.cyan))       cyan = next.cyan;
         if (ok(next.blue))       blue = next.blue;
         if (ok(next.magenta))    magenta = next.magenta;
+        // A palette without the fitted roles (an old render, a raw theme.toml) falls back to the defaults.
+        const alpha = s => { const v = Number(s); return v >= 0.5 && v <= 1 ? v : NaN; };
+        accentInk = ok(next.on_accent) ? next.on_accent : background;
+        dangerInk = ok(next.on_danger) ? next.on_danger : background;
+        textDim = alpha(next.text_dim) || 0.78;
+        textFaint = alpha(next.text_faint) || 0.59;
         if (next.mode)  mode = next.mode;
         if (next.phase) phase = next.phase;
         if (next.phase && !isPreview) phaseInUse = next.phase;

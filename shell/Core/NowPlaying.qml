@@ -41,37 +41,8 @@ Rectangle {
     clip: true
     Bevel {
         radius: card.radius
-        tracking: cardArea.containsMouse || seekArea.containsMouse || seekArea.pressed
         down: seekArea.pressed
         lit: !!card.player?.isPlaying
-        focusX: card.width > 0 ? Math.max(0, Math.min(1, (seekArea.pressed ? card.progress : cardArea.mouseX / card.width))) : 0.5
-    }
-
-    // Subtle ambient cover bleed on the left side of the glass card (macOS Liquid Glass contextual tint).
-    // Cut to the card's curve (a Rectangle's clip is square, so the cover would show at the corners).
-    ClippingRectangle {
-        anchors.fill: parent
-        radius: card.radius
-        color: "transparent"
-        Image {
-            anchors.fill: parent
-            source: card.player?.trackArtUrl ?? ""
-            fillMode: Image.PreserveAspectCrop
-            sourceSize: Qt.size(64, 64)
-            asynchronous: true
-            opacity: status === Image.Ready ? (Theme.mode === "light" ? 0.08 : 0.14) : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Style.enter } }
-        }
-    }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Theme.withAlpha(Theme.surface, 0.35) }
-            GradientStop { position: 0.55; color: Theme.withAlpha(Theme.surface, 0.88) }
-            GradientStop { position: 1.0; color: Theme.withAlpha(Theme.surface, 0.96) }
-        }
     }
 
     // The position is read when asked for; asking once a second moves the seek bar and timestamp.
@@ -146,7 +117,7 @@ Rectangle {
             enabled: !!card.player?.canTogglePlaying
             color: pressed ? Qt.darker(Theme.accent, 1.15) : Theme.accent
             onClicked: card.player.togglePlaying()
-            Icon { anchors.centerIn: parent; name: card.player?.isPlaying ? "pause" : "play"; size: Style.iconSmall; color: Theme.background }
+            Icon { anchors.centerIn: parent; name: card.player?.isPlaying ? "pause" : "play"; size: Style.iconSmall; color: Theme.accentInk }
         }
         Pressable {
             width: Style.space(32); height: width; radius: width / 2

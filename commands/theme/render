@@ -43,12 +43,17 @@ trap 'rm -rf "${work:?}"' EXIT
 # with the old picture.
 write_palette() {
   { echo "# rendered by takumi theme render, do not edit"; echo "[look]"
-    while IFS='=' read -r k v; do printf '%s = "%s"\n' "$k" "$v"; done <<< "$merged"; } > "$work/palette.toml"
+    while IFS='=' read -r k v; do printf '%s = "%s"\n' "$k" "$v"; done <<< "$merged
+$derived"; } > "$work/palette.toml"
   if [[ -n "${TAKUMI_RENDER_PALETTE_ONLY:-}" ]]; then chmod 0644 "$work/palette.toml"; fi
   mv -f "$work/palette.toml" "$out/palette.toml"
 }
 
-# The greeter only needs the palette.
+# What the palette makes (theme_roles): text on the accent and on red, the quieter text alphas, a hairline.
+# They go into palette.toml too, so the shell, the greeter and a preview read the same fitted values.
+derived=$(theme_roles <<< "$merged")
+
+# The greeter and a preview only need the palette.
 [[ -n "${TAKUMI_RENDER_PALETTE_ONLY:-}" ]] && { write_palette; echo "rendered $name/$phase palette -> $out"; exit 0; }
 
 # A template's tokens: every key above, then what the theme does not hold: the opacity glass asks for
@@ -70,18 +75,6 @@ opacity=1.0; [[ "$glass" == true ]] && opacity=0.86
   fi
 } > "$work/niri-glass.kdl"
 size=$(font_size)
-# Two colours made from the palette for apps that cannot mix their own (Qt, KDE): on_accent, text on the
-# accent as readable as body text (4.5:1): the background or the text, whichever reads better, moved lighter
-# or darker in its own hue until it does; and hairline, the text at 14% over the background, for lines.
-derived=$(awk "$theme_awk"'
-  { split($0, kv, "="); c[kv[1]] = kv[2] }
-  END {
-    a = c["accent"]; bg = c["background"]; fg = c["foreground"]
-    b = ratio(bg, a) >= ratio(fg, a) ? bg : fg
-    on = b
-    if (ratio(b, a) < 4.5) { d = lum(b) > lum(a) ? 1 : -1; on = refit(b, a, 4.5, d); if (ratio(on, a) < 4.5) on = refit(b, a, 4.5, -d) }
-    printf "on_accent=%s\nhairline=%s\n", on, mixhex(fg, bg, 0.14)
-  }' <<< "$merged")
 tokens="$merged
 $derived
 opacity=$opacity

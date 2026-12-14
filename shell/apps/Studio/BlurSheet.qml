@@ -239,7 +239,7 @@ Item {
                     color: row.hiding ? Theme.accent : "transparent"
                     border.width: row.hiding ? 0 : Style.hairline
                     border.color: Theme.withAlpha(Theme.foreground, Sizes.offLine)
-                    Mark { anchors.centerIn: parent; visible: row.hiding; glyph: "check"; size: Style.iconSmall; color: Theme.background }
+                    Mark { anchors.centerIn: parent; visible: row.hiding; glyph: "check"; size: Style.iconSmall; color: Theme.accentInk }
                 }
                 Label {
                     id: what

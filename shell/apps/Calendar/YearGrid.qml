@@ -123,7 +123,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: day.modelData
-                            color: day.isToday ? Theme.background : Theme.withAlpha(Theme.foreground, day.things > 0 ? 1 : Style.textDim)
+                            color: day.isToday ? Theme.accentInk : Theme.withAlpha(Theme.foreground, day.things > 0 ? 1 : Style.textDim)
                             font.family: Style.uiFamily
                             font.pixelSize: Style.caption
                             font.weight: day.isToday || day.things > 0 ? Font.Medium : Font.Normal

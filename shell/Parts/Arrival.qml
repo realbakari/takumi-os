@@ -144,7 +144,7 @@ Item {
             const q = arrival.target.mapToItem(arrival, arrival.target.width, 0);
             arrival.toX = p.x; arrival.toY = p.y; arrival.toScale = (q.x - p.x) / flyer.width;
             // The tile takes the colours of the emblem it lands on (the login screen's is quiet glass).
-            flyer.tile = arrival.target.tile ?? Theme.accent; flyer.ink = arrival.target.ink ?? Theme.background;
+            flyer.tile = arrival.target.tile ?? Theme.accent; flyer.ink = arrival.target.ink ?? Theme.accentInk;
             rise.start();
         }
     }

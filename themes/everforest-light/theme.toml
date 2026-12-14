@@ -10,12 +10,12 @@ credit = "Everforest by sainnhe (https://github.com/sainnhe/everforest)"
 sky = "Fog on a slope in Jesenice (Unsplash) by Ales Krivec, CC0 (https://commons.wikimedia.org/wiki/File:Fog_on_a_slope_in_Jesenice_(Unsplash).jpg)"
 
 [palette]
-accent     = "#859701"
+accent     = "#819201"
 background = "#fdf6e3"
 surface    = "#f4f0d9"
 foreground = "#4a555b"
 muted      = "#879285"
-red        = "#f85552"
+red        = "#f84b48"
 yellow     = "#b78300"
 green      = "#859701"
 cyan       = "#33a077"
@@ -23,14 +23,17 @@ blue       = "#3a94c5"
 magenta    = "#d665b3"
 
 [phase.dawn]
-accent     = "#dc7022"
+accent     = "#d76d21"
 background = "#fef4e2"
+red = "#f84b48"
 
 [phase.dusk]
-accent     = "#e76832"
+accent     = "#e66027"
+red = "#f84b48"
 
 [phase.night]
 accent     = "#728201"
 background = "#f4eedc"
 surface    = "#eae7d1"
 foreground = "#484f52"
+red = "#f73a37"

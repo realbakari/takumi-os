@@ -493,7 +493,7 @@ Item {
                 else rest.showMap(-1);
             }
             onRightClicked: rest.niri.action(["toggle-overview"])
-            Icon { anchors.verticalCenter: parent.verticalCenter; name: "strip"; size: Style.restIcon; color: Theme.accent }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "strip"; size: Style.restIcon; color: Theme.foreground }
             Label {
                 visible: !rest.compact && rest.spaces.length <= 1
                 anchors.verticalCenter: parent.verticalCenter
@@ -541,7 +541,7 @@ Item {
                         anchors.centerIn: parent
                         text: modelData.name || String(modelData.idx)
                         font.pixelSize: Style.restSmall; font.weight: Font.DemiBold
-                        color: modelData.is_active ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textDim)
+                        color: modelData.is_active ? Theme.accentInk : Theme.withAlpha(Theme.foreground, Style.textDim)
                     }
                     MouseArea {
                         id: slotArea

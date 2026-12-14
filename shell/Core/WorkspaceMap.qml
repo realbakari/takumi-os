@@ -138,7 +138,7 @@ FocusScope {
             anchors.centerIn: parent; width: parent.width - Style.stepBlock
             horizontalAlignment: Text.AlignHCenter
             text: parent.word
-            color: parent.primary ? Theme.background : Theme.foreground
+            color: parent.primary ? Theme.accentInk : Theme.foreground
             font.weight: Font.DemiBold
         }
     }

@@ -63,7 +63,6 @@ ShellRoot {
         minimumSize: Qt.size(Style.space(320), Style.space(300))
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
-        AppSurface {}
         Peek {
             id: peek
             anchors.fill: parent

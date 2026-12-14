@@ -19,7 +19,7 @@ magenta    = "#8e4fb0"
 
 [phase.dawn]
 background = "#f8f2e9"
-accent     = "#d46a3c"
+accent     = "#d26232"
 
 [phase.night]
 background = "#ece6dd"

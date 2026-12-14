@@ -29,7 +29,6 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        AppSurface {}
         // Closing the window ends Pulse, and with it the reader.
         onVisibleChanged: if (!visible) Qt.quit()
 

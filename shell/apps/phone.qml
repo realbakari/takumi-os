@@ -28,7 +28,6 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        AppSurface {}
         // Closed by its owner (Super+W, niri's close): the app ends, as an app does.
         onVisibleChanged: if (!visible) Qt.quit()
 

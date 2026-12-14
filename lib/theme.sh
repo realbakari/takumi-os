@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Themes: finding them, merging a phase, checking that text stays readable, making a theme from a picture,
-# folder icons in the accent, and the browsers in the theme's colours. Sourced by commands/theme/* and
+# folder icons, and the browsers in the theme's colours. Sourced by commands/theme/* and
 # commands/font/*; runs on bash 3.2 with any awk. See docs/phase-themes.md and docs/look.md.
 
 theme_lib_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -144,17 +144,46 @@ function hmix(a, b, t,   d) { d = b - a; while (d > 180) d -= 360; while (d < -1
 function mixhex(a, b, t,   r1, g1, b1) { rgb(a); r1 = R; g1 = G; b1 = B; rgb(b); return hex(r1 * t + R * (1 - t), g1 * t + G * (1 - t), b1 * t + B * (1 - t)) }
 '
 
+# theme_roles: what the shell and the templates make from a flattened palette (theme_merged on stdin), one
+# key=value a line:
+#   on_accent, on_danger  text on an accent or red fill, as readable as body text (4.5:1): the ground or the
+#                         text, whichever reads better, moved lighter or darker in its own hue until it does
+#   hairline              the text at 14% over the background, for lines
+#   text_faint            the least alpha, from 0.59, at which the text over the background and over the
+#                         surface still reads at 4.5:1: hints, counts, placeholders are words too
+#   text_dim              the least alpha, from 0.78, that reads at 4.5:1 and halfway (in contrast) between
+#                         the text and faint, so the three levels stay evenly apart in every theme and phase
+theme_roles() {
+  awk "$theme_awk"'
+    function onfill(f,   b, on, d) {
+      b = ratio(bg, f) >= ratio(fg, f) ? bg : fg
+      on = b
+      if (ratio(b, f) < 4.5) { d = lum(b) > lum(f) ? 1 : -1; on = refit(b, f, 4.5, d); if (ratio(on, f) < 4.5) on = refit(b, f, 4.5, -d) }
+      return on
+    }
+    function reads(a) { return min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) }
+    { split($0, kv, "="); c[kv[1]] = kv[2] }
+    END {
+      bg = c["background"]; sf = c["surface"]; fg = c["foreground"]
+      for (faint = 0.59; faint < 1 && reads(faint) < 4.5; faint += 0.01) ;
+      want = sqrt(reads(1) * reads(faint)); if (want < 4.5) want = 4.5
+      for (dim = max(0.78, faint); dim < 1 && reads(dim) < want; dim += 0.01) ;
+      printf "on_accent=%s\non_danger=%s\nhairline=%s\ntext_dim=%.2f\ntext_faint=%.2f\n", onfill(c["accent"]), onfill(c["red"]), mixhex(fg, bg, 0.14), min(dim, 1), min(faint, 1)
+    }'
+}
+
 # theme_contrast <colour> <colour>: the contrast between two #rrggbb colours, as "4.52".
 theme_contrast() { awk -v a="$1" -v b="$2" "$theme_awk"'BEGIN { printf "%.2f\n", ratio(a, b) }'; }
 
-# The two rules every theme Takumi makes keeps, in every phase: body text at 4.5:1 or better against the
-# background (and the surface), the accent at 3:1 or better against the surface and the background.
+# The rules every theme Takumi ships or makes keeps, in every phase: body text at 4.5:1 or better against the
+# background (and the surface); the accent, and red (a failure's mark), at 3:1 or better against both.
 theme_rule_text=4.5
 theme_rule_accent=3
 
-# theme_check <theme.toml>: one line per phase, "phase text accent quiet ok|low": the contrast of the
+# theme_check <theme.toml>: one line per phase, "phase text accent quiet red ok|low": the contrast of the
 # text on the background (the lower of background and surface), the accent on the surface (the lower of
-# surface and background), quiet text on the background. Returns 1 when a phase breaks a rule.
+# surface and background), quiet text on the background, red on the lower of the two. Returns 1 when a
+# phase breaks a rule.
 theme_check() {
   local p merged status=0 line
   for p in dawn day dusk night; do
@@ -165,7 +194,8 @@ theme_check() {
         t = min(ratio(c["foreground"], c["background"]), ratio(c["foreground"], c["surface"]))
         a = min(ratio(c["accent"], c["surface"]), ratio(c["accent"], c["background"]))
         q = ratio(c["muted"], c["background"])
-        printf "%s %.2f %.2f %.2f %s\n", phase, t, a, q, (t >= text && a >= acc ? "ok" : "low")
+        r = min(ratio(c["red"], c["surface"]), ratio(c["red"], c["background"]))
+        printf "%s %.2f %.2f %.2f %.2f %s\n", phase, t, a, q, r, (t >= text && a >= acc && r >= acc ? "ok" : "low")
       }' <<< "$merged")
     printf '%s\n' "$line"
     [[ "$line" == *" ok" ]] || status=1
@@ -330,7 +360,7 @@ theme_foot_sequences() {
 
 # Folder icons in the theme's colour. Papirus ships its folders in two dozen colours (folder-blue.svg,
 # folder-blue-documents.svg, user-blue-home.svg, ...); Takumi points a small icon theme of its own,
-# ~/.local/share/icons/Takumi, at the colour nearest the accent and inherits the rest of Papirus. Papirus's
+# ~/.local/share/icons/Takumi, at its grey (the nearest installed to it) and inherits the rest of Papirus. Papirus's
 # own files are never touched, so this needs no password.
 theme_icons_root="${TAKUMI_ICONS:-/usr/share/icons}"
 theme_icon_dir="$HOME/.local/share/icons/Takumi"
@@ -527,7 +557,8 @@ theme_icons_present() {
 }
 
 # theme_folders <accent> <dark|light> [surface] [background] [foreground] [palette]: build the Takumi icon
-# theme: Papirus folders in the colour nearest the accent, Takumi's own app icons (theme_faces, in the palette's
+# theme: Papirus folders in its neutral grey (a folder is a place; the accent is kept for what is chosen, as
+# in Files), Takumi's own app icons (theme_faces, in the palette's
 # key=value lines, or the four colours given) and the icons inside apps. Nothing is rewritten when the stamp
 # matches. Returns 1 without Papirus.
 theme_folders() {
@@ -538,9 +569,9 @@ theme_folders() {
   [[ -n "$bg" ]] || bg=$([[ "$light" == 1 ]] && echo "#f6f1ea" || echo "#0b0f14")
   [[ -n "$fg" ]] || fg=$([[ "$light" == 1 ]] && echo "#26201c" || echo "#d9e2ec")
   palette=$(printf '%s\naccent=%s\nsurface=%s\nbackground=%s\nforeground=%s\nmode=%s\n' "$palette" "$accent" "$sf" "$bg" "$fg" "$mode")
-  colour=$(theme_folder_colour "$accent") || return 1
+  colour=$(theme_folder_colour "#8e8e8e") || return 1
   inherit=Papirus-Dark; [[ "$mode" == light ]] && inherit=Papirus-Light
-  stamp="$colour $inherit $accent $sf $bg $fg v6 $({ printf '%s\n' "$palette"; theme_faces_print; } | cksum | tr ' ' -)"
+  stamp="$colour $inherit $accent $sf $bg $fg v7 $({ printf '%s\n' "$palette"; theme_faces_print; } | cksum | tr ' ' -)"
   if [[ "$(cat "$theme_icon_dir/.takumi" 2>/dev/null)" == "$stamp" ]] && theme_icons_present; then printf '%s\n' "$colour"; return 0; fi
   mkdir -p "$(dirname "$theme_icon_dir")"
   new="$theme_icon_dir.new"; rm -rf "$new"; mkdir -p "$new"

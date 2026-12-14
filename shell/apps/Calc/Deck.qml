@@ -134,7 +134,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: modelData.label
-                        color: modelData.kind === "primary" ? Theme.background : Theme.withAlpha(Theme.foreground, modelData.kind === "fn" ? Style.textDim : 1)
+                        color: modelData.kind === "primary" ? Theme.accentInk : Theme.withAlpha(Theme.foreground, modelData.kind === "fn" ? Style.textDim : 1)
                         font.family: Style.uiFamily
                         font.pixelSize: modelData.kind === "fn" && modelData.act !== "back" ? Style.body : Style.title
                         font.weight: modelData.kind === "primary" ? Font.DemiBold : Font.Normal

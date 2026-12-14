@@ -944,21 +944,6 @@ Item {
             opacity: fieldBox.editing || fieldBox.failed ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Style.fade } }
         }
-        // The lit edge faces the results, meeting the same light as the Core's rim.
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: pane.fromTop ? parent.height - height : 0
-            height: Style.hairline
-            width: Math.max(0, parent.width - parent.radius * 2) * (pane.active ? 1 : 0)
-            Behavior on width { NumberAnimation { duration: Style.fold; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.withAlpha(fieldBox.light, 0) }
-                GradientStop { position: Style.solarAzimuth(Theme.phase); color: fieldBox.light }
-                GradientStop { position: 1; color: Theme.withAlpha(fieldBox.light, 0) }
-            }
-        }
-
         Emblem { id: mark; visible: !pane.talk; x: Style.stepGroup; anchors.verticalCenter: parent.verticalCenter; size: Style.emblemCore }
         Icon {
             visible: !!pane.talk

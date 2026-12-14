@@ -26,8 +26,6 @@ Rectangle {
         radius: root.radius
         down: root.pressed
         lit: root.selected
-        tracking: root.hovered
-        focusX: area.mouseX / Math.max(1, root.width)
     }
     MouseArea {
         id: area

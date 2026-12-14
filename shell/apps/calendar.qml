@@ -33,7 +33,6 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        AppSurface {}
         onVisibleChanged: if (!visible) Qt.quit()
 
         CalendarPage {

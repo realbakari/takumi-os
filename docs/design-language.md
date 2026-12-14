@@ -135,20 +135,23 @@ boundary between floating controls and work content:
   `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`). Without a
   GPU it falls back cleanly to `0.94` / `0.985` so window edges never show
   through.
-- **Dual-stroke solar rim & concentric geometry:** Each surface carries a dark
-  outer ambient-occlusion contour paired with an inner glass hairline whose
-  upper specular catch shifts smoothly with the Sky's phase azimuth (left at
-  dawn, overhead at day, right at dusk), plus a faint lower refraction bounce.
-  Nested controls scale concentrically (`coreOpenRadius 24` → `fieldRadius 14`,
-  `tileRadius 14`, `rowRadius 12`, Strip windows `14` at `10` px gap). Sliders
-  and switches stay quiet at rest and activate localized bevel refraction while
-  hovered or dragged.
-- **Restraint:** Fine sub-perceptual grain, an optical smoke gradient behind
-  open surfaces, and no gradients on individual controls. Washes are faint
-  (4 to 10% of the foreground or the accent) and lines are one pixel. The
-  accent is spent in a few places only: the focused window's directional
-  catch, the selected row's rail, a switch that is on, today in the month,
-  the disc in the sky.
+- **One hairline, concentric corners:** every surface and raised control has
+  one hairline edge (`Parts/Bevel.qml`), the accent's only while it is on or
+  chosen. No sheen, grain, specular catch or light that follows the pointer:
+  a press scales and tints, and that says enough. Nested corners grow by their
+  padding (`coreOpenRadius 24` → `fieldRadius 14`, `tileRadius 14`,
+  `rowRadius 12`, Strip windows `14` at `10` px gap). A slider's thumb is a
+  solid disc of ink.
+- **Restraint:** no gradients on controls, and none behind open surfaces.
+  Washes are faint (4 to 10% of the foreground or the accent) and lines are
+  one pixel. The accent is spent only where it means something: the selected
+  row's rail and the chosen item, a switch that is on, a primary action, now
+  on the day rail, today in the month, the focused window. Folders, status
+  icons, the sun and the day so far are ink.
+- **Fitted ink:** text on an accent or red fill, and the dim and faint text
+  levels, are fitted per theme and phase by `takumi theme render` so each
+  reads at 4.5:1 (`on_accent`, `on_danger`, `text_dim`, `text_faint` in
+  `palette.toml`).
 
 ## Colour is a signal
 

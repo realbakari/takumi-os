@@ -300,7 +300,7 @@ Column {
                 visible: !go.stopping
                 name: "send"
                 size: Style.icon
-                color: go.sendable ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textDim)
+                color: go.sendable ? Theme.accentInk : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
             Label {
                 id: stopWord

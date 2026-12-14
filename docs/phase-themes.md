@@ -55,7 +55,8 @@ Your own themes live in `~/.config/takumi/themes/<name>/`, shaped the same,
 and win over Takumi's of the same name. `takumi theme from <picture>` makes
 one from a photo's colours, with the photo as its sky ([look.md](look.md)),
 and `takumi theme check <name>` shows each phase's contrast: text at 4.5:1 or
-better against the background and the surface, the accent at 3:1 or better.
+better against the background and the surface, the accent and red at 3:1 or
+better.
 
 ## The clock
 
@@ -104,11 +105,16 @@ schedule, so one file controls both.
   (0.86 with glass on, else 1.0) and your fonts from
   `~/.config/takumi/shell.toml` ([look.md](look.md)): `{{font_ui}}`,
   `{{font_mono}}`, `{{font_size}}` (the Core's, 13 as drawn) and `{{font_pt}}`
-  (the point size apps take for it, 11 at 13). Two colours are made from the
-  palette for apps that cannot mix their own (Qt, KDE): `{{on_accent}}`, text
-  on the accent at 4.5:1 or better (the background or the text, whichever
-  reads better, moved lighter or darker in its own hue until it does), and
-  `{{hairline}}`, the text at 14% over the background. A file is replaced only when
+  (the point size apps take for it, 11 at 13). What the palette makes
+  (`theme_roles` in `lib/theme.sh`) is a token too, and is written into
+  `palette.toml` for the shell, the login screen and a preview:
+  `{{on_accent}}` and `{{on_danger}}`, text on the accent and on red at 4.5:1
+  or better (the background or the text, whichever reads better, moved
+  lighter or darker in its own hue until it does); `{{hairline}}`, the text
+  at 14% over the background; and `{{text_dim}}` and `{{text_faint}}`, the
+  alphas secondary and faint text are drawn at: the least, from 0.78 and
+  0.59, that read at 4.5:1 over the background and the surface, dim halfway
+  in contrast between the text and faint. A file is replaced only when
   its text changes, so apps that watch one are not woken at every phase
 - the `sky` symlink: the picture you chose with `takumi theme sky`, else
   `skies/<phase>.*` (image extensions only) if the theme has one, else

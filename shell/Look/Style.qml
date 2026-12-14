@@ -181,11 +181,6 @@ Singleton {
         return open ? (lightMode ? 0.90 : glassFillOpen) : (lightMode ? 0.80 : glassFill);
     }
     // Solar azimuth along the horizon (0..1) so optical glass rims follow dawn -> day -> dusk light.
-    function solarAzimuth(phase) {
-        if (phase === "dawn") return 0.22;
-        if (phase === "dusk") return 0.78;
-        return 0.50;
-    }
     // Washes stay faint, 4 to 10%: a highlight seen from across the room is too strong.
     readonly property real fillField:     0.06
     readonly property real fillHover:     0.05
@@ -196,21 +191,20 @@ Singleton {
     readonly property real markRest:      0.72    // the icon of a window you are not in, on the strip's marks
     readonly property real lineHair:      0.11
     readonly property real lineHighlight: 0.07
-    // Text over the surface: secondary, the small labels, hints. High enough to pass 4.5:1 on the surface.
-    readonly property real textDim:       0.78
-    readonly property real textMicro:     0.68
-    readonly property real textFaint:     0.59
+    // Text over the background and the surface: secondary, the small labels, hints. Each theme and phase
+    // fits them (theme_roles, lib/theme.sh) so every level reads at 4.5:1; micro is set apart by its size and
+    // weight, so it shares dim's alpha.
+    readonly property real textDim:       Theme.textDim
+    readonly property real textMicro:     Theme.textDim
+    readonly property real textFaint:     Theme.textFaint
     readonly property real scrim:         0.30
     readonly property real shadow:        0.45
     readonly property real signalOff:     0.22   // the unlit arcs of the Wi-Fi mark
-    // The Core's light: its rim (top, the rest, the bottom; lit is of the accent), the sheen, the aura.
+    // Hairline strengths (top, the rest; lit is of the accent) and the aura. No sheen: surfaces are flat.
     readonly property real rimTop:        0.24
     readonly property real rimMid:        0.17
-    readonly property real rimLow:        0.12
     readonly property real rimLit:        0.60
-    readonly property real sheen:         0.05
     readonly property real auraAlpha:     0.26
-    readonly property real skyTint:       0.07   // the accent along the top of the Core, the sky showing through
     readonly property real lockGlass:     0.55   // the lock's field over the sky
     readonly property real lockGhost:     0.035  // the shade of the great 匠 behind the Lock's clock
     readonly property real lockCorner:    0.30   // the marks at the Lock's corners

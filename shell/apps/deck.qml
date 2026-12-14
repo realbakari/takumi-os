@@ -32,7 +32,6 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        AppSurface {}
         // Closing the window ends the Audio Deck, and with it the level's reader.
         onVisibleChanged: if (!visible) Qt.quit()
 

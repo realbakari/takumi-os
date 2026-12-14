@@ -47,7 +47,6 @@ AppWindow {
         session.heard("decide Remove this app?", session.generation);
     }
 
-    AppSurface {}
     AskState { id: book; engine: "claude"; watching: true }
     Talk { id: session }
     Ear { id: mic }

@@ -28,7 +28,6 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        AppSurface {}
         // Closing the window ends Drop, and with it the page.
         onVisibleChanged: if (!visible) Qt.quit()
 

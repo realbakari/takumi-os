@@ -53,7 +53,7 @@ Pressable {
             radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
             x: toggle.checked ? parent.width - width - Style.stepHair : Style.stepHair
-            color: toggle.checked ? Theme.background : Theme.withAlpha(Theme.foreground, Style.textDim)
+            color: toggle.checked ? Theme.accentInk : Theme.withAlpha(Theme.foreground, Style.textDim)
             Behavior on x { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
             Behavior on color { ColorAnimation { duration: Style.recolor } }
         }

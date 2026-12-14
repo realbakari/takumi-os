@@ -15,7 +15,7 @@ background = "#2e3440"
 surface    = "#3b4252"
 foreground = "#d8dee9"
 muted      = "#747f96"
-red        = "#bf616a"
+red        = "#c7757c"
 yellow     = "#ebcb8b"
 green      = "#a3be8c"
 cyan       = "#8fbcbb"
@@ -24,12 +24,14 @@ magenta    = "#b48ead"
 
 [phase.dawn]
 accent     = "#d08770"
+red = "#c7757c"
 
 [phase.dusk]
 accent     = "#d08770"
+red = "#c7757c"
 
 [phase.night]
-accent     = "#557399"
+accent     = "#5979a1"
 background = "#1e222a"
 surface    = "#292e39"
 foreground = "#c4cad5"

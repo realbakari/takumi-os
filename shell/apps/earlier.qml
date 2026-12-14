@@ -35,7 +35,6 @@ ShellRoot {
         preferredWidth: Style.space(900)
         preferredHeight: Style.space(640)
         color: Theme.background
-        AppSurface {}
         // Closing the window ends Earlier; nothing of it stays running.
         onVisibleChanged: if (!visible) Qt.quit()
 

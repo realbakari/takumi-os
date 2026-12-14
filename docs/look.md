@@ -56,8 +56,8 @@ Then every colour moves lighter or darker, never to another hue, until it
 reads: text at 7:1 against the background and the surface, quiet text and
 the accent at 3:1, the named colours at 4.5:1, in every phase. A theme is
 written only when `takumi theme check` passes it, whose rules are the floor
-under those targets: text at 4.5:1 or better, the accent at 3:1 or better
-against the background and the surface. Themes made from a picture ask for
+under those targets: text at 4.5:1 or better, the accent and red at 3:1 or
+better against the background and the surface. Themes made from a picture ask for
 glass (below).
 
 ## Fonts
@@ -116,7 +116,7 @@ fits any computer Takumi runs on (they are `any` packages):
 
 **Icons and folders.** Whenever the theme changes, Takumi builds a small icon
 theme of its own, `~/.local/share/icons/Takumi`: its own apps' icons (below), Papirus
-folders in the colour nearest the theme's accent (folders, their Documents,
+folders in Papirus's grey, as Files draws them (folders, their Documents,
 Downloads and other faces, and the home folder), and the icons inside apps,
 inheriting everything else from Papirus dark or light with the theme. GTK uses
 `Takumi` (and `breeze_cursors` when installed, with a single `:close` window

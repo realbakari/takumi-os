@@ -48,7 +48,7 @@ Item {
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 name: Theme.phase === "night" ? "moon" : "sun"
-                color: Theme.accent
+                color: Theme.foreground
                 size: Style.icon
             }
             Label {

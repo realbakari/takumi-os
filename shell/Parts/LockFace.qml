@@ -409,7 +409,7 @@ Item {
                 Accessible.role: Accessible.Button
                 Accessible.name: Words.tr("Unlock")
                 Accessible.onPressAction: face.submit()
-                Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.background }
+                Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.accentInk }
                 MouseArea { id: goArea; anchors.fill: parent; anchors.margins: -Style.space(3); cursorShape: Qt.PointingHandCursor; onClicked: face.submit() }
             }
         }

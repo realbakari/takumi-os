@@ -8,7 +8,7 @@ Item {
     id: emblem
     property int size: Style.emblemSmall
     property color tile: Theme.accent
-    property color ink: Theme.background
+    property color ink: Theme.accentInk
     property color rim: "transparent"      // a hairline round the tile; none unless asked for
     property int retint: Style.retint      // how long a change of colour takes
     width: size; height: size

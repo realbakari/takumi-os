@@ -10,12 +10,12 @@ credit = "Ayu by dempfi (https://github.com/ayu-theme/ayu-colors)"
 sky = "Mesquite Flat Sand Dunes - California1 by daveynin, CC BY 2.0 (https://commons.wikimedia.org/wiki/File:Mesquite_Flat_Sand_Dunes_-_California1.jpg)"
 
 [palette]
-accent     = "#d77935"
+accent     = "#d5732c"
 background = "#fcfcfc"
 surface    = "#f3f4f5"
 foreground = "#53575c"
 muted      = "#8f9297"
-red        = "#e66c6c"
+red        = "#e56464"
 yellow     = "#bd8839"
 green      = "#769e00"
 cyan       = "#40a081"
@@ -23,14 +23,17 @@ blue       = "#3798dd"
 magenta    = "#a37acc"
 
 [phase.dawn]
-accent     = "#d77935"
+accent     = "#d5732c"
 background = "#fdf8f2"
+red = "#e56464"
 
 [phase.dusk]
-accent     = "#db7446"
+accent     = "#da6f3f"
+red = "#e56464"
 
 [phase.night]
 accent     = "#b9682e"
 background = "#f4f4f4"
 surface    = "#e9ebec"
 foreground = "#505356"
+red = "#e35959"

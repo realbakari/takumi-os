@@ -57,7 +57,7 @@ Rectangle {
             font.pixelSize: Style.body
             color: Theme.foreground
             selectionColor: Theme.accent
-            selectedTextColor: Theme.background
+            selectedTextColor: Theme.accentInk
             Accessible.name: Words.tr("Search")
             onTextChanged: results.positionViewAtBeginning()
             onAccepted: if (rail.matches.length) rail.jump(rail.matches[0].id)

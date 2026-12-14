@@ -10,7 +10,7 @@ credit = "Rosé Pine (https://rosepinetheme.com)"
 sky = "Desenka meadow 2019 G2 by George Chernilevsky, Public domain (https://commons.wikimedia.org/wiki/File:Desenka_meadow_2019_G2.jpg)"
 
 [palette]
-accent     = "#c67874"
+accent     = "#c2706b"
 background = "#faf4ed"
 surface    = "#f2e9e1"
 foreground = "#524d72"
@@ -23,7 +23,7 @@ blue       = "#286983"
 magenta    = "#907aa9"
 
 [phase.dawn]
-accent     = "#bb7e2a"
+accent     = "#b57a29"
 background = "#fcf3e8"
 
 [phase.dusk]

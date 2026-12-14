@@ -424,7 +424,7 @@ FocusScope {
                             anchors.centerIn: parent
                             text: dayCell.modelData.n
                             font.weight: dayCell.modelData.isToday || dayCell.picked ? Font.DemiBold : Font.Medium
-                            color: dayCell.modelData.isToday ? Theme.background
+                            color: dayCell.modelData.isToday ? Theme.accentInk
                                  : dayCell.picked ? Theme.accent
                                  : Theme.withAlpha(Theme.foreground, !dayCell.modelData.inMonth ? 0.26 : dayCell.modelData.weekend ? Style.textDim : 0.92)
                         }

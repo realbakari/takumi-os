@@ -61,7 +61,7 @@ Pressable {
         anchors.margins: Style.stepItem
         width: Style.space(22); height: width; radius: width / 2
         color: Theme.accent
-        Icon { anchors.centerIn: parent; name: "check"; size: Style.iconSmall; color: Theme.background }
+        Icon { anchors.centerIn: parent; name: "check"; size: Style.iconSmall; color: Theme.accentInk }
     }
     Rectangle {
         visible: !!tile.photo.video && picture.status === Image.Ready

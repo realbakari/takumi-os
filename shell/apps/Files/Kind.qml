@@ -85,7 +85,10 @@ Item {
         sourceComponent: Item {
             id: folder
             readonly property int corner: Math.round(width * 0.11)
-            readonly property color back: Qt.darker(Theme.accent, 1.38)
+            // Ink, not the accent: a folder is a place, and the accent is kept for what is chosen. Opaque
+            // mixes over the background, so the paper inside never shows through the front.
+            readonly property color back: Qt.tint(Theme.background, Theme.tint(0.16))
+            readonly property color front: Qt.tint(Theme.background, Theme.tint(kind.chosen ? 0.34 : 0.26))
             Rectangle {
                 width: parent.width / 2
                 height: parent.height / 2
@@ -101,24 +104,20 @@ Item {
                 anchors { fill: parent; topMargin: Math.round(folder.height * 0.2); leftMargin: folder.corner; rightMargin: folder.corner }
                 visible: !!kind.item && kind.item.count > 0
                 radius: folder.corner / 2
-                color: Qt.lighter(Theme.accent, 1.8)
+                color: Qt.tint(Theme.background, Theme.tint(0.62))   // paper: it holds something
             }
             Rectangle {
                 anchors { fill: parent; topMargin: Math.round(folder.height * 0.3) }
                 radius: folder.corner
                 border.width: kind.small ? 0 : Style.hairline
-                border.color: Qt.rgba(1, 1, 1, 0.36)
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, kind.chosen ? 0.58 : 0.36)) }
-                    GradientStop { position: 0.65; color: Theme.accent }
-                    GradientStop { position: 1; color: Qt.darker(Theme.accent, 1.12) }
-                }
+                border.color: Theme.tint(Style.lineHair)
+                color: folder.front
                 Mark {
                     visible: kind.placeMark !== ""
                     anchors.centerIn: parent
                     name: kind.placeMark
                     size: Math.round(parent.height * 0.56)
-                    color: Theme.mode === "light" ? Qt.rgba(1, 1, 1, 0.92) : Qt.darker(Theme.accent, 2.2)
+                    color: Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
             }
         }

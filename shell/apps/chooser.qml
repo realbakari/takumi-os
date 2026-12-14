@@ -24,7 +24,6 @@ ShellRoot {
         minimumSize: Qt.size(Style.space(360), Style.space(330))
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
-        AppSurface {}
         Chooser {
             anchors.fill: parent
             store: browser

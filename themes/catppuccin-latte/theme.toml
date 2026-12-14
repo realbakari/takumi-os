@@ -23,7 +23,7 @@ blue       = "#1e66f5"
 magenta    = "#c965af"
 
 [phase.dawn]
-accent     = "#ea5c0a"
+accent     = "#e3590a"
 background = "#f5f1ee"
 
 [phase.dusk]

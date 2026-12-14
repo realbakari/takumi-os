@@ -19,7 +19,7 @@ Pressable {
     accessibleName: text
     color: primary ? (pressed ? Qt.darker(Theme.accent, 1.08) : Theme.accent)
          : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
-    readonly property color ink: primary ? Theme.background : danger ? Theme.danger : Theme.foreground
+    readonly property color ink: primary ? Theme.accentInk : danger ? Theme.danger : Theme.foreground
 
     Mark {
         id: mark

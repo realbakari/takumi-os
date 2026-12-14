@@ -19,7 +19,6 @@ ShellRoot {
         preferredWidth: Style.space(760)
         preferredHeight: Style.space(720)
         color: Theme.background
-        AppSurface {}
         onVisibleChanged: if (!visible) Qt.quit()
 
         Item {

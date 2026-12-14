@@ -121,7 +121,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: notice.core.noticeThumb ? Style.space(48) : Style.space(20)
             height: notice.core.noticeThumb ? Style.space(30) : Style.space(20)
-            Icon { anchors.centerIn: parent; visible: notice.core.noticeImage === "" && !notice.swatch; name: notice.core.noticeIcon; size: Style.iconSmall; color: Theme.accent }
+            Icon { anchors.centerIn: parent; visible: notice.core.noticeImage === "" && !notice.swatch; name: notice.core.noticeIcon; size: Style.iconSmall; color: Theme.foreground }
             Rectangle {
                 visible: notice.swatch
                 anchors.centerIn: parent
