@@ -1,38 +1,52 @@
 # Takumi OS
 
-**匠 Takumi**: *the master craftsman.*
+**匠 Takumi** means *master craftsman*.
 
-**An operating system for the years when software acts for you.** Calm by
-default, honest about everything it does, and built so that nothing you or
-your agents do is ever final.
+A desktop operating system on Arch Linux, built for a computer that software
+agents work on. Takumi makes its system changes through commands that declare
+their risk, a coding agent's work can be put back, and requests for passwords
+and permissions come to one place on screen.
 
-Takumi is one repository that becomes the whole computer. The boot, the
-desktop, the apps, the updates and the assistant are designed together, to one
-standard, by one hand.
+**Pre-alpha.** It runs, installs and updates in a test VM. It has not yet
+booted on real hardware.
 
-- **Nothing is final.** Every update boots a new system and keeps the last
-  one. An update that fails to reach the login screen goes back by itself.
-  Your files, the whole system and an agent's work each have a way back.
-- **Agents act in the open.** The assistant and coding agents work only
-  through the same `takumi` commands you can run, each with its risk written
-  on it. Anything that changes your computer asks first, in one place, and is
-  written down.
-- **One object, not ten.** The Core is the only thing over your windows: a
-  capsule of status that becomes the launcher, the command line, settings,
-  your day and every question the system asks. No menu bar, no dock.
-- **Every request is asked in one place.** Passwords and passphrases,
-  file pickers, screen sharing, camera and location: the system asks in the
-  Core, in its own words.
-- **Windows never overlap.** The Strip is a desk you slide along. Opening a
-  window never shrinks the one you were reading.
-- **A screen that knows the hour.** The Sky is drawn live from the real time
-  of day. Every theme has a dawn, a day, a dusk and a night, and moves
-  through them with you.
-- **One key does one thing, everywhere.** Copy, paste, undo, save, find and
-  close live under the same key in every app, the terminal included.
-- **Nothing is hidden.** Every action is a plain command with a few lines
-  saying what it does. The launcher, the assistant and you all use the same
-  ones.
+## What it does
+
+- **The assistant has no shell.** It can only call `takumi` commands.
+  Read-only ones run. Anything else is shown to you as the exact command
+  before it runs, and every request and answer is kept in a transcript in
+  your home folder.
+- **Risk is declared per command.** Each command states its risk in its own
+  header. "Always allow" is offered only for the lowest risk. Updates,
+  rollbacks and disk changes ask every time, and take Shift+Enter: Enter
+  alone does not approve them.
+- **An agent's turn can be taken back.** Each turn a coding agent takes is
+  snapshotted into a separate store. `takumi agent back` returns the folder
+  to how it was before that turn, without touching your repository's history.
+- **A ledger of what agents did.** `takumi agent ledger` lists the commands a
+  session ran, the files it wrote, and each system change it asked for, with
+  your answer.
+- **Prompts say who is asking.** When an agent needs your password, the
+  prompt names the agent and the command it wants to run. Administrator
+  prompts, the keyring, GnuPG and SSH passphrases, screen sharing, camera and
+  location are all asked in the same place, the Core.
+- **One list of commands for everyone.** The launcher, the assistant and
+  connected agents are built from the same manifest. The assistant can do
+  nothing you could not type yourself.
+- **Updates that undo themselves.** Each update boots a new Btrfs root and
+  keeps the last one. If an update does not reach the login screen, the
+  computer boots the previous root and says so at login. `pacman -Syu` still
+  works. The order of writes to the disk and the boot firmware is
+  model-checked in TLA+, with a power cut possible between any two steps.
+
+## The desktop
+
+One object sits over your windows: **the Core**. At rest it is a capsule of
+status. It opens into the launcher and command palette (`Super+Space`), quick
+settings, your day, and every question the system asks you. Windows sit on
+**the Strip**, a scrolling row built on niri. **The Sky** behind them follows
+the time of day, and each of the 55 themes has its own dawn, day, dusk and
+night.
 
 ## What it looks like
 
@@ -95,7 +109,7 @@ Screenshots of the real system from this repository, running in the test VM
 - the setup disc and disk encryption: install from the disc, one password
   from boot to desktop, a recovery code ([iso.md](docs/iso.md),
   [encryption.md](docs/encryption.md))
-- for someone coming from a Mac or Windows: apps that open at login, closing
+- for someone new to Linux: apps that open at login, closing
   apps before shutting down, force quit, zoom, remote help, the login keyring
   opened with your password, Free up space, restore points, update failures
   said in words, OneDrive, Google Drive and Dropbox as folders, writing a disk
