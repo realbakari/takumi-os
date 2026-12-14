@@ -86,8 +86,8 @@ while IFS=$'\t' read -r ran undo; do
   done_n=$((done_n + 1)); last=${ran#takumi }
   [[ -n "$json" ]] || echo "Put back: $last"
 done < <(jq -r '.left[] | "\(.ran)\t\(.undo)"' <<< "$c")
-words="Put back $done_n changes"; (( done_n > 1 )) || words="Put back: $last"
-if [[ "$never" == 1 ]]; then words+=" · 1 cannot be taken back"
-elif [[ "$never" != 0 ]]; then words+=" · $never cannot be taken back"; fi
-if [[ -n "$json" ]]; then jq -cn --arg w "$words" '{words: $w, again: true}'; fi
+said="Put back $done_n changes"; (( done_n > 1 )) || said="Put back: $last"
+if [[ "$never" == 1 ]]; then said+=" · 1 cannot be taken back"
+elif [[ "$never" != 0 ]]; then said+=" · $never cannot be taken back"; fi
+if [[ -n "$json" ]]; then jq -cn --arg w "$said" '{words: $w, again: true}'; fi
 exit 0
