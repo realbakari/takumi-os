@@ -1,0 +1,4 @@
+# Read by Arch's /usr/bin/pinentry before it picks a window: gpg-agent's passphrase questions are asked in
+# Takumi's Core instead, and at the terminal when there is no Core (commands/approve/pinentry,
+# docs/approvals.md). Installed as /etc/pinentry/preexec.
+if [[ -x /usr/lib/takumi/commands/approve/pinentry ]]; then exec /usr/lib/takumi/commands/approve/pinentry "$@"; fi

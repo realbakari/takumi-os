@@ -44,6 +44,12 @@ def words(props, kind):
         if name == "login" or (not name and "login" in low):
             return ("Open your keyring", "An app wants a password it keeps there. Your keyring opens with your password", "")
         return ("Open a keyring", "An app wants a password kept in the keyring {name}" if name else desc or message, name)
+    if kind == "password" and "private key" in low:   # gcr's SSH agent, for a key with a passphrase
+        # gcr's agent loads the key through ssh-add, whose own prompt it quotes: "Enter passphrase for <path>:".
+        m = re.search(r"private key [“\"](.+?)[”\"]", str(props.get("description") or ""))
+        key = m.group(1).strip() if m else ""
+        key = os.path.basename(re.sub(r"^Enter passphrase for (key )?|:$", "", key).strip().strip("'"))
+        return ("Unlock your SSH key", "An app wants to use the key {name}" if key else "An app wants to use it", key)
     return (message or title or "A password is needed", desc if desc != (message or title) else "", "")
 
 
@@ -238,7 +244,8 @@ class Prompter:
                 yes = plain(props.get("continue-label")) or "Continue"
                 return ("yes" if asking.run("confirm", title, detail, yes, "no") == "yes" else "no", None)
             if not props.get("password-new"):
-                pw = asking.run("password", title, detail, "Your password", failed, name)
+                hint = "Your passphrase" if title == "Unlock your SSH key" else "Your password"
+                pw = asking.run("password", title, detail, hint, failed, name)
                 return ("yes", pw) if pw is not None else ("no", None)
             wrong = failed
             while not asking.stopped:

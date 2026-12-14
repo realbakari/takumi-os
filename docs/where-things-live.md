@@ -33,7 +33,7 @@ default/app-icons/              /usr/share/takumi/app-icons/                the 
 default/app-faces/              /usr/share/takumi/app-faces/                Takumi's own app icons, their tile, apps.tsv (docs/look.md)
 default/palette/emoji.tsv       /usr/share/takumi/default/palette/          the Palette's emoji
 default/words/<code>.json       /usr/share/takumi/default/words/            Takumi's own words in each language (docs/languages.md)
-default/keyring/                /usr/share/takumi/keyring/                  the keyring's password asked in the Core, in place of gcr-prompter (docs/approvals.md)
+default/keyring/                /usr/share/takumi/keyring/                  the keyring's password and an SSH key's passphrase asked in the Core, in place of gcr-prompter (docs/approvals.md)
 default/portal/                 /usr/share/takumi/portal/                   the portal backend for what the Core asks for apps: sharing the screen, the camera, your location, which app opens a file, screenshots, a colour, a picture for the sky (docs/approvals.md)
 default/coding-agents/takumi/   /usr/share/takumi/coding-agents/takumi/     the skill Claude Code reads (linked into ~/.claude/skills)
 default/shell/title.*          /usr/share/takumi/default/shell/            terminal titles follow the running program (docs/the-strip.md)
@@ -56,6 +56,7 @@ etc/polkit-1/rules.d/50-takumi-update.rules  /etc/polkit-1/rules.d/      the nex
 etc/polkit-1/rules.d/50-takumi-bolt.rules    /etc/polkit-1/rules.d/       allowing a Thunderbolt dock asks for the password
 etc/systemd/oomd.conf.d/, etc/systemd/user/app.slice.d/   /etc/systemd/   systemd-oomd stops the app, not the desktop
 etc/ufw/applications.d/takumi   /etc/ufw/applications.d/takumi              the apps the firewall knows by name
+etc/pinentry/preexec            /etc/pinentry/preexec                       gpg-agent's passphrase questions asked in the Core (takumi approve pinentry, docs/approvals.md)
 default/systemd/system/greetd.service.d/   /etc/systemd/system/greetd.service.d/
 default/takumi-session          /usr/bin/takumi-session                     what niri starts at login
 default/wayland-sessions/       /usr/share/wayland-sessions/takumi.desktop

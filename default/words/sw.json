@@ -3287,5 +3287,17 @@
   "{app} wants to put this picture on your sky": "{app} inataka kuweka picha hii kwenye anga lako",
   "An app wants to put this picture on your sky": "Programu inataka kuweka picha hii kwenye anga lako",
   "Only the sky changes; the colours stay": "Anga pekee hubadilika; rangi zinabaki",
-  "Put it on the sky": "Iweke angani"
+  "Put it on the sky": "Iweke angani",
+  "Unlock your OpenPGP key": "Fungua ufunguo wako wa OpenPGP",
+  "An app wants to sign or decrypt with the key of {name}": "Programu inataka kusaini au kufungua kwa ufunguo wa {name}",
+  "Choose a passphrase for the new key": "Chagua kaulisiri ya ufunguo mpya",
+  "It protects the key on this computer": "Inalinda ufunguo kwenye kompyuta hii",
+  "Choose a new passphrase": "Chagua kaulisiri mpya",
+  "For the key of {name}": "Kwa ufunguo wa {name}",
+  "Unlock your SSH key": "Fungua ufunguo wako wa SSH",
+  "An app wants to use it": "Programu inataka kuutumia",
+  "An app wants to use the key {name}": "Programu inataka kutumia ufunguo {name}",
+  "Your passphrase": "Kaulisiri yako",
+  "A new passphrase": "Kaulisiri mpya",
+  "Type the same passphrase again": "Andika kaulisiri ile ile tena"
 }

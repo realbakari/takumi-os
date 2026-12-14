@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Checks for takumi approve pinentry (commands/approve/pinentry), gpg-agent's pinentry asking in the Core: whole
+# Assuan conversations as gpg-agent holds them, against a stand-in for the Core. A key unlocked in Takumi's words
+# with the key's owner named, the passphrase sent back escaped, Esc cancelling, a wrong passphrase said so, a new
+# passphrase typed twice (and again when the two differ), a yes or no, SSH keys, the Core gone, and no Core at
+# all handing over to the terminal's pinentry. The passphrase is never an argument and no FIFO is left.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-pinentry.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export HOME=$t/home XDG_RUNTIME_DIR=$t/run PATH="$t/bin:$repo/bin:$PATH" T=$t
+unset TAKUMI_CORE TAKUMI_PINENTRY_FALLBACK
+mkdir -p "$t/bin" "$HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+
+check "Arch's pinentry is sent to Takumi's, and the session installs it and gcr's SSH agent" 'grep -q "exec /usr/lib/takumi/commands/approve/pinentry \"\$@\"" etc/pinentry/preexec && grep -q "etc/pinentry/preexec\" /etc/pinentry/preexec" install/steps/40-session.sh && grep -q "systemctl --global enable gcr-ssh-agent.socket" install/steps/40-session.sh && grep -q "^gcr-4 " install/packages/desktop.txt'
+
+# The stand-in for the Core: logs what it was asked (never the answer) and answers the next line of
+# $T/answers, "esc" for Esc, "fail" for a Core that could not be asked.
+cat > "$t/ask" <<'A'
+#!/usr/bin/env bash
+kind=$1 fifo=$2; shift 2
+printf '%s|%s|%s|%s|%s|%s\n' "$kind" "$1" "$2" "$3" "$4" "${5:-}" >> "$T/asked"
+a=$(head -n 1 "$T/answers"); sed -i.bak 1d "$T/answers"
+[[ $a == fail ]] && exit 1
+[[ $a == esc ]] && a=""
+( printf '%s\n' "$a" > "$fifo" ) &
+A
+chmod +x "$t/ask"
+# Each conversation: the answers the Core gives, then the lines gpg-agent sends.
+talk() { printf '%s\n' "${@:2}" > "$t/answers.in"; : > "$t/asked"; tr '|' '\n' <<< "$1" > "$t/answers"
+  TAKUMI_PINENTRY_ASK=$t/ask takumi approve pinentry < "$t/answers.in" 2>/dev/null; }
+desc='SETDESC Please enter the passphrase to unlock the OpenPGP secret key:%0A%22Alice Banda <alice@example.org>%22%0A255-bit EDDSA key, ID 1234ABCD,%0Acreated 2026-01-01.%0A'
+
+out=$(talk 'pa%ss word' "OPTION ttyname=/dev/pts/1" "$desc" "SETPROMPT Passphrase:" GETPIN BYE)
+check "it greets as Assuan asks" '[[ "$(head -n 1 <<< "$out")" == OK* ]]'
+check "an OpenPGP key: Takumi's words, the owner named for the Core to put in" '[[ "$(cat "$t/asked")" == "password|Unlock your OpenPGP key|An app wants to sign or decrypt with the key of {name}|Your passphrase|no|Alice Banda <alice@example.org>" ]]'
+check "the passphrase goes back escaped, and the conversation closes" '[[ "$(sed -n 5p <<< "$out")" == "D pa%25ss word" && "$(sed -n 6p <<< "$out")" == OK && "$(tail -n 1 <<< "$out")" == "OK closing connection" ]]'
+check "the passphrase is never in what the Core was handed" '! grep -q "pa%ss" "$t/asked"'
+out=$(talk esc "$desc" GETPIN BYE)
+check "Esc: gpg-agent hears cancelled" '[[ "$(sed -n 3p <<< "$out")" == "ERR 83886179 Operation cancelled <Pinentry>" ]]'
+out=$(talk secret "$desc" "SETERROR Bad Passphrase (try 2 of 3)" GETPIN BYE)
+check "a wrong passphrase: the Core says that was not it" '[[ "$(cut -d"|" -f5 "$t/asked")" == yes && "$out" == *"D secret"* ]]'
+out=$(talk 'one|two|three|three' "SETDESC Please enter the passphrase to%0Aprotect your new key" "SETREPEAT Repeat:" GETPIN BYE)
+check "a new key: chosen twice, again when the two differ, and gpg-agent told it was repeated" '[[ "$(cut -d"|" -f2,3,5 "$t/asked" | tr "\n" "/")" == "Choose a passphrase for the new key|It protects the key on this computer|no/Choose a passphrase for the new key|Type the same passphrase again|no/Choose a passphrase for the new key|It protects the key on this computer|Those were not the same. Choose again/Choose a passphrase for the new key|Type the same passphrase again|no/" && "$out" == *$'"'"'S PIN_REPEATED\nD three\nOK'"'"'* ]]'
+out=$(talk 'one|esc' "SETDESC Please enter the new passphrase" "SETREPEAT" GETPIN BYE)
+check "Esc on the second: cancelled" '[[ "$out" == *"ERR 83886179"* && "$out" != *"D one"* ]]'
+out=$(talk k "SETDESC Please enter the passphrase for the ssh key%0A  ke:yf:pr:in:t" GETPIN BYE)
+check "an SSH key gpg-agent keeps: Takumi's words" '[[ "$(cut -d"|" -f2,3 "$t/asked")" == "Unlock your SSH key|An app wants to use it" && "$out" == *"D k"* ]]'
+out=$(talk 'yes|esc' "SETDESC Do you trust this key?" "SETOK _Yes" CONFIRM CONFIRM BYE)
+check "a yes or a no: confirmed, then not" '[[ "$(sed -n 4p <<< "$out")" == OK && "$(sed -n 5p <<< "$out")" == "ERR 83886194 Not confirmed <Pinentry>" && "$(cut -d"|" -f1,2,4 "$t/asked" | head -n 1)" == "confirm|Do you trust this key?|Yes" ]]'
+out=$(talk fail "$desc" GETPIN BYE)
+check "a Core that could not be asked: cancelled, not a blank passphrase" '[[ "$(sed -n 3p <<< "$out")" == "ERR 83886179 Operation cancelled <Pinentry>" ]]'
+out=$(talk "" "GETINFO flavor" "GETINFO pid" BYE)
+check "it says what it is" '[[ "$(sed -n 2p <<< "$out")" == "D takumi" && "$(sed -n 4p <<< "$out")" == D\ [0-9]* ]]'
+check "no FIFO is left behind" '[[ -z "$(ls "$XDG_RUNTIME_DIR")" ]]'
+
+# No Core: no shell answers, so the terminal's pinentry has the conversation from its first word.
+printf '#!/bin/sh\nexit 255\n' > "$t/bin/qs"; printf '#!/bin/sh\necho "terminal $*"\n' > "$t/terminal"; chmod +x "$t/bin/qs" "$t/terminal"
+out=$(TAKUMI_PINENTRY_FALLBACK=$t/terminal takumi approve pinentry --ttyname /dev/pts/3 < /dev/null)
+check "no Core: the terminal's pinentry takes over, with gpg-agent's arguments" '[[ "$out" == "terminal --ttyname /dev/pts/3" ]]'
+
+echo "   $n pinentry checks"
+exit $status

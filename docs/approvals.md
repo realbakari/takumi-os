@@ -59,6 +59,33 @@ Esc, or the app giving up, cancels. A typed password is sent with a strength
 above zero, so gnome-keyring never asks "Store passwords unencrypted?" for a
 password that is there.
 
+## A key's passphrase: GnuPG and SSH
+
+gpg-agent asks for an OpenPGP key's passphrase (to sign, to decrypt, to make a
+key) through a pinentry, over its stdin and stdout in the
+[Assuan protocol](https://www.gnupg.org/documentation/manuals/assuan/).
+Arch's `/usr/bin/pinentry` reads `/etc/pinentry/preexec` before it picks a
+window, and Takumi's (`etc/pinentry/preexec`, installed by the session step)
+hands the conversation to `takumi approve pinentry`
+(`commands/approve/pinentry`). That speaks pinentry's commands itself and asks
+in the Core through the same FIFO as the keyring: "Unlock your OpenPGP key"
+with the key's owner as the name, "Choose a passphrase for the new key" typed
+twice (gpg-agent hears `PIN_REPEATED`), "Unlock your SSH key" for an SSH key
+gpg-agent keeps, a wrong passphrase asked again in red, and a yes or no for
+gpg-agent's confirmations. Esc, or a Core that could not be asked, cancels;
+an empty passphrase is never sent for one. With no Core running at all (a
+text console, before the session), it hands over to `pinentry-curses`, or
+`pinentry-tty`, before saying a word, so gpg-agent never notices.
+
+SSH keys are kept by gcr's SSH agent (`gcr-4`; `gcr-ssh-agent.socket`,
+enabled for every account by the session step), whose socket sets
+`SSH_AUTH_SOCK` for the session. The first time a key with a passphrase is
+used, the agent asks for it through gcr's prompter, which is Takumi's (above):
+"Unlock your SSH key", with the key's file name. gcr's choice to unlock the
+key at every login is not offered; the agent keeps a key it unlocked until you
+sign out. A wrong passphrase there ends the attempt (gcr loads the key through
+`ssh-add`, which does not ask again); the next use asks again.
+
 ## Sharing the screen
 
 An app that wants to share the screen asks xdg-desktop-portal, and Takumi's
@@ -196,6 +223,16 @@ choose (an area) and one not to (the screen), Esc, a colour and none, and a
 picture for the sky asked with its preview, refused, put without a question,
 not a file here, and given up. `test/privacy` reads and takes back answers in a fake permission
 store.
+
+`test/pinentry` holds whole Assuan conversations as gpg-agent does, against a
+stand-in for the Core: a key unlocked in Takumi's words with its owner named,
+the passphrase sent back escaped and never handed to the Core's arguments,
+Esc and a Core that could not be asked both cancelling, a wrong passphrase, a
+new one typed twice and again when the two differ, a yes and a no, SSH keys,
+no FIFO left, and no Core at all handing over to the terminal's pinentry. On
+the VM it was also run under a real gpg-agent through Arch's own
+`/usr/bin/pinentry` and the preexec (a key made, a wrong passphrase, a good
+signature, Esc), and gcr's SSH agent unlocked a key through the prompter.
 
 `test/keyring` checks the prompter is installed before gcr-prompter's own and
 the Core takes its two kinds of question; the words for each keyring request;

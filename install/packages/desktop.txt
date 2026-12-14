@@ -12,6 +12,7 @@ firefox
 nautilus           # retained for compatibility with the GNOME portal
 desktop-file-utils # refresh MIME associations after installing Takumi apps
 gnome-keyring
+gcr-4                # its SSH agent keeps your SSH keys and asks their passphrase in the Core (docs/approvals.md)
 wlsunset
 swayidle
 swaylock          # fallback lock when the shell is not answering

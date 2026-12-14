@@ -3149,5 +3149,17 @@
   "{app} wants to put this picture on your sky": "{app} 想把这张图片放到你的天空上",
   "An app wants to put this picture on your sky": "有应用想把这张图片放到你的天空上",
   "Only the sky changes; the colours stay": "只换天空，颜色不变",
-  "Put it on the sky": "放到天空上"
+  "Put it on the sky": "放到天空上",
+  "Unlock your OpenPGP key": "解锁你的 OpenPGP 密钥",
+  "An app wants to sign or decrypt with the key of {name}": "有应用想用 {name} 的密钥签名或解密",
+  "Choose a passphrase for the new key": "为新密钥设置密码短语",
+  "It protects the key on this computer": "它在这台电脑上保护密钥",
+  "Choose a new passphrase": "设置新的密码短语",
+  "For the key of {name}": "用于 {name} 的密钥",
+  "Unlock your SSH key": "解锁你的 SSH 密钥",
+  "An app wants to use it": "有应用想使用它",
+  "An app wants to use the key {name}": "有应用想使用密钥 {name}",
+  "Your passphrase": "你的密码短语",
+  "A new passphrase": "新的密码短语",
+  "Type the same passphrase again": "再输入一次相同的密码短语"
 }

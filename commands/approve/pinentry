@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Ask for a GnuPG or SSH key's passphrase in the Core, as gpg-agent's pinentry
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# gpg-agent runs a pinentry when a key's passphrase is needed (to sign, to decrypt, to make a key, and for SSH
+# keys it keeps) and talks to it over stdin and stdout in the Assuan protocol. Arch's /usr/bin/pinentry reads
+# /etc/pinentry/preexec first, and Takumi's (etc/pinentry/preexec) sends it here. The Core asks, in Takumi's
+# words, through the same private FIFO as takumi approve askpass: the passphrase is never an argument and never
+# on disk. With no Core to ask, the terminal's pinentry takes over before a word is said.
+# The protocol: https://www.gnupg.org/documentation/manuals/assuan/ and pinentry's commands:
+# https://www.gnupg.org/documentation/manuals/gnupg/Agent-Protocol.html
+# TAKUMI_PINENTRY_ASK names a stand-in for the Core, called as <kind> <fifo> <title> <detail> <hint> <failed>
+# <name> (the tests); TAKUMI_PINENTRY_FALLBACK the pinentry to hand over to.
+ASK=${TAKUMI_PINENTRY_ASK:-}
+dir=${XDG_RUNTIME_DIR:-/tmp}
+
+if [[ -z "$ASK" ]] && ! { command -v qs >/dev/null && qs -c takumi ipc --any-display show >/dev/null 2>&1; }; then
+  for p in ${TAKUMI_PINENTRY_FALLBACK:-} /usr/bin/pinentry-curses /usr/bin/pinentry-tty; do
+    [[ -x "$p" ]] && exec "$p" "$@"
+  done
+  exit 1
+fi
+
+# gpg-agent's errors, with pinentry as their source (GPG_ERR_SOURCE_PINENTRY, 5, in the top byte).
+CANCELLED="ERR 83886179 Operation cancelled <Pinentry>"
+NOT_CONFIRMED="ERR 83886194 Not confirmed <Pinentry>"
+
+fifo="$dir/takumi-pinentry.$$" asked=""
+gone() {
+  rm -f "$fifo"
+  [[ -z "$asked" || -n "$ASK" ]] || qs -c takumi ipc --any-display call approvals gone "$fifo" >/dev/null 2>&1 || true
+}
+trap gone EXIT; trap 'exit 1' INT TERM HUP
+
+# One question in the Core; its answer in $answer. 1: Esc, or the Core could not be asked.
+ask() {   # <kind: password|confirm> <title> <detail> <hint or yes label> <failed> [name]
+  answer=""
+  rm -f "$fifo"; mkfifo -m 600 "$fifo"
+  local ok=0
+  if [[ -n "$ASK" ]]; then "$ASK" "$1" "$fifo" "$2" "$3" "$4" "$5" "${6:-}" >/dev/null 2>&1 || ok=1
+  elif [[ $1 == confirm ]]; then qs -c takumi ipc --any-display call approvals confirm "$fifo" "$2" "$3" "$4" >/dev/null 2>&1 || ok=1
+  else qs -c takumi ipc --any-display call approvals askWith "$fifo" "$2" "$3" "$4" "$5" "${6:-}" >/dev/null 2>&1 || ok=1
+  fi
+  (( ok == 0 )) || { rm -f "$fifo"; return 1; }
+  asked=yes
+  IFS= read -r answer < "$fifo" || answer=""
+  asked=""
+  rm -f "$fifo"
+  [[ -n "$answer" ]]
+}
+
+# Assuan's escaping: %XX for a byte, in what gpg-agent sends and in data sent back.
+unescape() { local v=${1//\\/\\\\}; v=${v//%/\\x}; printf '%b' "$v"; }
+escape() { local v=${1//%/%25}; v=${v//$'\r'/%0D}; printf '%s' "${v//$'\n'/%0A}"; }
+
+desc="" prompt="" title="" error="" repeat="" okay=""
+reset() { desc="" prompt="" title="" error="" repeat="" okay=""; }
+
+# What is asked, in Takumi's words: title, detail and a name the Core puts in the detail ({name}).
+words() {
+  local low first name=""
+  low=$(printf '%s %s' "$desc" "$title" | tr '[:upper:]' '[:lower:]')
+  first=${desc%%$'\n'*}
+  [[ "$desc" =~ \"([^\"]+)\" ]] && name=${BASH_REMATCH[1]}
+  if [[ -n "$repeat" ]]; then
+    if [[ $low == *"new key"* ]]; then w_title="Choose a passphrase for the new key"; w_detail="It protects the key on this computer"
+    else w_title="Choose a new passphrase"; w_detail=${name:+"For the key of {name}"}
+    fi
+  elif [[ $low == *"ssh key"* ]]; then w_title="Unlock your SSH key"; w_detail="An app wants to use it"; name=""
+  elif [[ $low == *openpgp* || $low == *"secret key"* ]]; then
+    w_title="Unlock your OpenPGP key"; w_detail=${name:+"An app wants to sign or decrypt with the key of {name}"}
+  elif [[ -n "$first" ]]; then w_title=$first; w_detail=${desc#"$first"}; w_detail=${w_detail#$'\n'}; w_detail=${w_detail//$'\n'/ }; name=""
+  else w_title=${title:-"A passphrase is needed"}; w_detail=""; name=""
+  fi
+  w_name=$name
+}
+
+getpin() {
+  words
+  local failed=no first low
+  if [[ -n "$error" ]]; then
+    low=$(printf '%s' "$error" | tr '[:upper:]' '[:lower:]')
+    if [[ $low == *"bad passphrase"* || $low == *"bad pin"* ]]; then failed=yes; else failed=$error; fi
+  fi
+  error=""
+  if [[ -z "$repeat" ]]; then
+    ask password "$w_title" "$w_detail" "Your passphrase" "$failed" "$w_name" || { echo "$CANCELLED"; return; }
+    printf 'D %s\nOK\n' "$(escape "$answer")"; answer=""
+    return
+  fi
+  while :; do
+    ask password "$w_title" "$w_detail" "A new passphrase" "$failed" "$w_name" || { echo "$CANCELLED"; return; }
+    first=$answer
+    ask password "$w_title" "Type the same passphrase again" "The same again" no || { first=""; echo "$CANCELLED"; return; }
+    if [[ "$answer" == "$first" ]]; then
+      printf 'S PIN_REPEATED\nD %s\nOK\n' "$(escape "$answer")"; answer="" first=""
+      return
+    fi
+    failed="Those were not the same. Choose again"
+  done
+}
+
+echo "OK Takumi asks in the Core"
+while IFS= read -r line; do
+  cmd=${line%% *}; arg=""; [[ "$line" == *" "* ]] && arg=$(unescape "${line#* }")
+  case "$(printf '%s' "$cmd" | tr '[:lower:]' '[:upper:]')" in
+    SETDESC) desc=$arg; echo OK ;;
+    SETPROMPT) prompt=$arg; echo OK ;;
+    SETTITLE) title=$arg; echo OK ;;
+    SETERROR) error=$arg; echo OK ;;
+    SETREPEAT) repeat=yes; echo OK ;;
+    SETOK) okay=${arg//_/}; echo OK ;;
+    GETPIN) getpin ;;
+    CONFIRM)
+      words
+      if [[ "$arg" == --one-button* ]]; then ask confirm "$w_title" "$w_detail" "${okay:-OK}" no || true; echo OK
+      elif ask confirm "$w_title" "$w_detail" "${okay:-Allow}" no && [[ "$answer" == yes ]]; then echo OK
+      else echo "$NOT_CONFIRMED"
+      fi ;;
+    MESSAGE) words; ask confirm "$w_title" "$w_detail" "${okay:-OK}" no || true; echo OK ;;
+    GETINFO)
+      case "$arg" in
+        flavor) printf 'D takumi\nOK\n' ;;
+        version) printf 'D 1.0\nOK\n' ;;
+        pid) printf 'D %s\nOK\n' "$$" ;;
+        ttyinfo) printf 'D - - - - %s/%s -\nOK\n' "$(id -u)" "$(id -g)" ;;
+        *) echo "ERR 83886360 IPC parameter error <Pinentry>" ;;
+      esac ;;
+    RESET) reset; echo OK ;;
+    BYE) echo "OK closing connection"; exit 0 ;;
+    # Options (the terminal, the locale, a timeout) and what Takumi does not draw (a quality bar, a
+    # generated passphrase, the key's grip) are taken and left.
+    *) echo OK ;;
+  esac
+done

@@ -21,6 +21,13 @@ sudo install -Dm644 "$TAKUMI_PATH/default/keyring/prompter.py" /usr/share/takumi
 for n in SystemPrompter PrivatePrompter; do
   sudo install -Dm644 "$TAKUMI_PATH/default/keyring/org.gnome.keyring.$n.service" "/usr/local/share/dbus-1/services/org.gnome.keyring.$n.service"
 done
+# GnuPG's passphrases asked in the Core: Arch's pinentry reads this first (docs/approvals.md).
+sudo install -Dm644 "$TAKUMI_PATH/etc/pinentry/preexec" /etc/pinentry/preexec
+# SSH keys kept by gcr's agent, which asks for a key's passphrase through the prompter above; its socket sets
+# SSH_AUTH_SOCK for the session. Enabled for every account, as file links (the installer runs in a chroot).
+if [[ -f /usr/lib/systemd/user/gcr-ssh-agent.socket ]]; then
+  sudo systemctl --global enable gcr-ssh-agent.socket >/dev/null 2>&1 || true   # /etc/systemd/user/sockets.target.wants/gcr-ssh-agent.socket
+fi
 sudo install -Dm644 "$TAKUMI_PATH/etc/xdg/xdg-desktop-portal/niri-portals.conf" /etc/xdg/xdg-desktop-portal/niri-portals.conf
 # The login screen: greetd with Takumi's greeter, unless another login manager is already in charge.
 . "$TAKUMI_PATH/lib/rooms.sh"

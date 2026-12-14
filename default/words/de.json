@@ -3234,5 +3234,17 @@
   "{app} wants to put this picture on your sky": "{app} möchte dieses Bild an deinen Himmel setzen",
   "An app wants to put this picture on your sky": "Eine App möchte dieses Bild an deinen Himmel setzen",
   "Only the sky changes; the colours stay": "Nur der Himmel ändert sich, die Farben bleiben",
-  "Put it on the sky": "An den Himmel setzen"
+  "Put it on the sky": "An den Himmel setzen",
+  "Unlock your OpenPGP key": "Deinen OpenPGP-Schlüssel entsperren",
+  "An app wants to sign or decrypt with the key of {name}": "Eine App möchte mit dem Schlüssel von {name} signieren oder entschlüsseln",
+  "Choose a passphrase for the new key": "Wähle eine Passphrase für den neuen Schlüssel",
+  "It protects the key on this computer": "Sie schützt den Schlüssel auf diesem Computer",
+  "Choose a new passphrase": "Wähle eine neue Passphrase",
+  "For the key of {name}": "Für den Schlüssel von {name}",
+  "Unlock your SSH key": "Deinen SSH-Schlüssel entsperren",
+  "An app wants to use it": "Eine App möchte ihn verwenden",
+  "An app wants to use the key {name}": "Eine App möchte den Schlüssel {name} verwenden",
+  "Your passphrase": "Deine Passphrase",
+  "A new passphrase": "Eine neue Passphrase",
+  "Type the same passphrase again": "Gib dieselbe Passphrase noch einmal ein"
 }
