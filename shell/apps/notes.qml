@@ -40,6 +40,8 @@ ShellRoot {
         preferredHeight: Sizes.windowHeight
         color: Theme.background
         onVisibleChanged: if (!visible) page.close()
+        sentence: page.said()
+        actions: page.barActions
 
         NotesPage {
             id: page

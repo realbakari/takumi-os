@@ -1,11 +1,10 @@
-// Radio's one page. One sentence at the top. Under it what is on air: the station, where it is and how far,
-// whether it is day or night there, what it says is on, the sound as it comes out and the stream as it
-// arrives; beside it the world, a line from here to where the stations listed broadcast from, the playing
-// one in the accent, night where it is night now. Across the page the tuner: every station listed on one
-// scale of distance from here (Tuner.qml). Under it two lists: yours (kept, then heard lately) and the
-// directory's (the most listened to near here, or what was searched for), with a line to type on. A narrow
-// window drops the world and puts the lists together. Every mark is a reading (RadioModel.qml). See
-// docs/radio.md.
+// Radio's one page. One sentence in the window's bar, beside the name (said()). Then what is on air: the station,
+// where it is and how far, whether it is day or night there, what it says is on, the sound as it comes out and the
+// stream as it arrives; beside it the world, a line from here to where the stations listed broadcast from, the
+// playing one in the accent, night where it is night now. Across the page the tuner: every station listed on one
+// scale of distance from here (Tuner.qml). Under it two lists: yours (kept, then heard lately) and the directory's
+// (the most listened to near here, or what was searched for), with a line to type on. A narrow window drops the
+// world and puts the lists together. Every mark is a reading (RadioModel.qml). See docs/radio.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -116,7 +115,7 @@ Item {
         property bool lit: false
         width: Math.min(page.width, verbWords.implicitWidth + Style.stepGroup * 2)
         height: Sizes.verb
-        radius: height / 2
+        radius: Math.min(height / 2, Style.buttonRadius)
         raised: true
         selected: lit
         accessibleName: words
@@ -270,26 +269,11 @@ Item {
         }
     }
 
-    // --- The name, and the sentence ---
-    Item {
-        id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: title.implicitHeight
-        Label { id: title; text: Words.tr("Radio"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
-        Label {
-            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
-            text: page.said()
-            font.pixelSize: Style.body
-            dim: Style.textDim
-            elide: Text.ElideRight
-        }
-    }
-
     // --- What is on air ---
     // Wide, it stands as tall as the world beside it, and the sound takes what the words leave.
     Item {
         id: air
-        anchors { left: parent.left; top: header.bottom; topMargin: Style.stepRegion }
+        anchors { left: parent.left; top: parent.top }
         width: page.wide ? Math.round((page.width - Style.stepRegionWide) * Sizes.airShare) : page.width
         readonly property real words: airTop.height + airFoot.height + Style.stepGroup * 2
         readonly property real sound: page.station === null ? 0

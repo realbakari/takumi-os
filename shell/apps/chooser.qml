@@ -24,7 +24,10 @@ ShellRoot {
         minimumSize: Qt.size(Style.space(360), Style.space(330))
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
+        heading: chooser.heading || chooser.verb
+        sentence: chooser.caller
         Chooser {
+            id: chooser
             anchors.fill: parent
             store: browser
             mode: Quickshell.env("TAKUMI_CHOOSER_MODE")

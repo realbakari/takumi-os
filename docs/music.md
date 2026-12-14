@@ -70,8 +70,8 @@ computer.
 
 ## The window
 
-One sentence at the top: "38 albums · 412 songs · 26 h 3 min", or, while one plays, "So What by Miles
-Davis".
+One sentence in the window's bar, beside its name: "38 albums · 412 songs · 26 h 3 min", or, while one
+plays, "So What by Miles Davis".
 
 **What plays**, on the left: its album's picture, the song's name large, who and from what album, a hairline
 that fills in the accent as the song goes (grey while paused) with where it is and how long it is in figures

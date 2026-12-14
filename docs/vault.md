@@ -14,9 +14,9 @@ after 20 seconds), and each line has a **Copy**. Taking a login out asks first
 and is not undone.
 
 The window keeps the same margin as every Takumi app, 28 pixels on each side,
-with the four pages named across its top: **Logins**, **Codes**, **New
-password** and **Backup**. The tabs wrap as needed and feedback has its own
-line beneath them. Sign-in keys are masked while editing. Leaving a form
+with the four pages named in its bar: **Logins**, **Codes**, **New
+password** and **Backup** (Ctrl+1 to 4). Feedback has its own line beneath
+the bar. Sign-in keys are masked while editing. Leaving a form
 clears its secret fields. Switching tabs or leaving the window hides revealed
 passwords and backup keys, including a reply that has not arrived yet.
 

@@ -29,7 +29,7 @@ Column {
                 required property var modelData
                 width: word.implicitWidth + Style.stepGroup * 2
                 height: Sizes.chipHeight
-                radius: height / 2
+                radius: Math.min(height / 2, Style.buttonRadius)
                 selected: choice.value === modelData.value
                 accessibleName: modelData.label
                 activeFocusOnTab: true

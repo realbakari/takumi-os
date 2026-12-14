@@ -1,7 +1,7 @@
-// Calculator's page, the window's margin on every side and the whole width between, as the other apps keep it.
-// At the top its name and one quiet sentence, and Graph, Keypad and Clear. Under them the lines you have typed,
-// sitting right on the answer (right-aligned, figures that keep their width), then the graph of a function of x
-// and the keypad. From 860 px wide the keypad stands at the right instead.
+// Calculator's page, the window's margin on every side and the whole width between, as the other apps keep it. Its
+// name, one quiet sentence (said()) and Graph, Keypad and Clear are in the window's bar. Then the lines you have
+// typed, sitting right on the answer (right-aligned, figures that keep their width), then the graph of a function
+// of x and the keypad. From 860 px wide the keypad stands at the right instead.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -182,7 +182,7 @@ FocusScope {
         }
     }
 
-    // What the header says beside the name: what was just copied, or how many lines have an answer.
+    // What the window's bar says beside the name: what was just copied, or how many lines have an answer.
     function said() {
         if (copyFailed) return Words.tr("Could not copy");
         if (copyFlash !== "") return Words.tr("Copied {value}", { value: copyFlash });
@@ -198,66 +198,10 @@ FocusScope {
         width: page.width - Sizes.pad * 2
         height: page.height - Sizes.pad * 2
 
-        // The name, one quiet sentence, and the three words that change the page
-        Item {
-            id: headBar
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            readonly property bool stacked: width < Style.space(420) || title.width + acts.width + status.implicitWidth + Style.stepRegion > width
-            height: Math.max(title.implicitHeight, acts.height) + (stacked ? Style.stepTight + status.implicitHeight : 0)
-
-            Label {
-                id: title
-                anchors.left: parent.left
-                anchors.verticalCenter: acts.verticalCenter
-                text: Words.tr("Calculator")
-                font.pixelSize: Style.heading
-                font.letterSpacing: Style.heading * Style.headingTracking
-                font.weight: Font.DemiBold
-            }
-            Label {
-                id: status
-                anchors.left: headBar.stacked ? parent.left : title.right
-                anchors.leftMargin: headBar.stacked ? 0 : Style.stepGroup
-                anchors.right: headBar.stacked ? parent.right : acts.left
-                anchors.rightMargin: headBar.stacked ? 0 : Style.stepItem
-                y: headBar.stacked ? parent.height - height : title.y + title.baselineOffset - baselineOffset
-                text: page.said()
-                color: page.copyFailed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
-                font.pixelSize: Style.body
-                elide: Text.ElideRight
-            }
-            Row {
-                id: acts
-                anchors.right: parent.right
-                anchors.rightMargin: -Style.stepGroup   // the words line up with the page's edge, their wash in the margin
-                anchors.top: parent.top
-                spacing: Style.stepHair
-                Act {
-                    visible: page.graphExpr !== ""
-                    text: Words.tr("Graph")
-                    lit: page.graphShown
-                    onClicked: page.hideGraph = !page.hideGraph
-                }
-                Act {
-                    text: Words.tr("Keypad")
-                    lit: page.showDeck
-                    onClicked: page.showDeck = !page.showDeck
-                }
-                Act {
-                    text: page.cleared ? Words.tr("Undo clear") : Words.tr("Clear")
-                    lit: !!page.cleared
-                    onClicked: page.cleared ? page.undoClear() : page.clearSheet()
-                }
-            }
-        }
-
-        // Body area below header
+        // The page under the window's bar, which carries the name, the sentence and Graph, Keypad and Clear
         Item {
             id: bodyArea
-            anchors.top: headBar.bottom
-            anchors.topMargin: Style.stepRegion
+            anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom

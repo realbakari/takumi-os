@@ -13,9 +13,9 @@ takumi audio level    the output's level, a line twenty times a second: "<peak> 
 ```
 
 **The sentence.** "Firefox and a player are playing to Speakers at 62% · a call hears the microphone", or
-"Nothing is playing · Line out is at 40% · nothing hears the microphone". It is made from the same reading
-as the rest of the window. When that reading fails, or takes longer than eight seconds and is stopped, the
-sentence says so instead, and the window keeps asking every two seconds.
+"Nothing is playing · Line out is at 40% · nothing hears the microphone", in the window's bar beside its name.
+It is made from the same reading as the rest of the window. When that reading fails, or takes longer than
+eight seconds and is stopped, the sentence says so instead, and the window keeps asking every two seconds.
 
 **Playing.** One strip for each app that plays: its name, what it plays, its own fader and a mute. A strip
 is dimmer while its app is paused. A line runs from the strip into the trace while the app goes to the

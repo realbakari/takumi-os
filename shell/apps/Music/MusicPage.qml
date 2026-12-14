@@ -1,9 +1,10 @@
-// Music's one page. One sentence at the top. Under it, on the left, what plays: its album's picture, the song,
-// who and from what, where it is in the song (a hairline that fills, and the two times), the four verbs, and what
-// comes next. On the right, a line to type on over your albums, each its picture, name and artist; pressing one
-// opens its songs, Esc or "All albums" goes back. A song pressed plays its album from there. A narrow window puts
-// what plays above the albums, without the picture and what comes next. With no songs at all, one block says
-// where songs come from and opens the Music folder. Every mark is a reading (MusicModel.qml). See docs/music.md.
+// Music's one page. One sentence in the window's bar, beside the name. On the left, what plays: its album's
+// picture, the song, who and from what, where it is in the song (a hairline that fills, and the two times), the
+// four verbs, and what comes next. On the right, a line to type on over your albums, each its picture, name and
+// artist; pressing one opens its songs, Esc or "All albums" goes back. A song pressed plays its album from there. A
+// narrow window puts what plays above the albums, without the picture and what comes next. With no songs at all,
+// one block says where songs come from and opens the Music folder. Every mark is a reading (MusicModel.qml). See
+// docs/music.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -81,7 +82,7 @@ Item {
         property bool lit: false
         width: verbWords.implicitWidth + Style.stepGroup * 2
         height: Sizes.verb
-        radius: height / 2
+        radius: Math.min(height / 2, Style.buttonRadius)
         raised: true
         selected: lit
         accessibleName: words
@@ -121,26 +122,13 @@ Item {
         }
     }
 
-    // --- The name, and the sentence ---
-    Item {
-        id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: Math.max(title.implicitHeight, refresh.height)
+    // --- The name, the sentence (said()) and Refresh are the window's bar (music.qml) ---
+    readonly property Component barActions: Component {
         Verb {
-            id: refresh
-            anchors.right: parent.right
             words: page.store && page.store.libraryFailed ? Words.tr("Try again") : Words.tr("Refresh")
             enabled: page.store !== null && !page.store.reading
             opacity: enabled ? 1 : Style.textDim
             onClicked: page.store.look()
-        }
-        Label { id: title; anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Music"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
-        Label {
-            anchors { left: title.right; leftMargin: Style.stepGroup; right: refresh.left; rightMargin: Style.stepGroup; baseline: title.baseline }
-            text: page.said()
-            font.pixelSize: Style.body
-            dim: Style.textDim
-            elide: Text.ElideRight
         }
     }
 
@@ -148,7 +136,7 @@ Item {
     Column {
         id: playing
         visible: !page.bare || page.song !== null
-        anchors { left: parent.left; top: header.bottom; topMargin: Style.stepRegion }
+        anchors { left: parent.left; top: parent.top }
         width: page.wide ? Math.round((page.width - Style.stepRegionWide) * Sizes.playingShare) : page.width
         spacing: Style.stepGroup
 
@@ -226,7 +214,7 @@ Item {
     Column {
         id: noSongs
         visible: page.bare && page.song === null
-        anchors { left: parent.left; top: header.bottom; topMargin: Style.stepRegionWide }
+        anchors { left: parent.left; top: parent.top }
         width: Math.min(page.width, Sizes.measure)
         spacing: Style.stepGroup
         Label {

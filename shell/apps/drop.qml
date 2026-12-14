@@ -30,6 +30,7 @@ ShellRoot {
         color: Theme.background
         // Closing the window ends Drop, and with it the page.
         onVisibleChanged: if (!visible) Qt.quit()
+        sentence: page.said()
 
         FocusScope {
             anchors.fill: parent
@@ -39,6 +40,7 @@ ShellRoot {
                 if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
             }
             DropPage {
+                id: page
                 anchors.fill: parent
                 anchors.margins: Sizes.pad
                 store: handing

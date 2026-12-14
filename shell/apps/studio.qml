@@ -33,6 +33,9 @@ ShellRoot {
         color: Theme.background
         // Closed by its owner (Super+W, niri's close): the app ends, as an app does.
         onVisibleChanged: if (!visible && !store.away) Qt.quit()
+        // How many captures, and what they take, beside the name in the window's bar
+        sentence: root.mode === "library" && store.captures.length > 0
+            ? Words.n(store.captures.length, "{n} capture", "{n} captures") + "  ·  " + store.bytesWord(store.totalBytes) : ""
 
         FocusScope {
             id: keys
@@ -87,27 +90,10 @@ ShellRoot {
                 opacity: root.mode === "library" ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
 
-                Item {
-                    id: header
-                    anchors { left: parent.left; right: parent.right; top: parent.top }
-                    height: Sizes.header
-                    Label {
-                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        text: Words.tr("Capture Studio")
-                        font.pixelSize: Style.heading; font.weight: Font.DemiBold
-                    }
-                    Label {
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        visible: store.captures.length > 0
-                        text: Words.n(store.captures.length, "{n} capture", "{n} captures") + "  ·  " + store.bytesWord(store.totalBytes)
-                        dim: Style.textFaint; font.pixelSize: Style.caption
-                    }
-                }
-
                 // What to take next. The window steps aside while it is taken.
                 Flow {
                     id: takes
-                    anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Style.stepTight }
+                    anchors { left: parent.left; right: parent.right; top: parent.top }
                     spacing: Style.stepItem
                     TakeButton { glyph: "display"; text: Words.tr("Take the screen"); onClicked: store.take("screen") }
                     TakeButton { glyph: "area"; text: Words.tr("Take an area"); onClicked: store.take("area") }

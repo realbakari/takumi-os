@@ -30,6 +30,8 @@ ShellRoot {
         color: Theme.background
         // Closing the window leaves the music playing; takumi music stop, or Stop here, ends it.
         onVisibleChanged: if (!visible) Qt.quit()
+        sentence: page.said()
+        actions: page.barActions
 
         FocusScope {
             anchors.fill: parent

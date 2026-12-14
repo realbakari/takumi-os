@@ -11,7 +11,7 @@ Pressable {
     property string word: ""
     implicitWidth: content.implicitWidth + Style.space(26)
     implicitHeight: Sizes.chip
-    radius: height / 2
+    radius: Math.min(height / 2, Style.buttonRadius)
     raised: !selected
     accessibleName: word !== "" ? word : number + " " + unit
     Accessible.checkable: true

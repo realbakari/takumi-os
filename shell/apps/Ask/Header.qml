@@ -29,7 +29,7 @@ Item {
                 width: Math.min(Math.floor(room * [0.24, 0.42, 0.34][modelData.slot]),
                                 label.implicitWidth + mark + header.gap * 2)
                 height: AskStyle.tab
-                radius: height / 2
+                radius: Math.min(height / 2, Style.buttonRadius)
                 color: current ? Theme.tint(Style.fillCurrent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
                 accessibleName: current ? Words.tr("{page}, shown", { page: modelData.text }) : modelData.text
                 Accessible.role: Accessible.PageTab

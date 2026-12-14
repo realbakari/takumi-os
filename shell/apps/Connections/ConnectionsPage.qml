@@ -1,5 +1,5 @@
-// Connections' one page. At the top its name and the picture in a sentence; then the map, in the page's
-// column like everything else; then the counts
+// Connections' one page. Its name, the picture in a sentence (sentence), when it was read and Hold are in the
+// window's bar (connections.qml); the page starts with the map, in its column like everything else; then the counts
 // (the world, this network, this computer, listening) and how the number has gone over five minutes; then
 // the programs, the busiest first, beside what is listening and what has changed since the window opened.
 // Pressing a program picks it: its lines turn to the accent on the map and its connections are listed under
@@ -37,6 +37,8 @@ Item {
         if (row.y < ledger.offset || row.y + Sizes.rowHeight > ledger.offset + ledger.height)
             ledger.offset = Math.min(ledger.room, row.y);
     }
+    // What the window's bar says beside the name
+    readonly property string sentence: !store || !store.loaded ? "" : store.failed ? Words.tr("This computer's sockets could not be read") : said()
     function said() {
         const n = store.links.length;
         if (n === 0) return Words.tr("Nothing is connected right now");
@@ -107,74 +109,12 @@ Item {
         anchors.fill: parent
         anchors.margins: Sizes.pad
 
-        // --- The name, the sentence, and holding still ---
-        Item {
-            id: head
-            anchors.left: parent.left; anchors.right: parent.right
-            height: Sizes.titleRow
-            // The name, the sentence and the time it was read share one baseline; the button is centred on it.
-            Text {
-                id: titleWord
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: Words.tr("Connections")
-                color: Theme.foreground
-                font.family: Style.uiFamily
-                font.pixelSize: Style.display
-                font.weight: Font.DemiBold
-                font.letterSpacing: Style.display * Style.displayTracking
-            }
-            Text {
-                anchors.left: titleWord.right; anchors.leftMargin: Style.stepGroup
-                anchors.right: readAt.left; anchors.rightMargin: Style.stepGroup
-                anchors.baseline: titleWord.baseline
-                text: !page.store || !page.store.loaded ? "" : page.store.failed ? Words.tr("This computer's sockets could not be read") : page.said()
-                color: Theme.muted
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
-                font.features: { "tnum": 1 }
-                elide: Text.ElideRight
-            }
-            Fixed {
-                id: readAt
-                anchors.right: hold.left; anchors.rightMargin: Style.stepGroup
-                anchors.baseline: titleWord.baseline
-                visible: page.ready && x > titleWord.width + Style.stepGroup
-                text: page.store ? (page.store.held ? Words.tr("held at {time}", { time: page.store.readAt }) : Words.tr("read {time}", { time: page.store.readAt })) : ""
-                color: page.store && page.store.held ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
-            }
-            Item {
-                id: hold
-                anchors.right: parent.right
-                anchors.verticalCenter: titleWord.verticalCenter
-                width: holder.width; height: holder.height
-                Pressable {
-                    id: holder
-                    width: holdWord.implicitWidth + Style.stepGroup * 2
-                    height: Sizes.buttonHeight
-                    accessibleName: holdWord.text
-                    activeFocusOnTab: true
-                    FocusRing {}
-                    onClicked: { page.forceActiveFocus(); page.store.held = !page.store.held; }
-                    Keys.onReturnPressed: holder.clicked()
-                    Text {
-                        id: holdWord
-                        anchors.centerIn: parent
-                        text: page.store && page.store.held ? Words.tr("Go on") : Words.tr("Hold")
-                        color: Theme.foreground
-                        font.family: Style.uiFamily
-                        font.pixelSize: Style.body
-                    }
-                }
-            }
-        }
-
         // --- The map ---
         WorldMap {
             id: map
-            anchors.top: head.bottom; anchors.topMargin: Style.stepItem
+            anchors.top: parent.top
             anchors.left: parent.left; anchors.right: parent.right   // in the column: its edges are the page's edges
-            height: Math.max(0, Math.min(Math.round(width * shape), Math.round(page.height * Sizes.mapShare), page.height - counts.height - Sizes.titleRow - Sizes.pad * 2 - Sizes.rowHeight * 5))
+            height: Math.max(0, Math.min(Math.round(width * shape), Math.round(page.height * Sizes.mapShare), page.height - counts.height - Sizes.pad * 2 - Sizes.rowHeight * 5))
             here: page.ready ? page.store.here : null
             picking: page.ready && page.store.chosen !== "\n"
             spots: !page.ready ? [] : page.store.spots.map(s => ({ lat: s.lat, lon: s.lon, count: s.count, label: s.country + "  " + s.count,

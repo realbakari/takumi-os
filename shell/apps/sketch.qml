@@ -254,7 +254,7 @@ ShellRoot {
                     id: useButton
                     width: useRow.implicitWidth + Style.stepBlock * 2 - Style.stepTight
                     height: Sizes.tool
-                    radius: height / 2
+                    radius: Math.min(height / 2, Style.buttonRadius)
                     selected: useMenu.open
                     accessibleName: Words.tr("Use it: copy, save, send, put into a PDF, make it your signature")
                     onClicked: { const o = !useMenu.open; root.closeAll(); wordsField.keep(); useMenu.open = o; }
@@ -301,7 +301,7 @@ ShellRoot {
                 Pressable {
                     width: zoomWords.implicitWidth + Style.stepBlock * 2
                     height: Sizes.tool
-                    radius: height / 2
+                    radius: Math.min(height / 2, Style.buttonRadius)
                     accessibleName: Words.tr("Show the whole sketch, at 100% when it fits")
                     onClicked: board.fit()
                     Label { id: zoomWords; anchors.centerIn: parent; text: Words.tr("{percent}%  ·  Show all", { percent: board.zoomPercent }); font.pixelSize: Style.caption; dim: Style.textDim }

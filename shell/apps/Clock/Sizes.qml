@@ -13,7 +13,6 @@ Singleton {
     readonly property int wideMost:       Style.space(1360)  // on a screen-wide window, never wider
     readonly property real wideShare:     0.7                // of the window, between the two
     readonly property int pad:            Style.stepRegionWide
-    readonly property int headerHeight:   Style.space(40)
     readonly property int heroClock:      Style.space(68)
     readonly property int heroClockWide:  Style.space(88)
     readonly property int ribbonHeight:   Style.space(52)

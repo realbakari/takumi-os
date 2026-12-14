@@ -15,8 +15,8 @@ need you**, and under it the first of them ("Backups: Backups are off: …"),
 what failed before what waits. Beside it is the one prominent action: **Fix
 what's safe** when something needs you, which runs [takumi doctor](doctor.md)
 in the window and lists each step as it is taken; **Look again** when nothing
-does. **Health report** at the top right writes a text file to send to
-someone helping (below).
+does. **Health report**, at the right of the window's bar, writes a text
+file to send to someone helping (below).
 
 Then the computer, drawn part by part, a row each: the drawing, a line to the
 part's name, and its state in a few words on the right. The rows run from

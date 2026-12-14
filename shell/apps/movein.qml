@@ -20,6 +20,8 @@ ShellRoot {
         preferredHeight: Style.space(720)
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
+        // Where, What, Bring: the part of the move you are on, at the right of the window's bar
+        actions: Steps { at: moveState.step }
 
         Item {
             id: frame
@@ -27,18 +29,12 @@ ShellRoot {
             // The pages keep a reading width in a wide column, and the window's edge in a narrow one.
             readonly property int column: Math.min(Style.space(600), width - Style.stepRegionWide * 2)
 
-            Steps {
-                id: steps
-                at: moveState.step
-                x: (frame.width - frame.column) / 2
-                y: Style.stepRegionWide
-            }
             Item {
                 id: pages
                 x: (frame.width - frame.column) / 2
                 width: frame.column
-                anchors.top: steps.bottom
-                anchors.topMargin: Style.stepRegion
+                anchors.top: parent.top
+                anchors.topMargin: Style.stepRegionWide
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: Style.stepRegionWide
 

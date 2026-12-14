@@ -32,6 +32,37 @@ ShellRoot {
         preferredHeight: Sizes.windowHeight
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
+        sentence: page.sentence
+        // When the picture was read, and holding it still (Space does the same from the page)
+        actions: Row {
+            spacing: Style.stepGroup
+            Text {
+                anchors.baseline: holdWord.baseline
+                visible: page.ready
+                text: links.held ? Words.tr("held at {time}", { time: links.readAt }) : Words.tr("read {time}", { time: links.readAt })
+                color: links.held ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
+                font.family: Style.monoFamily
+                font.pixelSize: Style.caption
+            }
+            Pressable {
+                id: holder
+                width: holdWord.implicitWidth + Style.stepGroup * 2
+                height: Sizes.buttonHeight
+                accessibleName: holdWord.text
+                activeFocusOnTab: true
+                FocusRing {}
+                onClicked: { page.forceActiveFocus(); links.held = !links.held; }
+                Keys.onReturnPressed: holder.clicked()
+                Text {
+                    id: holdWord
+                    anchors.centerIn: parent
+                    text: links.held ? Words.tr("Go on") : Words.tr("Hold")
+                    color: Theme.foreground
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.body
+                }
+            }
+        }
 
         ConnectionsPage {
             id: page

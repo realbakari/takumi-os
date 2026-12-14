@@ -1,7 +1,7 @@
 // The window's page. In a wide window the list is at the left and the open note at the right; in a narrow one
-// there is one of them at a time, under a header: the name, and one quiet line saying how long the open note is
-// and whether it is kept. The note is the page: writing no wider than reads well, from the window's margin, and
-// under it, quietly, what can be done with it.
+// there is one of them at a time, under the window's bar: the name, and one quiet line saying how long the open
+// note is and whether it is kept. The note is the page: writing no wider than reads well, from the window's
+// margin, and under it, quietly, what can be done with it.
 // It keeps itself: a moment after typing stops, and whenever the note is left, the window loses the keys or
 // closes. The list is found through as you type (takumi notes find), the arrows walk it and Return opens the
 // note. Esc steps back: out of a question, then what was typed to find, then the window closes.
@@ -236,8 +236,8 @@ FocusScope {
         }
     }
 
-    // What the header says beside the name. With a note open: how long it is and whether it is kept; otherwise how
-    // many notes there are. What the last action said, when it did not fail, comes first.
+    // What the window's bar says beside the name. With a note open: how long it is and whether it is kept;
+    // otherwise how many notes there are. What the last action said, when it did not fail, comes first.
     function said() {
         if (!store || broken) return "";
         if (store.said !== "" && !store.failed) return store.said;
@@ -251,53 +251,22 @@ FocusScope {
         return store.total === 0 ? Words.tr("No notes yet") : Words.n(store.total, "{n} note", "{n} notes");
     }
 
-    // --- The name, and one quiet sentence; in a narrow window with a note open, the way back to the list ---
-    Item {
-        id: header
-        x: Sizes.pad
-        y: Sizes.pad
-        width: page.width - Sizes.pad * 2
-        height: Math.max(title.implicitHeight, Sizes.act)
-        visible: !page.broken
-        Label {
-            id: title
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, Math.max(0, (page.wide ? Sizes.listWidth : header.width) - (back.visible ? back.width : newAct.width) - Style.stepGroup))
-            text: Words.tr("Notes")
-            font.pixelSize: Style.heading
-            font.letterSpacing: Style.heading * Style.headingTracking
-            font.weight: Font.DemiBold
-        }
-        Label {
-            visible: page.wide || back.visible
-            anchors.left: page.wide ? parent.left : title.right
-            anchors.leftMargin: page.wide ? notePane.x + notePane.columnX - Sizes.pad : Style.stepGroup
-            anchors.right: back.visible ? back.left : parent.right
-            anchors.rightMargin: back.visible ? Style.stepItem : 0
-            anchors.baseline: title.baseline
-            text: page.said()
-            font.pixelSize: Style.body
-            dim: Style.textDim
-            elide: Text.ElideRight
-        }
-        Act {
-            id: newAct
-            visible: page.listShown
-            x: (page.wide ? Sizes.listWidth : header.width) - width
-            anchors.verticalCenter: parent.verticalCenter
-            strong: true
-            text: Words.tr("New note")
-            onClicked: page.fresh()
-        }
-        Act {
-            id: back
-            anchors.right: parent.right
-            anchors.rightMargin: -Style.stepGroup
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !page.wide && page.noteShown
-            text: Words.tr("All notes")
-            onClicked: page.look()
+    // --- The name and one quiet sentence (said()) are the window's bar (notes.qml), with New note at its right, or,
+    // in a narrow window with a note open, the way back to the list (Ctrl+N and Ctrl+F do the same) ---
+    readonly property Component barActions: Component {
+        Row {
+            visible: !page.broken
+            Act {
+                visible: page.listShown
+                strong: true
+                text: Words.tr("New note")
+                onClicked: page.fresh()
+            }
+            Act {
+                visible: !page.wide && page.noteShown
+                text: Words.tr("All notes")
+                onClicked: page.look()
+            }
         }
     }
 
@@ -305,8 +274,8 @@ FocusScope {
     Item {
         id: listPane
         visible: page.listShown
-        anchors.top: header.bottom
-        anchors.topMargin: Style.stepRegion
+        anchors.top: parent.top
+        anchors.topMargin: Sizes.pad
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Sizes.pad
         anchors.left: parent.left
@@ -404,8 +373,8 @@ FocusScope {
     Item {
         id: notePane
         visible: page.noteShown
-        anchors.top: header.bottom
-        anchors.topMargin: Style.stepRegion
+        anchors.top: parent.top
+        anchors.topMargin: Sizes.pad
         anchors.bottom: parent.bottom
         x: page.wide ? divide.x + divide.width : 0
         width: parent.width - x
@@ -605,7 +574,7 @@ FocusScope {
             }
         }
 
-        // Under a kept note, quietly, what can be done with it; its length and whether it is kept are in the header.
+        // Under a kept note, quietly, what can be done with it; its length and whether it is kept are in the bar.
         // Taking it out asks here first. A note not kept yet has nothing here, so nothing is drawn.
         Column {
             id: foot

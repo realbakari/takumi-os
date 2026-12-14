@@ -10,7 +10,7 @@ Pressable {
     property bool chosen: false
     width: label.implicitWidth + Style.space(24)
     height: AskStyle.chip
-    radius: height / 2
+    radius: Math.min(height / 2, Style.buttonRadius)
     color: chosen ? Theme.tint(Style.fillCurrent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     border.width: Style.hairline
     border.color: Theme.tint(chosen ? Style.textFaint : Style.lineHair)

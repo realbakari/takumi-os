@@ -17,7 +17,8 @@ takumi pulse watch              a reading every two seconds, a line of JSON each
 ```
 
 **The sentence.** "Firefox is doing the most: 13% of the processor · memory is 63% full · nothing is
-waiting", or "The computer is resting · …". It heads the window and is the command's first line.
+waiting", or "The computer is resting · …". It is in the window's bar, beside its name, and is the
+command's first line.
 
 **The last two minutes.** The processor as ribbons laid one on another, the newest reading at the right.
 The four programs that took the most of those two minutes each have a ribbon, the busiest at the foot and
@@ -37,7 +38,7 @@ figure, largest first. P and M switch the order. Up and Down move the choice in 
 go. The details column scrolls when there is too little room for everything.
 
 **Chosen.** With no program chosen, one line says how to choose one; the one doing the most is already in
-the sentence at the top. Chosen: its name, and under it whose it is when it is not yours; how many
+the sentence in the window's bar. Chosen: its name, and under it whose it is when it is not yours; how many
 processes, when it started, what it takes, and its own two minutes on the band's scale. A program of yours
 has two buttons: **Ask it to quit**, which lets it save and close, and **Hold to end it now**, which must be
 kept pressed until it fills. The desktop, the system and the kernel have neither, and say why under their

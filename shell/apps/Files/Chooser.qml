@@ -1,4 +1,5 @@
-// A destination is only returned after an explicit action. No file is written here.
+// A destination is only returned after an explicit action. No file is written here. What is asked (heading, or the
+// verb) and who asks (caller) are said in the window's bar (chooser.qml), not again on the page.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -139,12 +140,6 @@ FocusScope {
         id: header
         anchors { top: parent.top; left: side.right; right: parent.right; margins: picker.pad }
         spacing: Style.stepItem
-        Label {
-            width: parent.width
-            text: (picker.heading || picker.verb) + (picker.caller ? " · " + picker.caller : "")
-            font.pixelSize: Style.space(16)
-            font.weight: Font.DemiBold
-        }
         Rectangle {
             visible: picker.saving
             width: parent.width

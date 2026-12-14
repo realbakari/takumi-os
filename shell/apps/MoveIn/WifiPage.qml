@@ -11,6 +11,8 @@ Page {
     key: "wifi"
     title: Words.tr("Wi-Fi networks")
     property string from: move.home.os === "mac" ? "mac" : "windows"
+    // Move In's state, for bindings on a ListView: there, a bare "move" is the list's own move Transition.
+    readonly property var moveState: move
     readonly property bool none: move.wifiRead && move.nets.length === 0
     readonly property int adding: move.netsToAdd.length
     detail: !move.wifiRead ? Words.tr("Looking for the networks the old computer saved")
@@ -39,7 +41,7 @@ Page {
                     required property var modelData
                     width: tabLabel.implicitWidth + Style.space(24)
                     height: Style.space(30)
-                    radius: height / 2
+                    radius: Math.min(height / 2, Style.buttonRadius)
                     selected: page.from === modelData.key
                     accessibleName: modelData.name
                     onClicked: page.from = modelData.key
@@ -81,7 +83,7 @@ Page {
         height: Math.min(contentHeight, parent.height)
         clip: true
         spacing: Style.stepHair
-        model: move.nets
+        model: page.moveState.nets
         boundsBehavior: Flickable.StopAtBounds
         delegate: Choice {
             required property var modelData

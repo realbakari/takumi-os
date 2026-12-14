@@ -1,6 +1,7 @@
 // Clock: the time here, large; the world lit as it is at that moment, with the cities you keep on it; the
 // cities' own times under it. Dragging the map moves the hour for all of it. A timer that is Takumi's own
-// (it runs in the Core too) and a stopwatch are the other two pages.
+// (it runs in the Core too), a stopwatch and the weather are the other pages, named in the window's bar with
+// 12- or 24-hour at its right (clock.qml).
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -196,90 +197,11 @@ FocusScope {
         x: Math.round((page.width - width) / 2)
         y: inset
 
-        // Top borderless header with hairline underline tabs
-        Item {
-            id: headBar
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: Sizes.headerHeight
-
-            Row {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: page.compact ? Style.stepGroup : Style.stepRegion
-
-                Repeater {
-                    model: [
-                        { id: "world",     label: "World" },
-                        { id: "timer",     label: "Timer" },
-                        { id: "stopwatch", label: "Stopwatch" },
-                        { id: "weather",   label: "Weather" }
-                    ]
-                    delegate: Item {
-                        required property var modelData
-                        readonly property bool chosen: page.mode === modelData.id
-                        width: tabLbl.implicitWidth
-                        height: Sizes.headerHeight
-
-                        Text {
-                            id: tabLbl
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.label
-                            color: chosen ? Theme.foreground : (tMa.containsMouse ? Theme.tint(0.75) : Theme.muted)
-                            font.family: Style.uiFamily
-                            font.pixelSize: page.compact ? Style.caption : Style.body
-                            font.weight: chosen ? 600 : 400
-                        }
-                        Rectangle {
-                            visible: chosen
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Style.stepSnug
-                            width: parent.width
-                            height: 1.5
-                            radius: 1
-                            color: Theme.accent
-                        }
-                        MouseArea {
-                            id: tMa
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            hoverEnabled: true
-                            onClicked: page.mode = modelData.id
-                        }
-                    }
-                }
-            }
-
-            // Right of the header: 12- or 24-hour
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepBlock
-
-
-                Text {
-                    text: page.store.clockFormat + "h"
-                    color: fmtMa.containsMouse ? Theme.foreground : Theme.muted
-                    font.family: Style.monoFamily
-                    font.pixelSize: Style.caption
-                    MouseArea {
-                        id: fmtMa
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        hoverEnabled: true
-                        onClicked: page.store.toggleFormat()
-                    }
-                }
-            }
-        }
-
         // The weather: what changes next, 24 hours drawn, ten days and the measures (WeatherPage.qml)
         WeatherPage {
             visible: page.mode === "weather"
             active: page.mode === "weather"
-            anchors.top: headBar.bottom
-            anchors.topMargin: Style.stepBlock
+            anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
@@ -292,8 +214,7 @@ FocusScope {
         Item {
             id: worldPage
             visible: page.mode === "world"
-            anchors.top: headBar.bottom
-            anchors.topMargin: Style.stepBlock
+            anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -613,7 +534,7 @@ FocusScope {
                 Pressable {
                     width: addFirstWords.implicitWidth + Style.stepGroup * 2
                     height: Sizes.chipHeight
-                    radius: height / 2
+                    radius: Math.min(height / 2, Style.buttonRadius)
                     raised: true
                     accessibleName: addFirstWords.text
                     onClicked: { page.addingCity = true; cityInput.forceActiveFocus(); }
@@ -887,7 +808,7 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 height: Sizes.buttonHeight
                 width: Style.space(180)
-                radius: height / 2
+                radius: Math.min(height / 2, Style.buttonRadius)
                 color: page.runningTimer === null ? Theme.accentTint(0.16) : Theme.tint(0.05)
                 border.width: Style.hairline
                 border.color: page.runningTimer === null ? Theme.accentTint(0.45) : Theme.tint(0.12)
@@ -944,7 +865,7 @@ FocusScope {
                 readonly property int primaryWidth: Math.min(Style.space(128), room - 2 * secondaryWidth)
 
                 Rectangle {
-                    height: Sizes.buttonHeight; width: stopwatchActions.primaryWidth; radius: height / 2
+                    height: Sizes.buttonHeight; width: stopwatchActions.primaryWidth; radius: Math.min(height / 2, Style.buttonRadius)
                     color: page.swRunning ? Theme.tint(0.06) : Theme.accentTint(0.16)
                     border.width: Style.hairline
                     border.color: page.swRunning ? Theme.tint(0.14) : Theme.accentTint(0.45)
@@ -967,7 +888,7 @@ FocusScope {
                 }
 
                 Rectangle {
-                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth; radius: height / 2
+                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth; radius: Math.min(height / 2, Style.buttonRadius)
                     color: Theme.tint(0.04)
                     border.width: Style.hairline; border.color: Theme.tint(0.08)
                     enabled: page.swRunning
@@ -990,7 +911,7 @@ FocusScope {
                 }
 
                 Rectangle {
-                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth; radius: height / 2
+                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth; radius: Math.min(height / 2, Style.buttonRadius)
                     color: "transparent"
                     enabled: page.swElapsedMs > 0 && !page.swRunning
                     opacity: enabled ? 1.0 : 0.35

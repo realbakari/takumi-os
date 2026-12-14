@@ -1,8 +1,9 @@
 // The Audio Deck's one page, read left to right as sound travels: the apps that play, each with its own fader;
 // the output as it sounds now, a trace of the last twelve seconds with its peak in decibels and the output's
 // own fader; and where it goes, the output in use lit and tied to the trace. Under them: the microphones, what
-// the media keys control, and who hears the microphone. One sentence at the top says all of it. A window too
-// narrow for three columns puts the trace on top, and who listens under the outputs. Every mark is a reading (DeckModel.qml). See docs/deck.md.
+// the media keys control, and who hears the microphone. One sentence in the window's bar, beside the name, says
+// all of it (said(), deck.qml). A window too narrow for three columns puts the trace on top, and who listens
+// under the outputs. Every mark is a reading (DeckModel.qml). See docs/deck.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -47,7 +48,7 @@ Item {
         property bool lit: false
         width: words !== "" ? actWords.implicitWidth + Style.stepGroup * 2 : Sizes.verb
         height: Sizes.verb
-        radius: height / 2
+        radius: Math.min(height / 2, Style.buttonRadius)
         accessibleName: words !== "" ? words : glyph
         Icon { visible: act.words === ""; anchors.centerIn: parent; name: act.glyph; size: Style.icon; color: act.lit ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim) }
         Label { id: actWords; visible: act.words !== ""; anchors.centerIn: parent; text: act.words; font.pixelSize: Style.caption }
@@ -55,22 +56,7 @@ Item {
     component Head: Label { micro: true; dim: Style.textMicro }
     component Empty: Label { font.pixelSize: Style.caption; dim: Style.textFaint; wrapMode: Text.WordWrap }
 
-    // --- The name, and the sentence ---
-    Item {
-        id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: title.implicitHeight
-        Label { id: title; text: Words.tr("Audio Deck"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
-        Label {
-            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
-            text: page.said()
-            font.pixelSize: Style.body
-            dim: Style.textDim
-            elide: Text.ElideRight
-        }
-    }
-
-    readonly property int bodyTop: header.height + Style.stepRegion
+    readonly property int bodyTop: 0     // the name and the sentence are in the window's bar (deck.qml)
     readonly property int bodyTall: height - bodyTop - Sizes.foot - Style.stepRegion
 
     // --- The apps that play ---

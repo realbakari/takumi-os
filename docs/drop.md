@@ -42,7 +42,8 @@ arrow keys or Page Up and Page Down. Home returns to the code and End reaches
 the last arrival. The address wraps so it can be typed even when there is no
 code. Reopening clears the previous offer while the new page is starting.
 
-**The sentence.** "2 files are offered to this network · 1 taken · 1 arrived". Before the page is open
+**The sentence.** "2 files are offered to this network · 1 taken · 1 arrived", in the window's bar beside its
+name. Before the page is open
 it says "Opening a page on this network", and the code takes no room yet. A page that has not given its
 address in twenty seconds is stopped, and the sentence says so, with "Open again" where the code would be.
 

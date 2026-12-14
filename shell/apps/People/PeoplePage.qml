@@ -1,5 +1,5 @@
-// The window's page. Under a header (the name, and how many people are kept) the list is at the left and the
-// person chosen at the right in a wide window; in a narrow one there is one of them at a time. The list is found
+// The window's page. Under the window's bar (the name, and how many people are kept) the list is at the left and
+// the person chosen at the right in a wide window; in a narrow one there is one of them at a time. The list is found
 // through as you type: the field at its top has the keys when the window opens, the arrows walk the list and
 // Return opens the person. Adding or changing someone takes the person's place. With nobody kept there is one
 // calm page that says what People is for; with a file it cannot read, one that says so. Esc steps back: out of a question, the form, a person, then what was typed.
@@ -178,7 +178,8 @@ Item {
         }
     }
 
-    // What the header says beside the name: how many people are kept, and how many of them the field finds.
+    // What the window's bar says beside the name (people.qml): how many people are kept, and how many of them the
+    // field finds.
     function said() {
         if (!store) return "";
         const all = store.people.length;
@@ -186,37 +187,13 @@ Item {
         return Words.n(all, "{n} person", "{n} people");
     }
 
-    // --- The name, and one quiet sentence, over the list and the person ---
-    Item {
-        id: header
-        visible: page.panes
-        x: Sizes.pad
-        y: Sizes.pad
-        width: page.width - Sizes.pad * 2
-        height: title.implicitHeight
-        Label {
-            id: title
-            text: Words.tr("People")
-            font.pixelSize: Style.heading
-            font.letterSpacing: Style.heading * Style.headingTracking
-            font.weight: Font.DemiBold
-        }
-        Label {
-            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
-            text: page.said()
-            font.pixelSize: Style.body
-            dim: Style.textDim
-            elide: Text.ElideRight
-        }
-    }
-
     // --- The list ---
     Item {
         id: listPane
         visible: page.listShown
         enabled: !page.editing
-        anchors.top: header.bottom
-        anchors.topMargin: Style.stepRegion
+        anchors.top: parent.top
+        anchors.topMargin: Sizes.pad
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Sizes.pad
         anchors.left: parent.left
@@ -326,12 +303,12 @@ Item {
         color: Theme.tint(Style.lineHair)
     }
 
-    // --- The person, or the form: under the header, which gives them the room above ---
+    // --- The person, or the form: under the window's bar, the window's margin above ---
     Item {
         id: sidePane
         visible: page.sideShown
-        anchors.top: header.bottom
-        anchors.topMargin: Style.stepRegion
+        anchors.top: parent.top
+        anchors.topMargin: Sizes.pad
         anchors.bottom: parent.bottom
         x: page.wide && page.listShown ? divide.x + divide.width : 0
         width: parent.width - x

@@ -31,6 +31,7 @@ ShellRoot {
         color: Theme.background
         // Closing the window ends Pulse, and with it the reader.
         onVisibleChanged: if (!visible) Qt.quit()
+        sentence: page.said()
 
         FocusScope {
             anchors.fill: parent
@@ -45,6 +46,7 @@ ShellRoot {
                 else if (event.key === Qt.Key_Escape) { reading.chosenId = -1; event.accepted = true; }
             }
             PulsePage {
+                id: page
                 anchors.fill: parent
                 anchors.margins: Sizes.pad
                 store: reading

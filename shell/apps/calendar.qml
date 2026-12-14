@@ -34,6 +34,60 @@ ShellRoot {
         preferredHeight: Sizes.windowHeight
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
+        // The five pages (Ctrl+1 to 5 from the keys), and what just happened at the right. An event the command did
+        // not keep is said in the form instead, beside what was typed.
+        toolbar: Item {
+            Row {
+                id: tabs
+                enabled: !page.writing
+                anchors { left: parent.left; leftMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
+                spacing: Style.stepRegion
+                Repeater {
+                    model: [{ id: "week", label: Words.tr("Week") }, { id: "month", label: Words.tr("Month") }, { id: "year", label: Words.tr("Year") },
+                            { id: "agenda", label: Words.tr("Agenda") }, { id: "reminders", label: Words.tr("Reminders") }]
+                    delegate: Item {
+                        id: tab
+                        required property var modelData
+                        readonly property bool current: page.mode === modelData.id
+                        width: tabText.implicitWidth
+                        height: Style.barHeight
+                        Text {
+                            id: tabText
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: tab.modelData.label
+                            color: tab.current || tabArea.containsMouse ? Theme.foreground : Theme.muted
+                            font.family: Style.uiFamily
+                            font.pixelSize: Style.body
+                            font.weight: tab.current ? Font.DemiBold : Font.Normal
+                        }
+                        Rectangle {
+                            visible: tab.current
+                            anchors.bottom: parent.bottom; anchors.bottomMargin: Style.stepSnug
+                            width: parent.width; height: Style.stepHair; radius: height / 2
+                            color: Theme.accent
+                        }
+                        MouseArea {
+                            id: tabArea
+                            anchors.fill: parent; anchors.margins: -Style.stepTight
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.go(tab.modelData.id, "")
+                        }
+                    }
+                }
+            }
+            Text {
+                anchors { left: tabs.right; leftMargin: Style.stepRegion; right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideLeft
+                visible: !(page.writing && calendarModel.failed && calendarModel.saidBy === "save")
+                text: calendarModel.said
+                color: calendarModel.failed ? Theme.danger : Theme.muted
+                textFormat: Text.PlainText
+                font.family: Style.uiFamily
+                font.pixelSize: Style.caption
+            }
+        }
 
         CalendarPage {
             id: page

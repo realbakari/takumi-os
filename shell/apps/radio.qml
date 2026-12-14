@@ -31,6 +31,7 @@ ShellRoot {
         color: Theme.background
         // Closing the window leaves the radio playing; takumi radio stop, or Stop here, ends it.
         onVisibleChanged: if (!visible) Qt.quit()
+        sentence: page.said()
 
         FocusScope {
             anchors.fill: parent

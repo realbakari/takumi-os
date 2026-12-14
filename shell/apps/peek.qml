@@ -63,6 +63,9 @@ ShellRoot {
         minimumSize: Qt.size(Style.space(320), Style.space(300))
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
+        // The file's name and what it says of itself are the bar; Peek alone draws no second title.
+        heading: store.peekData ? title : Words.tr(title)
+        sentence: peek.said
         Peek {
             id: peek
             anchors.fill: parent

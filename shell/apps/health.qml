@@ -36,6 +36,14 @@ ShellRoot {
         color: Theme.background
         // Closing the window ends Computer Health; nothing of it stays running.
         onVisibleChanged: if (!visible) Qt.quit()
+        // The report, at the right of the window's bar: the page under it starts with the sentence.
+        actions: Verb {
+            visible: store.loaded
+            enabled: !store.report
+            text: Words.tr("Health report")
+            glyph: "doc"
+            onClicked: { report.begin(); store.report = true; }
+        }
 
         FocusScope {
             id: keys
@@ -109,30 +117,10 @@ ShellRoot {
                 opacity: store.loaded ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
 
-                // --- The name, and the report ---
-                Item {
-                    id: header
-                    anchors { left: parent.left; right: parent.right; top: parent.top }
-                    height: Sizes.header
-                    Label {
-                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        text: Words.tr("Computer Health")
-                        font.pixelSize: Style.subtitle
-                        font.weight: Font.DemiBold
-                        dim: Style.textDim
-                    }
-                    Verb {
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        text: Words.tr("Health report")
-                        glyph: "doc"
-                        onClicked: { report.begin(); store.report = true; }
-                    }
-                }
-
                 // --- The whole computer, in one sentence ---
                 Item {
                     id: summaryBox
-                    anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Style.stepBlock }
+                    anchors { left: parent.left; right: parent.right; top: parent.top }
                     height: Math.max(sentence.implicitHeight, action.height)
                     Column {
                         id: sentence

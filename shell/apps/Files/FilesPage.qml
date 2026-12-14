@@ -1,8 +1,9 @@
-// Files' one page. Down the left, the places. Along the top, the way back and on, the path (Ctrl+L types one),
-// and the two lenses with the three orders. Then the folder's name and its sentence, computed from what is in
-// it. Then what is going (a copy or a move, how far) or what was last done, with the key that takes it back.
-// The body is the folder through the chosen lens; along the foot, when everything here changed. Space shows
-// the item under the keys at the right. Everything is reachable from the keys; the pointer does the same.
+// Files' one page. The folder's name and its sentence, computed from what is in it, are the window's bar, with
+// Earlier versions and Find at its right. Down the left, the places. Along the top, the way back and on, the
+// path (Ctrl+L types one), and the two lenses with the three orders. Then what is going (a copy or a move, how
+// far) or what was last done, with the key that takes it back. The body is the folder through the chosen lens;
+// along the foot, when everything here changed. Space shows the item under the keys at the right. Everything is
+// reachable from the keys; the pointer does the same.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -32,6 +33,28 @@ FocusScope {
         return Words.n(c.length, "{n} chosen", "{n} chosen") + (bytes > 0 ? " · " + store.size(bytes) : "") + (folders > 0 ? " · " + Words.n(folders, "{n} folder not counted", "{n} folders not counted") : "");
     }
     function refocus() { page.forceActiveFocus(); }
+
+    // The folder's name, its sentence and what can be done with it are the window's bar (files.qml).
+    readonly property string heading: store && store.folder !== "" ? store.placeName(store.folder) : ""
+    readonly property string sentence: store ? chosenSaid() || said() : ""
+    readonly property Component barActions: Component {
+        ToolGroup {
+            visible: !page.store.inTrash || !!page.store.historyTarget
+            Step {
+                glyph: "history"
+                visible: !!page.store.historyTarget
+                selected: page.store.showingHistory
+                accessibleName: Words.tr("Earlier versions")
+                onClicked: page.store.showingHistory ? page.store.closeHistory() : page.store.showHistory()
+            }
+            Step {
+                glyph: page.store.seeking ? "cross" : "search"
+                visible: !page.store.inTrash
+                accessibleName: page.store.seeking ? Words.tr("Close search") : Words.tr("Find below this folder")
+                onClicked: page.store.seeking ? page.store.endSeek() : page.store.startSeek()
+            }
+        }
+    }
 
     // A single wash groups related controls. Preserve a full pointer target
     // at each size, including when a narrow window hides the lens labels.
@@ -412,57 +435,10 @@ FocusScope {
             }
         }
 
-        // --- The name, and the sentence ---
-        Item {
-            id: header
-            anchors { left: parent.left; right: parent.right; top: bar.bottom; leftMargin: Style.stepRegion; rightMargin: Style.stepRegion }
-            readonly property bool stacked: actions.visible && width < Sizes.nameRoom * 2
-            readonly property real room: Math.max(0, width - (actions.visible ? actions.width + Style.stepItem : 0))
-            height: Math.max(summary.y + summary.height, actions.height)
-            Label {
-                id: title
-                width: header.room
-                y: header.stacked ? (actions.height - height) / 2 : 0
-                text: page.store.folder === "" ? "" : page.store.placeName(page.store.folder)
-                font.pixelSize: Style.heading
-                font.weight: Font.DemiBold
-                font.letterSpacing: Style.heading * Style.headingTracking
-                elide: Text.ElideMiddle
-            }
-            Label {
-                id: summary
-                y: (header.stacked ? actions.height : title.height) + Style.stepHair
-                width: header.stacked ? parent.width : header.room
-                text: page.chosenSaid() || page.said()
-                font.pixelSize: Style.caption
-                font.weight: Font.Normal
-                dim: Style.textDim
-            }
-            ToolGroup {
-                id: actions
-                anchors.right: parent.right
-                y: header.stacked ? 0 : (parent.height - height) / 2
-                visible: !page.store.inTrash || !!page.store.historyTarget
-                Step {
-                    glyph: "history"
-                    visible: !!page.store.historyTarget
-                    selected: page.store.showingHistory
-                    accessibleName: Words.tr("Earlier versions")
-                    onClicked: page.store.showingHistory ? page.store.closeHistory() : page.store.showHistory()
-                }
-                Step {
-                    glyph: page.store.seeking ? "cross" : "search"
-                    visible: !page.store.inTrash
-                    accessibleName: page.store.seeking ? Words.tr("Close search") : Words.tr("Find below this folder")
-                    onClicked: page.store.seeking ? page.store.endSeek() : page.store.startSeek()
-                }
-            }
-        }
-
         // --- What is going, or what was last done ---
         Item {
             id: news
-            anchors { left: parent.left; right: parent.right; top: header.bottom; leftMargin: Style.stepRegion; rightMargin: Style.stepRegion }
+            anchors { left: parent.left; right: parent.right; top: bar.bottom; leftMargin: Style.stepRegion; rightMargin: Style.stepRegion }
             readonly property var job: page.store.job
             readonly property bool extra: emptier.visible || languages.visible
             height: news.job ? Sizes.job : Math.max(Style.stepGroup, (latest.visible ? latest.height : 0) + (extra ? Sizes.job : 0))

@@ -28,8 +28,11 @@ Rectangle {
     property bool beside: true   // beside the folder in Files: a hairline between them; alone in a window, none
     Rectangle { visible: peek.beside; anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: Style.hairline; color: Theme.tint(Style.lineHair) }
 
+    // Its name, and what it says of itself (or how to leave). Alone in a window (peek.qml) they are the window's bar.
+    readonly property string said: d && d.title ? d.title + (d.artist ? " · " + d.artist : "") : Words.tr("Space closes · the arrows walk on")
     Column {
         id: title
+        visible: peek.beside
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.stepBlock }
         spacing: Style.stepTight
         FileName {
@@ -44,14 +47,14 @@ Rectangle {
             font.pixelSize: Style.caption
             dim: Style.textFaint
             wrapMode: Text.WordWrap
-            text: peek.d && peek.d.title ? peek.d.title + (peek.d.artist ? " · " + peek.d.artist : "") : Words.tr("Space closes · the arrows walk on")
+            text: peek.said
         }
     }
 
     // --- The thing itself ---
     Item {
         id: stage
-        anchors { left: parent.left; right: parent.right; top: title.bottom; bottom: readings.top; margins: Style.stepBlock }
+        anchors { left: parent.left; right: parent.right; top: peek.beside ? title.bottom : parent.top; bottom: readings.top; margins: Style.stepBlock }
         clip: true
         Image {
             id: picture

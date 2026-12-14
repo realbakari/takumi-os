@@ -12,7 +12,9 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width
-    contentHeight: rows.implicitHeight
+    // Room on every side for a focused row's ring (Parts/FocusRing.qml), which sits outside the row.
+    readonly property int ringRoom: Style.focusGap + Style.focusWidth
+    contentHeight: rows.implicitHeight + ringRoom * 2
 
     function revealFocus() {
         if (!visible || !focused || height <= 0) return;
@@ -20,8 +22,8 @@ Flickable {
         while (item && item !== rows) item = item.parent;
         if (!item) return;
         const target = focused instanceof TextInput ? focused.parent : focused;
-        const top = target.mapToItem(rows, 0, 0).y;
-        const bottom = top + target.height;
+        const top = target.mapToItem(rows, 0, 0).y + rows.y - ringRoom;
+        const bottom = top + target.height + ringRoom * 2;
         if (top < contentY) contentY = top;
         else if (bottom > contentY + height) contentY = Math.max(0, bottom - height);
     }
@@ -42,6 +44,8 @@ Flickable {
     onVisibleChanged: if (visible) Qt.callLater(revealFocus)
     Column {
         id: rows
-        width: form.width - Style.stepItem
+        x: form.ringRoom
+        y: form.ringRoom
+        width: form.width - Style.stepItem - form.ringRoom
     }
 }

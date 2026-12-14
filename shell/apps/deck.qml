@@ -34,6 +34,7 @@ ShellRoot {
         color: Theme.background
         // Closing the window ends the Audio Deck, and with it the level's reader.
         onVisibleChanged: if (!visible) Qt.quit()
+        sentence: page.said()
 
         FocusScope {
             anchors.fill: parent
@@ -45,6 +46,7 @@ ShellRoot {
                 else if (event.key === Qt.Key_M && sound.out) { sound.act(["volume", sound.out.muted ? "unmute" : "mute"]); event.accepted = true; }
             }
             DeckPage {
+                id: page
                 anchors.fill: parent
                 anchors.margins: Sizes.pad
                 store: sound

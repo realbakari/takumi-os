@@ -28,7 +28,7 @@ Only the latest search publishes results. Clearing the field or pressing Escape 
 nearby stations and ignores outstanding search results. If a station has not started after
 15 seconds the pending marker clears and the heading offers a retry by selecting it again.
 
-One sentence at the top: "FIP from France · 16,563 km from here, day there".
+One sentence in the window's bar, beside its name: "FIP from France · 16,563 km from here, day there".
 
 **On air.** The station's name, large; where it is, how far that is from here, and whether it is day, dusk
 or night there now, from where the sun stands. What the station says is playing, when its stream says.

@@ -11,6 +11,8 @@ week, to lay a year's months out and to step from one week to the next.
 
 ## What it does
 
+The window's bar names the five pages, Week, Month, Year, Agenda and
+Reminders (Ctrl+1 to 5), and says at its right what the last change did.
 Ctrl+L focuses the quick event field in Week, Month or Year. Ctrl+N opens
 the detailed form. While editing an event, navigation waits until you save
 or leave the form with Escape. Holding Escape cannot also close the window.

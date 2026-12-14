@@ -9,6 +9,8 @@ Page {
     id: page
     key: "apps"
     title: Words.tr("Your apps")
+    // Move In's state, for bindings on a ListView: there, a bare "move" is the list's own move Transition.
+    readonly property var moveState: move
     property string from: move.home.os === "mac" ? "mac" : "windows"
     readonly property bool none: move.appsRead && move.appsHelp !== null
     readonly property int remaining: move.toGet.length
@@ -38,7 +40,7 @@ Page {
                     required property var modelData
                     width: tabLabel.implicitWidth + Style.space(24)
                     height: Style.space(30)
-                    radius: height / 2
+                    radius: Math.min(height / 2, Style.buttonRadius)
                     selected: page.from === modelData.key
                     accessibleName: modelData.name
                     onClicked: page.from = modelData.key
@@ -72,11 +74,14 @@ Page {
         height: Math.min(contentHeight, parent.height - (others.visible ? others.height + Style.stepGroup : 0))
         clip: true
         spacing: Style.stepHair
-        model: move.apps
+        model: page.moveState.apps
+        topMargin: Style.focusGap + Style.focusWidth      // room for a focused button's ring at the list's ends
+        bottomMargin: Style.focusGap + Style.focusWidth
         boundsBehavior: Flickable.StopAtBounds
         delegate: Item {
             id: app
             required property var modelData
+            required property int index
             readonly property string got: move.getting[modelData.here] ?? ""
             readonly property bool here: modelData.have || got === "got"
             width: ListView.view.width
@@ -114,6 +119,8 @@ Page {
                     visible: !app.here && app.got === "" && app.modelData.how !== "none"
                     text: app.modelData.how === "palette" ? Words.tr("Set up") : Words.tr("Get")
                     onClicked: app.modelData.how === "palette" ? move.search(app.modelData.what) : move.queue(app.modelData)
+                    // Tab into a row at the list's edge brings the row, and the ring round its button, into view.
+                    onActiveFocusChanged: if (activeFocus) list.positionViewAtIndex(app.index, ListView.Contain)
                 }
                 Label {
                     id: stateWord

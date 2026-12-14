@@ -1,10 +1,11 @@
-// Calendar's window: five pages under their names. Week, Month and Year are the same days at three distances,
-// under one heading with three quiet words to move through them (Left, Right and T do the same) and a line to
-// add an event in a sentence. Week: the hours, each thing as long as it lasts, now as a line (WeekGrid). Month:
-// what is on each day in words (MonthGrid). Year: how full each day is, so the open weeks show (YearGrid). The
-// day chosen is written out beside the week or the month in a wide window, under it in a narrow one (DayPane).
-// Agenda: the days ahead. Reminders: what is waiting to ring. Everything shown comes from `takumi calendar list`
-// and every change is a command (CalendarModel.qml); this lays out what it is given.
+// Calendar's window: five pages, named in the window's bar with what just happened at its right (calendar.qml).
+// Week, Month and Year are the same days at three distances, under one heading with three quiet words to move
+// through them (Left, Right and T do the same) and a line to add an event in a sentence. Week: the hours, each
+// thing as long as it lasts, now as a line (WeekGrid). Month: what is on each day in words (MonthGrid). Year: how
+// full each day is, so the open weeks show (YearGrid). The day chosen is written out beside the week or the month
+// in a wide window, under it in a narrow one (DayPane). Agenda: the days ahead. Reminders: what is waiting to ring.
+// Everything shown comes from `takumi calendar list` and every change is a command (CalendarModel.qml); this lays
+// out what it is given.
 // What is yours has the strongest ink and the most room; the accent marks today, now and what is chosen, and
 // nothing else. Nothing moves when a key is pressed.
 //
@@ -52,6 +53,7 @@ FocusScope {
     readonly property bool ready: store !== null && store.loaded
     readonly property bool wide: width >= Sizes.wideAbove
     readonly property bool writable: ready && store.problem === ""
+    readonly property bool writing: pane.writing             // an event is being written: the pages wait
     signal closeRequested()
 
     // Nothing being typed: the keys are the page's own (the month's, when it is on show).
@@ -117,70 +119,10 @@ FocusScope {
         width: page.width - Sizes.pad * 2
         height: page.height - Sizes.pad * 2
 
-        // The three pages, and what just happened at the right
-        Item {
-            id: head
-            width: parent.width
-            height: Sizes.headerHeight
-            Row {
-                id: tabs
-                enabled: !pane.writing
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.stepRegion
-                Repeater {
-                    model: [{ id: "week", label: Words.tr("Week") }, { id: "month", label: Words.tr("Month") }, { id: "year", label: Words.tr("Year") },
-                            { id: "agenda", label: Words.tr("Agenda") }, { id: "reminders", label: Words.tr("Reminders") }]
-                    delegate: Item {
-                        id: tab
-                        required property var modelData
-                        readonly property bool current: page.mode === modelData.id
-                        width: tabText.implicitWidth
-                        height: Sizes.headerHeight
-                        Text {
-                            id: tabText
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: tab.modelData.label
-                            color: tab.current || tabArea.containsMouse ? Theme.foreground : Theme.muted
-                            font.family: Style.uiFamily
-                            font.pixelSize: Style.body
-                            font.weight: tab.current ? Font.DemiBold : Font.Normal
-                        }
-                        Rectangle {
-                            visible: tab.current
-                            anchors.bottom: parent.bottom; anchors.bottomMargin: Style.stepSnug
-                            width: parent.width; height: Style.stepHair; radius: height / 2
-                            color: Theme.accent
-                        }
-                        MouseArea {
-                            id: tabArea
-                            anchors.fill: parent; anchors.margins: -Style.stepTight
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: page.go(tab.modelData.id, "")
-                        }
-                    }
-                }
-            }
-            // An event the command did not keep is said in the form, beside what was typed
-            Text {
-                anchors.left: tabs.right; anchors.leftMargin: Style.stepRegion
-                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideLeft
-                visible: page.store !== null && !(pane.writing && page.store.failed && page.store.saidBy === "save")
-                text: page.store ? page.store.said : ""
-                color: page.store && page.store.failed ? Theme.danger : Theme.muted
-                textFormat: Text.PlainText
-                font.family: Style.uiFamily
-                font.pixelSize: Style.caption
-            }
-        }
-
         // Your events or the calendars you follow could not be read: say so, and write nothing
         Text {
             id: trouble
             visible: page.ready && page.store.problem !== ""
-            anchors.top: head.bottom; anchors.topMargin: Style.stepItem
             width: parent.width
             wrapMode: Text.Wrap
             text: page.store ? page.store.problem : ""
@@ -193,8 +135,8 @@ FocusScope {
         Item {
             id: body
             visible: page.ready
-            anchors.top: trouble.visible ? trouble.bottom : head.bottom
-            anchors.topMargin: Style.stepBlock
+            anchors.top: trouble.visible ? trouble.bottom : parent.top
+            anchors.topMargin: trouble.visible ? Style.stepBlock : 0
             anchors.bottom: parent.bottom
             width: parent.width
 

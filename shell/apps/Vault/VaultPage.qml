@@ -1,7 +1,8 @@
 // Vault's window: your logins, the sign-in codes a second step asks for, and a new password when you need
 // one. A login opens in place to its name, its password (dots until you press Show) and its code; each has a
 // Copy, and a copied password or code comes off the clipboard in 30 seconds. Taking anything out asks first.
-// Everything it shows and does is `takumi vault` (VaultModel.qml); nothing secret is kept here.
+// Everything it shows and does is `takumi vault` (VaultModel.qml); nothing secret is kept here. The four pages
+// are named in the window's bar (vault.qml).
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -225,66 +226,25 @@ FocusScope {
         x: Sizes.pad
         y: Sizes.pad
 
-        // The four pages, and what just happened at the right
-        Item {
-            id: head
+        // What just happened, on a line of its own under the window's bar (the four pages are named in it)
+        Text {
+            id: feedback
             width: parent.width
-            height: tabs.implicitHeight + Math.max(Style.stepRegion, feedback.implicitHeight + Style.stepTight)
-            Flow {
-                id: tabs
-                width: parent.width
-                spacing: Style.stepGroup
-                Repeater {
-                    model: [{ id: "logins", label: Words.tr("Logins") }, { id: "codes", label: Words.tr("Codes") }, { id: "make", label: Words.tr("New password") }, { id: "copy", label: Words.tr("Backup") }]
-                    delegate: Item {
-                        id: tab
-                        required property var modelData
-                        readonly property bool chosen: page.mode === modelData.id
-                        width: tabText.implicitWidth
-                        height: Sizes.headerHeight
-                        Text {
-                            id: tabText
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: tab.modelData.label
-                            color: tab.chosen || tabArea.containsMouse ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
-                            font.family: Style.uiFamily
-                            font.pixelSize: Style.body
-                            font.weight: tab.chosen ? 600 : 400
-                        }
-                        Rectangle {
-                            visible: tab.chosen
-                            anchors.bottom: parent.bottom; anchors.bottomMargin: Style.stepSnug
-                            width: parent.width; height: 2; radius: 1
-                            color: Theme.accent
-                        }
-                        MouseArea {
-                            id: tabArea
-                            anchors.fill: parent; anchors.margins: -Style.stepTight
-                            hoverEnabled: true
-                            onClicked: page.switchPage(tab.modelData.id)
-                        }
-                    }
-                }
-            }
-            Text {
-                id: feedback
-                anchors.top: tabs.bottom
-                width: parent.width
-                visible: text !== ""
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideMiddle
-                text: page.store.notice
-                color: Theme.withAlpha(Theme.foreground, Style.textDim)
-                font.family: Style.uiFamily
-                font.pixelSize: Style.caption
-            }
+            visible: text !== ""
+            height: visible ? implicitHeight + Style.stepTight : 0
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideMiddle
+            text: page.store.notice
+            color: Theme.withAlpha(Theme.foreground, Style.textDim)
+            font.family: Style.uiFamily
+            font.pixelSize: Style.caption
         }
 
         // The list could not be read: say so, and touch nothing
         Text {
             visible: page.store.problem !== ""
-            anchors.top: head.bottom; anchors.topMargin: Style.stepRegion
+            anchors.top: feedback.bottom
             width: parent.width
             wrapMode: Text.Wrap
             text: page.store.problem + ". Nothing has been changed."
@@ -296,7 +256,7 @@ FocusScope {
         Item {
             id: body
             visible: page.store.problem === ""
-            anchors.top: head.bottom; anchors.topMargin: Style.stepBlock
+            anchors.top: feedback.bottom
             anchors.bottom: foot.top; anchors.bottomMargin: Style.stepItem
             width: parent.width
 
@@ -701,7 +661,7 @@ FocusScope {
         // ---- A backup: one sealed file to keep or carry
         Column {
             visible: page.mode === "copy" && page.store.problem === ""
-            anchors.top: head.bottom; anchors.topMargin: Style.stepBlock
+            anchors.top: feedback.bottom
             width: parent.width
             spacing: Style.stepGroup
             Text {

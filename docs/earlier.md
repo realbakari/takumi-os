@@ -53,8 +53,10 @@ and source controls. Clearing an empty search also clears the field.
 
 From the top:
 
-- **The day** ("Today", "Monday 7 December"), **Go to yesterday** and, on an
-  earlier day, **Go to Tuesday** or **Back to today**, and the search. The
+- **The day** ("Today", "Monday 7 December") is named in the window's bar,
+  with a line of what it holds beside it. Under the bar,
+  **Go to yesterday** and, on an earlier day, **Go to Tuesday** or **Back to
+  today**, and the search. The
   search narrows the day to the moments whose words hold every word typed.
 - **What to show**: Everything, Files, Copied, Messages, Apps, each with how
   many. The one on show is the foreground's wash; the accent is kept for the

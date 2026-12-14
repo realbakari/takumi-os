@@ -122,7 +122,7 @@ Item {
                     visible: hit.here
                     width: Style.iconSlot
                     height: Style.iconSlot
-                    radius: height / 2
+                    radius: Math.min(height / 2, Style.buttonRadius)
                     accessibleName: Words.tr("Show it in its folder")
                     onClicked: finds.store.revealFound(hit.index)
                     Icon { anchors.centerIn: parent; name: "folder"; size: Style.iconSmall }

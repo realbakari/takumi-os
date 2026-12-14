@@ -1,9 +1,9 @@
-// Drop's one page. One sentence at the top. On the left the code a phone's camera reads, the address it
-// stands for, and how long the page stays open, as a line that runs down. On the right what is offered, each
-// file with whoever is taking it and how far it has gone; then what has arrived, and where it was put. Files
-// let go anywhere on the page, or picked with "Choose files…", are offered; with none, the list says what Drop
-// does. A narrow window puts the code on top. Every mark is something the
-// page said (DropModel.qml); what has not happened is not drawn. See docs/drop.md.
+// Drop's one page. Its sentence (said()) is in the window's bar, beside the name (drop.qml). On the left the code a
+// phone's camera reads, the address it stands for, and how long the page stays open, as a line that runs down. On
+// the right what is offered, each file with whoever is taking it and how far it has gone; then what has arrived,
+// and where it was put. Files let go anywhere on the page, or picked with "Choose files…", are offered; with none,
+// the list says what Drop does. A narrow window puts the code on top. Every mark is something the page said
+// (DropModel.qml); what has not happened is not drawn. See docs/drop.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -35,7 +35,7 @@ Flickable {
     readonly property bool wide: width >= Sizes.stackBelow
     readonly property bool live: store !== null && store.opened && !store.closed
     // The code is as large as the page lets it be: it is what the window is for.
-    readonly property int side: Math.max(Sizes.codeMin, Math.min(Sizes.codeMax, wide ? Math.min(Math.round(width * Sizes.codeShare), height - header.height - Style.stepRegion - under.implicitHeight - Sizes.ringGap * 2 - Style.stepGroup)
+    readonly property int side: Math.max(Sizes.codeMin, Math.min(Sizes.codeMax, wide ? Math.min(Math.round(width * Sizes.codeShare), height - under.implicitHeight - Sizes.ringGap * 2 - Style.stepGroup)
                                                                                      : Math.min(width - 2 * Sizes.ringGap, Math.round(height * 0.42))))
 
     function time(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
@@ -61,7 +61,7 @@ Flickable {
         property string words: ""
         width: verbWords.implicitWidth + Style.stepGroup * 2
         height: Sizes.verb
-        radius: height / 2
+        radius: Math.min(height / 2, Style.buttonRadius)
         raised: true
         accessibleName: words
         Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption }
@@ -93,29 +93,14 @@ Flickable {
         }
     }
 
-    // --- The name, and the sentence ---
-    Item {
-        id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: title.implicitHeight
-        Label { id: title; text: Words.tr("Drop"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
-        Label {
-            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
-            text: page.said()
-            font.pixelSize: Style.body
-            dim: Style.textDim
-            elide: Text.ElideRight
-        }
-    }
-
     // --- The code, its address, and the time left ---
     Item {
         id: codeBox
         // In a window larger than the code and the lists need, they sit together in the middle of it.
         readonly property int spare: page.wide ? Math.max(0, page.width - page.side - Style.stepRegionWide - Sizes.listMax) : 0
-        readonly property int slack: page.wide ? Math.max(0, page.height - header.height - Style.stepRegion - height) : 0
+        readonly property int slack: page.wide ? Math.max(0, page.height - height) : 0
         x: page.wide ? Math.round(spare / 2) + Sizes.ringGap : Math.round((page.width - width) / 2)
-        y: header.height + Style.stepRegion + Sizes.ringGap + Math.round(slack / 3)
+        y: Sizes.ringGap + Math.round(slack / 3)
         width: page.side
         // Opening, it takes no room: what Drop does, under Offered, is the first thing read.
         height: page.live ? page.side + Sizes.ringGap + Style.stepGroup + under.implicitHeight : shut.visible ? shut.implicitHeight : 0
@@ -202,7 +187,7 @@ Flickable {
     Item {
         id: lists
         x: page.wide ? codeBox.x + codeBox.width + Sizes.ringGap + Style.stepRegionWide : 0
-        y: page.wide ? codeBox.y : codeBox.height > 0 ? codeBox.y + codeBox.height + Style.stepRegion : header.height + Style.stepRegion
+        y: page.wide ? codeBox.y : codeBox.height > 0 ? codeBox.y + codeBox.height + Style.stepRegion : 0
         width: Math.min(Sizes.listMax, page.width - x)
         height: transfers.implicitHeight
         Column {

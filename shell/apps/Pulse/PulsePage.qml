@@ -1,9 +1,9 @@
-// Pulse's one page. At the top, one sentence for the whole computer. Under it the processor's last two minutes
-// as ribbons, each named at its right end. Then the programs, busiest first, each with its share on the
-// band's own scale; and beside them the chosen program, memory and who holds it, what is waiting, and what is
-// passing through. A window too narrow for two columns puts them one under the other. Every mark is a
-// reading (PulseModel.qml), and what reads nothing is not drawn: a quiet program has no figure, a wait that
-// did not happen has no bar, a flow of nothing has no number. See docs/pulse.md.
+// Pulse's one page. One sentence for the whole computer is in the window's bar (said(), pulse.qml). The page starts
+// with the processor's last two minutes as ribbons, each named at its right end. Then the programs, busiest first,
+// each with its share on the band's own scale; and beside them the chosen program, memory and who holds it, what is
+// waiting, and what is passing through. A window too narrow for two columns puts them one under the other. Every
+// mark is a reading (PulseModel.qml), and what reads nothing is not drawn: a quiet program has no figure, a wait
+// that did not happen has no bar, a flow of nothing has no number. See docs/pulse.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -71,7 +71,7 @@ Item {
         activeFocusOnTab: true
         width: Math.max(Sizes.figure, caption.implicitWidth) + Style.stepItem
         height: Sizes.verb
-        radius: height / 2
+        radius: Math.min(height / 2, Style.buttonRadius)
         FocusRing {}
         onClicked: page.store.byMemory = memory
         Keys.onReturnPressed: clicked()
@@ -126,7 +126,7 @@ Item {
         signal done()
         width: verbWords.implicitWidth + Style.stepGroup * 2
         height: Sizes.verb
-        radius: height / 2
+        radius: Math.min(height / 2, Style.buttonRadius)
         color: Theme.tint(press.pressed ? Style.fillPressed : press.containsMouse ? Style.fillHover : 0)
         border.width: Style.hairline
         border.color: Theme.tint(Style.lineHair * 2)
@@ -177,25 +177,10 @@ Item {
         Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.held ? Qt.tint(Theme.danger, Theme.tint(0.32)) : Theme.foreground }
     }
 
-    // --- The name, and the sentence ---
-    Item {
-        id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: title.implicitHeight
-        Label { id: title; text: Words.tr("Pulse"); font.pixelSize: Style.heading; font.letterSpacing: Style.heading * Style.headingTracking; font.weight: Font.DemiBold }
-        Label {
-            anchors { left: title.right; leftMargin: Style.stepGroup; right: parent.right; baseline: title.baseline }
-            text: page.said()
-            font.pixelSize: Style.body
-            dim: Style.textDim
-            elide: Text.ElideRight
-        }
-    }
-
     // --- The processor's last two minutes ---
     Item {
         id: bandBox
-        anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Style.stepRegion }
+        anchors { left: parent.left; right: parent.right; top: parent.top }
         height: bandHead.height + Style.stepItem + Math.max(Sizes.bandMin, Math.min(Sizes.bandMax, Math.round(page.height * Sizes.bandShare)))
         Head { id: bandHead; text: now ? Words.n(now.cores, "The processor · {n} core", "The processor · {n} cores") : Words.tr("The processor") }
         Head { anchors.right: band.right; text: Words.tr("the last two minutes"); dim: Style.textFaint }

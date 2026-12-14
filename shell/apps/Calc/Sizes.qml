@@ -10,7 +10,7 @@ Singleton {
     readonly property int wideAbove:     Style.space(860)   // from here the keypad stands at the right
     readonly property int deckWideWidth: Style.space(356)   // keypad stays proportionate in full-screen
     readonly property int pad:           Style.stepRegionWide
-    readonly property int chipHeight:    Style.space(28)   // a word in the header
+    readonly property int chipHeight:    Style.space(28)   // a word in the window's bar
     readonly property int rowHeight:     Style.space(40)
     readonly property int heroHeight:    Style.space(64)
     readonly property int heroValue:     Style.space(40)   // the answer: the one large size

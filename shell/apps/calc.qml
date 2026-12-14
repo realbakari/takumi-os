@@ -27,6 +27,28 @@ ShellRoot {
         preferredHeight: Sizes.windowHeight
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
+        sentence: page.said()
+        sentenceFailed: page.copyFailed
+        // The three words that change the page; Ctrl+G, Tab and Ctrl+L do the same from the keys.
+        actions: Row {
+            spacing: Style.stepHair
+            Act {
+                visible: page.graphExpr !== ""
+                text: Words.tr("Graph")
+                lit: page.graphShown
+                onClicked: page.hideGraph = !page.hideGraph
+            }
+            Act {
+                text: Words.tr("Keypad")
+                lit: page.showDeck
+                onClicked: page.showDeck = !page.showDeck
+            }
+            Act {
+                text: page.cleared ? Words.tr("Undo clear") : Words.tr("Clear")
+                lit: !!page.cleared
+                onClicked: page.cleared ? page.undoClear() : page.clearSheet()
+            }
+        }
 
         CalcPage {
             id: page

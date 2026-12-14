@@ -8,7 +8,6 @@ Singleton {
     readonly property int windowWidth:  Style.space(1280)
     readonly property int windowHeight: Style.space(840)
     readonly property int pad:          Style.stepRegionWide
-    readonly property int titleRow:     Style.space(48)
     readonly property int buttonHeight: Style.space(34)
     readonly property real mapShare:    0.56                 // how much of the window's height the map may take
     readonly property int readouts:     Style.space(80)      // the row of counts under the map

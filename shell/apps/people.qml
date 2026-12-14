@@ -35,6 +35,7 @@ ShellRoot {
         preferredHeight: Sizes.windowHeight
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
+        sentence: page.panes ? page.said() : ""
 
         PeoplePage {
             id: page

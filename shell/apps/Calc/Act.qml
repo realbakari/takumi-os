@@ -1,4 +1,4 @@
-// A word you press in the calculator's header ("Keypad", "Graph", "Clear"). lit: what it turns on is showing, so its
+// A word you press in the calculator's bar ("Keypad", "Graph", "Clear"). lit: what it turns on is showing, so its
 // word is in full ink; off, it is dimmer. No accent: the one accent on this page is the = key.
 import QtQuick
 import "../Look"
@@ -10,7 +10,7 @@ Pressable {
     property bool lit: true
     implicitWidth: word.implicitWidth + Style.stepGroup * 2
     implicitHeight: Sizes.chipHeight
-    radius: height / 2
+    radius: Math.min(height / 2, Style.buttonRadius)
     accessibleName: text
 
     Label {

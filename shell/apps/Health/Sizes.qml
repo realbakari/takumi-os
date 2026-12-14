@@ -9,7 +9,6 @@ Singleton {
     readonly property int windowWidth:  Style.space(1180)
     readonly property int windowHeight: Style.space(700)
     readonly property int pad:          Style.stepRegionWide   // the window's margin
-    readonly property int header:       Style.space(36)        // the name and the report button
     readonly property int list:         Style.space(520)       // the computer drawn part by part, a row each
     readonly property int row:          Style.space(56)        // a part: its drawing, its name, its state
     readonly property int rowMin:       Style.space(44)        // a part's row when a short window must hold them all

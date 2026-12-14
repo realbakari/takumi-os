@@ -570,8 +570,14 @@ Takumi applications share the themed title bar and resize handles in
 `apps/Shared/AppWindow.qml`. Drag the bar to move, double-click to
 maximise or restore, or use the controls at the right. Minimise targets
 the focused window only after checking its process. Close routes through
-each application's existing hide and cleanup handlers. Ask places its tabs
-in the bar. Other clients keep their own window decorations.
+each application's existing hide and cleanup handlers. The bar is the page's
+header, 46 px tall, and a page never prints its name again below it: the bar
+says the page's name or where it is (`heading`), a dim line of what it shows
+now (`sentence`, "12 items · 182 KB"; red, `sentenceFailed`, when it says
+something failed, as Calculator's "Could not copy"), and at its right the page's own
+actions (`actions`: Refresh, Hold, Health report, New note). A page with
+tabs gives the whole band to them (`toolbar`): Ask, Calendar, Clock and
+Vault. Other clients keep their own window decorations.
 
 Native windows sit on the theme's plain background, with no wash or glint
 of their own: the accent marks what is selected or the one thing to do, and

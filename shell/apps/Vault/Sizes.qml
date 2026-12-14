@@ -8,7 +8,6 @@ Singleton {
     readonly property int windowWidth:  Style.space(560)
     readonly property int windowHeight: Style.space(720)
     readonly property int pad:          Style.stepRegionWide
-    readonly property int headerHeight: Style.space(40)
     readonly property int fieldHeight:  Style.space(40)
     readonly property int rowHeight:    Style.space(56)
     readonly property int lineHeight:   Style.space(34)   // one line of an open login: what it is, its value, what to do

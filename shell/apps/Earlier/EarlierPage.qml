@@ -1,9 +1,9 @@
-// Earlier's window: the day and the way to the days around it, a search, what kind of moment to show, the day's
-// scale with its line, the moments themselves hour by hour, and in the footer where each source stands.
-// Keyboard first: Up and Down go moment by moment, Left and Right hour by hour, Page Up and Page Down (or [ and ])
-// day by day, Home and End to the first and last; Tab chooses a moment's action and Enter presses it; Alt+1 to 5
-// choose what to show; typing searches the day; Esc clears the search, then closes. Nothing animates as you move:
-// it is done many times a minute. See docs/earlier.md.
+// Earlier's window: the day (named in the window's bar) and the way to the days around it, a search, what kind of
+// moment to show, the day's scale with its line, the moments themselves hour by hour, and in the footer where each
+// source stands. Keyboard first: Up and Down go moment by moment, Left and Right hour by hour, Page Up and Page
+// Down (or [ and ]) day by day, Home and End to the first and last; Tab chooses a moment's action and Enter presses
+// it; Alt+1 to 5 choose what to show; typing searches the day; Esc clears the search, then closes. Nothing animates
+// as you move: it is done many times a minute. See docs/earlier.md.
 import QtQuick
 import Quickshell
 import "../Look"
@@ -67,23 +67,20 @@ FocusScope {
 
     function keepInSight() { if (page.earlier && page.earlier.selected >= 0 && page.earlier.selected < list.count) list.positionViewAtIndex(page.earlier.selected, ListView.Contain); }
 
-    // --- The day, the days around it, and the search ---
+    // The day and what it holds are the window's bar (heading and sentence, earlier.qml).
+    // "Today" and "Yesterday" come in English from takumi earlier day; a weekday comes in the formats' language.
+    readonly property string heading: info.title ? Words.tr(info.title) : ""
+    readonly property string sentence: info.subtitle ?? ""
+
+    // --- The days around it, and the search ---
     Item {
         id: head
         x: page.pad; width: parent.width - page.pad * 2
-        readonly property bool stacked: width < page.searchWidth + days.implicitWidth + Style.space(200)
+        readonly property bool stacked: width < field.width + days.implicitWidth + Style.stepGroup
         height: page.headHeight + (stacked ? days.implicitHeight + Style.stepItem : 0)
-        Column {
-            y: (page.headHeight - height) / 2
-            width: Math.max(0, (head.stacked ? field.x : days.x) - Style.stepGroup)
-            spacing: Style.space(1)
-            // "Today" and "Yesterday" come in English from takumi earlier day; a weekday comes in the formats' language.
-            Label { width: parent.width; text: Words.tr(page.info.title ?? ""); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
-            Label { width: parent.width; text: page.info.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
-        }
         Row {
             id: days
-            x: head.stacked ? 0 : field.x - Style.stepGroup - width
+            x: 0
             y: head.stacked ? page.headHeight : (page.headHeight - height) / 2
             spacing: Style.space(6)
             ActionButton {
@@ -149,7 +146,7 @@ FocusScope {
                 required property int index
                 readonly property bool picked: page.earlier.filter === modelData.id
                 width: chipRow.implicitWidth + Style.space(20); height: page.chipHeight
-                radius: height / 2
+                radius: Math.min(height / 2, Style.buttonRadius)
                 // The kind on show is the foreground's wash, never the accent: the accent is the moment and the line.
                 color: pressed ? Theme.tint(Style.fillPressed) : picked ? Theme.tint(Style.fillCurrent) : hovered ? Theme.tint(Style.fillHover) : "transparent"
                 // German keeps a noun's capital: only English lowers the kind's word.

@@ -13,7 +13,7 @@ takumi connections open       the window (hidden: its way in is the Palette row 
 ```
 
 **The sentence.** "14 connections · 5 programs · 6 countries", or "Nothing is connected right now". It is
-counted from the sockets, at the top of the window and on the command's first line.
+counted from the sockets, in the window's bar beside its name and on the command's first line.
 
 **The map.** The world across the page's column, inset like everything else, with a line arching from here to each
 country a connection goes to: thicker with more connections, the country's name and its count tied to the
@@ -41,8 +41,8 @@ only this computer, and which program holds it.
 **Since you opened this.** What opened and what closed, newest first, with the second it was seen. The first
 reading logs nothing: those were already open when you looked. The log is gone when the window closes.
 
-**Hold.** Space, or the Hold button, keeps the picture still; the time it was read turns to the waiting
-colour. Pending results are ignored while held. Go on reads again.
+**Hold.** Space, or the Hold button at the right of the window's bar, keeps the picture still; the time it was
+read turns to the waiting colour. Pending results are ignored while held. Go on reads again.
 
 ## What it shows, and from where
 

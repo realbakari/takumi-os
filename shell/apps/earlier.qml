@@ -37,6 +37,8 @@ ShellRoot {
         color: Theme.background
         // Closing the window ends Earlier; nothing of it stays running.
         onVisibleChanged: if (!visible) Qt.quit()
+        heading: page.heading || Words.tr(title)
+        sentence: page.sentence
 
         EarlierPage {
             id: page

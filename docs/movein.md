@@ -9,7 +9,8 @@ is done by `takumi movein` commands; the window shows and asks.
 
 ## The three steps
 
-Every page has one prominent action, Back on the left, and beside the
+The window's bar names the step you are on (Where, What, Bring) at its
+right. Every page has one prominent action, Back on the left, and beside the
 action the reason it cannot be pressed yet. Enter is the action, Esc is
 Back.
 

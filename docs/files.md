@@ -97,9 +97,9 @@ marks the closest place containing the current folder, so Documents stays highli
 inside a project. The storage gauge shows how much of the disk is in use. A change
 of folder or lens lifts the contents into place once. Reduced motion removes the lift.
 
-**The sentence.** Under the folder's name, one computed line: "12 items · 2.3 GB in files · 8 changed
-today · 1 hidden", and "read only" when the folder is not yours to change. With several chosen it reads
-those instead: "3 chosen · 41 MB · 1 folder not counted".
+**The sentence.** Beside the folder's name in the window's bar, one computed line: "12 items · 2.3 GB in
+files · 8 changed today · 1 hidden", and "read only" when the folder is not yours to change. With several
+chosen it reads those instead: "3 chosen · 41 MB · 1 folder not counted".
 
 **Two lenses of the same folder.** The list (Ctrl+2) is a ledger: each row its kind's mark, its name, a bar
 on one size scale from bytes to a terabyte (marked KB, MB, GB, TB, so a 2 GB disk image and a 20-byte note
@@ -232,8 +232,8 @@ for a second and a fifth; let go before it is full and nothing happens. Shift+De
 
 ## Earlier versions
 
-Choose a file in your home and press Ctrl+E or the history button beside
-the folder name. The age scale becomes a list of indexed backup dates.
+Choose a file in your home and press Ctrl+E or the history button at the
+right of the window's bar. The age scale becomes a list of indexed backup dates.
 Left moves to an older copy, Right to a newer one, and Escape closes the list.
 Enter or Restore a copy calls `takumi earlier restore --json`. The original
 stays in place. Ctrl+Z moves the restored copy to the Trash. The search

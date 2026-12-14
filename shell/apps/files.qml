@@ -38,6 +38,9 @@ ShellRoot {
         preferredHeight: Sizes.windowHeight
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
+        heading: page.heading || Words.tr(title)
+        sentence: page.sentence
+        actions: page.barActions
 
         PhotoBar {
             id: photo

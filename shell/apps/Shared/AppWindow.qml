@@ -1,8 +1,9 @@
 // One frame for Takumi apps. Only this window opts out of platform decorations.
 // Browsers and other clients keep their own toolbars and menus.
 // The bar is the page's header, one 46 px band, the height of a GTK header: the page's name (heading) and a
-// sentence of what it shows now ("12 items · 182 KB"), or a toolbar of the page's own (its tabs, its one
-// primary action), then the window's controls. A page never prints its name again below it.
+// sentence of what it shows now ("12 items · 182 KB") with, at their right, the page's actions (its one primary
+// action, a toggle or two); or a toolbar of the page's own (its tabs), then the window's controls. A page never
+// prints its name again below it.
 import QtQuick
 import QtQuick.Window
 import Quickshell.Io
@@ -14,9 +15,11 @@ Window {
     property int preferredWidth: Style.space(720)
     property int preferredHeight: Style.space(640)
     property size minimumSize: Qt.size(Style.space(300), Style.space(240))
-    property Component toolbar: null
+    property Component toolbar: null           // the whole band left of the controls: the heading is not drawn
+    property Component actions: null           // beside the heading and sentence, at the band's right
     property string heading: Words.tr(title)   // the page's name in the bar; a page may name where it is
     property string sentence: ""               // what the page shows now, dim beside the heading
+    property bool sentenceFailed: false        // the sentence says something failed: it is red (Theme.dangerText)
     default property alias pages: body.data
     flags: Qt.Window | Qt.FramelessWindowHint
     minimumWidth: minimumSize.width
@@ -63,9 +66,15 @@ Window {
                 sourceComponent: frame.toolbar
                 active: !!frame.toolbar
             }
+            Loader {
+                id: actionsSlot
+                anchors { right: controls.left; rightMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
+                sourceComponent: frame.actions
+                active: !frame.toolbar && !!frame.actions
+            }
             Row {
                 visible: !frame.toolbar
-                anchors { left: parent.left; leftMargin: Style.stepBlock; right: controls.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: Style.stepBlock; right: actionsSlot.item && actionsSlot.item.visible ? actionsSlot.left : controls.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
                 spacing: Style.stepItem
                 Label {
                     id: headingLabel
@@ -82,7 +91,7 @@ Window {
                     width: Math.max(0, parent.width - headingLabel.width - parent.spacing)
                     elide: Text.ElideRight
                     text: frame.sentence
-                    dim: Style.textDim
+                    color: frame.sentenceFailed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
             }
             Row {
