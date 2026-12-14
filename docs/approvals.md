@@ -105,6 +105,23 @@ The microphone has no portal question: apps reach it through PipeWire, and the
 microphone rows of the Core's sound say who is listening
 ([sound.md](sound.md)).
 
+## Which app opens it
+
+When a sandboxed app opens a file or a link and xdg-desktop-portal needs you to
+choose the app (none set for that kind of file, or the app asked to choose),
+it asks its AppChooser backend, the same `default/portal/core.py`
+(`niri-portals.conf` sends AppChooser there, with GTK's behind it). The Core
+shows **Open “Report.pdf” with** and the apps the portal offers by icon and
+name (`shell/Core/AppPick.qml`), the one you chose last time first, marked
+**Last used**, and chosen from the start. Up and down move, Enter or a second
+click opens, Esc cancels. The app's desktop id goes back through the FIFO
+(`qs ipc call approvals choose <fifo> <what> <last> <apps>`), and the backend
+gives the app only one it offered, or one added while you chose (an app just
+installed). With no app to offer, the card says so and offers only Cancel.
+Takumi's own Files has its own **Open with…** ([files.md](files.md)). The
+portal's backend interface:
+[AppChooser](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.AppChooser.html).
+
 ## An agent's request
 
 An AI agent asking Takumi's MCP server for a command that changes something
@@ -148,7 +165,10 @@ refused (an answer the app did not ask for) and given up while asked, with
 nothing recorded. For Access it checks the Core is asked with the portal's sentence and
 the right mark, a yes grants and anything else refuses, choices go on to a
 stand-in for GTK's backend with its answer back to the app, and an app giving
-up cancels. `test/privacy` reads and takes back answers in a fake permission
+up cancels. For AppChooser it checks the Core is given the file's name, the last
+app first and only ids it can pass on, the app chosen goes back, one not offered
+is refused, one added while you chose is taken, and cancelling and giving up
+both cancel. `test/privacy` reads and takes back answers in a fake permission
 store.
 
 `test/keyring` checks the prompter is installed before gcr-prompter's own and

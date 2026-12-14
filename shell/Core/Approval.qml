@@ -4,7 +4,8 @@
 // in mono, then No, Always for the agent (when it may be offered) and Allow once; Enter allows once, Esc says no.
 // A yes or no (the keyring's, or an app asking for the camera or your location) is the same pair of answers with
 // the asker's words and mark. An app asking to share
-// the screen gets the screens and windows to choose from (SharePick), then Cancel and Share. See docs/approvals.md.
+// the screen gets the screens and windows to choose from (SharePick), then Cancel and Share; one asking which app
+// opens a file gets the apps it offers (AppPick), then Cancel and Open. See docs/approvals.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -20,12 +21,14 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    readonly property bool deciding: approvals.kind === "agent" || approvals.kind === "confirm" || sharing
+    readonly property bool deciding: approvals.kind === "agent" || approvals.kind === "confirm" || sharing || choosing
     readonly property bool confirming: approvals.kind === "confirm"
     readonly property bool sharing: approvals.kind === "share"
+    readonly property bool choosing: approvals.kind === "choose"
     // An answer from the pair of buttons: the agent's once, always or no, or the keyring's yes or no.
     function answer(how) {
         if (sharing) approvals.shared(how === "once" ? sharePick.picked : []);
+        else if (choosing) approvals.chosen(how === "once" ? appPick.picked : "");
         else if (confirming) approvals.confirmed(how === "once");
         else approvals.decide(how);
     }
@@ -47,7 +50,7 @@ Item {
                 width: Style.iconSlot; height: width; radius: Style.slotRadius
                 color: Theme.withAlpha(Theme.waiting, Style.fillSlotCurrent)
                 anchors.verticalCenter: parent.verticalCenter
-                Icon { anchors.centerIn: parent; name: face.approvals.kind === "agent" ? "cmd" : face.sharing ? "display" : face.confirming && face.approvals.confirmGlyph ? face.approvals.confirmGlyph : "lock"; color: Theme.waiting }
+                Icon { anchors.centerIn: parent; name: face.approvals.kind === "agent" ? "cmd" : face.sharing ? "display" : face.choosing ? "apps" : face.confirming && face.approvals.confirmGlyph ? face.approvals.confirmGlyph : "lock"; color: Theme.waiting }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -67,6 +70,14 @@ Item {
             screenName: face.screenName
         }
 
+        AppPick {
+            id: appPick
+            visible: face.choosing
+            width: parent.width
+            approvals: face.approvals
+            onOpened: face.answer("once")
+        }
+
         // The agent's request: the line it would run, then the three answers, Allow once the one that speaks.
         Item {
             id: keys
@@ -79,12 +90,13 @@ Item {
                 else if (event.key === Qt.Key_Escape) face.answer("no");
                 else if (face.sharing && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) { sharePick.keysShown = true; sharePick.move(event.key); }
                 else if (face.sharing && event.key === Qt.Key_Space && face.approvals.shareMultiple) sharePick.add();
+                else if (face.choosing && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) appPick.move(event.key);
                 else return;
                 event.accepted = true;
             }
             Rectangle {
                 id: line
-                visible: !face.confirming && !face.sharing
+                visible: !face.confirming && !face.sharing && !face.choosing
                 width: parent.width; height: visible ? lineText.implicitHeight + Style.space(16) : 0
                 radius: Style.fieldRadius; color: Theme.tint(Style.fillField)
                 Label { id: lineText; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.space(12) }
@@ -92,13 +104,13 @@ Item {
             }
             Row {
                 id: choices
-                anchors { right: parent.right; top: line.bottom; topMargin: face.confirming || face.sharing ? 0 : Style.space(12) }
+                anchors { right: parent.right; top: line.bottom; topMargin: face.confirming || face.sharing || face.choosing ? 0 : Style.space(12) }
                 spacing: Style.space(8)
                 Repeater {
                     model: [
-                        { how: "no", words: face.confirming ? Words.tr(face.approvals.confirmNo || "Cancel") : face.sharing ? Words.tr("Cancel") : Words.tr("No"), shown: true },
-                        { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: !face.confirming && !face.sharing && face.approvals.agentGrantable },
-                        { how: "once", words: face.sharing ? Words.tr("Share") : face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: true }
+                        { how: "no", words: face.confirming ? Words.tr(face.approvals.confirmNo || "Cancel") : face.sharing || face.choosing ? Words.tr("Cancel") : Words.tr("No"), shown: true },
+                        { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: !face.confirming && !face.sharing && !face.choosing && face.approvals.agentGrantable },
+                        { how: "once", words: face.choosing ? Words.tr("Open") : face.sharing ? Words.tr("Share") : face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: !face.choosing || appPick.apps.length > 0 }
                     ]
                     delegate: Pressable {
                         required property var modelData

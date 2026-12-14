@@ -47,6 +47,12 @@ QtObject {
     property int shareTypes: 1
     property bool shareMultiple: false
     property string shareDynamic: ""       // niri's Dynamic Cast Target, when windows were asked: chosen as you go
+    // Which app opens a file or a link (default/portal/core.py, AppChooser): the apps offered, by desktop id, the
+    // last one chosen first; what is opened, a file's name or a link.
+    property string chooseFifo: ""
+    property string chooseWhat: ""
+    property var chooseApps: []
+    property string chooseLast: ""         // the one chosen last time, when it is among them
 
     // An agent's request (takumi agent ask): who, what for in words, the exact takumi line, and whether "always"
     // may be offered (never for a command that can lose work or money).
@@ -56,7 +62,7 @@ QtObject {
     property string agentLine: ""
     property bool agentGrantable: false
 
-    readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : confirmFifo !== "" ? "confirm" : shareFifo !== "" ? "share"
+    readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : confirmFifo !== "" ? "confirm" : shareFifo !== "" ? "share" : chooseFifo !== "" ? "choose"
         : (agent.isActive && flow ? "polkit" : "")
     readonly property bool active: kind !== ""
     readonly property bool failed: kind === "polkit" ? !!flow.failed : askFailed
@@ -64,6 +70,7 @@ QtObject {
     readonly property bool echo: kind === "polkit" && !!flow.responseVisible
     readonly property string title: kind === "agent" ? Words.tr("{agent} wants to change something", { agent: agentWho })
         : kind === "confirm" ? Words.tr(confirmTitle)
+        : kind === "choose" ? (chooseWhat ? Words.tr("Open “{name}” with", { name: chooseWhat }) : Words.tr("Open with"))
         : kind === "share" ? Words.tr(shareTypes === 2 ? "{app} wants to share a window" : shareTypes === 1 ? "{app} wants to share your screen"
             : "{app} wants to share your screen or a window", { app: shareApp || Words.tr("An app") })
         : kind === "askpass" && askTitle ? Words.tr(askTitle)
@@ -75,6 +82,7 @@ QtObject {
     readonly property string detail: kind === "agent" ? agentTitle : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
         : kind === "confirm" ? Words.tr(confirmDetail)
         : kind === "share" ? Words.tr("It sees only what you choose, until it stops sharing")
+        : kind === "choose" ? (chooseApps.length ? "" : Words.tr("No app here says it opens this"))
         : kind === "askpass" && askTitle ? Words.tr(askDetail, { name: askName })
         : kind === "askpass" && askWho ? [askWhy ? Words.tr(askWhy) : "", askWhat ? Words.tr("To run {command}", { command: askWhat }) : ""].filter(s => s !== "").join(" · ")
         : ""
@@ -139,6 +147,17 @@ QtObject {
         shareFifo = ""; shareApp = "";
         writer.next();
     }
+    // The app chosen, by its desktop id, as the portal reads it; nothing for no.
+    function chosen(id) {
+        if (kind !== "choose") return;
+        writer.queue = writer.queue.concat([{ text: id, fifo: chooseFifo }]);
+        chooseFifo = ""; chooseWhat = ""; chooseApps = []; chooseLast = "";
+        writer.next();
+    }
+    function chooseApp(fifo, what, last, apps) {
+        chooseWhat = what || ""; chooseApps = (apps || "").split(" ").filter(a => a !== "");
+        chooseLast = chooseApps.includes(last) ? last : ""; chooseFifo = fifo;
+    }
     function share(fifo, app, types, multiple, dynamic) {
         const t = parseInt(types) & 3;
         shareApp = app; shareTypes = t || 1; shareMultiple = multiple === "yes";
@@ -160,6 +179,7 @@ QtObject {
         if (kind === "agent") { decide("no"); return; }
         if (kind === "confirm") { confirmed(false); return; }
         if (kind === "share") { shared([]); return; }
+        if (kind === "choose") { chosen(""); return; }
         if (kind === "askpass") { answer(""); return; }
         if (kind === "polkit") flow.cancelAuthenticationRequest();
     }
@@ -182,6 +202,7 @@ QtObject {
     function gone(fifo) {
         if (fifo !== "" && fifo === agentFifo) { agentFifo = ""; agentWho = ""; agentTitle = ""; agentLine = ""; agentGrantable = false; return; }
         if (fifo !== "" && fifo === shareFifo) { shareFifo = ""; shareApp = ""; return; }
+        if (fifo !== "" && fifo === chooseFifo) { chooseFifo = ""; chooseWhat = ""; chooseApps = []; chooseLast = ""; return; }
         if (fifo !== "" && fifo === confirmFifo) { confirmFifo = ""; confirmTitle = ""; confirmDetail = ""; confirmYes = ""; confirmNo = ""; confirmGlyph = ""; return; }
         if (fifo !== askFifo) return;
         askFifo = ""; askWhy = ""; askWho = ""; askWhat = ""; askFailed = false; askTitle = ""; askDetail = ""; askHint = ""; askName = ""; askWrong = "";

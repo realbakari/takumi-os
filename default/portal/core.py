@@ -2,13 +2,16 @@
 # Takumi's portal backend for the requests the Core answers: an app asking to share the screen
 # (org.freedesktop.impl.portal.ScreenCast), and an app asking for the camera, your location, screenshots, the
 # background or to run in the background (org.freedesktop.impl.portal.Access: a yes or no in the Core, which
-# xdg-desktop-portal keeps in its permission store; takumi privacy lists and takes those back). xdg-desktop-portal hands the request here (takumi-core.portal and
+# xdg-desktop-portal keeps in its permission store; takumi privacy lists and takes those back), and an app
+# asking which app should open a file or a link (org.freedesktop.impl.portal.AppChooser: the apps it offers, in
+# the Core, the last one you chose first). xdg-desktop-portal hands the request here (takumi-core.portal and
 # niri-portals.conf); the Core shows the screens and windows (shell/Core/SharePick.qml) through a private FIFO,
 # as takumi approve askpass does; the choice is recorded through niri's screencast service, which speaks
 # Mutter's org.gnome.Mutter.ScreenCast, and the PipeWire streams go back to the app. Nothing is recorded before
 # the choice, and nothing but the choice. The portal's backend interface:
 # https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.ScreenCast.html
 # https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Access.html
+# https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.AppChooser.html
 # TAKUMI_PORTAL_ASK names another asker (the tests), TAKUMI_PORTAL_MUTTER another screencast service.
 import os
 import subprocess
@@ -21,6 +24,7 @@ NAME = "org.freedesktop.impl.portal.desktop.takumi.core"
 PATH = "/org/freedesktop/portal/desktop"
 CAST = "org.freedesktop.impl.portal.ScreenCast"
 ACCESS = "org.freedesktop.impl.portal.Access"
+CHOOSER = "org.freedesktop.impl.portal.AppChooser"
 GTK = os.environ.get("TAKUMI_PORTAL_GTK") or "org.freedesktop.impl.portal.desktop.gtk"
 REQUEST = "org.freedesktop.impl.portal.Request"
 SESSION = "org.freedesktop.impl.portal.Session"
@@ -50,6 +54,10 @@ XML = f"""<node>
 <interface name="{ACCESS}">
   <method name="AccessDialog"><arg type="o"/><arg type="s"/><arg type="s"/><arg type="s"/><arg type="s"/><arg type="s"/>
     <arg type="a{{sv}}"/>{OUT}</method>
+</interface>
+<interface name="{CHOOSER}">
+  <method name="ChooseApplication"><arg type="o"/><arg type="s"/><arg type="s"/><arg type="as"/><arg type="a{{sv}}"/>{OUT}</method>
+  <method name="UpdateChoices"><arg type="o"/><arg type="as"/></method>
 </interface>
 <interface name="{REQUEST}"><method name="Close"/></interface>
 <interface name="{SESSION}"><method name="Close"/><signal name="Closed"/>
@@ -225,6 +233,7 @@ class Portal:
     def __init__(self, bus):
         self.bus = bus
         self.sessions = {}
+        self.offered = {}   # the apps each open-with request may answer with
 
     def get(self, conn, sender, path, iface, prop):
         return GLib.Variant("u", {"AvailableSourceTypes": MONITOR | WINDOW, "AvailableCursorModes": 1 | 2,
@@ -273,10 +282,45 @@ class Portal:
         # The portal's own sentence says who wants what ("Firefox wants to access the camera"), in your language.
         what = (subtitle or title or "").strip()
         glyph = GLYPHS.get(options.get("icon", ""), "shield")
+        self.question(handle, inv, ["access", glyph, what or app_name(app_id)],
+                      lambda answer: (0, {}) if answer == "yes" else (1, {}))
+
+    def choose(self, conn, sender, path, iface, method, params, inv):
+        if method == "UpdateChoices":   # apps installed while you choose: they may be chosen too
+            handle, more = params.unpack()
+            self.offered.setdefault(handle, set()).update(more)
+            inv.return_value(None)
+            return
+        handle, _app_id, _parent, choices, options = params.unpack()
+        self.offered[handle] = set(choices)
+        last = options.get("last_choice", "")
+        # What is opened, for the card's words: a file's name, or a link's address.
+        what = os.path.basename(options.get("filename", "") or "") or options.get("uri", "") or ""
+        if what.startswith("file://"):
+            what = os.path.basename(GLib.filename_from_uri(what)[0])
+        apps = [c for c in choices if c and " " not in c]
+        if last in apps:   # the last one chosen, first
+            apps.remove(last)
+            apps.insert(0, last)
+        else:
+            last = ""
+
+        def result(answer):
+            offered = self.offered.pop(handle, set())
+            if not answer:
+                return 1, {}
+            if answer not in offered:
+                return 2, {}
+            return 0, {"choice": GLib.Variant("s", answer)}
+        self.question(handle, inv, ["choose", what, last, " ".join(apps)], result)
+
+    def question(self, handle, inv, args, result):
+        """One question in the Core for a request: its answer turned into the request's (status, results);
+        the app closing the request stops the question and cancels."""
         asking = Asking()
         done = [False]
 
-        def finish(status):
+        def finish(status, values):
             if done[0]:
                 return
             done[0] = True
@@ -284,17 +328,18 @@ class Portal:
                 self.bus.unregister_object(reg)
             except Exception:
                 pass
-            inv.return_value(GLib.Variant(RESULT, (status, {})))
+            inv.return_value(GLib.Variant(RESULT, (status, values)))
 
         def closed(conn, sender, path, iface, method, params, cinv):
             cinv.return_value(None)
             asking.stop()
-            finish(1)
+            self.offered.pop(handle, None)
+            finish(1, {})
         reg = self.bus.register_object(handle, IFACES[REQUEST], closed, None, None)
 
         def work():
-            answer = asking.run(["access", glyph, what or app_name(app_id)])
-            GLib.idle_add(lambda: finish(0 if answer == "yes" else 1) and False)
+            answer = asking.run(args)
+            GLib.idle_add(lambda: finish(*result(answer or "")) and False)
         threading.Thread(target=work, daemon=True).start()
 
     def start(self, s, handle, inv):
@@ -346,6 +391,7 @@ def main():
     portal = Portal(bus)
     bus.register_object(PATH, IFACES[CAST], portal.call, portal.get, None)
     bus.register_object(PATH, IFACES[ACCESS], portal.access, None, None)
+    bus.register_object(PATH, IFACES[CHOOSER], portal.choose, None, None)
     loop = GLib.MainLoop()
     Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE, None, lambda *a: loop.quit())
     loop.run()

@@ -3280,5 +3280,8 @@
   "asks each time": "inauliza kila mara",
   "Nothing is kept for {app}": "Hakuna kilichohifadhiwa kwa {app}",
   "{app} asks again next time for: {what}": "{app} itauliza tena wakati ujao kuhusu: {what}",
-  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Hakuna programu iliyoomba kamera, mahali ulipo, picha za skrini, mandharinyuma au kufanya kazi chinichini"
+  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Hakuna programu iliyoomba kamera, mahali ulipo, picha za skrini, mandharinyuma au kufanya kazi chinichini",
+  "Open “{name}” with": "Fungua “{name}” kwa",
+  "Open with": "Fungua kwa",
+  "Last used": "Ilitumika mwisho"
 }

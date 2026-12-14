@@ -3206,5 +3206,8 @@
   "asks each time": "pergunta sempre",
   "Nothing is kept for {app}": "Nada está guardado para {app}",
   "{app} asks again next time for: {what}": "{app} perguntará de novo na próxima vez: {what}",
-  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Nenhum app pediu a câmera, sua localização, capturas de tela, o plano de fundo ou rodar em segundo plano"
+  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Nenhum app pediu a câmera, sua localização, capturas de tela, o plano de fundo ou rodar em segundo plano",
+  "Open “{name}” with": "Abrir “{name}” com",
+  "Open with": "Abrir com",
+  "Last used": "Usado da última vez"
 }

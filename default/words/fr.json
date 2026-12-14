@@ -3210,5 +3210,8 @@
   "asks each time": "demande à chaque fois",
   "Nothing is kept for {app}": "Rien n'est gardé pour {app}",
   "{app} asks again next time for: {what}": "{app} redemandera la prochaine fois : {what}",
-  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Aucune app n'a demandé la caméra, votre position, des captures d'écran, le fond d'écran ni de tourner en arrière-plan"
+  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "Aucune app n'a demandé la caméra, votre position, des captures d'écran, le fond d'écran ni de tourner en arrière-plan",
+  "Open “{name}” with": "Ouvrir « {name} » avec",
+  "Open with": "Ouvrir avec",
+  "Last used": "Utilisée la dernière fois"
 }

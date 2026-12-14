@@ -3142,5 +3142,8 @@
   "asks each time": "每次询问",
   "Nothing is kept for {app}": "没有为 {app} 保存任何内容",
   "{app} asks again next time for: {what}": "{app} 下次会再次询问：{what}",
-  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "还没有应用请求摄像头、位置、截图、背景或后台运行"
+  "No app has asked for the camera, your location, screenshots, the background or to run in the background": "还没有应用请求摄像头、位置、截图、背景或后台运行",
+  "Open “{name}” with": "打开“{name}”的方式",
+  "Open with": "打开方式",
+  "Last used": "上次使用"
 }

@@ -6,7 +6,8 @@
 # chosen, with its PipeWire stream, its place and size back to the app. Cancelled, refused, closed while asked.
 # The same backend asks the Core when an app wants the camera, your location and the like (Access): the
 # portal's sentence and a mark go to the Core, yes and no go back, choices go on to GTK, and an app giving up
-# ends the question.
+# ends the question. And which app opens a file (AppChooser): the apps offered go to the Core with the last one
+# chosen first, the one chosen goes back, and one that was not offered is refused.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 status=0; n=0
@@ -14,7 +15,9 @@ check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
 p=default/portal/core.py
 
 check "ScreenCast goes to Takumi's backend first, GNOME's after" 'grep -qx "org.freedesktop.impl.portal.ScreenCast=takumi-core;gnome;" etc/xdg/xdg-desktop-portal/niri-portals.conf'
-check "its portal file names the backend, ScreenCast and Access, for niri" '[[ "$(sed -n "s/^DBusName=//p; s/^Interfaces=//p; s/^UseIn=//p" default/portal/takumi-core.portal | tr "\n" " ")" == "org.freedesktop.impl.portal.desktop.takumi.core org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access; niri; " ]]'
+check "its portal file names the backend, ScreenCast, Access and AppChooser, for niri" '[[ "$(sed -n "s/^DBusName=//p; s/^Interfaces=//p; s/^UseIn=//p" default/portal/takumi-core.portal | tr "\n" " ")" == "org.freedesktop.impl.portal.desktop.takumi.core org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.AppChooser; niri; " ]]'
+check "AppChooser goes to Takumi's backend first, GTK's after" 'grep -qx "org.freedesktop.impl.portal.AppChooser=takumi-core;gtk;" etc/xdg/xdg-desktop-portal/niri-portals.conf && grep -q "org.freedesktop.impl.portal.AppChooser;" default/portal/takumi-core.portal'
+check "the Core takes an open-with question and lists the apps" 'grep -q "function choose(fifo: string, what: string, last: string, apps: string)" shell/shell.qml && grep -q "function chosen(id)" shell/Sources/Approvals.qml && grep -q "AppPick {" shell/Core/Approval.qml'
 check "Access goes to Takumi's backend first, GTK's after" 'grep -qx "org.freedesktop.impl.portal.Access=takumi-core;gtk;" etc/xdg/xdg-desktop-portal/niri-portals.conf'
 check "the Core takes an access question, with the word for no and its mark" 'grep -q "function access(fifo: string, glyph: string, title: string)" shell/shell.qml && grep -q "function access(fifo, glyph, title)" shell/Sources/Approvals.qml && grep -q "confirmGlyph" shell/Core/Approval.qml'
 check "the bus starts it through its user unit" 'grep -qx "SystemdService=takumi-portal.service" default/portal/org.freedesktop.impl.portal.desktop.takumi.core.service && grep -qx "BusName=org.freedesktop.impl.portal.desktop.takumi.core" default/systemd/user/takumi-portal.service'
@@ -47,6 +50,7 @@ cat > "$t/ask" <<'A'
 printf '%s|%s|%s|%s|%s\n' "$1" "$3" "$4" "$5" "$6" >> "$T/asked"
 a=$(cat "$T/answer")
 [[ $a == wait ]] && exit 0
+if [[ $a == late\ * ]]; then sleep 1.2; a=${a#late }; fi   # answered after a moment
 ( printf '%s\n' "$a" > "$2" ) &
 A
 chmod +x "$t/ask"
@@ -195,6 +199,45 @@ check "anything else wears the shield" '[[ "$r" == "0 []" && "$(cut -d"|" -f2 "$
 r=$(acc yes camera-web-symbolic choices)
 check "choices to pick among go to GTK, its answer back to the app; the Core is not asked" '[[ "$r" == "0 [('"'"'choices'"'"', [('"'"'q'"'"', '"'"'true'"'"')])]" && "$(cat "$t/gtk")" == "Cam wants to access the camera" && ! -s "$t/asked" ]]'
 r=$(acc wait camera-web-symbolic close)
+check "the app gives up while you choose: cancelled" '[[ "$r" == "1 []" ]]'
+
+# --- AppChooser: which app opens a file.
+cat > "$t/opener.py" <<'C'
+import sys
+from gi.repository import Gio, GLib
+last, then = sys.argv[1], sys.argv[2]
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+N, P, I = "org.freedesktop.impl.portal.desktop.takumi.core", "/org/freedesktop/portal/desktop", "org.freedesktop.impl.portal.AppChooser"
+opts = {"filename": GLib.Variant("s", "Report 2026.pdf"), "content_type": GLib.Variant("s", "application/pdf")}
+if last:
+    opts["last_choice"] = GLib.Variant("s", last)
+args = GLib.Variant("(ossasa{sv})", ("/r/7", "org.example.Mail", "", ["org.gnome.Papers", "org.mozilla.firefox", "bad id"], opts))
+if then == "more":   # an app installed while you choose may be chosen too
+    GLib.timeout_add(500, lambda: bus.call_sync(N, P, I, "UpdateChoices", GLib.Variant("(oas)", ("/r/7", ["org.inkscape.Inkscape"])), None, 0, 5000, None) and False)
+if then == "close":
+    GLib.timeout_add(1500, lambda: bus.call_sync(N, "/r/7", "org.freedesktop.impl.portal.Request", "Close", None, None, 0, 5000, None) and False)
+loop = GLib.MainLoop(); out = []
+bus.call(N, P, I, "ChooseApplication", args, None, 0, 20000, None, lambda c, r: (out.append(c.call_finish(r).unpack()), loop.quit()))
+loop.run(); print(out[0][0], sorted(out[0][1].items()))
+C
+cat > "$t/orun" <<'R'
+TAKUMI_PORTAL_ASK=$T/ask python3 "$P" & sleep 0.8
+python3 "$T/opener.py" "$@"
+R
+opn() { : > "$t/asked"; printf '%s\n' "$1" > "$t/answer"; shift
+  T=$t P=$PWD/$p timeout 40 dbus-run-session -- bash "$t/orun" "$@" 2>/dev/null | tail -n 1; }
+r=$(opn org.mozilla.firefox org.mozilla.firefox plain)
+check "an app chosen goes back as the choice ($r)" '[[ "$r" == "0 [('"'"'choice'"'"', '"'"'org.mozilla.firefox'"'"')]" ]]'
+check "the Core is given the file's name, the last one chosen, and the apps with it first, an id with a space left out" '[[ "$(cat "$t/asked")" == "choose|Report 2026.pdf|org.mozilla.firefox|org.mozilla.firefox org.gnome.Papers|" ]]'
+r=$(opn org.gnome.Papers org.example.Gone plain)
+check "a last choice not offered is not said to be last" '[[ "$r" == 0* && "$(cut -d"|" -f3 "$t/asked")" == "" ]]'
+r=$(opn "" "" plain)
+check "cancelled in the Core: the app is told so" '[[ "$r" == "1 []" ]]'
+r=$(opn org.evil.App "" plain)
+check "an app that was not offered: refused" '[[ "$r" == "2 []" ]]'
+r=$(opn "late org.inkscape.Inkscape" "" more)
+check "an app offered while you chose may be the choice" '[[ "$r" == "0 [('"'"'choice'"'"', '"'"'org.inkscape.Inkscape'"'"')]" ]]'
+r=$(opn wait "" close)
 check "the app gives up while you choose: cancelled" '[[ "$r" == "1 []" ]]'
 
 echo "   $n screencast checks"
