@@ -3302,5 +3302,18 @@
   "{name} is already listed": "{name} はすでに一覧にあります",
   "Could not load cities": "都市を読み込めませんでした",
   "Added {name}": "{name} を追加しました",
-  "A city, or a zone like America/Chicago": "都市、または America/Chicago のようなタイムゾーン"
+  "A city, or a zone like America/Chicago": "都市、または America/Chicago のようなタイムゾーン",
+  "There is no day {date}: try {hint}": "{date} という日はありません。例: {hint}",
+  "Added {title}: {day}, {from} to {to}": "{title} を追加しました: {day} {from}〜{to}",
+  "every day": "毎日",
+  "every week": "毎週",
+  "every month": "毎月",
+  "every year": "毎年",
+  "every Monday": "毎週月曜日",
+  "every Tuesday": "毎週火曜日",
+  "every Wednesday": "毎週水曜日",
+  "every Thursday": "毎週木曜日",
+  "every Friday": "毎週金曜日",
+  "every Saturday": "毎週土曜日",
+  "every Sunday": "毎週日曜日"
 }

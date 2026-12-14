@@ -3296,5 +3296,18 @@
   "{name} is already listed": "{name} 已在列表中",
   "Could not load cities": "无法加载城市",
   "Added {name}": "已添加 {name}",
-  "A city, or a zone like America/Chicago": "城市，或像 America/Chicago 这样的时区"
+  "A city, or a zone like America/Chicago": "城市，或像 America/Chicago 这样的时区",
+  "There is no day {date}: try {hint}": "没有 {date} 这一天：试试 {hint}",
+  "Added {title}: {day}, {from} to {to}": "已添加 {title}：{day}，{from} 至 {to}",
+  "every day": "每天",
+  "every week": "每周",
+  "every month": "每月",
+  "every year": "每年",
+  "every Monday": "每星期一",
+  "every Tuesday": "每星期二",
+  "every Wednesday": "每星期三",
+  "every Thursday": "每星期四",
+  "every Friday": "每星期五",
+  "every Saturday": "每星期六",
+  "every Sunday": "每星期日"
 }

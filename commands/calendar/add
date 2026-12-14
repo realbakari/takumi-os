@@ -5,6 +5,8 @@ usage: [what and when]
 example: takumi calendar add Lunch with Ana Friday 1pm
 example: takumi calendar add Dentist tomorrow 9:30
 example: takumi calendar add Rent on monday
+example: takumi calendar add Flight 20 December 6:15am to 9am
+example: takumi calendar add Team sync every Monday 10am
 title: Add an event
 words: calendar event appointment meeting schedule
 glyph: calendar
@@ -19,10 +21,27 @@ command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar ne
 # either order: "Lunch with Ana Friday 1pm", "tomorrow 9:30 dentist", "in 2 hours call". With a time it lasts an
 # hour; a day with no time ("Rent on monday") is all day. Anything else is changed in the window. A conversation
 # (lib/core.sh): with no words the Core asks for them. Exit status: 0 added · 3 an answer was needed and none
-# came · 4 no time in it that the clock knows · 5 no title · 6 your events cannot be read: nothing is written.
+# came · 4 no time in it that the clock knows, or a date that is no day · 5 no title · 6 your events cannot be read: nothing is written.
 hint="Lunch with Ana Friday 1pm"
 if (( $# )); then said="$*"; else core_ask said "$(words "What, and when? {hint}" hint="$hint")" || core_fail 3 "No event was added"; fi
 said=$(printf '%s' "$said" | tr '\t\n' '  ' | tr -s ' ' | sed 's/^ //; s/ $//')
+# A date in it ("Lunch 24 December 1pm", "Flight Dec 20 6:15am to 9am", "Holiday 2026-12-24", "Team sync every
+# Monday 10am") is read by the calendar's own engine, with an end time and a repeat when said.
+rc=0; ev=$(calendar_engine sentence "$said" 2>/dev/null) || rc=$?
+(( rc != 5 )) || core_fail 4 "$(words "There is no day {date}: try {hint}" date="$ev" hint="Lunch 24 December 1pm")"
+if (( rc == 0 )) && [[ -n "$ev" ]]; then
+  what=$(jq -r .title <<< "$ev"); long=$(jq -r .long <<< "$ev")
+  [[ -n "$what" ]] || core_fail 5 "An event needs a title"
+  if [[ "$(jq -r .allday <<< "$ev")" == true ]]; then words -v done_ "Added {title}: {day}, all day" title="$what" day="$long"
+  elif [[ "$(jq -r '.to // ""' <<< "$ev")" != "" ]]; then
+    words -v done_ "Added {title}: {day}, {from} to {to}" title="$what" day="$long" from="$(jq -r .time <<< "$ev")" to="$(jq -r .until <<< "$ev")"
+  else words -v done_ "Added {title}: {day} at {time}" title="$what" day="$long" time="$(jq -r .time <<< "$ev")"; fi
+  again=$(jq -r '.again // ""' <<< "$ev"); [[ -z "$again" ]] || done_+=", $(words "$again")"
+  rc=0; out=$(calendar_engine save <<< "$(jq -c 'del(.long, .time, .until, .again)' <<< "$ev")") || rc=$?
+  (( rc == 0 )) || core_fail "$rc" "$out"
+  calendar_arm >/dev/null 2>&1 || true
+  core_done "$done_"; exit 0
+fi
 r=$(clock_when_past=yes clock_when "$said") || core_fail 4 "$(words "There is no day or time in that: try {hint}" hint="$hint")"
 at=${r%%$'\t'*}; what=${r#*$'\t'}
 [[ -n "$what" ]] || core_fail 5 "An event needs a title"

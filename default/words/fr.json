@@ -3366,5 +3366,18 @@
   "{name} is already listed": "{name} est déjà dans la liste",
   "Could not load cities": "Impossible de charger les villes",
   "Added {name}": "{name} ajoutée",
-  "A city, or a zone like America/Chicago": "Une ville, ou un fuseau comme America/Chicago"
+  "A city, or a zone like America/Chicago": "Une ville, ou un fuseau comme America/Chicago",
+  "There is no day {date}: try {hint}": "Le {date} n’existe pas : essayez {hint}",
+  "Added {title}: {day}, {from} to {to}": "{title} ajouté : {day}, de {from} à {to}",
+  "every day": "chaque jour",
+  "every week": "chaque semaine",
+  "every month": "chaque mois",
+  "every year": "chaque année",
+  "every Monday": "chaque lundi",
+  "every Tuesday": "chaque mardi",
+  "every Wednesday": "chaque mercredi",
+  "every Thursday": "chaque jeudi",
+  "every Friday": "chaque vendredi",
+  "every Saturday": "chaque samedi",
+  "every Sunday": "chaque dimanche"
 }

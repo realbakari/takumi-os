@@ -192,6 +192,7 @@ calendar_arm_now() {
 #   list [--from D --to D] [--month YYYY-MM|YYYY-MM-DD|today] [--agenda N]   < {reminders, people, alerts}
 #   save < {id, title, allday, day, from, to, last, repeat, until, alert, place, note, zone}     prints the id
 #   remove <id> [day]      import <file.ics>      export      check <file.ics>      alerts      rows <query>
+#   sentence <words>       an event said with a date ("Lunch 24 December 1pm"): the event, or 1 with none in it
 calendar_engine() {
   CAL_EVENTS=$calendar_events CAL_SUBS=$calendar_subs CAL_BROUGHT=$calendar_brought CAL_CACHE=$calendar_cache \
   CAL_ZONE=$(calendar_zone) CAL_NOW=$(clock_now) CAL_FORMAT=$(clock_format) CAL_WEEK=$(calendar_week) \
@@ -1446,6 +1447,116 @@ def do_rows(query):
         print(json.dumps(r, ensure_ascii=False, separators=(",", ":")))
 
 
+def do_sentence(text):
+    """An event said in a sentence with a date in it: "Lunch 24 December 1pm", "Flight Dec 20 6:15am to 9am",
+    "Holiday 2026-12-24", "Team sync every Monday 10am". Prints the event to save, with the words for its day and
+    time; returns 1 when no date or repeat is in it, so the clock's words (Friday, tomorrow 9:30) read it."""
+    t = " " + " ".join(str(text).split()) + " "
+    low = t.lower()
+    day = repeat = again = None
+    span = []                                   # the parts of the sentence that were the moment
+
+    def cut(m):
+        span.append((m.start(), m.end()))
+
+    m = re.search(r" every (day|week|month|year|(mon|tues|wednes|thurs|fri|satur|sun)day)(?= )", low)
+    if m:
+        word = m.group(1)
+        repeat = {"day": "daily", "week": "weekly", "month": "monthly", "year": "yearly"}.get(word, "weekly")
+        again = "every " + (word.capitalize() if m.group(2) else word)
+        if m.group(2):
+            want = [d.lower() for d in DAYS].index(word)
+            day = TODAY + D.timedelta(days=(want - TODAY.weekday()) % 7)
+        cut(m)
+    month = r"[a-z]{3,}\.?"
+    for pat in (r" (?:on )?(\d{4}-\d{1,2}-\d{1,2})(?= )",
+                r" (?:on )?(\d{1,2}(?:st|nd|rd|th)? " + month + r"(?:,? \d{4})?)(?= )",
+                r" (?:on )?(" + month + r" \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?)(?= )",
+                r" (?:on )?(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(?= )"):
+        if day is not None and repeat is None:
+            break
+        for m in re.finditer(pat, low):
+            if m.lastindex and m.lastindex >= 2:            # 24/12, 24/12/2026: the day first, unless it cannot be
+                a, b, y = int(m.group(1)), int(m.group(2)), m.group(3)
+                dd, mm = (b, a) if b > 12 else (a, b)
+                y = int(y) + (2000 if y and len(y) == 2 else 0) if y else None
+                try:
+                    found = D.date(y, mm, dd) if y else typed_day("%d %s" % (dd, MONTHS[mm - 1]))
+                except (ValueError, IndexError):
+                    found = None
+            else:
+                found = typed_day(m.group(1))
+            if found:
+                day = found
+                cut(m)
+                break
+        if day is not None:
+            break
+    if day is None:
+        # A date that is no day ("31 February", "2026-13-01") is said, never read as today's.
+        mon = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+        m = re.search(r" (\d{4}-\d{1,2}-\d{1,2}|\d{1,2}(?:st|nd|rd|th)? " + mon + r"|" + mon + r" \d{1,2}(?:st|nd|rd|th)?)(?= )", low)
+        if m:
+            print(t[m.start(1):m.end(1)])
+            return 5
+        return 1
+
+    def clock(h, mi, ap):
+        h, mi = int(h), int(mi or 0)
+        if ap == "pm" and h < 12:
+            h += 12
+        if ap == "am" and h == 12:
+            h = 0
+        return h, mi
+
+    rest = list(low)
+    for a, b in span:
+        rest[a:b] = " " * (b - a)
+    rest = "".join(rest)
+    tm = r"(\d{1,2})(?:[:.h](\d{2}))? ?(am|pm)?"
+    frm = to = None
+    m = re.search(r" (?:from |at )?" + tm + r" ?(?:-|–|to|until|till) ?" + tm + r"(?= )", rest)
+    if m and (m.group(2) or m.group(3) or m.group(5) or m.group(6)):
+        ap1, ap2 = m.group(3), m.group(6)
+        if not ap1 and ap2 and int(m.group(1)) <= int(m.group(4)) and int(m.group(1)) != 12:
+            ap1 = ap2
+        frm, to = clock(m.group(1), m.group(2), ap1), clock(m.group(4), m.group(5), ap2)
+        cut(m)
+    else:
+        m = re.search(r" (?:at )?(?:(\d{1,2})[:.h](\d{2}) ?(am|pm)?|(\d{1,2}) ?(am|pm)|(noon|midday|midnight))(?= )", rest)
+        if not m:
+            m = re.search(r" at (\d{1,2})()()()()()(?= )", rest)
+        if m:
+            if m.group(6):
+                frm = (0, 0) if m.group(6) == "midnight" else (12, 0)
+            elif m.group(4):
+                frm = clock(m.group(4), 0, m.group(5))
+            else:
+                h = int(m.group(1))
+                frm = clock(h, m.group(2), m.group(3) or ("pm" if 1 <= h <= 7 and not m.group(2) else None))
+            cut(m)
+    if any(h > 23 or mi > 59 for h, mi in [x for x in (frm, to) if x]):
+        return 1
+    keep = list(t)
+    for a, b in span:
+        keep[a:b] = " " * (b - a)
+    title = " ".join("".join(keep).split())
+    title = re.sub(r"^(?:on|at|from)\s+|\s+(?:on|at|from)$", "", title, flags=re.I).strip()
+    long = "%s %d %s" % (DAYS[day.weekday()], day.day, MONTHS[day.month - 1]) + ("" if day.year == TODAY.year else " %d" % day.year)
+    ev = {"title": title, "day": day.isoformat(), "allday": frm is None, "long": long}
+    if frm:
+        ev["from"] = "%02d:%02d" % frm
+        ev["time"] = hm(D.datetime.combine(day, D.time(*frm)))
+    if to:
+        ev["to"] = "%02d:%02d" % to
+        ev["until"] = hm(D.datetime.combine(day, D.time(*to)))
+    if repeat:
+        ev["repeat"] = repeat
+        ev["again"] = again
+    print(json.dumps(ev))
+    return 0
+
+
 def main(argv):
     verb, rest = (argv[0] if argv else ""), argv[1:]
     if verb == "list":
@@ -1464,6 +1575,8 @@ def main(argv):
         do_alerts()
     elif verb == "rows":
         do_rows(rest[0] if rest else "")
+    elif verb == "sentence":
+        sys.exit(do_sentence(" ".join(rest)))
     else:
         fail(2, "usage: calendar_engine list|save|remove|import|export|check|alerts|rows")
 

@@ -313,6 +313,18 @@ check "no day or time in it: said, and nothing added (4)" 'rc=0; out=$(takumi ca
 check "only a moment: an event needs a title (5)" 'rc=0; takumi calendar add tomorrow 3pm >/dev/null || rc=$?; (( rc == 5 ))'
 check "asked from the Core, it is a conversation" '[[ "$(echo "Call Rui tomorrow 4pm" | TAKUMI_CORE=1 takumi calendar add)" == "ask What, and when? Lunch with Ana Friday 1pm"$'"'"'\n'"'"'"done Added Call Rui: Thursday 10 December at 16:00" ]]'
 check "an hour earlier today is today, not tomorrow with today left in its name" 'mkdir -p "$t/past" && [[ "$(HOME=$t/past takumi calendar add Standup today 9:00)" == "Added Standup: Wednesday 9 December at 09:00" ]]'
+# A date in the sentence, read by the engine: the date, a range, all day, a repeat; the date is never left in the title.
+# In a home of its own, so the days counted below stay as they were.
+was_home=$HOME; was_store=$store; export HOME=$t/dates; mkdir -p "$HOME"; store=$HOME/.config/takumi/calendar/events.json
+check "a written date and time: on that day, the date out of the title" '[[ "$(takumi calendar add Lunch 24 December 1pm)" == "Added Lunch: Thursday 24 December at 13:00" && "$(jq -c "[.events[] | select(.title == \"Lunch\") | .start][-1]" "$store")" == *"2026-12-24T13:00"* ]]'
+check "the month first, with at" '[[ "$(takumi calendar add Call Dec 20 at 5pm)" == "Added Call: Sunday 20 December at 17:00" ]]'
+check "a day first with a slash" '[[ "$(takumi calendar add Dinner 21/12 7:30pm)" == "Added Dinner: Monday 21 December at 19:30" ]]'
+check "from one time to another" '[[ "$(takumi calendar add Flight 20 Dec 6:15am to 9am)" == "Added Flight: Sunday 20 December, 06:15 to 09:00" && "$(jq -r "[.events[] | select(.title == \"Flight\")][0].end" "$store")" == *"T09:00"* ]]'
+check "a range said with one am or pm" '[[ "$(takumi calendar add Meet 3 to 5pm 2 January)" == "Added Meet: Saturday 2 January 2027, 15:00 to 17:00" ]]'
+check "a date with no time is all day" '[[ "$(takumi calendar add Holiday 2026-12-24)" == "Added Holiday: Thursday 24 December, all day" && "$(takumi calendar add Party on 31 December)" == "Added Party: Thursday 31 December, all day" ]]'
+check "every Monday repeats each week from the next one" '[[ "$(takumi calendar add Team sync every Monday 10am)" == "Added Team sync: Monday 14 December at 10:00, every Monday" && "$(jq -r "[.events[] | select(.title == \"Team sync\")][0].rule.freq // [.events[] | select(.title == \"Team sync\")][0].rule" "$store")" == *eekly* ]]'
+check "a date that is no day is refused, never moved to today (4)" 'rc=0; out=$(takumi calendar add Lunch 31 February 1pm) || rc=$?; (( rc == 4 )) && [[ "$(jq "[.events[] | select(.title | test(\"Lunch\"))] | length" "$store")" == 1 ]]'
+export HOME=$was_home; store=$was_store
 check "a reminder still cannot be set for earlier today" 'rc=0; HOME=$t/past takumi remind me today 9:00 standup </dev/null >/dev/null 2>&1 || rc=$?; (( rc != 0 ))'
 
 # --- Alerts: set once, moved, cancelled, set again ---

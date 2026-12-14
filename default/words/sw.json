@@ -3436,5 +3436,18 @@
   "{name} is already listed": "{name} tayari imeorodheshwa",
   "Could not load cities": "Miji haikuweza kupakiwa",
   "Added {name}": "{name} imeongezwa",
-  "A city, or a zone like America/Chicago": "Mji, au saa za eneo kama America/Chicago"
+  "A city, or a zone like America/Chicago": "Mji, au saa za eneo kama America/Chicago",
+  "There is no day {date}: try {hint}": "Hakuna siku {date}: jaribu {hint}",
+  "Added {title}: {day}, {from} to {to}": "{title} imeongezwa: {day}, {from} hadi {to}",
+  "every day": "kila siku",
+  "every week": "kila wiki",
+  "every month": "kila mwezi",
+  "every year": "kila mwaka",
+  "every Monday": "kila Jumatatu",
+  "every Tuesday": "kila Jumanne",
+  "every Wednesday": "kila Jumatano",
+  "every Thursday": "kila Alhamisi",
+  "every Friday": "kila Ijumaa",
+  "every Saturday": "kila Jumamosi",
+  "every Sunday": "kila Jumapili"
 }

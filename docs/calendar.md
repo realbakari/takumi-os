@@ -68,8 +68,16 @@ words `takumi remind` takes; what it cannot read it says, and nothing is kept.
 With no end, an event lasts an hour; an end before its start is the next day.
 
 **In a sentence.** The line at the top of Week, Month and Year, and `takumi calendar add`,
-take what and when together: "Lunch with Ana Friday 1pm". A day with no time
-is an all-day event.
+take what and when together: "Lunch with Ana Friday 1pm", "Lunch 24 December
+1pm", "Flight Dec 20 6:15am to 9am", "Team sync every Monday 10am". A date is
+written as 2026-12-24, 24 December, Dec 24 or 24/12 (the day first, unless the
+second number cannot be a month), with a year or the next one. "to", "until"
+or a dash gives the end; with none it lasts an hour. "every day", "every week",
+"every month", "every year" or "every Monday" repeats it. A day with no time
+is an all-day event. A date that is no day ("31 February") is said, and nothing
+is added. The calendar's engine reads a sentence with a date (`calendar_engine
+sentence`); one without, such as "Friday" or "tomorrow 9:30", is read by the
+words `takumi remind` takes.
 
 **Agenda.** The next 30 days that have anything on them, each under its
 heading ("Today", "Tomorrow", "Thursday 10 December"). Pressing a thing opens
