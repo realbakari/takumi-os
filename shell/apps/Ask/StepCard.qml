@@ -1,4 +1,5 @@
-// A short receipt after a step ends. Its exact command is always open before approval.
+// A short receipt after a step ends. Its exact command is always open before approval. A step that worked says
+// nothing more than its name (its tick says it ran); one put back since says so.
 // Only the active question has working buttons. Composer guards keyboard approval.
 import QtQuick
 import "../Look"
@@ -130,7 +131,7 @@ Rectangle {
                     : card.st === "skipped" ? Words.tr("Skipped")
                     : card.st === "approved" ? Words.tr("Approved")
                     : card.st === "running" ? Words.tr("Running")
-                    : card.st === "done" ? Words.tr("Done")
+                    : card.st === "done" ? (card.step.undone ? Words.tr("Put back") : "")
                     : card.risk > 0 ? Words.tr("Asks before it runs") : Words.tr("Next")
                 color: card.waiting && Theme.mode !== "light" ? Theme.waiting
                     : card.failed && Theme.mode !== "light" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)

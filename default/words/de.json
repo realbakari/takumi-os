@@ -3272,5 +3272,8 @@
   "Edit request": "Anfrage bearbeiten",
   "World": "Welt",
   "Stopwatch": "Stoppuhr",
-  "12 or 24 hours": "12 oder 24 Stunden"
+  "12 or 24 hours": "12 oder 24 Stunden",
+  "{n} commands": "{n} Befehle",
+  "may run {what} without asking for this task": "darf {what} ohne Nachfrage ausführen, für diese Aufgabe",
+  "may run {what} without asking until {time}, {left} left": "darf {what} ohne Nachfrage ausführen bis {time}, noch {left}"
 }

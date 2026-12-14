@@ -366,6 +366,15 @@ check "ask: nobody to ask is 3" '[[ "$(ask 1 "bluetooth off" "Turn Bluetooth off
 rm -f "$FAKE/no-shell"
 out=$(takumi agent grants)
 check "grants: listed in words, with their end ($out)" '[[ "$out" == "Claude Code takumi wifi off "*"until "[0-9][0-9]:[0-9][0-9] ]]'
+# The Core's ring counts a grant down (shell/Core/Rest.qml): agents.json carries each session's own, its end and
+# when you said so; another session's turn, another agent's and one past its end are not there.
+g2="$FAKE/grants-ring"; now=$(date +%s)
+printf 'claude\tbluetooth off\tturn:r1\t%s\nclaude\twifi off\t%s\t%s\nclaude\tdns main\tturn:r2\t%s\ncodex\tvpn off\t%s\t%s\nclaude\tnight on\t%s\t%s\n' \
+  "$now" $((now + 3600)) $((now - 600)) "$now" $((now + 3600)) "$now" $((now - 5)) $((now - 100)) > "$g2"
+ring_dir="$FAKE/ring-run"; mkdir -p "$ring_dir/takumi/agents"
+printf '{"session":"r1","agent":"claude","pid":%s,"since":1}\n' "$$" > "$ring_dir/takumi/agents/r1.json"
+XDG_RUNTIME_DIR=$ring_dir TAKUMI_AGENT_GRANTS=$g2 gl agents_sum
+check "grants: agents.json carries the session's own, with its end and start, and none other" '[[ "$(jq -c ".[0].grants" "$ring_dir/takumi/agents.json")" == "[{\"command\":\"bluetooth off\",\"until\":\"task\",\"from\":$now},{\"command\":\"wifi off\",\"until\":$((now + 3600)),\"from\":$((now - 600))}]" ]]'
 takumi agent grants remove claude wifi off >/dev/null
 check "grants: taken back" '[[ ! -s "$HOME/.config/takumi/agent-grants" ]] && [[ "$(takumi agent grants)" == "No agent may run anything without asking" ]]'
 check "mcp serve: an agent's risky call goes to the card, its answer to the ledger" 'grep -q "takumi agent ask" commands/mcp/serve && grep -q "refused by you" commands/mcp/serve && grep -q "allowed by you" commands/mcp/serve'

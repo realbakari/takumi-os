@@ -67,6 +67,12 @@ Column {
         property real freshAt: 0
         property real now: Date.now() / 1000
         readonly property real at: freshAt || Number(step.at || 0)
+        // The source by its name, as the Palette says it ("Wi-Fi networks"); its exact line shows when it opens.
+        readonly property string name: {
+            if (step.title) return Words.tr(step.title);
+            const w = step.summary || (store && store.manifest ? store.words(step.line ?? "") : "");
+            return w ? Words.tr(w).split(/:\s+|：/)[0] : String(step.line ?? "").replace(/^takumi\s+/, "");
+        }
         readonly property int risk: step.risk !== undefined ? step.risk : (store ? store.risk(step.line ?? "") : 1)
         readonly property string age: {
             if (!at) return "";
@@ -80,23 +86,23 @@ Column {
             spacing: Style.stepTight
             Pressable {
                 id: from
-                height: Math.max(Style.space(24), fromRow.implicitHeight)
-                width: fromRow.implicitWidth + Style.stepTight * 2
+                height: Math.max(Style.space(22), fromRow.implicitHeight + Style.stepHair * 2)
+                width: fromRow.implicitWidth + Style.stepSnug * 2
                 radius: Style.slotRadius
+                raised: true
                 activeFocusOnTab: true
-                accessibleName: fromWords.text + " " + lineWords.text
+                accessibleName: Words.tr("Source: {name}", { name: src.name }) + ", " + (src.step.line ?? "")
                 onClicked: src.open = !src.open
                 Keys.onSpacePressed: src.open = !src.open
                 FocusRing {}
                 Row {
                     id: fromRow
                     anchors.verticalCenter: parent.verticalCenter
-                    x: Style.stepTight
-                    spacing: Style.stepSnug
-                    Label { id: fromWords; anchors.verticalCenter: parent.verticalCenter; text: Words.tr("from"); font.pixelSize: Style.caption; dim: Style.textDim }
-                    Label { id: lineWords; anchors.verticalCenter: parent.verticalCenter; text: src.step.line ?? ""; font.family: Style.monoFamily; font.pixelSize: Style.caption; dim: Style.textDim }
-                    Label { anchors.verticalCenter: parent.verticalCenter; visible: src.age !== ""; text: "· " + src.age; font.pixelSize: Style.caption; dim: Style.textFaint }
-                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "chevron"; rotation: src.open ? -90 : 90; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
+                    x: Style.stepSnug
+                    spacing: Style.stepTight
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "cmd"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
+                    Label { id: fromWords; anchors.verticalCenter: parent.verticalCenter; text: src.name; font.pixelSize: Style.caption; dim: Style.textDim }
+                    Label { anchors.verticalCenter: parent.verticalCenter; visible: src.age !== ""; text: "· " + src.age; font.pixelSize: Style.caption; font.features: { "tnum": 1 }; dim: Style.textFaint }
                 }
             }
             AppAction {
@@ -112,8 +118,18 @@ Column {
         }
         Label {
             visible: src.open
-            x: Style.stepTight
-            width: src.width - Style.stepTight
+            x: Style.stepSnug
+            width: src.width - Style.stepSnug
+            text: src.step.line ?? ""
+            font.family: Style.monoFamily
+            font.pixelSize: Style.caption
+            wrapMode: Text.WrapAnywhere
+            elide: Text.ElideNone
+        }
+        Label {
+            visible: src.open
+            x: Style.stepSnug
+            width: src.width - Style.stepSnug
             // A conversation read back from the transcript kept what ran, not what it printed.
             text: src.fresh ? src.fresh.trim() || Words.tr("It printed nothing")
                 : src.step.out === undefined ? Words.tr("What it printed was not kept: run it again to see")

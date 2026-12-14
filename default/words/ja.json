@@ -3193,5 +3193,8 @@
   "Edit request": "依頼を編集",
   "World": "世界",
   "Stopwatch": "ストップウォッチ",
-  "12 or 24 hours": "12時間または24時間"
+  "12 or 24 hours": "12時間または24時間",
+  "{n} commands": "{n} 個のコマンド",
+  "may run {what} without asking for this task": "このタスクの間は確認なしで {what} を実行できます",
+  "may run {what} without asking until {time}, {left} left": "{time} まで確認なしで {what} を実行できます（残り {left}）"
 }

@@ -3255,5 +3255,8 @@
   "Edit request": "Modifier la demande",
   "World": "Monde",
   "Stopwatch": "Chronomètre",
-  "12 or 24 hours": "12 ou 24 heures"
+  "12 or 24 hours": "12 ou 24 heures",
+  "{n} commands": "{n} commandes",
+  "may run {what} without asking for this task": "peut lancer {what} sans demander pour cette tâche",
+  "may run {what} without asking until {time}, {left} left": "peut lancer {what} sans demander jusqu’à {time}, encore {left}"
 }

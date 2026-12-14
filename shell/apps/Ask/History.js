@@ -57,10 +57,15 @@ function runs(text, keep, map) {
             var at = -1;
             for (var j = r.steps.length - 1; j >= 0; j--) if (r.steps[j].line === e.ran && r.steps[j].state === "approved") { at = j; break; }
             // Its number (what the answer cites as [n]) and when it ran, read back for the answer's sources.
-            var step = { n: e.step || 0, line: e.ran, state: ok ? "done" : "failed", status: e.status, at: e.at ? Date.parse(e.at) / 1000 : 0 };
+            // undo: the takumi line that puts it back, "never", or nothing (lib/undo.sh); approved: it changed something.
+            var step = { n: e.step || 0, line: e.ran, state: ok ? "done" : "failed", status: e.status, at: e.at ? Date.parse(e.at) / 1000 : 0,
+                         undo: typeof e.undo === "string" ? e.undo : "", approved: e.approved === true, undone: false };
             if (at >= 0) r.steps[at] = step; else r.steps.push(step);
             if (ok) r.kept.push(e.ran);
             else if (e.approved) r.batchFailed = true;
+        } else if (typeof e.undone === "string") {
+            // takumi intent undo put a change back: the newest step with that line that is not put back yet.
+            if (e.status === 0) for (var u = r.steps.length - 1; u >= 0; u--) if (r.steps[u].line === e.undone && !r.steps[u].undone) { r.steps[u].undone = true; break; }
         } else if (typeof e.skipped === "string") {
             r.steps.push({ n: 0, line: e.skipped, state: "skipped", status: null });
         } else if (e.asked !== undefined) {
@@ -86,6 +91,10 @@ function runs(text, keep, map) {
             if (run.batchFailed && st.state === "approved") st.state = "skipped";
         }
         if (!run.request && run.steps.length === 0) continue;
+        // What it changed (takumi intent undo's rule): a step that worked and was approved, or declares an inverse.
+        run.changes = run.steps.filter(function (x) { return x.state === "done" && (x.approved || x.undo); });
+        run.left = run.changes.filter(function (x) { return x.undo && x.undo !== "never" && !x.undone; }).length;
+        run.title = title(run.request);
         out.push(run);
     }
     return out;
@@ -107,10 +116,23 @@ function local(s) {
     return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) : null;
 }
 
+// A conversation's title from what was asked: its first sentence, without "please" or "can you", at most about
+// six words, capitalised. "How much space is free, and which network am I on?" → "How much space is free".
+function title(request) {
+    var t = String(request || "").replace(/\s+/g, " ").trim();
+    t = t.replace(/^(hey|hi|ok|okay)[,!]?\s+/i, "").replace(/^(please|pls)\s+/i, "")
+         .replace(/^(can|could|would|will) you( please)?\s+/i, "").replace(/^i (want|need|would like) (you )?to\s+/i, "");
+    t = t.split(/[.?!;:]\s|[.?!]$|,\s+(and|then|also)\s+|\s+and then\s+|\s+—\s+/i)[0] || t;
+    var w = t.split(" ");
+    if (w.length > 7) t = w.slice(0, 6).join(" ") + "…";
+    t = t.replace(/[,.;:]+$/, "");
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
+}
+
 // A name for a routine from what was asked: its first few words, capitalised.
 function name(request) {
     var w = String(request || "").replace(/[^A-Za-z0-9À-ɏ' -]/g, " ").split(/\s+/).filter(function (x) { return x; }).slice(0, 4).join(" ");
     return w ? w.charAt(0).toUpperCase() + w.slice(1) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { index: index, words: words, risk: risk, runs: runs, day: day, local: local, name: name };
+if (typeof module !== "undefined") module.exports = { index: index, words: words, risk: risk, runs: runs, day: day, local: local, name: name, title: title };

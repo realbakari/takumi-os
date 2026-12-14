@@ -3325,5 +3325,8 @@
   "Edit request": "Hariri ombi",
   "World": "Dunia",
   "Stopwatch": "Saa ya kusimamisha",
-  "12 or 24 hours": "Saa 12 au 24"
+  "12 or 24 hours": "Saa 12 au 24",
+  "{n} commands": "amri {n}",
+  "may run {what} without asking for this task": "inaweza kuendesha {what} bila kuuliza kwa kazi hii",
+  "may run {what} without asking until {time}, {left} left": "inaweza kuendesha {what} bila kuuliza hadi {time}, zimebaki {left}"
 }

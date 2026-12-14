@@ -47,7 +47,7 @@ glyphs=$( { grep -ohE 'glyph: ?"[a-zA-Z]+"' commands/*/* | sed -E 's/.*"([a-zA-Z
 for g in $glyphs; do grep -qx "$g" <<< "$icons" || { echo "glyph \"$g\" is used by a row but not in Icons.js"; status=1; }; done
 
 builtin=" Binding Shortcut Item Rectangle Text TextInput TextEdit Image Canvas Row Column Repeater ListView GridView BorderImage CaptureSession ScreencopyView VideoOutput MouseArea Timer NumberAnimation ColorAnimation
- SequentialAnimation ParallelAnimation PauseAnimation PropertyAction ScriptAction Behavior Connections Gradient GradientStop TextMetrics Translate Shape ShapePath PathRectangle LinearGradient PathLine RadialGradient PathSvg PathText RectangularShadow QtObject Component
+ SequentialAnimation ParallelAnimation PauseAnimation PropertyAction ScriptAction Behavior Connections Gradient GradientStop TextMetrics Translate Shape ShapePath PathRectangle LinearGradient PathLine PathAngleArc RadialGradient PathSvg PathText RectangularShadow QtObject Component
  Process SplitParser StdioCollector FileView IpcHandler PanelWindow Variants Scope ShellRoot Singleton SystemClock Region LazyLoader 
  WlSessionLock WlSessionLockSurface PamContext Window FloatingWindow NotificationServer IconImage Grid FocusScope WheelHandler Flow Loader HoverHandler Component DropArea Flickable PointHandler PinchHandler DragHandler ClippingRectangle AnchorChanges State FontMetrics ListModel "
 local=" $(find shell -name '*.qml' -exec basename {} .qml \; | tr '\n' ' ') "

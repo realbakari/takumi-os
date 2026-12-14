@@ -3187,5 +3187,8 @@
   "Edit request": "编辑请求",
   "World": "世界",
   "Stopwatch": "秒表",
-  "12 or 24 hours": "12 或 24 小时"
+  "12 or 24 hours": "12 或 24 小时",
+  "{n} commands": "{n} 条命令",
+  "may run {what} without asking for this task": "在此任务中可不经询问运行 {what}",
+  "may run {what} without asking until {time}, {left} left": "可不经询问运行 {what}，直到 {time}，还剩 {left}"
 }

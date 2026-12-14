@@ -154,6 +154,14 @@ Rest details:
   empties), then the everyday ones, only apps this computer has. Opening one
   here counts too. There is no dock: they are there only while nothing else
   is, and give way to the window's name and the strip's marks.
+- **Coding agents** (`agents.json`, [development.md](development.md#coding-agents)):
+  one 10 px ring each, grey while it works, faint when its turn is done,
+  filled in the waiting colour when it asked you something. An agent you let
+  run a command without asking holds a wedge of full ink inside its ring,
+  whole for the rest of its turn, or only the time left for "Until tonight",
+  drawn from the top and clockwise so it drains like a timer (a minute's
+  tick, only while one has a time). Its word says what it may run and until
+  when.
 - **Numbers** are measured against their widest value ("100%") so the
   capsule never shifts as they change.
 - When the focused column fills the strip (maximized or fullscreen), the

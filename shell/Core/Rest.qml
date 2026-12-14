@@ -2,6 +2,7 @@
 // Each part shows only when it has something to say; nothing stands in for an empty place. Every part you
 // can press is a segment that lights under the pointer and gives a little when pressed. See docs/shell.md.
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
@@ -177,6 +178,32 @@ Item {
         if (s < 60) return Words.tr("under a minute");
         if (s < 3600) return Math.floor(s / 60) + " min";
         return Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min";
+    }
+    // What an agent may run without asking (lib/agents.sh, agents_sum): grants for the rest of its turn ("task"),
+    // or until a time ("Until tonight"). The clock that counts them down ticks once a minute, only while one of
+    // them has a time; a grant whose time has passed is gone from the ring before the file says so.
+    property int grantNow: Math.floor(Date.now() / 1000)
+    readonly property bool grantsTimed: agents.some(a => (a.grants || []).some(g => typeof g.until === "number"))
+    Timer { interval: 60000; repeat: true; triggeredOnStart: true; running: rest.grantsTimed; onTriggered: rest.grantNow = Math.floor(Date.now() / 1000) }
+    function liveGrants(a) { return (a.grants || []).filter(g => g.until === "task" || (typeof g.until === "number" && g.until > grantNow)); }
+    // The share of a grant still to run, 0 to 1: the latest timed one, counted from when you said so (twelve
+    // hours for a grant from before that was kept); a grant for the task has no clock and stays whole.
+    function grantLeft(gs) {
+        const timed = gs.filter(g => typeof g.until === "number");
+        if (timed.length === 0) return 1;
+        const g = timed.reduce((a, b) => b.until > a.until ? b : a);
+        const span = g.from > 0 && g.from < g.until ? g.until - g.from : 43200;
+        return Math.max(0, Math.min(1, (g.until - grantNow) / span));
+    }
+    function grantWords(gs) {
+        if (gs.length === 0) return "";
+        const names = Array.from(new Set(gs.map(g => g.command)));
+        const what = names.length === 1 ? "takumi " + names[0] : Words.tr("{n} commands", { n: names.length });
+        const timed = gs.filter(g => typeof g.until === "number");
+        if (timed.length === 0) return Words.tr("may run {what} without asking for this task", { what: what });
+        const end = timed.reduce((a, b) => b.until > a.until ? b : a).until;
+        return Words.tr("may run {what} without asking until {time}, {left} left",
+                        { what: what, time: Style.formatTime(new Date(end * 1000)), left: agentFor(end - grantNow).replace(/ 0 min$/, "") });
     }
     // Nothing open on this workspace: beside "Search", the apps you open most, so there is a place to start
     // without typing. Counted from the Palette's own record of what you opened (Core/Providers.qml), the
@@ -575,27 +602,53 @@ Item {
 
         // Coding agents Takumi opened (takumi agent run): one ring each. A working agent is a quiet grey ring, one
         // that finished its turn a faint one, and one that asked you something a ring in the colour of what waits
-        // on you, filled. Its word says who, what, where and for how long; a press goes to its window.
+        // on you, filled. One you let run a command without asking holds your word: a wedge of full ink inside a
+        // faint ring, whole for the rest of its turn, and for a grant with an end only the time left, from the top
+        // and clockwise, so it drains like a timer as the evening goes. Its word says who, what, where, for how long and what it may run;
+        // a press goes to its window.
         Repeater {
             model: rest.agents
             delegate: Segment {
                 id: agentSeg
                 required property var modelData
                 readonly property bool waits: modelData.state === "waiting"
+                readonly property var grants: rest.liveGrants(modelData)
+                readonly property bool granted: grants.length > 0
+                readonly property real share: rest.grantLeft(grants)
                 pad: Style.space(6)
                 hint: (modelData.name || modelData.agent) + " · "
                     + (waits ? Words.tr("waits for you") : modelData.state === "idle" ? Words.tr("finished") : Words.tr("working"))
                     + (modelData.dir ? " · " + rest.homeShort(modelData.dir) : "")
                     + " · " + rest.agentFor(rest.agentNow - (modelData.changed || modelData.since || rest.agentNow))
+                    + (granted ? " · " + rest.grantWords(grants) : "")
                     + (modelData.window ? " · " + Words.tr("press to go to it") : "")
-                onHoveredChanged: { if (hovered) rest.agentNow = Math.floor(Date.now() / 1000); rest.hover(agentSeg, hovered); }
+                onHoveredChanged: { if (hovered) { rest.agentNow = Math.floor(Date.now() / 1000); rest.grantNow = rest.agentNow; } rest.hover(agentSeg, hovered); }
                 onClicked: if (modelData.window) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(modelData.window)])
-                Rectangle {
+                Item {
+                    id: ring
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Style.space(8); height: width; radius: width / 2
-                    color: agentSeg.waits ? Theme.waiting : "transparent"
-                    border.width: agentSeg.waits ? 0 : Style.space(1.5)
-                    border.color: Theme.withAlpha(Theme.foreground, agentSeg.modelData.state === "idle" ? Style.textFaint : Style.textDim)
+                    width: Style.space(10); height: width
+                    readonly property real stroke: Style.space(1.5)
+                    // The wedge sits inside the ring with a hair of room, so the ring still reads as the agent's.
+                    readonly property real r: width / 2 - stroke - Style.space(1)
+                    Rectangle {
+                        anchors.fill: parent; radius: width / 2
+                        color: agentSeg.waits ? Theme.waiting : "transparent"
+                        border.width: agentSeg.waits ? 0 : ring.stroke
+                        border.color: Theme.withAlpha(Theme.foreground, agentSeg.modelData.state === "idle" ? Style.textFaint : Style.textDim)
+                    }
+                    Shape {
+                        visible: agentSeg.granted && !agentSeg.waits && agentSeg.share > 0
+                        anchors.fill: parent
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeColor: "transparent"
+                            fillColor: Theme.foreground
+                            startX: ring.width / 2; startY: ring.height / 2
+                            PathAngleArc { moveToStart: false; centerX: ring.width / 2; centerY: ring.height / 2; radiusX: ring.r; radiusY: ring.r; startAngle: -90; sweepAngle: 360 * Math.min(agentSeg.share, 0.9999) }
+                            PathLine { x: ring.width / 2; y: ring.height / 2 }
+                        }
+                    }
                 }
             }
         }

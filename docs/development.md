@@ -134,9 +134,13 @@ are changed, and nothing leaves the computer.
 
 The Core at rest shows one ring for each running agent: a quiet grey ring
 while it works, a faint one when it has finished its turn, and a filled ring
-in the colour of what waits on you when it asked you something. Its word
-names the agent, what it is doing, the folder and for how long; a press goes
-to its window. When an agent asks you something, or finishes a turn of a
+in the colour of what waits on you when it asked you something. An agent you
+let run a command without asking (**Grants**, below) holds a wedge of full ink
+inside its ring: whole for the rest of its turn, and for "Until tonight" only
+the time left, from the top and clockwise, so it drains like a timer; it goes
+when the grant ends. Its word names the agent, what it is doing, the folder,
+for how long and what it may run ("may run takumi wifi off without asking
+until 20:30, 3 h left"); a press goes to its window. When an agent asks you something, or finishes a turn of a
 minute or more (`TAKUMI_AGENT_LONG`, in seconds), and its window is not the
 one you are in, a notice says so once, and pressing it brings that window
 forward. `takumi agent list` says the same at a terminal. A session whose
@@ -174,7 +178,9 @@ text sent from the phone or a forgotten Wi-Fi password, says so in
 
 **Grants.** Either adds the agent, the command and its end to
 `~/.config/takumi/agent-grants` (`turn:<session>`, or a time in seconds),
-with when you said so; until then that agent runs that command without a card. A turn's end
+with when you said so; until then that agent runs that command without a card.
+`agents.json` carries each session's live grants, `{command, until, from}`
+(`until` is `task` or a time), for the ring above. A turn's end
 (`takumi agent report idle`) takes that turn's grants and every grant whose
 time has passed; a line with no end, from before grants ended, allows
 nothing. `takumi agent grants` lists the live ones with their end, and
