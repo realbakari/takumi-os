@@ -153,15 +153,20 @@ changes something (risk 1 or 2), the Core asks you with one card above
 everything (`takumi agent ask`, [approvals.md](approvals.md)): "Claude Code
 wants to change something", what for in words, and the exact `takumi` line.
 **Allow once** (Enter) runs it and gives the agent its output; **No** (Esc)
-tells the agent you said no; nothing in five minutes is a no. **Always for
-Claude Code** is offered for risk 1 only: a command that can lose work or
-money is asked every time. With no shell to ask, the agent gets the line to
+tells the agent you said no; nothing in five minutes is a no. **For this
+task** (until the agent's turn ends) and **Until tonight** (until the Sky's
+night on the clock in `phase.toml`; once night has come, **Until morning**,
+the next dawn) are offered for risk 1 only: a command that can lose work or
+money is asked every time. Nothing is allowed for ever. With no shell to ask, the agent gets the line to
 give you, as before.
 
-**Grants.** "Always" adds the agent and the command to
-`~/.config/takumi/agent-grants`; that agent then runs that command without a
-card. `takumi agent grants` lists them, `remove <agent> [command]` and
-`clear` take them back.
+**Grants.** Either adds the agent, the command and its end to
+`~/.config/takumi/agent-grants` (`turn:<session>`, or a time in seconds);
+until then that agent runs that command without a card. A turn's end
+(`takumi agent report idle`) takes that turn's grants and every grant whose
+time has passed; a line with no end, from before grants ended, allows
+nothing. `takumi agent grants` lists the live ones with their end, and
+`remove <agent> [command]` and `clear` take them back.
 
 **The ledger.** `~/.local/state/takumi/agents/ledger.tsv`, one line an event:
 time, agent, folder, kind, what, outcome. Claude Code's hooks add each shell

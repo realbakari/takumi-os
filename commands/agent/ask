@@ -10,9 +10,10 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F agents_granted >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 
 # takumi mcp serve calls this when an agent asks for a command of risk 1 or 2. The Core shows one card above
-# everything: who asks, what for in words, and the exact takumi line; Allow once, Always for this agent (risk 1
-# only: a command that can lose work or money is asked every time) or No. Enter allows once, Esc says no. A
-# command you always allow that agent runs without a card. The answer comes back through a FIFO only you can
+# everything: who asks, what for in words, and the exact takumi line; Allow once, For this task (until the
+# agent's turn ends), Until tonight (until the Sky's night; once night has come, until morning), or No. The two
+# with an end are offered for risk 1 only: a command that can lose work or money is asked every time. Nothing
+# is allowed for ever. Enter allows once, Esc says no. A command allowed for now runs without a card. The answer comes back through a FIFO only you can
 # open, as takumi approve askpass's does. Exit status: 0 allowed · 4 no · 5 no answer within five minutes;
 # anything else (3: no shell answering) means nobody was asked, so the caller says what it would have run instead.
 risk=${1:?risk}; cmd=${2:?command}; title=${3:?title}; shift 3; line="$*"
@@ -32,6 +33,7 @@ IFS= read -r -t "${TAKUMI_AGENT_ASK_WAIT:-300}" -u 3 answer || exit 5
 asked=""
 case "$answer" in
   once) exit 0 ;;
-  always) [[ "$grantable" == yes ]] && agents_grant "$agent" "$cmd"; exit 0 ;;
+  task) [[ "$grantable" == yes && -n "${TAKUMI_AGENT_SESSION:-}" ]] && agents_grant "$agent" "$cmd" "turn:$TAKUMI_AGENT_SESSION"; exit 0 ;;
+  tonight|always) [[ "$grantable" == yes ]] && agents_grant "$agent" "$cmd" "$(agents_tonight)"; exit 0 ;;
   *) exit 4 ;;
 esac

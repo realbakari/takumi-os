@@ -125,7 +125,9 @@ Item {
                 Repeater {
                     model: [
                         { how: "no", words: face.confirming ? Words.tr(face.approvals.confirmNo || "Cancel") : face.sharing || face.choosing ? Words.tr("Cancel") : Words.tr("No"), shown: true },
-                        { how: "always", words: Words.tr("Always for {agent}", { agent: face.approvals.agentWho }), shown: !face.confirming && !face.sharing && !face.choosing && face.approvals.agentGrantable },
+                        // What you allow an agent ends: with its turn, or tonight (by morning, once night has come).
+                        { how: "task", words: Words.tr("For this task"), shown: !face.confirming && !face.sharing && !face.choosing && face.approvals.agentGrantable },
+                        { how: "tonight", words: Theme.phase === "night" ? Words.tr("Until morning") : Words.tr("Until tonight"), shown: !face.confirming && !face.sharing && !face.choosing && face.approvals.agentGrantable },
                         { how: "once", words: face.choosing ? Words.tr("Open") : face.sharing ? Words.tr("Share") : face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: !face.choosing || appPick.apps.length > 0 }
                     ]
                     delegate: Pressable {

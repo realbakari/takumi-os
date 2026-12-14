@@ -3241,5 +3241,8 @@
   "Couldn’t reach Open-Meteo · showing the forecast from {time}": "No se pudo contactar con Open-Meteo · previsión de las {time}",
   "camera and microphone": "cámara y micrófono",
   "microphone": "micrófono",
-  "screen": "pantalla"
+  "screen": "pantalla",
+  "For this task": "Para esta tarea",
+  "Until tonight": "Hasta esta noche",
+  "Until morning": "Hasta la mañana"
 }

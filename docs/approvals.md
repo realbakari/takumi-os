@@ -178,9 +178,10 @@ An AI agent asking Takumi's MCP server for a command that changes something
 asks no password: `takumi agent ask` hands the shell a FIFO the same way
 (`qs ipc call approvals agentAsk <fifo> <who> <what for> <line> <yes|no>`),
 and the Core shows the card in the same place: who asks, what for, the exact
-line in mono, then **No**, **Always for** the agent (only when the last word
-is yes: risk 1 and a named agent) and **Allow once**. Enter allows once, Esc
-says no. The answer, `once`, `always` or `no`, goes back through the FIFO by
+line in mono, then **No**, **For this task** and **Until tonight** (only when
+the last word is yes: risk 1 and a named agent; at night it reads **Until
+morning**) and **Allow once**. Enter allows once, Esc says no. Nothing is
+allowed for ever. The answer, `once`, `task`, `tonight` or `no`, goes back through the FIFO by
 the same writer as a password; askpass's `gone` takes the card away when the
 asking ends. See [development.md](development.md#agents-watched).
 

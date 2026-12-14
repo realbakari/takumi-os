@@ -2,7 +2,7 @@
 // Two sources. An app asks through polkit; this session's polkit agent is the shell itself. A command run
 // with `sudo -A` asks through takumi approve askpass, which hands the shell a FIFO to write the answer to.
 // A third asks no password: an AI agent wants to run one of Takumi's commands that changes something (takumi
-// agent ask, from takumi mcp serve); the answer is once, always or no, written the same way. The keyring asks
+// agent ask, from takumi mcp serve); the answer is once, task, tonight or no, written the same way. The keyring asks
 // through Takumi's prompter (default/keyring/prompter.py): a password with its own words (askWith), or a yes
 // or no (confirm), each answered through the same FIFO. The screen-share picker (default/portal/core.py, for
 // xdg-desktop-portal's ScreenCast) asks which screens or windows an app may see: share(fifo, app, types,
@@ -55,7 +55,7 @@ QtObject {
     property var chooseApps: []
     property string chooseLast: ""         // the one chosen last time, when it is among them
 
-    // An agent's request (takumi agent ask): who, what for in words, the exact takumi line, and whether "always"
+    // An agent's request (takumi agent ask): who, what for in words, the exact takumi line, and whether a grant with an end ("For this task", "Until tonight")
     // may be offered (never for a command that can lose work or money).
     property string agentFifo: ""
     property string agentWho: ""
@@ -120,7 +120,7 @@ QtObject {
             .replace(/ as the super ?user\.?$/, " with administrator rights").trim();
     }
 
-    // once, always or no, for the agent's request, through the same writer as a password.
+    // once, task, tonight or no, for the agent's request, through the same writer as a password.
     function decide(how) {
         if (kind !== "agent") return;
         writer.queue = writer.queue.concat([{ text: how, fifo: agentFifo }]);

@@ -3307,5 +3307,8 @@
   "Couldn’t reach Open-Meteo · showing the forecast from {time}": "Imeshindwa kufikia Open-Meteo · utabiri wa saa {time}",
   "camera and microphone": "kamera na maikrofoni",
   "microphone": "maikrofoni",
-  "screen": "skrini"
+  "screen": "skrini",
+  "For this task": "Kwa kazi hii",
+  "Until tonight": "Hadi usiku huu",
+  "Until morning": "Hadi asubuhi"
 }

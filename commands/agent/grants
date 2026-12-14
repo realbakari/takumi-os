@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: The Takumi commands you always let a coding agent run without asking, and taking them back
+summary: The Takumi commands a coding agent may run without asking for now, until when, and taking them back
 usage: [remove <agent> [command…] | clear]
 example: takumi agent grants remove claude wifi off
 risk: 0
@@ -11,13 +11,25 @@ ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/agents.sh" ]] && { . "$l/agents.sh"; break; }; done
 declare -F agents_grant >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
-# "Always for Claude Code" on the Core's card (takumi agent ask) adds a line to ~/.config/takumi/agent-grants:
-# agent and command. Only commands of risk 1 can be granted; those of risk 2 are asked every time. remove takes
+# "For this task" or "Until tonight" on the Core's card (takumi agent ask) adds a line to
+# ~/.config/takumi/agent-grants: agent, command and its end. Only commands of risk 1 can be granted; those of
+# risk 2 are asked every time. Ended grants are not listed. remove takes
 # one agent's, all or one command; clear takes every one. Exit status: 0 · 2 usage.
 case "${1:-}" in
   "")
-    [[ -s "$agents_grants" ]] || { echo "No agent may run anything without asking"; exit 0; }
-    while IFS=$'\t' read -r a c; do printf '%-11s takumi %s\n' "$(agents_label "$a")" "$c"; done < "$agents_grants" ;;
+    now=$(agents_now); shown=0
+    if [[ -s "$agents_grants" ]]; then
+      while IFS=$'\t' read -r a c u; do
+        case "$u" in
+          turn:*) when="for this task" ;;
+          *[!0-9]*|"") continue ;;
+          *) (( u > now )) || continue
+             when="until $(date -d "@$u" +%H:%M 2>/dev/null || date -r "$u" +%H:%M)" ;;
+        esac
+        printf '%-11s takumi %-24s %s\n' "$(agents_label "$a")" "$c" "$when"; shown=1
+      done < "$agents_grants"
+    fi
+    (( shown )) || echo "No agent may run anything without asking" ;;
   remove)
     [[ -n "${2:-}" ]] || { echo "usage: takumi agent grants remove <agent> [command…]" >&2; exit 2; }
     a=$2; shift 2; agents_ungrant "$a" "$*"

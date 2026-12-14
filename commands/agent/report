@@ -41,6 +41,8 @@ window=$(jq -r '.window // empty' <<< "$old")
 agents_write "$session" "$(jq -c --arg s "$state" --argjson t "$now" --arg w "$window" \
   '.changed = (if .state == $s then .changed else $t end) | .state = $s | .window = (if $w == "" then null else ($w | tonumber) end)' <<< "$old")"
 
+# A turn's end ends what you allowed "for this task" (lib/agents.sh), and grants whose time has passed.
+[[ "$state" == idle && "$was" != idle ]] && agents_ungrant_turn "$session"
 # The folder as the turn starts and as it ends (lib/agents.sh): in the background, so the agent never waits.
 if [[ "$state" != "$was" && ( "$state" == working || "$state" == idle ) ]]; then
   label=$([[ "$state" == working ]] && echo "turn started" || echo "turn ended")

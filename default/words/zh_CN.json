@@ -3169,5 +3169,8 @@
   "Couldn’t reach Open-Meteo · showing the forecast from {time}": "无法连接 Open-Meteo · 显示 {time} 的预报",
   "camera and microphone": "摄像头和麦克风",
   "microphone": "麦克风",
-  "screen": "屏幕"
+  "screen": "屏幕",
+  "For this task": "仅限此任务",
+  "Until tonight": "直到今晚",
+  "Until morning": "直到早上"
 }

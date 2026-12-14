@@ -70,7 +70,10 @@ agents_where() { local d=$1; [[ "$d" == "$HOME"* ]] && d="~${d#"$HOME"}"; printf
 # Kept in your home, never sent anywhere:
 #   ~/.local/state/takumi/agents/ledger.tsv   one line an event: time, agent, folder, kind, what, outcome
 #   ~/.local/state/takumi/agents/turns/       one private git store a folder, its snapshots on refs/heads/turns
-#   ~/.config/takumi/agent-grants             agent <TAB> Takumi command (group name) you always allow it
+#   ~/.config/takumi/agent-grants             agent <TAB> Takumi command (group name) <TAB> until: what you let
+#                                             it run without asking, and when that ends ("turn:<session>", the
+#                                             end of that agent's turn, or a time in seconds: tonight). Nothing
+#                                             is allowed for ever.
 agents_state=${TAKUMI_AGENT_STATE:-$HOME/.local/state/takumi/agents}
 agents_ledger="$agents_state/ledger.tsv"
 agents_grants=${TAKUMI_AGENT_GRANTS:-$HOME/.config/takumi/agent-grants}
@@ -87,12 +90,51 @@ agents_note() {
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(agents_now)" "$(agents_clean "$1")" "$(agents_clean "$2")" "$3" "$(agents_clean "$4")" "$(agents_clean "$5")" >> "$agents_ledger" 2>/dev/null || true
 }
 
-# agents_granted <agent> <command>: true when you always allow that agent that command.
-agents_granted() { [[ -f "$agents_grants" ]] && grep -qxF "$1"$'\t'"$2" "$agents_grants"; }
-# agents_grant <agent> <command> · agents_ungrant <agent|all> [command]
+# agents_tonight: when "Until tonight" ends, in seconds: tonight's night on the Sky's clock (phase.toml's
+# schedule, 20:30 without one); once night has come, the next dawn (05:30 without one), and the button says
+# "Until morning".
+agents_phase_clock() {   # <dawn|night> <default>
+  local v=""
+  [[ -f "$HOME/.config/takumi/phase.toml" ]] && v=$(sed -n "/^\[schedule\]/,/^\[/s/^$1 *= *\"\([0-9][0-9]:[0-9][0-9]\)\".*/\1/p" "$HOME/.config/takumi/phase.toml" | head -n 1)
+  printf '%s' "${v:-$2}"
+}
+agents_at() {   # <HH:MM> <days ahead>: that clock time today, or that many days later, in seconds
+  local now d t; now=$(agents_now)
+  d=$(date -d "@$now" +%F 2>/dev/null || date -r "$now" +%F)
+  t=$(date -d "$d $1" +%s 2>/dev/null || date -j -f '%Y-%m-%d %H:%M:%S' "$d $1:00" +%s 2>/dev/null || echo 0)
+  printf '%s' $(( t + $2 * 86400 ))
+}
+agents_tonight() {
+  local night dawn now; now=$(agents_now)
+  night=$(agents_at "$(agents_phase_clock night 20:30)" 0)
+  dawn=$(agents_at "$(agents_phase_clock dawn 05:30)" 0)
+  if (( now < dawn )); then printf '%s' "$dawn"
+  elif (( now < night )); then printf '%s' "$night"
+  else agents_at "$(agents_phase_clock dawn 05:30)" 1; fi
+}
+# agents_granted <agent> <command>: true while you let that agent run that command without asking: a grant
+# for this session's turn (TAKUMI_AGENT_SESSION), or one whose time has not come. A line with no end (from
+# before grants ended) allows nothing.
+agents_granted() {
+  [[ -f "$agents_grants" ]] || return 1
+  awk -F '\t' -v a="$1" -v c="$2" -v s="turn:${TAKUMI_AGENT_SESSION:-}" -v now="$(agents_now)" '
+    $1 == a && $2 == c && (($3 == s && s != "turn:") || ($3 ~ /^[0-9]+$/ && $3 + 0 > now + 0)) { found = 1 }
+    END { exit found ? 0 : 1 }' "$agents_grants"
+}
+# agents_grant <agent> <command> <until> · agents_ungrant <agent|all> [command] · agents_ungrant_turn <session>
 agents_grant() {
-  agents_granted "$1" "$2" && return 0
-  mkdir -p "${agents_grants%/*}"; printf '%s\t%s\n' "$1" "$2" >> "$agents_grants"
+  [[ -n "${3:-}" ]] || return 1
+  mkdir -p "${agents_grants%/*}"
+  { [[ -f "$agents_grants" ]] && awk -F '\t' -v a="$1" -v c="$2" -v u="$3" '!($1 == a && $2 == c && $3 == u)' "$agents_grants"
+    printf '%s\t%s\t%s\n' "$1" "$2" "$3"; } > "$agents_grants.tmp"
+  mv -f "$agents_grants.tmp" "$agents_grants"
+}
+# A turn's grants end with it (takumi agent report idle), and every grant whose time has passed goes too.
+agents_ungrant_turn() {
+  [[ -f "$agents_grants" ]] || return 0
+  awk -F '\t' -v s="turn:$1" -v now="$(agents_now)" '$3 != s && !($3 ~ /^[0-9]+$/ && $3 + 0 <= now + 0) && $3 != ""' "$agents_grants" > "$agents_grants.tmp" || true
+  mv -f "$agents_grants.tmp" "$agents_grants"
+  [[ -s "$agents_grants" ]] || rm -f "$agents_grants"
 }
 agents_ungrant() {
   [[ -f "$agents_grants" ]] || return 0
