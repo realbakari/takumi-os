@@ -33,55 +33,19 @@ ShellRoot {
         onVisibleChanged: if (!visible) Qt.quit()
         // The four pages, a hairline under the one shown (Ctrl+1 to 4 from the keys), and 12- or 24-hour at the right
         toolbar: Item {
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: Style.stepBlock
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: page.compact ? Style.stepGroup : Style.stepRegion
-
-                Repeater {
-                    model: [
-                        { id: "world",     label: "World" },
-                        { id: "timer",     label: "Timer" },
-                        { id: "stopwatch", label: "Stopwatch" },
-                        { id: "weather",   label: "Weather" }
-                    ]
-                    delegate: Item {
-                        required property var modelData
-                        readonly property bool chosen: page.mode === modelData.id
-                        width: tabLbl.implicitWidth
-                        height: Style.barHeight
-
-                        Text {
-                            id: tabLbl
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.label
-                            color: chosen ? Theme.foreground : (tMa.containsMouse ? Theme.tint(0.75) : Theme.muted)
-                            font.family: Style.uiFamily
-                            font.pixelSize: page.compact ? Style.caption : Style.body
-                            font.weight: chosen ? 600 : 400
-                        }
-                        Rectangle {
-                            visible: chosen
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: Style.stepSnug
-                            width: parent.width
-                            height: 1.5
-                            radius: 1
-                            color: Theme.accent
-                        }
-                        MouseArea {
-                            id: tMa
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            hoverEnabled: true
-                            onClicked: page.mode = modelData.id
-                        }
-                    }
-                }
+            implicitWidth: Style.stepBlock + tabRow.implicitWidth + Style.stepRegion + format.implicitWidth + Style.stepBlock
+            BarTabs {
+                id: tabRow
+                anchors { left: parent.left; leftMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
+                compact: page.compact
+                tabs: [{ id: "world", label: Words.tr("World") }, { id: "timer", label: Words.tr("Timer") },
+                       { id: "stopwatch", label: Words.tr("Stopwatch") }, { id: "weather", label: Words.tr("Weather") }]
+                current: page.mode
+                onChosen: id => page.mode = id
             }
 
             Text {
+                id: format
                 anchors.right: parent.right
                 anchors.rightMargin: Style.stepBlock
                 anchors.verticalCenter: parent.verticalCenter
@@ -89,6 +53,15 @@ ShellRoot {
                 color: fmtMa.containsMouse ? Theme.foreground : Theme.muted
                 font.family: Style.monoFamily
                 font.pixelSize: Style.caption
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: Words.tr("12 or 24 hours")
+                Accessible.onPressAction: clockModel.toggleFormat()
+                Keys.onPressed: event => {
+                    if (event.isAutoRepeat) return;
+                    if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) { event.accepted = true; clockModel.toggleFormat(); }
+                }
+                FocusRing {}
                 MouseArea {
                     id: fmtMa
                     anchors.fill: parent

@@ -13,6 +13,7 @@ Pressable {
     implicitWidth: word.implicitWidth + inset * 2
     implicitHeight: Sizes.act
     accessibleName: text
+    keyboard: true
     opacity: enabled ? 1 : Style.textFaint
     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : strong ? Theme.accentTint(Style.fillSelected) : "transparent"
 

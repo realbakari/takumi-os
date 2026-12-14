@@ -575,9 +575,13 @@ header, 46 px tall, and a page never prints its name again below it: the bar
 says the page's name or where it is (`heading`), a dim line of what it shows
 now (`sentence`, "12 items · 182 KB"; red, `sentenceFailed`, when it says
 something failed, as Calculator's "Could not copy"), and at its right the page's own
-actions (`actions`: Refresh, Hold, Health report, New note). A page with
-tabs gives the whole band to them (`toolbar`): Ask, Calendar, Clock and
-Vault. Other clients keep their own window decorations.
+actions (`actions`: Refresh, Hold, Health report, New note), 12 px before the
+window's controls. A page with tabs gives the whole band to them (`toolbar`):
+Ask, Calendar, Clock and Vault, whose tabs (`Shared/BarTabs.qml`) are one Tab
+stop that Left and Right move through. A window is never narrower than its
+bar needs (`barNeeds`): its tabs, or up to 120 px of its name beside its
+actions, then the controls. Bar actions are Tab stops with the focus ring
+(Pressable's `keyboard`). Other clients keep their own window decorations.
 
 Native windows sit on the theme's plain background, with no wash or glint
 of their own: the accent marks what is selected or the one thing to do, and

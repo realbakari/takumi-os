@@ -22,7 +22,13 @@ Window {
     property bool sentenceFailed: false        // the sentence says something failed: it is red (Theme.dangerText)
     default property alias pages: body.data
     flags: Qt.Window | Qt.FramelessWindowHint
-    minimumWidth: minimumSize.width
+    // Never narrower than the bar needs: its tabs (a toolbar says its implicitWidth), or the name (up to
+    // 120 px of it, the rest elides) beside the page's actions, then the window's controls.
+    readonly property int barNeeds: controls.width + Style.stepItem + (frame.toolbar
+        ? (toolbarSlot.item ? toolbarSlot.item.implicitWidth : 0)
+        : Style.stepBlock + Math.min(headingLabel.implicitWidth, Style.space(120))
+          + (actionsSlot.item && actionsSlot.item.visible ? Style.stepItem + actionsSlot.width + Style.stepGroup : 0))
+    minimumWidth: Math.max(minimumSize.width, barNeeds)
     minimumHeight: minimumSize.height
     Component.onCompleted: { width = preferredWidth; height = preferredHeight; }
     visible: true
@@ -62,13 +68,14 @@ Window {
                 onDoubleClicked: frame.zoom()
             }
             Loader {
+                id: toolbarSlot
                 anchors { left: parent.left; right: controls.left; top: parent.top; bottom: parent.bottom }
                 sourceComponent: frame.toolbar
                 active: !!frame.toolbar
             }
             Loader {
                 id: actionsSlot
-                anchors { right: controls.left; rightMargin: Style.stepBlock; verticalCenter: parent.verticalCenter }
+                anchors { right: controls.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                 sourceComponent: frame.actions
                 active: !frame.toolbar && !!frame.actions
             }

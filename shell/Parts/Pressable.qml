@@ -11,6 +11,15 @@ Rectangle {
     property alias pressed: area.pressed
     signal clicked()
     signal rightClicked()   // the right button: a menu, or a second action
+    // keyboard: it is a Tab stop of its own, rings when focused (FocusRing.qml) and Enter or Space press it.
+    // Off for rows a list moves through with the arrows, where the list holds the focus.
+    property bool keyboard: false
+    activeFocusOnTab: keyboard
+    Keys.onPressed: event => {
+        if (!keyboard || event.isAutoRepeat) return;
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { event.accepted = true; root.clicked(); }
+    }
+    FocusRing { shown: root.keyboard && root.activeFocus && root.enabled }
     // What a screen reader says for it; callers give the words (a segment's hint, a row's title).
     property string accessibleName: ""
     Accessible.role: Accessible.Button

@@ -3322,5 +3322,8 @@
   "Allow once": "Ruhusu mara moja",
   "{agent} wants to change something": "{agent} inataka kubadilisha kitu",
   "What it printed was not kept: run it again to see": "Kilichoonyeshwa hakikuhifadhiwa: kiendeshe tena kuona",
-  "Edit request": "Hariri ombi"
+  "Edit request": "Hariri ombi",
+  "World": "Dunia",
+  "Stopwatch": "Saa ya kusimamisha",
+  "12 or 24 hours": "Saa 12 au 24"
 }

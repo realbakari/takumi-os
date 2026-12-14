@@ -132,7 +132,8 @@ least room for itself. The figures' columns are as wide as their widest reading 
 in use. A name too long for its room gives way at the end of what comes before its ending, and the ending
 stays ("a-very-long-na….txt"); a short name is drawn whole. Nothing in the list draws outside it. The side is
 narrower in a window under 960 points wide. In the bar, the path's middle folders give way to one "…" step
-(to the deepest of them) before the first step or the folder you are in does, and where the bar is short the
+(to the deepest of them) before the first step or the folder you are in does; at a place's root (Home, the
+Trash, /) the path is not shown, since the window's bar already names it. Where the bar is short the
 three orders are one step that says the order and moves to the next. Below 400 scaled pixels
 of toolbar space, the view and sort controls move below the path.
 When even the first and last steps cannot fit, the current folder stays visible.

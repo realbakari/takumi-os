@@ -3248,5 +3248,8 @@
   "Allow once": "Permitir uma vez",
   "{agent} wants to change something": "{agent} quer mudar algo",
   "What it printed was not kept: run it again to see": "O que ele mostrou não foi guardado: execute de novo para ver",
-  "Edit request": "Editar pedido"
+  "Edit request": "Editar pedido",
+  "World": "Mundo",
+  "Stopwatch": "Cronômetro",
+  "12 or 24 hours": "12 ou 24 horas"
 }

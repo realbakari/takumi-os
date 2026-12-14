@@ -73,6 +73,7 @@ FocusScope {
 
     component Segment: Pressable {
         id: segment
+        keyboard: true
         property string words: ""
         property bool on: false
         property real limit: Number.POSITIVE_INFINITY
@@ -251,13 +252,14 @@ FocusScope {
             }
             // The path, a step a folder; the one you are in is not a step but where you are. Where the bar is short
             // the folders between give way to one "…" step (to the deepest of them), from the outside in: the first
-            // step and the current folder stay together as long as they both fit.
+            // step and the current folder stay together as long as they both fit. At a place's root it is not shown.
             FontMetrics { id: crumbType; font.family: Style.uiFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
             FontMetrics { id: slashType; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium }
             Row {
                 id: crumbs
                 anchors { left: steps.right; leftMargin: Style.stepItem; right: lenses.visible && !bar.stacked ? lenses.left : parent.right; rightMargin: Style.stepGroup; verticalCenter: steps.verticalCenter }
-                visible: !page.store.typingPath && !page.store.seeking
+                // At a place's root (Home, the Trash, /) the path would be one step, the bar's heading again.
+                visible: !page.store.typingPath && !page.store.seeking && parts.length > 1
                 spacing: 0
                 clip: true
                 readonly property var shown: {

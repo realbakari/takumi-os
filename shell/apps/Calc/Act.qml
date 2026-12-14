@@ -12,6 +12,7 @@ Pressable {
     implicitHeight: Sizes.chipHeight
     radius: Math.min(height / 2, Style.buttonRadius)
     accessibleName: text
+    keyboard: true
 
     Label {
         id: word
