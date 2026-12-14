@@ -3172,5 +3172,13 @@
   "screen": "屏幕",
   "For this task": "仅限此任务",
   "Until tonight": "直到今晚",
-  "Until morning": "直到早上"
+  "Until morning": "直到早上",
+  "{n} s ago": "{n} 秒前",
+  "{n} min ago": "{n} 分钟前",
+  "{n} h ago": "{n} 小时前",
+  "{n} d ago": "{n} 天前",
+  "from": "来自",
+  "Run again": "再次运行",
+  "Running…": "正在运行…",
+  "It printed nothing": "没有输出"
 }

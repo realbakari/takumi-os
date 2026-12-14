@@ -132,6 +132,11 @@ intent_number() {  # <call>: sets intent_numbered to it with the next step's num
   intent_step_n=$((intent_step_n + 1))
   intent_numbered=$(jq -c --argjson n "$intent_step_n" '. + {n: $n}' <<< "$1")
 }
+intent_step_label() {  # <call>: "Step 2. ", which the model cites as [2] (intent_agent_prompt), when steps show
+  local n; n=$(jq -r '.n // 0' <<< "$1")
+  if intent_steps && [[ "$n" != 0 ]]; then printf 'Step %s. ' "$n"; fi
+  return 0
+}
 intent_step_run() { if intent_steps; then printf 'run %s\n' "$intent_id"; fi; return 0; }
 intent_step() {  # <call> <state> [exit status]: a checked call (intent_call) with its number in .n
   intent_steps || return 0
@@ -139,7 +144,7 @@ intent_step() {  # <call> <state> [exit status]: a checked call (intent_call) wi
   if [[ -n "${3:-}" && -f "$intent_tmp/out" ]]; then out=$(sed '/^[[:space:]]*$/d' "$intent_tmp/out" | tail -n 6 | head -c 600); fi
   printf 'step %s\n' "$(jq -c --arg s "$2" --arg rc "${3:-}" --arg out "$out" '{n: (.n // 0), line, title: (.title // ""),
     summary: (.summary // ""), risk: (.risk // 0), state: $s}
-    + (if $rc == "" then {} else {status: ($rc | tonumber), out: $out} end)' <<< "$1")"
+    + (if $rc == "" then {} else {status: ($rc | tonumber), out: $out, at: now} end)' <<< "$1")"
 }
 
 intent_clean() { local esc; esc=$(printf '\033'); sed "s/${esc}\[[0-9;?]*[A-Za-z]//g" | tr -d '\r'; }  # stdin, colours removed
@@ -295,6 +300,7 @@ Takumi reports queued commands itself. Leave them out of your answer. Use plain 
 PROMPT
   if intent_steps; then
     echo "The person reads your answer in Ask. Lead with what you did or found. For a detailed question, use short paragraphs or numbered steps with a line break between them."
+    echo "Each tool result that ran starts with its step number (\"Step 2.\"). When a sentence rests on what a step printed, end the sentence with that number in brackets, like [2], so the person can see and run its source; several, like [1][3]. Never cite a step that did not run, and never write a number you did not read."
   else
     echo "The person reads your answer in the Core. Write one or two short, plain sentences about what you did or found. No lists."
   fi
@@ -524,8 +530,8 @@ intent_follow() {
     intent_step "$call" running
     rc=0; intent_run_now "$call" <&3 || rc=$?
     intent_step "$call" "$([[ $rc == 0 ]] && echo "done" || echo failed)" "$rc"
-    intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" '{ran: $l, status: $s}')"
-    jq -Rsc --argjson s "$rc" '{status: $s, out: .}' < "$intent_tmp/out" > "$reply.new" && mv "$reply.new" "$reply"
+    intent_log "$(jq -cn --arg l "$line" --argjson s "$rc" --argjson n "$(jq '.n // 0' <<< "$call")" '{ran: $l, status: $s} + (if $n > 0 then {step: $n} else {} end)')"
+    { intent_step_label "$call"; cat "$intent_tmp/out"; } | jq -Rsc --argjson s "$rc" '{status: $s, out: .}' > "$reply.new" && mv "$reply.new" "$reply"
   done < "$intent_tmp/events.new"
 }
 

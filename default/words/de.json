@@ -3257,5 +3257,13 @@
   "screen": "Bildschirm",
   "For this task": "Für diese Aufgabe",
   "Until tonight": "Bis heute Abend",
-  "Until morning": "Bis morgen früh"
+  "Until morning": "Bis morgen früh",
+  "{n} s ago": "vor {n} s",
+  "{n} min ago": "vor {n} Min.",
+  "{n} h ago": "vor {n} Std.",
+  "{n} d ago": "vor {n} T.",
+  "from": "aus",
+  "Run again": "Erneut ausführen",
+  "Running…": "Läuft…",
+  "It printed nothing": "Keine Ausgabe"
 }

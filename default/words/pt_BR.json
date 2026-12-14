@@ -3236,5 +3236,13 @@
   "screen": "tela",
   "For this task": "Para esta tarefa",
   "Until tonight": "Até hoje à noite",
-  "Until morning": "Até de manhã"
+  "Until morning": "Até de manhã",
+  "{n} s ago": "há {n} s",
+  "{n} min ago": "há {n} min",
+  "{n} h ago": "há {n} h",
+  "{n} d ago": "há {n} d",
+  "from": "de",
+  "Run again": "Executar de novo",
+  "Running…": "Executando…",
+  "It printed nothing": "Não mostrou nada"
 }

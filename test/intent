@@ -198,6 +198,15 @@ check "risk 0 output went back; the risky one waits; an unknown tool is an error
 check "the agent asks at medium effort" '[[ "$(jq -r .output_config.effort <<< "$b")" == medium ]]'
 check "the transcript: request, what ran, what was asked and approved, the last words" '[[ "$(jq -sc "map(keys_unsorted - [\"at\",\"id\"] | join(\",\"))" "$state/transcript.jsonl")" == "[\"engine,model,request\",\"ran,status\",\"asked,approved\",\"ran,status,approved\",\"said,outcome\"]" ]]'
 check "one id for the whole run" '[[ "$(jq -r .id "$state/transcript.jsonl" | sort -u | wc -l | tr -d " ")" == 1 ]]'
+# In Ask's window, where steps show: each result that ran starts with its step's number, which the model is
+# told to cite as [n] so the answer can show its sources (shell/apps/Ask/Answer.qml); the transcript keeps it.
+reset; setup anthropic "$ANT" > /dev/null
+printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
+printf 'yes\n' | TAKUMI_CORE=1 TAKUMI_INTENT_STEPS=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker" > /dev/null 2>&1 || true
+b=$(body 2)
+check "steps: a result that ran says its number; one that waits does not" '[[ "$(jq -r ".messages[2].content[0].content" <<< "$b")" == "Step 1. Bluetooth is off" && "$(jq -r ".messages[2].content[1].content" <<< "$b")" != Step* ]]'
+check "steps: the model is told to cite them where steps show, and not in the Core" '[[ "$(jq -r ".system[0].text" <<< "$b")" == *"like [2]"* && "$(TAKUMI_CORE=1 bash -c ". lib/intent.sh; intent_agent_prompt")" != *"like [2]"* ]]'
+check "steps: the transcript keeps the number of the step that ran" '[[ "$(jq -sc "map(select(.ran == \"takumi switch bluetooth\")) | .[0].step" "$state/transcript.jsonl")" == 1 ]]'
 
 reset; setup anthropic "$ANT" > /dev/null
 printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"

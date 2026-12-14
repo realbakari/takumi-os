@@ -3310,5 +3310,13 @@
   "screen": "skrini",
   "For this task": "Kwa kazi hii",
   "Until tonight": "Hadi usiku huu",
-  "Until morning": "Hadi asubuhi"
+  "Until morning": "Hadi asubuhi",
+  "{n} s ago": "sekunde {n} zilizopita",
+  "{n} min ago": "dakika {n} zilizopita",
+  "{n} h ago": "saa {n} zilizopita",
+  "{n} d ago": "siku {n} zilizopita",
+  "from": "kutoka",
+  "Run again": "Endesha tena",
+  "Running…": "Inaendesha…",
+  "It printed nothing": "Haikuonyesha chochote"
 }

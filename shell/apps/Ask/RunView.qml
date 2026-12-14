@@ -121,8 +121,9 @@ Column {
         }
     }
 
-    // How it ended: the answer in full ink; a failure in red; a routine that waits for you in amber.
-    Label {
+    // How it ended: the answer in full ink, each paragraph with the steps it rests on under it (Answer.qml); a
+    // failure in red; a routine that waits for you in amber.
+    Answer {
         id: response
         width: view.width
         visible: text !== ""
@@ -130,12 +131,9 @@ Column {
         text: view.liveView ? (view.talk.ended ? view.talk.said : "") : (view.run.said || view.run.stopped || "")
         readonly property bool failed: view.liveView ? (view.talk.ended && view.talk.code !== 0 && !view.talk.declined && !view.talk.stopped)
             : (!view.run.said && !!view.run.stopped && !view.waits)
-        color: failed ? Theme.danger : view.waits ? Theme.waiting : Theme.foreground
-        font.pixelSize: Style.subtitle
-        font.weight: Font.Normal
-        lineHeight: 1.36
-        wrapMode: Text.Wrap
-        elide: Text.ElideNone
+        ink: failed ? Theme.dangerText : view.waits ? Theme.waiting : Theme.foreground
+        steps: view.liveView ? view.talk.cards : (view.run.steps ?? [])
+        store: view.store
     }
 
     // Keep clipboard operations local to Qt. Only the visible answer is copied,
@@ -160,7 +158,7 @@ Column {
             width: Math.max(copyText.implicitWidth, copiedText.implicitWidth) + Style.stepGroup * 2
             accessibleName: copied.running ? copiedText.text : copyText.text
             onClicked: {
-                clipboard.text = response.text;
+                clipboard.text = response.plain;
                 clipboard.selectAll();
                 clipboard.copy();
                 clipboard.text = "";

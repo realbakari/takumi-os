@@ -3240,5 +3240,13 @@
   "screen": "écran",
   "For this task": "Pour cette tâche",
   "Until tonight": "Jusqu’à ce soir",
-  "Until morning": "Jusqu’au matin"
+  "Until morning": "Jusqu’au matin",
+  "{n} s ago": "il y a {n} s",
+  "{n} min ago": "il y a {n} min",
+  "{n} h ago": "il y a {n} h",
+  "{n} d ago": "il y a {n} j",
+  "from": "de",
+  "Run again": "Relancer",
+  "Running…": "En cours…",
+  "It printed nothing": "Rien n’a été affiché"
 }

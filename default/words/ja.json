@@ -3178,5 +3178,13 @@
   "screen": "画面",
   "For this task": "このタスクの間",
   "Until tonight": "今夜まで",
-  "Until morning": "朝まで"
+  "Until morning": "朝まで",
+  "{n} s ago": "{n} 秒前",
+  "{n} min ago": "{n} 分前",
+  "{n} h ago": "{n} 時間前",
+  "{n} d ago": "{n} 日前",
+  "from": "出典",
+  "Run again": "もう一度実行",
+  "Running…": "実行中…",
+  "It printed nothing": "出力はありません"
 }

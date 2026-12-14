@@ -1,7 +1,7 @@
 .pragma library
 // Ask's reading of Intent's transcript (~/.local/state/takumi/intent/transcript.jsonl, docs/intent.md): one JSON
 // line per event, grouped by the run's id into conversations. Plain JavaScript, checked by test/routines under
-// node. A conversation: {id, at, request, kind (ask or routine), routine, steps: [{n, line, state, status}],
+// node. A conversation: {id, at, request, kind (ask or routine), routine, steps: [{n, line, state, status, at}],
 // said, stopped, kept: the lines that ran and worked, in order (what takumi routine keep numbers from 1)}.
 
 // The manifest by line: "takumi group name", and "takumi group" for a group's own command.
@@ -56,7 +56,8 @@ function runs(text, keep, map) {
             // A step asked about before it ran is the same step: its card turns from asked to done.
             var at = -1;
             for (var j = r.steps.length - 1; j >= 0; j--) if (r.steps[j].line === e.ran && r.steps[j].state === "approved") { at = j; break; }
-            var step = { n: 0, line: e.ran, state: ok ? "done" : "failed", status: e.status };
+            // Its number (what the answer cites as [n]) and when it ran, read back for the answer's sources.
+            var step = { n: e.step || 0, line: e.ran, state: ok ? "done" : "failed", status: e.status, at: e.at ? Date.parse(e.at) / 1000 : 0 };
             if (at >= 0) r.steps[at] = step; else r.steps.push(step);
             if (ok) r.kept.push(e.ran);
             else if (e.approved) r.batchFailed = true;

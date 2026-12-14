@@ -3244,5 +3244,13 @@
   "screen": "pantalla",
   "For this task": "Para esta tarea",
   "Until tonight": "Hasta esta noche",
-  "Until morning": "Hasta la mañana"
+  "Until morning": "Hasta la mañana",
+  "{n} s ago": "hace {n} s",
+  "{n} min ago": "hace {n} min",
+  "{n} h ago": "hace {n} h",
+  "{n} d ago": "hace {n} d",
+  "from": "de",
+  "Run again": "Ejecutar de nuevo",
+  "Running…": "Ejecutando…",
+  "It printed nothing": "No mostró nada"
 }

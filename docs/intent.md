@@ -67,6 +67,17 @@ leaves the rest to their own answers; the first that fails stops the rest).
 The transcript then has one `{asked: [line], approved}` per line. Without the
 variable, nothing changes.
 
+**Sources.** In the window, each result that ran goes back to the model as
+"Step 2. …", and the model is told to end a sentence that rests on it with
+`[2]`. The answer (`shell/apps/Ask/Answer.qml`) takes the numbers out of the
+words and puts a line under the paragraph instead: "from `takumi wifi list` ·
+12 s ago". A press shows what that step printed; a command that only reads
+(risk 0) has **Run again**, which runs the same line and shows its answer
+fresh. A number that names no step that ran is dropped. The transcript keeps
+each step's number (`{ran, status, step}`), so a conversation read back shows
+its sources too. Copy copies the words without the numbers. In the Core,
+where there are no steps, the model is not told to cite.
+
 ## Talking
 
 Hold `Super+Space`, or press "Talk to Takumi", and say it
