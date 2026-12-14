@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "WorldData.js" as World
+import "../Look"
 
 QtObject {
     id: model
@@ -44,6 +45,9 @@ QtObject {
         onTriggered: model.noticeText = ""
     }
 
+    // A sentence in the person's language, for the handlers below: Words is not in scope inside a Process's
+    // collector, so they say it through the model.
+    function said(text, args) { return Words.tr(text, args); }
     function flash(msg) {
         noticeText = msg;
         noticeClear.restart();
@@ -79,7 +83,7 @@ QtObject {
         // Avoid duplicates
         for (var k = 0; k < cities.length; k++) {
             if (String(cities[k].city || "").toLowerCase() === targetCity.toLowerCase()) {
-                flash(targetCity + " is already listed");
+                flash(Words.tr("{name} is already listed", { name: cities[k].city }));
                 return;
             }
         }
@@ -207,14 +211,14 @@ QtObject {
                 let result;
                 try { result = JSON.parse(this.text); } catch (e) { result = {}; }
                 if (!Array.isArray(result.cities)) {
-                    model.flash(result.error || "Could not load cities");
+                    model.flash(result.error || model.said("Could not load cities"));
                     return;
                 }
                 model.cities = result.cities;
                 model.homePlace = result.home ? { lat: result.home[0], lon: result.home[1] } : null;
                 if (cityProc.action === "move") model.cityMoved(cityProc.city);
-                if (cityProc.action === "remove") model.flash("Removed " + cityProc.city);
-                if (cityProc.action === "add") model.flash("Added " + (result.city || cityProc.city));
+                if (cityProc.action === "remove") model.flash(model.said("Removed {name}", { name: cityProc.city }));
+                if (cityProc.action === "add") model.flash(model.said("Added {name}", { name: result.city || cityProc.city }));
             }
         }
         onExited: Qt.callLater(model.nextRequest)

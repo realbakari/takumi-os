@@ -162,5 +162,10 @@ for q in $(find shell -name qmldir); do
   done
 done
 
+# An app reaches Look through the link beside it (shell/apps/Look), one folder up. Reaching shell/Look itself makes
+# a second Words and Theme there, and a handler finds "Words is not defined" (Clock's flashes once did).
+bad=$(grep -rln 'import "\.\./\.\./Look"' shell/apps/*/ 2>/dev/null || true)
+[[ -z "$bad" ]] || { echo "these reach shell/Look past their own link, which splits its singletons: $bad"; status=1; }
+
 echo "   $(echo "$qml" | wc -l | tr -d ' ') shell files, $(echo "$used" | wc -w | tr -d ' ') icons, $(echo "$glyphs" | wc -w | tr -d ' ') row glyphs, tokens checked"
 exit $status

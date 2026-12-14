@@ -317,8 +317,9 @@ Item {
                 id: quietLine
                 visible: page.station !== null && (now.quiet ?? "") !== ""
                 width: parent.width
-                text: now.quiet === "nowhere" ? Words.tr("Nothing can be heard: this computer has no speakers or headphones to play on")
-                    : Words.tr("Nothing can be heard: Radio is muted in the Audio Deck")
+                // The Deck's name is kept on one line.
+                text: (now.quiet === "nowhere" ? Words.tr("Nothing can be heard: this computer has no speakers or headphones to play on")
+                    : Words.tr("Nothing can be heard: Radio is muted in the Audio Deck")).replace("Audio Deck", "Audio\u00a0Deck")
                 color: Theme.waitingText
                 wrapMode: Text.WordWrap
             }

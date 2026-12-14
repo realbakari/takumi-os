@@ -34,16 +34,18 @@ function uptime(s, tr) {
     return tr("{m} min", { m: m });
 }
 
-// systemd's time ("2026-12-14 09:12:01 UTC", in this computer's zone) as the rest of Ask says a time: its hour
-// today, "yesterday 09:12" (inside a sentence), else its date and hour.
-function when(s, now, tr) {
+// systemd's time ("2026-12-14 09:12:01 UTC", in this computer's zone) as a whole phrase for a sentence, the way
+// the rest of Ask says a time: "since 09:12", "since yesterday at 09:12", "since 2 Jan at 09:12" (how: "since"),
+// or "at 09:12", "yesterday at 09:12", "on 2 Jan at 09:12" (how: "at").
+function when(s, how, now, tr) {
     tr = tr || fill;
     var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(String(s || ""));
     if (!m) return String(s || "");
     var d = now || new Date();
     var day = new Date(+m[1], +m[2] - 1, +m[3]), today = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    var ago = Math.round((today - day) / 86400000);
-    return ago === 0 ? m[4] : ago === 1 ? tr("yesterday {time}", { time: m[4] }) : m[1] + "-" + m[2] + "-" + m[3] + " " + m[4];
+    var ago = Math.round((today - day) / 86400000), a = { time: m[4], date: m[1] + "-" + m[2] + "-" + m[3] };
+    if (how === "since") return ago === 0 ? tr("since {time}", a) : ago === 1 ? tr("since yesterday at {time}", a) : tr("since {date} at {time}", a);
+    return ago === 0 ? tr("at {time}", a) : ago === 1 ? tr("yesterday at {time}", a) : tr("on {date} at {time}", a);
 }
 
 function gb(kb) { return (kb / 1048576).toFixed(1); }
@@ -54,9 +56,10 @@ function system(v, tr) {
     var failed = v.failed || [];
     var used = v.memory && v.memory.total > 0 ? v.memory.total - v.memory.available : -1;
     var line = tr("Running for {time}", { time: uptime(v.up || 0, tr) });
-    if (failed.length === 1) line += ". " + tr("{name} stopped by a failure", { name: failed[0].unit.replace(/\.service$/, "") });
-    else if (failed.length > 1) line += ". " + tr("{n} services stopped by a failure", { n: failed.length });
     if ((v.marks || []).length) line += ". " + tr("The kernel is marked: {why}", { why: v.marks.join(", ") });
+    // What failed is said on a line of its own, in red; the rest stays dim, since it is not the failure.
+    var alert = failed.length === 1 ? tr("Stopped by a failure: {name}", { name: failed[0].unit.replace(/\.service$/, "") })
+        : failed.length > 1 ? tr("{n} services stopped by a failure", { n: failed.length }) : "";
     var figures = [{ label: tr("Load, {n} cores", { n: v.cores || 1 }), value: (v.load || [0])[0].toFixed(2), unit: "" }];
     if (used >= 0) figures.push({ label: tr("In use of {n} GB", { n: gb(v.memory.total) }), value: gb(used), unit: "GB" });
     figures.push({ label: tr("Errors this boot"), value: String(v.errors || 0), unit: "" });
@@ -67,7 +70,7 @@ function system(v, tr) {
     if ((v.errors || 0) > 0) verbs.push(verb(tr("Errors this boot"), "doc", tr("Errors this boot"), ["system", "logs", "--errors"]));
     return [{
         id: "system", title: "System", glyph: "chip", status: failed.length ? "failed" : "ok", loud: "line",
-        word: "Linux " + (v.kernel || ""), line: line, figures: figures, verbs: verbs
+        word: "Linux " + (v.kernel || ""), alert: alert, line: line, figures: figures, verbs: verbs
     }];
 }
 
@@ -79,16 +82,16 @@ function service(v, tr) {
     var starts = v.starts === "enabled" ? tr("It starts by itself") : v.starts === "disabled" ? tr("It starts only when asked")
         : v.starts === "masked" ? tr("Masked: nothing can start it") : tr("Something else starts it when needed");
     var line;
-    if (v.state === "active") line = tr("Running since {since}", { since: when(v.since, null, tr) }) + (v.pid > 0 ? ", " + tr("process {n}", { n: v.pid }) : "") + ". " + starts;
+    if (v.state === "active") line = tr("Running {since}", { since: when(v.since, "since", null, tr) }) + (v.pid > 0 ? ", " + tr("process {n}", { n: v.pid }) : "") + ". " + starts;
     else if (v.state === "failed") {
         // systemd's result in words; the service's own last line says the rest. What starts it waits for later.
-        var at = { since: when(v.since, null, tr) };
-        line = v.result === "signal" || v.result === "core-dump" ? tr("Crashed at {since}", at)
-            : v.result === "timeout" ? tr("Took too long and was stopped at {since}", at)
-            : v.result === "oom-kill" ? tr("Ran out of memory at {since}", at)
-            : tr("Stopped by a failure at {since}", at);
+        var at = { when: when(v.since, "at", null, tr) };
+        line = v.result === "signal" || v.result === "core-dump" ? tr("Crashed {when}", at)
+            : v.result === "timeout" ? tr("Took too long and was stopped {when}", at)
+            : v.result === "oom-kill" ? tr("Ran out of memory {when}", at)
+            : tr("Stopped by a failure {when}", at);
         var last = (v.lines || []).length ? v.lines[v.lines.length - 1].message : "";
-        if (last) line += ": " + last;
+        if (last) line += " — " + last;
     }
     else line = starts;
     var figures = [];

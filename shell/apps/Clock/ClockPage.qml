@@ -82,7 +82,8 @@ FocusScope {
         return out;
     }
 
-    readonly property var suggestedCities: World.searchCities(cityQuery, store.cities || [])
+    // The catalogue's cities that match, without those listed or the one you are in.
+    readonly property var suggestedCities: World.searchCities(cityQuery, (store.cities || []).concat([{ city: store.localCity }]))
 
     readonly property var runningTimer: {
         var list = store.activeTimers || [];
@@ -458,8 +459,8 @@ FocusScope {
                                 anchors.fill: parent
                                 verticalAlignment: Text.AlignVCenter
                                 visible: cityInput.text === ""
-                                text: "A city, or a zone like America/Chicago"
-                                color: Theme.muted
+                                text: Words.tr("A city, or a zone like America/Chicago")
+                                color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.body
                             }
@@ -469,8 +470,8 @@ FocusScope {
                             id: addConfirmLbl
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Add"
-                            color: page.cityQuery.trim() !== "" ? Theme.accent : Theme.muted
+                            text: Words.tr("Add")
+                            color: page.cityQuery.trim() !== "" ? Theme.accentText : Theme.withAlpha(Theme.foreground, Style.textDim)
                             font.family: Style.uiFamily
                             font.pixelSize: Style.caption
                             font.weight: 500
@@ -496,7 +497,7 @@ FocusScope {
                             delegate: Text {
                                 required property var modelData
                                 text: "+ " + modelData.city
-                                color: sugMa.containsMouse ? Theme.accent : Theme.muted
+                                color: sugMa.containsMouse ? Theme.accentText : Theme.withAlpha(Theme.foreground, Style.textDim)
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.caption
                                 MouseArea {
