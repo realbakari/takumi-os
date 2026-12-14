@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Make a service start by itself, at every start of the computer (the system's) or every login (yours)
+usage: <service> [--user|--system]
+example: takumi system enable sshd
+risk: 1
+sudo: yes
+converse: yes
+title: Start a service by itself
+undo: said
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done
+declare -F system_change >/dev/null && declare -F undo_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# systemctl enable, through sudo for the system's services and without it for yours (lib/system.sh, docs/system.md).
+# The bus, the login manager, the journal, the login screen and the desktop are never stopped, restarted or
+# turned off. Exit status: 0 done, or nothing to do · 1 refused, or systemctl said no · 2 usage · 5 no such service.
+system_change enable "$@"

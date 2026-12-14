@@ -255,6 +255,10 @@ rc=0; takumi intent run intent ask hello >/dev/null 2>&1 || rc=$?
 check "intent run: never the assistant's own commands ($rc)" '[[ $rc == 3 ]]'
 rc=0; takumi intent run >/dev/null 2>&1 || rc=$?
 check "intent run: nothing to run is a usage error ($rc)" '[[ $rc == 2 ]]'
+: > "$FAKE/ran"; out=$(TAKUMI_CORE=1 takumi intent run --pressed --said "Install" install docker)
+check "intent run --pressed: a reading's verb you pressed runs above risk 0, its words relayed ($(tr '\n' '|' <<< "$out"))" '[[ "$(tr "\n" "|" <<< "$out")" == "run "*"|note Installing docker…|note Installed docker.|done Installed docker.|" && "$(cat "$FAKE/ran")" == "install docker" ]]'
+got=$(jq -sc '[.[-3:][] | del(.at, .id)]' "$state/transcript.jsonl")
+check "intent run --pressed: kept as approved, with its way back ($got)" '[[ "$got" == "[{\"request\":\"Install\",\"via\":\"pressed\"},{\"ran\":\"takumi install docker\",\"status\":0,\"approved\":true,\"undo\":\"takumi uninstall docker\"},{\"said\":\"Installed docker.\"}]" ]]'
 
 reset; setup anthropic "$ANT" > /dev/null
 printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"

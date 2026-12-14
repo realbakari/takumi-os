@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The kernel's settings (sysctl): the ones people change most, one by its name, or every one with a word in its name
+usage: [--json] [<name>|<words>]
+example: takumi system settings
+example: takumi system settings vm.swappiness
+example: takumi system settings inotify
+risk: 0
+title: Kernel settings
+words: sysctl kernel tunables swappiness proc
+glyph: toggle
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; break; }; done
+declare -F system_sysctl_path >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Reads /proc/sys, as sysctl does (docs/system.md). With nothing named, the settings people change most; with a
+# setting's whole name, that one; with words, every readable setting whose name has all of them (80 at most).
+# Changing one is takumi system set, which asks first. --json is [{name, value}].
+# Exit status: 0 · 1 /proc/sys cannot be read, or jq is missing · 2 usage · 5 no setting by that name.
+json=no find=()
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    -*) echo "Usage: takumi system settings [--json] [<name>|<words>]" >&2; exit 2 ;;
+    *) find+=("$a") ;;
+  esac
+done
+command -v jq >/dev/null || { echo "takumi system settings needs jq" >&2; exit 1; }
+root=$(system_proc)/sys
+[[ -d "$root" ]] || { echo "This computer has no kernel settings to read ($root)" >&2; exit 1; }
+names=()
+if (( ${#find[@]} == 0 )); then
+  names=(vm.swappiness vm.dirty_ratio vm.vfs_cache_pressure fs.inotify.max_user_watches fs.file-max kernel.sysrq
+    net.ipv4.ip_forward net.ipv4.tcp_congestion_control net.core.default_qdisc kernel.unprivileged_userns_clone kernel.hostname)
+elif (( ${#find[@]} == 1 )) && path=$(system_sysctl_path "${find[0]}") && [[ -f "$path" ]]; then
+  names=("${find[0]}")
+else
+  [[ "${find[*]}" =~ ^[A-Za-z0-9_.\ -]+$ ]] || { echo "Usage: takumi system settings [--json] [<name>|<words>]" >&2; exit 2; }
+  while IFS= read -r f; do
+    k=${f#"$root"/}; k=${k//\//.}; ok=1
+    for w in "${find[@]}"; do [[ "$(tr '[:upper:]' '[:lower:]' <<< "$k")" == *"$(tr '[:upper:]' '[:lower:]' <<< "$w")"* ]] || { ok=0; break; }; done
+    (( ok )) && names+=("$k")
+    (( ${#names[@]} >= 80 )) && break
+  done < <(find "$root" -type f -perm -o=r 2>/dev/null | LC_ALL=C sort)
+fi
+rows=""
+for k in ${names[@]+"${names[@]}"}; do
+  path=$(system_sysctl_path "$k") || continue
+  v=$(tr '\t\n' '  ' 2>/dev/null < "$path" | sed 's/ *$//') || continue
+  rows+="$k"$'\t'"$v"$'\n'
+done
+out=$(jq -Rn '[inputs | select(. != "") | split("\t") | {name: .[0], value: (.[1:] | join("\t"))}]' <<< "$rows")
+[[ $json == yes ]] && { printf '%s\n' "$out"; exit 0; }
+if [[ "$(jq length <<< "$out")" == 0 ]]; then
+  if (( ${#find[@]} == 1 )) && [[ "${find[0]}" == *.* ]]; then core_fail 5 "$(words "The kernel has no setting called {name}" name="${find[0]}")"; fi
+  words "No kernel setting like that"; exit 0
+fi
+jq -r '.[] | "\(.name) = \(.value)"' <<< "$out"

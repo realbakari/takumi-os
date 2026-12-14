@@ -137,6 +137,7 @@ password helper is `/usr/lib/takumi/commands/approve/askpass`
 | `security` | unlocking with your finger, Secure Boot with this computer's own keys; `finger-ready` (hidden) guards the finger for sudo: [security.md](security.md) |
 | `intent` | the assistant on Claude, OpenAI or a model on this computer: [intent.md](intent.md) |
 | `model` | models on this computer for the assistant: which fit its memory and card, `get`, `use`, `remove`: [intent.md](intent.md#a-model-on-this-computer) |
+| `system` | the system beneath the desktop: the kernel at a glance, services (the system's and yours) and one service, the journal, modules, kernel settings; start, stop, restart, enable, disable and set, each approved first and put back by `takumi intent undo`: [system.md](system.md) |
 | `doctor` | check the computer and fix what is safe, restart Wi-Fi, Bluetooth, sound or the desktop, test the internet's speed: [doctor.md](doctor.md) |
 | `firmware` | firmware through fwupd: [firmware.md](firmware.md) |
 | `settings` | `reset`: Takumi's settings back, all or one app's, keeping what you chose; `erase`: erase this computer and start like new ([setup.md](setup.md)) |

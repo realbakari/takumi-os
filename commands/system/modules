@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The kernel's modules loaded now: drivers and the parts of the kernel loaded as needed, with their size and what uses them
+usage: [--json] [<words>]
+example: takumi system modules
+example: takumi system modules wifi
+risk: 0
+words: kernel modules drivers lsmod
+glyph: chip
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; break; }; done
+declare -F system_proc >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# /proc/modules, read as it is (docs/system.md). Words keep the modules whose name has one of them in it; "wifi"
+# also finds the wireless drivers by what they hold (cfg80211, mac80211). --json is [{name, size, users, used_by}].
+# Exit status: 0 · 1 /proc/modules cannot be read, or jq is missing · 2 usage.
+json=no find=()
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    -*) echo "Usage: takumi system modules [--json] [<words>]" >&2; exit 2 ;;
+    *) find+=("$(tr '[:upper:]' '[:lower:]' <<< "$a")") ;;
+  esac
+done
+command -v jq >/dev/null || { echo "takumi system modules needs jq" >&2; exit 1; }
+f=$(system_proc)/modules
+[[ -r "$f" ]] || { echo "This kernel has no modules to list ($f cannot be read)" >&2; exit 1; }
+out=$(jq -Rn --arg find "${find[*]:-}" '
+  ($find | split(" ") | map(select(. != "")) | map(if . == "wifi" or . == "wireless" then ["80211", "iwl", "ath", "rtw", "mt7", "brcm"] else [.] end) | add // []) as $w
+  | [inputs | split(" ") | select(length >= 4)
+     | {name: .[0], size: (.[1] | tonumber), users: (.[2] | tonumber), used_by: (.[3] | split(",") | map(select(. != "" and . != "-")))}]
+  | map(select(($w | length) == 0 or (. as $m | any($w[]; . as $x | ($m.name | contains($x)) or any($m.used_by[]; contains($x))))))
+  | sort_by(.name)' "$f")
+[[ $json == yes ]] && { printf '%s\n' "$out"; exit 0; }
+[[ "$(jq length <<< "$out")" != 0 ]] || { words "No module like that is loaded"; exit 0; }
+words_n "$(jq length <<< "$out")" "{n} module loaded" "{n} modules loaded"
+jq -r '.[] | "  \(.name | . + (" " * ([24 - length, 1] | max)))\((.size / 1024 | round | tostring) + " KB" | (" " * ([8 - length, 0] | max)) + .)\(if (.used_by | length) > 0 then "  used by " + (.used_by | join(", ")) else "" end)"' <<< "$out"

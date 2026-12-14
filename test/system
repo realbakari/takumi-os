@@ -3,7 +3,8 @@
 # the apps' slice, the open-files limit, the Wi-Fi's power saving following the charger (against a fake iw and a
 # fake /sys), Thunderbolt docks allowed in the Core (takumi hardware dock against a fake boltd over busctl, a fake
 # boltctl and udevadm), the polkit rule that asks for the password, and that the install steps and package lists
-# carry them. Runs on bash 3.2 with jq.
+# carry them, and takumi system (the kernel, its settings and modules, services and the journal) against a fake
+# /proc, systemctl, journalctl, sudo and sysctl. Runs on bash 3.2 with jq.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 command -v jq >/dev/null || { echo "   (jq not installed; system checks skipped)"; exit 0; }
@@ -120,5 +121,118 @@ check "polkit: allowing a device asks an administrator at the computer for the p
 check "the rule is read before bolt's own (by name)" '[[ "50-takumi-bolt.rules" < "org.freedesktop.bolt.rules" ]] && grep -q "/etc/polkit-1/rules.d/50-takumi-bolt.rules$" install/steps/20-system.sh'
 check "bolt and python-gobject are in the desktop's packages" 'grep -q "^bolt " install/packages/desktop.txt && grep -q "^python-gobject " install/packages/desktop.txt'
 
-echo "   $n system checks against a fake iw, boltd and sysfs"
+# --- takumi system: the kernel, its settings and modules, services and the journal (lib/system.sh), against a
+# fake /proc, systemctl, journalctl, sudo and sysctl. Units are files in $FAKE/units/<scope>/<unit>, key=value.
+P=$t/proc; export TAKUMI_PROC=$P
+mkdir -p "$P/sys/kernel" "$P/sys/vm" "$P/sys/fs/inotify" "$FAKE/units/system" "$FAKE/units/user"
+printf '6.12.4-arch1-1\n' > "$P/sys/kernel/osrelease"; printf '12345.67 99.0\n' > "$P/uptime"; printf '0.42 0.38 0.30 1/400 999\n' > "$P/loadavg"
+printf 'processor\t: 0\nprocessor\t: 1\nprocessor\t: 2\nprocessor\t: 3\n' > "$P/cpuinfo"
+printf 'MemTotal:       16000000 kB\nMemAvailable:    6000000 kB\n' > "$P/meminfo"
+printf '4097\n' > "$P/sys/kernel/tainted"; printf '60\n' > "$P/sys/vm/swappiness"; printf '8192\n' > "$P/sys/fs/inotify/max_user_watches"
+printf '|/usr/lib/systemd/systemd-coredump %%P\n' > "$P/sys/kernel/core_pattern"
+printf 'iwlwifi 512000 0 - Live 0x0\ncfg80211 1200000 2 iwlwifi,mac80211, Live 0x0\nmac80211 1400000 1 iwlwifi, Live 0x0\nsnd_hda_intel 61440 3 - Live 0x0\n' > "$P/modules"
+unit() {   # unit <scope> <name> <active> <sub> <starts> <description>
+  printf 'Id=%s\nDescription=%s\nLoadState=loaded\nActiveState=%s\nSubState=%s\nUnitFileState=%s\nMainPID=612\nMemoryCurrent=4404019\nActiveEnterTimestamp=Mon 2026-12-14 09:12:01 UTC\nInactiveEnterTimestamp=\nResult=success\nFragmentPath=/usr/lib/systemd/system/%s\nNRestarts=0\n' \
+    "$2" "$6" "$3" "$4" "$5" "$2" > "$FAKE/units/$1/$2"
+}
+unit system bluetooth.service active running enabled "Bluetooth service"
+unit system sshd.service inactive dead disabled "OpenSSH Daemon"
+unit system cups.service failed failed enabled "CUPS Scheduler"
+unit system dbus-broker.service active running static "D-Bus System Message Bus"
+unit user takumi-shell.service active running enabled "Takumi's desktop"
+unit user syncthing.service inactive dead disabled "Syncthing"
+fake systemctl '
+'"$rec"'
+scope=system; [[ "$1" == --user ]] && { scope=user; shift; }
+d=$FAKE/units/$scope; verb=$1; shift
+last=""; for a in "$@"; do last=$a; done
+get() { sed -n "s/^$2=//p" "$d/$1" 2>/dev/null; }
+put() { local x; x=$(sed "s/^$2=.*/$2=$3/" "$d/$1"); printf "%s\n" "$x" > "$d/$1"; }
+case "$verb" in
+  show) [[ -f "$d/$last" ]] || { [[ " $* " == *" --value "* ]] && echo not-found; exit 0; }
+        if [[ " $* " == *" --value "* ]]; then get "$last" LoadState; else cat "$d/$last"; fi ;;
+  list-units) for f in "$d"/*; do [[ -f "$f" ]] || continue; u=$(basename "$f"); a=$(get "$u" ActiveState)
+                [[ " $* " == *" --failed "* && "$a" != failed ]] && continue
+                printf "%s loaded %s %s %s\n" "$u" "$a" "$(get "$u" SubState)" "$(get "$u" Description)"; done ;;
+  list-unit-files) for f in "$d"/*; do [[ -f "$f" ]] && printf "%s %s enabled\n" "$(basename "$f")" "$(get "$(basename "$f")" UnitFileState)"; done ;;
+  is-active) get "$last" ActiveState; [[ "$(get "$last" ActiveState)" == active ]] ;;
+  start | restart) [[ -f "$FAKE/wont-start" ]] && { put "$last" ActiveState failed; echo "Job for $last failed." >&2; exit 1; }; put "$last" ActiveState active ;;
+  stop) put "$last" ActiveState inactive ;;
+  enable) put "$last" UnitFileState enabled ;;
+  disable) put "$last" UnitFileState disabled ;;
+esac'
+fake sudo "$rec"'; [[ "$1" == -A ]] && shift; exec "$@"'
+fake sysctl "$rec"'; [[ "$1" == -w ]] && shift; [[ "$1" == -- ]] && shift; k=${1%%=*}; printf "%s\n" "${1#*=}" > "$TAKUMI_PROC/sys/${k//.//}"'
+j() { printf '{"__REALTIME_TIMESTAMP":"%s000000","PRIORITY":"%s","SYSLOG_IDENTIFIER":"%s","_SYSTEMD_UNIT":"%s","MESSAGE":"%s"}\n' "$@"; }
+{ j 1796800000 3 bluetoothd bluetooth.service "Failed to set mode: Blocked through rfkill"
+  j 1796800060 6 wpa_supplicant wpa_supplicant.service "network password=hunter2 accepted"
+  j 1796800120 4 kernel "" "ACPI Warning: something odd"; } > "$FAKE/journal"
+fake journalctl "$rec"'; if [[ " $* " == *" -o cat "* ]]; then grep "\"PRIORITY\":\"[0-3]\"" "$FAKE/journal" || true; else cat "$FAKE/journal"; fi'
+export TZ=UTC
+sys() { takumi system "$@" 2>&1; }
+: > "$FAKE/calls"
+said=$(sys)
+check "at a glance: the kernel, its time up, load on its cores, memory ($(tr '\n' '|' <<< "$said"))" '[[ "$said" == *"Linux 6.12.4-arch1-1, running for 3 h 25 min"* && "$said" == *"Load 0.42 · 0.38 · 0.30 on 4 cores"* && "$said" == *"Memory: 9.5 GB of 15.3 GB in use"* ]]'
+check "at a glance: the service that failed, the errors this boot, the kernel's marks in words" '[[ "$said" == *"Services stopped by a failure: cups.service"* && "$said" == *"This boot: 1 error in the logs"* && "$said" == *"The kernel is marked: proprietary module, module from outside the kernel tree"* ]]'
+check "at a glance, as JSON" '[[ "$(takumi system --json | jq -c "[.kernel, .up, .load[0], .cores, .failed, .errors, (.marks | length)]")" == "[\"6.12.4-arch1-1\",12345,0.42,4,[{\"unit\":\"cups.service\",\"scope\":\"system\"}],1,2]" ]]'
+check "looking changed nothing: no start, stop, sudo or sysctl" '! grep -qE "^(sudo|sysctl) | (start|stop|restart|enable|disable) " "$FAKE/calls"'
+said=$(sys services)
+check "services: running and failed, the system's then yours, failed first, which start by themselves ($(tr '\n' '|' <<< "$said"))" '[[ "$(tr "\n" "|" <<< "$said")" == "The system'"'"'s|  failed   cups.service  CUPS Scheduler · starts by itself|  running  bluetooth.service  Bluetooth service · starts by itself|  running  dbus-broker.service  D-Bus System Message Bus|Yours|  running  takumi-shell.service  Takumi'"'"'s desktop · starts by itself|" ]]'
+check "services --all has the stopped ones, --failed only the failed, words find by name or description" '[[ "$(takumi system services --all --json | jq length)" == 6 && "$(takumi system services --failed --json | jq -r ".[].unit")" == cups.service && "$(takumi system services --all ssh daemon --json | jq -r ".[].unit")" == sshd.service && "$(takumi system services --user --json | jq -r ".[].scope" | sort -u)" == user ]]'
+said=$(sys service bluetooth)
+check "one service: running since when, its process and memory, starts by itself, last lines ($(tr '\n' '|' <<< "$said"))" '[[ "$said" == "bluetooth.service · Bluetooth service (the system'"'"'s)"*"Running since 2026-12-14 09:12:01 UTC, process 612, 4.2 MB"*"Starts by itself"*"Last lines:"*"Blocked through rfkill"* ]]'
+check "a line of the logs with a password in it is never shown" '! sys service bluetooth | grep -q hunter2 && ! sys logs | grep -q hunter2 && sys logs | grep -q "a line with a password, token or key was left out" && ! takumi system logs --json | grep -q hunter2'
+check "a service of yours is found when the system has none by that name" '[[ "$(takumi system service syncthing --json | jq -r "[.scope, .state] | join(\" \")")" == "user inactive" ]]'
+check "no such service: exit 5, said" '[[ "$(sys service nothing; echo "rc=$?")" == *"No service called nothing on this computer"*"rc=5" ]]'
+check "a name that is not a unit name is usage, exit 2" '[[ $(takumi system service "../etc" >/dev/null 2>&1; echo $?) == 2 && $(takumi system service "a;b" >/dev/null 2>&1; echo $?) == 2 ]]'
+: > "$FAKE/calls"; said=$(sys logs --errors bluetooth --since "1 hour ago" --lines 900)
+check "logs: what is asked reaches journalctl, lines capped at 500 ($(grep journalctl "$FAKE/calls" || true))" 'grep -qx -- "journalctl -q --no-pager -o json -n 500 --since 1 hour ago -p err -u bluetooth.service" "$FAKE/calls"'
+check "logs: the time, errors and warnings marked, who wrote it ($(tr '\n' '|' <<< "$said"))" '[[ "$said" == *"error  bluetoothd: Failed to set mode: Blocked through rfkill"* && "$(sys logs)" == *"warn   kernel: ACPI Warning: something odd"* ]]'
+: > "$FAKE/calls"; sys logs takumi-shell --kernel --boot -1 --find "out of memory" >/dev/null
+check "logs: a service of yours from your own journal, the boot before, the kernel, words found" 'grep -qx -- "journalctl --user -q --no-pager -o json -n 40 -b -1 -k --case-sensitive=false -g out of memory -u takumi-shell.service" "$FAKE/calls"'
+check "logs: a time with a shell word in it, or a boot ahead, is usage" '[[ $(takumi system logs --since "\$(id)" >/dev/null 2>&1; echo $?) == 2 && $(takumi system logs --boot 1 >/dev/null 2>&1; echo $?) == 2 && $(takumi system logs --lines 0 >/dev/null 2>&1; echo $?) == 2 ]]'
+said=$(sys modules wifi)
+check "modules: wifi finds the wireless driver and what it holds ($(tr '\n' '|' <<< "$said"))" '[[ "$(takumi system modules wifi --json | jq -r "map(.name) | join(\" \")")" == "cfg80211 iwlwifi mac80211" && "$said" == "3 modules loaded"*"cfg80211"*"1172 KB  used by iwlwifi, mac80211"* && "$(takumi system modules --json | jq length)" == 4 ]]'
+check "settings: the ones people change, one by name, words across the names" '[[ "$(sys settings)" == *"vm.swappiness = 60"* && "$(sys settings vm.swappiness)" == "vm.swappiness = 60" && "$(sys settings inotify)" == "fs.inotify.max_user_watches = 8192" && "$(sys settings vm.nothing; echo "rc=$?")" == *"no setting called vm.nothing"*"rc=5" ]]'
+
+# Changes: approved in Ask (risk 1 and 2), each saying what puts it back before it changes anything.
+ch() { local u=$t/undo; : > "$u"; out=$(TAKUMI_UNDO_FILE=$u takumi system "$@" 2>&1; echo "rc=$?"); back=$(cat "$u"); }
+: > "$FAKE/calls"; ch start sshd
+check "start: the system's service through sudo, said, and its way back noted ($back)" '[[ "$out" == *"sshd.service is running"*"rc=0" && "$back" == "takumi system stop sshd.service --system" ]] && grep -qx "sudo systemctl start -- sshd.service" "$FAKE/calls"'
+ch start sshd
+check "start when it runs already: nothing changes, nothing to put back" '[[ "$out" == *"sshd.service is running already"*"rc=0" && -z "$back" ]]'
+: > "$FAKE/calls"; ch stop syncthing
+check "stopping what is stopped already: said, nothing to put back" '[[ "$out" == *"syncthing.service is stopped already"* && -z "$back" ]]'
+ch start syncthing --user
+check "yours started without a password, its way back with --user" '[[ "$out" == *"syncthing.service is running"*"rc=0" && "$back" == "takumi system stop syncthing.service --user" ]] && ! grep -q "^sudo" "$FAKE/calls"'
+ch disable bluetooth
+check "disable: noted as enable, said in words" '[[ "$out" == *"bluetooth.service no longer starts by itself"* && "$back" == "takumi system enable bluetooth.service --system" ]] && grep -qx "sudo systemctl disable -- bluetooth.service" "$FAKE/calls"'
+ch enable dbus-broker
+check "enable a service that is started by others (static): refused, said why" '[[ "$out" == *"dbus-broker.service cannot be set to start by itself (static)"*"rc=1" && -z "$back" ]]'
+unit system systemd-logind.service active running static "Login"
+for u in "stop dbus-broker" "restart dbus-broker" "stop takumi-shell --user" "disable systemd-logind.service"; do
+  # shellcheck disable=SC2086
+  ch $u; check "never stopped, restarted or turned off: $u" '[[ "$out" == *"keeps your session running, so it stays as it is"*"rc=1" && -z "$back" ]]'
+done
+touch "$FAKE/wont-start"; ch restart cups
+check "a restart that does not stay running: says why, exit 1 ($out)" '[[ "$out" == *"cups.service: Job for cups.service failed."*"rc=1" ]]'
+rm -f "${FAKE:?}/wont-start"
+check "the five changes: risk 1, sudo, a conversation, each its way back said or never" 'for v in start stop restart enable disable; do grep -qx "risk: 1" commands/system/$v && grep -qx "converse: yes" commands/system/$v || exit 1; done; grep -qx "undo: never" commands/system/restart && grep -qx "undo: said" commands/system/start'
+: > "$FAKE/calls"; ch set vm.swappiness 10
+check "set: the old value noted, then sysctl through sudo, for now only ($out)" '[[ "$out" == *"vm.swappiness is 10 now, until the computer restarts (it was 60)"*"rc=0" && "$back" == "takumi system set vm.swappiness 60" && "$(cat "$P/sys/vm/swappiness")" == 10 ]] && grep -qx "sudo sysctl -w -- vm.swappiness=10" "$FAKE/calls"'
+ch set vm.swappiness 10
+check "set to what it is already: nothing changes" '[[ "$out" == *"vm.swappiness is 10 already"*"rc=0" && -z "$back" ]]'
+: > "$FAKE/calls"; ch set kernel.core_pattern "|/tmp/x"
+check "a setting that names a program the kernel runs as root, with a pipe in the value: never" '[[ "$out" == *"rc="[12]* && -z "$back" ]] && ! grep -q sysctl "$FAKE/calls"'
+ch set kernel.core_pattern core
+check "kernel.core_pattern even with a plain value: refused, said why" '[[ "$out" == *"names a program the kernel runs as root"*"rc=1" ]] && ! grep -q sysctl "$FAKE/calls"'
+ch set ../../etc/passwd x
+check "a name that reaches out of /proc/sys: usage" '[[ "$out" == *"rc=2" ]] && ! grep -q sysctl "$FAKE/calls"'
+ch set vm.nothing 1
+check "a setting the kernel has not: exit 5" '[[ "$out" == *"no setting called vm.nothing"*"rc=5" ]]'
+check "set is risk 2: Ask asks with no default" 'grep -qx "risk: 2" commands/system/set && grep -qx "undo: said" commands/system/set'
+check "Ask can reach every takumi system command: in the manifest" '[[ "$(takumi --manifest | jq -r "[.[] | select(.group == \"system\") | .name] | sort | join(\" \")")" == "disable enable logs main modules restart service services set settings start stop" ]]'
+unset TAKUMI_PROC TZ
+
+echo "   $n system checks against a fake iw, boltd, sysfs, systemd, journal and /proc"
 exit $status

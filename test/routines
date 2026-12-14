@@ -354,6 +354,26 @@ JS
   check "Instant.js names a command only when the words already do, risk 0 and a choice at most ($got)" '[[ "$got" == "takumi switch nightlight|takumi switch contrast on|takumi switch glass off|takumi health|takumi health battery|takumi screen shot|takumi files|-|-|-|-" ]]'
   got=$("$node_bin" -e 'const i = require(process.argv[1]); console.log(JSON.stringify(["", "[on|off]", "[--json] [a|b|c...]", "<name>", "[place] [--json]", "[--with <app id>] <file…>"].map(i.choicesOf)));' "$t/instant.js")
   check "Instant.js reads a usage: choices, nothing needed, or more than a choice ($got)" '[[ "$got" == "[[],[\"on\",\"off\"],[\"a\",\"b\",\"c\"],null,[],null]" ]]'
+  got=$("$node_bin" -e '
+    const i = require(process.argv[1]), m = require(process.argv[2]);
+    console.log(["services", "logs", "system", "modules"].map(q => { const r = i.match(m, q); return r ? r.line : "-"; }).join("|"));
+  ' "$t/instant.js" "$t/manifest.json")
+  check "Instant.js: the system's reads run at once by their names ($got)" '[[ "$got" == "takumi system services|takumi system logs|takumi system|takumi system modules" ]]'
+
+  # A reading of the system (shell/apps/Ask/SystemReading.js): which steps are read again, and what is drawn.
+  sed '/^\.pragma/d' shell/apps/Ask/SystemReading.js > "$t/system-reading.js"
+  got=$("$node_bin" -e '
+    const r = require(process.argv[1]);
+    const said = a => a.map(x => [x.status, x.word, x.line, x.figures.map(f => f.value + " " + f.unit).join(","), x.verbs.map(v => v.text + ">" + v.run.slice(3).join(" ")).join(",")].join(" / "));
+    const sys = {kernel: "6.12.4", up: 12345, load: [0.42, 0.4, 0.3], cores: 4, memory: {total: 16000000, available: 6000000}, marks: [], failed: [{unit: "cups.service", scope: "system"}], errors: 3};
+    const on = {unit: "bluetooth.service", scope: "system", description: "Bluetooth", state: "active", sub: "running", starts: "enabled", pid: 612, memory: 4404019, since: "2026-01-02 09:12:01 UTC", result: "success", restarts: 0, lines: []};
+    const down = Object.assign({}, on, {unit: "sync.service", scope: "user", state: "failed", sub: "failed", starts: "disabled", result: "exit-code", lines: [{message: "port taken"}]});
+    console.log(JSON.stringify([r.command("takumi system"), r.command("takumi system service sync --user"), r.command("takumi system logs"), r.command("takumi system service a;b"),
+      said(r.areas("takumi system", JSON.stringify(sys))), said(r.areas("takumi system service bluetooth", JSON.stringify(on))),
+      said(r.areas("takumi system service sync --user", JSON.stringify(down))), r.areas("takumi system", "not json"),
+      r.when("2026-12-15 09:12:01 UTC", new Date(2026, 11, 15)), r.when("2026-12-14 09:12:01 UTC", new Date(2026, 11, 15))]));
+  ' "$t/system-reading.js")
+  check "SystemReading.js: the system and a service read again, drawn with their figures, a failed one red, each verb pressed through intent run ($got)" '[[ "$got" == "[[\"takumi\",\"system\",\"--json\"],[\"takumi\",\"system\",\"service\",\"sync\",\"--user\",\"--json\"],null,null,[\"failed / Linux 6.12.4 / Running for 3 h 25 min. cups.service stopped by a failure / 0.42 on 4 cores,9.5 of 15.3 GB,3  / Restart cups>--pressed --said Restart cups.service system restart cups.service --system,Errors this boot>--pressed --said Errors this boot system logs --errors\"],[\"ok / running / Running since 2026-01-02 09:12, process 612. It starts by itself / 4.2 MB / Restart>--pressed --said Restart bluetooth.service system restart bluetooth.service --system,Stop>--pressed --said Stop bluetooth.service system stop bluetooth.service --system,Stop starting by itself>--pressed --said Stop bluetooth.service starting by itself system disable bluetooth.service --system\"],[\"failed / failed / Stopped by a failure (exit-code) at 2026-01-02 09:12: port taken. It starts only when asked /  / Restart>--pressed --said Restart sync.service system restart sync.service --user,Start by itself>--pressed --said Start sync.service by itself system enable sync.service --user\"],[],\"09:12\",\"2026-12-14 09:12\"]" ]]'
 
 fi
 

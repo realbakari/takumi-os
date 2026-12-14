@@ -94,7 +94,10 @@ those areas again as it shows, and draws each as the Computer Health window
 does, its name and word, its sentence, its figures in tabular numbers with the
 unit dimmer than the value, marked "now", and what can be done ("Stop charging
 at 80%"), which runs in Ask on a press. Only a status that waits on you
-(amber) or failed (red) takes a colour.
+(amber) or failed (red) takes a colour. A conversation that ran `takumi system` or
+`takumi system service <name>` draws the kernel or that service the same way,
+with Restart, Stop and Start, each run through `takumi intent run --pressed`
+([system.md](system.md#in-ask)).
 
 **Changes.** Under a conversation that changed something: "Changed 2 things",
 with **Undo** while any of it can be put back (`takumi intent undo --json
@@ -268,7 +271,7 @@ install or start); `use` and `remove` 0, 1 not on this computer, 2 usage.
 | `takumi intent --plan <request>` | prints the lines the model would run first as one JSON array, `["takumi switch bluetooth"]`; runs and writes nothing |
 | `takumi intent setup [claude\|anthropic\|openai\|local]` | sets it up; with no word, the engine in use, else Claude |
 | `takumi intent model [model\|default]` | shows the model, or chooses another: `takumi intent model gpt-5.2` |
-| `takumi intent run [--said <words>] <group> [name] [argument…]` | runs one risk 0 command at once, checked against the manifest as a model's call is, and keeps it in the transcript as a conversation of its own (what was typed, what ran, its inverse, its last words); a command that needs approval is refused with exit 3. Ask's instant command runs through it |
+| `takumi intent run [--said <words>] [--pressed] <group> [name] [argument…]` | runs one risk 0 command at once, checked against the manifest as a model's call is, and keeps it in the transcript as a conversation of its own (what was typed, what ran, its inverse, its last words); a command that needs approval is refused with exit 3. Ask's instant command runs through it. `--pressed` is a reading's verb you pressed: the press is the approval, so a command above risk 0 runs too, where it can ask for a password, and is kept as approved |
 | `takumi intent undo [number\|conversation] [--json]` | today's conversations that changed something, each change with what puts it back; with a number (or a conversation's id, as Earlier passes) puts that conversation's changes back |
 | `takumi mcp serve` | Takumi's commands as MCP tools, on stdin and stdout |
 

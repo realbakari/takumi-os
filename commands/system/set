@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Change one of the kernel's settings (sysctl) until the computer restarts, saying what it was so it can be put back
+usage: <name> <value>
+example: takumi system set vm.swappiness 10
+example: takumi system set fs.inotify.max_user_watches 524288
+risk: 2
+sudo: yes
+converse: yes
+title: Change a kernel setting
+undo: said
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; . "$l/undo.sh"; break; }; done
+declare -F system_sysctl_path >/dev/null && declare -F undo_note >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# sysctl -w through sudo (docs/system.md). Only for now: the computer starts with its own settings again, so a
+# wrong value never outlives a restart. The old value is noted first (undo_note), so takumi intent undo puts it
+# back. A setting that names a program the kernel runs as root (kernel.core_pattern, kernel.modprobe, …) is never
+# changed here: that would hand out a root shell. Exit status: 0 changed, or it was that already · 1 refused,
+# or the kernel would not take it · 2 usage · 5 no setting by that name.
+use="Usage: takumi system set <name> <value>"
+(( $# == 2 )) || { echo "$use" >&2; exit 2; }
+key=$1 value=$2
+path=$(system_sysctl_path "$key") || { echo "$use" >&2; exit 2; }
+ok='^[A-Za-z0-9 _.:,/+-]+$'
+[[ "$value" =~ $ok && ${#value} -le 256 ]] || core_fail 2 "$(words "{value} is not a value a kernel setting takes" value="$value")"
+system_sysctl_runs "$key" && core_fail 1 "$(words "{name} names a program the kernel runs as root, so Takumi does not change it" name="$key")"
+[[ -f "$path" ]] || core_fail 5 "$(words "The kernel has no setting called {name}" name="$key")"
+old=$(tr '\t\n' '  ' 2>/dev/null < "$path" | sed -e 's/  */ /g' -e 's/ *$//') \
+  || core_fail 1 "$(words "{name} cannot be read, so it could not be put back; it stays as it is" name="$key")"
+want=$(sed -e 's/  */ /g' -e 's/ *$//' <<< "$value")
+[[ "$old" == "$want" ]] && { core_done "$(words "{name} is {value} already" name="$key" value="$want")"; exit 0; }
+undo_note system set "$key" "$old"
+core_note "$(words "Setting {name} to {value}…" name="$key" value="$want")"
+# sudo: sysctl writes the kernel setting $key, /proc/sys/<$key with dots as slashes>; no file on disk changes
+out=$(core_sudo "Changing a kernel setting needs your password" sysctl -w -- "$key=$want" 2>&1) \
+  || core_fail 1 "$(words "The kernel kept {name} as {value}: {why}" name="$key" value="$old" why="$(sed -e 's/^sudo: //' -e 's/^sysctl: //' <<< "$out" | sed '/^[[:space:]]*$/d' | tail -n 1)")"
+core_done "$(words "{name} is {value} now, until the computer restarts (it was {old})" name="$key" value="$want" old="$old")"

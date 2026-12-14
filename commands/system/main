@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The system beneath the desktop at a glance: the kernel, how long it has run, the load, memory, services that stopped, errors this boot
+usage: [--json]
+example: takumi system
+risk: 0
+title: System
+words: kernel linux uname uptime load systemd services
+glyph: chip
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; break; }; done
+declare -F system_proc >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Reads /proc (the kernel's release, uptime, load, memory and taint), asks systemd which services failed, the
+# system's and yours, and counts this boot's errors in the journal (docs/system.md). Nothing is changed and
+# nothing is asked. --json is the same as one object: {kernel, up, load, cores, memory: {total, available} in
+# kB, marks, failed: [{unit, scope}], errors}. Exit status: 0 · 1 /proc cannot be read, or jq is missing · 2 usage.
+json=no
+for a in "$@"; do
+  case "$a" in
+    --json) json=yes ;;
+    *) echo "usage: takumi system [--json]" >&2; exit 2 ;;
+  esac
+done
+command -v jq >/dev/null || { echo "takumi system needs jq" >&2; exit 1; }
+p=$(system_proc)
+[[ -r "$p/uptime" && -r "$p/loadavg" ]] || { echo "takumi system reads /proc, which this computer does not have" >&2; exit 1; }
+kernel=$(cat "$p/sys/kernel/osrelease" 2>/dev/null || uname -r)
+up=$(awk '{ printf "%d", $1 }' "$p/uptime")
+read -r l1 l5 l15 _ < "$p/loadavg"
+cores=$(grep -c '^processor' "$p/cpuinfo" 2>/dev/null || true); [[ "$cores" =~ ^[1-9][0-9]*$ ]] || cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+total=$(awk '/^MemTotal:/ { print $2 }' "$p/meminfo" 2>/dev/null); avail=$(awk '/^MemAvailable:/ { print $2 }' "$p/meminfo" 2>/dev/null)
+marks=$(system_taints "$(cat "$p/sys/kernel/tainted" 2>/dev/null || echo 0)" | cut -d' ' -f2-)
+failed=$(for s in system user; do
+  system_ctl "$s" list-units --failed --plain --no-legend --no-pager 2>/dev/null | awk -v s="$s" '{ sub(/^[^A-Za-z0-9]+/, ""); if ($1 != "") print $1 "\t" s }'
+done)
+errors=$(journalctl -b 0 -p err -q --no-pager -o cat 2>/dev/null | wc -l | tr -d ' ')
+out=$(jq -n --arg kernel "$kernel" --argjson up "${up:-0}" --arg l1 "$l1" --arg l5 "$l5" --arg l15 "$l15" \
+  --argjson cores "$cores" --argjson total "${total:-0}" --argjson avail "${avail:-0}" --arg marks "$marks" \
+  --arg failed "$failed" --argjson errors "${errors:-0}" '{
+    kernel: $kernel, up: $up, load: [$l1, $l5, $l15 | tonumber], cores: $cores,
+    memory: {total: $total, available: $avail},
+    marks: ($marks | split("\n") | map(select(. != ""))),
+    failed: ($failed | split("\n") | map(select(. != "") | split("\t") | {unit: .[0], scope: .[1]})),
+    errors: $errors }')
+[[ $json == yes ]] && { printf '%s\n' "$out"; exit 0; }
+
+d=$((up / 86400)) h=$((up % 86400 / 3600)) m=$((up % 3600 / 60))
+if (( d > 0 )); then ran=$(words "{d} d {h} h" d="$d" h="$h"); elif (( h > 0 )); then ran=$(words "{h} h {m} min" h="$h" m="$m"); else ran=$(words "{m} min" m="$m"); fi
+words "Linux {kernel}, running for {time}" kernel="$kernel" time="$ran"
+words "Load {a} · {b} · {c} on {n} cores" a="$l1" b="$l5" c="$l15" n="$cores"
+if (( ${total:-0} > 0 )); then
+  words "Memory: {used} GB of {total} GB in use" used="$(awk -v t="$total" -v a="${avail:-0}" 'BEGIN { printf "%.1f", (t - a) / 1048576 }')" total="$(awk -v t="$total" 'BEGIN { printf "%.1f", t / 1048576 }')"
+fi
+if [[ -z "$failed" ]]; then
+  words "Services: every one that should run is running"
+else
+  words "Services stopped by a failure: {names}" names="$(awk -F'\t' '{ printf "%s%s%s", (NR > 1 ? ", " : ""), $1, ($2 == "user" ? " (yours)" : "") }' <<< "$failed")"
+  echo "  takumi system service <name> says why"
+fi
+if (( ${errors:-0} > 0 )); then words_n "$errors" "This boot: {n} error in the logs (takumi system logs --errors)" "This boot: {n} errors in the logs (takumi system logs --errors)"
+else words "This boot: no errors in the logs"; fi
+if [[ -n "$marks" ]]; then words "The kernel is marked: {why}" why="$(paste -sd, - <<< "$marks" | sed 's/,/, /g')"; fi

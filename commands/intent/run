@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Run one takumi command that is safe to run at once, as Ask's instant command does, and keep it in the transcript with the way to put it back
-usage: [--said <words>] <group> [name] [argument…]
+usage: [--said <words>] [--pressed] <group> [name] [argument…]
 example: takumi intent run --said "glass off" switch glass off
+example: takumi intent run --pressed --said "Restart" system restart bluetooth
 risk: 0
 title: Run a command for Ask
 words: instant run command ask assistant intent now
@@ -19,10 +20,15 @@ command -v jq >/dev/null || { echo "takumi: this needs jq" >&2; exit 1; }
 # line as what ran, with the line that puts it back when its command declares one, so it shows in Ask's history
 # and Earlier and `takumi intent undo` can take it back. In the window (TAKUMI_CORE=1) it first says
 # `run <id>`, then speaks as the command does. See docs/intent.md, "The instant command".
+# --pressed is a reading's verb that you pressed in Ask (Restart, Stop, Start under a service): the press is your
+# approval, so a command above risk 0 runs too, where it can ask for a password, and is kept as approved.
 # Exit status: the command's own · 2 usage · 3 not a command that runs at once.
-usage() { echo "usage: takumi intent run [--said <words>] <group> [name] [argument…]" >&2; exit 2; }
-said=""
-if [[ "${1:-}" == "--said" ]]; then [[ $# -ge 2 ]] || usage; said=$2; shift 2; fi
+usage() { echo "usage: takumi intent run [--said <words>] [--pressed] <group> [name] [argument…]" >&2; exit 2; }
+said="" pressed=""
+while [[ "${1:-}" == --said || "${1:-}" == --pressed ]]; do
+  if [[ "$1" == --pressed ]]; then pressed=yes; shift; continue; fi
+  [[ $# -ge 2 ]] || usage; said=$2; shift 2
+done
 [[ $# -ge 1 && "$1" != -* ]] || usage
 
 manifest=$(intent_manifest)
@@ -36,7 +42,7 @@ fi
 [[ -n "$call" ]] || call=$(intent_call "$manifest" "${group}_main" "$(jq -cn '{args: $ARGS.positional}' --args "$@")")
 why=$(jq -r '.why // ""' <<< "$call")
 if [[ -n "$why" ]]; then echo "takumi: $why" >&2; exit 3; fi
-if [[ "$(jq -r '.risk // 1' <<< "$call")" != 0 ]]; then
+if [[ -z "$pressed" && "$(jq -r '.risk // 1' <<< "$call")" != 0 ]]; then
   echo "takumi: $(jq -r .line <<< "$call") changes something you approve first: ask for it instead" >&2
   exit 3
 fi
@@ -45,12 +51,17 @@ line=$(jq -r .line <<< "$call")
 intent_begin
 trap intent_end EXIT
 [[ "${TAKUMI_CORE:-}" != 1 ]] || printf 'run %s\n' "$intent_id"
-intent_log "$(jq -cn --arg r "${said:-$line}" '{request: $r, via: "instant"}')"
+intent_log "$(jq -cn --arg r "${said:-$line}" --arg v "${pressed:+pressed}" '{request: $r, via: (if $v == "" then "instant" else $v end)}')"
 intent_undo_arm
 rc=0
-intent_run_now "$call" || rc=$?
+if [[ -n "$pressed" ]]; then
+  intent_run_for_person "$call" || rc=$?
+  printf '%s\n' "$intent_said" > "$intent_tmp/out"
+else
+  intent_run_now "$call" || rc=$?
+fi
 intent_undo_read "$call" "$rc"
-intent_log "$(intent_ran_json "$line" "$rc" 0)"
+intent_log "$(intent_ran_json "$line" "$rc" 0 ${pressed:+approved})"
 # Its last words are the conversation's answer, as the assistant's would be.
 last=$(grep -v '^[[:space:]]*$' "$intent_tmp/out" | tail -n 1 | head -c 300 || true)
 [[ -z "$last" ]] || intent_log "$(jq -cn --arg s "$last" '{said: $s}')"

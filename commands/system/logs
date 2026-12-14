@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What the system wrote in its logs, this boot or since a time, for one service or the kernel, errors or warnings only, or lines with words in them
+usage: [<service>] [--user] [--errors|--warnings] [--kernel] [--since <when>] [--boot <0|-1|…>] [--lines <n>] [--find <words>] [--json]
+example: takumi system logs --errors
+example: takumi system logs bluetooth --since "1 hour ago"
+example: takumi system logs --kernel --warnings
+risk: 0
+title: System logs
+words: journal journalctl log errors warnings dmesg kernel
+glyph: doc
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; break; }; done
+declare -F system_journal_json >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The journal through journalctl -o json (docs/system.md): this boot's last 40 lines unless asked for more (500
+# at most), another boot (--boot -1 is the one before), or since a time ("1 hour ago", "today", "09:00").
+# A service's lines with its name, the kernel's with --kernel. A line with a password, a token, a key or a
+# Wi-Fi passphrase in it is left out whole. --json is one object a line: {at, unit, from, level, message}, level
+# 0 (emergency) to 7 (debug). Exit status: 0 · 1 journalctl or jq is missing · 2 usage.
+use="Usage: takumi system logs [<service>] [--user] [--errors|--warnings] [--kernel] [--since <when>] [--boot <n>] [--lines <n>] [--find <words>] [--json]"
+when='^[A-Za-z0-9 :+.-]+$' word="" user=no level="" kernel=no since="" boot=0 n=40 find="" json=no
+while (( $# )); do
+  case "$1" in
+    --user) user=yes ;;
+    --errors) level=err ;;
+    --warnings) level=warning ;;
+    --kernel) kernel=yes ;;
+    --json) json=yes ;;
+    --since | --boot | --lines | --find)
+      (( $# >= 2 )) || { echo "$use" >&2; exit 2; }
+      case "$1" in
+        --since) [[ "$2" =~ $when && ${#2} -le 40 ]] || { echo "$use" >&2; exit 2; }; since=$2 ;;
+        --boot) [[ "$2" =~ ^(0|-[1-9][0-9]?)$ ]] || { echo "$use" >&2; exit 2; }; boot=$2 ;;
+        --lines) [[ "$2" =~ ^[1-9][0-9]{0,2}$ ]] || { echo "$use" >&2; exit 2; }; n=$(( $2 > 500 ? 500 : $2 )) ;;
+        --find) [[ -n "$2" && ${#2} -le 100 ]] || { echo "$use" >&2; exit 2; }; find=$2 ;;
+      esac
+      shift ;;
+    -*) echo "$use" >&2; exit 2 ;;
+    *) [[ -z "$word" ]] || { echo "$use" >&2; exit 2; }; word=$1 ;;
+  esac
+  shift
+done
+command -v journalctl >/dev/null && command -v jq >/dev/null || { echo "takumi system logs needs journalctl and jq" >&2; exit 1; }
+args=(-q --no-pager -o json -n "$n")
+if [[ -n "$since" ]]; then args+=(--since "$since"); else args+=(-b "$boot"); fi
+[[ -n "$level" ]] && args+=(-p "$level")
+[[ $kernel == yes ]] && args+=(-k)
+[[ -n "$find" ]] && args+=(--case-sensitive=false -g "$find")
+if [[ -n "$word" ]]; then
+  unit=$(system_unit "$word") || { echo "$use" >&2; exit 2; }
+  [[ $user == no ]] && [[ "$(system_scope "$unit" || true)" == user ]] && user=yes
+  args+=(-u "$unit")
+fi
+[[ $user == yes ]] && args=(--user "${args[@]}")
+out=$(journalctl "${args[@]}" 2>/dev/null | system_journal_json || true)
+[[ $json == yes ]] && { [[ -z "$out" ]] || printf '%s\n' "$out"; exit 0; }
+[[ -n "$out" ]] || { words "Nothing in the logs for that"; exit 0; }
+jq -r --arg today "$(date +%Y-%m-%d)" '
+  (.at | if strflocaltime("%Y-%m-%d") == $today then strflocaltime("%H:%M:%S") else strflocaltime("%b %d %H:%M") end) as $t
+  | (if .level <= 3 then "error  " elif .level == 4 then "warn   " else "       " end) as $l
+  | "\($t)  \($l)\(.from | if . == "" then "" else . + ": " end)\(.message)"' <<< "$out"

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: One service: whether it runs and since when, its process and memory, whether it starts by itself, why it stopped, and its last lines in the logs
+usage: <service> [--user|--system] [--json]
+example: takumi system service bluetooth
+risk: 0
+glyph: pulse
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; break; }; done
+declare -F system_show >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# systemctl show and the unit's last eight lines in the journal, lines with a password or a key in them left
+# out (docs/system.md). A name without a kind is a service (bluetooth is bluetooth.service); the system's is
+# looked for first, then yours. --json: {unit, scope, description, state, sub, starts, pid, memory, since,
+# result, file, restarts, lines}. Exit status: 0 · 1 systemctl or jq is missing · 2 usage · 5 no such service.
+use="Usage: takumi system service <service> [--user|--system] [--json]"
+word="" want="" json=no
+for a in "$@"; do
+  case "$a" in
+    --user) want=user ;;
+    --system) want=system ;;
+    --json) json=yes ;;
+    -*) echo "$use" >&2; exit 2 ;;
+    *) [[ -z "$word" ]] || { echo "$use" >&2; exit 2; }; word=$a ;;
+  esac
+done
+unit=$(system_unit "$word") || { echo "$use" >&2; exit 2; }
+command -v systemctl >/dev/null && command -v jq >/dev/null || { echo "takumi system service needs systemd and jq" >&2; exit 1; }
+scope=$(system_scope "$unit" "$want") || core_fail 5 "$(words "No service called {name} on this computer" name="$word")"
+info=$(system_show "$scope" "$unit")
+if [[ "$scope" == user ]]; then lines=$(journalctl --user -u "$unit" -n 8 -q --no-pager -o json 2>/dev/null | system_journal_json || true)
+else lines=$(journalctl -u "$unit" -n 8 -q --no-pager -o json 2>/dev/null | system_journal_json || true); fi
+out=$(jq -n --argjson i "$info" --arg scope "$scope" --arg lines "$lines" '{
+    unit: $i.Id, scope: $scope, description: ($i.Description // ""), state: ($i.ActiveState // ""), sub: ($i.SubState // ""),
+    starts: ($i.UnitFileState // ""), pid: (($i.MainPID // "0") | tonumber? // 0),
+    memory: (($i.MemoryCurrent // "") | tonumber? // null | if . != null and . > 1e18 then null else . end),
+    since: (if ($i.ActiveState // "") == "active" then $i.ActiveEnterTimestamp else $i.InactiveEnterTimestamp end // "" | sub("^[A-Za-z]+ "; "")),
+    result: ($i.Result // ""), file: ($i.FragmentPath // ""), restarts: (($i.NRestarts // "0") | tonumber? // 0),
+    lines: ($lines | split("\n") | map(select(. != "") | fromjson)) }')
+[[ $json == yes ]] && { printf '%s\n' "$out"; exit 0; }
+jq -r --arg whose "$(if [[ $scope == user ]]; then words "yours"; else words "the system's"; fi)" '
+  def mb: if . == null then "" elif . >= 1073741824 then "\(. / 1073741824 * 10 | round / 10) GB" else "\(. / 1048576 * 10 | round / 10) MB" end;
+  "\(.unit) · \(.description) (\($whose))",
+  (if .state == "active" then "Running since \(.since)" + (if .pid > 0 then ", process \(.pid)" else "" end) + (if .memory != null then ", \(.memory | mb)" else "" end)
+   elif .state == "failed" then "Stopped by a failure (\(.result)) at \(.since)"
+   elif .state == "activating" then "Starting"
+   else "Off" + (if .since != "" then " since \(.since)" else "" end) end),
+  (if .starts == "enabled" then "Starts by itself" elif .starts == "disabled" then "Starts only when asked" elif .starts == "masked" then "Masked: nothing can start it" elif .starts == "static" then "Started by something else that needs it" else empty end),
+  (if .restarts > 0 then "Restarted \(.restarts) times" else empty end),
+  (if (.lines | length) > 0 then "Last lines:", (.lines[] | "  \(.at | strflocaltime("%H:%M:%S"))  \(.message)") else empty end)' <<< "$out"

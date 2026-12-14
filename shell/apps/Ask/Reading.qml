@@ -5,15 +5,19 @@
 // It is read as the conversation shows, so it says "now": an answer from yesterday keeps its words, the reading
 // beside it is today's. A verb is the person's own press, as in the Health window; one that is a conversation runs
 // in Ask (acted). Only the colour of a status that waits on you (amber) or failed (red) is used. See docs/ask.md.
+// A step that ran `takumi system` or `takumi system service <name>` is read the same way, through SystemReading.js:
+// the kernel and the services, or one service with Restart, Stop and Start (docs/system.md).
 import QtQuick
 import Quickshell.Io
 import "../Look"
 import "../Parts"
+import "SystemReading.js" as SystemReading
 
 Column {
     id: reading
     objectName: "reading"
     property string line: ""                 // the step's takumi line: "takumi health battery storage"
+    readonly property var system: SystemReading.command(line)   // its reader when it looked at the system, or null
     signal acted(var argv, string words)
     readonly property var areas: {
         const w = line.replace(/^takumi\s+health(\s+main)?\s*/, "").split(/\s+/).filter(x => /^[a-z]+$/.test(x));
@@ -26,10 +30,15 @@ Column {
 
     Process {
         id: reader
-        running: reading.line.startsWith("takumi health")
-        command: ["takumi", "health", "--json"].concat(reading.areas)
+        running: reading.line.startsWith("takumi health") || reading.system !== null
+        command: reading.system ?? ["takumi", "health", "--json"].concat(reading.areas)
         stdout: StdioCollector {
             onStreamFinished: {
+                if (reading.system) {
+                    reading.shown = SystemReading.areas(reading.line, text, (t, a) => Words.tr(t, a));
+                    reading.readAt = Date.now() / 1000;
+                    return;
+                }
                 try {
                     const v = JSON.parse(text);
                     // Areas it named, as they are; the whole computer, only what waits on you or failed (or, when

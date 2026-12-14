@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The services running on this computer, the system's and yours, with which start by themselves; --failed for the ones that stopped
+usage: [--user|--system] [--all|--failed] [--json] [<words>]
+example: takumi system services
+example: takumi system services --failed
+example: takumi system services bluetooth
+risk: 0
+title: Services
+words: systemd systemctl units daemons background
+glyph: pulse
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/system.sh" ]] && { . "$l/system.sh"; . "$l/core.sh"; break; }; done
+declare -F system_ctl >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# systemd's services (systemctl list-units and list-unit-files, docs/system.md): those that run or failed,
+# --all for the stopped ones too, --failed for only those that failed. Words keep the services whose name or
+# description has every one of them. --json is [{unit, scope, description, state, sub, starts}], starts being
+# systemd's own word (enabled, disabled, static, …). Exit status: 0 · 1 systemctl or jq is missing · 2 usage.
+use="Usage: takumi system services [--user|--system] [--all|--failed] [--json] [<words>]"
+scopes="system user" which=running json=no find=()
+for a in "$@"; do
+  case "$a" in
+    --user) scopes=user ;;
+    --system) scopes=system ;;
+    --all) which=all ;;
+    --failed) which=failed ;;
+    --json) json=yes ;;
+    -*) echo "$use" >&2; exit 2 ;;
+    *) find+=("$a") ;;
+  esac
+done
+command -v systemctl >/dev/null && command -v jq >/dev/null || { echo "takumi system services needs systemd and jq" >&2; exit 1; }
+rows=$(for s in $scopes; do
+  files=$(system_ctl "$s" list-unit-files --type=service --no-legend --no-pager 2>/dev/null | awk '{ print $1 "\t" $2 }')
+  system_ctl "$s" list-units --type=service --all --plain --no-legend --no-pager 2>/dev/null \
+    | files=$files awk -v s="$s" 'BEGIN { n = split(ENVIRON["files"], f, "\n"); for (i = 1; i <= n; i++) { split(f[i], kv, "\t"); st[kv[1]] = kv[2] } }
+        { sub(/^[^A-Za-z0-9]+/, ""); if ($1 == "" || $2 == "not-found") next
+          d = $0; sub(/^[^ \t]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", d)
+          printf "%s\t%s\t%s\t%s\t%s\t%s\n", $1, s, d, $3, $4, (($1 in st) ? st[$1] : "") }'
+done)
+out=$(jq -Rn --arg which "$which" --arg find "${find[*]:-}" '
+  [inputs | split("\t") | select(length >= 6) | {unit: .[0], scope: .[1], description: .[2], state: .[3], sub: .[4], starts: .[5]}]
+  | map(select(if $which == "failed" then .state == "failed" elif $which == "running" then .state != "inactive" else true end))
+  | ($find | ascii_downcase | split(" ") | map(select(. != ""))) as $w
+  | map(select(((.unit + " " + .description) | ascii_downcase) as $t | all($w[]; . as $x | $t | contains($x))))
+  | sort_by(.scope != "system", .state != "failed", .unit)' <<< "$rows")
+[[ $json == yes ]] && { printf '%s\n' "$out"; exit 0; }
+if [[ "$(jq length <<< "$out")" == 0 ]]; then
+  case "$which" in failed) words "No service has stopped by a failure" ;; *) words "No service like that" ;; esac
+  exit 0
+fi
+jq -r --arg sys "$(words "The system's")" --arg yours "$(words "Yours")" '
+  def said: if .state == "failed" then "failed"
+    elif .state == "active" and .sub == "running" then "running"
+    elif .state == "active" and .sub == "exited" then "done"
+    elif .state == "active" then .sub
+    elif .state == "activating" then "starting"
+    elif .state == "deactivating" then "stopping"
+    else "off" end;
+  def starts: if .starts == "enabled" or .starts == "enabled-runtime" then " · starts by itself" elif .starts == "masked" then " · masked" else "" end;
+  group_by(.scope) | sort_by(.[0].scope != "system")[]
+  | (if .[0].scope == "system" then $sys else $yours end),
+    (.[] | "  \(said | . + (" " * ([9 - length, 1] | max)))\(.unit)\(if .description != "" and .description != .unit then "  \(.description)" else "" end)\(starts)")' <<< "$out"

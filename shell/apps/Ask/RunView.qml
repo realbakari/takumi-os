@@ -6,6 +6,7 @@ import Quickshell.Io
 import "../Look"
 import "../Parts"
 import "History.js" as History
+import "SystemReading.js" as SystemReading
 
 Column {
     id: view
@@ -41,9 +42,10 @@ Column {
     function riskOf(s) { return s.risk !== undefined ? s.risk : (store ? store.risk(s.line ?? "") : 1); }
     function isLook(s) { return s.state === "done"; }
     readonly property var looks: finished ? allSteps.filter(s => isLook(s)) : []
-    // The health it looked at, drawn as readings under the answer (Reading.qml), once each.
+    // The health or the system it looked at, drawn as readings under the answer (Reading.qml), once each.
     readonly property var readings: finished && !isRoutine
-        ? allSteps.filter(s => s.state === "done" && String(s.line ?? "").startsWith("takumi health")).map(s => s.line).filter((l, i, a) => a.indexOf(l) === i) : []
+        ? allSteps.filter(s => s.state === "done" && (String(s.line ?? "").startsWith("takumi health") || SystemReading.command(s.line) !== null))
+            .map(s => s.line).filter((l, i, a) => a.indexOf(l) === i) : []
     readonly property var kept: finished ? allSteps.filter(s => !isLook(s)) : []
     // The record of what it changed, read back from the transcript (History.js): for the live one once it is written.
     readonly property var record: liveView ? (store ? store.run(talk.runId) : null) : run
