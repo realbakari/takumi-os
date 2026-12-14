@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open a web address in your browser and return at once: what $BROWSER names, for command-line tools that sign you in through the browser
+usage: <address>
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The session's BROWSER (config/niri/takumi/defaults.kdl). xdg-open, outside GNOME and KDE, runs the browser in
+# the foreground when it is not open yet, so a tool that waits for its opener (gh auth login waits before it
+# asks GitHub whether you typed the code) waited until the browser was closed, and the browser's warnings
+# went into its terminal. gio open hands the address to the default browser and returns. Exit: 0 · 2 usage ·
+# 1 nothing could open it.
+[[ $# -eq 1 && -n "$1" ]] || { echo "usage: takumi app browse <address>" >&2; exit 2; }
+if command -v gio >/dev/null && gio open "$1" >/dev/null 2>&1; then exit 0; fi
+command -v xdg-open >/dev/null || { echo "takumi: nothing here opens web addresses" >&2; exit 1; }
+if command -v setsid >/dev/null; then setsid -f xdg-open "$1" >/dev/null 2>&1 </dev/null; else xdg-open "$1" >/dev/null 2>&1 </dev/null & fi

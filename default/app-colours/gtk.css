@@ -1,7 +1,8 @@
-/* The theme's colours for GTK 3 and 4 (libadwaita's named colours). Three depths, as in the Core: the
-   header is a band of the surface, the sidebar sits halfway, and the page (the view) is the background,
-   the deepest, so what you work on is never the brightest thing in the window. They are a little
-   see-through when the theme asks for glass; {{opacity}} is 1.0 otherwise. */
+/* The theme's colours for GTK 3 and 4 (libadwaita's named colours). GTK 3 reads gtk-3.css, this file
+   without the rules only GTK 4 knows (takumi theme render). Three depths, as in the Core: the header is a
+   band of the surface, the sidebar sits halfway, and the page (the view) is the background, the deepest, so
+   what you work on is never the brightest thing in the window. They are a little see-through when the theme
+   asks for glass; {{opacity}} is 1.0 otherwise. */
 @define-color accent_color {{accent}};
 @define-color accent_bg_color {{accent}};
 @define-color accent_fg_color {{background}};
@@ -28,7 +29,7 @@
 
 /* libadwaita 1.6+ reads its colours from CSS custom properties on :root (replacing @define-color); without
    overriding them here, GNOME's default accent blue and Adwaita surfaces bleed through Takumi's theme.
-   GTK 3 ignores :root and uses @define-color above. */
+   GTK 3 cannot read :root, so its copy (gtk-3.css) leaves this out and uses @define-color above. */
 :root {
   --accent-color: {{accent}};
   --accent-bg-color: {{accent}};

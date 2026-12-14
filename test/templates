@@ -29,6 +29,7 @@ glass = true
 HOME=$t/home TAKUMI_RENDER_OUT=$t/glassy commands/theme/render glassy day >/dev/null
 HOME=$t/home TAKUMI_RENDER_OUT=$t/solid commands/theme/render ion day >/dev/null
 check "glass: foot's alpha below 1" 'grep -qx "alpha=0.86" "$t/glassy/foot-theme.ini" && grep -qx "alpha=1.0" "$t/solid/foot-theme.ini"'
+check "GTK 3 gets gtk-3.css: the same colours without the rules only GTK 4 reads" 'grep -qx "@define-color window_bg_color alpha(#0b0f14, 1.0);" "$t/solid/gtk-3.css" && ! grep -qE "^[^ /*].*(:root|:focus-visible|:focus-within)" "$t/solid/gtk-3.css" && grep -q "^:root {" "$t/solid/gtk.css" && grep -q "scrollbar slider:hover {" "$t/solid/gtk-3.css" && [[ "$(grep -c "^}" "$t/solid/gtk-3.css")" == "$(grep -c "{[[:space:]]*\$" "$t/solid/gtk-3.css")" ]] && grep -q "gtk-3.css" config/gtk-3.0/gtk.css'
 check "glass: GTK's window see-through, solid without" 'grep -qx "@define-color window_bg_color alpha(#0b0f14, 0.86);" "$t/glassy/gtk.css" && grep -qx "@define-color window_bg_color alpha(#0b0f14, 1.0);" "$t/solid/gtk.css" && grep -q -- "--accent-bg-color: #5ad7ff;" "$t/solid/gtk.css" && grep -q -- "--window-bg-color: alpha(#0b0f14, 1.0);" "$t/solid/gtk.css"'
 check "glass reaches palette.toml" 'grep -qx "glass = \"true\"" "$t/glassy/palette.toml"'
 

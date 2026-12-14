@@ -49,6 +49,14 @@ opens its inbox. Nothing is sent until you send it there.
 Super+B, Super+E and Super+Return run `takumi app open browser`, `files`
 and `terminal`, so they open what you chose.
 
+Command-line tools open the browser through `BROWSER`, which the session
+sets to `takumi app browse` (`config/niri/takumi/defaults.kdl`): it hands the
+address to the default browser with `gio open` and returns. Without it they
+went through `xdg-open`, which outside GNOME and KDE runs a browser that is
+not open yet in the foreground, so `gh auth login` waited for the browser to
+close before it noticed you had typed the code, and the browser's warnings
+filled its terminal.
+
 ## Web apps
 
 A web app is a site in a window of its own, with its own icon, in the Core

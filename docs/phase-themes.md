@@ -118,7 +118,10 @@ A template is the app's own file with `{{tokens}}` in it, named as the file
 it becomes. Yours in `~/.config/takumi/app-colours/` are rendered first and win
 over a built-in with the same name. Seeded app configs (`config/gtk-3.0/gtk.css`,
 `config/gtk-4.0/gtk.css`, `config/btop/`, `config/nvim/plugin/takumi-theme.lua`) read those
-rendered files directly.
+rendered files directly. GTK 3 reads `gtk-3.css`, which the render makes from
+`gtk.css` without the rules only GTK 4 can read (`:root`, `:focus-visible`,
+`:focus-within`): GTK 3 stops at the first rule it cannot read, and Firefox
+printed "Theme parsing error" into its terminal.
 
 After rendering, `takumi theme apply` reloads foot (`SIGUSR1`), niri
 (`niri msg action load-config-file`), GTK (`gsettings`), QML (`qs`), points

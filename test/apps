@@ -458,5 +458,11 @@ cwd_got=$(TAKUMI_PROC=$tp TAKUMI_SHELLS=$t/shells bash -c '. lib/apps.sh; apps_t
 check "a new terminal inherits the active terminal shell's working folder ($cwd_got)" '[[ "$cwd_got" == "$(cd "$proj" && pwd -P)" ]]'
 rm -f "$t/bin/niri" "$t/bin/pgrep"
 
+# BROWSER: an address handed to gio, which returns; xdg-open only when gio cannot.
+: > "$FAKE/calls"
+check "takumi app browse hands the address to gio and returns" 'takumi app browse https://github.com/login/device && grep -qx "gio open https://github.com/login/device" "$FAKE/calls" && ! grep -q "^xdg-open" "$FAKE/calls"'
+check "takumi app browse needs one address" '{ takumi app browse >/dev/null 2>&1; [[ $? == 2 ]]; } && { takumi app browse a b >/dev/null 2>&1; [[ $? == 2 ]]; }'
+check "the session names it as BROWSER, and a migration brings existing homes the new defaults" 'grep -q "BROWSER \"/usr/lib/takumi/commands/app/browse\"" config/niri/takumi/defaults.kdl && grep -q "defaults.kdl" migrations/20261214121000-niri-browser.sh'
+
 echo "   $(grep -c '^check ' "$0") app checks against fake xdg-mime, flatpak, pacman, podman and FreeRDP"
 exit $status

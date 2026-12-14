@@ -105,6 +105,18 @@ for d in "$HOME/.config/takumi/app-colours" /usr/share/takumi/app-colours "$here
   done
 done
 
+# GTK 3 (Firefox, and older apps) reads gtk-3.css: gtk.css without the rules only GTK 4 can read (libadwaita's
+# :root properties, :focus-visible, :focus-within). GTK 3 stops at the first rule it cannot read and says
+# "Theme parsing error" in every terminal a GTK 3 app starts from. A selector may run over lines up to its "{".
+if [[ -f "$work/gtk.css" ]]; then
+  awk 'BEGIN { bad = ":root|:focus-visible|:focus-within" }
+    skip { if ($0 ~ /^}/) skip = 0; next }
+    sel != "" { sel = sel "\n" $0; if ($0 ~ /\{[[:space:]]*$/) { if (sel ~ bad) skip = 1; else print sel; sel = "" }; next }
+    /^[^ \t\/@}].*,[[:space:]]*$/ { sel = $0; next }
+    /^[^ \t\/@}].*\{[[:space:]]*$/ && $0 ~ bad { skip = 1; next }
+    { print }' "$work/gtk.css" > "$work/gtk-3.css"
+fi
+
 for file in "$work"/*; do
   target="$out/${file##*/}"
   if ! cmp -s "$file" "$target"; then mv -f "$file" "$target"; fi
