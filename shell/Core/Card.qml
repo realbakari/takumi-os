@@ -130,7 +130,7 @@ Item {
             }
             Label {
                 anchors { left: parent.right; leftMargin: Style.space(10); verticalCenter: parent.verticalCenter }
-                text: "Enter"; font.pixelSize: Style.caption; dim: Style.textFaint; visible: !card.copied   // words: the key's name, as printed on it
+                text: "Enter"; font.pixelSize: Style.micro; dim: Style.textFaint; visible: !card.copied   // words: the key's name, as printed on it
             }
         }
     }

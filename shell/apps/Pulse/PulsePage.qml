@@ -100,7 +100,7 @@ Item {
         property real share: 0
         property real loud: Sizes.waits
         height: Style.stepBlock
-        Label { id: waitName; anchors.verticalCenter: parent.verticalCenter; text: wait.over; font.pixelSize: Style.caption; dim: Style.textDim; width: Sizes.figure * 2 }
+        Label { id: waitName; anchors.verticalCenter: parent.verticalCenter; text: wait.over; font.pixelSize: Style.micro; dim: Style.textDim; width: Sizes.figure * 2 }
         Rectangle {
             id: waitTrack
             anchors { left: waitName.right; right: waitFigure.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
@@ -183,7 +183,9 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: bandHead.height + Style.stepItem + Math.max(Sizes.bandMin, Math.min(Sizes.bandMax, Math.round(page.height * Sizes.bandShare)))
         Head { id: bandHead; text: now ? Words.n(now.cores, "The processor · {n} core", "The processor · {n} cores") : Words.tr("The processor") }
-        Head { anchors.right: band.right; text: Words.tr("the last two minutes"); dim: Style.textFaint }
+        // Said only where it fits beside the processor's name, never over it.
+        Head { anchors.right: band.right; text: Words.tr("the last two minutes"); dim: Style.textFaint
+               visible: bandHead.implicitWidth + Style.stepGroup + implicitWidth <= band.width }
         Band {
             id: band
             anchors { left: parent.left; top: bandHead.bottom; topMargin: Style.stepItem; bottom: parent.bottom }
@@ -240,11 +242,11 @@ Item {
                     x: Sizes.tie + Style.stepTight + Style.stepHair
                     width: parent.width - x - tagShare.width - Style.stepTight
                     text: tag.modelData.name
-                    font.pixelSize: Style.caption
+                    font.pixelSize: Style.micro
                     elide: Text.ElideRight
                     color: tag.modelData.id === page.store.chosenId ? Theme.accent : Theme.foreground
                 }
-                Label { id: tagShare; anchors { right: parent.right; baseline: tagName.baseline } text: tag.modelData.cpu >= 0.05 ? page.store.share(tag.modelData.cpu) : ""; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim }
+                Label { id: tagShare; anchors { right: parent.right; baseline: tagName.baseline } text: tag.modelData.cpu >= 0.05 ? page.store.share(tag.modelData.cpu) : ""; font.pixelSize: Style.micro; font.family: Style.monoFamily; dim: Style.textDim }
             }
         }
         Note {

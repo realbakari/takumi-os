@@ -126,7 +126,7 @@ Item {
             anchors.right: slot.left; anchors.rightMargin: Style.stepItem
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.stepHair
-            Text { text: measure.label; color: weather.detailInk; font.family: Style.uiFamily; font.pixelSize: Style.caption }
+            Text { text: measure.label; color: weather.detailInk; font.family: Style.uiFamily; font.pixelSize: Style.micro }
             Text {
                 width: parent.width
                 text: measure.value
@@ -393,7 +393,7 @@ Item {
                             text: mark.modelData.rain + "%"
                             color: Theme.foreground
                             font.family: Style.uiFamily
-                            font.pixelSize: Style.caption
+                            font.pixelSize: Style.micro
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -401,7 +401,7 @@ Item {
                             text: mark.index === 0 ? "Now" : weather.hourWord(mark.modelData.hour)
                             color: mark.index === 0 ? Theme.foreground : weather.detailInk
                             font.family: Style.uiFamily
-                            font.pixelSize: Style.caption
+                            font.pixelSize: Style.micro
                         }
                     }
                 }

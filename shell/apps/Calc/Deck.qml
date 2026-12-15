@@ -68,7 +68,7 @@ Item {
                         text: modelData.label
                         color: Theme.withAlpha(Theme.foreground, sciMa.containsMouse ? 1 : Style.textDim)
                         font.family: Style.uiFamily
-                        font.pixelSize: Style.caption
+                        font.pixelSize: Style.micro
                         font.weight: 400
                     }
                     MouseArea {

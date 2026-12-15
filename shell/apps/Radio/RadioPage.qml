@@ -146,7 +146,7 @@ Item {
                 visible: reading.unit !== ""
                 anchors.bottom: readingValue.bottom
                 text: reading.unit
-                font.pixelSize: Style.caption
+                font.pixelSize: Style.micro
                 font.family: Style.monoFamily
                 font.weight: Font.Normal
                 dim: Style.textDim

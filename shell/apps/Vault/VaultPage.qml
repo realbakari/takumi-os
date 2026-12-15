@@ -205,7 +205,7 @@ FocusScope {
             text: line.label
             color: Theme.muted
             font.family: Style.uiFamily
-            font.pixelSize: Style.caption
+            font.pixelSize: Style.micro
         }
         Text {
             anchors.left: lineLabel.right; anchors.right: actRow.left; anchors.rightMargin: Style.stepItem
@@ -260,7 +260,7 @@ FocusScope {
             id: body
             visible: page.store.problem === ""
             anchors.top: parent.top
-            anchors.bottom: foot.top; anchors.bottomMargin: Style.stepItem
+            anchors.bottom: foot.visible ? foot.top : parent.bottom; anchors.bottomMargin: foot.visible ? Style.stepItem : 0
             width: parent.width
 
             // Search, and adding, for the two lists
@@ -770,7 +770,9 @@ FocusScope {
             anchors.bottom: parent.bottom
             width: parent.width
             wrapMode: Text.Wrap
+            // A window too short for the search and a few lines under it keeps them, and this steps aside.
             visible: page.store.store !== ""
+                && frame.height - implicitHeight - Style.stepItem >= Sizes.fieldHeight + Style.stepItem + 4 * Math.ceil(captionLine.height)
             text: page.store.store === "keyring" ? Words.tr("Passwords and code keys are in your login keyring, locked with your password.")
                 : Words.tr("No keyring answered, so passwords and code keys are in files only you can read.")
             color: page.store.store === "keyring" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.waitingText

@@ -196,7 +196,7 @@ capsules share the width by the length of each word in the language. The
 setup's titles, lines and buttons wrap. In the apps and the Core's decks,
 lines and details wrap and their rows grow; rows of buttons flow onto a
 second line; a word in a fixed place (a deck's tile, a window menu's
-choice, a verb in Capture Studio's pane) shrinks to the caption size before
+choice, a verb in Capture Studio's pane) shrinks to 12 px (`Style.micro`) before
 anything is cut.
 
 ### Adding a language, or a sentence

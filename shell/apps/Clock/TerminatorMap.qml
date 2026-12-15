@@ -110,14 +110,15 @@ Item {
             ctx.stroke();
 
             // Cities: a dot and, tied to it, the name and the time there at the hour shown (Look/Pins.js).
-            // A name with no room anywhere near its dot is left out; the dot stays.
-            ctx.font = "500 " + Style.caption + "px '" + Style.uiFamily + "'";
-            var taken = [];
+            // A name with no room anywhere near its dot is left out; the dot stays. The sun's rays are taken first,
+            // so no name is written across them.
+            ctx.font = "500 " + Style.micro + "px '" + Style.uiFamily + "'";
+            var taken = [{ x: sx - rayTo - 1, y: sy - rayTo - 1, w: rayTo * 2 + 2, h: rayTo * 2 + 2 }];
             function pin(place, name, isHome) {
                 if (!place) return;
                 var ink = isHome ? Theme.accent : Theme.foreground;
                 Pins.pin(ctx, taken, w, h, px(place.lon), py(place.lat), name, { ink: ink, ground: Theme.background,
-                    tie: Theme.withAlpha(ink, 0.45), dot: Style.spaceReal(isHome ? 3.5 : 2.5), gap: Style.space(14), tall: Style.caption + 2 });
+                    tie: Theme.withAlpha(ink, 0.45), dot: Style.spaceReal(isHome ? 3.5 : 2.5), gap: Style.space(14), tall: Style.micro + 2 });
             }
             pin(map.home, map.homeCity, true);
             var list = map.cities || [];

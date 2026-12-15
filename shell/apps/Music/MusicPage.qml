@@ -542,7 +542,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         horizontalAlignment: Text.AlignHCenter
                         text: row.modelData.n ?? String(row.index + 1)
-                        font.pixelSize: Style.caption
+                        font.pixelSize: Style.micro
                         font.family: Style.monoFamily
                         dim: Style.textFaint
                     }

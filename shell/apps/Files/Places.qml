@@ -102,7 +102,7 @@ Item {
     }
 
     Flickable {
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: foot.top; bottomMargin: Style.stepGroup }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: foot.visible ? foot.top : parent.bottom; bottomMargin: Style.stepGroup }
         contentHeight: list.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -225,7 +225,8 @@ Item {
         id: foot
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: side.compact ? Style.stepTight : Style.stepGroup; rightMargin: anchors.leftMargin; bottomMargin: Style.stepRegion }
         spacing: Style.stepItem
-        visible: !!disk
+        // In a short window the places come first: the disk steps aside rather than leave them a sliver.
+        visible: !!disk && side.height - implicitHeight - anchors.bottomMargin - Style.stepGroup >= Math.min(list.implicitHeight, Sizes.sideRow * 4)
         readonly property var disk: side.info ? side.info.disk : null
         Head { width: parent.width; text: Words.tr("This computer"); dim: Style.textDim; wrapMode: Text.WordWrap; horizontalAlignment: side.compact ? Text.AlignHCenter : Text.AlignLeft }
         Gauge {

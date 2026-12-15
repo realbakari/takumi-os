@@ -226,7 +226,7 @@ FocusScope {
                     Icon { anchors.centerIn: parent; visible: group.path === ""; name: "bell"; size: Style.iconSmall }
                 }
                 Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: group.r ? group.r.app : "" }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: group.r ? String(group.r.count) : ""; font.pixelSize: Style.caption; dim: Style.textFaint }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: group.r ? String(group.r.count) : ""; font.pixelSize: Style.micro; dim: Style.textFaint }
             }
         }
     }

@@ -75,7 +75,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: tile.library ? tile.library.clock(tile.seconds) : ""
                     color: "white"
-                    font.pixelSize: Style.caption
+                    font.pixelSize: Style.micro
                 }
             }
         }

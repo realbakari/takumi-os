@@ -26,7 +26,7 @@ Column {
             visible: fig.unit !== ""
             anchors.bottom: number.bottom
             text: fig.unit
-            font.pixelSize: Style.caption
+            font.pixelSize: Style.micro
             dim: Style.textMicro
             elide: Text.ElideNone
         }

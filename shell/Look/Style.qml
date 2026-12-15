@@ -14,15 +14,15 @@ Singleton {
     function space(px) { return Math.max(1, Math.round(px * fontScale)); }
     function spaceReal(px) { return px * fontScale; }
 
-    // Type. One family for the interface, one for data and code. The sizes follow a ramp (caption 12, body
-    // 14, a row's title 15, the field 18, a heading 20, a title 28), never under 12 and never bold: weight 600
+    // Type. One family for the interface, one for data and code. The sizes follow a ramp (micro 12, caption 13, body
+    // 14, a row's title 15, a title 18, a heading and the field 20, the one large size 28), never under 12 and never bold: weight 600
     // carries emphasis, in sentence case, as Windows' type ramp does for legibility
     // (https://learn.microsoft.com/windows/apps/design/signature-experiences/typography).
     property string uiFamily: "Inter"            // words: a font. shell.toml font_ui (takumi font set ui)
     property string monoFamily: "JetBrains Mono" // words: a font. shell.toml font_mono
     readonly property string cjkFamily:  "Noto Sans CJK JP"   // words: a font. The emblem's one glyph
-    readonly property int micro:    space(12)     // small labels: kinds, sections, keys
-    readonly property int caption:  space(12)
+    readonly property int micro:    space(12)     // small labels: kinds, sections, keys, scales, counts in a pill
+    readonly property int caption:  space(13)     // a row's second line, meta, hints: read, so a step above micro
     readonly property int body:     space(14)
     readonly property int subtitle: space(15)     // a row's title
     readonly property int title:    space(18)     // a card's title, a window's name

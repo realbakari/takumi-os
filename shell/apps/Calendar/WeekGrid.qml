@@ -132,7 +132,7 @@ Item {
                         text: grid.weekdays.length !== 7 ? "" : grid.initials ? grid.weekdays[head.index].initial : grid.weekdays[head.index].name.slice(0, 3)
                         color: Theme.withAlpha(Theme.foreground, head.modelData.today || head.current ? 1 : Style.textMicro)
                         font.family: Style.uiFamily
-                        font.pixelSize: grid.initials ? Style.caption : Style.body
+                        font.pixelSize: grid.initials ? Style.micro : Style.body
                     }
                     Rectangle {
                         width: Math.max(Sizes.todayDisc, dayNumber.implicitWidth + Style.stepItem); height: Sizes.todayDisc; radius: height / 2
@@ -175,7 +175,7 @@ Item {
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                             font.family: Style.uiFamily
-                            font.pixelSize: Style.caption
+                            font.pixelSize: Style.micro
                         }
                     }
                 }
@@ -214,7 +214,7 @@ Item {
                         text: grid.hourWord(line.index)
                         color: Theme.withAlpha(Theme.foreground, Style.textFaint)
                         font.family: Style.uiFamily
-                        font.pixelSize: Style.caption
+                        font.pixelSize: Style.micro
                         font.features: { "tnum": 1 }
                     }
                 }
@@ -275,7 +275,7 @@ Item {
                                 text: block.rest ? "+" + block.modelData.more : ""
                                 color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                 font.family: Style.uiFamily
-                                font.pixelSize: Style.caption
+                                font.pixelSize: Style.micro
                                 font.weight: Font.Medium
                                 font.features: { "tnum": 1 }
                             }
@@ -296,7 +296,7 @@ Item {
                                     lineHeight: 0.95
                                     textFormat: Text.PlainText
                                     font.family: Style.uiFamily
-                                    font.pixelSize: Style.caption
+                                    font.pixelSize: Style.micro
                                     font.weight: Font.Medium
                                 }
                                 Text {
@@ -308,7 +308,7 @@ Item {
                                     color: Theme.withAlpha(Theme.foreground, Style.textDim)
                                     elide: Text.ElideRight
                                     font.family: Style.uiFamily
-                                    font.pixelSize: Style.caption
+                                    font.pixelSize: Style.micro
                                     font.features: { "tnum": 1 }
                                 }
                             }
@@ -330,7 +330,7 @@ Item {
                     text: grid.nowWord()
                     color: Theme.accent
                     font.family: Style.uiFamily
-                    font.pixelSize: Style.caption
+                    font.pixelSize: Style.micro
                     font.weight: Font.DemiBold
                     font.features: { "tnum": 1 }
                 }

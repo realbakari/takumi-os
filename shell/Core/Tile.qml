@@ -94,8 +94,8 @@ Item {
                 text: tile.label; font.pixelSize: Style.caption
                 dim: !tile.available ? Style.textFaint : tile.overWords ? 1 : Style.textDim + 0.2
                 width: Math.min(implicitWidth, tile.width - arrowSpace)
-                // Never under the 12 px floor (Style.caption): a longer word in another language ("Nicht stören") is cut short with an ellipsis.
-                fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption
+                // Never under the 12 px floor (Style.micro): a longer word in another language ("Nicht stören") is cut short with an ellipsis.
+                fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
             }
             Icon {
                 anchors.left: name.right; anchors.leftMargin: Style.space(1)
@@ -111,7 +111,7 @@ Item {
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: tile.detail; font.pixelSize: Style.caption
-            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
             // The lit disc already says on; the words under it stay grey, so several switches on is not a row of accent.
             color: Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : Style.textFaint * 0.7)
         }

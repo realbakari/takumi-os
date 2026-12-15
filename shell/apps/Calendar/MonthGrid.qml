@@ -157,7 +157,7 @@ Item {
                                     elide: Text.ElideRight
                                     textFormat: Text.PlainText
                                     font.family: Style.uiFamily
-                                    font.pixelSize: Style.caption
+                                    font.pixelSize: Style.micro
                                 }
                             }
                         }
@@ -171,7 +171,7 @@ Item {
                             color: Theme.withAlpha(Theme.foreground, Style.textFaint)
                             elide: Text.ElideRight
                             font.family: Style.uiFamily
-                            font.pixelSize: Style.caption
+                            font.pixelSize: Style.micro
                         }
                     }
                 }

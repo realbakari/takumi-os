@@ -631,7 +631,7 @@ Keep the size independent of the Text item's grouped font binding.
 | tileHeight, tileRadius, levelHeight, dayCell | 58, 14, 34, 32 |
 | field, fieldRadius, rowHeight (searching / browsing), rowRadius | 56, 14, 44 / 38, 12 |
 | iconSlot, previewSlotWidth, cardHeight, qrTile, qrRadius | 30, 50, 196, 168, 14 |
-| micro / caption / body / subtitle / title / heading / display | 12 / 12 / 14 / 15 / 18 / 20 / 28 (display is the one large size; `setupTitle` is the same 28) |
+| micro / caption / body / subtitle / title / heading / display | 12 / 13 / 14 / 15 / 18 / 20 / 28 (micro names: kinds, keys, scales; caption is read: second lines and hints; display is the one large size; `setupTitle` is the same 28) |
 | stepHair … stepRegionWide | 2, 4, 6, 8 (the default gap), 12, 16, 20, 28 (20 and 28 only between regions) |
 
 ## Colour

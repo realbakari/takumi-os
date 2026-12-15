@@ -43,7 +43,8 @@ before, then the window asks **What did you get done?**: one line, optional.
 
 **The week.** Under Start, this week from Monday to Sunday: a bar a day, the
 minutes over it (tabular, the unit dimmer), today's bar in the accent, the
-week's total at the top, and the last three sessions with what they got done.
+week's total at the top (when a day's column is too narrow for its amount,
+every day puts its hours over its minutes), and the last three sessions with what they got done.
 A bar grows when a session adds to it; with Reduce Motion it is simply there.
 A week with nothing in it is one line saying what will appear. A session is
 recorded in whole minutes and at least one, so one ended in its first seconds

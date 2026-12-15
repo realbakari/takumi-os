@@ -169,8 +169,8 @@ FocusScope {
                     id: chipRow
                     anchors.centerIn: parent
                     spacing: Style.space(6)
-                    Label { text: Words.tr(chip.modelData.label); font.pixelSize: Style.caption; dim: chip.picked ? 1 : Style.textDim; font.weight: chip.picked ? Font.DemiBold : Font.Medium }
-                    Label { text: String(page.earlier.counts[chip.modelData.id] ?? 0); font.pixelSize: Style.caption; dim: Style.textFaint }
+                    Label { id: kindWord; anchors.verticalCenter: parent.verticalCenter; text: Words.tr(chip.modelData.label); font.pixelSize: Style.caption; dim: chip.picked ? 1 : Style.textDim; font.weight: chip.picked ? Font.DemiBold : Font.Medium }
+                    Label { anchors.baseline: kindWord.baseline; text: String(page.earlier.counts[chip.modelData.id] ?? 0); font.pixelSize: Style.micro; dim: Style.textFaint }
                 }
             }
         }

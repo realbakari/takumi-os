@@ -31,6 +31,8 @@ ShellRoot {
         title: "Audio Deck"  // words: desktop entry Name, so the Core names it
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
+        // Narrower or shorter, the stacked layout's foot is drawn over what plays.
+        minimumSize: Qt.size(Style.space(480), Style.space(680))
         color: Theme.background
         // Closing the window ends the Audio Deck, and with it the level's reader.
         onVisibleChanged: if (!visible) Qt.quit()

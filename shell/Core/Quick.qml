@@ -123,17 +123,18 @@ FocusScope {
 
         // What the computer is running on, then Everything today, the cockpit, lock and power: four discs of one shape.
         Item {
-            width: parent.width; height: Style.space(38)
+            width: parent.width; height: Math.max(Style.space(38), headWords.implicitHeight)
             Column {
+                id: headWords
                 anchors { left: parent.left; right: headActions.left; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
                 spacing: Style.space(2)
                 Label { width: parent.width; text: quick.stopping ? Words.tr("Stop for now") : quick.history ? Words.tr("Battery") : Words.tr("Quick settings"); font.pixelSize: Style.heading; font.weight: Font.DemiBold }
-                Label { width: parent.width; text: quick.stopping ? Words.tr("Open apps are asked to close first") : quick.powerWords; visible: text !== ""; font.pixelSize: Style.caption; dim: Style.textDim }
+                Label { id: powerLine; width: parent.width; text: quick.stopping ? Words.tr("Open apps are asked to close first") : quick.powerWords; visible: text !== ""; font.pixelSize: Style.caption; dim: Style.textDim }
             }
-            // The battery's words open what used it; a chevron says they can.
+            // The battery's words open what used it; a chevron, centred on their line, says they can.
             MouseArea {
                 visible: !quick.stopping && quick.poll.battery >= 0
-                x: 0; y: parent.height / 2; width: headActions.x - Style.space(10); height: parent.height / 2
+                x: 0; y: headWords.y + powerLine.y; width: headActions.x - Style.space(10); height: powerLine.height
                 hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 Accessible.role: Accessible.Button
                 Accessible.name: quick.history ? Words.tr("Back to Quick settings") : Words.tr("What used the battery")
@@ -460,7 +461,7 @@ FocusScope {
                         Label {
                             anchors.verticalCenter: parent.verticalCenter; text: cap.modelData.label; font.pixelSize: Style.caption
                             width: Math.min(implicitWidth, cap.width - Style.iconSmall - Style.space(5) - Style.space(16))
-                            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption
+                            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
                             color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
                         }
                     }

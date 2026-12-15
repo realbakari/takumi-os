@@ -34,7 +34,7 @@ Pressable {
             visible: chip.unit !== ""
             anchors.baseline: figure.baseline
             text: chip.unit
-            font.pixelSize: Style.caption
+            font.pixelSize: Style.micro
             dim: Style.textDim
             elide: Text.ElideNone
         }

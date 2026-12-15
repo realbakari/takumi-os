@@ -89,7 +89,7 @@ Rectangle {
         }
         Label {
             anchors { left: symbol.right; leftMargin: Style.stepGroup; right: key.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
             text: choice.word
         }
         Label {
@@ -97,7 +97,7 @@ Rectangle {
             anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
             width: Math.min(implicitWidth, choice.width * 0.42)
             text: choice.aside ? Words.tr(choice.aside) : ""
-            font.pixelSize: Style.caption; dim: Style.textDim
+            font.pixelSize: Style.micro; dim: Style.textDim
         }
     }
 

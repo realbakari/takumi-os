@@ -55,7 +55,7 @@ cannot silently select a replacement in the command’s next reading.
 
 A window too narrow for three columns puts the trace on top, the apps and the outputs side by side under
 it, and who listens under the microphones; the foot grows to hold them, and the apps above end at its rule.
-A very short trace does not name its lines.
+A very short trace does not name its lines. The window goes no smaller than 480 by 680, where all of it still fits.
 
 ## How it reads
 

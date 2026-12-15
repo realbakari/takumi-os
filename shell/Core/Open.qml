@@ -703,7 +703,7 @@ Item {
             id: browseCount
             anchors { left: browseTitle.right; leftMargin: Style.stepItem; baseline: browseTitle.baseline }
             text: pane.appsRead ? pane.apps.length : ""
-            font.pixelSize: Style.caption; color: Theme.accent
+            font.pixelSize: Style.micro; color: Theme.accent
         }
         Label {
             anchors { right: parent.right; baseline: browseTitle.baseline }

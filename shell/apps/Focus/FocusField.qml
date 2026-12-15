@@ -66,7 +66,7 @@ Rectangle {
         width: field.unit !== "" ? implicitWidth : 0
         visible: field.unit !== ""
         text: field.unit
-        font.pixelSize: Style.caption
+        font.pixelSize: Style.micro
         dim: Style.textDim
     }
 }

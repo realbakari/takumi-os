@@ -316,7 +316,7 @@ FocusScope {
                                     color: Theme.muted
                                     textFormat: Text.PlainText
                                     font.family: Style.uiFamily
-                                    font.pixelSize: Style.caption
+                                    font.pixelSize: Style.micro
                                 }
                             }
                         }

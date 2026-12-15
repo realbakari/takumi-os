@@ -49,6 +49,6 @@ Pressable {
         text: nav.count || nav.keys
         micro: nav.count === ""
         dim: nav.count ? Style.textDim : Style.textFaint
-        font.pixelSize: Style.caption
+        font.pixelSize: Style.micro
     }
 }

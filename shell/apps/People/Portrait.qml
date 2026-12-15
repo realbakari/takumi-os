@@ -28,7 +28,7 @@ Item {
             anchors.centerIn: parent
             visible: !face.shown
             text: Find.initials(face.who)
-            font.pixelSize: face.large ? Style.heading : Style.caption
+            font.pixelSize: face.large ? Style.heading : Style.micro
             font.weight: Font.DemiBold
             color: Theme.accent
             elide: Text.ElideNone

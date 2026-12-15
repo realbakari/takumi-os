@@ -265,7 +265,9 @@ Item {
                 text: page.mapped ? Words.tr("Back to one person") : Words.tr("Where everyone is")
                 onClicked: page.whereabouts()
             }
-            Row {
+            // A Flow, so the second verb goes under the first when the list is too narrow for both
+            Flow {
+                width: parent.width
                 spacing: Style.stepItem
                 Verb {
                     small: true

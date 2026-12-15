@@ -576,7 +576,7 @@ Item {
             accessibleName: Words.tr("Next keyboard layout") + " · " + code.text
             color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
             onClicked: face.switchLayout()
-            Label { id: code; anchors.centerIn: parent; text: face.niri ? face.niri.layoutShort(face.niri.layout) : ""; font.pixelSize: Style.caption; font.weight: Font.DemiBold; dim: Style.textDim }
+            Label { id: code; anchors.centerIn: parent; text: face.niri ? face.niri.layoutShort(face.niri.layout) : ""; font.pixelSize: Style.micro; font.weight: Font.DemiBold; dim: Style.textDim }
         }
         Row {
             visible: !!face.poll && face.poll.battery >= 0

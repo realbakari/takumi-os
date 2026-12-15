@@ -54,7 +54,7 @@ Item {
             visible: line.unit !== "" && line.value !== ""
             anchors.baseline: amount.baseline
             text: line.unit
-            font.pixelSize: Style.caption
+            font.pixelSize: Style.micro
             dim: Style.textMicro
             elide: Text.ElideNone
         }

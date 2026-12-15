@@ -8,7 +8,7 @@ Row {
     id: amount
     property var parts: []
     property int size: Style.body
-    property int unitSize: Style.caption
+    property int unitSize: Style.micro
     property real light: 1.0                 // the numbers' alpha: dimmer on a day that is not today
     property int weight: Font.Medium
     spacing: Style.space(3)

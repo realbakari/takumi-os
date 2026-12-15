@@ -38,7 +38,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: tab.count !== ""
                 text: tab.count
-                font.pixelSize: Style.caption
+                font.pixelSize: Style.micro
                 dim: Style.textDim
             }
         }
@@ -53,13 +53,17 @@ Item {
         spacing: Style.stepSnug
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
+            // Tighter still, the battery keeps the room: its words say "Not connected" when the dot would.
+            visible: who.width >= width + who.spacing + reading.implicitWidth
             width: Style.stepItem; height: width; radius: width / 2
             color: strip.ps && strip.ps.connected ? Theme.accent : Theme.tint(Style.textFaint)
         }
         Label {
             id: phoneName
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, who.width - Style.stepItem - who.spacing * 2 - reading.implicitWidth)
+            // With no room beside the tabs the name goes first.
+            width: Math.max(0, Math.min(implicitWidth, who.width - Style.stepItem - who.spacing * 2 - reading.implicitWidth))
+            visible: width > 0
             text: strip.p ? strip.p.name : ""
             font.pixelSize: Style.subtitle
             font.weight: Font.DemiBold

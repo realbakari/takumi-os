@@ -132,7 +132,7 @@ Item {
             }
 
             // The places: a dot, the country and how many, tied by a hairline (Look/Pins.js).
-            ctx.font = "500 " + Style.caption + "px '" + Style.uiFamily + "'";
+            ctx.font = "500 " + Style.micro + "px '" + Style.uiFamily + "'";
             // Every point's room is taken before any name looks for its own, so no name is laid over a point
             // drawn after it.
             var taken = [], dotRoom = Style.spaceReal(3.5) + 3;
@@ -144,7 +144,7 @@ Item {
             for (var d = 0; d < spots.length; d++) hold(spots[d].lat, spots[d].lon);
             function pin(lat, lon, name, ink, dot) {
                 Pins.pin(ctx, taken, w, h, px(lon), py(lat), name, { ink: ink, ground: Theme.background, tie: Theme.withAlpha(ink, 0.45),
-                    dot: dot, gap: Style.space(16), tall: Style.caption + 2 });
+                    dot: dot, gap: Style.space(16), tall: Style.micro + 2 });
             }
             if (map.here) {
                 ctx.strokeStyle = Theme.accentTint(0.5); ctx.lineWidth = 1;

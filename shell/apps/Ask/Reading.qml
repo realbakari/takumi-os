@@ -148,13 +148,13 @@ Column {
                                     id: unit
                                     visible: text !== ""
                                     text: String(parent.parent.modelData.unit ?? "")
-                                    font.pixelSize: Style.caption
+                                    font.pixelSize: Style.micro
                                     dim: Style.textDim
                                 }
                             }
                             Label {
                                 text: Words.tr(String(parent.modelData.label ?? ""))
-                                font.pixelSize: Style.caption
+                                font.pixelSize: Style.micro
                                 dim: Style.textDim
                             }
                         }

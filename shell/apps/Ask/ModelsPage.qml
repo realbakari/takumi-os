@@ -194,7 +194,9 @@ Item {
                                     font.pixelSize: Style.caption
                                     dim: Style.textDim
                                     wrapMode: Text.WordWrap
-                                    maximumLineCount: 2
+                                    // Three lines at the caption's size still sit inside the lane, so the size
+                                    // to download is never cut off.
+                                    maximumLineCount: 3
                                     elide: Text.ElideRight
                                     text: lane.going ? page.talk.note
                                         : [lane.m.fits === "card" ? Words.tr("runs on the graphics card")

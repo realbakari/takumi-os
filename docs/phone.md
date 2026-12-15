@@ -47,7 +47,8 @@ own readings while it is connected: "Pixel 8 · 82% · 2 unread".
 
 **Narrow** (under 900 points wide), the rail becomes one row on top: the name,
 whether it is here and its battery, then the sections as their marks with their
-counts, and **This phone**, which opens the rest of the rail (the battery and
+counts (when the marks leave no room the name goes first, then the dot; the
+battery stays), and **This phone**, which opens the rest of the rail (the battery and
 signal, Ring my phone, the clipboard switch, Forget) as a page of its own.
 Messages shows the conversations or the one open, one at a time: a
 conversation pressed opens it, and **‹ Conversations** or Esc goes back. It

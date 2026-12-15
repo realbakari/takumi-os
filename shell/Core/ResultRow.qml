@@ -119,7 +119,7 @@ Pressable {
         anchors { right: parent.right; rightMargin: Style.stepBlock; verticalCenter: heading.verticalCenter }
         visible: row.isName && row.modelData.total > 1
         text: visible ? String(row.modelData.total) : ""
-        font.pixelSize: Style.caption
+        font.pixelSize: Style.micro
         dim: Style.textMicro
     }
 
@@ -234,7 +234,7 @@ Pressable {
             anchors.verticalCenter: parent.verticalCenter
             width: keyLabel.implicitWidth + Style.space(10); height: Style.space(18); radius: Style.space(5)
             color: "transparent"; border.width: 1; border.color: Theme.tint(0.16)
-            Label { id: keyLabel; anchors.centerIn: parent; text: "Alt " + (row.ordinal + 1); font.pixelSize: Style.caption; dim: Style.textDim }   // words: the key's name, as printed on it
+            Label { id: keyLabel; anchors.centerIn: parent; text: "Alt " + (row.ordinal + 1); font.pixelSize: Style.micro; dim: Style.textDim }   // words: the key's name, as printed on it
         }
     }
 }

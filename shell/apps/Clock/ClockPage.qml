@@ -979,7 +979,7 @@ FocusScope {
                         text: Words.tr("Lap {n}", { n: modelData.num })
                         dim: Style.textDim
                         font.family: Style.monoFamily
-                        font.pixelSize: Style.caption
+                        font.pixelSize: Style.micro
                         font.weight: Font.Normal
                     }
                     Label {

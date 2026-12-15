@@ -532,15 +532,15 @@ FocusScope {
                             color: parent.modelData.tint
                             border.width: Style.hairline; border.color: Theme.tint(Style.lineHair * 2)
                         }
-                        Label { text: parent.modelData.lang; font.pixelSize: Style.caption; dim: Style.textDim }
-                        Label { text: (parent.modelData.share * 100).toFixed(1) + "%"; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textFaint }
+                        Label { text: parent.modelData.lang; font.pixelSize: Style.micro; dim: Style.textDim }
+                        Label { text: (parent.modelData.share * 100).toFixed(1) + "%"; font.pixelSize: Style.micro; font.family: Style.monoFamily; dim: Style.textFaint }
                     }
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: languages.n > 0 && languages.rest > 0
                     text: Words.tr("Other") + " " + (languages.rest * 100).toFixed(1) + "%"
-                    font.pixelSize: Style.caption
+                    font.pixelSize: Style.micro
                     dim: Style.textFaint
                 }
                 Row {

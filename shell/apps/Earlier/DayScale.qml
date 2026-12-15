@@ -113,7 +113,7 @@ Item {
                     const h = index % 12 === 0 ? 12 : index % 12;
                     return h + (index < 12 ? " AM" : " PM");
                 }
-                font.pixelSize: Style.caption
+                font.pixelSize: Style.micro
                 dim: Style.textMicro
             }
         }
@@ -133,7 +133,7 @@ Item {
         y: 0
         x: Math.max(0, Math.min(dayScale.width - implicitWidth, line.x + line.width / 2 - implicitWidth / 2))
         text: dayScale.earlier ? Style.formatTime(new Date(dayScale.earlier.playhead * 1000)) : ""
-        font.pixelSize: Style.caption
+        font.pixelSize: Style.micro
         font.weight: Font.DemiBold
     }
 

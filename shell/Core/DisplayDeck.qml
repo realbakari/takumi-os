@@ -329,7 +329,7 @@ FocusScope {
                     Bevel { radius: parent.radius; down: area.pressed; lit: mon.cur; rim: false }   // the chosen screen alone has an outline
                     Column {
                         anchors.centerIn: parent; width: parent.width - Style.space(8); spacing: Style.space(2)
-                        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: mon.modelData.label; font.pixelSize: Style.caption; color: Theme.foreground }
+                        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: mon.modelData.label; font.pixelSize: Style.micro; color: Theme.foreground }
                         Label {
                             width: parent.width; horizontalAlignment: Text.AlignHCenter
                             visible: mon.height > Style.space(44)

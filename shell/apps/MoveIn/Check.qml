@@ -81,7 +81,7 @@ Pressable {
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.unit
                 font.family: Style.monoFamily
-                font.pixelSize: Style.caption
+                font.pixelSize: Style.micro
                 dim: Style.textFaint
             }
         }

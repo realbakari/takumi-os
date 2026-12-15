@@ -137,13 +137,13 @@ Rectangle {
             id: posLbl
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             text: card.fmtTime(card.player?.position ?? 0)
-            font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textMicro
+            font.pixelSize: Style.micro; font.family: Style.monoFamily; dim: Style.textMicro
         }
         Label {
             id: lenLbl
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             text: card.fmtTime(card.player?.length ?? 0)
-            font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textMicro
+            font.pixelSize: Style.micro; font.family: Style.monoFamily; dim: Style.textMicro
         }
         Item {
             id: trackWrap

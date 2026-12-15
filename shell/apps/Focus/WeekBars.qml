@@ -12,7 +12,18 @@ Column {
     readonly property real most: Math.max(60, ...days.map(d => d.minutes))
     readonly property int cell: days.length ? Math.floor(width / days.length) : 0
     readonly property bool empty: !store || !(store.week.total > 0)
+    // Where the longest day's minutes are wider than a day's column (a narrow window), every day puts its hours
+    // over its minutes, and the row grows by that line, so no figure reaches its neighbour's.
+    readonly property bool stacked: !empty && probe.implicitWidth > cell - Style.stepTight
     spacing: Style.stepGroup
+
+    Amount {
+        id: probe
+        visible: false
+        parts: bars.store && !bars.empty ? bars.store.parts(bars.most * 60) : []
+        size: Style.micro
+        unitSize: Style.micro
+    }
 
     Item {
         width: parent.width
@@ -53,20 +64,29 @@ Column {
             delegate: Item {
                 required property var modelData
                 width: bars.cell
-                height: Sizes.barArea + Style.space(40)
+                height: Sizes.barArea + Style.space(40) + (bars.stacked ? probe.implicitHeight : 0)
                 Accessible.role: Accessible.StaticText
                 Accessible.name: (modelData.today ? Words.tr("{day}, {length}, today", { day: Words.tr(modelData.name), length: modelData.minutes > 0 ? bars.store.minutesWords(modelData.minutes) : Words.tr("nothing") })
                     : Words.tr("{day}, {length}", { day: Words.tr(modelData.name), length: modelData.minutes > 0 ? bars.store.minutesWords(modelData.minutes) : Words.tr("nothing") }))
 
-                Amount {
+                Column {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: bar.top
                     anchors.bottomMargin: Style.space(4)
                     visible: modelData.minutes > 0
-                    parts: bars.store.parts(modelData.minutes * 60)
-                    size: Style.caption
-                    unitSize: Style.caption
-                    light: modelData.today ? 1 : Style.textDim
+                    readonly property var all: bars.store.parts(modelData.minutes * 60)
+                    readonly property bool today: modelData.today
+                    Repeater {
+                        model: bars.stacked ? parent.all.map(p => [p]) : [parent.all]
+                        Amount {
+                            required property var modelData
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            parts: modelData
+                            size: Style.micro
+                            unitSize: Style.micro
+                            light: parent.today ? 1 : Style.textDim
+                        }
+                    }
                 }
                 Rectangle {
                     id: bar
@@ -85,7 +105,7 @@ Column {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     text: Words.tr(modelData.name)
-                    font.pixelSize: Style.caption
+                    font.pixelSize: Style.micro
                     dim: modelData.today ? 1 : Style.textMicro
                     font.weight: modelData.today ? Font.DemiBold : Font.Medium
                 }
