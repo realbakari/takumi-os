@@ -376,7 +376,7 @@ FocusScope {
                     delegate: Pressable {
                         required property int modelData
                         readonly property bool activeScale: studio.selectedOut && studio.selectedOut.scale === modelData
-                        width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: Style.rowRadius; raised: activeScale
+                        width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: height / 2; raised: activeScale
                         accessibleName: Words.tr("Scale {n}%", { n: modelData })
                         color: activeScale ? Theme.tint(Style.fillSelected) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         // Through takumi display scale, in the Core: the screen changes, then "Keep this?" with a
@@ -406,7 +406,7 @@ FocusScope {
                     delegate: Pressable {
                         required property int modelData
                         readonly property bool inUse: studio.selectedOut && studio.selectedOut.hz === modelData
-                        width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: Style.rowRadius; raised: inUse
+                        width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: height / 2; raised: inUse
                         accessibleName: Words.tr("{n} hertz", { n: modelData })
                         color: inUse ? Theme.tint(Style.fillSelected) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         onClicked: {
@@ -444,7 +444,7 @@ FocusScope {
                     ]
                     delegate: Pressable {
                         required property var modelData
-                        width: (parent.width - Style.space(6) * 3) / 4; height: Style.space(32); radius: Style.rowRadius; raised: true
+                        width: (parent.width - Style.space(6) * 3) / 4; height: Style.space(32); radius: height / 2; raised: true
                         accessibleName: studio.sideWords(modelData.id, sides.parent.target ? sides.parent.target.label : Words.tr("the second screen"), true)
                         color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         onClicked: {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Print Palette rows for fingerprints, Secure Boot and the disk's security chip as JSON lines
+summary: Print Palette rows for the firewall, app permissions, fingerprints, the disk's encryption and Secure Boot as JSON lines
 usage: [query]
 risk: 0
 hidden: yes
@@ -8,14 +8,69 @@ ABOUT
 set -euo pipefail
 # "security", "fingerprint", "secure boot", "tpm" (docs/security.md). Each row shows only where it can work: a
 # finger with a reader, Secure Boot on a UEFI computer, the chip with an encrypted disk and a TPM. Changing your
-# password is a command row of its own (takumi password).
+# password is a command row of its own (takumi password). The topic itself ("security", "privacy", "privacy &
+# security", which Settings types) is a page: the firewall, app permissions, fingerprints, the disk's encryption
+# and Secure Boot, always all five, each with its state, and a plain line where this computer has no such part.
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
-  [[ -f "$l/security.sh" ]] && { . "$l/security.sh"; . "$l/palette.sh"; . "$l/rooms.sh"; . "$l/disk.sh"; break; }
+  [[ -f "$l/security.sh" ]] && { . "$l/security.sh"; . "$l/palette.sh"; . "$l/rooms.sh"; . "$l/disk.sh"; . "$l/firewall.sh"; . "$l/words.sh"; break; }
 done
 declare -F security_fingers >/dev/null && declare -F palette_filter >/dev/null || exit 0
 q=${1:-}
 palette_short "$q" && exit 0
 command -v jq >/dev/null || exit 0
+
+ql=$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]' | tr -s ' ' | sed 's/^ //; s/ $//')
+case "$ql" in
+  security|privacy|"privacy & security"|"privacy and security"|"security & privacy"|"security and privacy"|"security settings"|"privacy settings")
+    declare -F words >/dev/null || words() { local v=""; [[ "$1" == -v ]] && { v=$2; shift 2; }; [[ -n "$v" ]] && printf -v "$v" '%s' "$1" || printf '%s\n' "$1"; }
+    declare -F words_as_is >/dev/null || words_as_is() { printf -v "$1" '%s' "$2"; }
+    # page <n> <id> <title> <subtitle> <glyph> <how> [run...]: one row of the page, in the page's order, its words
+    # in yours (a subtitle with a number is filled in before). Its keywords are every word of the topic, so a row
+    # that makes a big change, which the Palette matches on title and keywords alone, still shows for each. how: none (a fact, Enter does nothing), search
+    # (types its word into the field), or 0, 1, 2: a conversation of that risk.
+    page() {
+      local n=$1 id=$2 t s g=$5 how=$6 run; words_as_is t "$3"; words_as_is s "$4"; shift 6
+      run=$(printf '%s\n' "${@:-true}" | jq -R . | jq -cs .)
+      jq -cn --arg id "$id" --arg t "$t" --arg s "$s" --arg g "$g" --arg how "$how" --argjson run "$run" --argjson n "$n" \
+        '{id: $id, title: $t, subtitle: $s, glyph: $g, kind: "Security", keywords: "security privacy & and settings", steady: true, score: (0.9 - $n * 0.01)}
+         + if $how == "none" then {run: ["true"]}
+           elif $how == "search" then {search: $run[0], run: (["qs", "-c", "takumi"] + ["ipc", "--any-display", "call", "core", "search"] + $run)}
+           else {run: $run, converse: true} + (if $how == "0" then {} else {risk: ($how | tonumber)} end) end'
+    }
+    # The firewall: its state; Enter turns it on, or lists what it lets in.
+    case "$(firewall_state)" in
+      on) c=$(firewall_count)
+          if [[ -n "$c" ]]; then words -v sub "On · {what} allowed · Enter shows what it lets in" what="$c"; else words -v sub "On · Enter shows what it lets in"; fi
+          page 1 security:firewall "Firewall" "$sub" lock search firewall ;;
+      restart) page 1 security:firewall "Firewall" "On until the computer restarts · Enter keeps it on" warn 1 takumi firewall on ;;
+      off) page 1 security:firewall "Firewall" "Off · other devices can connect to this computer · Enter turns it on" warn 1 takumi firewall on ;;
+      *) page 1 security:firewall "Firewall" "Not set up · Enter sets it up" warn 1 takumi firewall on ;;
+    esac
+    page 2 security:permissions "App permissions" "Which apps may use the camera, your location and screenshots" shield search permissions
+    if ! fingers=$(security_fingers "$(id -un)"); then
+      page 3 security:finger "Fingerprint" "This computer has no fingerprint reader" finger none
+    elif [[ "$(security_count "$fingers")" == 0 ]]; then
+      page 3 security:finger "Fingerprint" "Off · Enter to unlock with your finger" finger 1 takumi security fingerprint on
+    else
+      words_n -v sub "$(security_count "$fingers")" "On · {n} finger · Enter adds another" "On · {n} fingers · Enter adds another"
+      page 3 security:finger "Fingerprint" "$sub" finger 1 takumi security fingerprint on
+    fi
+    if rooms_encrypted 2>/dev/null; then
+      if [[ "$(disk_tpm_chip)" != 2 ]]; then page 4 security:disk "Disk encryption" "On · the disk asks for your password at every start" lock none
+      elif disk_opens_by_itself; then page 4 security:disk "Disk encryption" "On · the security chip opens it at start · Enter to ask for the password" chip 2 takumi disk tpm off
+      else page 4 security:disk "Disk encryption" "On · the disk asks for your password at every start · Enter lets the security chip open it" chip 2 takumi disk tpm on; fi
+    else
+      page 4 security:disk "Disk encryption" "Off · the disk is encrypted only when Takumi is installed on it" warn none
+    fi
+    case "$(security_boot_state)" in
+      on) page 5 security:boot "Secure Boot" "On · the computer starts only what its own keys signed" shield 0 takumi security secure-boot ;;
+      setup) page 5 security:boot "Secure Boot" "Off · the firmware is ready for this computer's own keys · Enter turns it on" shield 2 takumi security secure-boot ;;
+      off) page 5 security:boot "Secure Boot" "Off · Enter shows how to turn it on" shield 2 takumi security secure-boot ;;
+      none) page 5 security:boot "Secure Boot" "This computer starts the old way (BIOS), which has no Secure Boot" shield none ;;
+      *) page 5 security:boot "Secure Boot" "This computer's firmware has no Secure Boot" shield none ;;
+    esac
+    exit 0 ;;
+esac
 
 # Each kind of row and every word it can show. What is behind a kind (fprintd, the firmware, the disk) is asked
 # only when every word of the query is among its words, as the filter at the end would want.

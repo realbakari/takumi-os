@@ -30,7 +30,7 @@ plus two answered inside the shell:
 | `emoji` | emoji and symbols by name: all of them after ":" or "emoji", the three best under any other search | 0.9 |
 | `calc` | arithmetic through `qalc`; Enter copies the answer | 1.1 |
 | `start` | the empty Palette: the first week's "Start here" rows, then always Settings and Help | 1.0 |
-| `bluetooth`, `sound`, `display`, `power`, `earlier`, `doctor`, `firmware`, `security`, `keyboards`, `language`, `time`, `hardware`, `defaults` (and, from the Doctor provider, Computer Health's parts: "battery health", "what's slow", [health.md](health.md)), `backup`, `phone`, `vpn` (and the firewall), `printer` (and scanners), `drives`, `fonts`, `login` (apps that open at login), `quit` (force quit or restart an app), `remote` (remote help), `settings` (one app's settings back), `people` (a person by name, an email to them, their number, upcoming birthdays: [people.md](people.md)), `vault` (a login's password or sign-in code, copied by its name: [vault.md](vault.md)), `notes` (a note by its title or its text, and "note buy stamps" written down as a new one: [notes.md](notes.md)), `calendar` (what is on today, tomorrow or this week, and an event by its title; a row opens Calendar at its day: [calendar.md](calendar.md)), `windows` (tabs, workspace names, where an app opens, hot corners, glass, what a screen share shows, a drawing tablet) | everyday settings, each its own `commands/palette/<name>` | 0.8 to 0.9 |
+| `bluetooth`, `sound`, `display`, `power`, `earlier`, `doctor`, `firmware`, `security` (and, for the topic itself, the Privacy & security page below), `privacy` (App permissions, below), `keyboards`, `language`, `time` (and updates: "update", "software update", "upgrade"), `hardware`, `defaults` (and, from the Doctor provider, Computer Health's parts: "battery health", "what's slow", [health.md](health.md)), `backup`, `phone`, `vpn` (and the firewall), `printer` (and scanners), `drives`, `fonts`, `login` (apps that open at login), `quit` (force quit or restart an app), `remote` (remote help), `settings` (one app's settings back), `people` (a person by name, an email to them, their number, upcoming birthdays: [people.md](people.md)), `vault` (a login's password or sign-in code, copied by its name: [vault.md](vault.md)), `notes` (a note by its title or its text, and "note buy stamps" written down as a new one: [notes.md](notes.md)), `calendar` (what is on today, tomorrow or this week, and an event by its title; a row opens Calendar at its day: [calendar.md](calendar.md)), `windows` (tabs, workspace names, where an app opens, hot corners, glass, what a screen share shows, a drawing tablet), `applications` (the Apps page, below) | everyday settings, each its own `commands/palette/<name>` | 0.8 to 1.0 |
 | `files` | a file by name for an everyday job: "sign lease" is "Sign lease.pdf" (Downloads, Documents, the Desktop), "trim holiday" or "cut holiday" is "Trim holiday.mp4" (Videos, its Recordings, Downloads, the Desktop), the newest five; each a conversation ([documents.md](documents.md), [capture.md](capture.md)) | 0.95 |
 | `recording` | "Stop recording", while the screen or you are being recorded, for "stop", "stop recording" or "end recording" ([capture.md](capture.md)) | 1.0 |
 | intent | the typed sentence, for a query with a space (in the shell) | 0.3 |
@@ -71,13 +71,47 @@ The empty Palette ends with two rows, under **Find your way**:
 - **Settings** types `settings` into the field, which lists the topics, for
   someone who does not know the word to type: Wi-Fi, Bluetooth, Sound,
   Displays, Keyboard & mouse, Power & battery, Look, Apps, Privacy &
-  security, Backups, and Help. Each says what is in it while it shows, and
-  Enter types its own word (`wifi`, `bluetooth`, `sound`, `display`,
-  `keyboard`, `power`, `theme`, `app`, `security`, `backup`) into the field,
-  where that topic's rows are. "preferences", "control panel" and "options"
-  list them too; a search for one topic ("wifi") does not.
+  security, Accessibility, Backups, and Help. Each says what is in it while
+  it shows, and Enter types its own word (`wifi`, `bluetooth`, `sound`,
+  `display`, `keyboard`, `power`, `theme`, `app`, `security`,
+  `accessibility`, `backup`) into the field, where that topic's rows are.
+  "preferences", "control panel" and "options" list them too; a search for
+  one topic ("wifi") does not.
 - **Help** opens the guide (`guide/`) in the browser. "help", "guide" or
   "manual" find it too.
+
+Three topics are pages of their own, so a topic never lands on a few
+unrelated rows:
+
+- **Privacy & security** (`security`, also "privacy" or "privacy &
+  security", `commands/palette/security`) always lists five rows, each with
+  its state: the firewall, App permissions, the fingerprint, the disk's
+  encryption and Secure Boot. Where this computer has no such part it says
+  so in a plain line ("This computer has no fingerprint reader", "This
+  computer starts the old way (BIOS), which has no Secure Boot") instead of
+  leaving the row out. Enter turns the firewall on or lists what it lets in,
+  types `permissions`, adds a finger, or starts the conversation that changes
+  the disk or Secure Boot.
+- **App permissions** (`commands/palette/privacy`, under that heading):
+  "privacy", "permissions", "camera", "location" or "screenshot" list each
+  answer you gave when an app asked (`takumi privacy list`), as it stands:
+  "Firefox may use the camera", "Zoom may not use the camera". Enter forgets
+  it (`takumi privacy forget <app> <what>`), so the app asks again next time.
+  A kind nobody has asked for says so. "microphone" says apps reach it
+  without asking and opens Sound, which shows who is listening. This is where
+  the portal's card sends you ([approvals.md](approvals.md)).
+- **Apps** (`app`, `commands/palette/applications`): Get an app, Remove an
+  app, Default apps, Open at login and All apps, each typing the word whose
+  rows do it (`get`, `remove`, `default`, `login`, `apps`).
+- **Accessibility** types `accessibility`, which the switches answer: the
+  screen reader, zoom, high contrast, animations, pointer size and sticky
+  keys, and the `Super+U` key.
+
+`test/palette-words.js` (run by `test/palette`) types fifty words people bring
+from a Mac's System Settings ("software update", "dark mode", "camera",
+"login items", "night shift", "time zone", "about this mac", …) through the
+Palette's own gates, providers and ranking, and checks each finds a real
+first row, never Ask.
 
 The guide is Markdown in the tree; `install/steps/50-user.sh` renders each
 page to HTML at `/usr/share/takumi/guide/` (`README.md` is `index.html`)
@@ -189,9 +223,15 @@ copies it. Any other search of three letters or more shows the three best at
 the bottom: "fire" finds 🔥 under Firefox.
 
 Typing `theme`, `themes` or `look` (or clicking **Look** in Quick settings)
-opens the **theme gallery** (`ThemeGrid.qml`). Each picture shows a small
-window in the theme's colours over its sky. The gallery starts on the
-theme in use when it matches the filter. It fits up to three columns,
+opens the **theme gallery** (`ThemeGrid.qml`), and so do the words a Mac or
+Windows gives it: "appearance", "wallpaper", "desktop picture", and "dark
+mode" or "light mode", which open it on that filter. Each picture shows a
+small window in the theme's colours over its sky. The gallery starts on the
+theme in use when it matches the filter, scrolled into view. Without a GPU
+the pictures have square corners, because the shader that rounds them draws
+nothing in software. An empty gallery says why: no theme matches the words,
+none is dark or light, or no theme folder could be read. A home with no
+look yet still lists every theme. It fits up to three columns,
 wrapping the controls into two rows on narrow screens. The All, Dark and
 Light filters show their counts. Use `Tab` and `Shift+Tab` to step through
 them or type "dark theme" or "theme light". The phase control offers Auto,
@@ -223,7 +263,11 @@ Palette search.
 Every word of the query must appear somewhere in a row's title, subtitle or
 keywords, ignoring case and hyphens: "wifi off" finds "Turn Wi-Fi off",
 "turn off wifi" too; or the title is a near miss of it (below). Both rules
-are `matches()` in `shell/Look/Rank.js`, checked by `test/logic`.
+are `matches()` in `shell/Look/Rank.js`, checked by `test/logic`. A row that
+makes a big change (risk 2: Erase this computer, Update Takumi, Secure Boot)
+answers to its title and keywords only, never its subtitle, so "wifi" does
+not find Erase this computer for its "saved Wi-Fi" (`bigChangeFits` in
+`Providers.qml`).
 
 A row's score is the provider's score times its weight, plus a boost: the
 query starts the title or a word of it (0.5), is one of its keywords (0.5)

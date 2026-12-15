@@ -10,6 +10,7 @@ import Quickshell
 import Quickshell.Io
 import "../Look"
 import "../Parts"
+import "SoundName.js" as SoundName
 
 FocusScope {
     id: quick
@@ -120,7 +121,7 @@ FocusScope {
         width: parent.width - 2 * Style.stepBlock
         spacing: Style.stepGroup
 
-        // What the computer is running on, then the cockpit, lock and power buttons.
+        // What the computer is running on, then Everything today, the cockpit, lock and power: four discs of one shape.
         Item {
             width: parent.width; height: Style.space(38)
             Column {
@@ -149,19 +150,23 @@ FocusScope {
                 id: headActions
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: Style.space(6)
-                AppAction {
+                // What your apps said today: reached many times a day, unlike the profile picture (in the Palette,
+                // "profile picture"). The same disc as its neighbours: one shape in the header.
+                Pressable {
                     visible: !quick.stopping && !quick.history
-                    width: Style.space(36); height: width
-                    accessibleName: Words.tr("Profile picture")
-                    onClicked: { Quickshell.execDetached(["takumi", "settings", "avatar"]); quick.core.close(); }
-                    Icon { anchors.centerIn: parent; name: "person"; size: Style.iconSmall; color: Theme.foreground }
+                    width: Style.space(36); height: width; radius: width / 2
+                    accessibleName: Words.tr("Everything today"); raised: true
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
+                    onClicked: quick.core.messages()
+                    // Earlier today's mark, not the bell: the bell is Do not disturb's, two discs below.
+                    Icon { anchors.centerIn: parent; name: "history"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
                 }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
                     accessibleName: Words.tr("Intent Cockpit"); raised: true
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
                     onClicked: quick.core.cockpit()
-                    Icon { anchors.centerIn: parent; name: "quote"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
+                    Icon { anchors.centerIn: parent; name: "pulse"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
                 }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
@@ -265,17 +270,6 @@ FocusScope {
                 onToggled: quick.core.search("theme")
                 onMoreRequested: quick.core.search("theme")
             }
-            // Mirroring to a projector, when more than one screen is attached.
-            Tile {
-                visible: (quick.st.screens ?? 1) > 1
-                width: parent.cell
-                icon: "display"; label: Words.tr("Mirror")
-                on: quick.st.mirror === "on"
-                detail: on ? Words.tr("This screen") : Words.tr("Off")
-                more: true
-                onToggled: quick.change({ mirror: on ? "off" : "on" }, ["takumi", "display", "mirror", "toggle"])
-                onMoreRequested: quick.core.display()
-            }
         }
 
         Column {
@@ -292,7 +286,8 @@ FocusScope {
                     iconAction: true
                     label: Words.tr("Volume")
                     value: quick.poll.volume
-                    detail: quick.poll.muted ? Words.tr("Muted") : (quick.st.output || label)
+                    // The output by its short name ("Speakers", not "MacBook Pro Speakers" cut short): SoundName.js.
+                    detail: quick.poll.muted ? Words.tr("Muted") : (SoundName.shortName(quick.st.output, "out") || label)
                     onMoved: v => { quick.wantVolume = v; if (!levelTimer.running) levelTimer.start(); }
                     onIconClicked: { Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]); pollSoon.restart(); }
                 }
@@ -304,6 +299,30 @@ FocusScope {
                     onClicked: quick.core.sound()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                 }
+            }
+            // Mirroring lives in Displays (Extend or Mirror), not as a ninth switch on a ragged third row.
+            // Without a backlight to drag, two screens or more still get their door: a capsule saying how many,
+            // and whether this one is copied, that opens Displays.
+            Pressable {
+                id: screensDoor
+                visible: (quick.st.brightness ?? -1) < 0 && (quick.st.screens ?? 1) > 1
+                width: parent.width; height: Style.levelHeight; radius: height / 2
+                accessibleName: Words.tr("Displays") + ", " + screensWords.text; raised: true
+                activeFocusOnTab: true
+                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                onClicked: quick.core.display()
+                Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { screensDoor.clicked(); event.accepted = true; } }
+                FocusRing {}
+                Icon { x: (parent.height - size) / 2; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.iconSmall; color: Theme.foreground }
+                Label {
+                    id: screensWords
+                    x: parent.height; anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - x - parent.height
+                    text: quick.st.mirror === "on" ? Words.tr("{n} screens · mirroring this one", { n: quick.st.screens ?? 2 })
+                                                   : Words.tr("{n} screens · extended", { n: quick.st.screens ?? 2 })
+                    font.pixelSize: Style.caption; dim: Style.textDim
+                }
+                Icon { x: parent.width - (parent.height + size) / 2; anchors.verticalCenter: parent.verticalCenter; name: "chevron"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
             }
             Row {
                 width: parent.width
@@ -436,11 +455,11 @@ FocusScope {
                         anchors.centerIn: parent
                         spacing: Style.space(5)
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: cap.modelData.icon; size: Style.iconSmall; color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.85) }
-                        // A long word (German's "Bildschirmfoto") shrinks a little to its capsule rather than spill out of it.
+                        // A long word (German's "Bildschirmfoto") ends in an ellipsis within its capsule; the text never goes under the 12 px floor.
                         Label {
                             anchors.verticalCenter: parent.verticalCenter; text: cap.modelData.label; font.pixelSize: Style.caption
                             width: Math.min(implicitWidth, cap.width - Style.iconSmall - Style.space(5) - Style.space(16))
-                            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
+                            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption
                             color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
                         }
                     }

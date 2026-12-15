@@ -13,6 +13,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Polkit
 import "../Look"
+import "AgentAct.js" as AgentAct
 
 QtObject {
     id: approvals
@@ -62,6 +63,26 @@ QtObject {
     property string agentTitle: ""
     property string agentLine: ""
     property bool agentGrantable: false
+    // Every command's summary and undo line (takumi --manifest), read once, and again when an agent asks for one
+    // it does not hold: the card says the act ("Claude Code wants to turn Bluetooth off") and whether Earlier can
+    // put it back (AgentAct.js).
+    property var manifest: ({})
+    property Process manifestReader: Process {
+        running: true
+        command: ["takumi", "--manifest"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const next = {};
+                    for (const c of JSON.parse(this.text)) next[c.group + " " + c.name] = { summary: c.summary, title: c.title, undo: c.undo ?? "" };
+                    approvals.manifest = next;
+                } catch (e) {}
+            }
+        }
+    }
+    readonly property var agentEntry: { const k = AgentAct.key(agentLine, manifest); return k ? manifest[k] : null; }
+    readonly property string agentAct: AgentAct.act(agentEntry, agentLine)
+    readonly property string agentUndo: AgentAct.undo(agentEntry)   // "undo", "never" or ""
 
     readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : confirmFifo !== "" ? "confirm" : shareFifo !== "" ? "share" : chooseFifo !== "" ? "choose"
         : (agent.isActive && flow ? "polkit" : "")
@@ -69,7 +90,8 @@ QtObject {
     readonly property bool failed: kind === "polkit" ? !!flow.failed : askFailed
     readonly property bool busy: kind === "polkit" && !flow.isResponseRequired && !flow.isCompleted
     readonly property bool echo: kind === "polkit" && !!flow.responseVisible
-    readonly property string title: kind === "agent" ? Words.tr("{agent} wants to change something", { agent: agentWho })
+    readonly property string title: kind === "agent" ? (agentAct ? Words.tr("{agent} wants to {act}", { agent: agentWho, act: agentAct })
+                                                             : Words.tr("{agent} wants to change something", { agent: agentWho }))
         : kind === "confirm" ? Words.tr(confirmTitle)
         : kind === "choose" ? (chooseWhat ? Words.tr("Open “{name}” with", { name: chooseWhat }) : Words.tr("Open with"))
         : kind === "share" ? Words.tr(shareTypes === 2 ? "{app} wants to share a window" : shareTypes === 1 ? "{app} wants to share your screen"
@@ -80,7 +102,9 @@ QtObject {
         : kind === "polkit" ? titleFor(flow.actionId) : ""
     // An action with no words of its own: polkit's message says what it is.
     // An agent's ask: why (when the command said) and what it wants to run, for you to weigh.
-    readonly property string detail: kind === "agent" ? agentTitle : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
+    // An agent's ask: whether it can be put back (D15), else what it is for.
+    readonly property string detail: kind === "agent" ? (agentUndo === "undo" ? Words.tr("Undo from Earlier") : agentUndo === "never" ? Words.tr("Cannot be undone")
+                                                        : agentAct ? "" : agentTitle) : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
         : kind === "confirm" ? Words.tr(confirmDetail)
         : kind === "share" ? Words.tr("It sees only what you choose, until it stops sharing")
         : kind === "choose" ? (chooseApps.length ? "" : Words.tr("No app here says it opens this"))
@@ -129,6 +153,7 @@ QtObject {
     }
     function agentAsk(fifo, who, title, line, grantable) {
         agentWho = who; agentTitle = title; agentLine = line; agentGrantable = grantable === "yes"; agentFifo = fifo;
+        if (!AgentAct.key(line, manifest) && !manifestReader.running) manifestReader.running = true;
     }
     function submit(secret) {
         if (kind === "askpass") { answer(secret); return; }
@@ -180,7 +205,7 @@ QtObject {
     function access(fifo, glyph, title) {
         confirmNo = "Don't allow"; confirmGlyph = glyph || "shield"; confirmPicture = "";
         confirmTitle = title || Words.tr("An app wants your permission");
-        confirmDetail = "Takumi remembers your answer; change it in App permissions";
+        confirmDetail = "Takumi remembers your answer; change it under App permissions in the Palette";
         confirmYes = "Allow"; confirmFifo = fifo;
     }
     function cancel() {

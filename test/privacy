@@ -31,6 +31,13 @@ cat > "$STORE" <<'J'
   "location/location": { "org.mozilla.firefox": ["EXACT", "1734170000"] },
   "wallpaper/wallpaper": { "us.zoom.Zoom": ["ask"] } }
 J
+check "list: each answer for the Palette, tab-separated: what, the app, its name, the answer" '[[ "$(takumi privacy list | tr "\t\n" ",|")" == "camera,org.mozilla.firefox,Firefox,allowed|camera,us.zoom.Zoom,us.zoom.Zoom,denied|location,org.mozilla.firefox,Firefox,allowed|background,us.zoom.Zoom,us.zoom.Zoom,ask|" ]]'
+rows() { commands/palette/privacy "$1"; }
+check "the Palette: each answer as it stands, and Enter forgets it" '[[ "$(rows camera | jq -c "[.title, .subtitle, .kind, .run]" | head -n 1)" == "[\"Firefox may use the camera\",\"Enter forgets it; Firefox asks again next time\",\"Privacy\",[\"takumi\",\"privacy\",\"forget\",\"org.mozilla.firefox\",\"camera\"]]" ]]'
+check "\"privacy\" and \"permissions\" list every answer; \"location\" its own" '[[ "$(rows privacy | jq -r .id | tr "\n" " ")" == "privacy:camera:org.mozilla.firefox privacy:camera:us.zoom.Zoom privacy:location:org.mozilla.firefox privacy:background:us.zoom.Zoom " && "$(rows permissions | wc -l | tr -d " ")" == 4 && "$(rows location | jq -r .title)" == "Firefox may use your location" ]]'
+check "nothing kept for a kind: said, not empty" '[[ "$(rows screenshot | jq -r .title)" == "No app has asked to take screenshots" ]]'
+check "the microphone: apps reach it without asking; Enter opens Sound" '[[ "$(rows microphone | jq -c "[.title, .view]")" == "[\"Apps use the microphone without asking\",\"sound\"]" ]]'
+check "other words: nothing" '[[ -z "$(rows zebra)" && -z "$(rows ca)" ]]'
 out=$(takumi privacy)
 check "each answer on a line: what, the app by its own name, and the answer in words ($out)" '[[ "$out" == "camera       Firefox                      allowed"$'"'"'\n'"'"'"camera       us.zoom.Zoom                 not allowed"$'"'"'\n'"'"'"location     Firefox                      allowed"$'"'"'\n'"'"'"background   us.zoom.Zoom                 asks each time" ]]'
 check "forget one thing: that answer goes, the app asks again" '[[ "$(takumi privacy forget org.mozilla.firefox camera)" == "Firefox asks again next time for: camera" ]] && [[ "$(jq -c ".\"devices/camera\"" "$STORE")" == "{\"us.zoom.Zoom\":[\"no\"]}" && "$(jq -c ".\"location/location\" | keys" "$STORE")" == "[\"org.mozilla.firefox\"]" ]]'
@@ -40,5 +47,6 @@ check "usage: 2 (no app, a thing it does not know)" 'rc=0; takumi privacy forget
 takumi privacy forget org.mozilla.firefox >/dev/null
 check "nothing kept at all: said in a sentence" '[[ "$(takumi privacy)" == "No app has asked for the camera, your location, screenshots, the background or to run in the background" ]]'
 check "in the Palette, as App permissions" 'takumi --manifest | jq -e ".[] | select(.command == \"privacy\" or .group == \"privacy\") | select(.title == \"App permissions\")" >/dev/null'
+check "the portal's card points at App permissions, the Palette's name for these rows" 'grep -q "change it under App permissions in the Palette" shell/Sources/Approvals.qml && grep -q "Privacy: \"App permissions\"" shell/Core/Open.qml'
 echo "   $n privacy checks"
 exit $status

@@ -9,7 +9,7 @@
 language_i18n=${TAKUMI_I18N:-/usr/share/i18n}
 language_conf=${TAKUMI_LOCALE_CONF:-/etc/locale.conf}
 language_gen=${TAKUMI_LOCALE_GEN:-/etc/locale.gen}
-language_cache="${XDG_CACHE_HOME:-$HOME/.cache}/takumi/languages-1.tsv"
+language_cache="${XDG_CACHE_HOME:-$HOME/.cache}/takumi/languages-2.tsv"
 LANGUAGE_FORMATS="LC_TIME LC_NUMERIC LC_MONETARY LC_PAPER LC_MEASUREMENT"
 # The languages "language" lists before any is typed, most spoken among people leaving a Mac or Windows first.
 LANGUAGE_POPULAR="en_US.UTF-8 en_GB.UTF-8 es_ES.UTF-8 es_MX.UTF-8 pt_BR.UTF-8 pt_PT.UTF-8 fr_FR.UTF-8 de_DE.UTF-8 it_IT.UTF-8 nl_NL.UTF-8 pl_PL.UTF-8 sv_SE.UTF-8 tr_TR.UTF-8 ru_RU.UTF-8 uk_UA.UTF-8 ar_SA.UTF-8 hi_IN ja_JP.UTF-8 ko_KR.UTF-8 zh_CN.UTF-8 zh_TW.UTF-8"
@@ -52,7 +52,8 @@ language_build() {
     | (.[1] | dec | if test(" English$") then "English" else . end) as $lang
     | (.[2] | dec) as $terr | (.[3] | dec) as $nlang | (.[4] | dec) as $nterr
     | ((($code | capture("@(?<m>.+)$") | .m) // "") | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end) as $mod
-    | (if $lang == "" then $code else $lang + " (" + ([($terr | short), $mod] | map(select(. != "")) | join(", ")) + ")" end) as $name
+    | ([($terr | short), $mod] | map(select(. != "")) | join(", ")) as $where
+    | (if $lang == "" then $code elif $where == "" then $lang else $lang + " (" + $where + ")" end) as $name
     | (if $nlang == "" then "" else $nlang + (if $nterr != "" then " (" + $nterr + ")" else "" end) end) as $own
     | ($pop | index($code)) as $rank
     | [$code, $name, (if $own == $name or $own == ($lang + " (" + $terr + ")") then "" else $own end), $lang, $terr,

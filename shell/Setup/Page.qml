@@ -13,6 +13,7 @@ FocusScope {
     property string next: Words.tr("Continue")
     property bool canGo: true
     property bool warn: false
+    property bool failed: false       // the title says something failed: red's mark before it (and the glass's red hairline)
     property string back: Words.tr("Back")      // "" hides it
     property string other: ""         // a quiet third way (Turn off)
     readonly property bool current: setup.page === key
@@ -46,11 +47,25 @@ FocusScope {
     Column {
         id: column
         width: parent.width
-        Label {
+        Item {
             width: parent.width
-            text: page.title
-            wrapMode: Text.WordWrap; elide: Text.ElideNone
-            font.pixelSize: Style.setupTitle; font.weight: Font.Normal; font.letterSpacing: -0.4
+            height: heading.height
+            FontMetrics { id: headingLine; font: heading.font }
+            // A failure is said in red twice, quietly: this mark on the title's first line, and the glass's hairline.
+            Icon {
+                id: failMark
+                visible: page.failed
+                y: Math.round((headingLine.height - height) / 2)
+                name: "warn"; size: Style.icon; color: Theme.dangerText
+            }
+            Label {
+                id: heading
+                x: page.failed ? failMark.width + Style.space(12) : 0
+                width: parent.width - x
+                text: page.title
+                wrapMode: Text.WordWrap; elide: Text.ElideNone
+                font.pixelSize: Style.setupTitle; font.weight: Font.Normal; font.letterSpacing: -0.4
+            }
         }
         Item { width: 1; height: Style.space(10) }
         Label {

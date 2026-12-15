@@ -16,7 +16,7 @@ export TAKUMI_COMMANDS="$t/commands:$repo/commands"; mkdir -p "$t/commands/notic
 
 # --- glibc: SUPPORTED as it installs it, and the sources' names (some as <Uxxxx>, as older sources write them).
 printf '%s\n' "C.UTF-8 UTF-8" "de_AT.UTF-8 UTF-8" "de_AT ISO-8859-1" "de_DE.UTF-8 UTF-8" "de_DE ISO-8859-1" "de_DE@euro ISO-8859-15" \
-  "en_GB.UTF-8 UTF-8" "en_US.UTF-8 UTF-8" "en_US ISO-8859-1" "fr_FR.UTF-8 UTF-8" "hi_IN UTF-8" "ja_JP.EUC-JP EUC-JP" "ja_JP.UTF-8 UTF-8" \
+  "en_GB.UTF-8 UTF-8" "en_US.UTF-8 UTF-8" "en_US ISO-8859-1" "eo UTF-8" "fr_FR.UTF-8 UTF-8" "hi_IN UTF-8" "ja_JP.EUC-JP EUC-JP" "ja_JP.UTF-8 UTF-8" \
   "nds_DE UTF-8" "pt_BR.UTF-8 UTF-8" "pt_PT.UTF-8 UTF-8" "sr_RS@latin UTF-8" > "$TAKUMI_I18N/SUPPORTED"
 src() {  # <file> <language> <territory> <own language> <own territory>
   printf '%s\n' "comment_char %" "escape_char /" "" "LC_IDENTIFICATION" "title      \"A locale\"" "language   \"$2\"" "territory  \"$3\"" \
@@ -29,6 +29,8 @@ src nds_DE "Low German" Germany Plattdüütsch Deutschland
 src en_US "American English" "United States" English "United States"
 src en_GB "British English" "United Kingdom" English "United Kingdom"
 src fr_FR French France français France
+# A language of no country: glibc gives it no territory.
+src eo Esperanto "" Esperanto ""
 src hi_IN Hindi India "<U0939><U093F><U0928><U094D><U0926><U0940>" "<U092D><U093E><U0930><U0924>"
 src ja_JP Japanese Japan "<U65E5><U672C><U8A9E>" "<U65E5><U672C>"
 src pt_BR Portuguese Brazil português Brasil
@@ -97,14 +99,15 @@ field() { lib language_table | awk -F '\t' -v c="$1" -v f="$2" '$1 == c { print 
 
 # --- lib/language.sh
 reset
-check "only the UTF-8 locales, C left out" '[[ "$(lib language_supported | tr "\n" " ")" == "de_AT.UTF-8 de_DE.UTF-8 en_GB.UTF-8 en_US.UTF-8 fr_FR.UTF-8 hi_IN ja_JP.UTF-8 nds_DE pt_BR.UTF-8 pt_PT.UTF-8 sr_RS@latin " ]]'
+check "only the UTF-8 locales, C left out" '[[ "$(lib language_supported | tr "\n" " ")" == "de_AT.UTF-8 de_DE.UTF-8 en_GB.UTF-8 en_US.UTF-8 eo fr_FR.UTF-8 hi_IN ja_JP.UTF-8 nds_DE pt_BR.UTF-8 pt_PT.UTF-8 sr_RS@latin " ]]'
 cp "$TAKUMI_I18N/SUPPORTED" "$t/installed"; sed 's|^\([^ ]*\) \(.*\)$|\1/\2 \\|' "$t/installed" > "$TAKUMI_I18N/SUPPORTED"
-check "SUPPORTED as glibc's sources write it too" '[[ "$(lib language_supported | wc -l | tr -d " ")" == 11 ]]'
+check "SUPPORTED as glibc's sources write it too" '[[ "$(lib language_supported | wc -l | tr -d " ")" == 12 ]]'
 cp "$t/installed" "$TAKUMI_I18N/SUPPORTED"; reset
 check "names in English, the US and the UK short" '[[ "$(field de_DE.UTF-8 2)|$(field en_US.UTF-8 2)|$(field en_GB.UTF-8 2)|$(field nds_DE 2)" == "German (Germany)|English (US)|English (UK)|Low German (Germany)" ]]'
 check "names in their own words, escapes read, none where they say the same" '[[ "$(field de_AT.UTF-8 3)|$(field ja_JP.UTF-8 3)|$(field hi_IN 3)|$(field en_US.UTF-8 3)" == "Deutsch (Österreich)|日本語 (日本)|हिन्दी (भारत)|" ]]'
+check "a language of no country has no empty brackets, here or in its own words" '[[ "$(field eo 2)|$(field eo 3)" == "Esperanto|" ]]'
 check "a variant of a language says which" '[[ "$(field sr_RS@latin 2)" == "Serbian (Serbia, Latin)" ]]'
-check "the table is kept, and made again when glibc's list changes" '[[ -s "$HOME/.cache/takumi/languages-1.tsv" ]] && touch "$TAKUMI_I18N/SUPPORTED" && echo stale > "$HOME/.cache/takumi/languages-1.tsv" && touch -t 200001010000 "$HOME/.cache/takumi/languages-1.tsv" && [[ "$(lib language_table | wc -l | tr -d " ")" == 11 ]]'
+check "the table is kept, and made again when glibc's list changes" '[[ -s "$HOME/.cache/takumi/languages-2.tsv" ]] && touch "$TAKUMI_I18N/SUPPORTED" && echo stale > "$HOME/.cache/takumi/languages-2.tsv" && touch -t 200001010000 "$HOME/.cache/takumi/languages-2.tsv" && [[ "$(lib language_table | wc -l | tr -d " ")" == 12 ]]'
 check "found by any name: German first, then by name" '[[ "$(lib language_find german | cut -f1 | tr "\n" " ")" == "de_DE.UTF-8 de_AT.UTF-8 nds_DE " && "$(lib language_find deutsch | cut -f1 | head -n 1)" == de_DE.UTF-8 && "$(lib language_find 日本 | cut -f1)" == ja_JP.UTF-8 ]]'
 check "a language's name picks its own country" '[[ "$(lib language_pick language german)" == "one${tab}de_DE.UTF-8${tab}German (Germany)" ]]'
 check "two popular ones ask which" '[[ "$(lib language_pick language portuguese)" == "several${tab}Portuguese (Brazil), Portuguese (Portugal)" ]]'
@@ -185,6 +188,7 @@ check "a name finds it, in the Core, from your next login" '[[ "$(jq -c "select(
 check "its own name finds it, in any script" '[[ "$(rows deutsch | jq -r .id | head -n 1)" == "language:set:de_DE.UTF-8" && "$(rows 日本語 | jq -r .id)" == "language:set:ja_JP.UTF-8" ]]'
 check "\"language german\": only German, not the summary" '[[ "$(rows "language german" | jq -r .id | tr "\n" " ")" == "language:set:de_DE.UTF-8 language:set:de_AT.UTF-8 language:set:nds_DE " ]]'
 check "\"formats germany\": its formats, in the Core" '[[ "$(rows "formats germany" | jq -c "select(.id == \"language:formats:de_DE.UTF-8\") | [.title, .run]")" == "[\"Formats: Germany\",[\"takumi\",\"language\",\"formats\",\"de_DE.UTF-8\"]]" ]]'
+check "\"formats esperanto\": a language of no country names its formats by the language" '[[ "$(rows "formats esperanto" | jq -r "select(.id == \"language:formats:eo\") | .title")" == "Formats: Esperanto" ]]'
 check "unrelated words, and short ones: nothing" '[[ -z "$(rows zebra)" && -z "$(rows ger)" && -z "$(rows la)" && -z "$(rows firefox)" ]]'
 printf '%s\n' LANG=en_US.UTF-8 LC_TIME=de_DE.UTF-8 LC_NUMERIC=de_DE.UTF-8 LC_MONETARY=de_DE.UTF-8 LC_PAPER=de_DE.UTF-8 LC_MEASUREMENT=de_DE.UTF-8 > "$TAKUMI_LOCALE_CONF"
 r=$(rows formats)

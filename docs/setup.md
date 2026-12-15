@@ -52,7 +52,8 @@ charger, a BitLocker key), red only a mistake to fix or a disk being erased.
    are named from your first name (`Ana López` makes `ana` and
    `ana-takumi`), shown under the name. The password needs six characters;
    it also opens the disk when the computer starts. For someone else: only a
-   password for now, twice (below).
+   password for now, twice (below). A choice whose words do not fit beside
+   its name puts them under it, wrapped, and its row grows: none is cut short.
 5. **Where should Takumi go?** Every disk but the setup disc, with its
    size and what is on it now: "Windows is on it", "Empty". The chosen one
    says what erasing it takes away, in red. "Erase and install" turns red and
@@ -67,6 +68,8 @@ charger, a BitLocker key), red only a mistake to fix or a disk being erased.
    as it is. When Windows has no room yet, the page says how to make some
    (Disk Management, Shrink Volume) instead. A Windows disk locked with
    BitLocker adds, in amber, that Windows will ask for its recovery key.
+   A disk on a cable (USB, or one the kernel calls removable) says in amber
+   to keep it plugged in: the computer starts Takumi from it.
 
 Then **Installing Takumi**: what it is doing, in words, and a line that
 fills. **Keep your recovery code**: the code in digits and as a code a phone
@@ -76,8 +79,12 @@ restart; or turn the computer off. For someone else there is no recovery
 code yet: **Takumi is ready for its owner** says to turn it off and give it
 to them with the password for now.
 
-If the install stops: where it stopped, the last lines of its log, and Try
-again.
+If the install stops: the title is marked failed (red's warning mark before
+it, a red hairline round the glass), a sentence says where it stopped and
+what that left, and Try again and Turn off. The last lines of its log wait
+behind **Show details**, for whoever helps. There is no way yet to save that
+log from this screen: the setup disc mounts no other disk, so it stays at
+`/run/takumi-setup/install.log` until the computer turns off.
 
 ## For someone else
 

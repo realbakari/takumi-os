@@ -27,7 +27,7 @@ accent     = "#b57614"
 background = "#fcf1d0"
 
 [phase.dusk]
-accent     = "#9d0006"
+accent     = "#9d2e00"
 
 [phase.night]
 accent     = "#963203"

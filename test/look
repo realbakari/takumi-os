@@ -449,5 +449,18 @@ res=$(run takumi theme sky next)
 check "sky: a theme with no pictures says so ($res)" '[[ "$res" == "4|"*"no pictures"* ]]'
 check "sky: Super+Ctrl+B is the next picture" 'grep -q "Mod+Ctrl+B.*\"theme\" \"sky\" \"next\"" config/niri/takumi/defaults.kdl'
 
+# --- The clocks on the sky (shell/Sky/Dates.js): the locale's long date without its year, read as the shell does.
+if command -v node >/dev/null; then
+  days=$(node -e '
+    const src = require("fs").readFileSync("shell/Sky/Dates.js", "utf8").replace(/^\.pragma .*$/m, "");
+    const m = { exports: {} }; new Function("module", src)(m);
+    const out = [];
+    for (const f of ["dddd d MMMM yyyy", "dddd, MMMM d, yyyy", "dddd, d. MMMM yyyy", "yyyy年M月d日dddd", "dddd, d \u0027de\u0027 MMMM \u0027de\u0027 yyyy", "dddd, d MMMM yyyy \u0027г\u0027.", "yyyy"])
+      out.push(m.exports.dayMonth(f));
+    console.log(out.join("|"));')
+  check "sky dates: the long date without its year, in each language's order ($days)" '[[ "$days" == "dddd d MMMM|dddd, MMMM d|dddd, d. MMMM|M月d日dddd|dddd, d '"'de'"' MMMM|dddd, d MMMM|dddd d MMMM" ]]'
+fi
+check "sky dates: the screensaver and the reading on an empty strip follow the language" '! grep -q "\"dddd d MMMM\")" shell/Sky/Screensaver.qml shell/Sky/Daylight.qml && grep -q "Dates.dayMonth" shell/Sky/Screensaver.qml && grep -q "Dates.dayMonth" shell/Sky/Daylight.qml'
+
 echo "   $checks look checks against fake tools"
 exit $status

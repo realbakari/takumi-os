@@ -1,6 +1,7 @@
 // Connections, the Core grown from Quick settings' Wi-Fi and Bluetooth: the networks in reach and how strong
 // each is, sharing this Wi-Fi as a code to scan, the VPN, and the paired devices, each a press to connect or
-// let go. Esc goes back to Quick settings.
+// let go. Wi-Fi and Bluetooth each have their switch beside their heading, so either can be turned on or off
+// here without going back to Quick settings. Esc goes back to Quick settings.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -17,11 +18,79 @@ FocusScope {
 
     property var wifiRows: []
     property var btRows: []
+    // The radios, as takumi switch state says (the same reading as Quick settings): "on", "off", or "" with none.
+    property var st: ({})
+    property real changedAt: 0
+    property real readAt: 0
 
     onActiveChanged: if (active) { refreshAll(); Qt.callLater(() => net.forceActiveFocus()); }
     function refreshAll() {
         if (!wifiProc.running) { wifiProc.buf = []; wifiProc.running = true; }
         if (!btProc.running) { btProc.buf = []; btProc.running = true; }
+        if (!stateProc.running) { readAt = Date.now(); stateProc.running = true; }
+    }
+    // A switch shows its new state at once; the lists and the real state are read again a moment later.
+    function flip(key, argv) {
+        const next = Object.assign({}, st);
+        next[key] = st[key] === "on" ? "off" : "on";
+        st = next; changedAt = Date.now();
+        Quickshell.execDetached(argv);
+        settle.restart();
+    }
+    Process {
+        id: stateProc
+        command: ["takumi", "switch", "state"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (net.readAt < net.changedAt) return;
+                try { net.st = JSON.parse(this.text); } catch (e) {}
+            }
+        }
+    }
+
+    // A radio's switch: a capsule track with a knob, the accent while on. Space or Enter flips it.
+    component RadioSwitch: Rectangle {
+        id: sw
+        property bool on: false
+        property string name: ""
+        signal flipped()
+        width: Style.space(36); height: Style.space(20); radius: height / 2
+        activeFocusOnTab: true
+        color: on ? Theme.accentTint(0.85) : Theme.tint(swArea.containsMouse ? 0.22 : 0.16)
+        Behavior on color { ColorAnimation { duration: Style.recolor } }
+        border.width: Style.hairline; border.color: on ? Theme.accentTint(Style.rimLit) : Theme.tint(0.18)
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: name
+        Accessible.checkable: true
+        Accessible.checked: on
+        Accessible.onToggleAction: sw.flipped()
+        Accessible.onPressAction: sw.flipped()
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat) sw.flipped(); event.accepted = true; }
+        }
+        Rectangle {
+            width: sw.height - Style.space(4); height: width; radius: width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            x: sw.on ? sw.width - width - Style.space(2) : Style.space(2)
+            Behavior on x { enabled: !Style.reduceMotion; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+            color: sw.on ? Theme.surface : Theme.withAlpha(Theme.foreground, 0.85)
+        }
+        FocusRing {}
+        MouseArea { id: swArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sw.flipped() }
+    }
+    // A section's heading, its switch at the end of the line.
+    component Heading: Item {
+        id: head
+        property string text: ""
+        property bool on: false
+        signal flipped()
+        width: parent.width; height: Style.space(24)
+        Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: head.text }
+        RadioSwitch {
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            name: head.text; on: head.on
+            onFlipped: head.flipped()
+        }
     }
 
     Process {
@@ -92,11 +161,16 @@ FocusScope {
 
         // Wi-Fi networks
         Column {
-            visible: net.wifiRows.length > 0
+            visible: net.wifiRows.length > 0 || net.st.wifi === "on" || net.st.wifi === "off"
             width: parent.width; spacing: Style.space(4)
-            Label { micro: true; text: Words.tr("Wi-Fi") }
+            Heading {
+                visible: net.st.wifi === "on" || net.st.wifi === "off"
+                text: Words.tr("Wi-Fi"); on: net.st.wifi === "on"
+                onFlipped: net.flip("wifi", ["takumi", "switch", "wifi"])
+            }
+            Label { visible: !(net.st.wifi === "on" || net.st.wifi === "off"); micro: true; text: Words.tr("Wi-Fi") }
             Repeater {
-                model: net.wifiRows
+                model: net.st.wifi === "off" ? [] : net.wifiRows
                 delegate: Pressable {
                     id: wRow
                     required property var modelData
@@ -128,11 +202,16 @@ FocusScope {
 
         // Bluetooth devices
         Column {
-            visible: net.btRows.length > 0
+            visible: net.btRows.length > 0 || net.st.bt === "on" || net.st.bt === "off"
             width: parent.width; spacing: Style.space(4)
-            Label { micro: true; text: Words.tr("Bluetooth") }
+            Heading {
+                visible: net.st.bt === "on" || net.st.bt === "off"
+                text: Words.tr("Bluetooth"); on: net.st.bt === "on"
+                onFlipped: net.flip("bt", ["takumi", "switch", "bluetooth"])
+            }
+            Label { visible: !(net.st.bt === "on" || net.st.bt === "off"); micro: true; text: Words.tr("Bluetooth") }
             Repeater {
-                model: net.btRows
+                model: net.st.bt === "off" ? [] : net.btRows
                 delegate: Pressable {
                     id: bRow
                     required property var modelData

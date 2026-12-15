@@ -106,28 +106,32 @@ Item {
     }
     readonly property bool browsing: !talk && !card && ["apps", "all apps", "applications", "my apps"].includes(field.text.trim().toLowerCase())
     readonly property string trimmedQuery: field.text.trim().toLowerCase()
+    // The words a Mac or Windows person reaches for open the gallery too: "appearance", "wallpaper", "dark mode".
+    readonly property var galleryWords: ["theme", "themes", "look", "appearance", "wallpaper", "wallpapers", "desktop picture", "desktop background"]
     readonly property bool browsingThemes: {
         if (talk || card || browsing) return false;
         const q = trimmedQuery;
-        if (q === "theme" || q === "themes" || q === "look" || q === "dark theme" || q === "light theme") return true;
+        if (galleryWords.includes(q) || typedMode !== "") return true;
         if ((q.startsWith("theme ") || q.startsWith("themes ") || q.startsWith("look ")) &&
             !/^themes?\s+(from|pick|browsers?|prompt|check|list)\b/.test(q)) return true;
         return false;
     }
     property string themeModeFilter: "all" // "all", "dark", "light"
-    // "dark theme", "theme light": the words choose the filter, and its pill shows it.
+    // "dark theme", "theme light", "dark mode": the words choose the filter, and its pill shows it.
     readonly property string typedMode: {
-        const m = trimmedQuery.match(/^(?:(dark|light) themes?|(?:themes?|look) (dark|light))$/);
+        const m = trimmedQuery.match(/^(?:(dark|light) (?:themes?|mode|appearance)|(?:themes?|look|appearance) (dark|light))$/);
         return m ? (m[1] || m[2]) : "";
     }
     readonly property string galleryMode: typedMode || themeModeFilter
+    // The words after "theme" or "look" that narrow the gallery ("theme nord"); none for the words that only open it.
+    readonly property string galleryFilter: typedMode !== "" || galleryWords.includes(trimmedQuery) ? "" : trimmedQuery.replace(/^(themes?|look)\s*/, "").trim()
     function pickMode(m) { if (typedMode) field.text = "theme"; themeModeFilter = m; }
     // How many themes each filter holds, for the words typed after "theme": the pills say it.
     readonly property var galleryCounts: {
         if (!browsingThemes) return ({ all: 0, dark: 0, light: 0 });
         const base = providers.cachedThemes.length > 0 ? providers.cachedThemes
                    : providers.rows.filter(r => String(r.id ?? "").startsWith("theme:"));
-        const q = typedMode ? "" : trimmedQuery.replace(/^(themes?|look)\s*/, "").trim();
+        const q = galleryFilter;
         const shown = base.filter(r => q === "" || providers.matchesQuery(r, q));
         const has = (r, m) => String(r.keywords ?? "").split(" ").includes(m);
         return { all: shown.length, dark: shown.filter(r => has(r, "dark")).length, light: shown.filter(r => has(r, "light")).length };
@@ -136,7 +140,7 @@ Item {
         if (!browsingThemes) return [];
         const base = providers.cachedThemes.length > 0 ? providers.cachedThemes
                    : providers.rows.filter(r => String(r.id ?? "").startsWith("theme:"));
-        const q = typedMode ? "" : trimmedQuery.replace(/^(themes?|look)\s*/, "").trim();
+        const q = galleryFilter;
         const mode = galleryMode;
         return base.filter(r => {
             const kw = String(r.keywords ?? "").split(" ");
@@ -180,7 +184,8 @@ Item {
         Hardware: "This computer", Time: "Time", Reminder: "Reminders", Timer: "Timers", Weather: "Weather",
         Update: "Updates", Defaults: "Default apps", Reader: "Accessibility", Backup: "Backups", Phone: "Your phone",
         Nearby: "Nearby", VPN: "VPN", Firewall: "Firewall", Printer: "Printers", Scanner: "Scanners", Drive: "Drives",
-        Font: "Fonts", Window: "Open windows", Intent: "Ask", Start: "Start here", Find: "Find your way", Topic: "Settings"
+        Font: "Fonts", Window: "Open windows", Intent: "Ask", Start: "Start here", Find: "Find your way", Topic: "Settings",
+        Privacy: "App permissions"
     })
     function grouped(rows) {
         // Declutter "Ask Intent" when real matches already exist, unless Intent has a previewed multi-word plan.
@@ -828,6 +833,24 @@ Item {
             pane.launch(row.run);
             pane.core.close();
         }
+    }
+
+    // An empty gallery says why: nothing matches the words or the filter, or no theme could be read at all.
+    Column {
+        id: galleryEmpty
+        anchors.centerIn: themeGrid
+        visible: pane.browsingThemes && pane.galleryThemes.length === 0 && providers.themesRead
+        spacing: Style.space(6)
+        readonly property bool none: pane.galleryCounts.all === 0 && pane.galleryFilter === ""
+        Label { anchors.horizontalCenter: parent.horizontalCenter; dim: 0.72; width: Math.min(implicitWidth, pane.width - Style.space(48))
+            elide: Text.ElideRight
+            text: galleryEmpty.none ? Words.tr("No themes to show")
+                : pane.galleryFilter !== "" ? Words.tr("No themes match “{query}”", { query: pane.galleryFilter })
+                : pane.galleryMode === "dark" ? Words.tr("No dark themes") : Words.tr("No light themes") }
+        Label { anchors.horizontalCenter: parent.horizontalCenter; dim: Style.textDim; font.pixelSize: Style.caption
+            width: Math.min(implicitWidth, pane.width - Style.space(48)); elide: Text.ElideRight
+            text: galleryEmpty.none ? Words.tr("Takumi found no theme folders to read")
+                : pane.galleryFilter !== "" ? Words.tr("Try another name, or All") : Words.tr("Choose All to see every theme") }
     }
 
     // ":" or "emoji": visual Emoji Grid with the selected emoji's name in a single header line.

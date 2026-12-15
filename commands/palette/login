@@ -14,7 +14,7 @@ command -v jq >/dev/null || exit 0
 q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
 case " $q " in *" login "*|*" log in "*|*" startup "*|*" start up "*|*" autostart "*|*" logon "*) ;; *) exit 0 ;; esac
 rest=" $q "
-for w in login log in startup start up autostart logon open opens at when i my apps app launch on add with; do rest=${rest// $w / }; done
+for w in login log in startup start up autostart logon open opens at when i my apps app launch on add with items item programs settings; do rest=${rest// $w / }; done
 rest=$(printf '%s' "$rest" | sed 's/^ *//; s/ *$//')
 words="login log in startup start up autostart logon open at when apps"
 items=$(apps_login_list)

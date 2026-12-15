@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "../Look"
 import "../Parts"
+import "SoundName.js" as SoundName
 
 FocusScope {
     id: deck
@@ -28,7 +29,7 @@ FocusScope {
         }
         return false;
     }
-    onActiveChanged: if (active) { read(); Qt.callLater(() => deck.forceActiveFocus()); }
+    onActiveChanged: { if (active) { read(); Qt.callLater(() => deck.forceActiveFocus()); } else micProc.running = false; }
     function read() { if (active && !reader.running && !busy()) reader.running = true; }
     function applyState(next) {
         if (!active || busy()) return;
@@ -51,6 +52,16 @@ FocusScope {
         }
     }
     Timer { interval: 2000; repeat: true; running: deck.active; onTriggered: deck.read() }
+
+    // Test the microphone: five seconds of it heard, then let go; closing the deck lets it go at once.
+    property real micLevel: 0
+    readonly property bool hearing: micProc.running
+    function hearMic() { if (!micProc.running) { micLevel = 0; micProc.running = true; } }
+    Process {
+        id: micProc
+        command: ["takumi", "audio", "level", "--mic"]
+        stdout: SplitParser { onRead: line => { const v = Number(String(line).split(" ")[1]); if (isFinite(v)) deck.micLevel = v; } }
+    }
     Timer { id: settle; interval: 450; onTriggered: { deck.read(); deck.poll.refresh(); } }
 
     Keys.onPressed: event => {
@@ -114,7 +125,7 @@ FocusScope {
                            color: outDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78) }
                     Label {
                         anchors { left: outIcon.right; leftMargin: Style.space(10); right: outMeta.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-                        text: outDev.modelData.plain ?? ""; font.weight: outDev.isCur ? Font.DemiBold : Font.Medium
+                        text: SoundName.shortName(outDev.modelData.plain, "out"); font.weight: outDev.isCur ? Font.DemiBold : Font.Medium
                     }
                     Label {
                         id: outMeta
@@ -179,8 +190,38 @@ FocusScope {
                     Icon { id: inIcon; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter; name: inDev.modelData.muted ? "micOff" : "mic"; size: Style.iconSmall
                            color: inDev.isCur ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78) }
                     Label {
-                        anchors { left: inIcon.right; leftMargin: Style.space(10); right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                        text: inDev.modelData.plain ?? ""; font.weight: inDev.isCur ? Font.DemiBold : Font.Medium
+                        anchors { left: inIcon.right; leftMargin: Style.space(10); right: inDev.isCur ? micTest.left : parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
+                        text: SoundName.shortName(inDev.modelData.plain, "in"); font.weight: inDev.isCur ? Font.DemiBold : Font.Medium
+                    }
+                    // The microphone in use, heard: a press listens for five seconds (takumi audio level --mic) and
+                    // shows how loud it hears you, then lets the microphone go. Never on its own: an open deck
+                    // must not keep a microphone open.
+                    Item {
+                        id: micTest
+                        visible: inDev.isCur
+                        anchors { right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
+                        width: Style.space(96); height: Style.space(24)
+                        Pressable {
+                            visible: !deck.hearing
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            width: testLbl.implicitWidth + Style.space(18); height: parent.height; radius: height / 2
+                            accessibleName: Words.tr("Test the microphone"); raised: true; keyboard: true
+                            onClicked: deck.hearMic()
+                            Label { id: testLbl; anchors.centerIn: parent; text: Words.tr("Test"); font.pixelSize: Style.caption; dim: Style.textDim }
+                        }
+                        // What it hears: a capsule that fills with the level, the last half second's peak as a tick.
+                        Rectangle {
+                            visible: deck.hearing
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width; height: Style.space(6); radius: height / 2
+                            color: Theme.tint(0.19)
+                            Accessible.role: Accessible.ProgressBar
+                            Accessible.name: Words.tr("Microphone level")
+                            Rectangle {
+                                width: Math.max(height, parent.width * Math.min(1, Math.sqrt(deck.micLevel) * 1.6)); height: parent.height; radius: height / 2
+                                color: Theme.accent
+                            }
+                        }
                     }
                 }
             }

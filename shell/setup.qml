@@ -60,7 +60,9 @@ ShellRoot {
             // The sky's disc must not show through the words: glass over a blur, nearly opaque without one.
             color: Theme.withAlpha(Theme.surface, Style.glow ? Style.glassFillOpen : Style.coreFillOpen)
             border.width: Style.hairline
-            border.color: Theme.tint(Style.rimMid)
+            // A failed install or account says so with a red hairline round the glass (and the mark on its title).
+            border.color: failed.current ? Theme.withAlpha(Theme.danger, 0.6) : Theme.tint(Style.rimMid)
+            Behavior on border.color { ColorAnimation { duration: Style.recolor } }
             clip: true
 
             Item {

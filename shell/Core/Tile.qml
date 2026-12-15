@@ -1,7 +1,7 @@
 // A switch in Quick settings, in the Core's own shapes: a disc with its icon, its name under it, and a
 // line saying what it is doing. The disc takes a faint wash and a hairline of the accent while on, and a ring leaves it each time it
 // changes. A press on the disc switches it. When it has a topic in the Palette (networks, devices, the
-// night light's schedule) its words carry a small arrow: a press on the words opens that, and so does the
+// night light's schedule) its words carry a small arrow while the pointer or the keyboard is on it: a press on the words opens that, and so does the
 // right button anywhere. Space or Enter switches it from the keyboard, Down opens its topic.
 import QtQuick
 import "../Look"
@@ -94,12 +94,14 @@ Item {
                 text: tile.label; font.pixelSize: Style.caption
                 dim: !tile.available ? Style.textFaint : tile.overWords ? 1 : Style.textDim + 0.2
                 width: Math.min(implicitWidth, tile.width - arrowSpace)
-                // A longer word in another language ("Nicht stören") shrinks a point before it is cut short.
-                fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
+                // Never under the 12 px floor (Style.caption): a longer word in another language ("Nicht stören") is cut short with an ellipsis.
+                fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption
             }
             Icon {
                 anchors.left: name.right; anchors.leftMargin: Style.space(1)
-                visible: tile.more
+                // Only while the pointer or the keyboard is on the tile (docs/shell.md): eight arrows at rest are noise.
+                // Its room stays kept, so the name never moves when it shows.
+                visible: tile.more && (area.containsMouse || tile.activeFocus)
                 anchors.verticalCenter: parent.verticalCenter
                 name: "chevron"; size: Style.space(10)
                 color: Theme.withAlpha(Theme.foreground, tile.overWords ? 0.95 : Style.textFaint)
@@ -109,7 +111,7 @@ Item {
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: tile.detail; font.pixelSize: Style.caption
-            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption - Style.space(2)
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.caption
             // The lit disc already says on; the words under it stay grey, so several switches on is not a row of accent.
             color: Theme.withAlpha(Theme.foreground, tile.available ? Style.textDim : Style.textFaint * 0.7)
         }

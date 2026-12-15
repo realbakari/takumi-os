@@ -22,6 +22,7 @@ untouched.
 | "3 times" after the title | the app said exactly this three times, each within ten minutes of the one before: one notice, not three |
 | "3 more" at the right end | three other apps' messages wait behind this one; a press brings the next |
 | the notice stays | it is urgent (a battery nearly empty, a call): it waits until you put it away |
+| the mark in red and a red hairline round the Core | something failed: Takumi's own notice with the `warn` mark ("The camera did not give a picture"); it says why in words, never a log path |
 
 Links in a message open in the browser: the words of a link the app sent
 (`<a href="…">`, the body markup the

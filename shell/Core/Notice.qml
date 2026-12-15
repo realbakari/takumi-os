@@ -15,6 +15,9 @@ Item {
     required property var core
     readonly property bool swatch: /^#[0-9a-fA-F]{6}$/.test(core.noticeIcon)
     readonly property var actions: core.noticeActions ?? []
+    // Something failed (Takumi's own notices say so with the warn mark): the mark in the danger ink and a red
+    // hairline round the Core, so a failure never reads as one more piece of news. Red text plus a hairline.
+    readonly property bool failed: core.noticeIcon === "warn"
     // Links in an app's message (the notification spec's <a href="…">, or an address written out) open in the
     // browser. Only web and mail links: a message never opens a file or runs anything. The line on show draws
     // them in the accent; a link elsewhere in the message gets an "Open link" button.
@@ -96,6 +99,15 @@ Item {
     onVisibleChanged: if (visible) speak()
     Connections { target: notice.core; function onNoticeSerialChanged() { notice.speak(); } }
 
+    Rectangle {
+        visible: notice.failed
+        anchors.fill: parent
+        radius: Style.coreRadius
+        color: "transparent"
+        border.width: Style.hairline
+        border.color: Theme.withAlpha(Theme.danger, 0.7)
+    }
+
     // A press acts on the notice; the right or middle button puts it away.
     MouseArea {
         anchors.fill: parent
@@ -121,7 +133,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: notice.core.noticeThumb ? Style.space(48) : Style.space(20)
             height: notice.core.noticeThumb ? Style.space(30) : Style.space(20)
-            Icon { anchors.centerIn: parent; visible: notice.core.noticeImage === "" && !notice.swatch; name: notice.core.noticeIcon; size: Style.iconSmall; color: Theme.foreground }
+            Icon { anchors.centerIn: parent; visible: notice.core.noticeImage === "" && !notice.swatch; name: notice.core.noticeIcon; size: Style.iconSmall; color: notice.failed ? Theme.dangerText : Theme.foreground }
             Rectangle {
                 visible: notice.swatch
                 anchors.centerIn: parent

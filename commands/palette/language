@@ -46,7 +46,7 @@ rows() {  # <kind language|formats> <first score> [most]: rows for the table's l
          subtitle: (($k.own | if . != "" then . + " · " else "" end) + (if $k.code == env.NOW then "In use" else "Enter to use it from your next login" end))}
         + (if $k.code == env.NOW then {run: ["true"]} else {converse: true, run: ["takumi", "language", "set", $k.code]} end)
       else
-        {id: ("language:formats:" + $k.code), title: ("Formats: " + $k.territory), glyph: "globe", kind: "Language", steady: true,
+        {id: ("language:formats:" + $k.code), title: ("Formats: " + (if ($k.territory // "") != "" then $k.territory else $k.name end)), glyph: "globe", kind: "Language", steady: true,
          keywords: ("formats format region regional dates numbers currency paper measurement units " + $k.own + " " + $k.code),
          subtitle: ($k.name + (if $k.code == env.FMT then " · in use" else " · Enter to write dates, numbers and paper this way" end))}
         + (if $k.code == env.FMT then {run: ["true"]} else {converse: true, run: ["takumi", "language", "formats", $k.code]} end)
@@ -61,7 +61,9 @@ rows() {  # <kind language|formats> <first score> [most]: rows for the table's l
       subtitle: env.S,
       keywords: "language languages locale translation translate apps", converse: true, run: ["takumi", "language", "set"], score: 0.96}'
     sample=""; language_ready "$fmt" && sample=$(language_sample "$fmt")
-    P=$(language_place "$fmt") S=$sample jq -cn '{id: "language:formats", title: ("Formats: " + env.P), glyph: "globe", kind: "Language",
+    # A language with no country (Esperanto) names its formats by the language.
+    P=$(language_place "$fmt"); [[ -n "$P" && "$P" != "$fmt" ]] || P=$(language_name "$fmt")
+    P=$P S=$sample jq -cn '{id: "language:formats", title: ("Formats: " + env.P), glyph: "globe", kind: "Language",
       subtitle: ((if env.S != "" then env.S + " · " else "" end) + "Enter to change"),
       keywords: "formats format region regional dates numbers currency paper measurement units language", converse: true,
       run: ["takumi", "language", "formats"], score: 0.9}'

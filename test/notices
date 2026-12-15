@@ -614,5 +614,10 @@ check "share: a typed yes puts it in a secret gist and gives the link ($(tail -n
 check "share: the copy that went has your name and the computer's taken out, other words kept" '[[ "$(cat "$FAKE/gist")" == "user you on the-computer, banana" ]]'
 rm -f "$t/commands/debug/main" "$t/bin/gh"
 
+# A failure reads as one (shell/Core/Notice.qml): the warn mark in the danger ink, a red hairline round the Core,
+# and words, never a log's path (commands/video/photo).
+check "a failed notice: warn mark in dangerText, a red hairline" 'grep -q "readonly property bool failed: core.noticeIcon === \"warn\"" shell/Core/Notice.qml && grep -q "color: notice.failed ? Theme.dangerText : Theme.foreground" shell/Core/Notice.qml && grep -q "border.color: Theme.withAlpha(Theme.danger" shell/Core/Notice.qml'
+check "no notice says where a log is" '! grep -rn "capture_notice warn .*said why in" commands/'
+
 echo "   $(grep -c '^check ' "$0") checks and $queue_checks queue checks for notices, crashes and the niri keys"
 exit $status

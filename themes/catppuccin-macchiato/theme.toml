@@ -26,7 +26,7 @@ magenta    = "#f5bde6"
 accent     = "#f5a97f"
 
 [phase.dusk]
-accent     = "#ee99a0"
+accent     = "#eea999"
 
 [phase.night]
 accent     = "#9da2d6"

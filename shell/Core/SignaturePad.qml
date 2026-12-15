@@ -174,14 +174,14 @@ PanelWindow {
                 Pressable {
                     raised: true
                     width: clearLabel.implicitWidth + Style.space(28); height: Style.space(36)
-                    radius: Style.space(10)
+                    radius: Style.buttonRadius
                     accessibleName: Words.tr("Clear")
                     onClicked: { pad.clear(); sheet.forceActiveFocus(); }
                     Label { id: clearLabel; anchors.centerIn: parent; text: Words.tr("Clear"); dim: pad.inked ? 1 : Style.textFaint }
                 }
                 Pressable {
                     width: useLabel.implicitWidth + Style.space(28); height: Style.space(36)
-                    radius: Style.space(10)
+                    radius: Style.buttonRadius
                     color: !pad.inked ? Theme.tint(Style.fillField) : Theme.accent
                     accessibleName: Words.tr("Use this signature")
                     onClicked: pad.use()

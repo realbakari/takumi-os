@@ -57,7 +57,8 @@ Item {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: body.width - Style.iconSlot - Style.space(12)
-                Label { width: parent.width; text: face.approvals.title; font.weight: Font.DemiBold; font.pixelSize: Style.subtitle }
+                Label { width: parent.width; text: face.approvals.title; font.weight: Font.DemiBold; font.pixelSize: Style.subtitle
+                    wrapMode: Text.WordWrap; maximumLineCount: 2 }   // an act said whole ("… wants to forget a saved Wi-Fi network and its password")
                 Label { width: parent.width; text: face.approvals.detail; dim: Style.textDim; font.pixelSize: Style.caption; visible: text !== ""
                     wrapMode: Text.WordWrap; maximumLineCount: 3 }
             }
@@ -142,6 +143,7 @@ Item {
                         selected: modelData.how === "once"
                         accessibleName: modelData.words
                         width: choiceLabel.implicitWidth + Style.space(24); height: Style.space(32)
+                        radius: height / 2   // inside the Core, buttons are capsules (D10)
                         Label { id: choiceLabel; anchors.centerIn: parent; text: parent.modelData.words; font.weight: Font.Medium; elide: Text.ElideNone }
                         onClicked: face.answer(modelData.how)
                     }
@@ -170,9 +172,12 @@ Item {
                 selectionColor: Theme.accentTint(0.35)
                 cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: secret.cursorVisible && !face.approvals.busy }
                 clip: true
+                // Wrong: the reason in the danger ink, the field's red hairline beside it (red text plus a hairline).
                 Label {
-                    anchors.fill: parent; dim: Style.textFaint; visible: !secret.text; font.pixelSize: Style.title
-                    text: face.approvals.busy ? Words.tr("Checking…") : face.approvals.failed ? face.approvals.wrongWords : face.approvals.hint
+                    anchors.fill: parent; visible: !secret.text; font.pixelSize: Style.title
+                    readonly property bool wrong: face.approvals.failed && !face.approvals.busy
+                    color: wrong ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textFaint)
+                    text: face.approvals.busy ? Words.tr("Checking…") : wrong ? face.approvals.wrongWords : face.approvals.hint
                 }
                 Keys.onPressed: event => {
                     if (Style.repeatedAction(event)) { event.accepted = true; return; }
@@ -189,13 +194,38 @@ Item {
             Rectangle {
                 id: chip
                 anchors { right: parent.right; rightMargin: Style.space(14); verticalCenter: parent.verticalCenter }
-                width: chipLabel.implicitWidth + Style.space(12); height: Style.space(20)
-                radius: Style.space(5); color: "transparent"
+                width: chipLabel.implicitWidth + Style.space(16); height: Style.space(22)
+                radius: height / 2; color: "transparent"
                 border.width: 1; border.color: Theme.tint(0.16)
                 Label { id: chipLabel; anchors.centerIn: parent; micro: true
                     text: face.reveal ? Words.tr("Hide") : Words.tr("Show") }
                 MouseArea { anchors.fill: parent; anchors.margins: -Style.space(6); cursorShape: Qt.PointingHandCursor
                     onClicked: { face.reveal = !face.reveal; secret.forceActiveFocus(); } }
+            }
+        }
+
+        // A quiet way out beside the field: Esc says the same, and the key is named on the button.
+        Item {
+            visible: !face.deciding
+            width: parent.width; height: Style.space(28)
+            Pressable {
+                id: cancelButton
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                width: cancelRow.implicitWidth + Style.space(20); height: Style.space(28); radius: height / 2
+                accessibleName: Words.tr("Cancel")
+                onClicked: face.approvals.cancel()
+                Row {
+                    id: cancelRow
+                    anchors.centerIn: parent
+                    spacing: Style.space(8)
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: Words.tr("Cancel"); font.pixelSize: Style.caption; dim: Style.textDim }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: escLabel.implicitWidth + Style.space(10); height: Style.space(18); radius: height / 2
+                        color: "transparent"; border.width: Style.hairline; border.color: Theme.tint(0.18)
+                        Label { id: escLabel; anchors.centerIn: parent; micro: true; text: Words.tr("Esc") }
+                    }
+                }
             }
         }
     }

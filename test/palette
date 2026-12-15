@@ -33,15 +33,37 @@ topics=$(index commands settings | jq -c 'select(.kind == "Topic")')
 check "the fast catalogue matches all settings rows" '[[ "$(index topics)" == "$topics" ]]'
 check "the quick settings shortcut opens its panel" '[[ "$(index keys | jq -r "select(.id == \"key:Super+I\") | .view")" == quick ]]'
 check "a preview can be chosen explicitly" '[[ "$(index commands preview | jq -r "select(.id == \"cmd:intent preview\") | .risk")" == 1 ]]'
-check "eleven topics, Help last" '[[ "$(jq -r .title <<< "$topics" | tr "\n" "|")" == "Wi-Fi|Bluetooth|Sound|Displays|Keyboard & mouse|Power & battery|Look|Apps|Privacy & security|Backups|Help|" ]]'
-check "each topic types its own word" '[[ "$(jq -r "select(.search) | .search" <<< "$topics" | tr "\n" " ")" == "wifi bluetooth sound display keyboard power theme app security backup " ]]'
+check "twelve topics, Help last" '[[ "$(jq -r .title <<< "$topics" | tr "\n" "|")" == "Wi-Fi|Bluetooth|Sound|Displays|Keyboard & mouse|Power & battery|Look|Apps|Privacy & security|Accessibility|Backups|Help|" ]]'
+check "each topic types its own word" '[[ "$(jq -r "select(.search) | .search" <<< "$topics" | tr "\n" " ")" == "wifi bluetooth sound display keyboard power theme app security accessibility backup " ]]'
 check "each topic has a glyph and a line saying what is in it" '[[ -z "$(jq -r "select(.id != \"find:help\") | select(.glyph == null or .subtitle == null) | .id" <<< "$topics")" ]]'
-check "\"preferences\" and \"control panel\" list them too" '[[ "$(index commands preferences | jq -s "map(select(.kind == \"Topic\")) | length")" == 11 && "$(index commands "control panel" | jq -s "map(select(.kind == \"Topic\")) | length")" == 11 ]]'
+check "\"preferences\" and \"control panel\" list them too" '[[ "$(index commands preferences | jq -s "map(select(.kind == \"Topic\")) | length")" == 12 && "$(index commands "control panel" | jq -s "map(select(.kind == \"Topic\")) | length")" == 12 ]]'
 check "a search for one topic does not list them all" '[[ -z "$(index commands wifi | jq -r "select(.kind == \"Topic\") | .id")" && -z "$(index commands sound | jq -r "select(.kind == \"Topic\") | .id")" ]]'
 check "\"help\" finds the guide" '[[ "$(index commands help | jq -r "select(.id == \"find:help\") | .title")" == Help && "$(index commands manual | jq -r "select(.id == \"find:help\") | .title")" == Help ]]'
 check "Erase this computer is a row, as a conversation" '[[ "$(index commands erase | jq -c "select(.id == \"cmd:settings erase\") | [.title, .converse, .glyph]")" == "[\"Erase this computer\",true,\"warn\"]" ]]'
 check "the Core types a row's search into the field" 'grep -q "if (row.search) { providers.remember(row.id); field.text = row.search;" shell/Core/Open.qml'
 check "the Core names the groups" 'grep -q "Find: \"Find your way\", Topic: \"Settings\"" shell/Core/Open.qml'
+
+# --- Settings pages a topic types: Privacy & security, Apps; the themes with no look yet; "login items".
+page=$(TAKUMI_EFIVARS=$t/no-efi commands/palette/security "privacy & security" 2>/dev/null)
+check "Privacy & security lists its five, in order, each with its state" '[[ "$(jq -r .title <<< "$page" | tr "\n" "|")" == "Firewall|App permissions|Fingerprint|Disk encryption|Secure Boot|" && -z "$(jq -r "select(.subtitle == null or .subtitle == \"\") | .id" <<< "$page")" ]]'
+check "...and says plainly what this computer has none of" '[[ "$(jq -r "select(.id == \"security:finger\") | .subtitle" <<< "$page")" == "This computer has no fingerprint reader" && "$(jq -r "select(.id == \"security:boot\") | .subtitle" <<< "$page")" == *"no Secure Boot" ]]'
+check "\"security\" and \"privacy\" are the same page; App permissions types its word" '[[ "$(commands/palette/security security 2>/dev/null | jq -r .id | tr "\n" " ")" == "$(jq -r .id <<< "$page" | tr "\n" " ")" && "$(jq -r "select(.id == \"security:permissions\") | .search" <<< "$page")" == permissions ]]'
+apps=$(commands/palette/applications app)
+check "Apps: get, remove, default apps, open at login, every app, each typing its word" '[[ "$(jq -r .search <<< "$apps" | tr "\n" " ")" == "get remove default login apps " && -z "$(commands/palette/applications spotify)" ]]'
+check "the Core runs the Apps and App permissions pages for their words" 'grep -q "\"takumi\", \"palette\", \"applications\", q" shell/Core/Providers.qml && grep -q "\"takumi\", \"palette\", \"privacy\", q" shell/Core/Providers.qml && grep -q "Privacy: \"App permissions\"" shell/Core/Open.qml'
+check "with no look yet, every theme is still listed" '[[ ! -e "$HOME/.local/state/takumi/look/palette.toml" && "$(index themes "" | jq -s "map(select(.id | startswith(\"theme:\"))) | length")" -ge 10 ]]'
+check "\"login items\" is the login page, not an app named items" '[[ "$(commands/palette/login "login items" | jq -r .id)" == login:none ]]'
+
+mkdir -p "$HOME/.local/state/takumi"; printf '{"count": 12, "checked": 1765700000}\n' > "$HOME/.local/state/takumi/updates.json"
+check "\"update\": Update Takumi says how many are waiting" '[[ "$(commands/palette/time update 2>/dev/null | jq -r "select(.id == \"update:main\") | .subtitle")" == "12 waiting"* ]]'
+rm -f "$HOME/.local/state/takumi/updates.json"
+
+# --- The words people bring from a Mac's System Settings: each finds a real first row (test/palette-words.js).
+if command -v node >/dev/null; then
+  n=$((n + 1)); node test/palette-words.js || status=1
+else
+  echo "   (node not installed; the settings words are not checked)"
+fi
 
 # --- The guide, rendered at install.
 mkdir -p "$t/inst/bin"; printf '#!/usr/bin/env bash\nexit 0\n' > "$t/inst/bin/takumi"

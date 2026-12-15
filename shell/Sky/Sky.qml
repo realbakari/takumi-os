@@ -16,8 +16,9 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "takumi-sky"
     color: Theme.background
-    SkyCanvas { anchors.fill: parent; niri: sky.niri; output: sky.output; poll: sky.poll }
+    SkyCanvas { id: painting; anchors.fill: parent; niri: sky.niri; output: sky.output; poll: sky.poll }
     Daylight {
+        photo: painting.probed && painting.targetWallpaper !== ""
         x: Math.round(parent.width * 0.075)
         y: Math.max(Style.coreTop ? Style.coreHeight + Style.stepRegionWide : 0, Math.round(parent.height * 0.13))
         empty: !!sky.workspace && !sky.niri.overviewOpen && !Style.coreTucked && sky.core.openOn !== sky.output

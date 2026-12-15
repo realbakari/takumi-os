@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Which apps may use the camera, your location, screenshots, the background or run in the background, and taking that back
-usage: [forget <app> [camera|location|screenshots|background|running]]
+usage: [list | forget <app> [camera|location|screenshots|background|running]]
 example: takumi privacy forget org.mozilla.firefox camera
 risk: 0
 title: App permissions
@@ -14,13 +14,14 @@ declare -F words >/dev/null || { echo "takumi: the words library is missing" >&2
 # The answers you gave in the Core when an app asked (default/portal/core.py), as xdg-desktop-portal keeps them
 # in its permission store (org.freedesktop.impl.portal.PermissionStore, through busctl). Each line: what, the
 # app, and allowed, not allowed or asks each time. forget takes an app's answer back, for one thing or every
-# one, so the app asks again next time. Exit status: 0 · 2 usage · 3 the permission store does not answer ·
-# 4 nothing kept for that app.
+# one, so the app asks again next time. list prints the same answers for the Palette (commands/palette/privacy), one
+# per line, tab-separated: what, the app's id, its name, and allowed, denied or ask. Exit status: 0 · 2 usage · 3 the
+# permission store does not answer · 4 nothing kept for that app.
 store=org.freedesktop.impl.portal.PermissionStore path=/org/freedesktop/impl/portal/PermissionStore
 # what · the store's table and id
 kinds=("camera devices camera" "location location location" "screenshots screenshot screenshot"
        "background wallpaper wallpaper" "running background background")
-usage() { echo "usage: takumi privacy [forget <app> [camera|location|screenshots|background|running]]" >&2; exit 2; }
+usage() { echo "usage: takumi privacy [list | forget <app> [camera|location|screenshots|background|running]]" >&2; exit 2; }
 command -v busctl >/dev/null && command -v jq >/dev/null || { words "Takumi cannot read app permissions here (busctl and jq are needed)" >&2; exit 3; }
 call() { busctl --user --json=short call "$store" "$path" "$store" "$@" 2>/dev/null; }
 call_ok() { busctl --user call "$store" "$path" "$store" "$@" >/dev/null 2>&1; }
@@ -44,6 +45,20 @@ said() {  # <value>: the store's word in yours
   esac
 }
 
+if [[ "${1:-}" == list ]]; then
+  (( $# == 1 )) || usage
+  for k in "${kinds[@]}"; do
+    read -r what table id <<< "$k"
+    # A table nobody has answered for yet is missing: nothing kept for that kind.
+    out=$(call Lookup ss "$table" "$id") || continue
+    while IFS=$'\t' read -r app value; do
+      [[ -n "$app" ]] || continue
+      case "$value" in yes|EXACT|CITY|STREET|NEIGHBORHOOD|COUNTRY) value=allowed ;; ask|"") value=ask ;; *) value=denied ;; esac
+      printf '%s\t%s\t%s\t%s\n' "$what" "$app" "$(app_name "$app")" "$value"
+    done < <(jq -r '.data[0] | to_entries[] | "\(.key)\t\(.value[0] // "")"' <<< "$out")
+  done
+  exit 0
+fi
 if (( $# == 0 )); then
   any=1
   for k in "${kinds[@]}"; do

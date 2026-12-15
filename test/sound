@@ -447,5 +447,15 @@ reset; : > "$FAKE/down"
 check "no PipeWire: the state line says so" '[[ "$(commands/audio/state)" == "-1 no No output no" && "$(commands/audio/state --marks)" == "no no no" ]]'
 check "no PipeWire: one row says so" '[[ "$(commands/palette/sound sound | jq -r .title)" == "Sound is not running" ]]'
 
+# The short names Quick settings' sound level and the Sound deck's rows show (shell/Core/SoundName.js), under node.
+if command -v node >/dev/null; then
+  short() { node -e 'const fs = require("fs"), vm = require("vm"); const c = {}; vm.createContext(c);
+    vm.runInContext(fs.readFileSync("shell/Core/SoundName.js", "utf8").replace(/^\.pragma .*$/m, ""), c);
+    process.stdout.write(c.shortName(process.argv[1], process.argv[2]));' "$1" "${2:-out}"; }
+  check "short names: what fits stays, Bluetooth's prefix goes" '[[ "$(short Speakers)" == Speakers && "$(short "HDMI 2")" == "HDMI 2" && "$(short "Bluetooth: WH-1000XM4")" == WH-1000XM4 ]]'
+  check "short names: a long name that ends in what it is becomes that" '[[ "$(short "MacBook Pro Speakers")" == Speakers && "$(short "Studio Display Headphones")" == Headphones ]]'
+  check "short names: the driver's words go" '[[ "$(short "Built-in Audio Analog Stereo")" == Speakers && "$(short "Built-in Audio Analog Stereo" in)" == "Built-in microphone" && "$(short "Scarlett 2i2 USB Analog Stereo")" == "Scarlett 2i2 USB" ]]'
+fi
+
 echo "   $(grep -c '^ *check ' "$0") sound checks against a fake PipeWire, playerctl and systemd"
 exit $status

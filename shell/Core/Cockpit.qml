@@ -190,7 +190,7 @@ FocusScope {
                 delegate: Pressable {
                     required property var modelData
                     width: (parent.width - Style.tileGap * 2) / 3; height: Style.space(42)
-                    radius: Style.tileRadius; raised: true; accessibleName: modelData.label
+                    radius: height / 2; raised: true; accessibleName: modelData.label
                     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                     onClicked: {
                         if (modelData.action === "open") cockpit.core.show();

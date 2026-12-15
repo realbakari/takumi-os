@@ -10,14 +10,27 @@ here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
 declare -F theme_check >/dev/null || { echo "takumi: the theme library is missing" >&2; exit 1; }
 # The rules Takumi's own makers keep (lib/theme.sh): text at 4.5:1 or better against the background and the
-# surface, the accent and red at 3:1 or better against both, in all four phases. Quiet text is shown, not ruled.
+# surface, the accent and red at 3:1 or better against both, and the accent and red 15 degrees apart in hue, in all
+# four phases. Quiet text is shown, not ruled.
 # Without a name, the theme in use. Exit status: 0 reads well · 1 a phase breaks a rule · 3 no such theme.
 name=${1:-$(theme_current)}
 dir=$(theme_find "$name") || { echo "No theme called $name"; exit 3; }
 title=$(theme_meta "$dir/theme.toml" title); title=${title:-$name}
 rc=0; out=$(theme_check "$dir/theme.toml") || rc=$?
 awk '{ printf "  %-6s text %s:1 · accent %s:1 · quiet text %s:1 · red %s:1%s\n", $1, $2, $3, $4, $5, ($6 == "low" ? "   too low" : "") }' <<< "$out"
-if (( rc == 0 )); then echo "$title reads well in every phase"; exit 0; fi
+# The accent and red apart in hue, in every phase: a field being typed in wears the accent and a wrong password
+# wears red, so the two must never look alike. 15 degrees at least, unless the accent is nearly grey.
+hue_rule=15
+alike=$(for p in dawn day dusk night; do
+  theme_merged "$dir/theme.toml" "$p" | awk -v p="$p" -v rule="$hue_rule" "$theme_awk"'
+    { split($0, kv, "="); c[kv[1]] = kv[2] }
+    END { tohsl(c["accent"]); ah = H; as = S; tohsl(c["red"]); d = hdist(ah, H); if (as >= 0.2 && d < rule) printf "%s %d\n", p, d }'
+done)
+if (( rc == 0 )) && [[ -z "$alike" ]]; then echo "$title reads well in every phase"; exit 0; fi
+if (( rc == 0 )); then
+  awk -v t="$title" -v rule="$hue_rule" 'NR == 1 { printf "%s: the accent and red are too alike at %s, %s degrees apart, under %s\n", t, ($1 == "day" ? "midday" : $1), $2, rule }' <<< "$alike"
+  exit 1
+fi
 awk -v t="$title" -v text="$theme_rule_text" -v acc="$theme_rule_accent" '$6 == "low" {
   what = ($2 < text) ? sprintf("text is %s:1, under %s:1", $2, text) : ($3 < acc) ? sprintf("the accent is %s:1, under %s:1", $3, acc) : sprintf("red is %s:1, under %s:1", $5, acc)
   printf "%s is hard to read at %s: %s\n", t, ($1 == "day" ? "midday" : $1), what; exit }' <<< "$out"

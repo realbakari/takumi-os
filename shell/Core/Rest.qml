@@ -94,7 +94,14 @@ Item {
     readonly property var ownNames: ({ "foot": "Terminal", "footclient": "Terminal" })
     function nameFor(appId, entry) {
         const e = entry === undefined ? entryOf(appId) : entry;
-        return ownNames[appId ?? ""] ?? e?.name ?? appId ?? "";
+        return ownNames[appId ?? ""] ?? e?.name ?? plainId(appId);
+    }
+    // An app with no .desktop file to name it: the last part of its id, capitalised ("org.mozilla.firefox" is
+    // Firefox, its mark F), never the reverse-domain id itself.
+    function plainId(appId) {
+        const last = String(appId ?? "").split(".").filter(p => p !== "").pop() ?? "";
+        const words = last.replace(/[-_]+/g, " ").trim();
+        return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
     }
     readonly property string appName: nameFor(appOf(window?.app_id, window?.title), app)
     readonly property string title: {
@@ -869,50 +876,6 @@ Item {
                 Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: rest.poll.timerAt > 0; onTriggered: timerLeft.nowSecs = Date.now() / 1000 }
             }
         }
-        // Privacy: while an app records the microphone, takes the camera or captures the screen, its mark shows
-        // in full ink, still, with words: who, what, for how long ("Studio · microphone · 4:12"). Ink, not the
-        // accent (that is for what is chosen) and not amber (nothing waits on you). Dictation's own listening
-        // has its mark above.
-        Segment {
-            id: privacySeg
-            readonly property bool microphone: rest.poll.micInUse && !rest.poll.dictating
-            readonly property bool screen: rest.poll.screenInUse && !rest.niri.sharing && rest.poll.remote === 0
-            readonly property bool video: rest.poll.cameraInUse || rest.poll.videoUnclassified
-            visible: microphone || screen || video
-            pad: Style.space(8)
-            hint: {
-                const marks = [];
-                if (rest.poll.cameraInUse && microphone) marks.push(Words.tr("Camera and microphone in use"));
-                else if (rest.poll.cameraInUse) marks.push(Words.tr("Camera in use"));
-                else if (microphone) marks.push(Words.tr("Microphone in use"));
-                if (screen) marks.push(Words.tr("Screen capture in progress"));
-                if (rest.poll.videoUnclassified) marks.push(Words.tr("Video capture · source unknown"));
-                return marks.join(" · ");
-            }
-            onHoveredChanged: rest.hover(privacySeg, hovered)
-            onClicked: rest.searchRequested(microphone ? "microphone" : screen ? "screen sharing" : "camera")
-            // Since when: set as the mark appears, so the time counts what this capture has run.
-            property real since: 0
-            property real now: 0
-            onVisibleChanged: since = visible ? Date.now() : 0
-            Component.onCompleted: if (visible) since = Date.now()
-            Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: privacySeg.visible; onTriggered: privacySeg.now = Date.now() }
-            readonly property string what: video && microphone ? Words.tr("camera and microphone")
-                : video ? Words.tr("camera") : microphone ? Words.tr("microphone") : Words.tr("screen")
-            readonly property string ran: {
-                const s = since > 0 ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
-                return s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0")
-                                 : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-            }
-            Icon { visible: privacySeg.screen; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.foreground }
-            Icon { visible: privacySeg.video; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: Theme.foreground }
-            Icon { visible: privacySeg.microphone; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.restIcon; color: Theme.foreground }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                text: [rest.poll.captureApp, privacySeg.what, privacySeg.ran].filter(w => w !== "").join(" · ")
-                font.pixelSize: Style.restSmall; font.weight: Font.Medium
-            }
-        }
         // A USB drive or card is open: a press offers to eject it.
         Segment {
             id: driveSeg
@@ -1043,6 +1006,50 @@ Item {
                 visible: rest.poll.volume >= 0
                 anchors.verticalCenter: parent.verticalCenter
                 name: rest.poll.muted || rest.poll.volume === 0 ? "mute" : "vol"; size: Style.restIcon
+            }
+        }
+        // Privacy: while an app records the microphone, takes the camera or captures the screen, its mark shows
+        // in full ink, still, with words: who, what, for how long ("Studio · microphone · 4:12"). Ink, not the
+        // accent (that is for what is chosen) and not amber (nothing waits on you). Dictation's own listening
+        // has its mark above. It sits in the outermost slot, after the status door, so it is the last word at rest.
+        Segment {
+            id: privacySeg
+            readonly property bool microphone: rest.poll.micInUse && !rest.poll.dictating
+            readonly property bool screen: rest.poll.screenInUse && !rest.niri.sharing && rest.poll.remote === 0
+            readonly property bool video: rest.poll.cameraInUse || rest.poll.videoUnclassified
+            visible: microphone || screen || video
+            pad: Style.space(8)
+            hint: {
+                const marks = [];
+                if (rest.poll.cameraInUse && microphone) marks.push(Words.tr("Camera and microphone in use"));
+                else if (rest.poll.cameraInUse) marks.push(Words.tr("Camera in use"));
+                else if (microphone) marks.push(Words.tr("Microphone in use"));
+                if (screen) marks.push(Words.tr("Screen capture in progress"));
+                if (rest.poll.videoUnclassified) marks.push(Words.tr("Video capture · source unknown"));
+                return marks.join(" · ");
+            }
+            onHoveredChanged: rest.hover(privacySeg, hovered)
+            onClicked: rest.searchRequested(microphone ? "microphone" : screen ? "screen sharing" : "camera")
+            // Since when: set as the mark appears, so the time counts what this capture has run.
+            property real since: 0
+            property real now: 0
+            onVisibleChanged: since = visible ? Date.now() : 0
+            Component.onCompleted: if (visible) since = Date.now()
+            Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: privacySeg.visible; onTriggered: privacySeg.now = Date.now() }
+            readonly property string what: video && microphone ? Words.tr("camera and microphone")
+                : video ? Words.tr("camera") : microphone ? Words.tr("microphone") : Words.tr("screen")
+            readonly property string ran: {
+                const s = since > 0 ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
+                return s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0")
+                                 : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+            }
+            Icon { visible: privacySeg.screen; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.restIcon; color: Theme.foreground }
+            Icon { visible: privacySeg.video; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.restIcon; color: Theme.foreground }
+            Icon { visible: privacySeg.microphone; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.restIcon; color: Theme.foreground }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: [rest.poll.captureApp, privacySeg.what, privacySeg.ran].filter(w => w !== "").join(" · ")
+                font.pixelSize: Style.restSmall; font.weight: Font.Medium
             }
         }
     }

@@ -63,7 +63,7 @@ snap() {
 }
 if ! { snap -input_format mjpeg -video_size 1280x720 || snap; } || [[ ! -s "$file" ]]; then
   rm -f "$file"
-  capture_notice warn "The camera did not give a picture" "ffmpeg said why in $log" -1
+  capture_notice warn "The camera did not give a picture" "another app may be using it; try again, or plug it in again" -1
   core_fail 1 "$(words "The camera did not give a picture; ffmpeg said why in {log}" log="$log")"
 fi
 capture_notice --open "$file" shot "Photo saved" "in Pictures, Camera · press to see it" -1 6

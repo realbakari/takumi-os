@@ -2,12 +2,13 @@
 // in it, the way the Lock draws them, without a field (takumi power idle asks for it; takumi switch screensaver
 // turns it off, or shows it now). Any key, press or movement of the pointer takes it away, and it never locks:
 // the Lock does that a minute later. It comes in slowly, by opacity alone, so Reduce Motion keeps it; it goes
-// quickly. The clock moves a few pixels each minute so nothing stays lit in one place. See docs/power.md.
+// quickly. Its date is written the way the person's language writes it. The clock moves a few pixels each minute so nothing stays lit in one place. See docs/power.md.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../Look"
 import "../Parts"
+import "Dates.js" as Dates
 
 PanelWindow {
     id: win
@@ -23,12 +24,21 @@ PanelWindow {
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
+    // The weekday, day and month as the person's language writes them (Dates.js).
+    readonly property string dayFormat: Dates.dayMonth((Words.language ? Qt.locale(Words.language) : Qt.locale()).dateFormat(Locale.LongFormat))
 
     Item {
         id: veil
         anchors.fill: parent
         opacity: win.shown ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: win.shown ? 1200 : 180; easing.type: win.shown ? Easing.InOutQuad : Easing.OutQuad } }
+        // In slowly, as a theme changes (retint), decelerating; out at once, as anything leaving (calmFade). Both
+        // are opacity alone, so Reduce Motion keeps them, and neither eases in.
+        Behavior on opacity {
+            NumberAnimation {
+                duration: win.shown ? Style.retint : Style.calmFade
+                easing.type: Easing.BezierSpline; easing.bezierCurve: win.shown ? Style.easeEnter : Style.easeExit
+            }
+        }
         focus: win.shown
         Keys.onPressed: event => { event.accepted = true; win.dismissed(); }
 
@@ -62,7 +72,7 @@ PanelWindow {
                     dim: Style.textDim; elide: Text.ElideNone
                 }
             }
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, "dddd d MMMM"); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, win.dayFormat); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
         }
 
         MouseArea {

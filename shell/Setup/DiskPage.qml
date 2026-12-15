@@ -127,6 +127,15 @@ Page {
         color: Theme.waiting
         font.pixelSize: Style.body
     }
+    // A disk on a cable: the computer starts from it, so it waits on the person to stay plugged in (amber).
+    Label {
+        width: parent.width
+        visible: !!page.chosen && page.chosen.kind === "usb"
+        wrapMode: Text.WordWrap; elide: Text.ElideNone
+        text: Words.tr("Keep this disk plugged in: the computer starts Takumi from it.")
+        color: Theme.waitingText
+        font.pixelSize: Style.body
+    }
     Label {
         width: parent.width
         visible: !!page.chosen && !page.beside

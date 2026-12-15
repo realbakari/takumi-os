@@ -42,15 +42,21 @@ GridView {
         byPointer = false;
         previewRest.restart();
     }
-    onVisibleChanged: if (!visible) previewRest.stop(); else previewRest.restart()
+    onVisibleChanged: { if (!visible) { previewRest.stop(); return; } previewRest.restart(); showCurrent(); }
     onModelChanged: {
         if (!themes.length) { currentIndex = -1; previewRest.stop(); if (visible) Theme.endPreview(); return; }
         // Opening Appearance should not preview the first alphabetical theme.
         const active = themes.findIndex(r => r.id === "theme:" + Theme.name);
         currentIndex = Math.max(0, active);
+        // The gallery opens with the theme in use in view, not at the top of the alphabet.
+        showCurrent();
         // Filtering can replace the selected card without changing its index.
         if (visible) previewRest.restart();
     }
+    // The selected card in view once the cards are laid out: the model and the gallery's height arrive together
+    // as the Core opens, so this waits for the next turn of the event loop, and again when the height settles.
+    function showCurrent() { Qt.callLater(() => { if (grid.currentIndex >= 0 && grid.height > 0) grid.positionViewAtIndex(grid.currentIndex, GridView.Contain); }); }
+    onHeightChanged: if (!moving) showCurrent()
     onChosen: previewRest.stop()
     Timer {
         id: previewRest
@@ -92,7 +98,7 @@ GridView {
         // The ring round the picture you are on: the tab's one accent, concentric with the picture.
         Rectangle {
             anchors { fill: thumb; margins: -Style.stepHair - Style.hairline }
-            radius: Style.slotRadius + Style.stepHair + Style.hairline
+            radius: thumb.radius > 0 ? thumb.radius + Style.stepHair + Style.hairline : 0
             color: "transparent"
             visible: card.current
             border.width: Style.stepHair; border.color: Theme.accent
@@ -100,68 +106,77 @@ GridView {
 
         // The picture: the theme's sky (sample.png), else its colours as a sky would wear them.
         // A ClippingRectangle, not clip: a Rectangle's clip cuts to its square bounds, so a picture would show at
-        // the corners; this one cuts to its curve. Its hairline is drawn over the picture, last.
-        ClippingRectangle {
+        // the corners; this one cuts to its curve. Its hairline is drawn over the picture, last. A ClippingRectangle
+        // is a shader, which draws nothing without a GPU: there the picture goes in a plain clipped rectangle with
+        // square corners, and the ring and the hairline square with it.
+        Item {
             id: thumb
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.stepItem }
             height: grid.pictureHeight
-            radius: Style.slotRadius
-            color: card.sw.length > 0 ? card.sw[0] : Theme.background
-
-            Image {
-                id: pic
+            readonly property bool shaded: GraphicsInfo.api !== GraphicsInfo.Software
+            readonly property real radius: shaded ? Style.slotRadius : 0
+            readonly property color ground: card.sw.length > 0 ? card.sw[0] : Theme.background
+            ClippingRectangle { id: rounded; anchors.fill: parent; visible: thumb.shaded; radius: thumb.radius; color: thumb.ground }
+            Rectangle { id: square; anchors.fill: parent; visible: !thumb.shaded; clip: true; color: thumb.ground }
+            Item {
+                parent: thumb.shaded ? rounded : square
                 anchors.fill: parent
-                visible: card.previewPath !== "" && status !== Image.Error
-                retainWhileLoading: true
-                source: card.previewPath ? "file://" + card.previewPath : ""
-                fillMode: Image.PreserveAspectCrop
-                sourceSize: Qt.size(Math.round(width * 2), Math.round(height * 2))
-                asynchronous: true
-            }
-            // A miniature window uses this theme's actual surface, text and accent,
-            // even for a custom theme that did not provide a sample picture.
-            Rectangle {
-                id: sample
-                visible: card.sw.length >= 4
-                anchors.centerIn: parent
-                width: Math.round(parent.width * 0.56); height: Math.round(parent.height * 0.58)
-                radius: Style.stepSnug
-                color: card.sw[0] ?? Theme.background
-                border.width: Style.hairline
-                border.color: Theme.withAlpha(ink, 0.18)
-                readonly property color ink: card.sw[3] ?? Theme.foreground
-                readonly property color mark: card.sw[2] ?? Theme.accent
-                readonly property int inset: Math.max(2, Math.round(width * 0.048))
+
+                Image {
+                    id: pic
+                    anchors.fill: parent
+                    visible: card.previewPath !== "" && status !== Image.Error
+                    retainWhileLoading: true
+                    source: card.previewPath ? "file://" + card.previewPath : ""
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize: Qt.size(Math.round(width * 2), Math.round(height * 2))
+                    asynchronous: true
+                }
+                // A miniature window uses this theme's actual surface, text and accent,
+                // even for a custom theme that did not provide a sample picture.
                 Rectangle {
-                    anchors { top: parent.top; left: parent.left; bottom: parent.bottom; margins: Style.hairline }
-                    width: Math.round(parent.width * 0.31)
-                    topLeftRadius: parent.radius - Style.hairline
-                    bottomLeftRadius: topLeftRadius
-                    color: card.sw[1] ?? Theme.surface
-                    Column {
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: sample.inset }
-                        spacing: sample.inset
-                        Rectangle { width: parent.width; height: sample.inset * 2; radius: height / 3; color: sample.mark }
-                        Repeater {
-                            model: 2
-                            delegate: Rectangle {
-                                width: parent.width; height: Math.max(1, Math.round(sample.inset / 2))
-                                radius: height / 2; color: Theme.withAlpha(sample.ink, 0.24)
+                    id: sample
+                    visible: card.sw.length >= 4
+                    anchors.centerIn: parent
+                    width: Math.round(parent.width * 0.56); height: Math.round(parent.height * 0.58)
+                    radius: Style.stepSnug
+                    color: card.sw[0] ?? Theme.background
+                    border.width: Style.hairline
+                    border.color: Theme.withAlpha(ink, 0.18)
+                    readonly property color ink: card.sw[3] ?? Theme.foreground
+                    readonly property color mark: card.sw[2] ?? Theme.accent
+                    readonly property int inset: Math.max(2, Math.round(width * 0.048))
+                    Rectangle {
+                        anchors { top: parent.top; left: parent.left; bottom: parent.bottom; margins: Style.hairline }
+                        width: Math.round(parent.width * 0.31)
+                        topLeftRadius: parent.radius - Style.hairline
+                        bottomLeftRadius: topLeftRadius
+                        color: card.sw[1] ?? Theme.surface
+                        Column {
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: sample.inset }
+                            spacing: sample.inset
+                            Rectangle { width: parent.width; height: sample.inset * 2; radius: height / 3; color: sample.mark }
+                            Repeater {
+                                model: 2
+                                delegate: Rectangle {
+                                    width: parent.width; height: Math.max(1, Math.round(sample.inset / 2))
+                                    radius: height / 2; color: Theme.withAlpha(sample.ink, 0.24)
+                                }
                             }
                         }
                     }
-                }
-                Column {
-                    x: Math.round(sample.width * 0.4); y: sample.inset * 2
-                    spacing: sample.inset
-                    Repeater {
-                        model: [0.30, 0.50, 0.42, 0.46, 0.25]
-                        delegate: Rectangle {
-                            required property int index
-                            required property real modelData
-                            width: Math.round(sample.width * modelData); height: Math.max(1, Math.round(sample.inset * 0.67))
-                            radius: height / 2
-                            color: Theme.withAlpha(sample.ink, index === 0 ? 0.86 : 0.28)
+                    Column {
+                        x: Math.round(sample.width * 0.4); y: sample.inset * 2
+                        spacing: sample.inset
+                        Repeater {
+                            model: [0.30, 0.50, 0.42, 0.46, 0.25]
+                            delegate: Rectangle {
+                                required property int index
+                                required property real modelData
+                                width: Math.round(sample.width * modelData); height: Math.max(1, Math.round(sample.inset * 0.67))
+                                radius: height / 2
+                                color: Theme.withAlpha(sample.ink, index === 0 ? 0.86 : 0.28)
+                            }
                         }
                     }
                 }

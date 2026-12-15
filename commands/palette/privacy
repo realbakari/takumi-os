@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print Palette rows for app permissions: each answer kept for the camera, your location and screenshots, as JSON lines
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "privacy", "permissions" or "app permissions" lists every answer you gave in the Core when an app asked
+# (takumi privacy list); "camera", "location" or "screenshot" lists that kind's. Each row says the answer
+# ("Firefox may use the camera") and Enter forgets it, so the app asks again next time (takumi privacy forget).
+# "microphone" says apps reach it without asking and opens Sound, which shows who is listening. The rows go
+# under App permissions, the name the portal's card gives (docs/approvals.md).
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/palette.sh" ]] && { . "$l/palette.sh"; . "$l/words.sh"; break; }; done
+declare -F palette_filter >/dev/null || exit 0
+declare -F words >/dev/null || words() { local v=""; [[ "$1" == -v ]] && { v=$2; shift 2; }; [[ -n "$v" ]] && printf -v "$v" '%s' "$1" || printf '%s\n' "$1"; }
+command -v jq >/dev/null || exit 0
+q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | tr -s ' ' | sed 's/^ //; s/ $//')
+palette_short "$q" && exit 0
+
+# Which answers the query is about: every kind, one kind, or the microphone. Each word of three letters or
+# more that starts one of these counts; "app", "my" and the like are left to the other words.
+want=" "; mic=no
+add() { [[ "$want" == *" $1 "* ]] || want="$want$1 "; }
+qw=(); read -r -a qw <<< "$q"
+for w in ${qw[@]+"${qw[@]}"}; do
+  (( ${#w} >= 3 )) || continue
+  case "$w" in
+    privacy*|permission*|access*|allow*|revoke*) for k in camera location screenshots background running; do add "$k"; done ;;
+    camera*|webcam*|cam) add camera ;;
+    location*|where|gps) add location ;;
+    screenshot*) add screenshots ;;
+    mic|micro*) mic=yes ;;
+  esac
+done
+[[ "$want" != " " || $mic == yes ]] || exit 0
+
+kw="privacy permission permissions app access allow forget camera webcam location screenshot screenshots"
+row() {  # id title subtitle glyph [run...]
+  local id=$1 t=$2 s=$3 g=$4 run; shift 4
+  run=$(printf '%s\n' "${@:-true}" | jq -R . | jq -cs .)
+  jq -cn --arg id "$id" --arg t "$t" --arg s "$s" --arg g "$g" --arg w "$kw" --argjson run "$run" \
+    '{id: $id, title: $t, subtitle: $s, glyph: $g, kind: "Privacy", keywords: $w, run: $run, steady: true, score: 0.9}'
+}
+
+if [[ $mic == yes ]]; then
+  words -v t "Apps use the microphone without asking"; words -v s "Sound shows who is listening, and mutes it"
+  jq -cn --arg t "$t" --arg s "$s" --arg w "$kw microphone mic" \
+    '{id: "privacy:mic", title: $t, subtitle: $s, glyph: "mic", kind: "Privacy", keywords: $w, view: "sound", run: ["true"], steady: true, score: 0.85}'
+fi
+[[ "$want" != " " ]] || exit 0
+
+rc=0; kept=$(takumi privacy list 2>/dev/null) || rc=$?
+if (( rc != 0 )); then
+  words -v t "Takumi cannot read app permissions here"; words -v s "The portal's permission store did not answer"
+  row privacy:none "$t" "$s" shield
+  exit 0
+fi
+glyph_of() { case "$1" in camera) echo video ;; location) echo pin ;; screenshots) echo shot ;; background) echo picture ;; *) echo shield ;; esac; }
+n=0
+while IFS=$'\t' read -r what app name state; do
+  [[ -n "$what" && "$want" == *" $what "* ]] || continue
+  n=$((n + 1))
+  case "$what:$state" in
+    camera:allowed) words -v t "{app} may use the camera" app="$name" ;;
+    camera:denied) words -v t "{app} may not use the camera" app="$name" ;;
+    camera:*) words -v t "{app} asks each time to use the camera" app="$name" ;;
+    location:allowed) words -v t "{app} may use your location" app="$name" ;;
+    location:denied) words -v t "{app} may not use your location" app="$name" ;;
+    location:*) words -v t "{app} asks each time to use your location" app="$name" ;;
+    screenshots:allowed) words -v t "{app} may take screenshots" app="$name" ;;
+    screenshots:denied) words -v t "{app} may not take screenshots" app="$name" ;;
+    screenshots:*) words -v t "{app} asks each time to take screenshots" app="$name" ;;
+    background:allowed) words -v t "{app} may change the sky" app="$name" ;;
+    background:denied) words -v t "{app} may not change the sky" app="$name" ;;
+    background:*) words -v t "{app} asks each time to change the sky" app="$name" ;;
+    running:allowed) words -v t "{app} may run in the background" app="$name" ;;
+    running:denied) words -v t "{app} may not run in the background" app="$name" ;;
+    *) words -v t "{app} asks each time to run in the background" app="$name" ;;
+  esac
+  words -v s "Enter forgets it; {app} asks again next time" app="$name"
+  row "privacy:$what:$app" "$t" "$s" "$(glyph_of "$what")" takumi privacy forget "$app" "$what"
+done <<< "$kept"
+if (( n == 0 )); then
+  case "$want" in
+    " camera ") words -v t "No app has asked for the camera" ;;
+    " location ") words -v t "No app has asked for your location" ;;
+    " screenshots ") words -v t "No app has asked to take screenshots" ;;
+    *) words -v t "No app has asked for a permission yet" ;;
+  esac
+  words -v s "An app asks in the Core the first time; your answer is kept here"
+  row privacy:none "$t" "$s" shield
+fi

@@ -55,7 +55,11 @@ differ). A wrong password is asked again with the field rung in red. The
 name travels apart, so the sentence around it is translated. A question that
 needs no password (gcr's confirm) is a yes or no (`approvals confirm <fifo>
 <title> <detail> <yes>`), the same pair of buttons as an agent's request.
-Esc, or the app giving up, cancels. A typed password is sent with a strength
+Esc, or the app giving up, cancels; a quiet **Cancel** under the field does
+the same and names the key (**Esc**). A wrong password's reason ("That was not
+it. Try again") takes the field's place in the danger ink, beside the
+field's red hairline. **Show** and **Hide** sit in the field as a capsule,
+like every button inside the Core. A typed password is sent with a strength
 above zero, so gnome-keyring never asks "Store passwords unencrypted?" for a
 password that is there.
 
@@ -122,9 +126,13 @@ a mark for the kind (the camera, a pin for location, the screenshot mark, a
 picture for the background, else a shield), and **Don't allow** and **Allow**.
 Enter allows, Esc does not. xdg-desktop-portal keeps the answer in its
 permission store, so the app is not asked again; the card says where that is
-changed: **App permissions** in the Palette, `takumi privacy`, lists every
-answer kept and `takumi privacy forget <app> [camera|location|screenshots|
-background|running]` takes one back, so the app asks again. A request with
+changed ("change it under App permissions in the Palette"): **App permissions**
+in the Palette (type "privacy", "permissions", "camera" or "location") lists
+every answer kept as it stands ("Firefox may use the camera"), and Enter on one
+forgets it ([palette.md](palette.md#settings-by-topic-and-help)). `takumi
+privacy` prints the same list (`list` for the Palette, tab-separated), and
+`takumi privacy forget <app> [camera|location|screenshots|background|running]`
+takes one back, so the app asks again. A request with
 choices to pick among goes on to GTK's backend; one the app gives up on stops
 the question. The portal's backend interface:
 [Access](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.impl.portal.Access.html).
@@ -177,8 +185,14 @@ which niri does not have; Takumi's remote help is `takumi screen remote`
 An AI agent asking Takumi's MCP server for a command that changes something
 asks no password: `takumi agent ask` hands the shell a FIFO the same way
 (`qs ipc call approvals agentAsk <fifo> <who> <what for> <line> <yes|no>`),
-and the Core shows the card in the same place: who asks, what for, the exact
-line in mono, then **No**, **For this task** and **Until tonight** (only when
+and the Core shows the card in the same place. Its title is who asks and the
+act, from the command's summary in its ABOUT block up to its first pause, "on
+or off" made the one the line asks for: "Claude Code wants to turn Bluetooth
+off" (`shell/Sources/AgentAct.js`, from `takumi --manifest`, read once and
+again when an agent asks for a command it does not know yet). Under it, the
+command's `undo:` line ([commands.md](commands.md)) in words: **Undo from
+Earlier**, or **Cannot be undone** for `undo: never`; a command without the
+line says what it is for instead. Then the exact line in mono, then **No**, **For this task** and **Until tonight** (only when
 the last word is yes: risk 1 and a named agent; at night it reads **Until
 morning**) and **Allow once**. Enter allows once, Esc says no. Nothing is
 allowed for ever. The answer, `once`, `task`, `tonight` or `no`, goes back through the FIFO by

@@ -31,11 +31,11 @@ row() { jq -cn "$@"; }   # row <jq arguments> <filter>: one row
 
 {
 # ---- The time zone, the clock's format, clocks for other places
-if has time timezone zone clock clocks travel; then
+if has time timezone zone clock clocks travel date; then
   facts
   Z=$zone C=$city T=$(clock_hm "$now") K=$(clock_country "$zone") row '{id: "time:zone", title: ("Time zone: " + env.C),
     subtitle: ([env.T, env.K, "Enter to change"] | map(select(. != "")) | join(" · ")), glyph: "clock", kind: "Time",
-    keywords: "time zone timezone clock city travel location", converse: true, run: ["takumi", "clock", "zone"], score: 0.9}'
+    keywords: "time zone timezone clock city travel location date", converse: true, run: ["takumi", "clock", "zone"], score: 0.9}'
   if clock_auto_on; then
     row '{id: "time:auto", title: "Time zone by location: on", subtitle: "Asks ipinfo.io on each new network · Enter to turn off", glyph: "globe",
       kind: "Time", keywords: "time zone timezone automatic location travel auto network", converse: true, run: ["takumi", "clock", "auto", "off"], score: 0.8}'
@@ -46,7 +46,7 @@ if has time timezone zone clock clocks travel; then
   fi
   if [[ "$(clock_format)" == 12h ]]; then other=24h; else other=12h; fi
   O=$other T=$(clock_fmt=$other; clock_hm "$now") row '{id: "time:format", title: ("Use the " + (env.O | rtrimstr("h")) + "-hour clock"),
-    subtitle: (env.T + " in the Core, the lock and Today"), glyph: "clock", kind: "Time", keywords: "time clock format 12 24 hour am pm",
+    subtitle: (env.T + " in the Core, the lock and Today"), glyph: "clock", kind: "Time", keywords: "time clock format 12 24 hour am pm date",
     run: ["takumi", "clock", "format", env.O], score: 0.75}'
 fi
 mine=""

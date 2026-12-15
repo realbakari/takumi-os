@@ -110,7 +110,7 @@ words="display screen monitor"
   for m in on schedule off; do
     [[ "$m" == "$mode" ]] && continue
     M=$m NOW=$mode DUSK=$(display_clock dusk) DAWN=$(display_clock dawn) jq -cn '
-      {id: ("display:night:" + env.M), glyph: "moon", kind: "Display", keywords: "night light warm evening blue sleep screen",
+      {id: ("display:night:" + env.M), glyph: "moon", kind: "Display", keywords: "night light shift warm evening blue sleep screen",
        title: (if env.M == "on" then "Night light on" elif env.M == "off" then "Night light off" else "Night light from " + env.DUSK + " to " + env.DAWN end),
        subtitle: ("Now " + (if env.NOW == "on" then "on" elif env.NOW == "off" then "off" else "on the clock" end) + (if env.M == "schedule" then " · it follows the sky" else "" end)),
        run: ["takumi", "display", "nightlight", env.M], score: 0.78}'

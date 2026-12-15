@@ -21,7 +21,7 @@ FocusScope {
     property bool active: false
     implicitWidth: Style.messagesWidth
     // Nothing today still says so under the rule, never a header over an empty space.
-    implicitHeight: Math.min(Style.coreSurface, head.height + (all.length === 0 ? emptyWords.implicitHeight + Style.space(14) : list.contentHeight) + Style.space(16) * 2 + Style.space(10))
+    implicitHeight: Math.min(Style.coreSurface, head.height + (all.length === 0 ? emptyWords.implicitHeight + Style.space(28) : list.contentHeight) + Style.space(16) * 2 + Style.space(10))
 
     property real nowMs: Date.now()
     // notices.jsonl, read each time the view opens: what came before this session.
@@ -155,11 +155,34 @@ FocusScope {
     }
     Rectangle { id: rule; x: head.x; anchors.top: head.bottom; anchors.topMargin: Style.space(8); width: head.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
 
-    Label {
+    // Nothing yet: the bell, what that means, what do not disturb held back when it did, and the way back.
+    Column {
         id: emptyWords
-        anchors { top: rule.bottom; topMargin: Style.space(14); horizontalCenter: parent.horizontalCenter }
+        anchors { top: rule.bottom; topMargin: Style.space(20); horizontalCenter: parent.horizontalCenter }
+        width: head.width
         visible: view.all.length === 0
-        text: Words.tr("Nothing from your apps today"); dim: Style.textFaint; font.pixelSize: Style.caption
+        spacing: Style.space(6)
+        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: view.core.quiet ? "bellOff" : "bell"; size: Style.icon; color: Theme.withAlpha(Theme.foreground, Style.textFaint) }
+        Label {
+            width: parent.width; horizontalAlignment: Text.AlignHCenter
+            text: Words.tr("Nothing from your apps today"); dim: Style.textDim
+        }
+        Label {
+            readonly property int held: view.core.noticesHeld ?? 0
+            visible: text !== ""
+            width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+            text: held > 0 ? Words.n(held, "Do not disturb held 1 message back", "Do not disturb held {n} messages back")
+                : view.core.quiet ? Words.tr("Do not disturb is on; urgent messages still come through") : ""
+            font.pixelSize: Style.caption; dim: Style.textDim
+        }
+        Item { width: 1; height: Style.space(4) }
+        Pressable {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: todayWords.implicitWidth + Style.space(24); height: Style.space(30); radius: height / 2
+            accessibleName: Words.tr("Back to Today"); raised: true; keyboard: true
+            onClicked: view.core.today()
+            Label { id: todayWords; anchors.centerIn: parent; text: Words.tr("Back to Today"); font.pixelSize: Style.caption }
+        }
     }
 
     ListView {

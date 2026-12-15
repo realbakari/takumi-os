@@ -13,7 +13,7 @@ background = "#fbf3f4"
 surface    = "#f1e4e6"
 foreground = "#3a2a30"
 muted      = "#9a8188"
-red        = "#c43d4f"
+red        = "#c43f3d"
 yellow     = "#b07a23"
 green      = "#4f8a57"
 cyan       = "#2f8a8f"
@@ -25,7 +25,7 @@ accent     = "#cd6834"
 background = "#fcf2ed"
 
 [phase.dusk]
-accent     = "#c43d4f"
+accent     = "#c23b66"
 
 [phase.night]
 accent     = "#ad4062"

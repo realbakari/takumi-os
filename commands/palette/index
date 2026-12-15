@@ -49,7 +49,8 @@ Keyboard & mouse|keyboard|keyboard|Layouts, input methods, touchpad, keys
 Power & battery|power|battery|Battery, sleep, profiles, the lid
 Look|theme|sun|Themes, the sky, fonts
 Apps|app|apps|Get, remove, defaults, open at login
-Privacy & security|security|shield|Fingerprint, firewall, Secure Boot, the disk
+Privacy & security|security|shield|Firewall, app permissions, fingerprint, the disk, Secure Boot
+Accessibility|accessibility|contrast|Screen reader, zoom, contrast, pointer size, sticky keys
 Backups|backup|history|Hourly backups, restoring files
 TOPICS
   help_row 0.78 "$kw help" Topic
@@ -91,7 +92,10 @@ case "$provider" in
     # volume, ...), and internal ones never show. A group's own command reads as the group. Wi-Fi has its
     # own rows below, which know whether Wi-Fi is on, and so has the assistant. The phone has its own rows too, but
     # "texts" has no word they answer to: its row opens Phone on its Messages (docs/phone.md).
-    takumi --manifest | jq -c '.[]
+    # A few take the words a Mac or Windows gives the same thing as well ("about this mac"), kept here, beside
+    # the rows, rather than in each command's own words.
+    takumi --manifest | jq -c '{"about main": "about this mac pc", "update clean": "manage storage"} as $theirs
+      | .[]
       | select((.usage | contains("<")) | not)
       | select((.group | IN("clipboard","doctor","intent","migrate","notice","palette","security","wifi","clock","remind","timer","weather","backup","phone","share","firewall","vpn","drive","printer","scan") | not)
                or ((.group + " " + .name) | IN("phone texts", "intent preview")))
@@ -99,7 +103,7 @@ case "$provider" in
       | {id:("cmd:"+.group+" "+.name),
          title:(if .title != "" then .title else "takumi "+.group+(if .name=="main" then "" else " "+.name end) end),
          subtitle:(if .title != "" then .summary+" \u00b7 takumi "+.group+(if .name=="main" then "" else " "+.name end) else .summary end),
-         keywords:.words, glyph:(if .glyph != "" then .glyph else "cmd" end),
+         keywords:(.words + (($theirs[.group + " " + .name] // "") | if . != "" then " " + . else "" end)), glyph:(if .glyph != "" then .glyph else "cmd" end),
          kind:(if .group=="power" then "Power" elif .group=="switch" then "Setting" else "Command" end),
          run:(["takumi",.group]+(if .name=="main" then [] else [.name] end)),
          interactive:(.interactive and (.converse | not)), converse:.converse, score:(if .group == "theme" then 0.6 else 0.8 end), risk:.risk}'
@@ -217,13 +221,15 @@ KEYS
     here=$(dirname "$(readlink -f "$0")")
     # Each theme by its own title and mood ([meta] title and about), the one in use first in words, and
     # "light" or "dark" among its search words, so "light theme" finds the light ones.
-    cur=$(sed -n 's/^name = "\(.*\)"/\1/p' "$HOME/.local/state/takumi/look/palette.toml" 2>/dev/null | head -1)
+    # A home with no look yet (a first start, a removed palette.toml) still lists every theme, none in use.
+    cur=$(sed -n 's/^name = "\(.*\)"/\1/p' "$HOME/.local/state/takumi/look/palette.toml" 2>/dev/null | head -1 || true)
     meta() { sed -n "/^\[meta\]/,/^\[/s/^$1 *= *\"\(.*\)\"/\1/p" "$f" | head -1; }
     for t in $(takumi theme list); do
       tdir=""; for d in "$HOME/.config/takumi/themes" /usr/share/takumi/themes "$here/../../themes"; do [[ -f "$d/$t/theme.toml" ]] && { tdir="$d/$t"; break; }; done
+      [[ -n "$tdir" ]] || continue
       f="$tdir/theme.toml"
       prev=""; [[ -f "$tdir/sample.png" ]] && prev="$tdir/sample.png"
-      sw=$(for k in background surface accent foreground; do sed -n "/^\[palette\]/,/^\[/s/^$k *= *\"\(#[0-9a-fA-F]\{6\}\)\"/\1/p" "$f" | head -1; done | jq -Rsc 'split("\n") | map(select(length > 0))')
+      sw=$(for k in background surface accent foreground; do sed -n "/^\[palette\]/,/^\[/s/^$k *= *\"\(#[0-9a-fA-F]\{6\}\)\"/\1/p" "$f" | head -1; done | jq -Rsc 'split("\n") | map(select(length > 0))' || true)
       jq -cn --arg t "$t" --arg ti "$(meta title)" --arg ab "$(meta about)" --arg mo "$(meta mode)" --arg cur "${cur:-}" --arg pr "$prev" --argjson sw "${sw:-[]}" \
         '{id:("theme:"+$t), title:("Theme " + (if $ti != "" then $ti else $t end)),
           subtitle:((if $t == $cur then "In use · " else "" end) + (if $ab != "" then $ab else "Switch theme, keep the phase" end)),

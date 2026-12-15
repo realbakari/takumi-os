@@ -28,6 +28,7 @@ QtObject {
     // In-memory session caches for static catalogues (warmed when the Core opens).
     property var cache: ({ apps: [], commands: [], keys: [], themes: [] })
     property bool cacheReady: false
+    property bool themesRead: false        // the themes catalogue came back once, empty or not: the gallery can say "none"
     readonly property var cachedThemes: (cache.themes ?? []).filter(r => String(r.id ?? "").startsWith("theme:"))
 
     function fold(s) { return Rank.fold(s); }
@@ -69,6 +70,12 @@ QtObject {
           accept: (q, l) => q.length >= 3 && hasAny(l, ["doctor", "check", "health", "wrong", "broken", "fix", "repair", "problem", "issue", "trouble", "slow", "update"]) },
         { kind: "Firmware",  weight: 0.8,  icon: "chip",   cmd: q => ["takumi", "palette", "firmware", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["firmware", "bios", "uefi", "fwupd", "update"]) },
+        // Which apps may use the camera, your location and screenshots; Enter forgets an answer (docs/approvals.md).
+        { kind: "Privacy",   weight: 0.95, icon: "shield", cmd: q => ["takumi", "palette", "privacy", q],
+          accept: (q, l) => q.length >= 3 && hasAny(l, ["privacy", "permission", "permissions", "camera", "webcam", "microphone", "mic", "location", "screenshot", "screenshots"]) },
+        // Settings' Apps page: get, remove, default apps, open at login, every app; for "app" alone.
+        { kind: "Apps",      weight: 1.0,  icon: "apps",   cmd: q => ["takumi", "palette", "applications", q],
+          accept: (q, l) => ["app", "app settings", "apps settings", "application settings"].includes(l) },
         { kind: "Security",  weight: 0.85, icon: "lock",   cmd: q => ["takumi", "palette", "security", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["security", "privacy", "finger", "fingerprint", "biometric", "lock", "encrypt", "disk", "recovery", "secure", "boot", "password", "passphrase", "firewall"]) },
         { kind: "Keyboard",  weight: 0.85, icon: "keyboard", cmd: q => ["takumi", "palette", "keyboards", q],
@@ -92,7 +99,7 @@ QtObject {
         { kind: "Focus",     weight: 0.95, icon: "leaf",   cmd: q => ["takumi", "palette", "focus", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["focus", "deep work", "concentrate", "pomodoro", "do not disturb", "dnd", "quiet"]) },
         { kind: "Time",      weight: 0.9,  icon: "clock",  cmd: q => ["takumi", "palette", "time", q],
-          accept: (q, l) => q.length >= 2 && hasAny(l, ["time", "clock", "zone", "timezone", "city", "weather", "timer", "remind", "reminder", "alarm", "12", "24", "hour"]) },
+          accept: (q, l) => q.length >= 2 && hasAny(l, ["time", "clock", "zone", "timezone", "city", "weather", "timer", "remind", "reminder", "alarm", "12", "24", "hour", "date", "update", "upgrade", "software"]) },
         { kind: "Defaults",  weight: 0.85, icon: "globe",  cmd: q => ["takumi", "palette", "defaults", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["default", "browser", "terminal", "editor", "files", "mail", "video", "music", "open with"]) },
         { kind: "Quit",      weight: 0.9,  icon: "cross",  appIcons: true, cmd: q => ["takumi", "palette", "quit", q],
@@ -211,6 +218,7 @@ QtObject {
                 next[key] = r;
                 providers.cache = next;
                 providers.cacheReady = true;
+                if (key === "themes") providers.themesRead = true;
                 if (providers.query.trim() !== "") providers.refresh();
             });
         }
@@ -256,7 +264,7 @@ QtObject {
         }
         // Intent & Agent Cockpit quick jump when searching cockpit / agent / transcript.
         if (hasAny(l, ["cockpit", "agent", "transcript", "mcp"])) {
-            first.push({ id: "core:cockpit", title: "Intent Cockpit", subtitle: "Active engine, audited transcript and MCP", icon: "quote", kind: "Setting", score: 0.95,
+            first.push({ id: "core:cockpit", title: "Intent Cockpit", subtitle: "Active engine, audited transcript and MCP", icon: "pulse", kind: "Setting", score: 0.95,
                        view: "cockpit", run: ["true"] });
         }
         // Instant synchronous results from the cached static catalogues (apps, commands, keys, themes).
@@ -264,7 +272,7 @@ QtObject {
             if (!prov.cached) continue;
             const cachedRows = cache[prov.cached] ?? [];
             if (cachedRows.length > 0) {
-                for (const r of cachedRows) if (matchesQuery(r, q)) first.push(r);
+                for (const r of cachedRows) if (fits(r, q)) first.push(r);
             }
         }
         // A sentence: Intent's row, asked as a conversation in the Core (takumi intent ask, docs/intent.md).
@@ -278,9 +286,16 @@ QtObject {
             } else if (prov.accept && !prov.accept(q, l)) {
                 continue;
             }
-            start(prov, prov.cmd(q), gen, r => { acc = acc.concat(r); rows = rank(acc); refreshLater(prov, r, gen); });
+            start(prov, prov.cmd(q), gen, r => { acc = acc.concat(r.filter(x => bigChangeFits(x, q))); rows = rank(acc); refreshLater(prov, r, gen); });
         }
     }
+    // A row that makes a big change (risk 2: erase this computer, update, Secure Boot) answers only to the words of
+    // its title and its keywords, never to its subtitle: "wifi" does not find Erase this computer for its "saved
+    // Wi-Fi". Every other row answers to all three (Rank.matches).
+    function bigChangeFits(r, q) {
+        return !(Number(r.risk) >= 2) || Rank.matches({ title: r.title, keywords: r.keywords, kind: r.kind }, q);
+    }
+    function fits(r, q) { return matchesQuery(r, q) && bigChangeFits(r, q); }
 
     // A provider whose rows ask for it runs again after the shortest `refresh` among them, as long as the
     // query has not changed; its new rows replace its old ones in place.
@@ -299,7 +314,7 @@ QtObject {
     function rerun(kind, gen) {
         const prov = builtin.find(p => p.kind === kind), q = query.trim();
         if (!prov || q === "") return;
-        start(prov, prov.cmd(q), gen, r => { acc = acc.filter(x => x.provider !== kind).concat(r); rows = rank(acc); refreshLater(prov, r, gen); });
+        start(prov, prov.cmd(q), gen, r => { acc = acc.filter(x => x.provider !== kind).concat(r.filter(x => bigChangeFits(x, q))); rows = rank(acc); refreshLater(prov, r, gen); });
     }
 
     function start(prov, cmd, gen, done) {

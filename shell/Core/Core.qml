@@ -104,12 +104,27 @@ PanelWindow {
             Icon { visible: win.poll.screenInUse && !win.poll.cameraInUse; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.iconSmall; color: Theme.foreground }
             Icon { visible: win.poll.cameraInUse || win.poll.videoUnclassified; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.iconSmall; color: Theme.foreground }
             Icon { visible: win.poll.micInUse && !win.poll.dictating; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.iconSmall; color: Theme.foreground }
+            // The same words as the mark at rest: who, what, for how long ("Studio · microphone · 4:12").
             Label {
-                visible: win.poll.captureApp !== ""
                 anchors.verticalCenter: parent.verticalCenter
-                text: win.poll.captureApp
+                text: [win.poll.captureApp, keptMark.what, keptMark.ran].filter(w => w !== "").join(" · ")
                 font.pixelSize: Style.restSmall; font.weight: Font.Medium
             }
+        }
+        readonly property bool mic: win.poll.micInUse && !win.poll.dictating
+        readonly property bool video: win.poll.cameraInUse || win.poll.videoUnclassified
+        readonly property string what: video && mic ? Words.tr("camera and microphone")
+            : video ? Words.tr("camera") : mic ? Words.tr("microphone") : Words.tr("screen")
+        // Since the capture began, not since the Core went away: the count matches the mark at rest.
+        property real since: 0
+        property real now: 0
+        Connections { target: win; function onCapturingChanged() { keptMark.since = win.capturing ? Date.now() : 0; } }
+        Component.onCompleted: if (win.capturing) since = Date.now()
+        Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: keptMark.visible; onTriggered: keptMark.now = Date.now() }
+        readonly property string ran: {
+            const s = since > 0 ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
+            return s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0")
+                             : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
         }
     }
     // Track the moving item directly. Its child body stays at (0, 0) during an

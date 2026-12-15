@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print the Apps settings page as Palette rows: get, remove, default apps, open at login, every app
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "app", which Settings' Apps topic types (commands/palette/index topics), or "app settings": one row for each
+# thing to do with apps, each typing the word whose rows do it (docs/palette.md, docs/apps.md). Any other query
+# is someone looking for an app, and this page stays out of the way.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/words.sh" ]] && { . "$l/words.sh"; break; }; done
+declare -F words_as_is >/dev/null || words_as_is() { printf -v "$1" '%s' "$2"; }
+command -v jq >/dev/null || exit 0
+q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | tr -s ' ' | sed 's/^ //; s/ $//')
+case "$q" in app|"app settings"|"apps settings"|"application settings") ;; *) exit 0 ;; esac
+n=0
+while IFS='|' read -r word title glyph sub; do
+  n=$((n + 1)); words_as_is title "$title"; words_as_is sub "$sub"
+  jq -cn --arg s "$word" --arg t "$title" --arg g "$glyph" --arg sub "$sub" --argjson n "$n" \
+    '{id: ("apps:" + $s), title: $t, subtitle: $sub, glyph: $g, kind: "App", search: $s, keywords: "app apps settings", steady: true,
+      run: (["qs", "-c", "takumi"] + ["ipc", "--any-display", "call", "core", "search", $s]), score: (1 - $n * 0.01)}'
+done <<'PAGE'
+get|Get an app|down|Type its name after “get”: Spotify, Zoom, Steam
+remove|Remove an app|cross|Type its name after “remove”
+default|Default apps|globe|Which app opens links, mail, pictures, music and videos
+login|Open at login|play|Apps that open by themselves when you log in
+apps|All apps|apps|Every app on this computer, A to Z
+PAGE

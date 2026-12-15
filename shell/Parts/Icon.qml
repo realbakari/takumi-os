@@ -10,6 +10,11 @@ Item {
     property int size: Style.icon
     property color color: Theme.withAlpha(Theme.foreground, Style.textDim)
     width: size; height: size
+    // Qt's software renderer paints a Shape past the clip of a scrolled list (the Palette, Earlier, Clock): with
+    // no GPU the icon is drawn into a layer, an image the clip holds, at its own size so it stays sharp.
+    // GeometryRenderer escapes the clip the same way, so the layer is the fix (docs/shell.md, Motion).
+    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
+    layer.smooth: true
 
     Shape {
         width: 24; height: 24

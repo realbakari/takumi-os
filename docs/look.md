@@ -60,6 +60,14 @@ under those targets: text at 4.5:1 or better, the accent and red at 3:1 or
 better against the background and the surface. Themes made from a picture ask for
 glass (below).
 
+`takumi theme check` also holds the accent and red at least 15 degrees of
+hue apart in every phase (unless the accent is nearly grey): a password
+field being typed in wears the accent and a wrong one wears red, and the
+two must never look alike. Every theme Takumi ships keeps it (`test/themes`):
+Kiln's red is a crimson beside its clay, and a dusk or dawn accent that was
+the theme's red is warmed toward its yellow instead. `takumi theme from` does
+not apply this rule yet.
+
 ## Fonts
 
 Type "fonts" and the Palette lists the interface font and the code font in
@@ -497,7 +505,7 @@ a Lenovo and a computer whose firmware says nothing. `test/templates` checks
 that glass and your fonts reach foot, GTK and fontconfig, and that qt6ct's
 and qt5ct's settings and kdeglobals are written and yours kept; `test/themes`
 checks that every shipped theme's text reads at 4.5:1 or better in every
-phase, that its Qt and KDE colours are well formed with selected text
+phase, that its accent and red stay 15 degrees of hue apart, that its Qt and KDE colours are well formed with selected text
 and body text at 4.5:1, that every app in `install/packages/desktop.txt` and
 `install/shelf.tsv` has a row in `default/app-faces/apps.tsv`, that only
 Takumi's own apps have a drawn icon and no plated app's names lead to one,

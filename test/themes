@@ -33,6 +33,18 @@ for t in themes/*/theme.toml; do
     [[ -z "$r" ]] || { echo "$t: $r"; status=1; }
   done
 done
+# Apart: in every phase of every theme the accent and red are 15 degrees of hue or more apart, so a field being
+# typed in and a wrong one never look alike (takumi theme check, docs/look.md); one too alike is refused.
+for t in themes/*/theme.toml; do
+  n=$(basename "$(dirname "$t")")
+  r=$(commands/theme/check "$n" 2>&1 | tail -n 1) || { echo "$t: $r"; status=1; }
+done
+alike=$(mktemp -d)
+mkdir -p "$alike/.config/takumi/themes/alike"
+sed 's/^red .*/red        = "#c0492b"/' themes/kiln/theme.toml > "$alike/.config/takumi/themes/alike/theme.toml"
+r=$(HOME=$alike commands/theme/check alike 2>&1) && { echo "takumi theme check passed an accent and red 3 degrees apart"; status=1; }
+[[ "$r" == *"the accent and red are too alike at"* ]] || { echo "takumi theme check did not say why: $r"; status=1; }
+rm -rf "${alike:?}"
 # Render every theme in every phase into a scratch HOME and check the output.
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 # Exercise apply without touching a running desktop, its terminals or its settings.

@@ -21,11 +21,11 @@ blue       = "#2f5d8c"
 magenta    = "#7f4f8f"
 
 [phase.dawn]
-accent     = "#b8632f"
+accent     = "#ac692c"
 background = "#f8f0e4"
 
 [phase.dusk]
-accent     = "#b8432f"
+accent     = "#975c26"
 
 [phase.night]
 accent     = "#284478"
