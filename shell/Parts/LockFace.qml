@@ -12,10 +12,13 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import "../Look"
+import "../Sky/Dates.js" as Dates
 
 Item {
     id: face
     property string user: ""
+    property string name: ""               // the name the account gives (GECOS); the login when it gives none
+    readonly property string shownName: name || user
     property var poll: null               // the Lock passes these; the login screen has neither
     property var niri: null
     property bool capsOn: false           // seen from what typing produces: a capital without Shift
@@ -130,19 +133,43 @@ Item {
 
     // 匠, as tall as most of the screen, as a faint shade behind everything. One glyph of text, not a path:
     // its strokes overlap, and a path draws their outlines crossing (stray boxes) or leaves holes where they meet.
-    Text {
+    // It fades out behind the time and date and behind the name and field, so its strokes never cross the words
+    // (on a light theme they read as pale boxes): drawn once on a canvas, then thinned there, feathered.
+    Canvas {
         id: ghost
         readonly property real size: Math.min(face.height * 0.86, face.width * 0.62)
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: -size * 0.09   // the glyph sits low in its line: centre the ink, not the line
-        text: "匠"
-        font.family: Style.cjkFamily
-        font.pixelSize: size
-        font.weight: Font.Black
-        color: Theme.foreground
+        anchors.fill: parent
         opacity: Style.lockGhost * face.frame * face.reveal
         scale: 0.96 + 0.04 * face.frame
-        renderType: Text.QtRendering
+        readonly property var keep: [face.width, face.height, Theme.foreground, upper.x, upper.y, upper.width, upper.height,
+                                     lower.x, lower.y, lower.width, lower.height]
+        onKeepChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            ctx.fillStyle = Theme.foreground;
+            ctx.font = "900 " + Math.round(size) + "px '" + Style.cjkFamily + "'";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            // Centred on its ink, a little above the middle, as the time is.
+            ctx.fillText("匠", width / 2, height / 2 + size * 0.04);
+            ctx.globalCompositeOperation = "destination-out";
+            const thin = (x, y, w, h) => {
+                const rx = w / 2 + Style.space(56), ry = h / 2 + Style.space(40);
+                ctx.save();
+                ctx.translate(x + w / 2, y + h / 2);
+                ctx.scale(1, ry / rx);
+                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+                g.addColorStop(0, "rgba(0,0,0,0.85)");
+                g.addColorStop(0.6, "rgba(0,0,0,0.85)");
+                g.addColorStop(1, "rgba(0,0,0,0)");
+                ctx.fillStyle = g;
+                ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
+                ctx.restore();
+            };
+            thin(upper.x, upper.y, upper.width, upper.height);
+            thin(lower.x, lower.y, lower.width, lower.height);
+        }
     }
 
     // A thin mark at each corner of the screen, like the corners of a viewfinder.
@@ -250,7 +277,7 @@ Item {
             }
             Item { width: 1; height: Style.space(10) }
             // The date belongs to the clock: close under it, large enough to read from across a room.
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, "dddd d MMMM"); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, Dates.dayMonth((Words.language ? Qt.locale(Words.language) : Qt.locale()).dateFormat(Locale.LongFormat))); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
         }
     }
 
@@ -278,7 +305,7 @@ Item {
                 Label {
                     visible: !portrait.ready
                     anchors.centerIn: parent
-                    text: face.user ? face.user.charAt(0).toUpperCase() : "匠"
+                    text: face.shownName ? face.shownName.charAt(0).toUpperCase() : "匠"
                     font.pixelSize: Style.space(26); font.weight: Font.Light
                     color: Theme.withAlpha(Theme.foreground, 0.88)
                     elide: Text.ElideNone
@@ -294,7 +321,7 @@ Item {
         Item { width: 1; height: Style.space(12) }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: face.capsOn ? Words.tr("Caps Lock is on") : face.user
+            text: face.capsOn ? Words.tr("Caps Lock is on") : face.shownName
             width: Math.min(implicitWidth, face.width - Style.stepRegionWide * 2)
             font.pixelSize: Style.subtitle; font.weight: Font.Medium
             color: face.capsOn ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.88)
@@ -495,7 +522,7 @@ Item {
         visible: face.player !== null && !face.canStop
         opacity: face.reveal
         anchors { left: parent.left; leftMargin: Style.space(40); bottom: parent.bottom; bottomMargin: Style.space(28) }
-        width: media.implicitWidth + Style.space(26); height: Style.space(38); radius: height / 2
+        width: media.implicitWidth + Style.space(26); height: Style.space(38); radius: Style.buttonRadius
         raised: true
         color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
         accessibleName: face.player?.isPlaying ? Words.tr("Pause") : Words.tr("Play")
@@ -520,7 +547,7 @@ Item {
             delegate: Pressable {
                 id: stop
                 required property var modelData
-                width: stopRow.implicitWidth + Style.space(26); height: Style.space(34); radius: height / 2
+                width: stopRow.implicitWidth + Style.space(26); height: Style.space(34); radius: Style.buttonRadius
                 accessibleName: modelData.label; raised: true
                 color: pressed ? Theme.withAlpha(Theme.surface, 0.9) : Theme.withAlpha(Theme.surface, hovered ? 0.75 : Style.lockGlass)
                 onClicked: face.stopRequested(modelData.how)
@@ -544,7 +571,7 @@ Item {
             visible: face.hasLayouts
             enabled: !face.busy
             anchors.verticalCenter: parent.verticalCenter
-            width: code.implicitWidth + Style.space(24); height: Style.space(34); radius: height / 2
+            width: code.implicitWidth + Style.space(24); height: Style.space(34); radius: Style.buttonRadius
             raised: true
             accessibleName: Words.tr("Next keyboard layout") + " · " + code.text
             color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)

@@ -704,5 +704,37 @@ check "after waking: only the affected UID gets a deferred restart" '[[ ! -e "$s
 TAKUMI_SLEEP_ROOT=$sr default/systemd/system-sleep/takumi-sleep pre hibernate
 check "before hibernating: keyboard backlight is turned off" '[[ "$(cat "$sr/sys/class/leds/asus::kbd_backlight/brightness")" == 0 ]]'
 
+# takumi lock returns once the Lock is up and leaves it running, so swayidle -w (which waits for each command) goes on
+# to turn the screens off and sleep, and takumi power sleep sleeps. A fake qs: "ready" says locked after a moment and
+# stays, "dies" ends before locking. The real lock command, not the fake one above.
+lk=$t/lock; mkdir -p "$lk/bin" "$lk/run"
+cat > "$lk/bin/qs" <<'FAKE'
+#!/bin/sh
+case "$1" in
+  -p) echo "qs -p" >> "$FAKE/lock.calls"
+      [ "$(cat "$FAKE/qs-mode")" = dies ] && exit 1
+      sleep 0.3; : > "$TAKUMI_LOCK_READY"; sleep 30 & echo $! > "$FAKE/qs.sleep"; wait ;;
+  *) echo "qs $*" >> "$FAKE/lock.calls" ;;
+esac
+FAKE
+chmod +x "$lk/bin/qs"
+lockrun() { PATH="$lk/bin:$PATH" XDG_RUNTIME_DIR=$lk/run "$repo/commands/lock/main"; }
+: > "$FAKE/lock.calls"; echo ready > "$FAKE/qs-mode"
+started=$(date +%s); lockrun; rc=$?; took=$(( $(date +%s) - started ))
+check "takumi lock returns once locked, the Lock kept running (rc=$rc, ${took}s)" '[[ $rc == 0 && $took -le 3 && -e "$lk/run/takumi/lock.ready" ]] && kill -0 "$(cat "$lk/run/takumi/lock.pid")"'
+lockrun
+check "a second lock while one is up starts nothing ($(tr "\n" "|" < "$FAKE/lock.calls"))" '[[ "$(grep -c "qs -p" "$FAKE/lock.calls")" == 1 ]]'
+kill "$(cat "$FAKE/qs.sleep")" 2>/dev/null || true    # unlocked: qs ends, and so does the keeper
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$lk/run/takumi/lock.pid" ] || break; sleep 0.2; done
+check "the Lock's files go when it ends" '[[ ! -e "$lk/run/takumi/lock.pid" && ! -e "$lk/run/takumi/lock.ready" ]]'
+echo 999999 > "$lk/run/takumi/lock.pid"; : > "$FAKE/lock.calls"
+lockrun
+check "a stale lock number does not stand in for a lock" '[[ "$(grep -c "qs -p" "$FAKE/lock.calls")" == 1 ]]'
+kill "$(cat "$FAKE/qs.sleep")" 2>/dev/null || true
+: > "$FAKE/lock.calls"; echo dies > "$FAKE/qs-mode"
+lockrun || true
+check "a Lock that ends before locking falls back to the shell's lock ($(tr "\n" "|" < "$FAKE/lock.calls"))" 'grep -q "qs -c takumi ipc --any-display call lock lock" "$FAKE/lock.calls"'
+check "the Lock darkens the screens after a minute untouched and says when it is shown" 'grep -q "timeout: 60" shell/Lock/Lock.qml && grep -q "power-off-monitors" shell/Lock/Lock.qml && grep -q "TAKUMI_LOCK_READY" shell/Lock/Lock.qml'
+
 echo "   $(grep -c '^check ' "$0") power checks against a fake laptop"
 exit $status

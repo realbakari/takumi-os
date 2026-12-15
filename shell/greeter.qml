@@ -1,5 +1,6 @@
 //@ pragma UseQApplication
-// Takumi's login screen: the Lock's face on the Sky, for the person who owns this computer. greetd runs it
+// Takumi's login screen: the Lock's face on the Sky, for the people who use this computer (the first by default,
+// the others by name at the bottom right). greetd runs it
 // through takumi greeter (in cage) as the greeter user; after a good password it starts the session with
 // takumi session start. See docs/shell.md.
 import QtQuick
@@ -43,11 +44,32 @@ ShellRoot {
         arrival.leave();
     }
 
-    // Whose computer this is: the first account with a home under /home.
+    // Whose computer this is: every account with a home under /home that can log in, its login and the name it
+    // gives (the first part of its GECOS field), in the order /etc/passwd keeps them. The first is asked for; the
+    // others are a press away at the bottom right (pick()). TAKUMI_PASSWD stands in for /etc/passwd in a harness.
+    property var accounts: []
     Process {
         running: true
-        command: ["awk", "-F:", "$3 >= 1000 && $3 < 60000 && $6 ~ /^\\/home\\// { print $1; exit }", "/etc/passwd"]
-        stdout: StdioCollector { onStreamFinished: { root.user = this.text.trim(); root.begin(); } }
+        command: ["awk", "-F:", "$3 >= 1000 && $3 < 60000 && $6 ~ /^\\/home\\// && $7 !~ /(nologin|false)$/ { n = $5; sub(/,.*/, \"\", n); print $1 \"\\t\" n }",
+                  Quickshell.env("TAKUMI_PASSWD") || "/etc/passwd"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.accounts = this.text.split("\n").filter(l => l !== "").map(l => { const [user, name] = l.split("\t"); return { user: user, name: name || user }; });
+                root.user = root.accounts.length ? root.accounts[0].user : "";
+                root.begin();
+            }
+        }
+    }
+    readonly property string realName: (accounts.find(a => a.user === user) ?? { name: user }).name
+    // Another account: the session asked for the last one is cancelled first, and the next asked for a moment later
+    // (greetd refuses a new one while the old is still going).
+    function pick(u) {
+        if (u === user || busy || stopping !== "") return;
+        failed = false; lockout = ""; failText = ""; secret = "";
+        user = u;
+        if (asking || prompted) Greetd.cancelSession();
+        asking = false; prompted = false;
+        again.restart();
     }
 
     // asking: a session was asked for and greetd has not answered yet, so another must not be asked for.
@@ -117,6 +139,7 @@ ShellRoot {
         LockFace {
             id: face
             user: root.user
+            name: root.realName
             busy: root.busy
             failed: root.failed
             failText: root.failText
@@ -133,6 +156,37 @@ ShellRoot {
             onStopRequested: how => root.stop(how)
         }
         HoverHandler { onPointChanged: root.wake() }
+        // More than one person on this computer: each by name at the bottom right, the one asked for chosen.
+        Row {
+            visible: root.accounts.length > 1 && !root.blanked && root.stopping === ""
+            opacity: arrival.reveal
+            anchors { right: parent.right; bottom: parent.bottom; rightMargin: Style.space(40); bottomMargin: Style.space(30) }
+            spacing: Style.space(8)
+            Repeater {
+                model: root.accounts
+                delegate: Pressable {
+                    id: who
+                    required property var modelData
+                    readonly property bool chosen: modelData.user === root.user
+                    width: whoName.implicitWidth + Style.space(26); height: Style.space(34)
+                    radius: Style.buttonRadius
+                    raised: true
+                    selected: chosen
+                    enabled: !root.busy
+                    accessibleName: Words.tr("Log in as {name}", { name: modelData.name })
+                    color: chosen ? Theme.accentTint(Style.fillSelected) : Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
+                    onClicked: { root.wake(); root.pick(modelData.user); }
+                    Label {
+                        id: whoName
+                        anchors.centerIn: parent
+                        text: who.modelData.name
+                        font.pixelSize: Style.caption
+                        dim: who.chosen ? 1 : 0.85
+                        elide: Text.ElideNone
+                    }
+                }
+            }
+        }
         Arrival {
             id: arrival
             anchors.fill: parent

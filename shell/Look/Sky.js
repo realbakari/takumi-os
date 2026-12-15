@@ -331,7 +331,8 @@ function waterSurface(ctx, VW, VH, HZ, p, r, sx, sy, R, night, light, secondary)
     if (sy < HZ + R) {
         for (k = 0; k < 16; k++) {
             var u3 = k / 16, ry = HZ + 6 + (VH - HZ) * 0.62 * Math.pow(u3, 1.5), rw = R * (night ? 1.15 : 1.75) * (1 - u3 * 0.7) * (0.55 + r() * 0.45);
-            ctx.fillStyle = k % 3 === 0 ? secondary : p.accent;
+            // The sun's own light on the water: the accent, every third streak paler, never another hue.
+            ctx.fillStyle = k % 3 === 0 ? mix(p.accent, light ? p.background : p.foreground, 0.35) : p.accent;
             ctx.globalAlpha = (night ? 0.38 : 0.55) * (1 - u3);
             ctx.fillRect(sx - rw / 2 + (r() - 0.5) * 14, ry, rw, 2 + u3 * 3);
         }

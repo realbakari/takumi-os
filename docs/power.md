@@ -60,7 +60,9 @@ unplug and the computer switches sets by itself within two minutes.
 
 The first sets are: power saver, lock after 10 minutes and sleep after 30 on
 battery; balanced, lock after 20 minutes and never sleep when plugged in. A
-minute after the screen locks, the screens turn off. A minute before it
+minute untouched on the Lock, the screens turn off, however it came: after no
+use, by hand (Super+L) or before sleep; a key or a movement lights them again.
+A minute before it
 locks, the screensaver comes: the sky over every window with the time and the
 date in it, as the Lock draws them, without a field. Any key, press or
 movement of the pointer takes it away; it never locks, the Lock does that a
@@ -333,6 +335,12 @@ holds a sleep inhibitor (`systemd-inhibit`) for the time; its marker
 (`$XDG_RUNTIME_DIR/takumi-awake`) tells the idle watcher, restarted as it
 begins and ends, to run without timeouts. Without timeouts `swayidle` still
 locks before sleep and when logind asks, so the lid and sleep stay locked.
+`swayidle -w` waits for each command it runs, so `takumi lock` returns as soon
+as the Lock is on every screen (the Lock writes `$XDG_RUNTIME_DIR/takumi/lock.ready`)
+and leaves it running, as `swaylock -f` does; a Lock that never returned would
+stop the screens-off and sleep steps behind it. The Lock darkens the screens
+itself (`IdleMonitor` in `shell/Lock/Lock.qml`, apps holding the screen awake
+not counted), so a lock by hand goes dark too.
 
 Apps keep the screen awake in two ways. Those that speak Wayland's idle-inhibit
 protocol (Firefox, mpv) are honoured by niri, and `swayidle` never sees the

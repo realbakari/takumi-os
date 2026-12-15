@@ -29,6 +29,13 @@ Scope {
     property bool fingerMissed: false      // the last finger was wrong: the mark shakes and says so
     property int fingerRetries: 0
     signal finished()
+    // The name this account gives (the first part of its GECOS field), shown under the picture; the login without one.
+    property string realName: ""
+    Process {
+        running: true
+        command: ["sh", "-c", '{ getent passwd "$1" 2>/dev/null || awk -F: -v u="$1" \'$1 == u\' /etc/passwd; } | head -n 1 | cut -d: -f5 | cut -d, -f1', "_", Quickshell.env("USER") ?? ""]
+        stdout: StdioCollector { onStreamFinished: root.realName = this.text.trim() }
+    }
 
     function lock() {
         if (locked) return;
@@ -93,7 +100,26 @@ Scope {
     Timer { id: retry; interval: 1500; onTriggered: root.listen() }
     Timer { id: missedReset; interval: 1800; onTriggered: root.fingerMissed = false }
 
+    // Untouched for a minute on the Lock, the screens go dark, however the Lock came: by hand, after no use or
+    // before sleep. Any key or movement lights them again (niri). Apps holding the screen awake do not count here:
+    // nobody watches a film through the Lock.
+    IdleMonitor {
+        enabled: root.locked
+        timeout: 60
+        respectInhibitors: false
+        onIsIdleChanged: if (isIdle && root.locked) screensOff.running = true
+    }
+    Process { id: screensOff; command: ["niri", "msg", "action", "power-off-monitors"] }
+    // Says "locked" to `takumi lock` once the compositor shows the Lock on every screen, so it can return then.
+    readonly property bool shown: session.secure
+    onShownChanged: if (shown && (Quickshell.env("TAKUMI_LOCK_READY") ?? "") !== "") sayReady.running = true
+    Process {
+        id: sayReady
+        command: ["sh", "-c", ': > "$TAKUMI_LOCK_READY"']
+    }
+
     WlSessionLock {
+        id: session
         locked: root.locked
         WlSessionLockSurface {
             color: Theme.background
@@ -102,6 +128,7 @@ Scope {
                 horizon: lockSky.horizonY
                 ridgeTop: lockSky.ridgeTop
                 user: Quickshell.env("USER") ?? ""
+                name: root.realName
                 poll: root.poll; niri: root.niri
                 busy: root.busy
                 failed: root.failed
