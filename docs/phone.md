@@ -21,11 +21,18 @@ conversation inside the window (the same lines the Core reads, `lib/core.sh`):
 the first time it installs KDE Connect, and the password is asked in the Core.
 When the phone answers, the code both screens show is the one large number on
 the page, in a fixed-width face, with **The codes match** and **They differ**.
+The page sits in the middle of the window; in a short window it starts at the
+top and scrolls.
+
+**KDE Connect not running** (paired before, its service enabled, but stopped),
+the window says "KDE Connect is not running" with **Start it**, which starts
+`takumi-phone.service` (`systemctl --user start`), instead of offering to pair
+a phone that is already paired.
 
 **Paired**, the phone is on the left:
 
-- its name, and **Connected** or **Not connected** with how to bring it back
-  (open KDE Connect on it, on the same Wi-Fi);
+- its name, and **Connected** or **Not connected** (the page beside it says how
+  to bring it back: open KDE Connect on it, on the same Wi-Fi);
 - the battery as the one large number, the % dimmer beside it; amber only when
   it is at 20% or under and not charging;
 - its mobile network and bars, when the phone reports them (Android);
@@ -34,7 +41,17 @@ the page, in a fixed-width face, with **The codes match** and **They differ**.
 - **Ring my phone**, and **Share clipboard both ways**;
 - **Forget Pixel 8…**, asked twice.
 
-The section open fills the right.
+The section open fills the right. The rail scrolls when the window is too
+short for it, the foot under the sections. The window's bar says the phone's
+own readings while it is connected: "Pixel 8 · 82% · 2 unread".
+
+**Narrow** (under 900 points wide), the rail becomes one row on top: the name,
+whether it is here and its battery, then the sections as their marks with their
+counts, and **This phone**, which opens the rest of the rail (the battery and
+signal, Ring my phone, the clipboard switch, Forget) as a page of its own.
+Messages shows the conversations or the one open, one at a time: a
+conversation pressed opens it, and **‹ Conversations** or Esc goes back. It
+does the same whenever its page is too narrow for both side by side.
 
 | Section | Does |
 |---|---|
@@ -57,7 +74,8 @@ the previous device.
 
 Keys: `Ctrl+1` to `Ctrl+4` the sections; Up and Down move between
 conversations or notifications at once (nothing glides for a key pressed
-often); Enter goes to the answer field, and sends from it; Esc leaves it;
+often); Enter goes to the answer field, and sends from it; Esc leaves it, and
+in a narrow page goes back to the conversations;
 Delete dismisses a notification; in Photos the arrows move, Space picks and
 Enter copies; `Ctrl+W` closes.
 
@@ -77,7 +95,7 @@ takumi phone copy <file...>                into Pictures › <phone>, never over
 takumi phone clipboard both-ways [on|off]  each copy across as you copy, or not
 takumi phone feature <name> [on|off]       texts, notifications, photos, ring, send, clipboard (hidden)
 takumi phone send --copied                 the files copied in Files, a path a line
-takumi phone status --json                 + network, signal, features, clipboardBoth
+takumi phone status --json                 + network, signal, features, clipboardBoth; {"daemon":"down"} when KDE Connect is set up but not running
 ```
 
 Every one takes `--to <phone>` when more than one is paired. Exit statuses:

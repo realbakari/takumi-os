@@ -24,9 +24,14 @@ fake df 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/ma
 fake findmnt 'case "$*" in *SOURCE*) echo /dev/mapper/root ;; *OPTIONS*) echo "rw,subvol=/@rooms/20261201-090000" ;; esac'
 fake lsblk 'case "$*" in
   *"-sno TYPE"*) if [[ -f "$FAKE/plain" ]]; then echo part; echo disk; else echo crypt; echo part; echo disk; fi ;;
+  *-bnlso*) echo "nvme0n1 disk 1000204886016" ;;
   *SERIAL*) echo "{\"blockdevices\":[{\"name\":\"nvme0n1\",\"model\":\"Samsung SSD 980 1TB\",\"serial\":\"S64ANS0T123456\",\"type\":\"disk\"}]}" ;;
   *-J*) echo "{\"blockdevices\":[{\"name\":\"nvme0n1\",\"size\":1000204886016,\"model\":\"Samsung SSD 980 1TB  \",\"type\":\"disk\",\"tran\":\"nvme\",\"rota\":false,\"rm\":false},
-                                 {\"name\":\"sda\",\"size\":32010928128,\"model\":\"Flash Drive\",\"type\":\"disk\",\"tran\":\"usb\",\"rota\":false,\"rm\":true}]}" ;;
+                                 {\"name\":\"sda\",\"size\":32010928128,\"model\":\"Flash Drive\",\"type\":\"disk\",\"tran\":\"usb\",\"rota\":false,\"rm\":true},
+                                 {\"name\":\"zram0\",\"size\":4294967296,\"model\":null,\"type\":\"disk\",\"tran\":null,\"rota\":false,\"rm\":false},
+                                 {\"name\":\"loop0\",\"size\":104857600,\"model\":null,\"type\":\"disk\",\"tran\":null,\"rota\":false,\"rm\":false},
+                                 {\"name\":\"ram0\",\"size\":16777216,\"model\":null,\"type\":\"disk\",\"tran\":null,\"rota\":false,\"rm\":false},
+                                 {\"name\":\"nbd0\",\"size\":0,\"model\":null,\"type\":\"disk\",\"tran\":null,\"rota\":false,\"rm\":false}]}" ;;
 esac'
 echo 41943040 > "$FAKE/free-kib"
 
@@ -142,7 +147,7 @@ printf 'MemTotal:       16000000 kB\nMemAvailable:     900000 kB\n' > "$t/proc/m
 check "load: nearly full memory waits" '[[ "$(area load | jq -r .status)" == waits ]]'
 
 # --- Drives, through takumi drive health and a fake smartctl --------------------------------------------------------
-check "drives: never asked unasked: the disks inside listed, a USB stick left out" '[[ "$(area drives | jq -c "[.status, [.disks[] | .model + \" \" + .size]]")" == "[\"none\",[\"Samsung SSD 980 1TB 1 TB\"]]" ]]'
+check "drives: never asked unasked: the disks inside listed, a USB stick, zram, loop, ram and nbd left out" '[[ "$(area drives | jq -c "[.status, [.disks[] | .model + \" \" + .size]]")" == "[\"none\",[\"Samsung SSD 980 1TB 1 TB\"]]" ]]'
 fake sudo 'echo "sudo $*" >> "$FAKE/calls"; while [[ $1 == -* ]]; do shift; done; exec "$@"'
 fake smartctl 'case "$*" in
   "--scan -j") echo "{\"devices\":[{\"name\":\"/dev/nvme0\",\"type\":\"nvme\"}]}" ;;
@@ -171,6 +176,7 @@ printf 'takumi doctor, 2026-12-01 09:00\nok    Online\nneeds Sound works but is 
 p=$(USER=bakari takumi health report)
 check "report: in Documents, named for the day" '[[ "$p" == "$HOME/Documents/Computer health "*.txt && -f "$p" ]]'
 check "report: the areas and the last check, without where backups go" 'grep -q "^Battery · 80% health" "$p" && grep -q "^  needs Sound works but is muted" "$p" && ! grep -q "Google Drive" "$p"'
+check "report: the disk's size said once, by Storage, not also by takumi about" '! grep -q "^  Disk:" "$p" && grep -q "^Storage · " "$p"'
 check "report: no serial numbers unless asked" '! grep -q "S64ANS0T123456" "$p" && grep -q "no serial numbers" "$p"'
 p=$(takumi health report --serials --to "$HOME/r.txt")
 check "report: serial numbers when ticked" 'grep -q "Samsung SSD 980 1TB serial number: S64ANS0T123456" "$p"'

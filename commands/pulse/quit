@@ -6,8 +6,8 @@ example: takumi pulse quit 4127
 risk: 0
 ABOUT
 set -euo pipefail
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/pulse.sh" ]] && { . "$l/pulse.sh"; break; }; done
-declare -F pulse_read >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/pulse.sh" ]] && { . "$l/pulse.sh"; . "$l/words.sh"; break; }; done
+declare -F pulse_read >/dev/null && declare -F words_n >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # The id is the one `takumi pulse --json` gives a program. Asking is SIGTERM: the program may save and close.
 # --force is SIGKILL: it ends now and what it had not saved is lost. Only this person's programs, and never
 # the desktop itself. Exit status: 0 asked · 1 no such program of yours, or it is the desktop · 2 usage.
@@ -24,15 +24,16 @@ done
 [[ -n "$id" ]] || { echo "usage: takumi pulse quit <id> [--force] [--start-ticks=N]" >&2; exit 2; }
 proc=$(pulse_proc)
 name=$(cat "$proc/$id/comm" 2>/dev/null || true)
+whole=$(pulse_whole "$proc" "$id") || whole=$name
 case "$name" in
   systemd|niri|qs|quickshell|pipewire|wireplumber|dbus-daemon|dbus-broker)
     # A window of Takumi's own is Quickshell too, and may be closed; the desktop's Quickshell may not.
     if [[ "$name" != qs && "$name" != quickshell ]] || [[ $'\n'"$(tr '\0' '\n' < "$proc/$id/cmdline" 2>/dev/null)"$'\n' != *$'\n'-p$'\n'* ]]; then
-      echo "$name is part of the desktop; ending it would end your session" >&2; exit 1
+      words "{name} is part of the desktop; ending it would end your session" name="$name" >&2; exit 1
     fi ;;
 esac
 pids=$(pulse_members "$id" "$expected") || pids=""
-[[ -n "$pids" ]] || { echo "No program of yours has the id $id" >&2; exit 1; }
+[[ -n "$pids" ]] || { words "No program of yours has the id {id}" id="$id" >&2; exit 1; }
 n=0
 while read -r p ticks; do
   [[ "$p" == "$$" || "$p" == "$PPID" ]] && continue
@@ -42,5 +43,10 @@ while read -r p ticks; do
   [[ -n "$ticks" && "${fields[19]:-}" == "$ticks" ]] || continue
   ${TAKUMI_KILL:-kill} "-$sig" "$p" 2>/dev/null && n=$((n + 1)) || true
 done <<< "$pids"
-(( n > 0 )) || { echo "The program could not be reached" >&2; exit 1; }
-if [[ $sig == KILL ]]; then echo "Ended ${name:-the program} ($n processes)"; else echo "Asked ${name:-the program} to quit ($n processes)"; fi
+(( n > 0 )) || { words "The program could not be reached" >&2; exit 1; }
+# One line, the window keeps it under its buttons: "Asked firefox to quit (3 processes)".
+if [[ $sig == KILL ]]; then
+  if [[ -n "$whole" ]]; then words_n "$n" "Ended {name} ({n} process)" "Ended {name} ({n} processes)" name="$whole"
+  else words_n "$n" "Ended the program ({n} process)" "Ended the program ({n} processes)"; fi
+elif [[ -n "$whole" ]]; then words_n "$n" "Asked {name} to quit ({n} process)" "Asked {name} to quit ({n} processes)" name="$whole"
+else words_n "$n" "Asked the program to quit ({n} process)" "Asked the program to quit ({n} processes)"; fi

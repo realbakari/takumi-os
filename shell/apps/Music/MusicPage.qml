@@ -1,10 +1,11 @@
 // Music's one page. One sentence in the window's bar, beside the name. On the left, what plays: its album's
 // picture, the song, who and from what, where it is in the song (a hairline that fills, and the two times), the
-// four verbs, and what comes next. On the right, a line to type on over your albums, each its picture, name and
-// artist; pressing one opens its songs, Esc or "All albums" goes back. A song pressed plays its album from there. A
-// narrow window puts what plays above the albums, without the picture and what comes next. With no songs at all,
-// one block says where songs come from and opens the Music folder. Every mark is a reading (MusicModel.qml). See
-// docs/music.md.
+// four verbs, and what comes next; heard nowhere, it says so in amber with the way to the Audio Deck. Nothing
+// playing, the album played last (else the newest) is one tile with Play and Shuffle everything. On the right, a
+// line to type on over your albums, each its picture, name and artist; pressing one opens its songs, Esc or "All
+// albums" goes back. A song pressed plays its album from there. A narrow window puts what plays above the albums,
+// without the picture and what comes next. With no songs at all, one block says where songs come from and opens
+// the Music folder. Every mark is a reading (MusicModel.qml). See docs/music.md.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -68,7 +69,7 @@ Item {
         if (!store) return "";
         if (store.libraryFailed) return Words.tr("Could not read your Music folder");
         if (store.reading && store.albums.length > 0) return Words.tr("Refreshing albums");
-        if (song) return Words.tr("{song} by {artist}", { song: song.t, artist: song.a || Words.tr("someone unnamed") }) + (now.paused ? " · " + Words.tr("paused") : "");
+        if (song) return (song.a ? Words.tr("{song} by {artist}", { song: song.t, artist: song.a }) : song.t) + (now.paused ? " · " + Words.tr("paused") : "");
         if (store.reading && store.albums.length === 0) return Words.tr("Reading your Music folder");
         if (store.albums.length === 0) return Words.tr("No songs yet");
         return [Words.n(store.albums.length, "{n} album", "{n} albums"), Words.n(store.songs, "{n} song", "{n} songs"), store.span(store.seconds)].join(" · ");
@@ -80,18 +81,28 @@ Item {
         id: verb
         property string words: ""
         property bool lit: false
-        width: verbWords.implicitWidth + Style.stepGroup * 2
+        property real widest: page.width
+        width: Math.min(verbWords.implicitWidth + Style.stepGroup * 2, widest)
         height: Sizes.verb
         radius: Math.min(height / 2, Style.buttonRadius)
         raised: true
         selected: lit
+        opacity: enabled ? 1 : Style.textFaint
         accessibleName: words
         activeFocusOnTab: true
         FocusRing {}
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) clicked(); }
-        Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accent : Theme.foreground }
+        Label {
+            id: verbWords
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, verb.width - Style.stepGroup * 2)
+            text: verb.words
+            font.pixelSize: Style.caption
+            color: verb.lit ? Theme.accent : Theme.foreground
+            elide: Text.ElideRight
+        }
     }
     // An album's picture, or its first letter on a faint tile when it has none.
     component Cover: Rectangle {
@@ -142,7 +153,7 @@ Item {
         spacing: Style.stepGroup
 
         Cover {
-            visible: page.wide
+            visible: page.wide && page.song !== null
             width: Math.min(parent.width, Sizes.cover)
             height: width
             source: page.song ? page.song.cover : ""
@@ -150,15 +161,15 @@ Item {
         }
         Head { text: !page.song ? Words.tr("Nothing playing") : page.now.paused ? Words.tr("Paused") : Words.tr("Playing") }
         Column {
+            visible: page.song !== null
             width: parent.width
             spacing: Style.stepHair
             Label {
                 width: parent.width
-                text: page.song ? page.song.t : Words.tr("Choose an album")
+                text: page.song ? page.song.t : ""
                 font.pixelSize: Style.display
                 font.letterSpacing: Style.display * Style.headingTracking
                 font.weight: Font.DemiBold
-                dim: page.song ? 1 : Style.textFaint
                 elide: Text.ElideRight
             }
             Label {
@@ -166,9 +177,54 @@ Item {
                 font.pixelSize: Style.body
                 dim: Style.textDim
                 elide: Text.ElideRight
-                wrapMode: page.song ? Text.NoWrap : Text.WordWrap
-                text: page.song ? [page.song.a, page.song.b].filter(t => t !== "").join(" · ")
-                                : Words.tr("It keeps playing with this window closed, and its volume is in the Audio Deck as Music.")
+                text: page.song ? [page.song.a, page.song.b].filter(t => t !== "").join(" · ") : ""
+            }
+        }
+        // Nothing plays: the album played last (else the newest), one press from playing again.
+        Pressable {
+            id: again
+            readonly property var a: page.store ? page.store.again : null
+            visible: page.song === null && a !== null
+            width: parent.width
+            height: againRow.implicitHeight
+            color: "transparent"
+            radius: Style.rowRadius
+            accessibleName: a ? a.title : ""
+            onClicked: page.showAlbum(a, "", true)
+            Row {
+                id: againRow
+                width: parent.width
+                spacing: Style.stepGroup
+                Cover {
+                    id: againCover
+                    width: page.wide ? Sizes.tile : Sizes.row
+                    height: width
+                    source: again.a ? again.a.cover : ""
+                    letter: again.a ? again.a.title : ""
+                    opacity: again.pressed ? 0.85 : 1
+                }
+                Column {
+                    anchors.verticalCenter: page.wide ? undefined : parent.verticalCenter
+                    anchors.bottom: page.wide ? parent.bottom : undefined
+                    width: parent.width - againCover.width - Style.stepGroup
+                    spacing: Style.stepHair
+                    Label {
+                        width: parent.width
+                        text: again.a ? again.a.title : ""
+                        font.pixelSize: Style.body
+                        font.weight: Font.Medium
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        width: parent.width
+                        text: again.a ? [again.a.artist, again.a.id === page.store.last ? Words.tr("played last") : Words.tr("added last")].filter(t => t !== "").join(" · ") : ""
+                        font.pixelSize: Style.caption
+                        dim: Style.textFaint
+                        elide: Text.ElideRight
+                    }
+                }
             }
         }
         SeekBar {
@@ -176,19 +232,50 @@ Item {
             width: parent.width
             store: page.store
         }
+        // Playing but heard nowhere: no speakers or headphones to play on, or Music muted in the Audio Deck. Said in
+        // amber, since it waits on you, with the way to the Deck (takumi music now, quiet), as Radio says it.
+        Label {
+            id: quietLine
+            visible: page.song !== null && (page.now.quiet ?? "") !== ""
+            width: parent.width
+            // The Deck's name is kept on one line.
+            text: (page.now.quiet === "nowhere" ? Words.tr("Nothing can be heard: this computer has no speakers or headphones to play on")
+                : Words.tr("Nothing can be heard: Music is muted in the Audio Deck")).replace("Audio Deck", "Audio\u00a0Deck")
+            font.pixelSize: Style.body
+            color: Theme.waitingText
+            wrapMode: Text.WordWrap
+        }
+        Verb {
+            visible: quietLine.visible
+            words: Words.tr("Open the Audio Deck")
+            onClicked: page.store.openDeck()
+        }
         Flow {
             width: parent.width
             spacing: Style.stepItem
             Verb { visible: page.song !== null; words: Words.tr("Back"); onClicked: page.store.act(["back"]) }
             Verb { visible: page.song !== null; words: page.now.paused ? Words.tr("Play") : Words.tr("Pause"); onClicked: page.store.act(["pause"]) }
-            Verb { visible: page.song !== null; words: Words.tr("Next"); onClicked: page.store.act(["next"]) }
+            // The last song has no next: the button rests, and the line under it says why.
+            Verb { visible: page.song !== null; enabled: !page.store.lastSong; words: Words.tr("Next"); onClicked: page.store.act(["next"]) }
             Verb { visible: page.song !== null; words: Words.tr("Stop"); onClicked: page.store.act(["stop"]) }
+            Verb {
+                visible: again.visible
+                widest: parent.width
+                words: again.a ? Words.tr("Play {album}", { album: again.a.title }) : ""
+                onClicked: page.store.playAlbum(again.a.id, 0)
+            }
             Verb { visible: page.song === null && page.store !== null && page.store.songs > 0; words: Words.tr("Shuffle everything"); onClicked: page.store.act(["play", "--shuffle"]) }
         }
         Note {
-            visible: page.song !== null && page.now.count > 1
+            visible: page.song !== null && (page.now.count > 1 || page.store.lastSong)
             width: parent.width
-            text: Words.tr("Song {i} of {n}", { i: page.now.place + 1, n: page.now.count }) + (page.now.shuffle ? " · " + Words.tr("shuffled") : "")
+            text: (page.store.lastSong ? Words.tr("Last song") : Words.tr("Song {i} of {n}", { i: page.now.place + 1, n: page.now.count }))
+                  + (page.now.shuffle ? " · " + Words.tr("shuffled") : "")
+        }
+        Note {
+            visible: page.song === null
+            width: parent.width
+            text: Words.tr("It keeps playing with this window closed, and its volume is in the Audio Deck as Music.")
         }
         // What comes next.
         Column {
@@ -251,7 +338,7 @@ Item {
             id: fieldBox
             width: parent.width
             height: Sizes.field
-            radius: height / 2
+            radius: Style.fieldRadius
             color: Theme.tint(input.activeFocus ? Style.fillSelected : Style.fillHover)
             border.width: Style.hairline
             border.color: input.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
@@ -299,12 +386,17 @@ Item {
         GridView {
             id: grid
             visible: page.open === null
-            anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+            // The focus ring sits outside a picture, so the clipped view reaches out by its room and pads it back.
+            anchors { left: parent.left; right: parent.right; top: fieldBox.bottom; topMargin: Style.stepRegion - room; bottom: parent.bottom }
+            anchors.leftMargin: -room
             anchors.rightMargin: -gutter
+            leftMargin: room
+            topMargin: room
             clip: true
+            readonly property int room: Style.focusGap
             readonly property int gutter: page.wide ? Style.stepRegion : Style.stepItem
-            readonly property int across: Math.max(1, Math.floor(width / (Sizes.tile + gutter)))
-            cellWidth: Math.floor(width / across)
+            readonly property int across: Math.max(1, Math.floor((width - room) / (Sizes.tile + gutter)))
+            cellWidth: Math.floor((width - room) / across)
             cellHeight: cellWidth - gutter + Style.stepItem + Style.stepHair * 2 + Style.body * 2 + Style.caption * 2
             model: page.shown
             activeFocusOnTab: activeFocus || count > 0
@@ -328,13 +420,20 @@ Item {
                     height: width
                     source: tile.modelData.cover
                     letter: tile.modelData.title
-                    border.width: grid.activeFocus && tile.GridView.isCurrentItem ? Style.stepTight : tile.on ? Style.hairline * 2 : 0
-                    border.color: Theme.accent
                     opacity: tile.pressed ? 0.85 : 1
+                }
+                // Focus is the shell's ring around the picture; what plays is its name in the accent and the dot.
+                FocusRing { target: art; shown: grid.activeFocus && tile.GridView.isCurrentItem }
+                Rectangle {
+                    id: onDot
+                    visible: tile.on
+                    anchors { left: parent.left; verticalCenter: albumName.verticalCenter }
+                    width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
+                    color: Theme.accent
                 }
                 Label {
                     id: albumName
-                    anchors { left: parent.left; right: parent.right; top: art.bottom; topMargin: Style.stepItem }
+                    anchors { left: parent.left; leftMargin: tile.on ? Sizes.dot + Style.stepSnug : 0; right: parent.right; top: art.bottom; topMargin: Style.stepItem }
                     text: tile.modelData.title
                     font.pixelSize: Style.body
                     font.weight: Font.Medium
@@ -372,13 +471,14 @@ Item {
                 Column {
                     width: parent.width - small.width - Style.stepBlock
                     spacing: Style.stepSnug
-                    Pressable {
+                    AppAction {
+                        id: allAlbums
+                        flat: true
                         width: backWords.implicitWidth + Style.stepItem * 2
                         height: backWords.implicitHeight + Style.stepTight * 2
-                        radius: Style.rowRadius
                         accessibleName: backWords.text
                         onClicked: page.back()
-                        Label { id: backWords; anchors.centerIn: parent; text: Words.tr("‹ All albums"); font.pixelSize: Style.caption; dim: Style.textDim }
+                        Label { id: backWords; anchors.centerIn: parent; text: Words.tr("‹ All albums"); font.pixelSize: Style.caption; color: Theme.withAlpha(allAlbums.ink, Style.textDim) }
                     }
                     Label {
                         width: parent.width
@@ -405,7 +505,15 @@ Item {
 
             ListView {
                 id: list
-                anchors { left: parent.left; right: parent.right; top: albumHead.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
+                // Room for the focus ring around the first and last rows, inside the clip.
+                anchors { left: parent.left; right: parent.right; top: albumHead.bottom; topMargin: Style.stepRegion - room; bottom: parent.bottom }
+                anchors.leftMargin: -room
+                anchors.rightMargin: -room
+                topMargin: room
+                bottomMargin: room
+                leftMargin: room
+                rightMargin: room
+                readonly property int room: Style.focusGap
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: album.a ? album.a.songs : []
@@ -417,14 +525,13 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool on: page.song !== null && page.song.p === modelData.p
-                    width: list.width
+                    width: list.width - list.room * 2
                     height: Sizes.row
                     radius: Style.rowRadius
-                    selected: on
                     accessibleName: modelData.t
-                    border.width: list.activeFocus && row.ListView.isCurrentItem ? Style.hairline : 0
-                    border.color: Theme.accent
                     onClicked: page.playTrack(index)
+                    // Focus is the shell's ring; what plays is its dot and its name in the accent, nothing more.
+                    FocusRing { shown: list.activeFocus && row.ListView.isCurrentItem }
                     // The playing song's mark, else its number.
                     Rectangle {
                         visible: row.on

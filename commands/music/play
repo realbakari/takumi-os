@@ -53,23 +53,24 @@ chosen=$(jq -c --arg album "$album" --arg artist "$artist" --arg w "$w" --argjso
   def by($a; $n): [$a[] | (.artist | low) as $aa | .songs[] | select($aa == $n or (.a | low) == $n) | .p];
   .albums as $a
   | if $album != "" then ($a | map(select(.id == $album)) | first) as $x
-      | if $x then {what: "album", title: $x.title, by: $x.artist, start: $from, paths: [$x.songs[].p]} else null end
+      | if $x then {what: "album", id: $x.id, title: $x.title, by: $x.artist, start: $from, paths: [$x.songs[].p]} else null end
     elif $artist != "" then by($a; $artist | low) as $ps
       | ([$a[] | .artist, (.songs[] | .a)] | map(select(low == ($artist | low))) | first // $artist) as $name
       | if ($ps | length) > 0 then {what: "artist", title: $name, start: 0, paths: $ps} else null end
     elif $w == "" then {what: "all", title: "", start: 0, paths: [$a[] | .songs[] | .p]}
     else ($w | low) as $q
       | (($a | map(select((.title | low) == $q)) | first) // ($a | map(select(.title | low | contains($q))) | first)) as $x
-      | if $x then {what: "album", title: $x.title, by: $x.artist, start: 0, paths: [$x.songs[].p]}
+      | if $x then {what: "album", id: $x.id, title: $x.title, by: $x.artist, start: 0, paths: [$x.songs[].p]}
         else ([$a[] | .artist, (.songs[] | .a)] | map(select(. != "" and (low | contains($q)))) | first) as $who
         | if $who then {what: "artist", title: $who, start: 0, paths: by($a; $who | low)}
           else ([$a[] | . as $al | .songs | to_entries[] | select(.value.t | low | contains($q)) | {al: $al, i: .key, t: .value.t}] | first) as $s
-          | if $s then {what: "song", title: $s.t, by: $s.al.artist, start: $s.i, paths: [$s.al.songs[].p]} else null end end end end' <<< "$lib")
+          | if $s then {what: "song", id: $s.al.id, title: $s.t, by: $s.al.artist, start: $s.i, paths: [$s.al.songs[].p]} else null end end end end' <<< "$lib")
 [[ -n "$chosen" && "$chosen" != null ]] || core_fail 1 "$(words "Nothing in your music is called {w}" w="${w:-$album$artist}")"
 jq -r '.paths[]' <<< "$chosen" > "$queue"
 start=$(jq -r '.start' <<< "$chosen"); (( start < $(wc -l < "$queue") )) || start=0
 [[ "$(jq -r .what <<< "$chosen")" == all && -z "$shuffle" && ${#words[@]} -eq 0 ]] && shuffle=shuffle
 music_play "$queue" "$start" "$shuffle" || core_fail 1 "Music needs mpv"
+music_remember "$(jq -r '.id // ""' <<< "$chosen")"
 what=$(jq -r .what <<< "$chosen"); title=$(jq -r .title <<< "$chosen"); by=$(jq -r '.by // ""' <<< "$chosen")
 case "$what" in
   all) core_done "$(words "Playing all {n} songs, shuffled" n="$(wc -l < "$queue" | tr -d ' ')")" ;;

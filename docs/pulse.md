@@ -41,8 +41,10 @@ go. The details column scrolls when there is too little room for everything.
 the sentence in the window's bar. Chosen: its name, and under it whose it is when it is not yours; how many
 processes, when it started, what it takes, and its own two minutes on the band's scale. A program of yours
 has two buttons: **Ask it to quit**, which lets it save and close, and **Hold to end it now**, which must be
-kept pressed until it fills. The desktop, the system and the kernel have neither, and say why under their
-name.
+kept pressed until it fills. Under them is what the last one said ("Asked firefox to quit (3 processes)"), or,
+in red, why it could not. A program asked to quit that is still there five seconds later is said in amber, since
+the next step is yours: "firefox has not quit. Hold to end it now ends it; what it had not saved is lost." The
+desktop, the system and the kernel have neither button, and say why under their name.
 
 **Memory.** A bar as full as memory is, with the four largest holders marked in it, and their names under
 it. What has been moved out to the disk is said when there is any.
@@ -51,7 +53,13 @@ it. What has been moved out to the disk is said when there is any.
 stood waiting for it, as the kernel measures it
 ([pressure stall information](https://docs.kernel.org/accounting/psi.html)). This is the reading that says
 *why* a computer feels slow: a busy processor with nothing waiting is fine; a quiet one with programs
-waiting for memory is not. Only what waited is drawn; when nothing did, it says so.
+waiting for memory is not. Only what waited is drawn, under "Share of the last ten seconds"; when nothing
+did, it says so.
+
+**Since you opened Pulse.** Which programs of yours started and which quit since the window opened, by
+name, four at most and then "and 3 more", or "No program of yours started or quit". `takumi pulse --json`
+lists every program of yours as `mine` (`[id, startTicks, name]`, beyond the sixty drawn), so one that is
+merely quiet is never taken for one that quit.
 
 **Passing through.** What the disks read and wrote and what the network took in and sent, a second: only
 the ones where something is passing, and a sentence when nothing is.
@@ -74,7 +82,9 @@ its parents until the next one up is the desktop itself (the session, the compos
 computer's first process, or a command line's shell. So a browser's helpers are the browser, a shell
 belongs to its terminal, and what you run in a terminal is itself. The kernel's threads are one line,
 "Linux". A program is named by the desktop entry whose command it is, a window of Takumi's own by the title
-in the file it runs, and otherwise by what `/proc` calls it.
+in the file it runs, and otherwise by what `/proc` calls it. `/proc` keeps 15 letters of a name, so a name
+that long is read whole from the program's own first word ("gnome-control-center", not "gnome-control-c"),
+when that word goes on from the 15 letters.
 
 **Memory** is what a program's processes hold in memory now, added up. What programs share is counted for
 each of them, so the programs add up to more than is in use; the bar's own length comes from `meminfo`

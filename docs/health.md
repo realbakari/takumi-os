@@ -84,7 +84,7 @@ reads needs a password:
 | Security | `/etc/ufw/ufw.conf` and ufw's unit (`lib/firewall.sh`), `findmnt` and `lsblk -s` for a LUKS mapping under `/`, the firmware's `SecureBoot` and `SetupMode` variables (`lib/security.sh`), the lock times in `~/.config/takumi/power.toml` |
 | Temperatures and fans | `/sys/class/hwmon/*`: `name`, `temp*_input`, `temp*_label`, `temp*_crit`, `temp*_max`, `fan*_input` ([the kernel's hwmon interface](https://docs.kernel.org/hwmon/sysfs-interface.html)) |
 | Memory and processor | `/proc/meminfo`, `/proc/stat` and every `/proc/<pid>/stat`, read twice: how much processor time each used between the two looks, as a share of all of it; a browser's many processes are one app |
-| Drives | `lsblk` for the disks inside (USB drives and cards left out), and `~/.local/state/takumi/health/drives.json`, what `takumi health disks` kept of `takumi drive health --json` |
+| Drives | `lsblk` for the disks inside (USB drives, cards, and zram, loop, ram and nbd devices left out), and `~/.local/state/takumi/health/drives.json`, what `takumi health disks` kept of `takumi drive health --json` |
 
 The window asks every part again each minute, and memory, the processor and
 temperatures every four seconds while one of them is on show. The first look
@@ -113,7 +113,8 @@ over the coming weeks.
 
 **Health report** (`takumi health report [--serials] [--to <file>]`) writes
 `~/Documents/Computer health <date>.txt` (the home folder when there is no
-Documents) and prints its path: the computer and its parts (`takumi about`),
+Documents) and prints its path: the computer and its parts (`takumi about`,
+without its disk line, so the disk's size is said once, by Storage),
 every part in words, and the last check (`~/.local/state/takumi/doctor.txt`).
 Left out: your name and the computer's (replaced by "(name left out)" wherever
 a command said them), network names, where backups go, and every serial

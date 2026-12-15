@@ -1,7 +1,8 @@
 // Messages: the phone's text conversations, newest first, beside the one open, and a field to answer it in place.
 // The phone sends what it texts through its own SIM. Where the phone does not share its texts, the page says why,
 // and offers the one thing that helps. Up and Down move between conversations at once (nothing glides for a key
-// pressed often); typing goes to the answer.
+// pressed often); typing goes to the answer. Too narrow for both side by side, it shows the list or the one open,
+// one at a time: a conversation pressed opens it, and "‹ Conversations" or Esc goes back to the list.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -11,6 +12,17 @@ Item {
     property var ps: null
     readonly property string blocked: ps ? ps.why("texts") : ""
     readonly property bool ready: !!ps && blocked === "" && ps.threadsState === "ok" && ps.threads.length > 0
+    readonly property bool stacked: width < Sizes.threads + Style.stepBlock + Style.stepRegion + Sizes.talkMin
+    property bool reading: false           // stacked: the conversation shows, not the list
+    readonly property bool listShown: !stacked || !reading
+    readonly property bool talkShown: !stacked || reading
+    function openThread(t) { ps.openConversation(t); reading = true; }
+    function backToList() {
+        reading = false;
+        page.forceActiveFocus();
+        const i = ps.threads.findIndex(t => String(t.thread) === ps.openThread);
+        if (i >= 0) list.positionViewAtIndex(i, ListView.Contain);
+    }
 
     function key(event) {
         if (!ready || answer.input.activeFocus && event.key !== Qt.Key_Escape) return false;
@@ -21,8 +33,9 @@ Item {
             list.positionViewAtIndex(j, ListView.Contain);
             return true;
         }
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { answer.take(); return true; }
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { reading = true; answer.take(); return true; }
         if (event.key === Qt.Key_Escape && answer.input.activeFocus) { page.forceActiveFocus(); return true; }
+        if (event.key === Qt.Key_Escape && stacked && reading) { backToList(); return true; }
         return false;
     }
 
@@ -62,12 +75,12 @@ Item {
 
     ListView {
         id: list
-        visible: page.ready
+        visible: page.ready && page.listShown
         anchors.left: parent.left
         anchors.top: head.bottom
         anchors.topMargin: Style.stepGroup
         anchors.bottom: parent.bottom
-        width: Sizes.threads
+        width: page.stacked ? page.width : Sizes.threads
         clip: true
         spacing: Style.rowGap
         boundsBehavior: Flickable.StopAtBounds
@@ -78,12 +91,12 @@ Item {
             thread: modelData
             when: page.ps.ago(modelData.time)
             selected: String(modelData.thread) === page.ps.openThread
-            onClicked: page.ps.openConversation(modelData.thread)
+            onClicked: page.openThread(modelData.thread)
         }
     }
     Rectangle {
         id: divide
-        visible: page.ready
+        visible: page.ready && !page.stacked
         anchors.left: list.right
         anchors.leftMargin: Style.stepBlock
         anchors.top: list.top
@@ -93,18 +106,37 @@ Item {
     }
     Item {
         id: talk
-        visible: page.ready
-        anchors.left: divide.right
-        anchors.leftMargin: Style.stepRegion
+        visible: page.ready && page.talkShown
+        anchors.left: page.stacked ? parent.left : divide.right
+        anchors.leftMargin: page.stacked ? 0 : Style.stepRegion
         anchors.right: parent.right
         anchors.top: list.top
         anchors.bottom: parent.bottom
 
+        // Stacked, the way back to the list.
+        AppAction {
+            id: toList
+            visible: page.stacked
+            flat: true
+            x: -Style.stepItem
+            width: toListWords.implicitWidth + Style.stepItem * 2
+            height: visible ? toListWords.implicitHeight + Style.stepTight * 2 : 0
+            accessibleName: toListWords.text
+            onClicked: page.backToList()
+            Label {
+                id: toListWords
+                anchors.centerIn: parent
+                text: Words.tr("‹ Conversations")
+                font.pixelSize: Style.caption
+                color: Theme.withAlpha(toList.ink, Style.textDim)
+            }
+        }
         Label {
             id: who
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.top: toList.bottom
+            anchors.topMargin: page.stacked ? Style.stepTight : 0
             text: page.ps && page.ps.current ? page.ps.current.who : ""
             font.pixelSize: Style.subtitle
             font.weight: Font.DemiBold
@@ -168,7 +200,7 @@ Item {
             spacing: Style.stepItem
             Field {
                 id: answer
-                width: answerRow.width - sendButton.width - answerRow.spacing
+                width: Math.max(0, answerRow.width - sendButton.width - answerRow.spacing)
                 hint: page.ps && page.ps.current ? Words.tr("Answer {who} from {name}", { who: page.ps.current.who, name: page.ps.name }) : ""
                 value: page.ps ? (page.ps.drafts[page.ps.openThread] ?? "") : ""
                 onSubmitted: words => page.ps.reply(words)

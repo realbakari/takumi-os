@@ -37,27 +37,26 @@ ShellRoot {
         actions: Row {
             spacing: Style.stepGroup
             Text {
-                anchors.baseline: holdWord.baseline
+                anchors.verticalCenter: parent.verticalCenter
                 visible: page.ready
                 text: links.held ? Words.tr("held at {time}", { time: links.readAt }) : Words.tr("read {time}", { time: links.readAt })
                 color: links.held ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textMicro)
                 font.family: Style.monoFamily
                 font.pixelSize: Style.caption
             }
-            Pressable {
+            // A text button like every other (Parts/AppAction.qml): Enter or Space presses it.
+            AppAction {
                 id: holder
+                anchors.verticalCenter: parent.verticalCenter
                 width: holdWord.implicitWidth + Style.stepGroup * 2
                 height: Sizes.buttonHeight
                 accessibleName: holdWord.text
-                activeFocusOnTab: true
-                FocusRing {}
                 onClicked: { page.forceActiveFocus(); links.held = !links.held; }
-                Keys.onReturnPressed: holder.clicked()
                 Text {
                     id: holdWord
                     anchors.centerIn: parent
                     text: links.held ? Words.tr("Go on") : Words.tr("Hold")
-                    color: Theme.foreground
+                    color: holder.ink
                     font.family: Style.uiFamily
                     font.pixelSize: Style.body
                 }

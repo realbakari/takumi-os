@@ -11,14 +11,20 @@ set -euo pipefail
 # read them: network is the phone's mobile network ("LTE", "5G") and signal its bars (0 to 4), when it says;
 # features says, for texts, notifications, photos, ring, send and clipboard: ok, off (turned off here), no (the phone
 # does not offer it) or unknown (not connected); clipboardBoth is whether each copy goes across as you copy.
+# KDE Connect set up here (its service enabled, as pairing leaves it) but not running: --json prints
+# {"daemon":"down"} alone, so the window says that and not "pair a phone"; the words say how to start it.
 # See docs/sharing.md and docs/phone.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; break; }; done
-declare -F phone_features_json >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/share.sh" ]] && { . "$l/share.sh"; . "$l/phone.sh"; . "$l/words.sh"; break; }; done
+declare -F phone_features_json >/dev/null && declare -F words >/dev/null || { echo "takumi: the sharing library is missing" >&2; exit 1; }
 command -v jq >/dev/null || { echo "Your phone needs jq" >&2; exit 1; }
 json=no
 case "${1:-}" in --json) json=yes ;; "") ;; *) echo "usage: takumi phone status [--json]" >&2; exit 2 ;; esac
 rows=""
+if phone_have && ! phone_up && systemctl --user is-enabled --quiet "$phone_unit" 2>/dev/null; then
+  if [[ $json == yes ]]; then echo '{"daemon":"down"}'; exit 0; fi
+  words "KDE Connect is not running. Start it: systemctl --user start {unit}" unit="$phone_unit"; exit 0
+fi
 if phone_have && phone_up; then
   while IFS=$'\t' read -r id name paired near _ type; do
     [[ -n "$id" && $paired == 1 ]] || continue

@@ -12,15 +12,22 @@ Item {
     readonly property string status: area ? area.status : "none"
     readonly property string kind: area ? area.id : ""
 
+    // The clipped view reaches out by the focus ring's gap on every side and its content is inset by as much, so a
+    // button's hairline and its ring at the edge are drawn whole while the words keep their place.
     ListView {
         id: scroller
         anchors.fill: parent
+        anchors.margins: -Style.focusGap
+        topMargin: Style.focusGap
+        bottomMargin: Style.focusGap
+        leftMargin: Style.focusGap
+        rightMargin: Style.focusGap
         clip: true
         model: 1
         boundsBehavior: Flickable.StopAtBounds
         delegate: Column {
             id: body
-            width: scroller.width
+            width: scroller.width - Style.focusGap * 2
             spacing: Style.stepBlock
 
             Column {

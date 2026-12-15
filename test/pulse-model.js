@@ -6,12 +6,13 @@ const programs = source.match(/readonly property var programs: (.*)/)[1];
 const sent = [];
 const state = {
     chosenId: -1, byMemory: false, loaded: false, failed: false, now: null,
-    past: [], beat: 0, titles: {}, Sizes: {kept: 60}, Quickshell: {execDetached: args => sent.push(args)},
+    past: [], beat: 0, titles: {}, Sizes: {kept: 60}, quitter: {set command(argv) { sent.push(argv); }, running: false}, said: "", saidFor: -1, saidHow: "", asked: null, opened: null,
+    Words: {tr: (s, a) => s.replace(/\{(\w+)\}/g, (_, k) => a[k])},
     get chosen() { return this.programs.find(p => p.id === this.chosenId); },
     get programs() { return sorted(); }
 };
 const sorted = new Function("state", "with(state){return () => " + programs + ";}")(state);
-const model = new Function("state", "with(state){" + body + "return {step,quit,take};}")(state);
+const model = new Function("state", "with(state){" + body + "return {step,quit,take,heard,lookAgain};}")(state);
 const a = {id: 11, startTicks: 50, cpu: 20, memory: 100, kind: "mine"};
 const b = {id: 12, startTicks: 70, cpu: 10, memory: 200, kind: "mine"};
 const read = (...programs) => model.take({programs, cpu: 30});
@@ -35,3 +36,35 @@ read({...a, kind: "desktop"});
 model.step(1);
 model.quit(a.id, true);
 assert.equal(sent.length, 1);
+// A quit's last line is kept for its program; one still there after the wait is said, in amber.
+state.chosenId = -1;
+read(a, b);
+state.chosenId = a.id;
+model.quit(a.id, false);
+assert.deepEqual(sent[sent.length - 1], ["takumi", "pulse", "quit", "11", "--start-ticks=50"]);
+model.heard(0, "Asked firefox to quit (3 processes)\n", "");
+assert.equal(state.said, "Asked firefox to quit (3 processes)");
+assert.equal(state.saidFor, 11);
+assert.equal(state.saidHow, "");
+read(a, b);
+model.lookAgain();
+assert.equal(state.saidHow, "late");
+assert.match(state.said, /has not quit/);
+// One that quit is not said again; a refused quit says its complaint, in red.
+model.quit(a.id, false);
+model.heard(0, "Asked it to quit (1 process)", "");
+read(b);
+model.lookAgain();
+assert.equal(state.saidHow, "");
+state.chosenId = b.id;
+model.quit(b.id, false);
+model.heard(1, "", "The program could not be reached\n");
+assert.equal(state.saidHow, "failed");
+assert.equal(state.said, "The program could not be reached");
+assert.equal(state.asked, null);
+// The first reading with every program of yours is the one what changed is said against.
+state.opened = null;
+model.take({programs: [a], cpu: 1, mine: [[11, 50, "a"], [12, 70, "b"]]});
+assert.deepEqual(state.opened, {"11:50": "a", "12:70": "b"});
+model.take({programs: [a], cpu: 1, mine: [[11, 50, "a"]]});
+assert.deepEqual(state.opened, {"11:50": "a", "12:70": "b"});

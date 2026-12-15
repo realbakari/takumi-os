@@ -17,6 +17,17 @@ case "${1:-}" in "") ;; --json) json=yes ;; *) echo "usage: takumi music list [-
 command -v ffprobe >/dev/null || [[ -s "$music_index" ]] || core_fail 1 "Music reads songs with ffprobe, from ffmpeg"
 music_scan >/dev/null
 lib=$(music_library)
-if [[ $json == yes ]]; then jq -c --arg root "$(music_root)" '. + {root: $root}' <<< "$lib"; exit 0; fi
-jq -r '.albums[] | "\(.artist // "") — \(.title)\(if .year then " (\(.year))" else "" end) · \(.songs | length) songs"' <<< "$lib"
-jq -r '"\(.albums | length) albums, \(.songs) songs, \(.seconds / 3600 | floor) h \(.seconds % 3600 / 60 | floor) min"' <<< "$lib"
+# last is the album played last (music_remember), which the window offers when nothing plays.
+if [[ $json == yes ]]; then jq -c --arg root "$(music_root)" --arg last "$(cat "$music_last" 2>/dev/null || true)" '. + {root: $root, last: $last}' <<< "$lib"; exit 0; fi
+# An album a line ("Miles Davis — Kind of Blue (1959) · 5 songs", the artist left out when there is none), then the
+# whole: "3 albums, 41 songs, 2 h 14 min", under an hour "38 min".
+# Fields apart by the unit separator: a tab is white space to read, so an empty artist would vanish.
+while IFS=$'\x1f' read -r artist title year count; do
+  line=$title; [[ -n "$artist" ]] && line="$artist — $title"
+  [[ -n "$year" ]] && line="$line ($year)"
+  printf '%s · %s\n' "$line" "$(words_n "$count" "{n} song" "{n} songs")"
+done < <(jq -r '.albums[] | [.artist // "", .title, (.year // "" | tostring), (.songs | length | tostring)] | join("\u001f")' <<< "$lib")
+read -r albums songs seconds < <(jq -r '"\(.albums | length) \(.songs) \(.seconds)"' <<< "$lib")
+h=$((seconds / 3600)); m=$((seconds % 3600 / 60))
+if (( h > 0 )); then span=$(words "{h} h {m} min" h="$h" m="$m"); else span=$(words "{m} min" m="$m"); fi
+printf '%s, %s, %s\n' "$(words_n "$albums" "{n} album" "{n} albums")" "$(words_n "$songs" "{n} song" "{n} songs")" "$span"

@@ -16,6 +16,7 @@ music_cache="${XDG_CACHE_HOME:-$HOME/.cache}/takumi/music"
 music_index="$music_cache/index.jsonl"
 music_covers="$music_cache/covers"
 music_room="${XDG_RUNTIME_DIR:-/tmp}/takumi/music"
+music_last="${XDG_STATE_HOME:-$HOME/.local/state}/takumi/music/last-album"   # the album played last, by its id
 music_exts="mp3 flac m4a aac ogg oga opus wav aif aiff wma alac ape mka"
 
 # The Music folder: XDG's, or ~/Music.
@@ -224,8 +225,15 @@ music_running() {
   [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null
 }
 
-# What plays now, as one JSON line: {playing, paused, at, length, place, count, shuffle, song, next}: song is the
-# index's line for it with its album's picture, next the five songs after it.
+# music_remember <album id>: the album played last, which the window offers when nothing plays.
+music_remember() {
+  [[ -n "$1" ]] || return 0
+  mkdir -p "${music_last%/*}" && printf '%s\n' "$1" > "$music_last"
+}
+
+# What plays now, as one JSON line: {playing, paused, at, length, place, count, shuffle, quiet, song, next}: song is
+# the index's line for it with its album's picture, next the five songs after it. quiet is "" when it can be heard,
+# "nowhere" when there is nothing to play on, "muted" when Music is muted in the Audio Deck.
 music_now() {
   if ! music_running; then
     rm -f "$music_room/mpv.pid" "$(music_socket)" 2>/dev/null
@@ -234,16 +242,25 @@ music_now() {
   # A download can start before the library has ever been indexed.
   local said index=$music_index
   [[ -r "$index" ]] || index=/dev/null
-  said=$(music_ask '[["get_property","pause"],["get_property","time-pos"],["get_property","duration"],["get_property","playlist-pos"],["get_property","playlist"]]' || true)
-  jq -e 'type == "array"' >/dev/null 2>&1 <<< "${said:-}" || said='[false,0,0,0,[]]'
-  jq -c --argjson said "$said" --argjson covers "$(music_cover_map)" --arg shuffle "$([[ -e "$music_room/shuffle" ]] && echo yes)" -s '
+  said=$(music_ask '[["get_property","pause"],["get_property","time-pos"],["get_property","duration"],["get_property","playlist-pos"],["get_property","playlist"],["get_property","current-ao"],["get_property","ao-mute"],["get_property","ao-volume"]]' || true)
+  jq -e 'type == "array"' >/dev/null 2>&1 <<< "${said:-}" || said='[false,0,0,0,[],null,null,null]'
+  # Whether it can be heard, as Radio says it (lib/radio.sh, radio_now): mpv leaves PipeWire only when PipeWire has
+  # no output to play on, so another output plays into nothing, and so does PipeWire's "Dummy Output", its
+  # stand-in when it found no sound card. ao-mute and ao-volume are Music's own stream in the Audio Deck.
+  local dummy=no
+  if [[ "$(jq -r '.[5] // ""' <<< "$said" 2>/dev/null)" == *pipewire* && "$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)" == *'node.name = "auto_null"'* ]]; then dummy=yes; fi
+  jq -c --argjson said "$said" --argjson covers "$(music_cover_map)" --arg shuffle "$([[ -e "$music_room/shuffle" ]] && echo yes)" --arg dummy "$dummy" -s '
     def song($by; $f): ($by[$f] // {p: $f, t: ($f | sub("^.*/"; "") | sub("\\.[^.]+$"; "")), a: "", b: "", s: 0, k: ""})
                        | {p, t, a, b, s, k, cover: ($covers[.k] // "")};
     (map({(.p): .}) | add // {}) as $by
-    | $said as [$paused, $at, $length, $place, $list]
+    | $said as [$paused, $at, $length, $place, $list, $ao, $mute, $vol]
     | ($list // []) as $list
     | {playing: true, paused: ($paused == true), at: (($at // 0) | floor), length: (($length // 0) | floor),
      place: ($place // 0), count: ($list | length), shuffle: ($shuffle == "yes"),
+     quiet: (if $ao == null or $ao == "" then ""
+             elif $ao != "pipewire" or $dummy == "yes" then "nowhere"
+             elif $mute == true or ($vol == 0) then "muted"
+             else "" end),
      song: (if ($place // -1) >= 0 and ($place // -1) < ($list | length) then song($by; $list[$place].filename) else null end),
      next: [$list[(($place // 0) + 1):(($place // 0) + 6)][] | song($by; .filename)]}' "$index" 2>/dev/null \
     || echo '{"playing":true,"paused":false,"song":null,"next":[]}'

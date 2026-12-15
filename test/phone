@@ -46,6 +46,8 @@ case "${args[0]}" in
     exec sleep 30 ;;
   call)
     path=${args[2]}; iface=${args[3]}; m=${args[4]}
+    # The daemon not running: nothing answers on its name.
+    [[ -f "$FAKE/down" ]] && exit 1
     if [[ "$path" == /modules/kdeconnect ]]; then
       ids=""
       for d in "$FAKE"/kc/*/; do
@@ -132,6 +134,12 @@ reset; phone dev1 "Pixel 8" 0
 s=$(takumi phone status --json)
 check "not connected: features unknown, nothing asked of the phone" '[[ "$(jq -c "[.connected, (.features | to_entries | map(.value) | unique), .charge]" <<< "$s")" == "[false,[\"unknown\"],null]" ]] && [[ ! -f "$FAKE/kc/dev1/calls" ]]'
 check "not connected: texts say so (3)" '[[ "$(run takumi phone texts --json)" == "3|Pixel 8 is not connected" ]]'
+reset; phone dev1 "Pixel 8" 1; : > "$FAKE/down"
+check "KDE Connect set up but not running: the window hears daemon down, the words how to start it" '[[ "$(takumi phone status --json)" == "{\"daemon\":\"down\"}" && "$(takumi phone status)" == "KDE Connect is not running. Start it: systemctl --user start takumi-phone.service" ]]'
+fake systemctl 'printf "systemctl %s\n" "$*" >> "$FAKE/calls"; [[ "$1 $2" != "--user is-enabled" ]]'
+check "never set up (its service not enabled): nothing, so the window offers pairing" '[[ -z "$(takumi phone status --json)" ]]'
+fake systemctl 'printf "systemctl %s\n" "$*" >> "$FAKE/calls"; exit 0'
+check "Start it starts the service the status names" 'grep -q "\"systemctl\", \"--user\", \"start\", \"takumi-phone.service\"" shell/apps/Phone/PhoneState.qml'
 reset
 check "no phone paired: 2" '[[ "$(run takumi phone texts --json)" == 2\|* && "$(run takumi phone notifications)" == "2|No phone is paired" && -z "$(takumi phone status --json)" ]]'
 
@@ -232,7 +240,7 @@ check "a window of its own, titled as its entry is named, apart from the shell" 
 check "its folder imports the shell's Look and Parts through the links beside it" '! grep -qE "import \"\.\./\.\./" shell/apps/Phone/*.qml && [[ -L shell/apps/Look && -L shell/apps/Parts ]]'
 check "every file in its folder is in its qmldir" 'for f in shell/apps/Phone/*.qml; do b=$(basename "$f" .qml); grep -qE "(^| )$b 1.0 $b.qml" shell/apps/Phone/qmldir || exit 1; done'
 check "red only where something failed or is taken away" '[[ "$(grep -l "Theme.danger" shell/apps/phone.qml shell/apps/Phone/*.qml | tr "\n" " ")" == "shell/apps/phone.qml shell/apps/Phone/Bubble.qml shell/apps/Phone/Button.qml shell/apps/Phone/PairPage.qml shell/apps/Phone/ThreadRow.qml " ]]'
-check "amber only for a low battery" '[[ "$(grep -l "Theme.waiting" shell/apps/phone.qml shell/apps/Phone/*.qml | tr "\n" " ")" == "shell/apps/Phone/Rail.qml " ]]'
+check "amber only for a low battery" '[[ "$(grep -l "Theme.waiting" shell/apps/phone.qml shell/apps/Phone/*.qml | tr "\n" " ")" == "shell/apps/Phone/Rail.qml shell/apps/Phone/Strip.qml " ]]'
 check "every command the window runs exists" 'for c in "phone status" "phone texts" "phone reply" "phone notifications" "phone photos" "phone copy" "phone send" "phone clipboard" "phone ring" "phone feature" "phone forget" "phone pair"; do [[ -x "commands/${c% *}/${c#* }" ]] || exit 1; grep -rq "\"takumi\", \"phone\", \"${c#* }\"" shell/apps/phone.qml shell/apps/Phone || exit 1; done'
 
 if [[ -n $node_path ]]; then

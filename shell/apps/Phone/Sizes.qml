@@ -10,6 +10,8 @@ Singleton {
     readonly property int windowHeight:  Style.space(700)
     readonly property int pad:           Style.stepRegion      // the window's margin
     readonly property int rail:          Style.space(292)      // the phone, its sections and its two switches
+    readonly property int stackBelow:    Style.space(900)      // narrower than this, the rail is a row on top (Strip)
+    readonly property int talkMin:       Style.space(300)      // a conversation beside the list, at its narrowest
     readonly property int line:          Style.space(420)      // the longest a line of words runs, centred or not
     readonly property int button:        Style.space(36)       // a verb
     readonly property int buttonBig:     Style.space(44)       // the one prominent verb of a page

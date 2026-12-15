@@ -476,11 +476,11 @@ health_proc_sample() {
 
 # --- Drives -------------------------------------------------------------------------------------------------------
 
-# The disks inside (lsblk, which anyone may run) and what each said of its own health the last time it was asked
+# The disks inside (lsblk, which anyone may run; zram, loop, ram and nbd devices are disks to lsblk but not drives) and what each said of its own health the last time it was asked
 # (takumi health disks keeps takumi drive health's answer; asking needs the password, so it is never done unasked).
 health_drives() {
   local disks cached="[]" checked=""
-  disks=$(lsblk -J -d -b -o NAME,SIZE,MODEL,TYPE,TRAN,ROTA,RM 2>/dev/null | jq -c '[.blockdevices[]? | select(.type == "disk" and (.rm | tostring) != "true" and (.rm | tostring) != "1" and (.tran // "") != "usb")
+  disks=$(lsblk -J -d -b -o NAME,SIZE,MODEL,TYPE,TRAN,ROTA,RM 2>/dev/null | jq -c '[.blockdevices[]? | select(.type == "disk" and (.name | test("^(zram|loop|ram|nbd)[0-9]") | not) and (.rm | tostring) != "true" and (.rm | tostring) != "1" and (.tran // "") != "usb")
            | {device: ("/dev/" + .name), model: ((.model // "") | sub(" +$"; "")), size: (.size | tonumber? // 0), spinning: ((.rota | tostring) == "true" or (.rota | tostring) == "1")}]' 2>/dev/null) || disks="[]"
   [[ -n "$disks" ]] || disks="[]"
   if [[ -s "$health_drives_file" ]] && jq -e '.disks | type == "array"' "$health_drives_file" >/dev/null 2>&1; then

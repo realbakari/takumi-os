@@ -14,16 +14,28 @@ Item {
     property int songs: 0
     property int seconds: 0
     property string root: ""
+    property string last: ""           // the album played last, by its id (takumi music list --json)
     property bool reading: true        // the library is being read
     property bool libraryFailed: false
     property var now: ({ playing: false })
     readonly property bool playing: now.playing === true
     readonly property var song: playing ? now.song : null
+    // On the last song of what plays: Next has nowhere to go.
+    readonly property bool lastSong: playing && (now.place ?? 0) >= (now.count ?? 0) - 1
+    // Offered when nothing plays: the album played last, else the newest one added.
+    readonly property var again: {
+        if (albums.length === 0) return null;
+        const kept = albums.find(a => a.id === last);
+        return kept ?? albums.reduce((best, a) => (a.added ?? 0) > (best.added ?? 0) ? a : best, albums[0]);
+    }
 
+    // What plays now is what plays last, for when it stops.
+    onSongChanged: if (song && song.k) last = song.k
     function read() { if (!asking.running) asking.running = true; }
     // quiet: read again without saying so, as while the library is empty.
     function look(quiet) { if (!quiet) reading = true; if (!library.running) library.running = true; }
     function act(words) { Quickshell.execDetached(["takumi", "music"].concat(words)); again.restart(); }
+    function openDeck() { Quickshell.execDetached(["takumi", "audio", "open"]); }
     function playAlbum(id, from) { act(["play", "--album", id, "--from", String(from || 0)]); }
     function shuffleAlbum(id) { act(["play", "--shuffle", "--album", id]); }
     // 4:05, or 1:02:09 past an hour.
@@ -46,6 +58,7 @@ Item {
             songs = j.songs ?? 0;
             seconds = j.seconds ?? 0;
             root = j.root ?? "";
+            last = j.last ?? "";
             albums = j.albums;
         }
         reading = false;

@@ -56,12 +56,16 @@ look() {   # $1 the browser's ticks, $2 the editor's, $3 the processor's "all" a
   printf 'Inter-|   Receive  |  Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n    lo: 999999 1 0 0 0 0 0 0 999999 1 0 0 0 0 0 0\n  eth0: %s 1 0 0 0 0 0 0 5000 1 0 0 0 0 0 0\n' "$6" > "$TAKUMI_PROC/net/dev"
 }
 look 1000 100 10000 8000 2048 100000;  TAKUMI_NOW=1796810400 lib pulse_look > "$t/a"
-look 1100 140 10800 8600 6144 300000;  TAKUMI_NOW=1796810402 lib pulse_look > "$t/b"
+# Two names /proc cut at 15 letters: one whose first word goes on (read whole), one whose first word is another.
+proc 1500 gnome-control-c 900 1 5000 1000 1000 /usr/bin/gnome-control-center --overview
+proc 1501 Isolated-Servic 900 1 5100 1000 1000 /usr/lib/firefox/firefox -contentproc
+cp -R "$TAKUMI_PROC/1500" "$TAKUMI_PROC/1501" "$t/"
+look 1100 140 10800 8600 6144 300000;  cp -R "$t/1500" "$t/1501" "$TAKUMI_PROC/"; TAKUMI_NOW=1796810402 lib pulse_look > "$t/b"
 r=$(lib pulse_read "$t/a" "$t/b")
 p() { jq -c ".programs[] | select(.name == \"$1\") | $2" <<< "$r"; }
 
 check "one line of JSON" '[[ $(wc -l <<< "$r") -eq 1 ]] && jq -e . <<< "$r" >/dev/null'
-check "the processor between two looks, every core together" '[[ "$(jq -c "[.cpu, .cores, .at, .processes]" <<< "$r")" == "[25,4,1796810402,14]" ]]'
+check "the processor between two looks, every core together" '[[ "$(jq -c "[.cpu, .cores, .at, .processes]" <<< "$r")" == "[25,4,1796810402,16]" ]]'
 check "memory: what is not there to use, and swap" '[[ "$(jq -c .memory <<< "$r")" == "{\"total\":16384000000,\"used\":10240000000,\"swapTotal\":2048000000,\"swapUsed\":512000000}" ]]'
 check "what waited, of the last ten seconds" '[[ "$(jq -c .waiting <<< "$r")" == "{\"cpu\":1.5,\"memory\":12,\"disk\":0}" ]]'
 check "disk a second, whole disks only" '[[ "$(jq -c .disk <<< "$r")" == "{\"read\":1048576,\"write\":0}" ]]'
@@ -72,10 +76,14 @@ check "what runs in a terminal is itself" '[[ "$(p vim "[.id, .processes, .cpu, 
 check "the shell belongs to its terminal" '[[ "$(p foot "[.id, .processes]")" == "[1200,2]" ]]'
 check "a Takumi window is named by its title" '[[ "$(p "Audio Deck" "[.id, .kind]")" == "[1400,\"mine\"]" ]]'
 check "the desktop is named and marked" '[[ "$(p Takumi "[.id, .kind]")" == "[1300,\"desktop\"]" && "$(p niri .kind)" == "\"desktop\"" ]]'
+check "a name cut at 15 letters is read whole from its first word, and only when that goes on from it" '[[ "$(p gnome-control-center ".id")" == 1500 && "$(p Isolated-Servic ".id")" == 1501 ]]'
+check "quit says the whole name too" '[[ "$(takumi pulse quit 1500)" == "Asked gnome-control-center to quit (1 process)" ]]'
+rm -f "$t/killed"
 check "the kernel is one line" '[[ "$(p Linux "[.id, .processes, .kind]")" == "[2,2,\"kernel\"]" ]]'
 check "a program of another person belongs to the system" '[[ "$(p sshd .kind)" == "\"system\"" ]]'
 check "busiest first" '[[ "$(jq -r ".programs[0].name + \" \" + .programs[1].name" <<< "$r")" == "Firefox vim" ]]'
 check "when a program started" '[[ "$(p Firefox .started)" == "1796800020" ]]'
+check "every program of yours by who it is, for what started and quit since the window opened" '[[ "$(jq -c "[.mine[] | select(.[2] == \"vim\" or .[2] == \"Firefox\")] | sort" <<< "$r")" == "[[1100,2000,\"Firefox\"],[1202,3200,\"vim\"]]" && "$(jq "[.mine[] | select(.[2] == \"sshd\" or .[2] == \"Linux\")] | length" <<< "$r")" == 0 ]]'
 check "nothing left over with fewer than sixty" '[[ "$(jq -c .rest <<< "$r")" == "{\"programs\":0,\"cpu\":0,\"memory\":0}" ]]'
 check "a process that was not there at the first look took nothing" '[[ "$(sed "/^S 1202 /d" "$t/a" > "$t/a2"; lib pulse_read "$t/a2" "$t/b" | jq ".programs[] | select(.name == \"vim\") | .cpu")" == "0" ]]'
 said=$(lib pulse_said <<< "$r")
@@ -84,7 +92,7 @@ check "a line a program that does something" 'grep -qx "vim  5%  16 MB" <<< "$sa
 
 # The commands.
 check "pulse says it" '[[ "$(takumi pulse | head -n 1)" == "The computer is resting · memory is 63% full · programs are waiting for memory" ]]'
-check "pulse --json is one reading" 'takumi pulse --json | jq -e ".programs | length == 10" >/dev/null'
+check "pulse --json is one reading" 'takumi pulse --json | jq -e ".programs | length == 12" >/dev/null'
 check "watch gives a line a reading" '[[ "$(takumi pulse watch | jq -r .cores)" == "4" ]]'
 check "pulse takes no other word (2)" 'rc=0; takumi pulse now >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
 check "watch and open take no words (2)" 'rc=0; takumi pulse watch now >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse open now >/dev/null 2>&1 || rd=$?; (( rc == 2 && rd == 2 ))'
@@ -97,7 +105,7 @@ check "an unchanged program still receives the request" 'takumi pulse quit 1202 
 : > "$t/killed"
 check "quit asks every process of the program" '[[ "$(takumi pulse quit 1100)" == "Asked firefox to quit (3 processes)" && "$(sort "$t/killed" | tr "\n" " ")" == "-TERM 1100 -TERM 1101 -TERM 1102 " ]]'
 : > "$t/killed"
-check "quit --force ends it" '[[ "$(takumi pulse quit 1202 --force)" == "Ended vim (1 processes)" && "$(cat "$t/killed")" == "-KILL 1202" ]]'
+check "quit --force ends it" '[[ "$(takumi pulse quit 1202 --force)" == "Ended vim (1 process)" && "$(cat "$t/killed")" == "-KILL 1202" ]]'
 : > "$t/killed"
 check "the desktop is not ended (1)" 'rc=0; takumi pulse quit 1000 >/dev/null 2>&1 || rc=$?; rd=0; takumi pulse quit 1300 >/dev/null 2>&1 || rd=$?; (( rc == 1 && rd == 1 )) && [[ ! -s "$t/killed" ]]'
 check "a Takumi window may be closed" 'takumi pulse quit 1400 >/dev/null && [[ "$(cat "$t/killed")" == "-TERM 1400" ]]'
@@ -109,7 +117,7 @@ mv "$TAKUMI_PROC/stat.away" "$TAKUMI_PROC/stat"
 # The window.
 w="shell/apps/pulse.qml shell/apps/Pulse"
 check "the window reads through takumi pulse watch and runs nothing else" '[[ "$(grep -rhoE "command: \[[^]]*\]" $w | sort -u)" == "command: [\"takumi\", \"pulse\", \"watch\"]" ]] && ! grep -rqE "FileView|\"sh\"|\"bash\"|\"kill\"|pkill" $w'
-check "quitting is one takumi pulse quit" '[[ $(grep -rh "execDetached" $w | wc -l) -eq 1 ]] && grep -rq "execDetached(\[\"takumi\", \"pulse\", \"quit\"" $w'
+check "quitting is one takumi pulse quit, run where its last line is heard" '! grep -rq "execDetached" $w && grep -rq "send(\[\"takumi\", \"pulse\", \"quit\"" $w && grep -q "onExited: code => { store.heard(code, quitOut.text, quitErr.text)" shell/apps/Pulse/PulseModel.qml'
 check "ending a program now is a held press" 'grep -q "held: true; onDone: page.store.quit(chosenBox.who.id, true)" shell/apps/Pulse/PulsePage.qml && grep -q "duration: Sizes.hold" shell/apps/Pulse/PulsePage.qml'
 check "only a program of yours has the buttons" 'grep -q "chosenBox.who.kind === \"mine\"" shell/apps/Pulse/PulsePage.qml'
 check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'

@@ -11,7 +11,7 @@ Rectangle {
     property string hint: ""
     signal submitted(string words)
     height: Sizes.field
-    radius: height / 2
+    radius: Style.fieldRadius
     color: Theme.tint(Style.fillField)
     border.width: entry.activeFocus ? 1 : 0
     border.color: Theme.withAlpha(Theme.accent, 0.6)

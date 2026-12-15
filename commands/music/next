@@ -12,6 +12,7 @@ declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "t
 command -v jq >/dev/null || core_fail 1 "Music needs jq"
 # Exit status: 0 · 1 nothing is playing, or it was the last · 2 usage.
 [[ $# -eq 0 ]] || { echo "usage: takumi music next" >&2; exit 2; }
-music_running || core_fail 1 "No music is playing"
-music_ask '[["playlist-next","weak"]]' >/dev/null || core_fail 1 "No music is playing"
+music_running && [[ -S "$(music_socket)" ]] || core_fail 1 "No music is playing"
+# strict: mpv refuses on the last song instead of stopping, so that is said, not "Next song".
+music_ask '[["playlist-next","strict"]]' strict >/dev/null || core_fail 1 "This is the last song"
 core_done "Next song"

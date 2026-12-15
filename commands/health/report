@@ -42,7 +42,9 @@ out=$(health_json)
   printf 'Written by Takumi to send to someone helping. No passwords, names or network names are in it%s.\n\n' \
     "$([[ $serials == yes ]] && echo "; serial numbers are, as asked" || echo ", and no serial numbers")"
   printf 'This computer\n'
-  takumi about --json 2>/dev/null | jq -r 'to_entries[] | "  " + (.key | .[0:1] | ascii_upcase) + (.key | .[1:]) + ": " + .value' 2>/dev/null || true
+  # The disk is said once, by Storage below (df: what the system's own file system holds), not also by takumi about
+  # (the whole disk, partitions and all), so the report never gives two sizes for it.
+  takumi about --json 2>/dev/null | jq -r 'del(.disk) | to_entries[] | "  " + (.key | .[0:1] | ascii_upcase) + (.key | .[1:]) + ": " + .value' 2>/dev/null || true
   if [[ $serials == yes ]]; then
     s=$(cat "${health_sys}/class/dmi/id/product_serial" 2>/dev/null || true)
     [[ -n "$s" ]] && printf '  Serial number: %s\n' "$s"

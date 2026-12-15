@@ -26,6 +26,8 @@ Singleton {
     readonly property int kept:         60                     // readings: two minutes at one every two seconds
     readonly property int ribbons:      4                      // programs drawn by name; the rest are one ribbon
     readonly property int hold:         700                    // milliseconds a press is held to end a program
+    readonly property int namesSaid:    4                      // names said of what started or quit, then "and 3 more"
+    readonly property int patience:     5000                   // milliseconds a program asked to quit is given before it is said
     readonly property var steps:        [1, 2, 5, 10, 25, 50, 100]   // the band's full height, the smallest that holds it
     readonly property var inks:         [0.62, 0.42, 0.28, 0.18]   // a ribbon's strength, the busiest first
     readonly property real restInk:     0.09                   // everything not named

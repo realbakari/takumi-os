@@ -409,6 +409,18 @@ Item {
                     Verb { words: Words.tr("Ask it to quit"); onDone: page.store.quit(chosenBox.who.id, false) }
                     Verb { words: Words.tr("Hold to end it now"); held: true; onDone: page.store.quit(chosenBox.who.id, true) }
                 }
+                // What the last quit said about this program: amber when it has not quit (the next step is yours),
+                // red when the command refused.
+                Label {
+                    visible: chosenBox.who !== null && page.store.said !== "" && page.store.saidFor === chosenBox.who.id
+                    width: parent.width
+                    topPadding: Style.stepTight
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Style.caption
+                    text: page.store.said
+                    color: page.store.saidHow === "late" ? Theme.waitingText : page.store.saidHow === "failed" ? Theme.dangerText
+                         : Theme.withAlpha(Theme.foreground, Style.textDim)
+                }
             }
 
             // Memory, and who holds it.
@@ -457,18 +469,39 @@ Item {
 
             // What stood waiting.
             Column {
+                id: waitBox
+                readonly property bool any: now !== null && (now.waiting.cpu >= 1 || now.waiting.memory >= 1 || now.waiting.disk >= 1)
                 width: parent.width
                 spacing: 0
                 Item {
                     width: parent.width
                     height: waitHead.height + Style.stepTight
                     Head { id: waitHead; text: Words.tr("Waiting") }
-                    Head { anchors.right: parent.right; dim: Style.textFaint; text: Words.tr("of the last ten seconds, a program stood waiting for") }
+                    // What the figures are, only when there are figures.
+                    Head { visible: waitBox.any; anchors.right: parent.right; dim: Style.textFaint; text: Words.tr("Share of the last ten seconds") }
                 }
                 Note { visible: now !== null && now.waiting.cpu < 1 && now.waiting.memory < 1 && now.waiting.disk < 1; width: parent.width; text: Words.tr("Nothing stood waiting") }
                 Wait { visible: share >= 1; width: parent.width; over: Words.tr("the processor"); share: now ? now.waiting.cpu : 0; loud: Sizes.waits * 8 }
                 Wait { visible: share >= 1; width: parent.width; over: Words.tr("memory"); share: now ? now.waiting.memory : 0 }
                 Wait { visible: share >= 1; width: parent.width; over: Words.tr("the disk"); share: now ? now.waiting.disk : 0; loud: Sizes.waits * 4 }
+            }
+
+            // What started and quit since the window opened, of your programs.
+            Column {
+                width: parent.width
+                spacing: Style.stepItem
+                readonly property var c: page.store ? page.store.changed : ({ started: [], quit: [] })
+                Head { text: Words.tr("Since you opened Pulse") }
+                Note {
+                    width: parent.width
+                    function few(list) {
+                        return list.length <= Sizes.namesSaid ? list.join(", ")
+                             : Words.n(list.length - Sizes.namesSaid, "{names} and {n} more", "{names} and {n} more", { names: list.slice(0, Sizes.namesSaid).join(", ") });
+                    }
+                    text: parent.c.started.length === 0 && parent.c.quit.length === 0 ? Words.tr("No program of yours started or quit")
+                        : [parent.c.started.length ? Words.tr("Started: {names}", { names: few(parent.c.started) }) : "",
+                           parent.c.quit.length ? Words.tr("Quit: {names}", { names: few(parent.c.quit) }) : ""].filter(t => t !== "").join("\n")
+                }
             }
 
             // What is passing through, a second.

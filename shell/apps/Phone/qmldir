@@ -18,3 +18,4 @@ NoteRow 1.0 NoteRow.qml
 PhotosPage 1.0 PhotosPage.qml
 PhotoTile 1.0 PhotoTile.qml
 SendPage 1.0 SendPage.qml
+Strip 1.0 Strip.qml

@@ -33,12 +33,25 @@ pulse_names() {
     }' 2>/dev/null || true
 }
 
+# pulse_whole <proc> <pid>: a program's whole name when /proc cut it at 15 letters ("gnome-control-c"): the file
+# name of its own first word, when that begins with the 15 letters kept. Nothing otherwise.
+pulse_whole() {
+  local comm="" argv0=""
+  IFS= read -r comm < "$1/$2/comm" 2>/dev/null || return 1
+  (( ${#comm} == 15 )) || return 1
+  IFS= read -r -d '' argv0 < "$1/$2/cmdline" 2>/dev/null || [[ -n "$argv0" ]] || return 1
+  argv0=${argv0%% *}; argv0=${argv0##*/}
+  [[ "$argv0" == "$comm"?* ]] || return 1
+  printf '%s\n' "$argv0"
+}
+
 # One look at the computer, as tagged lines:
 #   A <ms>                       when
 #   T <all jiffies> <idle> <cores> <boot time>
 #   S <a line of /proc/<pid>/stat>
 #   U <pid> <uid>
 #   Q <pid> <name>               a Quickshell window of Takumi's, by the title its file gives it
+#   N <pid> <name>               a name /proc cut at 15 letters, whole (pulse_whole)
 #   M <MemTotal|MemAvailable|SwapTotal|SwapFree> <kB>
 #   X <cpu|memory|io> <share of the last ten seconds something waited, 0-100>
 #   D <bytes read> <bytes written>   whole disks, since boot
@@ -63,6 +76,11 @@ pulse_look() {
       [[ -n "$title" ]] && printf 'Q %s %s\n' "$pid" "$title"
     fi
   done < <(grep -lx -e qs -e quickshell "$proc"/[0-9]*/comm 2>/dev/null || true)
+  # /proc keeps 15 letters of a name: a name that long is read whole from the program's own first word.
+  while IFS= read -r f; do
+    pid=${f%/comm}; pid=${pid##*/}
+    title=$(pulse_whole "$proc" "$pid") && printf 'N %s %s\n' "$pid" "$title"
+  done < <(grep -lxE '.{15}' "$proc"/[0-9]*/comm 2>/dev/null || true)
   awk '$1 ~ /^(MemTotal|MemAvailable|SwapTotal|SwapFree):$/ { sub(":", "", $1); print "M", $1, $2 }' "$proc/meminfo" 2>/dev/null || true
   for f in cpu memory io; do
     [[ -r "$proc/pressure/$f" ]] && awk -v k="$f" '$1 == "some" { sub("avg10=", "", $2); print "X", k, $2 }' "$proc/pressure/$f"
@@ -107,6 +125,7 @@ pulse_gather() {
     tag == "S" { stat(body, s); p = s["pid"]; comm[p] = s["comm"]; ppid[p] = s["ppid"]; ticks[p] = s["ticks"]; start[p] = s["start"]; rss[p] = s["rss"]; count++ }
     tag == "U" { split(body, w, " "); uid[w[1]] = w[2] }
     tag == "Q" { i = index(body, " "); window[substr(body, 1, i - 1)] = substr(body, i + 1) }
+    tag == "N" { i = index(body, " "); whole[substr(body, 1, i - 1)] = substr(body, i + 1) }
     tag == "T" { split(body, w, " "); all = w[1]; idle = w[2]; cores = w[3]; boot = w[4] }
     tag == "A" { at = body + 0 }
     tag == "M" { split(body, w, " "); mem[w[1]] = w[2] * 1024 }
@@ -138,7 +157,7 @@ pulse_gather() {
         c = comm[g]
         if (g == 2) { name = "Linux"; kind = "kernel" }
         else {
-          name = (g in window) ? window[g] : ((c in named) ? named[c] : c)
+          name = (g in window) ? window[g] : ((c in named) ? named[c] : ((g in whole) ? whole[g] : c))
           if (!(g in window) && (c == "qs" || c == "quickshell")) name = "Takumi"
           kind = (uid[g] != me) ? "system" : (((c in desk) && !(g in window)) ? "desktop" : "mine")
         }
@@ -150,10 +169,12 @@ pulse_gather() {
 
 # What Pulse draws, as one JSON line, from two looks ($1 earlier, $2 later; each a file):
 #   {at, cores, cpu, memory: {total, used, swapTotal, swapUsed}, waiting: {cpu, memory, disk},
-#    disk: {read, write}, net: {in, out}, processes, programs: [{id, name, processes, cpu, memory, started, kind, startTicks}]}
+#    disk: {read, write}, net: {in, out}, processes, programs: [{id, name, processes, cpu, memory, started, kind, startTicks}],
+#    mine: [[id, startTicks, name]]}
 # cpu is a share of the whole processor, every core together, 0 to 100. memory is what a program holds in
 # memory now in bytes; what programs share is counted for each. disk and net are bytes a second. Programs
-# come busiest first, then by memory, sixty at most; `rest` says what the others add up to.
+# come busiest first, then by memory, sixty at most; `rest` says what the others add up to. `mine` is every program of
+# yours, however many, by who it is, so the window can say which started or quit since it opened.
 pulse_read() {
   local names
   names=$(mktemp "${TMPDIR:-/tmp}/takumi-pulse.XXXXXX")
@@ -172,6 +193,7 @@ pulse_read() {
        net: {in: ([($h[13] | tonumber), 0] | max), out: ([($h[14] | tonumber), 0] | max)},
        processes: ($h[15] | tonumber),
        programs: $p[:60],
+       mine: [$p[] | select(.kind == "mine") | [.id, .startTicks, .name]],
        rest: {programs: ([($p | length) - 60, 0] | max), cpu: (([$p[60:][].cpu] | add // 0) * 10 | round / 10), memory: ([$p[60:][].memory] | add // 0)}}'
   local rc=$?
   rm -f "$names"

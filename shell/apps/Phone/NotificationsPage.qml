@@ -29,6 +29,7 @@ Item {
         id: head
         anchors.left: parent.left
         anchors.right: dismissAll.visible ? dismissAll.left : parent.right
+        anchors.rightMargin: dismissAll.visible ? Style.stepBlock : 0
         anchors.top: parent.top
         title: Words.tr("Notifications")
         note: page.ready ? Words.n(page.ps.notes.length, "{n} on the phone", "{n} on the phone") : ""
@@ -37,7 +38,6 @@ Item {
         id: dismissAll
         anchors.right: parent.right
         anchors.verticalCenter: head.verticalCenter
-        anchors.leftMargin: Style.stepBlock
         visible: page.ready && page.ps.notes.filter(n => n.dismissable).length > 1
         glyph: "cross"
         text: Words.tr("Dismiss all")

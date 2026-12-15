@@ -64,12 +64,18 @@ while True:
     for line in c.makefile():
         m = json.loads(line); cmd, rid = m["command"], m.get("request_id", 0)
         out = {"error": "success", "request_id": rid}
+        # Which output it plays on, and Music's own mute, as the test sets them in files beside it.
+        props["current-ao"] = open(os.path.join(fake, "ao")).read().strip() if os.path.exists(os.path.join(fake, "ao")) else "pipewire"
+        props["ao-mute"] = os.path.exists(os.path.join(fake, "muted"))
+        props["ao-volume"] = 100
         if cmd[0] == "get_property":
             if cmd[1] == "playlist": out["data"] = [{"filename": f} for f in songs]
             else: out["data"] = props.get(cmd[1])
         elif cmd[0] == "set_property": props[cmd[1]] = cmd[2]
         elif cmd == ["cycle", "pause"]: props["pause"] = not props["pause"]
-        elif cmd[0] == "playlist-next": props["playlist-pos"] += 1; log("next")
+        elif cmd[0] == "playlist-next":
+            if cmd[1:] == ["strict"] and props["playlist-pos"] >= len(songs) - 1: out["error"] = "error running command"
+            else: props["playlist-pos"] += 1; log("next")
         elif cmd[0] == "playlist-prev": props["playlist-pos"] -= 1; log("prev")
         elif cmd[0] == "seek":
             if cmd[1] > props["duration"]: out["error"] = "command failed"
@@ -77,6 +83,12 @@ while True:
         c.sendall((json.dumps({"event": "noise"}) + "\n" + json.dumps(out) + "\n").encode())
     c.close()
 PY
+# The output PipeWire plays on: a speaker, or its stand-in "Dummy Output" when the file "dummy" is there.
+cat > "$t/b/wpctl" <<'SH'
+#!/usr/bin/env bash
+[[ "$1" == inspect ]] || exit 0
+if [[ -f "$FAKE/dummy" ]]; then printf '  * node.name = "auto_null"\n'; else printf '  * node.name = "alsa_output.pci-0000_00_1f.3.analog-stereo"\n'; fi
+SH
 chmod +x "$t/b/"*
 
 # The library: an album with tags and a cover in its folder, an album without tags, a song with its tags in the
@@ -102,7 +114,7 @@ check "each album's picture is made once" '[[ "$(grep -c "ffmpeg $pb/" "$FAKE/ca
 : > "$FAKE/probed"; takumi music list >/dev/null
 check "looking again reads nothing that did not change" '[[ ! -s "$FAKE/probed" ]]'
 echo more >> "$pb/03 - Sinnerman.mp3"; rm "$kob/02 Freddie Freeloader.flac"; out=$(takumi music list)
-check "a changed song is read again, a song gone leaves the library ($(tail -n 1 <<< "$out"))" '[[ "$(cat "$FAKE/probed")" == "$pb/03 - Sinnerman.mp3" && "$(tail -n 1 <<< "$out")" == "3 albums, 4 songs, 0 h 18 min" ]] && grep -qx "Miles Davis — Kind of Blue (1959) · 1 songs" <<< "$out"'
+check "a changed song is read again, a song gone leaves the library ($(tail -n 1 <<< "$out"))" '[[ "$(cat "$FAKE/probed")" == "$pb/03 - Sinnerman.mp3" && "$(tail -n 1 <<< "$out")" == "3 albums, 4 songs, 18 min" ]] && grep -qx "Miles Davis — Kind of Blue (1959) · 1 song" <<< "$out" && grep -qx "Someone — Songs · 1 song" <<< "$out"'
 : > "$kob/02 Freddie Freeloader.flac"; takumi music list >/dev/null
 
 # Playing.
@@ -112,7 +124,7 @@ check "words that match nothing: 1, said" '[[ "$(said takumi music play bossa no
 check "anything else: usage" '[[ "$(said takumi music play --loud)" == 2\|usage:* && "$(said takumi music list --all)" == 2\|usage:* ]]'
 # The radio plays; music starting stops it.
 mkdir -p "$XDG_RUNTIME_DIR/takumi/radio"; sleep 60 & radio=$!; disown "$radio"; echo "$radio" > "$XDG_RUNTIME_DIR/takumi/radio/mpv.pid"
-check "an album by its name: the album in order, from the first song, as Music" '[[ "$(said takumi music play kind of blue)" == "0|Playing Kind of Blue by Miles Davis" ]] && args --audio-client-name=Music && args --playlist-start=0 && [[ "$(cat "$XDG_RUNTIME_DIR/takumi/music/queue.txt")" == "$kob/01 So What.flac"$'"'"'\n'"'"'"$kob/02 Freddie Freeloader.flac" ]]'
+check "an album by its name: the album in order, from the first song, as Music, and kept as the one played last" '[[ "$(said takumi music play kind of blue)" == "0|Playing Kind of Blue by Miles Davis" ]] && [[ "$(takumi music list --json | jq -r ".last == (.albums[] | select(.title == \"Kind of Blue\") | .id)")" == true ]] && args --audio-client-name=Music && args --playlist-start=0 && [[ "$(cat "$XDG_RUNTIME_DIR/takumi/music/queue.txt")" == "$kob/01 So What.flac"$'"'"'\n'"'"'"$kob/02 Freddie Freeloader.flac" ]]'
 check "the radio stopped for it" '! kill -0 "$radio" 2>/dev/null && [[ ! -e "$XDG_RUNTIME_DIR/takumi/radio/mpv.pid" ]]'
 for _ in $(seq 30); do [[ -S "$XDG_RUNTIME_DIR/takumi/music/mpv.sock" ]] && break; sleep 0.1; done
 now=$(takumi music now)
@@ -121,7 +133,16 @@ check "takumi music says it in words" '[[ "$(takumi music)" == "Playing So What 
 check "pause, and pause again plays on" '[[ "$(takumi music pause)" == "Paused" && "$(takumi music now | jq .paused)" == true && "$(takumi music pause)" == "Playing on" ]]'
 check "seeking preserves pause and reads back the chosen position" 'takumi music pause >/dev/null && takumi music seek 045 >/dev/null && takumi music now | jq -e ".paused and .at == 45" >/dev/null && takumi music pause >/dev/null'
 check "a rejected seek leaves the position alone" '[[ "$(said takumi music seek 600)" == "1|Could not seek in this song" && "$(takumi music now | jq .at)" == 45 ]]'
+check "on PipeWire with Music unmuted, nothing keeps it quiet" '[[ "$(jq -r .quiet <<< "$now")" == "" ]]'
+echo pulse > "$FAKE/ao"
+check "PipeWire has no output, so mpv plays into another: said, so the window can say nothing is heard" '[[ "$(takumi music now | jq -r .quiet)" == nowhere ]]'
+echo pipewire > "$FAKE/ao"; : > "$FAKE/muted"
+check "Music muted in the Audio Deck: said" '[[ "$(takumi music now | jq -r .quiet)" == muted ]]'
+rm -f "${FAKE:?}/muted"; : > "$FAKE/dummy"
+check "PipeWire found no sound card and plays into its Dummy Output: said as nowhere" '[[ "$(takumi music now | jq -r .quiet)" == nowhere ]]'
+rm -f "${FAKE:?}/dummy"
 check "next" '[[ "$(takumi music next)" == "Next song" ]] && grep -qx next "$FAKE/mpv-log" && [[ "$(takumi music now | jq -r .song.t)" == "Freddie Freeloader" ]]'
+check "next on the last song: 1, said, and the song plays on" '[[ "$(said takumi music next)" == "1|This is the last song" && "$(takumi music now | jq -r .song.t)" == "Freddie Freeloader" && $(grep -c "^next$" "$FAKE/mpv-log") -eq 1 ]]'
 check "back, ten seconds in: the song from its start" '[[ "$(takumi music back)" == "From the start" ]] && grep -qx "seek 0" "$FAKE/mpv-log"'
 check "back, at its start: the song before" '[[ "$(takumi music back)" == "Previous song" ]] && grep -qx prev "$FAKE/mpv-log"'
 takumi music pause >/dev/null

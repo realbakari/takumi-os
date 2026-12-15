@@ -13,6 +13,7 @@ Item {
     // --- The phone ---
 
     property bool loaded: false
+    property bool daemonDown: false         // KDE Connect is set up here but not running (takumi phone status: {"daemon":"down"})
     property var phones: []
     property string chosen: ""             // the phone shown, by id; the connected one when none was chosen
     readonly property var phone: {
@@ -22,7 +23,17 @@ Item {
     readonly property bool paired: phones.length > 0
     readonly property bool connected: !!phone && phone.connected
     readonly property string name: phone ? phone.name : ""
-    property string section: "messages"     // messages, notifications, photos, send
+    property string section: "messages"     // messages, notifications, photos, send; phone, in a narrow window
+    // The bar's sentence, of real readings only: "Pixel 8 · 82% · 2 unread". Not connected, nothing: the rail and the
+    // page already say so, and once is enough.
+    readonly property int unread: threads.filter(t => !t.read && !t.mine).length
+    readonly property string sentence: {
+        if (!phone || !connected) return "";
+        const parts = [name];
+        if (phone.charge !== null && phone.charge !== undefined) parts.push(phone.charge + "%");
+        if (unread > 0) parts.push(Words.n(unread, "{n} unread", "{n} unread"));
+        return parts.join(" · ");
+    }
     property int ringAsked: 0               // takumi phone open ring: the Ring button takes the focus
 
     function feature(f) { return phone && phone.features ? (phone.features[f] ?? "unknown") : "unknown"; }
@@ -31,7 +42,8 @@ Item {
     function why(f) {
         if (!phone) return "";
         const a = { name: name };
-        if (!connected) return Words.tr("{name} is not connected. Open KDE Connect on it, on the same Wi-Fi as this computer.", a);
+        // The rail and the page's title already say it is not connected: this is only the fix.
+        if (!connected) return Words.tr("Open KDE Connect on it, on the same Wi-Fi as this computer.");
         const v = feature(f);
         if (v === "ok") return "";
         if (v === "off") return ({
@@ -77,7 +89,8 @@ Item {
             const list = [];
             for (const l of reader.lines) { try { list.push(JSON.parse(l)); } catch (e) {} }
             const was = ps.phone ? ps.phone.id + "|" + ps.phone.connected : "";
-            ps.phones = list;
+            ps.daemonDown = list.some(p => p.daemon === "down");
+            ps.phones = list.filter(p => !!p.id);
             ps.loaded = true;
             const now = ps.phone ? ps.phone.id + "|" + ps.phone.connected : "";
             if (now !== was) ps.sectionOpened();
@@ -178,6 +191,14 @@ Item {
     function turnOn(f) {
         act(turningOn(f), ["takumi", "phone", "feature", f, "on"].concat(phoneArgs), (code, out, err) => {
             say(code === 0 ? turnedOn(f) : told(code, out, err, Words.tr("KDE Connect did not answer")), code !== 0);
+            refresh();
+        });
+    }
+    // KDE Connect runs in its own user service; starting it is all "Start it" does, then the phone is read again.
+    function startDaemon() {
+        act(Words.tr("Starting KDE Connect…"), ["systemctl", "--user", "start", "takumi-phone.service"], (code, out, err) => {
+            if (code !== 0) say(told(code, out, err, Words.tr("KDE Connect did not start")), true);
+            else say(Words.tr("KDE Connect is running"));
             refresh();
         });
     }
