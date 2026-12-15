@@ -63,7 +63,8 @@ and is made Takumi's here.
   every icon of Takumi's is an object in the ground colour on a tile of a
   colour from the theme. Ask, which is Takumi speaking, has the accent itself,
   and nothing else does: an icon whose tile would pass for the accent's
-  (the theme's accent is often its yellow or its blue) stands on slate.
+  (the theme's accent is often its yellow or its blue) stands on slate, or,
+  where slate would too, on the theme's colour furthest from the accent.
 - **One grid.** 64 units, an 8 by 8 grid of 8. The tile runs from 4 to 60
   with a corner of 15, the same box as the plate. The subject sits in the
   middle: a round one about 30 across, a square one about 26, a tall one 24 by
@@ -194,7 +195,8 @@ boundary between floating controls and work content:
 - **Fitted ink:** text on an accent or red fill, and the dim and faint text
   levels, are fitted per theme and phase by `takumi theme render` so each
   reads at 4.5:1 (`on_accent`, `on_danger`, `text_dim`, `text_faint` in
-  `palette.toml`).
+  `palette.toml`); the outline of a key that must be seen, as the Palette's
+  Esc, is fitted the same way to 3:1 (`key_edge`).
 
 ## Colour is a signal
 

@@ -225,7 +225,7 @@ for t in themes/*/theme.toml; do
       !body { i = index($0, "="); c[substr($0, 1, i - 1)] = substr($0, i + 1); next }
       { t = c[$2 ".wears"]; s = $3; m = 99
         # Ask alone stands on the accent, as 匠 does: no other icon on a tile that passes for it.
-        if ($1 != "takumi-ask" && apart(c[t ".tile"], c["accent.tile"]) < 0.05) printf "%s: its tile (%s) passes for the accent'"'"'s, which only Ask wears\n", $1, t
+        if ($1 != "takumi-ask" && clash(c[t ".tile"], c["accent.tile"])) printf "%s: its tile (%s) passes for the accent'"'"'s, which only Ask wears\n", $1, t
         split("tile tile-hi tile-lo", k, " ")
         for (j = 1; j <= 3; j++) m = min(m, min(ratio(c[t "." k[j]], c["background"]), ratio(c[t "." k[j]], c["surface"])))
         o = min(min(ratio(c[t ".ink-hi"], c[t ".tile-hi"]), ratio(c[t ".ink-lo"], c[t ".tile-lo"])), ratio(c[t ".ink-hi"], c[t ".tile"]))

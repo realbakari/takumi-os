@@ -114,7 +114,10 @@ schedule, so one file controls both.
   at 14% over the background; and `{{text_dim}}` and `{{text_faint}}`, the
   alphas secondary and faint text are drawn at: the least, from 0.78 and
   0.59, that read at 4.5:1 over the background and the surface, dim halfway
-  in contrast between the text and faint; and `{{text_accent}}`,
+  in contrast between the text and faint; `{{key_edge}}`, the least alpha,
+  from 0.30, at which a line of the text reads at 3:1 on a field (the text's
+  5% wash over the background or the surface), the outline of a key such as
+  the Palette's Esc; and `{{text_accent}}`,
   `{{text_danger}}` and `{{text_waiting}}`, the accent, red and amber as text
   (a link, a red "Remove", an amber "Battery · 18%"),
   moved toward the text only as far as it takes to read at 4.5:1. A file is replaced only when

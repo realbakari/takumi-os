@@ -31,6 +31,8 @@ Singleton {
     property color waitingText: yellow
     property real textDim:   0.78
     property real textFaint: 0.59
+    // The outline of a key that must be seen, at 3:1 on a field (theme_roles key_edge): the Palette's Esc.
+    property real keyEdge: 0.62
     readonly property color danger:  red
     readonly property color waiting: yellow
     // A code a phone camera reads (sharing Wi-Fi) is dark on light in every theme and phase, so these
@@ -213,6 +215,7 @@ Singleton {
         waitingText = ok(next.text_waiting) ? next.text_waiting : yellow;
         textDim = alpha(next.text_dim) || 0.78;
         textFaint = alpha(next.text_faint) || 0.59;
+        keyEdge = (Number(next.key_edge) >= 0.3 && Number(next.key_edge) <= 1) ? Number(next.key_edge) : 0.62;
         if (next.mode)  mode = next.mode;
         if (next.phase) phase = next.phase;
         if (next.phase && !isPreview) phaseInUse = next.phase;

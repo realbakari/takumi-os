@@ -108,6 +108,7 @@ theme_merged() {
 #   fit(h, s, l, ref, target, dir): the colour of hue h and saturation s whose lightness, moved from l
 #     lighter (dir 1) or darker (dir -1), first reaches the target contrast against ref.
 #   oklab(h) sets OL OA OB   apart(a, b) how far apart two colours look: OKLab, lightness counted at half
+#   oklch(h) sets OC (chroma) OH (hue, degrees)   clash(a, b) the two pass for one colour (theme_face_colours)
 theme_awk='
 function hexd(c) { return index("0123456789abcdef", tolower(c)) - 1 }
 function hex2(s, i) { return hexd(substr(s, i, 1)) * 16 + hexd(substr(s, i + 1, 1)) }
@@ -153,6 +154,12 @@ function oklab(h,   r, g, b, l, m, s) {   # https://bottosson.github.io/posts/ok
   OB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
 }
 function apart(x, y,   l, a, b) { oklab(x); l = OL; a = OA; b = OB; oklab(y); return sqrt(((l - OL) / 2) ^ 2 + (a - OA) ^ 2 + (b - OB) ^ 2) }
+function oklch(h) { oklab(h); OC = sqrt(OA ^ 2 + OB ^ 2); OH = atan2(OB, OA) * 57.29577951; if (OH < 0) OH += 360 }
+function clash(x, y,   c, h) {
+  if (apart(x, y) < 0.05) return 1
+  oklch(x); c = OC; h = OH; oklch(y)
+  return c >= 0.09 && OC >= 0.09 && hdist(h, OH) < 6
+}
 '
 
 # theme_roles: what the shell and the templates make from a flattened palette (theme_merged on stdin), one
@@ -164,6 +171,9 @@ function apart(x, y,   l, a, b) { oklab(x); l = OL; a = OA; b = OB; oklab(y); re
 #                         surface still reads at 4.5:1: hints, counts, placeholders are words too
 #   text_dim              the least alpha, from 0.78, that reads at 4.5:1 and halfway (in contrast) between
 #                         the text and faint, so the three levels stay evenly apart in every theme and phase
+#   key_edge              the least alpha, from 0.30, at which a line of the text over a field (its 5% wash on
+#                         the background or the surface) reads at 3:1, fitted to 3.1 so the field's glass keeps
+#                         it at 3: the outline of a key that must be seen, as the Palette's Esc, and no stronger
 theme_roles() {
   awk "$theme_awk"'
     function onfill(f,   b, on, d) {
@@ -179,13 +189,16 @@ theme_roles() {
       return fg
     }
     function reads(a) { return min(ratio(mixhex(fg, bg, a), bg), ratio(mixhex(fg, sf, a), sf)) }
+    # A line on a field (its 5% wash of the text over the background or the surface), as it reads there.
+    function edges(a,   x, y) { x = mixhex(fg, bg, 0.05); y = mixhex(fg, sf, 0.05); return min(ratio(mixhex(fg, x, a), x), ratio(mixhex(fg, y, a), y)) }
     { split($0, kv, "="); c[kv[1]] = kv[2] }
     END {
       bg = c["background"]; sf = c["surface"]; fg = c["foreground"]
       for (faint = 0.59; faint < 1 && reads(faint) < 4.5; faint += 0.01) ;
       want = sqrt(reads(1) * reads(faint)); if (want < 4.5) want = 4.5
       for (dim = max(0.78, faint); dim < 1 && reads(dim) < want; dim += 0.01) ;
-      printf "on_accent=%s\non_danger=%s\nhairline=%s\ntext_dim=%.2f\ntext_faint=%.2f\ntext_accent=%s\ntext_danger=%s\ntext_waiting=%s\n", onfill(c["accent"]), onfill(c["red"]), mixhex(fg, bg, 0.14), min(dim, 1), min(faint, 1), astext(c["accent"]), astext(c["red"]), astext(c["yellow"])
+      for (edge = 0.3; edge < 1 && edges(edge) < 3.1; edge += 0.01) ;   # 3:1 with room for the glass between
+      printf "on_accent=%s\non_danger=%s\nhairline=%s\ntext_dim=%.2f\ntext_faint=%.2f\nkey_edge=%.2f\ntext_accent=%s\ntext_danger=%s\ntext_waiting=%s\n", onfill(c["accent"]), onfill(c["red"]), mixhex(fg, bg, 0.14), min(dim, 1), min(faint, 1), min(edge, 1), astext(c["accent"]), astext(c["red"]), astext(c["yellow"])
     }'
 }
 
@@ -442,11 +455,16 @@ theme_face_roles="accent yellow green cyan blue magenta red paper slate indigo"
 #                    lifted toward the tile (by 18% and 8%) on the lit side (lighter on a dark theme,
 #                    darker on a light one), so the side turned from the light is always the deeper one
 #   <role>.wears     the role whose tile an icon asking for <role> stands on: itself, unless its tile would
-#                    pass for the accent's. Ask alone wears the accent, as 匠 does, so a tile within 0.05 of
-#                    it (OKLab, lightness counted at half: tiles are fitted to one lightness, so hue and
-#                    chroma are what tell them apart) wears slate instead, or paper when slate is that close
-#                    too. Its spark keeps its own colour. The figure is measured: across every theme the pairs
-#                    under it read as one colour beside each other, the pairs over it as two.
+#                    pass for the accent's (clash). Ask alone wears the accent, as 匠 does. Two tiles pass
+#                    for one colour when they are within 0.05 in OKLab with lightness counted at half (tiles
+#                    are fitted to one lightness, so hue and chroma tell them apart), or when both are vivid
+#                    (chroma 0.09 or more) and within 6 degrees of hue, a light and a deep shade of one
+#                    colour (kuro's lemon accent and mustard yellow). Such a role wears slate; when slate
+#                    passes for the accent too (a grey-blue accent), the roles that clash are spread over
+#                    the theme's colours that do not (red aside), the one furthest in hue from the accent first, so the
+#                    set keeps its colour. Its spark keeps its own colour. The figures are measured: across
+#                    every theme the pairs inside them read as one colour beside each other, the pairs
+#                    outside as two.
 # The tile and both its steps read at 3:1 or better against the ink, the background and the surface.
 theme_face_colours() {
   awk -v roles="$theme_face_roles" "$theme_awk"'
@@ -489,9 +507,20 @@ theme_face_colours() {
         printf "%s.ink-md=%s\n%s.ink-hi=%s\n%s.ink-lo=%s\n", role, mixhex(tile, ink, 0.08), role, dark ? mixhex(tile, ink, 0.18) : ink, role, dark ? ink : mixhex(tile, ink, 0.18)
       }
       # Slate, or paper when slate passes for the accent too; failing both, whichever role stands furthest from it.
-      quiet = apart(T["slate"], T["accent"]) >= 0.05 ? "slate" : apart(T["paper"], T["accent"]) >= 0.05 ? "paper" : ""
-      if (quiet == "") { far = -1; for (k = 1; k <= n; k++) if (r[k] != "accent" && apart(T[r[k]], T["accent"]) > far) { far = apart(T[r[k]], T["accent"]); quiet = r[k] } }
-      for (k = 1; k <= n; k++) printf "%s.wears=%s\n", r[k], (r[k] == "accent" || apart(T[r[k]], T["accent"]) >= 0.05 ? r[k] : quiet)
+      for (k = 1; k <= n; k++) X[r[k]] = r[k] != "accent" && clash(T[r[k]], T["accent"])
+      # Where they go: slate; else the colours free of the accent, furthest in hue from it first (never red, which
+      # says recording or danger: a red dot on a red tile says nothing); else paper.
+      nf = 0
+      if (!X["slate"]) F[++nf] = "slate"
+      else {
+        oklch(T["accent"]); ah = OH
+        for (k = 1; k <= n; k++) if (r[k] != "accent" && r[k] != "paper" && r[k] != "slate" && r[k] != "red" && !X[r[k]]) { oklch(T[r[k]]); F[++nf] = r[k]; D[nf] = hdist(OH, ah) }
+        for (i = 1; i <= nf; i++) for (j = i + 1; j <= nf; j++) if (D[j] > D[i]) { x = D[i]; D[i] = D[j]; D[j] = x; x = F[i]; F[i] = F[j]; F[j] = x }
+        if (!nf && !X["paper"]) F[++nf] = "paper"
+        if (!nf) { far = -1; for (k = 1; k <= n; k++) if (r[k] != "accent" && apart(T[r[k]], T["accent"]) > far) { far = apart(T[r[k]], T["accent"]); F[1] = r[k]; nf = 1 } }
+      }
+      j = 0
+      for (k = 1; k <= n; k++) printf "%s.wears=%s\n", r[k], (X[r[k]] ? F[(j++ % nf) + 1] : r[k])
     }'
 }
 

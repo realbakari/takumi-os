@@ -13,6 +13,9 @@ Pressable {
     required property var modelData
     required property int index
     property bool current: false
+    // A group's name says how many rows it holds only when that tells you something: the list holds more than it
+    // shows (it scrolls). When every row is in sight, the number only repeats what you see.
+    property bool counted: true
     property bool armed: false
     property bool entering: false            // the Core just opened: come in from the field's side (up at the bottom, down at the top)
     property bool showKey: false             // Alt is held: show this row's Alt+number
@@ -117,7 +120,7 @@ Pressable {
     Label {
         id: countLabel
         anchors { right: parent.right; rightMargin: Style.stepBlock; verticalCenter: heading.verticalCenter }
-        visible: row.isName && row.modelData.total > 1
+        visible: row.isName && row.counted && row.modelData.total > 1
         text: visible ? String(row.modelData.total) : ""
         font.pixelSize: Style.micro
         dim: Style.textMicro

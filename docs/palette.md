@@ -294,7 +294,11 @@ Editor, Writer, Celluloid) until your own use takes over, then **All apps**.
 `Down` from the nearest row reaches it and `Left` / `Right` move along it.
 The page has one current item, a row or a tile: the current tile wears the
 current row's light, fading down from its icon, and a short accent rail under
-its name where a row has its rail at the left. Moving the pointer onto a tile
+its name where a row has its rail at the left. A tile's name is one line, so
+every name sits on the same baseline: a name too long for it first drops a
+leading maker's word the rest still names (Google Chrome is **Chrome** there,
+GNOME Text Editor **Text Editor**), and only then is it cut short. The full
+name is still what search matches and what a screen reader says. Moving the pointer onto a tile
 makes it the current one, so there is never a second box beside it; a
 pointer that was already resting where a tile appears takes nothing from
 the keys. The grid of every app behaves the same way.
@@ -314,15 +318,21 @@ What you type is the largest text in the Palette: 20 px in a 56 px field,
 above rows at 15. The field has the keys the whole time the Palette is open,
 so it is lit lightly: a hairline of the accent at the strength of the
 capsule's own lit rim (`Style.rimTop`), a faint wash of it under the emblem,
-and the caret. A step that failed outlines it in red with a second, softer
-red edge outside. The selected row carries a light from its icon towards
-the title, with a narrow rail at its left edge. It moves immediately when
-you press an arrow key.
+and the caret. The caret stands just before the placeholder's first letter,
+where typed text starts, so neither covers the other. A step that failed
+outlines it in red with a second, softer red edge outside. The selected row
+carries a faint light from its icon towards the title, 10% of the accent
+fading to 6%, with a narrow rail at its left edge; the rail is the mark. It
+moves immediately when you press an arrow key.
 
-Headings count groups of two or more. A chevron marks a row that opens
+A heading says how many rows its group holds only when the list holds more
+than it shows; when every row is in sight the number would only repeat what
+you see. All apps always gives its count. A chevron marks a row that opens
 another view or fills in a more specific search. The mark at the right
 edge of a long list shows how much you can see and where you are in it.
-Pressing the **Esc** button in the field does the same as the key.
+Pressing the **Esc** button in the field does the same as the key. It is a
+key's outline with no fill: the line at 3:1 on the field (`key_edge`,
+fitted per theme), the word at the dim text level, 4.5:1.
 For a password that button becomes **Show** or **Hide**.
 
 ## Keys inside the Palette

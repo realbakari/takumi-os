@@ -25,6 +25,13 @@ GridView {
         if (seen && index !== currentIndex) pointed(index);
     }
     onVisibleChanged: pointer = Qt.point(-1, -1)
+    // The words a name may lose on a tile's one line: a maker's, before the app's own name.
+    readonly property var makers: ["Google", "Mozilla", "GNOME", "KDE", "Microsoft", "Proton", "Adobe", "JetBrains", "LibreOffice"]
+    function caption(name, room, metrics) {
+        if (metrics.advanceWidth(name) <= room) return name;
+        const m = name.match(/^(\S+)\s+(\S.*)$/);
+        return m && makers.includes(m[1]) ? m[2] : name;
+    }
 
     function page(direction) {
         if (!count) return;
@@ -69,8 +76,8 @@ GridView {
             radius: Style.tileRadius
             visible: tile.current
             gradient: Gradient {
-                GradientStop { position: 0; color: Theme.accentTint(Style.fillTileOn) }
-                GradientStop { position: 0.58; color: Theme.accentTint(Style.fillSelected) }
+                GradientStop { position: 0; color: Theme.accentTint(Style.fillSelected) }
+                GradientStop { position: 0.58; color: Theme.accentTint(Style.fillField) }
                 GradientStop { position: 1; color: Theme.tint(Style.fillField) }
             }
             border.width: Style.hairline
@@ -115,11 +122,14 @@ GridView {
             anchors { top: face.bottom; topMargin: Style.stepTight; horizontalCenter: parent.horizontalCenter }
             width: Math.max(0, parent.width - Style.space(10))
             horizontalAlignment: Text.AlignHCenter
-            text: tile.modelData.title ?? ""
+            // One line, so every caption sits on the same baseline. A name too long for it first drops a leading
+            // maker's word that the rest still names ("Google Chrome" is Chrome here); only then is it cut short.
+            // The full name stays the tile's accessible name and what search matches.
+            text: { captionMetrics.font; return grid.caption(tile.modelData.title ?? "", width, captionMetrics); }
             font.pixelSize: Style.caption
             color: tile.current ? Theme.foreground : Theme.tint(1 - Style.lineHair)
-            wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 1.08   // clean two-line spacing without crowding
             elide: Text.ElideRight
+            FontMetrics { id: captionMetrics; font: caption.font }
         }
     }
 }

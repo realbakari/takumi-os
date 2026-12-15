@@ -353,17 +353,30 @@ object is the ground colour lifted a little toward the tile on its lit side.
 Ask alone stands on the accent, as 匠 does. Where a theme's accent is one of
 its own colours (ayu's yellow, washi's blue, ion's cyan), the tile of that
 colour would pass for Ask's, so an icon asking for it stands on slate instead
-(on paper when slate is that close too) and keeps its spark: in ayu Mirage,
-Clock is a slate dial with yellow hands. "That close" is measured: two tiles
-within 0.05 of each other in OKLab, lightness counted at half (every tile is
-fitted to one lightness, so hue and chroma are what tell two apart). Set
-side by side, every pair of tiles in the shipped themes under that figure
-read as one colour and nearly every pair over it as two (`apart` and
-`<role>.wears` in `theme_face_colours`). The SVGs keep the colour they ask
-for; only the tile they are drawn on moves.
+and keeps its spark: in ayu Mirage, Clock is a slate dial with yellow hands.
+"That close" is measured, two ways. Two tiles within 0.05 of each other in
+OKLab, lightness counted at half (every tile is fitted to one lightness, so
+hue and chroma are what tell two apart), are one colour. So are two vivid
+tiles, both of chroma 0.09 or more, within 6 degrees of hue: a light and a
+deep shade of one colour, as Kuro's lemon accent and its mustard yellow. Set
+side by side, every pair of tiles in the shipped themes inside those figures
+read as one colour and nearly every pair outside them as two; the nearest pairs
+outside the hue gate are 9 degrees apart and read as two colours (Dayfox's
+indigo), and no neutral reaches a chroma of 0.07 (`apart`, `clash` and
+`<role>.wears` in `theme_face_colours`).
+
+When slate is that close too (Iceberg's grey-blue accent), the icons that
+clash do not all fall to one grey: they are spread over the theme's colours
+that are free of the accent, the one furthest from it in hue first, so the
+set keeps its colour. Red is left out, since it says recording and danger;
+paper is the last resort. In Iceberg, whose blues, cyan, purples and slate
+all pass for its accent, those icons stand on its orange and its green. After
+the rule, no theme has more than 9 of its 22 icons on a neutral tile (Nord,
+Yoru, Tokyo Night and Storm, Nightfox and Kanagawa). The SVGs keep the colour they ask for; only
+the tile they are drawn on moves.
 `test/themes` holds every icon to 3:1 or better in every theme and phase: the
 tile on the ground, the object on its tile, the spark on the object; and no
-icon but Ask on a tile within 0.05 of the accent's.
+icon but Ask on a tile that passes for the accent's by either measure.
 
 **The files** are data, rendered like the app colours:
 

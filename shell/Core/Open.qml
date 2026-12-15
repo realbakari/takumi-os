@@ -596,8 +596,9 @@ Item {
             visible: pane.stripIndex < 0 && !(pane.shownRows[list.currentIndex]?.header ?? false)
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.accentTint(Style.fillTileOn) }
-                GradientStop { position: 0.58; color: Theme.accentTint(Style.fillSelected) }
+                // A faint wash, 10% of the accent at the icon to 6% (light, not loud): the rail is the mark.
+                GradientStop { position: 0; color: Theme.accentTint(Style.fillSelected) }
+                GradientStop { position: 0.58; color: Theme.accentTint(Style.fillField) }
                 GradientStop { position: 1; color: Theme.tint(Style.fillField) }
             }
             border.width: Style.hairline
@@ -622,6 +623,7 @@ Item {
             entering: pane.opening && !pane.searching
             compact: !pane.searching
             current: index === list.currentIndex && pane.stripIndex < 0
+            counted: list.visibleArea.heightRatio < 1
             ordinal: pane.shownRows.slice(0, index).filter(r => !r.header).length
             armed: modelData.id === pane.armed
             showKey: pane.altHeld
@@ -991,10 +993,13 @@ Item {
             renderType: Text.NativeRendering
             selectionColor: Theme.accentTint(0.35)
             selectedTextColor: Theme.foreground
-            cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: field.cursorVisible }
+            // The words start a caret's width in, the placeholder's too, and the caret stands on the boundary: before
+            // the first letter when the field is empty, so neither covers the other.
+            leftPadding: 3                      // the caret's 2 px and one more
+            cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: field.cursorVisible; transform: Translate { x: -1 } }
             clip: true
             onTextChanged: { pane.armed = ""; pane.pinnedId = ""; pane.card = null; pane.stripIndex = -1; }
-            Label { anchors.fill: parent; text: Words.tr("Search, or ask anything"); dim: Style.textDim; visible: !field.text && !field.preeditText; font: field.font }
+            Label { anchors.fill: parent; anchors.leftMargin: field.leftPadding; text: Words.tr("Search, or ask anything"); dim: Style.textDim; visible: !field.text && !field.preeditText; font: field.font }
             // A key let go or typed: the press of Super+Space that opened the Palette is over, so the next one is
             // new, not the key held to talk (Sources/Companion.qml).
             Keys.onReleased: event => { if (event.key === Qt.Key_Alt) pane.altHeld = false; if (pane.companion) pane.companion.keySeen(); }
@@ -1085,11 +1090,12 @@ Item {
             renderType: Text.NativeRendering
             selectionColor: Theme.accentTint(0.35)
             selectedTextColor: Theme.foreground
-            cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: answer.cursorVisible && answer.typing }
+            leftPadding: 3                      // as the query's: the caret before the first letter (field above)
+            cursorDelegate: Rectangle { width: 2; color: Theme.accent; visible: answer.cursorVisible && answer.typing; transform: Translate { x: -1 } }
             clip: true
             onTextChanged: if (pane.talk && pane.talk.tone === "error" && pane.talk.step) pane.talk = Object.assign({}, pane.talk, { tone: "", note: "" })
             Label {
-                anchors.fill: parent; dim: Style.textFaint; visible: !answer.text; font.pixelSize: Style.heading
+                anchors.fill: parent; anchors.leftMargin: answer.leftPadding; dim: Style.textFaint; visible: !answer.text; font.pixelSize: Style.heading
                 text: {
                     const t = pane.talk;
                     if (!t) return "";
@@ -1118,9 +1124,13 @@ Item {
             anchors { right: parent.right; rightMargin: Style.space(14); verticalCenter: parent.verticalCenter }
             width: escLabel.implicitWidth + Style.stepBlock; height: Style.emblemCore
             radius: height / 2
-            color: keyArea.pressed ? Theme.tint(Style.fillPressed) : keyArea.containsMouse ? Theme.accentTint(Style.fillSelected) : Theme.tint(Style.fillField)
+            // A key, quiet but legible: no fill at rest, which would darken what its word stands on; its outline
+            // at 3:1 on the field (Theme.keyEdge, fitted per theme) and its word at the dim text level, 4.5:1.
+            color: keyArea.pressed ? Theme.tint(Style.fillPressed) : keyArea.containsMouse ? Theme.accentTint(Style.fillSelected) : "transparent"
             Behavior on color { ColorAnimation { duration: Style.recolor } }
-            Bevel { radius: esc.radius; down: keyArea.pressed; lit: esc.showHide || keyArea.containsMouse }
+            border.width: Style.hairline
+            border.color: esc.showHide || keyArea.containsMouse ? Theme.accentTint(Math.max(0.4, Theme.keyEdge)) : Theme.tint(Theme.keyEdge)
+            Behavior on border.color { ColorAnimation { duration: Style.recolor } }
             Accessible.role: Accessible.Button
             Accessible.name: escLabel.text
             Accessible.onPressAction: activate()
@@ -1129,7 +1139,7 @@ Item {
                 else pane.escapeField();
             }
             Label { id: escLabel; anchors.centerIn: parent; micro: true
-                text: esc.showHide ? (pane.reveal ? Words.tr("Hide") : Words.tr("Show")) : "Esc"; color: esc.showHide ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textMicro) }
+                text: esc.showHide ? (pane.reveal ? Words.tr("Hide") : Words.tr("Show")) : "Esc"; color: esc.showHide ? Theme.accentText : Theme.withAlpha(Theme.foreground, Style.textMicro) }
             MouseArea {
                 id: keyArea
                 anchors.fill: parent; anchors.margins: -Style.space(6)
