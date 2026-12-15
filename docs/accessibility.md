@@ -43,6 +43,11 @@ from `systemctl --user set-environment`). Apps that let niri draw their
 pointer change at once; the few that draw their own change when they next
 open. `normal` takes all of it back.
 
+The pointer is Breeze (`breeze-cursors`) everywhere: niri's `cursor` block in
+`defaults.kdl` names it, so niri draws it for itself and for the Core and
+Takumi's windows, and gives it to what it starts as `XCURSOR_THEME`; GTK apps
+get it from `takumi theme apply`. The bigger pointer's line names it too.
+
 ## Sticky keys
 
 Tap a modifier, let go, then press the key: Shift, then A, types a capital A;
@@ -128,7 +133,7 @@ and the shell's, through `reduce_motion = true` in `~/.config/takumi/shell.toml`
 
 ```
 ~/.config/niri/takumi/accessibility.kdl
-  cursor { xcursor-size 48; }     takumi switch pointer bigger
+  cursor { xcursor-theme "breeze_cursors"; xcursor-size 48; }     takumi switch pointer bigger
   spawn-at-startup "orca"         takumi switch reader on
 ```
 

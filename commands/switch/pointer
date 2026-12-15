@@ -28,7 +28,7 @@ set_line() {  # <pattern> [line]
   mv "$tmp" "$conf"
 }
 
-now=$(sed -n 's/^cursor { xcursor-size \([0-9][0-9]*\); }$/\1/p' "$conf" 2>/dev/null | tail -n 1 || true)
+now=$(sed -n 's/^cursor {.* xcursor-size \([0-9][0-9]*\); }$/\1/p' "$conf" 2>/dev/null | tail -n 1 || true)
 case "${1:-}" in
   bigger) size=$bigger ;;
   normal) size=$normal ;;
@@ -41,7 +41,7 @@ if (( size == normal )); then
   rm -f "$envfile"
   systemctl --user unset-environment XCURSOR_SIZE >/dev/null 2>&1 || true
 else
-  set_line '^cursor ' "cursor { xcursor-size $size; }"
+  set_line '^cursor ' "cursor { xcursor-theme \"breeze_cursors\"; xcursor-size $size; }"
   mkdir -p "${envfile%/*}"
   printf '# The pointer size from takumi switch pointer (docs/accessibility.md).\nXCURSOR_SIZE=%s\n' "$size" > "$envfile"
   systemctl --user set-environment XCURSOR_SIZE="$size" >/dev/null 2>&1 || true

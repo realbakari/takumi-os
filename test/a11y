@@ -67,14 +67,14 @@ check "a wrong word: 2" '[[ "$res" == 2\|* ]]'
 # The pointer.
 reset
 res=$(run commands/switch/pointer)
-check "normal, the key makes it bigger ($res)" '[[ "$res" == "0|Bigger pointer" && "$(lines)" == "cursor { xcursor-size 48; }" ]]'
+check "normal, the key makes it bigger ($res)" '[[ "$res" == "0|Bigger pointer" && "$(lines)" == "cursor { xcursor-theme \"breeze_cursors\"; xcursor-size 48; }" ]]'
 check "GTK, systemd and the next login get the size" 'grep -qx "gsettings set org.gnome.desktop.interface cursor-size 48" "$FAKE/calls" && grep -qx "systemctl --user set-environment XCURSOR_SIZE=48" "$FAKE/calls" && grep -qx "XCURSOR_SIZE=48" "$HOME/.config/environment.d/60-takumi-pointer.conf"'
 commands/switch/reader on >/dev/null
 res=$(run commands/switch/pointer)
 check "bigger, the key brings it back ($res)" '[[ "$res" == "0|Normal pointer" && "$(lines)" == "spawn-at-startup \"orca\"" && ! -e "$HOME/.config/environment.d/60-takumi-pointer.conf" ]]'
 check "back to normal everywhere" 'grep -qx "gsettings set org.gnome.desktop.interface cursor-size 24" "$FAKE/calls" && grep -qx "systemctl --user unset-environment XCURSOR_SIZE" "$FAKE/calls"'
 commands/switch/pointer bigger >/dev/null; commands/switch/pointer bigger >/dev/null
-check "each command keeps the other's line, and its own once" '[[ "$(lines | sort | tr "\n" "|")" == "cursor { xcursor-size 48; }|spawn-at-startup \"orca\"|" ]]'
+check "each command keeps the other's line, and its own once" '[[ "$(lines | sort | tr "\n" "|")" == "cursor { xcursor-theme \"breeze_cursors\"; xcursor-size 48; }|spawn-at-startup \"orca\"|" ]]'
 res=$(run commands/switch/pointer huge)
 check "a wrong word: 2" '[[ "$res" == 2\|* ]]'
 
