@@ -261,7 +261,7 @@ Item {
                     font.pixelSize: Math.min(size, face.width * 0.23)
                     font.family: Style.lockFamily(lettering)
                     font.weight: Style.lockWeight(lettering)
-                    font.letterSpacing: lettering === "digital" ? 0 : size * Style.displayTracking
+                    tracked: false; font.letterSpacing: lettering === "digital" ? 0 : size * Style.displayTracking
                     elide: Text.ElideNone
                 }
                 Label {

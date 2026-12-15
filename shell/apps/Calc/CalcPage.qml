@@ -323,7 +323,7 @@ FocusScope {
                                 text: page.heroNumber
                                 elide: Text.ElideLeft
                                 font.pixelSize: page.wide ? Sizes.heroValueWide : Sizes.heroValue
-                                font.letterSpacing: (page.wide ? Sizes.heroValueWide : Sizes.heroValue) * Style.displayTracking / 2
+                                tracked: false; font.letterSpacing: (page.wide ? Sizes.heroValueWide : Sizes.heroValue) * Style.displayTracking / 2
                                 dim: page.heroResult ? 1 : Style.textFaint
                             }
                             Label {

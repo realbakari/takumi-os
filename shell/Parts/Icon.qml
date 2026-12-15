@@ -23,7 +23,9 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: icon.color
-            strokeWidth: 1.6
+            // 1.6 on the 24 grid, never thinner than 1.25 px as drawn (Icons.stroke): at 15 and 18 px a glyph is as
+            // heavy as the words beside it instead of fading to a hairline.
+            strokeWidth: Icons.stroke(icon.name, icon.size)
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin

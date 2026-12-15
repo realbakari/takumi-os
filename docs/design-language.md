@@ -114,7 +114,10 @@ from size and weight, not colour: one large number where a number matters
 (the time on the lock screen), small labels in sentence case for kinds and
 dates, dimmed values beside bright ones. Seven sizes at most (12, 14, 15, 18,
 20, 28), nothing under 12, and gaps from one scale (2, 4, 6, 8, 12, 16, 20,
-28). Numbers are tabular so nothing jitters.
+28). Numbers are tabular so nothing jitters. Letter spacing follows the size
+(`Style.tracking`, Inter's own curve): open at 12, tighter as text grows, so a
+heading never wears a caption's spacing. From the one large size up, Inter's
+display cut draws it.
 
 ## One material
 

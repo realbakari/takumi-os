@@ -64,7 +64,7 @@ FocusScope {
                 width: parent.width - x
                 text: page.title
                 wrapMode: Text.WordWrap; elide: Text.ElideNone
-                font.pixelSize: Style.setupTitle; font.weight: Font.Normal; font.letterSpacing: -0.4
+                font.pixelSize: Style.setupTitle; font.weight: Font.Normal; tracked: false; font.letterSpacing: -0.4
             }
         }
         Item { width: 1; height: Style.space(10) }

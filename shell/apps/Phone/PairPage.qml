@@ -121,7 +121,7 @@ Item {
                     font.family: Style.monoFamily
                     font.pixelSize: Sizes.code
                     font.weight: Font.DemiBold
-                    font.letterSpacing: Sizes.code * 0.06
+                    tracked: false; font.letterSpacing: Sizes.code * 0.06
                     Accessible.name: Words.tr("The code: {code}", { code: page.code.split("").join(" ") })
                 }
                 Label {

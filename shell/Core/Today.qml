@@ -209,7 +209,7 @@ FocusScope {
                 id: date
                 anchors.top: dayName.bottom; anchors.topMargin: Style.space(2)
                 text: today.now.getDate() + " " + Qt.locale().standaloneMonthName(today.now.getMonth(), Locale.LongFormat)
-                font.pixelSize: Style.space(26); font.weight: Font.Light; font.letterSpacing: -0.4
+                font.pixelSize: Style.space(26); font.weight: Font.Light; tracked: false; font.letterSpacing: -0.4
             }
             Label { anchors { right: parent.right; baseline: date.baseline } text: Words.tr("Week {n}", { n: today.week(today.now) }); font.pixelSize: Style.caption; dim: Style.textFaint }
         }

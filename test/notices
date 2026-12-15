@@ -334,7 +334,15 @@ const log = [];
 const Quickshell = { execDetached: a => log.push("run " + a.join(" ")), iconPath: n => "icon:" + n, hasThemeIcon: n => n !== "appointment-soon", screens: [] };
 const DesktopEntries = { byId: () => null };
 const NotificationUrgency = { Low: 0, Normal: 1, Critical: 2 };
-const Style = { noticeHold: 1800 };
+// Style.holdFor as Look/Style.qml says it: how long a notice stays for its words.
+const Style = (() => {
+  const src = fs.readFileSync(process.argv[2].replace(/Sources\/CoreState\.qml$/, "Look/Style.qml"), "utf8");
+  const body = src.match(/\n    function holdFor\(words\) \{\n([\s\S]*?)\n    \}\n/)[1];
+  const st = { noticeHold: 1800 };
+  st.holdFor = new Function("words", "noticeHold", body).bind(null);
+  const f = st.holdFor; st.holdFor = w => f(w, st.noticeHold);
+  return st;
+})();
 // Words (shell/Look/Words.qml) in English: the sentence as it is, its placeholders filled.
 const fill = (t, a) => String(t).replace(/\{(\w+)\}/g, (all, k) => a && a[k] !== undefined ? String(a[k]) : all);
 const Words = { tr: fill, n: (c, one, other, a) => fill(c === 1 ? one : other, Object.assign({ n: c }, a)) };
@@ -425,6 +433,9 @@ state.message(m1); state.message(m2); state.message(m3);
 ok("3 apps: the newest and 2 more", state.noticeTitle === "Three" && state.noticeMore === 2);
 state.notice("vol", "Volume", "", 40);
 ok("a flash shows over the queue, with no count", state.noticeTitle === "Volume" && state.noticeValue === 40 && state.noticeMore === 0);
+ok("a short notice stays the shortest time", state.flashTimer.interval === 1800);
+ok("a notice stays as long as its words take to read, up to six seconds",
+   Style.holdFor("Takumi could not reach the update server, so nothing was downloaded") === 3750 && Style.holdFor(Array(40).fill("word").join(" ")) === 6000);
 const before = state.queue[0].left;
 tick(1000);
 ok("nothing counts down under a flash", state.queue[0].left === before);

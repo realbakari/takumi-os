@@ -88,7 +88,7 @@ QtObject {
     readonly property int noticeMore: !flash && head ? queue.length - 1 : 0        // other entries waiting behind it
 
     // Takumi's own notices: the calls every command, key and surface already makes.
-    function notice(icon, title, detail, value) { showFlash({ icon: icon, title: title, detail: detail, value: value }, Style.noticeHold); }
+    function notice(icon, title, detail, value) { showFlash({ icon: icon, title: title, detail: detail, value: value }, Style.holdFor((title || "") + " " + (detail || ""))); }
     // Something worth reading (what happened to an update) stays longer.
     function announce(icon, title, detail, seconds) { showFlash({ icon: icon, title: title, detail: detail }, Math.max(2, seconds) * 1000); }
     // A notice that offers to open what it is about: a recording, a link read from a code.

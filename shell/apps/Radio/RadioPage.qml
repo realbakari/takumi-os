@@ -321,7 +321,7 @@ Item {
                     width: parent.width
                     text: page.station ? page.station.name : ""
                     font.pixelSize: Style.display
-                    font.letterSpacing: Style.display * Style.headingTracking
+                    tracked: false; font.letterSpacing: Style.display * Style.headingTracking
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }

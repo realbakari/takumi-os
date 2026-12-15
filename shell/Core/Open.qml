@@ -981,7 +981,7 @@ Item {
             visible: !pane.talk
             anchors { left: mark.right; leftMargin: Style.space(12); right: esc.left; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
             color: Theme.foreground
-            font.family: Style.uiFamily; font.pixelSize: Style.title; font.weight: Font.Medium; font.letterSpacing: Style.title * Style.bodyTracking
+            font.family: Style.uiFamily; font.pixelSize: Style.heading; font.weight: Font.Medium; font.letterSpacing: Style.heading * Style.tracking(Style.heading)
             renderType: Text.NativeRendering
             selectionColor: Theme.accentTint(0.35)
             selectedTextColor: Theme.foreground
@@ -1075,7 +1075,7 @@ Item {
             readOnly: !typing
             color: Theme.foreground
             font.family: pane.reveal ? Style.monoFamily : Style.uiFamily
-            font.pixelSize: Style.title; font.weight: Font.Medium
+            font.pixelSize: Style.heading; font.weight: Font.Medium; font.letterSpacing: Style.heading * Style.tracking(Style.heading)
             renderType: Text.NativeRendering
             selectionColor: Theme.accentTint(0.35)
             selectedTextColor: Theme.foreground
@@ -1083,7 +1083,7 @@ Item {
             clip: true
             onTextChanged: if (pane.talk && pane.talk.tone === "error" && pane.talk.step) pane.talk = Object.assign({}, pane.talk, { tone: "", note: "" })
             Label {
-                anchors.fill: parent; dim: Style.textFaint; visible: !answer.text; font.pixelSize: Style.title
+                anchors.fill: parent; dim: Style.textFaint; visible: !answer.text; font.pixelSize: Style.heading
                 text: {
                     const t = pane.talk;
                     if (!t) return "";

@@ -231,7 +231,7 @@ FocusScope {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: Style.heading
-            font.letterSpacing: Style.heading * Style.headingTracking
+            tracked: false; font.letterSpacing: Style.heading * Style.headingTracking
             text: Words.tr("Notes cannot open its folder")
         }
         Label {

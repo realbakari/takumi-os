@@ -117,7 +117,7 @@ Item {
             visible: art.status !== Image.Ready
             text: cover.letter.charAt(0).toUpperCase()
             font.pixelSize: Style.display
-            font.letterSpacing: Style.display * Style.headingTracking
+            tracked: false; font.letterSpacing: Style.display * Style.headingTracking
             font.weight: Font.DemiBold
             dim: Style.textFaint
         }
@@ -168,7 +168,7 @@ Item {
                 width: parent.width
                 text: page.song ? page.song.t : ""
                 font.pixelSize: Style.display
-                font.letterSpacing: Style.display * Style.headingTracking
+                tracked: false; font.letterSpacing: Style.display * Style.headingTracking
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }

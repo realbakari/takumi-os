@@ -61,7 +61,7 @@ PanelWindow {
                     text: Style.formatLockTime(clock.date)
                     font.pixelSize: size
                     font.weight: Font.Light
-                    font.letterSpacing: size * Style.displayTracking
+                    tracked: false; font.letterSpacing: size * Style.displayTracking
                     elide: Text.ElideNone
                 }
                 Label {

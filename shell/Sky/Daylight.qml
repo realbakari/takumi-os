@@ -75,7 +75,7 @@ Item {
                 text: Style.formatLockTime(clock.date)
                 readonly property int clockSize: Math.min(Style.skyClock, (dial.width - suffix.width - Style.stepItem) / 2.55)
                 font.pixelSize: clockSize
-                font.letterSpacing: clockSize * Style.displayTracking
+                tracked: false; font.letterSpacing: clockSize * Style.displayTracking
                 font.weight: Font.Light
             }
             Label {

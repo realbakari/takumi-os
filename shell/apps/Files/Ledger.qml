@@ -24,7 +24,7 @@ Item {
     // As Label draws them: its tabular figures and tracking. Native rendering hints each glyph to whole pixels,
     // which the measure does not, so every column keeps a tight step of slack and never cuts its own reading.
     FontMetrics { id: figures; font.family: Style.monoFamily; font.pixelSize: Style.caption; font.weight: Font.Medium
-                  font.features: { "tnum": 1 }; font.letterSpacing: Style.body * Style.bodyTracking }
+                  font.features: { "tnum": 1 }; font.letterSpacing: Style.body * Style.tracking(Style.body) }
     readonly property int gap: Style.stepGroup
     readonly property int lead: Style.stepGroup + Style.iconSmall + Style.stepItem    // where a name starts
     readonly property int whenW: {

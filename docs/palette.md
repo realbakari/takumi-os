@@ -304,7 +304,8 @@ entry of the same name, and `Hidden=true` there removes it.
 
 ## Reading the results
 
-The field's lit edge faces the results. Its brightest point follows the
+What you type is the largest text in the Palette: 20 px in a 56 px field,
+above rows at 15. The field's lit edge faces the results. Its brightest point follows the
 phase of the day. The selected row carries the same light from its icon
 towards the title, with a narrow rail at its left edge. It moves immediately
 when you press an arrow key. Opening the field extends the line once.

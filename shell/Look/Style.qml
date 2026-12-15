@@ -25,8 +25,8 @@ Singleton {
     readonly property int caption:  space(12)
     readonly property int body:     space(14)
     readonly property int subtitle: space(15)     // a row's title
-    readonly property int title:    space(18)     // what you type into the Palette
-    readonly property int heading:  space(20)     // a surface's name: Quick settings, a page of setup
+    readonly property int title:    space(18)     // a card's title, a window's name
+    readonly property int heading:  space(20)     // a surface's name: Quick settings, a page of setup; what you type into the Palette
     readonly property int display:  space(28)     // the one large size: the number that matters
     readonly property real microTracking: 0.028   // em, for small labels
     readonly property real bodyTracking: -0.008
@@ -34,6 +34,12 @@ Singleton {
     readonly property int skyClock: space(92)
     readonly property int skyDial: space(284)
     readonly property real displayTracking: -0.055 // em, for the lock clock
+    // tracking(px): the letter spacing, in em, that Inter is drawn for at that size, from its dynamic metrics
+    // (https://rsms.me/inter/dynmetrics/): about 0 at 12, −0.006 at 14, −0.009 at 15, −0.017 at 20, −0.021 at 28.
+    // Each size gets its own, so a heading is as tight as a heading and a caption as open as a caption.
+    function tracking(px) { return -0.0223 + 0.185 * Math.exp(-0.1745 * px / Math.max(0.5, fontScale)); }
+    // Inter's display cut, drawn for large sizes, for the one large size and above; another font keeps its own.
+    function familyFor(px) { return px >= display && uiFamily === "Inter" ? "Inter Display" : uiFamily; }
 
     // Spacing steps. Gaps come from this scale; 8 is the default, 20 and 28 only between regions.
     readonly property int stepHair:       space(2)
@@ -61,7 +67,7 @@ Singleton {
     readonly property int corePadLeft:    space(10)   // the emblem sits as far from the edge as from top and bottom
     readonly property int corePadRight:   space(18)
     readonly property int faceSpacing:    space(16)
-    readonly property int field:          space(52)
+    readonly property int field:          space(56)   // the Palette's query, the password field: what you type is the subject
     readonly property int fieldRadius:    space(14)   // concentric with coreOpenRadius (24) at 10 px inset
     readonly property int planRow:        space(36)
     readonly property int threadRow:      space(24)   // a step a conversation has taken, above its row
@@ -265,7 +271,13 @@ Singleton {
     readonly property int glide:      duration(167) // the selection moving from row to row
     readonly property int arrive:     duration(820) // the splash's tile rising onto the login screen
     readonly property int stagger:    0            // rows arrive with the surface: the Palette opens many times a day
-    readonly property int noticeHold: 1800
+    readonly property int noticeHold: 1800         // the shortest a notice stays
+    // holdFor(words): a notice stays as long as it takes to read, a second and a quarter-second a word, between
+    // noticeHold and six seconds. "Copied" goes quickly; a sentence that says what failed stays to be read.
+    function holdFor(words) {
+        const n = String(words || "").trim().split(/\s+/).filter(w => w !== "").length;
+        return Math.max(noticeHold, Math.min(6000, 1000 + 250 * n));
+    }
     readonly property int peekDwell:  450          // resting on a mark this long brings its word
     // A fade that reduced motion keeps: it explains a change and moves nothing (a menu, a reply field).
     readonly property int calmFade:   gentle(140)
