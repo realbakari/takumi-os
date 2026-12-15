@@ -237,6 +237,7 @@ args=(
 )
 # The sound card is always there, so apps find speakers; it plays into nothing unless --sound asks for this
 # computer's own output (Core Audio on a Mac, PipeWire or PulseAudio on Linux). Headless never makes a sound.
+# shellcheck disable=SC2054  # QEMU's own commas, inside one argument
 if (( sound && ! headless )); then
   if [[ "$(uname -s)" == Darwin ]]; then args+=(-audiodev coreaudio,id=snd0)
   elif [[ -S "${XDG_RUNTIME_DIR:-/nonexistent}/pipewire-0" ]]; then args+=(-audiodev pipewire,id=snd0)

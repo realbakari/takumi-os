@@ -154,18 +154,21 @@ grep -q 'fillMode: Image.PreserveAspectFit' shell/Parts/AppIcon.qml || { echo "s
 
 # A folder with a qmldir knows only the types it lists: a component left out is "not a type" and the window
 # that uses it never opens (Ask's Answer once did). Every capitalised .qml beside a qmldir is listed in it.
-for q in $(find shell -name qmldir); do
-  for f in "$(dirname "$q")"/[A-Z]*.qml; do
+# Capitals spelled out: under a UTF-8 locale [A-Z] also matches small letters (shell.qml, setup.qml).
+while IFS= read -r q; do
+  for f in "$(dirname "$q")"/*.qml; do
     [[ -f "$f" ]] || continue
     b=$(basename "$f" .qml)
+    case "${b:0:1}" in [ABCDEFGHIJKLMNOPQRSTUVWXYZ]) ;; *) continue ;; esac
     grep -qE "(^|[[:space:]])$b\.qml$" "$q" || { echo "$q does not list $b ($f), so it is not a type there"; status=1; }
   done
-done
+done < <(find shell -name qmldir)
 
 # Qt's WheelHandler hears only a mouse unless told otherwise: on a laptop two fingers on the touchpad then scroll
 # nothing. Every one says which devices it hears, before its onWheel.
-deaf=$(awk 'FNR == 1 { open = 0 } /WheelHandler \{/ { open = 1; seen = ($0 ~ /acceptedDevices/); if ($0 ~ /onWheel/) { if (!seen) print FILENAME ":" FNR; open = 0 }; next }
-  open && /acceptedDevices/ { seen = 1 } open && /onWheel/ { if (!seen) print FILENAME ":" FNR; open = 0 }' $(grep -rl "WheelHandler" shell) || true)
+wheel='FNR == 1 { open = 0 } /WheelHandler \{/ { open = 1; seen = ($0 ~ /acceptedDevices/); if ($0 ~ /onWheel/) { if (!seen) print FILENAME ":" FNR; open = 0 }; next }
+  open && /acceptedDevices/ { seen = 1 } open && /onWheel/ { if (!seen) print FILENAME ":" FNR; open = 0 }'
+deaf=$(grep -rl "WheelHandler" shell | while IFS= read -r f; do awk "$wheel" "$f"; done || true)
 [[ -z "$deaf" ]] || { echo "a WheelHandler that never says acceptedDevices hears no touchpad: $deaf"; status=1; }
 # An app reaches Look through the link beside it (shell/apps/Look), one folder up. Reaching shell/Look itself makes
 # a second Words and Theme there, and a handler finds "Words is not defined" (Clock's flashes once did).
