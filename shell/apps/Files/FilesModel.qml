@@ -20,6 +20,7 @@ Item {
     property bool writable: true
     property var disk: null              // { size, free, mount } in bytes: the disk this folder is on
     property var items: []               // as takumi files list says them
+    property var trashed: ({})           // in the Trash: name -> { from, trashed } (takumi files trashed)
     property bool loaded: false
     property string problem: ""          // why the folder cannot be shown, in words
     property var back: []
@@ -177,6 +178,23 @@ Item {
         if (d >= midnight - 6 * 86400000) return Qt.formatDate(d, "ddd") + " " + hm;
         if (d.getFullYear() === now.getFullYear()) return Qt.formatDate(d, "d MMM");
         return Qt.formatDate(d, "d MMM yyyy");
+    }
+    // In the Trash, where a thing came from and when it went: "from ~/work/b · trashed 09:23".
+    function trashedFrom(item) {
+        const t = inTrash && item ? trashed[item.name] : null;
+        if (!t || !t.from) return "";
+        if (!t.trashed) return Words.tr("from {place}", { place: said(t.from) });
+        const d = new Date(t.trashed * 1000), midnight = new Date(clock * 1000); midnight.setHours(0, 0, 0, 0);
+        return Words.tr("from {place} · trashed {time}", { place: said(t.from), time: d >= midnight ? Qt.formatTime(d, "hh:mm") : when(t.trashed) });
+    }
+    onItemsChanged: {
+        if (!inTrash) trashed = ({});
+        else if (!trashReader.running) trashReader.running = true;
+    }
+    Process {
+        id: trashReader
+        command: ["takumi", "files", "trashed"]
+        stdout: StdioCollector { onStreamFinished: { try { store.trashed = JSON.parse(text); } catch (e) { store.trashed = ({}); } } }
     }
     function exactly(t) { return Qt.formatDateTime(new Date(t * 1000), "d MMMM yyyy, hh:mm:ss"); }
     function kindWords(k, lang) {
@@ -612,6 +630,7 @@ Item {
     property bool readingHistory: false
     property bool restoringVersion: false
     property var versions: []
+    property bool backupsOff: false    // takumi earlier versions said there are no backups at all (status 3)
     property int versionAt: 0
     property int historyRequest: 0
     onHistoryTargetChanged: closeHistory()
@@ -619,6 +638,7 @@ Item {
         historyRequest++;
         showingHistory = false;
         readingHistory = false;
+        backupsOff = false;
         versions = [];
     }
     function showHistory() {
@@ -631,8 +651,9 @@ Item {
         run(["takumi", "earlier", "versions", path], (lines, code, err) => {
             if (request !== historyRequest) return;
             readingHistory = false;
-            if (code !== 0) { closeHistory(); words(err); return; }
-            versions = lines;
+            backupsOff = code === 3;
+            if (code !== 0 && code !== 3) { closeHistory(); words(err); return; }
+            versions = code === 0 ? lines : [];
         });
     }
     function restoreVersion() {
@@ -652,6 +673,9 @@ Item {
             words(folder === here ? copy.words : copy.saved);
         });
     }
+
+    // Backups off: the Palette opens on setting them up, as Earlier's empty day does.
+    function setUpBackups() { Quickshell.execDetached(["takumi", "earlier", "backups"]); }
 
     function undo() {
         if (!undos.length) { words(Words.tr("Nothing to take back")); return; }

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Let phones reach Drop through the firewall, the password asked on the Core's card
+risk: 1
+sudo: yes
+hidden: yes
+undo: firewall deny Drop
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/drop.sh" ]] && { . "$l/drop.sh"; . "$l/core.sh"; break; }; done
+declare -F drop_let_in_from_window >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Run by the Drop window's "Let phones in" (shell/apps/Drop/DropModel.qml), which has no terminal and no
+# conversation: pressing it is the yes, and sudo -A asks for the password on the Core's card. The firewall
+# change itself is takumi firewall allow Drop's (/etc/ufw/user.rules, /etc/ufw/user6.rules, /etc/takumi/firewall).
+# Exit status: 0 phones can reach Drop · 1 still shut (no password given, or the firewall would not take it).
+drop_let_in_from_window || core_fail 1 "A phone still cannot reach Drop: the firewall keeps it out"

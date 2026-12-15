@@ -71,6 +71,9 @@ out2=$(takumi files trash "$D/letter.txt")
 check "a second of the same name is kept apart, not over the first" '[[ "$(jq -r .trashed <<< "$out2")" == "letter 2.txt" && "$(cat "$T/files/letter.txt")" == $'"'"'hello\nsecond line'"'"' && "$(cat "$T/files/letter 2.txt")" == again ]]'
 mkdir -p "$D/odd name%"; out3=$(takumi files trash "$D/odd name%")
 check "a path is written as the specification escapes it" 'grep -qx "Path=$D/odd%20name%25" "$T/info/odd name%.trashinfo"'
+check "what is in the Trash says where it came from and when, each by its name there" 'tr=$(takumi files trashed); [[ "$(jq -r ".[\"odd name%\"].from" <<< "$tr")" == "$D" && "$(jq -r ".[\"letter 2.txt\"].from" <<< "$tr")" == "$D" ]] && (( $(jq -r ".[\"letter.txt\"].trashed" <<< "$tr") > $(date +%s) - 120 ))'
+check "the chooser's folder verb names the folder, and its type is a button, not a caption" 'grep -qF "Words.tr(\"Choose “{name}”\", { name: picker.folderChosen })" shell/apps/Files/Chooser.qml && ! sed -n "/id: formatButton/,/onClicked: menu.open()/p" shell/apps/Files/Chooser.qml | grep -q "flat: true"'
+check "and a Trash row says it: from the folder, trashed when" 'grep -q "from {place} · trashed {time}" shell/apps/Files/FilesModel.qml && grep -q "ledger.store.trashedFrom(modelData)" shell/apps/Files/Ledger.qml && grep -q "\"takumi\", \"files\", \"trashed\"" shell/apps/Files/FilesModel.qml'
 check "putting back: where it was" '[[ "$(takumi files restore "odd name%" | jq -r .to)" == "$D/odd name%" && -d "$D/odd name%" && ! -e "$T/info/odd name%.trashinfo" ]]'
 printf 'taken\n' > "$D/letter.txt"
 check "putting back where the name is taken: beside it, never over it" '[[ "$(takumi files restore "letter.txt" | jq -r .to)" == "$D/letter 2.txt" && "$(cat "$D/letter.txt")" == taken ]]'
@@ -339,5 +342,9 @@ check "choose: closed with nothing chosen is 1" 'rc=0; choose >/dev/null || rc=$
 check "choose: no display is 3, and said" 'rc=0; err=$(FAKE=$C/fake PATH="$C/bin:$PATH" WAYLAND_DISPLAY= DISPLAY= takumi files choose 2>&1) || rc=$?; (( rc == 3 )) && [[ "$err" == *"needs Quickshell and a display"* ]]'
 check "choose: usage is 2; --several only opens" 'rc=0; choose --type x >/dev/null 2>&1 || rc=$?; r2=0; choose --save a --several >/dev/null 2>&1 || r2=$?; (( rc == 2 && r2 == 2 ))'
 check "choose: nothing is left in the runtime folder" '[[ -z "$(find "$XDG_RUNTIME_DIR" -name "takumi-choose.*")" ]]'
+check "Peek makes up no size for a file that went or cannot be read" 'grep -q "!Number.isFinite(peek.d.size) ? \"\"" shell/apps/Files/Peek.qml'
+check "a folder that cannot be read has the way back, or home" 'grep -A8 "id: goBack" shell/apps/Files/FilesPage.qml | grep -q "page.store.goBack()" && grep -A8 "id: goBack" shell/apps/Files/FilesPage.qml | grep -q "visible: page.store.problem !== \"\""'
+check "a folder's front stands at 3:1 or more against the page, worked out from the theme" 'grep -q "kind.inkFor(Sizes.folderContrast)" shell/apps/Files/Kind.qml && awk "/folderContrast:/ { exit !(\$4 >= 3) }" shell/apps/Files/Sizes.qml'
+if command -v node >/dev/null; then check "the least ink that stands at that contrast does, in a light and a dark theme" 'node test/files-folder.js'; fi
 echo "   $n files checks"
 exit $status

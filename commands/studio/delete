@@ -9,14 +9,25 @@ ABOUT
 set -euo pipefail
 # Only what Capture Studio shows: a picture in Screenshots, a video in Recordings, a recording of you in Videos;
 # anything else is left alone. gio moves it to the Trash, never past it; its small picture goes from the cache.
+# Run by the window (TAKUMI_STUDIO=1), it first says its name in the Trash as a line of JSON, {"from", "trashed"},
+# so Ctrl+Z can put it back (takumi files restore); the last line is always what happened, in words.
 # Exit status: 0 in the Trash · 1 it could not be moved · 2 usage · 3 not a capture.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/capture.sh"; . "$l/studio.sh"; break; }; done
-declare -F studio_files >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/studio.sh" ]] && { . "$l/capture.sh"; . "$l/studio.sh"; . "$l/files.sh"; break; }; done
+declare -F studio_files >/dev/null && declare -F files_trash_dir >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
 (( $# == 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi studio delete <file>" >&2; exit 2; }
 f=$1; case "$f" in /*) ;; *) f="$PWD/$f" ;; esac
 studio_known "$f" || { echo "$(basename "$f") is not a screenshot or recording; nothing was moved" >&2; exit 3; }
 command -v gio >/dev/null || { echo "Moving to the Trash needs gio (glib2)" >&2; exit 1; }
 studio_forget "$f"
 gio trash -- "$f" 2>/dev/null || { echo "$(basename "$f") could not be moved to the Trash" >&2; exit 1; }
+if [[ "${TAKUMI_STUDIO:-}" == 1 ]] && command -v jq >/dev/null; then
+  # gio's record of where it came from (the Trash specification's .trashinfo): the newest that names this path.
+  newest=""
+  for info in "$(files_trash_dir)"/info/*.trashinfo; do
+    [[ -f "$info" && "$(files_unuri "$(sed -n 's/^Path=//p' "$info" | head -n 1)")" == "$f" ]] || continue
+    if [[ -z "$newest" || "$info" -nt "$newest" ]]; then newest=$info; fi
+  done
+  [[ -z "$newest" ]] || files_json_line from="$f" trashed="$(basename "$newest" .trashinfo)"
+fi
 echo "Moved $(basename "$f") to the Trash"

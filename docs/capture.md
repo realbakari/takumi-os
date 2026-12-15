@@ -391,10 +391,14 @@ tabular figures, and its verbs:
 | Share nearby | `takumi share <file>`: LocalSend opens with it |
 | Show in Files | `takumi studio show`: Files with it selected |
 | Move to Trash, Delete | asks in place ("Files can put it back"), then `takumi studio delete`: `gio trash`, only for a file the library shows |
+| Put back, `Ctrl+Z` (`Super+Z`) | the capture last moved to the Trash comes back where it was and is selected (`takumi files restore`, the name read from gio's `.trashinfo`) |
 
 Up and Down move one visible row, including across days. On a short row
 the last tile is the nearest choice if the same column is missing.
-Page Up and Page Down scroll the right pane in a short window. Tabbing
+Page Up and Page Down scroll the right pane in a short window, which is never
+narrower than 760 or shorter than 520 (`Sizes.windowMinWidth`,
+`windowMinHeight`): the take row and a column of tiles beside the pane. Sizes
+are on Files' scale, powers of 1024 ("14 KB", "3.2 MB"). Tabbing
 to an action reveals it, as does asking to move a capture to the Trash.
 
 What a verb says shows at the foot of the pane, red only when it failed; the

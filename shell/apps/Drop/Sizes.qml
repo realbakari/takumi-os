@@ -21,6 +21,7 @@ Singleton {
     readonly property int taker:        Style.space(26)        // who is taking it, under the file
     readonly property int tie:          Style.space(18)        // from a file to who takes it
     readonly property int bar:          Style.space(3)         // how far a file has gone
+    readonly property real shutPlate:   0.14                   // the code's opacity while the firewall keeps phones out
     readonly property int verb:         Style.space(32)        // a button's height
     readonly property int dot:          Style.space(6)
     readonly property int listMax:      Style.space(720)       // the lists keep to a measure

@@ -164,16 +164,28 @@ Item {
                 chosen: row.chosen
                 opacity: row.ink
             }
+            // In the Trash: where it came from and when it went, after its name, faint.
+            readonly property string origin: ledger.store.trashedFrom(modelData)
             FileName {
                 id: rowName
                 x: ledger.lead
-                width: ledger.nameRight - ledger.lead
+                width: row.origin === "" ? ledger.nameRight - ledger.lead : Math.min(implicitWidth, Math.round((ledger.nameRight - ledger.lead) * 0.6))
                 height: parent.height
                 visible: ledger.store.renaming !== row.modelData.name
                 name: row.modelData.name
                 folder: row.folder
                 dim: (row.modelData.hidden ? Style.textFaint : 1) * row.ink
                 weight: row.folder ? Font.DemiBold : Font.Medium
+            }
+            Label {
+                visible: row.origin !== "" && rowName.visible
+                x: rowName.x + rowName.width + Style.stepGroup
+                width: Math.max(0, ledger.nameRight - x)
+                anchors.verticalCenter: parent.verticalCenter
+                text: row.origin
+                elide: Text.ElideRight
+                font.pixelSize: Style.caption
+                dim: Style.textFaint * row.ink
             }
             Rename {
                 anchors { left: rowName.left; right: rowName.right; verticalCenter: parent.verticalCenter }

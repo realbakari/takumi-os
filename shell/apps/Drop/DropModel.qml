@@ -16,6 +16,8 @@ Item {
     property bool closed: false
     property string trouble: ""        // why it could not open, in the command's words
     property bool shut: false          // open, but the firewall keeps phones out (you said no to letting it in)
+    readonly property bool lettingIn: letter.running   // "Let phones in" is asking on the Core's card
+    property bool refused: false       // asked again, and still shut
     property string url: ""
     property string address: ""
     property string into: ""
@@ -46,9 +48,11 @@ Item {
     }
     // Files picked in Takumi's file chooser (takumi files choose), offered as if let go on the window.
     function choose() { if (!chooser.running) chooser.running = true; }
+    // Ask again to let phones in: the password on the Core's card (takumi drop let-in). The page stays open.
+    function letIn() { if (!letter.running) { refused = false; letter.running = true; } }
     function reveal(path) { Quickshell.execDetached(["takumi", "app", "open", "files", path.replace(/\/[^\/]*$/, "")]); }
     function start() {
-        opened = false; closed = false; trouble = ""; shut = false; code = []; url = ""; visitors = []; going = []; arrivals = [];
+        opened = false; closed = false; trouble = ""; shut = false; refused = false; code = []; url = ""; visitors = []; going = []; arrivals = [];
         offered = []; address = ""; into = ""; until = 0; clock = Math.floor(Date.now() / 1000);
         startedWith = first.slice();
         page.command = ["takumi", "drop", "serve", "--minutes", String(Sizes.minutes)].concat(first);
@@ -101,6 +105,11 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: store.add(text.split("\n").filter(f => f.trim() !== ""))
         }
+    }
+    Process {
+        id: letter
+        command: ["takumi", "drop", "let-in"]
+        onExited: (exitCode, exitStatus) => { if (exitCode === 0) store.shut = false; else store.refused = true; }
     }
     Process {
         id: page

@@ -45,7 +45,7 @@ Flickable {
                                 : store.closed ? Words.tr("The page could not be opened.")
                                 : Words.tr("Opening a page on this network");
         if (store.closed) return Words.tr("Closed: nothing can be taken or sent now");
-        if (store.shut) return Words.tr("A phone cannot reach this page: the firewall keeps Drop out. Open Drop again to let it in");
+        if (store.shut) return Words.tr("A phone cannot reach this page: the firewall keeps Drop out");
         const n = store.offered.length, parts = [];
         parts.push(n === 0 ? Words.tr("Open to take files from a phone on this network")
                            : Words.n(n, "{n} file is offered to this network", "{n} files are offered to this network"));
@@ -112,6 +112,7 @@ Flickable {
             visible: page.live
             share: page.live ? page.store.remaining / (Sizes.minutes * 60) : 0
             late: page.live && page.store.remaining < 60
+            shut: page.live && page.store.shut
         }
         // Not open: no square is drawn, only what happened and the way back.
         Column {
@@ -132,6 +133,43 @@ Flickable {
             color: face.ink
             dim: 1
             text: Words.tr("No code can be drawn without qrencode. Type the address below into the phone.")
+        }
+        // The firewall keeps phones out: said on the dimmed code, with the one verb that asks again. The password
+        // is asked on the Core's card (takumi drop let-in); the page stays open meanwhile.
+        // On a cleared ground of the page's own colour, so the words never sit on the faded modules.
+        Rectangle {
+            visible: face.shut
+            anchors { centerIn: shutOver; alignWhenCentered: true }
+            width: shutOver.width + Style.stepRegion * 2
+            height: shutOver.height + Style.stepGroup * 2
+            radius: Style.tileRadius
+            color: Theme.background
+        }
+        Column {
+            id: shutOver
+            visible: face.shut
+            anchors { centerIn: face }
+            width: Math.min(Math.max(Math.ceil(shutMeasure.advanceWidth), letIn.width), face.width - Style.stepRegionWide * 2)
+            TextMetrics { id: shutMeasure; font: shutWords.font; text: shutWords.text }
+            spacing: Style.stepGroup
+            Label {
+                id: shutWords
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                font.pixelSize: Style.body
+                font.weight: Font.Medium
+                color: Theme.waitingText
+                text: page.store && page.store.refused ? Words.tr("Still shut: no password was given, or the firewall would not take it")
+                                                       : Words.tr("The firewall keeps phones out")
+            }
+            Verb {
+                id: letIn
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: page.store !== null && !page.store.lettingIn
+                words: page.store && page.store.lettingIn ? Words.tr("Asking on the Core…") : Words.tr("Let phones in")
+                onClicked: page.store.letIn()
+            }
         }
         Column {
             id: under
@@ -158,8 +196,9 @@ Flickable {
                     Label { id: address; width: parent.width; text: page.store ? page.store.url.replace(/^http:\/\//, "") : ""; font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
                 }
             }
-            // What the page is doing now, with a dot that is lit while a phone has it open.
+            // What the page is doing now, with a dot that is lit while a phone has it open. Shut, the plate says it.
             Row {
+                visible: !face.shut
                 width: parent.width
                 readonly property var seen: page.store ? page.store.visitors : []
                 spacing: Style.stepItem

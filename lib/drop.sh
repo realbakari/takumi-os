@@ -389,6 +389,25 @@ drop_let_in() {
   if drop_shut; then takumi firewall allow Drop || return 1; fi
   return 0
 }
+# The askpass that shows a password field on the Core's card (commands/approve/askpass, docs/approvals.md):
+# the session's, else the checkout's beside this library, else the installed one.
+drop_askpass() {
+  local c here
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd) || here=""
+  for c in "${SUDO_ASKPASS:-}" "${here:+$here/commands/approve/askpass}" /usr/lib/takumi/commands/approve/askpass; do
+    [[ -n "$c" && -x "$c" ]] && { printf '%s\n' "$c"; return 0; }
+  done
+  return 1
+}
+# drop_let_in_from_window: the window has no conversation and no terminal, so the allow runs the way the Core
+# runs it (TAKUMI_CORE=1): pressing Open or "Let phones in" is the yes, and sudo -A asks for the password on
+# the Core's card through the askpass, never in an argument. Returns 0 let in (or not shut), 1 still shut.
+drop_let_in_from_window() {
+  drop_shut || return 0
+  local askpass
+  askpass=$(drop_askpass) || return 1
+  printf 'yes\n' | TAKUMI_CORE=1 SUDO_ASKPASS=$askpass takumi firewall allow Drop >/dev/null 2>&1 || return 1
+}
 
 # A count of bytes in words.
 drop_size() {

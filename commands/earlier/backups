@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open the Palette on setting up backups, for "Set up backups" where earlier copies are missing
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Files' Earlier versions say "Backups are off, so there are no earlier copies of <name>" with a "Set up backups"
+# beside it (shell/apps/Files/FilesPage.qml); this is what it runs, as Earlier's empty day does: the running shell's
+# Palette opens on backups, where "Set up backups" (takumi backup setup) is the first row.
+# Exit status: 0 · 1 the shell is not running.
+command -v qs >/dev/null && qs -c takumi ipc --any-display call core search backup >/dev/null 2>&1 || { echo "The Core is not running" >&2; exit 1; }

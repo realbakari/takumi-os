@@ -16,7 +16,8 @@ and is not undone.
 The window keeps the same margin as every Takumi app, 28 pixels on each side,
 with the four pages named in its bar: **Logins**, **Codes**, **New
 password** and **Backup** (Ctrl+1 to 4). Feedback has its own line beneath
-the bar. Sign-in keys are masked while editing. Leaving a form
+the bar, kept in place when there is nothing to say, so the page never moves as
+a notice comes and goes. The Backup page scrolls when the window is short. Sign-in keys are masked while editing. Leaving a form
 clears its secret fields. Switching tabs or leaving the window hides revealed
 passwords and backup keys, including a reply that has not arrived yet.
 
@@ -25,7 +26,8 @@ would show: [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238), SHA-1, SHA-256
 or SHA-512, any period. Add one by pasting the key under a site's QR code, its
 `otpauth://` address, or with **Read its QR code on the screen**, which lets
 you drag over the code (`slurp`, `grim`, `zbarimg`). Pressing a row copies its
-code; the ring is how long it lasts.
+code; the ring is how long it lasts. A code Vault already keeps (the same key,
+made into codes the same way) is not kept twice.
 
 **New password.** 20 characters unless you say (8 to 64), each drawn evenly
 from the kernel's random bytes; the page says how many guesses that is.
@@ -67,6 +69,8 @@ takumi vault key               makes the key when there is none; never prints it
 takumi vault key show          prints the key, one line, to write down
 takumi vault key use           takes a key on standard input, on the computer a copy is going to
 takumi vault import <file>     joins a copy to this Vault; an entry both have becomes the copy's
+takumi vault import --key-on-stdin <file>
+                               the same, opened with another computer's key given on standard input
 ```
 
 The copy is sealed to a key made on this computer and kept in the keyring.
@@ -84,7 +88,11 @@ copy's, so the copy is the one place the post-quantum change reaches.
 
 Nothing readable touches the disk while a copy is made or opened. To move to
 another computer: carry the file, run `takumi vault key use` there and type
-the key, then `takumi vault import`.
+the key, then `takumi vault import`. To bring in a copy made elsewhere without
+giving up this computer's own key, give its key to `import --key-on-stdin`
+instead: it opens that copy only, and this computer's key, which opens its own
+copies, stays as it was. The window's **Bring it in** does that when a key is
+typed beside the file.
 
 ## The commands
 

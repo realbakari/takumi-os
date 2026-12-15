@@ -10,7 +10,7 @@ Singleton {
     readonly property int pad:          Style.stepRegionWide
     readonly property int fieldHeight:  Style.space(40)
     readonly property int rowHeight:    Style.space(56)
-    readonly property int lineHeight:   Style.space(34)   // one line of an open login: what it is, its value, what to do
+    readonly property int lineHeight:   Style.space(40)   // one line of an open login: what it is, its value, what to do (a button, with room round it)
     readonly property int labelWidth:   Style.space(92)
     readonly property int tile:         Style.space(36)   // the letter a login or a code is known by
     readonly property int ringSize:     Style.space(18)

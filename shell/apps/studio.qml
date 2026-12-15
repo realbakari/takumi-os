@@ -30,6 +30,8 @@ ShellRoot {
         visible: !store.away
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
+        // The take row on one line and a library beside the pane: narrower or shorter than this, neither fits.
+        minimumSize: Qt.size(Sizes.windowMinWidth, Sizes.windowMinHeight)
         color: Theme.background
         // Closed by its owner (Super+W, niri's close): the app ends, as an app does.
         onVisibleChanged: if (!visible && !store.away) Qt.quit()
@@ -75,6 +77,8 @@ ShellRoot {
                 case Qt.Key_Delete: if (store.current) store.asking = "delete"; break;
                 case Qt.Key_B: if (!ctrl) root.blur(); else return; break;
                 case Qt.Key_C: if (ctrl) store.act("copy"); else return; break;
+                case Qt.Key_Copy: store.act("copy"); break;          // Copy: Harmony's Super+C
+                case Qt.Key_Z: if (ctrl) store.putBack(); else return; break;   // and Super+Z, which Harmony sends as Ctrl+Z
                 default: return;
                 }
                 event.accepted = true;

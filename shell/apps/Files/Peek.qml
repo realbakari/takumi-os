@@ -201,7 +201,9 @@ Rectangle {
         Reading { head: Words.tr("Kind"); mono: false; value: peek.d ? peek.store.kindWords(peek.k, peek.d.lang) : "" }
         Reading {
             head: Words.tr("Size")
+            // A file that went, or cannot be read, has no size: the stage says why, and no reading is made up.
             value: !peek.d ? "" : peek.k === "folder" ? (peek.d.count !== undefined ? Words.n(peek.d.count, "{n} item", "{n} items") : "")
+                 : !Number.isFinite(peek.d.size) ? ""
                  : peek.store.size(peek.d.size) + (peek.d.size >= 1024 ? " · " + Words.tr("{n} bytes", { n: peek.bytes(peek.d.size) }) : "")
         }
         Reading { head: Words.tr("Changed"); value: peek.d ? peek.store.exactly(peek.d.modified) : "" }

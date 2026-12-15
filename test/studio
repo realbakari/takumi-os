@@ -227,6 +227,24 @@ check "nor a video of yours in Videos that is no recording" '[[ "$(run delete "$
 printf m > "$vids/Recording 2026-12-07 11-00-00.mp4"
 check "a recording of you is" '[[ "$(run delete "$vids/Recording 2026-12-07 11-00-00.mp4")" == 0\|* ]]'
 
+# From the window, the name in the Trash is said first, so Ctrl+Z can put it back; at a terminal, only words.
+cp "$t/bin/gio" "$t/gio.plain"
+cat > "$t/bin/gio" <<'FAKE'
+#!/bin/sh
+for last; do :; done
+tr="$HOME/.local/share/Trash"; mkdir -p "$tr/files" "$tr/info"
+n=$(basename "$last"); u=$(printf %s "$last" | sed "s/ /%20/g; s/(/%28/g; s/)/%29/g")
+printf '[Trash Info]\nPath=%s\nDeletionDate=2026-12-07T10:00:00\n' "$u" > "$tr/info/$n.trashinfo" && mv "$last" "$tr/files/$n"
+FAKE
+chmod +x "$t/bin/gio"
+p="$shots/shot (two).png"; printf picture > "$p"
+out=$(TAKUMI_STUDIO=1 commands/studio/delete "$p" 2>&1)
+check "from the window, its name in the Trash first, then the words" '[[ "$(head -n 1 <<< "$out" | jq -r .trashed)" == "shot (two).png" && "$(tail -n 1 <<< "$out")" == "Moved shot (two).png to the Trash" ]]'
+check "and takumi files restore puts it back where it was" 'commands/files/restore "shot (two).png" >/dev/null && [[ -f "$p" ]]'
+check "at a terminal, only words" '[[ "$(commands/studio/delete "$p" 2>&1)" == "Moved shot (two).png to the Trash" ]]'
+check "the window keeps the name, and Ctrl+Z (Super+Z) runs the restore" 'grep -q "\"takumi\", \"files\", \"restore\"" shell/apps/Studio/Library.qml && grep -q "Qt.Key_Z: if (ctrl) store.putBack()" shell/apps/studio.qml'
+mv "$t/gio.plain" "$t/bin/gio"
+
 # --- Trimming, through the Core ---
 
 check "from the window: the Core opens on the row that trims it" '[[ "$(run trim "$v")" == "0|The Core asks which part of talk #1.mp4 to keep" ]] && grep -qx "qs -c takumi ipc --any-display call core search trim talk #1.mp4" "$FAKE/calls"'
@@ -266,6 +284,10 @@ check "a window of its own, titled as niri finds it, apart from the shell" 'grep
 check "red only where something failed or is taken away" '[[ "$(grep -l "Theme.danger" shell/apps/studio.qml shell/apps/Studio/*.qml | tr "\n" " ")" == "shell/apps/Studio/Detail.qml shell/apps/Studio/Verb.qml " ]]'
 check "every command the window runs exists" 'for c in "studio list" "studio copy" "studio text" "studio trim" "studio show" "studio delete" "studio blur" "studio faces" "screen markup" "screen shot" "screen record" "screen text" "video camera" "share shrink"; do [[ -x "commands/${c% *}/${c#* }" ]] || exit 1; done'
 
+check "Copy is Ctrl+C and Harmony's Super+C (Qt.Key_Copy)" 'grep -q "case Qt.Key_Copy: store.act(\"copy\")" "$q"'
+check "the window keeps a least size, from its own sizes" 'grep -q "minimumSize: Qt.size(Sizes.windowMinWidth, Sizes.windowMinHeight)" "$q"'
+check "its take buttons have the one corner of a text button, not a capsule" 'grep -q "radius: Math.min(height / 2, Style.buttonRadius)" shell/apps/Studio/TakeButton.qml && ! grep -q "radius: height / 2$" shell/apps/Studio/TakeButton.qml'
+check "sizes on Files' scale: powers of 1024" 'grep -q "v >= 1024" shell/apps/Studio/Library.qml && ! grep -q "1e6\|kB" shell/apps/Studio/Library.qml'
 if command -v node >/dev/null; then check "up and down honour short rows and day boundaries" "node test/studio-navigation.js"; fi
 echo "   $n studio checks"
 exit $status

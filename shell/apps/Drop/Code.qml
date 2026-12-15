@@ -6,7 +6,8 @@
 // It is always dark on light, whichever of the theme's two inks is which, with four modules of clear ground
 // round it, because that is what cameras read. Round the plate runs the time the page has left, a line that
 // shortens as it goes and turns amber in the last minute. Every module is the address; nothing is drawn
-// without one.
+// without one. While the firewall keeps phones out (shut) the plate dims and its line is amber all round:
+// the code cannot be used until you let phones in, and the page says so over it (DropPage.qml).
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -16,6 +17,7 @@ Rectangle {
     property var rows: []
     property real share: 1                 // of the time the page stays open, what is left
     property bool late: false              // the last minute
+    property bool shut: false              // the firewall keeps phones out: the plate dims, its line is amber
     readonly property bool lightGround: Theme.background.hslLightness > Theme.foreground.hslLightness
     readonly property color ground: lightGround ? Theme.background : Theme.foreground
     readonly property color ink: lightGround ? Theme.foreground : Theme.background
@@ -28,12 +30,14 @@ Rectangle {
     readonly property int markModules: { const m = Math.round(count * Sizes.markShare); return m % 2 ? m : m + 1; }
     readonly property int clearFrom: Math.floor((count - markModules) / 2) - 1
     readonly property int clearTo: clearFrom + markModules + 1
-    color: ground
+    color: shut ? Theme.withAlpha(ground, Sizes.shutPlate) : ground
     radius: Style.tileRadius
+    Behavior on color { ColorAnimation { duration: Style.gentle(Style.swap) } }
     onRowsChanged: modules.requestPaint()
     onThemeChanged: { modules.requestPaint(); ring.requestPaint(); }
     onShareChanged: ring.requestPaint()
     onLateChanged: ring.requestPaint()
+    onShutChanged: ring.requestPaint()
 
     function dark(x, y) {
         if (x < 0 || y < 0 || y >= count || x >= count) return false;
@@ -45,6 +49,8 @@ Rectangle {
     Canvas {
         id: modules
         anchors.fill: parent
+        opacity: face.shut ? Sizes.shutPlate : 1
+        Behavior on opacity { NumberAnimation { duration: Style.gentle(Style.swap) } }
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         onPaint: {
@@ -87,7 +93,7 @@ Rectangle {
 
     // Takumi's mark in the middle, on the ground the modules were cleared from.
     Emblem {
-        visible: face.count > 0
+        visible: face.count > 0 && !face.shut
         size: face.cell * face.markModules
         x: face.x0 + face.cell * Math.floor((face.count - face.markModules) / 2)
         y: face.y0 + face.cell * Math.floor((face.count - face.markModules) / 2)
@@ -117,11 +123,11 @@ Rectangle {
             ctx.lineWidth = Style.hairline;
             ctx.strokeStyle = Theme.tint(Style.lineHair);
             ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
-            let want = all * Math.max(0, Math.min(1, face.share));
+            let want = face.shut ? all : all * Math.max(0, Math.min(1, face.share));
             if (want <= 0) return;
             ctx.lineWidth = lw;
             ctx.lineCap = "round";
-            ctx.strokeStyle = face.late ? Theme.waiting : Theme.accent;
+            ctx.strokeStyle = face.shut || face.late ? Theme.waiting : Theme.accent;
             ctx.beginPath();
             ctx.moveTo(pts[0][0], pts[0][1]);
             for (let i = 1; i < pts.length && want > 0; i++) {

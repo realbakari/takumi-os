@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../Look"
 
 QtObject {
     id: model
@@ -41,7 +42,7 @@ QtObject {
     function scan() { run(["takumi", "vault", "scan"]); }
     function reveal(id, command) {
         hide();
-        if (showProc.running) { say("Wait for Vault to finish reading, then try again"); return; }
+        if (showProc.running) { say(Words.tr("Wait for Vault to finish reading, then try again")); return; }
         showProc.id = id;
         showProc.command = command;
         showProc.running = true;
@@ -55,23 +56,23 @@ QtObject {
         makeProc.running = true;
     }
     // A sealed copy: written to Documents; its key shown like a password; one brought in, with its key if it came
-    // from another computer (the key goes to the command's input, then the copy is opened).
-    function exportCopy() { run(["takumi", "vault", "export"], "A sealed copy is at "); }
+    // from another computer. That key goes to the command's input and opens this one copy only: this computer's
+    // own Vault key is never replaced by it (takumi vault import --key-on-stdin).
+    function exportCopy() { run(["takumi", "vault", "export"], "export"); }
     function showKey() { reveal("key", ["takumi", "vault", "key", "show"]); }
     function copyKey() { if (shownId === "key" && shown) send(["takumi", "vault", "clip"], null, shown); }
     function importCopy(file, key) {
-        if (key) { then = ["takumi", "vault", "import", file]; send(["takumi", "vault", "key", "use"], null, key); }
+        if (key) send(["takumi", "vault", "import", "--key-on-stdin", file], null, key);
         else run(["takumi", "vault", "import", file]);
     }
-    property var then: null            // the command that follows the one being sent
     function copyMade() { if (made) send(["takumi", "vault", "clip"], null, made); }
     // login: { id, name, username, url, notes, password, seed }; password and seed are left out to keep them.
     function save(login) { send(["takumi", "vault", "save"], login); }
     function addCode(text, issuer, account) { send(["takumi", "vault", "add-code"], { text: text, issuer: issuer, account: account }); }
 
-    function run(command, before) {
+    function run(command, kind) {
         if (actProc.running) return;
-        actProc.before = before || "";
+        actProc.kind = kind || "";
         actProc.command = command;
         actProc.running = true;
     }
@@ -131,7 +132,7 @@ QtObject {
         stdout: StdioCollector {
             onStreamFinished: { const t = text.replace(/\n$/, ""); if (t && showProc.id !== "") { model.shown = t; model.shownId = showProc.id; } }
         }
-        onExited: code => { if (code !== 0 && showProc.id !== "") model.say(showProc.id === "key" ? "The key could not be read" : "Vault has no password for that login"); }
+        onExited: code => { if (code !== 0 && showProc.id !== "") model.say(showProc.id === "key" ? Words.tr("The key could not be read") : Words.tr("Vault has no password for that login")); }
     }
     property Process makeProc: Process {
         stdout: StdioCollector {
@@ -140,8 +141,15 @@ QtObject {
     }
     // Copying, removing, reading a QR code: the command's last line is what happened.
     property Process actProc: Process {
-        property string before: ""
-        stdout: StdioCollector { onStreamFinished: { const t = text.trim(); if (t) model.say(actProc.before + t.split("\n").pop()); } }
+        property string kind: ""           // "export": the line is where the copy was written
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim().split("\n").pop();
+                if (!t) return;
+                if (actProc.kind === "export" && t.startsWith("/")) model.say(Words.tr("A sealed copy is at {path}", { path: t.replace(Quickshell.env("HOME") + "/", "~/") }));
+                else model.say(t);
+            }
+        }
         stderr: StdioCollector { onStreamFinished: { const t = text.trim(); if (t) model.say(t.split("\n").pop()); } }
         onExited: model.refresh()
     }
@@ -156,11 +164,7 @@ QtObject {
                 if (/^[0-9a-f]{8}$/.test(t)) model.saved(t); else if (t) model.say(t);
             }
         }
-        onExited: code => {
-            stdinEnabled = true;
-            const next = model.then; model.then = null;
-            if (next && code === 0) model.run(next); else model.refresh();
-        }
+        onExited: code => { stdinEnabled = true; model.refresh(); }
     }
 
     Component.onCompleted: { refresh(); make(); }

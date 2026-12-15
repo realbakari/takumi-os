@@ -222,7 +222,12 @@ check "a version restic cannot read fails in words, and leaves nothing half-writ
 rm -f "$FAKE/gone"
 mv "$HOME/.config/takumi/backup.toml" "$t/backup.toml"
 check "with backups off, restoring says why" 'rc=0; takumi earlier restore "$s2" "$d/Report.odt" >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+mv "$rows" "$t/rows.tsv"
+check "with backups off and nothing indexed, versions says so (3), for Files to say why" 'rc=0; e=$(takumi earlier versions "$d/Report.odt" 2>&1 >/dev/null) || rc=$?; (( rc == 3 )) && [[ "$e" == "Backups are off, so there are no earlier copies" ]]'
 mv "$t/backup.toml" "$HOME/.config/takumi/backup.toml"
+check "with backups on and nothing indexed yet, nothing, and 0" 'out=$(takumi earlier versions "$d/Report.odt") && [[ -z "$out" ]]'
+mv "$t/rows.tsv" "$rows"
+check "Files says backups are off, with the way to set them up" 'grep -q "backupsOff = code === 3" shell/apps/Files/FilesModel.qml && grep -q "Backups are off, so there are no earlier copies of {name}" shell/apps/Files/FilesPage.qml && grep -q "\"takumi\", \"earlier\", \"backups\"" shell/apps/Files/FilesModel.qml && [[ -x commands/earlier/backups ]]'
 
 # A backup restic let go takes its rows with it.
 jq --arg s1 "$s1" '[.[] | select(.id != $s1)]' "$FAKE/snapshots.json" > "$FAKE/s.json" && mv "$FAKE/s.json" "$FAKE/snapshots.json"
@@ -280,6 +285,8 @@ takumi earlier open --files
 check "an open window goes there instead" 'grep -q "^qs -p $repo/shell/apps/earlier.qml ipc --any-display call earlier go 0 files$" "$FAKE/calls" && ! grep -q systemd-run "$FAKE/calls"'
 check "words that are not a time are refused" '! takumi earlier open "the party" >/dev/null 2>&1'
 check "the window answers go, not show or listen, and is not part of the shell" 'grep -q "function go(at: string, filter: string): void" shell/apps/earlier.qml && ! grep -qE "import \"\.\./(Core|Sky)\"" shell/apps/earlier.qml && ! grep -q "apps/" shell/shell.qml'
+check "the band above the moments and the footer stand on the page's ground, over the list" 'f=shell/apps/Earlier/EarlierPage.qml; grep -A3 "id: band" "$f" | grep -q "z: 1" && grep -A5 "id: band" "$f" | grep -q "height: list.y" && grep -A2 "id: foot$" "$f" | grep -q "z: 2" && grep -A6 "id: foot$" "$f" | grep -q "anchors.fill: parent; color: Theme.background"'
+check "the footer's two statements have a dot between them" 'grep -A8 "id: between" shell/apps/Earlier/EarlierPage.qml | grep -q "text: \"·\""'
 check "the window's parts that draw import the look and the parts" '( for f in shell/apps/Earlier/*.qml; do grep -qE "^ *(Label|Icon|Pressable) \{" "$f" || continue; grep -q "^import \"../Look\"" "$f" && grep -q "^import \"../Parts\"" "$f" || exit 1; done )'
 check "the app has an entry, a face and a row in the faces table" '[[ -f default/applications/takumi-earlier.desktop && -f default/app-faces/takumi-earlier.svg ]] && grep -q "^Icon=takumi-earlier$" default/applications/takumi-earlier.desktop && awk -F"\t" "\$3 == \"takumi-earlier\"" default/app-faces/apps.tsv | grep -q .'
 check "the installer puts Takumi's apps where menus find them" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'

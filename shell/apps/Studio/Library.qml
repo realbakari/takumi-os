@@ -168,10 +168,13 @@ Item {
     }
     function name(path) { return String(path).split("/").pop(); }
     function isPicture(c) { return !!c && c.kind === "shot"; }
+    // On Files' and Peek's one scale (FilesModel.size): powers of 1024, "14 KB", "3.2 MB".
     function bytesWord(b) {
-        if (b >= 1e9) return (b / 1e9).toFixed(b < 1e10 ? 1 : 0) + " GB";
-        if (b >= 1e6) return (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + " MB";
-        return Math.max(1, Math.round(b / 1e3)) + " kB";
+        if (b < 1024) return Words.n(b, "{n} byte", "{n} bytes");
+        const units = ["KB", "MB", "GB", "TB", "PB"];
+        let v = b, i = -1;
+        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+        return (v < 10 ? v.toFixed(1) : String(Math.round(v))) + " " + units[i];
     }
     function clock(s) {
         const t = Math.round(s), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60;
@@ -191,6 +194,22 @@ Item {
     // --- Doing ---
 
     property string asking: ""          // a verb waiting for a second yes (delete)
+    property var trashed: null          // the capture last moved to the Trash: { name (in the Trash), path }, for Ctrl+Z
+
+    // Ctrl+Z: the capture last moved to the Trash comes back where it was, and is selected again.
+    function putBack() {
+        const t = trashed;
+        if (!t) { say(Words.tr("Nothing to put back")); return; }
+        run(Words.tr("Putting it back…"), ["takumi", "files", "restore", t.name], (code, out, err) => {
+            if (code !== 0) { say(told(code, out, err, Words.tr("It could not be put back")), true); return; }
+            trashed = null;
+            let to = t.path;
+            try { to = JSON.parse(out.filter(l => l.startsWith("{")).pop()).to || to; } catch (e) {}
+            wanted = to;
+            say(Words.tr("Put back {name}", { name: name(to) }));
+            refresh();
+        });
+    }
 
     Process {
         id: worker
@@ -269,7 +288,11 @@ Item {
         case "delete":
             asking = "";
             run(Words.tr("Moving to the Trash…"), ["takumi", "studio", "delete", p], (code, out, err) => {
-                say(told(code, out, err, Words.tr("Moved to the Trash")), code !== 0);
+                let into = "";
+                try { into = JSON.parse(out.filter(l => l.startsWith("{")).pop() || "{}").trashed || ""; } catch (e) {}
+                trashed = code === 0 && into ? { name: into, path: p } : null;
+                if (trashed) say(Words.tr("Moved {name} to the Trash. Ctrl+Z puts it back", { name: n }));
+                else say(told(code, out.filter(l => !l.startsWith("{")), err, Words.tr("Moved to the Trash")), code !== 0);
                 if (code === 0) {
                     const i = captures.findIndex(x => x.path === p);
                     const next = captures[i + 1] ?? captures[i - 1];

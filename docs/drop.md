@@ -69,9 +69,13 @@ still going is let finish), when the window is closed, and when whoever opened i
   nowhere else.
 
 With the firewall on, phones cannot reach it until Drop is let in: `takumi drop` and its window ask once
-(`takumi firewall allow Drop`, [firewall.md](firewall.md)). The window asks beside the page as it opens, the password on the
-Core's card; told no, it opens anyway and says a phone cannot reach it. A network that keeps its devices
-apart (a guest or hotel Wi-Fi's "client isolation") keeps the phone out whatever the firewall says.
+(`takumi firewall allow Drop`, [firewall.md](firewall.md)). In the Core or at a terminal, `takumi drop open`
+asks there. Opened any other way (its app entry, the Palette row, Files' "Offer to a phone", Open With), the
+window asks beside the page as it opens: pressing Open is the yes, and the allow runs as the Core runs it
+(`TAKUMI_CORE=1`, `sudo -A` through `takumi approve askpass`), so the password is asked on the Core's card and
+never passed as an argument. Told no, the page opens anyway, shut: its code dims, its line turns amber, and
+"Let phones in" (`takumi drop let-in`) asks again. A network that keeps its devices apart (a guest or hotel
+Wi-Fi's "client isolation") keeps the phone out whatever the firewall says.
 
 ## How it works
 
@@ -86,7 +90,8 @@ as rows of 1 and 0; without it the address is typed.
 
 ```
 shell/apps/drop.qml, shell/apps/Drop/        the window: DropModel (what the page said), DropPage, Code, Sizes
-commands/drop/main, stop, open, serve, add   the commands
+commands/drop/main, stop, open, serve, add,  the commands
+  let-in
 lib/drop.sh                                  the page and its server
 etc/ufw/applications.d/takumi                the firewall's name for it: [Drop], 53319/tcp
 default/applications/takumi-drop.desktop     its app entry

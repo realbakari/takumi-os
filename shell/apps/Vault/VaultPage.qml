@@ -50,14 +50,14 @@ FocusScope {
         nameField.take();
     }
     function keepLogin() {
-        if (nameField.text.trim() === "") { store.say("A login needs a name"); nameField.take(); return; }
+        if (nameField.text.trim() === "") { store.say(Words.tr("A login needs a name")); nameField.take(); return; }
         const login = { id: form.id, name: nameField.text, username: userField.text, url: urlField.text, notes: notesField.text };
         if (passField.text !== "") login.password = passField.text;
         if (seedField.text.trim() !== "") login.seed = seedField.text; else if (dropCode) login.seed = "";
         store.save(login);
     }
     function keepCode() {
-        if (codeText.text.trim() === "") { store.say("Paste the key the site shows first"); codeText.take(); return; }
+        if (codeText.text.trim() === "") { store.say(Words.tr("Paste the key the site shows first")); codeText.take(); return; }
         store.addCode(codeText.text, codeSite.text, codeAccount.text);
     }
     function back() {
@@ -73,8 +73,8 @@ FocusScope {
     Connections {
         target: page.store
         function onSaved(id) {
-            if (page.form !== null) { page.form = null; passField.text = ""; seedField.text = ""; page.openId = id; page.store.say("Kept in Vault"); }
-            if (page.addingCode) { page.addingCode = false; codeText.text = ""; codeSite.text = ""; codeAccount.text = ""; page.store.say("The code is in Vault"); }
+            if (page.form !== null) { page.form = null; passField.text = ""; seedField.text = ""; page.openId = id; page.store.say(Words.tr("Kept in Vault")); }
+            if (page.addingCode) { page.addingCode = false; codeText.text = ""; codeSite.text = ""; codeAccount.text = ""; page.store.say(Words.tr("The code is in Vault")); }
         }
     }
     onModeChanged: { askId = ""; store.hide(); if (mode !== "make" && mode !== "copy" && form === null && !addingCode) search.take(); }
@@ -90,24 +90,25 @@ FocusScope {
         }
     }
 
-    // A word you press. strong: the one thing this place is for. danger: it takes something away.
-    component Act: Pressable {
+    // A word you press (Parts/AppAction.qml): text buttons share one corner (Style.buttonRadius) and a faint fill at
+    // rest, so they read as buttons. strong: the one thing this place is for, filled with the accent. danger: it
+    // takes something away, red words and a red hairline. The Tab key reaches it; Space or Return presses it.
+    component Act: AppAction {
         id: act
         property string text: ""
         property bool strong: false
-        property bool danger: false
         implicitWidth: actText.implicitWidth + Style.stepGroup * 2
         implicitHeight: Sizes.buttonHeight
         accessibleName: text
-        color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : (strong ? Theme.accentTint(Style.fillSelected) : "transparent")
+        primary: strong && !danger
         Text {
             id: actText
             anchors.centerIn: parent
             text: act.text
-            color: act.danger ? Theme.danger : (act.strong ? Theme.accent : Theme.foreground)
+            color: act.ink
             font.family: Style.uiFamily
             font.pixelSize: Style.body
-            font.weight: act.strong ? 500 : 400
+            font.weight: act.labelWeight
         }
     }
 
@@ -176,7 +177,7 @@ FocusScope {
             id: peek
             visible: field.secret && input.text !== ""
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            text: field.plain ? "Hide" : "Show"
+            text: field.plain ? Words.tr("Hide") : Words.tr("Show")
             onClicked: field.plain = !field.plain
         }
         Rectangle {
@@ -215,7 +216,7 @@ FocusScope {
             font.family: line.mono ? Style.monoFamily : Style.uiFamily
             font.pixelSize: Style.body
         }
-        Row { id: actRow; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
+        Row { id: actRow; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: Style.stepTight }
     }
 
     Item {
@@ -226,14 +227,16 @@ FocusScope {
         x: Sizes.pad
         y: Sizes.pad
 
-        // What just happened, on a line of its own under the window's bar (the four pages are named in it)
+        // What just happened, on a line of its own under the window's bar (the four pages are named in it), in the
+        // window's top margin. Its place is kept when there is nothing to say, so the page never moves as a notice
+        // comes and goes, and the page itself keeps the margin every app keeps.
+        FontMetrics { id: captionLine; font.family: Style.uiFamily; font.pixelSize: Style.caption }
         Text {
             id: feedback
             width: parent.width
-            visible: text !== ""
-            height: visible ? implicitHeight + Style.stepTight : 0
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
+            anchors.bottom: parent.top; anchors.bottomMargin: Style.stepTight
+            height: Math.ceil(captionLine.height)
+            verticalAlignment: Text.AlignVCenter
             elide: Text.ElideMiddle
             text: page.store.notice
             color: Theme.withAlpha(Theme.foreground, Style.textDim)
@@ -244,11 +247,11 @@ FocusScope {
         // The list could not be read: say so, and touch nothing
         Text {
             visible: page.store.problem !== ""
-            anchors.top: feedback.bottom
+            anchors.top: parent.top
             width: parent.width
             wrapMode: Text.Wrap
-            text: page.store.problem + ". Nothing has been changed."
-            color: Theme.waiting
+            text: Words.tr("{problem}. Nothing has been changed.", { problem: page.store.problem })
+            color: Theme.waitingText
             font.family: Style.uiFamily
             font.pixelSize: Style.body
         }
@@ -256,7 +259,7 @@ FocusScope {
         Item {
             id: body
             visible: page.store.problem === ""
-            anchors.top: feedback.bottom
+            anchors.top: parent.top
             anchors.bottom: foot.top; anchors.bottomMargin: Style.stepItem
             width: parent.width
 
@@ -270,7 +273,7 @@ FocusScope {
                     id: search
                     find: true
                     anchors.left: parent.left; anchors.right: addAct.left; anchors.rightMargin: Style.stepGroup
-                    hint: page.mode === "codes" ? "Find a code" : "Find a login"
+                    hint: page.mode === "codes" ? Words.tr("Find a code") : Words.tr("Find a login")
                     // Enter takes the first one found: a login opens, a code is copied
                     onAccepted: {
                         if (page.mode === "codes") { if (page.foundCodes.length > 0) page.store.copy(page.foundCodes[0].id, "code"); }
@@ -281,7 +284,7 @@ FocusScope {
                     id: addAct
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                     strong: true
-                    text: page.mode === "codes" ? "Add a code" : "Add a login"
+                    text: page.mode === "codes" ? Words.tr("Add a code") : Words.tr("Add a login")
                     onClicked: { if (page.mode === "codes") { page.addingCode = true; codeText.take(); } else page.writeLogin(null, ""); }
                 }
             }
@@ -373,20 +376,20 @@ FocusScope {
 
                         Line {
                             visible: login.modelData.username !== ""
-                            label: "Name"
+                            label: Words.tr("Name")
                             value: login.modelData.username
-                            Act { text: "Copy"; onClicked: page.store.copy(login.modelData.id, "username") }
+                            Act { text: Words.tr("Copy"); onClicked: page.store.copy(login.modelData.id, "username") }
                         }
                         Line {
-                            label: "Password"
+                            label: Words.tr("Password")
                             mono: true
                             value: login.seen ? page.store.shown : "••••••••••••"
-                            Act { text: login.seen ? "Hide" : "Show"; onClicked: login.seen ? page.store.hide() : page.store.show(login.modelData.id) }
-                            Act { text: "Copy"; onClicked: page.store.copy(login.modelData.id, "password") }
+                            Act { text: login.seen ? Words.tr("Hide") : Words.tr("Show"); onClicked: login.seen ? page.store.hide() : page.store.show(login.modelData.id) }
+                            Act { text: Words.tr("Copy"); onClicked: page.store.copy(login.modelData.id, "password") }
                         }
                         Line {
                             visible: login.modelData.code === true
-                            label: "Code"
+                            label: Words.tr("Code")
                             mono: true
                             value: page.store.spaced(page.store.code(login.modelData.id)) || "…"
                             Ring {
@@ -394,9 +397,9 @@ FocusScope {
                                 period: login.modelData.period || 30
                                 remaining: page.store.left(login.modelData.id)
                             }
-                            Act { text: "Copy"; onClicked: page.store.copy(login.modelData.id, "code") }
+                            Act { text: Words.tr("Copy"); onClicked: page.store.copy(login.modelData.id, "code") }
                         }
-                        Line { visible: login.modelData.url !== ""; label: "Address"; value: login.modelData.url }
+                        Line { visible: login.modelData.url !== ""; label: Words.tr("Address"); value: login.modelData.url }
                         Text {
                             visible: login.modelData.notes !== ""
                             width: parent.width
@@ -409,21 +412,30 @@ FocusScope {
                         }
                         Row {
                             visible: !login.asked
-                            Act { text: "Change"; onClicked: page.writeLogin(login.modelData, "") }
-                            Act { text: "Take out"; onClicked: page.askId = login.modelData.id }
+                            topPadding: Style.stepTight
+                            spacing: Style.stepItem
+                            Act { text: Words.tr("Change"); onClicked: page.writeLogin(login.modelData, "") }
+                            Act { text: Words.tr("Take out"); danger: true; onClicked: page.askId = login.modelData.id }
                         }
-                        Row {
+                        // Asked first: the question wraps to the box, and its two answers sit under it.
+                        Column {
                             visible: login.asked
+                            width: parent.width
+                            topPadding: Style.stepTight
                             spacing: Style.stepItem
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "Take " + login.modelData.name + " and its password out? This is not undone."
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                text: Words.tr("Take {name} and its password out? This is not undone.", { name: login.modelData.name })
                                 color: Theme.foreground
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.body
                             }
-                            Act { text: "Take out"; danger: true; onClicked: { page.askId = ""; page.openId = ""; page.store.remove(login.modelData.id); } }
-                            Act { text: "Keep"; onClicked: page.askId = "" }
+                            Row {
+                                spacing: Style.stepItem
+                                Act { text: Words.tr("Take out"); danger: true; onClicked: { page.askId = ""; page.openId = ""; page.store.remove(login.modelData.id); } }
+                                Act { text: Words.tr("Keep"); onClicked: page.askId = "" }
+                            }
                         }
                     }
                     }
@@ -435,8 +447,8 @@ FocusScope {
                 anchors.top: bar.bottom; anchors.topMargin: Style.stepRegion
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: page.query !== "" ? "No login has “" + page.query.trim() + "” in its name."
-                    : "No logins yet. Add one, and its password is kept where your other keys are."
+                text: page.query !== "" ? Words.tr("No login has “{query}” in its name.", { query: page.query.trim() })
+                    : Words.tr("No logins yet. Add one, and its password is kept where your other keys are.")
                 color: Theme.muted
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
@@ -447,8 +459,8 @@ FocusScope {
                 visible: page.mode === "logins" && page.form !== null
                 width: parent.width
                 spacing: Style.stepTight
-                Field { id: nameField; width: parent.width; hint: "What it is for: GitHub, the bank"; onAccepted: userField.take() }
-                Field { id: userField; width: parent.width; hint: "Who you are there: a name or an email address"; onAccepted: passField.take() }
+                Field { id: nameField; width: parent.width; hint: Words.tr("What it is for: GitHub, the bank"); onAccepted: userField.take() }
+                Field { id: userField; width: parent.width; hint: Words.tr("Who you are there: a name or an email address"); onAccepted: passField.take() }
                 Item {
                     width: parent.width
                     height: Sizes.fieldHeight
@@ -456,35 +468,35 @@ FocusScope {
                         id: passField
                         anchors.left: parent.left; anchors.right: makeOne.left; anchors.rightMargin: Style.stepItem
                         secret: true
-                        hint: page.form !== null && page.form.id !== "" ? "New password (optional)" : "Password"
+                        hint: page.form !== null && page.form.id !== "" ? Words.tr("New password (optional)") : Words.tr("Password")
                         onAccepted: urlField.take()
                     }
                     Act {
                         id: makeOne
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        text: "Make one"
+                        text: Words.tr("Make one")
                         onClicked: { passField.text = page.store.made; passField.plain = true; page.store.make(); }
                     }
                 }
-                Field { id: urlField; width: parent.width; hint: "Its address, if you like"; onAccepted: seedField.take() }
+                Field { id: urlField; width: parent.width; hint: Words.tr("Its address, if you like"); onAccepted: seedField.take() }
                 Field {
                     id: seedField
                     secret: true
                     width: parent.width
                     mono: true
-                    hint: page.form !== null && page.form.code && !page.dropCode ? "New sign-in code key (optional)"
-                        : "Sign-in key under the QR code (optional)"
+                    hint: page.form !== null && page.form.code && !page.dropCode ? Words.tr("New sign-in code key (optional)")
+                        : Words.tr("Sign-in key under the QR code (optional)")
                     onAccepted: notesField.take()
                 }
-                Field { id: notesField; width: parent.width; hint: "A note"; onAccepted: page.keepLogin() }
+                Field { id: notesField; width: parent.width; hint: Words.tr("A note"); onAccepted: page.keepLogin() }
                 Row {
                     topPadding: Style.stepGroup
                     spacing: Style.stepItem
-                    Act { text: "Keep"; strong: true; onClicked: page.keepLogin() }
-                    Act { text: "Cancel"; onClicked: page.back() }
+                    Act { text: Words.tr("Keep"); strong: true; onClicked: page.keepLogin() }
+                    Act { text: Words.tr("Cancel"); onClicked: page.back() }
                     Act {
                         visible: page.form !== null && page.form.code
-                        text: page.dropCode ? "Its code will be taken off" : "Take its code off"
+                        text: page.dropCode ? Words.tr("Its code will be taken off") : Words.tr("Take its code off")
                         onClicked: page.dropCode = !page.dropCode
                     }
                 }
@@ -496,15 +508,15 @@ FocusScope {
                 visible: page.mode === "codes" && page.addingCode
                 width: parent.width
                 spacing: Style.stepTight
-                Field { id: codeText; secret: true; width: parent.width; mono: true; hint: "The key the site shows, or its otpauth:// address"; onAccepted: page.keepCode() }
-                Field { id: codeSite; width: parent.width; hint: "The site: GitHub"; onAccepted: page.keepCode() }
-                Field { id: codeAccount; width: parent.width; hint: "Your account there"; onAccepted: page.keepCode() }
+                Field { id: codeText; secret: true; width: parent.width; mono: true; hint: Words.tr("The key the site shows, or its otpauth:// address"); onAccepted: page.keepCode() }
+                Field { id: codeSite; width: parent.width; hint: Words.tr("The site: GitHub"); onAccepted: page.keepCode() }
+                Field { id: codeAccount; width: parent.width; hint: Words.tr("Your account there"); onAccepted: page.keepCode() }
                 Row {
                     topPadding: Style.stepGroup
                     spacing: Style.stepItem
-                    Act { text: "Keep"; strong: true; onClicked: page.keepCode() }
-                    Act { text: "Read its QR code on the screen"; onClicked: { page.addingCode = false; page.store.scan(); } }
-                    Act { text: "Cancel"; onClicked: page.back() }
+                    Act { text: Words.tr("Keep"); strong: true; onClicked: page.keepCode() }
+                    Act { text: Words.tr("Read its QR code on the screen"); onClicked: { page.addingCode = false; page.store.scan(); } }
+                    Act { text: Words.tr("Cancel"); onClicked: page.back() }
                 }
             }
             ListView {
@@ -519,14 +531,14 @@ FocusScope {
                     id: entry
                     required property var modelData
                     readonly property bool asked: page.askId === modelData.id
-                    readonly property string title: [modelData.issuer, modelData.account].filter(t => t !== "").join(" · ") || "A sign-in code"
+                    readonly property string title: [modelData.issuer, modelData.account].filter(t => t !== "").join(" · ") || Words.tr("A sign-in code")
                     width: codeList.width
 
                     Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
                     Pressable {
                         width: parent.width
                         height: Sizes.rowHeight
-                        accessibleName: "Copy the code for " + entry.title
+                        accessibleName: Words.tr("Copy the code for {title}", { title: entry.title })
                         onClicked: page.store.copy(entry.modelData.id, "code")
                         Rectangle {
                             id: codeTile
@@ -550,7 +562,7 @@ FocusScope {
                             spacing: Style.stepHair
                             Text {
                                 width: parent.width
-                                text: entry.modelData.issuer || entry.modelData.account || "A sign-in code"
+                                text: entry.modelData.issuer || entry.modelData.account || Words.tr("A sign-in code")
                                 color: Theme.foreground
                                 elide: Text.ElideRight
                                 font.family: Style.uiFamily
@@ -572,7 +584,7 @@ FocusScope {
                             anchors.right: ring.left; anchors.rightMargin: Style.stepGroup
                             anchors.verticalCenter: parent.verticalCenter
                             text: page.store.spaced(page.store.code(entry.modelData.id)) || "…"
-                            color: ring.remaining <= 5 && ring.remaining > 0 ? Theme.waiting : Theme.foreground
+                            color: ring.remaining <= 5 && ring.remaining > 0 ? Theme.waitingText : Theme.foreground
                             font.family: Style.monoFamily
                             font.pixelSize: Style.heading
                         }
@@ -588,25 +600,31 @@ FocusScope {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             width: Sizes.buttonHeight; height: Sizes.buttonHeight
-                            accessibleName: "Take " + entry.title + " out"
+                            accessibleName: Words.tr("Take {title} out", { title: entry.title })
                             onClicked: page.askId = entry.asked ? "" : entry.modelData.id
                             Icon { anchors.centerIn: parent; name: "cross"; size: Style.iconSmall; color: Theme.muted }
                         }
                     }
-                    Row {
+                    // Asked first: the question wraps to the row's width, and its two answers sit under it.
+                    Column {
                         visible: entry.asked
                         x: Style.stepItem
+                        width: parent.width - Style.stepItem * 2
                         spacing: Style.stepItem
-                        bottomPadding: Style.stepItem
+                        bottomPadding: Style.stepGroup
                         Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Take this code out? The site will still ask for it."
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: Words.tr("Take this code out? The site will still ask for it.")
                             color: Theme.foreground
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body
                         }
-                        Act { text: "Take out"; danger: true; onClicked: { page.askId = ""; page.store.remove(entry.modelData.id); } }
-                        Act { text: "Keep"; onClicked: page.askId = "" }
+                        Row {
+                            spacing: Style.stepItem
+                            Act { text: Words.tr("Take out"); danger: true; onClicked: { page.askId = ""; page.store.remove(entry.modelData.id); } }
+                            Act { text: Words.tr("Keep"); onClicked: page.askId = "" }
+                        }
                     }
                 }
             }
@@ -615,8 +633,8 @@ FocusScope {
                 anchors.top: bar.bottom; anchors.topMargin: Style.stepRegion
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: page.query !== "" ? "No code is for “" + page.query.trim() + "”."
-                    : "No sign-in codes yet. When a site offers an authenticator app, add its key here, or read its QR code off the screen, and the six digits it asks for are a press away."
+                text: page.query !== "" ? Words.tr("No code is for “{query}”.", { query: page.query.trim() })
+                    : Words.tr("No sign-in codes yet. When a site offers an authenticator app, add its key here, or read its QR code off the screen, and the six digits it asks for are a press away.")
                 color: Theme.muted
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
@@ -638,79 +656,111 @@ FocusScope {
                 Text {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: page.store.length + " characters, each drawn at random: " + page.store.madeBits + " bits, which is 2 to the power " + page.store.madeBits + " guesses."
+                    text: Words.tr("{n} characters, each drawn at random: {bits} bits, which is 2 to the power {bits} guesses.", { n: page.store.length, bits: page.store.madeBits })
                     color: Theme.muted
                     font.family: Style.uiFamily
                     font.pixelSize: Style.caption
                 }
                 Row {
                     spacing: Style.stepItem
-                    Act { text: "Shorter"; onClicked: { page.store.length = Math.max(8, page.store.length - 4); page.store.make(); } }
-                    Act { text: "Longer"; onClicked: { page.store.length = Math.min(64, page.store.length + 4); page.store.make(); } }
-                    Act { text: page.store.symbols ? "Without signs" : "With signs"; onClicked: { page.store.symbols = !page.store.symbols; page.store.make(); } }
-                    Act { text: "Another"; onClicked: page.store.make() }
+                    Act { text: Words.tr("Shorter"); onClicked: { page.store.length = Math.max(8, page.store.length - 4); page.store.make(); } }
+                    Act { text: Words.tr("Longer"); onClicked: { page.store.length = Math.min(64, page.store.length + 4); page.store.make(); } }
+                    Act { text: page.store.symbols ? Words.tr("Without signs") : Words.tr("With signs"); onClicked: { page.store.symbols = !page.store.symbols; page.store.make(); } }
+                    Act { text: Words.tr("Another"); onClicked: page.store.make() }
                 }
                 Row {
                     spacing: Style.stepItem
-                    Act { text: "Copy"; strong: true; onClicked: page.store.copyMade() }
-                    Act { text: "Keep it in a new login"; onClicked: { const made = page.store.made; page.store.make(); page.writeLogin(null, made); } }
+                    Act { text: Words.tr("Copy"); strong: true; onClicked: page.store.copyMade() }
+                    Act { text: Words.tr("Keep it in a new login"); onClicked: { const made = page.store.made; page.store.make(); page.writeLogin(null, made); } }
                 }
             }
         }
 
-        // ---- A backup: one sealed file to keep or carry
-        Column {
+        // ---- A backup: one sealed file to keep or carry. Taller than a short window, so it scrolls between the
+        // notice and the foot (a touchpad, a wheel, or dragging), and stops at its ends.
+        Flickable {
+            id: backup
             visible: page.mode === "copy" && page.store.problem === ""
-            anchors.top: feedback.bottom
+            anchors.top: parent.top
+            anchors.bottom: foot.visible ? foot.top : parent.bottom; anchors.bottomMargin: foot.visible ? Style.stepItem : 0
             width: parent.width
-            spacing: Style.stepGroup
-            Text {
-                width: parent.width
-                text: "One sealed file"
-                color: Theme.foreground
-                font.family: Style.uiFamily
-                font.pixelSize: Style.heading
-            }
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                lineHeight: 1.25
-                text: "Every login and code in one file, sealed to a key made on this computer. The key is post-quantum, so a copy taken today stays shut to the machines of later years. Keep the file anywhere; without the key it is noise."
-                color: Theme.muted
-                font.family: Style.uiFamily
-                font.pixelSize: Style.body
-            }
-            Row {
-                Act { text: "Write a copy to Documents"; strong: true; onClicked: page.store.exportCopy() }
-            }
-            Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
-            Line {
-                label: "Its key"
-                mono: true
-                value: page.store.shownId === "key" ? page.store.shown : "••••••••••••••••••••••••"
-                Act { text: page.store.shownId === "key" ? "Hide" : "Show"; onClicked: page.store.shownId === "key" ? page.store.hide() : page.store.showKey() }
-                Act { visible: page.store.shownId === "key"; text: "Copy"; onClicked: page.store.copyKey() }
-            }
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: "Write the key down, or keep it somewhere that is not this computer. Whoever has the file and the key has your Vault."
-                color: Theme.muted
-                font.family: Style.uiFamily
-                font.pixelSize: Style.caption
-            }
-            Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
-            Field { id: copyFile; width: parent.width; hint: "Path to a sealed copy (.age)"; onAccepted: copyKeyField.take() }
-            Field { id: copyKeyField; width: parent.width; secret: true; hint: "Its key, if the copy was made on another computer"; onAccepted: bring.clicked() }
-            Row {
-                Act {
-                    id: bring
-                    text: "Bring it in"
-                    onClicked: {
-                        if (copyFile.text.trim() === "") { page.store.say("Say which file first"); copyFile.take(); return; }
-                        page.store.importCopy(copyFile.text.trim(), copyKeyField.text.trim()); copyKeyField.text = "";
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            contentWidth: width
+            contentHeight: backupColumn.height
+            Column {
+                id: backupColumn
+                width: backup.width
+                spacing: Style.stepGroup
+                Text {
+                    width: parent.width
+                    text: Words.tr("One sealed file")
+                    color: Theme.foreground
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.heading
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    lineHeight: 1.25
+                    text: Words.tr("Every login and code in one file, sealed to a key made on this computer. The key is post-quantum, so a copy taken today stays shut to the machines of later years. Keep the file anywhere; without the key it is noise.")
+                    color: Theme.muted
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.body
+                }
+                Row {
+                    Act { text: Words.tr("Write a copy to Documents"); strong: true; onClicked: page.store.exportCopy() }
+                }
+                Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+                Line {
+                    label: Words.tr("Its key")
+                    mono: true
+                    value: page.store.shownId === "key" ? page.store.shown : "••••••••••••••••••••••••"
+                    Act { text: page.store.shownId === "key" ? Words.tr("Hide") : Words.tr("Show"); onClicked: page.store.shownId === "key" ? page.store.hide() : page.store.showKey() }
+                    Act { visible: page.store.shownId === "key"; text: Words.tr("Copy"); onClicked: page.store.copyKey() }
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: Words.tr("Write the key down, or keep it somewhere that is not this computer. Whoever has the file and the key has your Vault.")
+                    color: Theme.muted
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.caption
+                }
+                Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(0.08) }
+                Field { id: copyFile; width: parent.width; hint: Words.tr("Path to a sealed copy (.age)"); onAccepted: copyKeyField.take() }
+                Field { id: copyKeyField; width: parent.width; secret: true; hint: Words.tr("Its key, if the copy was made on another computer"); onAccepted: bring.clicked() }
+                Row {
+                    Act {
+                        id: bring
+                        text: Words.tr("Bring it in")
+                        onClicked: {
+                            if (copyFile.text.trim() === "") { page.store.say(Words.tr("Say which file first")); copyFile.take(); return; }
+                            page.store.importCopy(copyFile.text.trim(), copyKeyField.text.trim()); copyKeyField.text = "";
+                        }
                     }
                 }
+            }
+        }
+
+        // More above or below: the page fades into the window's ground there, rather than ending on a cut line.
+        Rectangle {
+            anchors { left: backup.left; right: backup.right; top: backup.top }
+            height: Style.fadeEdge
+            visible: backup.visible && backup.contentY > 0
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.background }
+                GradientStop { position: 1.0; color: Theme.withAlpha(Theme.background, 0) }
+            }
+        }
+        Rectangle {
+            anchors { left: backup.left; right: backup.right; bottom: backup.bottom }
+            height: Style.fadeEdge
+            visible: backup.visible && backup.contentY < backup.contentHeight - backup.height - 1
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.withAlpha(Theme.background, 0) }
+                GradientStop { position: 1.0; color: Theme.background }
             }
         }
 
@@ -721,9 +771,9 @@ FocusScope {
             width: parent.width
             wrapMode: Text.Wrap
             visible: page.store.store !== ""
-            text: page.store.store === "keyring" ? "Passwords and code keys are in your login keyring, locked with your password."
-                : "No keyring answered, so passwords and code keys are in files only you can read."
-            color: page.store.store === "keyring" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.waiting
+            text: page.store.store === "keyring" ? Words.tr("Passwords and code keys are in your login keyring, locked with your password.")
+                : Words.tr("No keyring answered, so passwords and code keys are in files only you can read.")
+            color: page.store.store === "keyring" ? Theme.withAlpha(Theme.foreground, Style.textDim) : Theme.waitingText
             font.family: Style.uiFamily
             font.pixelSize: Style.caption
         }

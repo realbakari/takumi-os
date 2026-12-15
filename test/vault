@@ -67,6 +67,8 @@ check "codes say how long each lasts" 'TAKUMI_NOW=59 takumi vault codes | jq -e 
 check "and give the code after it" '[[ "$(TAKUMI_NOW=59 takumi vault codes | jq -r ".[0].next")" == "$(TAKUMI_NOW=60 takumi vault show "$id" code)" ]]'
 cid=$(jq -cn --arg s "$seed" '{text: ("otpauth://totp/Example:ana?secret=" + $s + "&issuer=Example&digits=8&algorithm=SHA1"), issuer: "", account: ""}' | takumi vault add-code)
 check "an otpauth address becomes a code with its site" 'takumi vault list | jq -e ".codes[0] | .issuer == \"Example\" and .account == \"ana\" and .digits == 8" >/dev/null'
+check "the same code added again is kept once, and its id given back" 'again=$(jq -cn --arg s "$seed" "{text: (\"otpauth://totp/Example:ana?secret=\" + \$s + \"&issuer=Example&digits=8\"), issuer: \"\", account: \"\"}" | takumi vault add-code 2>"$t/dup"); [[ "$again" == "$cid" ]] && [[ "$(takumi vault list | jq ".codes | length")" == 1 ]] && grep -q "already keeps" "$t/dup"'
+check "the same key made another way (six digits) is a code of its own" 'six=$(jq -cn --arg s "$seed" "{text: \$s, issuer: \"Six\", account: \"\"}" | takumi vault add-code); [[ "$six" != "$cid" && "$(takumi vault list | jq ".codes | length")" == 2 ]] && takumi vault remove "$six" >/dev/null'
 check "eight digits when the site asks for eight" '[[ "$(TAKUMI_NOW=59 takumi vault show "$cid" code)" == 94287082 ]]'
 jq -cn --arg i "$id" '{id: $i, name: "Example Bank", seed: ""}' | takumi vault save >/dev/null
 check "an empty seed takes the code off a login" 'takumi vault list | jq -e ".logins[0].code == false" >/dev/null && ! takumi vault show "$id" code >/dev/null 2>&1'
@@ -88,6 +90,14 @@ takumi vault remove "$id" >/dev/null
 check "taking a login out takes its password out" '! takumi vault show "$id" password >/dev/null 2>&1 && takumi vault list | jq -e ".logins == []" >/dev/null'
 takumi vault import "$copy" >/dev/null
 check "the copy brings it back, password and all" 'takumi vault list | jq -e ".logins[0].name == \"Example Bank\" and (.codes | length) == 1" >/dev/null && [[ "$(takumi vault show "$id" password)" == "$pw" ]]'
+# A copy from another computer, opened with its key on standard input: this computer's own key is left alone.
+own=$(takumi vault key show)
+other=$t/other.age; { echo "sealed age1pq1publicOTHERK"; takumi vault list | jq -c '{takumi_vault: 1, logins: [{id: "cccccccc", name: "From afar", username: "", url: "", notes: "", code: false, password: "far-pass"}], codes: []}' | base64 | tr -d "\n"; echo; } > "$other"
+check "a copy from another computer is not opened by this computer's key (3)" 'rc=0; takumi vault import "$other" >/dev/null 2>&1 || rc=$?; (( rc == 3 ))'
+check "its key on standard input opens it" 'echo "AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQOTHERK" | takumi vault import --key-on-stdin "$other" >/dev/null && [[ "$(takumi vault show cccccccc password)" == far-pass ]]'
+check "and this computer's own key is left as it was" '[[ "$(takumi vault key show)" == "$own" ]]'
+check "a wrong key given is refused, and changes nothing (3)" 'rc=0; echo "AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQWRONGK" | takumi vault import --key-on-stdin "$other" >/dev/null 2>&1 || rc=$?; (( rc == 3 )) && [[ "$(takumi vault key show)" == "$own" ]]'
+check "the window opens a copy with the key it was given, and never runs key use" 'grep -q "\"import\", \"--key-on-stdin\"" shell/apps/Vault/VaultModel.qml && ! grep -q "\"key\", \"use\"" shell/apps/Vault/VaultModel.qml'
 check "a file that is no copy is refused" '! takumi vault import "$index" >/dev/null 2>&1'
 check "a key that is not one is refused" '! echo "hunter2" | takumi vault key use >/dev/null 2>&1'
 
@@ -123,5 +133,11 @@ if command -v node >/dev/null; then check "a late password stays hidden after ca
 check "the window asks takumi vault and keeps nothing itself" 'grep -q "\"takumi\", \"vault\", \"list\"" shell/apps/Vault/VaultModel.qml && ! grep -q "vault.json\|python" shell/apps/Vault/*.qml'
 check "what the window sends that is secret goes by standard input" 'grep -q "stdinEnabled: true" shell/apps/Vault/VaultModel.qml && ! grep -q "\"save\", JSON\|\"clip\", " shell/apps/Vault/VaultModel.qml'
 
+w="shell/apps/vault.qml shell/apps/Vault"
+check "a question to take something out wraps, and its answers sit under it" '! grep -B2 -A3 "visible: login.asked\|visible: entry.asked" shell/apps/Vault/VaultPage.qml | grep -q "Row {" && [[ "$(grep -c "wrapMode: Text.Wrap" shell/apps/Vault/VaultPage.qml)" -ge 8 ]]'
+check "the Backup page scrolls, clipped, and stops at its ends" 'grep -A8 "id: backup$" shell/apps/Vault/VaultPage.qml | grep -q "anchors.bottom: foot.visible ? foot.top" && grep -A8 "id: backup$" shell/apps/Vault/VaultPage.qml | grep -q "clip: true" && grep -A8 "id: backup$" shell/apps/Vault/VaultPage.qml | grep -q StopAtBounds'
+check "a notice keeps its place: the page does not move as it comes and goes" '! grep -A6 "id: feedback" shell/apps/Vault/VaultPage.qml | grep -q "visible ? implicitHeight"'
+check "its buttons are AppActions: one corner, a fill at rest, danger with a hairline" 'grep -q "component Act: AppAction" shell/apps/Vault/VaultPage.qml'
+check "every word it shows goes through Words" '! grep -rhnE "(text|hint|label|accessibleName): *\"[A-Za-z]|say\(\"[A-Z]|\+ *\"[ .A-Za-z]{3,}" $w'
 echo "   $n vault checks"
 exit $status

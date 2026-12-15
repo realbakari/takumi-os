@@ -51,5 +51,7 @@ Singleton {
     readonly property int placesEvery:  5000                  // ms: drives and the Trash read again
     readonly property int cutEvery:     1500                  // ms: while something is cut, the clipboard is asked if it still holds it
     readonly property int emptyHold:    1200                  // ms: the press is held to empty the Trash, which cannot be taken back
+    readonly property real folderContrast: 3.2                // a folder's front against the page: past WCAG's 3:1 for a shape
+    readonly property real folderBack:  0.62                  // its back and tab, of the front's share of ink
     readonly property int renameGrace:  250                   // ms: a row made again while a name is typed takes the keys back in this
 }

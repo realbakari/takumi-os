@@ -11,7 +11,9 @@ command -v jq >/dev/null || { echo "Vault needs jq" >&2; exit 1; }
 # Standard input: {text, issuer, account}. text is what the site shows under its QR code, the Base32 key
 # ("JBSW Y3DP…") or the whole otpauth://totp/… address, which also names the site, the account and how the code
 # is made (its length, how long it lasts, SHA-1, SHA-256 or SHA-512). Counter codes (hotp) are refused: Vault
-# keeps time-based ones. Prints the code's id. Exit status: 0 · 1 it could not be kept · 2 not a key.
+# keeps time-based ones. A code Vault already keeps (the same key, length, period and sum) is not kept twice:
+# its id is printed, and it is said on standard error. Prints the code's id. Exit status: 0 · 1 it could not be
+# kept · 2 not a key.
 in=$(cat); jq -e 'type == "object"' <<< "$in" >/dev/null 2>&1 || { echo "usage: takumi vault add-code < code.json" >&2; exit 2; }
 list=$(vault_read) || core_fail 1 "Vault's list cannot be read, so nothing was changed"
 raw=$(jq -r '.text // "" | gsub("[\\n\\r]"; "")' <<< "$in")
@@ -22,6 +24,15 @@ if [[ "$raw" == [oO][tT][pP][aA][uU][tT][hH]://* ]]; then
 fi
 seed=$(printf '%s\n' "$raw" | vault_seed_clean) || core_fail 2 "That is not a sign-in code's key: it is letters and the digits 2 to 7, sixteen or more"
 printf '%s' "$seed" | vault_code 30 6 SHA1 >/dev/null 2>&1 || core_fail 2 "That key does not make a code"
+# Already kept: the same seed, made into codes the same way.
+want=$(jq -c '{period: (.period // 30), digits: (.digits // 6), algorithm: (.algorithm // "SHA1")}' <<< "$spec")
+while IFS= read -r had; do
+  [[ -n "$had" ]] || continue
+  if [[ "$(vault_secret "$had" seed 2>/dev/null || true)" == "$seed" ]]; then
+    printf '%s\n' "$(words "Vault already keeps that code")" >&2
+    echo "$had"; exit 0
+  fi
+done < <(jq -r --argjson w "$want" '.codes[] | select({period: (.period // 30), digits: (.digits // 6), algorithm: (.algorithm // "SHA1")} == $w) | .id' <<< "$list")
 id=$(vault_id)
 printf '%s' "$seed" | vault_secret_store "$id" seed >/dev/null || core_fail 1 "The key could not be kept"
 said=$(jq -c '{issuer, account}' <<< "$in")   # the key itself is never in a command's arguments

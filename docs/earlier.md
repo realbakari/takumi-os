@@ -77,8 +77,9 @@ From the top:
   when it is done, amber when it waits on you ("Plug in T7 to get this
   version back"), red only when it failed.
 - **The footer**: where the backups stand ("Backed up 12 min ago to T7",
-  "Reading the backups on T7…"), app history with **Turn off** or
-  **Turn on**, and the keys.
+  "Reading the backups on T7…"), a dot, app history with **Turn off** or
+  **Turn on**, and the keys. The footer and the band above the moments stand
+  on the page's own ground, so a row scrolled under them is covered.
 
 | Key | Does |
 |---|---|
@@ -187,7 +188,8 @@ does not start at login (`ConditionPathExists=!`); what it noted stays until
 
 ```
 takumi earlier open [<when>] [--files]        the window, at a moment, on files alone
-takumi earlier versions <path>                hidden: list indexed versions, newest first
+takumi earlier versions <path>                hidden: list indexed versions, newest first; 3 when backups are off
+takumi earlier backups                        hidden: open the Palette on backups, for Files' "Set up backups"
 takumi earlier restore [--json] <backup> <path>   a version beside the file, never over it
 takumi earlier apps <on|off|forget|status>    app history
 takumi earlier day [<day>]                    hidden: one day as JSON, for the window

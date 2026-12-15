@@ -67,6 +67,17 @@ FocusScope {
 
     function keepInSight() { if (page.earlier && page.earlier.selected >= 0 && page.earlier.selected < list.count) list.positionViewAtIndex(page.earlier.selected, ListView.Contain); }
 
+    // The band above the list and the footer stand on the page's own ground, over the list: a row's stroke icon
+    // (Parts/Icon.qml, a Shape on the curve renderer) is not cut by the list's clip, so a row scrolled under
+    // either is covered rather than drawn over the hour axis or the sources.
+    Rectangle {
+        id: band
+        z: 1
+        width: parent.width
+        height: list.y
+        color: Theme.background
+    }
+
     // The day and what it holds are the window's bar (heading and sentence, earlier.qml).
     // "Today" and "Yesterday" come in English from takumi earlier day; a weekday comes in the formats' language.
     readonly property string heading: info.title ? Words.tr(info.title) : ""
@@ -75,6 +86,7 @@ FocusScope {
     // --- The days around it, and the search ---
     Item {
         id: head
+        z: 2
         x: page.pad; width: parent.width - page.pad * 2
         readonly property bool stacked: width < field.width + days.implicitWidth + Style.stepGroup
         height: page.headHeight + (stacked ? days.implicitHeight + Style.stepItem : 0)
@@ -134,6 +146,7 @@ FocusScope {
     // --- What to show: every kind, or one, each with how many ---
     Flow {
         id: kinds
+        z: 2
         width: head.width
         x: page.pad
         anchors.top: head.bottom
@@ -166,6 +179,7 @@ FocusScope {
     // --- The day's scale ---
     DayScale {
         id: dayScale
+        z: 2
         earlier: page.earlier
         x: page.pad
         anchors { top: kinds.bottom; topMargin: Style.space(16) }
@@ -174,6 +188,7 @@ FocusScope {
     }
     Rectangle {
         id: rule
+        z: 2
         x: page.pad; anchors { top: dayScale.bottom; topMargin: Style.space(8) }
         width: parent.width - page.pad * 2; height: Style.hairline
         color: Theme.tint(Style.lineHair)
@@ -209,8 +224,10 @@ FocusScope {
     // --- Where each source stands, and the keys ---
     Item {
         id: foot
+        z: 2
         anchors.bottom: parent.bottom
         width: parent.width; height: Math.max(page.footHeight, footRow.implicitHeight + Style.stepGroup)
+        Rectangle { anchors.fill: parent; color: Theme.background }
         Rectangle { width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
         Flow {
             id: footRow
@@ -226,6 +243,16 @@ FocusScope {
                 text: page.earlier && page.earlier.indexing && page.sources.backups === "on" ? Words.tr("Reading the backups on {place}…", { place: page.sources.place })
                     : page.sources.backups === "off" ? Words.tr("Backups are off: files show from their own times")
                     : (page.sources.backupWords ?? "")
+            }
+            // Two statements, each its own: a dot between, as the bar's sentence has.
+            Label {
+                id: between
+                height: Style.space(24)
+                leftPadding: Style.stepTight
+                rightPadding: Style.stepTight
+                font.pixelSize: Style.caption
+                dim: Style.textFaint
+                text: "·"
             }
             Label {
                 width: Math.min(implicitWidth, footRow.width)

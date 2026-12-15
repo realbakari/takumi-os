@@ -44,6 +44,23 @@ Item {
     width: side
     height: side
 
+    // WCAG's relative luminance of a colour, and the least share of the foreground mixed over the background
+    // (Qt.tint, as the folder is drawn) that stands at <want>:1 against the background. Read in a binding, it
+    // follows a change of theme or phase.
+    function luminance(c) {
+        const f = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+    }
+    function inkFor(want) {
+        const ground = luminance(Theme.background) + 0.05;
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 12; i++) {
+            const mid = (lo + hi) / 2, l = luminance(Qt.tint(Theme.background, Theme.tint(mid))) + 0.05;
+            if (Math.max(l, ground) / Math.min(l, ground) >= want) hi = mid; else lo = mid;
+        }
+        return hi;
+    }
+
     // Vector strokes can escape a scrolled row on the software renderer.
     component Mark: Icon {
         opacity: !visible || GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
@@ -86,9 +103,12 @@ Item {
             id: folder
             readonly property int corner: Math.round(width * 0.11)
             // Ink, not the accent: a folder is a place, and the accent is kept for what is chosen. Opaque
-            // mixes over the background, so the paper inside never shows through the front.
-            readonly property color back: Qt.tint(Theme.background, Theme.tint(0.16))
-            readonly property color front: Qt.tint(Theme.background, Theme.tint(kind.chosen ? 0.34 : 0.26))
+            // mixes over the background, so the paper inside never shows through the front. The front stands at
+            // Sizes.folderContrast against the page in every theme (the least ink that does, worked out from the
+            // theme's own two colours); the back is lighter by the same proportion, so the folder keeps its depth.
+            readonly property real share: kind.inkFor(Sizes.folderContrast)
+            readonly property color back: Qt.tint(Theme.background, Theme.tint(share * Sizes.folderBack))
+            readonly property color front: Qt.tint(Theme.background, Theme.tint(Math.min(1, share + (kind.chosen ? Style.fillSelected : 0))))
             Rectangle {
                 width: parent.width / 2
                 height: parent.height / 2

@@ -24,9 +24,10 @@ command -v jq >/dev/null || { echo "Drop needs jq" >&2; exit 1; }
 export TAKUMI_DROP_WATCH=${TAKUMI_DROP_WATCH:-$PPID}   # the page closes when whoever ran this is gone
 trap 'drop_stop || true' TERM INT EXIT
 # The window has no conversation: pressing Open is the yes to letting phones in, and the password is asked on
-# the Core's card. Asked beside the page, not before it, so the window does not wait on you to show its code;
-# still shut, the window is told ({"event": "shut"}) and says phones cannot reach it.
-if drop_shut; then ( printf 'yes\n' | takumi firewall allow Drop >/dev/null 2>&1 || printf '{"event": "shut"}\n' ) & fi
+# the Core's card (drop_let_in_from_window, lib/drop.sh). Asked beside the page, not before it, so the window
+# does not wait on you to show its code; still shut, the window is told ({"event": "shut"}), says phones cannot
+# reach it, and offers "Let phones in" (takumi drop let-in) to ask again.
+if drop_shut; then ( drop_let_in_from_window || printf '{"event": "shut"}\n' ) & fi
 drop_serve "$minutes" ${files[@]+"${files[@]}"} | while IFS= read -r line; do
   if [[ "$line" == '{"event": "open"'* ]]; then
     jq -c --arg c "$(drop_code "$(jq -r .url <<< "$line")")" '. + {code: ($c | split("\n") | map(select(length > 0)))}' <<< "$line"

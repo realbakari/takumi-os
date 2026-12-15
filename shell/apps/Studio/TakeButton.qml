@@ -1,5 +1,5 @@
-// A button that starts a new capture: a raised capsule with its mark and its verb. Quiet at rest, so the
-// library under it stays the subject.
+// A button that starts a new capture: a raised button with its mark and its verb, on the one corner every text
+// button has (Style.buttonRadius; capsules are the Core's). Quiet at rest, so the library under it stays the subject.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -11,7 +11,7 @@ Pressable {
     raised: true
     height: Sizes.takeHeight
     width: row.implicitWidth + Style.stepBlock * 2
-    radius: height / 2
+    radius: Math.min(height / 2, Style.buttonRadius)
     accessibleName: text
     Row {
         id: row

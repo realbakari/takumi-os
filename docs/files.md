@@ -25,11 +25,12 @@ The [file chooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-
 starts `takumi-chooser.service` on demand. Single downloads, opening one file or several, and
 ordinary folder selection use a separate Files window. Double-click a folder to enter it, use Alt+Up to go
 up, Ctrl+H for hidden items and Escape to cancel. Save asks before returning an existing
-filename. The portal returns the local file address to the app, which writes the download.
+filename. Choosing a folder, the button names what it gives: "Choose “b”" for the folder under the keys,
+or the open one when none is. The portal returns the local file address to the app, which writes the download.
 Each request has its own private response directory in the session runtime folder.
 
-For uploads, Files shows the app’s requested file type and keeps folders visible.
-Click the type or press Alt+Down to choose another. Use the arrow keys and Enter to
+For uploads, Files shows the app’s requested file type and keeps folders visible. The type is a
+button like the others, with a chevron. Click the type or press Alt+Down to choose another. Use the arrow keys and Enter to
 apply a type or Escape to keep the original. Changing types clears a selection that
 no longer matches. The folder reader checks case-sensitive filename patterns and
 MIME types inferred from the filename without opening file contents.
@@ -63,6 +64,7 @@ takumi files zip <file…>               put things in one zip beside them
 takumi files empty --yes               empty the Trash for good
 takumi files trash <file…>             put things in the Trash, from where they can be put back
 takumi files restore <name>            put something back from the Trash where it was
+takumi files trashed                   hidden: where each thing in the Trash came from, and when, as JSON
 takumi files rename <file> <name>      rename in its own folder, never over another
 takumi files folder <in> [name]        a new folder, "New folder" or the name given, numbered when taken
 takumi files copy [--json] <file…> <folder>    copy in, never over what is there, saying how far it has got
@@ -107,14 +109,17 @@ sit where they truly are), the size or how many items a folder holds, and when i
 programming language wears that language's dot in the colour GitHub's
 [Linguist](https://github.com/github-linguist/linguist) gives it. The headings set
 the order: Name, Size, Changed, folders always first. The grid (Ctrl+1) shows pictures as themselves, folders with a
-visible sheet when their count is positive, and every other file as a sheet with its kind's glyph and its ending; code as a sheet with its language's short
+visible sheet when their count is positive (a folder's front stands at 3.2:1 against the page in every theme, the
+least ink that does, worked out from the theme's own colours), and every other file as a sheet with its kind's glyph and its ending; code as a sheet with its language's short
 name ("py", "rs", "qml") and its dot. Switching lens keeps what is chosen and
 the item under the keys. Opening Peek and resizing the window bring that
 item into view as columns change. Back and Forward remember the cursor's
 filename for each visit and restore it when the file still exists. Sorting, filtering and rereading the folder keep
 the cursor and Shift anchor on the same visible filenames. A file that
 disappears or becomes hidden leaves the selection. Clicking empty space
-clears the selection and makes a right-click act on the folder. Holding
+clears the selection and makes a right-click act on the folder. A folder that
+cannot be read says so in the middle of the page, with **Go back** (or **Go
+home**, when there is nowhere back) under it. Holding
 Delete, Enter or a paste shortcut performs the action once per press.
 
 Navigation, view and sort each share a rounded control group. At narrow
@@ -165,7 +170,7 @@ the byte, when it changed to the second, pages, length, lines, pixels or what an
 in one where it is narrow, a long value wrapping. The arrows walk on with it open. What cannot be drawn says
 why ("No page can be drawn without pdftoppm", "Its contents are not a picture that can be drawn", "Its
 contents cannot be read as an archive"); a file that cannot be read at all, or went as it was read, says so
-rather than reading for ever.
+rather than reading for ever, and makes up no size for it.
 
 **Quick preview for other apps.** Nautilus, and GNOME apps that preview a file with Space, ask whoever owns
 `org.gnome.NautilusPreviewer`; GNOME's own answer is sushi, which Takumi no longer installs.
@@ -228,6 +233,9 @@ cutting, copying, pasting, finding below the folder and the Trash it has:
 
 In a folder that is not yours it says what is left out and why.
 
+**In the Trash** each row says where it came from and when it went, after its name: "from ~/work/b ·
+trashed 09:23" (`takumi files trashed`, from the Trash's own records).
+
 **Emptying the Trash.** In the Trash, "Hold to empty the Trash" fills in the danger colour while it is held,
 for a second and a fifth; let go before it is full and nothing happens. Shift+Delete held does the same.
 
@@ -238,7 +246,10 @@ right of the window's bar. The age scale becomes a list of indexed backup dates.
 Left moves to an older copy, Right to a newer one, and Escape closes the list.
 Enter or Restore a copy calls `takumi earlier restore --json`. The original
 stays in place. Ctrl+Z moves the restored copy to the Trash. The search
-button opens the same field as Ctrl+F.
+button opens the same field as Ctrl+F. With backups off (`takumi earlier
+versions` exits 3) the list says "Backups are off, so there are no earlier
+copies of <name>", with **Set up backups** beside it (`takumi earlier backups`
+opens the Palette on backups, as Earlier's empty day does).
 
 ## Keys
 

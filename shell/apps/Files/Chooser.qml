@@ -23,6 +23,9 @@ FocusScope {
     readonly property int pad: Style.stepBlock
     readonly property int row: Math.max(Style.space(32), Style.body + Style.stepGroup)
     readonly property string verb: saving ? Words.tr("Save") : folders ? Words.tr("Choose") : Words.tr("Open")
+    // In folder mode the verb names what it gives: the folder under the keys, or the one open (submit()).
+    readonly property string folderChosen: !folders ? "" : visibleIndex >= 0 && visibleItems[visibleIndex].kind === "folder"
+        ? visibleItems[visibleIndex].name : store.placeName(store.folder)
     readonly property var visibleItems: store.view.filter(item => item.kind === "folder" ||
         (!folders && item.kind !== "link" && (saving || !formats.length || item.filters?.includes(formatIndex))))
     readonly property int visibleIndex: visibleItems.findIndex(item => item.name === store.cursorName)
@@ -293,7 +296,7 @@ FocusScope {
                 rotation: 90
                 visible: parent.width >= size + Style.stepItem
             }
-            flat: true
+            // A control, not a caption: the fill at rest and the hairline every secondary button has.
             onClicked: menu.open()
         }
         Label {
@@ -312,7 +315,10 @@ FocusScope {
             id: accept
             anchors { right: parent.right; bottom: parent.bottom; margins: picker.pad }
             text: picker.confirming ? Words.tr("Replace")
-                : picker.marked.length > 1 ? Words.n(picker.marked.length, "Open {n} file", "Open {n} files") : picker.verb
+                : picker.marked.length > 1 ? Words.n(picker.marked.length, "Open {n} file", "Open {n} files")
+                : picker.folders && picker.folderChosen !== "" ? Words.tr("Choose “{name}”", { name: picker.folderChosen }) : picker.verb
+            // A long folder name gives way (its words cut short) before Cancel and the file type are pushed off.
+            width: Math.min(naturalWidth, Math.round(footer.width / 2))
             primary: true
             danger: picker.confirming      // replacing loses the file that is there
             enabled: picker.valid

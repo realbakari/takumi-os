@@ -641,6 +641,17 @@ FocusScope {
                         : page.store.items.length > 0 ? Words.tr("Ctrl+H shows them.")
                         : Words.tr("Let files go on this window to copy them in, or press Ctrl+Shift+N for a new folder.")
                 }
+                // Not to be read: the way out, back where you came from (or home, when there is nowhere back).
+                AppAction {
+                    id: goBack
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: page.store.problem !== ""
+                    width: goBackWords.implicitWidth + Style.stepGroup * 2
+                    height: Sizes.segment
+                    accessibleName: goBackWords.text
+                    onClicked: page.store.back.length ? page.store.goBack() : page.store.go(page.store.home(), "")
+                    Label { id: goBackWords; anchors.centerIn: parent; text: page.store.back.length ? Words.tr("Go back") : Words.tr("Go home"); color: goBack.ink; font.pixelSize: Style.body }
+                }
             }
             DropArea {
                 id: letGo
@@ -706,25 +717,38 @@ FocusScope {
                     spacing: Style.stepHair
                     Step {
                         id: older
+                        visible: !page.store.backupsOff
                         glyph: "prev"; accessibleName: Words.tr("Older version")
                         enabled: page.store.versionAt + 1 < page.store.versions.length; can: enabled
                         onClicked: page.store.versionAt++
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(0, parent.width - older.width - newer.width - (restoreCopy.visible ? restoreCopy.width : 0) - parent.spacing * 3)
+                        width: Math.max(0, parent.width - (older.visible ? older.width + newer.width + parent.spacing * 2 : 0) - (restoreCopy.visible ? restoreCopy.width + parent.spacing : 0) - (setUp.visible ? setUp.width + parent.spacing : 0))
                         readonly property var chosen: page.store.versions[page.store.versionAt]
-                        text: page.store.readingHistory ? Words.tr("Reading") : !chosen ? Words.tr("No indexed versions")
+                        // Backups off: why there is nothing, with the way to change it beside.
+                        text: page.store.readingHistory ? Words.tr("Reading")
+                            : page.store.backupsOff ? Words.tr("Backups are off, so there are no earlier copies of {name}", { name: page.store.historyTarget.replace(/^.*\//, "") })
+                            : !chosen ? Words.tr("No indexed versions")
                             : Qt.formatDateTime(new Date(chosen.time * 1000), "d MMM yyyy  HH:mm")
-                        horizontalAlignment: Text.AlignHCenter
+                        horizontalAlignment: page.store.backupsOff ? Text.AlignLeft : Text.AlignHCenter
+                        elide: Text.ElideMiddle
                         font.pixelSize: Style.caption
                         color: chosen ? Theme.accent : Theme.foreground
                     }
                     Step {
                         id: newer
+                        visible: !page.store.backupsOff
                         glyph: "next"; accessibleName: Words.tr("Newer version")
                         enabled: page.store.versionAt > 0; can: enabled
                         onClicked: page.store.versionAt--
+                    }
+                    Segment {
+                        id: setUp
+                        visible: page.store.backupsOff && !page.store.readingHistory
+                        words: Words.tr("Set up backups")
+                        on: true
+                        onClicked: page.store.setUpBackups()
                     }
                     Segment {
                         id: restoreCopy
