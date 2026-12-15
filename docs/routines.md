@@ -49,7 +49,9 @@ on now at the bottom, and the field under them. Each conversation is:
   Finished steps fold down to a quiet row with a title and result. Expand one to review the
   command, approval details and up to six lines of available output.
   A running step has a turning ring.
-- a step that waits on you has an amber line at its left, "Waits for you",
+- a step that waits on you has an amber line at its left and "Waits for you",
+  the only amber for it (its rim and the field stay neutral), whether it can
+  be put back, "Asks for your password" only for a command that declares sudo,
   and **Approve** and **Skip**. Enter approves and Esc skips, except for a
   big change (risk 2): Shift+Enter or a press on Approve, never Enter alone;
 - the answer in full ink; a failure in red, the only red in the window;
@@ -70,7 +72,7 @@ running step as interrupted and unstarted steps as skipped. Finished steps
 retain their results. Only a confirmation can enable a waiting step.
 
 Questions that are not steps (a Wi-Fi password, "Keep this?" with its
-countdown, Claude Code's install) stand over the field in amber, and the
+countdown, Claude Code's install) stand over the field with an amber dot, and the
 field answers them; a secret is typed as dots and leaves the field as soon
 as it is sent. Send and Enter both submit a typed answer. The field
 shows the keyboard choices across as many lines as needed. In narrow

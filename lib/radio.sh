@@ -93,13 +93,16 @@ radio_country() {
 # The words of a search made safe for the address.
 radio_words() { jq -rn --arg w "$1" '$w | @uri'; }
 
+# 1 when the directory could not be reached for either question: nothing found is not the same as nobody asked.
 radio_find() {
   local w; w=$(radio_words "$1")
   local key; key=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '_' | cut -c1-40)
-  # A name and a genre are both looked for, and the two answers made one.
-  { radio_list "name-$key" "/json/stations/search?name=$w&hidebroken=true&order=clickcount&reverse=true&limit=40" || echo '[]'
-    radio_list "tag-$key" "/json/stations/search?tag=$w&hidebroken=true&order=clickcount&reverse=true&limit=40" || echo '[]'
-  } | jq -sc 'add | unique_by(.id) | sort_by(-.listeners) | .[:60]'
+  # A name and a genre are both looked for, and the two answers made one; one answer is enough.
+  local by_name by_tag missed=0
+  by_name=$(radio_list "name-$key" "/json/stations/search?name=$w&hidebroken=true&order=clickcount&reverse=true&limit=40") || { by_name='[]'; missed=$((missed + 1)); }
+  by_tag=$(radio_list "tag-$key" "/json/stations/search?tag=$w&hidebroken=true&order=clickcount&reverse=true&limit=40") || { by_tag='[]'; missed=$((missed + 1)); }
+  (( missed < 2 )) || return 1
+  printf '%s\n%s\n' "$by_name" "$by_tag" | jq -sc 'add | unique_by(.id) | sort_by(-.listeners) | .[:60]'
 }
 
 radio_near() {
@@ -164,14 +167,24 @@ radio_play() {
   if [[ "$music_pid" =~ ^[0-9]+$ ]]; then kill "$music_pid" 2>/dev/null || true; rm -f "${radio_room%/*}/music/mpv.pid" "${radio_room%/*}/music/mpv.sock"; fi
   mkdir -p "$radio_room" "$(dirname "$radio_heard")"; chmod 700 "$radio_room" 2>/dev/null || true
   jq -c --argjson at "$(date +%s)" '. + {since: $at}' <<< "$st" > "$radio_room/playing.json"
-  setsid "${TAKUMI_MPV:-mpv}" --no-video --no-terminal --idle=no --force-window=no --cache=yes --demuxer-max-bytes=4MiB \
+  # A session of its own, so it outlives the terminal or window that started it; where there is no setsid (a Mac,
+  # for the tests) it plays all the same.
+  local detach=(); command -v setsid >/dev/null 2>&1 && detach=(setsid)
+  ${detach[@]+"${detach[@]}"} "${TAKUMI_MPV:-mpv}" --no-video --no-terminal --idle=no --force-window=no --cache=yes --demuxer-max-bytes=4MiB \
     --audio-client-name=Radio --title="Radio" --input-ipc-server="$(radio_socket)" --volume="${TAKUMI_RADIO_VOLUME:-100}" \
     -- "$url" </dev/null >/dev/null 2>&1 &
   echo $! > "$radio_room/mpv.pid"
-  # Heard: the last fifty, the newest last, each once.
-  { grep -vF "\"id\":\"$1\"" "$radio_heard" 2>/dev/null || true; jq -c 'del(.since)' <<< "$st"; } | tail -n 50 > "$radio_heard.part"
-  mv "$radio_heard.part" "$radio_heard"
+  # It is heard only once radio_now finds it playing: a station that never starts is never offered as heard.
   jq -r '.name' <<< "$st"
+}
+
+# Heard: the last fifty, the newest last, each once. $1 the station, as playing.json keeps it.
+radio_heard_add() {
+  local id; id=$(jq -r '.id // empty' <<< "$1" 2>/dev/null) || id=""
+  [[ -n "$id" ]] || return 0
+  mkdir -p "$(dirname "$radio_heard")"
+  { grep -vF "\"id\":\"$id\"" "$radio_heard" 2>/dev/null || true; jq -c 'del(.since, .heard)' <<< "$1"; } | tail -n 50 > "$radio_heard.part"
+  mv "$radio_heard.part" "$radio_heard"
 }
 
 radio_stop() {
@@ -207,6 +220,14 @@ radio_now() {
   ao=$(radio_get current-ao || true); mute=$(radio_get ao-mute || true); vol=$(radio_get ao-volume || true)
   if [[ "$ao" == *pipewire* && "$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)" == *'node.name = "auto_null"'* ]]; then dummy=yes; fi
   jq -e . >/dev/null 2>&1 <<< "${meta:-null}" || meta=null
+  # Playing: mpv decodes its sound (it knows the codec). Only now is it heard, once (playing.json says so).
+  if [[ -n "${codec:-}" && "$codec" != null && "$st" != null ]] && ! jq -e '.heard == true' >/dev/null 2>&1 <<< "$st"; then
+    radio_heard_add "$st"
+    st=$(jq -c '. + {heard: true}' <<< "$st")
+    printf '%s\n' "$st" > "$radio_room/playing.json.part"
+    if [[ -f "$radio_room/mpv.pid" ]]; then mv "$radio_room/playing.json.part" "$radio_room/playing.json"; else rm -f "$radio_room/playing.json.part"; fi
+  fi
+  st=$(jq -c 'if type == "object" then del(.heard) else . end' <<< "$st")
   jq -cn --argjson st "$st" --argjson meta "${meta:-null}" --arg paused "${paused:-false}" --arg codec "${codec:-}" \
     --arg rate "${rate:-0}" --arg cache "${cache:-false}" --arg ao "${ao:-}" --arg mute "${mute:-false}" --arg vol "${vol:-}" --arg dummy "$dummy" '
     {playing: true, station: $st, since: ($st.since // null),

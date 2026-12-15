@@ -42,6 +42,28 @@ with tempfile.TemporaryDirectory() as tmp:
     assert data[-1] == {"city": "Seoul", "zone": "Asia/Seoul"}, data
     assert run("add", "Asia/Jayapura", "Asia/Jayapura") == ["Tokyo station", "Tokyo east", "Seoul", "Jayapura"]
     run("add", "SEOUL", "Asia/Seoul", fail=True)
+    # A zone typed in any case is the database's zone, and its city as the database spells it.
+    assert run("add", "asia/pyongyang", "asia/pyongyang")[-1] == "Pyongyang"
+    assert json.loads(path.read_text())[-1] == {"city": "Pyongyang", "zone": "Asia/Pyongyang"}
+    run("remove", "Pyongyang")
+    # Takumi's table of cities (default/clock/cities.tsv) knows places the zone database does not name, by any
+    # of their names, and puts each on the map where it is, not at its zone's city; load hands the table over.
+    assert run("add", "okinawa", "okinawa")[-1] == "Naha"
+    assert json.loads(path.read_text())[-1] == {"city": "Naha", "zone": "Asia/Tokyo"}
+    proc = subprocess.run([sys.executable, "shell/apps/Clock/cities.py", str(path), "[]", "0", "Asia/Tokyo",
+                           "load", "", ""], text=True, capture_output=True)
+    loaded = json.loads(proc.stdout)
+    naha = next(c for c in loaded["cities"] if c["city"] == "Naha")
+    assert [naha["lat"], naha["lon"]] == [26.21, 127.68], naha
+    assert any(p[0] == "Kyoto" and p[3] == "Asia/Tokyo" for p in loaded["places"]), loaded["places"][:3]
+    run("remove", "Naha")
+    # Undo after a remove puts the city back where it was; a refusal names the city apart, for translation.
+    before = [c["city"] for c in json.loads(path.read_text())]
+    run("remove", "Tokyo east")
+    assert run("restore", "Tokyo east", "Asia/Tokyo\t1") == before
+    proc = subprocess.run([sys.executable, "shell/apps/Clock/cities.py", str(path), "[]", "0", "Asia/Tokyo",
+                           "add", "Nowhere", "Nowhere"], text=True, capture_output=True)
+    assert json.loads(proc.stdout) == {"error": "No city or time zone called {name}", "name": "Nowhere"}, proc.stdout
     run("remove", "Seoul")
     run("remove", "Jayapura")
     original = path.read_bytes()

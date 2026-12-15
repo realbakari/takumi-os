@@ -86,7 +86,7 @@ Item {
             color: dial.active ? Theme.foreground : Theme.tint(0.85)
             font.family: Style.uiFamily
             font.pixelSize: Sizes.dialReadout
-            font.weight: 200
+            font.weight: Font.Normal
             font.features: { "tnum": 1 }
             font.letterSpacing: Sizes.dialReadout * Style.headingTracking
         }
@@ -95,7 +95,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: dial.subtext !== ""
             text: dial.subtext
-            color: dial.active ? Theme.accent : Theme.tint(Style.textDim)
+            // Words under the figures are dim either way: the arc is what says it runs.
+            color: Theme.tint(Style.textDim)
             font.family: Style.uiFamily
             font.pixelSize: Style.caption
         }

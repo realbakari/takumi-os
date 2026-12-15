@@ -68,22 +68,38 @@ never=$(jq -r .never <<< "$c")
   exit 1
 }
 intent_id=$(jq -r .id <<< "$c")   # what goes back is written in the conversation it came from
+# Each change by its step's name, as Ask's card says it: the command's title, else its summary up to a colon.
+manifest=$(takumi --manifest 2>/dev/null || echo '[]')
+name_of() {  # <takumi line>
+  jq -r --arg l "$1" 'def line: "takumi " + .group + (if .name == "main" then "" else " " + .name end);
+    ($l | split(" ")) as $w
+    | ([.[] | select(line == ($w[0:3] | join(" ")))] + [.[] | select(line == ($w[0:2] | join(" ")))] | first) as $c
+    | if $c == null then ($l | ltrimstr("takumi ")) elif ($c.title // "") != "" then $c.title
+      else ($c.summary | split(": ")[0] | rtrimstr(".")) end' <<< "$manifest" 2>/dev/null || printf '%s\n' "${1#takumi }"
+}
+said_tmp=$(mktemp "${TMPDIR:-/tmp}/takumi-undo.XXXXXX"); trap 'rm -f "${said_tmp:?}"' EXIT
 done_n=0 total=$(jq '.left | length' <<< "$c") last=""
 while IFS=$'\t' read -r ran undo; do
-  words=()
+  words=() why=""
   while IFS= read -r -d '' x; do words+=("$x"); done < <(undo_words "${undo#takumi }" || true)
   rc=0
   if (( ${#words[@]} )); then
-    if [[ -n "$json" ]]; then takumi "${words[@]}" </dev/null >&2 || rc=$?; else takumi "${words[@]}" || rc=$?; fi
-  else rc=1; fi
+    # For Earlier and Ask (--json) what it printed goes to stderr, its last line kept as the reason it failed.
+    if [[ -n "$json" ]]; then
+      takumi "${words[@]}" </dev/null > "$said_tmp" 2>&1 || rc=$?
+      cat "$said_tmp" >&2
+      why=$(sed '/^[[:space:]]*$/d' "$said_tmp" | tail -n 1 | tr -d '\000-\037')
+    else takumi "${words[@]}" || rc=$?; fi
+  else rc=1 why="its way back could not be read"; fi
   intent_log "$(jq -cn --arg r "$ran" --arg u "$undo" --argjson s "$rc" '{undone: $r, with: $u, status: $s}')"
+  what=$(name_of "$ran")
   if [[ $rc != 0 ]]; then
-    what=${ran#takumi }
-    if (( done_n )); then echo "Put back $done_n of $total; $what could not be put back (exit $rc)" >&2
-    else echo "$what could not be put back (exit $rc)" >&2; fi
+    msg="$what could not be put back${why:+: $why}"
+    (( done_n == 0 )) || msg="Put back $done_n of $total; $msg"
+    echo "$msg" >&2
     exit 4
   fi
-  done_n=$((done_n + 1)); last=${ran#takumi }
+  done_n=$((done_n + 1)); last=$what
   [[ -n "$json" ]] || echo "Put back: $last"
 done < <(jq -r '.left[] | "\(.ran)\t\(.undo)"' <<< "$c")
 said="Put back $done_n changes"; (( done_n > 1 )) || said="Put back: $last"

@@ -267,7 +267,7 @@ check "the window runs Intent with steps, and the commands it names exist" 'grep
 check "Ask is an app with its face" 'grep -q "^Exec=takumi ask open$" default/applications/takumi-ask.desktop && grep -q "^Icon=takumi-ask$" default/applications/takumi-ask.desktop && [[ -f default/app-faces/takumi-ask.svg ]] && grep -q "	takumi-ask	takumi-ask	" default/app-faces/apps.tsv'
 check "the install puts Takumi's apps where the Palette finds them" 'grep -q "default/applications/\*.desktop" install/steps/40-session.sh'
 
-check "the approval card never limits command lines, even at narrow widths" '! grep -q "maximumLineCount" shell/apps/Ask/StepCard.qml && grep -q "wrapMode: Text.WrapAnywhere" shell/apps/Ask/StepCard.qml'
+check "the approval card never limits command lines, and breaks words only when one is wider than the card" '! grep -q "maximumLineCount" shell/apps/Ask/StepCard.qml && ! grep -q "Text.WrapAnywhere" shell/apps/Ask/StepCard.qml shell/apps/Ask/Answer.qml && grep -q "wrapMode: Text.Wrap$" shell/apps/Ask/StepCard.qml'
 check "recording blocks typed submission, and Stop cancels dictation" 'grep -q "if (!ready || recording || input.inputMethodComposing) return" shell/apps/Ask/Composer.qml && grep -q "if (composer.recording) composer.ear.cancel()" shell/apps/Ask/Composer.qml'
 
 # --- A command may ask its own question after approval. A cancelled removal
@@ -341,6 +341,16 @@ JS
     console.log(JSON.stringify([t, r.changes.length, r.left, r.steps.map(s => !!s.undone)]));
   ' "$t/history.js")
   check "History.js: short titles; changes, what is left to put back, what was ($got)" '[[ "$got" == "[[\"How much space is free\",\"Remove KDE Connect\",\"Install Docker and start it at login\"],2,0,[true,false,false]]" ]]'
+  # The approval card's words (StepCard.qml): whether a change can be put back, and a password only for sudo.
+  got=$("$node_bin" -e '
+    const h = require(process.argv[1]);
+    const map = h.index([{group: "install", name: "main", summary: "Install", risk: 1, sudo: true, undo: "uninstall {1}"},
+      {group: "phone", name: "send", summary: "Send a text", risk: 1, sudo: false, undo: "never"},
+      {group: "display", name: "brightness", summary: "Brightness", risk: 0, undo: "said"}, {group: "power", name: "restart", summary: "Restart", risk: 1}]);
+    const lines = ["takumi install docker", "takumi phone send Sam hi", "takumi display brightness 30", "takumi power restart"];
+    console.log(JSON.stringify([lines.map(l => h.undo(map, l)), lines.map(l => h.sudo(map, l))]));
+  ' "$t/history.js")
+  check "History.js: can it be put back, and does it ask for a password ($got)" '[[ "$got" == "[[\"back\",\"never\",\"back\",\"\"],[true,false,false,false]]" ]]'
 
   # The instant command (shell/apps/Ask/Instant.js): what the words already name, against the real commands.
   sed '/^\.pragma/d' shell/apps/Ask/Instant.js > "$t/instant.js"

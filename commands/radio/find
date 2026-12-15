@@ -13,5 +13,5 @@ command -v jq >/dev/null || core_fail 1 "Radio needs jq"
 json=no; words=()
 for a in "$@"; do case "$a" in --json) json=yes ;; -*) echo "usage: takumi radio find <words…> [--json]" >&2; exit 2 ;; *) words+=("$a") ;; esac; done
 (( ${#words[@]} )) || { echo "usage: takumi radio find <words…> [--json]" >&2; exit 2; }
-out=$(radio_find "${words[*]}") || core_fail 1 "The station directory did not answer"
+out=$(radio_find "${words[*]}") || core_fail 1 "$(words "Could not reach the station directory. Check the connection, then try again.")"
 if [[ $json == yes ]]; then printf '%s\n' "$out"; else jq -r '.[] | "\(.name)  \(.place)  \(.codec) \(.bitrate)k  \(.id)"' <<< "$out"; fi

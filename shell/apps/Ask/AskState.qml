@@ -13,7 +13,7 @@ Item {
     property string engine: ""
     property string model: ""
     readonly property bool ready: engine !== ""
-    property var manifest: ({})         // "takumi group name" (or "takumi group") → {summary, title, risk}
+    property var manifest: ({})         // "takumi group name" (or "takumi group") → {summary, title, risk, undo, sudo}
     property var commands: []           // the same, as takumi --manifest gave it: for the instant command
     // The steps carry their words and risk, so a conversation read before the commands were is read again after.
     onManifestChanged: parse()
@@ -29,6 +29,8 @@ Item {
 
     function words(line) { return History.words(manifest, line); }
     function risk(line) { return History.risk(manifest, line); }
+    function undo(line) { return History.undo(manifest, line); }
+    function sudo(line) { return History.sudo(manifest, line); }
     function run(id) { return runs.find(r => r.id === id) ?? null; }
     function remember(id) { if (!id) return; const m = Object.assign({}, mine); m[id] = true; mine = m; }
 

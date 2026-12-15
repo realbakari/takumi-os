@@ -96,13 +96,15 @@ Column {
         signal toggled()
         readonly property string name: answer.nameOf(step)
         readonly property string age: answer.ageOf(Number(step.at || 0), now)
+        // A claim that rests on a step that failed is not sourced: its chip says so, in red words.
+        readonly property bool failed: step.state === "failed"
         height: Math.max(Style.space(24), chipRow.implicitHeight + Style.stepHair * 2)
         width: chipRow.implicitWidth + Style.stepItem * 2
         radius: Style.slotRadius
         raised: true
         selected: open
         activeFocusOnTab: true
-        accessibleName: Words.tr("Source: {name}", { name: name }) + (age ? ", " + age : "")
+        accessibleName: Words.tr("Source: {name}", { name: name }) + (failed ? ", " + Words.tr("did not work") : age ? ", " + age : "")
         Accessible.checkable: true
         Accessible.checked: open
         onClicked: chip.toggled()
@@ -113,8 +115,22 @@ Column {
             id: chipRow
             anchors.centerIn: parent
             spacing: Style.stepTight
-            Label { anchors.verticalCenter: parent.verticalCenter; text: chip.name; font.pixelSize: Style.caption; dim: chip.open || chip.hovered ? 1 : Style.textDim }
-            Label { anchors.verticalCenter: parent.verticalCenter; visible: chip.age !== ""; text: "· " + chip.age; font.pixelSize: Style.caption; font.features: { "tnum": 1 }; dim: Style.textDim }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: chip.name
+                font.pixelSize: Style.caption
+                color: chip.failed ? Theme.dangerText : Theme.foreground
+                dim: chip.failed || chip.open || chip.hovered ? 1 : Style.textDim
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: text !== ""
+                text: chip.failed ? "· " + Words.tr("did not work") : chip.age !== "" ? "· " + chip.age : ""
+                font.pixelSize: Style.caption
+                font.features: { "tnum": 1 }
+                color: chip.failed ? Theme.dangerText : Theme.foreground
+                dim: chip.failed ? 1 : Style.textDim
+            }
         }
     }
 
@@ -125,9 +141,11 @@ Column {
         property AskState store: null
         property string fresh: ""        // what it printed when run again here
         property real freshAt: 0
+        property int freshCode: 0
+        readonly property bool failed: step.state === "failed"
         readonly property int risk: step.risk !== undefined ? step.risk : (store ? store.risk(step.line ?? "") : 1)
-        readonly property bool kept: fresh !== "" || step.out !== undefined
-        onStepChanged: { fresh = ""; freshAt = 0; }
+        readonly property bool kept: freshAt > 0 || step.out !== undefined
+        onStepChanged: { fresh = ""; freshAt = 0; freshCode = 0; }
         height: inside.implicitHeight + Style.stepGroup * 2
         radius: Style.rowRadius
         color: Theme.tint(Style.fillHover)
@@ -148,7 +166,7 @@ Column {
                     text: panel.step.line ?? ""
                     font.family: Style.monoFamily
                     font.pixelSize: Style.caption
-                    wrapMode: Text.WrapAnywhere
+                    wrapMode: Text.Wrap
                     elide: Text.ElideNone
                 }
                 AskButton {
@@ -160,16 +178,42 @@ Column {
                     onClicked: again.running = true
                 }
             }
+            // A step that failed says how, in red, before anything it printed: "Exited 3 · printed nothing".
             Label {
                 width: inside.width
+                visible: panel.failed && panel.freshAt === 0
+                readonly property bool silent: panel.step.out !== undefined && String(panel.step.out).trim() === ""
+                text: Words.tr("Exited {n}", { n: panel.step.status ?? 1 }) + (silent ? " · " + Words.tr("printed nothing") : "")
+                font.pixelSize: Style.caption
+                font.features: { "tnum": 1 }
+                color: Theme.dangerText
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            // Run again, once it came back: when, and how it went.
+            Label {
+                width: inside.width
+                visible: panel.freshAt > 0
+                text: Words.tr("Ran again at {time}", { time: Style.formatTime(new Date(panel.freshAt * 1000)) }) + " · "
+                    + (panel.freshCode === 0 ? Words.tr("worked") : Words.tr("exited {n}", { n: panel.freshCode }))
+                font.pixelSize: Style.caption
+                font.features: { "tnum": 1 }
+                color: panel.freshCode === 0 ? Theme.foreground : Theme.dangerText
+                dim: panel.freshCode === 0 ? Style.textDim : 1
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Label {
+                width: inside.width
+                visible: !(panel.failed && panel.freshAt === 0 && panel.step.out !== undefined && String(panel.step.out).trim() === "")
                 // A conversation read back from the transcript kept what ran, not what it printed: said in words.
-                text: panel.fresh ? panel.fresh.trim() || Words.tr("It printed nothing")
+                text: panel.freshAt > 0 ? panel.fresh.trim() || Words.tr("It printed nothing")
                     : panel.step.out === undefined ? Words.tr("What it printed was not kept: run it again to see")
                     : String(panel.step.out).trim() || Words.tr("It printed nothing")
                 font.family: panel.kept && text.length ? Style.monoFamily : Style.uiFamily
                 font.pixelSize: Style.caption
                 dim: Style.textDim
-                wrapMode: panel.kept ? Text.WrapAnywhere : Text.Wrap
+                wrapMode: Text.Wrap
                 elide: Text.ElideNone
                 maximumLineCount: 12
             }
@@ -179,7 +223,8 @@ Column {
         Process {
             id: again
             command: ["takumi"].concat(answer.words(panel.step.line ?? ""))
-            stdout: StdioCollector { onStreamFinished: { panel.fresh = text.slice(0, 4000); panel.freshAt = Date.now() / 1000; } }
+            stdout: StdioCollector { id: againOut }
+            onExited: code => { panel.fresh = againOut.text.slice(0, 4000); panel.freshCode = code; panel.freshAt = Date.now() / 1000; }
         }
     }
 

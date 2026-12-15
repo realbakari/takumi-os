@@ -1,8 +1,10 @@
 // The tuner: Radio's dial. Every station listed is a mark on one scale, placed by how far it broadcasts
 // from here, from ten kilometres to the far side of the world, ten times as far for each step of the scale.
-// A mark's height is how many times the station was played in the last day; a kept station's mark is in
-// the accent's tint. The station playing has the needle. Stations placed at the same spot (their country's
-// middle) stand side by side, so a crowd reads as a crowd, and fainter: their distance is a guess. Pointing at a mark names it; pressing plays it.
+// A mark's height is how many times the station was played in the last day; a kept station's mark wears a
+// small round cap. The station playing has the needle, the one accent. Stations at the same distance (often
+// their country's middle) are one mark with their count over it, never spread into distances they are not at,
+// and fainter when that distance is a guess. Pointing at a mark names it, or the most played of a crowd;
+// pressing plays that one.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -19,7 +21,8 @@ Item {
     readonly property real pad: Style.stepGroup
     readonly property real foot: Style.micro + Style.stepSnug   // the scale's numbers
     readonly property real ground: height - foot                // the scale's line
-    readonly property real tallest: ground - Style.micro - Style.stepSnug * 2
+    // Room over the tallest mark for the name above and a crowd's count.
+    readonly property real tallest: ground - Style.micro * 2 - Style.stepSnug * 3
     property int pointed: -1
     readonly property int theme: Theme.revision
 
@@ -31,23 +34,28 @@ Item {
     function at(d) { return pad + (Math.log(Math.max(10, Math.min(far, d))) / Math.LN10 - 1) / (Math.log(far) / Math.LN10 - 1) * (width - pad * 2); }
     function thousands(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
-    // Each station's place on the scale; those on the same spot fanned out a step apart.
+    // One mark for each place on the scale: the stations there (the most played first), how many, the tallest
+    // one's height, and whether one is kept. The playing station keeps a needle of its own at its distance.
     readonly property var marks: {
         if (!here || width <= 0) return [];
         const out = [], most = Math.max(1, ...stations.map(s => s.listeners || 0)), by = {};
         for (const s of stations) {
             if (s.lat === null || s.lat === undefined) continue;
             const d = km(here, s), x = Math.round(at(d));
-            (by[x] = by[x] || []).push({ s: s, d: d, x: x, lift: Math.sqrt((s.listeners || 0) / most) });
+            if (!by[x]) { by[x] = { x: x, d: d, all: [], lift: 0, kept: false, guess: true }; out.push(by[x]); }
+            const m = by[x];
+            m.all.push(s);
+            m.lift = Math.max(m.lift, Math.sqrt((s.listeners || 0) / most));
+            m.kept = m.kept || keptIds[s.id] === true;
+            m.guess = m.guess && s.placed === "country";
         }
-        const step = Style.spaceReal(3);
-        for (const k in by) {
-            const group = by[k];
-            group.forEach((m, i) => { m.x = Math.round(m.x + (i - (group.length - 1) / 2) * step); out.push(m); });
-        }
+        for (const m of out) { m.all.sort((a, b) => (b.listeners || 0) - (a.listeners || 0)); m.s = m.all[0]; m.count = m.all.length; }
         return out;
     }
-    readonly property var playingMark: marks.find(m => m.s.id === playingId) ?? null
+    readonly property var playingMark: {
+        for (const m of marks) { const s = m.all.find(x => x.id === playingId); if (s) return { s: s, d: m.d, x: m.x }; }
+        return null;
+    }
 
     onMarksChanged: canvas.requestPaint()
     onPlayingIdChanged: canvas.requestPaint()
@@ -91,18 +99,30 @@ Item {
                 ctx.fillText(end, w - tuner.pad, tuner.height - 1);
             }
 
-            // The stations, quiet ones first, then kept ones, then the one pointed at.
-            const marks = tuner.marks, low = Math.round(tuner.tallest * 0.16);
+            // The marks, the one pointed at last. A crowd at one distance has its count over it; a kept station's
+            // mark has a cap. Neither is the accent: that is the needle's.
+            const marks = tuner.marks, low = Math.round(tuner.tallest * 0.16), cap = Style.spaceReal(2.5);
             ctx.lineCap = "round";
             ctx.lineWidth = Math.max(2, Style.spaceReal(3));
-            for (let pass = 0; pass < 3; pass++) {
+            for (let pass = 0; pass < 2; pass++) {
                 for (let i = 0; i < marks.length; i++) {
-                    const m = marks[i], kept = tuner.keptIds[m.s.id] === true, on = i === tuner.pointed;
-                    if (m.s.id === tuner.playingId) continue;
-                    if ((pass === 0 && (kept || on)) || (pass === 1 && (!kept || on)) || (pass === 2 && !on)) continue;
-                    ctx.strokeStyle = on ? Theme.foreground : kept ? Theme.accentTint(0.8) : Theme.tint(m.s.placed === "country" ? 0.2 : 0.45);
+                    const m = marks[i], on = i === tuner.pointed;
+                    if (m.count === 1 && m.s.id === tuner.playingId) continue;
+                    if ((pass === 0 && on) || (pass === 1 && !on)) continue;
+                    const ink = on ? Theme.foreground : Theme.tint(m.guess ? 0.3 : 0.5);
                     const top = g - low - m.lift * (tuner.tallest - low);
+                    ctx.strokeStyle = ink;
                     ctx.beginPath(); ctx.moveTo(m.x + 0.5, g - 2); ctx.lineTo(m.x + 0.5, top); ctx.stroke();
+                    if (m.kept) {
+                        ctx.fillStyle = on ? Theme.foreground : Theme.tint(0.85);
+                        ctx.beginPath(); ctx.arc(m.x + 0.5, top - cap * 2, cap, 0, Math.PI * 2); ctx.fill();
+                    }
+                    // The count stands just right of the mark's top, clear of a needle on the same place.
+                    if (m.count > 1) {
+                        ctx.fillStyle = Theme.withAlpha(Theme.foreground, on ? 1 : Style.textDim);
+                        ctx.textAlign = "left";
+                        ctx.fillText(String(m.count), m.x + cap * 2 + Style.stepHair, top + Style.micro / 2);
+                    }
                 }
             }
             // The needle, on the station playing: the whole height, and a cap.
@@ -132,10 +152,11 @@ Item {
         visible: m !== null
         y: 0
         x: m ? Math.max(key.x + key.width + Style.stepGroup, Math.min(tuner.width - width, m.x - width / 2)) : 0
-        text: m ? m.s.name + "  " + tuner.thousands(m.d) + " km" : ""
+        text: !m ? "" : (m.count > 1 && m.s.id !== tuner.playingId
+            ? Words.tr("{n} stations · {station} played most", { n: m.count, station: m.s.name }) : m.s.name) + "  " + tuner.thousands(m.d) + " km"
         font.pixelSize: Style.micro
         font.weight: Font.Medium
-        color: m && m.s.id === tuner.playingId ? Theme.accent : Theme.foreground
+        color: m && m.s.id === tuner.playingId ? Theme.accentText : Theme.foreground
     }
 
     MouseArea {

@@ -74,16 +74,18 @@ words and puts a small chip under the paragraph instead: the command's name
 and how long ago it ran, "Wi-Fi networks · 12 s ago". A press shows its exact
 line and what it printed; a command that only reads
 (risk 0) has **Run again**, which runs the same line and shows its answer
-fresh. A number that names no step that ran is dropped. The transcript keeps
+fresh, with when it ran and whether it worked. A sentence that rests on a step
+that failed keeps its chip, in red words, "Wi-Fi networks · did not work", and
+the chip opens on how it ended: "Exited 3 · printed nothing". A number that names no step that ran is dropped. The transcript keeps
 each step's number (`{ran, status, step}`), so a conversation read back shows
 its sources too. Copy copies the words without the numbers. In the Core,
 where there are no steps, the model is not told to cite.
 
 **A finished conversation** reads as its words. What it did only to look
-(risk 0 steps that worked and changed nothing) folds behind one quiet line,
-"Worked for 4 s", with the names of what it looked at beside it; a press opens
-the receipts (`WorkFold.qml`). A change, a failure, a skipped step or one that
-waits never folds. A step that worked says nothing more than its name: no
+(risk 0 steps that worked, were not approved and declare no way back) folds
+behind one quiet line, "Worked for 4 s", with the names of what it looked at
+beside it; a press opens the receipts (`WorkFold.qml`). A change you approved,
+a failure, a skipped step or one that waits never folds. A step that worked says nothing more than its name: no
 "Done". What was asked sits in a grey bubble; its time, and Copy, **Edit
 request** and **Keep as a routine**, show under the pointer or with the keys.
 While it runs, the line beside the ring counts the seconds.
@@ -102,6 +104,24 @@ with Restart, Stop and Start, each run through `takumi intent run --pressed`
 **Changes.** Under a conversation that changed something: "Changed 2 things",
 with **Undo** while any of it can be put back (`takumi intent undo --json
 <id>`, below), "put back" once it is, and what cannot be taken back said so.
+Undo says what it put back by the step's name, as the card does ("Put back:
+Bluetooth"), and a change that could not be put back says which and why, in
+words.
+
+**Approving a change.** The card that waits says, before you answer, whether
+the change can be put back, from its command's `undo:` line: "Can be put back"
+for an inverse or `said`, "Cannot be taken back" for `never`, "Undo cannot put
+it back" when the command declares none. Only a command that declares
+`sudo: yes` adds "Asks for your password". A wait is amber once: the card's
+rail and "Waits for you"; the card's rim and the field stay neutral, and the
+field says the keys. After you approve, the answer is what the approved command
+said (its last line) when the model's words were only the proposal; "Done."
+only when nothing it ran said anything.
+
+**Not set up.** A request that ends with exit 3 (no engine, no key, Claude
+Code or the model missing) turns the page into the setup panel, and the reason
+is said in the window's own words, pointing at its buttons ("There is no
+OpenAI key yet. Choose Use an OpenAI key below") rather than the Palette's.
 The history beside the conversation lists each one by a short title ("How
 much space is free") over the first lines of its answer.
 
@@ -297,7 +317,9 @@ command declares an inverse; a risk 0 command that only looks is not one.
 `takumi intent undo` lists today's conversations that changed something,
 newest first, numbered, each change with what puts it back, `put back`, or
 `cannot be taken back`. `takumi intent undo 1` puts the first one's changes
-back, newest first, stopping at the first that fails, and writes
+back, newest first, stopping at the first that fails, says each by its
+command's title or summary ("Put back: Bluetooth"; one that fails, "Bluetooth
+could not be put back: " and the last line its inverse printed), and writes
 `{undone, with, status}` into the conversation it came from, so a change put
 back is not offered again. The inverse's words are read back without a shell
 (`undo_words`). Earlier shows each such conversation as one moment, "Ask

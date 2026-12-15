@@ -30,6 +30,17 @@ FocusScope {
     property var swLaps: []
 
     readonly property bool compact: width < Style.space(460)
+    // Secondary words: the theme's dim ink, fitted to read at 4.5:1 (Style.textDim), never the muted grey.
+    readonly property color dimInk: Theme.withAlpha(Theme.foreground, Style.textDim)
+
+    // A city typed in the field: the field keeps it until the city is added, so a miss can be corrected.
+    function addTyped() {
+        if (cityQuery.trim() !== "") store.addCity(cityQuery);
+    }
+    Connections {
+        target: page.store
+        function onCityAdded(city) { page.cityQuery = ""; }
+    }
     readonly property int viewMinute: Math.floor(viewEpoch / 60)
     readonly property bool wide: page.width >= Sizes.wideAbove
 
@@ -65,7 +76,8 @@ FocusScope {
         for (var i = 0; i < list.length; i++) {
             var c = list[i];
             var info = store.formatAtOffset(viewMinute * 60, Number(c.offset) || 0, store.localOffset);
-            var at = World.findCoords(c.city, "") || (c.lat !== undefined ? c : null) || World.findCoords("", c.zone);
+            // cities.py places each city: the table's own place for it, else its zone's city in zone.tab.
+            var at = (c.lat !== undefined ? c : null) || World.findCoords(c.city, "") || World.findCoords("", c.zone);
             out.push({
                 city: c.city,
                 zone: c.zone,
@@ -83,7 +95,7 @@ FocusScope {
     }
 
     // The catalogue's cities that match, without those listed or the one you are in.
-    readonly property var suggestedCities: World.searchCities(cityQuery, (store.cities || []).concat([{ city: store.localCity }]))
+    readonly property var suggestedCities: store.suggest(cityQuery, (store.cities || []).concat([{ city: store.localCity }]))
 
     readonly property var runningTimer: {
         var list = store.activeTimers || [];
@@ -92,6 +104,7 @@ FocusScope {
         }
         return null;
     }
+    readonly property var runningTimers: (store.activeTimers || []).filter(t => t.at > store.nowSec).sort((a, b) => a.at - b.at)
     readonly property int timerRemSec: runningTimer ? Math.max(0, runningTimer.at - store.nowSec) : 0
     readonly property int timerTotalSec: runningTimer ? Math.max(1, runningTimer.at - (runningTimer.made || (runningTimer.at - 60))) : (presetMinutes * 60)
 
@@ -242,12 +255,15 @@ FocusScope {
                             spacing: Style.stepSnug
 
                             Text {
+                                id: heroTime
                                 text: page.localInfo.hm
                                 color: Theme.foreground
                                 font.family: Style.uiFamily
-                                font.pixelSize: page.compact ? Style.space(44) : page.wide ? Sizes.heroClockWide : Sizes.heroClock
-                                font.weight: 200
-                                font.letterSpacing: page.wide ? -4 : -3
+                                readonly property int size: page.compact ? Style.space(44) : page.wide ? Sizes.heroClockWide : Sizes.heroClock
+                                font.pixelSize: size
+                                font.weight: Font.Normal
+                                font.letterSpacing: size * Style.displayTracking
+                                font.features: { "tnum": 1 }
                             }
                             Column {
                                 anchors.bottom: parent.bottom
@@ -257,18 +273,18 @@ FocusScope {
                                 Text {
                                     visible: page.scrubMinutes === 0
                                     text: ":" + page.localInfo.secs
-                                    color: Theme.muted
+                                    color: page.dimInk
                                     font.family: Style.monoFamily
                                     font.pixelSize: Style.title
-                                    font.weight: 400
+                                    font.weight: Font.Normal
                                 }
                                 Text {
                                     visible: page.localInfo.ampm !== ""
                                     text: page.localInfo.ampm
-                                    color: Theme.muted
+                                    color: page.dimInk
                                     font.family: Style.monoFamily
                                     font.pixelSize: Style.micro
-                                    font.weight: 500
+                                    font.weight: Font.Medium
                                 }
                             }
                         }
@@ -282,19 +298,19 @@ FocusScope {
                                 color: Theme.foreground
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.body
-                                font.weight: 500
+                                font.weight: Font.Medium
                             }
                             Text {
                                 visible: !page.compact
                                 text: "·  " + page.store.formatDateLine(page.viewEpoch, page.store.localOffset)
-                                color: Theme.muted
+                                color: page.dimInk
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.body
                             }
                             Text {
                                 visible: hero.width > Style.space(550)
                                 text: "·  " + page.store.formatUtcOffset(page.store.localOffset)
-                                color: Theme.muted
+                                color: page.dimInk
                                 font.family: Style.monoFamily
                                 font.pixelSize: Style.caption
                                 anchors.verticalCenter: parent.verticalCenter
@@ -319,7 +335,7 @@ FocusScope {
                         Icon {
                             anchors { left: parent.left; leftMargin: (parent.height - width) / 2; verticalCenter: parent.verticalCenter }
                             name: "lock"; size: Style.iconSmall
-                            color: page.choosingFace ? Theme.accent : Theme.foreground
+                            color: page.choosingFace ? Theme.accentText : Theme.foreground
                         }
                         Label {
                             id: faceText
@@ -336,41 +352,46 @@ FocusScope {
                         anchors.bottom: parent.bottom
                         spacing: Style.stepSnug
 
-                        Text {
+                        // The hour moved by dragging the map: how far, and Now to come back.
+                        AppAction {
                             visible: page.scrubMinutes !== 0
                             anchors.right: parent.right
-                            text: page.formatScrubBadge(page.scrubMinutes) + "  ·  Now"
-                            color: Theme.accent
-                            font.family: Style.monoFamily
-                            font.pixelSize: Style.caption
-                            font.weight: 500
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -6
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: page.scrubMinutes = 0
+                            flat: true
+                            height: Style.space(28)
+                            width: scrubWords.implicitWidth + Style.stepItem * 2
+                            accessibleName: Words.tr("Back to now")
+                            onClicked: page.scrubMinutes = 0
+                            Label {
+                                id: scrubWords
+                                anchors.centerIn: parent
+                                text: page.formatScrubBadge(page.scrubMinutes) + "  ·  " + Words.tr("Now")
+                                color: Theme.accentText
+                                font.family: Style.monoFamily
+                                font.pixelSize: Style.caption
                             }
                         }
 
                         // With no cities yet, the action stands beside the empty line under the map instead.
-                        Text {
+                        AppAction {
+                            id: addToggle
                             visible: page.addingCity || page.cityEntries.length > 0
                             anchors.right: parent.right
-                            text: page.addingCity ? Words.tr("Done") : Words.tr("+ Add city")
-                            color: page.addingCity ? Theme.accent : (addToggleMa.containsMouse ? Theme.foreground : Theme.muted)
-                            font.family: Style.uiFamily
-                            font.pixelSize: Style.caption
-                            font.weight: 500
-                            MouseArea {
-                                id: addToggleMa
-                                anchors.fill: parent
-                                anchors.margins: -6
-                                hoverEnabled: true
-                                onClicked: {
-                                    page.choosingFace = false; page.addingCity = !page.addingCity;
-                                    if (page.addingCity) cityInput.forceActiveFocus();
-                                    else page.cityQuery = "";
-                                }
+                            flat: true
+                            height: Style.space(28)
+                            width: addToggleWords.implicitWidth + Style.stepItem * 2
+                            accessibleName: addToggleWords.text
+                            selected: page.addingCity
+                            onClicked: {
+                                page.choosingFace = false; page.addingCity = !page.addingCity;
+                                if (page.addingCity) cityInput.forceActiveFocus();
+                                else page.cityQuery = "";
+                            }
+                            Label {
+                                id: addToggleWords
+                                anchors.centerIn: parent
+                                text: page.addingCity ? Words.tr("Done") : Words.tr("+ Add city")
+                                font.pixelSize: Style.caption
+                                dim: page.addingCity || addToggle.hovered ? 1 : Style.textDim
                             }
                         }
                     }
@@ -379,11 +400,11 @@ FocusScope {
                 // The cities in a sentence: how many, and in how many of them it is night at the hour shown.
                 Label {
                     id: summary
-                    visible: !page.choosingFace && (page.store.noticeText !== "" || page.cityEntries.length > 0)
+                    visible: !page.choosingFace && page.cityEntries.length > 0
                     width: parent.width
-                    dim: page.store.noticeText ? 1 : Style.textDim
-                    text: page.store.noticeText || (cityList.activeFocus && cityList.count > 1
-                        ? Words.tr("Move a city with Alt + ↑ or ↓") : page.citiesSaid())
+                    dim: Style.textDim
+                    text: cityList.activeFocus && cityList.count > 1
+                        ? Words.tr("Move a city with Alt + ↑ or ↓") : page.citiesSaid()
                 }
 
                 LockStyles {
@@ -394,9 +415,9 @@ FocusScope {
                     onFinished: { page.choosingFace = false; faceToggle.forceActiveFocus(); }
                 }
                 TerminatorMap {
-                    // Keep the map in proportion and reserve at least two rows for the list.
+                    // Keep the map in proportion and reserve two rows for the list, three once there are three.
                     readonly property real room: worldPage.height - hero.height - summary.height
-                        - 4 * Style.stepBlock - 2 * Sizes.cityRowHeight
+                        - 4 * Style.stepBlock - Math.min(3, Math.max(2, page.cityEntries.length)) * Sizes.cityRowHeight
                     visible: !page.choosingFace && !page.addingCity && width >= Style.space(228)
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.max(0, Math.min(parent.width, room * 360 / (north - south)))
@@ -442,18 +463,10 @@ FocusScope {
                             font.pixelSize: Style.body
                             clip: true
 
-                            Keys.onReturnPressed: {
-                                if (text.trim() !== "") {
-                                    page.store.addCity(text);
-                                    page.cityQuery = "";
-                                }
-                            }
-                            Keys.onEnterPressed: {
-                                if (text.trim() !== "") {
-                                    page.store.addCity(text);
-                                    page.cityQuery = "";
-                                }
-                            }
+                            // The field keeps what was typed until the city is added (ClockModel.cityAdded), so a
+                            // name that is not found can be corrected rather than typed again.
+                            Keys.onReturnPressed: page.addTyped()
+                            Keys.onEnterPressed: page.addTyped()
 
                             Text {
                                 anchors.fill: parent
@@ -466,49 +479,39 @@ FocusScope {
                             }
                         }
 
-                        Text {
+                        AppAction {
                             id: addConfirmLbl
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            text: Words.tr("Add")
-                            color: page.cityQuery.trim() !== "" ? Theme.accentText : Theme.withAlpha(Theme.foreground, Style.textDim)
-                            font.family: Style.uiFamily
-                            font.pixelSize: Style.caption
-                            font.weight: 500
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -6
-                                onClicked: {
-                                    if (page.cityQuery.trim() !== "") {
-                                        page.store.addCity(page.cityQuery);
-                                        page.cityQuery = "";
-                                    }
-                                }
-                            }
+                            height: Style.space(30)
+                            width: addWords.implicitWidth + Style.stepGroup * 2
+                            enabled: page.cityQuery.trim() !== ""
+                            accessibleName: addWords.text
+                            onClicked: page.addTyped()
+                            Label { id: addWords; anchors.centerIn: parent; text: Words.tr("Add"); font.pixelSize: Style.caption; color: addConfirmLbl.ink }
                         }
                     }
 
                     Flow {
                         width: parent.width
-                        spacing: Style.stepGroup
+                        spacing: Style.stepTight
 
                         Repeater {
                             model: page.suggestedCities
-                            delegate: Text {
+                            delegate: AppAction {
+                                id: suggestion
                                 required property var modelData
-                                text: "+ " + modelData.city
-                                color: sugMa.containsMouse ? Theme.accentText : Theme.withAlpha(Theme.foreground, Style.textDim)
-                                font.family: Style.uiFamily
-                                font.pixelSize: Style.caption
-                                MouseArea {
-                                    id: sugMa
-                                    anchors.fill: parent
-                                    anchors.margins: -4
-                                    hoverEnabled: true
-                                    onClicked: {
-                                        page.store.addCity(modelData.city, modelData.zone);
-                                        page.cityQuery = "";
-                                    }
+                                flat: true
+                                height: Style.space(28)
+                                width: suggestionWords.implicitWidth + Style.stepItem * 2
+                                accessibleName: Words.tr("Add {city}", { city: modelData.city })
+                                onClicked: page.store.addCity(modelData.city, modelData.zone, modelData)
+                                Label {
+                                    id: suggestionWords
+                                    anchors.centerIn: parent
+                                    text: "+ " + suggestion.modelData.city + (suggestion.modelData.country ? "  " + suggestion.modelData.country : "")
+                                    font.pixelSize: Style.caption
+                                    dim: suggestion.hovered || suggestion.activeFocus ? 1 : Style.textDim
                                 }
                             }
                         }
@@ -528,7 +531,7 @@ FocusScope {
                     width: Math.min(implicitWidth, parent.width)
                     height: Math.max(Sizes.chipHeight, implicitHeight)
                     text: Words.tr("No other cities yet. Add one to see its time and where it is in the day.")
-                    color: Theme.muted
+                    dim: Style.textDim
                     wrapMode: Text.WordWrap
                     font.weight: Font.Normal
                 }
@@ -645,7 +648,7 @@ FocusScope {
                                 id: time
                                 text: cityRow.entry.hm || ""
                                 font.pixelSize: page.compact ? Style.title : Style.display
-                                font.weight: Font.Light
+                                font.weight: Font.Normal
                             }
                             Label {
                                 id: period
@@ -681,8 +684,11 @@ FocusScope {
                                         name: control.modelData ? "chevron" : "cross"
                                         rotation: 90 * control.modelData
                                         size: Style.iconSmall
-                                        color: control.hovered ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
-                                        opacity: control.enabled ? 1 : Style.signalOff
+                                        color: control.hovered ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
+                                        // The software renderer draws a Shape of a row cut off by the list's edge outside
+                                        // the list: hide it there.
+                                        opacity: (control.enabled ? 1 : Style.signalOff)
+                                            * (GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0)
                                     }
                                 }
                             }
@@ -690,86 +696,123 @@ FocusScope {
                     }
                 }
             }
+            // Where the list is cut, it fades into the window: a row half shown reads as more to scroll to.
+            Rectangle {
+                anchors { left: cityList.left; right: cityList.right; bottom: cityList.bottom }
+                height: Style.fadeEdge
+                visible: cityList.visible && !cityList.atYEnd
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Theme.withAlpha(Theme.background, 0) }
+                    GradientStop { position: 1.0; color: Theme.background }
+                }
+            }
+            Rectangle {
+                anchors { left: cityList.left; right: cityList.right; top: cityList.top }
+                height: Style.fadeEdge
+                visible: cityList.visible && !cityList.atYBeginning
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Theme.background }
+                    GradientStop { position: 1.0; color: Theme.withAlpha(Theme.background, 0) }
+                }
+            }
         }
 
         // ============================================================
-        // MODE 2: PRECISION TIMER
+        // MODE 2: TIMER, Takumi's own (takumi timer): it rings in the Core too
         // ============================================================
         Column {
+            id: timerPage
             visible: page.mode === "timer"
             anchors.centerIn: parent
             width: Math.min(parent.width, Sizes.columnMax)
             spacing: Style.stepRegion
+            // While one runs, what would start another waits: the presets, the length and the label rest, and
+            // each running timer is listed with its own Stop.
+            readonly property bool idle: page.runningTimer === null
 
             Dial {
                 anchors.horizontalCenter: parent.horizontalCenter
                 implicitWidth: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
                 implicitHeight: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
-                active: page.runningTimer !== null
-                progress: page.runningTimer !== null ? (page.timerRemSec / page.timerTotalSec) : 1.0
-                readout: page.runningTimer !== null ? page.formatDurSec(page.timerRemSec) : page.formatDurSec(page.presetMinutes * 60)
-                subtext: page.runningTimer !== null
-                    ? (page.runningTimer.text ? page.runningTimer.text : "Running in Core")
-                    : "Ready"
+                active: !timerPage.idle
+                progress: !timerPage.idle ? (page.timerRemSec / page.timerTotalSec) : 1.0
+                readout: !timerPage.idle ? page.formatDurSec(page.timerRemSec) : page.formatDurSec(page.presetMinutes * 60)
+                subtext: !timerPage.idle
+                    ? (page.runningTimer.text ? page.runningTimer.text : Words.tr("Rings in the Core too"))
+                    : Words.tr("Ready")
             }
 
-            Row {
+            // While one runs, what would start another is not shown: the dial, and each timer with its Stop.
+            Flow {
+                visible: timerPage.idle
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Style.stepBlock
-
-                Repeater {
-                    model: [
-                        { m: 1,  t: "1m" },
-                        { m: 5,  t: "5m" },
-                        { m: 10, t: "10m" },
-                        { m: 15, t: "15m" },
-                        { m: 25, t: "25m" },
-                        { m: 45, t: "45m" },
-                        { m: 60, t: "1h" }
-                    ]
-                    delegate: Text {
-                        required property var modelData
-                        readonly property bool sel: page.presetMinutes === modelData.m && page.runningTimer === null
-                        text: modelData.t
-                        color: sel ? Theme.accent : (preMa.containsMouse ? Theme.foreground : Theme.muted)
-                        font.family: Style.monoFamily
-                        font.pixelSize: Style.body
-                        font.weight: sel ? 600 : 400
-                        MouseArea {
-                            id: preMa
-                            anchors.fill: parent
-                            anchors.margins: -6
-                            hoverEnabled: true
+                width: Math.min(parent.width, presetRow.implicitWidth)
+                spacing: Style.stepTight
+                Row {
+                    id: presetRow
+                    spacing: Style.stepTight
+                    Repeater {
+                        model: [
+                            { m: 1,  t: "1m" },
+                            { m: 5,  t: "5m" },
+                            { m: 10, t: "10m" },
+                            { m: 15, t: "15m" },
+                            { m: 25, t: "25m" },
+                            { m: 45, t: "45m" },
+                            { m: 60, t: "1h" }
+                        ]
+                        delegate: AppAction {
+                            id: preset
+                            required property var modelData
+                            flat: true
+                            enabled: timerPage.idle
+                            selected: page.presetMinutes === modelData.m && timerPage.idle
+                            height: Style.space(32)
+                            width: presetWords.implicitWidth + Style.stepItem * 2
+                            accessibleName: Words.n(modelData.m, "{n} minute", "{n} minutes")
+                            Accessible.checkable: true
+                            Accessible.checked: selected
                             onClicked: page.presetMinutes = modelData.m
+                            Label {
+                                id: presetWords
+                                anchors.centerIn: parent
+                                text: preset.modelData.t   // words: a length, as the dial's figures
+                                font.family: Style.monoFamily
+                                font.pixelSize: Style.body
+                                font.weight: preset.selected ? Font.DemiBold : Font.Normal
+                                color: preset.selected ? Theme.accentText : Theme.foreground
+                                dim: preset.selected || preset.hovered ? 1 : Style.textDim
+                            }
                         }
                     }
                 }
             }
 
             Row {
+                visible: timerPage.idle
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: Style.stepGroup
 
-                Rectangle {
-                    width: Sizes.buttonHeight; height: Sizes.buttonHeight; radius: Style.rowRadius
-                    color: minusMa.containsMouse ? Theme.tint(0.08) : Theme.tint(0.04)
-                    border.width: Style.hairline; border.color: Theme.tint(0.08)
-                    scale: minusMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
-                    Text { anchors.centerIn: parent; text: "−"; color: Theme.foreground; font.family: Style.monoFamily; font.pixelSize: Style.title }
-                    MouseArea { id: minusMa; anchors.fill: parent; hoverEnabled: true; onClicked: page.presetMinutes = Math.max(1, page.presetMinutes - 1) }
+                AppAction {
+                    width: Sizes.buttonHeight; height: Sizes.buttonHeight
+                    enabled: timerPage.idle && page.presetMinutes > 1
+                    accessibleName: Words.tr("One minute less")
+                    onClicked: page.presetMinutes = Math.max(1, page.presetMinutes - 1)
+                    Label { anchors.centerIn: parent; text: "−"; font.family: Style.monoFamily; font.pixelSize: Style.title; font.weight: Font.Normal }
                 }
 
                 Item {
                     width: Style.space(220); height: Sizes.buttonHeight
+                    opacity: timerPage.idle ? 1 : Style.textFaint
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width; height: Style.hairline
-                        color: lblInput.activeFocus ? Theme.accent : Theme.tint(0.14)
+                        color: lblInput.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
                     }
                     TextInput {
                         id: lblInput
                         anchors.fill: parent
+                        enabled: timerPage.idle && page.mode === "timer"
                         verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignHCenter
                         text: page.timerLabel
@@ -780,58 +823,77 @@ FocusScope {
                         font.family: Style.uiFamily
                         font.pixelSize: Style.body
                         clip: true
+                        Accessible.name: Words.tr("Label (optional)")
+                        Keys.onReturnPressed: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
+                        Keys.onEnterPressed: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
 
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             horizontalAlignment: Text.AlignHCenter
                             visible: lblInput.text === ""
-                            text: "Label (optional)"
-                            color: Theme.muted
+                            text: Words.tr("Label (optional)")
+                            color: page.dimInk
                             font.family: Style.uiFamily
                             font.pixelSize: Style.body
                         }
                     }
                 }
 
-                Rectangle {
-                    width: Sizes.buttonHeight; height: Sizes.buttonHeight; radius: Style.rowRadius
-                    color: plusMa.containsMouse ? Theme.tint(0.08) : Theme.tint(0.04)
-                    border.width: Style.hairline; border.color: Theme.tint(0.08)
-                    scale: plusMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
-                    Text { anchors.centerIn: parent; text: "+"; color: Theme.foreground; font.family: Style.monoFamily; font.pixelSize: Style.title }
-                    MouseArea { id: plusMa; anchors.fill: parent; hoverEnabled: true; onClicked: page.presetMinutes = Math.min(720, page.presetMinutes + 1) }
+                AppAction {
+                    width: Sizes.buttonHeight; height: Sizes.buttonHeight
+                    enabled: timerPage.idle && page.presetMinutes < 720
+                    accessibleName: Words.tr("One minute more")
+                    onClicked: page.presetMinutes = Math.min(720, page.presetMinutes + 1)
+                    Label { anchors.centerIn: parent; text: "+"; font.family: Style.monoFamily; font.pixelSize: Style.title; font.weight: Font.Normal }
                 }
             }
 
-            Rectangle {
+            AppAction {
+                visible: timerPage.idle
                 anchors.horizontalCenter: parent.horizontalCenter
+                primary: true
+                enabled: !page.store.busy
                 height: Sizes.buttonHeight
-                width: Style.space(180)
-                radius: Math.min(height / 2, Style.buttonRadius)
-                color: page.runningTimer === null ? Theme.accentTint(0.16) : Theme.tint(0.05)
-                border.width: Style.hairline
-                border.color: page.runningTimer === null ? Theme.accentTint(0.45) : Theme.tint(0.12)
-                scale: tmrBtnMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
-
-                Text {
+                width: Math.max(Style.space(180), startWords.implicitWidth + Style.stepRegionWide)
+                accessibleName: startWords.text
+                onClicked: page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
+                Label {
+                    id: startWords
                     anchors.centerIn: parent
-                    text: page.runningTimer === null ? ("Start " + page.presetMinutes + " min") : "Stop timer"
-                    color: page.runningTimer === null ? Theme.accent : Theme.danger
-                    font.family: Style.uiFamily
-                    font.pixelSize: Style.body
-                    font.weight: 500
+                    text: Words.tr("Start {n} min", { n: page.presetMinutes })
+                    color: parent.ink
+                    font.weight: parent.labelWeight
                 }
-                MouseArea {
-                    id: tmrBtnMa
-                    anchors.fill: parent
-                    onClicked: {
-                        if (page.runningTimer === null) {
-                            page.store.startTimer(page.presetMinutes * 60, page.timerLabel);
-                        } else {
-                            page.store.stopTimers();
+            }
+
+            // Every running timer, the soonest first, each with its own Stop (takumi timer stop <id>).
+            Column {
+                visible: !timerPage.idle
+                width: parent.width
+                spacing: Style.stepTight
+                Repeater {
+                    model: page.runningTimers
+                    delegate: Item {
+                        id: timerRow
+                        required property var modelData
+                        readonly property int remaining: Math.max(0, modelData.at - page.store.nowSec)
+                        width: parent.width
+                        height: Sizes.buttonHeight
+                        Label {
+                            anchors { left: parent.left; right: timerStop.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                            text: (timerRow.modelData.text || Words.tr("Timer")) + "  ·  " + Words.tr("{time} left", { time: page.formatDurSec(timerRow.remaining) })
+                            font.features: { "tnum": 1 }
+                        }
+                        AppAction {
+                            id: timerStop
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            enabled: !page.store.busy
+                            height: Sizes.buttonHeight
+                            width: stopWords.implicitWidth + Style.stepRegionWide * 2
+                            accessibleName: Words.tr("Stop {name}", { name: timerRow.modelData.text || Words.tr("Timer") })
+                            onClicked: page.store.stopTimer(timerRow.modelData.id)
+                            Label { id: stopWords; anchors.centerIn: parent; text: Words.tr("Stop"); color: parent.ink }
                         }
                     }
                 }
@@ -839,7 +901,7 @@ FocusScope {
         }
 
         // ============================================================
-        // MODE 3: CHRONOMETER / STOPWATCH
+        // MODE 3: STOPWATCH (Space starts and pauses, L laps, R resets)
         // ============================================================
         Column {
             visible: page.mode === "stopwatch"
@@ -854,7 +916,7 @@ FocusScope {
                 active: page.swRunning
                 progress: (page.swElapsedMs % 60000) / 60000.0
                 readout: page.formatSwMs(page.swElapsedMs)
-                subtext: page.swRunning ? "L for lap" : (page.swElapsedMs > 0 ? "Paused · R to reset" : "Space to start")
+                subtext: page.swRunning ? Words.tr("L for lap") : (page.swElapsedMs > 0 ? Words.tr("Paused · R to reset") : Words.tr("Space to start"))
             }
 
             Row {
@@ -865,72 +927,33 @@ FocusScope {
                 readonly property int secondaryWidth: Math.min(Style.space(88), Math.floor(room / 3))
                 readonly property int primaryWidth: Math.min(Style.space(128), room - 2 * secondaryWidth)
 
-                Rectangle {
-                    height: Sizes.buttonHeight; width: stopwatchActions.primaryWidth; radius: Math.min(height / 2, Style.buttonRadius)
-                    color: page.swRunning ? Theme.tint(0.06) : Theme.accentTint(0.16)
-                    border.width: Style.hairline
-                    border.color: page.swRunning ? Theme.tint(0.14) : Theme.accentTint(0.45)
-                    scale: swStartMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
-
-                    Text {
+                AppAction {
+                    height: Sizes.buttonHeight; width: stopwatchActions.primaryWidth
+                    primary: !page.swRunning
+                    accessibleName: swStartLabel.text
+                    onClicked: page.toggleStopwatch()
+                    Label {
                         id: swStartLabel
                         anchors.centerIn: parent
-                        text: page.swRunning ? "Pause" : (page.swElapsedMs > 0 ? "Resume" : "Start")
-                        color: page.swRunning ? Theme.foreground : Theme.accent
-                        font.family: Style.uiFamily
-                        font.pixelSize: Style.body
-                        font.weight: 500
+                        text: page.swRunning ? Words.tr("Pause") : (page.swElapsedMs > 0 ? Words.tr("Resume") : Words.tr("Start"))
+                        color: parent.ink
+                        font.weight: parent.labelWeight
                     }
-                    Accessible.role: Accessible.Button
-                    Accessible.name: swStartLabel.text
-                    Accessible.onPressAction: if (enabled) page.toggleStopwatch()
-                    MouseArea { id: swStartMa; anchors.fill: parent; onClicked: page.toggleStopwatch() }
                 }
-
-                Rectangle {
-                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth; radius: Math.min(height / 2, Style.buttonRadius)
-                    color: Theme.tint(0.04)
-                    border.width: Style.hairline; border.color: Theme.tint(0.08)
+                AppAction {
+                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth
                     enabled: page.swRunning
-                    opacity: enabled ? 1.0 : 0.35
-                    scale: swLapMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
-
-                    Text {
-                        id: swLapLabel
-                        anchors.centerIn: parent
-                        text: "Lap"
-                        color: Theme.foreground
-                        font.family: Style.uiFamily
-                        font.pixelSize: Style.body
-                    }
-                    Accessible.role: Accessible.Button
-                    Accessible.name: swLapLabel.text
-                    Accessible.onPressAction: if (enabled) page.lapStopwatch()
-                    MouseArea { id: swLapMa; anchors.fill: parent; onClicked: page.lapStopwatch() }
+                    accessibleName: swLapLabel.text
+                    onClicked: page.lapStopwatch()
+                    Label { id: swLapLabel; anchors.centerIn: parent; text: Words.tr("Lap"); color: parent.ink }
                 }
-
-                Rectangle {
-                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth; radius: Math.min(height / 2, Style.buttonRadius)
-                    color: "transparent"
+                AppAction {
+                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth
+                    flat: true
                     enabled: page.swElapsedMs > 0 && !page.swRunning
-                    opacity: enabled ? 1.0 : 0.35
-                    scale: swResetMa.pressed && !Style.reduceMotion ? 0.97 : 1.0
-                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
-
-                    Text {
-                        id: swResetLabel
-                        anchors.centerIn: parent
-                        text: "Reset"
-                        color: Theme.tint(Style.textDim)
-                        font.family: Style.uiFamily
-                        font.pixelSize: Style.body
-                    }
-                    Accessible.role: Accessible.Button
-                    Accessible.name: swResetLabel.text
-                    Accessible.onPressAction: if (enabled) page.resetStopwatch()
-                    MouseArea { id: swResetMa; anchors.fill: parent; onClicked: page.resetStopwatch() }
+                    accessibleName: swResetLabel.text
+                    onClicked: page.resetStopwatch()
+                    Label { id: swResetLabel; anchors.centerIn: parent; text: Words.tr("Reset"); color: parent.ink }
                 }
             }
 
@@ -948,32 +971,91 @@ FocusScope {
                     Rectangle {
                         anchors.top: parent.top
                         width: parent.width; height: Style.hairline
-                        color: Theme.tint(0.08)
+                        color: Theme.tint(Style.lineHair)
                     }
-                    Text {
+                    Label {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Lap " + modelData.num
-                        color: Theme.muted
+                        text: Words.tr("Lap {n}", { n: modelData.num })
+                        dim: Style.textDim
                         font.family: Style.monoFamily
                         font.pixelSize: Style.caption
+                        font.weight: Font.Normal
                     }
-                    Text {
+                    Label {
                         anchors.centerIn: parent
                         text: "+" + page.formatSwMs(modelData.splitMs)
-                        color: Theme.accent
+                        dim: Style.textDim
                         font.family: Style.monoFamily
                         font.pixelSize: Style.body
+                        font.weight: Font.Normal
                     }
-                    Text {
+                    Label {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.formatSwMs(modelData.totalMs)
-                        color: Theme.foreground
                         font.family: Style.monoFamily
                         font.pixelSize: Style.body
+                        font.weight: Font.Normal
                     }
                 }
+            }
+        }
+    }
+
+    // What just happened, on every page: a timer started, a city added. A failure says why in red and stays until
+    // it is dismissed; a city removed offers Undo while the line shows (ClockModel.flash).
+    Rectangle {
+        id: notice
+        visible: page.store.noticeText !== ""
+        readonly property int pad: Style.stepBlock
+        readonly property int buttons: (undoNotice.visible ? undoNotice.width + Style.stepItem : 0)
+                                     + (dismissNotice.visible ? dismissNotice.width + Style.stepItem : 0)
+        readonly property int most: page.width - Style.stepRegion * 2
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.stepRegion }
+        width: Math.min(most, Math.ceil(noticeWords.implicitWidth) + buttons + pad * 2)
+        height: Math.max(Sizes.buttonHeight, noticeWords.height + Style.stepItem * 2)
+        radius: Style.fieldRadius
+        color: Theme.surface
+        border.width: Style.hairline
+        border.color: page.store.noticeFailed ? Theme.withAlpha(Theme.danger, 0.55) : Theme.tint(Style.lineHair)
+        z: 10
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: noticeWords.text
+        Label {
+            id: noticeWords
+            x: notice.pad
+            anchors.verticalCenter: parent.verticalCenter
+            width: notice.width - notice.pad * 2 - notice.buttons
+            text: page.store.noticeText
+            color: page.store.noticeFailed ? Theme.dangerText : Theme.foreground
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+            font.weight: Font.Normal
+        }
+        AppAction {
+            id: undoNotice
+            anchors { right: dismissNotice.visible ? dismissNotice.left : parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+            visible: page.store.noticeUndo !== null
+            flat: true
+            height: Style.space(30)
+            width: undoWords.implicitWidth + Style.stepGroup * 2
+            accessibleName: undoWords.text
+            onClicked: page.store.undoRemove()
+            Label { id: undoWords; anchors.centerIn: parent; text: Words.tr("Undo"); color: Theme.accentText; font.pixelSize: Style.caption }
+        }
+        AppAction {
+            id: dismissNotice
+            anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+            visible: page.store.noticeFailed
+            flat: true
+            width: Style.space(30); height: width
+            accessibleName: Words.tr("Dismiss")
+            onClicked: page.store.dismissNotice()
+            Icon {
+                anchors.centerIn: parent
+                name: "cross"; size: Style.iconSmall
+                color: Theme.withAlpha(Theme.foreground, Style.textDim)
             }
         }
     }

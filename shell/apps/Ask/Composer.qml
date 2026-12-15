@@ -143,8 +143,9 @@ Column {
         radius: Style.fieldRadius
         color: Theme.surface
         border.width: Style.hairline
+        // A wait is said once, amber, on its card's rail and words (StepCard.qml) or the dot beside a question:
+        // the field's rim stays neutral.
         border.color: composer.talk?.wrong ? Theme.danger
-            : composer.question || composer.waitingCard ? Theme.waiting
             : composer.recording ? Theme.accent : input.activeFocus ? Theme.accentTint(0.44) : Theme.tint(Style.lineHair)
         Behavior on border.color { ColorAnimation { duration: Style.recolor } }
         transform: Translate { id: shakeAt; x: 0 }
@@ -286,7 +287,8 @@ Column {
                     : composer.waitingCard ? ((composer.waitingCard.risk ?? 0) >= 2 ? Words.tr("Shift+Enter approves the big change · Esc skips it") : Words.tr("Enter approves · Esc skips"))
                     : composer.question && composer.question.kind === "confirm" ? (composer.question.careful ? Words.tr("Shift+Enter for yes · Esc for no") : Words.tr("Enter for yes · Esc for no"))
                     : composer.question ? (composer.question.kind === "secret" ? Words.tr("Type it; it is never shown or sent to the assistant") : Words.tr("Type the answer, then Enter"))
-                    : composer.working ? Words.tr("Working on it…")
+                    // The conversation above says what it is doing ("Thinking…"); the field says only how to stop it.
+                    : composer.working ? Words.tr("Esc stops it")
                     : field.width < Style.space(142) ? Words.tr("Ask") : Words.tr("Ask for something")
                 dim: Style.textDim
                 font.pixelSize: Style.subtitle

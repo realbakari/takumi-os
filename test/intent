@@ -42,7 +42,7 @@ fake_command install/main $'summary: Install optional software by name\nusage: <
   'echo "install $*" >> "$FAKE/ran"; if [[ "${TAKUMI_CORE:-}" == 1 ]]; then echo "note Installing $1…"; echo "done Installed $1."; else echo "Installed $1."; fi'
 fake_command uninstall/main $'summary: Remove optional software by name\nusage: <name>\nrisk: 1' \
   'echo "uninstall $*" >> "$FAKE/ran"; if [[ -f "$FAKE/uninstall.fails" ]]; then echo "docker is in use" >&2; exit 7; fi; echo "Removed $1."'
-fake_command power/restart $'summary: Restart the computer\nrisk: 1\ntitle: Restart' 'echo "power restart $*" >> "$FAKE/ran"'
+fake_command power/restart $'summary: Restart the computer\nrisk: 1\ntitle: Restart' 'echo "power restart $*" >> "$FAKE/ran"; [[ ! -f "$FAKE/restart.says" ]] || echo "Restarting in one minute"'
 fake_command room/prune $'summary: Delete old rooms\nusage: [--auto]\nrisk: 2\ninteractive: yes' 'echo "room prune $*" >> "$FAKE/ran"'
 fake_command wifi/share $'summary: Show a Wi-Fi password\nrisk: 0' 'echo "wifi share" >> "$FAKE/ran"; echo "Password: hunter22"'
 fake_command disk/recovery $'summary: Make a new recovery code\nrisk: 1\nconverse: yes' 'echo "disk recovery" >> "$FAKE/ran"'
@@ -210,7 +210,7 @@ out=$(takumi intent undo)
 check "undo: today's list says what ran and what puts it back ($out)" '[[ "$out" == " 1  "*"turn off bluetooth and install docker"*"takumi install docker"*"puts back: takumi uninstall docker"* && "$out" != *"switch bluetooth"* ]]'
 check "undo: the list as JSON" '[[ "$(takumi intent undo --json | jq -c "map([.number, (.left | map(.undo))])")" == "[[1,[\"takumi uninstall docker\"]]]" ]]'
 : > "$FAKE/ran"; out=$(takumi intent undo 1)
-check "undo: by its number, through the router ($out)" '[[ "$out" == "Removed docker."$'"'"'\n'"'"'"Put back: install docker" && "$(cat "$FAKE/ran")" == "uninstall docker" ]]'
+check "undo: by its number, through the router, said by the step's name, not its line ($out)" '[[ "$out" == "Removed docker."$'"'"'\n'"'"'"Put back: Install optional software by name" && "$(cat "$FAKE/ran")" == "uninstall docker" ]]'
 check "undo: written down in the conversation it came from" '[[ "$(jq -sr "map(select(.undone)) | .[0] | [.undone, .with, .status, .id] | @tsv" "$state/transcript.jsonl")" == "takumi install docker	takumi uninstall docker	0	$(jq -sr ".[0].id" "$state/transcript.jsonl")" ]]'
 rc=0; err=$(takumi intent undo 1 2>&1) || rc=$?
 check "undo: one put back is not offered again ($rc)" '[[ $rc == 1 && "$err" == "Nothing left to put back from that conversation" && "$(takumi intent undo)" == *"put back"* ]]'
@@ -238,9 +238,9 @@ printf '%s\n' "200 $turn1" "200 $turn2" > "$FAKE/replies"
 printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "turn off bluetooth and install docker" > /dev/null 2>&1 || true
 cid=$(jq -sr ".[0].id" "$state/transcript.jsonl")
 touch "$FAKE/uninstall.fails"; rc=0; err=$(takumi intent undo --json "$cid" 2>&1 >/dev/null) || rc=$?; rm -f "$FAKE/uninstall.fails"
-check "undo: one that fails exits 4, says which, and stays to put back ($rc)" '[[ $rc == 4 && "$(tail -n 1 <<< "$err")" == "install docker could not be put back (exit 7)" && "$(takumi intent undo --json | jq ".[0].left | length")" == 1 ]]'
+check "undo: one that fails exits 4, says which and why in words, and stays to put back ($rc)" '[[ $rc == 4 && "$(tail -n 1 <<< "$err")" == "Install optional software by name could not be put back: docker is in use" && "$err" != *"(exit"* && "$(takumi intent undo --json | jq ".[0].left | length")" == 1 ]]'
 out=$(takumi intent undo --json "$cid" 2>/dev/null)
-check "undo: by id, the last line is Earlier's words ($out)" '[[ "$(tail -n 1 <<< "$out")" == "{\"words\":\"Put back: install docker\",\"again\":true}" ]]'
+check "undo: by id, the last line is Earlier's words ($out)" '[[ "$(tail -n 1 <<< "$out")" == "{\"words\":\"Put back: Install optional software by name\",\"again\":true}" ]]'
 
 # takumi intent run (Ask's instant command): a risk 0 command, checked against the manifest, run at once and kept
 # in the transcript as a conversation of its own, with the way back; anything that needs approval is refused.
@@ -314,6 +314,13 @@ check "openai request: the model, function tools, auto" '[[ "$(jq -c "[.model, .
 printf '%s\n' "200 $oturn1" "200 $oturn2" > "$FAKE/replies"; : > "$FAKE/curl.bodies"; : > "$FAKE/ran"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "dim the screen to 30 and restart"; echo "rc=$?")
 check "openai ask: brightness at once, restart after yes ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"note takumi display brightness 30…"*"note The screen is at 30 percent."*"confirm Run takumi power restart?"*"done Done."*"rc=0" && "$(cat "$FAKE/ran")" == "$(printf "%s\n" "display brightness 30" "power restart ")" ]]'
+# After a yes the model's words were the proposal: the answer is what the approved run said, never a bare Done.
+printf '%s\n' "200 $oturn1" "200 $oturn2" > "$FAKE/replies"; touch "$FAKE/restart.says"
+said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "dim the screen to 30 and restart"; echo "rc=$?")
+rm -f "$FAKE/restart.says"
+check "after a yes: the approved run's own words are the answer ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$(tail -n 2 <<< "$said")" == "done Restarting in one minute"$'"'"'\n'"'"'"rc=0" && "$(jq -sr "map(select(.said)) | last | .said" "$state/transcript.jsonl")" == "Restarting in one minute" ]]'
+printf '%s\n' "200 $oturn1" "200 $oturn2" > "$FAKE/replies"; : > "$FAKE/curl.bodies"
+printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "dim the screen to 30 and restart" > /dev/null
 b=$(body 2)
 check "openai: the assistant turn with its tool calls, then one tool message each" '[[ "$(jq -c ".messages[2:] | map([.role, (.tool_call_id // (.tool_calls | length))])" <<< "$b")" == "[[\"assistant\",2],[\"tool\",\"call_1\"],[\"tool\",\"call_2\"]]" && "$(jq -r ".messages[3].content, .messages[4].content" <<< "$b")" == "$(printf "%s\n" "Brightness 30%" "needs the person'"'"'s approval: takumi power restart")" ]]'
 

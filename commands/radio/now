@@ -15,6 +15,8 @@ command -v jq >/dev/null || core_fail 1 "Radio needs jq"
 [[ $# -eq 0 ]] || { echo "usage: takumi radio now" >&2; exit 2; }
 here=""
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/connections.sh" ]] && { . "$l/connections.sh"; here=$(connections_here); break; }; done
-radio_now | jq -c --argjson k "$(radio_kept_list)" --argjson h "$(radio_heard_list)" --arg cc "$(radio_country)" --arg here "$here" \
+# What plays is read first: reading it records a station heard once it plays, so the list below includes it.
+now=$(radio_now)
+jq -c --argjson k "$(radio_kept_list)" --argjson h "$(radio_heard_list)" --arg cc "$(radio_country)" --arg here "$here" \
   '. + {kept: $k, heard: $h, country: $cc,
-        here: ($here | split("\t") | if length == 3 then {city: .[0], lat: (.[1] | tonumber), lon: (.[2] | tonumber)} else null end)}'
+        here: ($here | split("\t") | if length == 3 then {city: .[0], lat: (.[1] | tonumber), lon: (.[2] | tonumber)} else null end)}' <<< "$now"

@@ -40,7 +40,8 @@ Column {
     readonly property var allSteps: liveView ? talk.cards : (run.steps ?? [])
     readonly property bool finished: !live
     function riskOf(s) { return s.risk !== undefined ? s.risk : (store ? store.risk(s.line ?? "") : 1); }
-    function isLook(s) { return s.state === "done"; }
+    // A lookup: a step that only read. One that was approved, or that declared its way back, changed something.
+    function isLook(s) { return s.state === "done" && !s.approved && !s.undo && riskOf(s) === 0; }
     readonly property var looks: finished ? allSteps.filter(s => isLook(s)) : []
     // The health or the system it looked at, drawn as readings under the answer (Reading.qml), once each.
     readonly property var readings: finished && !isRoutine
@@ -132,6 +133,7 @@ Column {
             arriving: view.live
             words: s.summary || (view.store && view.store.manifest ? view.store.words(s.line ?? "") : "")
             answerable: view.live && s.state === "waiting" && view.talk.waitingCard?.n === s.n
+            store: view.store
             onDisclosureChanged: view.inspecting()
             onApprove: view.approve()
             onSkip: view.skip()
@@ -195,7 +197,7 @@ Column {
         id: changes
         visible: view.finished && view.changed > 0 && !view.isRoutine
         spacing: Style.stepSnug
-        height: Math.max(AskStyle.button, changeWords.implicitHeight)
+        height: Math.max(AskStyle.button, changeWords.implicitHeight, undoSaid.height)
         property string said: ""
         property bool failed: false
         Icon {
@@ -210,7 +212,8 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, view.width - Style.iconSmall - (undoButton.visible ? undoButton.width : 0) - Style.stepRegion)
             text: (view.changed === 1 ? Words.tr("Changed one thing") : Words.tr("Changed {n} things", { n: view.changed }))
-                + (view.leftToUndo === 0 && view.changed > view.never ? " · " + Words.tr("put back") : "")
+                // Once Undo here has said what it put back, that says it: once is enough.
+                + (view.leftToUndo === 0 && view.changed > view.never && changes.said === "" ? " · " + Words.tr("put back") : "")
                 + (view.never === 0 ? "" : view.never === view.changed ? " · " + Words.tr("cannot be taken back")
                    : " · " + Words.tr("{n} cannot be taken back", { n: view.never }))
             font.pixelSize: Style.body
@@ -224,9 +227,14 @@ Column {
             text: Words.tr("Undo")
             onClicked: { changes.said = ""; changes.failed = false; undoing.running = true; }
         }
+        // What Undo said wraps in what is left of the line: the name of what was put back is the point.
         Label {
+            id: undoSaid
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
+            width: Math.min(implicitWidth, Math.max(Style.space(80), view.width - Style.iconSmall - changeWords.width
+                                                    - (undoButton.visible ? undoButton.width : 0) - changes.spacing * 3))
+            wrapMode: Text.Wrap
             text: undoing.running ? Words.tr("Putting it back…") : changes.said
             font.pixelSize: Style.caption
             color: changes.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)

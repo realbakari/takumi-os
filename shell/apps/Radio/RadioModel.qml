@@ -24,8 +24,11 @@ Item {
     property bool nearFailed: false
     property bool searchFailed: false
     property string requested: ""
-    property string failedStation: ""
+    property string failedStation: ""  // the id of a station that was asked to play and did not start
+    property string failedName: ""
     property string starting: ""       // the id of a station asked to play, until it does
+    property string startingName: ""
+    property double startedAt: 0
     readonly property bool playing: now.playing === true
     readonly property var station: playing ? now.station : null
     readonly property var listed: words !== "" ? found : near
@@ -37,16 +40,30 @@ Item {
 
     function read() { if (!reading.running) reading.running = true; }
     function act(args) {
-        if (args[0] === "stop") { starting = ""; failedStation = ""; patience.stop(); }
+        if (args[0] === "stop") { starting = ""; failedStation = ""; failedName = ""; patience.stop(); }
         Quickshell.execDetached(["takumi", "radio"].concat(args));
         again.restart();
     }
     function openDeck() { Quickshell.execDetached(["takumi", "audio", "open"]); }
+    // A station's name, from any list this window has read.
+    function nameOf(id) {
+        const s = near.concat(found, kept, heard).find(x => x.id === id) || (station && station.id === id ? station : null);
+        return s ? s.name : "";
+    }
     function play(id) {
         starting = id;
+        startingName = nameOf(id);
+        startedAt = Date.now();
         failedStation = "";
+        failedName = "";
         patience.restart();
         act(["play", id]);
+    }
+    function failStart() {
+        if (starting === "") return;
+        patience.stop();
+        failedStation = starting; failedName = startingName;
+        starting = ""; startingName = "";
     }
     function search(w) {
         words = w.trim();
@@ -86,11 +103,15 @@ Item {
         if (JSON.stringify(heard) !== JSON.stringify(j.heard ?? [])) heard = j.heard ?? [];
         here = j.here ?? null;
         country = j.country ?? "";
-        if (j.playing && (j.station.id === starting || j.station.id === failedStation)) {
-            patience.stop(); starting = ""; failedStation = "";
+        // It started when what plays says so: mpv decodes its sound (a codec). A station whose player ended
+        // before that, a few seconds after it was asked, did not start.
+        const sounding = j.playing && (j.codec ?? "") !== "";
+        if (sounding && (j.station.id === starting || j.station.id === failedStation)) {
+            patience.stop(); starting = ""; startingName = ""; failedStation = ""; failedName = "";
+        } else if (starting !== "" && !j.playing && Date.now() - startedAt > Sizes.startGrace) {
+            failStart();
         }
     }
-    function size(n) { return n >= 1000 ? (Math.round(n / 100) / 10) + "k" : String(n); }
 
     Component.onCompleted: { read(); nearby.running = true; }
     // Play is detached so it can outlive the window. Clear an unanswered
@@ -98,7 +119,7 @@ Item {
     Timer {
         id: patience
         interval: 15000
-        onTriggered: { store.failedStation = store.starting; store.starting = ""; }
+        onTriggered: store.failStart()
     }
     Timer { interval: Sizes.every; running: true; repeat: true; onTriggered: store.read() }
     Timer { id: again; interval: 600; onTriggered: store.read() }

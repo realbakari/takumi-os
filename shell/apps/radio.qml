@@ -32,6 +32,8 @@ ShellRoot {
         // Closing the window leaves the radio playing; takumi radio stop, or Stop here, ends it.
         onVisibleChanged: if (!visible) Qt.quit()
         sentence: page.said()
+        // A station that did not start, or a directory that could not be reached, is said in red.
+        sentenceFailed: radio.failedStation !== "" || (radio.failed && !radio.asking && radio.words !== "")
 
         FocusScope {
             anchors.fill: parent

@@ -10,7 +10,9 @@ function index(manifest) {
     for (var i = 0; i < manifest.length; i++) {
         var c = manifest[i];
         var line = "takumi " + c.group + (c.name === "main" ? "" : " " + c.name);
-        out[line] = { summary: String(c.summary || "").replace(/\.$/, ""), title: c.title || "", risk: c.risk || 0 };
+        // undo: the ABOUT block's way back (an inverse, "said" or "never"; lib/undo.sh); sudo: it asks for a password.
+        out[line] = { summary: String(c.summary || "").replace(/\.$/, ""), title: c.title || "", risk: c.risk || 0,
+                      undo: String(c.undo || ""), sudo: c.sudo === true };
     }
     return out;
 }
@@ -24,6 +26,10 @@ function find(map, line) {
 // A line in plain words: the command's summary. Its arguments stay in the line shown under it.
 function words(map, line) { var c = find(map, line); return c ? c.summary : ""; }
 function risk(map, line) { var c = find(map, line); return c ? c.risk : 0; }
+// Whether what a line changes can be put back, from its command's ABOUT block: "back" (an inverse, or one it says
+// as it runs), "never" (it cannot be taken back), or "" (it declares nothing, so Undo has no way back).
+function undo(map, line) { var c = find(map, line); var u = c ? c.undo : ""; return u === "never" ? "never" : u ? "back" : ""; }
+function sudo(map, line) { var c = find(map, line); return c ? c.sudo === true : false; }
 
 // Older runs joined the model's proposal and the command's answer in one line.
 // Hide only an obsolete approval sentence, keeping other findings and the
@@ -135,4 +141,4 @@ function name(request) {
     return w ? w.charAt(0).toUpperCase() + w.slice(1) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { index: index, words: words, risk: risk, runs: runs, day: day, local: local, name: name, title: title };
+if (typeof module !== "undefined") module.exports = { index: index, words: words, risk: risk, undo: undo, sudo: sudo, runs: runs, day: day, local: local, name: name, title: title };

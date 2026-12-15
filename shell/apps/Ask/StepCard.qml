@@ -10,6 +10,7 @@ Rectangle {
     property var step: ({})
     property string words: ""
     property bool answerable: false
+    property AskState store: null        // the commands' ABOUT blocks: whether a change can be put back, and sudo
     signal approve()
     signal skip()
     signal disclosureChanged()
@@ -34,7 +35,8 @@ Rectangle {
     radius: Style.fieldRadius
     color: compact ? "transparent" : Theme.surface
     border.width: compact ? 0 : Style.hairline
-    border.color: waiting ? Theme.withAlpha(Theme.waiting, Style.rimLit) : Theme.tint(Style.lineHair)
+    // A wait is amber once: its rail and its words. The rim and the bell stay neutral.
+    border.color: Theme.tint(Style.lineHair)
     Accessible.role: Accessible.Grouping
     Accessible.name: action.text + ". " + stateWords.text
 
@@ -93,8 +95,7 @@ Rectangle {
                     visible: card.st !== "running" && card.st !== "skipped"
                     name: card.st === "done" ? "check" : card.failed ? "cross" : card.waiting ? "bell" : "clock"
                     size: card.compact ? Style.iconSmall : Style.icon
-                    color: card.failed ? Theme.danger : card.waiting ? Theme.waiting
-                        : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: card.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
                 Rectangle {
                     anchors.centerIn: parent
@@ -133,8 +134,8 @@ Rectangle {
                     : card.st === "running" ? Words.tr("Running")
                     : card.st === "done" ? (card.step.undone ? Words.tr("Put back") : "")
                     : card.risk > 0 ? Words.tr("Asks before it runs") : Words.tr("Next")
-                color: card.waiting && Theme.mode !== "light" ? Theme.waiting
-                    : card.failed && Theme.mode !== "light" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                color: card.waiting ? Theme.waitingText
+                    : card.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
             Icon {
                 opacity: GraphicsInfo.api !== GraphicsInfo.Software || Style.insideViewport(this) ? 1 : 0
@@ -177,7 +178,7 @@ Rectangle {
                 font.family: Style.monoFamily
                 font.pixelSize: Style.caption
                 dim: Style.textDim
-                wrapMode: Text.WrapAnywhere
+                wrapMode: Text.Wrap
                 elide: Text.ElideNone
             }
             Label {
@@ -201,7 +202,14 @@ Rectangle {
                 x: heading.stacked ? 0 : action.x
                 y: decision.stacked ? 0 : (parent.height - height) / 2
                 width: parent.width - x - (decision.stacked ? 0 : buttons.width + Style.stepGroup)
-                text: card.risk >= 2 ? Words.tr("A big change: Approve with a press, or Shift+Enter") : card.risk === 1 ? Words.tr("Changes the system; it may ask for your password") : Words.tr("Enter approves, Esc skips")
+                // What the person weighs before they approve: whether it can be put back (the command's undo: line,
+                // docs/intent.md "Undo") and, only for a command that declares sudo, that it asks for a password.
+                // The keys are said once, in the field below (Composer.qml).
+                readonly property string back: card.store ? card.store.undo(card.step.line ?? "") : ""
+                readonly property bool password: card.store ? card.store.sudo(card.step.line ?? "") : false
+                text: [card.risk >= 2 ? Words.tr("A big change") : "",
+                       back === "never" ? Words.tr("Cannot be taken back") : back ? Words.tr("Can be put back") : Words.tr("Undo cannot put it back"),
+                       password ? Words.tr("Asks for your password") : ""].filter(x => x !== "").join(" · ")
                 font.pixelSize: Style.caption
                 dim: Style.textDim
                 wrapMode: Text.Wrap

@@ -18,8 +18,13 @@ QtObject {
     property var todayCities: []         // the initial cities from Core Today
     property var activeTimers: []        // [{ id, at, made, text }]
     property string weatherLine: ""
+    // The one line every page shows (ClockPage's notice): what just happened, for a few seconds; a failure stays
+    // until it is dismissed; a city removed offers Undo while it shows.
     property string noticeText: ""
+    property bool noticeFailed: false
+    property var noticeUndo: null        // { city, zone, at }: the city just removed, to put back where it was
     property bool busy: false
+    signal cityAdded(string city)
 
     readonly property string storePath: Quickshell.env("HOME") + "/.config/takumi/world-clocks.json"
 
@@ -41,17 +46,23 @@ QtObject {
     }
 
     property Timer noticeClear: Timer {
-        interval: 3000
-        onTriggered: model.noticeText = ""
+        interval: 5000
+        onTriggered: model.dismissNotice()
     }
 
     // A sentence in the person's language, for the handlers below: Words is not in scope inside a Process's
     // collector, so they say it through the model.
     function said(text, args) { return Words.tr(text, args); }
-    function flash(msg) {
+    function flash(msg, failed, undo) {
         noticeText = msg;
-        noticeClear.restart();
+        noticeFailed = failed === true;
+        noticeUndo = undo || null;
+        // A line with Undo stays longer, so there is time to reach it.
+        noticeClear.interval = noticeUndo ? 10000 : 5000;
+        if (noticeFailed) noticeClear.stop(); else noticeClear.restart();
     }
+    function fail(msg) { flash(msg, true); }
+    function dismissNotice() { noticeClear.stop(); noticeText = ""; noticeFailed = false; noticeUndo = null; }
 
     function refresh() {
         if (!todayProc.running) todayProc.running = true;
@@ -62,19 +73,41 @@ QtObject {
         runAction(["takumi", "clock", "format", next], "");
     }
 
+    // Takumi's table of cities (default/clock/cities.tsv, read by cities.py on load), biggest first:
+    // { city, others, country, zone, lat, lon }. Empty until the first load; WorldData's few stand in.
+    property var places: []
+    function fold(t) {
+        const s = String(t || "").replace(/_/g, " ");
+        return (s.normalize ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s).toLowerCase().replace(/\s+/g, " ").trim();
+    }
+    function placeNamed(name) {
+        const want = fold(name);
+        return places.find(p => fold(p.city) === want || p.others.some(o => fold(o) === want)) || null;
+    }
+    // What to offer as someone types: cities whose name, or another name, has a word starting so; the biggest first.
+    function suggest(query, have) {
+        const q = fold(query), had = {};
+        (have || []).forEach(c => had[fold(c.city)] = true);
+        if (!places.length) return World.searchCities(query, have || []);
+        const out = [];
+        for (const p of places) {
+            if (had[fold(p.city)]) continue;
+            const names = [p.city].concat(p.others).map(fold);
+            if (q === "" || names.some(n => (" " + n).indexOf(" " + q) >= 0)) out.push(p);
+            if (out.length >= 8) break;
+        }
+        return out;
+    }
+
     function addCity(name, zoneOpt) {
         var clean = String(name || "").trim();
         if (!clean) return;
-        // Check curated catalog first for instant zone + lat/lon
-        var match = null;
+        // A name the table or the curated few know exactly; anything else cities.py looks for, or refuses.
+        var match = placeNamed(clean);
         var low = clean.toLowerCase();
-        for (var i = 0; i < World.CITIES.length; i++) {
-            var c = World.CITIES[i];
-            if (c.city.toLowerCase() === low) { match = c; break; }
-        }
         if (!match) {
-            for (var j = 0; j < World.CITIES.length; j++) {
-                if (World.CITIES[j].city.toLowerCase().indexOf(low) >= 0) { match = World.CITIES[j]; break; }
+            for (var i = 0; i < World.CITIES.length; i++) {
+                if (World.CITIES[i].city.toLowerCase() === low) { match = World.CITIES[i]; break; }
             }
         }
         var targetCity = match ? match.city : clean;
@@ -91,7 +124,19 @@ QtObject {
         cityRequest("add", targetCity, targetZone);
     }
 
-    function removeCity(city) { cityRequest("remove", city, ""); }
+    function removeCity(city) {
+        const at = cities.findIndex(c => c.city === city);
+        removed = at >= 0 ? { city: city, zone: cities[at].zone, at: at } : null;
+        cityRequest("remove", city, "");
+    }
+    property var removed: null           // the city the last remove took out, for Undo
+    // Undo puts it back where it was, by its own zone (cities.py restore).
+    function undoRemove() {
+        const r = noticeUndo;
+        if (!r) return;
+        dismissNotice();
+        cityRequest("restore", r.city, r.zone + "\t" + r.at);
+    }
     function moveCity(city, delta) { cityRequest("move", city, String(delta)); }
     signal cityMoved(string city)
     property var requests: []
@@ -118,14 +163,16 @@ QtObject {
         var cmd = ["takumi", "timer", String(secs), "s"];
         var clean = String(label || "").trim();
         if (clean) cmd.push(clean);
-        runAction(cmd, "Timer started (runs in Core too)");
+        runAction(cmd, Words.tr("Timer started; it rings in the Core too"));
     }
 
-    function stopTimers() {
-        runAction(["takumi", "timer", "stop"], "Timers stopped");
+    // One timer, by the id takumi timer stop takes (the reminder's number, lib/clock.sh remind_json).
+    function stopTimer(id) {
+        runAction(["takumi", "timer", "stop", String(id)], Words.tr("Timer stopped"));
     }
 
     function runAction(cmd, okMsg) {
+        if (actProc.running) return;
         busy = true;
         actProc.okFallback = okMsg;
         actProc.command = cmd;
@@ -211,35 +258,38 @@ QtObject {
                 let result;
                 try { result = JSON.parse(this.text); } catch (e) { result = {}; }
                 if (!Array.isArray(result.cities)) {
-                    model.flash(result.error || model.said("Could not load cities"));
+                    model.fail(result.error ? model.said(result.error, { name: result.name || "" }) : model.said("Could not load cities"));
                     return;
                 }
                 model.cities = result.cities;
+                if (Array.isArray(result.places))
+                    model.places = result.places.map(p => ({ city: p[0], others: p[1] ? String(p[1]).split(", ") : [],
+                                                             country: p[2], zone: p[3], lat: p[4], lon: p[5] }));
                 model.homePlace = result.home ? { lat: result.home[0], lon: result.home[1] } : null;
                 if (cityProc.action === "move") model.cityMoved(cityProc.city);
-                if (cityProc.action === "remove") model.flash(model.said("Removed {name}", { name: cityProc.city }));
-                if (cityProc.action === "add") model.flash(model.said("Added {name}", { name: result.city || cityProc.city }));
+                if (cityProc.action === "remove") model.flash(model.said("Removed {name}", { name: cityProc.city }), false, model.removed);
+                if (cityProc.action === "add" || cityProc.action === "restore") {
+                    model.flash(model.said("Added {name}", { name: result.city || cityProc.city }));
+                    model.cityAdded(result.city || cityProc.city);
+                }
             }
         }
         onExited: Qt.callLater(model.nextRequest)
     }
 
+    // A timer started or stopped: its last line said once it ends. One that failed says why and stays.
     property Process actProc: Process {
         property string okFallback: ""
-        stdout: StdioCollector {
-            onStreamFinished: {
-                model.busy = false;
-                var out = this.text.trim().split("\n").pop() || "";
-                if (out) model.flash(out.replace(/^(done|note|wrong|fail)\s+/, ""));
-                else if (actProc.okFallback) model.flash(actProc.okFallback);
-                model.refresh();
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                var err = this.text.trim();
-                if (err) model.flash(err.split("\n")[0]);
-            }
+        stdout: StdioCollector { id: actOut }
+        stderr: StdioCollector { id: actErr }
+        onExited: code => {
+            model.busy = false;
+            const last = t => String(t || "").trim().split("\n").filter(l => l.trim() !== "").pop() || "";
+            const out = last(actOut.text).replace(/^(done|note|wrong|fail)\s+/, ""), err = last(actErr.text);
+            if (code !== 0) model.fail(err || out || model.said("That did not work"));
+            else if (out) model.flash(out);
+            else if (actProc.okFallback) model.flash(actProc.okFallback);
+            model.refresh();
         }
     }
 

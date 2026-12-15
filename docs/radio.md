@@ -33,12 +33,17 @@ One sentence in the window's bar, beside its name: "FIP from France · 16,563 km
 **On air.** The station's name, large; where it is, how far that is from here, and whether it is day, dusk
 or night there now, from where the sun stands. What the station says is playing, when its stream says.
 Under it the sound as it comes out, the last twelve seconds: its envelope mirrored about a middle line on
-the decibel scale, the last second in the accent, a dotted line where the loudest moment reached. Then four
-readings: the stream as it arrives (kbit/s), its codec, how loud the last two seconds came out (dB), and
-how many times the station was played in the last day. Pause, Stop and Keep. Beside it, the world: a line
+the decibel scale, the last second in the accent, a dotted line where the loudest moment reached; while
+nothing can be heard it takes no room. Then four readings, each figure in full ink and its unit dimmer: the
+stream as it arrives (kbit/s), its format (the codec: AAC, MP3), how loud the last two seconds came out (dB),
+and how many times the station was played in the last day, written out in full here and in the lists
+("4,210"). Pause, Stop and Keep (**Stop keeping** once it is kept). Beside it, the world: a line
 from here to the country of every station listed, thicker with more of them, the playing one in the accent,
 and night lying where it is night now. Off air there is no large name: a line says how to choose a
-station, and the one you last heard (or else the first you kept) is one press away.
+station, and the one you last heard (or else the first you kept) is one press away. A station counts as
+heard only once it plays: `takumi radio now` records it the first time mpv decodes its sound, so one that
+never started is never offered. One asked for that does not start (its player ended, or 15 seconds passed)
+is said in red in this column, by its name, "FIP did not start", with **Try again**, and in red in the bar.
 When a station plays but nothing can be heard, a line in amber says so, with **Open the Audio Deck**: this
 computer has no speakers or headphones to play on (mpv found no PipeWire output and played into another), or
 Radio is muted or at nothing in the Audio Deck. `takumi radio now` gives it as `quiet`: `nowhere`, `muted`, or
@@ -46,15 +51,21 @@ empty.
 
 **The tuner.** Across the window, Radio's dial. Every station listed is a mark on one scale of distance from
 here, from 10 km to the far side of the world, ten times as far for each step of the scale. A mark is as
-tall as the station is played; a kept station's mark is in the accent's tint; the station playing has the
-needle and its name over it. Stations that do not give their own place stand at their country's middle,
-side by side and fainter, because their distance is a guess. Pointing at a mark names it, pressing plays it.
+tall as the station is played; a kept station's mark has a small round cap; the station playing has the
+needle, the one accent, and its name over it. Stations at the same distance are one mark with their count
+over it, never spread into distances they are not at; stations that give no place of their own stand at
+their country's middle, fainter, because their distance is a guess. Pointing at a mark names it (for a
+crowd, how many and the most played), pressing plays it (the most played of a crowd).
 Until a station is placed on it, the tuner is not drawn.
 
 **The lists.** Yours, on the left: kept stations, then the last few heard. The directory's, on the right: the
 most listened to near here, or what a search found, with the line to type a name, a genre or a place on.
 Each row gives its distance and how many plays it had today. Pressing the station playing pauses it. When
-the directory does not answer, its list says so once, with **Try again**.
+the directory cannot be reached (neither the name nor the genre question was answered), its list says
+"Could not reach the station directory", with **Try again**, and the bar says it in red; `takumi radio
+find` and `takumi radio <words>` say the same and exit 1, never "no station is called that". A search that
+was answered and found nothing says so in words: "No station for “zzzz”". With nothing kept or heard yet,
+your list says what gathers there and offers to play the station most listened to near here.
 
 A narrow window drops the world and puts the two lists together. During playback in a short,
 narrow window, the tuner and stream statistics make room for station rows.

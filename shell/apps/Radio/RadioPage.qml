@@ -45,7 +45,7 @@ Item {
     }
     function said() {
         if (!store) return "";
-        if (store.failedStation !== "") return Words.tr("Station unavailable. Try again.");
+        if (store.failedStation !== "") return Words.tr("{station} did not start", { station: store.failedName || Words.tr("The station") });
         if (page.station) {
             const parts = [Words.tr("{station} from {place}", { station: page.station.name, place: page.station.place || Words.tr("somewhere unsaid") })];
             const d = far(page.station), k = sky(page.station);
@@ -53,7 +53,10 @@ Item {
             if (now.paused) parts.push(Words.tr("paused"));
             return parts.join(" · ");
         }
-        if (store.words !== "") return store.asking ? Words.tr("Looking for “{w}”", { w: store.words }) : Words.n(store.found.length, "{n} station for “{w}”", "{n} stations for “{w}”").replace("{w}", store.words);
+        if (store.words !== "") return store.asking ? Words.tr("Looking for “{w}”", { w: store.words })
+            : store.failed ? Words.tr("Could not reach the station directory")
+            : store.found.length === 0 ? Words.tr("No station for “{w}”", { w: store.words })
+            : Words.n(store.found.length, "{n} station for “{w}”", "{n} stations for “{w}”").replace("{w}", store.words);
         return store.near.length ? Words.n(store.near.length, "Nothing is playing · {n} station most listened to near here", "Nothing is playing · {n} stations most listened to near here")
                                  : Words.tr("Nothing is playing");
     }
@@ -88,6 +91,8 @@ Item {
         const m = p.reduce((a, v) => a + v, 0) / p.length;
         return m <= 0.0001 ? Words.tr("silent") : Math.round(20 * Math.log(m) / Math.LN10) + " dB";
     }
+    // The same, the figure alone, for the reading that dims its unit.
+    readonly property string loudValue: loud.replace(/ dB$/, "")
     // The map's places: the countries of the stations shown, with how many; the playing one lit.
     readonly property var spots: {
         const by = {}, out = [];
@@ -123,15 +128,30 @@ Item {
         FocusRing {}
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
-        Label { id: verbWords; width: Math.min(implicitWidth, parent.width - Style.stepGroup * 2); anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accent : Theme.foreground }
+        Label { id: verbWords; width: Math.min(implicitWidth, parent.width - Style.stepGroup * 2); anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption; color: verb.lit ? Theme.accentText : Theme.foreground }
     }
+    // A reading: its name over it, the value in full ink and its unit dimmer, as every reading in Takumi.
     component Reading: Column {
+        id: reading
         property string over: ""
         property string words: ""
+        property string unit: ""
         spacing: Style.stepHair
         visible: words !== ""
-        Head { text: parent.over }
-        Roll { text: parent.words; pixelSize: Style.subtitle; weight: Font.DemiBold; family: Style.monoFamily }
+        Head { text: reading.over }
+        Row {
+            spacing: Style.stepTight
+            Roll { id: readingValue; text: reading.words; pixelSize: Style.subtitle; weight: Font.Medium; family: Style.monoFamily }
+            Label {
+                visible: reading.unit !== ""
+                anchors.bottom: readingValue.bottom
+                text: reading.unit
+                font.pixelSize: Style.caption
+                font.family: Style.monoFamily
+                font.weight: Font.Normal
+                dim: Style.textDim
+            }
+        }
     }
 
     // A list of stations, scrolled with the wheel, a heading over each part.
@@ -141,6 +161,8 @@ Item {
         property bool heads: true
         property string empty: ""
         property bool again: false       // the empty line is a failure that asking again may mend
+        property string next: ""         // with nothing in it, the one thing to do next, as a button
+        signal nextPressed()
         clip: true
         property real offset: 0
         readonly property real most: Math.max(0, listColumn.height - height)
@@ -190,6 +212,7 @@ Item {
             spacing: Style.stepItem
             Note { width: parent.width; text: list.empty }
             Verb { id: retryButton; visible: list.again; words: Words.tr("Try again"); onClicked: page.store.retry() }
+            Verb { visible: !list.again && list.next !== ""; words: list.next; onClicked: list.nextPressed() }
         }
         Column {
             id: listColumn
@@ -215,15 +238,16 @@ Item {
                             : entry.modelData.part === "found" ? Words.tr("Found")
                             : page.store.country !== "" ? Words.tr("Most listened to near here") : Words.tr("Most listened to in the world")
                     }
+                    // Inset by the focus ring's gap, so the list's clip leaves the ring whole.
                     Pressable {
-                        width: parent.width
+                        x: Style.focusGap
+                        width: parent.width - Style.focusGap * 2
                         height: Sizes.row
                         radius: Style.rowRadius
                         selected: entry.on
                         accessibleName: entry.s.name
-                        border.width: list.activeFocus && list.picked === entry.s.id ? Style.hairline : 0
-                        border.color: Theme.accent
                         onClicked: { list.picked = entry.s.id; list.forceActiveFocus(); list.activate(); }
+                        FocusRing { shown: list.activeFocus && list.picked === entry.s.id }
                         Rectangle { id: mark; x: Style.stepItem; anchors.verticalCenter: parent.verticalCenter; width: Sizes.dot; height: Sizes.dot; radius: Sizes.dot / 2
                                     color: entry.on ? Theme.accent : "transparent"; border.width: entry.on ? 0 : Style.hairline
                                     border.color: page.store.starting === entry.s.id ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textFaint) }
@@ -233,7 +257,7 @@ Item {
                             text: entry.s.name
                             font.pixelSize: Style.body
                             font.weight: Font.Medium
-                            color: entry.on ? Theme.accent : Theme.foreground
+                            color: entry.on ? Theme.accentText : Theme.foreground
                             elide: Text.ElideRight
                         }
                         Label {
@@ -258,7 +282,7 @@ Item {
                             id: listeners
                             anchors { right: distance.right; top: distance.bottom }
                             visible: entry.s.listeners > 0
-                            text: Words.tr("{n} today", { n: page.store.size(entry.s.listeners) })
+                            text: Words.tr("{n} today", { n: page.thousands(entry.s.listeners) })
                             font.pixelSize: Style.micro
                             font.family: Style.monoFamily
                             dim: Style.textFaint
@@ -276,7 +300,8 @@ Item {
         anchors { left: parent.left; top: parent.top }
         width: page.wide ? Math.round((page.width - Style.stepRegionWide) * Sizes.airShare) : page.width
         readonly property real words: airTop.height + airFoot.height + Style.stepGroup * 2
-        readonly property real sound: page.station === null ? 0
+        // While nothing can be heard (no output, or muted) the level would be a flat line: it takes no room then.
+        readonly property real sound: page.station === null || (now.quiet ?? "") !== "" ? 0
                                     : page.wide ? Math.max(Sizes.level, Math.min(Sizes.levelMost, world.height - words)) : Sizes.level
         height: words + sound
 
@@ -304,8 +329,8 @@ Item {
                     width: parent.width
                     font.pixelSize: Style.body
                     dim: Style.textDim
-                    elide: Text.ElideRight
-                    wrapMode: page.station ? Text.NoWrap : Text.WordWrap
+                    elide: Text.ElideNone
+                    wrapMode: Text.WordWrap
                     text: page.station ? [page.station.place, page.far(page.station), page.sky(page.station)].filter(t => t !== "").join(" · ")
                                          + (page.station.placed === "country" ? Words.tr(" (its country’s middle)") : "")
                                        : Words.tr("Choose a station on the tuner or in a list. It keeps playing with this window closed, and its volume is in the Audio Deck as Radio.")
@@ -328,9 +353,24 @@ Item {
                 words: Words.tr("Open the Audio Deck")
                 onClicked: page.store.openDeck()
             }
+            // A station asked for that never started: said here, by its name, in red, with the way to try again.
+            Label {
+                id: failedLine
+                visible: page.store !== null && page.store.failedStation !== ""
+                width: parent.width
+                text: page.store ? Words.tr("{station} did not start", { station: page.store.failedName || Words.tr("The station") }) : ""
+                color: Theme.dangerText
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+            }
+            Verb {
+                visible: failedLine.visible
+                words: Words.tr("Try again")
+                onClicked: page.store.play(page.store.failedStation)
+            }
             // Off air, the station you last listened to, one press away.
             Verb {
-                visible: page.again !== null
+                visible: page.again !== null && !failedLine.visible
                 words: page.again ? Words.tr("Play {station}", { station: page.again.name }) : ""
                 onClicked: page.store.play(page.again.id)
             }
@@ -344,7 +384,7 @@ Item {
             }
         }
         // The sound as it comes out.
-        Level { visible: page.station !== null; y: airTop.height + Style.stepGroup; width: parent.width; height: air.sound; store: page.store }
+        Level { visible: air.sound > 0; y: airTop.height + Style.stepGroup; width: parent.width; height: air.sound; store: page.store }
         Column {
             id: airFoot
             anchors.bottom: parent.bottom
@@ -355,9 +395,9 @@ Item {
                 visible: page.station !== null && !page.compact
                 width: parent.width
                 spacing: Style.stepRegion
-                Reading { over: Words.tr("Arriving"); words: now.bitrate > 0 ? now.bitrate + " kbit/s" : "" }
-                Reading { over: Words.tr("Sound"); words: (now.codec ?? "").toUpperCase() }
-                Reading { over: Words.tr("Level"); words: now.paused ? "" : page.loud }
+                Reading { over: Words.tr("Arriving"); words: now.bitrate > 0 ? String(now.bitrate) : ""; unit: "kbit/s" }
+                Reading { over: Words.tr("Format"); words: (now.codec ?? "").toUpperCase() }
+                Reading { over: Words.tr("Level"); words: now.paused ? "" : page.loudValue; unit: page.loudValue === "" || page.loudValue === Words.tr("silent") ? "" : "dB" }
                 Reading { over: Words.tr("Played today"); words: page.station && page.station.listeners > 0 ? page.thousands(page.station.listeners) : "" }
             }
             Row {
@@ -365,7 +405,7 @@ Item {
                 spacing: Style.stepItem
                 Verb { words: now.paused ? Words.tr("Play") : Words.tr("Pause"); onClicked: page.store.act(["pause"]) }
                 Verb { words: Words.tr("Stop"); onClicked: page.store.act(["stop"]) }
-                Verb { words: page.store && page.store.isKept ? Words.tr("Kept") : Words.tr("Keep"); lit: page.store !== null && page.store.isKept
+                Verb { words: page.store && page.store.isKept ? Words.tr("Stop keeping") : Words.tr("Keep")
                        onClicked: page.store.act(page.store.isKept ? ["keep", page.station.id, "--forget"] : ["keep", page.station.id]) }
             }
             Note {
@@ -413,7 +453,11 @@ Item {
         anchors { left: parent.left; top: tune.bottom; topMargin: Style.stepRegion; bottom: parent.bottom }
         width: air.width
         entries: page.mine
-        empty: Words.tr("Stations you keep gather here, and the last few you heard.")
+        // Empty, it says what will gather here and offers the next step: the station most listened to near here.
+        readonly property var first: page.store && page.store.near.length ? page.store.near[0] : null
+        empty: Words.tr("Stations you keep gather here, and the last few you heard. Press Keep while one plays.")
+        next: first && !page.station ? Words.tr("Play {station}", { station: first.name }) : ""
+        onNextPressed: if (first) page.store.play(first.id)
     }
     Item {
         id: directory
@@ -425,7 +469,7 @@ Item {
             id: fieldBox
             width: parent.width
             height: Sizes.field
-            radius: height / 2
+            radius: Style.fieldRadius
             color: Theme.tint(input.activeFocus ? Style.fillSelected : Style.fillHover)
             border.width: Style.hairline
             border.color: input.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
@@ -467,7 +511,7 @@ Item {
             heads: page.store !== null && (page.store.words === "" || !page.wide)
             empty: !page.store ? ""
                  : page.store.asking ? Words.tr("Asking the station directory")
-                 : page.store.failed ? Words.tr("The station directory did not answer. Is this computer online?")
+                 : page.store.failed ? Words.tr("Could not reach the station directory. Check the connection, then try again.")
                  : page.store.words !== "" ? Words.tr("No station is called that or plays it. Try a genre, like jazz, or a city.") : Words.tr("No stations nearby. Search for a genre or a city.")
             again: page.store !== null && page.store.failed && !page.store.asking
         }

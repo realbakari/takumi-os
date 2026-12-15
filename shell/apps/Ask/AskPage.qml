@@ -232,7 +232,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: Math.min(example.implicitWidth + Style.stepRegion, page.measure)
                         height: Math.max(AskStyle.button, example.height + Style.stepTight * 2)
-                        radius: AskStyle.button / 2
+                        radius: Style.buttonRadius
                         accessibleName: Words.tr("Ask: {request}", { request: modelData })
                         onClicked: page.ask(modelData)
                         Label {
@@ -293,7 +293,7 @@ Item {
                 visible: list.count > 0
                 anchors.bottom: parent.bottom
                 height: Style.space(30)
-                radius: Style.stepItem
+                radius: Style.buttonRadius
                 width: Math.min(parent.width * 0.44, earlierLabel.implicitWidth + Style.iconSmall + Style.stepRegionWide)
                 accessibleName: Words.tr("Earlier")
                 selected: page.historyOpen
@@ -316,7 +316,7 @@ Item {
                 anchors { right: parent.right; bottom: parent.bottom }
                 width: Math.min(parent.width - (earlier.visible ? earlier.width : 0), engineLabel.implicitWidth + Style.iconSmall + Style.stepRegionWide)
                 height: earlier.height
-                radius: Style.stepItem
+                radius: Style.buttonRadius
                 flat: true
                 accessibleName: Words.tr("Models") + " · " + engineLabel.text
                 onClicked: page.openModels()

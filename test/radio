@@ -55,6 +55,7 @@ HTTPServer(("127.0.0.1", port), H).serve_forever()
 PY
 python3 -I "$t/srv/server.py" "$port" "$t/asked" &
 server=$!
+disown "$server" 2>/dev/null || true   # its end, at exit, is not reported as a job's
 trap 'kill $server 2>/dev/null; [[ -f "$t/run/takumi/radio/mpv.pid" ]] && kill "$(cat "$t/run/takumi/radio/mpv.pid")" 2>/dev/null; rm -rf "${t:?}"' EXIT
 for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$port/json/stations/byuuid/x" && break; sleep 0.1; done
 : > "$t/asked"
@@ -76,7 +77,9 @@ while True:
     props["current-ao"] = open(os.path.join(here, "ao")).read().strip() if os.path.exists(os.path.join(here, "ao")) else "pipewire"
     props["ao-mute"] = os.path.exists(os.path.join(here, "muted"))
     props["ao-volume"] = 100
-    if cmd[0] == "get_property": out = {"data": props.get(cmd[1]), "error": "success"}
+    # A stream that never starts: mpv has no codec to tell (the file "nocodec" beside it).
+    if cmd == ["get_property", "audio-codec-name"] and os.path.exists(os.path.join(here, "nocodec")): out = {"error": "property unavailable"}
+    elif cmd[0] == "get_property": out = {"data": props.get(cmd[1]), "error": "success"}
     elif cmd == ["cycle", "pause"]: props["pause"] = not props["pause"]; out = {"error": "success"}
     else: out = {"error": "invalid parameter"}
     c.sendall((json.dumps(out) + "\n").encode()); c.close()
@@ -104,9 +107,17 @@ takumi radio near --json >/dev/null
 check "a list is kept an hour: asking again asks nobody" '(( $(wc -l < "$t/asked") == asked ))'
 found=$(takumi radio find jazz --json)
 check "a name and a genre are both looked for, and each station is found once" '[[ "$(jq -r "map(.id) | join(\" \")" <<< "$found")" == "aa-1 ff-6 ee-5" ]]'
+# Offline: neither question reaches the directory, so it says so (exit 1), and never that nothing is called that.
+rc=0; err=$(TAKUMI_RADIO_SERVER=http://127.0.0.1:1 takumi radio find offline words 2>&1) || rc=$?
+check "offline, a search says the directory could not be reached (1): $err" '(( rc == 1 )) && [[ "$err" == *"Could not reach the station directory"* && "$err" != *"No station"* ]]'
+rc=0; err=$(TAKUMI_RADIO_SERVER=http://127.0.0.1:1 takumi radio offline words 2>&1) || rc=$?
+check "offline, takumi radio <words> says the same (1): $err" '(( rc == 1 )) && [[ "$err" == *"Could not reach the station directory"* ]]'
+rc=0; out=$(TAKUMI_RADIO_SERVER=http://127.0.0.1:1 bash -c ". lib/radio.sh; radio_find \"offline words\"") || rc=$?
+check "radio_find fails when both questions fail, rather than answer []" '(( rc == 1 )) && [[ -z "$out" ]]'
 check "nothing plays before something is played" '[[ "$(takumi radio now | jq -c .playing)" == false ]] && ! takumi radio stop >/dev/null 2>&1'
 
-if command -v setsid >/dev/null; then
+# Played without setsid too (a Mac): radio_play detaches with it where there is one.
+if true; then
   check "an unknown station does not play (1)" 'rc=0; takumi radio play zz-9 >/dev/null 2>&1 || rc=$?; (( rc == 1 ))'
   check "playing says the station's name" '[[ "$(takumi radio play aa-1)" == "Playing Paris Jazz" ]]'
   for _ in $(seq 50); do [[ -S "$t/run/takumi/radio/mpv.sock" ]] && break; sleep 0.1; done
@@ -128,6 +139,16 @@ if command -v setsid >/dev/null; then
   check "pause pauses" 'takumi radio now | jq -e .paused >/dev/null'
   check "the words say what plays" 'takumi radio | grep -q "^Playing Paris Jazz from France, paused"'
   check "stop stops" '[[ "$(takumi radio stop)" == "The radio is off" ]] && sleep 0.3 && [[ "$(takumi radio now | jq -c .playing)" == false ]] && [[ ! -e "$t/run/takumi/radio/mpv.sock" ]]'
+  # A station that never starts is never offered as heard; once it plays, it is, once.
+  : > "$t/nocodec"
+  takumi radio play bb-2 >/dev/null
+  for _ in $(seq 50); do [[ -S "$t/run/takumi/radio/mpv.sock" ]] && break; sleep 0.1; done
+  now=$(takumi radio now)
+  check "a station that has not started playing is not heard" 'jq -e ".playing and .station.id == \"bb-2\" and .codec == \"\" and ((.heard | map(.id) | index(\"bb-2\")) == null)" <<< "$now" >/dev/null'
+  rm -f "${t:?}/nocodec"
+  now=$(takumi radio now)
+  check "once it plays it is heard, first, and once" 'jq -e ".heard[0].id == \"bb-2\" and (.heard | map(select(.id == \"bb-2\")) | length) == 1 and (.station | has(\"heard\") | not)" <<< "$now" >/dev/null && takumi radio now >/dev/null && [[ $(grep -c "\"id\":\"bb-2\"" "$t/state/takumi/radio/heard.jsonl") -eq 1 ]]'
+  takumi radio stop >/dev/null
 fi
 
 check "keep keeps, once" 'takumi radio keep bb-2 >/dev/null && takumi radio keep bb-2 >/dev/null && [[ $(wc -l < "$t/config/takumi/radio/kept.jsonl") -eq 1 ]] && takumi radio now | jq -e ".kept[0].id == \"bb-2\"" >/dev/null'

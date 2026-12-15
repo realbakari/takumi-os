@@ -20,7 +20,7 @@ if (( $# == 0 )); then
   exit 0
 fi
 [[ "$1" != -* ]] || { echo "usage: takumi radio [words…]" >&2; exit 2; }
-found=$(radio_find "$*") || core_fail 1 "The station directory did not answer"
+found=$(radio_find "$*") || core_fail 1 "$(words "Could not reach the station directory. Check the connection, then try again.")"
 id=$(jq -r '.[0].id // empty' <<< "$found")
 [[ -n "$id" ]] || core_fail 1 "No station is called \"$*\" or plays it"
 name=$(radio_play "$id") || core_fail 1 "The station did not start"
