@@ -10,12 +10,14 @@
 #   messages  what apps said (notices.jsonl, written by the shell)
 #   apps      the window in front, once a minute ($earlier_activity, takumi earlier record), on this computer only
 #   rooms     the systems updates and restore points made (/var/lib/takumi/state, names only)
+#   hands     what Hands did on the computer, an act a line ($earlier_hands, lib/hands/record.py)
 
 earlier_state="$HOME/.local/state/takumi/earlier"
 earlier_activity="$HOME/.local/state/takumi/activity.tsv"
 earlier_clip_times="$HOME/.local/state/takumi/clipboard-times.tsv"
 earlier_notices="$HOME/.local/state/takumi/notices.jsonl"
 earlier_asked="$HOME/.local/state/takumi/intent/transcript.jsonl"   # what Ask ran and changed (lib/intent.sh)
+earlier_hands="$HOME/.local/state/takumi/hands"   # what Hands did, a file a session (lib/hands/record.py)
 earlier_apps_off="$HOME/.config/takumi/app-history-off"
 earlier_keep_days=14          # app history older than this is let go
 earlier_per_backup=300        # files listed per backup; more are counted in one row
@@ -385,6 +387,20 @@ earlier_day_json() {
                     | join(" · ")),
            actions: (if $left > 0 then [{label: "Undo", run: ["takumi", "intent", "undo", "--json", .id]}] else [] end)}' \
       >> "$tmp/m" 2>/dev/null || true
+  fi
+
+  # What Hands did: a moment for each act on the computer, "Hands pressed Send in Mail", "Hands ran takumi theme set
+  # ember", with Undo for a Takumi command that declares the line that puts it back (lib/undo.sh, docs/hands.md).
+  if [[ -d "$earlier_hands" ]] && ls "$earlier_hands"/*.jsonl >/dev/null 2>&1; then
+    cat "$earlier_hands"/*.jsonl 2>/dev/null | jq -cR --argjson a "$start" --argjson b "$end" '
+      fromjson? // empty
+      | select(type == "object" and (.act | type) == "string" and ((.t // 0) | type) == "number" and .t >= $a and .t < $b)
+      | {t: (.t | floor), kind: "hands", glyph: "pointer", title: .act,
+         detail: (["Hands", (if (.app // "") != "" then .app else empty end),
+                   (if .undo == "never" then "cannot be taken back" else empty end),
+                   (if (.status // 0) != 0 then "did not work" else empty end)] | join(" · ")),
+         actions: (if ((.undo_argv // []) | length) > 1 and .undo_argv[0] == "takumi" and (.status // 0) == 0
+                   then [{label: "Undo", run: .undo_argv}] else [] end)}' >> "$tmp/m" 2>/dev/null || true
   fi
 
   touch "$tmp/m"

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Choose the engine and key for Hands alone: Anthropic or OpenAI
+usage: <anthropic|openai>
+example: takumi hands setup anthropic
+example: takumi hands setup openai
+risk: 1
+converse: yes
+title: Set up Hands
+words: hands key anthropic openai claude gpt computer use engine setup
+glyph: key
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A conversation (lib/core.sh). The key is the assistant's own, kept as takumi intent setup keeps it (lib/intent.sh:
+# the keyring through secret-tool, else a file only you can read): one the assistant already has is used as it is;
+# otherwise it is asked for as a secret, checked with one free request (the list of models) and kept. Only
+# hands.toml's engine changes; the assistant stays as it was. Exit status: 0 set up · 2 not an engine · 3 no answer
+# came · 4 the key did not work · 5 the service could not be reached · 1 anything else.
+engine=${1:-}
+case "$engine" in anthropic|openai) ;; *) core_fail 2 "usage: takumi hands setup anthropic|openai" ;; esac
+who=$(hands_provider "$engine")
+if intent_key "$engine" >/dev/null 2>&1; then
+  hands_set engine "$engine"
+  core_done "$(words "Hands now uses {provider}, with the key the assistant already keeps." provider="$who")"
+  exit 0
+fi
+command -v jq >/dev/null || core_fail 1 "Hands needs jq."
+command -v curl >/dev/null || core_fail 1 "Hands needs curl."
+intent_begin; trap intent_end EXIT; trap 'exit 143' TERM INT
+intent_max_time=30
+again() { core_wrong "$1"; core_in_core || core_fail 4 "$1"; }
+while :; do
+  core_secret key "$(words "{provider} API key" provider="$who")" || core_fail 3 "$(words "Nothing changed. Hands needs an {provider} API key." provider="$who")"
+  key=$(printf '%s' "$key" | tr -d '[:space:]')
+  intent_key_ok "$key" || { again "$(words "That does not look like an {provider} API key" provider="$who")"; continue; }
+  core_note "Checking the key…"
+  intent_check_key "$engine" "$key"
+  case "$intent_status" in
+    200) break ;;
+    401|403) again "That key did not work" ;;
+    *) intent_trouble "$engine" || core_fail $? "$intent_why" ;;
+  esac
+done
+where=$(printf '%s\n' "$key" | intent_key_store "$engine") || core_fail 1 "The key could not be saved."
+hands_set engine "$engine"
+if [[ $where == keyring ]]; then core_done "$(words "Hands now uses {provider}, with your key kept in your keyring." provider="$who")"
+else core_done "$(words "Hands now uses {provider}, with your key kept in a file only you can read." provider="$who")"; fi

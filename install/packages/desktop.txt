@@ -26,6 +26,8 @@ tesseract          # takumi screen text: the words in an area of the screen
 tesseract-data-eng
 zbar               # takumi screen code: QR codes and barcodes on the screen
 wtype              # emoji and clipboard rows type what you choose into the app
+python-pywayland   # Hands' own pointer, through niri's virtual pointer (lib/hands/vpointer.py, docs/hands.md)
+wlr-protocols      # the virtual pointer protocol's XML, made into Python once by pywayland's scanner
 libqalculate
 neovim
 # Everyday files open in an app that follows the theme (GTK4/libadwaita where there is one).

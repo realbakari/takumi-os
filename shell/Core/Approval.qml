@@ -6,8 +6,12 @@
 // A yes or no (the keyring's, or an app asking for the camera or your location) is the same pair of answers with
 // the asker's words and mark. An app asking to share
 // the screen gets the screens and windows to choose from (SharePick), then Cancel and Share; one asking which app
-// opens a file gets the apps it offers (AppPick), then Cancel and Open. See docs/approvals.md.
+// opens a file gets the apps it offers (AppPick), then Cancel and Open. Hands' question before what cannot be taken
+// back ("Send the email?") is the same pair, in Hands' own words, each with its key (Esc, Enter) and a Tab stop, and
+// when Hands will go on by itself, the seconds left in the mark with a ring running down round it. See
+// docs/approvals.md and docs/hands.md.
 import QtQuick
+import QtQuick.Shapes
 import Quickshell.Widgets
 import "../Look"
 import "../Parts"
@@ -23,13 +27,19 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    readonly property bool deciding: approvals.kind === "agent" || approvals.kind === "confirm" || sharing || choosing
+    readonly property bool deciding: approvals.kind === "agent" || approvals.kind === "confirm" || sharing || choosing || handing
     readonly property bool confirming: approvals.kind === "confirm"
     readonly property bool sharing: approvals.kind === "share"
     readonly property bool choosing: approvals.kind === "choose"
+    readonly property bool handing: approvals.kind === "hands"
+    readonly property bool plainPair: confirming || sharing || choosing || handing   // two answers and no takumi line
     // An answer from the pair of buttons: the agent's once, always or no, or the keyring's yes or no.
+    // Hands' question comes while you may be typing: an Enter in its first moment (Style.answerGuard) is not a yes.
+    property double handsShown: 0
     function answer(how) {
-        if (sharing) approvals.shared(how === "once" ? sharePick.picked : []);
+        if (handing && how === "once" && Date.now() - handsShown < Style.answerGuard) return;
+        if (handing) approvals.handsAnswer(how === "once");
+        else if (sharing) approvals.shared(how === "once" ? sharePick.picked : []);
         else if (choosing) approvals.chosen(how === "once" ? appPick.picked : "");
         else if (confirming) approvals.confirmed(how === "once");
         else approvals.decide(how);
@@ -49,10 +59,29 @@ Item {
         Row {
             spacing: Style.space(12)
             Rectangle {
-                width: Style.iconSlot; height: width; radius: Style.slotRadius
+                id: slot
+                width: Style.iconSlot; height: width; radius: face.handing ? width / 2 : Style.slotRadius
                 color: Theme.withAlpha(Theme.waiting, Style.fillSlotCurrent)
                 anchors.verticalCenter: parent.verticalCenter
-                Icon { anchors.centerIn: parent; name: face.approvals.kind === "agent" ? "cmd" : face.sharing ? "display" : face.choosing ? "apps" : face.confirming && face.approvals.confirmGlyph ? face.approvals.confirmGlyph : "lock"; color: Theme.waiting }
+                Icon { anchors.centerIn: parent; visible: !countdown.running
+                    name: face.handing ? "pointer" : face.approvals.kind === "agent" ? "cmd" : face.sharing ? "display" : face.choosing ? "apps" : face.confirming && face.approvals.confirmGlyph ? face.approvals.confirmGlyph : "lock"; color: Theme.waiting }
+                // Hands goes on by itself: the seconds left, and a ring round the mark running down to it.
+                Label { anchors.centerIn: parent; visible: countdown.running; text: countdown.remaining; color: Theme.waitingText
+                    font.pixelSize: Style.subtitle; font.weight: Font.DemiBold; elide: Text.ElideNone }
+                Shape {
+                    visible: countdown.running
+                    anchors.centerIn: parent
+                    width: parent.width + Style.space(8); height: width
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: Theme.tint(0.12); strokeWidth: 2; fillColor: "transparent"
+                        PathAngleArc { centerX: slot.width / 2 + Style.space(4); centerY: centerX; radiusX: centerX - 1; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
+                    }
+                    ShapePath {
+                        strokeColor: Theme.waiting; strokeWidth: 2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                        PathAngleArc { centerX: slot.width / 2 + Style.space(4); centerY: centerX; radiusX: centerX - 1; radiusY: radiusX; startAngle: -90; sweepAngle: -360 * countdown.share }
+                    }
+                }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -114,7 +143,7 @@ Item {
             }
             Rectangle {
                 id: line
-                visible: !face.confirming && !face.sharing && !face.choosing
+                visible: !face.plainPair
                 width: parent.width; height: visible ? lineText.implicitHeight + Style.space(16) : 0
                 radius: Style.fieldRadius; color: Theme.tint(Style.fillField)
                 Label { id: lineText; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.space(12) }
@@ -126,25 +155,43 @@ Item {
                 id: choices
                 width: parent.width
                 layoutDirection: Qt.RightToLeft
-                anchors { right: parent.right; top: line.bottom; topMargin: face.confirming || face.sharing || face.choosing ? 0 : Style.space(12) }
+                anchors { right: parent.right; top: line.bottom; topMargin: face.plainPair ? 0 : Style.space(12) }
                 spacing: Style.space(8)
                 Repeater {
                     model: [
-                        { how: "no", words: face.confirming ? Words.tr(face.approvals.confirmNo || "Cancel") : face.sharing || face.choosing ? Words.tr("Cancel") : Words.tr("No"), shown: true },
+                        { how: "no", words: face.handing ? face.approvals.handsNo : face.confirming ? Words.tr(face.approvals.confirmNo || "Cancel") : face.sharing || face.choosing ? Words.tr("Cancel") : Words.tr("No"), shown: true,
+                          key: face.handing ? Words.tr("Esc") : "" },
                         // What you allow an agent ends: with its turn, or tonight (by morning, once night has come).
-                        { how: "task", words: Words.tr("For this task"), shown: !face.confirming && !face.sharing && !face.choosing && face.approvals.agentGrantable },
-                        { how: "tonight", words: Theme.phase === "night" ? Words.tr("Until morning") : Words.tr("Until tonight"), shown: !face.confirming && !face.sharing && !face.choosing && face.approvals.agentGrantable },
-                        { how: "once", words: face.choosing ? Words.tr("Open") : face.sharing ? Words.tr("Share") : face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: !face.choosing || appPick.apps.length > 0 }
+                        { how: "task", words: Words.tr("For this task"), shown: !face.plainPair && face.approvals.agentGrantable, key: "" },
+                        { how: "tonight", words: Theme.phase === "night" ? Words.tr("Until morning") : Words.tr("Until tonight"), shown: !face.plainPair && face.approvals.agentGrantable, key: "" },
+                        { how: "once", words: face.handing ? face.approvals.handsYes : face.choosing ? Words.tr("Open") : face.sharing ? Words.tr("Share") : face.confirming ? Words.tr(face.approvals.confirmYes || "Continue") : Words.tr("Allow once"), shown: !face.choosing || appPick.apps.length > 0,
+                          key: face.handing ? Words.tr("Enter") : "" }
                     ].reverse()
                     delegate: Pressable {
+                        id: choice
                         required property var modelData
                         visible: modelData.shown
                         raised: true
                         selected: modelData.how === "once"
                         accessibleName: modelData.words
-                        width: choiceLabel.implicitWidth + Style.space(24); height: Style.space(32)
+                        // Hands' answers are Tab stops of their own, ringed when focused; Enter and Esc still answer.
+                        keyboard: face.handing
+                        width: choiceRow.implicitWidth + Style.space(24); height: Style.space(32)
                         radius: height / 2   // inside the Core, buttons are capsules (D10)
-                        Label { id: choiceLabel; anchors.centerIn: parent; text: parent.modelData.words; font.weight: Font.Medium; elide: Text.ElideNone }
+                        Row {
+                            id: choiceRow
+                            anchors.centerIn: parent
+                            spacing: Style.space(8)
+                            Label { anchors.verticalCenter: parent.verticalCenter; text: choice.modelData.words; font.weight: Font.Medium; elide: Text.ElideNone }
+                            // Its key, as the password's Cancel names Esc.
+                            Rectangle {
+                                visible: choice.modelData.key !== ""
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: keyLabel.implicitWidth + Style.space(10); height: Style.space(18); radius: height / 2
+                                color: "transparent"; border.width: Style.hairline; border.color: Theme.tint(0.18)
+                                Label { id: keyLabel; anchors.centerIn: parent; micro: true; text: choice.modelData.key }
+                            }
+                        }
                         onClicked: face.answer(modelData.how)
                     }
                 }
@@ -229,6 +276,37 @@ Item {
             }
         }
     }
+
+    // Hands' countdown: from the question's seconds to none, started when a new question comes. The ring runs down
+    // smoothly; with Reduce Motion it steps once a second with the number. Hands itself goes on when its time is up
+    // (the engine keeps the time); this only shows it.
+    QtObject {
+        id: countdown
+        readonly property int seconds: face.handing ? face.approvals.handsCountdown : 0
+        readonly property string question: face.handing ? String(face.approvals.handsAsk?.id ?? "") : ""
+        property int remaining: 0
+        property real share: 1
+        readonly property bool running: face.handing && seconds > 0 && remaining > 0
+        function begin() {
+            tick.stop(); run.stop();
+            remaining = seconds; share = 1;
+            if (seconds <= 0) return;
+            tick.restart();
+            if (!Style.reduceMotion) { run.duration = seconds * 1000; run.restart(); }
+        }
+        onQuestionChanged: { if (question !== "") face.handsShown = Date.now(); begin(); }
+        onSecondsChanged: begin()
+    }
+    Timer {
+        id: tick
+        interval: 1000; repeat: true
+        onTriggered: {
+            countdown.remaining = Math.max(0, countdown.remaining - 1);
+            if (Style.reduceMotion) countdown.share = countdown.seconds > 0 ? countdown.remaining / countdown.seconds : 0;
+            if (countdown.remaining <= 0) stop();
+        }
+    }
+    NumberAnimation { id: run; target: countdown; property: "share"; from: 1; to: 0; easing.type: Easing.Linear }
 
     SequentialAnimation {
         id: shake

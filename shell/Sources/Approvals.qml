@@ -7,12 +7,15 @@
 // or no (confirm), each answered through the same FIFO. The screen-share picker (default/portal/core.py, for
 // xdg-desktop-portal's ScreenCast) asks which screens or windows an app may see: share(fifo, app, types,
 // multiple, dynamic), answered "monitor:<connector>" and "window:<id>" separated by spaces, or an empty line for no.
-// See docs/approvals.md.
+// Hands asks the same way before anything that cannot be taken back (ask.json, read by Hands/HandsState.qml): its
+// question, what it is about, its own words for yes and no, and a countdown when it goes on by itself; Enter is yes,
+// Esc is no, written to its answer file (kind "hands"). See docs/approvals.md and docs/hands.md.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Polkit
 import "../Look"
+import "../Hands"
 import "AgentAct.js" as AgentAct
 
 QtObject {
@@ -84,13 +87,21 @@ QtObject {
     readonly property string agentAct: AgentAct.act(agentEntry, agentLine)
     readonly property string agentUndo: AgentAct.undo(agentEntry)   // "undo", "never" or ""
 
-    readonly property string kind: askFifo !== "" ? "askpass" : agentFifo !== "" ? "agent" : confirmFifo !== "" ? "confirm" : shareFifo !== "" ? "share" : chooseFifo !== "" ? "choose"
+    // Hands' question (ask.json): its words, and the seconds before it goes on by itself (0: it waits for you).
+    readonly property var handsAsk: HandsState.asking ? HandsState.ask : null
+    readonly property int handsCountdown: handsAsk ? Math.max(0, Math.round(Number(handsAsk.countdown ?? 0) || 0)) : 0
+    readonly property string handsYes: handsAsk && handsAsk.yes ? String(handsAsk.yes) : Words.tr("Go on")
+    readonly property string handsNo: handsAsk && handsAsk.no ? String(handsAsk.no) : Words.tr("Stop")
+    function handsAnswer(yes) { if (kind === "hands") HandsState.answer(yes); }
+
+    readonly property string kind: askFifo !== "" ? "askpass" : handsAsk ? "hands" : agentFifo !== "" ? "agent" : confirmFifo !== "" ? "confirm" : shareFifo !== "" ? "share" : chooseFifo !== "" ? "choose"
         : (agent.isActive && flow ? "polkit" : "")
     readonly property bool active: kind !== ""
     readonly property bool failed: kind === "polkit" ? !!flow.failed : askFailed
     readonly property bool busy: kind === "polkit" && !flow.isResponseRequired && !flow.isCompleted
     readonly property bool echo: kind === "polkit" && !!flow.responseVisible
-    readonly property string title: kind === "agent" ? (agentAct ? Words.tr("{agent} wants to {act}", { agent: agentWho, act: agentAct })
+    readonly property string title: kind === "hands" ? String(handsAsk.question ?? "")
+        : kind === "agent" ? (agentAct ? Words.tr("{agent} wants to {act}", { agent: agentWho, act: agentAct })
                                                              : Words.tr("{agent} wants to change something", { agent: agentWho }))
         : kind === "confirm" ? Words.tr(confirmTitle)
         : kind === "choose" ? (chooseWhat ? Words.tr("Open “{name}” with", { name: chooseWhat }) : Words.tr("Open with"))
@@ -103,7 +114,8 @@ QtObject {
     // An action with no words of its own: polkit's message says what it is.
     // An agent's ask: why (when the command said) and what it wants to run, for you to weigh.
     // An agent's ask: whether it can be put back (D15), else what it is for.
-    readonly property string detail: kind === "agent" ? (agentUndo === "undo" ? Words.tr("Undo from Earlier") : agentUndo === "never" ? Words.tr("Cannot be undone")
+    readonly property string detail: kind === "hands" ? String(handsAsk.detail ?? "")
+        : kind === "agent" ? (agentUndo === "undo" ? Words.tr("Undo from Earlier") : agentUndo === "never" ? Words.tr("Cannot be undone")
                                                         : agentAct ? "" : agentTitle) : kind === "polkit" ? (!hitFor(flow.actionId) ? plain(flow.message) : "")
         : kind === "confirm" ? Words.tr(confirmDetail)
         : kind === "share" ? Words.tr("It sees only what you choose, until it stops sharing")
@@ -209,6 +221,7 @@ QtObject {
         confirmYes = "Allow"; confirmFifo = fifo;
     }
     function cancel() {
+        if (kind === "hands") { handsAnswer(false); return; }
         if (kind === "agent") { decide("no"); return; }
         if (kind === "confirm") { confirmed(false); return; }
         if (kind === "share") { shared([]); return; }

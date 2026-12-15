@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Print the Palette rows for Hands as JSON lines: Lend a hand, or while it is on Stop Hands, Go on and how it listens
+usage: [query]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# "hands", "lend a hand", "take over", "do it for me" find "Lend a hand", which starts Hands. While Hands is on,
+# those words and "stop" find "Stop Hands" and, while it is paused, "Hands, go on"; those words and "talk",
+# "listen" or "voice" find "Talk freely" or "Hold to talk", how Hands listens. What you type for Hands
+# itself is the shell's own first row, "Tell Hands: …" (shell/Core/Providers.qml). See docs/hands.md.
+command -v jq >/dev/null || exit 0
+q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | sed 's/^ *//; s/ *$//; s/  */ /g')
+[[ -n "$q" ]] || exit 0
+asked=no stop=no talk=no
+case " $q " in
+  *" hand"* | *" lend"* | *"take over"* | *"do it for me"* | *"show me how"*) asked=yes ;;
+esac
+case " $q " in *" stop"*) stop=yes ;; esac
+case " $q " in *" talk"* | *" listen"* | *" voice"* | *" speak"* | *" hold"*) talk=yes ;; esac
+[[ $asked == yes || $stop == yes || $talk == yes ]] || exit 0
+
+d="${XDG_RUNTIME_DIR:-/tmp}/takumi/hands"
+on=no mode=""
+if [[ -f "$d/state.json" ]] && [[ "$(jq -r '.on // false' "$d/state.json" 2>/dev/null)" == true ]]; then
+  pid=$(cat "$d/pid" 2>/dev/null || true)
+  if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+    on=yes; mode=$(jq -r '.mode // ""' "$d/state.json" 2>/dev/null || true)
+  fi
+fi
+
+if [[ $on == no ]]; then
+  [[ $asked == yes ]] || exit 0     # "talk" alone, with Hands off, is the assistant's (takumi voice talk)
+  jq -cn '{id: "hands:start", title: "Lend a hand", subtitle: "Hands works the computer with you while you watch · Super+Alt+Space",
+    glyph: "pointer", kind: "Hands", keywords: "hands lend a hand help do it for me take over show me how assistant",
+    run: ["takumi", "hands", "start"], steady: true, score: 1}'
+  exit 0
+fi
+if [[ "$mode" == paused ]]; then
+  jq -cn '{id: "hands:go", title: "Hands, go on", subtitle: "You have had the computer; Hands goes on from where it stopped",
+    glyph: "play", kind: "Hands", keywords: "hands go on continue resume carry on",
+    run: ["takumi", "hands", "go"], steady: true, score: 1}'
+fi
+listen=$(sed -n 's/^listen *= *"\{0,1\}\([a-z]*\)"\{0,1\}.*/\1/p' "${XDG_CONFIG_HOME:-$HOME/.config}/takumi/hands.toml" 2>/dev/null | head -n1 || true)
+if [[ $talk == yes || $asked == yes ]]; then
+  if [[ "$listen" == free ]]; then
+    jq -cn '{id: "hands:held", title: "Hold to talk", subtitle: "Hands hears you only while you hold Super+Space",
+      glyph: "mic", kind: "Hands", keywords: "hands hold to talk push to talk stop listening microphone voice",
+      run: ["takumi", "hands", "listen", "held"], steady: true, score: 0.97}'
+  else
+    jq -cn '{id: "hands:free", title: "Talk freely", subtitle: "Hands listens all the while it is on, no key needed · the microphone shows as in use",
+      glyph: "mic", kind: "Hands", keywords: "hands talk freely listen voice speak microphone hands free",
+      run: ["takumi", "hands", "listen", "free"], steady: true, score: 0.97}'
+  fi
+fi
+[[ $asked == yes || $stop == yes ]] || exit 0
+jq -cn '{id: "hands:stop", title: "Stop Hands", subtitle: "Hands stops at once and clears what it drew · Super+Alt+Space",
+  glyph: "stop", kind: "Hands", keywords: "hands stop end quit lend a hand",
+  run: ["takumi", "hands", "stop"], steady: true, score: 0.98}'

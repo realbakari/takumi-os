@@ -1,0 +1,583 @@
+#!/usr/bin/env bash
+# Contract checks for Hands' eyes and hands (lib/hands/see.py, act.py, vpointer.py; docs/hands.md) against fakes:
+# combos made into wtype's flags, text on wtype's stdin, the eased travel at each speed, the `own` file, the
+# TAKUMI_HANDS_FAKE_SEE and TAKUMI_HANDS_FAKE_ACT fakes, a look from fake niri and grim that keeps no file, the
+# focused window's parts flattened from a recorded tree, acts on parts through
+# fake AT-SPI objects, and the virtual pointer's requests against a fake pywayland, with the protocol generated
+# once into the cache in either of the scanner's layouts. Where gi.repository.Atspi loads (the VM), it is loaded
+# for real, and the AT-SPI desktop is read over a private D-Bus session when dbus-run-session is there.
+# The pointer moving, presses landing and scrolling need a running niri; they are checked by hand.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v python3 >/dev/null || { echo "   (python3 not installed; hands-act checks skipped)"; exit 0; }
+repo=$PWD
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-hands-act.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+export FAKE=$t/state HOME=$t/home XDG_RUNTIME_DIR=$t/run XDG_CACHE_HOME=$t/home/.cache
+mkdir -p "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/bin"
+export PATH="$t/bin:$PATH"
+unset TAKUMI_HANDS_FAKE_SEE TAKUMI_HANDS_FAKE_ACT TAKUMI_HANDS_PROTOCOL_XML
+
+# niri msg -j <what>: $FAKE/niri-<what>.json. grim: a PNG header as wide as the output times -s, and its arguments.
+cat > "$t/bin/niri" <<'FAKE'
+#!/usr/bin/env bash
+printf 'niri %s\n' "$*" >> "$FAKE/calls"
+[[ "$1 $2" == "msg -j" ]] || exit 2
+cat "$FAKE/niri-$3.json" 2>/dev/null || exit 1
+FAKE
+cat > "$t/bin/grim" <<'FAKE'
+#!/usr/bin/env python3
+import os, struct, sys, zlib
+a = sys.argv[1:]
+with open(os.path.join(os.environ["FAKE"], "calls"), "a") as f:
+    f.write("grim " + " ".join(a) + "\n")
+s = float(a[a.index("-s") + 1]); w = round(int(os.environ.get("FAKE_GRIM_W", "1920")) * s); h = round(1200 * s)
+ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + ihdr + struct.pack(">I", zlib.crc32(b"IHDR" + ihdr)))
+FAKE
+# wtype: its arguments, and what came on stdin when it read text from there.
+cat > "$t/bin/wtype" <<'FAKE'
+#!/usr/bin/env bash
+printf 'wtype %s|LC_ALL=%s\n' "$*" "${LC_ALL:-}" >> "$FAKE/calls"
+[[ " $* " == *" - "* ]] && { printf 'stdin '; cat; printf '\n'; } >> "$FAKE/calls"
+exit 0
+FAKE
+chmod +x "$t/bin/"*
+
+cat > "$FAKE/niri-outputs.json" <<'JSON'
+{"eDP-1": {"name": "eDP-1", "logical": {"x": 0, "y": 0, "width": 1920, "height": 1200, "scale": 1.5, "transform": "Normal"}},
+ "HDMI-A-1": {"name": "HDMI-A-1", "logical": {"x": 1920, "y": -200, "width": 2560, "height": 1440, "scale": 1.0, "transform": "Normal"}},
+ "DP-2": {"name": "DP-2", "logical": null}}
+JSON
+echo '{"name": "eDP-1"}' > "$FAKE/niri-focused-output.json"
+cat > "$FAKE/niri-workspaces.json" <<'JSON'
+[{"id": 1, "idx": 1, "output": "eDP-1", "is_active": true, "is_focused": true},
+ {"id": 2, "idx": 2, "output": "eDP-1", "is_active": false, "is_focused": false},
+ {"id": 3, "idx": 1, "output": "HDMI-A-1", "is_active": true, "is_focused": false}]
+JSON
+cat > "$FAKE/niri-windows.json" <<'JSON'
+[{"id": 11, "title": "Inbox · Mail", "app_id": "org.gnome.Evolution", "pid": 4242, "workspace_id": 1, "is_focused": true,
+  "layout": {"tile_pos_in_workspace_view": [16.0, 40.0], "window_offset_in_tile": [0.0, 0.0], "window_size": [1200, 1100], "tile_size": [1200, 1100]}},
+ {"id": 12, "title": "Notes", "app_id": "foot", "pid": 77, "workspace_id": 2, "is_focused": false,
+  "layout": {"tile_pos_in_workspace_view": null, "window_size": [800, 600]}},
+ {"id": 13, "title": "Docs", "app_id": "firefox", "pid": 99, "workspace_id": 3, "is_focused": false,
+  "layout": {"tile_pos_in_workspace_view": [100.5, 50.0], "window_offset_in_tile": [2.0, 3.0], "window_size": [1000, 900]}}]
+JSON
+
+# A recorded tree, in see.record()'s form: a mail window with a toolbar, a form, a scrolled list and a hidden pane.
+cat > "$t/tree.json" <<'JSON'
+{"role": "frame", "name": "Inbox · Mail", "states": ["active", "showing", "visible", "enabled"], "extents": [0, 0, 1200, 1100], "children": [
+ {"role": "tool bar", "name": "", "states": ["showing", "visible"], "extents": [0, 0, 1200, 48], "children": [
+  {"role": "button", "name": "Send", "states": ["enabled", "focusable", "sensitive", "showing", "visible"], "extents": [10, 8, 80, 32], "actions": ["click"],
+   "children": [{"role": "label", "name": "Send", "states": ["showing", "visible"], "extents": [20, 12, 40, 20]}]},
+  {"role": "toggle button", "name": "Bold", "states": ["enabled", "checked", "showing", "visible"], "extents": [100, 8, 32, 32], "actions": ["toggle"]},
+  {"role": "push button", "name": "Hidden tool", "states": ["enabled"], "extents": [140, 8, 32, 32], "actions": ["click"]}]},
+ {"role": "form", "name": "", "states": ["showing", "visible"], "extents": [0, 48, 1200, 200], "children": [
+  {"role": "label", "name": "To", "states": ["showing", "visible"], "extents": [10, 60, 30, 20]},
+  {"role": "entry", "name": "To", "states": ["editable", "enabled", "focusable", "focused", "showing", "visible"], "extents": [50, 56, 600, 28], "editable": true, "text": "andrew@example.org"},
+  {"role": "password text", "name": "Passphrase", "states": ["editable", "enabled", "showing", "visible"], "extents": [50, 90, 600, 28], "editable": true, "text": "hunter2"},
+  {"role": "combo box", "name": "Font", "states": ["enabled", "focusable", "showing", "visible", "has-popup"], "extents": [50, 124, 200, 28], "actions": ["press"]},
+  {"role": "heading", "name": "Compose", "states": ["showing", "visible"], "extents": [700, 60, 200, 30]},
+  {"role": "push button", "name": "", "states": ["enabled", "showing", "visible"], "extents": [0, 0, 0, 0], "actions": ["click"]}]},
+ {"role": "list", "name": "Messages", "states": ["showing", "visible"], "extents": [0, 260, 1200, 840], "children": [
+  {"role": "list item", "name": "Lunch on Friday", "states": ["selectable", "showing", "visible"], "extents": [0, 260, 1200, 40]},
+  {"role": "list item", "name": "Far below", "states": ["selectable", "showing", "visible"], "extents": [0, 5000, 1200, 40]}]},
+ {"role": "panel", "name": "Preferences", "states": ["enabled"], "extents": [0, 0, 400, 400], "children": [
+  {"role": "push button", "name": "Inside hidden", "states": ["enabled", "visible"], "extents": [10, 10, 80, 30], "actions": ["click"]}]}
+]}
+JSON
+mkdir -p "$t/see"
+cat > "$t/see/look.json" <<'JSON'
+{"output": "eDP-1", "width": 1920, "height": 1200, "scale": 0.6667, "windows": [], "focused": {"app_id": "foot", "title": "t", "pid": 1},
+ "parts": [{"id": "p1", "role": "push button", "name": "Send", "x": 100, "y": 200, "w": 40, "h": 20, "states": ["enabled"], "text": ""}], "taken": 1}
+JSON
+printf 'PICTURE' > "$t/see/look.png"
+
+# A minimal wlr-virtual-pointer-unstable-v1 for the fake scanner; the real one comes from wlr-protocols.
+cat > "$t/vp.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="wlr_virtual_pointer_unstable_v1">
+  <interface name="zwlr_virtual_pointer_v1" version="2"><request name="motion_absolute"/></interface>
+  <interface name="zwlr_virtual_pointer_manager_v1" version="2"><request name="create_virtual_pointer"/></interface>
+</protocol>
+XML
+
+# A fake pywayland: a scanner that writes the generated module in the layout asked for (flat: a module per
+# protocol importing `.wayland`; package: a folder per protocol importing `..wayland`), a client Display and every
+# proxy writing down the requests they are sent.
+mkdir -p "$t/pyw/pywayland/scanner" "$t/pyw/pywayland/protocol"
+cat > "$t/pyw/pywayland/__init__.py" <<'PY'
+import os
+__version__ = os.environ.get("FAKE_PYW_VERSION", "0.4.19")
+LOG = []
+PY
+cat > "$t/pyw/pywayland/scanner/__init__.py" <<'PY'
+import os, xml.etree.ElementTree as ET
+class _I:
+    def __init__(self, name): self.name = name
+class Protocol:
+    @classmethod
+    def parse_file(cls, path):
+        p = cls(); root = ET.parse(path).getroot()
+        p.name = root.get("name"); p.interface = [_I(i.get("name")) for i in root.findall("interface")]
+        return p
+    def output(self, out, imports):
+        with open(os.path.join(os.environ["FAKE"], "generated"), "a") as f:
+            f.write(out + " " + " ".join(f"{k}={v}" for k, v in sorted(imports.items())) + "\n")
+        body = "from {dot}wayland import WlSeat\nfrom pywayland.client import Recorder\n" \
+               "class ZwlrVirtualPointerManagerV1(Recorder):\n    name = 'zwlr_virtual_pointer_manager_v1'\n"
+        if os.environ.get("FAKE_PYW_LAYOUT") == "package":
+            d = os.path.join(out, self.name); os.mkdir(d)
+            with open(os.path.join(d, "__init__.py"), "w") as f: f.write(body.format(dot=".."))
+        else:
+            with open(os.path.join(out, self.name + ".py"), "w") as f: f.write(body.format(dot="."))
+PY
+cat > "$t/pyw/pywayland/protocol/__init__.py" <<'PY'
+PY
+cat > "$t/pyw/pywayland/protocol/wayland.py" <<'PY'
+from pywayland.client import Recorder
+class WlSeat(Recorder):
+    name = "wl_seat"
+PY
+cat > "$t/pyw/pywayland/client.py" <<'PY'
+import os
+import pywayland
+LOG = pywayland.LOG
+class Recorder:
+    name = "?"
+    def __init__(self, label=None): self.label = label or self.name
+    def __getattr__(self, req):
+        if req.startswith("_"): raise AttributeError(req)
+        def call(*args):
+            LOG.append((self.label, req) + tuple(a.label if isinstance(a, Recorder) else a for a in args))
+            if req == "create_virtual_pointer": return Recorder("pointer")
+        return call
+class Registry:
+    def __init__(self): self.dispatcher = {}
+    def bind(self, name, cls, version):
+        LOG.append(("registry", "bind", name, cls.name, version)); return cls(cls.name)
+class Display:
+    def __init__(self): self.registry = None
+    def connect(self):
+        if os.environ.get("FAKE_PYW_NODISPLAY"): raise ValueError("Unable to connect to display")
+        LOG.append(("display", "connect"))
+    def get_registry(self):
+        self.registry = Registry(); return self.registry
+    def roundtrip(self):
+        LOG.append(("display", "roundtrip"))
+        g = self.registry and self.registry.dispatcher.pop("global", None)
+        if g:
+            g(self.registry, 1, "wl_compositor", 6); g(self.registry, 4, "wl_seat", 9)
+            if not os.environ.get("FAKE_PYW_NOMANAGER"): g(self.registry, 9, "zwlr_virtual_pointer_manager_v1", 2)
+    def flush(self): LOG.append(("display", "flush"))
+    def disconnect(self): LOG.append(("display", "disconnect"))
+PY
+
+cat > "$t/checks.py" <<'PY'
+import importlib, json, os, subprocess, sys, time
+repo, t = sys.argv[1], sys.argv[2]
+FAKE = os.environ["FAKE"]
+sys.path.insert(0, os.path.join(repo, "lib", "hands"))
+import see, act, vpointer
+failed = []
+def check(what, cond):
+    if not cond:
+        failed.append(what); print("hands-act: " + what)
+def calls():
+    try:
+        with open(os.path.join(FAKE, "calls")) as f: return f.read()
+    except OSError: return ""
+def clear():
+    for f in ("calls", "generated", "act.jsonl"):
+        try: os.remove(os.path.join(FAKE, f))
+        except OSError: pass
+def lines(path):
+    try:
+        with open(path) as f: return [l for l in f.read().splitlines() if l]
+    except OSError: return []
+own = os.path.join(os.environ["XDG_RUNTIME_DIR"], "takumi", "hands", "own")
+
+# ---- combos ----
+P = act.parse_combo
+check("ctrl+l is -M ctrl -k l -m ctrl", P("ctrl+l") == ["-M", "ctrl", "-k", "l", "-m", "ctrl"])
+check("ctrl+shift+T presses both and lets go in reverse, the letter as l-case",
+      P("ctrl+shift+T") == ["-M", "ctrl", "-M", "shift", "-k", "t", "-m", "shift", "-m", "ctrl"])
+check("Return, Page_Down and Esc are wtype's key names", P("Return") == ["-k", "Return"] and P("Page_Down") == ["-k", "Page_Down"]
+      and P("esc") == ["-k", "Escape"] and P("pagedown") == ["-k", "Page_Down"] and P("enter") == ["-k", "Return"])
+check("super, cmd and meta are logo; option is alt", P("super+a")[:2] == ["-M", "logo"] and P("cmd+q")[:2] == ["-M", "logo"]
+      and P("option+f4") == ["-M", "alt", "-k", "F4", "-m", "alt"])
+check("ctrl++ is ctrl and plus", P("ctrl++") == ["-M", "ctrl", "-k", "plus", "-m", "ctrl"])
+check("a lone modifier is tapped", P("super") == ["-M", "logo", "-m", "logo"])
+check("combos separated by spaces follow each other", P("ctrl+a Delete") == ["-M", "ctrl", "-k", "a", "-m", "ctrl", "-k", "Delete"])
+check("a bare capital stays a capital", P("A") == ["-k", "A"])
+for bad in ("", "hyper+x", "   "):
+    try: P(bad); check(f"{bad!r} is refused", False)
+    except ValueError: pass
+
+# ---- travel ----
+for speed, n in (("slow", 72), ("normal", 60), ("fast", 30)):
+    pts, gap = act.travel_path(0, 0, 900, 0, speed)
+    check(f"900 px at {speed}: {n} steps", len(pts) == n)
+    check(f"{speed}: the last step is exactly the target", pts[-1] == (900, 0))
+    check(f"{speed}: steps a sixtieth of a second apart", abs(gap - 1 / 60) < 1e-9)
+    xs = [p[0] for p in pts]
+    check(f"{speed}: never goes back", all(b >= a for a, b in zip(xs, xs[1:])))
+    d = [b - a for a, b in zip([0] + xs, xs)]
+    check(f"{speed}: eased, slow at both ends and quick between", d[0] < d[len(d) // 2] and d[-1] < d[len(d) // 2])
+pts, gap = act.travel_path(0, 0, 900, 0, "normal")
+check("normal is about 900 px a second", abs(len(pts) * gap - 1.0) < 0.02)
+pts, gap = act.travel_path(10, 10, 30, 10, "normal")
+check("a short way still takes the shortest travel (5 steps)", len(pts) == 5 and abs(len(pts) * gap - act.MIN_TRAVEL) < 1e-9)
+check("Reduce Motion jumps", act.travel_path(0, 0, 900, 500, "slow", reduce=True) == ([(900, 500)], 0.0))
+check("no way to go is one step", act.travel_path(5, 5, 5, 5)[0] == [(5, 5)])
+os.makedirs(os.path.join(os.environ["HOME"], ".config", "takumi"), exist_ok=True)
+with open(os.path.join(os.environ["HOME"], ".config", "takumi", "shell.toml"), "w") as f: f.write("reduce_motion = true\n")
+check("reduce_motion in shell.toml is read", act.reduce_motion() is True)
+os.remove(os.path.join(os.environ["HOME"], ".config", "takumi", "shell.toml"))
+check("and is off without it", act.reduce_motion() is False)
+
+# ---- the act fake, on_act and own ----
+clear()
+fake = os.path.join(FAKE, "act.jsonl"); os.environ["TAKUMI_HANDS_FAKE_ACT"] = fake
+seen_acts = []
+h = act.Hands(speed="fast", on_act=lambda kind, detail: seen_acts.append((kind, dict(detail))))
+t0 = time.monotonic()
+h.move(900, 0)
+check("the fake does not wait out the travel", time.monotonic() - t0 < 0.5)
+moves = [a for a in seen_acts if a[0] == "move"]
+check("on_act hears every step of a travel (30 at fast)", len(moves) == 30 and moves[-1][1]["x"] == 900 and moves[-1][1]["steps"] == 30)
+check("the fake writes a travel once, where it ends", [json.loads(l)["kind"] for l in lines(fake)] == ["move"] and json.loads(lines(fake)[0])["x"] == 900)
+check("where() follows its own pointer", h.where() == (900, 0))
+h.press(100, 50, "right", 2); h.keys("ctrl+l"); h.type_text("héllo"); h.scroll(0, 3); h.drag(10, 10, 20, 20)
+kinds = [json.loads(l)["kind"] for l in lines(fake)]
+check("each act is one JSON line, in order", kinds == ["move", "move", "press", "keys", "type", "scroll", "move", "drag", "move"])
+pr = json.loads(lines(fake)[2])
+check("a press says where, which button and how many", (pr["x"], pr["y"], pr["button"], pr["count"]) == (100, 50, "right", 2))
+check("the fake injects nothing", "wtype" not in calls())
+check("a drag's travel says it is pressing", any(a[0] == "move" and a[1]["pressing"] for a in seen_acts))
+ol = lines(own)
+check("own has a line per injected act, travel steps included", len(ol) == len(seen_acts) and all(l.split()[0].isdigit() and len(l.split()[0]) >= 13 for l in ol))
+check("own names the act", ol[-1].endswith(" move") and any(l.endswith(" press") for l in ol) and any(l.endswith(" type") for l in ol))
+check("own does not hold what was typed", "héllo" not in open(own).read())
+class Stop(Exception): pass
+def refuse(kind, detail):
+    if kind == "press": raise Stop()
+before_own, before_fake = len(lines(own)), len(lines(fake))
+try:
+    act.Hands(on_act=refuse).press(); check("on_act raising stops the act", False)
+except Stop: pass
+check("an act stopped by on_act leaves no line", len(lines(own)) == before_own and len(lines(fake)) == before_fake)
+with open(own, "w") as f: f.write("".join(f"{i:013d} move\n" for i in range(1000)))
+act.Hands()._own("keys")
+check("own keeps its newest lines", len(lines(own)) <= act.OWN_KEEP // 2 + 1 and lines(own)[-1].endswith(" keys"))
+
+# ---- the see fake, and parts acted on through it ----
+os.environ["TAKUMI_HANDS_FAKE_SEE"] = os.path.join(t, "see")
+s = see.look()
+check("the see fake returns look.json with look.png", s["output"] == "eDP-1" and s["png"] == b"PICTURE" and s["parts"][0]["name"] == "Send")
+clear(); seen_acts.clear()
+h = act.Hands(on_act=lambda k, d: seen_acts.append((k, d)))
+check("a part of the last look is pressed", h.part("p1") is True)
+kinds = [json.loads(l)["kind"] for l in lines(fake)]
+check("its pointer travels to the part's centre first", kinds == ["move", "part"] and json.loads(lines(fake)[0])["x"] == 120 and json.loads(lines(fake)[0])["y"] == 210)
+pa = json.loads(lines(fake)[1])
+check("the part act names the part", (pa["id"], pa["action"], pa["name"], pa["role"]) == ("p1", "press", "Send", "push button"))
+h.part("p1", "fill", "Hello", travel=False)
+check("fill carries its text, and travel=False does not move", json.loads(lines(fake)[-1])["text"] == "Hello" and json.loads(lines(fake)[-2])["kind"] == "part")
+check("a part the last look did not have is not acted on", h.part("p99") is False and h.part("p1", "smash") is False)
+del os.environ["TAKUMI_HANDS_FAKE_SEE"], os.environ["TAKUMI_HANDS_FAKE_ACT"]
+
+# ---- niri, grim, and a look that keeps no file ----
+outs = see.outputs()
+check("outputs in use, in logical pixels, the focused one marked", [(o["name"], o["x"], o["y"], o["width"], o["scale"], o["focused"]) for o in outs]
+      == [("HDMI-A-1", 1920, -200, 2560, 1.0, False), ("eDP-1", 0, 0, 1920, 1.5, True)])
+check("the layout's extent is the box round them", see.layout_extent(outs) == (0, -200, 4480, 1440))
+wins = {w["id"]: w for w in see.windows(outs)}
+check("a visible window's place is its output's plus its tile's", (wins[11]["x"], wins[11]["y"], wins[11]["w"], wins[11]["h"], wins[11]["output"]) == (16, 40, 1200, 1100, "eDP-1"))
+check("on another output, with the window's offset in its tile", (wins[13]["x"], wins[13]["y"]) == (2022, -147))
+check("a window on a workspace out of view has no place", wins[12]["x"] is None and wins[12]["output"] == "eDP-1")
+clear()
+def files():
+    out = set()
+    for base in (os.environ["HOME"], os.environ["XDG_RUNTIME_DIR"], t):
+        for root, _, names in os.walk(base):
+            if not root.startswith(FAKE):
+                out |= {os.path.join(root, n) for n in names}
+    return out
+before = files()
+see._atspi = False                         # no AT-SPI here, whatever this computer has
+s = see.look()
+check("a look keeps no file", files() == before)
+check("the look is of the focused output, with its place, its windows and the focused one", s["output"] == "eDP-1" and (s["x"], s["y"], s["width"]) == (0, 0, 1920) and len(s["windows"]) == 3
+      and s["focused"] == {"app_id": "org.gnome.Evolution", "title": "Inbox · Mail", "pid": 4242})
+check("grim scales a 1920-wide output to 1280: -s 0.6667, from its stdout", "grim -o eDP-1 -s 0.6667 -l 3 -" in calls())
+check("the scale is the picture's pixels per logical pixel", see.png_size(s["png"]) == (1280, 800) and abs(s["scale"] - 1280 / 1920) < 1e-9)
+clear(); os.environ["FAKE_GRIM_W"] = "2560"
+s = see.look("HDMI-A-1")
+check("an output named is the one looked at, 2560 wide at 0.5", "grim -o HDMI-A-1 -s 0.5 " in calls() and see.png_size(s["png"])[0] == 1280 and (s["x"], s["y"]) == (1920, -200))
+check("no AT-SPI: no parts, and nothing said to cost", s["parts"] == [] and s["parts_ms"] == 0)
+os.environ.pop("FAKE_GRIM_W")
+small = {"name": "X", "width": 1024, "height": 768, "scale": 1.0}
+clear(); see.shot(small)
+check("a narrow output is not made bigger than its own pixels", "-s 1.0 " in calls())
+
+# ---- flattening a recorded tree ----
+tree = json.load(open(os.path.join(t, "tree.json")))
+walked, live, cost = see.flatten(see.FixtureNode(tree), 16, 40, 1200, 1100)
+names = [(p["role"], p["name"]) for p in walked]
+check("visible, actionable parts first, in the window's order", names[:6] == [("button", "Send"), ("toggle button", "Bold"), ("entry", "To"),
+      ("password text", "Passphrase"), ("combo box", "Font"), ("list item", "Lunch on Friday")])
+check("then named parts to read", names[6:] == [("label", "To"), ("heading", "Compose")])
+check("nothing hidden, nothing inside a hidden pane, nothing scrolled away, nothing without a size",
+      not {"Hidden tool", "Inside hidden", "Far below", ""} & {n for _, n in names})
+check("a button's own label is not listed again", names.count(("label", "Send")) == 0)
+send = walked[0]
+check("extents move by the window's place, ids run p1…", send["id"] == "p1" and (send["x"], send["y"], send["w"], send["h"]) == (26, 48, 80, 32) and walked[-1]["id"] == f"p{len(walked)}")
+check("states are the ones that matter", send["states"] == ["enabled", "focusable", "sensitive"] and "has-popup" in walked[4]["states"])
+check("an entry's text is read; a password's never", walked[2]["text"] == "andrew@example.org" and walked[3]["text"] == "")
+check("live nodes kept by id", set(live) == {p["id"] for p in walked})
+check("what it cost is counted", cost["visited"] > 0 and not cost["cut"])
+capped, _, cost = see.flatten(see.FixtureNode(tree), limit=3)
+check("at most limit parts, and it says it was cut", len(capped) == 3 and cost["cut"])
+_, _, cost = see.flatten(see.FixtureNode(tree), nodes=4)
+check("a walk stops at its node cap", cost["visited"] == 5 and cost["cut"])
+tick = iter(range(0, 100000, 300))
+_, _, cost = see.flatten(see.FixtureNode(tree), seconds=0.8, floor=0, clock=lambda: next(tick) / 1000)
+check("and at its time cap", cost["cut"] and cost["visited"] <= 4)
+tick = iter(range(0, 100000, 3000))
+slow, _, cost = see.flatten(see.FixtureNode(tree), 16, 40, 1200, 1100, clock=lambda: next(tick) / 1000)
+check("but not before it has read its floor, however slow the first answer", len(slow) == len(walked) and not cost["cut"])
+big = {"role": "frame", "states": ["showing"], "children": [{"role": "document web", "states": ["showing"], "children": [
+    {"role": "link", "name": f"Result {i}", "states": ["showing", "focusable"], "extents": [0, i * 3, 100, 3], "actions": ["jump"]} for i in range(5000)]}]}
+parts, _, cost = see.flatten(see.FixtureNode(big), 0, 0, 1200, 20000)
+check("a 5000-link page gives 150 parts", len(parts) == 150 and cost["cut"])
+check("a window without a shadow starts where niri says", see.placing({"x": 16, "y": 40, "w": 1200, "h": 1100}, (0, 0, 1200, 1100)) == (16, 40, 1200, 1100))
+check("a window drawing its own shadow starts at the shadow's corner", see.placing({"x": 16, "y": 40, "w": 800, "h": 655}, (0, 0, 852, 707)) == (-10, 14, 852, 707))
+check("a frame that says nothing of its size changes nothing", see.placing({"x": 5, "y": 6, "w": 800, "h": 600}, (0, 0, 0, 0)) == (5, 6, 800, 600))
+check("a record is in the form flatten reads", see.record(see.FixtureNode(tree))["children"][0]["children"][0]["name"] == "Send")
+
+# ---- acting on parts through AT-SPI objects ----
+class Acc:
+    def __init__(self, name="", actions=(), kids=(), sel=None, edit=None, comp=None, slow=False):
+        self.n, self.actions, self.kids, self.sel, self.edit, self.comp, self.slow = name, list(actions), list(kids), sel, edit, comp, slow
+        self.parent, self.done = None, []
+        for k in self.kids: k.parent = self
+    def get_name(self): return self.n
+    def get_child_count(self): return len(self.kids)
+    def get_child_at_index(self, i): return self.kids[i]
+    def get_parent(self): return self.parent
+    def get_index_in_parent(self): return self.parent.kids.index(self)
+    def get_action_iface(self): return self if self.actions else None
+    def get_n_actions(self): return len(self.actions)
+    def get_action_name(self, i): return self.actions[i]
+    def do_action(self, i):
+        if self.slow: raise Exception("GDBus.Error:org.freedesktop.DBus.Error.NoReply: Timeout was reached")
+        self.done.append(self.actions[i]); return True
+    def get_selection_iface(self): return self.sel
+    def get_editable_text_iface(self): return self.edit
+    def get_component_iface(self): return self.comp
+class Sel:
+    def __init__(self): self.chosen = []
+    def select_child(self, i): self.chosen.append(i); return True
+class Edit:
+    def __init__(self): self.text = None
+    def set_text_contents(self, s): self.text = s; return True
+class Comp:
+    def __init__(self): self.focused = False
+    def grab_focus(self): self.focused = True; return True
+b = Acc("Send", ["focus", "Click"])
+check("press picks the click action over the first", see.AtspiNode(b, object()).press() and b.done == ["Click"])
+b = Acc("Thing", ["wiggle"])
+check("else the first action", see.AtspiNode(b, object()).press() and b.done == ["wiggle"])
+check("no action, no press", see.AtspiNode(Acc("x"), object()).press() is False)
+check("an action that opens a dialog and times out was delivered", see.AtspiNode(Acc("Open", ["click"], slow=True), object()).press() is True)
+e = Edit(); check("fill sets the text contents", see.AtspiNode(Acc("Subject", edit=e), object()).fill("Lunch") and e.text == "Lunch")
+check("fill without editable text is not done", see.AtspiNode(Acc("Label"), object()).fill("x") is False)
+c = Comp(); check("focus grabs focus", see.AtspiNode(Acc("Box", comp=c), object()).focus() and c.focused)
+sel = Sel(); garamond = Acc("Garamond")
+font = Acc("Font", kids=[Acc("menu", kids=[Acc("Inter"), garamond], sel=sel)])
+check("choose finds the item by name and selects it in its list", see.AtspiNode(font, object()).choose("garamond") and sel.chosen == [1])
+sel2 = Sel(); plain = Acc("Font", kids=[Acc("menu", kids=[Acc("Inter"), Acc("Garamond", ["click"])], sel=sel2)])
+check("an item with an action of its own is pressed (a GTK combo box's)", see.AtspiNode(plain, object()).choose("Garamond") and plain.kids[0].kids[1].done == ["click"] and sel2.chosen == [])
+check("an item with neither is not chosen", see.AtspiNode(Acc("Font", kids=[Acc("Garamond")]), object()).choose("Garamond") is False)
+check("a choice that is not there is not chosen", see.AtspiNode(font, object()).choose("Comic") is False)
+
+# ---- the virtual pointer, against a fake pywayland ----
+clear()
+os.environ["TAKUMI_HANDS_PROTOCOL_XML"] = os.path.join(t, "vp.xml")
+sys.modules["pywayland"] = None            # as where python-pywayland is not installed, whatever this computer has
+try:
+    vpointer.VirtualPointer(); check("without pywayland the pointer is Unavailable", False)
+except vpointer.Unavailable as ex:
+    check("without pywayland it says so", "python-pywayland is not installed" in str(ex))
+ok, why = act.Hands().pointer_ok()
+check("Hands says it cannot use the pointer, and why", not ok and "python-pywayland" in why)
+try:
+    act.Hands().press(10, 10); check("a press without a pointer raises", False)
+except act.Unavailable: pass
+clear()
+act.Hands().scroll(0, 2); act.Hands().scroll(-1, 0)
+check("scrolling without a pointer falls back to arrow keys", "wtype -k Down -k Down -k Down -k Down -k Down -k Down|LC_ALL=C.UTF-8" in calls() and "wtype -k Left -k Left -k Left|" in calls())
+clear(); act.Hands().keys("ctrl+shift+t"); act.Hands().type_text("secret words")
+check("keys go through wtype's flags in a UTF-8 locale", "wtype -M ctrl -M shift -k t -m shift -m ctrl|LC_ALL=C.UTF-8" in calls())
+check("text goes on wtype's stdin, never its command line", "wtype -|LC_ALL=C.UTF-8" in calls() and "stdin secret words" in calls() and "wtype secret" not in calls())
+
+del sys.modules["pywayland"]
+sys.path.insert(0, os.path.join(t, "pyw"))
+import pywayland
+for layout in ("flat", "package"):
+    os.environ["FAKE_PYW_LAYOUT"] = layout
+    import shutil; shutil.rmtree(vpointer.cache_dir(), ignore_errors=True); clear()
+    for m in [m for m in sys.modules if m.startswith("takumi_wl")]: del sys.modules[m]
+    del pywayland.LOG[:]
+    vp = vpointer.VirtualPointer()
+    gen = lines(os.path.join(FAKE, "generated"))
+    check(f"{layout}: the protocol is generated once, beside ~/.cache/takumi/hands/takumi_wl", len(gen) == 1
+          and os.path.realpath(gen[0].split()[0]).startswith(os.path.realpath(vpointer.cache_dir()) + "/.gen-") and gen[0].split()[0].endswith("/takumi_wl"))
+    check(f"{layout}: wl_seat comes from the shim, the protocol's own from itself",
+          "wl_seat=wayland" in gen[0] and "zwlr_virtual_pointer_v1=wlr_virtual_pointer_unstable_v1" in gen[0])
+    pkg = os.path.join(os.environ["XDG_CACHE_HOME"], "takumi", "hands", "takumi_wl")
+    check(f"{layout}: in place with its stamp and shim", os.path.isfile(os.path.join(pkg, "STAMP")) and os.path.isfile(os.path.join(pkg, "wayland.py")))
+    check(f"{layout}: no half-made folder left", [n for n in os.listdir(os.path.dirname(pkg)) if n.startswith(".gen-")] == [])
+    log = list(pywayland.LOG)
+    check(f"{layout}: binds the seat at 1 and the manager at version 2, then makes a pointer on the seat",
+          ("registry", "bind", 4, "wl_seat", 1) in log and ("registry", "bind", 9, "zwlr_virtual_pointer_manager_v1", 2) in log
+          and ("zwlr_virtual_pointer_manager_v1", "create_virtual_pointer", "wl_seat") in log)
+    del pywayland.LOG[:]
+    vp.move_to(2020, -100, (0, -200, 4480, 1440))
+    vp.button("left", True); vp.button("left", False); vp.button("right", True); vp.button("middle", False)
+    vp.scroll(0, 2); vp.scroll(-1, 0)
+    vp.move_to(99999, -99999, (0, -200, 4480, 1440))
+    vp.close()
+    req = list(pywayland.LOG)
+    timed = ("motion_absolute", "button", "axis_discrete", "axis")       # their first argument is the time
+    strip = [(e[1],) + (e[3:] if e[1] in timed else e[2:]) for e in req if e[0] == "pointer"]
+    check(f"{layout}: motion_absolute against the layout's extent, then a frame", strip[0] == ("motion_absolute", 2020, 100, 4480, 1440) and strip[1] == ("frame",))
+    check(f"{layout}: BTN_LEFT down and up, BTN_RIGHT, BTN_MIDDLE", [s for s in strip if s[0] == "button"] == [("button", 0x110, 1), ("button", 0x110, 0), ("button", 0x111, 1), ("button", 0x112, 0)])
+    axes = [s for s in strip if s[0] in ("axis_source", "axis_discrete")]
+    check(f"{layout}: a wheel notch is axis_source wheel and axis_discrete 15, two down then one left",
+          axes == [("axis_source", 0), ("axis_discrete", 0, 15.0, 1)] * 2 + [("axis_source", 0), ("axis_discrete", 1, -15.0, -1)])
+    check(f"{layout}: every act ends with a frame and a flush", strip.count(("frame",)) == 1 + 4 + 3 + 1 and req.count(("display", "flush")) == 9)
+    check(f"{layout}: a place off the layout is held to its edge", ("motion_absolute", 4479, 0, 4480, 1440) in strip)
+    check(f"{layout}: close destroys the pointer and disconnects", strip[-1] == ("destroy",) and req[-1] == ("display", "disconnect"))
+    times = [e[2] for e in req if e[0] == "pointer" and e[1] in ("motion_absolute", "button", "axis_discrete")]
+    check(f"{layout}: times are milliseconds that do not go back", all(isinstance(x, int) and 0 <= x <= 0xFFFFFFFF for x in times) and times == sorted(times))
+    vpointer.VirtualPointer().close()
+    check(f"{layout}: a second pointer uses what was generated", len(lines(os.path.join(FAKE, "generated"))) == 1)
+pywayland.__version__ = "0.4.20"
+for m in [m for m in sys.modules if m.startswith("takumi_wl")]: del sys.modules[m]
+vpointer.VirtualPointer().close()
+check("a new pywayland makes it again", len(lines(os.path.join(FAKE, "generated"))) == 2)
+os.environ["FAKE_PYW_NOMANAGER"] = "1"
+try:
+    vpointer.VirtualPointer(); check("a compositor without the manager is Unavailable", False)
+except vpointer.Unavailable as ex:
+    check("a compositor without the manager says so", "zwlr_virtual_pointer_manager_v1" in str(ex))
+del os.environ["FAKE_PYW_NOMANAGER"]; os.environ["FAKE_PYW_NODISPLAY"] = "1"
+try:
+    vpointer.VirtualPointer(); check("no display is Unavailable", False)
+except vpointer.Unavailable as ex:
+    check("no display says so", "no Wayland display" in str(ex))
+del os.environ["FAKE_PYW_NODISPLAY"]
+os.environ["TAKUMI_HANDS_PROTOCOL_XML"] = os.path.join(t, "missing.xml")
+for m in [m for m in sys.modules if m.startswith("takumi_wl")]: del sys.modules[m]
+try:
+    vpointer.load_protocol(); check("a missing XML is Unavailable", False)
+except vpointer.Unavailable as ex:
+    check("a missing XML names wlr-protocols", "wlr-protocols" in str(ex))
+os.environ["TAKUMI_HANDS_PROTOCOL_XML"] = os.path.join(t, "vp.xml")
+
+# Hands through the fake pywayland: a travel, a press, a scroll.
+clear(); del pywayland.LOG[:]
+h = act.Hands(speed="fast")
+h.press(1920 + 100, 0)
+moves = [e for e in pywayland.LOG if e[1] == "motion_absolute"]
+check("Hands travels in steps to where it presses, then presses there", len(moves) > 5 and moves[-1][3:] == (100 + 1920, 200, 4480, 1440)
+      and [e[1] for e in pywayland.LOG if e[0] == "pointer"][-4:] == ["button", "frame", "button", "frame"])
+check("it starts from the middle of the focused output", abs(moves[0][3] - 960) < 200 and abs(moves[0][4] - 800) < 200)
+h.scroll(0, 1)
+check("a scroll with a pointer is a wheel notch, not keys", [e[1] for e in pywayland.LOG[-4:]] == ["axis_source", "axis_discrete", "frame", "flush"] and "wtype" not in calls())
+h.close()
+
+sys.exit(1 if failed else 0)
+PY
+python3 -I "$t/checks.py" "$repo" "$t" || exit 1
+
+# Where the real Python modules are (the VM, a Takumi computer): gi.repository.Atspi loads and see.py finds it.
+# With dbus-run-session, a private session's AT-SPI desktop is read and its IsEnabled turned on; with GTK 3's broadwayd too, a small GTK 3
+# window is shown there (no screen needed) and its parts are found by process id, flattened, and pressed, toggled,
+# filled, focused and chosen through AT-SPI, as Hands does, and the window says what it was given.
+if python3 -c 'import gi; gi.require_version("Atspi", "2.0"); from gi.repository import Atspi' 2>/dev/null; then
+  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import see; assert see.atspi() is not None, "Atspi did not load"' "$repo/lib/hands" \
+    || { echo "hands-act: see.py could not load gi.repository.Atspi"; exit 1; }
+  if command -v dbus-run-session >/dev/null && command -v timeout >/dev/null; then
+    cat > "$t/app.py" <<'PY'
+import os, sys
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+log = sys.argv[1]
+def say(s):
+    with open(log, "a") as f: f.write(s + "\n")
+w = Gtk.Window(title="Hands probe"); w.set_default_size(800, 600)
+box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+entry = Gtk.Entry(); entry.get_accessible().set_name("Subject"); entry.connect("changed", lambda e: say("text " + e.get_text()))
+send = Gtk.Button(label="Send"); send.connect("clicked", lambda b: say("clicked Send"))
+bold = Gtk.CheckButton(label="Bold"); bold.connect("toggled", lambda b: say("toggled Bold"))
+font = Gtk.ComboBoxText()
+for f in ("Inter", "Garamond"): font.append_text(f)
+font.connect("changed", lambda c: say("chose " + (c.get_active_text() or "")))
+hidden = Gtk.Button(label="Hidden"); hidden.set_no_show_all(True)
+for x in (entry, send, bold, font, hidden): box.add(x)
+w.add(box); w.show_all(); say(f"ready {os.getpid()}"); Gtk.main()
+PY
+    cat > "$t/probe.py" <<'PY'
+import sys, time
+sys.path.insert(0, sys.argv[1]); import see
+log, A = sys.argv[2], see.atspi()
+d = A.get_desktop(0)
+if len(sys.argv) < 4:
+    was = see.accessibility(); now = see.accessibility(True)
+    assert now, "IsEnabled could not be turned on"
+    print("RESULT AT-SPI desktop of a private session read: %d apps; IsEnabled was %s, turned on" % (d.get_child_count(), was)); sys.exit(0)
+pid, root = None, None
+for _ in range(200):                       # until the window has said it is up and AT-SPI shows it
+    try: pid = pid or next((int(l.split()[1]) for l in open(log) if l.startswith("ready")), None)
+    except OSError: pass
+    root = pid and see.focused_root({"pid": pid, "title": "Hands probe"})
+    if root and root.children(): break
+    time.sleep(0.1)
+assert root, "the GTK 3 window never showed in AT-SPI"
+t = time.monotonic(); parts, live, cost = see.flatten(root, 0, 0, None, None)
+ms = round((time.monotonic() - t) * 1000)
+by = {(p["role"], p["name"]): p["id"] for p in parts}
+missing = [k for k in (("button", "Send"), ("check box", "Bold"), ("text", "Subject"), ("combo box", "")) if k not in by]
+assert not missing, f"parts not found: {missing} in {sorted(by)}"
+assert ("button", "Hidden") not in by, "a hidden button was listed"
+n = lambda role, name: live[by[(role, name)]]
+assert n("button", "Send").press() and n("check box", "Bold").press() and n("text", "Subject").fill("Lunch on Friday") \
+    and n("text", "Subject").focus() and n("combo box", "").choose("Garamond"), "an act was refused"
+time.sleep(0.5)
+said = open(log).read()
+for want in ("clicked Send", "toggled Bold", "text Lunch on Friday", "chose Garamond"):
+    assert want in said, f"the window was not given: {want}"
+print(f"RESULT GTK 3 window: {len(parts)} parts in {ms} ms; pressed, toggled, filled, focused and chosen through AT-SPI")
+PY
+    # Its own runtime folder, and no GVfs: a private session would start gvfsd-fuse in it and hold it. Settings in
+    # memory: turning IsEnabled on writes toolkit-accessibility, which must not reach this computer's own.
+    run=$t/a11y-run; mkdir -p "$run"; chmod 700 "$run"
+    a11y() { XDG_RUNTIME_DIR=$run GSETTINGS_BACKEND=memory GIO_USE_VFS=local GVFS_DISABLE_FUSE=1 GNOME_ACCESSIBILITY=1 timeout 60 dbus-run-session -- bash -c "$1" 2>&1 | grep 'RESULT\|Error' || true; }
+    out=$(a11y "python3 -I '$t/probe.py' '$repo/lib/hands' '$t/log'")
+    [[ "$out" == RESULT* ]] || { echo "hands-act: reading the AT-SPI desktop failed: $out"; exit 1; }
+    echo "   ${out#RESULT }"
+    if command -v broadwayd >/dev/null && python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2>/dev/null; then
+      out=$(a11y "broadwayd :9 >/dev/null 2>&1 & b=\$!; GDK_BACKEND=broadway BROADWAY_DISPLAY=:9 python3 -I '$t/app.py' '$t/log' >/dev/null 2>&1 & a=\$!
+        python3 -I '$t/probe.py' '$repo/lib/hands' '$t/log' window; r=\$?; kill \$a \$b 2>/dev/null; exit \$r")
+      [[ "$out" == RESULT* ]] || { echo "hands-act: Hands could not work a GTK 3 window through AT-SPI: $out"; exit 1; }
+      echo "   ${out#RESULT }"
+    fi
+  fi
+  python3 -I -c 'import pywayland' 2>/dev/null && echo "   (python-pywayland is installed here)" \
+    || echo "   (python-pywayland not installed here: the pointer is Unavailable, as checked above)"
+else
+  echo "   (gi.repository.Atspi not here: AT-SPI checked against recorded trees and fakes only)"
+fi

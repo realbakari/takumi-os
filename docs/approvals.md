@@ -199,6 +199,21 @@ allowed for ever. The answer, `once`, `task`, `tonight` or `no`, goes back throu
 the same writer as a password; askpass's `gone` takes the card away when the
 asking ends. See [development.md](development.md#agents-watched).
 
+## Hands' question
+
+Before anything that cannot be taken back, Hands asks in the same card
+([hands.md](hands.md)). The engine writes `ask.json` in
+`$XDG_RUNTIME_DIR/takumi/hands/` (its id, question, detail, its own words for
+yes and no, and a countdown); `shell/Hands/HandsState.qml` watches it and the
+card shows the question in Hands' words with its keys on the answers ("Stop
+Esc", "Send now Enter"), each a Tab stop. With a countdown above 0 the mark
+holds the seconds left and a ring runs down round it (by the second with
+Reduce Motion); Hands itself goes on when its time is up, the card only shows
+it. Enter is yes and Esc no, except an Enter in the question's first 600 ms,
+which may have been meant for the app. The answer is one line, `<id> yes` or
+`<id> no`, written whole to `answer` and renamed into place; the card goes at
+once, and for good when the engine takes `ask.json` away.
+
 ## The answer's path
 
 `takumi approve askpass` makes a FIFO only you can open (`mkfifo -m 600` in

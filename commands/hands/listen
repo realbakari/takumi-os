@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: How Hands hears you: free (it listens the whole time it is on) or held (only while you hold the talk key)
+usage: [free|held]
+example: takumi hands listen free
+risk: 0
+undo: said
+title: How Hands listens
+words: hands listen talk freely free hold held voice microphone speak say hear
+glyph: mic
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Without a word, says which. Kept in ~/.config/takumi/hands.toml (listen). Free: while Hands is on, it listens the
+# whole time (takumi voice listen, written down on this computer; the microphone mark shows it) and leaves alone
+# what is plainly said to someone else. A running Hands starts or stops listening at once. Exit status: 0 · 2 usage.
+if (( ! $# )); then hands_get listen; echo; exit 0; fi
+case "$1" in free|held) ;; *) echo "usage: takumi hands listen free|held" >&2; exit 2 ;; esac
+undo_note hands listen "$(hands_get listen)"
+hands_set listen "$1"
+if [[ $1 == free ]]; then
+  if hands_on; then hands_listen_start; fi
+  core_done "Hands now listens the whole time it is on. Talk to it as it works."
+else
+  hands_listen_stop
+  core_done "Hands now hears you only while you hold the talk key."
+fi

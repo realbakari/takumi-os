@@ -9,6 +9,7 @@ import "Sources"
 import "Sky"
 import "Core"
 import "Lock"
+import "Hands"
 
 ShellRoot {
     id: root
@@ -35,6 +36,8 @@ ShellRoot {
             Core  { screen: perScreen.modelData; output: perScreen.modelData.name; niri: niriService; poll: pollService; core: coreState; approvals: approvalsService; notices: noticesService }
             Farewell { screen: perScreen.modelData; going: root.leaving; how: root.leavingHow }
             Screensaver { screen: perScreen.modelData; poll: pollService; shown: root.resting; onDismissed: root.resting = false }
+            // What Hands draws, above every window, never taking a press (Hands/Overlay.qml, docs/hands.md).
+            Overlay { screen: perScreen.modelData; output: perScreen.modelData.name }
         }
     }
 
@@ -51,6 +54,10 @@ ShellRoot {
     Timer { id: farewellGuard; interval: 30000; onTriggered: root.leaving = false }
 
     Lock { id: lockScreen; poll: pollService; niri: niriService }
+
+    // Hands (Hands/HandsState.qml): input to the Core (the Palette, a question, talking) is you talking to Hands,
+    // not taking the computer back, so it does not pause it.
+    Binding { target: HandsState; property: "coreBusy"; value: coreState.openOn !== "" || companionService.active || approvalsService.active }
 
     // niri saved a screenshot: the Core shows it (Sources/CoreState.qml shot).
     Connections { target: niriService; function onScreenshot(path) { coreState.shot(path); } }

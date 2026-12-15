@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Contract checks for Hands in the shell (docs/hands.md): the overlay's layer, input region and room, every kind
+# of drawing draw.json can hold, the files read with a watch and never by a timer, the idle monitor that tells
+# your input from Hands' own, the question asked in the Core with its countdown and its answer file, voice and the
+# Palette going to Hands while it is on, the Palette's rows, the niri bind, the Esc include and the migration.
+# Static, as test/qml is, plus the shell's own small functions and scripts run as they are. The overlay drawn
+# offscreen is checked in the VM (docs/hands.md, "How it is tested").
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-hands-shell.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+has() { grep -qF -- "$2" "$1"; }
+
+o=shell/Hands/Overlay.qml d=shell/Hands/Drawing.qml s=shell/Hands/HandsState.qml
+a=shell/Sources/Approvals.qml c=shell/Core/Approval.qml
+
+# ---- The overlay: above everything, over the whole output, no room kept, no keyboard, no input at all.
+check "the overlay is a layer-shell panel on every edge" 'has $o "PanelWindow {" && has $o "anchors { top: true; bottom: true; left: true; right: true }"'
+check "on the overlay layer, its own namespace" 'has $o "WlrLayershell.layer: WlrLayer.Overlay" && has $o "WlrLayershell.namespace: \"takumi-hands\""'
+check "it keeps no room: exclusion ignored (layer shell exclusive zone -1)" 'has $o "exclusionMode: ExclusionMode.Ignore" && ! grep -q "exclusiveZone" $o'
+check "it never takes the keyboard" 'has $o "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None"'
+check "an empty input region: no press ever lands on it" 'grep -qE "^\s*mask: Region \{\}" $o'
+check "one per screen, from shell.qml" 'has shell/shell.qml "import \"Hands\"" && grep -qE "^\s*Overlay \{ screen: perScreen.modelData; output: perScreen.modelData.name \}" shell/shell.qml'
+check "only this output's items" 'has $o "=== win.output"'
+
+# ---- Every kind draw.json holds (the spec's own list) is drawn, each by a component of its own.
+kinds=$(grep -oE '"kind": *"[a-z]+"' docs/hands.md | sed -E 's/.*"([a-z]+)"$/\1/' | sort -u)
+check "the spec names the kinds ($(echo $kinds))" '[[ -n "$kinds" ]]'
+for k in $kinds; do
+  check "the overlay draws $k" 'grep -qE "kinds: \[.*\"$k\"" $d && has $d "slot.kind === \"$k\" ? ${k}Kind" && has $d "id: ${k}Kind"'
+done
+check "and nothing else: an unknown kind is left out" 'has $d "kinds.includes(String(it.kind))"'
+check "items arrive from 0.96, decelerating, and leave quicker" 'has $d "Style.popFrom" && has $d "duration: live ? Style.enter : Style.exit" && has $d "easing.bezierCurve: Style.easeOut"'
+check "Reduce Motion: no scale, the fade kept, the pointer appears where it stops" 'has $d "live || Style.reduceMotion ? 1 : Style.popFrom" && has $d "Style.gentle(167)" && has $d "if (Style.reduceMotion) settle.restart()"'
+check "the pointer has no easing of its own" '! awk "/id: pointerKind/,0" $d | grep -qE "Behavior on (x|y|atX|atY)"'
+check "theme tokens only: no colour written out in the drawing" '! grep -nE "\"#[0-9a-fA-F]{3,8}\"" $d $o'
+check "no heavy shadow under the drawings" '! grep -qE "RectangularShadow|Elevation|DropShadow" $d'
+
+# The sketch's path, under node: strokes become lines, a lone point a dot, boxes closed; bad points are left out.
+if command -v node >/dev/null; then
+  fn=$(awk '/function sketchPath\(d\)/,/^    }$/' $d)
+  got=$(node -e "$fn
+console.log(sketchPath({strokes: [[[1,2],[3,4]], [[5,6]], [[\"x\", 1]]], boxes: [{x: 1, y: 2, w: 3, h: 4}, {x: 0, y: 0, w: 0, h: 9}]}));
+console.log(sketchPath({}) === '' ? 'empty' : 'not empty');")
+  check "the sketch's path ($got)" '[[ "$got" == "M 1 2 L 3 4 M 5 6 L 5.01 6 M 1 2 h 3 v 4 h -3 Z"$'"'"'\n'"'"'"empty" ]]'
+  # Hands' own acts: within 400 ms of an "own" line is Hands, not you.
+  fn=$(awk '/function ownNear\(text, at\)/,/^    }$/' $s)
+  got=$(node -e "const ownWindow = 400; $fn
+console.log([ownNear('1000 move\n2000 press\n', 2300), ownNear('1000 move\n2000 press\n', 2401), ownNear('', 5), ownNear('junk\n', 5)].join(' '));")
+  check "an act of Hands' own is told from yours by 400 ms ($got)" '[[ "$got" == "true false false false" ]]'
+else
+  echo "   (node not installed; the sketch and own-act functions not run)"
+fi
+
+# ---- The files: watched, never polled.
+for f in state.json draw.json ask.json; do
+  check "$f is watched" 'grep -A3 "hands.dir + \"/$f\"" $s | grep -q "watchChanges: true"'
+done
+check "no timer in the state: nothing polls" '! grep -qE "Timer \{|interval:" $s'
+check "a draw.json is read again only for a new rev" 'has $s "if (r === rev) return;"'
+check "a state left by a dead engine is not believed" 'has $s "kill -0" && has $s "readonly property bool shown: on && alive"'
+
+# ---- You first: the idle monitor and the touched file.
+check "an idle monitor, on only while Hands is, a second, apps' inhibitors ignored" 'has $s "IdleMonitor {" && has $s "enabled: hands.shown" && has $s "timeout: 1" && has $s "respectInhibitors: false"'
+check "input seen when the seat stops being idle" 'has $s "onIsIdleChanged: if (!isIdle) hands.inputSeen(Date.now())"'
+check "only while it works, and not for input to the Core or an answer" 'has $s "if (!working || coreBusy || asking || at - answeredAt < 1500) return;"'
+check "a line appended to touched" 'grep -q ">> \"\$1/touched\"" $s'
+check "the Core holding the keyboard is told to it" 'has shell/shell.qml "Binding { target: HandsState; property: \"coreBusy\""'
+
+# ---- The question: through the approval card, with its countdown, Enter yes and Esc no, written to answer.
+check "Hands' question is a kind of approval" 'has $a "handsAsk ? \"hands\"" && has $a "kind === \"hands\" ? String(handsAsk.question"'
+check "Esc says no" 'has $a "if (kind === \"hands\") { handsAnswer(false); return; }"'
+check "Enter is yes, and not in the question's first moment" 'has $c "if (handing) approvals.handsAnswer(how === \"once\");" && has $c "Date.now() - handsShown < Style.answerGuard"'
+check "Hands' own words for yes and no" 'has $c "face.approvals.handsYes" && has $c "face.approvals.handsNo"'
+check "a countdown ring and the seconds, only when countdown > 0" 'has $c "PathAngleArc" && has $c "sweepAngle: -360 * countdown.share" && has $c "readonly property bool running: face.handing && seconds > 0 && remaining > 0"'
+check "the ring steps by the second with Reduce Motion" 'has $c "if (!Style.reduceMotion) { run.duration = seconds * 1000; run.restart(); }"'
+check "the answers are Tab stops" 'has $c "keyboard: face.handing"'
+script=$(grep -o "'printf \"%s %s[^']*'" $s | head -n 1 | sed "s/^'//; s/'\$//; s/[\\][\\]/\\\\/g")
+mkdir -p "$t/hands"; sh -c "$script" sh "$t/hands" "q3" "yes"
+check "the answer is one line, '<id> yes', put in place whole" '[[ "$(cat "$t/hands/answer")" == "q3 yes" && ! -e "$t/hands/answer.tmp" ]]'
+sh -c "$script" sh "$t/hands" "q'4; rm -rf /" "no"
+check "replaced, and an id is only words, never run" '[[ "$(cat "$t/hands/answer")" == "q'"'"'4; rm -rf / no" && -d "$t/hands" ]]'
+
+# ---- The Core's slot, voice and the Palette.
+check "the Hands slot and its stop mark just inside the privacy mark, which stays outermost" '[[ $(grep -n "id: handsSeg" shell/Core/Rest.qml | cut -d: -f1) -lt $(grep -n "id: handsStop" shell/Core/Rest.qml | cut -d: -f1) && $(grep -n "id: handsStop" shell/Core/Rest.qml | cut -d: -f1) -lt $(grep -n "id: privacySeg" shell/Core/Rest.qml | cut -d: -f1) ]]'
+check "the stop mark runs takumi hands stop and is a Tab stop" 'awk "/id: handsStop/,/^        }/" shell/Core/Rest.qml | grep -q "keyboard: true" && has $s "Quickshell.execDetached([\"takumi\", \"hands\", \"stop\"])"'
+check "its words: listening, the step, paused" 'has $s "Words.tr(\"Hands · listening\")" && has $s "Words.tr(\"Hands · {step}\", { step: step })" && has $s "Words.tr(\"Hands · paused, you have it\")"'
+check "kept with the privacy mark while the Core is away" 'has shell/Core/Core.qml "(win.capturing || HandsState.shown)"'
+check "the fastest pace is a small mark" 'has $s "pace\\s*=\\s*\"fastest\"" && has shell/Core/Rest.qml "visible: HandsState.fastest"'
+check "a held Super+Space goes to takumi hands tell while Hands is on" 'grep -A3 "if (HandsState.shown) {" shell/Sources/Companion.qml | grep -q "HandsState.tell(text)" && has $s "[\"takumi\", \"hands\", \"tell\", String(text)]"'
+check "typing: the first row is Tell Hands" 'has shell/Core/Providers.qml "title: Words.tr(\"Tell Hands: {words}\", { words: q })" && has shell/Core/Providers.qml "score: 100, steady: true" && has shell/Core/Providers.qml "run: [\"takumi\", \"hands\", \"tell\", q]"'
+
+export XDG_RUNTIME_DIR=$t/run; mkdir -p "$XDG_RUNTIME_DIR/takumi/hands"
+rows() { commands/palette/hands "$1" | jq -r '.title' | tr '\n' '|'; }
+if command -v jq >/dev/null; then
+  check "off: Lend a hand ($(rows "lend a hand"))" '[[ "$(rows "lend a hand")" == "Lend a hand|" && "$(commands/palette/hands "lend a hand" | jq -c .run)" == "[\"takumi\",\"hands\",\"start\"]" ]]'
+  check "off: stop finds nothing, other words nothing, talk stays the assistant's" '[[ -z "$(rows stop)" && -z "$(rows weather)" && -z "$(rows "talk to takumi")" ]]'
+  printf '{"on": true, "mode": "working"}' > "$XDG_RUNTIME_DIR/takumi/hands/state.json"; echo $$ > "$XDG_RUNTIME_DIR/takumi/hands/pid"
+  export XDG_CONFIG_HOME=$t/config; mkdir -p "$XDG_CONFIG_HOME/takumi"
+  check "on: Talk freely, Stop Hands ($(rows hands))" '[[ "$(rows hands)" == "Talk freely|Stop Hands|" && "$(rows stop)" == "Stop Hands|" && "$(rows talk)" == "Talk freely|" ]]'
+  check "Talk freely runs takumi hands listen free" '[[ "$(commands/palette/hands talk | jq -c .run)" == "[\"takumi\",\"hands\",\"listen\",\"free\"]" ]]'
+  printf 'listen = "free"\n' > "$XDG_CONFIG_HOME/takumi/hands.toml"
+  check "listening freely: Hold to talk ($(rows listen))" '[[ "$(rows listen)" == "Hold to talk|" && "$(commands/palette/hands listen | jq -c .run)" == "[\"takumi\",\"hands\",\"listen\",\"held\"]" ]]'
+  rm "$XDG_CONFIG_HOME/takumi/hands.toml"
+  printf '{"on": true, "mode": "paused"}' > "$XDG_RUNTIME_DIR/takumi/hands/state.json"
+  check "paused: go on, then stop ($(rows hands))" '[[ "$(rows hands)" == "Hands, go on|Talk freely|Stop Hands|" ]]'
+  echo 999999 > "$XDG_RUNTIME_DIR/takumi/hands/pid"
+  check "a dead engine's state is off" '[[ "$(rows hands)" == "Lend a hand|" ]]'
+fi
+check "the provider is gated in the shell" 'has shell/Core/Providers.qml "cmd: q => [\"takumi\", \"palette\", \"hands\", q]"'
+
+# ---- niri: the bind, the Esc include, the migration.
+k=config/niri/takumi/defaults.kdl
+check "Super+Alt+Space toggles Hands, once per press, named in the keys overlay" 'grep -qE "^    Mod\+Alt\+Space repeat=false hotkey-overlay-title=\"[^\"]+\" \{ spawn \"takumi\" \"hands\"; \}$" $k'
+check "the Esc bind's file is included, optional, after the binds" 'grep -qx "include optional=true \"hands.kdl\"" $k && [[ $(grep -n "^binds {" $k | cut -d: -f1) -lt $(grep -n "hands.kdl\"$" $k | cut -d: -f1) ]]'
+m=migrations/20261215050000-niri-hands.sh
+check "the migration comes after the pointer theme's" '[[ "$(ls migrations/*.sh | sort | tail -n 1)" == "$m" || "$(basename "$m")" > "20261215043000-niri-pointer-theme.sh" ]]'
+export HOME=$t/home; mkdir -p "$HOME/.config/niri/takumi"; echo "old binds" > "$HOME/.config/niri/takumi/defaults.kdl"
+bash "$m"; bash "$m"
+check "the migration brings the new defaults, the old one kept once" 'cmp -s $k "$HOME/.config/niri/takumi/defaults.kdl" && [[ $(ls "$HOME"/.config/niri/takumi/defaults.kdl.bak-* | wc -l) -eq 1 ]]'
+check "the suite is run by test/run" 'grep -q " hands-shell " test/run || grep -qE "hands-shell\"" test/run'
+
+[[ $status -eq 0 ]] && echo "   $n checks"
+exit $status

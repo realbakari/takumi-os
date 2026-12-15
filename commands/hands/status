@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: What Hands is doing, as one line; with --json, its state for the Core
+usage: [--json]
+example: takumi hands status --json
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# --json: {on, mode, step, engine, since, ready, why, speed, confirm, pace, listen, listening}; ready and why say whether it can start and,
+# when not, which key it needs (the Hands row in the Core). Exit status: 0 · 2 usage.
+json=no
+case "${1:-}" in "") ;; --json) json=yes ;; *) echo "usage: takumi hands status [--json]" >&2; exit 2 ;; esac
+command -v jq >/dev/null || { echo "takumi: this needs jq" >&2; exit 1; }
+state='{}'; on=false
+if hands_on && [[ -f "$hands_run/state.json" ]]; then state=$(jq -c 'if type == "object" then . else {} end' "$hands_run/state.json" 2>/dev/null || echo '{}'); on=true; fi
+why=""; ready=true; hands_ready || { ready=false; why=$hands_why; }
+if [[ $json == yes ]]; then
+  jq -cn --argjson s "$state" --argjson on "$on" --argjson ready "$ready" --arg why "$why" --arg engine "$(hands_engine)" \
+    --arg speed "$(hands_get speed)" --arg confirm "$(hands_get confirm)" --arg pace "$(hands_get pace)" --arg listen "$(hands_get listen)" \
+    --argjson listening "$(hands_listen_pid >/dev/null && echo true || echo false)" \
+    '{on: $on, mode: (if $on then ($s.mode // "listening") else "off" end), step: (if $on then ($s.step // "") else "" end),
+      engine: ($s.engine // $engine), since: ($s.since // 0), ready: $ready, why: $why, speed: $speed, confirm: $confirm, pace: $pace, listen: $listen, listening: $listening}'
+  exit 0
+fi
+if [[ $on == true ]]; then
+  mode=$(jq -r '.mode // "listening"' <<< "$state"); step=$(jq -r '.step // ""' <<< "$state")
+  case "$mode" in
+    paused) words "Hands · paused, you have it" ;;
+    listening) if [[ -n "$step" ]]; then words "Hands · {step}" step="$step"; else words "Hands · listening"; fi ;;
+    *) words "Hands · {step}" step="${step:-$mode}" ;;
+  esac
+elif [[ $ready == true ]]; then words "Hands is off."
+else printf '%s\n' "$why"; fi

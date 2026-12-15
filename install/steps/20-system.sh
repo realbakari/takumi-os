@@ -17,6 +17,7 @@ sudo systemd-tmpfiles --create /etc/tmpfiles.d/takumi-hugepages.conf >/dev/null 
 sudo install -Dm644 "$TAKUMI_PATH/etc/systemd/journald.conf.d/10-takumi.conf" /etc/systemd/journald.conf.d/10-takumi.conf
 sudo install -Dm644 "$TAKUMI_PATH/default/tmpfiles/takumi.conf"         /usr/lib/tmpfiles.d/takumi.conf
 for l in "$TAKUMI_PATH"/lib/*.sh; do sudo install -Dm644 "$l" "/usr/share/takumi/lib/$(basename "$l")"; done   # rooms.sh, wifi.sh
+for l in "$TAKUMI_PATH"/lib/hands/*.py; do sudo install -Dm644 "$l" "/usr/share/takumi/lib/hands/$(basename "$l")"; done   # Hands' engine, eyes and hands (docs/hands.md)
 sudo install -Dm644 "$TAKUMI_PATH/install/shelf.tsv"                   /usr/share/takumi/shelf.tsv
 for u in "$TAKUMI_PATH"/default/systemd/system/*.service "$TAKUMI_PATH"/default/systemd/system/*.path; do sudo install -Dm644 "$u" "/usr/lib/systemd/system/$(basename "$u")"; done
 [[ -d /run/systemd/system ]] && sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/takumi.conf >/dev/null 2>&1 || true

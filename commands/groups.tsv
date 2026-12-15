@@ -11,6 +11,7 @@ firmware	Firmware updates through fwupd
 greeter	The login screen
 install	Optional software: Windows, Steam, agents, anything by name
 intent	The assistant: Claude, OpenAI or a model on this computer, acting through Takumi's own commands
+hands	Hands: the assistant working the computer with you, live, pausing before what cannot be taken back
 model	Models on this computer for the assistant: which fit, getting one, using it, deleting it
 keys	Harmony's Command key, layouts and the keyboard light
 lock	Lock the screen

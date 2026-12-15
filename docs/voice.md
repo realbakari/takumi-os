@@ -134,7 +134,10 @@ with dictation's model (`lib/voice.sh`, as dictation does) and it prints
 **Asking.** The shell (`shell/Sources/Companion.qml`) hands the words to the
 Palette on the screen in use as an Intent conversation without opening it
 (`takumi intent ask <words>`, run by `shell/Core/Open.qml` as any converse row
-is). Its notes become the line under your words; a question opens the Core.
+is). Its notes become the line under your words; a question opens the Core. While Hands is on
+([hands.md](hands.md)), the words go to it instead, `takumi hands tell
+<words>`, the capsule says "Let go to tell Hands" while you hold the key and
+"Told Hands" under your words, and Hands answers on the screen.
 
 **Answering.** The conversation's last words come back to the companion,
 which shows them and runs `takumi voice say --reply --levels <words>`:

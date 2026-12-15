@@ -11,10 +11,12 @@
 // to $XDG_RUNTIME_DIR/takumi-core-key, which is watched here. The first press opens the Palette at once, as a tap
 // always has. Two presses close together while the key was never let go are the key repeating, so it is held:
 // the Core listens. When the presses stop coming, or the Core sees the modifier let go, what you said is sent.
+// While Hands is on (docs/hands.md), what you said goes to it instead (takumi hands tell), not to Intent.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Hands"
 import "../Look/Hold.js" as Hold
 
 QtObject {
@@ -108,7 +110,7 @@ QtObject {
         byKey = !!held;
         core.close();
         mode = "listening"; words = ""; level = 0;
-        detail = held ? Words.tr("Let go to send") : Words.tr("Listening…");
+        detail = held ? (HandsState.shown ? Words.tr("Let go to tell Hands") : Words.tr("Let go to send")) : Words.tr("Listening…");
         ear.command = held ? ["takumi", "voice", "listen"] : ["takumi", "voice", "listen", "--until-quiet"];
         ear.running = true;
     }
@@ -154,8 +156,14 @@ QtObject {
         }
     }
 
-    // --- Asking: the words go to Intent as a conversation in the Core, as typed words would ---
+    // --- Asking: the words go to Intent as a conversation in the Core, as typed words would; to Hands while it is on,
+    // which answers on the screen (its words by the Core, Hands/Overlay.qml), so the Core only says they reached it.
     function ask(text) {
+        if (HandsState.shown) {
+            HandsState.tell(text);
+            answer("“" + text + "”", Words.tr("Told Hands"), "", false);
+            return;
+        }
         mode = "asking"; words = text; detail = Words.tr("Thinking…"); level = 0;
         core.ask({ id: "intent:" + text, title: text, subtitle: Words.tr("Ask Intent"), icon: "mic", kind: "Intent", converse: true,
                    voice: true, run: ["takumi", "intent", "ask", text] });

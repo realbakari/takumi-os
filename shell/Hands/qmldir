@@ -1,0 +1,3 @@
+singleton HandsState 1.0 HandsState.qml
+Overlay 1.0 Overlay.qml
+Drawing 1.0 Drawing.qml

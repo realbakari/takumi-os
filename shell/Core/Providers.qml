@@ -7,6 +7,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Hands"
 import "../Look/Rank.js" as Rank
 
 QtObject {
@@ -108,6 +109,9 @@ QtObject {
           accept: (q, l) => q.length >= 3 && hasAny(l, ["remote", "help", "share screen", "vnc", "assist"]) },
         { kind: "Files",     weight: 0.95, icon: "doc",    cmd: q => ["takumi", "palette", "files", q],
           accept: (q, l) => /^(sign|trim|cut|shorten) \S/.test(l) },
+        // Hands (docs/hands.md): "Lend a hand" starts it; while it is on, Stop Hands and, when paused, Go on.
+        { kind: "Hands",     weight: 1.0,  icon: "pointer", cmd: q => ["takumi", "palette", "hands", q],
+          accept: (q, l) => q.length >= 3 && hasAny(l, ["hand", "hands", "lend", "take over", "do it for me", "show me how", "stop"]) },
         { kind: "Recording", weight: 1.0,  icon: "video",  cmd: q => ["takumi", "palette", "recording", q],
           accept: (q, l) => q.length >= 3 && hasAny(l, ["stop", "record", "recording", "finish"]) },
         { kind: "Reset",     weight: 0.85, icon: "restart", cmd: q => ["takumi", "palette", "settings", q],
@@ -275,6 +279,10 @@ QtObject {
                 for (const r of cachedRows) if (fits(r, q)) first.push(r);
             }
         }
+        // While Hands is on, what you type is first of all for it: "Tell Hands: …" runs takumi hands tell.
+        if (HandsState.shown)
+            first.push({ id: "hands:tell", title: Words.tr("Tell Hands: {words}", { words: q }), subtitle: Words.tr("Hands reads it before its next act"),
+                         icon: "pointer", kind: "Hands", score: 100, steady: true, keywords: q, run: ["takumi", "hands", "tell", q] });
         // A sentence: Intent's row, asked as a conversation in the Core (takumi intent ask, docs/intent.md).
         if (q.includes(" ")) first.push({ id: "intent:" + q, title: q, subtitle: "Ask Intent", icon: "quote", kind: "Intent", score: 0.3, converse: true, run: ["takumi", "intent", "ask", q] });
         acc = first; rows = rank(acc);

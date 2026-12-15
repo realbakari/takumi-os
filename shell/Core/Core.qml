@@ -12,6 +12,7 @@ import Quickshell.Wayland
 import "../Look"
 import "../Parts"
 import "../Look/Sky.js" as Sky
+import "../Hands"
 
 PanelWindow {
     id: win
@@ -95,10 +96,11 @@ PanelWindow {
         Region { item: keptMark.visible ? keptMark : null }
     }
     // The privacy mark while the Core is away (a full-screen window, takumi window full): still, in ink, at the
-    // edge the Core rests on. A press brings nothing up; the Core itself says more when it returns.
+    // edge the Core rests on. A press brings nothing up; the Core itself says more when it returns. Hands, while it
+    // is on, is kept the same way, with its stop mark, which a press does use (docs/hands.md).
     Rectangle {
         id: keptMark
-        visible: win.withdrawn && win.capturing && !niri.overviewOpen
+        visible: win.withdrawn && (win.capturing || HandsState.shown) && !niri.overviewOpen
         anchors.horizontalCenter: parent.horizontalCenter
         y: win.atTop ? Style.gap : parent.height - height - Style.gap
         width: keptRow.implicitWidth + Style.space(20)
@@ -118,11 +120,30 @@ PanelWindow {
             id: keptRow
             anchors.centerIn: parent
             spacing: Style.space(6)
+            // Hands first, then the privacy mark, last, as at rest.
+            Icon { visible: HandsState.shown; anchors.verticalCenter: parent.verticalCenter; name: "pointer"; size: Style.iconSmall; color: Theme.foreground }
+            Label {
+                visible: HandsState.shown
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, Style.space(280))
+                text: HandsState.handsWords
+                font.pixelSize: Style.restSmall; font.weight: Font.Medium
+            }
+            Pressable {
+                visible: HandsState.shown
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.space(22); height: width; radius: width / 2
+                keyboard: true
+                accessibleName: Words.tr("Stop Hands")
+                onClicked: HandsState.stop()
+                Icon { anchors.centerIn: parent; name: "stop"; size: Style.iconSmall; color: Theme.foreground }
+            }
             Icon { visible: win.poll.screenInUse && !win.poll.cameraInUse; anchors.verticalCenter: parent.verticalCenter; name: "display"; size: Style.iconSmall; color: Theme.foreground }
             Icon { visible: win.poll.cameraInUse || win.poll.videoUnclassified; anchors.verticalCenter: parent.verticalCenter; name: "video"; size: Style.iconSmall; color: Theme.foreground }
             Icon { visible: win.poll.micInUse && !win.poll.dictating; anchors.verticalCenter: parent.verticalCenter; name: "mic"; size: Style.iconSmall; color: Theme.foreground }
             // The same words as the mark at rest: who, what, for how long ("Studio · microphone · 4:12").
             Label {
+                visible: win.capturing
                 anchors.verticalCenter: parent.verticalCenter
                 text: [win.poll.captureApp, keptMark.what, keptMark.ran].filter(w => w !== "").join(" · ")
                 font.pixelSize: Style.restSmall; font.weight: Font.Medium

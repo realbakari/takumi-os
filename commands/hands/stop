@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Stop Hands at once: it lets go of the computer and clears what it drew
+risk: 0
+title: Stop Hands
+words: hands stop let go enough
+glyph: stop
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# The stop mark in the Core runs this. The engine is asked to stop (SIGTERM) and clears what it drew and asked; one
+# that does not within three seconds is ended.
+if hands_on; then hands_stop; core_done "Hands stopped."
+else hands_clear; core_done "Hands is not on."; fi

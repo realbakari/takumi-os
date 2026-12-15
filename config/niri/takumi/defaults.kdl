@@ -496,3 +496,9 @@ binds {
     XF86PowerOff { spawn "qs" "-c" "takumi" "ipc" "call" "core" "search" "power"; }
     Mod+Shift+Ctrl+Q { quit; }
 }
+
+// While Hands is on, Esc twice stops it (docs/hands.md): takumi hands start writes this file with one bind,
+// Escape to takumi hands escape, which stops Hands on a second press within 600 ms and otherwise gives the Esc
+// back to the app you are in with wtype. takumi hands stop empties it. niri reads it again whenever it changes,
+// and delivers wtype's keys straight to the focused window, never to its binds, so the Esc given back cannot loop.
+include optional=true "hands.kdl"

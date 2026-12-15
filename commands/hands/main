@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Start Hands, or stop it when it is on; with words, tell it what to do
+usage: [words…]
+example: takumi hands
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+here=$(dirname "$(readlink -f "$0")")
+# What Super+Alt+Space runs (docs/hands.md). Words after it are an instruction, as takumi hands tell gives one.
+if (( $# )); then exec "$here/tell" "$@"; fi
+if hands_on; then exec "$here/stop"; fi
+exec "$here/start"

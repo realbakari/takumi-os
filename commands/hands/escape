@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Esc for Hands: twice within 600 ms stops it; once gives the Esc back to the app
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# What niri's Escape bind runs while Hands is on (~/.config/niri/takumi/hands.kdl, written by takumi hands start;
+# docs/hands.md: Esc twice, quickly, stops it; one Esc still reaches the app). The bind takes the Esc from the app,
+# so a single press is given back with wtype. A second press within 600 ms of the first stops Hands instead.
+# Loop-proof: niri 26.04 sends wtype's keys past its binds, but a later niri may route them through its own input;
+# the time of each Esc given back is kept, and a call within 150 ms of it is that Esc coming back: ignored, not
+# given back again and not counted as a press. Times are kept in $XDG_RUNTIME_DIR/takumi/hands/escape and
+# escape-sent. The engine never sees a single Esc.
+now_ms() {
+  if [[ -n "${EPOCHREALTIME:-}" ]]; then local s=${EPOCHREALTIME/[.,]/}; echo $(( s / 1000 ))
+  else python3 -c 'import time; print(int(time.time() * 1000))'; fi
+}
+kept_ms() { local v; v=$(cat "$1" 2>/dev/null || true); [[ "$v" =~ ^[0-9]+$ ]] && echo "$v" || echo 0; }
+give_back() {   # the Esc to the app in front, its time kept first
+  mkdir -p "$hands_run"
+  printf '%s\n' "$(now_ms)" > "$hands_run/escape-sent"
+  if command -v wtype >/dev/null; then wtype -k Escape 2>/dev/null || true; fi
+}
+now=$(now_ms)
+sent=$(kept_ms "$hands_run/escape-sent")
+if (( sent > 0 && now >= sent && now - sent <= 150 )); then exit 0; fi
+if ! hands_on; then   # a bind left behind by an engine that is gone: the Esc is the app's, and the bind goes
+  give_back
+  hands_binds off
+  exit 0
+fi
+last=$(kept_ms "$hands_run/escape")
+if (( last > 0 && now - last <= 600 )); then
+  rm -f "$hands_run/escape"
+  hands_stop
+  core_done "Hands stopped."
+  exit 0
+fi
+printf '%s\n' "$now" > "$hands_run/escape"
+give_back

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Give Hands an instruction, as typing in the Palette does; starts Hands when it is off
+usage: [--from typed|voice-held|voice-free] <words…>
+example: takumi hands tell "make the title bold"
+example: takumi hands tell --from voice-free "draw the winning move"
+risk: 0
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+here=$(dirname "$(readlink -f "$0")")
+# One line in the inbox; the engine reads it before its next act. --from says how it came: typed (the default: the
+# Palette, a command), said while holding the talk key, or heard while Hands listens freely, which may be said to
+# someone else in the room. Exit status: 0 · 2 usage · start's own when Hands was off and could not start.
+usage() { echo "usage: takumi hands tell [--from typed|voice-held|voice-free] <words…>" >&2; exit 2; }
+from=typed
+if [[ "${1:-}" == --from ]]; then
+  case "${2:-}" in typed|voice-held|voice-free) from=$2; shift 2 ;; *) usage ;; esac
+fi
+(( $# )) || usage
+if ! hands_on; then
+  out=$(TAKUMI_CORE=0 "$here/start" 2>&1) || { rc=$?; printf '%s\n' "$out" | tail -n 1; exit "$rc"; }
+fi
+hands_tell "$*" "$from"
+core_done "Told Hands."

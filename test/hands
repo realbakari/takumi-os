@@ -1,0 +1,523 @@
+#!/usr/bin/env bash
+# Contract checks for Hands' engine and commands (lib/hands/engine.py, models.py, record.py, lib/hands.sh,
+# commands/hands/*; docs/hands.md) against a scripted model (TAKUMI_HANDS_FAKE_MODEL) and the eyes and hands' own
+# fakes (TAKUMI_HANDS_FAKE_SEE, TAKUMI_HANDS_FAKE_ACT), in a small world of fake takumi commands: the order of
+# acts, a held send that waits for the answer (yes and no), the countdown going on by itself, a touch that pauses
+# and `go` that resumes, the stop, the lock, ten quiet minutes (made one second), the inbox read mid-act, a secret
+# field refused, the record in Earlier with Undo, no picture of the screen left anywhere, both engines' requests
+# against recorded answers, and the commands (status, speed, confirm, setup). Nothing reaches a network.
+# The pointer, the overlay and the Core's question are checked by hand on a running niri.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v jq >/dev/null || { echo "   (jq not installed; hands checks skipped)"; exit 0; }
+command -v python3 >/dev/null || { echo "   (python3 not installed; hands checks skipped)"; exit 0; }
+repo=$PWD; status=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-hands.XXXXXX")
+t=$(cd "$t" && pwd -P)
+cleanup() {
+  [[ -f "$t/run/takumi/hands/pid" ]] && kill -KILL "$(cat "$t/run/takumi/hands/pid")" 2>/dev/null
+  rm -rf "${t:?}"
+}
+trap cleanup EXIT
+export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run REPO=$repo PYTHONDONTWRITEBYTECODE=1
+mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands" "$t/see"
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$(dirname "$(command -v jq)"):$(dirname "$(command -v python3)")"
+export TAKUMI_COMMANDS="$t/commands"
+export TAKUMI_HANDS_FAKE_MODEL=$t/model.jsonl TAKUMI_HANDS_FAKE_SEE=$t/see TAKUMI_HANDS_FAKE_ACT=$t/acts.jsonl
+unset TAKUMI_CORE TAKUMI_HANDS_IDLE XDG_SESSION_ID
+run=$XDG_RUNTIME_DIR/takumi/hands
+kept=$HOME/.local/state/takumi/hands
+check() { if eval "$2"; then :; else echo "hands: $1"; status=1; fi; }
+# wait_for <seconds> <condition>
+wait_for() { local n=$(( $1 * 10 )); while (( n > 0 )); do eval "$2" && return 0; sleep 0.1; n=$((n - 1)); done; return 1; }
+
+# --- A world of fake commands, and fake programs: the lock (loginctl, pgrep), curl for setup.
+ln -s "$repo/commands/hands" "$t/commands/hands"
+fake_command() {  # <group/name> <about lines> <body>
+  mkdir -p "$t/commands/${1%/*}"
+  printf '#!/usr/bin/env bash\n: <<'"'"'ABOUT'"'"'\n%s\nABOUT\n%s\n' "$2" "$3" > "$t/commands/$1"
+  chmod +x "$t/commands/$1"
+}
+fake_command theme/set $'summary: Switch to a theme by name\nusage: <name>\nrisk: 0\nundo: said' \
+  '. "$REPO/lib/undo.sh"; undo_note theme set dawn; echo "theme set $*" >> "$FAKE/ran"; echo "Theme is $1"'
+fake_command install/main $'summary: Install optional software by name\nusage: <name>\nrisk: 1' \
+  'echo "install $*" >> "$FAKE/ran"; echo "Installed $1."'
+# takumi voice listen, for talking freely: two things heard, then nothing heard, then dictation not set up; with
+# $FAKE/listen-long it listens until stopped. takumi notice, for what Hands says once.
+fake_command voice/listen $'summary: The ear\nusage: [--until-quiet]\nrisk: 0\nhidden: yes' '
+n=$(( $(cat "$FAKE/listen.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FAKE/listen.n"
+if [[ -f "$FAKE/listen-long" ]]; then echo $$ > "$FAKE/listen.pid"; sleep 30; exit 4; fi
+sleep 0.3
+case $n in 1) echo "level 40"; echo "heard make the title bigger" ;; 2) echo "heard and not so bright" ;; 3) echo "Nothing heard"; exit 4 ;;
+  *) echo "Dictation is not set up yet: takumi voice setup"; exit 3 ;; esac'
+fake_command notice/main $'summary: A notice\nusage: <glyph> <words…>\nrisk: 0\nhidden: yes' 'printf "%s\n" "$*" >> "$FAKE/notices"'
+# Two presses are 250 ms apart, as a person's are: a call within 150 ms of the Esc given back reads as that Esc
+# coming back. wtype, for the Esc given back; with $FAKE/wtype-echo it sends the Esc back through takumi hands escape, as a niri
+# that routes virtual keys through its binds would (at most three deep, so a loop shows as a count, not a hang).
+cat > "$t/bin/wtype" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >> "$FAKE/wtype"
+if [[ -f "$FAKE/wtype-echo" ]] && (( ${ECHO_DEPTH:-0} < 3 )); then ECHO_DEPTH=$(( ${ECHO_DEPTH:-0} + 1 )) takumi hands escape >/dev/null; fi
+FAKE
+cat > "$t/bin/loginctl" <<'FAKE'
+#!/usr/bin/env bash
+[[ -f "$FAKE/locked" ]] && echo yes || echo no
+FAKE
+cat > "$t/bin/pgrep" <<'FAKE'
+#!/usr/bin/env bash
+exit 1
+FAKE
+cat > "$t/bin/curl" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$@" | jq -Rsc 'split("\n")[:-1]' >> "$FAKE/curl.args"
+out=""; write=""; config=no
+while (( $# )); do
+  case "$1" in -o) out=$2; shift ;; -w) write=$2; shift ;; -K) [[ $2 == - ]] && config=yes; shift ;; -X|-H|--max-time|--data-binary) shift ;; esac
+  shift
+done
+[[ $config == no ]] || { cat; echo; } >> "$FAKE/curl.stdin"
+printf '%s' '{"data": [{"id": "gpt-5.2"}]}' > "$out"
+printf '%s' "$(cat "$FAKE/curl.status" 2>/dev/null || echo 200)"
+FAKE
+chmod +x "$t/bin/"*
+# The assistant's key, kept as takumi intent setup keeps it with no keyring (lib/intent.sh).
+mkdir -p "$HOME/.config/takumi" "$HOME/.local/state/takumi/intent/keys"
+printf 'engine = "anthropic"\n' > "$HOME/.config/takumi/intent.toml"
+( umask 077; printf 'sk-ant-test-key-0123456789\n' > "$HOME/.local/state/takumi/intent/keys/anthropic" )
+
+# --- What the eyes see: Mail with a Send button, a Bold toggle, a Subject field and a password field, the screenshot
+# at half the logical size (scale 0.5), so Send's centre (1845, 40) is (922, 20) in the picture, (1844, 40) back.
+python3 - "$t/see/look.png" <<'PY'
+import struct, sys, zlib
+def chunk(k, d): return struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"\x00" + b"\x10" * 6 + b"\x00" + b"\x10" * 6)) + chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PY
+look() {  # <the focused part's id>
+  jq -n --arg f "$1" '{output: "eDP-1", width: 1920, height: 1200, scale: 0.5,
+    windows: [{id: 1, app_id: "org.gnome.Geary", title: "New message", focused: true, output: "eDP-1", x: 0, y: 0, w: 1920, h: 1200}],
+    focused: {app_id: "org.gnome.Geary", title: "New message", pid: 42},
+    parts: ([{id: "p1", role: "push button", name: "Send", x: 1800, y: 20, w: 90, h: 40, states: ["enabled"]},
+             {id: "p2", role: "toggle button", name: "Bold", x: 100, y: 100, w: 40, h: 40, states: ["enabled"]},
+             {id: "p3", role: "entry", name: "Subject", x: 100, y: 200, w: 800, h: 40, states: ["enabled", "editable"]},
+             {id: "p4", role: "password text", name: "Password", x: 100, y: 300, w: 400, h: 40, states: ["enabled"]}]
+            | map(if .id == $f then .states += ["focused"] else . end)),
+    taken: 0}' > "$t/see/look.json"
+}
+look p3
+
+# --- Running a session: the model's turns, then takumi hands start and an instruction.
+session() { ls -t "$kept"/*.jsonl 2>/dev/null | head -n 1; }
+acts() { [[ -f "$t/acts.jsonl" ]] && jq -c 'select(.kind != "move")' "$t/acts.jsonl" || true; }
+begin() {  # <model turns, one JSON object a line>
+  rm -f "$t/acts.jsonl" "$t/model.jsonl.sent" "$run/answer"
+  printf '%s\n' "$1" | jq -c . > "$t/model.jsonl"   # one turn a line
+  local out; out=$(takumi hands start 2>&1) || { echo "hands: did not start: $out"; tail -n 20 "$kept/engine.log" 2>/dev/null; status=1; return 1; }
+  wait_for 5 '[[ -f "$run/state.json" ]] && [[ "$(jq -r .on "$run/state.json")" == true ]]' || { echo "hands: never said it was on"; status=1; }
+}
+said_done() { wait_for "${1:-10}" '[[ -n "$(session)" ]] && grep -q "\"words\": \"Done.\"" "$(session)"'; }
+end() { takumi hands stop >/dev/null 2>&1 || true; wait_for 5 '! [[ -f "$run/pid" ]]' || true; }
+answer() { printf '%s %s\n' "$(jq -r .id "$run/ask.json")" "$1" > "$run/answer"; }
+sent() { jq -r "$1" "$t/model.jsonl.sent"; }   # what Hands sent the model, through a jq filter
+
+# --- 1. The order of acts: a command, a part pressed, a field filled, keys, a ring drawn.
+begin '{"notes": ["Making it bold"], "acts": [
+  {"kind": "takumi", "name": "theme_set", "input": {"args": ["ember"]}},
+  {"kind": "part", "name": "press", "input": {"part": "p2"}},
+  {"kind": "part", "name": "fill", "input": {"part": "p3", "text": "Lunch"}},
+  {"kind": "computer", "name": "keys", "input": {"combo": "ctrl+s", "repeat": 1}},
+  {"kind": "draw", "name": "ring", "input": {"x": 50, "y": 50, "r": 20}}]}
+{"text": "Done."}'
+takumi hands tell "make the subject Lunch and bold" >/dev/null
+check "the session ends with the model's words" 'said_done'
+s=$(session)
+check "acts recorded in order" '[[ "$(jq -r "select(.act) | .act" "$s" | tr "\n" "|")" == "Hands ran takumi theme set ember|Hands pressed Bold in Geary|Hands typed “Lunch” into Subject in Geary|Hands pressed ctrl+s in Geary|" ]]'
+check "the hands acted in the same order" '[[ "$(acts | jq -r "[.kind, (.id // .combo // \"\")] | join(\" \")" | tr "\n" "|")" == "part p2|part p3|keys ctrl+s|" ]]'
+check "the field got the words" '[[ "$(acts | jq -r "select(.id == \"p3\") | .text")" == Lunch ]]'
+check "the command ran, risk 0 at once" 'grep -qx "theme set ember" "$FAKE/ran"'
+check "what was said is kept" 'jq -e "select(.said) | .said == \"make the subject Lunch and bold\"" "$s" >/dev/null'
+check "the model was sent the screenshot and the named parts" '[[ "$(sent "select(.begin) | .png")" == true ]] && sent "select(.begin) | .seen" | grep -q "p2 toggle button “Bold” at 60,60"'
+check "and what each act did" '[[ "$(sent "select(.results) | .results | map(.error) | any")" == false ]] && sent "select(.results) | .results[0].text" | grep -q "Theme is ember"'
+check "the ring is drawn in logical pixels of the output" 'jq -e ".items[] | select(.kind == \"ring\") | .x == 100 and .y == 100 and .r == 40 and .output == \"eDP-1\"" "$run/draw.json" >/dev/null'
+check "its words under the Core" 'jq -e ".items[] | select(.id == \"w\") | .text == \"Done.\" and .x == 0 and .y == 0" "$run/draw.json" >/dev/null'
+check "its pointer drawn where it acted" 'jq -e ".items[] | select(.kind == \"pointer\") | .pressing == false" "$run/draw.json" >/dev/null'
+check "state.json: on, listening, with a rev" 'jq -e ".on and .mode == \"listening\" and .rev > 1 and .engine == \"anthropic\" and .since > 0" "$run/state.json" >/dev/null'
+check "status says it in one line" '[[ "$(takumi hands status)" == "Hands · Done." ]]'
+check "status --json for the Core" '[[ "$(takumi hands status --json | jq -c "[.on, .mode, .ready, .speed, .confirm]")" == "[true,\"listening\",true,\"normal\",\"countdown\"]" ]]'
+end
+check "stopped: off, nothing drawn, no pid" '[[ "$(jq -r .on "$run/state.json")" == false && "$(jq ".items | length" "$run/draw.json")" == 0 && ! -f "$run/pid" ]]'
+check "the record ends" 'jq -e "select(.end) | .end == \"asked\"" "$s" >/dev/null'
+
+# --- 2. A send waits on the person: the question, nothing pressed until yes.
+takumi hands confirm always >/dev/null
+check "confirm always is kept" '[[ "$(takumi hands confirm)" == always ]] && grep -q "^confirm = \"always\"" "$HOME/.config/takumi/hands.toml"'
+send='{"acts": [{"kind": "computer", "name": "click", "input": {"x": 922, "y": 20, "button": "left", "count": 1}}]}
+{"text": "Done."}'
+begin "$send"
+takumi hands tell "send it" >/dev/null
+check "a send is held with a question" 'wait_for 5 "[[ -f \"$run/ask.json\" ]]"'
+check "the question names the button, counts nothing down with always" '[[ "$(jq -c "[.kind, .question, .yes, .no, .countdown, .undo]" "$run/ask.json")" == "[\"irreversible\",\"Press Send in Geary?\",\"Send now\",\"Stop\",0,\"never\"]" ]]'
+check "the state waits, with the question" '[[ "$(jq -r "[.mode, .step] | join(\"|\")" "$run/state.json")" == "waiting|Press Send in Geary?" ]]'
+check "its pointer is on the button" 'jq -e ".items[] | select(.kind == \"pointer\") | .x == 1844 and .y == 40" "$run/draw.json" >/dev/null'
+sleep 1
+check "nothing pressed while it waits" '! acts | grep -q "\"press\""'
+answer yes
+check "yes: it presses" 'said_done && [[ "$(acts | jq -c "select(.kind == \"press\") | [.x, .y]")" == "[1844,40]" ]]'
+check "the answer is kept" 'jq -e "select(.asked) | .answer == \"yes\" and .why == \"irreversible\"" "$(session)" >/dev/null'
+check "the question is gone" '! [[ -f "$run/ask.json" ]]'
+end
+begin "$send"
+takumi hands tell "send it" >/dev/null
+wait_for 5 '[[ -f "$run/ask.json" ]]' || true
+answer no
+check "no: nothing pressed, and the model is told" 'said_done && ! acts | grep -q "\"press\"" && sent "select(.results) | .results[0].text" | grep -q "said no"'
+end
+
+# --- 3. The countdown goes on by itself after three seconds.
+takumi hands confirm countdown >/dev/null
+begin "$send"
+takumi hands tell "send it" >/dev/null
+wait_for 5 '[[ -f "$run/ask.json" ]]' || true
+asked_at=$(date +%s)
+check "a countdown of three seconds" '[[ "$(jq -r .countdown "$run/ask.json")" == 3 ]]'
+check "it goes on by itself" 'said_done 10 && acts | grep -q "\"press\""'
+check "not before the three seconds" '(( $(date +%s) - asked_at >= 3 ))'
+check "the record says it was not answered" 'jq -e "select(.asked) | .answer == \"timeout\"" "$(session)" >/dev/null'
+end
+
+# --- 4. A touch pauses Hands before its next act; go gives the computer back. One of its own does not.
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}], "events": [{"before": 0, "touched": true}]}
+{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"text": "Done."}'
+takumi hands tell "make it bold" >/dev/null
+check "a touch pauses it" 'wait_for 5 "[[ \"\$(jq -r .mode \"$run/state.json\")\" == paused ]]"'
+check "paused, it says you have it" '[[ "$(takumi hands status)" == "Hands · paused, you have it" ]]'
+sleep 0.5
+check "nothing pressed while paused" '! acts | grep -q "\"part\""'
+takumi hands go >/dev/null
+check "go: it goes on, looks again and presses once" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]]'
+check "the model is told the person took over" 'sent "select(.results) | .results[0].text" | grep -q "took over"'
+end
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}], "events": [{"before": 0, "own": true, "touched": true}]}
+{"text": "Done."}'
+takumi hands tell "make it bold" >/dev/null
+check "a touch within 400 ms of its own act does not pause it" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]] && ! grep -q "took over" "$t/model.jsonl.sent"'
+end
+
+# --- 5. The stop, while it waits on a question.
+takumi hands confirm always >/dev/null
+begin "$send"
+takumi hands tell "send it" >/dev/null
+wait_for 5 '[[ -f "$run/ask.json" ]]' || true
+pid=$(cat "$run/pid")
+check "takumi hands stop says so" '[[ "$(takumi hands stop)" == "Hands stopped." ]]'
+check "the engine is gone, nothing asked, nothing drawn" '! kill -0 "$pid" 2>/dev/null && ! [[ -f "$run/ask.json" || -f "$run/pid" ]] && [[ "$(jq ".items | length" "$run/draw.json")" == 0 ]]'
+check "nothing pressed" '! acts | grep -q "\"press\""'
+check "the record says it was stopped while it asked" 'jq -e "select(.asked) | .answer == \"stopped\"" "$(session)" >/dev/null'
+kdl=$HOME/.config/niri/takumi/hands.kdl
+check "stopped: niri's Esc bind emptied, the file kept" '[[ "$(cat "$kdl")" == "// Hands is off" ]]'
+check "on: niri's Esc bind written" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands is on. Say or type what you want." ]] && grep -q "Escape repeat=false { spawn \"takumi\" \"hands\" \"escape\"; }" "$kdl"'
+rm -f "$FAKE/wtype"
+check "one Esc: given back to the app, Hands goes on" 'takumi hands escape >/dev/null && sleep 0.7 && takumi hands escape >/dev/null && [[ -f "$run/pid" && "$(cat "$FAKE/wtype")" == $'"'"'-k Escape\n-k Escape'"'"' ]]'
+sleep 0.7; rm -f "$FAKE/wtype"
+check "Esc twice within 600 ms stops it, the second not given back" '[[ "$(takumi hands escape; sleep 0.25; takumi hands escape)" == "Hands stopped." ]] && ! [[ -f "$run/pid" ]] && [[ "$(cat "$FAKE/wtype")" == "-k Escape" ]] && [[ "$(cat "$kdl")" == "// Hands is off" ]]'
+TAKUMI_CORE=0 takumi hands >/dev/null; sleep 0.7; rm -f "$FAKE/wtype"; touch "$FAKE/wtype-echo"
+check "an Esc that comes back through the bind is not given back again, nor counted" 'takumi hands escape >/dev/null && [[ "$(cat "$FAKE/wtype")" == "-k Escape" && -f "$run/pid" ]]'
+rm -f "$FAKE/wtype-echo"; sleep 0.7
+check "and a press after it still counts" '[[ "$(takumi hands escape; sleep 0.25; takumi hands escape)" == "Hands stopped." ]]'
+check "takumi hands toggles it back on" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands is on. Say or type what you want." ]]'
+check "and off" '[[ "$(TAKUMI_CORE=0 takumi hands)" == "Hands stopped." ]]'
+takumi hands confirm countdown >/dev/null
+
+# --- 6. A new instruction while an act runs is read before the next one.
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}, {"kind": "part", "name": "fill", "input": {"part": "p3", "text": "Tea"}}], "events": [{"after": 0, "inbox": "no, leave the subject"}]}
+{"text": "Done."}'
+takumi hands tell "bold, and the subject Tea" >/dev/null
+check "the second act is not done" 'said_done && [[ "$(acts | jq -r "select(.kind == \"part\") | .id" | tr "\n" " ")" == "p2 " ]]'
+check "the model hears it with the act left undone, marked typed" '[[ "$(sent "select(.results) | .said[0]")" == "(typed) no, leave the subject" ]] && sent "select(.results) | .results[1].text" | grep -q "said something new"'
+check "the record keeps what was said, and how" 'jq -e "select(.said == \"no, leave the subject\") | .came == \"typed\"" "$(session)" >/dev/null'
+end
+
+# --- 6b. Teaching: a ring and why, nothing pressed, then it waits for the person's own press. A sketch.
+begin '{"acts": [{"kind": "teach", "name": "teach", "input": {"part": "p2", "why": "Bold is here, in the toolbar"}}, {"kind": "draw", "name": "sketch", "input": {"strokes": [[[10, 10], [20, 30], [40, 10]]], "boxes": [{"x": 100, "y": 50, "w": 60, "h": 40}]}}]}
+{"text": "Done."}'
+takumi hands tell --from voice-held "show me how to make it bold" >/dev/null
+check "teach: the place ringed and why said" 'wait_for 5 "jq -e \".items[] | select(.id == \\\"t\\\") | .kind == \\\"ring\\\" and .x == 120 and .y == 120\" \"$run/draw.json\" >/dev/null" && jq -e ".items[] | select(.id == \"w\") | .text == \"Bold is here, in the toolbar\"" "$run/draw.json" >/dev/null'
+check "teach: it waits, and presses nothing" 'wait_for 5 "[[ \"\$(jq -r .mode \"$run/state.json\")\" == waiting ]]" && sleep 0.5 && ! acts | grep -q "\"part\"\|\"press\""'
+check "a sketch in logical pixels, in the accent" 'jq -e ".items[] | select(.kind == \"sketch\") | .strokes == [[[20,20],[40,60],[80,20]]] and .boxes == [{\"x\":200,\"y\":100,\"w\":120,\"h\":80}] and .color == \"accent\"" "$run/draw.json" >/dev/null'
+printf '%s press\n' "$(python3 -c 'import time; print(int(time.time() * 1000))')" >> "$run/touched"
+check "the person presses: it looks again for the next step" 'said_done && sent "select(.results) | .results[0].text" | grep -q "The person pressed something"'
+check "the ring is cleared once pressed" '! jq -e ".items[] | select(.id == \"t\")" "$run/draw.json" >/dev/null'
+check "the instruction is marked as said holding the talk key" 'sent "select(.begin) | .begin" | grep -q "^(said, holding the talk key) show me how"'
+check "every round carries the time, and the time since the last" 'sent "select(.begin) | .seen" | grep -q "^Time: [0-9][0-9]:[0-9][0-9]:[0-9][0-9], " && sent "select(.results) | .seen" | grep -q "s since the last round"'
+end
+
+# --- 7. A secret field is never typed into: the person is asked to type it.
+look p4
+begin '{"acts": [{"kind": "part", "name": "fill", "input": {"part": "p4", "text": "hunter2"}}]}
+{"acts": [{"kind": "computer", "name": "type", "input": {"text": "hunter2"}}]}
+{"text": "Done."}'
+takumi hands tell "sign in" >/dev/null
+check "a password field: the person is asked" 'wait_for 5 "[[ -f \"$run/ask.json\" ]]" && [[ "$(jq -c "[.kind, .question, .countdown]" "$run/ask.json")" == "[\"secret\",\"Type your Password yourself\",0]" ]]'
+answer yes
+check "typing into the focused password field: asked again" 'wait_for 5 "[[ -f \"$run/ask.json\" ]] && [[ \"\$(jq -r .id \"$run/ask.json\")\" == q2 ]]"'
+answer no
+check "nothing was typed" 'said_done && ! grep -q hunter2 "$t/acts.jsonl" 2>/dev/null'
+check "the model is told who typed it" 'sent "select(.results) | .results[0].text" | grep -q "typed it themselves" && sent "select(.results) | .results[0].text" | tail -n 1 | grep -q "did not type it"'
+check "the password is in no record" '! grep -rq hunter2 "$kept"'
+check "the model is told the field is secret" 'sent "select(.begin) | .seen" | grep -q "p4 password text “Password”.*(secret: never type into it)"'
+end
+look p3
+
+# --- 8. A risky command asks, as the assistant does.
+begin '{"acts": [{"kind": "takumi", "name": "install_main", "input": {"args": ["docker"]}}, {"kind": "takumi", "name": "hands_stop", "input": {"args": []}}]}
+{"text": "Done."}'
+takumi hands tell "install docker" >/dev/null
+check "risk 1 asks, naming the line" 'wait_for 5 "[[ -f \"$run/ask.json\" ]]" && [[ "$(jq -c "[.kind, .question, .risk, .countdown]" "$run/ask.json")" == "[\"risk\",\"Run takumi install docker?\",1,0]" ]]'
+answer no
+check "no: it does not run" 'said_done && ! grep -q "^install" "$FAKE/ran"'
+check "Hands cannot call its own commands" 'sent "select(.results) | .results[1].text" | grep -q "There is no tool called hands_stop"'
+end
+
+# --- 9. Earlier shows each act, with Undo for a command that can be put back.
+day=$(date +%Y-%m-%d)
+moments=$(bash -c '. lib/undo.sh; . lib/earlier.sh; earlier_day_json "$1"' _ "$day" | jq -c '[.moments[] | select(.kind == "hands")]')
+check "Earlier has Hands' acts" '[[ "$(jq "length" <<< "$moments")" -ge 5 ]] && jq -e "map(.title) | index(\"Hands pressed Bold in Geary\")" <<< "$moments" >/dev/null'
+check "a command's moment has Undo, the line it said" '[[ "$(jq -c "map(select(.title == \"Hands ran takumi theme set ember\"))[0] | [.glyph, .detail, .actions[0].label, .actions[0].run]" <<< "$moments")" == "[\"pointer\",\"Hands\",\"Undo\",[\"takumi\",\"theme\",\"set\",\"dawn\"]]" ]]'
+check "a press has no Undo, and says where" '[[ "$(jq -c "map(select(.title == \"Hands pressed Bold in Geary\"))[0] | [.detail, (.actions | length)]" <<< "$moments")" == "[\"Hands · Geary\",0]" ]]'
+check "a session file only its owner reads" '[[ "$(stat -f %Lp "$(session)" 2>/dev/null || stat -c %a "$(session)")" == 600 ]]'
+
+# --- 10. The lock stops it; ten quiet minutes end it.
+begin '{"text": "Done."}'
+touch "$FAKE/locked"
+check "the screen locks: it stops" 'wait_for 5 "! [[ -f \"$run/pid\" ]]" && jq -e "select(.end) | .end == \"locked\"" "$(session)" >/dev/null'
+rm -f "$FAKE/locked"
+TAKUMI_HANDS_IDLE=1 begin '{"text": "Done."}'
+check "nothing said for the quiet time: it ends" 'wait_for 5 "! [[ -f \"$run/pid\" ]]" && jq -e "select(.end) | .end == \"idle\"" "$(session)" >/dev/null'
+check "however it ends, niri's Esc bind is emptied" 'wait_for 3 "[[ \"\$(cat \"$HOME/.config/niri/takumi/hands.kdl\")\" == \"// Hands is off\" ]]"'
+
+# --- 10b. Talking freely: what it hears goes in as voice-free; nothing heard listens again; no dictation ends it.
+check "listen: held at first" '[[ "$(takumi hands listen)" == held ]] && [[ "$(takumi hands status --json | jq -r .listen)" == held ]]'
+takumi hands listen free >/dev/null
+check "listen free is kept" '[[ "$(takumi hands listen)" == free ]]'
+rm -f "$FAKE/listen.n" "$FAKE/notices"
+begin '{"text": "Done."}
+{"text": "Done."}'
+check "both things heard reach Hands as heard freely" 'wait_for 8 "[[ \$(jq -r \"select(.came == \\\"voice-free\\\") | .said\" \"\$(session)\" | tr \"\\n\" \"|\") == \"make the title bigger|and not so bright|\" ]]"'
+check "the model is told how it came" 'sent "select(.begin) | .begin" | grep -q "^(heard while listening freely) make the title bigger"'
+check "no dictation: the loop ends and says so once" 'wait_for 5 "! [[ -f \"$run/listen.pid\" ]]" && [[ "$(cat "$FAKE/listen.n")" == 4 ]] && [[ "$(grep -c "takumi voice setup" "$FAKE/notices")" == 1 ]]'
+check "Hands itself goes on" '[[ -f "$run/pid" ]] && [[ "$(takumi hands status --json | jq -c "[.listen, .listening]")" == "[\"free\",false]" ]]'
+end
+touch "$FAKE/listen-long"; rm -f "$FAKE/listen.pid"
+begin '{"text": "Done."}'
+check "listening the whole time it is on" 'wait_for 5 "[[ -f \"$FAKE/listen.pid\" ]]" && [[ "$(takumi hands status --json | jq -r .listening)" == true ]]'
+lp=$(cat "$run/listen.pid" 2>/dev/null || echo 0); ep=$(cat "$FAKE/listen.pid" 2>/dev/null || echo 0)
+end
+check "the stop ends the loop and what it was listening with" 'wait_for 3 "! kill -0 $lp 2>/dev/null && ! kill -0 $ep 2>/dev/null" && ! [[ -f "$run/listen.pid" ]]'
+rm -f "$FAKE/listen-long"
+check "listen held: back to the talk key, its way back said" 'TAKUMI_UNDO_FILE=$t/undo takumi hands listen held >/dev/null && [[ "$(cat "$t/undo")" == "takumi hands listen free" ]]'
+
+# --- 11. Nothing of the screen is kept, and only thirty sessions.
+check "no picture left in the runtime folder or the home" '[[ -z "$(find "$run" "$HOME" -name "*.png" 2>/dev/null)" ]] && ! grep -rqa "PNG" "$run" "$kept" && ! grep -rq "iVBOR" "$run" "$kept"'
+check "no key in any record or log" '! grep -rq "sk-ant-test-key" "$run" "$kept"'
+for i in $(seq 1 31); do touch "$kept/20000101-0000$(printf %02d "$i")-1.jsonl"; done
+TAKUMI_HANDS_IDLE=1 begin '{"text": "Done."}'
+wait_for 5 '! [[ -f "$run/pid" ]]' || true
+check "the last thirty sessions are kept" '[[ "$(ls "$kept"/*.jsonl | wc -l | tr -d " ")" == 30 ]]'
+
+# --- 12. The engines' requests and answers, against recorded answers (no network).
+PYTHONPATH=$repo/lib/hands python3 - "$t/see/look.png" <<'PY' || status=1
+import json, sys, models
+png = open(sys.argv[1], "rb").read()
+fail = []
+def ok(name, cond):
+    if not cond:
+        fail.append(name)
+takumi = [{"name": "theme_set", "description": "Switch to a theme.", "input_schema": {"type": "object", "properties": {"args": {"type": "array"}}}}]
+
+# Anthropic: a recorded answer with a progress note, words, two toolset calls and two of Hands' own.
+answer = {"id": "msg_01", "type": "message", "role": "assistant", "stop_reason": "tool_use", "content": [
+    {"type": "thinking", "thinking": "Opening the menu", "signature": "sig"},
+    {"type": "text", "text": "On it."},
+    {"type": "tool_use", "id": "toolu_1", "name": "left_click", "toolset_name": "computer", "input": {"coordinate": [512, 742], "text": "shift"}},
+    {"type": "tool_use", "id": "toolu_2", "name": "scroll", "toolset_name": "computer", "input": {"coordinate": [500, 400], "scroll_direction": "up", "scroll_amount": 2}},
+    {"type": "tool_use", "id": "toolu_3", "name": "part_fill", "input": {"part": "p3", "text": "Lunch"}},
+    {"type": "tool_use", "id": "toolu_4", "name": "theme_set", "input": {"args": ["ember"]}}]}
+sent = []
+def transport(url, headers, body):
+    sent.append((url, headers, json.loads(body)))
+    return 200, json.dumps(answer).encode()
+a = models.Anthropic("sk-ant-x", "claude-opus-5-5", takumi, transport=transport)
+a.begin("make it bold", {"text": "Screen eDP-1", "png": png})
+t = a.turn()
+url, h, b = sent[0]
+ok("anthropic: the Messages API", url == "https://api.anthropic.com/v1/messages")
+ok("anthropic: headers", h["x-api-key"] == "sk-ant-x" and h["anthropic-version"] == "2026-10-21" and h["anthropic-beta"] == "thinking-display-updates-2026-08-18")
+ok("anthropic: the computer use toolset, no name, no display size", b["tools"][0]["type"] == "computer_toolset_20260801" and "name" not in b["tools"][0]
+   and b["tools"][0]["configs"]["zoom"] == {"enabled": False} and "display_width_px" not in b["tools"][0])
+ok("anthropic: Hands' tools and Takumi's beside it", [x["name"] for x in b["tools"][1:4]] == ["part_press", "part_fill", "part_choose"] and b["tools"][-1]["name"] == "theme_set")
+ok("anthropic: model, effort, adaptive thinking with updates, cached system", b["model"] == "claude-opus-5-5" and b["output_config"] == {"effort": "medium"}
+   and b["thinking"] == {"type": "adaptive", "display": "updates"} and b["system"][0]["cache_control"] == {"type": "ephemeral"} and b["tool_choice"] == {"type": "auto"})
+ok("anthropic: no sampling settings", not any(k in b for k in ("temperature", "top_p", "top_k")))
+m0 = b["messages"][0]["content"]
+ok("anthropic: the instruction, the parts and the screenshot", m0[0]["text"] == "make it bold" and m0[1]["text"] == "Screen eDP-1"
+   and m0[2]["source"] == {"type": "base64", "media_type": "image/png", "data": __import__("base64").b64encode(png).decode()})
+ok("anthropic: acts", [(x["kind"], x["name"]) for x in t.acts] == [("computer", "click"), ("computer", "scroll"), ("part", "fill"), ("takumi", "theme_set")])
+ok("anthropic: a click in screenshot pixels with its modifier", t.acts[0]["input"] == {"x": 512, "y": 742, "button": "left", "count": 1, "mods": ["shift"]})
+ok("anthropic: scroll up two notches", t.acts[1]["input"]["dy"] == -2 and t.acts[1]["input"]["dx"] == 0)
+ok("anthropic: words and notes", t.text == "On it." and t.notes == ["Opening the menu"])
+a.reply([{"id": "toolu_1", "text": "OK", "error": False, "image": None, "toolset": True},
+         {"id": "toolu_2", "text": "", "error": False, "image": png, "toolset": True},
+         {"id": "toolu_3", "text": "No such part.", "error": True, "image": None},
+         {"id": "toolu_4", "text": "Theme is ember", "error": False, "image": None}],
+        {"text": "Screen eDP-1 again", "png": png}, ["the other one"])
+a.turn()
+b2 = sent[1][2]
+ok("anthropic: the answer goes back whole, thinking and all", b2["messages"][1] == {"role": "assistant", "content": answer["content"]})
+res = b2["messages"][2]["content"]
+ok("anthropic: a result for every call, in one message", [r.get("tool_use_id") for r in res[:4]] == ["toolu_1", "toolu_2", "toolu_3", "toolu_4"])
+ok("anthropic: toolset results echo toolset_name, only theirs", res[0]["toolset_name"] == "computer" and res[1]["toolset_name"] == "computer" and "toolset_name" not in res[3])
+ok("anthropic: a screenshot result is an image", res[1]["content"][0]["type"] == "image")
+ok("anthropic: an error is marked", res[2]["is_error"] is True and res[2]["content"] == "No such part.")
+ok("anthropic: what was said, then what Hands sees", res[4] == {"type": "text", "text": "The person says: the other one"} and res[5]["text"] == "Screen eDP-1 again" and res[6]["type"] == "image")
+sent = []
+models.Anthropic("k", "claude-haiku-5-5", [], transport=transport, effort="low").turn()
+ok("anthropic: the fastest pace, Haiku, thinks without the updates beta", "anthropic-beta" not in sent[0][1] and sent[0][2]["thinking"] == {"type": "adaptive"}
+   and sent[0][2]["output_config"] == {"effort": "low"} and sent[0][2]["tools"][0]["type"] == "computer_toolset_20260801")
+def refuse(url, headers, body): return 200, json.dumps({"content": [], "stop_reason": "refusal"}).encode()
+def denied(url, headers, body): return 401, b'{"error": {"type": "authentication_error", "message": "invalid x-api-key"}}'
+ok("anthropic: a refusal", models.Anthropic("k", "m", [], transport=refuse).turn().stop == "refusal")
+d = models.Anthropic("k", "m", [], transport=denied).turn()
+ok("anthropic: a refused key", d.stop == "error" and d.status == 401 and d.message == "invalid x-api-key")
+
+# OpenAI: a recorded Responses answer with a computer call of two actions and a function call.
+answer = {"id": "resp_1", "status": "completed", "output": [
+    {"type": "reasoning", "id": "rs_1", "summary": [{"type": "summary_text", "text": "Finding the field"}]},
+    {"type": "computer_call", "id": "cu_1", "call_id": "call_1", "status": "completed", "pending_safety_checks": [],
+     "actions": [{"type": "click", "button": "left", "x": 405, "y": 157, "keys": ["SHIFT"]}, {"type": "keypress", "keys": ["CTRL", "ENTER"]},
+                 {"type": "scroll", "x": 10, "y": 10, "scroll_x": 0, "scroll_y": 300}, {"type": "drag", "path": [{"x": 1, "y": 2}, {"x": 3, "y": 4}]}]},
+    {"type": "function_call", "id": "fc_1", "call_id": "call_2", "name": "part_press", "arguments": "{\"part\": \"p2\"}"},
+    {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "Pressing it."}]}]}
+sent = []
+o = models.OpenAI("sk-openai-x", "gpt-6.2-sol", [{"type": "function", "function": {"name": "theme_set", "description": "d", "parameters": {"type": "object"}}}], transport=transport)
+o.begin("make it bold", {"text": "Screen eDP-1", "png": png})
+t = o.turn()
+url, h, b = sent[0]
+ok("openai: the Responses API", url == "https://api.openai.com/v1/responses" and h["Authorization"] == "Bearer sk-openai-x")
+ok("openai: the computer tool, functions flat beside it", b["tools"][0] == {"type": "computer"} and b["tools"][1]["type"] == "function" and b["tools"][1]["name"] == "part_press"
+   and b["tools"][-1] == {"type": "function", "name": "theme_set", "description": "d", "parameters": {"type": "object"}, "strict": False})
+ok("openai: instructions, reasoning, no previous response the first time", b["instructions"].startswith("You are Hands") and b["reasoning"] == {"effort": "medium"} and "previous_response_id" not in b)
+u = b["input"][0]["content"]
+ok("openai: the instruction, the parts and the screenshot", u[0] == {"type": "input_text", "text": "make it bold"} and u[2]["type"] == "input_image" and u[2]["image_url"].startswith("data:image/png;base64,"))
+ok("openai: acts", [(x["kind"], x["name"]) for x in t.acts] == [("computer", "click"), ("computer", "keys"), ("computer", "scroll"), ("computer", "drag"), ("part", "press")])
+ok("openai: a click with its key held", t.acts[0]["input"] == {"x": 405, "y": 157, "button": "left", "count": 1, "mods": ["shift"]} and t.acts[0]["call"] == "call_1")
+ok("openai: keys in Hands' names", t.acts[1]["input"]["combo"] == "ctrl+Return")
+ok("openai: scroll in notches, drag as a path", t.acts[2]["input"]["dy"] == 3 and t.acts[3]["input"]["path"] == [[1, 2], [3, 4]])
+ok("openai: words and notes", t.text == "Pressing it." and t.notes == ["Finding the field"])
+results = [dict(id=x["id"], text="OK", error=False, image=None, call=x["call"]) for x in t.acts[:4]] + [{"id": "call_2", "text": "OK", "error": False, "image": None}]
+results[0]["acknowledged"] = [{"id": "cu_sc_1", "code": "malicious_instructions", "message": "m"}]
+o.reply(results, {"text": "Screen eDP-1 again", "png": png}, [])
+o.turn()
+b2 = sent[1][2]
+ok("openai: the next request goes on from the last", b2["previous_response_id"] == "resp_1")
+items = b2["input"]
+fco = [i for i in items if i.get("type") == "function_call_output"]
+cco = [i for i in items if i.get("type") == "computer_call_output"]
+ok("openai: one function output", fco == [{"type": "function_call_output", "call_id": "call_2", "output": "OK"}])
+ok("openai: one screenshot for the whole computer call", len(cco) == 1 and cco[0]["call_id"] == "call_1" and cco[0]["output"]["type"] == "computer_screenshot"
+   and cco[0]["output"]["detail"] == "original" and cco[0]["acknowledged_safety_checks"][0]["id"] == "cu_sc_1")
+ok("openai: what Hands sees, without a second picture", items[-1]["role"] == "user" and all(c["type"] == "input_text" for c in items[-1]["content"]))
+def refuse_o(url, headers, body): return 200, json.dumps({"id": "r", "output": [{"type": "message", "content": [{"type": "refusal", "refusal": "no"}]}]}).encode()
+ok("openai: a refusal", models.OpenAI("k", "m", [], transport=refuse_o).turn().stop == "refusal")
+for f in fail:
+    print("hands: " + f)
+sys.exit(1 if fail else 0)
+PY
+
+# --- 12b. A pointer that cannot be used is said once, and Hands goes on with parts and keys; a touch mid-travel
+# stops the act before anything is sent (act.py's on_act raising).
+PYTHONPATH=$repo/lib/hands python3 - "$run" <<'PY' || status=1
+import json, os, sys, time, engine
+fail = []
+class See:
+    def look(self, output=None):
+        return {"output": "eDP-1", "x": 0, "y": 0, "width": 100, "height": 100, "scale": 1.0, "parts": [], "png": b""}
+    def outputs(self):
+        return []
+class Unavailable(RuntimeError):
+    pass
+class Hands:
+    def __init__(self, speed="normal", on_act=None):
+        self.on_act, self.sent = on_act, []
+    def where(self):
+        return (0, 0)
+    def press(self, x=None, y=None, button="left", count=1):
+        raise Unavailable("Hands cannot use the pointer: python-pywayland is not installed")
+    def move(self, x, y):
+        self.on_act("move", {"x": x, "y": y})
+        self.sent.append(("move", x, y))
+class Act:
+    pass
+Act.Hands = Hands
+e = engine.Engine(None, See(), Act)
+e.look_now()
+r = e.do({"id": "a", "kind": "computer", "name": "click", "input": {"x": 5, "y": 5, "button": "left", "count": 1}})
+if not (r["error"] and "named parts" in r["text"]):
+    fail.append("no pointer: the model is told to use the named parts")
+if e.items.get("w", {}).get("text") != "Hands cannot use the pointer: python-pywayland is not installed. Hands carries on with the apps' named parts and keys.":
+    fail.append("no pointer: the reason is said: %r" % e.items.get("w"))
+e.since_ms = engine.now_ms() - 5000
+with open(os.path.join(sys.argv[1], "touched"), "a") as f:
+    f.write("%d key\n" % (engine.now_ms() - 1000))
+r = e.do({"id": "b", "kind": "computer", "name": "move", "input": {"x": 1, "y": 1}})
+if not r.get("took_over") or e.hands.sent:
+    fail.append("a touch mid-act stops it before anything is sent")
+# While a secret question is open, Hands does not look: no screenshot, no parts read.
+import threading
+class CountingSee(See):
+    calls = 0
+    def look(self, output=None):
+        CountingSee.calls += 1
+        return See.look(self, output)
+e2 = engine.Engine(None, CountingSee(), Act)
+box = {}
+th = threading.Thread(target=lambda: box.update(answer=e2.ask("secret", "Type your Password yourself", yes="Done")))
+th.start()
+for _ in range(50):
+    if os.path.exists(os.path.join(sys.argv[1], "ask.json")):
+        break
+    time.sleep(0.05)
+seen = e2.look_now()
+time.sleep(0.3)
+if CountingSee.calls != 0 or seen["png"] is not None or "not looked at" not in seen["text"]:
+    fail.append("a secret question open: nothing looked at (%d looks)" % CountingSee.calls)
+qid = json.load(open(os.path.join(sys.argv[1], "ask.json")))["id"]
+open(os.path.join(sys.argv[1], "answer"), "w").write(qid + " yes\n")
+th.join(5)
+e2.look_now()
+if box.get("answer") != "yes" or CountingSee.calls != 1:
+    fail.append("answered: it looks again")
+for f in fail:
+    print("hands: " + f)
+sys.exit(1 if fail else 0)
+PY
+
+# --- 13. The commands: speed, confirm, setup, status without a key.
+check "speed: says it, and changes it with its way back" '[[ "$(takumi hands speed)" == normal ]] && TAKUMI_UNDO_FILE=$t/undo takumi hands speed slow >/dev/null && [[ "$(takumi hands speed)" == slow && "$(cat "$t/undo")" == "takumi hands speed normal" ]]'
+check "pace: fastest is the quickest model with low effort" 'takumi hands pace fastest >/dev/null && [[ "$(takumi hands pace)" == fastest ]] && [[ "$(bash -c ". lib/hands.sh; hands_bridge engine" | jq -c "[.model, .effort]")" == "[\"claude-haiku-5-5\",\"low\"]" ]]'
+check "pace: default is the best model with medium effort" 'takumi hands pace default >/dev/null && [[ "$(bash -c ". lib/hands.sh; hands_bridge engine" | jq -c "[.model, .effort]")" == "[\"claude-opus-5-5\",\"medium\"]" ]]'
+check "speed: only slow, normal or fast" '! takumi hands speed warp 2>/dev/null'
+check "setup with the assistant's key: Hands only" '[[ "$(takumi hands setup anthropic)" == "Hands now uses Anthropic, with the key the assistant already keeps." ]] && grep -q "^engine = \"anthropic\"" "$HOME/.config/takumi/hands.toml" && grep -q "^engine = \"anthropic\"" "$HOME/.config/takumi/intent.toml"'
+check "setup with a new OpenAI key: checked, kept, the assistant unchanged" '[[ "$(printf "sk-openai-new-0123456789\n" | takumi hands setup openai | tail -n 1)" == "Hands now uses OpenAI, with your key kept in a file only you can read." ]] && [[ "$(cat "$HOME/.local/state/takumi/intent/keys/openai")" == sk-openai-new-0123456789 ]] && grep -q "^engine = \"openai\"" "$HOME/.config/takumi/hands.toml" && grep -q "^engine = \"anthropic\"" "$HOME/.config/takumi/intent.toml"'
+check "the key reached curl on stdin, never its arguments" '! grep -q sk-openai-new "$FAKE/curl.args" && grep -q sk-openai-new "$FAKE/curl.stdin"'
+rm -f "$HOME/.local/state/takumi/intent/keys/openai"
+echo 401 > "$FAKE/curl.status"
+check "a key that does not work" '! printf "sk-openai-bad-0123456789\n" | takumi hands setup openai >/dev/null 2>&1'
+check "setup: only anthropic or openai" '! takumi hands setup claude >/dev/null 2>&1'
+rm -f "$HOME/.local/state/takumi/intent/keys/openai"
+check "no key: status says which to set up" '[[ "$(takumi hands status)" == "Hands has no OpenAI key yet. Run takumi hands setup openai." ]] && [[ "$(takumi hands status --json | jq -c "[.on, .ready]")" == "[false,false]" ]]'
+check "no key: start says so and starts nothing" '! takumi hands start >/dev/null 2>&1 && ! [[ -f "$run/pid" ]]'
+printf 'engine = "claude"\n' > "$HOME/.config/takumi/intent.toml"; rm -f "$HOME/.config/takumi/hands.toml"
+check "Claude Code cannot work the screen: it says which key it needs" 'takumi hands status | grep -q "Hands needs an Anthropic or OpenAI key"'
+check "go with Hands off" '! takumi hands go >/dev/null 2>&1'
+exit $status

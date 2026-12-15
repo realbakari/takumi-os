@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: The pace of Hands' model: the engine's best (default), or its quickest with the shortest thinking (fastest)
+usage: [default|fastest]
+example: takumi hands pace fastest
+risk: 0
+undo: said
+title: Hands' pace
+words: hands pace fast fastest quick quicker model think thinking speed default
+glyph: bolt
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Without a word, says the pace. Written in ~/.config/takumi/hands.toml; a running Hands keeps its model until it
+# starts again. Fastest is Claude Haiku 5.5 or OpenAI's GPT-6.1 Terra with low effort (lib/hands.sh, hands_model).
+# Exit status: 0 · 2 usage.
+if (( ! $# )); then hands_get pace; echo; exit 0; fi
+case "$1" in default|fastest) ;; *) echo "usage: takumi hands pace default|fastest" >&2; exit 2 ;; esac
+undo_note hands pace "$(hands_get pace)"
+hands_set pace "$1"
+if [[ $1 == fastest ]]; then core_done "Hands now uses its engine's quickest model and thinks briefly, from its next start."
+else core_done "Hands now uses its engine's best model, from its next start."; fi

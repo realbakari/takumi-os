@@ -12,6 +12,7 @@ import "../Look"
 import "../Look/Strip.js" as Strip
 import "../Parts"
 import "../Setup" as Setup
+import "../Hands"
 
 Item {
     id: rest
@@ -294,6 +295,8 @@ Item {
     }
     Timer { id: peekLeave; interval: 120; onTriggered: rest.peekFrom = null }
     readonly property string peekText: peekFrom ? (peekFrom.hint ?? "") : ""
+    // What Hands is doing, in the Core's words (the mark at rest and the one kept while the Core is away).
+    readonly property string handsWords: HandsState.handsWords
     // Mapped again whenever the row's layout moves (the 0 * terms only make the binding listen to them).
     readonly property real peekX: peekFrom ? peekFrom.mapToItem(rest, peekFrom.width / 2, 0).x + 0 * (row.width + peekFrom.x + peekFrom.width) : 0
 
@@ -1007,6 +1010,39 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 name: rest.poll.muted || rest.poll.volume === 0 ? "mute" : "vol"; size: Style.restIcon
             }
+        }
+        // Hands (docs/hands.md): while it works the computer with you, it says so just inside the privacy mark and
+        // like it, in full ink and still, with words: listening, the step it is on, or paused while you have the
+        // computer. The privacy mark stays the last word at rest (a settled decision). A press opens the Palette
+        // on its rows; the stop mark beside it stops it at once, and is a Tab stop wherever the Core has the keyboard.
+        Segment {
+            id: handsSeg
+            visible: HandsState.shown
+            pad: Style.space(8)
+            hint: HandsState.fastest ? Words.tr("Hands is working the computer with you, at its fastest pace · press for its rows")
+                                     : Words.tr("Hands is working the computer with you · press for its rows")
+            onHoveredChanged: rest.hover(handsSeg, hovered)
+            onClicked: rest.searchRequested("hands")
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "pointer"; size: Style.restIcon; color: Theme.foreground }
+            // At its fastest pace (takumi hands pace fastest): a small bolt, dim, beside the words.
+            Icon { visible: HandsState.fastest; anchors.verticalCenter: parent.verticalCenter; name: "bolt"; size: Style.restSmall
+                   color: Theme.withAlpha(Theme.foreground, Style.textDim) }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, Style.space(rest.compact ? 180 : 300))   // a long step is cut, never the Core
+                text: rest.handsWords
+                font.pixelSize: Style.restSmall; font.weight: Font.Medium
+            }
+        }
+        Segment {
+            id: handsStop
+            visible: HandsState.shown
+            keyboard: true
+            pad: Style.space(6)
+            hint: Words.tr("Stop Hands")
+            onHoveredChanged: rest.hover(handsStop, hovered)
+            onClicked: HandsState.stop()
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "stop"; size: Style.restIcon; color: Theme.foreground }
         }
         // Privacy: while an app records the microphone, takes the camera or captures the screen, its mark shows
         // in full ink, still, with words: who, what, for how long ("Studio · microphone · 4:12"). Ink, not the

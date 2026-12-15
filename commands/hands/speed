@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: How fast Hands' pointer travels to where it presses: slow, normal or fast
+usage: [slow|normal|fast]
+example: takumi hands speed slow
+risk: 0
+undo: said
+title: Hands' pointer speed
+words: hands pointer speed slow fast travel follow
+glyph: pointer
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Without a word, says the speed. Written in ~/.config/takumi/hands.toml; a running Hands takes it at its next act.
+# With Reduce Motion its pointer jumps whatever the speed. Exit status: 0 · 2 usage.
+if (( ! $# )); then hands_get speed; echo; exit 0; fi
+case "$1" in slow|normal|fast) ;; *) echo "usage: takumi hands speed slow|normal|fast" >&2; exit 2 ;; esac
+undo_note hands speed "$(hands_get speed)"
+hands_set speed "$1"
+case "$1" in
+  slow) core_done "Hands' pointer now travels slowly." ;;
+  normal) core_done "Hands' pointer now travels at its usual speed." ;;
+  fast) core_done "Hands' pointer now travels fast." ;;
+esac

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Give the computer back to Hands after it paused for you
+risk: 0
+title: Hands, go on
+words: hands go on carry on continue resume
+glyph: play
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands.sh" ]] && { . "$l/hands.sh"; . "$l/core.sh"; break; }; done
+declare -F hands_engine >/dev/null && declare -F core_done >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# Hands pauses when you move the pointer or press a key yourself; this says go on, as saying "go on" does.
+hands_on || core_fail 1 "Hands is not on."
+hands_tell "go on"
+core_done "Hands goes on."
