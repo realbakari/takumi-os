@@ -42,14 +42,14 @@ Sources/CoreState.qml where the Core is open, its starting query, and its notice
 Sources/Notices.qml   the notification server: apps' messages, written to notices.jsonl; do not disturb
 Sources/Companion.qml talking to Takumi: the held key, the Core's ear, the words handed to Intent, the answer said aloud (docs/voice.md)
 Sources/Approvals.qml the questions the Core asks (docs/approvals.md); AgentAct.js beside it says an agent's act and whether it can be undone, checked by test/approvals
-Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Arrival, Trace (the light along the Core's top edge as it opens),
+Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Switch (the one on/off), Arrival, Trace (the light along the Core's top edge as it opens),
                       Face (the emblem as the companion's face: its breath, its wave, its moods), Shimmer (the light along the edge while Intent thinks)
 Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Daylight.qml (the clock on an empty workspace), Screensaver.qml, Dates.js (their date in the person's language)
 Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
                       AppGrid.qml (the app row and the grid of every app), ThemeGrid.qml (visual theme gallery with live phase preview),
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
                       PipeWire output/input switcher and per-app stream mixer; SoundName.js gives a device its short name, checked by test/sound), DisplayDeck.qml (the screens' map, dragged to arrange), BatteryHistory.qml (the battery's last day, last sleep, health and charge limit, in Quick settings), Figure.qml (a figure and its unit),
-                      NetDeck.qml (in-Core Wi-Fi, VPN and Bluetooth deck), Cockpit.qml (Intent & Agent Cockpit),
+                      NetDeck.qml (in-Core Wi-Fi, VPN and Bluetooth deck), DeckGroup.qml and DeckRow.qml (a deck's rows of one kind on one surface), RowRail.qml (the current row's accent rail, the Palette's and the decks'), Cockpit.qml (Intent & Agent Cockpit),
                       Thread.qml (the steps a conversation has taken, above its row), Fingerprint.qml (a fingertip lit ridge by ridge for its progress lines),
                       WindowMenu.qml (a window's menu, from its mark at rest), RestApp.qml (an app to start, at rest with nothing open), Messages.qml (Everything today),
                       Quick.qml with Tile.qml (a disc switch), Level.qml (and LevelReading.qml, its words) and NowPlaying.qml (Quick settings), Today.qml (with Phase Solar Arc),
@@ -96,9 +96,9 @@ another from the field up, and Quick settings' tiles in a wave from the top left
 | **Today** | the day, the day's arc (the sun's path over the horizon from when dawn starts to when night does, and under it through the night, by the hours in `phase.toml`; the part already travelled in the accent; an orb where the clock is, a disc by day and a ring by night; an hour scale under the horizon, a tick every three hours and a longer one every six, lit up to now), the month in whole weeks (press a date to see what is set for it, with a dot on dates that have a reminder, and "Add reminder"), coming up, what apps said earlier and the way to Everything today | 372 wide, as tall as its content |
 | **Everything today** | every message apps sent since midnight, by app, newest first, with the buttons the app still offers, Reply typed in place, and Copy code; with nothing yet, the bell, "Nothing from your apps today", how many do not disturb held back (or that it is on) and **Back to Today** | 460 wide, as tall as its content |
 | **Keys** | native themed shortcut cheat sheet (`Super+K` or `Super+Shift+/`) grouped by Core, Strip, Harmony, Apps/Capture and Sound | 680 wide, as tall as its content |
-| **Sound** | in-Core PipeWire output/input switcher (with Bluetooth codecs), each device by its short name (`Core/SoundName.js`: "Speakers", not "MacBook Pro Speakers" cut short; Quick settings' sound level uses the same), live per-app volume sliders, **Test** on the microphone in use (five seconds of it heard as a live level, `takumi audio level --mic`, then let go; never on its own), and media controls | 440 wide, as tall as its content |
-| **Displays** | a map of the screens in proportion, each named: drag one and an outline shows where it will rest, then the Core asks "Keep this?" ([display.md](display.md)); Extend or Mirror with two screens; the chosen screen's size, rate and its own brightness (backlight or DDC/CI); scale presets and its refresh rates; Left, Right, Above and Below for the keyboard | 460 wide, as tall as its content |
-| **Connections** | Wi-Fi and Bluetooth each under a heading with its own switch (a capsule, the accent while on; Space or Enter flips it), the Wi-Fi networks in reach and how strong each is, Share Wi-Fi (a code to scan), the VPN, and the paired Bluetooth devices, each a press to connect or let go | 440 wide, as tall as its content |
+| **Sound** | in-Core PipeWire output/input switcher (with Bluetooth codecs), the outputs on one surface and the microphones on another, the one in use marked with the Palette's rail and current wash, each device by its short name (`Core/SoundName.js`: "Speakers", not "MacBook Pro Speakers" cut short; Quick settings' sound level uses the same), live per-app volume sliders, **Test** on the microphone in use (five seconds of it heard as a live level, `takumi audio level --mic`, then let go; never on its own), and media controls | 440 wide, as tall as its content |
+| **Displays** | a map of the screens in proportion, each named: drag one and an outline shows where it will rest, then the Core asks "Keep this?" ([display.md](display.md)); Extend or Mirror with two screens; the chosen screen's size, rate and its own brightness (backlight or DDC/CI); scale presets and its refresh rates; Left, Right, Above and Below for the keyboard; each kind of choice on one capsule, the chosen one the current wash with the accent's hairline | 460 wide, as tall as its content |
+| **Connections** | Wi-Fi and Bluetooth each under a heading with its own switch (`Parts/Switch.qml`: the accent while on; Space or Enter flips it), the Wi-Fi networks in reach and how strong each is on one surface, the one you are on marked with the Palette's rail and current wash, Share Wi-Fi (a code to scan), the VPN, and the paired Bluetooth devices, each a press to connect or let go | 440 wide, as tall as its content |
 | **Cockpit** | Intent & Agent Cockpit: active engine/model, recent audited `transcript.jsonl` actions, the coding agents (Claude Code, Codex, OpenCode), each Open or Install on a press through `takumi agent open` in the Core, and quick MCP/Doctor actions | 540 wide, as tall as its content |
 
 Rest details:
@@ -322,7 +322,7 @@ Quick settings details:
   its result at once, and a read that started before the press is dropped.
 - A press switches a tile by running the same command a Palette row runs
   (`takumi switch wifi`, `takumi power awake 60`, `takumi power profile`…).
-  A tile's icon stands bare; on, the disc takes a faint wash and a hairline
+  A tile's icon stands bare on its disc's fill, with no outline; on, the disc takes a faint wash and a hairline
   of the accent and its icon the accent, and the words under it stay grey,
   so several switches on are not a row of solid colour. Names are regular
   weight, not bold. The open Core itself does not glow: its accent glow and
@@ -650,14 +650,16 @@ over the surface, and a wash stays between 4 and 10%:
 |---|---|
 | hover / selected / pressed fill | 0.05 / 0.10 of the accent / 0.10 (a press also scales) |
 | the Core's fill, at rest / open | 0.94 / 0.985 of the surface (open, window edges must not show through) |
-| a switch, off / on | 0.055 / 0.17 of the accent |
+| a resting control in the Core (a switch's disc off, a level, a pill) / a disc on | 0.08, 0.12 on a light theme (`fillRest`) / 0.17 of the accent |
 | field fill | 0.06 |
 | hairline / top highlight | 0.11 / 0.07 |
 | dim (and micro) / faint text | fitted per theme and phase, from 0.78 / 0.59, to read at 4.5:1 (`text_dim`, `text_faint`, [phase-themes.md](phase-themes.md)) |
 | scrim | 0.30 of the background |
 
-The same numbers serve kiln (light) and void (black); there is no light or
-dark branch anywhere in the QML. The one exception to the palette is a code a
+The same numbers serve kiln (light) and void (black), with two exceptions
+that branch on the theme's mode: a hairline is stronger on a light ground
+(`Parts/Bevel.qml`), and so is a resting control's fill in the Core
+(`fillRest`), since a faint wash of a soft ink on paper all but vanishes. The one exception to the palette is a code a
 phone camera reads: it is always near-black on white (`codeInk`,
 `codePaper`), so every camera reads it in every theme. The unlit arcs of the
 Wi-Fi mark are its colour at 0.22.
@@ -670,7 +672,9 @@ press and selection tints take 120 ms (`recolor`), a label or glyph changing
 in place 220 ms (`swap`), a section opening 260 ms (`fold`), and things
 already on screen move point to point in 167 to 333 ms (the values in
 `Look/Style.qml`). Raised controls and the Core's contour are one hairline
-(`Parts/Bevel.qml`), the accent's only while on or chosen: no sheen, grain or
+(`Parts/Bevel.qml`), the accent's only while on or chosen; inside the Core a
+resting control has no line at all, only its fill (one mark per control,
+[design-language.md](design-language.md)): no sheen, grain or
 light that follows the pointer, since a press already scales and tints.
 Launcher icons retain full colour and lift on hover when motion is enabled. The thumb in `Level.qml` magnifies nearby scale marks using
 their distance from its centre. Reduced motion keeps the marks fixed and
@@ -680,7 +684,10 @@ of its own size, because Qt's software renderer paints a Shape past the clip
 of a scrolled list; the clip holds a layer.
 The open scrim draws an optical smoke gradient (`Scrim.qml`), and the Sky shifts with subtle Strip-coupled depth parallax as you move across
 columns. An explicit Glass off setting and the high-contrast themes keep the Core solid. Otherwise glass opacity adapts automatically to light vs. dark themes (tunable
-via `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`). The Core's
+via `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`), and the
+glass takes 10% of the phase's light at the surface's own brightness
+(`Style.skyTint`, `Look/Sky.js` `tone()`, docs/design-language.md, One
+material), once per palette applied. The Core's
 morph is 333 ms on a slight spring. Retints are 1.5 s.
 Press scale is 0.975, given on press-down, quick and without bounce (Quick
 settings' discs, app and emoji tiles, a notice's buttons), and the hit area

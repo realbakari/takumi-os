@@ -308,7 +308,8 @@ the bottom right. The maker's icon is set on it whole, its own canvas and
 margins included, at two thirds of the box (a little more under 32 pixels),
 in its own proportions. Makers draw their icons to keylines on their canvas,
 so this gives every logo the same optical size without touching it. An app
-with no icon gets the plate with its name's first letter.
+with no icon gets the plate with a window drawn on it in ink (`window` in
+`Look/Icons.js`, half the box), its name beside it or under it.
 
 **Takumi's own icons** (`default/app-faces`) are drawn to the rules in
 [design-language.md](design-language.md#app-icons): the emblem's tile in a

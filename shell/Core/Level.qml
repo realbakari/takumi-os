@@ -26,11 +26,13 @@ Rectangle {
 
     implicitHeight: Style.levelHeight
     radius: height / 2
-    color: Theme.tint(0.07)
+    // Its fill alone at rest (one mark per control); the accent's hairline only while it is held.
+    color: Theme.tint(Style.fillRest)
     Bevel {
         radius: parent.radius; z: 1
         down: level.dragging
         lit: level.dragging
+        rim: false
     }
     activeFocusOnTab: true
 

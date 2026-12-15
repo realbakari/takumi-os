@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../Look"
 import "../Parts"
+import "../Look/Sky.js" as Sky
 
 PanelWindow {
     id: win
@@ -37,6 +38,22 @@ PanelWindow {
     onHearingKeyChanged: if (hearingKey) Qt.callLater(() => voiceView.focusKeys())
     // A theme chosen: the Core's light runs in the new accent as the Sky opens (Sky/SkyCanvas.qml).
     Connections { target: Theme; function onNameChanged() { trace.play(); } }
+    // The time of day in the glass: the surface with Style.skyTint of the phase's light, amber at dawn, cold at
+    // night, at the surface's own brightness (Look/Sky.js tone()). Taken once per palette applied (Theme.revision:
+    // a theme, a phase, a look at either), never per frame. The high-contrast themes and glass off keep the plain
+    // surface. The capsule, the mark kept while it is away and the word above it are one material, so all three wear it.
+    property color skyTone: Theme.surface
+    function takeSkyTone() {
+        skyTone = Theme.glassAllowed
+            ? Sky.tone(Theme.hex(Theme.surface), Theme.phase, Style.skyTint, Theme.hex(Theme.foreground), Theme.textFaint)
+            : Theme.surface;
+    }
+    Component.onCompleted: takeSkyTone()
+    Connections {
+        target: Theme
+        function onRevisionChanged() { win.takeSkyTone(); }
+        function onGlassAllowedChanged() { win.takeSkyTone(); }
+    }
     // Slide away when the focused column on this output fills the strip (maximized or fullscreen).
     readonly property bool hidden: {
         // Something to say (an urgent message, Takumi's own notice) brings the Core back over a full-screen
@@ -87,7 +104,7 @@ PanelWindow {
         width: keptRow.implicitWidth + Style.space(20)
         height: Style.space(26)
         radius: height / 2
-        color: Theme.surface
+        color: win.skyTone
         border.width: Style.hairline
         border.color: Theme.tint(Style.rimMid)
         // The Core's own contour, so the pill keeps its edge on a white window or a black one.
@@ -221,11 +238,12 @@ PanelWindow {
             readonly property real fillAlpha: !Theme.glassAllowed ? 1
                 : Style.glow ? Style.glassAlpha(expanded, Theme.mode === "light")
                 : expanded ? Style.coreFillOpen : Style.coreFill
-            color: Theme.withAlpha(Theme.surface, fillAlpha)
+            color: Theme.withAlpha(win.skyTone, fillAlpha)
             clip: true
 
-            // No sheen, sky tint, emblem wash or grain: the Core is its fill, its contour and what it says. The
-            // Sky shows through it where glass is on; the accent is kept for what is selected or to be done.
+            // No sheen, emblem wash or grain: the Core is its fill (the surface in the phase's light, skyTone), its
+            // contour and what it says. The Sky shows through it where glass is on; the accent is kept for what is
+            // selected or to be done, so the tint is the phase's light and never the accent.
 
             Rest {
                 id: rest
@@ -422,7 +440,7 @@ PanelWindow {
         width: peekLabel.implicitWidth + Style.space(22)
         height: Style.peekHeight
         radius: height / 2
-        color: Theme.withAlpha(Theme.surface, Style.coreFill)
+        color: Theme.withAlpha(win.skyTone, Style.coreFill)
         border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
         Elevation { anchors.fill: parent; radius: parent.radius; level: 16; z: -1 }
         x: Math.max(Style.gap, Math.min(win.width - width - Style.gap, capsule.x + rest.x + rest.peekX - width / 2))

@@ -104,22 +104,20 @@ Item {
             elide: Text.ElideRight
         }
     }
-    // An album's picture, or its first letter on a faint tile when it has none.
+    // An album's picture, or, when it has none, headphones in faint ink on a faint tile (the mark the Core's
+    // Now playing shows without a picture): two fifths of the tile, never past 48, so a large tile stays quiet.
     component Cover: Rectangle {
         id: cover
         property string source: ""
-        property string letter: ""
         radius: Style.rowRadius
         color: Theme.tint(Style.fillTile)
         clip: true
-        Label {
+        Icon {
             anchors.centerIn: parent
             visible: art.status !== Image.Ready
-            text: cover.letter.charAt(0).toUpperCase()
-            font.pixelSize: Style.display
-            tracked: false; font.letterSpacing: Style.display * Style.headingTracking
-            font.weight: Font.DemiBold
-            dim: Style.textFaint
+            name: "headphones"
+            size: Math.min(Style.space(48), Math.max(Style.iconSmall, Math.round(Math.min(cover.width, cover.height) * 0.4)))
+            color: Theme.withAlpha(Theme.foreground, Style.textFaint)
         }
         Image {
             id: art
@@ -157,7 +155,6 @@ Item {
             width: Math.min(parent.width, Sizes.cover)
             height: width
             source: page.song ? page.song.cover : ""
-            letter: page.song ? (page.song.b || page.song.t) : ""
         }
         Head { text: !page.song ? Words.tr("Nothing playing") : page.now.paused ? Words.tr("Paused") : Words.tr("Playing") }
         Column {
@@ -200,7 +197,6 @@ Item {
                     width: page.wide ? Sizes.tile : Sizes.row
                     height: width
                     source: again.a ? again.a.cover : ""
-                    letter: again.a ? again.a.title : ""
                     opacity: again.pressed ? 0.85 : 1
                 }
                 Column {
@@ -419,7 +415,6 @@ Item {
                     width: parent.width
                     height: width
                     source: tile.modelData.cover
-                    letter: tile.modelData.title
                     opacity: tile.pressed ? 0.85 : 1
                 }
                 // Focus is the shell's ring around the picture; what plays is its name in the accent and the dot.
@@ -466,7 +461,6 @@ Item {
                     width: Sizes.tile * 0.66
                     height: width
                     source: album.a ? album.a.cover : ""
-                    letter: album.a ? album.a.title : ""
                 }
                 Column {
                     width: parent.width - small.width - Style.stepBlock

@@ -1,7 +1,8 @@
 // Connections, the Core grown from Quick settings' Wi-Fi and Bluetooth: the networks in reach and how strong
 // each is, sharing this Wi-Fi as a code to scan, the VPN, and the paired devices, each a press to connect or
-// let go. Wi-Fi and Bluetooth each have their switch beside their heading, so either can be turned on or off
-// here without going back to Quick settings. Esc goes back to Quick settings.
+// let go. Wi-Fi and Bluetooth each have their switch (Parts/Switch.qml) beside their heading, so either can be
+// turned on or off here without going back to Quick settings. Each kind's rows share one surface (DeckGroup,
+// DeckRow), the one you are on marked as the Palette marks its current row. Esc goes back to Quick settings.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -48,36 +49,6 @@ FocusScope {
         }
     }
 
-    // A radio's switch: a capsule track with a knob, the accent while on. Space or Enter flips it.
-    component RadioSwitch: Rectangle {
-        id: sw
-        property bool on: false
-        property string name: ""
-        signal flipped()
-        width: Style.space(36); height: Style.space(20); radius: height / 2
-        activeFocusOnTab: true
-        color: on ? Theme.accentTint(0.85) : Theme.tint(swArea.containsMouse ? 0.22 : 0.16)
-        Behavior on color { ColorAnimation { duration: Style.recolor } }
-        border.width: Style.hairline; border.color: on ? Theme.accentTint(Style.rimLit) : Theme.tint(0.18)
-        Accessible.role: Accessible.CheckBox
-        Accessible.name: name
-        Accessible.checkable: true
-        Accessible.checked: on
-        Accessible.onToggleAction: sw.flipped()
-        Accessible.onPressAction: sw.flipped()
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat) sw.flipped(); event.accepted = true; }
-        }
-        Rectangle {
-            width: sw.height - Style.space(4); height: width; radius: width / 2
-            anchors.verticalCenter: parent.verticalCenter
-            x: sw.on ? sw.width - width - Style.space(2) : Style.space(2)
-            Behavior on x { enabled: !Style.reduceMotion; NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-            color: sw.on ? Theme.surface : Theme.withAlpha(Theme.foreground, 0.85)
-        }
-        FocusRing {}
-        MouseArea { id: swArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sw.flipped() }
-    }
     // A section's heading, its switch at the end of the line.
     component Heading: Item {
         id: head
@@ -86,10 +57,10 @@ FocusScope {
         signal flipped()
         width: parent.width; height: Style.space(24)
         Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: head.text }
-        RadioSwitch {
+        Switch {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            name: head.text; on: head.on
-            onFlipped: head.flipped()
+            name: head.text; checked: head.on
+            onToggled: head.flipped()
         }
     }
 
@@ -130,8 +101,8 @@ FocusScope {
                 spacing: Style.space(10)
                 Pressable {
                     width: Style.space(30); height: width; radius: width / 2
-                    accessibleName: Words.tr("Back to Quick settings"); raised: true
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
+                    accessibleName: Words.tr("Back to Quick settings"); raised: true; rim: false
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: net.core.quick()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; rotation: 180 }
                 }
@@ -151,7 +122,7 @@ FocusScope {
                 Pressable {
                     width: vpnLbl.implicitWidth + Style.space(16); height: Style.space(26); radius: height / 2
                     accessibleName: Words.tr("VPN settings")
-                    color: net.poll.vpn !== "" ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover * 2) : Theme.tint(Style.fillTile)
+                    color: net.poll.vpn !== "" ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: net.core.search("vpn")
                     Label { id: vpnLbl; anchors.centerIn: parent; text: net.poll.vpn !== "" ? net.poll.vpn : "VPN"; font.pixelSize: Style.caption
                         color: net.poll.vpn !== "" ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim) }
@@ -169,32 +140,37 @@ FocusScope {
                 onFlipped: net.flip("wifi", ["takumi", "switch", "wifi"])
             }
             Label { visible: !(net.st.wifi === "on" || net.st.wifi === "off"); micro: true; text: Words.tr("Wi-Fi") }
-            Repeater {
-                model: net.st.wifi === "off" ? [] : net.wifiRows
-                delegate: Pressable {
-                    id: wRow
-                    required property var modelData
-                    readonly property bool none: modelData.id === "wifi:none"   // no Wi-Fi card: a line of words, not a network
-                    readonly property bool isOn: !none && String(modelData.subtitle ?? "").startsWith("Connected")   // words: reads the Palette row's English, not shown
-                    width: parent.width; height: Style.rowHeight
-                    radius: Style.rowRadius; raised: isOn
-                    accessibleName: (modelData.title ?? "") + ". " + (modelData.subtitle ?? "")
-                    color: isOn ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                    onClicked: if (!wRow.none) net.core.search(wRow.isOn ? "share wifi" : (wRow.modelData.title ?? "wifi"))
-                    Item {
-                        id: sig; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter
-                        width: Style.iconSmall; height: Style.iconSmall
-                        SignalIcon {
-                            visible: !wRow.none
-                            bars: wRow.modelData.bars ?? 3; size: Style.iconSmall
-                            color: wRow.isOn ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78)
+            DeckGroup {
+                visible: wifiList.count > 0
+                Repeater {
+                    id: wifiList
+                    model: net.st.wifi === "off" ? [] : net.wifiRows
+                    delegate: DeckRow {
+                        id: wRow
+                        required property var modelData
+                        required property int index
+                        readonly property bool none: modelData.id === "wifi:none"   // no Wi-Fi card: a line of words, not a network
+                        readonly property bool isOn: !none && String(modelData.subtitle ?? "").startsWith("Connected")   // words: reads the Palette row's English, not shown
+                        height: Style.rowHeight
+                        current: isOn
+                        above: index > 0 ? wifiList.itemAt(index - 1) : null
+                        accessibleName: (modelData.title ?? "") + ". " + (modelData.subtitle ?? "")
+                        onClicked: if (!wRow.none) net.core.search(wRow.isOn ? "share wifi" : (wRow.modelData.title ?? "wifi"))
+                        Item {
+                            id: sig; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter
+                            width: Style.iconSmall; height: Style.iconSmall
+                            SignalIcon {
+                                visible: !wRow.none
+                                bars: wRow.modelData.bars ?? 3; size: Style.iconSmall
+                                color: wRow.isOn ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78)
+                            }
+                            Icon { visible: wRow.none; name: "wired"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.78) }
                         }
-                        Icon { visible: wRow.none; name: "wired"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.78) }
-                    }
-                    Column {
-                        anchors { left: sig.right; leftMargin: Style.space(10); right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                        Label { width: parent.width; text: wRow.modelData.title ?? ""; font.weight: wRow.isOn ? Font.DemiBold : Font.Medium }
-                        Label { width: parent.width; text: wRow.modelData.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
+                        Column {
+                            anchors { left: sig.right; leftMargin: Style.space(10); right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
+                            Label { width: parent.width; text: wRow.modelData.title ?? ""; font.weight: wRow.isOn ? Font.DemiBold : Font.Medium }
+                            Label { width: parent.width; text: wRow.modelData.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
+                        }
                     }
                 }
             }
@@ -210,29 +186,34 @@ FocusScope {
                 onFlipped: net.flip("bt", ["takumi", "switch", "bluetooth"])
             }
             Label { visible: !(net.st.bt === "on" || net.st.bt === "off"); micro: true; text: Words.tr("Bluetooth") }
-            Repeater {
-                model: net.st.bt === "off" ? [] : net.btRows
-                delegate: Pressable {
-                    id: bRow
-                    required property var modelData
-                    readonly property bool isOn: String(modelData.subtitle ?? "").startsWith("Connected")   // words: reads the Palette row's English, not shown
-                    width: parent.width; height: Style.rowHeight
-                    radius: Style.rowRadius; raised: isOn
-                    accessibleName: (modelData.title ?? "") + ". " + (modelData.subtitle ?? "")
-                    color: isOn ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
-                    onClicked: {
-                        if (bRow.modelData.converse) net.core.search("bluetooth");
-                        else if (bRow.modelData.run) { Quickshell.execDetached(bRow.modelData.run); settle.restart(); }
-                    }
-                    Icon {
-                        id: bIc; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter
-                        name: bRow.modelData.glyph || "bt"; size: Style.iconSmall
-                        color: bRow.isOn ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78)
-                    }
-                    Column {
-                        anchors { left: bIc.right; leftMargin: Style.space(10); right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
-                        Label { width: parent.width; text: bRow.modelData.title ?? ""; font.weight: bRow.isOn ? Font.DemiBold : Font.Medium }
-                        Label { width: parent.width; text: bRow.modelData.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
+            DeckGroup {
+                visible: btList.count > 0
+                Repeater {
+                    id: btList
+                    model: net.st.bt === "off" ? [] : net.btRows
+                    delegate: DeckRow {
+                        id: bRow
+                        required property var modelData
+                        required property int index
+                        readonly property bool isOn: String(modelData.subtitle ?? "").startsWith("Connected")   // words: reads the Palette row's English, not shown
+                        height: Style.rowHeight
+                        current: isOn
+                        above: index > 0 ? btList.itemAt(index - 1) : null
+                        accessibleName: (modelData.title ?? "") + ". " + (modelData.subtitle ?? "")
+                        onClicked: {
+                            if (bRow.modelData.converse) net.core.search("bluetooth");
+                            else if (bRow.modelData.run) { Quickshell.execDetached(bRow.modelData.run); settle.restart(); }
+                        }
+                        Icon {
+                            id: bIc; x: Style.space(12); anchors.verticalCenter: parent.verticalCenter
+                            name: bRow.modelData.glyph || "bt"; size: Style.iconSmall
+                            color: bRow.isOn ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.78)
+                        }
+                        Column {
+                            anchors { left: bIc.right; leftMargin: Style.space(10); right: parent.right; rightMargin: Style.space(12); verticalCenter: parent.verticalCenter }
+                            Label { width: parent.width; text: bRow.modelData.title ?? ""; font.weight: bRow.isOn ? Font.DemiBold : Font.Medium }
+                            Label { width: parent.width; text: bRow.modelData.subtitle ?? ""; font.pixelSize: Style.caption; dim: Style.textDim }
+                        }
                     }
                 }
             }

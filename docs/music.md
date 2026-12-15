@@ -66,7 +66,7 @@ artist, else its artist, and its name; an album whose songs have different artis
 
 An album's picture is the image in its folder called cover, folder, front or album (JPEG, PNG or WebP), else
 the picture inside its first song, made once into a 480 pixel square JPEG in the cache by ffmpeg. An album
-with neither is drawn as its first letter on a faint tile, and is not looked at again. Nothing leaves this
+with neither is drawn as headphones in faint ink on a faint tile, and is not looked at again. Nothing leaves this
 computer.
 
 ## The window

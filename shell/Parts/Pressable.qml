@@ -7,6 +7,9 @@ Rectangle {
     id: root
     property bool selected: false
     property bool raised: false            // a button on a surface, not a row: it gets a control's outline
+    // rim: false is the open Core's rule, one mark per control: a raised control there is its fill alone at rest
+    // (Style.fillRest), and its outline comes only while it is on or chosen (selected). Apps keep the rim.
+    property bool rim: true
     property alias hovered: area.containsMouse
     property alias pressed: area.pressed
     signal clicked()
@@ -28,13 +31,14 @@ Rectangle {
     radius: Style.rowRadius
     // A raised control keeps a faint fill at rest, so on a light theme it still reads as a control and not
     // as text with a ghost outline; hover and press add to it.
-    readonly property real restFill: raised ? Style.fillTile : 0
+    readonly property real restFill: raised ? (rim ? Style.fillTile : Style.fillRest) : 0
     color: pressed ? Theme.tint(restFill + Style.fillPressed) : selected ? Theme.accentTint(Style.fillSelected) : hovered ? Theme.tint(restFill + Style.fillHover) : restFill > 0 ? Theme.tint(restFill) : "transparent"
     Behavior on color { ColorAnimation { duration: Style.recolor } }
     scale: pressed ? Style.press : 1
     Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
     Bevel {
         visible: root.raised
+        rim: root.rim
         radius: root.radius
         down: root.pressed
         lit: root.selected

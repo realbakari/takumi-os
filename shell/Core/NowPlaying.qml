@@ -37,13 +37,9 @@ Rectangle {
         return m + ":" + (r < 10 ? "0" : "") + r;
     }
     radius: Style.tileRadius
-    color: Theme.tint(Style.fillTile)
+    color: Theme.tint(Style.fillRest)
     clip: true
-    Bevel {
-        radius: card.radius
-        down: seekArea.pressed
-        lit: false   // the pause glyph and the moving bar already say it plays
-    }
+    // No outline: one mark per control, and the card is its fill. The pause glyph and the moving bar say it plays.
 
     // The position is read when asked for; asking once a second moves the seek bar and timestamp.
     Timer {

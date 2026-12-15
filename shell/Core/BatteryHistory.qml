@@ -203,8 +203,8 @@ Item {
                 id: limitButton
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: limitLabel.implicitWidth + Style.space(18); height: Style.space(26); radius: height / 2
-                accessibleName: limitLabel.text; raised: true
-                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                accessibleName: limitLabel.text; raised: true; rim: false
+                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                 onClicked: {
                     if (!hist.core) return;
                     const w = limit.want;

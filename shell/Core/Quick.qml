@@ -155,30 +155,31 @@ FocusScope {
                 Pressable {
                     visible: !quick.stopping && !quick.history
                     width: Style.space(36); height: width; radius: width / 2
-                    accessibleName: Words.tr("Everything today"); raised: true
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
+                    accessibleName: Words.tr("Everything today"); raised: true; rim: false
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: quick.core.messages()
                     // Earlier today's mark, not the bell: the bell is Do not disturb's, two discs below.
                     Icon { anchors.centerIn: parent; name: "history"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
                 }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
-                    accessibleName: Words.tr("Intent Cockpit"); raised: true
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
+                    accessibleName: Words.tr("Intent Cockpit"); raised: true; rim: false
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: quick.core.cockpit()
                     Icon { anchors.centerIn: parent; name: "pulse"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
                 }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
-                    accessibleName: Words.tr("Lock"); raised: true
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
+                    accessibleName: Words.tr("Lock"); raised: true; rim: false
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: { Quickshell.execDetached(["takumi", "lock"]); quick.core.close(); }
                     Icon { anchors.centerIn: parent; name: "lock"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, 0.85) }
                 }
                 Pressable {
                     width: Style.space(36); height: width; radius: width / 2
-                    accessibleName: quick.stopping ? Words.tr("Back to Quick settings") : Words.tr("Sleep, restart, shut down or log out"); raised: true
-                    color: quick.stopping ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
+                    accessibleName: quick.stopping ? Words.tr("Back to Quick settings") : Words.tr("Sleep, restart, shut down or log out"); raised: true; rim: false
+                    selected: quick.stopping   // on: the accent's wash and hairline, as a disc that is on
+                    color: quick.stopping ? Theme.accentTint(Style.fillTileOn) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: { quick.stopping = !quick.stopping; quick.history = false; quick.armed = ""; }
                     Icon { anchors.centerIn: parent; name: quick.stopping ? "cross" : "power"; size: Style.iconSmall; color: quick.stopping ? Theme.accent : Theme.withAlpha(Theme.foreground, 0.85) }
                 }
@@ -294,8 +295,8 @@ FocusScope {
                 Pressable {
                     id: soundMore
                     width: Style.levelHeight; height: Style.levelHeight; radius: height / 2
-                    accessibleName: Words.tr("Sound outputs and app volumes"); raised: true
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    accessibleName: Words.tr("Sound outputs and app volumes"); raised: true; rim: false
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: quick.core.sound()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                 }
@@ -307,9 +308,9 @@ FocusScope {
                 id: screensDoor
                 visible: (quick.st.brightness ?? -1) < 0 && (quick.st.screens ?? 1) > 1
                 width: parent.width; height: Style.levelHeight; radius: height / 2
-                accessibleName: Words.tr("Displays") + ", " + screensWords.text; raised: true
+                accessibleName: Words.tr("Displays") + ", " + screensWords.text; raised: true; rim: false
                 activeFocusOnTab: true
-                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                 onClicked: quick.core.display()
                 Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { screensDoor.clicked(); event.accepted = true; } }
                 FocusRing {}
@@ -339,8 +340,8 @@ FocusScope {
                 Pressable {
                     id: displayMore
                     width: Style.levelHeight; height: Style.levelHeight; radius: height / 2
-                    accessibleName: Words.tr("Displays"); raised: true
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    accessibleName: Words.tr("Displays"); raised: true; rim: false
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: quick.core.display()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                 }
@@ -445,9 +446,9 @@ FocusScope {
                     readonly property real shares: capRow.labels.reduce((n, w) => n + w.length + 6, 0)
                     width: (parent.width - Style.tileGap * 3) * share; height: Style.space(38)
                     radius: height / 2
-                    accessibleName: stop ? Words.tr("Stop recording") : modelData.label; raised: true
+                    accessibleName: stop ? Words.tr("Stop recording") : modelData.label; raised: true; rim: false
                     activeFocusOnTab: true
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: stop ? Quickshell.execDetached(["takumi", "screen", "record", "stop"]) : quick.capture(modelData.run)
                     Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { cap.clicked(); event.accepted = true; } }
                     FocusRing {}

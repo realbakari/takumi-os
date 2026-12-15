@@ -462,5 +462,37 @@ if command -v node >/dev/null; then
 fi
 check "sky dates: the screensaver and the reading on an empty strip follow the language" '! grep -q "\"dddd d MMMM\")" shell/Sky/Screensaver.qml shell/Sky/Daylight.qml && grep -q "Dates.dayMonth" shell/Sky/Screensaver.qml && grep -q "Dates.dayMonth" shell/Sky/Daylight.qml'
 
+# --- The Core in the phase's light (shell/Look/Sky.js tone(), Style.skyTint): every theme Takumi ships, in all four
+# phases, the surface as render fits it (theme_merged, theme_roles), toned as the Core tones it. Text and faint text
+# keep 4.5:1 on it, faint text reads no worse than on the plain surface, and the hue moves at dawn and dusk.
+if command -v node >/dev/null; then
+  for th in themes/*/; do
+    for ph in dawn day dusk night; do
+      merged=$(lib theme_merged "$th/theme.toml" "$ph")
+      faint=$(lib theme_roles <<< "$merged" | sed -n 's/^text_faint=//p')
+      printf '%s %s %s %s %s\n' "$(basename "$th")" "$ph" "$(sed -n 's/^surface=//p' <<< "$merged")" "$(sed -n 's/^foreground=//p' <<< "$merged")" "$faint"
+    done
+  done > "$t/tone.in"
+  amount=$(sed -n 's/^ *readonly property real skyTint: *\([0-9.]*\).*/\1/p' shell/Look/Style.qml)
+  node -e '
+    const fs = require("fs");
+    const src = fs.readFileSync("shell/Look/Sky.js", "utf8").replace(/^\.pragma .*$/m, "");
+    const sky = new Function(src + "; return { tone: tone };")();
+    for (const line of fs.readFileSync(process.argv[1], "utf8").trim().split("\n")) {
+      const [name, phase, surface, ink, faint] = line.split(" ");
+      console.log(line + " " + sky.tone(surface, phase, Number(process.argv[2]), ink, Number(faint)));
+    }' "$t/tone.in" "$amount" > "$t/tone.out"
+  toned=$(awk "$(sed -n "/^theme_awk='/,/^'/p" lib/theme.sh | sed "1s/^theme_awk='//; \$d")"'
+    { sf = $3; fg = $4; fa = $5; tn = $6
+      if (ratio(fg, tn) < 4.5 || ratio(mixhex(fg, tn, fa), tn) < 4.5 || ratio(mixhex(fg, tn, fa), tn) < ratio(mixhex(fg, sf, fa), sf) - 0.005) bad = bad " " $1 "/" $2
+      if (($2 == "dawn" || $2 == "dusk") && tn != sf) moved++
+      n++ }
+    END { printf "%d %d%s", n, moved, bad }' "$t/tone.out")
+  check "the Core in the phase's light reads at 4.5:1 in every theme and phase (rows, toned at dawn and dusk, failures: $toned)" \
+    '[[ "$amount" =~ ^0\.(0[89]|1[0-2])$ ]] && read -r rows moved rest <<< "$toned" && (( rows == $(ls -d themes/*/ | wc -l) * 4 && moved * 10 >= rows * 4 )) && [[ -z "${rest:-}" ]]'
+fi
+check "the Core's body is the surface in the phase's light, taken once per palette" 'grep -q "Sky.tone(Theme.hex(Theme.surface), Theme.phase, Style.skyTint" shell/Core/Core.qml && grep -q "function onRevisionChanged() { win.takeSkyTone(); }" shell/Core/Core.qml && grep -q "color: Theme.withAlpha(win.skyTone, fillAlpha)" shell/Core/Core.qml'
+check "no comment promises a solar azimuth the code does not have" '! grep -rqi "azimuth" shell/'
+
 echo "   $checks look checks against fake tools"
 exit $status

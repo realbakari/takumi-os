@@ -177,6 +177,37 @@ FocusScope {
         settle.restart();
     }
 
+    // One kind's choices (Extend or Mirror, the scales, the rates, the sides) on one capsule, as a deck's rows of a
+    // kind share one surface (DeckGroup.qml): its fill alone, a hairline between choices that steps aside beside a
+    // lit one, and the chosen one the current row's wash (Style.fillCurrent) with the accent's hairline.
+    component ChoiceBar: Rectangle {
+        id: bar
+        default property alias choices: line.data
+        width: parent.width; height: Style.space(36)
+        radius: height / 2
+        color: Theme.tint(Style.fillRest)
+        Row { id: line; x: Style.stepHair; y: Style.stepHair; width: bar.width - Style.stepHair * 2; height: bar.height - Style.stepHair * 2 }
+    }
+    component Choice: Pressable {
+        id: choice
+        property bool chosen: false
+        property Item before: null         // the choice to its left; none for the first
+        property int count: 1              // how many share the bar
+        readonly property bool lit: chosen || hovered || pressed
+        width: parent.width / count; height: parent.height
+        radius: height / 2
+        raised: chosen; rim: false; selected: chosen
+        Accessible.checkable: true
+        Accessible.checked: chosen
+        color: pressed ? Theme.tint(Style.fillPressed) : chosen ? Theme.tint(Style.fillCurrent) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+        Rectangle {
+            visible: choice.before !== null && !choice.lit && !choice.before.lit
+            x: -Style.hairline; anchors.verticalCenter: parent.verticalCenter
+            width: Style.hairline; height: parent.height - Style.stepBlock
+            color: Theme.tint(Style.lineHair)
+        }
+    }
+
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace) { core.quick(); event.accepted = true; }
         else if (event.key === Qt.Key_Left && outputs.length > 1) { picked = outputs[(selectedIndex + outputs.length - 1) % outputs.length].name; event.accepted = true; }
@@ -199,8 +230,8 @@ FocusScope {
                 spacing: Style.space(10)
                 Pressable {
                     width: Style.space(30); height: width; radius: width / 2
-                    accessibleName: Words.tr("Back to Quick settings"); raised: true
-                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(0.11) : Theme.tint(0.06)
+                    accessibleName: Words.tr("Back to Quick settings"); raised: true; rim: false
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     onClicked: studio.core.quick()
                     Icon { anchors.centerIn: parent; name: "chevron"; size: Style.iconSmall; rotation: 180 }
                 }
@@ -210,27 +241,28 @@ FocusScope {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: moreLbl.implicitWidth + Style.space(18); height: Style.space(26); radius: height / 2
                 accessibleName: Words.tr("All display settings")
-                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover * 2) : Theme.tint(Style.fillTile)
+                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                 onClicked: studio.core.search("display")
                 Label { id: moreLbl; anchors.centerIn: parent; text: Words.tr("Resolutions"); font.pixelSize: Style.caption; dim: Style.textDim }
             }
         }
 
         // Extend or Mirror, with two screens or more: two halves of one capsule, the one in use lit.
-        Row {
+        ChoiceBar {
             visible: studio.outputs.length > 1
-            width: parent.width; spacing: Style.space(6)
             Repeater {
+                id: modes
                 model: [
                     { on: false, label: Words.tr("Extend"), hint: Words.tr("Each screen shows its own windows") },
                     { on: true,  label: Words.tr("Mirror"), hint: Words.tr("The other screens show the built-in one") }
                 ]
-                delegate: Pressable {
+                delegate: Choice {
                     required property var modelData
+                    required property int index
                     readonly property bool inUse: (studio.mirror === "on") === modelData.on
-                    width: (parent.width - Style.space(6)) / 2; height: Style.space(32); radius: height / 2; raised: inUse
+                    count: 2; chosen: inUse
+                    before: index > 0 ? modes.itemAt(index - 1) : null
                     accessibleName: modelData.label + ". " + modelData.hint
-                    color: inUse ? Theme.tint(Style.fillSelected) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                     onClicked: studio.setMirror(modelData.on)
                     Label { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Style.space(16)); fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
                             text: modelData.label; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, parent.inUse ? 1 : Style.textDim) }
@@ -289,12 +321,12 @@ FocusScope {
                     z: held ? 2 : 1
                     width: modelData.w * stage.fit; height: modelData.h * stage.fit
                     radius: Style.slotRadius
-                    color: cur || held ? Theme.accentTint(Style.fillTileOn) : area.containsMouse ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
+                    color: cur || held ? Theme.accentTint(Style.fillTileOn) : area.containsMouse ? Theme.tint(Style.fillRest + Style.fillHover) : Theme.tint(Style.fillRest)
                     Behavior on color { ColorAnimation { duration: Style.recolor } }
                     Accessible.role: Accessible.Button
                     Accessible.name: copy ? Words.tr("{screen}, {scale}%, shows the built-in screen", { screen: modelData.label, scale: modelData.scale })
                                          : Words.tr("{screen}, {scale}%", { screen: modelData.label, scale: modelData.scale })
-                    Bevel { radius: parent.radius; down: area.pressed; lit: mon.cur }
+                    Bevel { radius: parent.radius; down: area.pressed; lit: mon.cur; rim: false }   // the chosen screen alone has an outline
                     Column {
                         anchors.centerIn: parent; width: parent.width - Style.space(8); spacing: Style.space(2)
                         Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: mon.modelData.label; font.pixelSize: Style.caption; color: Theme.foreground }
@@ -369,16 +401,17 @@ FocusScope {
             visible: studio.selectedOut !== null
             width: parent.width; spacing: Style.space(6)
             Label { micro: true; text: Words.tr("Scale") }
-            Row {
-                width: parent.width; spacing: Style.space(6)
+            ChoiceBar {
                 Repeater {
+                    id: scales
                     model: [100, 125, 150, 175, 200]
-                    delegate: Pressable {
+                    delegate: Choice {
                         required property int modelData
-                        readonly property bool activeScale: studio.selectedOut && studio.selectedOut.scale === modelData
-                        width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: height / 2; raised: activeScale
+                        required property int index
+                        readonly property bool activeScale: !!studio.selectedOut && studio.selectedOut.scale === modelData
+                        count: 5; chosen: activeScale
+                        before: index > 0 ? scales.itemAt(index - 1) : null
                         accessibleName: Words.tr("Scale {n}%", { n: modelData })
-                        color: activeScale ? Theme.tint(Style.fillSelected) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         // Through takumi display scale, in the Core: the screen changes, then "Keep this?" with a
                         // countdown, and it goes back by itself unless kept, as every size change does.
                         onClicked: {
@@ -399,16 +432,17 @@ FocusScope {
             visible: studio.selectedOut !== null && studio.selectedOut.rates.length > 1
             width: parent.width; spacing: Style.space(6)
             Label { micro: true; text: Words.tr("Refresh rate") }
-            Row {
-                width: parent.width; spacing: Style.space(6)
+            ChoiceBar {
                 Repeater {
+                    id: rates
                     model: studio.selectedOut ? studio.selectedOut.rates.slice(0, 5) : []
-                    delegate: Pressable {
+                    delegate: Choice {
                         required property int modelData
-                        readonly property bool inUse: studio.selectedOut && studio.selectedOut.hz === modelData
-                        width: (parent.width - Style.space(6) * 4) / 5; height: Style.space(32); radius: height / 2; raised: inUse
+                        required property int index
+                        readonly property bool inUse: !!studio.selectedOut && studio.selectedOut.hz === modelData
+                        count: rates.count; chosen: inUse
+                        before: index > 0 ? rates.itemAt(index - 1) : null
                         accessibleName: Words.tr("{n} hertz", { n: modelData })
-                        color: inUse ? Theme.tint(Style.fillSelected) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         onClicked: {
                             if (!studio.selectedOut || inUse) return;
                             studio.core.converse({ id: "display:hz:" + modelData, title: Words.tr("Refresh {n} times a second", { n: modelData }),
@@ -432,21 +466,23 @@ FocusScope {
             width: parent.width; spacing: Style.space(6)
             readonly property var target: studio.selectedIndex > 0 ? studio.selectedOut : (studio.outputs[1] ?? null)
             Label { micro: true; text: parent.target ? Words.tr("Place · {screen}", { screen: parent.target.label }) : Words.tr("Place") }
-            Row {
+            ChoiceBar {
                 id: sides
-                width: parent.width; spacing: Style.space(6)
                 Repeater {
+                    id: sideList
                     model: [
                         { id: "left", label: Words.tr("Left") },
                         { id: "right", label: Words.tr("Right") },
                         { id: "above", label: Words.tr("Above") },
                         { id: "below", label: Words.tr("Below") }
                     ]
-                    delegate: Pressable {
+                    delegate: Choice {
                         required property var modelData
-                        width: (parent.width - Style.space(6) * 3) / 4; height: Style.space(32); radius: height / 2; raised: true
+                        required property int index
+                        count: 4
+                        before: index > 0 ? sideList.itemAt(index - 1) : null
+                        Accessible.checkable: false   // an act, not a choice that stays
                         accessibleName: studio.sideWords(modelData.id, sides.parent.target ? sides.parent.target.label : Words.tr("the second screen"), true)
-                        color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillTile + Style.fillHover) : Theme.tint(Style.fillTile)
                         onClicked: {
                             const t = sides.parent.target;
                             if (!t) return;

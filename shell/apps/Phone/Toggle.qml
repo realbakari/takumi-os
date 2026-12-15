@@ -1,5 +1,6 @@
-// A switch with its name and what it does now, on one row: the whole row toggles it. On is the accent, the only
-// place the rail spends it. The knob slides (none with Reduce Motion); its colour fades either way.
+// A switch with its name and what it does now, on one row: the whole row toggles it, from the pointer or, as a Tab
+// stop with the focus ring, Space and Enter. The switch is the shell's one (Parts/Switch.qml): on is the accent, the
+// only place the rail spends it.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -15,6 +16,8 @@ Pressable {
     Accessible.role: Accessible.CheckBox
     Accessible.checked: checked
     Accessible.checkable: true
+    Accessible.onToggleAction: toggled(!checked)
+    keyboard: true
     onClicked: toggled(!checked)
 
     Column {
@@ -36,26 +39,14 @@ Pressable {
             maximumLineCount: 3
         }
     }
-    Rectangle {
+    // The shell's one switch (Parts/Switch.qml), showing the state: the row is the control, so it takes the press,
+    // the keys and the name.
+    Switch {
         id: track
         anchors.right: parent.right
         anchors.rightMargin: Style.stepGroup
         anchors.verticalCenter: parent.verticalCenter
-        width: Sizes.switchWidth
-        height: Sizes.switchHeight
-        radius: height / 2
-        color: toggle.checked ? Theme.accent : Theme.tint(Style.fillTile * 2)
-        Behavior on color { ColorAnimation { duration: Style.recolor } }
-        Rectangle {
-            id: knob
-            width: parent.height - Style.stepTight
-            height: width
-            radius: width / 2
-            anchors.verticalCenter: parent.verticalCenter
-            x: toggle.checked ? parent.width - width - Style.stepHair : Style.stepHair
-            color: toggle.checked ? Theme.accentInk : Theme.withAlpha(Theme.foreground, Style.textDim)
-            Behavior on x { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-            Behavior on color { ColorAnimation { duration: Style.recolor } }
-        }
+        interactive: false
+        checked: toggle.checked
     }
 }

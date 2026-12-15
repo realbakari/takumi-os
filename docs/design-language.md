@@ -139,14 +139,49 @@ boundary between floating controls and work content:
   `glass_tint = "adaptive" | "tinted" | "clear"` in `shell.toml`). Without a
   GPU it falls back cleanly to `0.94` / `0.985` so window edges never show
   through.
-- **One hairline, concentric corners:** every surface and raised control has
-  one hairline edge (`Parts/Bevel.qml`), the accent's only while it is on or
-  chosen, stronger on light themes; a raised control also keeps a faint fill
-  at rest (`fillTile`), so it reads as a control and not as text. No sheen, grain, specular catch or light that follows the pointer:
-  a press scales and tints, and that says enough. Nested corners grow by their
-  padding (`coreOpenRadius 24` → `fieldRadius 14`, `tileRadius 14`,
-  `rowRadius 12`, Strip windows `14` at `10` px gap). A slider's thumb is a
-  solid disc of ink.
+- **The Core carries the time of day.** Its body is the surface with 10%
+  (`Style.skyTint`) of the phase's light mixed in, the light the Sky draws
+  its sun and moon in (`lights` in `Look/Sky.js`): amber at dawn, paper white
+  at midday, orange at dusk, a cold blue at night. A theme's sky picture is
+  the same all day, so over one the Core is what keeps the hour. `tone()` then brings the
+  mix back to the surface's own luminance and, if faint text would read any
+  worse on it, steps it away from the ink, so the hue moves and the contrast
+  does not: every theme keeps text and its faint level at 4.5:1 in all four
+  phases (`test/look` checks each). The body is no more transparent for it.
+  It is taken once per palette applied (a theme, a phase, a look at either),
+  never per frame; the mark kept while the Core is away and the word above it
+  wear it too. Only glass takes the light: the high-contrast themes (kuro,
+  shiro) and glass off keep the plain surface. It is never the accent, which
+  stays for what is selected, and no rim or highlight follows the sun.
+- **One mark per control, concentric corners:** every surface has one
+  hairline edge (`Parts/Bevel.qml`), stronger on light themes. Inside the
+  Core a control is coded once: at rest it is its fill alone
+  (`Style.fillRest`, 0.08 of the ink, 0.12 on a light theme, where a fainter
+  wash all but vanishes), with no outline, so Quick settings' discs, levels,
+  header discs and capture capsules and the Core at rest's pills are shapes
+  of fill. A hairline there means one thing: the surface itself, a control
+  that is on or chosen (the accent's), a danger (red words and a red hairline,
+  D10) or keyboard focus (the 2 px ring outset by 2, D11). Apps' raised
+  controls keep their resting rim (`Pressable.rim`). No sheen, grain,
+  specular catch or light that follows the pointer: a press scales and
+  tints, and that says enough. Nested corners grow by their padding
+  (`coreOpenRadius 24` → `fieldRadius 14`, `tileRadius 14`, `rowRadius 12`,
+  Strip windows `14` at `10` px gap). A slider's thumb is a solid disc of ink.
+- **One row language:** a deck's rows of one kind (Wi-Fi networks, paired
+  devices, outputs, microphones) share one surface of fill at the tile's
+  corner (`Core/DeckGroup.qml`), with a hairline between rows inset to where
+  the words start, stepping aside beside a lit row. The current row is the
+  Palette's: the accent's rail (`Core/RowRail.qml`, shared with
+  `ResultRow.qml`) and the current row's wash (`fillCurrent`), never a lit
+  box (`Core/DeckRow.qml`). The Display deck's choices of one kind (Extend or
+  Mirror, scale, rate, side) share one capsule the same way, the chosen one
+  the current wash with the accent's hairline.
+- **One switch:** every on/off that is not a Quick settings disc is
+  `Parts/Switch.qml`, `switchWidth` by `switchHeight` (40 by 22): a fill of
+  the ink with an ink knob when off, the accent with its fitted ink
+  (`accentInk`) when on, no outline, Space or Enter to flip, the focus ring.
+  Inside a row that is the control (Phone's, a Focus kind's Do not disturb)
+  it only shows the state, and the row takes the press, keys and name.
 - **Restraint:** no gradients on controls, and none behind open surfaces.
   Washes are faint (4 to 10% of the foreground or the accent) and lines are
   one pixel. The accent is spent only where it means something: the selected

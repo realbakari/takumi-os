@@ -465,7 +465,7 @@ Item {
                             visible: markCell.mk.focused
                             color: Theme.accent
                         }
-                        // The app's icon on its plate (Parts/AppIcon.qml), or the plate with its first letter.
+                        // The app's icon on its plate (Parts/AppIcon.qml), or the plate with a window drawn on it.
                         AppIcon {
                             anchors.centerIn: parent
                             size: Style.restMarkFace
@@ -496,7 +496,7 @@ Item {
         // Nothing open: the way in, in words.
         Segment {
             id: searchSeg
-            raised: true
+            raised: true; rim: false   // its fill alone: one mark per control
             pad: Style.stepBlock
             visible: rest.window === null
             hint: Words.tr("Search apps, settings and files")
@@ -518,7 +518,7 @@ Item {
 
         Segment {
             id: atlas
-            raised: true
+            raised: true; rim: false   // its fill alone: one mark per control
             pad: rest.compact ? Style.stepGroup : Style.stepBlock
             selected: rest.niri.overviewOpen
             hint: Words.tr("Workspaces") + " · " + Words.tr("Overview") + "  Super+O"
@@ -903,7 +903,7 @@ Item {
         // turns the sound up or down.
         Segment {
             id: status
-            raised: true
+            raised: true; rim: false   // its fill alone: one mark per control
             pad: Style.space(10)
             hint: rest.statusWords
             onHoveredChanged: rest.hover(status, hovered)

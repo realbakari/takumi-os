@@ -26,8 +26,6 @@ Singleton {
     readonly property int tileRadius:    Style.space(10)
     readonly property int ring:          2                     // a selected photo's outline
     readonly property int code:          Style.space(44)       // the pairing code: the one large number on its page
-    readonly property int switchWidth:   Style.space(40)
-    readonly property int switchHeight:  Style.space(24)
     readonly property int dropHeight:    Style.space(220)      // where files are dropped to send
     readonly property int step:          Style.space(28)       // a pairing step's number
     readonly property int pageSize:      60                    // photos shown at a time

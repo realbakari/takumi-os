@@ -123,9 +123,7 @@ Pressable {
         dim: Style.textMicro
     }
 
-    Rectangle {   // working on it: the rail, still (the field's sweep under it is what moves)
-        x: Style.space(3); anchors.verticalCenter: parent.verticalCenter; width: 2; height: Math.max(Style.space(14), parent.height - Style.space(22)); radius: 1
-        color: Theme.accent
+    RowRail {   // working on it: the rail, still (the field's sweep under it is what moves)
         visible: row.busy
     }
 

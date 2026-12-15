@@ -256,8 +256,11 @@ Item {
                     width: parent.width
                     height: Sizes.kindRow
                     accessibleName: editor.dnd ? Words.tr("Do not disturb, on") : Words.tr("Do not disturb, off")
+                    Accessible.role: Accessible.CheckBox
                     Accessible.checkable: true
                     Accessible.checked: editor.dnd
+                    Accessible.onToggleAction: editor.dnd = !editor.dnd
+                    keyboard: true
                     onClicked: editor.dnd = !editor.dnd
                     Column {
                         anchors.left: parent.left
@@ -276,25 +279,14 @@ Item {
                             text: editor.dnd ? Words.tr("On while it lasts, then back as it was") : Words.tr("Messages come in as usual")
                         }
                     }
-                    Rectangle {
+                    // The shell's one switch (Parts/Switch.qml), showing the state: the row takes the press and the keys.
+                    Switch {
                         id: knob
                         anchors.right: parent.right
                         anchors.rightMargin: Style.space(14)
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Style.space(40)
-                        height: Style.space(24)
-                        radius: height / 2
-                        color: editor.dnd ? Theme.accent : Theme.tint(Style.fillTile * 2)
-                        Behavior on color { ColorAnimation { duration: Style.recolor } }
-                        Rectangle {
-                            width: parent.height - Style.space(6)
-                            height: width
-                            radius: width / 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: editor.dnd ? parent.width - width - Style.space(3) : Style.space(3)
-                            color: editor.dnd ? Theme.accentInk : Theme.foreground
-                            Behavior on x { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter } }
-                        }
+                        interactive: false
+                        checked: editor.dnd
                     }
                 }
                 Column {

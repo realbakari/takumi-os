@@ -189,7 +189,11 @@ Singleton {
         if (glassTint === "clear")  return open ? (lightMode ? 0.82 : 0.74) : (lightMode ? 0.68 : 0.60);
         return open ? (lightMode ? 0.90 : glassFillOpen) : (lightMode ? 0.88 : glassFill);
     }
-    // Solar azimuth along the horizon (0..1) so optical glass rims follow dawn -> day -> dusk light.
+    // The time of day in the glass (Core.qml, Look/Sky.js tone()): the body takes this much of the phase's light,
+    // amber at dawn, cold under the moon, held at the surface's own brightness so every ink level keeps its
+    // contrast. Taken once per palette applied, never per frame. Only where the Core is glass: the high-contrast
+    // themes and glass off keep their plain surface. No rim follows the sun: the material has no sheen.
+    readonly property real skyTint:       0.10
     // Washes stay faint, 4 to 10%: a highlight seen from across the room is too strong.
     readonly property real fillField:     0.06
     // Keyboard focus (Parts/FocusRing.qml): 2 px of the accent, 2 px outside the control.
@@ -223,6 +227,14 @@ Singleton {
     readonly property real fillTile:      0.055  // a switch that is off
     readonly property real fillTileOn:    0.17   // a switch that is on, of the accent
     readonly property real shade:         0.09   // the innermost ring of the shadow drawn without a GPU
+
+    // One mark per control in the Core, and one switch (docs/design-language.md, "One mark per control").
+    // A resting control there is drawn by its fill alone, with no hairline: the line is kept for the surface, for
+    // on or chosen, for danger and for focus. A light ground needs more fill than a dark one for the shape to
+    // hold (5.5% of a soft ink on paper all but vanishes), so the resting fill has a light value of its own.
+    readonly property real fillRest:      Theme.mode === "light" ? 0.12 : 0.08
+    readonly property int switchWidth:    space(40)   // Parts/Switch.qml: every on/off that is not a Quick settings disc
+    readonly property int switchHeight:   space(22)   // its knob is 18, inset 2
 
     // The boot splash (default/plymouth/takumi, drawn by install/plymouth/render.qml): the login screen's
     // first picture repeats it, so these stay the splash's colours whatever the theme.

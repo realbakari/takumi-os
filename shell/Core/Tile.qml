@@ -1,6 +1,6 @@
 // A switch in Quick settings, in the Core's own shapes: a disc with its icon, its name under it, and a
-// line saying what it is doing. The disc takes a faint wash and a hairline of the accent while on, and a ring leaves it each time it
-// changes. A press on the disc switches it. When it has a topic in the Palette (networks, devices, the
+// line saying what it is doing. Off, the disc is its fill alone; on, it takes a faint wash and a hairline of the accent, and a ring
+// leaves it each time it changes. A press on the disc switches it. When it has a topic in the Palette (networks, devices, the
 // night light's schedule) its words carry a small arrow while the pointer or the keyboard is on it: a press on the words opens that, and so does the
 // right button anywhere. Space or Enter switches it from the keyboard, Down opens its topic.
 import QtQuick
@@ -54,14 +54,14 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Style.space(2)
         width: Style.switchDisc; height: width; radius: width / 2
-        color: !tile.available ? Theme.tint(Style.fillTile * 0.5)
+        // Off, the disc is its fill alone (Style.fillRest, more of it on a light ground): one mark per control.
+        color: !tile.available ? Theme.tint(Style.fillRest * 0.5)
              : tile.on ? Theme.accentTint(area.pressed && !tile.overWords ? Style.fillTileOn + Style.fillPressed : area.containsMouse && !tile.overWords ? Style.fillTileOn + Style.fillHover : Style.fillTileOn)
-             : Theme.tint(area.pressed && !tile.overWords ? Style.fillPressed : area.containsMouse && !tile.overWords ? Style.fillTile + Style.fillHover + 0.03 : Style.fillTile + 0.03)
+             : Theme.tint(area.pressed && !tile.overWords ? Style.fillRest + Style.fillPressed : area.containsMouse && !tile.overWords ? Style.fillRest + Style.fillHover : Style.fillRest)
         Behavior on color { ColorAnimation { duration: Style.recolor } }
         // A press gives a little, quickly and without bounce; the ripple on a change of state is the flourish.
         scale: area.pressed && !tile.overWords ? Style.press : 1
         Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-        Bevel { radius: disc.radius; down: area.pressed; lit: false; visible: tile.available && !tile.on }
         // On: a faint wash of the accent and a hairline of it, the icon in the accent. Light, not loud, so several
         // switches on are not a row of solid colour.
         Rectangle {

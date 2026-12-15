@@ -32,6 +32,59 @@ function rng(seed) {
     };
 }
 
+// The light of each phase, before the theme's accent leans it: amber at dawn, paper white at midday, orange at
+// dusk, a cold blue under the moon. paint() draws the sun and the moon in it, and the Core takes a little of it
+// into its body (tone(), Style.skyTint), so the one shell object carries the time of day.
+var lights = { dawn: "#ffdfa8", day: "#fff8eb", dusk: "#ffbe85", night: "#dde7f5" };
+
+// tone(surface, phase, amount, ink, faint): the surface with `amount` of the phase's light mixed in, then brought
+// back to the surface's own luminance (WCAG's, in linear light). The hue moves and the brightness does not. Given
+// the ink and its faintest alpha (Theme.textFaint), it then steps away from the ink until faint text reads on it at
+// least as well as on the plain surface: the fitted ink levels were fitted to that surface, and keep their 4.5:1.
+// A pure function of the palette and the phase: the Core binds it, so it runs when a palette is applied or a phase
+// is looked at, never per frame.
+function tone(surface, phase, amount, ink, faint) {
+    function lin(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    function srgb(c) { return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; }
+    function Y(c) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+    function unit(h) { return hex(h).map(function (v) { return v / 255; }); }
+    function lum(c) { return Y(c.map(lin)); }
+    function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+    var ok = function (h) { return /^#[0-9a-fA-F]{6}$/.test(h || ""); };
+    if (!ok(surface) || !(amount > 0)) return surface;
+    var s = unit(surface), l = unit(lights[phase] || lights.day);
+    var m = s.map(function (v, i) { return lin(v + (l[i] - v) * amount); });
+    var base = Y(s.map(lin)), got = Y(m);
+    if (got <= 0) return surface;
+    // The mix scaled to luminance `want`; a channel that would pass white is held there and the others share the
+    // difference, so a pale surface stays as light as it was.
+    function at(want) {
+        var out = m.map(function (v) { return v * want / got; });
+        for (var pass = 0; pass < 3 && out.some(function (v) { return v > 1; }); pass++) {
+            out = out.map(function (v) { return Math.min(1, v); });
+            var held = Y(out), free = Y(out.map(function (v) { return v < 1 ? v : 0; }));
+            if (free <= 0) break;
+            out = out.map(function (v) { return v < 1 ? v * (1 + (want - held) / free) : v; });
+        }
+        return "#" + out.map(function (v) {
+            var c = Math.round(Math.max(0, Math.min(1, srgb(v))) * 255);
+            return (c < 16 ? "0" : "") + c.toString(16);
+        }).join("");
+    }
+    var toned = at(base);
+    if (!ok(ink) || !(faint > 0)) return toned;
+    // Faint text over a ground: the ink at its alpha over it, in whole steps of 255, as theme_roles in lib/theme.sh
+    // blends it when it fits the alpha, so the two agree to the last step.
+    var inkC = unit(ink);
+    var reads = function (bg) {
+        var g = unit(bg);
+        return ratio(g.map(function (v, i) { return Math.floor((inkC[i] * faint + v * (1 - faint)) * 255 + 0.5) / 255; }), g);
+    };
+    var floor = reads(surface), away = lum(inkC) > base ? 0.99 : 1.01, want = base;
+    for (var step = 0; step < 30 && reads(toned) < floor; step++) { want *= away; toned = at(want); }
+    return toned;
+}
+
 // p: { accent, background, surface, foreground, muted?, cyan?, blue?, magenta?, yellow?, green?, red? }.
 function paint(ctx, W, H, p, phase, t, name) {
     var VW = 1600, VH = 1000, night = phase === "night";
@@ -97,7 +150,7 @@ function paint(ctx, W, H, p, phase, t, name) {
     var R = night ? 26 : 34;
     var sx = 220 + t * 1160;
     var sy = HZ - Math.sin(Math.PI * t) * (night ? 470 : 420) + (night ? 0 : 18);
-    var sunWarm = { dawn: "#ffdfa8", day: "#fff8eb", dusk: "#ffbe85", night: "#dde7f5" }[phase] || "#fff8eb";
+    var sunWarm = lights[phase] || lights.day;
     var sunCore = night ? mix(sunWarm, "#ffffff", 0.55) : mix(sunWarm, "#ffffff", phase === "day" ? 0.88 : 0.72);
     var sunLimb = night ? mix(sunWarm, p.accent, 0.22) : mix(sunWarm, p.accent, light ? 0.16 : 0.24);
     var scatterCol = mix(sunLimb, p.accent, 0.42);

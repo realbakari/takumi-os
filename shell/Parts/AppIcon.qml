@@ -5,7 +5,8 @@
 // tiles, a quiet ground of the theme's surface with a faint wash of the accent and a hairline, so a grid of apps
 // from many makers reads as one family while every logo stays itself. The logo's own canvas, margins included,
 // is set inside the plate's safe area at one size for every app: the makers' own keylines then give each logo
-// the same optical size. An app with no icon gets the plate with its name's first letter, so nothing drops out.
+// the same optical size. An app with no icon gets the plate with a window drawn on it in ink (Icons.js `window`),
+// so nothing drops out and nothing looks unfinished; its name is always beside it or under it.
 import QtQuick
 import "../Look"
 import "../Look/Icons.js" as Icons
@@ -13,9 +14,9 @@ import "../Look/Icons.js" as Icons
 Item {
     id: appIcon
     property string source: ""                  // a URL Quickshell resolved (file://, image://icon/...), or ""
-    property string name: ""                    // the app's name, for its first letter when it has no icon
+    property string name: ""                    // the app's name (its callers show it; kept for them)
     property int size: Style.appIcon
-    property bool lit: false                    // the current tile: its letter in the accent
+    property bool lit: false                    // the current tile: the window drawn in the accent
     readonly property bool own: Icons.isOwnApp(source)
     readonly property bool lettered: source === "" || picture.status === Image.Error
     // The plate's box, corner and the logo's canvas inside it, as shares of the size (Style), on whole pixels.
@@ -71,12 +72,12 @@ Item {
         smooth: true
         mipmap: true
     }
-    Label {
+    // No icon: a window in ink, half the box (never under 9 px, where its title bar still shows), on whole pixels.
+    Icon {
         visible: appIcon.lettered
         anchors.centerIn: parent
-        text: (Array.from(appIcon.name.trim())[0] || "?").toUpperCase()
-        font.pixelSize: Math.max(Style.micro, Math.round(appIcon.size * 0.4))
-        font.weight: Font.Medium
+        name: "window"
+        size: Math.max(9, Math.round(appIcon.size * 0.5))
         color: appIcon.lit ? Theme.accent : Theme.withAlpha(Theme.foreground, Style.textDim)
     }
 }
