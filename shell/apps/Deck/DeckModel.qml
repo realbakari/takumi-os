@@ -1,7 +1,7 @@
 // What the Audio Deck knows: every output, microphone, app that plays or listens, and player, as
 // `takumi audio deck` says them (lib/audio.sh), read every two seconds and after anything is changed; and the
 // output's level as it sounds now, twenty readings a second from `takumi audio level`, the last twelve seconds
-// kept for the trace. The commands do the work: a fader, a mute and a choice of output are each one
+// kept for the trace, read only while there is an output to hear. The commands do the work: a fader, a mute and a choice of output are each one
 // `takumi audio` command. See docs/deck.md.
 import QtQuick
 import Quickshell
@@ -15,7 +15,8 @@ Item {
     property bool adjusting: false    // a fader has the pointer
     property bool loaded: false
     property bool running: false       // the sound server answers
-    property string failed: ""         // why the last reading gave nothing, in words; "" when it worked
+    property string failed: ""         // why the last reading gave nothing, in Takumi's words; "" when it worked
+    property string hint: ""           // a press that did nothing, and why, said in the bar for a moment
     property var outputs: []
     property var inputs: []
     property var playing: []           // apps with a stream out: { id, app, what, percent, muted, running, to }
@@ -30,6 +31,9 @@ Item {
     property var peaks: []
     property real peak: 0
     property real level: 0
+    // The peak as the figure says it: held half a second, so it is read, not watched flickering.
+    property real heldPeak: 0
+    property real heldAt: 0
     property int beat: 0
     property bool metered: true        // false once the level's reader has ended: no reader for it, or no sound server
     readonly property real loudest: { beat; let m = 0; for (const p of peaks) if (p > m) m = p; return m; }
@@ -40,6 +44,8 @@ Item {
 
     function read() { if (!deck.running) { deck.running = true; stuck.restart(); } }
     function act(words) { Quickshell.execDetached(["takumi", "audio"].concat(words)); again.restart(); }
+    function say(words) { hint = words; hintTimer.restart(); }
+    Timer { id: hintTimer; interval: 3000; onTriggered: store.hint = "" }
 
     Process {
         id: deck
@@ -51,9 +57,9 @@ Item {
             let j = null;
             try { j = code === 0 ? JSON.parse(deckOut.text) : null; } catch (e) {}
             if (!j) {
-                const said = deckErr.text.trim().split("\n").pop();
+                // The command's own words (the sound server's errors) are not Takumi's: the window says its own.
                 store.failed = stuck.gaveUp ? Words.tr("The sound server did not answer")
-                             : said !== "" ? said : Words.tr("The sound server gave nothing to show");
+                             : Words.tr("The sound server could not be read");
                 stuck.gaveUp = false;
                 return;
             }
@@ -82,10 +88,20 @@ Item {
         onTriggered: { gaveUp = true; deck.running = false; }
     }
 
+    // The level is read only while there is an output to hear: with none, or with the sound server not
+    // answering, the reader stops and the trace is gone, rather than a scale and "Silent" for nothing.
+    readonly property bool hearable: loaded && running && failed === "" && out !== null
+    onHearableChanged: {
+        if (hearable) { if (metered && !meter.running) meter.running = true; }
+        else {
+            if (meter.running) { meter.stopping = true; meter.running = false; }
+            peaks = []; peak = 0; level = 0; heldPeak = 0; quiet = true; beat++;
+        }
+    }
     Process {
         id: meter
+        property bool stopping: false
         command: ["takumi", "audio", "level"]
-        running: true
         stdout: SplitParser {
             onRead: line => {
                 const at = line.indexOf(" ");
@@ -95,11 +111,33 @@ Item {
                 store.peaks.push(p);
                 if (store.peaks.length > Sizes.kept) store.peaks.shift();
                 store.peak = p; store.level = l;
+                const now = Date.now();
+                if (p >= store.heldPeak || now - store.heldAt > Sizes.hold) { store.heldPeak = p; store.heldAt = now; }
                 store.quiet = p === 0 && store.peaks.every(v => v === 0);
                 store.beat++;
             }
         }
-        onExited: store.metered = false
+        // Ended while it was wanted: this computer does not let the output be read. Stopped on purpose: no word.
+        onExited: {
+            if (!stopping && store.hearable) store.metered = false;
+            stopping = false;
+            if (store.hearable && store.metered) Qt.callLater(() => { if (!meter.running) meter.running = true; });
+        }
+    }
+
+    // Test the microphone: five seconds of the microphone in use, as it is heard (takumi audio level --mic, which
+    // ends by itself). The privacy mark lights while it lasts, as for any app that hears the microphone.
+    property bool micTesting: false
+    property real micPeak: 0
+    function testMic() {
+        if (micMeter.running || !mic) return;
+        micPeak = 0; micTesting = true; micMeter.running = true;
+    }
+    Process {
+        id: micMeter
+        command: ["takumi", "audio", "level", "--mic"]
+        stdout: SplitParser { onRead: line => { const p = parseFloat(line); if (!isNaN(p)) store.micPeak = p; } }
+        onExited: { store.micTesting = false; store.micPeak = 0; }
     }
 
     Component.onCompleted: read()

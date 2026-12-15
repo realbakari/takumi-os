@@ -21,11 +21,11 @@ Page {
         : st === "stopped" ? Words.tr("Nothing copied is lost. Carry on now or later; Move in offers it when it opens.")
         : st === "gone" ? Words.tr(move.goneText)
         : st === "full" ? Words.tr("It needs {need} and {free} is free. Leave some folders out, or make room, then carry on.", { need: move.humanText(move.needBytes), free: move.humanText(move.free) })
-        : st === "failed" ? Words.tr("The details are in {log}.", { log: "~/.local/state/takumi/movein/bring.log" }) : ""
+        : st === "failed" ? (move.failText !== "" ? Words.tr(move.failText) : Words.tr("Something went wrong before the copy finished. Nothing copied is lost")) : ""
     back: working ? "" : Words.tr("Back")
     next: working ? "" : st === "full" ? Words.tr("Choose again") : Words.tr("Carry on")
-    other: working ? Words.tr("Pause") : ""
-    onGoOther: move.stop()
+    other: working ? Words.tr("Pause") : st === "failed" ? Words.tr("Show the log") : ""
+    onGoOther: working ? move.stop() : move.openFile(move.logFile)
     // Back to the choices when this window made them; a move carried on from before goes back to the start.
     onGoBack: move.page = move.folders.length ? "what" : "where"
     onGo: {
@@ -64,7 +64,8 @@ Page {
                 height: parent.height
                 radius: height / 2
                 visible: move.fraction > 0
-                color: page.st === "gone" || page.st === "stopped" ? Theme.tint(Style.textFaint) : Theme.accent
+                // The accent only while it moves or once it is whole; a stop, a wait or a failure is faint, never success.
+                color: page.working || page.st === "" ? Theme.accent : Theme.tint(Style.textFaint)
                 Behavior on width { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
             }
         }

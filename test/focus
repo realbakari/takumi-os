@@ -104,10 +104,18 @@ check "Claude Code runs without tools or a kept session" 'grep -q -- "--tools  -
 check "nothing is kept until the person keeps it" '[[ "$(cut -f4 "$log")" == "" ]]'
 check "kept: the outcome in its line, the session closed" '[[ "$(takumi focus note "Wrote the intro")" == Kept ]] && [[ "$(cut -f4 "$log")" == "Wrote the intro" ]] && [[ "$(state .state)" == none ]] && [[ ! -e "$XDG_RUNTIME_DIR/takumi-focus" ]]'
 check "the week counts it on Wednesday" '[[ "$(takumi focus week | jq -r "[(.days[2].minutes), .total, .recent[0].outcome] | map(tostring) | join(\"|\")")" == "50|50|Wrote the intro" ]]'
+check "the week counts its sessions, for the bar's sentence" '[[ "$(takumi focus week | jq -r .sessions)" == 1 ]]'
+check "the bar says the time left and this week, the editor refuses a taken name, the big time is display-tracked" 'grep -q "sentence: focusModel.sentence()" shell/apps/focus.qml && grep -q "There is already a kind called {kind}" shell/apps/Focus/KindEditor.qml && grep -q "Style.displayTracking" shell/apps/Focus/Amount.qml && [[ $(cat shell/apps/Focus/StartPage.qml shell/apps/Focus/KindEditor.qml | grep -c "radius: Style.buttonRadius") -eq 3 ]]'
 rm -f "$HOME/.config/takumi/intent.toml"
 
 # --- A kind: its apps on the empty workspace, its look, who gets through; do not disturb was on before ---
 check "a kind saved, as a file of its own" '[[ "$(takumi focus kind save --name Writing --minutes 90 --app org.gnome.TextEditor --app firefox --theme washi --phase dusk --allow Mum --allow Signal)" == "Saved Writing" ]] && [[ -f "$HOME/.config/takumi/focus/writing.toml" ]]'
+check "a kind under a name already taken is refused, in words, 4, and the first one kept" 'rc=0; out=$(takumi focus kind save --name writing --minutes 25) || rc=$?; [[ $rc == 4 && "$out" == "There is already a kind called Writing" ]] && grep -q "^minutes = 90$" "$HOME/.config/takumi/focus/writing.toml"'
+check "changing a kind under its own name (--was) saves over it" 'takumi focus kind save --name Writing --minutes 90 --app org.gnome.TextEditor --app firefox --theme washi --phase dusk --allow Mum --allow Signal --was Writing >/dev/null && [[ $(ls "$HOME/.config/takumi/focus" | wc -l) -eq 1 ]]'
+check "a kind with a name in another script (執筆) is saved, found by its name, and refused twice" '[[ "$(takumi focus kind save --name "執筆" --minutes 45)" == "Saved 執筆" ]] && f=$(ls "$HOME/.config/takumi/focus" | grep "^kind-[0-9]*\.toml$") && [[ -n "$f" ]] && [[ "$(takumi focus kind list | jq -r "map(.name) | join(\",\")")" == "Writing,執筆" ]] && rc=0 && { takumi focus kind save --name "執筆" >/dev/null || rc=$?; } && [[ $rc == 4 ]]'
+check "renaming 執筆 onto Writing is refused; renaming it to Drafting moves its file" 'rc=0; takumi focus kind save --name Writing --was "執筆" >/dev/null || rc=$?; [[ $rc == 4 ]] && [[ "$(takumi focus kind save --name Drafting --minutes 45 --was "執筆")" == "Saved Drafting" ]] && ! ls "$HOME/.config/takumi/focus" | grep -q "^kind-" && [[ -f "$HOME/.config/takumi/focus/drafting.toml" ]]'
+check "a kind with no name says so in words, never the usage" 'rc=0; out=$(takumi focus kind save --name "   " 2>&1) || rc=$?; [[ $rc == 2 && "$out" == "A kind of focus needs a name" ]]'
+takumi focus kind remove Drafting >/dev/null
 check "a theme that is not there is refused" 'rc=0; takumi focus kind save --name X --theme nope 2>/dev/null || rc=$?; [[ $rc == 5 ]]'
 check "the kinds, with their apps by name" '[[ "$(takumi focus kind list | jq -r ".[0] | [.name, .minutes, (.apps | map(.name) | join(\",\")), .phase, (.allow | join(\",\")), .dnd] | map(tostring) | join(\"|\")")" == "Writing|90|Text Editor,Firefox|dusk|Mum,Signal|true" ]]'
 check "the apps a kind can open, Takumi's own left out" '[[ "$(takumi focus kind apps | jq -r "map(.name) | join(\",\")")" == "Firefox,Text Editor" ]]'
@@ -142,6 +150,15 @@ takumi focus start 25 Read >/dev/null
 takumi timer stop >/dev/null
 check "a session whose timer was stopped ends early, do not disturb off" '[[ "$(state .state)" == ended ]] && [[ ! -e "$dnd" ]]'
 takumi focus note >/dev/null
+
+# --- A session ended in its first seconds is still a minute, the same everywhere ---
+takumi focus start 25 Glance >/dev/null
+export TAKUMI_NOW=$((1796818800 + 10))
+check "ended after 10 seconds: said as 1 min, and recorded as 1 min" '[[ "$(takumi focus end)" == "Ended after 1 min of 25 min" ]] && [[ "$(tail -n 1 "$log" | cut -f2,3)" == "1	Glance" ]] && [[ "$(state .focused)" == 60 ]]'
+takumi focus note >/dev/null
+printf '2026-12-09 12:20\t0\tAn old one\t\t\t1796818000\n' >> "$log"
+check "an old line at 0 minutes is a minute in the week and in Lately, never 0" '[[ "$(takumi focus week | jq -r "[.recent[0].minutes, (.recent[0].intention)] | map(tostring) | join(\"|\")")" == "1|An old one" ]]'
+export TAKUMI_NOW=1796818800
 
 # --- A quiet hour ---
 : > "$FAKE/calls"

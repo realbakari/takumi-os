@@ -225,15 +225,32 @@ movein_mac_apps_line="ls /Applications ~/Applications > ~/Desktop/$movein_apps_f
 
 # movein_app_names <home>: the names of the apps the old computer had, one a line, from the list the person
 # made, and from the disk itself when the whole disk is here (Program Files, /Applications).
+# A Mac's list is `ls` of two folders: its headers ("/Applications:") and blank lines are not apps, and when
+# it names any .app only those are (Utilities and "Chrome Apps.localized" are folders). Program Files keeps
+# some apps a level down in their maker's folder (Google/Chrome, Adobe/Adobe Photoshop 2024): a folder with
+# no program of its own but folders inside is read for those, named with the maker ("Google Chrome").
 movein_app_names() {
-  local home=${1%/} d f
+  local home=${1%/} d f g v list
   {
     while IFS= read -r d; do
-      f="$d/$movein_apps_file"; [[ -f "$f" ]] && movein_lines "$f"
+      f="$d/$movein_apps_file"; [[ -f "$f" ]] || continue
+      list=$(movein_lines "$f" | sed 's/[[:space:]]*$//' | awk '$0 !~ /:$/ && $0 !~ /\.localized$/')
+      if grep -q '\.app$' <<< "$list"; then grep '\.app$' <<< "$list"; else printf '%s\n' "$list"; fi
     done < <(movein_where_files "$home")
-    for d in "$home/../../Program Files" "$home/../../Program Files (x86)" "$home/AppData/Local/Programs" "$home/../../Applications" "$home/Applications"; do
+    for d in "$home/../../Applications" "$home/Applications"; do
       [[ -d "$d" ]] || continue
-      for f in "$d"/*; do [[ -e "$f" ]] && printf '%s\n' "${f##*/}"; done
+      for f in "$d"/*.app; do [[ -e "$f" ]] && printf '%s\n' "${f##*/}"; done
+    done
+    for d in "$home/../../Program Files" "$home/../../Program Files (x86)" "$home/AppData/Local/Programs"; do
+      [[ -d "$d" ]] || continue
+      for f in "$d"/*; do
+        [[ -d "$f" ]] || continue
+        v=${f##*/}
+        case "$v" in "Common Files"|WindowsApps|ModifiableWindowsApps|"Windows "*|WindowsPowerShell|"Uninstall Information"|"Internet Explorer"|"Reference Assemblies"|MSBuild|dotnet) continue ;; esac
+        if ! ls "$f"/*.exe >/dev/null 2>&1 && ls -d "$f"/*/ >/dev/null 2>&1; then
+          for g in "$f"/*/; do g=${g%/}; g=${g##*/}; case "$g" in "$v"*) printf '%s\n' "$g" ;; *) printf '%s %s\n' "$v" "$g" ;; esac; done
+        else printf '%s\n' "$v"; fi
+      done
     done
   } | sed 's/\.app$//; s/^[[:space:]]*//; s/[[:space:]]*$//' | awk 'NF && !seen[tolower($0)]++'
 }

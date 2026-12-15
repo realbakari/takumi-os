@@ -1,18 +1,29 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: The output's level as it sounds now, a line twenty times a second: peak and level, 0 to 1
+summary: The output's level as it sounds now, a line twenty times a second: peak and level, 0 to 1; --mic hears the microphone for five seconds
+usage: [--mic]
 risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
 # Read by the Audio Deck window while it is open; it runs until it is stopped, and stops its reader with it.
-# It hears the output, never a microphone (lib/audio.sh, audio_levels). Exit status: 1 sound cannot be read ·
-# 2 usage.
-[[ $# -eq 0 ]] || { echo "usage: takumi audio level" >&2; exit 2; }
+# It hears the output, never a microphone (lib/audio.sh, audio_levels). --mic is the Deck's Test the
+# microphone: the microphone in use for five seconds, then it ends by itself, so a microphone is never left
+# open. Exit status: 0 · 1 sound cannot be read · 2 usage.
+what=out
+case "$*" in "") ;; --mic) what=mic ;; *) echo "usage: takumi audio level [--mic]" >&2; exit 2 ;; esac
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
 declare -F audio_levels >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 command -v pw-record >/dev/null || { echo "The output's level needs PipeWire's pw-record" >&2; exit 1; }
-audio_levels &
+audio_levels "$what" &
 reader=$!
 trap 'pkill -P "$reader" 2>/dev/null || true; kill "$reader" 2>/dev/null || true' EXIT TERM INT
+if [[ $what == mic ]]; then
+  # Five seconds, then the microphone is let go: the reader's own children first, then the reader.
+  ( sleep 5; pkill -P "$reader" 2>/dev/null; kill "$reader" 2>/dev/null ) >/dev/null 2>&1 &
+  timer=$!
+  wait "$reader" 2>/dev/null || true
+  kill "$timer" 2>/dev/null || true
+  exit 0
+fi
 wait "$reader"

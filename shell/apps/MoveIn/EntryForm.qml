@@ -10,6 +10,8 @@ Flickable {
     readonly property Item focused: Window.activeFocusItem
     anchors.fill: parent
     clip: true
+    // Drawing on the CPU (a VM), clip does not hold an icon (a Shape) back: drawn through a layer, it does.
+    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width
     // Room on every side for a focused row's ring (Parts/FocusRing.qml), which sits outside the row.

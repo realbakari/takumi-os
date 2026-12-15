@@ -9,6 +9,8 @@ Item {
     property real offset: 0
     readonly property real room: Math.max(0, inner.childrenRect.y + inner.childrenRect.height + Sizes.pad - height)
     clip: true
+    // Drawing on the CPU (a VM), clip does not hold an icon (a Shape) back: drawn through a layer, it does.
+    layer.enabled: GraphicsInfo.api === GraphicsInfo.Software
     onRoomChanged: offset = Math.min(offset, room)
 
     Item {

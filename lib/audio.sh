@@ -256,12 +256,15 @@ audio_deck() {
 # from 0 (silence) to 1 (full scale), the level being the root mean square. It listens to the output in use
 # after its volume (pw-record with stream.capture.sink, the way PipeWire documents watching a sink: pw-cat(1)),
 # at 8000 samples a second in one channel, which is plenty for a level. It hears no microphone, and marked as
-# watching an output it does not light the microphone mark. Exit 1 without pw-record.
+# watching an output it does not light the microphone mark. With "mic", the Deck's Test the microphone, it hears
+# the microphone in use instead, as any recording does, so the microphone mark lights while it lasts. Exit 1
+# without pw-record.
 audio_levels() {
   command -v pw-record >/dev/null && command -v od >/dev/null || return 1
-  local buf=()
+  local buf=() props='{ stream.capture.sink = true, node.name = "takumi-deck-level", media.name = "Audio Deck level" }'
+  [[ "${1:-}" == mic ]] && props='{ node.name = "takumi-deck-mic", application.name = "Audio Deck", media.name = "Audio Deck microphone test" }'
   command -v stdbuf >/dev/null && buf=(stdbuf -oL)
-  pw-record -P '{ stream.capture.sink = true, node.name = "takumi-deck-level", media.name = "Audio Deck level" }' \
+  pw-record -P "$props" \
       --format s16 --rate 8000 --channels 1 --raw - 2>/dev/null \
     | ${buf[@]+"${buf[@]}"} od -An -v -td2 -w800 \
     | awk '{ p = 0; s = 0

@@ -49,22 +49,26 @@ Item {
             }
         }
 
+        // Kept inside the column however narrow the window: it wraps to a second line rather than spill.
         Row {
+            id: quietLine
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !view.compact
             spacing: Style.stepSnug
             Icon {
+                id: bell
                 anchors.verticalCenter: parent.verticalCenter
                 name: view.session.dnd ? "bellOff" : "bell"
                 size: Style.iconSmall
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, Sizes.column - Style.space(24))
+                width: Math.min(implicitWidth, quietLine.parent.width - bell.width - quietLine.spacing)
                 font.pixelSize: Style.caption
                 dim: Style.textDim
                 wrapMode: Text.WordWrap
-                maximumLineCount: 2
+                elide: Text.ElideNone
+                maximumLineCount: 3
                 text: !view.store ? "" : view.session.dnd ? Words.tr("Do not disturb · {who}", { who: view.store.through(view.session.allow) })
                                                          : Words.tr("Messages come in as usual")
             }

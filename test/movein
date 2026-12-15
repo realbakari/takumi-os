@@ -21,7 +21,7 @@ lib() { bash -c '. lib/movein.sh; "$@"' _ "$@"; }
 calls() { cat "$FAKE/calls" 2>/dev/null || true; }
 
 # rsync: copies what it is given, keeping each file's time, and prints the line --out-format asks for.
-# $FAKE/rsync-unreadable names a file it cannot read; $FAKE/rsync-gone-after makes the old computer go away
+# $FAKE/rsync-full runs out of space here; $FAKE/rsync-unreadable names a file it cannot read; $FAKE/rsync-gone-after makes the old computer go away
 # after that many files; $FAKE/rsync-slow sleeps before each file.
 fake rsync <<'FAKE'
 #!/usr/bin/env bash
@@ -34,6 +34,7 @@ one() {  # <from> <to> <name>
   if [[ -f "$FAKE/rsync-gone-after" && $count -ge $(cat "$FAKE/rsync-gone-after") ]]; then
     mv "$GONE_FROM" "$GONE_FROM.away"; echo "rsync: read errors mapping \"$1\": No such device (19)" >&2; exit 23
   fi
+  if [[ -f "$FAKE/rsync-full" ]]; then echo "rsync: write failed on \"$2\": No space left on device (28)" >&2; exit 11; fi
   if [[ -f "$FAKE/rsync-unreadable" && "$(basename "$1")" == "$(cat "$FAKE/rsync-unreadable")" ]]; then
     echo "rsync: read errors mapping \"$1\": Input/output error (5)" >&2; rc=23; return
   fi
@@ -41,7 +42,13 @@ one() {  # <from> <to> <name>
   s=$(wc -c < "$1" | tr -d ' '); echo "$s $s $3"; count=$((count + 1))
 }
 if [[ -n "$list" ]]; then
-  while IFS= read -r rel; do one "$src/$rel" "$dst/$rel" "$rel"; done < "$list"
+  # As rsync does with --files-from: each folder on a file's way is a line of its own, ending in "/".
+  made=" "
+  while IFS= read -r rel; do
+    d=${rel%/*}
+    if [[ "$d" != "$rel" && "$made" != *" $d/ "* ]]; then made="$made$d/ "; echo "0 4096 $d/"; fi
+    one "$src/$rel" "$dst/$rel" "$rel"
+  done < "$list"
 else one "$src" "$dst" "$(basename "$dst")"; fi
 exit $rc
 FAKE
@@ -140,7 +147,7 @@ case "$args" in
   *" connection edit "*) cat >> "$FAKE/nm-secrets"; echo "Connection 'x' (uuid) successfully updated." ;;
 esac
 FAKE
-printf '#!/bin/sh\nprintf "theme from %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/commands/theme/from"
+printf '#!/bin/sh\nprintf "theme from %%s\\n" "$*" >> "$FAKE/calls"\n[ ! -f "$FAKE/theme-fails" ]\n' > "$t/commands/theme/from"
 printf '#!/bin/sh\nprintf "app get %%s\\n" "$*" >> "$FAKE/calls"\n' > "$t/commands/app/get"
 printf '#!/bin/sh\nexit 0\n' > "$t/commands/notice/main"
 chmod +x "$t/commands/theme/from" "$t/commands/app/get" "$t/commands/notice/main"
@@ -215,12 +222,34 @@ check "bring: each file keeps its time" '[[ "$(lib movein_list "$HOME/Documents"
 check "bring: what it never brings stays behind" '[[ ! -e "$HOME/Documents/desktop.ini" && ! -e "$HOME/Pictures/Thumbs.db" && ! -e "$HOME/Documents/\$RECYCLE.BIN" ]]'
 check "bring: one rsync per folder, files keep their times, a file cut short waits aside" '[[ "$(grep -c -- "--files-from=" <<< "$(calls)")" == 3 ]] && grep -q -- "rsync -t -8 --partial-dir=.takumi-movein-partial " <<< "$(calls)"'
 check "bring: the summary counts each folder, the renamed one, nothing failed" '[[ "$(jq -c "[.kinds[] | [.kind, .files]], .clashes, .failed" <<< "$sum" | tr "\n" " ")" == "[[\"documents\",4],[\"pictures\",1]] 1 0 " ]]'
-check "bring: the wallpaper into Pictures, and a theme from it" '[[ "$(cat "$HOME/Pictures/Wallpaper from old computer.jpg")" == JPEGDATA ]] && grep -qx "theme from $HOME/Pictures/Wallpaper from old computer.jpg" <<< "$(calls)"'
+check "bring: the wallpaper into Pictures, and a theme from it" '[[ "$(cat "$HOME/Pictures/Wallpaper from old computer.jpg")" == JPEGDATA && "$(jq -r .theme <<< "$sum")" == true ]] && grep -qx "theme from $HOME/Pictures/Wallpaper from old computer.jpg" <<< "$(calls)"'
+check "bring: a folder rsync makes on the way is not a file: never more files than planned, and all of them at the end" '[[ -z "$(grep ^progress <<< "$out" | awk "\$4 > \$5")" && "$(grep ^progress <<< "$out" | tail -n 1 | awk "{ print (\$4 == \$5 && \$2 == \$3) }")" == 1 ]]'
 check "bring: what it did is kept for next time" '[[ "$(jq -r ".status, .place, (.kinds | join(\",\"))" "$HOME/.local/state/takumi/movein/bring.json" | tr "\n" " ")" == "done mira documents,pictures " ]]'
 : > "$FAKE/calls"
 again=$(takumi movein bring "$w" documents pictures)
 check "bring again: everything is here already, nothing copied, nothing renamed again" '[[ "$(tail -n 1 <<< "$again" | cut -d" " -f2- | jq -c "[.kinds[].files], [.kinds[].already], .clashes")" == "$(printf "[0,0]\n[4,1]\n0")" ]] && ! grep -q "files-from" <<< "$(calls)" && [[ ! -e "$HOME/Documents/notes (from old computer 2).txt" ]]'
 check "bring again: it starts at the whole" '[[ "$(grep ^progress <<< "$again" | head -n 1 | cut -d" " -f2,3,4,5)" == "$(grep ^progress <<< "$again" | head -n 1 | awk "{ print \$3, \$3, \$5, \$5 }")" ]]'
+
+# Documents and OneDrive/Documents both hold Report.docx: each folder is planned just before it is copied, so
+# the second comes beside the first instead of aiming at the same free name. A file the same in both comes once.
+r=$t/two/Users/lee; mkdir -p "$r/Documents" "$r/OneDrive/Documents"
+printf 'report on the PC\n' > "$r/Documents/Report.docx"; printf 'report kept in OneDrive, longer\n' > "$r/OneDrive/Documents/Report.docx"
+printf 'the same plan\n' > "$r/Documents/Plan.txt"; cp -p "$r/Documents/Plan.txt" "$r/OneDrive/Documents/Plan.txt"
+out=$(HOME=$t/home2 takumi movein bring "$r" documents)
+check "bring: the same name in Documents and OneDrive: both come, one beside the other" '[[ "$(cat "$t/home2/Documents/Report.docx")" == "report on the PC" && "$(cat "$t/home2/Documents/Report (from old computer).docx")" == "report kept in OneDrive, longer" && ! -e "$t/home2/Documents/Plan (from old computer).txt" ]]'
+check "bring: and the summary and the progress say so: 3 came, 1 renamed, 1 here already, all of it done" '[[ "$(tail -n 1 <<< "$out" | cut -d" " -f2- | jq -c "[.kinds[0].files, .clashes, .kinds[0].already, .failed]")" == "[3,1,1,0]" && "$(grep ^progress <<< "$out" | tail -n 1 | awk "{ print (\$4 == \$5 && \$2 == \$3) }")" == 1 ]]'
+
+# Running out of space part-way: said in words, kept as failed, 1. A theme that cannot be made is not claimed.
+mkdir -p "$t/fill/Documents"; printf 'big\n' > "$t/fill/Documents/big.iso"
+touch "$FAKE/rsync-full"
+out=$(HOME=$t/home3 takumi movein bring "$t/fill" documents; echo "rc=$?")
+rm -f "$FAKE/rsync-full"
+check "bring: space ran out during the copy: one failed line in words, 1" '[[ "$out" == *$'"'"'\n'"'"'"failed This computer ran out of space during the copy"*"rc=1" && $(grep -c "^failed" <<< "$out") -eq 1 && "$(jq -r .status "$t/home3/.local/state/takumi/movein/bring.json")" == failed ]]'
+mkdir -p "$t/wp/Users/jo/Documents" "$t/wp/Users/jo/AppData/Roaming/Microsoft/Windows/Themes"; printf 'J\n' > "$t/wp/Users/jo/AppData/Roaming/Microsoft/Windows/Themes/TranscodedWallpaper"
+touch "$FAKE/theme-fails"
+out=$(HOME=$t/home3 takumi movein bring "$t/wp/Users/jo" --wallpaper)
+rm -f "$FAKE/theme-fails"
+check "bring: the wallpaper came but no theme could be made: the summary says so" '[[ "$(tail -n 1 <<< "$out" | cut -d" " -f2- | jq -c "[(.wallpaper | length > 0), .theme]")" == "[true,false]" ]]'
 
 # A Mac: its Movies into Videos, its photos out of the library.
 out=$(takumi movein bring "$a" videos pictures documents)
@@ -272,6 +301,16 @@ check "apps: from the Shelf with its Flathub ID, or a web app, or here already, 
 check "apps: one this computer has already says so" '[[ "$(jq -r "select(.used == \"Photoshop\") | .have" <<< "$apps")" == true && "$(jq -r "select(.used == \"Spotify\") | .have" <<< "$apps")" == false ]]'
 check "apps: the rest named, runtimes and updates left out" '[[ "$(jq -c "select(.others) | .others" <<< "$apps")" == "[\"FooBar Pro 7\"]" ]]'
 check "apps: the Mac's Applications folder" '[[ "$(takumi movein apps "$a" | jq -r "select(.used) | .here" | sort | tr "\n" " ")" == "LibreOffice Spotify " ]]'
+# A Mac's list as `ls /Applications ~/Applications` writes it: its headers, a blank line and folders are not apps.
+mkdir -p "$t/maclist/Desktop"
+printf '/Applications:\nChrome Apps.localized\nSlack.app\nUtilities\nZoom.app\n\n/Users/sam/Applications:\nChrome Apps.localized\n' > "$t/maclist/Desktop/apps-for-takumi.txt"
+check "apps: a Mac's list: only its .app entries, never a header or a .localized folder" '[[ "$(lib movein_app_names "$t/maclist" | tr "\n" "|")" == "Slack|Zoom|" ]]'
+# Program Files with the apps a level down in their maker's folder.
+mkdir -p "$t/vend/Windows" "$t/vend/Program Files/Google/Chrome/Application" "$t/vend/Program Files/Adobe/Adobe Photoshop 2024" \
+  "$t/vend/Program Files/Mozilla Firefox/browser" "$t/vend/Program Files/Common Files/microsoft shared" "$t/vend/Users/lin/Documents"
+printf 'x\n' > "$t/vend/Program Files/Mozilla Firefox/firefox.exe"
+check "apps: Program Files' maker folders are looked into, named with the maker; Common Files is not an app" '[[ "$(lib movein_app_names "$t/vend/Users/lin" | sort | tr "\n" "|")" == "Adobe Photoshop 2024|Google Chrome|Mozilla Firefox|" ]]'
+check "apps: so Chrome and Photoshop are matched, Adobe and Google are not listed as apps" '[[ "$(takumi movein apps "$t/vend/Users/lin" | jq -r "select(.used) | .used" | sort | tr "\n" "|")" == "Firefox|Google Chrome|Photoshop|" && "$(takumi movein apps "$t/vend/Users/lin" | jq -c "select(.others) | .others")" == "[]" ]]'
 if command -v iconv >/dev/null; then
   mkdir -p "$t/u16/Desktop"; printf '\xff\xfe' > "$t/u16/Desktop/apps-for-takumi.txt"; printf 'Zoom Workplace\r\nSlack\r\n' | iconv -f UTF-8 -t UTF-16LE >> "$t/u16/Desktop/apps-for-takumi.txt"
   check "apps: a list Windows wrote in UTF-16 with CRLF" '[[ "$(takumi movein apps "$t/u16" | jq -r "select(.used) | .here" | sort | tr "\n" " ")" == "Slack Zoom " ]]'

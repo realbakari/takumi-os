@@ -76,7 +76,7 @@ Item {
                         visible: page.own
                         width: Style.space(112)
                         height: Sizes.chip
-                        radius: height / 2
+                        radius: Style.buttonRadius        // as the chips beside it
                         numeric: true
                         maxLength: 3
                         unit: "min"

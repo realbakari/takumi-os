@@ -68,7 +68,11 @@ fit. Under the folders, three pages and a switch:
 - **Apps.** The names come from a list the person makes on the old
   computer (a PowerShell line reading the Uninstall keys on Windows,
   `ls /Applications` on a Mac, both shown with Copy), and from the disk
-  itself when it is all here (`Program Files`, `/Applications`). Each is
+  itself when it is all here (`Program Files`, `/Applications`). Only real
+  apps are named: from a Mac's list, its `.app` entries (never `ls`'s folder
+  headers, `Utilities` or `Chrome Apps.localized`); from Program Files, a
+  maker's folder with no program of its own is read a level down and named
+  with the maker (`Google/Chrome` is "Google Chrome", never "Google"). Each is
   matched in `default/movein/apps.tsv` to what Takumi has: an app on the
   Shelf (Flathub or a web app), one Takumi ships, a Palette row (a cloud
   folder, Steam, remote help), or nothing, with a line why ("Skype closed in
@@ -87,10 +91,15 @@ fit. Under the folders, three pages and a switch:
 bytes, the time left once there is enough to tell, and the last file that
 came. Pause stops at once and loses nothing. When the old computer goes away
 (asleep, unplugged, off the network) or the space runs out, the page says so
-in amber and offers to carry on. At the end: each folder, how many files came
-and where, how many were here already, how many came under a new name, and
-in red any the old disk could not read, with Show which. Open Files is the
-way on.
+in amber and offers to carry on. When the copy cannot go on (this computer
+ran out of space part-way, a folder here cannot be written), the page says
+why in words, the bar turns faint (only a copy under way or whole is in the
+accent), and Show the log opens `bring.log`; Carry on tries again. At the
+end: each folder, how many files came and where, how many were here already,
+how many came under a new name, and in red any the old disk could not read,
+with Show which. The wallpaper's theme is claimed only when `takumi theme
+from` made one. The What and Done pages scroll when the window is short,
+keeping the focused row in view. Open Files is the way on.
 
 Each press of Enter or Esc advances or backs up one page. A held key
 cannot confirm the next step. Changing the selected drive, network computer
@@ -102,7 +111,13 @@ within reach when the window is short.
 ## Never over a file
 
 `movein_plan` compares the old folder with the one here, file by file, by
-size and time (two seconds either way, for the FAT drives Windows writes):
+size and time (two seconds either way, for the FAT drives Windows writes).
+`bring` plans every folder once first, for the totals and the space, then
+plans each again just before copying it: two folders of one kind
+(`Documents` and `OneDrive/Documents`, both holding `Report.docx`) then
+never aim at the same free name, and the second file comes beside the first.
+A file the first plan would copy that is the same as one an earlier folder
+brought counts as done.
 
 | Line | Meaning | Done |
 |---|---|---|
@@ -153,8 +168,11 @@ takumi movein status [--stop]                       the last move; --stop stops 
 The kinds are documents, desktop, pictures, music, videos, downloads and
 everything. `bring` speaks one line at a time (`step`, `progress <bytes> <of
 bytes> <files> <of files> <name>`, `full <needed> <free>`, `gone <words>`,
-`stopped`, `done <summary JSON>`) and exits 0 · 2 usage · 6 the old computer
-is not reachable · 7 not enough space · 143 stopped. `reach` exits 0 · 2 · 3
+`stopped`, `failed <words>`, `done <summary JSON>`) and exits 0 · 1 failed ·
+2 usage · 6 the old computer is not reachable · 7 not enough space · 143
+stopped. A folder rsync makes on the way (its line ends in `/`) is not
+counted as a file. The summary's `theme` is whether a theme was made from
+the wallpaper. `reach` exits 0 · 2 · 3
 a password was needed and none came · 4 the password was not right · 5 the
 computer or drive is not there, or shares nothing for that user · 6 Takumi
 cannot read it (APFS) · 1 anything else; its last line is the folder, or why
@@ -201,8 +219,11 @@ old file beside it, numbered, the same file never twice, what is never
 brought, a Mac's photo library); bringing (times kept, the summary, the
 wallpaper as a theme, a second run copying nothing, not enough space, the old
 computer going away and the copy carrying on, a file the old disk cannot
-read, Pause through `status --stop`); apps matched from a UTF-16 list and
-from Program Files; Wi-Fi from Windows profiles and a Mac's file into
+read, Pause through `status --stop`, the same name in Documents and
+OneDrive both arriving, the progress never counting a folder as a file,
+space running out part-way said as `failed`, a theme that could not be made
+not claimed); apps matched from a UTF-16 list and from Program Files, a
+Mac's `ls` list without its headers, and the apps inside a maker's folder; Wi-Fi from Windows profiles and a Mac's file into
 NetworkManager with the password only on nmcli's input; Chrome's bookmarks
 as Firefox's HTML and the passwords file in memory and deleted; finding
 drives, a Mac nearby and cloud folders; opening drives (a locked one, a

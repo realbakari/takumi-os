@@ -158,6 +158,8 @@ Scope {
         const w = String(words ?? "").trim();
         return run("note", w === "" ? ["takumi", "focus", "note"] : ["takumi", "focus", "note", w]);
     }
+    // What the last action said, forgotten when the page changes, so a failure stays where it happened.
+    function forget() { if (busy === "") { said = ""; failed = false; } }
     function summarise() { draftWhy = ""; return run("draft", ["takumi", "focus", "draft"]); }
     // A kind: {name, minutes, apps: [{id, name}], theme, phase, dnd, allow: []}; was is its name before, to rename.
     function saveKind(k, was) {
@@ -196,6 +198,20 @@ Scope {
         const l = allow ?? [];
         return l.length === 0 ? Words.tr("urgent messages and alarms still come")
              : Words.n(l.length, "{names} still gets through, and alarms", "{names} still get through, and alarms", { names: names(l) });
+    }
+    // The bar's sentence: the time left and until when nothing disturbs you, or this week at Start.
+    function sentence() {
+        if (!loaded) return "";
+        if (mode === "running" || mode === "paused") {
+            const left = parts(remaining).map(p => p.n + " " + p.u).join(" ");
+            if (session.quiet) return Words.tr("Do not disturb until {time}", { time: hm(session.ends ?? 0) });
+            if (mode === "paused") return Words.tr("Paused · {left} left", { left: left });
+            return session.dnd ? Words.tr("{left} left · do not disturb until {time}", { left: left, time: hm(session.ends ?? 0) })
+                               : Words.tr("{left} left · ends at {time}", { left: left, time: hm(session.ends ?? 0) });
+        }
+        if (mode === "ended") return Words.tr("{length} of focus", { length: minutesWords(Math.max(1, Math.round((session.focused ?? 0) / 60))) });
+        if (!(week.total > 0)) return "";
+        return Words.n(week.sessions ?? 0, "This week {length} · {n} session", "This week {length} · {n} sessions", { length: minutesWords(week.total) });
     }
     // A kind in one line: its length, what it opens, its look, who gets through.
     function kindWords(k) {

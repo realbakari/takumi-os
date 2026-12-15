@@ -13,7 +13,9 @@ for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/focus.sh" ]] && {
 declare -F focus_load >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # One file a kind, ~/.config/takumi/focus/<name>.toml, yours to read and change. list and apps print JSON for the
 # window: the kinds, and every app a kind can open (their desktop entries, Takumi's own left out). --was renames:
-# the old file goes. Exit status: 0 · 2 usage · 4 no such kind · 5 not a theme, phase or length.
+# the old file goes. Saving under a name another kind has is refused (without --was, or with --was naming a
+# different kind): nothing is replaced unasked. Exit status: 0 · 2 usage or no name · 4 no such kind, or one by
+# that name already · 5 not a theme, phase or length.
 usage() { echo "usage: takumi focus kind list | apps | save --name <name> [...] | remove <name>" >&2; exit 2; }
 command -v jq >/dev/null || { echo "Focus needs jq" >&2; exit 1; }
 case "${1:-}" in
@@ -37,7 +39,7 @@ case "${1:-}" in
         *) usage ;;
       esac
     done
-    [[ -n "$name" && -n "$(focus_slug "$name")" ]] || usage
+    [[ -n "$name" ]] || { echo "A kind of focus needs a name"; exit 2; }
     case "$phase" in ""|dawn|day|dusk|night|auto) ;; *) echo "A phase is dawn, day, dusk, night or auto" >&2; exit 5 ;; esac
     case "$dnd" in on|off) ;; *) usage ;; esac
     if [[ -n "$theme" ]]; then
@@ -45,8 +47,13 @@ case "${1:-}" in
       grep -qxF -- "$theme" <<< "$themes" || { echo "There is no theme called $theme" >&2; exit 5; }
     fi
     mkdir -p "$focus_kinds"
+    old=""; [[ -z "$was" ]] || old=$(focus_kind_file "$was") || old=""
+    if taken=$(focus_kind_file "$name") && [[ "$taken" != "$old" ]]; then
+      echo "There is already a kind called $(focus_kind_get "$taken" name)"; exit 4
+    fi
     target="$focus_kinds/$(focus_slug "$name").toml"
-    if [[ -n "$was" ]] && old=$(focus_kind_file "$was") && [[ "$old" != "$target" ]]; then rm -f "$old"; fi
+    # Changing a kind keeps its file when its name keeps its slug; a rename moves it.
+    if [[ -n "$old" && "$old" != "$target" ]]; then rm -f "$old"; fi
     {
       echo "# A kind of focus (takumi focus kind, docs/focus.md). Change it here or in Focus."
       printf 'name = %s\n' "$(focus_toml_str "$name")"

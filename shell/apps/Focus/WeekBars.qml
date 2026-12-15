@@ -1,6 +1,6 @@
 // This week, Monday to Sunday: a calm row of bars, minutes over each, today's bar in the accent and its day in
 // full ink. The total heads it. A bar grows when a session adds to it, the one movement here; with Reduce Motion
-// it is simply there.
+// it is simply there. A week with nothing in it is one line saying what will come, not seven empty bars.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -11,32 +11,35 @@ Column {
     readonly property var days: store ? (store.week.days ?? []) : []
     readonly property real most: Math.max(60, ...days.map(d => d.minutes))
     readonly property int cell: days.length ? Math.floor(width / days.length) : 0
+    readonly property bool empty: !store || !(store.week.total > 0)
     spacing: Style.stepGroup
 
     Item {
         width: parent.width
-        height: total.implicitHeight
+        height: Math.max(total.implicitHeight, weekWord.implicitHeight)
         Label {
+            id: weekWord
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            anchors.right: total.visible ? total.left : nothingYet.left
-            anchors.rightMargin: Style.stepItem
+            width: implicitWidth
             micro: true
             text: Words.tr("This week")
         }
         Amount {
             id: total
             anchors.right: parent.right
-            visible: bars.store && bars.store.week.total > 0
+            visible: !bars.empty
             parts: bars.store ? bars.store.parts(bars.store.week.total * 60) : []
             size: Style.subtitle
         }
         Label {
-            id: nothingYet
+            anchors.left: weekWord.right
+            anchors.leftMargin: Style.stepItem
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: !total.visible
-            text: Words.tr("Nothing yet")
+            visible: bars.empty
+            horizontalAlignment: Text.AlignRight
+            text: Words.tr("Each session you finish adds to its day here")
             font.pixelSize: Style.caption
             dim: Style.textDim
         }
@@ -44,6 +47,7 @@ Column {
 
     Row {
         width: parent.width
+        visible: !bars.empty
         Repeater {
             model: bars.days
             delegate: Item {

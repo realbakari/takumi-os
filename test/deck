@@ -79,7 +79,7 @@ touch "$FAKE/down"
 check "sound not running is said once, with nothing listed" '[[ "$(takumi audio deck)" == "{\"at\":1796810400,\"running\":false,\"outputs\":[],\"inputs\":[],\"playing\":[],\"listening\":[],\"players\":[]}" ]]'
 rm "$FAKE/down"
 check "deck takes no words (2)" 'rc=0; takumi audio deck now >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
-check "level takes no words (2)" 'rc=0; takumi audio level now >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
+check "level takes no words but --mic (2)" 'rc=0; takumi audio level now >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
 check "open takes no words (2)" 'rc=0; takumi audio open now >/dev/null 2>&1 || rc=$?; (( rc == 2 ))'
 
 # The level: 400 samples at half of full scale, then 400 of silence, are two lines (a twentieth of a second each).
@@ -87,6 +87,10 @@ if printf 'ab' | od -An -v -td2 -w800 >/dev/null 2>&1; then
   fake pw-record 'printf "%s\n" "$*" > "$FAKE/record"; for i in $(seq 400); do printf "\x00\x40"; done; for i in $(seq 400); do printf "\x00\x00"; done'
   check "the level is peak and root mean square, a line each twentieth of a second" '[[ "$(takumi audio level | tr "\n" "|")" == "0.5000 0.5000|0.0000 0.0000|" ]]'
   check "it watches the output, not a microphone" 'grep -q "stream.capture.sink = true" "$FAKE/record"'
+  check "--mic hears the microphone, as the Audio Deck" '[[ "$(takumi audio level --mic | head -n 1)" == "0.5000 0.5000" ]] && ! grep -q "capture.sink" "$FAKE/record" && grep -q "takumi-deck-mic" "$FAKE/record" && grep -q "application.name = \"Audio Deck\"" "$FAKE/record"'
+  # A microphone that never stops talking: the test still ends by itself, in five seconds, and lets it go.
+  fake pw-record 'while :; do printf "\x00\x40"; done'
+  check "--mic lets the microphone go after five seconds, with nothing left running" 's=$SECONDS; takumi audio level --mic >/dev/null; (( SECONDS - s >= 4 && SECONDS - s <= 7 )) && ! pgrep -f "$t/bin/pw-record" >/dev/null'
 else
   echo "   (this od has no -w; the level's arithmetic is checked on Linux)"
 fi
@@ -94,11 +98,19 @@ check "the level reader watches the output, as written" 'grep -q "stream.capture
 
 # The window.
 w="shell/apps/deck.qml shell/apps/Deck"
-check "the window reads through takumi audio and runs nothing else" '[[ "$(grep -rhoE "command: \[[^]]*\]" $w | sort -u | tr "\n" " ")" == "command: [\"takumi\", \"audio\", \"deck\"] command: [\"takumi\", \"audio\", \"level\"] " ]] && ! grep -rqE "FileView|\"sh\"|\"bash\"|wpctl|pactl|playerctl|pw-" $w'
+check "the window reads through takumi audio and runs nothing else" '[[ "$(grep -rhoE "command: \[[^]]*\]" $w | sort -u | tr "\n" " ")" == "command: [\"takumi\", \"audio\", \"deck\"] command: [\"takumi\", \"audio\", \"level\", \"--mic\"] command: [\"takumi\", \"audio\", \"level\"] " ]] && ! grep -rqE "FileView|\"sh\"|\"bash\"|wpctl|pactl|playerctl|pw-" $w'
 check "every change goes through a takumi audio command" '[[ $(grep -rh "execDetached" $w | wc -l) -eq 1 ]] && grep -rq "execDetached(\[\"takumi\", \"audio\"\].concat(" $w'
 check "a fader sets its level when let go, not on the way" 'grep -q "signal moved" shell/apps/Deck/Fader.qml && grep -q "onReleased" shell/apps/Deck/Fader.qml'
 check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'
 check "no size and no colour but the shell's" '! grep -rqE "pixelSize: *[0-9]|\"#[0-9a-fA-F]{3,8}\"|(width|height|spacing|radius|[mM]argins?|x|y): *[0-9]*[1-9][0-9]* *$" $w'
+d=shell/apps/Deck/DeckPage.qml m=shell/apps/Deck/DeckModel.qml
+check "no output: no trace, no figures, the level not read, and the well says why" 'grep -q "Nothing can be heard: this computer has no output" $d && grep -q "readonly property bool hearable: loaded && running && failed === \"\" && out !== null" $m && grep -q "visible: well.shows" $d && grep -q "visible: page.store !== null && page.store.hearable" $d'
+check "a reading that fails is said in Takumi's words, never the command's own" '! grep -q "deckErr.text" $m && grep -q "The sound server could not be read" $m && grep -q "sentenceFailed: sound.failed" shell/apps/deck.qml'
+check "who listens is never hidden, and the apps that play end at the foot's rule" '! grep -q "y + Sizes.strip < rule.y" $d && grep -q "height: Math.max(0, rule.y - Style.stepRegion - y)" $d && grep -q "y: page.height - page.footTall" $d'
+check "a strip says where it goes by the output's short name, capped and cut" 'grep -q "strip.goes.short || strip.goes.plain" $d && grep -q "Math.min(implicitWidth, Math.round(strip.width \* 0.45))" $d'
+check "the peak figure holds its reading half a second and does not roll" 'grep -q "now - store.heldAt > Sizes.hold" $m && grep -q "dbWords(page.store.heldPeak)" $d && ! grep -q "Roll { text: figures.hushed" $d'
+check "a muted glyph is dim ink, never amber; Space with no player says why" '! grep -q "act.lit ? Theme.waiting" $d && grep -q "no app is playing music or video" shell/apps/deck.qml'
+check "the scale is named in a margin outside the trace" 'grep -q "anchors.leftMargin: Sizes.scaleGutter" $d'
 check "its app entry opens it, and its icon is there" 'grep -qx "Exec=takumi audio open" default/applications/takumi-deck.desktop && [[ -f default/app-faces/takumi-deck.svg ]]'
 
 echo "   $n deck checks"

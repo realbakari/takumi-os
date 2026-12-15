@@ -27,7 +27,12 @@ while there is more than a minute to go. Under it, do not disturb and who still
 gets through, then **Pause** and **End early**. Paused, the line says "Paused ·
 the time waits for you" in amber, because it waits on you; the timer goes while
 paused and a new one is set on **Resume**. In a short window (under 360 points)
-the session is the intention, the number and the two buttons.
+the session is the intention, the number and the two buttons. The do not
+disturb line wraps inside the column however narrow the window. The window's
+bar says it in one sentence: "24 min left · do not disturb until 10:50"
+("Paused · 24 min left" while paused); at Start, "This week 3 h 20 min · 5
+sessions". A red line under a button says what failed, and goes when the page
+changes.
 
 **The end.** At the end a soft sound plays (`complete.oga` from the
 freedesktop sounds, when installed) and a message says "Time is up: Draft the
@@ -40,6 +45,9 @@ before, then the window asks **What did you get done?**: one line, optional.
 minutes over it (tabular, the unit dimmer), today's bar in the accent, the
 week's total at the top, and the last three sessions with what they got done.
 A bar grows when a session adds to it; with Reduce Motion it is simply there.
+A week with nothing in it is one line saying what will appear. A session is
+recorded in whole minutes and at least one, so one ended in its first seconds
+is "1 min" on the end page, in the week and under Lately alike.
 
 ## Kinds of focus
 
@@ -58,7 +66,13 @@ a kind, opens its editor:
 Alarms, timers and urgent messages always come through: the shell shows any
 message an app marks urgent, do not disturb or not.
 
-Each kind is a file, `~/.config/takumi/focus/<name>.toml`:
+Each kind is a file, `~/.config/takumi/focus/<name>.toml`, named from its
+name in Latin letters and digits ("Deep work" is `deep-work.toml`); a name
+with none ("執筆") is `kind-<checksum>.toml`, and a kind is found by the
+`name =` line too. A name another kind has is refused, in the editor (Save
+waits, with "There is already a kind called Writing" beside it) and by
+`takumi focus kind save` (exit 4): nothing is replaced unasked. Changing a
+kind under its own name saves over it.
 
 ```toml
 # A kind of focus (takumi focus kind, docs/focus.md). Change it here or in Focus.

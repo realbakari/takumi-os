@@ -24,8 +24,8 @@ Page {
     onGoBack: move.page = move.homes.length > 1 ? "whose" : (move.way === "network" || move.way === "drive" || move.way === "cloud") ? move.way : "where"
     onGo: move.bring()
 
-    Column {
-        width: parent.width
+    // Scrolls when the window is short, keeping the focused row in view and the foot's actions clear of it.
+    EntryForm {
         spacing: Style.stepHair
         Repeater {
             model: move.folders
@@ -33,7 +33,7 @@ Page {
                 required property var modelData
                 readonly property var h: move.human(modelData.bytes)
                 title: modelData.label
-                detail: Words.tr("To {folder}", { folder: modelData.dest.replace(/^\/home\/[^\/]+/, "~").replace(/^\/Users\/[^\/]+/, "~") })
+                detail: Words.tr("To {folder}", { folder: move.tilde(modelData.dest) })
                 taken: modelData.on
                 measuring: modelData.bytes < 0
                 value: h[0]
@@ -61,7 +61,7 @@ Page {
                 const b = move.browserFound.filter(o => o.what === "bookmarks").reduce((s, o) => s + o.count, 0);
                 const p = move.browserFound.filter(o => o.what === "passwords").reduce((s, o) => s + o.count, 0);
                 if (b + p === 0) return Words.tr("Export them first");
-                return [b ? Words.n(b, "{n} bookmarks", "{n} bookmarks", { n: move.count(b) }) : "", p ? Words.n(p, "{n} passwords", "{n} passwords", { n: move.count(p) }) : ""].filter(x => x).join(" · ");
+                return [b ? Words.n(b, "{n} bookmark", "{n} bookmarks", { n: move.count(b) }) : "", p ? Words.n(p, "{n} password", "{n} passwords", { n: move.count(p) }) : ""].filter(x => x).join(" · ");
             }
             opens: true
             onClicked: move.page = "browser"

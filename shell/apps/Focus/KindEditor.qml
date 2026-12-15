@@ -19,7 +19,14 @@ Item {
     property bool adding: false              // the app finder is open
     signal closed()
     readonly property int length: own ? (Number(ownField.text) || 0) : minutes
-    readonly property bool ready: nameField.text.trim() !== "" && length >= 1 && length <= Sizes.maxMinutes
+    // Another kind with this name, in any case: saving would replace it, so Save waits and says why.
+    readonly property string taken: {
+        const n = nameField.text.trim().toLowerCase();
+        if (!store || n === "" || n === was.toLowerCase()) return "";
+        const k = store.kinds.find(k => String(k.name).toLowerCase() === n);
+        return k ? k.name : "";
+    }
+    readonly property bool ready: nameField.text.trim() !== "" && taken === "" && length >= 1 && length <= Sizes.maxMinutes
                                   && store !== null && store.busy === ""
 
     function open(k) {
@@ -111,7 +118,7 @@ Item {
                         visible: editor.own
                         width: Style.space(112)
                         height: Sizes.chip
-                        radius: height / 2
+                        radius: Style.buttonRadius        // as the chips beside it
                         numeric: true
                         maxLength: 3
                         unit: "min"
@@ -221,7 +228,7 @@ Item {
                         id: themeFind
                         width: Style.space(180)
                         height: Sizes.chip
-                        radius: height / 2
+                        radius: Style.buttonRadius
                         hint: Words.tr("Find a theme")
                         maxLength: 40
                     }
@@ -357,9 +364,10 @@ Item {
                     width: parent.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Style.caption
-                    color: editor.store && editor.store.failed ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
+                    color: editor.store && editor.store.failed && editor.taken === "" ? Theme.danger : Theme.withAlpha(Theme.foreground, Style.textDim)
                     visible: text !== ""
-                    text: editor.store && editor.store.failed ? editor.store.said
+                    text: editor.taken !== "" ? Words.tr("There is already a kind called {kind}", { kind: editor.taken })
+                        : editor.store && editor.store.failed ? editor.store.said
                         : nameField.text.trim() === "" ? Words.tr("Give it a name to save it")
                         : editor.length < 1 || editor.length > Sizes.maxMinutes ? Words.tr("A session is 1 to {n} minutes", { n: Sizes.maxMinutes }) : ""
                 }

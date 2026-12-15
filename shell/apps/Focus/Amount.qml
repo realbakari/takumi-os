@@ -27,6 +27,9 @@ Row {
                 text: modelData.n
                 font.pixelSize: amount.size
                 font.weight: amount.weight
+                // Tracking by size: the large time tightens as display type does, or "25" reads as "2 5".
+                font.letterSpacing: amount.size * (amount.size > Style.display ? Style.displayTracking
+                                                   : amount.size >= Style.heading ? Style.headingTracking : Style.bodyTracking)
                 dim: amount.light
                 elide: Text.ElideNone
             }

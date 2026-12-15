@@ -23,8 +23,9 @@ command -v jq >/dev/null || { echo "takumi: jq is missing" >&2; exit 1; }
 #   progress <bytes> <of bytes> <files> <of files> <name>  after each file
 #   full <bytes needed> <bytes free>                      before anything is copied, when it cannot fit (exit 7)
 #   gone <words>                                          the old computer went away (exit 6): run again later
+#   failed <words>                                        the copy could not go on (exit 1); the log says more
 #   done <summary JSON>                                   finished
-# Exit status: 0 · 2 usage · 6 the old computer is not reachable · 7 not enough space here · 143 stopped
+# Exit status: 0 · 1 failed · 2 usage · 6 the old computer is not reachable · 7 not enough space here · 143 stopped
 # (takumi movein status --stop). What happened is in ~/.local/state/takumi/movein/: bring.json, the last
 # bring; bring.log, rsync's words; not-copied.txt, the files that could not be read.
 usage() { echo "usage: takumi movein bring <old home folder> <documents|desktop|pictures|music|videos|downloads|everything>... [--wallpaper]" >&2; exit 2; }
@@ -40,7 +41,7 @@ done
 [[ ${#kinds[@]} -gt 0 || $wallpaper == yes ]] || usage
 reachable() { [[ -d "$1" ]] && ls "$1" >/dev/null 2>&1; }
 reachable "$home" || { echo "gone The old computer's folder is not here. Connect it again, then carry on"; exit 6; }
-command -v rsync >/dev/null || { echo "Copying needs rsync" >&2; exit 1; }
+command -v rsync >/dev/null || { echo "failed Copying needs rsync, which is not installed on this computer"; exit 1; }
 
 mkdir -p "$movein_state"
 log="$movein_state/bring.log"; state="$movein_state/bring.json"; pidfile="$movein_state/bring.pid"
@@ -53,8 +54,17 @@ save() {  # <status> [bytes done] [of bytes]
     --args ${kinds[@]+"${kinds[@]}"} > "$state.tmp" && mv -f "$state.tmp" "$state"
 }
 work=$(mktemp -d "${TMPDIR:-/tmp}/takumi-movein.XXXXXX")
-rpid=""; done_b=0; total_b=0; done_f=0; total_f=0
-finish() { rm -rf "${work:?}"; rm -f "$pidfile"; }
+rpid=""; done_b=0; total_b=0; done_f=0; total_f=0; said=no
+# fail <words>: the copy cannot go on. Move in shows the words, with the log a press away.
+fail() { said=yes; save failed "$done_b" "$total_b"; echo "failed $1"; exit 1; }
+# Anything else that ends it early still says so in words, never only in the log.
+finish() {
+  local rc=$?
+  if [[ $said == no ]] && (( rc != 0 && rc != 2 && rc != 6 && rc != 7 && rc != 143 )); then
+    said=yes; echo "failed Something went wrong before the copy finished. Nothing copied is lost"
+  fi
+  rm -rf "${work:?}"; rm -f "$pidfile"
+}
 stop() {
   [[ -z "$rpid" ]] || kill "$rpid" 2>/dev/null || true
   save stopped "$done_b" "$total_b"; finish
@@ -65,7 +75,8 @@ trap finish EXIT
 printf '%s\n' "$$" > "$pidfile"
 save bringing
 
-# What each folder brings.
+# What each folder brings, for the totals and the space only: each folder is planned again just before it is
+# copied (below), since an earlier one can take a name (Documents and OneDrive/Documents both hold Report.docx).
 echo "step Looking at what is there"
 movein_pairs "$home" "$place" ${kinds[@]+"${kinds[@]}"} > "$work/pairs"
 i=0
@@ -86,7 +97,8 @@ fi
 save bringing "$done_b" "$total_b"
 echo "progress $done_b $total_b $done_f $total_f "
 
-# rsync, its lines read as they come: "<bytes moved> <size> <name>", printed once a file is whole.
+# rsync, its lines read as they come: "<bytes moved> <size> <name>", printed once a file is whole. A folder it
+# makes on the way (--files-from brings each file's folders) is a line too, its name ending in "/": not a file.
 copy() {  # <rsync arguments...>; returns rsync's status
   local fifo="$work/out" b l n rc=0
   rm -f "$fifo"; mkfifo "$fifo"
@@ -94,7 +106,7 @@ copy() {  # <rsync arguments...>; returns rsync's status
   rpid=$!
   printf '%s %s\n' "$$" "$rpid" > "$pidfile"
   while read -r b l n; do
-    [[ "$l" =~ ^[0-9]+$ ]] || continue
+    [[ "$l" =~ ^[0-9]+$ && "$n" != */ ]] || continue
     done_b=$((done_b + l)); done_f=$((done_f + 1))
     echo "progress $done_b $total_b $done_f $total_f ${n##*/}"
   done < "$fifo"
@@ -103,24 +115,46 @@ copy() {  # <rsync arguments...>; returns rsync's status
   return "$rc"
 }
 gone() { save stopped "$done_b" "$total_b"; echo "gone The old computer went away during the copy. Connect it again, then carry on: nothing copied is lost"; exit 6; }
+# copied <rsync status> <from>: on with the next, or why not. With the old computer still here, 23 and 24 are
+# files that could not be read or vanished on it: the rest came, and the check below lists them.
+copied() {
+  (( $1 == 0 )) && return 0
+  reachable "$2" || gone
+  (( $1 == 23 || $1 == 24 )) && return 0
+  local heard; heard=$(tail -n 20 "$log" | tr '[:upper:]' '[:lower:]')
+  [[ "$heard" != *"no space left"* ]] || fail "This computer ran out of space during the copy. Make room, then carry on: nothing copied is lost"
+  [[ "$heard" != *"permission denied"* && "$heard" != *"read-only file system"* ]] || fail "A folder here could not be written to, so the copy stopped. Nothing copied is lost"
+  fail "The copy stopped with an error it could not get past. Nothing copied is lost"
+}
 
 echo "step Copying"
 i=0
 while IFS=$'\t' read -r kind from to; do
   [[ -n "$from" ]] || continue
   i=$((i + 1))
+  # Planned again now: what the folders before it brought is here, so no two files aim at one name. A file the
+  # first plan would copy that is now here already counts as done.
+  movein_plan "$from" "$to" > "$work/again.$i"
+  reachable "$from" || gone
+  read -r was_b was_f now_b now_f < <(awk -F '\t' 'FILENAME == ARGV[1] && $1 == "same" { wb += $3; wf++ } FILENAME == ARGV[2] && $1 == "same" { nb += $3; nf++ }
+    END { printf "%.0f %d %.0f %d\n", wb, wf, nb, nf }' "$work/plan.$i" "$work/again.$i")
+  if (( now_f != was_f )); then
+    done_b=$((done_b + now_b - was_b)); done_f=$((done_f + now_f - was_f))
+    echo "progress $done_b $total_b $done_f $total_f "
+  fi
+  mv -f "$work/again.$i" "$work/plan.$i"
   awk -F '\t' '$1 == "copy" { print $2 }' "$work/plan.$i" > "$work/list.$i"
   if [[ -s "$work/list.$i" ]]; then
-    mkdir -p "$to"
+    mkdir -p "$to" 2>> "$log" || fail "A folder here could not be made, so the copy stopped. Nothing copied is lost"
     rc=0; copy --files-from="$work/list.$i" "$from/" "$to/" || rc=$?
-    (( rc == 0 )) || reachable "$from" || gone
+    copied "$rc" "$from"
   fi
   # The ones whose name is taken here, one at a time, under their new name.
   while IFS=$'\t' read -r what rel _ new; do
     [[ "$what" == clash ]] || continue
-    mkdir -p "$(dirname "$to/$new")"
+    mkdir -p "$(dirname "$to/$new")" 2>> "$log" || fail "A folder here could not be made, so the copy stopped. Nothing copied is lost"
     rc=0; copy "$from/$rel" "$to/$new" || rc=$?
-    (( rc == 0 )) || reachable "$from" || gone
+    copied "$rc" "$from"
   done < "$work/plan.$i"
 done < "$work/pairs"
 
@@ -145,21 +179,21 @@ done < "$work/pairs"
 
 # The wallpaper: into Pictures beside the rest, then a theme in its colours (takumi theme from), which the
 # Core shows on the sky for a yes.
-wp=""
+wp=""; themed=false
 if [[ $wallpaper == yes ]] && src=$(movein_wallpaper "$home") && [[ -n "$src" ]]; then
   echo "step Making a theme from your wallpaper"
   mkdir -p "$HOME/Pictures"
   wp="$HOME/Pictures/Wallpaper from old computer.jpg"; n=2
   while [[ -e "$wp" ]] && ! cmp -s "$wp" "$src"; do wp="$HOME/Pictures/Wallpaper from old computer $n.jpg"; n=$((n + 1)); done
   cp "$src" "$wp" 2>> "$log" || wp=""
-  [[ -z "$wp" ]] || takumi theme from "$wp" >> "$log" 2>&1 || true
+  if [[ -n "$wp" ]] && takumi theme from "$wp" >> "$log" 2>&1; then themed=true; fi
 fi
 
-result=$(jq -Rsc --arg m "$missing" --arg w "$wp" '
+result=$(jq -Rsc --arg m "$missing" --arg w "$wp" --argjson th "$themed" '
   split("\n") | map(select(length > 0) | split("\t")) as $rows
   | [ $rows[] | {kind: .[0], dest: .[1], files: (.[2] | tonumber), bytes: (.[3] | tonumber), already: (.[4] | tonumber), clashes: (.[5] | tonumber), failed: (.[6] | tonumber)} ] as $parts
   | { kinds: [ $parts | group_by(.kind)[] | {kind: .[0].kind, dest: .[0].dest, files: (map(.files) | add), bytes: (map(.bytes) | add), already: (map(.already) | add)} ],
-      clashes: ($parts | map(.clashes) | add // 0), failed: ($parts | map(.failed) | add // 0), failedList: $m, wallpaper: $w }' < "$work/summary")
+      clashes: ($parts | map(.clashes) | add // 0), failed: ($parts | map(.failed) | add // 0), failedList: $m, wallpaper: $w, theme: $th }' < "$work/summary")
 save "done" "$done_b" "$total_b"
 jq -c --argjson r "$result" '. + {summary: $r}' "$state" > "$state.tmp" && mv -f "$state.tmp" "$state"
 echo "done $result"

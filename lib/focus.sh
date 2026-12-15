@@ -156,13 +156,27 @@ focus_open_apps() {
 
 # --- Kinds: ~/.config/takumi/focus/<slug>.toml ---
 
-focus_slug() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//'; }
-# focus_kind_file <name>: the kind's file, found by its name in any case; false when there is none.
+# focus_slug <name>: its file's name: "Deep work" is deep-work. A name with no Latin letters or digits ("執筆")
+# is kind-<its checksum>, the same every time, so it still has a file of its own.
+focus_slug() {
+  local s
+  s=$(printf '%s' "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//')
+  [[ -n "$s" || -z "$1" ]] || s="kind-$(printf '%s' "$1" | cksum | cut -d' ' -f1)"
+  printf '%s' "$s"
+}
+# focus_kind_file <name>: the kind's file, found by its name in any case: its slug's file, else the file whose
+# name = line says it (one written by hand, or under an older slug); false when there is none.
 focus_kind_file() {
-  local f s
-  s=$(focus_slug "$1"); [[ -n "$s" ]] || return 1
+  local f s want
+  [[ -n "$1" ]] || return 1
+  s=$(focus_slug "$1")
   f="$focus_kinds/$s.toml"
   [[ -f "$f" ]] && { printf '%s' "$f"; return 0; }
+  want=$(focus_line "$1" | tr '[:upper:]' '[:lower:]')
+  for f in "$focus_kinds"/*.toml; do
+    [[ -f "$f" ]] || continue
+    [[ "$(focus_kind_get "$f" name | tr '[:upper:]' '[:lower:]')" == "$want" ]] && { printf '%s' "$f"; return 0; }
+  done
   return 1
 }
 # focus_kind_get <file> <key>: a string, number or true/false, without its quotes.
@@ -206,7 +220,8 @@ focus_outcome() {
     mv "$focus_log.$$" "$focus_log"
 }
 
-# focus_week_json: this week, Monday to Sunday, minutes a day; the total; the last three sessions with what they did.
+# focus_week_json: this week, Monday to Sunday, minutes a day; the total and how many sessions; the last three
+# sessions with what they did.
 focus_week_json() {
   local today noon dow monday i day days=""
   today=$(clock_today)
@@ -219,10 +234,11 @@ focus_week_json() {
   done
   { [[ -f "$focus_log" ]] && cat "$focus_log"; true; } | jq -R -s -c --arg days "$days" --arg today "$today" '
     (split("\n") | map(select(. != "") | split("\t") | select(length >= 3)
-      | {when: .[0], day: .[0][0:10], minutes: (.[1] | tonumber? // 0), intention: (.[2] // ""), outcome: (.[3] // ""), kind: (.[4] // "")})) as $rows
+      | {when: .[0], day: .[0][0:10], minutes: ([(.[1] | tonumber? // 0), 1] | max), intention: (.[2] // ""), outcome: (.[3] // ""), kind: (.[4] // "")})) as $rows
     | ($days | split("\n") | map(select(. != "") | split(" ") | {day: .[0], name: .[1], today: (.[0] == $today)}
         | . as $d | . + {minutes: ([$rows[] | select(.day == $d.day) | .minutes] | add // 0)})) as $week
     | {days: $week, total: ([$week[].minutes] | add // 0), today: $today,
+       sessions: ([$rows[] | select(.day >= $week[0].day and .day <= $week[-1].day)] | length),
        recent: ($rows | reverse | .[0:3])}'
 }
 
@@ -249,7 +265,9 @@ focus_finish() {
     if focus_timer_alive; then remind_unschedule "$f_timer" timer; remind_drop "$f_timer"; fi
   fi
   focus_restore
-  mins=$(( (${f_focused:-0} + 30) / 60 ))
+  # Whole minutes, and at least one: a session ended in its first seconds is still a session, and the week, Lately
+  # and the end page all say the same "1 min".
+  mins=$(( (${f_focused:-0} + 30) / 60 )); (( mins >= 1 )) || mins=1
   if [[ "$f_quiet" == yes ]]; then
     focus_forget
     said="Do not disturb is off"

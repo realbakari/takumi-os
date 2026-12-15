@@ -25,7 +25,8 @@ ShellRoot {
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
         heading: chooser.heading || chooser.verb
-        sentence: chooser.caller
+        // Who asks, as a phrase beside the heading: "Save download  for Firefox".
+        sentence: chooser.caller !== "" ? Words.tr("for {app}", { app: chooser.caller }) : ""
         Chooser {
             id: chooser
             anchors.fill: parent

@@ -35,6 +35,7 @@ ShellRoot {
         // Closing the window ends the Audio Deck, and with it the level's reader.
         onVisibleChanged: if (!visible) Qt.quit()
         sentence: page.said()
+        sentenceFailed: sound.failed !== ""
 
         FocusScope {
             anchors.fill: parent
@@ -42,7 +43,14 @@ ShellRoot {
             Keys.onPressed: event => {
                 const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                 if (ctrl && (event.key === Qt.Key_W || event.key === Qt.Key_Q)) { Qt.quit(); event.accepted = true; }
-                else if (event.key === Qt.Key_Space) { if (!event.isAutoRepeat) sound.act(["media", "play-pause"]); event.accepted = true; }
+                else if (event.key === Qt.Key_Space) {
+                    // With no player, Space says why nothing happened instead of doing nothing unseen.
+                    if (!event.isAutoRepeat) {
+                        if (sound.player) sound.act(["media", "play-pause"]);
+                        else sound.say(Words.tr("Space plays and pauses, and no app is playing music or video"));
+                    }
+                    event.accepted = true;
+                }
                 else if (event.key === Qt.Key_M && sound.out) { sound.act(["volume", sound.out.muted ? "unmute" : "mute"]); event.accepted = true; }
             }
             DeckPage {

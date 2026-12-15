@@ -12,6 +12,7 @@ Item {
     readonly property bool ready: store !== null && store.loaded
 
     onModeChanged: {
+        if (store) store.forget();
         if (mode === "none") { editing = false; start.reset(); }
         if (mode === "ended") ending.reset();
         Qt.callLater(page.takeKeys);
@@ -26,7 +27,8 @@ Item {
         else if (sessionView.enabled) sessionView.forceActiveFocus();
     }
     onReadyChanged: Qt.callLater(page.takeKeys)
-    onEditingChanged: Qt.callLater(page.takeKeys)
+    // A failure belongs to the page it happened on: a new page starts without it.
+    onEditingChanged: { if (store) store.forget(); Qt.callLater(page.takeKeys); }
     Component.onCompleted: Qt.callLater(page.takeKeys)
     Keys.onPressed: event => {
         if (!sessionView.enabled || event.modifiers !== Qt.ControlModifier || event.key !== Qt.Key_P) return;

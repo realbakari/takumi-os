@@ -56,7 +56,7 @@ Item {
 
     // The last move, when one stopped before the end: the first page offers to carry on.
     property var last: ({})
-    readonly property bool canResume: (last.status === "stopped" || last.status === "full") && !(last.running ?? false)
+    readonly property bool canResume: (last.status === "stopped" || last.status === "full" || last.status === "failed") && !(last.running ?? false)
     Process {
         id: statusProc
         running: true
@@ -277,6 +277,7 @@ Item {
     property int filesTotal: 0
     property string currentFile: ""
     property string goneText: ""
+    property string failText: ""          // why the copy could not go on, in takumi movein bring's words
     property real needBytes: 0
     property var summary: null
     property real startedAt: 0
@@ -298,7 +299,7 @@ Item {
         startBring();
     }
     function startBring() {
-        bringState = "looking"; stepText = "Looking at what is there"; summary = null; goneText = "";  // words: the step as takumi movein bring says it; the page says it through Words
+        bringState = "looking"; stepText = "Looking at what is there"; summary = null; goneText = ""; failText = "";  // words: the step as takumi movein bring says it; the page says it through Words
         bytesDone = 0; bytesTotal = 0; filesDone = 0; filesTotal = 0; currentFile = ""; startedAt = 0;
         page = "bring";
         bringProc.command = bringArgs;
@@ -322,6 +323,7 @@ Item {
                 }
                 else if (word === "full") { move.needBytes = Number(rest.split(" ")[0]) || 0; move.free = Number(rest.split(" ")[1]) || move.free; move.bringState = "full"; }
                 else if (word === "gone") { move.goneText = rest; move.bringState = "gone"; }
+                else if (word === "failed") { move.failText = rest; move.bringState = "failed"; }
                 else if (word === "stopped") move.bringState = "stopped";
                 else if (word === "done") { try { move.summary = JSON.parse(rest); } catch (e) { move.summary = {}; } move.bringState = "done"; }
             }
@@ -345,4 +347,7 @@ Item {
 
     function openFiles() { Quickshell.execDetached(["takumi", "app", "open", "files", Quickshell.env("HOME")]); }
     function openFile(path) { Quickshell.execDetached(["xdg-open", path]); }
+    readonly property string logFile: Quickshell.env("HOME") + "/.local/state/takumi/movein/bring.log"
+    // A path in this home as people say it: ~/Documents.
+    function tilde(path) { const h = Quickshell.env("HOME") || ""; return h !== "" && (path === h || path.startsWith(h + "/")) ? "~" + path.slice(h.length) : path; }
 }
