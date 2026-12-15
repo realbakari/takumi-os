@@ -14,6 +14,7 @@ Rectangle {
     property alias pressed: area.pressed
     signal clicked()
     signal rightClicked()   // the right button: a menu, or a second action
+    signal pointerMoved(real x, real y)   // the pointer moved over it, with or without a button down
     // keyboard: it is a Tab stop of its own, rings when focused (FocusRing.qml) and Enter or Space press it.
     // Off for rows a list moves through with the arrows, where the list holds the focus.
     property bool keyboard: false
@@ -51,5 +52,6 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         scale: 1 / root.scale
         onClicked: mouse => mouse.button === Qt.RightButton ? root.rightClicked() : root.clicked()
+        onPositionChanged: mouse => root.pointerMoved(mouse.x, mouse.y)
     }
 }

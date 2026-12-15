@@ -292,6 +292,12 @@ The empty Palette has a row of app tiles between the rows and the field: the
 apps you open most, then the everyday ones (Firefox, Files, Terminal, Text
 Editor, Writer, Celluloid) until your own use takes over, then **All apps**.
 `Down` from the nearest row reaches it and `Left` / `Right` move along it.
+The page has one current item, a row or a tile: the current tile wears the
+current row's light, fading down from its icon, and a short accent rail under
+its name where a row has its rail at the left. Moving the pointer onto a tile
+makes it the current one, so there is never a second box beside it; a
+pointer that was already resting where a tile appears takes nothing from
+the keys. The grid of every app behaves the same way.
 
 Typing `apps` (or `all apps`, `applications`) shows every app as a grid of
 icons, A to Z. The arrow keys move through it, `Enter` or a click opens one,
@@ -305,11 +311,13 @@ entry of the same name, and `Hidden=true` there removes it.
 ## Reading the results
 
 What you type is the largest text in the Palette: 20 px in a 56 px field,
-above rows at 15. The field's lit edge faces the results. Its brightest point follows the
-phase of the day. The selected row carries the same light from its icon
-towards the title, with a narrow rail at its left edge. It moves immediately
-when you press an arrow key. Opening the field extends the line once.
-Reduce motion leaves it in place.
+above rows at 15. The field has the keys the whole time the Palette is open,
+so it is lit lightly: a hairline of the accent at the strength of the
+capsule's own lit rim (`Style.rimTop`), a faint wash of it under the emblem,
+and the caret. A step that failed outlines it in red with a second, softer
+red edge outside. The selected row carries a light from its icon towards
+the title, with a narrow rail at its left edge. It moves immediately when
+you press an arrow key.
 
 Headings count groups of two or more. A chevron marks a row that opens
 another view or fills in a more specific search. The mark at the right

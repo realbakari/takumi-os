@@ -12,6 +12,19 @@ GridView {
     property int columns: Style.appColumns
     property bool selecting: true          // false: no tile is current (the selection is in the list)
     signal opened(var app)
+    // One current item on the page, moved by the keys or the pointer: moving the pointer over a tile makes it
+    // current (the owner sets currentIndex), and no tile draws a hover box of its own beside it. Only a real
+    // move counts: a pointer resting where a tile appears, as the Palette opens or grows, takes nothing from the
+    // keys. Its first report is only noted, and a report from the same place in the scene is ignored.
+    signal pointed(int index)
+    property point pointer: Qt.point(-1, -1)
+    function pointerAt(item, x, y, index) {
+        const p = item.mapToItem(null, x, y), seen = pointer.x >= 0;
+        if (seen && p.x === pointer.x && p.y === pointer.y) return;
+        pointer = p;
+        if (seen && index !== currentIndex) pointed(index);
+    }
+    onVisibleChanged: pointer = Qt.point(-1, -1)
 
     function page(direction) {
         if (!count) return;
@@ -44,17 +57,29 @@ GridView {
         selected: false
         color: "transparent"
         onClicked: grid.opened(modelData)
-        // Keep the selection still while its icon lifts. Give adjacent tiles the same footprint,
-        // including when a name wraps to two lines.
+        onPointerMoved: (x, y) => grid.pointerAt(tile, x, y, index)
+        // The current tile wears the current row's mark (Open.qml, the list's highlight), turned to stand: the
+        // light starts at the icon and fades down, a faint accent hairline holds it, and a short accent rail
+        // under the name does what the row's rail does at its left edge. Kept still while the icon lifts, the
+        // same footprint for every tile, including when a name wraps to two lines.
         Rectangle {
             z: -1
             anchors.fill: parent
             anchors.margins: Style.stepHair
             radius: Style.tileRadius
-            color: tile.current ? Theme.accentTint(Style.fillSelected) : Theme.tint(Style.fillHover)
-            visible: tile.current || tile.hovered
+            visible: tile.current
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.accentTint(Style.fillTileOn) }
+                GradientStop { position: 0.58; color: Theme.accentTint(Style.fillSelected) }
+                GradientStop { position: 1; color: Theme.tint(Style.fillField) }
+            }
             border.width: Style.hairline
-            border.color: tile.current ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
+            border.color: Theme.accentTint(Style.lineHair)
+            Rectangle {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.stepTight }
+                width: Style.stepRegion; height: Style.hairline * 2; radius: Style.hairline
+                color: Theme.accent
+            }
         }
         Item {
             id: face
@@ -63,7 +88,7 @@ GridView {
             width: Math.max(1, Math.min(Style.appIcon, tile.width - Style.stepGroup)); height: width
             // Translate only the art. The caption and hit area stay put and Pressable scales the whole tile once.
             transform: Translate {
-                y: tile.hovered && !tile.pressed && !Style.reduceMotion ? -Style.stepHair : 0
+                y: tile.hovered && tile.current && !tile.pressed && !Style.reduceMotion ? -Style.stepHair : 0
                 Behavior on y { NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic } }
             }
             // Takumi's own apps wear their icon; every other app its maker's, on Takumi's plate (Parts/AppIcon.qml).
@@ -92,7 +117,7 @@ GridView {
             horizontalAlignment: Text.AlignHCenter
             text: tile.modelData.title ?? ""
             font.pixelSize: Style.caption
-            color: tile.current || tile.hovered ? Theme.foreground : Theme.tint(1 - Style.lineHair)
+            color: tile.current ? Theme.foreground : Theme.tint(1 - Style.lineHair)
             wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 1.08   // clean two-line spacing without crowding
             elide: Text.ElideRight
         }

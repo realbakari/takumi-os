@@ -107,6 +107,7 @@ theme_merged() {
 #   tohsl(h) sets H (degrees) S L   hsl(h, s, l) back to #rrggbb
 #   fit(h, s, l, ref, target, dir): the colour of hue h and saturation s whose lightness, moved from l
 #     lighter (dir 1) or darker (dir -1), first reaches the target contrast against ref.
+#   oklab(h) sets OL OA OB   apart(a, b) how far apart two colours look: OKLab, lightness counted at half
 theme_awk='
 function hexd(c) { return index("0123456789abcdef", tolower(c)) - 1 }
 function hex2(s, i) { return hexd(substr(s, i, 1)) * 16 + hexd(substr(s, i + 1, 1)) }
@@ -142,6 +143,16 @@ function refit(c, ref, target, dir) { tohsl(c); return ratio(c, ref) >= target ?
 function hdist(a, b,   d) { d = abs(a - b); while (d >= 360) d -= 360; return d > 180 ? 360 - d : d }
 function hmix(a, b, t,   d) { d = b - a; while (d > 180) d -= 360; while (d < -180) d += 360; a += d * t; while (a < 0) a += 360; while (a >= 360) a -= 360; return a }
 function mixhex(a, b, t,   r1, g1, b1) { rgb(a); r1 = R; g1 = G; b1 = B; rgb(b); return hex(r1 * t + R * (1 - t), g1 * t + G * (1 - t), b1 * t + B * (1 - t)) }
+function oklab(h,   r, g, b, l, m, s) {   # https://bottosson.github.io/posts/oklab/
+  rgb(h); r = lin(R); g = lin(G); b = lin(B)
+  l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ^ (1 / 3)
+  m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ^ (1 / 3)
+  s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ^ (1 / 3)
+  OL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+  OA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+  OB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+}
+function apart(x, y,   l, a, b) { oklab(x); l = OL; a = OA; b = OB; oklab(y); return sqrt(((l - OL) / 2) ^ 2 + (a - OA) ^ 2 + (b - OB) ^ 2) }
 '
 
 # theme_roles: what the shell and the templates make from a flattened palette (theme_merged on stdin), one
@@ -430,6 +441,12 @@ theme_face_roles="accent yellow green cyan blue magenta red paper slate indigo"
 #                    an object in ink where the light falls on it, between, and away from it: the ink
 #                    lifted toward the tile (by 18% and 8%) on the lit side (lighter on a dark theme,
 #                    darker on a light one), so the side turned from the light is always the deeper one
+#   <role>.wears     the role whose tile an icon asking for <role> stands on: itself, unless its tile would
+#                    pass for the accent's. Ask alone wears the accent, as 匠 does, so a tile within 0.05 of
+#                    it (OKLab, lightness counted at half: tiles are fitted to one lightness, so hue and
+#                    chroma are what tell them apart) wears slate instead, or paper when slate is that close
+#                    too. Its spark keeps its own colour. The figure is measured: across every theme the pairs
+#                    under it read as one colour beside each other, the pairs over it as two.
 # The tile and both its steps read at 3:1 or better against the ink, the background and the surface.
 theme_face_colours() {
   awk -v roles="$theme_face_roles" "$theme_awk"'
@@ -460,6 +477,7 @@ theme_face_colours() {
           if (role != "slate") s = s < 0.3 ? 0.3 : (s > 0.72 ? 0.72 : s)
           tile = away(fit(h, s, dark ? 0.12 : 0.92, ink, role == "slate" ? (t * 0.6 < 5 ? 5 : t * 0.6) : t, dir), 5)
         }
+        T[role] = tile
         tohsl(tile); h = H; s = S; l = L
         # The two other steps of a tile keep four fifths of what the tile itself was asked to read at: slate is
         # asked for less than the rest, so held to their step its deeper end came out lighter than its middle.
@@ -470,6 +488,10 @@ theme_face_colours() {
         printf "%s.tile-mid=%s\n%s.vivid=%s\n", role, mixhex(tile, ink, 0.5), role, dark ? hi : lo
         printf "%s.ink-md=%s\n%s.ink-hi=%s\n%s.ink-lo=%s\n", role, mixhex(tile, ink, 0.08), role, dark ? mixhex(tile, ink, 0.18) : ink, role, dark ? ink : mixhex(tile, ink, 0.18)
       }
+      # Slate, or paper when slate passes for the accent too; failing both, whichever role stands furthest from it.
+      quiet = apart(T["slate"], T["accent"]) >= 0.05 ? "slate" : apart(T["paper"], T["accent"]) >= 0.05 ? "paper" : ""
+      if (quiet == "") { far = -1; for (k = 1; k <= n; k++) if (r[k] != "accent" && apart(T[r[k]], T["accent"]) > far) { far = apart(T[r[k]], T["accent"]); quiet = r[k] } }
+      for (k = 1; k <= n; k++) printf "%s.wears=%s\n", r[k], (r[k] == "accent" || apart(T[r[k]], T["accent"]) >= 0.05 ? r[k] : quiet)
     }'
 }
 
@@ -477,12 +499,13 @@ theme_face_colours() {
 # theme_merged prints them), written into the folder as <icon-name>.svg. The first folder with a name wins.
 # An icon's first line names its tile's colour and its one spark of another (data-tile="blue"
 # data-spark="red", roles from theme_face_roles); {{tile...}}, {{ink-...}} and {{spark...}} in it and in the
-# tile are those roles' colours. A face of the old kind (a stroke glyph on the 24 grid) is drawn in ink, larger.
+# tile are those roles' colours, its tile's as the role wears it (<role>.wears: only Ask stands on the accent;
+# its spark keeps its own). A face of the old kind (a stroke glyph on the 24 grid) is drawn in ink, larger.
 # One pass for all of them: awk wraps each in the tile and names its roles, the same sed program as every
 # other template fills in the colours (as a file: BSD sed refuses a program this long on its command line),
 # and awk splits them into files.
 theme_faces() {
-  local out=$1 palette=$2 d f tile="" list="" expr
+  local out=$1 palette=$2 d f tile="" list="" expr colours wears
   while IFS= read -r d; do [[ -z "$tile" && -f "$d/tile.svg" ]] && tile="$d/tile.svg"; done < <(theme_face_dirs)
   [[ -n "$tile" ]] || return 1
   while IFS= read -r d; do
@@ -491,16 +514,19 @@ theme_faces() {
       [[ $'\n'"$list" == *"/${f##*/}"$'\n'* ]] || list+="$f"$'\n'
     done
   done < <(theme_face_dirs)
-  expr=$({ printf '%s\n' "$palette"; theme_face_colours <<< "$palette"; } | theme_sed_tokens)
+  colours=$(theme_face_colours <<< "$palette")
+  expr=$(printf '%s\n%s\n' "$palette" "$colours" | theme_sed_tokens)
+  # The tile each role is worn on (<role>.wears): only Ask stands on the accent.
+  wears=$(sed -n 's/^\([a-z]*\)\.wears=\([a-z]*\)$/\1:\2/p' <<< "$colours" | tr '\n' ' ')
   mkdir -p "$out"
-  printf '%s' "$list" | awk -v tile="$tile" -v roles=" $theme_face_roles " '
+  printf '%s' "$list" | awk -v tile="$tile" -v roles=" $theme_face_roles " -v wears="$wears" '
     function rep(s, from, to,   i, o) { o = ""; while ((i = index(s, from)) > 0) { o = o substr(s, 1, i - 1) to; s = substr(s, i + length(from)) } return o s }
     function attr(s, name,   v) { if (!match(s, name "=\"[a-z]+\"")) return ""; v = substr(s, RSTART + length(name) + 2, RLENGTH - length(name) - 3); return index(roles, " " v " ") ? v : "" }
     function named(s) {
       s = rep(s, "{{spark-hi}}", "{{" sp ".tile-hi}}"); s = rep(s, "{{spark-lo}}", "{{" sp ".tile-lo}}"); s = rep(s, "{{spark}}", "{{" sp ".vivid}}")
       s = rep(s, "{{ink-", "{{" tl ".ink-"); return rep(s, "{{tile", "{{" tl ".tile")
     }
-    BEGIN { while ((getline l < tile) > 0) t[++nt] = l }
+    BEGIN { while ((getline l < tile) > 0) t[++nt] = l; nw = split(wears, wl, " "); for (i = 1; i <= nw; i++) { split(wl[i], p, ":"); on[p[1]] = p[2] } }
     { f = $0; name = f; sub(/^.*\//, "", name); print "@@face " name
       inside = 0; n = 0; tl = "accent"; sp = "accent"; old = 0
       while ((getline l < f) > 0) {
@@ -509,6 +535,7 @@ theme_faces() {
             inside = 1; old = l ~ /viewBox="0 0 24 24"/
             if (attr(l, "data-tile") != "") tl = attr(l, "data-tile")
             if (attr(l, "data-spark") != "") sp = attr(l, "data-spark")
+            if (tl in on) tl = on[tl]
             if (old) g[++n] = "  <g transform=\"translate(14 14) scale(1.5)\" fill=\"none\" stroke=\"{{ink}}\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
           }
           continue

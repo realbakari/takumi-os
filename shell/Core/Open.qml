@@ -307,6 +307,7 @@ Item {
             providers.readMenu(pane.niri.focusedWindow());
             providers.refresh();
             armed = ""; card = null; pinnedId = ""; altHeld = false; stripIndex = -1; themeModeFilter = "all";
+            strip.pointer = Qt.point(-1, -1); browse.pointer = Qt.point(-1, -1);   // a pointer resting there takes nothing
             appsReader.running = true;
             if (!talker.running) { talk = null; answer.text = ""; }
             home();
@@ -683,6 +684,7 @@ Item {
         apps: pane.stripApps
         selecting: pane.stripIndex >= 0
         currentIndex: pane.stripIndex
+        onPointed: i => pane.stripIndex = i     // the pointer moved onto a tile: it is current, not a row
         onOpened: app => pane.openApp(app)
     }
 
@@ -717,6 +719,7 @@ Item {
         anchors { left: parent.left; right: parent.right; top: browseHead.bottom; bottom: pane.fromTop ? parent.bottom : fieldBox.top; leftMargin: Style.space(10); rightMargin: Style.space(10); bottomMargin: Style.space(pane.fromTop ? 10 : 6) }
         apps: pane.browsing ? pane.apps : []
         onOpened: app => pane.openApp(app)
+        onPointed: i => currentIndex = i
         onAppsChanged: currentIndex = apps.length ? 0 : -1
     }
 
@@ -947,24 +950,27 @@ Item {
         readonly property bool failed: !!pane.talk && pane.talk.tone === "error"
         readonly property bool editing: pane.active && (pane.talk ? answer.activeFocus && answer.typing : field.activeFocus)
         readonly property color light: failed ? Theme.danger : Theme.accent
+        // The field has focus the whole time the Palette is open, so its lit look is its everyday look: light, not
+        // loud. A hairline of the accent at the strength of the capsule's own lit rim, a wash of it under the
+        // emblem in the 4 to 10% band, and the caret say where you type. A failed step speaks up in red.
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.withAlpha(fieldBox.light, Style.fillTileOn) }
+            GradientStop { position: 0; color: Theme.withAlpha(fieldBox.light, fieldBox.failed ? Style.fillTileOn : Style.fillSelected) }
             GradientStop { position: 0.36; color: Theme.tint(Style.fillField) }
             GradientStop { position: 1; color: Theme.tint(Style.fillHover) }
         }
         border.width: Style.hairline
-        border.color: failed ? Theme.danger : editing ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)
+        border.color: failed ? Theme.danger : editing ? Theme.accentTint(Style.rimTop) : Theme.tint(Style.lineHair)
         Behavior on border.color { ColorAnimation { duration: Style.recolor } }
         transform: Translate { id: shakeX }
-        // A second, softer edge sits outside the input so focus never shifts the text.
+        // A failed step: a second, softer red edge outside the input, so the text never shifts.
         Rectangle {
             anchors.fill: parent; anchors.margins: -Style.stepHair
             radius: parent.radius + Style.stepHair
             color: "transparent"
             border.width: Style.stepHair
-            border.color: Theme.withAlpha(fieldBox.light, Style.fillTileOn)
-            opacity: fieldBox.editing || fieldBox.failed ? 1 : 0
+            border.color: Theme.withAlpha(Theme.danger, Style.fillTileOn)
+            opacity: fieldBox.failed ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Style.fade } }
         }
         Emblem { id: mark; visible: !pane.talk; x: Style.stepGroup; anchors.verticalCenter: parent.verticalCenter; size: Style.emblemCore }

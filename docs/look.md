@@ -319,7 +319,7 @@ left.
 
 | Icon | What it shows, and its tile |
 |---|---|
-| Ask | a conversation: your words in front with a voice in them, the answer behind; on the accent, the emblem's own tile |
+| Ask | a conversation: your words in front with a voice in them, the answer behind; on the accent, the emblem's own tile, and the only icon on it |
 | Earlier | three receding frames with a rewind mark on the nearest one, in blue |
 | Capture Studio | the area you chose, held by its four corners, and a lens over it with the dot that says it records; magenta, the dot red |
 | Move in | an open moving box, flaps folded out, with what you bring going into it; yellow |
@@ -349,8 +349,21 @@ the ground as far as the accent does, between 5:1 and 9:1, so every tile
 weighs the same and the set reads as one family of glazes, not a rainbow. Its
 lighter step is where the light falls, its deeper step away from it; the
 object is the ground colour lifted a little toward the tile on its lit side.
+
+Ask alone stands on the accent, as 匠 does. Where a theme's accent is one of
+its own colours (ayu's yellow, washi's blue, ion's cyan), the tile of that
+colour would pass for Ask's, so an icon asking for it stands on slate instead
+(on paper when slate is that close too) and keeps its spark: in ayu Mirage,
+Clock is a slate dial with yellow hands. "That close" is measured: two tiles
+within 0.05 of each other in OKLab, lightness counted at half (every tile is
+fitted to one lightness, so hue and chroma are what tell two apart). Set
+side by side, every pair of tiles in the shipped themes under that figure
+read as one colour and nearly every pair over it as two (`apart` and
+`<role>.wears` in `theme_face_colours`). The SVGs keep the colour they ask
+for; only the tile they are drawn on moves.
 `test/themes` holds every icon to 3:1 or better in every theme and phase: the
-tile on the ground, the object on its tile, the spark on the object.
+tile on the ground, the object on its tile, the spark on the object; and no
+icon but Ask on a tile within 0.05 of the accent's.
 
 **The files** are data, rendered like the app colours:
 

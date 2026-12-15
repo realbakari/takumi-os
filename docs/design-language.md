@@ -61,7 +61,9 @@ and is made Takumi's here.
 
 - **The emblem's tile.** 匠 is the ground colour on a tile of the accent;
   every icon of Takumi's is an object in the ground colour on a tile of a
-  colour from the theme. Ask, which is Takumi speaking, has the accent itself.
+  colour from the theme. Ask, which is Takumi speaking, has the accent itself,
+  and nothing else does: an icon whose tile would pass for the accent's
+  (the theme's accent is often its yellow or its blue) stands on slate.
 - **One grid.** 64 units, an 8 by 8 grid of 8. The tile runs from 4 to 60
   with a corner of 15, the same box as the plate. The subject sits in the
   middle: a round one about 30 across, a square one about 26, a tall one 24 by
