@@ -235,18 +235,23 @@ FocusScope {
             x: page.pad
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.stepSnug
+            // Two statements, each its own: on one line with a dot between when both fit, as the bar's sentence
+            // has; otherwise each on a line of its own, the second kept with its button. Never more than two lines.
+            readonly property bool oneLine: backupLine.implicitWidth + between.implicitWidth + appsLine.implicitWidth + spacing * 2 <= width
             Label {
+                id: backupLine
                 width: Math.min(implicitWidth, footRow.width)
                 height: Style.space(24)
                 font.pixelSize: Style.caption
                 dim: Style.textMicro
+                elide: Text.ElideRight
                 text: page.earlier && page.earlier.indexing && page.sources.backups === "on" ? Words.tr("Reading the backups on {place}…", { place: page.sources.place })
                     : page.sources.backups === "off" ? Words.tr("Backups are off: files show from their own times")
                     : (page.sources.backupWords ?? "")
             }
-            // Two statements, each its own: a dot between, as the bar's sentence has.
             Label {
                 id: between
+                visible: footRow.oneLine
                 height: Style.space(24)
                 leftPadding: Style.stepTight
                 rightPadding: Style.stepTight
@@ -254,19 +259,25 @@ FocusScope {
                 dim: Style.textFaint
                 text: "·"
             }
-            Label {
-                width: Math.min(implicitWidth, footRow.width)
-                height: Style.space(24)
-                font.pixelSize: Style.caption
-                dim: Style.textMicro
-                text: page.sources.apps === "off" ? Words.tr("App history is off") : Words.tr("App history stays on this computer")
-            }
-            ActionButton {
-                quiet: true
-                visible: page.sources.apps !== undefined
-                text: page.sources.apps === "off" ? Words.tr("Turn on") : Words.tr("Turn off")
-                accessibleName: page.sources.apps === "off" ? Words.tr("Turn on app history") : Words.tr("Turn off app history")
-                onClicked: page.earlier.run(["takumi", "earlier", "apps", page.sources.apps === "off" ? "on" : "off"])
+            Row {
+                id: appsLine
+                spacing: Style.stepSnug
+                Label {
+                    width: Math.min(implicitWidth, footRow.width - (appsToggle.visible ? appsToggle.width + appsLine.spacing : 0))
+                    height: Style.space(24)
+                    font.pixelSize: Style.caption
+                    dim: Style.textMicro
+                    elide: Text.ElideRight
+                    text: page.sources.apps === "off" ? Words.tr("App history is off") : Words.tr("App history stays on this computer")
+                }
+                ActionButton {
+                    id: appsToggle
+                    quiet: true
+                    visible: page.sources.apps !== undefined
+                    text: page.sources.apps === "off" ? Words.tr("Turn on") : Words.tr("Turn off")
+                    accessibleName: page.sources.apps === "off" ? Words.tr("Turn on app history") : Words.tr("Turn off app history")
+                    onClicked: page.earlier.run(["takumi", "earlier", "apps", page.sources.apps === "off" ? "on" : "off"])
+                }
             }
         }
         Label {

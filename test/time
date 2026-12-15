@@ -362,6 +362,9 @@ check "every row is JSON with an id, a title, a kind and a glyph" '[[ -z "$(for 
 
 check "all four forecast drawings refresh with the active palette" 'w=shell/apps/Clock/WeatherPage.qml; [[ $(grep -c "ForecastDrawing {" "$w") == 4 ]] && grep -q "paletteRevision: Theme.revision" "$w" && grep -q "onPaletteRevisionChanged: requestPaint()" "$w"'
 
+check "a day's rain figures are never cut: its words give way, or go under its name" 'w=shell/apps/Clock/WeatherPage.qml; grep -q "id: skyFigures" "$w" && grep -q "beside < weather.daysWords" "$w"'
+check "a short window keeps the timer and the stopwatch whole: the dial shrinks to its least, steps beside, then the page scrolls" 'w=shell/apps/Clock/ClockPage.qml; [[ $(grep -c "page.besideDial(" "$w") -eq 2 && $(grep -c "^        Stage {" "$w") -eq 2 ]] && grep -q "dialLeast:" shell/apps/Clock/Sizes.qml && grep -q "readoutSize: Math.round(Sizes.dialReadout \* fit)" shell/apps/Clock/Dial.qml'
+
 check "Clock saves an independent ordered city list and keeps unreadable data intact" 'python3 test/clock-cities.py'
 if command -v node >/dev/null; then check "stopwatch laps use press time and exclude pauses" 'node test/clock-stopwatch.js'; fi
 

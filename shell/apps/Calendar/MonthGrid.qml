@@ -18,6 +18,8 @@ Item {
     readonly property int rows: month ? Math.max(1, month.weeks.length) : 5
     readonly property real cellWidth: width / 7
     readonly property real cellHeight: Math.max(0, height - Sizes.weekdayRow) / rows
+    // No shorter than this: every week as tall as a day's number on its disc, with its dot beside it
+    readonly property real least: Sizes.weekdayRow + rows * (Sizes.todayDisc + (Style.stepTight + Style.stepHair) * 2)
     // Lines under the number: as many things as the cell is tall for, the last line counting the rest when there are more.
     readonly property int lines: Math.max(0, Math.min(6, Math.floor((cellHeight - Sizes.dayNumber - Style.stepTight * 2) / Sizes.itemLine)))
     function shown(count) { return count <= lines ? count : Math.max(0, lines - 1); }
@@ -54,7 +56,10 @@ Item {
             Label {
                 anchors { right: parent.right; top: parent.top; rightMargin: Style.stepItem; topMargin: Style.stepTight }
                 z: 1   // over the day's wash
-                visible: !!week.modelData.week   // its ISO 8601 week, as the command says (takumi calendar list --month)
+                // Its ISO 8601 week, as the command says (takumi calendar list --month); in a cell too short for a line it
+                // keeps clear of the last day's dot, and is left out where the two do not fit side by side
+                visible: !!week.modelData.week && (grid.lines > 0 || grid.cellWidth - Style.stepItem - implicitWidth
+                                                   >= Style.stepHair + Style.stepTight * 2 + Sizes.todayDisc + Sizes.dot + Style.stepItem)
                 text: week.modelData.week ? String(week.modelData.week) : ""
                 font.family: Style.monoFamily; font.pixelSize: Style.micro; dim: Style.textFaint
                 Accessible.name: Words.tr("Week {n}", { n: text })

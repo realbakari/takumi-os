@@ -96,7 +96,7 @@ name or another name it goes by, from Takumi's table of cities ("Boston", "Okina
 zone database's own, or a zone typed in any case ("america/chicago" is listed as Chicago, the zone
 database's spelling). As you type, up to eight cities of the table whose name, or a word of it, starts so
 are offered, the biggest first, each with its country code; with nothing typed, the biggest you do not
-have. `shell/apps/Clock/cities.py` reads the checkout's table, then the installed one.
+have. `shell/apps/Clock/cities.py` reads the table beside the shell, then the installed one, then the copy `takumi update` keeps in `~/.local/share/takumi`; with none, only the zone database's own cities (Lagos, Nairobi) can be added.
 The field keeps what you typed until the city is added, so a name that is not found can be corrected.
 
 The next two
@@ -106,6 +106,10 @@ its own **Stop** (`takumi timer stop <number>`), so stopping one leaves the othe
 On the stopwatch page, Space starts or pauses, L records a lap while running, and R resets
 while paused. Each lap uses the press time rather than the last dial refresh. Every control is a Tab stop
 with the focus ring, and Enter or Space presses it.
+
+In a short window the timer's and the stopwatch's dial shrinks, its figures with it, down to 160 points;
+shorter than that, and wide enough, the controls stand beside the dial instead of under it, the presets in
+two rows. A window too small even for that scrolls the page. So both are whole at the shell's least size.
 
 What just happened shows on every page in one line at the bottom: a timer started, a city added. A failure
 says why in red and stays until you dismiss it.
@@ -119,7 +123,9 @@ when, so it reads from the top:
   bars under it and the night as shade behind it. Labels show the local time and sky every three hours,
   or every six when the window is narrow.
 - **Ten days**: each with its sky in words, its chance of rain from 20% and its amount from a millimetre, and
-  its low and high drawn against the whole stretch's range.
+  its low and high drawn against the whole stretch's range. When the longest day's words and figures do not
+  fit on one line beside the range, every day puts them under its name; the figures are never cut, and the
+  words give way first.
 - **Now, measured**: the wind on a compass with its gusts, the sun's rise and set on its arc with the length
   of the day, rain today and tomorrow, ultraviolet now and at its highest, the air (humidity and dew point,
   in a word), how far you can see, the pressure and which way it is going, and the moon as it is lit. The

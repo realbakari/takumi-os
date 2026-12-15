@@ -28,17 +28,40 @@ Item {
     readonly property real line: Math.max(Sizes.yearLineMin, Math.min(Sizes.yearLineMax,
         Math.floor((height - (down - 1) * Style.stepRegion) / down - Sizes.yearName - Sizes.weekdayRow) / 6))
     readonly property real monthHeight: Sizes.yearName + Sizes.weekdayRow + line * 6
-    readonly property real tall: down * monthHeight + (down - 1) * Style.stepRegion
-    readonly property real room: Math.max(0, tall - height)
+    readonly property real least: Sizes.yearName + Sizes.weekdayRow + Sizes.yearLineMin * 6   // no shorter: one row of months
+    // Between the rows of months: the region's gap, closed up as far as a group's when that is all the year needs to fit
+    readonly property real fitGap: down < 2 ? 0 : Math.floor((height - down * monthHeight) / (down - 1))
+    readonly property real rowGap: fitGap >= Style.stepGroup ? Math.min(Style.stepRegion, fitGap) : Style.stepRegion
+    readonly property real pitch: monthHeight + rowGap
+    readonly property real tall: down * monthHeight + (down - 1) * rowGap
+    // A row of months, scrolled to: its names just clear of the fade above them
+    function snap(row) { return row <= 0 ? 0 : row * pitch - Style.fadeEdge; }
+    // The chosen day's month, whole: where it starts and ends in the year
+    function span() {
+        if (year === "" || chosen.slice(0, 4) !== year) return null;
+        const m = Number(chosen.slice(5, 7)) - 1, row = Math.floor(m / across);
+        const lead = (new Date(Number(year), m, 1).getDay() - firstDay + 7) % 7, count = new Date(Number(year), m + 1, 0).getDate();
+        const top = row * pitch;
+        return { row: row, top: top, bottom: top + Sizes.yearName + Sizes.weekdayRow + Math.ceil((lead + count) / 7) * line };
+    }
+    // Where the year rests: the first row start that shows the chosen month whole. It may scroll that far even past
+    // its end, so that the names at the top are never under the fade when it comes to rest.
+    readonly property real rest: {
+        const s = span();
+        if (!s) return 0;
+        let k = 0;
+        while (k < s.row && snap(k) + height < s.bottom) k++;
+        return snap(k);
+    }
+    readonly property real room: Math.max(0, tall - height, rest)
     property real offset: 0
-    // The chosen day's month is in view: the year opens on its row, and a new year or a new day brings it back.
+    // The chosen day's month is in view, whole and clear of the fade: the year opens at its rest, and a new year or
+    // a new day brings it back. A month already in view stays where it is.
     function reveal() {
-        if (year === "" || chosen.slice(0, 4) !== year) { offset = Math.min(offset, room); return; }
-        const row = Math.floor((Number(chosen.slice(5, 7)) - 1) / across);
-        const top = row * (monthHeight + Style.stepRegion), bottom = top + monthHeight;
-        if (top < offset) offset = top;
-        else if (bottom > offset + height) offset = Math.min(room, bottom - height);
-        offset = Math.max(0, Math.min(room, offset));
+        offset = Math.min(offset, room);
+        const s = span();
+        if (!s || (s.top >= offset + (offset > 0 ? Style.fadeEdge : 0) && s.bottom <= offset + height)) return;
+        offset = rest;
     }
     onYearChanged: Qt.callLater(reveal)
     onChosenChanged: Qt.callLater(reveal)
@@ -68,7 +91,7 @@ Item {
                 readonly property string key: grid.year + "-" + grid.two(index + 1)
                 readonly property bool current: grid.today.slice(0, 7) === key
                 x: (index % grid.across) * (grid.monthWidth + grid.gap)
-                y: Math.floor(index / grid.across) * (grid.monthHeight + Style.stepRegion)
+                y: Math.floor(index / grid.across) * grid.pitch
                 width: grid.monthWidth
                 height: grid.monthHeight
 
@@ -167,6 +190,7 @@ Item {
         }
     }
     WheelHandler {
+        enabled: grid.room > 0
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;

@@ -30,9 +30,11 @@ either: red is for what failed or takes something away.
 as it lasts, a faint wash of its calendar's colour with a rail; things at one
 time share the day's width, three at most: past three, the third column says
 how many more there are ("+2"), and pressing it chooses the day, whose pane
-lists them all. A title wraps between words and is cut short with an ellipsis;
-a column too narrow for a word keeps its rail and wash, and its title is in
-the day's pane. In a narrow window (under about 70 points a day) each day is
+lists them all. A title takes as many lines as its block is tall for, whole
+words to a line; a word wider than the block has a line to itself, and only a
+line that cannot hold all of its words is cut short with an ellipsis, so a
+short block shows as much of its title as one line holds. A column too narrow
+for a word keeps its rail and wash, and its title is in the day's pane. In a narrow window (under about 70 points a day) each day is
 named by its initial over its number. What lasts all day is in a strip under
 the days' names. What is over is dimmed, so what is still to come is what you see, and a
 line crosses today at this minute, with the minute in the margin. The week
@@ -47,14 +49,20 @@ whole beside the month's name it is not shown; Year's sentence does the same.
 accent) and as many things as its cell has room for, a line each with a rail
 in its calendar's colour, then how many more; a cell with the width says when
 each starts. Each week carries its ISO 8601 number, faint, in its last day's top
-right corner: the week its Thursday falls in, whichever day weeks start on.
+right corner: the week its Thursday falls in, whichever day weeks start on. A
+cell too short for a line marks a day with something on it by a dot beside its
+number, and where the last day's cell is too narrow for its dot and the week's
+number side by side the number is left out.
 
 **Year.** Twelve months, each showing only its own days. A day with something
 on it is washed in the accent, stronger the fuller it is (one, two, three,
 four or more), so the full weeks and the open ones show before a number is
 read; beside the year a sentence says how much is on it and which month is
-fullest. The year opens scrolled to the chosen day's month, and a new year or
-a new day brings that month back into view. Pressing a day opens its month on
+fullest. The rows of months close up (from 20 points apart to 12) when that
+is all the year needs to fit. Otherwise it scrolls: it opens at the first row
+that shows the chosen day's month whole, with that row's names just clear of
+the fade at the top (scrolling past December's row if it must), and a new year
+or a new day brings that month back into view. Pressing a day opens its month on
 that day. The counts come from
 `takumi calendar list --from --to` for the year; reminders and timers are not
 counted.
@@ -62,7 +70,15 @@ counted.
 **The day chosen** is written out beside the week or the month in a wide
 window (a quarter of it, between 244 and 320) and under it in a narrow one,
 with everything on it in full: its time, its place, its note, how it repeats,
-when it alerts. An event of yours has **Change** and **Take out**, which asks
+when it alerts.
+
+**A short window.** The days are never squeezed below what reads: a month's
+weeks as tall as a day's number on its disc, three hours of the week, one row
+of the year, and under them a day pane of 168 points. A window shorter than
+that scrolls the whole page, as far as it needs; the week's hours, the year
+and the day keep their own wheel inside it, and give it to the page when they
+have nothing to scroll. So the window is whole at the shell's least size,
+240 points tall. An event of yours has **Change** and **Take out**, which asks
 first, in place; for an event that repeats it asks whether every time or only
 that day.
 

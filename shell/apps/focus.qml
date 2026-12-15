@@ -32,6 +32,8 @@ ShellRoot {
         title: "Focus"  // words: the window's title is its desktop entry's Name, so the Core names it
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
+        // The smallest that keeps the lengths on one line and Start, its words and the week in sight; more scrolls.
+        minimumSize: Qt.size(Style.space(400), Style.space(520))
         color: Theme.background
         sentence: focusModel.sentence()
         // Closing the window ends Focus's window only; a session goes on, its time in the Core.

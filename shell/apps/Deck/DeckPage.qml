@@ -215,19 +215,20 @@ Item {
                 store: page.store
             }
             // Where the lines fall, named in a margin of their own left of the trace, each on its line. The lines
-            // are the same above and below the centre, so −12 is named below it and −6 and −24 above: never crowded.
+            // are the same above and below the centre and −6 sits too near −12 to name both on one side, so each
+            // half is read from the centre out, louder towards the edge: −24 then −6 above, −24 then −12 below.
             Repeater {
-                model: Sizes.marks
+                model: [{ db: Sizes.marks[2], up: true }, { db: Sizes.marks[0], up: true },
+                        { db: Sizes.marks[2], up: false }, { db: Sizes.marks[1], up: false }]
                 Label {
                     required property var modelData
-                    required property int index
-                    readonly property real reach: (trace.height / 2 - Style.stepTight) * (1 - modelData / Sizes.floor)
+                    readonly property real reach: (trace.height / 2 - Style.stepTight) * (1 - modelData.db / Sizes.floor)
                     width: Sizes.scaleGutter - Style.stepSnug
                     x: 0
-                    y: Math.round(trace.y + trace.height / 2 + (index === 1 ? reach : -reach) - height / 2)
+                    y: Math.round(trace.y + trace.height / 2 + (modelData.up ? -reach : reach) - height / 2)
                     visible: well.shows && trace.height >= Style.space(96)   // a very short trace has no room to name them
                     horizontalAlignment: Text.AlignRight
-                    text: String(modelData).replace("-", "−")
+                    text: String(modelData.db).replace("-", "−")
                     micro: true
                     font.family: Style.monoFamily
                     dim: Style.textFaint

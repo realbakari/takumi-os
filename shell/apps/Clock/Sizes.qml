@@ -27,6 +27,7 @@ Singleton {
     readonly property int fieldHeight:    Style.space(38)
     readonly property int dialSize:       Style.space(248)
     readonly property int dialSizeWide:   Style.space(300)
+    readonly property int dialLeast:      Style.space(160)   // in a short window, no smaller: its figures still read
     readonly property int dialReadout:    Style.space(44)
     readonly property int buttonHeight:   Style.space(40)
     readonly property int lapRowHeight:   Style.space(34)

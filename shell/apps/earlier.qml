@@ -34,6 +34,8 @@ ShellRoot {
         title: Words.tr("Earlier")
         preferredWidth: Style.space(900)
         preferredHeight: Style.space(640)
+        // The smallest that keeps the kinds on one line and two moments in sight under both day buttons.
+        minimumSize: Qt.size(Style.space(480), Style.space(480))
         color: Theme.background
         // Closing the window ends Earlier; nothing of it stays running.
         onVisibleChanged: if (!visible) Qt.quit()

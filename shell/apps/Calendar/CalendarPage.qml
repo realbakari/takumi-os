@@ -140,206 +140,224 @@ FocusScope {
             anchors.bottom: parent.bottom
             width: parent.width
 
-            // ---- Week, Month, Year: the same days at three distances
-            Item {
-                id: monthPage
+            // ---- Week, Month, Year: the same days at three distances. In a short window the page is as tall as
+            // its days need and scrolls; the week's hours, the year and the day keep their own wheel inside it.
+            Scroller {
+                id: dated
                 visible: page.dated
                 anchors.fill: parent
-                // In a narrow window an event being written has the whole page; otherwise the month keeps its
-                // column, and the day is beside it or under it.
-                readonly property bool gridShown: page.wide || !pane.writing
-                readonly property bool beside: page.wide && page.mode !== "year"     // the day has its own column
-                // The day's column gives way before the days do: a quarter of the window, between its two widths
-                readonly property real paneWidth: Math.round(Math.max(Sizes.paneMin, Math.min(Sizes.paneWidth, width * 0.26)))
-                readonly property real columnWidth: beside ? width - paneWidth - Style.stepRegion * 2 : width
-                readonly property real gridTop: Sizes.titleRow + Style.stepItem + Sizes.fieldHeight + Style.stepGroup
-                readonly property real legendRoom: legend.visible ? Sizes.legendHeight + Style.stepItem : 0
-                readonly property real gridHeight: Math.max(0, page.wide || page.mode === "year" ? height - gridTop - legendRoom
-                                                                         : Math.round((height - gridTop - legendRoom) * 0.52))
-                readonly property real paneTop: page.wide || !gridShown ? 0 : gridTop + gridHeight + legendRoom + Style.stepBlock * 2
-
+                foot: 0
                 Item {
-                    id: column
-                    enabled: !pane.writing
-                    visible: monthPage.gridShown
-                    width: monthPage.columnWidth
-                    height: parent.height
+                    id: monthPage
+                    width: dated.width
+                    height: tall
+                    // In a narrow window an event being written has the whole page; otherwise the month keeps its
+                    // column, and the day is beside it or under it.
+                    readonly property bool gridShown: page.wide || !pane.writing
+                    readonly property bool beside: page.wide && page.mode !== "year"     // the day has its own column
+                    readonly property bool under: !page.wide && page.mode !== "year"     // the day is under the days
+                    // The day's column gives way before the days do: a quarter of the window, between its two widths
+                    readonly property real paneWidth: Math.round(Math.max(Sizes.paneMin, Math.min(Sizes.paneWidth, width * 0.26)))
+                    readonly property real columnWidth: beside ? width - paneWidth - Style.stepRegion * 2 : width
+                    readonly property real gridTop: Sizes.titleRow + Style.stepItem + Sizes.fieldHeight + Style.stepGroup
+                    readonly property real legendRoom: legend.visible ? Sizes.legendHeight + Style.stepItem : 0
+                    // The days are never shorter than they read (each grid says how short that is), and the day under
+                    // them keeps a few lines of its own: a window shorter than that scrolls.
+                    readonly property real gridLeast: page.mode === "week" ? weekGrid.least : page.mode === "year" ? yearGrid.least : grid.least
+                    readonly property real gap: under ? Style.stepBlock * 2 : 0                   // between the days and the day under them
+                    readonly property real least: gridTop + gridLeast + legendRoom + (under ? gap + Sizes.paneLeast : 0)
+                    readonly property real tall: gridShown ? Math.max(dated.height, least) : dated.height
+                    readonly property real gridHeight: {
+                        const room = tall - gridTop - legendRoom;
+                        return Math.max(0, !under ? room : Math.max(gridLeast, Math.min(room - gap - Sizes.paneLeast, Math.round(room * 0.52))));
+                    }
+                    readonly property real paneTop: page.wide || !gridShown ? 0 : gridTop + gridHeight + legendRoom + gap
 
-                    // The month's name, and the three words that move it
                     Item {
-                        id: titleRow
-                        width: parent.width
-                        height: Sizes.titleRow
-                        Row {
-                            id: heading
-                            // What is left beside the month's name for its sentence: a sentence that does not fit
-                            // whole is not shown at all.
-                            readonly property real spare: width - (monthName.visible ? monthName.implicitWidth + spacing : 0) - yearName.implicitWidth - spacing
-                            anchors.left: parent.left
-                            anchors.right: moves.left; anchors.rightMargin: Style.stepItem
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Style.stepItem
-                            clip: true
-                            Text {
-                                id: monthName
-                                visible: page.mode !== "year"
-                                text: page.ready && page.store.month ? page.store.month.name : ""
-                                color: Theme.foreground
-                                font.family: Style.uiFamily
-                                font.pixelSize: Style.display
-                                font.weight: Font.DemiBold
-                                font.letterSpacing: Style.display * Style.displayTracking
-                            }
-                            Text {
-                                id: yearName
-                                text: page.mode === "year" ? page.yearShown : page.ready && page.store.month ? page.store.month.year : ""
-                                color: page.mode === "year" ? Theme.foreground : Theme.muted
-                                font.weight: page.mode === "year" ? Font.DemiBold : Font.Normal
-                                font.family: Style.uiFamily
-                                font.pixelSize: Style.display
-                                font.letterSpacing: Style.display * Style.displayTracking
-                                font.features: { "tnum": 1 }
-                            }
-                            // The week in a sentence: how much is on it, and how many of its hours are taken
-                            Text {
-                                visible: page.mode === "week" && page.ready && page.store.week !== null && implicitWidth <= heading.spare
+                        id: column
+                        enabled: !pane.writing
+                        visible: monthPage.gridShown
+                        width: monthPage.columnWidth
+                        height: parent.height
+
+                        // The month's name, and the three words that move it
+                        Item {
+                            id: titleRow
+                            width: parent.width
+                            height: Sizes.titleRow
+                            Row {
+                                id: heading
+                                // What is left beside the month's name for its sentence: a sentence that does not fit
+                                // whole is not shown at all.
+                                readonly property real spare: width - (monthName.visible ? monthName.implicitWidth + spacing : 0) - yearName.implicitWidth - spacing
+                                anchors.left: parent.left
+                                anchors.right: moves.left; anchors.rightMargin: Style.stepItem
                                 anchors.verticalCenter: parent.verticalCenter
-                                anchors.verticalCenterOffset: Style.stepTight
-                                leftPadding: Style.stepItem
-                                text: page.mode === "week" && page.ready && page.store.week !== null ? page.weekSaid() : ""
-                                color: Theme.muted
-                                font.family: Style.uiFamily
-                                font.pixelSize: Style.body
-                                font.features: { "tnum": 1 }
-                            }
-                            // The year in a sentence: how much is on it, and when it is fullest
-                            Text {
-                                visible: page.mode === "year" && page.ready && page.store.fullYear === page.yearShown && implicitWidth <= heading.spare
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.verticalCenterOffset: Style.stepTight
-                                leftPadding: Style.stepItem
-                                text: !page.ready ? "" : page.store.fullDays === 0 ? Words.tr("Nothing on it yet")
-                                    : Words.n(page.store.fullThings, "{n} thing", "{n} things") + " " + Words.n(page.store.fullDays, "on {n} day", "on {n} days")
-                                      + (page.store.fullMonth >= 0 ? " · " + Words.tr("{month} is the fullest", { month: Qt.locale().standaloneMonthName(page.store.fullMonth, Locale.LongFormat) }) : "")
-                                color: Theme.muted
-                                font.family: Style.uiFamily
-                                font.pixelSize: Style.body
-                            }
-                        }
-                        Row {
-                            id: moves
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            Pressable {
-                                width: Sizes.buttonHeight; height: Sizes.buttonHeight
-                                accessibleName: page.mode === "week" ? Words.tr("The week before") : page.mode === "year" ? Words.tr("The year before") : Words.tr("The month before")
-                                onClicked: { page.step(-1); page.rest(); }
-                                Icon { anchors.centerIn: parent; name: "chevron"; rotation: 180 }
-                            }
-                            Act { text: Words.tr("Today"); onClicked: { page.store.toToday(); page.rest(); } }
-                            Pressable {
-                                width: Sizes.buttonHeight; height: Sizes.buttonHeight
-                                accessibleName: page.mode === "week" ? Words.tr("The week after") : page.mode === "year" ? Words.tr("The year after") : Words.tr("The month after")
-                                onClicked: { page.step(1); page.rest(); }
-                                Icon { anchors.centerIn: parent; name: "chevron" }
-                            }
-                        }
-                    }
-                    // An event in a sentence
-                    Field {
-                        id: quick
-                        visible: page.writable
-                        boxed: true
-                        y: Sizes.titleRow + Style.stepItem
-                        width: parent.width
-                        hint: Words.tr("Add an event: Lunch with Ana Friday 1pm")
-                        onAccepted: if (text.trim() !== "") page.store.add(text)
-                    }
-                    WeekGrid {
-                        visible: page.mode === "week"
-                        y: monthPage.gridTop
-                        width: parent.width
-                        height: monthPage.gridHeight
-                        week: page.ready && visible ? page.store.week : null
-                        weekdays: page.ready && page.store.month ? page.store.month.weekdays : []
-                        chosen: page.ready ? page.store.chosen : ""
-                        twelve: page.ready && page.store.format === "12h"
-                        onPicked: date => { pane.askId = ""; page.store.chosen = date; page.rest(); }
-                        onWanted: (date, from) => { if (page.writable) { pane.askId = ""; page.store.chosen = date; pane.writeAt(from); } }
-                    }
-                    YearGrid {
-                        visible: page.mode === "year"
-                        y: monthPage.gridTop
-                        width: parent.width
-                        height: monthPage.gridHeight
-                        year: visible ? page.yearShown : ""
-                        today: page.ready ? page.store.today : ""
-                        chosen: page.ready ? page.store.chosen : ""
-                        full: page.ready && page.store.fullYear === page.yearShown ? page.store.full : ({})
-                        weekdays: page.ready && page.store.month ? page.store.month.weekdays : []
-                        firstDay: page.ready ? page.store.firstDay : 1
-                        onPicked: date => page.go("month", date)
-                        onOpened: date => page.go("month", date)
-                    }
-                    MonthGrid {
-                        id: grid
-                        visible: page.mode === "month"
-                        twelve: page.ready && page.store.format === "12h"
-                        y: monthPage.gridTop
-                        width: parent.width
-                        height: monthPage.gridHeight
-                        month: page.ready ? page.store.month : null
-                        chosen: page.ready ? page.store.chosen : ""
-                        onPicked: date => { pane.askId = ""; page.store.chosen = date; page.rest(); }
-                    }
-                    // The calendars you follow, each by its colour; one whose copy is missing is dimmed
-                    Row {
-                        id: legend
-                        visible: page.ready && page.store.calendars.length > 0
-                        y: monthPage.gridTop + monthPage.gridHeight + Style.stepItem
-                        width: parent.width
-                        height: Sizes.legendHeight
-                        spacing: Style.stepBlock
-                        clip: true
-                        Repeater {
-                            model: page.ready ? page.store.calendars : []
-                            delegate: Row {
-                                id: followed
-                                required property var modelData
-                                height: Sizes.legendHeight
-                                spacing: Style.stepHair
-                                opacity: modelData.here ? 1 : Style.textFaint
-                                Mark { anchors.verticalCenter: parent.verticalCenter; tone: Sizes.tone(followed.modelData.colour) }
+                                spacing: Style.stepItem
+                                clip: true
                                 Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: followed.modelData.name
-                                    color: Theme.muted
-                                    textFormat: Text.PlainText
+                                    id: monthName
+                                    visible: page.mode !== "year"
+                                    text: page.ready && page.store.month ? page.store.month.name : ""
+                                    color: Theme.foreground
                                     font.family: Style.uiFamily
-                                    font.pixelSize: Style.micro
+                                    font.pixelSize: Style.display
+                                    font.weight: Font.DemiBold
+                                    font.letterSpacing: Style.display * Style.displayTracking
+                                }
+                                Text {
+                                    id: yearName
+                                    text: page.mode === "year" ? page.yearShown : page.ready && page.store.month ? page.store.month.year : ""
+                                    color: page.mode === "year" ? Theme.foreground : Theme.muted
+                                    font.weight: page.mode === "year" ? Font.DemiBold : Font.Normal
+                                    font.family: Style.uiFamily
+                                    font.pixelSize: Style.display
+                                    font.letterSpacing: Style.display * Style.displayTracking
+                                    font.features: { "tnum": 1 }
+                                }
+                                // The week in a sentence: how much is on it, and how many of its hours are taken
+                                Text {
+                                    visible: page.mode === "week" && page.ready && page.store.week !== null && implicitWidth <= heading.spare
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenterOffset: Style.stepTight
+                                    leftPadding: Style.stepItem
+                                    text: page.mode === "week" && page.ready && page.store.week !== null ? page.weekSaid() : ""
+                                    color: Theme.muted
+                                    font.family: Style.uiFamily
+                                    font.pixelSize: Style.body
+                                    font.features: { "tnum": 1 }
+                                }
+                                // The year in a sentence: how much is on it, and when it is fullest
+                                Text {
+                                    visible: page.mode === "year" && page.ready && page.store.fullYear === page.yearShown && implicitWidth <= heading.spare
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenterOffset: Style.stepTight
+                                    leftPadding: Style.stepItem
+                                    text: !page.ready ? "" : page.store.fullDays === 0 ? Words.tr("Nothing on it yet")
+                                        : Words.n(page.store.fullThings, "{n} thing", "{n} things") + " " + Words.n(page.store.fullDays, "on {n} day", "on {n} days")
+                                          + (page.store.fullMonth >= 0 ? " · " + Words.tr("{month} is the fullest", { month: Qt.locale().standaloneMonthName(page.store.fullMonth, Locale.LongFormat) }) : "")
+                                    color: Theme.muted
+                                    font.family: Style.uiFamily
+                                    font.pixelSize: Style.body
+                                }
+                            }
+                            Row {
+                                id: moves
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                Pressable {
+                                    width: Sizes.buttonHeight; height: Sizes.buttonHeight
+                                    accessibleName: page.mode === "week" ? Words.tr("The week before") : page.mode === "year" ? Words.tr("The year before") : Words.tr("The month before")
+                                    onClicked: { page.step(-1); page.rest(); }
+                                    Icon { anchors.centerIn: parent; name: "chevron"; rotation: 180 }
+                                }
+                                Act { text: Words.tr("Today"); onClicked: { page.store.toToday(); page.rest(); } }
+                                Pressable {
+                                    width: Sizes.buttonHeight; height: Sizes.buttonHeight
+                                    accessibleName: page.mode === "week" ? Words.tr("The week after") : page.mode === "year" ? Words.tr("The year after") : Words.tr("The month after")
+                                    onClicked: { page.step(1); page.rest(); }
+                                    Icon { anchors.centerIn: parent; name: "chevron" }
+                                }
+                            }
+                        }
+                        // An event in a sentence
+                        Field {
+                            id: quick
+                            visible: page.writable
+                            boxed: true
+                            y: Sizes.titleRow + Style.stepItem
+                            width: parent.width
+                            hint: Words.tr("Add an event: Lunch with Ana Friday 1pm")
+                            onAccepted: if (text.trim() !== "") page.store.add(text)
+                        }
+                        WeekGrid {
+                            id: weekGrid
+                            visible: page.mode === "week"
+                            y: monthPage.gridTop
+                            width: parent.width
+                            height: monthPage.gridHeight
+                            week: page.ready && visible ? page.store.week : null
+                            weekdays: page.ready && page.store.month ? page.store.month.weekdays : []
+                            chosen: page.ready ? page.store.chosen : ""
+                            twelve: page.ready && page.store.format === "12h"
+                            onPicked: date => { pane.askId = ""; page.store.chosen = date; page.rest(); }
+                            onWanted: (date, from) => { if (page.writable) { pane.askId = ""; page.store.chosen = date; pane.writeAt(from); } }
+                        }
+                        YearGrid {
+                            id: yearGrid
+                            visible: page.mode === "year"
+                            y: monthPage.gridTop
+                            width: parent.width
+                            height: monthPage.gridHeight
+                            year: visible ? page.yearShown : ""
+                            today: page.ready ? page.store.today : ""
+                            chosen: page.ready ? page.store.chosen : ""
+                            full: page.ready && page.store.fullYear === page.yearShown ? page.store.full : ({})
+                            weekdays: page.ready && page.store.month ? page.store.month.weekdays : []
+                            firstDay: page.ready ? page.store.firstDay : 1
+                            onPicked: date => page.go("month", date)
+                            onOpened: date => page.go("month", date)
+                        }
+                        MonthGrid {
+                            id: grid
+                            visible: page.mode === "month"
+                            twelve: page.ready && page.store.format === "12h"
+                            y: monthPage.gridTop
+                            width: parent.width
+                            height: monthPage.gridHeight
+                            month: page.ready ? page.store.month : null
+                            chosen: page.ready ? page.store.chosen : ""
+                            onPicked: date => { pane.askId = ""; page.store.chosen = date; page.rest(); }
+                        }
+                        // The calendars you follow, each by its colour; one whose copy is missing is dimmed
+                        Row {
+                            id: legend
+                            visible: page.ready && page.store.calendars.length > 0
+                            y: monthPage.gridTop + monthPage.gridHeight + Style.stepItem
+                            width: parent.width
+                            height: Sizes.legendHeight
+                            spacing: Style.stepBlock
+                            clip: true
+                            Repeater {
+                                model: page.ready ? page.store.calendars : []
+                                delegate: Row {
+                                    id: followed
+                                    required property var modelData
+                                    height: Sizes.legendHeight
+                                    spacing: Style.stepHair
+                                    opacity: modelData.here ? 1 : Style.textFaint
+                                    Mark { anchors.verticalCenter: parent.verticalCenter; tone: Sizes.tone(followed.modelData.colour) }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: followed.modelData.name
+                                        color: Theme.muted
+                                        textFormat: Text.PlainText
+                                        font.family: Style.uiFamily
+                                        font.pixelSize: Style.micro
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                // The line between the month and the day: beside it, or under it
-                Rectangle {
-                    visible: monthPage.gridShown && page.mode !== "year"
-                    x: page.wide ? monthPage.columnWidth + Style.stepRegion : 0
-                    y: page.wide ? 0 : monthPage.paneTop - Style.stepBlock
-                    width: page.wide ? Style.hairline : parent.width
-                    height: page.wide ? parent.height : Style.hairline
-                    color: Theme.tint(0.08)
-                }
-                DayPane {
-                    id: pane
-                    visible: page.mode !== "year"
-                    x: page.wide ? monthPage.columnWidth + Style.stepRegion * 2 : 0
-                    y: monthPage.paneTop
-                    width: page.wide ? monthPage.paneWidth : parent.width
-                    height: parent.height - y
-                    store: page.store
-                    onSettled: page.rest()
+                    // The line between the month and the day: beside it, or under it
+                    Rectangle {
+                        visible: monthPage.gridShown && page.mode !== "year"
+                        x: page.wide ? monthPage.columnWidth + Style.stepRegion : 0
+                        y: page.wide ? 0 : monthPage.paneTop - Style.stepBlock
+                        width: page.wide ? Style.hairline : parent.width
+                        height: page.wide ? parent.height : Style.hairline
+                        color: Theme.tint(0.08)
+                    }
+                    DayPane {
+                        id: pane
+                        visible: page.mode !== "year"
+                        x: page.wide ? monthPage.columnWidth + Style.stepRegion * 2 : 0
+                        y: monthPage.paneTop
+                        width: page.wide ? monthPage.paneWidth : parent.width
+                        height: parent.height - y
+                        store: page.store
+                        onSettled: page.rest()
+                    }
                 }
             }
 

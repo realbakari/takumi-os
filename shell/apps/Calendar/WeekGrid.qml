@@ -32,10 +32,26 @@ Item {
     readonly property real stripHeight: stripLines > 0 ? stripLines * Sizes.itemLine + Style.stepItem : 0
     readonly property real hoursTop: Sizes.weekHead + stripHeight
     readonly property real room: Math.max(0, Sizes.hour * 24 - (height - hoursTop))
+    readonly property real least: hoursTop + Sizes.hour * 3          // no shorter: three hours show under the days
     property real offset: 0
     property int minute: 0                   // minutes into today, by this computer's clock
     property string today: ""
 
+    // A thing's title in lines <width> wide, <most> at most: whole words to a line; a word wider than the line has
+    // a line to itself, cut short; the last line takes the rest, cut short.
+    FontMetrics { id: titleMetrics; font.family: Style.uiFamily; font.pixelSize: Style.micro; font.weight: Font.Medium }
+    readonly property real titleLine: Math.round(titleMetrics.height * 0.95)
+    function titleLines(title, width, most) {
+        const words = String(title).split(/\s+/).filter(w => w !== ""), out = [];
+        let i = 0;
+        while (i < words.length) {
+            if (out.length === most - 1) { out.push(words.slice(i).join(" ")); break; }
+            let line = words[i++];
+            while (i < words.length && titleMetrics.advanceWidth(line + " " + words[i]) <= width) line += " " + words[i++];
+            out.push(line);
+        }
+        return out;
+    }
     function whole(item) { return item.allday === true || String(item.start).indexOf("T") < 0; }
     function minutes(stamp, date) {          // minutes into <date> of "YYYY-MM-DDTHH:MM", held inside that day
         const s = String(stamp);
@@ -283,21 +299,25 @@ Item {
                                 visible: !block.rest && block.worded
                                 x: Sizes.rail + Style.stepSnug
                                 y: Style.stepHair
-                                width: parent.width - x - Style.stepTight
-                                Text {
+                                width: parent.width - x - Style.stepHair
+                                // The title in as many lines as the block is tall for, cut short only where it must
+                                Column {
                                     id: blockTitle
                                     width: parent.width
-                                    text: block.rest ? "" : block.modelData.item.title
-                                    color: Theme.foreground
-                                    elide: Text.ElideRight
-                                    // A long name takes a second line, between words, before it is cut short
-                                    wrapMode: Text.WordWrap
-                                    maximumLineCount: block.height >= Sizes.itemLine * 2 ? 2 : 1
-                                    lineHeight: 0.95
-                                    textFormat: Text.PlainText
-                                    font.family: Style.uiFamily
-                                    font.pixelSize: Style.micro
-                                    font.weight: Font.Medium
+                                    Repeater {
+                                        model: block.rest ? [] : grid.titleLines(block.modelData.item.title, blockTitle.width,
+                                            Math.max(1, Math.floor((block.height - Style.stepHair * 2) / grid.titleLine)))
+                                        delegate: Text {
+                                            required property string modelData
+                                            width: blockTitle.width
+                                            height: grid.titleLine
+                                            text: modelData
+                                            color: Theme.foreground
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                            font: titleMetrics.font
+                                        }
+                                    }
                                 }
                                 Text {
                                     // Under the title when there is room, and only whole

@@ -7,7 +7,8 @@ Item {
     id: scroller
     default property alias content: inner.data
     property real offset: 0
-    readonly property real room: Math.max(0, inner.childrenRect.y + inner.childrenRect.height + Style.stepBlock - height)
+    property real foot: Style.stepBlock      // room left under the last thing when it scrolls
+    readonly property real room: Math.max(0, inner.childrenRect.y + inner.childrenRect.height + foot - height)
     clip: true
     onRoomChanged: offset = Math.min(offset, room)
     // bring <item>: when it is out of sight, above or below, the page moves just far enough to show it.
@@ -25,7 +26,9 @@ Item {
         height: scroller.height
         y: -scroller.offset
     }
+    // Only what has somewhere to go takes the wheel: a page that fits leaves it to the page it sits in.
     WheelHandler {
+        enabled: scroller.room > 0
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;

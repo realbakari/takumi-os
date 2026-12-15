@@ -407,10 +407,12 @@ check "it has an app entry and an icon" 'grep -q "^Exec=takumi calendar open$" d
 # The week, read: three things side by side at most and then "+n", titles wrapped between words, a narrow day by
 # its initial, a heading sentence shown only whole; the year in view at the chosen month; the form's lines padded
 # inside their clip. The week's own layout runs under node, from WeekGrid.qml itself.
-check "a title in the week wraps between words and is cut with an ellipsis" 'grep -q "wrapMode: Text.WordWrap" shell/apps/Calendar/WeekGrid.qml && ! grep -q "wrapMode: Text.Wrap$" shell/apps/Calendar/WeekGrid.qml'
+check "a title in the week is laid out in lines of whole words, each cut with an ellipsis, never wrapped mid-word" 'grep -q "function titleLines(" shell/apps/Calendar/WeekGrid.qml && ! grep -qE "wrapMode: Text.(Wrap|WrapAnywhere|WordWrap)$" shell/apps/Calendar/WeekGrid.qml'
 check "a narrow week names each day by its initial, over its number" 'grep -q "readonly property bool initials: dayWidth < Style.space(70)" shell/apps/Calendar/WeekGrid.qml && grep -q "columns: grid.initials ? 1 : 2" shell/apps/Calendar/WeekGrid.qml'
 check "the week's and the year's sentences are shown only when they fit whole" '[[ $(grep -c "implicitWidth <= heading.spare" shell/apps/Calendar/CalendarPage.qml) -eq 2 ]]'
 check "the year scrolls to the chosen month when the year or the day changes" 'grep -q "function reveal()" shell/apps/Calendar/YearGrid.qml && grep -q "onYearChanged: Qt.callLater(reveal)" shell/apps/Calendar/YearGrid.qml && grep -q "onChosenChanged: Qt.callLater(reveal)" shell/apps/Calendar/YearGrid.qml'
+check "the year comes to rest at a row start, its names clear of the fade" 'grep -q "row \* pitch - Style.fadeEdge" shell/apps/Calendar/YearGrid.qml && grep -q "readonly property real room: Math.max(0, tall - height, rest)" shell/apps/Calendar/YearGrid.qml'
+check "in a short window the days are never squeezed: each grid says its least and the page scrolls" '[[ $(grep -c "readonly property real least:" shell/apps/Calendar/MonthGrid.qml shell/apps/Calendar/WeekGrid.qml shell/apps/Calendar/YearGrid.qml | grep -c ":1$") -eq 3 ]] && grep -q "id: dated" shell/apps/Calendar/CalendarPage.qml && grep -q "Math.max(dated.height, least)" shell/apps/Calendar/CalendarPage.qml'
 check "a line in the form is clipped outside its first letter, and shows its start while it has not the keys" 'grep -q "leftPadding: Style.stepTight" shell/apps/Calendar/Field.qml && grep -q "onTextChanged: if (!activeFocus) cursorPosition = 0" shell/apps/Calendar/Field.qml'
 if command -v node >/dev/null; then
   cat > "$t/week.js" <<'JS'
@@ -437,6 +439,23 @@ is("apart, each has the day", l.map(x => x.lanes), [1, 1]);
 if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
 JS
   check "the week lays out three side by side at most, the rest counted (WeekGrid.qml under node)" 'node "$t/week.js" shell/apps/Calendar/WeekGrid.qml'
+  cat > "$t/titles.js" <<'JS'
+const fs = require("fs");
+const src = fs.readFileSync(process.argv[2], "utf8");
+const at = src.indexOf("function titleLines(");
+let i = src.indexOf("{", at), depth = 0, body = "";
+for (let j = i; j < src.length; j++) { if (src[j] === "{") depth++; else if (src[j] === "}" && --depth === 0) { body = src.slice(at, j + 1); break; } }
+const titleMetrics = { advanceWidth: s => s.length * 6 };   // six pixels a letter
+eval(body);
+const bad = [];
+const is = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ": " + JSON.stringify(got) + " not " + JSON.stringify(want)); };
+is("whole words to a line, the last line the rest", titleLines("Pick up dry cleaning", 60, 3), ["Pick up", "dry", "cleaning"]);
+is("a word wider than the line has a line to itself", titleLines("Design critique", 24, 2), ["Design", "critique"]);
+is("one line: the whole title, for the line to cut short", titleLines("Trip check-in", 24, 1), ["Trip check-in"]);
+is("room to spare: no more lines than words need", titleLines("Coffee", 60, 3), ["Coffee"]);
+if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
+JS
+  check "a week title fills the lines its block has, and only the last is cut short (WeekGrid.qml under node)" 'node "$t/titles.js" shell/apps/Calendar/WeekGrid.qml'
 fi
 
 echo "   $n calendar checks"

@@ -78,8 +78,12 @@ From the top:
   version back"), red only when it failed.
 - **The footer**: where the backups stand ("Backed up 12 min ago to T7",
   "Reading the backups on T7…"), a dot, app history with **Turn off** or
-  **Turn on**, and the keys. The footer and the band above the moments stand
-  on the page's own ground, so a row scrolled under them is covered.
+  **Turn on**, and the keys where there is room. Too narrow for one line, the
+  two statements take a line each, without the dot, app history kept with its
+  button, so the footer is never more than two lines. The footer and the band
+  above the moments stand on the page's own ground, so a row scrolled under
+  them is covered. The window goes no smaller than 480 by 480, where the kinds
+  keep to one line and two moments show under both day buttons.
 
 | Key | Does |
 |---|---|

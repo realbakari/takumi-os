@@ -35,10 +35,13 @@ def coordinates():
 
 def table():
     """Takumi's table of cities (default/clock/cities.tsv): city, other names, country code, zone, lat, lon, the
-    biggest first. The checkout's copy first, then the installed one; none is an empty table."""
+    biggest first. The tree this file is in first, then the installed one, then the copy takumi update keeps in
+    ~/.local/share/takumi, so a system whose shell is newer than its table still finds Boston; none is an empty
+    table, and then only the zone database's own cities can be added."""
     here = Path(__file__).resolve().parents[3] / "default" / "clock" / "cities.tsv"
+    kept = Path(os.environ.get("TAKUMI_SOURCE") or Path.home() / ".local/share/takumi") / "default/clock/cities.tsv"
     for path in (Path(os.environ["TAKUMI_CITIES"]) if os.environ.get("TAKUMI_CITIES") else here,
-                 Path("/usr/share/takumi/default/clock/cities.tsv")):
+                 Path("/usr/share/takumi/default/clock/cities.tsv"), kept):
         try:
             rows = []
             for line in path.read_text(encoding="utf-8").splitlines():

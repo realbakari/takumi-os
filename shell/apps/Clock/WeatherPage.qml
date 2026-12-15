@@ -47,6 +47,10 @@ Item {
     }
     function dayWord(d, i) { return i === 0 ? "Today" : Qt.locale().standaloneDayName(d.weekday, Locale.LongFormat); }
     function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
+    // The widest of the ten days' words and figures, to say whether a day's row has them on one line
+    FontMetrics { id: captionMetrics; font.family: Style.uiFamily; font.pixelSize: Style.caption }
+    readonly property real daysWords: !has ? 0 : Math.max.apply(null, got.days.map(d => captionMetrics.advanceWidth(d.words
+        + (d.rain >= 20 ? " · " + d.rain + "%" : "") + (d.wet >= 1 ? " · " + d.wet + " " + got.unit.rain : ""))))
     readonly property int spanLow: has ? Math.min.apply(null, got.days.map(d => d.low)) : 0
     readonly property int spanHigh: has ? Math.max.apply(null, got.days.map(d => d.high)) : 1
 
@@ -426,7 +430,14 @@ Item {
                         required property int index
                         readonly property real span: Math.max(1, weather.spanHigh - weather.spanLow)
                         width: days.width
-                        readonly property bool compact: width < Style.space(360)
+                        // The day's figures (its chance of rain, how much) are never cut: its words give way first. A row
+                        // too narrow for the words and the figures on one line, beside the range, puts them under the day's name.
+                        readonly property string figures: (modelData.rain >= 20 ? modelData.rain + "%" : "")
+                            + (modelData.rain >= 20 && modelData.wet >= 1 ? " · " : "")
+                            + (modelData.wet >= 1 ? modelData.wet + " " + weather.got.unit.rain : "")
+                        readonly property real beside: width - Math.min(Style.space(98), Math.floor(width * 0.25)) - sky.width - Style.stepItem * 4
+                            - low.width - track.width - high.width
+                        readonly property bool compact: width < Style.space(360) || beside < weather.daysWords
                         height: Style.space(compact ? 58 : 40)
                         Rectangle { visible: row.index > 0; width: parent.width; height: Style.hairline; color: Theme.tint(0.06) }
                         Text {
@@ -442,17 +453,33 @@ Item {
                             font.weight: row.index === 0 ? 600 : 400
                         }
                         Icon { id: sky; anchors.left: name.right; anchors.verticalCenter: name.verticalCenter; name: row.modelData.glyph; size: Style.iconSmall; color: row.modelData.rain >= 50 ? Theme.accent : weather.detailInk }
-                        Text {
+                        Item {
+                            id: dayLine
                             anchors.left: row.compact ? parent.left : sky.right
                             anchors.leftMargin: row.compact ? 0 : Style.stepItem
                             anchors.right: low.left; anchors.rightMargin: Style.stepItem
                             y: row.compact ? name.y + name.height : Math.round((parent.height - height) / 2)
-                            text: row.modelData.words + (row.modelData.rain >= 20 ? " · " + row.modelData.rain + "%" : "")
-                                + (row.modelData.wet >= 1 ? " · " + row.modelData.wet + " " + weather.got.unit.rain : "")
-                            color: weather.detailInk
-                            elide: Text.ElideRight
-                            font.family: Style.uiFamily
-                            font.pixelSize: Style.caption
+                            height: skyWords.implicitHeight
+                            Text {
+                                id: skyWords
+                                width: Math.min(implicitWidth, Math.max(0, dayLine.width - skyFigures.width))
+                                text: row.modelData.words + (row.figures !== "" ? " · " : "")
+                                color: weather.detailInk
+                                elide: Text.ElideRight
+                                font.family: Style.uiFamily
+                                font.pixelSize: Style.caption
+                            }
+                            Text {
+                                id: skyFigures
+                                anchors.left: skyWords.right
+                                width: Math.min(implicitWidth, dayLine.width)
+                                text: row.figures
+                                color: weather.detailInk
+                                elide: Text.ElideRight
+                                font.family: Style.uiFamily
+                                font.pixelSize: Style.caption
+                                font.features: { "tnum": 1 }
+                            }
                         }
                         Text {
                             id: low

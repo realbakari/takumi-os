@@ -28,7 +28,9 @@ gets through, then **Pause** and **End early**. Paused, the line says "Paused ·
 the time waits for you" in amber, because it waits on you; the timer goes while
 paused and a new one is set on **Resume**. In a short window (under 360 points)
 the session is the intention, the number and the two buttons. The do not
-disturb line wraps inside the column however narrow the window. The window's
+disturb line wraps inside the column however narrow the window. The window
+goes no smaller than 400 by 520, where the lengths keep to one line and Start,
+its words and the week's line fit; more than that scrolls. The window's
 bar says it in one sentence: "24 min left · do not disturb until 10:50"
 ("Paused · 24 min left" while paused); at Start, "This week 3 h 20 min · 5
 sessions". A red line under a button says what failed, and goes when the page

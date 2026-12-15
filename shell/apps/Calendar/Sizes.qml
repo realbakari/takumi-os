@@ -11,6 +11,7 @@ Singleton {
     readonly property int wideAbove:    Style.space(860)     // from this width the day sits beside the month, not under it
     readonly property int paneWidth:    Style.space(320)     // the day beside the week or the month, at its widest
     readonly property int paneMin:      Style.space(244)     // and at its narrowest
+    readonly property int paneLeast:    Style.space(168)     // under the days, never shorter: the date and a thing on it
     readonly property int columnMax:    Style.space(640)     // the line length the days ahead and the reminders keep to
     readonly property int pad:          Style.stepRegionWide // the window's margin
     readonly property int titleRow:     Style.space(40)      // the month's name, and the three words that move it

@@ -109,13 +109,17 @@ Item {
         id: frame
         anchors.fill: parent
         anchors.margins: Sizes.pad
+        // The counts take two rows in a narrow frame, one in a wide one. Worked out from the frame's width, not
+        // read back from the counts: they hang under the map, so moving them is part of setting the map's height,
+        // and a height that read theirs would be asked for again while it is being set (a binding loop).
+        readonly property int countRows: width < Sizes.readout * 4 ? 2 : 1
 
         // --- The map ---
         WorldMap {
             id: map
             anchors.top: parent.top
             anchors.left: parent.left; anchors.right: parent.right   // in the column: its edges are the page's edges
-            height: Math.max(0, Math.min(Math.round(width * shape), Math.round(page.height * Sizes.mapShare), page.height - counts.height - Sizes.pad * 2 - Sizes.rowHeight * 5))
+            height: Math.max(0, Math.min(Math.round(frame.width * map.shape), Math.round(page.height * Sizes.mapShare), page.height - Sizes.readouts * frame.countRows - Sizes.pad * 2 - Sizes.rowHeight * 5))
             here: page.ready ? page.store.here : null
             picking: page.ready && page.store.chosen !== "\n"
             spots: !page.ready ? [] : page.store.spots.map(s => ({ lat: s.lat, lon: s.lon, count: s.count, label: s.country + "  " + s.count,
@@ -143,8 +147,8 @@ Item {
             id: counts
             anchors.top: note.bottom; anchors.topMargin: Style.stepBlock
             anchors.left: parent.left; anchors.right: parent.right
-            readonly property int columns: width < Sizes.readout * 4 ? 2 : 4
-            height: Sizes.readouts * (columns === 2 ? 2 : 1)
+            readonly property int columns: frame.countRows === 2 ? 2 : 4
+            height: Sizes.readouts * frame.countRows
             Grid {
                 id: countRow
                 columns: counts.columns

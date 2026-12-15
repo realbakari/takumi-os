@@ -33,6 +33,8 @@ ShellRoot {
         title: "Computer Health"  // words: the window's title is the app entry's name, which the Core matches to its face
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
+        // The smallest that holds the sentence, every part's row and a chosen part's own page whole.
+        minimumSize: Qt.size(Style.space(480), Style.space(600))
         color: Theme.background
         // Closing the window ends Computer Health; nothing of it stays running.
         onVisibleChanged: if (!visible) Qt.quit()

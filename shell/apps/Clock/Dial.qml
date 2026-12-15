@@ -11,6 +11,10 @@ Item {
 
     implicitWidth: Sizes.dialSize
     implicitHeight: Sizes.dialSize
+    // Inside the track (the canvas draws it 26 px in from the edge): a smaller dial sets its figures smaller with it
+    readonly property real inside: Math.min(width, height) - 52
+    readonly property real fit: Math.max(0, Math.min(1, inside / (Sizes.dialSize - 52)))
+    readonly property int readoutSize: Math.round(Sizes.dialReadout * fit)
 
     onProgressChanged: canvas.requestPaint()
     onActiveChanged: canvas.requestPaint()
@@ -85,15 +89,18 @@ Item {
             text: dial.readout
             color: dial.active ? Theme.foreground : Theme.tint(0.85)
             font.family: Style.uiFamily
-            font.pixelSize: Sizes.dialReadout
+            font.pixelSize: dial.readoutSize
             font.weight: Font.Normal
             font.features: { "tnum": 1 }
-            font.letterSpacing: Sizes.dialReadout * Style.headingTracking
+            font.letterSpacing: dial.readoutSize * Style.headingTracking
         }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: dial.subtext !== ""
+            width: Math.min(implicitWidth, dial.inside * 0.84)
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
             text: dial.subtext
             // Words under the figures are dim either way: the arc is what says it runs.
             color: Theme.tint(Style.textDim)

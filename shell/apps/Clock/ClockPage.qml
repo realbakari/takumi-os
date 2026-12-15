@@ -30,6 +30,17 @@ FocusScope {
     property var swLaps: []
 
     readonly property bool compact: width < Style.space(460)
+    // The timer's and the stopwatch's dial: as much of <room> as it can have, no larger than its size and no smaller
+    // than its least (shorter than that, the page scrolls)
+    function dialFor(room) { return Math.max(Sizes.dialLeast, Math.min(wide ? Sizes.dialSizeWide : Sizes.dialSize, Math.floor(room))); }
+    // A window too short for the dial over what is under it, and wide enough, has them side by side
+    readonly property int controlsLeast: Style.space(220)
+    function besideDial(stage, under) {
+        return stage.height < Sizes.dialLeast + under && stage.width >= Sizes.dialLeast + Style.stepRegionWide + controlsLeast;
+    }
+    function dialIn(stage, side, under) {
+        return side ? dialFor(Math.min(stage.height, stage.width - Style.stepRegionWide - controlsLeast)) : dialFor(stage.height - under);
+    }
     // Secondary words: the theme's dim ink, fitted to read at 4.5:1 (Style.textDim), never the muted grey.
     readonly property color dimInk: Theme.withAlpha(Theme.foreground, Style.textDim)
 
@@ -198,6 +209,31 @@ FocusScope {
                 if (!event.isAutoRepeat) page.resetStopwatch();
             } else return;
             event.accepted = true;
+        }
+    }
+
+    // A page of one column: centred while it fits; in a shorter window it starts at the top and the wheel moves it,
+    // so nothing on it is cut off.
+    component Stage: Item {
+        id: stage
+        default property alias content: holder.data
+        property real offset: 0
+        readonly property real room: Math.max(0, holder.childrenRect.height - height)
+        onRoomChanged: offset = Math.min(offset, room)
+        clip: true
+        Item {
+            id: holder
+            width: stage.width
+            height: childrenRect.height
+            y: stage.room > 0 ? -stage.offset : Math.round((stage.height - height) / 2)
+        }
+        WheelHandler {
+            enabled: stage.room > 0
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const d = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2;
+                stage.offset = Math.max(0, Math.min(stage.room, stage.offset - d));
+            }
         }
     }
 
@@ -720,180 +756,202 @@ FocusScope {
         // ============================================================
         // MODE 2: TIMER, Takumi's own (takumi timer): it rings in the Core too
         // ============================================================
-        Column {
-            id: timerPage
+        Stage {
+            id: timerStage
             visible: page.mode === "timer"
-            anchors.centerIn: parent
-            width: Math.min(parent.width, Sizes.columnMax)
-            spacing: Style.stepRegion
-            // While one runs, what would start another waits: the presets, the length and the label rest, and
-            // each running timer is listed with its own Stop.
-            readonly property bool idle: page.runningTimer === null
-
-            Dial {
+            anchors.fill: parent
+            Grid {
+                id: timerPage
                 anchors.horizontalCenter: parent.horizontalCenter
-                implicitWidth: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
-                implicitHeight: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
-                active: !timerPage.idle
-                progress: !timerPage.idle ? (page.timerRemSec / page.timerTotalSec) : 1.0
-                readout: !timerPage.idle ? page.formatDurSec(page.timerRemSec) : page.formatDurSec(page.presetMinutes * 60)
-                subtext: !timerPage.idle
-                    ? (page.runningTimer.text ? page.runningTimer.text : Words.tr("Rings in the Core too"))
-                    : Words.tr("Ready")
-            }
+                // While one runs, what would start another waits: the presets, the length and the label rest, and
+                // each running timer is listed with its own Stop.
+                readonly property bool idle: page.runningTimer === null
+                // What is under the dial when they stand one above the other
+                readonly property real under: idle ? Style.space(32) + Sizes.buttonHeight * 2 + Style.stepRegion * 3
+                                                   : running.height + Style.stepRegion
+                readonly property bool side: page.besideDial(timerStage, under)
+                columns: side ? 2 : 1
+                rowSpacing: Style.stepRegion
+                columnSpacing: Style.stepRegionWide
+                horizontalItemAlignment: Grid.AlignHCenter
+                verticalItemAlignment: Grid.AlignVCenter
 
-            // While one runs, what would start another is not shown: the dial, and each timer with its Stop.
-            Flow {
-                visible: timerPage.idle
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(parent.width, presetRow.implicitWidth)
-                spacing: Style.stepTight
-                Row {
-                    id: presetRow
-                    spacing: Style.stepTight
-                    Repeater {
-                        model: [
-                            { m: 1,  t: "1m" },
-                            { m: 5,  t: "5m" },
-                            { m: 10, t: "10m" },
-                            { m: 15, t: "15m" },
-                            { m: 25, t: "25m" },
-                            { m: 45, t: "45m" },
-                            { m: 60, t: "1h" }
-                        ]
-                        delegate: AppAction {
-                            id: preset
-                            required property var modelData
-                            flat: true
-                            enabled: timerPage.idle
-                            selected: page.presetMinutes === modelData.m && timerPage.idle
-                            height: Style.space(32)
-                            width: presetWords.implicitWidth + Style.stepItem * 2
-                            accessibleName: Words.n(modelData.m, "{n} minute", "{n} minutes")
-                            Accessible.checkable: true
-                            Accessible.checked: selected
-                            onClicked: page.presetMinutes = modelData.m
-                            Label {
-                                id: presetWords
-                                anchors.centerIn: parent
-                                text: preset.modelData.t   // words: a length, as the dial's figures
-                                font.family: Style.monoFamily
-                                font.pixelSize: Style.body
-                                font.weight: preset.selected ? Font.DemiBold : Font.Normal
-                                color: preset.selected ? Theme.accentText : Theme.foreground
-                                dim: preset.selected || preset.hovered ? 1 : Style.textDim
+                Dial {
+                    id: timerDial
+                    implicitWidth: page.dialIn(timerStage, timerPage.side, timerPage.under)
+                    implicitHeight: implicitWidth
+                    active: !timerPage.idle
+                    progress: !timerPage.idle ? (page.timerRemSec / page.timerTotalSec) : 1.0
+                    readout: !timerPage.idle ? page.formatDurSec(page.timerRemSec) : page.formatDurSec(page.presetMinutes * 60)
+                    subtext: !timerPage.idle
+                        ? (page.runningTimer.text ? page.runningTimer.text : Words.tr("Rings in the Core too"))
+                        : Words.tr("Ready")
+                }
+
+                Column {
+                    id: timerControls
+                    width: timerPage.side ? Math.min(Style.space(320), timerStage.width - timerDial.width - timerPage.columnSpacing)
+                                          : Math.min(timerStage.width, Sizes.columnMax)
+                    // Beside the dial, the groups close up as far as the default gap to stay whole in a short window
+                    spacing: !timerPage.side ? Style.stepRegion
+                           : Math.max(Style.stepItem, Math.min(Style.stepGroup, Math.floor((timerStage.height - presets.height - Sizes.buttonHeight * 2) / 2)))
+
+                    // While one runs, what would start another is not shown: the dial, and each timer with its Stop.
+                    // The presets: on one row where it fits, else two
+                    Grid {
+                        id: presets
+                        visible: timerPage.idle
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        columns: parent.width >= Style.space(300) ? 7 : 4
+                        spacing: Style.stepTight
+                        Repeater {
+                            model: [
+                                { m: 1,  t: "1m" },
+                                { m: 5,  t: "5m" },
+                                { m: 10, t: "10m" },
+                                { m: 15, t: "15m" },
+                                { m: 25, t: "25m" },
+                                { m: 45, t: "45m" },
+                                { m: 60, t: "1h" }
+                            ]
+                            delegate: AppAction {
+                                id: preset
+                                required property var modelData
+                                flat: true
+                                enabled: timerPage.idle
+                                selected: page.presetMinutes === modelData.m && timerPage.idle
+                                height: Style.space(32)
+                                width: presetWords.implicitWidth + Style.stepItem * 2
+                                accessibleName: Words.n(modelData.m, "{n} minute", "{n} minutes")
+                                Accessible.checkable: true
+                                Accessible.checked: selected
+                                onClicked: page.presetMinutes = modelData.m
+                                Label {
+                                    id: presetWords
+                                    anchors.centerIn: parent
+                                    text: preset.modelData.t   // words: a length, as the dial's figures
+                                    font.family: Style.monoFamily
+                                    font.pixelSize: Style.body
+                                    font.weight: preset.selected ? Font.DemiBold : Font.Normal
+                                    color: preset.selected ? Theme.accentText : Theme.foreground
+                                    dim: preset.selected || preset.hovered ? 1 : Style.textDim
+                                }
                             }
                         }
                     }
-                }
-            }
 
-            Row {
-                visible: timerPage.idle
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Style.stepGroup
+                    Row {
+                        id: labelRow
+                        visible: timerPage.idle
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: Style.stepGroup
 
-                AppAction {
-                    width: Sizes.buttonHeight; height: Sizes.buttonHeight
-                    enabled: timerPage.idle && page.presetMinutes > 1
-                    accessibleName: Words.tr("One minute less")
-                    onClicked: page.presetMinutes = Math.max(1, page.presetMinutes - 1)
-                    Label { anchors.centerIn: parent; text: "−"; font.family: Style.monoFamily; font.pixelSize: Style.title; font.weight: Font.Normal }
-                }
-
-                Item {
-                    width: Style.space(220); height: Sizes.buttonHeight
-                    opacity: timerPage.idle ? 1 : Style.textFaint
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width; height: Style.hairline
-                        color: lblInput.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
-                    }
-                    TextInput {
-                        id: lblInput
-                        anchors.fill: parent
-                        enabled: timerPage.idle && page.mode === "timer"
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        text: page.timerLabel
-                        onTextEdited: page.timerLabel = text
-                        selectionColor: Theme.accentTint(Style.fillTileOn)
-                        selectedTextColor: Theme.foreground
-                        color: Theme.foreground
-                        font.family: Style.uiFamily
-                        font.pixelSize: Style.body
-                        clip: true
-                        Accessible.name: Words.tr("Label (optional)")
-                        Keys.onReturnPressed: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
-                        Keys.onEnterPressed: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
-
-                        Text {
-                            anchors.fill: parent
-                            verticalAlignment: Text.AlignVCenter
-                            horizontalAlignment: Text.AlignHCenter
-                            visible: lblInput.text === ""
-                            text: Words.tr("Label (optional)")
-                            color: page.dimInk
-                            font.family: Style.uiFamily
-                            font.pixelSize: Style.body
-                        }
-                    }
-                }
-
-                AppAction {
-                    width: Sizes.buttonHeight; height: Sizes.buttonHeight
-                    enabled: timerPage.idle && page.presetMinutes < 720
-                    accessibleName: Words.tr("One minute more")
-                    onClicked: page.presetMinutes = Math.min(720, page.presetMinutes + 1)
-                    Label { anchors.centerIn: parent; text: "+"; font.family: Style.monoFamily; font.pixelSize: Style.title; font.weight: Font.Normal }
-                }
-            }
-
-            AppAction {
-                visible: timerPage.idle
-                anchors.horizontalCenter: parent.horizontalCenter
-                primary: true
-                enabled: !page.store.busy
-                height: Sizes.buttonHeight
-                width: Math.max(Style.space(180), startWords.implicitWidth + Style.stepRegionWide)
-                accessibleName: startWords.text
-                onClicked: page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
-                Label {
-                    id: startWords
-                    anchors.centerIn: parent
-                    text: Words.tr("Start {n} min", { n: page.presetMinutes })
-                    color: parent.ink
-                    font.weight: parent.labelWeight
-                }
-            }
-
-            // Every running timer, the soonest first, each with its own Stop (takumi timer stop <id>).
-            Column {
-                visible: !timerPage.idle
-                width: parent.width
-                spacing: Style.stepTight
-                Repeater {
-                    model: page.runningTimers
-                    delegate: Item {
-                        id: timerRow
-                        required property var modelData
-                        readonly property int remaining: Math.max(0, modelData.at - page.store.nowSec)
-                        width: parent.width
-                        height: Sizes.buttonHeight
-                        Label {
-                            anchors { left: parent.left; right: timerStop.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                            text: (timerRow.modelData.text || Words.tr("Timer")) + "  ·  " + Words.tr("{time} left", { time: page.formatDurSec(timerRow.remaining) })
-                            font.features: { "tnum": 1 }
-                        }
                         AppAction {
-                            id: timerStop
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            enabled: !page.store.busy
+                            width: Sizes.buttonHeight; height: Sizes.buttonHeight
+                            enabled: timerPage.idle && page.presetMinutes > 1
+                            accessibleName: Words.tr("One minute less")
+                            onClicked: page.presetMinutes = Math.max(1, page.presetMinutes - 1)
+                            Label { anchors.centerIn: parent; text: "−"; font.family: Style.monoFamily; font.pixelSize: Style.title; font.weight: Font.Normal }
+                        }
+
+                        Item {
+                            width: Math.min(Style.space(220), timerControls.width - Sizes.buttonHeight * 2 - Style.stepGroup * 2)
                             height: Sizes.buttonHeight
-                            width: stopWords.implicitWidth + Style.stepRegionWide * 2
-                            accessibleName: Words.tr("Stop {name}", { name: timerRow.modelData.text || Words.tr("Timer") })
-                            onClicked: page.store.stopTimer(timerRow.modelData.id)
-                            Label { id: stopWords; anchors.centerIn: parent; text: Words.tr("Stop"); color: parent.ink }
+                            opacity: timerPage.idle ? 1 : Style.textFaint
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width; height: Style.hairline
+                                color: lblInput.activeFocus ? Theme.accent : Theme.tint(Style.lineHair)
+                            }
+                            TextInput {
+                                id: lblInput
+                                anchors.fill: parent
+                                enabled: timerPage.idle && page.mode === "timer"
+                                verticalAlignment: Text.AlignVCenter
+                                horizontalAlignment: Text.AlignHCenter
+                                text: page.timerLabel
+                                onTextEdited: page.timerLabel = text
+                                selectionColor: Theme.accentTint(Style.fillTileOn)
+                                selectedTextColor: Theme.foreground
+                                color: Theme.foreground
+                                font.family: Style.uiFamily
+                                font.pixelSize: Style.body
+                                clip: true
+                                Accessible.name: Words.tr("Label (optional)")
+                                Keys.onReturnPressed: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
+                                Keys.onEnterPressed: if (timerPage.idle) page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
+
+                                Text {
+                                    anchors.fill: parent
+                                    verticalAlignment: Text.AlignVCenter
+                                    horizontalAlignment: Text.AlignHCenter
+                                    visible: lblInput.text === ""
+                                    text: Words.tr("Label (optional)")
+                                    color: page.dimInk
+                                    font.family: Style.uiFamily
+                                    font.pixelSize: Style.body
+                                }
+                            }
+                        }
+
+                        AppAction {
+                            width: Sizes.buttonHeight; height: Sizes.buttonHeight
+                            enabled: timerPage.idle && page.presetMinutes < 720
+                            accessibleName: Words.tr("One minute more")
+                            onClicked: page.presetMinutes = Math.min(720, page.presetMinutes + 1)
+                            Label { anchors.centerIn: parent; text: "+"; font.family: Style.monoFamily; font.pixelSize: Style.title; font.weight: Font.Normal }
+                        }
+                    }
+
+                    AppAction {
+                        id: startButton
+                        visible: timerPage.idle
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        primary: true
+                        enabled: !page.store.busy
+                        height: Sizes.buttonHeight
+                        width: Math.max(Style.space(180), startWords.implicitWidth + Style.stepRegionWide)
+                        accessibleName: startWords.text
+                        onClicked: page.store.startTimer(page.presetMinutes * 60, page.timerLabel)
+                        Label {
+                            id: startWords
+                            anchors.centerIn: parent
+                            text: Words.tr("Start {n} min", { n: page.presetMinutes })
+                            color: parent.ink
+                            font.weight: parent.labelWeight
+                        }
+                    }
+
+                    // Every running timer, the soonest first, each with its own Stop (takumi timer stop <id>).
+                    Column {
+                        id: running
+                        visible: !timerPage.idle
+                        width: parent.width
+                        spacing: Style.stepTight
+                        Repeater {
+                            model: page.runningTimers
+                            delegate: Item {
+                                id: timerRow
+                                required property var modelData
+                                readonly property int remaining: Math.max(0, modelData.at - page.store.nowSec)
+                                width: parent.width
+                                height: Sizes.buttonHeight
+                                Label {
+                                    anchors { left: parent.left; right: timerStop.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                                    text: (timerRow.modelData.text || Words.tr("Timer")) + "  ·  " + Words.tr("{time} left", { time: page.formatDurSec(timerRow.remaining) })
+                                    font.features: { "tnum": 1 }
+                                }
+                                AppAction {
+                                    id: timerStop
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                    enabled: !page.store.busy
+                                    height: Sizes.buttonHeight
+                                    width: stopWords.implicitWidth + Style.stepRegionWide * 2
+                                    accessibleName: Words.tr("Stop {name}", { name: timerRow.modelData.text || Words.tr("Timer") })
+                                    onClicked: page.store.stopTimer(timerRow.modelData.id)
+                                    Label { id: stopWords; anchors.centerIn: parent; text: Words.tr("Stop"); color: parent.ink }
+                                }
+                            }
                         }
                     }
                 }
@@ -903,100 +961,119 @@ FocusScope {
         // ============================================================
         // MODE 3: STOPWATCH (Space starts and pauses, L laps, R resets)
         // ============================================================
-        Column {
+        Stage {
+            id: stopwatchStage
             visible: page.mode === "stopwatch"
-            anchors.centerIn: parent
-            width: Math.min(parent.width, Sizes.columnMax)
-            spacing: Style.stepRegion
-
-            Dial {
+            anchors.fill: parent
+            Grid {
+                id: stopwatchPage
                 anchors.horizontalCenter: parent.horizontalCenter
-                implicitWidth: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
-                implicitHeight: page.wide ? Sizes.dialSizeWide : Sizes.dialSize
-                active: page.swRunning
-                progress: (page.swElapsedMs % 60000) / 60000.0
-                readout: page.formatSwMs(page.swElapsedMs)
-                subtext: page.swRunning ? Words.tr("L for lap") : (page.swElapsedMs > 0 ? Words.tr("Paused · R to reset") : Words.tr("Space to start"))
-            }
+                // What is under the dial when they stand one above the other
+                readonly property real under: Sizes.buttonHeight + Style.stepRegion + (laps.visible ? laps.height + Style.stepRegion : 0)
+                readonly property bool side: page.besideDial(stopwatchStage, under)
+                columns: side ? 2 : 1
+                rowSpacing: Style.stepRegion
+                columnSpacing: Style.stepRegionWide
+                horizontalItemAlignment: Grid.AlignHCenter
+                verticalItemAlignment: Grid.AlignVCenter
 
-            Row {
-                id: stopwatchActions
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Style.stepGroup
-                readonly property int room: Math.max(0, parent.width - 2 * spacing)
-                readonly property int secondaryWidth: Math.min(Style.space(88), Math.floor(room / 3))
-                readonly property int primaryWidth: Math.min(Style.space(128), room - 2 * secondaryWidth)
-
-                AppAction {
-                    height: Sizes.buttonHeight; width: stopwatchActions.primaryWidth
-                    primary: !page.swRunning
-                    accessibleName: swStartLabel.text
-                    onClicked: page.toggleStopwatch()
-                    Label {
-                        id: swStartLabel
-                        anchors.centerIn: parent
-                        text: page.swRunning ? Words.tr("Pause") : (page.swElapsedMs > 0 ? Words.tr("Resume") : Words.tr("Start"))
-                        color: parent.ink
-                        font.weight: parent.labelWeight
-                    }
+                Dial {
+                    id: stopwatchDial
+                    implicitWidth: page.dialIn(stopwatchStage, stopwatchPage.side, stopwatchPage.under)
+                    implicitHeight: implicitWidth
+                    active: page.swRunning
+                    progress: (page.swElapsedMs % 60000) / 60000.0
+                    readout: page.formatSwMs(page.swElapsedMs)
+                    subtext: page.swRunning ? Words.tr("L for lap") : (page.swElapsedMs > 0 ? Words.tr("Paused · R to reset") : Words.tr("Space to start"))
                 }
-                AppAction {
-                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth
-                    enabled: page.swRunning
-                    accessibleName: swLapLabel.text
-                    onClicked: page.lapStopwatch()
-                    Label { id: swLapLabel; anchors.centerIn: parent; text: Words.tr("Lap"); color: parent.ink }
-                }
-                AppAction {
-                    height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth
-                    flat: true
-                    enabled: page.swElapsedMs > 0 && !page.swRunning
-                    accessibleName: swResetLabel.text
-                    onClicked: page.resetStopwatch()
-                    Label { id: swResetLabel; anchors.centerIn: parent; text: Words.tr("Reset"); color: parent.ink }
-                }
-            }
 
-            ListView {
-                visible: page.swLaps.length > 0
-                width: parent.width
-                height: Math.min(Style.space(180), page.swLaps.length * Sizes.lapRowHeight)
-                model: page.swLaps
-                clip: true
-                delegate: Item {
-                    required property var modelData
-                    width: ListView.view.width
-                    height: Sizes.lapRowHeight
+                Column {
+                    id: stopwatchControls
+                    width: stopwatchPage.side ? Math.min(Style.space(320), stopwatchStage.width - stopwatchDial.width - stopwatchPage.columnSpacing)
+                                              : Math.min(stopwatchStage.width, Sizes.columnMax)
+                    spacing: Style.stepRegion
 
-                    Rectangle {
-                        anchors.top: parent.top
-                        width: parent.width; height: Style.hairline
-                        color: Theme.tint(Style.lineHair)
+                    Row {
+                        id: stopwatchActions
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: Style.stepGroup
+                        readonly property int room: Math.max(0, parent.width - 2 * spacing)
+                        readonly property int secondaryWidth: Math.min(Style.space(88), Math.floor(room / 3))
+                        readonly property int primaryWidth: Math.min(Style.space(128), room - 2 * secondaryWidth)
+
+                        AppAction {
+                            height: Sizes.buttonHeight; width: stopwatchActions.primaryWidth
+                            primary: !page.swRunning
+                            accessibleName: swStartLabel.text
+                            onClicked: page.toggleStopwatch()
+                            Label {
+                                id: swStartLabel
+                                anchors.centerIn: parent
+                                text: page.swRunning ? Words.tr("Pause") : (page.swElapsedMs > 0 ? Words.tr("Resume") : Words.tr("Start"))
+                                color: parent.ink
+                                font.weight: parent.labelWeight
+                            }
+                        }
+                        AppAction {
+                            height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth
+                            enabled: page.swRunning
+                            accessibleName: swLapLabel.text
+                            onClicked: page.lapStopwatch()
+                            Label { id: swLapLabel; anchors.centerIn: parent; text: Words.tr("Lap"); color: parent.ink }
+                        }
+                        AppAction {
+                            height: Sizes.buttonHeight; width: stopwatchActions.secondaryWidth
+                            flat: true
+                            enabled: page.swElapsedMs > 0 && !page.swRunning
+                            accessibleName: swResetLabel.text
+                            onClicked: page.resetStopwatch()
+                            Label { id: swResetLabel; anchors.centerIn: parent; text: Words.tr("Reset"); color: parent.ink }
+                        }
                     }
-                    Label {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Words.tr("Lap {n}", { n: modelData.num })
-                        dim: Style.textDim
-                        font.family: Style.monoFamily
-                        font.pixelSize: Style.micro
-                        font.weight: Font.Normal
-                    }
-                    Label {
-                        anchors.centerIn: parent
-                        text: "+" + page.formatSwMs(modelData.splitMs)
-                        dim: Style.textDim
-                        font.family: Style.monoFamily
-                        font.pixelSize: Style.body
-                        font.weight: Font.Normal
-                    }
-                    Label {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: page.formatSwMs(modelData.totalMs)
-                        font.family: Style.monoFamily
-                        font.pixelSize: Style.body
-                        font.weight: Font.Normal
+
+                    ListView {
+                        id: laps
+                        visible: page.swLaps.length > 0
+                        width: parent.width
+                        height: Math.min(Style.space(180), page.swLaps.length * Sizes.lapRowHeight)
+                        model: page.swLaps
+                        clip: true
+                        delegate: Item {
+                            required property var modelData
+                            width: ListView.view.width
+                            height: Sizes.lapRowHeight
+
+                            Rectangle {
+                                anchors.top: parent.top
+                                width: parent.width; height: Style.hairline
+                                color: Theme.tint(Style.lineHair)
+                            }
+                            Label {
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Words.tr("Lap {n}", { n: modelData.num })
+                                dim: Style.textDim
+                                font.family: Style.monoFamily
+                                font.pixelSize: Style.micro
+                                font.weight: Font.Normal
+                            }
+                            Label {
+                                anchors.centerIn: parent
+                                text: "+" + page.formatSwMs(modelData.splitMs)
+                                dim: Style.textDim
+                                font.family: Style.monoFamily
+                                font.pixelSize: Style.body
+                                font.weight: Font.Normal
+                            }
+                            Label {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: page.formatSwMs(modelData.totalMs)
+                                font.family: Style.monoFamily
+                                font.pixelSize: Style.body
+                                font.weight: Font.Normal
+                            }
+                        }
                     }
                 }
             }

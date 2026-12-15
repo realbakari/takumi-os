@@ -27,6 +27,8 @@ ShellRoot {
         title: "Drop"  // words: desktop entry Name, so the Core names it
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
+        // The smallest that shows the whole code, the time left, the address and what a phone does; the rest scrolls.
+        minimumSize: Qt.size(Style.space(360), Style.space(480))
         color: Theme.background
         // Closing the window ends Drop, and with it the page.
         onVisibleChanged: if (!visible) Qt.quit()

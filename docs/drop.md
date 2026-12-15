@@ -26,7 +26,8 @@ what cameras read, and it is as large as the window lets it be.
 
 Round the code runs the time the page has left, a line in the accent that shortens as it goes and turns
 amber in the last minute. Under it: the minutes and seconds, the address in letters for typing when a
-camera will not do, and what the page is doing: "Waiting for a phone to scan it", or who has it open.
+camera will not do, and what the page is doing: "Waiting for a phone to scan it", or who has it open. The
+window goes no smaller than 360 by 480, where the code and the words under it show whole; the rest scrolls.
 
 **Offered.** Each file with its size. A device that takes one is tied to it: "going to iPhone at
 192.168.1.20" with a line for how far it has gone, then "taken by …". Files let go anywhere on the window

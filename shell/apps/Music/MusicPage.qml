@@ -199,9 +199,11 @@ Item {
                     source: again.a ? again.a.cover : ""
                     opacity: again.pressed ? 0.85 : 1
                 }
+                // Beside the picture's foot when wide, its middle when narrow. Placed by y, not by anchors: trading
+                // a centre anchor for a bottom one holds both for a moment, which fixes the column's height at the
+                // wide picture's and leaves that gap under a narrow window's row.
                 Column {
-                    anchors.verticalCenter: page.wide ? undefined : parent.verticalCenter
-                    anchors.bottom: page.wide ? parent.bottom : undefined
+                    y: page.wide ? parent.height - height : Math.round((parent.height - height) / 2)
                     width: parent.width - againCover.width - Style.stepGroup
                     spacing: Style.stepHair
                     Label {
