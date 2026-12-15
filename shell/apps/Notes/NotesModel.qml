@@ -45,6 +45,11 @@ Scope {
         moving = Desk.moving(desk); keeping = Desk.keeping(desk);
     }
     function hush() { if (failed || said !== "") { said = ""; failed = false; } }
+    // What an action said goes quietly after a few seconds, so the bar is back to the note's length and whether it
+    // is kept. A failure stays until the next thing is done.
+    onSaidChanged: if (said !== "" && !failed) quiet.restart(); else quiet.stop()
+    onFailedChanged: if (failed) quiet.stop()
+    Timer { id: quiet; interval: Sizes.hush; onTriggered: if (!store.failed) store.said = "" }
 
     // --- What the window asks for. text is always what the window holds of the open note at that moment. ---
     function keep(text) { Desk.keep(desk, text, false); pump(); }

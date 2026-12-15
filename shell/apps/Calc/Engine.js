@@ -9,65 +9,65 @@ var CONSTANTS = {
     phi: (1 + Math.sqrt(5)) / 2
 };
 
-// Unit groups: every unit maps to its group's base unit.
-// Temperature is handled specially for affine offsets.
+// Unit groups: every unit maps to its group's base unit; n is how an answer writes it (MB, °F, km/h), whatever
+// case it was typed in. Temperature is handled specially for affine offsets.
 var UNITS = {
     // Length -> meters
-    mm:  { g: "len", f: 0.001 },
-    cm:  { g: "len", f: 0.01 },
-    m:   { g: "len", f: 1 },
-    km:  { g: "len", f: 1000 },
-    in:  { g: "len", f: 0.0254 },
-    ft:  { g: "len", f: 0.3048 },
-    yd:  { g: "len", f: 0.9144 },
-    mi:  { g: "len", f: 1609.344 },
-    nm:  { g: "len", f: 1852 },
+    mm:  { g: "len", f: 0.001, n: "mm" },
+    cm:  { g: "len", f: 0.01, n: "cm" },
+    m:   { g: "len", f: 1, n: "m" },
+    km:  { g: "len", f: 1000, n: "km" },
+    in:  { g: "len", f: 0.0254, n: "in" },
+    ft:  { g: "len", f: 0.3048, n: "ft" },
+    yd:  { g: "len", f: 0.9144, n: "yd" },
+    mi:  { g: "len", f: 1609.344, n: "mi" },
+    nm:  { g: "len", f: 1852, n: "nmi" },
     // Mass -> grams
-    mg:  { g: "mass", f: 0.001 },
-    g:   { g: "mass", f: 1 },
-    kg:  { g: "mass", f: 1000 },
-    oz:  { g: "mass", f: 28.349523125 },
-    lb:  { g: "mass", f: 453.59237 },
-    lbs: { g: "mass", f: 453.59237 },
+    mg:  { g: "mass", f: 0.001, n: "mg" },
+    g:   { g: "mass", f: 1, n: "g" },
+    kg:  { g: "mass", f: 1000, n: "kg" },
+    oz:  { g: "mass", f: 28.349523125, n: "oz" },
+    lb:  { g: "mass", f: 453.59237, n: "lb" },
+    lbs: { g: "mass", f: 453.59237, n: "lb" },
     // Data -> bytes (decimal & binary)
-    b:   { g: "data", f: 1 },
-    kb:  { g: "data", f: 1e3 },
-    mb:  { g: "data", f: 1e6 },
-    gb:  { g: "data", f: 1e9 },
-    tb:  { g: "data", f: 1e12 },
-    kib: { g: "data", f: 1024 },
-    mib: { g: "data", f: 1048576 },
-    gib: { g: "data", f: 1073741824 },
-    tib: { g: "data", f: 1099511627776 },
+    b:   { g: "data", f: 1, n: "B" },
+    kb:  { g: "data", f: 1e3, n: "kB" },
+    mb:  { g: "data", f: 1e6, n: "MB" },
+    gb:  { g: "data", f: 1e9, n: "GB" },
+    tb:  { g: "data", f: 1e12, n: "TB" },
+    kib: { g: "data", f: 1024, n: "KiB" },
+    mib: { g: "data", f: 1048576, n: "MiB" },
+    gib: { g: "data", f: 1073741824, n: "GiB" },
+    tib: { g: "data", f: 1099511627776, n: "TiB" },
     // Time -> seconds
-    ms:  { g: "time", f: 0.001 },
-    s:   { g: "time", f: 1 },
-    sec: { g: "time", f: 1 },
-    min: { g: "time", f: 60 },
-    h:   { g: "time", f: 3600 },
-    hr:  { g: "time", f: 3600 },
-    d:   { g: "time", f: 86400 },
-    day: { g: "time", f: 86400 },
-    wk:  { g: "time", f: 604800 },
+    ms:  { g: "time", f: 0.001, n: "ms" },
+    s:   { g: "time", f: 1, n: "s" },
+    sec: { g: "time", f: 1, n: "s" },
+    min: { g: "time", f: 60, n: "min" },
+    h:   { g: "time", f: 3600, n: "h" },
+    hr:  { g: "time", f: 3600, n: "h" },
+    d:   { g: "time", f: 86400, n: "d" },
+    day: { g: "time", f: 86400, n: "d" },
+    wk:  { g: "time", f: 604800, n: "wk" },
     // Speed -> m/s
-    mps: { g: "spd", f: 1 },
-    kph: { g: "spd", f: 1000 / 3600 },
-    kmh: { g: "spd", f: 1000 / 3600 },
-    mph: { g: "spd", f: 1609.344 / 3600 },
-    kt:  { g: "spd", f: 1852 / 3600 },
+    mps: { g: "spd", f: 1, n: "m/s" },
+    kph: { g: "spd", f: 1000 / 3600, n: "km/h" },
+    kmh: { g: "spd", f: 1000 / 3600, n: "km/h" },
+    mph: { g: "spd", f: 1609.344 / 3600, n: "mph" },
+    kt:  { g: "spd", f: 1852 / 3600, n: "kn" },
     // Volume -> milliliters
-    ml:  { g: "vol", f: 1 },
-    l:   { g: "vol", f: 1000 },
-    cup: { g: "vol", f: 236.5882365 },
-    floz:{ g: "vol", f: 29.5735295625 },
-    gal: { g: "vol", f: 3785.411784 },
+    ml:  { g: "vol", f: 1, n: "mL" },
+    l:   { g: "vol", f: 1000, n: "L" },
+    cup: { g: "vol", f: 236.5882365, n: "cup" },
+    floz:{ g: "vol", f: 29.5735295625, n: "fl oz" },
+    gal: { g: "vol", f: 3785.411784, n: "gal" },
     // Angle -> radians
-    rad: { g: "ang", f: 1 },
-    deg: { g: "ang", f: Math.PI / 180 },
+    rad: { g: "ang", f: 1, n: "rad" },
+    deg: { g: "ang", f: Math.PI / 180, n: "°" },
     // Temperature (affine)
-    c:   { g: "temp", f: 1 },
-    f:   { g: "temp", f: 1 },
-    k:   { g: "temp", f: 1 }
+    c:   { g: "temp", f: 1, n: "°C" },
+    f:   { g: "temp", f: 1, n: "°F" },
+    k:   { g: "temp", f: 1, n: "K" }
 };
 
 function convertUnit(val, fromU, toU) {
@@ -87,13 +87,21 @@ function factorial(n) {
     return r;
 }
 
+// Angles in degrees or in radians: the sheet's own setting, passed to evaluateSheet and sampleGraph and kept here
+// while they run. sin, cos and tan read their angle in it; asin, acos and atan answer in it.
+var degrees = false;
+function toRad(a) { return degrees ? a * Math.PI / 180 : a; }
+function fromRad(a) { return degrees ? a * 180 / Math.PI : a; }
+// The functions that take or give an angle, so the window can say which way angles are read when a line uses one.
+var ANGLED = { sin: true, cos: true, tan: true, asin: true, acos: true, atan: true };
+
 var FUNCS = {
-    sin: Math.sin,
-    cos: Math.cos,
-    tan: Math.tan,
-    asin: Math.asin,
-    acos: Math.acos,
-    atan: Math.atan,
+    sin: function (a) { var r = Math.sin(toRad(a)); return Math.abs(r) < 1e-15 ? 0 : r; },
+    cos: function (a) { var r = Math.cos(toRad(a)); return Math.abs(r) < 1e-15 ? 0 : r; },
+    tan: function (a) { if (degrees && Math.abs(a % 180) === 90) return NaN; var r = Math.tan(toRad(a)); return Math.abs(r) < 1e-15 ? 0 : r; },
+    asin: function (v) { return fromRad(Math.asin(v)); },
+    acos: function (v) { return fromRad(Math.acos(v)); },
+    atan: function (v) { return fromRad(Math.atan(v)); },
     sinh: Math.sinh,
     cosh: Math.cosh,
     tanh: Math.tanh,
@@ -121,10 +129,21 @@ function tokenize(src) {
         .replace(/π/g, "pi")
         .replace(/√\(/g, "sqrt(")
         .replace(/√([0-9.]+)/g, "sqrt($1)");
-    var tokens = [], i = 0, n = s.length;
+    // brackets: what each open bracket is, "f" after a function's name (its commas part its numbers) or "(".
+    var tokens = [], i = 0, n = s.length, brackets = [];
+    var grouped = /^[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?(?![0-9,]|\.[0-9])/;
     while (i < n) {
         var ch = s[i];
         if (ch === " " || ch === "\t") { i++; continue; }
+        // A number grouped in thousands, as an answer is shown: "1,234,567.5". Inside a function's brackets a comma
+        // parts its numbers instead: max(1,234) is two.
+        if (/[0-9]/.test(ch) && brackets[brackets.length - 1] !== "f") {
+            var g = s.slice(i).match(grouped);
+            if (g && (i === 0 || !/[0-9.a-zA-Z_]/.test(s[i - 1]))) {
+                tokens.push({ t: "num", v: Number(g[0].replace(/,/g, "")) });
+                i += g[0].length; continue;
+            }
+        }
         // Hex / binary / octal literals
         if (ch === "0" && i + 1 < n && (s[i + 1] === "x" || s[i + 1] === "X")) {
             var j = i + 2;
@@ -165,6 +184,8 @@ function tokenize(src) {
             i = m; continue;
         }
         if ("+-*/^()%!,".indexOf(ch) >= 0) {
+            if (ch === "(") brackets.push(tokens.length && tokens[tokens.length - 1].t === "id" && FUNCS[tokens[tokens.length - 1].v] ? "f" : "(");
+            else if (ch === ")") brackets.pop();
             tokens.push({ t: "op", v: ch });
             i++; continue;
         }
@@ -173,14 +194,16 @@ function tokenize(src) {
     return tokens;
 }
 
-// Why the last parse gave no number, as a sentence for the row: "" when it did, or when nothing was asked.
+// Why the last parse gave no number, as a sentence for the row with its {placeholders} still in it, and what fills
+// them (whyArgs): the window says it through Words.tr(why, whyArgs). "" when it did, or when nothing was asked.
 var why = "";
+var whyArgs = {};
 
 function parseTokens(tokens, scope) {
-    why = "";
+    why = ""; whyArgs = {};
     if (!tokens || tokens.length === 0) return NaN;
     var pos = 0;
-    function fail(reason) { if (!why) why = reason; return NaN; }
+    function fail(reason, args) { if (!why) { why = reason; whyArgs = args || {}; } return NaN; }
     function peek() { return pos < tokens.length ? tokens[pos] : null; }
     function next() { return tokens[pos++]; }
 
@@ -275,7 +298,7 @@ function parseTokens(tokens, scope) {
             }
             if (scope && Object.prototype.hasOwnProperty.call(scope, name)) return scope[name];
             if (Object.prototype.hasOwnProperty.call(CONSTANTS, name)) return CONSTANTS[name];
-            return fail(FUNCS[name] ? name + " needs a number in brackets" : "No number is called " + name);
+            return fail(FUNCS[name] ? "{name} needs a number in brackets" : "No number is called {name}", { name: name });
         }
         return fail("Not finished");
     }
@@ -303,11 +326,13 @@ function formatNumber(n) {
 }
 
 // Evaluate a single line given a mutable scope { varName: value, ans: prevValue }.
-// Returns { ok, error, value, formatted, unit, assign, graphable, expr }; error says why a line has no answer.
+// Returns { ok, error, args, value, formatted, unit, assign, graphable, expr, angled }; error says why a line has no
+// answer, as a sentence to translate with args filling its placeholders; angled: it uses sin, cos, tan or their
+// inverses, so its answer depends on degrees or radians.
 function evaluateLine(rawLine, scope) {
     var line = String(rawLine || "").trim();
     if (!line || line.indexOf("//") === 0 || line.indexOf("#") === 0) {
-        return { ok: false, error: "", value: NaN, formatted: "", unit: "", assign: "", graphable: false, expr: "" };
+        return { ok: false, error: "", args: {}, value: NaN, formatted: "", unit: "", assign: "", graphable: false, expr: "", angled: false };
     }
 
     // Strip trailing inline comment
@@ -328,13 +353,18 @@ function evaluateLine(rawLine, scope) {
         line = "(" + ofMatch[1] + ") / 100 * (" + ofMatch[2] + ")";
     }
 
-    // Unit conversion: "<expr> <fromUnit> in|to <toUnit>"
-    var unitMatch = line.match(/^(.+?)\s+([a-zA-Z]+)\s+(?:in|to)\s+([a-zA-Z]+)$/i);
+    var angled = false;
+    // Unit conversion: "<expr> <fromUnit> in|to <toUnit>"; "212 °F in °C" reads as "212 f in c".
+    // A unit written against its number ("120km", "212°F") needs a figure or a bracket before it: "costs to min" is
+    // no number of seconds.
+    var unitMatch = line.match(/^(.+?)(\s*)(°?[a-zA-Z]+)\s+(?:in|to)\s+(°?[a-zA-Z]+)$/i);
+    if (unitMatch && !unitMatch[2] && !/[0-9.)]$/.test(unitMatch[1]) && unitMatch[3][0] !== "°") unitMatch = null;
     if (unitMatch) {
-        var fromU = unitMatch[2].toLowerCase();
-        var toU = unitMatch[3].toLowerCase();
+        var fromU = unitMatch[3].replace(/^°/, "").toLowerCase();
+        var toU = unitMatch[4].replace(/^°/, "").toLowerCase();
         if (UNITS[fromU] && UNITS[toU] && UNITS[fromU].g !== UNITS[toU].g) {
-            return { ok: false, error: fromU + " and " + toU + " measure different things", value: NaN, formatted: "", unit: "", assign: assign, graphable: false, expr: line };
+            return { ok: false, error: "{from} and {to} measure different things", args: { from: UNITS[fromU].n, to: UNITS[toU].n },
+                     value: NaN, formatted: "", unit: "", assign: assign, graphable: false, expr: line, angled: false };
         }
         if (UNITS[fromU] && UNITS[toU]) {
             var baseTokens = tokenize(unitMatch[1]);
@@ -344,14 +374,18 @@ function evaluateLine(rawLine, scope) {
                 if (conv !== null && isFinite(conv)) {
                     if (assign) scope[assign] = conv;
                     scope.ans = conv;
+                    var shown = UNITS[toU].n;
                     return {
                         ok: true,
+                        error: "",
+                        args: {},
                         value: conv,
-                        formatted: formatNumber(conv) + " " + toU,
-                        unit: toU,
+                        formatted: formatNumber(conv) + (shown === "°" ? "" : " ") + shown,
+                        unit: shown,
                         assign: assign,
                         graphable: false,
-                        expr: line
+                        expr: line,
+                        angled: false
                     };
                 }
             }
@@ -360,11 +394,12 @@ function evaluateLine(rawLine, scope) {
 
     // Check if expression uses free variable 'x' (not assigned in scope) for inline graphing
     var tokens = tokenize(line);
-    if (!tokens) return { ok: false, error: "This does not read as a sum", value: NaN, formatted: "", unit: "", assign: assign, graphable: false, expr: line };
+    if (!tokens) return { ok: false, error: "This does not read as a sum", args: {}, value: NaN, formatted: "", unit: "", assign: assign, graphable: false, expr: line, angled: false };
 
     var usesX = false;
     for (var i = 0; i < tokens.length; i++) {
-        if (tokens[i].t === "id" && tokens[i].v === "x") { usesX = true; break; }
+        if (tokens[i].t === "id" && tokens[i].v === "x") usesX = true;
+        if (tokens[i].t === "id" && ANGLED[tokens[i].v]) angled = true;
     }
     if (usesX && (!scope || !Object.prototype.hasOwnProperty.call(scope, "x"))) {
         // Probe the visible range on both sides of zero. sqrt(-x) and log(-x)
@@ -376,35 +411,42 @@ function evaluateLine(rawLine, scope) {
             if (!isFinite(parseTokens(tokens, testScope))) continue;
             return {
                 ok: true,
+                error: "",
+                args: {},
                 value: NaN,
                 formatted: "f(x)",
                 unit: "",
                 assign: assign,
                 graphable: true,
-                expr: line
+                expr: line,
+                angled: angled
             };
         }
         // Not a curve either: the reason is the one found with x standing for a number.
-        return { ok: false, error: why || "No answer", value: NaN, formatted: "", unit: "", assign: assign, graphable: false, expr: line };
+        return { ok: false, error: why || "No answer", args: why ? whyArgs : {}, value: NaN, formatted: "", unit: "", assign: assign, graphable: false, expr: line, angled: angled };
     }
 
     var val = parseTokens(tokens, scope);
-    if (!isFinite(val)) return { ok: false, error: why || "No answer", value: NaN, formatted: "", unit: "", assign: assign, graphable: false, expr: line };
+    if (!isFinite(val)) return { ok: false, error: why || "No answer", args: why ? whyArgs : {}, value: NaN, formatted: "", unit: "", assign: assign, graphable: false, expr: line, angled: angled };
     if (assign) scope[assign] = val;
     scope.ans = val;
     return {
         ok: true,
+        error: "",
+        args: {},
         value: val,
         formatted: formatNumber(val),
         unit: "",
         assign: assign,
         graphable: false,
-        expr: line
+        expr: line,
+        angled: angled
     };
 }
 
-// Evaluate an array of line strings in sequence, cascading variables & ans.
-function evaluateSheet(lines) {
+// Evaluate an array of line strings in sequence, cascading variables & ans. inDegrees: sin(30) is a half.
+function evaluateSheet(lines, inDegrees) {
+    degrees = !!inDegrees;
     var scope = {};
     var out = [];
     for (var i = 0; i < lines.length; i++) {
@@ -417,7 +459,8 @@ function evaluateSheet(lines) {
 }
 
 // Sample f(x) across [xMin, xMax] for inline graphing.
-function sampleGraph(expr, scope, xMin, xMax, count) {
+function sampleGraph(expr, scope, xMin, xMax, count, inDegrees) {
+    degrees = !!inDegrees;
     var tokens = tokenize(expr);
     if (!tokens) return [];
     var pts = [];
@@ -436,17 +479,19 @@ function sampleGraph(expr, scope, xMin, xMax, count) {
 function scrubLine(line, steps) {
     // Keep exponents, comments, variable names and base prefixes intact.
     var body = String(line || "").split(/\/\/|#/)[0];
-    var m = body.match(/(^|[^a-zA-Z0-9_.])(-?(?:\d+\.\d+|\.\d+|\d+))/);
+    // A number grouped in thousands ("1,234.50") changes as one and stays grouped.
+    var m = body.match(/(^|[^a-zA-Z0-9_.,])(-?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\d,])|\d+\.\d+|\.\d+|\d+))/);
     if (!m || !steps) return line;
     var start = m.index + m[1].length;
     var numStr = m[2];
+    var commas = numStr.indexOf(",") >= 0;
     if (/^-?0[xbo]/i.test(body.slice(start)) || body[start + numStr.length] === "_") return line;
     // The minus in "rent-2" belongs to the expression, not the number.
     if (numStr[0] === "-" && /[a-zA-Z0-9_)]\s*$/.test(body.slice(0, start))) {
         start++;
         numStr = numStr.slice(1);
     }
-    var val = Number(numStr);
+    var val = Number(numStr.replace(/,/g, ""));
     if (!isFinite(val)) return line;
     var dot = numStr.indexOf(".");
     var places = dot >= 0 ? numStr.length - dot - 1 : 0;
@@ -454,6 +499,11 @@ function scrubLine(line, steps) {
     var ticks = Math.round(val * scale) + steps * (!places && Math.abs(val) >= 1000 ? 10 : 1);
     if (!Number.isSafeInteger(ticks)) return line;
     var nextVal = (ticks / scale).toFixed(places);
+    if (commas) {
+        var halves = nextVal.split(".");
+        halves[0] = halves[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        nextVal = halves.join(".");
+    }
     return line.slice(0, start) + nextVal + line.slice(start + numStr.length);
 }
 

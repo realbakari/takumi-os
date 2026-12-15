@@ -9,6 +9,7 @@ import QtQuick
 import "../Look"
 import "../Parts"
 import "Desk.js" as Desk
+import "Read.js" as Read
 
 FocusScope {
     id: page
@@ -17,20 +18,25 @@ FocusScope {
     property string cursorId: ""             // the row the arrows are on; it follows the open note
     property bool reading: true              // narrow: the note is in front of the list
     property bool drawn: false               // the note is shown as its Markdown draws, not as its letters: for reading, not writing
-    // The note as Markdown reads it: its first line a heading whether or not it was marked as one, and every line
-    // end kept as one (Markdown alone would run the lines together), but for what is fenced as code.
-    function asDrawn(text) {
-        const lines = String(text).split("\n");
-        let fenced = false;
-        for (let i = 0; i < lines.length; i++) {
-            if (/^\s*(```|~~~)/.test(lines[i])) { fenced = !fenced; continue; }
-            if (fenced || lines[i].trim() === "") continue;
-            if (i === 0 && !/^#{1,6}\s/.test(lines[i])) lines[i] = "# " + lines[i];
-            else if (!/^#{1,6}\s/.test(lines[i])) lines[i] += "  ";
-            // A link in the accent: Markdown drawn by Qt keeps its own blue, whatever linkColor says
-            lines[i] = lines[i].replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (all, words, to) => "<a href=\"" + to + "\"><font color=\"" + Theme.accent + "\">" + words + "</font></a>");
-        }
-        return lines.join("\n");
+    // The boxes ticked in Read since it was opened, last first: Ctrl+Z there clears the last one again.
+    property var ticks: []
+    // A box ticked in Read: the one letter between its brackets changes in the note, which is then kept as after
+    // any typing. Nothing happens while the note cannot be written, or when that place is no longer a box.
+    function tick(at) {
+        if (!store || store.moving || store.clash || edit.readOnly) return false;
+        const next = Read.ticked(edit.text, at);
+        if (next === null) return false;
+        edit.remove(at, at + 1);
+        edit.insert(at, next.charAt(at));
+        return true;
+    }
+    function tickBox(at) { if (tick(at)) ticks = ticks.concat([at]); }
+    function untick() {
+        if (ticks.length === 0) return false;
+        const at = ticks[ticks.length - 1];
+        ticks = ticks.slice(0, -1);
+        tick(at);
+        return true;
     }
     // The list under headings: what is pinned, then by when each note was last changed. While words are being
     // looked for there are no headings: the notes come in the order they were found.
@@ -112,6 +118,7 @@ FocusScope {
     }
     function toggleRead() {
         drawn = !drawn;
+        ticks = [];
         edit.take();
         if (!drawn) Qt.callLater(sheet.follow);
     }
@@ -149,6 +156,7 @@ FocusScope {
             page.setting = true;
             edit.text = text;
             page.setting = false;
+            page.ticks = [];
             pause.stop();
             if (!page.store.moving) sheet.restore();
             page.asking = false;
@@ -512,28 +520,35 @@ FocusScope {
                 color: Theme.foreground
                 font: edit.font
             }
-            // The note drawn: headings as headings, lists as lists, what is marked strong as strong, code in the
-            // code face, links you can press. The file is untouched; this is only how it is read.
-            Text {
+            // The note drawn: headings as headings, lists as lists, boxes you can tick, what is marked strong as
+            // strong, code in the code face, links you can press (Read.js). The file changes only by a tick.
+            Column {
                 id: drawing
                 visible: page.drawn
                 x: notePane.columnX
                 y: -sheet.offset
                 width: notePane.measure
-                topPadding: 0
                 bottomPadding: Style.stepRegionWide
-                textFormat: Text.MarkdownText
-                text: page.drawn ? page.asDrawn(edit.text) : ""
-                wrapMode: Text.Wrap
-                lineHeight: Sizes.leading
-                color: Theme.foreground
-                linkColor: Theme.accent
-                font.family: Style.uiFamily
-                font.pixelSize: Sizes.writing
-                onLinkActivated: link => Qt.openUrlExternally(link)
+                readonly property var look: ({ mono: Style.monoFamily, code: String(Qt.tint(Theme.background, Theme.tint(Style.fillSelected))),
+                                                 codeSize: Math.round(Sizes.writing * 0.875), link: String(Theme.accent) })
+                Accessible.role: Accessible.Document
+                Accessible.name: Words.tr("The note")
+                Repeater {
+                    model: page.drawn ? Read.blocks(edit.text, drawing.look) : []
+                    delegate: ReadBlock {
+                        required property var modelData
+                        required property int index
+                        width: drawing.width
+                        block: modelData
+                        first: index === 0
+                        tickable: page.store !== null && !page.store.moving && !page.store.clash
+                        onTicked: Qt.callLater(page.tickBox, modelData.at)
+                    }
+                }
                 Keys.onPressed: event => {
                     const jump = Math.max(Style.stepBlock, sheet.height - Sizes.writing * 2);
                     let next = sheet.offset;
+                    if (event.key === Qt.Key_Z && (event.modifiers & Qt.ControlModifier)) { page.untick(); event.accepted = true; return; }
                     if (event.key === Qt.Key_PageDown) next += jump;
                     else if (event.key === Qt.Key_PageUp) next -= jump;
                     else if (event.key === Qt.Key_Down) next += Sizes.writing * Sizes.leading;

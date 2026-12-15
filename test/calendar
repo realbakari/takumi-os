@@ -404,5 +404,40 @@ check "an event goes to the command on its standard input, never in its argument
 check "no colour or size of its own: the theme's colours by name, sizes from Style" '! grep -nE "\"#[0-9a-fA-F]{3,8}\"|pixelSize: *[0-9]|Qt\.rgba\(" $w'
 check "it has an app entry and an icon" 'grep -q "^Exec=takumi calendar open$" default/applications/takumi-calendar.desktop && grep -q "^Icon=takumi-calendar$" default/applications/takumi-calendar.desktop && [[ -s default/app-faces/takumi-calendar.svg ]]'
 
+# The week, read: three things side by side at most and then "+n", titles wrapped between words, a narrow day by
+# its initial, a heading sentence shown only whole; the year in view at the chosen month; the form's lines padded
+# inside their clip. The week's own layout runs under node, from WeekGrid.qml itself.
+check "a title in the week wraps between words and is cut with an ellipsis" 'grep -q "wrapMode: Text.WordWrap" shell/apps/Calendar/WeekGrid.qml && ! grep -q "wrapMode: Text.Wrap$" shell/apps/Calendar/WeekGrid.qml'
+check "a narrow week names each day by its initial, over its number" 'grep -q "readonly property bool initials: dayWidth < Style.space(70)" shell/apps/Calendar/WeekGrid.qml && grep -q "columns: grid.initials ? 1 : 2" shell/apps/Calendar/WeekGrid.qml'
+check "the week's and the year's sentences are shown only when they fit whole" '[[ $(grep -c "implicitWidth <= heading.spare" shell/apps/Calendar/CalendarPage.qml) -eq 2 ]]'
+check "the year scrolls to the chosen month when the year or the day changes" 'grep -q "function reveal()" shell/apps/Calendar/YearGrid.qml && grep -q "onYearChanged: Qt.callLater(reveal)" shell/apps/Calendar/YearGrid.qml && grep -q "onChosenChanged: Qt.callLater(reveal)" shell/apps/Calendar/YearGrid.qml'
+check "a line in the form is clipped outside its first letter, and shows its start while it has not the keys" 'grep -q "leftPadding: Style.stepTight" shell/apps/Calendar/Field.qml && grep -q "onTextChanged: if (!activeFocus) cursorPosition = 0" shell/apps/Calendar/Field.qml'
+if command -v node >/dev/null; then
+  cat > "$t/week.js" <<'JS'
+const fs = require("fs");
+const src = fs.readFileSync(process.argv[2], "utf8");
+// A function of the grid, cut out of the QML by its braces.
+function cut(name) {
+  const at = src.indexOf("function " + name + "(");
+  let i = src.indexOf("{", at), depth = 0;
+  for (let j = i; j < src.length; j++) { if (src[j] === "{") depth++; else if (src[j] === "}" && --depth === 0) return src.slice(at, j + 1); }
+}
+const grid = {}, lanesMost = 3;
+eval(cut("whole") + ";" + cut("minutes") + ";" + cut("laid") + "; grid.whole = whole; grid.minutes = minutes; grid.laid = laid;");
+const at = (h, m, title) => ({ title, start: "2026-12-15T" + h + ":" + m, end: "2026-12-15T" + (Number(h) + 1) + ":" + m });
+const bad = [];
+const is = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ": " + JSON.stringify(got) + " not " + JSON.stringify(want)); };
+let l = grid.laid({ date: "2026-12-15", items: [at("13", "00", "A"), at("13", "00", "B"), at("13", "00", "C"), at("13", "00", "D")] });
+is("four at once: two, then +2 in the third column", l.map(x => x.more !== undefined ? "+" + x.more + "@" + x.lane : x.item.title + "@" + x.lane + "/" + x.lanes), ["A@0/3", "B@1/3", "+2@2"]);
+is("the +2 spans the hidden things' time and names them", [l[2].from, l[2].to, l[2].items.map(i => i.title)], [780, 840, ["C", "D"]]);
+l = grid.laid({ date: "2026-12-15", items: [at("09", "00", "A"), at("09", "30", "B"), at("09", "45", "C")] });
+is("three at once stay three", l.map(x => x.item.title + "@" + x.lane + "/" + x.lanes), ["A@0/3", "B@1/3", "C@2/3"]);
+l = grid.laid({ date: "2026-12-15", items: [at("09", "00", "A"), at("11", "00", "B")] });
+is("apart, each has the day", l.map(x => x.lanes), [1, 1]);
+if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
+JS
+  check "the week lays out three side by side at most, the rest counted (WeekGrid.qml under node)" 'node "$t/week.js" shell/apps/Calendar/WeekGrid.qml'
+fi
+
 echo "   $n calendar checks"
 exit $status

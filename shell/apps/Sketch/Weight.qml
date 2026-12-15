@@ -14,7 +14,7 @@ Pressable {
     readonly property string words: sizing ? model.sizeNames[model.weight] : model.weightNames[model.weight]
     readonly property string keys: "[ ]"  // words: key names stay as printed on the keys
     width: Sizes.tool; height: Sizes.tool
-    radius: height / 2
+    radius: Sizes.toolRadius
     accessibleName: words
     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     Rectangle {

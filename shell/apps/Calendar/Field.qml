@@ -60,11 +60,14 @@ Item {
             font.family: Style.uiFamily
             font.pixelSize: field.large ? Style.title : Style.body
         }
+        // The line is clipped a little outside where its words start, so a figure that reaches left of its own
+        // box (a 1 in tabular figures) is drawn whole, in line with the label and the hint.
         TextInput {
             id: input
-            anchors.left: parent.left; anchors.leftMargin: field.inset
+            anchors.left: parent.left; anchors.leftMargin: field.inset - Style.stepTight
             anchors.right: parent.right; anchors.rightMargin: field.boxed ? Style.stepGroup : 0
             anchors.verticalCenter: parent.verticalCenter
+            leftPadding: Style.stepTight
             enabled: field.visible
             clip: true
             color: Theme.foreground
@@ -79,6 +82,10 @@ Item {
             Accessible.role: Accessible.EditableText
             Accessible.name: field.label !== "" ? field.label : field.hint
             onAccepted: field.accepted()
+            // A line without the keys shows the start of what it holds: one wider than the field (a day written
+            // out in a half-width field) would otherwise show its end and cut its first letters.
+            onTextChanged: if (!activeFocus) cursorPosition = 0
+            onActiveFocusChanged: if (!activeFocus) cursorPosition = 0
         }
         Rectangle {
             visible: !field.boxed

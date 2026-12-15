@@ -12,7 +12,7 @@ Pressable {
     property string keys: ""
     property var tips: null
     width: Sizes.tool; height: Sizes.tool
-    radius: height / 2
+    radius: Sizes.toolRadius
     accessibleName: Words.tr("{name} ink", { name: words })
     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     Rectangle {

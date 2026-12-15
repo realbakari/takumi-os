@@ -1,4 +1,4 @@
-// A round button in the tool row: its mark, its name (and key) said after a moment's hover. The tool in hand is
+// A square button in the tool row, its corner the bar's less the inset: its mark, its name (and key) said after a moment's hover. The tool in hand is
 // the accent's: its wash and its mark. Changing tool moves nothing: it is done many times a minute.
 import QtQuick
 import "../Look"
@@ -12,7 +12,7 @@ Pressable {
     property string why: ""          // why it cannot be used now
     property var tips: null          // the window's one tip
     width: Sizes.tool; height: Sizes.tool
-    radius: height / 2
+    radius: Sizes.toolRadius
     enabled: why === ""
     accessibleName: words + (why ? ". " + why : "")
     Mark {

@@ -1,7 +1,9 @@
 // Calculator's page, the window's margin on every side and the whole width between, as the other apps keep it. Its
 // name, one quiet sentence (said()) and Graph, Keypad and Clear are in the window's bar. Then the lines you have
 // typed, sitting right on the answer (right-aligned, figures that keep their width), then the graph of a function
-// of x and the keypad. From 860 px wide the keypad stands at the right instead.
+// of x and the keypad. From 860 px wide the keypad stands at the right instead, scrolling when the window is too short
+// for it. The sheet is kept in ~/.local/state/takumi/calc/sheet.json as you type, so it is there when Calculator
+// opens again; so is what Clear took, until the next edit, and whether angles are read in degrees or radians.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -22,6 +24,8 @@ FocusScope {
     property string copyFlash: ""
     property bool copyFailed: false
     property var cleared: null
+    property bool degrees: false     // sin(30) is a half; else angles are in radians
+    readonly property bool angled: results.some(r => r && r.angled)
 
     readonly property bool wide: page.width >= Sizes.wideAbove
     readonly property bool splitDeck: wide && showDeck
@@ -57,7 +61,7 @@ FocusScope {
     readonly property bool graphShown: graphExpr !== "" && !hideGraph
 
     function recompute() {
-        results = Engine.evaluateSheet(lines);
+        results = Engine.evaluateSheet(lines, degrees);
     }
 
     function setLineText(idx, txt) {
@@ -140,6 +144,12 @@ FocusScope {
         if (nextTxt !== lines[idx]) setLineText(idx, nextTxt);
     }
 
+    // What a copied answer is: its plain digits, which the sheet reads back ("1234567891", not "1,234,567,891").
+    function copyable(res) {
+        var rep = res ? Engine.representations(res.value) : null;
+        return rep ? rep.plain : "";
+    }
+
     function copyText(txt) {
         if (!txt || clipProc.running) return;
         flashTimer.stop();
@@ -165,7 +175,51 @@ FocusScope {
     }
     Timer { id: flashTimer; interval: 2000; onTriggered: { page.copyFlash = ""; page.copyFailed = false; } }
 
-    Component.onCompleted: recompute()
+    // --- Kept across closes: the lines, the line you were on, what Clear took, degrees or radians, the keypad.
+    readonly property string keptDir: Quickshell.env("HOME") + "/.local/state/takumi/calc"
+    property bool restored: false
+    FileView { id: keptFile; path: page.keptDir + "/sheet.json"; blockLoading: true; blockWrites: true; printErrors: false; preload: false }
+    Process { id: makeKept; command: ["mkdir", "-p", page.keptDir] }
+    Timer { id: keepSoon; interval: 600; onTriggered: page.keep() }
+    onLinesChanged: if (restored) keepSoon.restart()
+    onActiveIdxChanged: if (restored) keepSoon.restart()
+    onClearedChanged: if (restored) keepSoon.restart()
+    onShowDeckChanged: if (restored) keepSoon.restart()
+    onDegreesChanged: { recompute(); if (restored) keepSoon.restart(); }
+    // A list of lines, each a string: anything else in the file is not a sheet, and an empty page starts instead.
+    function sheetLines(v) {
+        if (!Array.isArray(v) || v.length === 0 || v.length > 2000) return null;
+        for (var i = 0; i < v.length; i++) if (typeof v[i] !== "string" || v[i].length > 4000) return null;
+        return v.slice();
+    }
+    function restore() {
+        var kept = null;
+        keptFile.reload();
+        try { kept = JSON.parse(keptFile.text()); } catch (e) { kept = null; }
+        if (kept && kept.takumi === "calc") {
+            var got = sheetLines(kept.lines);
+            if (got) {
+                lines = got;
+                activeIdx = Math.max(0, Math.min(got.length - 1, Number(kept.active) || 0));
+            }
+            degrees = kept.degrees === true;
+            showDeck = kept.keypad !== false;
+            var was = kept.cleared ? sheetLines(kept.cleared.lines) : null;
+            if (was) cleared = { lines: was, index: Math.max(0, Math.min(was.length - 1, Number(kept.cleared.index) || 0)), lens: -1, hidden: kept.cleared.hidden === true };
+        }
+        recompute();
+        makeKept.running = true;
+        restored = true;
+        Qt.callLater(revealLine);
+    }
+    function keep() {
+        keepSoon.stop();
+        if (!restored) return;
+        keptFile.setText(JSON.stringify({ takumi: "calc", version: 1, lines: lines, active: activeIdx, degrees: degrees, keypad: showDeck,
+            cleared: cleared ? { lines: cleared.lines, index: cleared.index, hidden: cleared.hidden } : null }) + "\n");
+    }
+
+    Component.onCompleted: restore()
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
@@ -287,7 +341,7 @@ FocusScope {
                             cursorShape: page.heroResult ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: {
                                 if (page.heroResult && !page.heroResult.graphable) {
-                                    page.copyText(page.heroResult.formatted);
+                                    page.copyText(page.copyable(page.heroResult));
                                 }
                             }
                         }
@@ -302,6 +356,7 @@ FocusScope {
                             bottomStack.freeHeight - (deckViewport.visible ? narrowDeck.idealHeight + bottomStack.spacing : 0)))
                         expr: page.graphExpr
                         scopeData: page.graphScope
+                        degrees: page.degrees
                     }
 
                     // Narrow-mode stacked keypad
@@ -397,7 +452,7 @@ FocusScope {
                                         page.backspaceToken();
                                         event.accepted = true;
                                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && selectedText === "" && rowCol.res && rowCol.res.ok) {
-                                        page.copyText(rowCol.res.formatted);
+                                        page.copyText(page.copyable(rowCol.res));
                                         event.accepted = true;
                                     }
                                 }
@@ -431,7 +486,8 @@ FocusScope {
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     readonly property bool wrong: rowCol.res && !rowCol.res.ok && !rowCol.isCurrent
-                                    text: !rowCol.res ? "" : (rowCol.res.ok ? rowCol.res.formatted : (wrong ? rowCol.res.error || "" : ""))
+                                    // The engine's reason is a sentence with its placeholders still in it ("No number is called {name}")
+                                    text: !rowCol.res ? "" : (rowCol.res.ok ? rowCol.res.formatted : (wrong && rowCol.res.error ? Words.tr(rowCol.res.error, rowCol.res.args || {}) : ""))
                                     // The answer under the lines speaks for the current one; here it is only read again
                                     color: wrong ? Theme.waiting : Theme.withAlpha(Theme.foreground, rowCol.isCurrent ? Style.textDim : Style.textFaint)
                                     font.family: wrong ? Style.uiFamily : Style.monoFamily
@@ -509,16 +565,28 @@ FocusScope {
                 color: Theme.tint(0.08)
             }
 
-            // Wide / full-screen right-hand tactile keypad (stays proportionate, anchored cleanly)
-            Deck {
+            // Wide / full-screen right-hand tactile keypad: its keys shrink to the height there is, down to the
+            // scientific row's, and past that it scrolls, as the narrow keypad does, so no row is ever out of reach.
+            Flickable {
+                id: wideViewport
                 visible: page.splitDeck
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 width: Sizes.deckWideWidth
-                onPressToken: tok => page.insertToken(tok)
-                onPressEval: page.commitLine()
-                onPressBackspace: page.backspaceToken()
-                onPressClear: page.clearSheet()
+                height: Math.min(wideDeck.idealHeight, parent.height)
+                contentWidth: width
+                contentHeight: wideDeck.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Deck {
+                    id: wideDeck
+                    width: parent.width
+                    available: wideViewport.height
+                    onPressToken: tok => page.insertToken(tok)
+                    onPressEval: page.commitLine()
+                    onPressBackspace: page.backspaceToken()
+                    onPressClear: page.clearSheet()
+                }
             }
         }
     }

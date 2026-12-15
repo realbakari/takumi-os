@@ -25,4 +25,5 @@ Singleton {
     readonly property int pause:        1000                 // typing stops this long, and the note is kept (ms)
     readonly property int findPause:    180                  // and this long in the field, and the notes are looked through (ms)
     readonly property int poll:         60000                // the list is read again this often: files change outside too (ms)
+    readonly property int hush:         5000                 // what an action said stays in the bar this long (ms)
 }

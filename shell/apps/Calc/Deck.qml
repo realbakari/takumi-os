@@ -1,6 +1,8 @@
 // The keypad: one family of keys. The scientific row is the quietest (an outline, no fill), the figures and the
 // operators are filled faintly, C, ( ), % and the delete key the same in a dimmer ink, and = alone is in the accent:
 // the one thing the page is for. A press gives a little (Style.press); keys typed on the keyboard do not move it.
+// Given less height than it would like (available), the gaps close first and then the keys shrink, down to the
+// scientific row's height; below that the keypad is as tall as that and its viewport scrolls.
 import QtQuick
 import "../Look"
 
@@ -11,15 +13,18 @@ Item {
     signal pressBackspace()
     signal pressClear()
 
-    readonly property real fixedHeight: Sizes.sciKeyHeight + Style.stepGroup + Style.stepItem * 4
-    readonly property real idealHeight: fixedHeight + Sizes.keyHeight * 5
+    readonly property real idealHeight: Sizes.sciKeyHeight + Style.stepGroup + Style.stepItem * 4 + Sizes.keyHeight * 5
     property real available: idealHeight
+    readonly property bool tight: available < idealHeight
+    readonly property real gap: tight ? Style.stepTight : Style.stepItem         // between the keys
+    readonly property real headGap: tight ? Style.stepSnug : Style.stepGroup     // under the scientific row
+    readonly property real fixedHeight: Sizes.sciKeyHeight + headGap + gap * 4
     readonly property real keyHeight: Math.max(Sizes.sciKeyHeight, Math.floor((available - fixedHeight) / 5))
     implicitHeight: fixedHeight + keyHeight * 5
 
     Column {
         anchors.fill: parent
-        spacing: Style.stepGroup
+        spacing: deck.headGap
 
         // Quiet scientific strip (borderless text keys, subtle hover wash)
         Row {
@@ -41,7 +46,10 @@ Item {
                 ]
                 delegate: Rectangle {
                     required property var modelData
-                    width: (sciRow.width - Style.stepTight * 7) / 8
+                    required property int index
+                    // Whole pixels, the remainder spread along the row: a key's hairline never lands half outside it.
+                    readonly property real pitch: (sciRow.width + Style.stepTight) / 8
+                    width: Math.round((index + 1) * pitch) - Math.round(index * pitch) - Style.stepTight
                     height: Sizes.sciKeyHeight
                     radius: Style.slotRadius
                     color: sciMa.pressed ? Theme.tint(Style.fillPressed) : (sciMa.containsMouse ? Theme.tint(Style.fillHover) : "transparent")
@@ -78,8 +86,8 @@ Item {
             id: mainGrid
             width: parent.width
             columns: 4
-            rowSpacing: Style.stepItem
-            columnSpacing: Style.stepItem
+            rowSpacing: deck.gap
+            columnSpacing: deck.gap
 
             Repeater {
                 model: [
@@ -110,7 +118,7 @@ Item {
                 ]
                 delegate: Rectangle {
                     required property var modelData
-                    width: (mainGrid.width - Style.stepItem * 3) / 4
+                    width: (mainGrid.width - deck.gap * 3) / 4
                     height: deck.keyHeight
                     radius: Style.rowRadius
                     color: {

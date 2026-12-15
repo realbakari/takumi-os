@@ -31,11 +31,12 @@ mode() { ls -ld "$1" | cut -c1-10; }
 
 # A small zone table, as tzdata lays it out: the cities are those of the zones below.
 zi=$TAKUMI_ZONEINFO; mkdir -p "$zi/Europe" "$zi/Asia" "$zi/America"
-printf '%s\n' "PT	Portugal" "JP	Japan" "US	United States" "BR	Brazil" "IN	India" > "$zi/iso3166.tab"
+printf '%s\n' "PT	Portugal" "JP	Japan" "US	United States" "BR	Brazil" "IN	India" "NG	Nigeria" > "$zi/iso3166.tab"
 printf '%s\n' "# tzdata" "PT	+3843-00908	Europe/Lisbon	Portugal (mainland)" "JP	+353916+1394441	Asia/Tokyo" \
   "US	+404251-0740023	America/New_York	Eastern (most areas)" "BR	-2332-04637	America/Sao_Paulo	Brazil (southeast)" \
-  "BR	-0308-06001	America/Manaus	Amazonas (east)" "IN	+2232+08822	Asia/Kolkata" > "$zi/zone.tab"
-for z in Europe/Lisbon Asia/Tokyo America/New_York America/Sao_Paulo America/Manaus Asia/Kolkata UTC; do : > "$zi/$z"; done
+  "BR	-0308-06001	America/Manaus	Amazonas (east)" "IN	+2232+08822	Asia/Kolkata" "NG	+0627+00324	Africa/Lagos" > "$zi/zone.tab"
+mkdir -p "$zi/Africa"
+for z in Europe/Lisbon Asia/Tokyo America/New_York America/Sao_Paulo America/Manaus Asia/Kolkata Africa/Lagos UTC; do : > "$zi/$z"; done
 
 fake wl-copy 'printf "wl-copy %s\n" "$*" >> "$FAKE/calls"; cat > "$FAKE/clipboard"'
 fake xdg-open 'printf "xdg-open %s\n" "$*" >> "$FAKE/calls"'
@@ -60,7 +61,7 @@ ana=$(jq -r '.[0].id' "$store"); other=$(jq -r '.[1].id' "$store")
 check "--json answers the id and the words" '[[ "$(printf "{\"name\": \"Bo\"}" | takumi people save --json | jq -r "[(.id | test(\"^[0-9a-f]{8}$\")), .said] | join(\"|\")")" == "true|Saved Bo" ]]'
 
 # --- Where they are ---
-check "a country with several time zones: kept, and said ($(keep '{"name": "Caio", "city": "Brazil"}'))" '[[ "$(jq -r ".[] | select(.name == \"Caio\") | .zone" "$store")" == "" && "$(keep "{\"id\": \"$(who Caio)\", \"city\": \"Brazil\"}")" == "Saved Caio · Brazil has several time zones: try Manaus or Sao Paulo" ]]'
+check "a country with several time zones: kept, and said ($(keep '{"name": "Caio", "city": "Brazil"}'))" '[[ "$(jq -r ".[] | select(.name == \"Caio\") | .zone" "$store")" == "" && "$(keep "{\"id\": \"$(who Caio)\", \"city\": \"Brazil\"}")" == "Saved Caio · Brazil has several time zones: try São Paulo or Manaus" ]]'
 check "a town the zone table does not know: kept, and said, and asked of no one" '[[ "$(keep "{\"name\": \"Dona\", \"city\": \"Sintra\"}")" == "Saved Dona · no time zone found for Sintra: a large city nearby gives their time" ]] && ! grep -q curl "$FAKE/calls" 2>/dev/null'
 check "a city with accents or without" '[[ "$(keep "{\"id\": \"$(who Caio)\", \"city\": \"São Paulo\"}")" == "Saved Caio" && "$(jq -r ".[] | select(.name == \"Caio\") | .zone" "$store")" == "America/Sao_Paulo" ]]'
 check "the time there: seconds east of UTC, and how far ahead" '[[ "$(people ".people[] | select(.id == \"$ana\") | [.offset, .diff]")" == "[32400,\"+9 h\"]" && "$(people ".people[] | select(.name == \"Caio\") | .diff")" == "\"−3 h\"" && "$(people ".people[] | select(.name == \"Dona\") | [.offset, .diff]")" == "[null,\"\"]" ]]'
@@ -135,7 +136,7 @@ check "a second time doubles no one" '[[ "$(takumi people import "$HOME/Download
 } > "$t/phone.vcf"
 said=$(takumi people import "$t/phone.vcf")
 check "a phone's file: two come, one is filled in, two are left out ($said)" '[[ "$said" == "Added 2 people · 1 filled in · 2 cards left out: no name, or not vCard 3.0 or 4.0" ]]'
-check "folded lines joined, the preferred number, title and organisation, the town and its zone, escapes undone" '[[ "$(jq -c ".[] | select(.name == \"Mira Okafor\") | [.email, .phone, .role, .birthday, .city, .zone, .group, .notes]" "$store")" == "[\"mira@example.com\",\"+1 (555) 123-4567\",\"Chemist, Acme, Inc.\",\"1985-04-12\",\"Lisbon\",\"Europe/Lisbon\",\"Lab, Friends\",\"Line one\\nLine two; with \\\\ and café\"]" ]]'
+check "folded lines joined, the preferred number (the other kept in the notes, as the card calls it), title and organisation, the town and its zone, escapes undone" '[[ "$(jq -c ".[] | select(.name == \"Mira Okafor\") | [.email, .phone, .role, .birthday, .city, .zone, .group, .notes]" "$store")" == "[\"mira@example.com\",\"+1 (555) 123-4567\",\"Chemist, Acme, Inc.\",\"1985-04-12\",\"Lisbon\",\"Europe/Lisbon\",\"Lab, Friends\",\"Line one\\nLine two; with \\\\ and café\\n\\nOther numbers: home +1 555 000\"]" ]]'
 check "a card with only N gets its name from it, and its zone from TZ" '[[ "$(jq -c ".[] | select(.name == \"Taro Yamada\") | [.zone, .birthday]" "$store")" == "[\"Asia/Tokyo\",\"--07-04\"]" ]]'
 check "someone here already is filled in, and nothing they had is changed" '[[ "$(jq -c "[.[] | select(.name == \"Fay\")] | [length, .[0].email, .[0].birthday]" "$store")" == "[1,\"fay@example.com\",\"--12-09\"]" ]]'
 printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Fay\r\nEMAIL:another@example.com\r\nEND:VCARD\r\n' > "$t/fay2.vcf"
@@ -284,6 +285,37 @@ if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
 JS
   check "finding a person and telling the time there (shell/apps/People/Find.js)" 'node "$t/find.js" "$t/Find.cjs"'
 else echo "   (node not installed; the window's own logic not run)"; fi
+
+# --- Places a person can be: the zone table and Takumi's table of cities, nothing asked of anyone ---
+place() { local out rc=0; out=$(lib people_place "$@") || rc=$?; printf '%s|%s' "$rc" "$(printf '%s\n' "$out" | cut -f1 | tr '\n' ' ' | sed 's/ *$//')"; }
+check "big cities zone.tab does not name: Mumbai, Bangalore, Bombay, Osaka ($(place Mumbai))" '[[ "$(place Mumbai)" == "0|Asia/Kolkata" && "$(place Bengaluru)" == "0|Asia/Kolkata" && "$(place bombay)" == "0|Asia/Kolkata" && "$(place Osaka)" == "0|Asia/Tokyo" ]]'
+check "a city whose zone this computer does not have is not offered" '[[ "$(place "San Francisco")" == "1|" ]]'
+check "Porto is Porto, not every name that starts with it" '[[ "$(place Porto)" == "0|Europe/Lisbon" ]]'
+check "the start of a name is only offered (3): did you mean ($(place Tok))" '[[ "$(place Tok)" == "3|Asia/Tokyo" ]]'
+check "a country with one zone is that zone; with several, each (4)" '[[ "$(place Nigeria)" == "0|Africa/Lagos" && "$(place Brazil)" == "4|America/Sao_Paulo America/Manaus" ]]'
+check "a vCard's town in pieces: the first piece known whole wins (Ikeja, Lagos, Nigeria)" '[[ "$(place "Ikeja, Lagos, Nigeria")" == "0|Africa/Lagos" && "$(place "Ikeja Lagos Nigeria")" == "1|" ]]'
+check "a town the tables lack falls to the region, then to a country of one zone" '[[ "$(place Ikeja Lagos Nigeria)" == "0|Africa/Lagos" && "$(place Smalltown "" Japan)" == "0|Asia/Tokyo" && "$(place Springfield "" Brazil)" == "4|America/Sao_Paulo America/Manaus" ]]'
+check "a prefix in the town does not hide a whole name in the region" '[[ "$(place Tok Lagos)" == "0|Africa/Lagos" ]]'
+check "nothing known: 1" '[[ "$(place Atlantis)" == "1|" && "$(place "" "")" == "1|" ]]'
+# A card's address in its parts, and a card with three numbers, in a home of their own.
+(
+  export HOME=$t/home-places; mkdir -p "$HOME"
+  {
+    printf 'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ada Obi\r\nTEL;TYPE=WORK,VOICE:+234 1 555 0101\r\nTEL;TYPE=CELL,pref:+234 803 555 0199\r\n'
+    printf 'TEL;TYPE=HOME:01 555 0102\r\nTEL;TYPE=CELL:+234 803 555 0199\r\nADR;TYPE=HOME:;;12 Allen Ave;Ikeja;Lagos;100001;Nigeria\r\nEND:VCARD\r\n'
+    printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Kai\r\nADR:;;;;;;Japan\r\nEND:VCARD\r\n'
+    printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Bia Lima\r\nADR:;;;Vila Nova;;;Brazil\r\nEND:VCARD\r\n'
+    printf 'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Zed\r\nADR:;;;Ikeja,Lagos;;;\r\nEND:VCARD\r\n'
+  } > "$t/places.vcf"
+  takumi people import "$t/places.vcf" >/dev/null
+  f=$HOME/.config/takumi/people/people.json
+  check "a card: the town is kept, the zone from its region; the region and country are not kept" '[[ "$(jq -c ".[] | select(.name == \"Ada Obi\") | [.city, .zone, has(\"adr_region\"), has(\"adr_country\")]" "$f")" == "[\"Ikeja\",\"Africa/Lagos\",false,false]" ]]'
+  check "a card with only a country of one zone, and one of a country with several (no zone guessed)" '[[ "$(jq -c "[.[] | select(.name == \"Kai\" or .name == \"Bia Lima\") | [.name, .city, .zone]] | sort" "$f")" == "[[\"Bia Lima\",\"Vila Nova\",\"\"],[\"Kai\",\"Japan\",\"Asia/Tokyo\"]]" ]]'
+  check "a town written as a list keeps its pieces apart, and is placed by them" '[[ "$(jq -c ".[] | select(.name == \"Zed\") | [.city, .zone]" "$f")" == "[\"Ikeja, Lagos\",\"Africa/Lagos\"]" ]]'
+  check "every number is kept: the preferred as the phone, the others in the notes with what the card calls them, none twice" '[[ "$(jq -c ".[] | select(.name == \"Ada Obi\") | [.phone, .notes]" "$f")" == "[\"+234 803 555 0199\",\"Other numbers: home 01 555 0102, work +234 1 555 0101\"]" ]]'
+  check "saving: a prefix is said as a question ($(keep '{"name": "Tia", "city": "Tok"}'))" '[[ "$(jq -r ".[] | select(.name == \"Tia\") | .zone" "$f")" == "" && "$(keep "{\"id\": \"$(who Tia)\", \"city\": \"Tok\"}")" == "Saved Tia · no time zone found for Tok: did you mean Tokyo?" ]]'
+  exit "$status"
+) || status=1
 
 # --- The window ---
 check "the window's title is its entry's name, so the Core names it" 'grep -q "^Name=People$" default/applications/takumi-people.desktop && grep -q "title: \"People\"" shell/apps/people.qml'

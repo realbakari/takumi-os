@@ -13,16 +13,16 @@ set -euo pipefail
 # sketch asked for (qs ipc, "sketch load <json>") and comes to the front, found through niri by its title.
 # Exit status: 0 open · 1 Quickshell or the window is missing · 2 usage, or no such sketch. See docs/sketch.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/words.sh"; . "$l/sketch.sh"; break; }; done
 declare -F sketch_json >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
 (( $# <= 1 )) || { echo "usage: takumi sketch open [sketch.json|sketch.png]" >&2; exit 2; }
 json=""
-if [[ -n "${1:-}" ]]; then json=$(sketch_json "$1") || { echo "$(basename "$1") is not a sketch" >&2; exit 2; }; fi
+if [[ -n "${1:-}" ]]; then json=$(sketch_json "$1") || { words "{file} is not a sketch" file="$(basename "$1")" >&2; exit 2; }; fi
 
 qml=""
 for c in "$here/../../shell/apps/sketch.qml" /usr/share/takumi/shell/apps/sketch.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/sketch.qml; break; }; done
-[[ -n "$qml" ]] || { echo "Sketch is not installed (shell/apps/sketch.qml)" >&2; exit 1; }
-command -v qs >/dev/null || { echo "Sketch needs Quickshell (qs)" >&2; exit 1; }
+[[ -n "$qml" ]] || { words "Sketch is not installed ({file})" file=shell/apps/sketch.qml >&2; exit 1; }
+command -v qs >/dev/null || { words "Sketch needs Quickshell (qs)" >&2; exit 1; }
 mkdir -p "$sketch_dir"
 
 # Open already: on the sketch, then to the front. Running without its window, it starts again.
@@ -30,7 +30,7 @@ if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
   if qs -p "$qml" ipc --any-display call sketch load "$json" >/dev/null 2>&1; then
     id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Sketch") | .id) // empty' 2>/dev/null || true)
     [[ -n "$id" ]] && niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
-    echo "Sketch is open"
+    words "Sketch is open"
     exit 0
   fi
   pkill -u "$(id -u)" -f "qs -p $qml" 2>/dev/null || true
@@ -41,4 +41,4 @@ fi
 export TAKUMI_SKETCH_OPEN=$json
 if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
 else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
-echo "Sketch is open"
+words "Sketch is open"

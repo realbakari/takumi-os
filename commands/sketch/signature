@@ -11,7 +11,7 @@ set -euo pipefail
 # prints sharp. A signature you already have is never replaced without --replace: Sketch asks first. Exit status:
 # 0 kept · 1 it could not be drawn · 2 usage or no such sketch · 3 nothing drawn yet · 4 you have a signature already.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; . "$l/pdf.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/words.sh"; . "$l/sketch.sh"; . "$l/pdf.sh"; break; }; done
 declare -F sketch_render >/dev/null && [[ -n "${pdf_signature:-}" ]] || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 usage() { echo "usage: takumi sketch signature <sketch.json> [--replace]" >&2; exit 2; }
 replace=no src=""
@@ -19,11 +19,11 @@ for a in "$@"; do
   case "$a" in --replace) replace=yes ;; -*) usage ;; *) [[ -z "$src" ]] || usage; src=$a ;; esac
 done
 [[ -n "$src" ]] || usage
-json=$(sketch_json "$src") || { echo "$(basename "$src") is not a sketch" >&2; exit 2; }
-if [[ -s "$pdf_signature" && $replace == no ]]; then echo "You have a saved signature already: --replace puts this sketch in its place"; exit 4; fi
+json=$(sketch_json "$src") || { words "{file} is not a sketch" file="$(basename "$src")" >&2; exit 2; }
+if [[ -s "$pdf_signature" && $replace == no ]]; then words "You have a saved signature already: --replace puts this sketch in its place"; exit 4; fi
 mkdir -p "${pdf_signature%/*}"
 tmp="${pdf_signature%.png}.new.png"
 rc=0; sketch_render "$json" "$tmp" yes 2 || rc=$?
-if (( rc != 0 )); then rm -f "$tmp"; sketch_said "$rc"; (( rc == 3 || rc == 4 )) && exit 3; exit 1; fi
+if (( rc != 0 )); then rm -f "$tmp"; words "$(sketch_said "$rc")"; (( rc == 3 || rc == 4 )) && exit 3; exit 1; fi
 mv -f "$tmp" "$pdf_signature"
-echo "This sketch is your signature now: Sign a PDF puts it on a page"
+words "This sketch is your signature now: Sign a PDF puts it on a page"

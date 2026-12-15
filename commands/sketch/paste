@@ -17,23 +17,23 @@ set -euo pipefail
 # home folder, or a .json that is no sketch · 3 nothing to paste, no picture, or python-pillow missing.
 # See docs/sketch.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/words.sh"; . "$l/sketch.sh"; break; }; done
 declare -F sketch_paste >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
 (( $# >= 1 )) && [[ "$1" != -* ]] || { echo "usage: takumi sketch paste <sketch.json> [picture…]" >&2; exit 2; }
-json=$(sketch_place "$1") || { echo "A sketch is kept in your home folder, as a .json: $1" >&2; exit 2; }
+json=$(sketch_place "$1") || { words "A sketch is kept in your home folder, as a .json: {file}" file="$1" >&2; exit 2; }
 shift
-said() {
+said() {  # <status> <the words for anything else, already in the person's language>
   case "$1" in
-    1) echo "The picture could not be copied in beside the sketch" ;;
-    4) echo "Pictures need python-pillow" ;;
-    *) echo "$2" ;;
+    1) words "The picture could not be copied in beside the sketch" ;;
+    4) words "Pictures need python-pillow" ;;
+    *) printf '%s\n' "$2" ;;
   esac
 }
 if (( $# == 0 )); then
-  command -v wl-paste >/dev/null || { echo "Pasting needs wl-clipboard"; exit 1; }
+  command -v wl-paste >/dev/null || { words "Pasting needs wl-clipboard"; exit 1; }
   rc=0; sketch_paste "$json" || rc=$?
   (( rc == 0 )) && exit 0
-  said "$rc" "Nothing to paste: copy a picture, or parts of a sketch, first"
+  said "$rc" "$(words "Nothing to paste: copy a picture, or parts of a sketch, first")"
   (( rc == 1 )) && exit 1
   exit 3
 fi
@@ -43,6 +43,6 @@ for f in "$@"; do
   if (( rc == 0 )); then took=$((took + 1)); else last=$rc; fi
 done
 (( took > 0 )) && exit 0
-said "$last" "$(basename "$1") is not a picture"
+said "$last" "$(words "{file} is not a picture" file="$(basename "$1")")"
 (( last == 1 )) && exit 1
 exit 3

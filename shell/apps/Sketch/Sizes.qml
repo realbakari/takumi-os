@@ -11,8 +11,9 @@ Singleton {
     readonly property int windowLeast:  Style.space(360)      // the window's least height; its least width is the tools'
     readonly property int edge:         Style.stepGroup       // the chrome's distance from the window's edges
     readonly property int tool:         Style.space(34)       // a tool's round button
-    readonly property int inset:        Style.space(4)        // a tool inside its capsule: radii stay concentric
-    readonly property int bar:          tool + inset * 2      // a capsule of tools
+    readonly property int inset:        Style.space(4)        // a tool inside its bar: radii stay concentric
+    readonly property int bar:          tool + inset * 2      // a bar of tools (Capsule.qml)
+    readonly property int toolRadius:   Style.concentric(Style.rowRadius, inset)   // a tool's corner inside its bar
     readonly property int swatch:       Style.space(18)       // an ink's dot
     readonly property int ring:         2                     // round the ink in use
     readonly property int menuWidth:    Style.space(280)      // Use it

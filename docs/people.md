@@ -23,8 +23,8 @@ anywhere: "zola em" finds Émile Zola, "5551234" finds "+1 (555) 123-4567".
 Under the list, **Bring in a vCard file** and **Save all as a vCard**.
 
 **A person.** Their face, large, beside their name and role, with **Choose a
-photo** and, when they have one, **Take the photo off**. When their city is one the zone table
-knows, the time there is the one large number on the page, and under it the
+photo** and, when they have one, **Take the photo off**. When their city gives a
+time zone, the time there is the one large number on the page, and under it the
 city, how far ahead or behind it is ("+9 h", "−3 h", "same time", as Today's
 clocks say it, [time.md](time.md)) and "tomorrow there" or "yesterday there"
 when the date differs. Times follow the clock's format (`takumi clock
@@ -35,7 +35,7 @@ format`). Then what is kept, each with what can be done with it:
 | Email | the address | **Copy**; **Write** starts an email in the mail app (`mailto:`), when the address is one address and nothing more |
 | Phone | the number | **Copy** |
 | Handle | as written | **Copy** |
-| City | in the time's line; when the zone table does not know it, "Sintra · no time for it: the zone table does not know this place" | |
+| City | in the time's line; when it gives no time zone, "Sintra · no time for it: the zone table does not know this place" | |
 | Birthday | "14 March 1990 · turns 37 in 95 days", "14 March · tomorrow", "today" | |
 | Group | as written: "Family, Work" | |
 | Notes | as written, wrapped | |
@@ -57,9 +57,12 @@ the person's id, so someone new is given one once they are saved.
 
 **Where everyone is** (the button under the list, or `takumi people open --where`) takes the person's
 place: the people who have a city, on the world as it is lit now, each place tied to its name and the time
-there; a sentence that counts them ("4 people in 4 places · night for 1 · 1 without a city"); and under the
-map a line a place, earliest hour first, with who is there. Pressing a line opens the first person in it;
-Escape or **Back to one person** goes back. A city the Clock's list cannot place is listed without a point.
+there; a sentence that counts them ("4 people in 4 places · night for 1 · 2 whose city gives no time zone ·
+1 without a city"); and under the map a line a place, earliest hour first, with who is there. Pressing a line
+opens the first person in it; Escape or **Back to one person** goes back. A city the Clock's list cannot put on
+the map is listed without a point. A city that gives no time zone is listed after the others, without a point
+or a time, saying a large city nearby gives their time. A name is never laid over another place's point: with
+no room left, the name is dropped and the point stays.
 The map is the part Connections draws on too (`shell/Parts/WorldMap.qml`); nothing is asked of anyone.
 In a window wide enough for both (1400 and up, a full screen), the map stays
 beside the person's page and the button is not shown.
@@ -80,13 +83,16 @@ not on show never holds the keys.
 
 ## The time where someone is
 
-The city is looked up in the zone table (`clock_find` in `lib/clock.sh`,
-which reads `takumi setup zones`): a city, with or without its accents, or a
-zone's own name (`Europe/Lisbon`). The zone found is kept with the person. A
-country with several zones ("Brazil") or a town the table does not name is
-kept as written, without a time, and saving says so: "Brazil has several time
-zones: try Manaus or Sao Paulo". A person's town is never sent anywhere to be
-looked up; a large city nearby gives the same time.
+The city is looked up in the zone table (`takumi setup zones`) and in Takumi's own table of cities
+(`default/clock/cities.tsv`: the big cities of every continent, every capital and the places people travel
+to, biggest first), through `clock_match` in `lib/clock.sh`: a city or another name it goes by ("Bombay",
+"Bengaluru"), with or without its accents, a country with one zone ("Japan"), or a zone's own name
+(`Europe/Lisbon`). Only a name the tables know whole is sure, and its zone is kept with the person. A town
+written in pieces ("Ikeja, Lagos, Nigeria") is tried whole, then piece by piece. Otherwise the city is kept as
+written, without a time, and saving says why: "Brazil has several time zones: try São Paulo, Recife, Fortaleza
+or Salvador" (the biggest cities first), "no time zone found for Tok: did you mean Tokyo?" when it only starts
+a name, or "no time zone found for Sintra: a large city nearby gives their time". A person's town is never sent
+anywhere to be looked up.
 
 The list carries each zone's seconds east of UTC, and the window works the
 time out from its own clock every few seconds, so nothing runs each minute.
@@ -145,12 +151,16 @@ or an address book on the web writes them. Folded lines are joined by octets
 first. Of each card it takes the name (`FN`, or `N` put together), the
 preferred or first `EMAIL` and `TEL`, `TITLE` and the first part of `ORG` as
 the role, `BDAY` (a time on it is dropped), the locality of `ADR` as the
-city, `TZ` when it names a zone, `CATEGORIES`, every `NOTE` and
+city (its pieces kept apart by commas; the region, else the country, when the card has no locality), `TZ`
+when it names a zone, `CATEGORIES`, every `NOTE` and
 `X-TAKUMI-HANDLE`, and a `PHOTO` that holds its picture: 4.0's `data:`
 address or 3.0's `ENCODING=b`, kept when it is a JPEG, PNG or WebP of 8 MB at
 most. A `PHOTO` that is an address on the web is left out: nothing is
-fetched. Other properties (more numbers, street addresses) are not kept. A card without a name, or of another version, is
-left out and counted.
+fetched. Without a `TZ`, the zone comes from the locality, else from the region, else from a country with
+one zone, as above. Every other `TEL` goes into the notes, each with what the card calls it: "Other numbers:
+home 01 555 0102, work +234 1 555 0101" (a number the same as the phone, digits aside, is not said again).
+Other properties (street addresses, the region and the country once the zone is found) are not kept. A card
+without a name, or of another version, is left out and counted.
 
 A card for someone already here is merged, not doubled: the same name
 (accents and capitals aside) and no email or number that differs from the

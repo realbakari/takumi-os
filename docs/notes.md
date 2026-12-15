@@ -17,7 +17,9 @@ bar to go back.
 size larger than the shell's own words, from the window's margin as in every
 Takumi app. The window's bar over it says **Notes** and, quietly, how many
 words the note has and **Keeping…** or **Kept** (with no note open, how many
-notes there are), with **New note** at its right. Under the note: **Read**, **Pin** (or **Unpin**),
+notes there are), with **New note** at its right. What an action says there
+("Pinned") goes after five seconds; a failure stays, in red over the note,
+until the next thing is done. Under the note: **Read**, **Pin** (or **Unpin**),
 **Show in Files**, and **Take out**, which asks first, in place, and then
 moves the file to the Trash.
 
@@ -31,13 +33,17 @@ When the window gets shorter, the editor keeps a visible caret in view. If
 you scrolled away from it to read, resizing leaves that position alone.
 
 **Read** (Ctrl+R, and **Write** to come back) shows the same note as its
-Markdown draws: headings as headings, lists and ticked boxes, what is marked
-strong as strong, quotes set in, code in the code face, and links in the
-accent, which open when pressed. The first line is drawn as the note's
-heading whether or not it was marked as one, and every line end is kept as
-one. Nothing is changed in the file: this is only how it is read
-(`asDrawn` in `shell/apps/Notes/NotesPage.qml`; `TAKUMI_NOTES_VIEW=read`
-opens the window that way). In Read, use the arrows, Page Up, Page Down,
+Markdown draws: headings as headings, lists as lists, `- [ ]` and `- [x]` as
+boxes at the writing size, what is marked strong as strong, quotes set in,
+code (in backticks or fenced) in the code face, and links in the accent, which
+open when pressed. The first line is drawn as the note's heading whether or
+not it was marked as one, and every line end is kept as one. Takumi draws it
+itself (`shell/apps/Notes/Read.js` and `ReadBlock.qml`), so code is in the
+code face whatever fonts are installed; a table is left to Qt's own Markdown.
+Pressing a box ticks it, or clears it, in the note: the one letter between its
+brackets changes and the note is kept as after any typing; Ctrl+Z in Read
+clears the last tick again. Nothing else in the file changes while reading
+(`TAKUMI_NOTES_VIEW=read` opens the window that way). In Read, use the arrows, Page Up, Page Down,
 Home and End to move through the note. A slim marker on the right shows
 where you are in longer notes.
 
@@ -59,8 +65,8 @@ it or leaving the field cancels that request.
 - **Formatting while you write.** While it is being written a note is the
   text it is, in one size and weight (Qt's plain editor has no other); its
   first line, the title, is in the full ink and the rest a little under it.
-  **Read** is where its Markdown is drawn. A box ticked in Read is not written
-  back to the file.
+  **Read** is where its Markdown is drawn. A box ticked in Read is two edits
+  in the writing's own undo (Ctrl+Z in Write takes it back in two presses).
 - **Folders.** Folders inside the notes folder are not listed and not
   touched. One folder, found through by typing.
 - **Sync.** Notes sends nothing anywhere. Point `notes.toml` at a folder that

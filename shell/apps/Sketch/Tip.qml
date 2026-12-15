@@ -35,7 +35,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 2
+        radius: Style.buttonRadius
         color: Theme.surface
         border.width: Style.hairline
         border.color: Theme.tint(Style.lineHair)

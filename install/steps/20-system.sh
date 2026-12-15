@@ -59,6 +59,8 @@ sudo mkdir -p /usr/share/takumi/default/connections   # /usr/share/takumi/defaul
 sudo rsync -a --delete "$TAKUMI_PATH/default/connections/" /usr/share/takumi/default/connections/   # /usr/share/takumi/default/connections/countries.tsv, read by takumi connections
 sudo mkdir -p /usr/share/takumi/default/intent   # /usr/share/takumi/default/intent: the models the assistant can run here
 sudo rsync -a --delete "$TAKUMI_PATH/default/intent/" /usr/share/takumi/default/intent/   # /usr/share/takumi/default/intent/models.tsv, read by takumi model
+sudo mkdir -p /usr/share/takumi/default/clock   # /usr/share/takumi/default/clock: Takumi's own table of cities and their time zones
+sudo rsync -a --delete "$TAKUMI_PATH/default/clock/" /usr/share/takumi/default/clock/   # /usr/share/takumi/default/clock/cities.tsv, read by lib/clock.sh (clock_find)
 # Hibernating with an update waiting wakes the system that hibernated; sleeping unmounts FUSE shares and
 # clears keyboard lights before hibernating (docs/power.md).
 sudo install -Dm755 "$TAKUMI_PATH/default/systemd/system-sleep/takumi-rooms" /usr/lib/systemd/system-sleep/takumi-rooms   # /usr/lib/systemd/system-sleep/takumi-rooms

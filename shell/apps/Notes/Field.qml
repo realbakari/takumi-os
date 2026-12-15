@@ -34,13 +34,16 @@ Item {
         text: field.hint
         dim: Style.textDim
     }
+    // Clipped a little outside where its words start, so a letter that reaches left of its box is drawn whole.
     TextInput {
         id: input
         anchors.left: parent.left
-        anchors.leftMargin: Sizes.inset
+        anchors.leftMargin: Sizes.inset - Style.stepTight
         anchors.right: parent.right
-        anchors.rightMargin: Sizes.inset
+        anchors.rightMargin: Sizes.inset - Style.stepTight
         anchors.verticalCenter: parent.verticalCenter
+        leftPadding: Style.stepTight
+        rightPadding: Style.stepTight
         clip: true
         color: Theme.foreground
         selectionColor: Theme.accentTint(Style.fillTileOn)

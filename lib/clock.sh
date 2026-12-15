@@ -322,45 +322,103 @@ clock_zones() {
 
 # clock_fold <text>: lowercase, without accents, apostrophes or dots, "_" and "-" as spaces: "São Paulo" and
 # "sao_paulo" both read "sao paulo". Each accented letter is its own substitution: sed's brackets would
-# split a letter's bytes.
+# split a letter's bytes. clock_fold_lines does the same to every line of its input.
 clock_fold() {
   local plain='^[a-z0-9 ]+$'
   if [[ "$1" =~ $plain && "$1" != *"  "* && "$1" != " "* && "$1" != *" " ]]; then printf '%s\n' "$1"; return 0; fi
-  printf '%s' "$1" | sed -e "s/[_-]/ /g; s/[.']//g" \
+  printf '%s' "$1" | clock_fold_lines
+}
+clock_fold_lines() {
+  sed -e "s/[_-]/ /g; s/[.'’]//g" \
     -e 's/À/a/g;s/Á/a/g;s/Â/a/g;s/Ã/a/g;s/Ä/a/g;s/Å/a/g;s/à/a/g;s/á/a/g;s/â/a/g;s/ã/a/g;s/ä/a/g;s/å/a/g;s/ā/a/g;s/ą/a/g' \
     -e 's/Ç/c/g;s/ç/c/g;s/Ć/c/g;s/ć/c/g;s/Č/c/g;s/č/c/g;s/È/e/g;s/É/e/g;s/Ê/e/g;s/Ë/e/g;s/è/e/g;s/é/e/g;s/ê/e/g;s/ë/e/g;s/ē/e/g;s/ę/e/g;s/ě/e/g' \
     -e 's/Ì/i/g;s/Í/i/g;s/Î/i/g;s/Ï/i/g;s/ì/i/g;s/í/i/g;s/î/i/g;s/ï/i/g;s/ī/i/g;s/ı/i/g;s/İ/i/g;s/Ñ/n/g;s/ñ/n/g;s/ń/n/g;s/ň/n/g' \
     -e 's/Ò/o/g;s/Ó/o/g;s/Ô/o/g;s/Õ/o/g;s/Ö/o/g;s/Ø/o/g;s/ò/o/g;s/ó/o/g;s/ô/o/g;s/õ/o/g;s/ö/o/g;s/ø/o/g;s/ō/o/g;s/ő/o/g' \
     -e 's/Ù/u/g;s/Ú/u/g;s/Û/u/g;s/Ü/u/g;s/ù/u/g;s/ú/u/g;s/û/u/g;s/ü/u/g;s/ū/u/g;s/ů/u/g;s/ű/u/g;s/Ý/y/g;s/ý/y/g;s/ÿ/y/g' \
     -e 's/Š/s/g;s/Ś/s/g;s/Ş/s/g;s/Ș/s/g;s/š/s/g;s/ś/s/g;s/ş/s/g;s/ș/s/g;s/Ž/z/g;s/Ź/z/g;s/Ż/z/g;s/ž/z/g;s/ź/z/g;s/ż/z/g' \
-    -e 's/Ł/l/g;s/ł/l/g;s/Đ/d/g;s/đ/d/g;s/ď/d/g;s/Ř/r/g;s/ř/r/g;s/Ť/t/g;s/ť/t/g;s/ț/t/g;s/ţ/t/g;s/ğ/g/g;s/ß/ss/g;s/Æ/ae/g;s/æ/ae/g;s/Œ/oe/g;s/œ/oe/g' |
+    -e 's/Ł/l/g;s/ł/l/g;s/Đ/d/g;s/đ/d/g;s/ď/d/g;s/Ř/r/g;s/ř/r/g;s/Ť/t/g;s/ť/t/g;s/ț/t/g;s/ţ/t/g;s/ğ/g/g;s/ß/ss/g;s/Æ/ae/g;s/æ/ae/g;s/Œ/oe/g;s/œ/oe/g' \
+    -e 's/ʻ//g' |
     tr '[:upper:]' '[:lower:]' | tr -s ' ' | sed 's/^ //; s/ $//'
 }
 
-# clock_find <place>: the time zones a place could mean, as "zone<TAB>city<TAB>country", from the zone
-# table: a zone's own name (Europe/Lisbon), a city ("lisbon", "São Paulo"), a country ("Portugal"), or the
-# start of a city or a country. Only the best kind of match is printed: a city named exactly hides the
-# cities that merely start the same way.
-clock_find() {
-  local q z re='^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$'
+# Takumi's own table of cities (default/clock/cities.tsv): the big cities, every capital and the places people
+# travel to, each with its time zone, biggest first. It names the cities zone.tab does not (Mumbai, Osaka,
+# San Francisco), and its order ranks the hints when a place could be several zones.
+clock_lib_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || echo .)
+clock_table_file() {
+  local f
+  for f in "${TAKUMI_CITIES:-}" "$clock_lib_dir/../default/clock/cities.tsv" /usr/share/takumi/default/clock/cities.tsv; do
+    [[ -n "$f" && -f "$f" ]] && { printf '%s' "$f"; return 0; }
+  done
+  return 1
+}
+# clock_table: the table as clock_find reads it, kept for the session, one city a line:
+# "|name|other name|…|<TAB>zone<TAB>city<TAB>country<TAB>rank", the names folded, the country as iso3166.tab
+# names it, rank its line in the table. A city whose zone this computer does not have is left out.
+clock_table() {
+  local f="$clock_cache/takumi-cities.tsv" src z have="" iso=/dev/null
+  src=$(clock_table_file) || return 0
+  if [[ ! -s "$f" || "$src" -nt "$f" || "$TAKUMI_ZONEINFO/zone.tab" -nt "$f" ]]; then
+    mkdir -p "$clock_cache"
+    while IFS= read -r z; do
+      [[ -n "$z" && "$z" != *..* && -f "$TAKUMI_ZONEINFO/$z" ]] && have+="$z"$'\n'
+    done <<< "$(grep -v '^#' "$src" | cut -f4 | sort -u)"
+    [[ -r "$TAKUMI_ZONEINFO/iso3166.tab" ]] && iso=$TAKUMI_ZONEINFO/iso3166.tab
+    grep -v '^#' "$src" | awk -F '\t' '{ print ($2 == "" ? $1 : $1 "," $2) }' | clock_fold_lines > "$f.names.$$"
+    grep -v '^#' "$src" | paste "$f.names.$$" - | HAVE="$have" ISO="$iso" awk -F '\t' '
+      BEGIN { n = split(ENVIRON["HAVE"], h, "\n"); for (i = 1; i <= n; i++) if (h[i] != "") ok[h[i]] = 1
+        while ((getline l < ENVIRON["ISO"]) > 0) if (l !~ /^#/ && split(l, c, "\t") >= 2) name[c[1]] = c[2] }
+      { rank++; if (!($5 in ok)) next
+        names = $1; gsub(/ *, */, "|", names)
+        printf "|%s|\t%s\t%s\t%s\t%d\n", names, $5, $2, ($4 in name ? name[$4] : $4), rank }' > "$f.$$" || true
+    rm -f "$f.names.$$"
+    if [[ -s "$f.$$" ]]; then mv "$f.$$" "$f"; else rm -f "$f.$$"; return 0; fi
+  fi
+  cat "$f"
+}
+
+# clock_match <place>: what clock_find finds, each line led by how it was found: "exact" (a zone's own name, a
+# city or one of its other names, a country) or "start" (the start of a city's or a country's name).
+# clock_find <place>: the time zones a place could mean, as "zone<TAB>city<TAB>country", from the zone table
+# and Takumi's table of cities: a zone's own name (Europe/Lisbon), a city ("lisbon", "São Paulo", "Bombay"), a
+# country ("Portugal"), or the start of a city or a country. Only the best kind of match is printed: a city
+# named exactly hides the cities that merely start the same way. A country gives each of its zones under the
+# biggest city the table has in it. Several zones come biggest city first, then by name.
+clock_find() { clock_match "$1" | cut -f2-; }
+clock_match() {
+  local q z re='^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$' out="$clock_cache/takumi-found.$$"
   q=$(clock_fold "$1"); [[ -n "$q" ]] || return 0
   z=$(printf '%s' "$1" | sed 's/^ *//; s/ *$//; s/ /_/g')
-  clock_zones | Q="$q" Z="$z" awk -F '\t' '
+  mkdir -p "$clock_cache"
+  { clock_table | sed 's/^/T	/'; clock_zones | sed 's/^/Z	/'; } | Q="$q" Z="$z" awk -F '\t' '
     function fold(s) { s = tolower(s); gsub(/[_-]/, " ", s); gsub(/[.'\'']/, "", s); return s }
+    function keep(r, zone, line, size) {
+      if ((r, zone) in seen) return
+      seen[r, zone] = 1; n[r]++; out[r, n[r]] = line; key[r, n[r]] = size }
     BEGIN { q = ENVIRON["Q"]; z = tolower(ENVIRON["Z"]) }
-    { r = 9; city = fold($2); country = fold($3)
-      if (tolower($1) == z) r = 0
+    $1 == "T" { names = $2
+      if (!($3 in big)) { big[$3] = $4; size[$3] = $6 }
+      r = 9
+      if (index(names, "|" q "|") > 0) r = 1
+      else if (index(names, "|" q) > 0) r = 3
+      else if (index(names, " " q) > 0) r = 4
+      if (r < 9) keep(r, $3, $3 "\t" $4 "\t" $5, $6)
+      next }
+    { zone = $2; city = fold($3); country = fold($4); r = 9; name = $3
+      if (tolower(zone) == z) r = 0
       else if (city == q) r = 1
-      else if (country == q) r = 2
+      else if (country == q) { r = 2; if (zone in big) name = big[zone] }
       else if (index(city, q) == 1) r = 3
       else if (index(" " city, " " q) > 0) r = 4
       else if (index(country, q) == 1) r = 5
-      if (r < 9) out[r] = out[r] $0 "\n" }
-    END { for (r = 0; r < 9; r++) if (r in out) { printf "%s", out[r]; break } }' > "$clock_cache/takumi-found.$$" 2>/dev/null || true
-  if [[ -s "$clock_cache/takumi-found.$$" ]]; then cat "$clock_cache/takumi-found.$$"
-  elif [[ "$z" =~ $re && -f "$TAKUMI_ZONEINFO/$z" ]]; then printf '%s\t%s\t\n' "$z" "$(clock_city "$z")"
+      if (r < 9) { order++; keep(r, zone, zone "\t" name "\t" $4, (zone in size ? size[zone] : 100000 + order)) } }
+    END { for (r = 0; r < 9; r++) if (r in n) {
+            for (i = 1; i <= n[r]; i++) printf "%d\t%s\t%s\n", key[r, i], (r <= 2 ? "exact" : "start"), out[r, i]
+            break } }' | sort -t "$(printf '\t')" -k1,1n -s | cut -f2- > "$out" 2>/dev/null || true
+  if [[ -s "$out" ]]; then cat "$out"
+  elif [[ "$z" =~ $re && -f "$TAKUMI_ZONEINFO/$z" ]]; then printf 'exact\t%s\t%s\t\n' "$z" "$(clock_city "$z")"
   fi
-  rm -f "$clock_cache/takumi-found.$$"
+  rm -f "$out"
 }
 
 # clock_city <zone>: the city a zone is named for, as the zone table spells it ("America/Sao_Paulo": Sao Paulo).
@@ -388,9 +446,15 @@ clock_place() {
   [[ -n "$z" && "$z" != *..* && -f "$TAKUMI_ZONEINFO/$z" ]] || return 1
   printf '%s\t%s\t%s\n' "$z" "$c" "$k"
 }
-# clock_several <candidates>: the first few cities of clock_place's candidates, "Sao Paulo, Manaus or Recife".
+# clock_several <candidates>: the first few cities of clock_place's candidates, biggest first as clock_find
+# gives them: "Sao Paulo, Manaus or Recife". A city named twice says its country: "San Jose (Costa Rica)".
 clock_several() {
-  printf '%s\n' "$1" | cut -f2 | awk 'NF && n < 4 { a[n++] = $0 } END { for (i = 0; i < n; i++) printf "%s%s", a[i], (i == n - 2 ? " or " : i < n - 1 ? ", " : "") }'
+  local c
+  c=$(printf '%s\n' "$1" | awk -F '\t' 'NF >= 2 && $2 != ""' | head -n 4)
+  [[ -n "$c" ]] || return 0
+  printf '%s\n' "$c" | cut -f2 | clock_fold_lines | paste - <(printf '%s\n' "$c") | awk -F '\t' '
+    { f[n + 0] = $1; c[n + 0] = $3; k[n + 0] = $4; seen[$1]++; n++ }
+    END { for (i = 0; i < n; i++) printf "%s%s%s", c[i], (seen[f[i]] > 1 && k[i] != "" ? " (" k[i] ")" : ""), (i == n - 2 ? " or " : i < n - 1 ? ", " : "") }'
 }
 
 # clock_set_zone <zone>: through timedated, whose polkit rule lets the person at the computer change the

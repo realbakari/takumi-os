@@ -8,6 +8,7 @@ Rectangle {
     id: graph
     property string expr: ""
     property var scopeData: ({})
+    property bool degrees: false     // the sheet's angles: sin(x) over degrees
     property real xMin: -10
     property real xMax: 10
     property real hoverNorm: -1
@@ -21,6 +22,7 @@ Rectangle {
 
     onExprChanged: canvas.requestPaint()
     onScopeDataChanged: canvas.requestPaint()
+    onDegreesChanged: canvas.requestPaint()
     onXMinChanged: canvas.requestPaint()
     onXMaxChanged: canvas.requestPaint()
     onHoverNormChanged: canvas.requestPaint()
@@ -40,7 +42,7 @@ Rectangle {
             if (w <= 4 || h <= 4 || !graph.expr) return;
 
             // An odd sample count includes x=0, so a pole there breaks the curve.
-            var pts = Engine.sampleGraph(graph.expr, graph.scopeData || {}, graph.xMin, graph.xMax, 2 * Math.max(48, Math.round(w / 4)) + 1);
+            var pts = Engine.sampleGraph(graph.expr, graph.scopeData || {}, graph.xMin, graph.xMax, 2 * Math.max(48, Math.round(w / 4)) + 1, graph.degrees);
             var yMin = Infinity, yMax = -Infinity;
             for (var i = 0; i < pts.length; i++) {
                 var py = pts[i].y;

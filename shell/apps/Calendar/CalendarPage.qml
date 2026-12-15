@@ -171,12 +171,17 @@ FocusScope {
                         width: parent.width
                         height: Sizes.titleRow
                         Row {
+                            id: heading
+                            // What is left beside the month's name for its sentence: a sentence that does not fit
+                            // whole is not shown at all.
+                            readonly property real spare: width - (monthName.visible ? monthName.implicitWidth + spacing : 0) - yearName.implicitWidth - spacing
                             anchors.left: parent.left
                             anchors.right: moves.left; anchors.rightMargin: Style.stepItem
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Style.stepItem
                             clip: true
                             Text {
+                                id: monthName
                                 visible: page.mode !== "year"
                                 text: page.ready && page.store.month ? page.store.month.name : ""
                                 color: Theme.foreground
@@ -186,6 +191,7 @@ FocusScope {
                                 font.letterSpacing: Style.display * Style.displayTracking
                             }
                             Text {
+                                id: yearName
                                 text: page.mode === "year" ? page.yearShown : page.ready && page.store.month ? page.store.month.year : ""
                                 color: page.mode === "year" ? Theme.foreground : Theme.muted
                                 font.weight: page.mode === "year" ? Font.DemiBold : Font.Normal
@@ -196,11 +202,11 @@ FocusScope {
                             }
                             // The week in a sentence: how much is on it, and how many of its hours are taken
                             Text {
-                                visible: page.mode === "week" && page.ready && page.store.week !== null
+                                visible: page.mode === "week" && page.ready && page.store.week !== null && implicitWidth <= heading.spare
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.verticalCenterOffset: Style.stepTight
                                 leftPadding: Style.stepItem
-                                text: visible ? page.weekSaid() : ""
+                                text: page.mode === "week" && page.ready && page.store.week !== null ? page.weekSaid() : ""
                                 color: Theme.muted
                                 font.family: Style.uiFamily
                                 font.pixelSize: Style.body
@@ -208,7 +214,7 @@ FocusScope {
                             }
                             // The year in a sentence: how much is on it, and when it is fullest
                             Text {
-                                visible: page.mode === "year" && page.ready && page.store.fullYear === page.yearShown
+                                visible: page.mode === "year" && page.ready && page.store.fullYear === page.yearShown && implicitWidth <= heading.spare
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.verticalCenterOffset: Style.stepTight
                                 leftPadding: Style.stepItem

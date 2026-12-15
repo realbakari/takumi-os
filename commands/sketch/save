@@ -13,20 +13,20 @@ set -euo pipefail
 # open it goes in Pictures, never over a file. Exit status: 0 saved · 1 it could not be drawn · 2 usage, no such sketch, or a place
 # outside your home folder · 3 nothing chosen, or nothing drawn yet. The last line says it in words.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; . "$l/files.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/words.sh"; . "$l/sketch.sh"; . "$l/files.sh"; break; }; done
 declare -F sketch_render >/dev/null && declare -F files_pick >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
 usage() { echo "usage: takumi sketch save <sketch.json> png|pdf [out]" >&2; exit 2; }
 (( $# == 2 || $# == 3 )) || usage
 case "$2" in png|pdf) ext=$2 ;; *) usage ;; esac
-json=$(sketch_json "$1") || { echo "$(basename "$1") is not a sketch" >&2; exit 2; }
-(( $(sketch_count "$json") > 0 )) || { echo "Nothing is drawn yet"; exit 3; }
+json=$(sketch_json "$1") || { words "{file} is not a sketch" file="$(basename "$1")" >&2; exit 2; }
+(( $(sketch_count "$json") > 0 )) || { words "Nothing is drawn yet"; exit 3; }
 name=$(sketch_name "$json")
 out=${3:-}
 if [[ -z "$out" ]]; then
   mkdir -p "$HOME/Pictures"
   upper=$(printf '%s' "$ext" | tr '[:lower:]' '[:upper:]')
-  rc=0; out=$(files_pick save "Save the sketch as $upper" "$HOME/Pictures" "$name.$ext" 0 "$upper" "$ext") || rc=$?
-  if (( rc == 1 )); then echo "Not saved: no place was chosen"; exit 3
+  rc=0; out=$(files_pick save "$(words "Save the sketch as {kind}" kind="$upper")" "$HOME/Pictures" "$name.$ext" 0 "$upper" "$ext") || rc=$?
+  if (( rc == 1 )); then words "Not saved: no place was chosen"; exit 3
   elif (( rc == 0 )); then
     [[ "$out" == *."$ext" ]] || out="$out.$ext"
   else
@@ -36,9 +36,9 @@ if [[ -z "$out" ]]; then
 fi
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
 [[ "$out" == *."$ext" ]] || usage
-case "$out" in "$HOME"/*) ;; *) echo "Only into your home folder: $out"; exit 2 ;; esac
+case "$out" in "$HOME"/*) ;; *) words "Only into your home folder: {file}" file="$out"; exit 2 ;; esac
 mkdir -p "$(dirname "$out")"
 rc=0; sketch_render "$json" "$out" no 2 || rc=$?
-if (( rc != 0 )); then sketch_said "$rc"; (( rc == 3 || rc == 4 )) && exit 3; exit 1; fi
+if (( rc != 0 )); then words "$(sketch_said "$rc")"; (( rc == 3 || rc == 4 )) && exit 3; exit 1; fi
 d=$(dirname "$out"); d=${d/#$HOME/\~}
-echo "Saved $(basename "$out") in $d"
+words "Saved {file} in {folder}" file="$(basename "$out")" folder="$d"

@@ -133,13 +133,31 @@ def vperson: . as $c
   | ($c | pick("ORG") | best | (parts(";")[0] // "") | unesc | line) as $org
   | ($c | pick("BDAY") | .[0] // null) as $bd
   | ($bd.value // "" | sub("T.*$"; "")) as $bv
+  # The address: town, region and country, each of its pieces kept ("Ikeja, Lagos"). The town is where they are;
+  # the region and the country help find the time zone when the town alone does not, and then go.
+  | ($c | pick("ADR") | best | parts(";")) as $adr
+  | def adrpart($i): ($adr[$i] // "") | parts(",") | map(unesc | line) | map(select(. != "")) | join(", ");
+    ([adrpart(3), adrpart(4), adrpart(6)]) as $where
+  # Every number: the preferred one is the phone, the others go into the notes, each with what the card calls it.
+  | (env.PEOPLE_TEL // "{}" | fromjson) as $tw
+  | ($c | pick("TEL")) as $tels
+  | (($tels | map(select(.params | test("pref"; "i")))) + $tels | .[0] // null) as $chosen
+  | ($tels | if $chosen == null then -1 else index([$chosen]) end) as $ci
+  | def number: .value | unesc | sub("^tel:"; ""; "i") | line;
+    def kind: (.params | ascii_downcase) as $p
+      | if ($p | test("cell|mobile|iphone")) then ($tw.mobile // "mobile") elif ($p | test("fax")) then ($tw.fax // "fax")
+        elif ($p | test("work")) then ($tw.work // "work") elif ($p | test("home")) then ($tw.home // "home") else "" end;
+    ($chosen // {value: ""} | number) as $phone
+  | ([$tels | to_entries[] | select(.key != $ci) | .value | select((number | digits) != "" and (number | digits) != ($phone | digits))
+      | ([kind, number] | map(select(. != "")) | join(" "))] | unique) as $others
   | {version: ($c | pick("VERSION") | best | line),
      name: (if $fn != "" then $fn else ([$n[1], $n[2], $n[0]] | map(select(. != null and . != "")) | join(" ") | line) end),
      role: ([$title, $org] | map(select(. != "")) | if length == 2 and .[0] == .[1] then [.[0]] else . end | join(", ") | line),
      email: ($c | pick("EMAIL") | best | unesc | line),
-     phone: ($c | pick("TEL") | best | unesc | sub("^tel:"; ""; "i") | line),
+     phone: $phone,
      handle: ($c | pick("X-TAKUMI-HANDLE") | best | unesc | line),
-     city: ($c | pick("ADR") | best | (parts(";")[3] // "") | parts(",") | map(unesc) | join(" ") | line),
+     city: ($where | map(select(. != "")) | .[0] // "" | line),
+     adr_region: $where[1], adr_country: $where[2],
      zone: ($c | pick("TZ") | map(select(.params | test("utc-offset|uri"; "i") | not)) | best | unesc | line),
      birthday: (if ($bv | test("^[0-9]{4}-?[0-9]{2}-?[0-9]{2}$")) then ($bv | gsub("-"; "") | .[0:4] + "-" + .[4:6] + "-" + .[6:8] | if born == null then "" else . end)
                 elif ($bv | test("^--[0-9]{2}-?[0-9]{2}$")) then ($bv | gsub("-"; "") | "--" + .[0:2] + "-" + .[2:4] | if born == null then "" else . end)
@@ -157,7 +175,9 @@ def vperson: . as $c
          | if ($l.value | test("^data:image/[A-Za-z0-9.+-]+;base64,"; "i")) then {file: $file, skip: ($before + ($l.value | capture("^(?<h>[^,]*,)").h | length))}
            elif ($l.params | test(";ENCODING=(b|base64)(;|$)"; "i")) then {file: $file, skip: $before}
            else empty end) | first // null),
-     notes: ($c | pick("NOTE") | map(.value | unesc) | join("\n\n") | note)};
+     notes: ([($c | pick("NOTE") | map(.value | unesc) | join("\n\n")),
+              (if ($others | length) > 0 then ($tw.other // "Other numbers: {list}") | split("{list}") | join($others | join(", ")) else "" end)]
+             | map(select(. != "")) | join("\n\n") | note)};
 JQ
 
 # ---- The file
@@ -209,29 +229,50 @@ people_name() { ID=$2 jq -r "$people_jq"'first(.[] | select(.id == env.ID) | .na
 # ---- Where someone is
 
 people_zone_ok() { local re='^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$'; [[ "$1" =~ $re && -f "$TAKUMI_ZONEINFO/$1" ]]; }
-# people_place <place>: "zone<TAB>city<TAB>country" when the place means one time zone, from the zone table
-# alone: a person's town is never sent anywhere to be looked up. Returns 4, printing the candidates, when it
-# could be several (a country); 1 when the table does not know it.
+# people_place <town> [region] [country]: "zone<TAB>city<TAB>country" when the place means one time zone, from the
+# zone table and Takumi's table of cities alone: a person's town is never sent anywhere to be looked up. The town
+# is tried first, then each part of it ("Ikeja, Lagos, Nigeria": Ikeja, then Lagos), then the region, then the
+# country, when it has one zone. Only a name the tables know whole is sure. Otherwise it prints the candidates of
+# the first that found any, and returns 4 when they are each named whole (a country with several zones, two cities
+# of one name), 3 when they only start that way ("did you mean"), 1 when nothing is known.
 people_place() {
-  local found n
-  found=$(clock_find "$1"); n=$(printf '%s' "$found" | grep -c . || true)
-  if (( n == 1 )); then printf '%s\n' "$found"; return 0; fi
-  if (( n > 1 )); then printf '%s\n' "$found"; return 4; fi
-  return 1
+  local a p found n kind rc=1 first="" pieces=()
+  for a in "$@"; do
+    [[ -n "${a//[[:space:],]/}" ]] || continue
+    pieces+=("$a")
+    if [[ "$a" == *,* ]]; then
+      while IFS= read -r p; do [[ -n "$p" ]] && pieces+=("$p"); done <<< "$(printf '%s' "$a" | tr ',' '\n' | sed 's/^ *//; s/ *$//')"
+    fi
+  done
+  (( ${#pieces[@]} )) || return 1
+  for p in "${pieces[@]}"; do
+    found=$(clock_match "$p"); [[ -n "$found" ]] || continue
+    n=$(printf '%s\n' "$found" | grep -c .); kind=${found%%$'\t'*}
+    if [[ "$kind" == exact ]] && (( n == 1 )); then printf '%s\n' "${found#*$'\t'}"; return 0; fi
+    if [[ -z "$first" ]]; then
+      first=$(printf '%s\n' "$found" | cut -f2-)
+      if [[ "$kind" == exact ]]; then rc=4; else rc=3; fi
+    fi
+  done
+  [[ -n "$first" ]] && printf '%s\n' "$first"
+  return "$rc"
 }
 # people_resolve <people, as person makes them>: the same, each zone one this computer knows: the kept one, else
-# the one the city means, else "".
+# the one the city means (or, for a card just read, its region or country: adr_region and adr_country, which go),
+# else "". The three are kept apart by the unit separator (octal 037): a tab is blank to read, and runs of it fold.
 people_resolve() {
-  local z c found good='{}' from='{}'
+  local z c r k found good='{}' from='{}'
   while IFS= read -r z; do
     [[ -n "$z" ]] && people_zone_ok "$z" && good=$(Z=$z jq -c '. + {(env.Z): true}' <<< "$good")
   done <<< "$(jq -r '[.[].zone | select(. != "")] | unique | .[]' <<< "$1")"
-  while IFS= read -r c; do
-    [[ -n "$c" ]] || continue
-    found=$(people_place "$c") || continue
-    from=$(C=$c Z=${found%%$'\t'*} jq -c '. + {(env.C): env.Z}' <<< "$from")
-  done <<< "$(jq -r --argjson good "$good" '[.[] | select(.city != "" and ($good[.zone] | not)) | .city] | unique | .[]' <<< "$1")"
-  jq -c --argjson good "$good" --argjson from "$from" 'map(.zone = (if $good[.zone] then .zone else ($from[.city] // "") end))' <<< "$1"
+  while IFS=$'\037' read -r c r k; do
+    [[ -n "$c$r$k" ]] || continue
+    found=$(people_place "$c" "$r" "$k") || continue
+    from=$(W="$c"$'\037'"$r"$'\037'"$k" Z=${found%%$'\t'*} jq -c '. + {(env.W): env.Z}' <<< "$from")
+  done <<< "$(jq -r --argjson good "$good" '[.[] | select((.city != "" or (.adr_region // "") != "" or (.adr_country // "") != "") and ($good[.zone] | not))
+      | [.city, (.adr_region // ""), (.adr_country // "")] | join("\u001f")] | unique | .[]' <<< "$1")"
+  jq -c --argjson good "$good" --argjson from "$from" 'map(.zone = (if $good[.zone] then .zone
+      else ($from[[.city, (.adr_region // ""), (.adr_country // "")] | join("\u001f")] // "") end) | del(.adr_region, .adr_country))' <<< "$1"
 }
 
 # ---- Birthdays
@@ -347,6 +388,7 @@ people_save() {
       case $rc in
         0) zone=${found%%$'\t'*} ;;
         4) note=$(words "{place} has several time zones: try {zones}" place="$city" zones="$(clock_several "$found")") ;;
+        3) note=$(words "no time zone found for {place}: did you mean {zones}?" place="$city" zones="$(clock_several "$found")") ;;
         *) note=$(words "no time zone found for {place}: a large city nearby gives their time" place="$city") ;;
       esac
     fi
@@ -551,7 +593,10 @@ people_cards() {
     | LC_ALL=C grep -iE '^(X-TAKUMI-PHOTO-[0-9]+|([A-Za-z0-9-]+\.)?(BEGIN|END|VERSION|FN|N|TEL|EMAIL|BDAY|NOTE|TITLE|ORG|ADR|TZ|CATEGORIES|X-TAKUMI-HANDLE))[;:]' || true)
   if command -v iconv >/dev/null; then printf '%s' "$lines" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 || return 5; fi
   # The first line is the people; after it one line a picture: whose, in which file, after how many octets.
-  got=$(jq -Rsr "$people_jq"'cards | map(vperson)
+  # What a card calls its other numbers, in the person's language.
+  got=$(PEOPLE_TEL=$(jq -cn --arg mobile "$(words "mobile")" --arg work "$(words "work")" --arg home "$(words "home")" --arg fax "$(words "fax")" \
+      --arg other "$(words "Other numbers: {list}")" '{mobile: $mobile, work: $work, home: $home, fax: $fax, other: $other}') \
+    jq -Rsr "$people_jq"'cards | map(vperson)
     | (map(select((.version == "3.0" or .version == "4.0") and .name != "") | del(.version))) as $in
     | ({people: ($in | to_entries | map(.key as $n | .value | .photo |= (if . != null then $n else null end))),
         left: (map(select((.version != "3.0" and .version != "4.0") or .name == "")) | length)} | tojson),

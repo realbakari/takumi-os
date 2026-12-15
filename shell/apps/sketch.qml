@@ -187,7 +187,7 @@ ShellRoot {
                 onPressed: root.closeAll()
             }
 
-            // --- The chrome: three small capsules along the top ---
+            // --- The chrome: three small bars along the top ---
 
             Capsule {
                 id: leftBar
@@ -209,8 +209,8 @@ ShellRoot {
 
             Capsule {
                 id: tools
-                // Centred between the side capsules when they all fit on one row; in a narrower window it takes
-                // a row of its own under them, so no capsule ever covers another.
+                // Centred between the side bars when they all fit on one row; in a narrower window it takes
+                // a row of its own under them, so no bar ever covers another.
                 readonly property bool oneRow: leftBar.width + width + rightBar.width + Sizes.edge * 4 <= parent.width
                 x: oneRow ? Math.max(leftBar.x + leftBar.width + Sizes.edge, Math.min(Math.round((parent.width - width) / 2), rightBar.x - Sizes.edge - width))
                           : Math.max(Sizes.edge, Math.round((parent.width - width) / 2))
@@ -254,7 +254,7 @@ ShellRoot {
                     id: useButton
                     width: useRow.implicitWidth + Style.stepBlock * 2 - Style.stepTight
                     height: Sizes.tool
-                    radius: Math.min(height / 2, Style.buttonRadius)
+                    radius: Style.buttonRadius
                     selected: useMenu.open
                     accessibleName: Words.tr("Use it: copy, save, send, put into a PDF, make it your signature")
                     onClicked: { const o = !useMenu.open; root.closeAll(); wordsField.keep(); useMenu.open = o; }
@@ -268,7 +268,7 @@ ShellRoot {
                 }
             }
 
-            // What hangs under the capsules (what a verb said, Recent, Paper, Use it) hangs under the tools when they
+            // What hangs under the bars (what a verb said, Recent, Paper, Use it) hangs under the tools when they
             // take a row of their own, so it never covers Undo and Redo.
             readonly property Item topRow: tools.oneRow ? rightBar : tools
 
@@ -278,7 +278,7 @@ ShellRoot {
                 anchors { right: parent.right; top: desk.topRow.bottom; rightMargin: Sizes.edge; topMargin: Style.stepItem }
                 width: Math.min(saidWords.implicitWidth + Style.stepBlock * 2, parent.width - Sizes.edge * 2)
                 height: Style.space(30)
-                radius: height / 2
+                radius: Style.buttonRadius
                 color: Theme.surface
                 border.width: Style.hairline
                 border.color: Theme.tint(Style.lineHair)
@@ -301,7 +301,7 @@ ShellRoot {
                 Pressable {
                     width: zoomWords.implicitWidth + Style.stepBlock * 2
                     height: Sizes.tool
-                    radius: Math.min(height / 2, Style.buttonRadius)
+                    radius: Style.buttonRadius
                     accessibleName: Words.tr("Show the whole sketch, at 100% when it fits")
                     onClicked: board.fit()
                     Label { id: zoomWords; anchors.centerIn: parent; text: Words.tr("{percent}%  ·  Show all", { percent: board.zoomPercent }); font.pixelSize: Style.caption; dim: Style.textDim }
@@ -325,6 +325,7 @@ ShellRoot {
                 id: useMenu
                 model: store
                 anchors { right: parent.right; top: desk.topRow.bottom; rightMargin: Sizes.edge; topMargin: Style.stepItem }
+                most: parent.height - y - Sizes.edge
                 onChosen: useMenu.open = false
             }
 

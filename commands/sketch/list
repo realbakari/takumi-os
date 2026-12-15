@@ -10,7 +10,7 @@ set -euo pipefail
 # One line a sketch: <json> TAB <png> TAB <changed, seconds> TAB <parts>. Empty sketches are left out. Sketch's
 # recent strip reads it. Exit status: 0 · 2 usage. See docs/sketch.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/words.sh"; . "$l/sketch.sh"; break; }; done
 declare -F sketch_list >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
 limit=12
 case "${1:-}" in

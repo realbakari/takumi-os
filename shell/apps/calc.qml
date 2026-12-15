@@ -26,10 +26,11 @@ ShellRoot {
         preferredWidth: Sizes.windowWidth
         preferredHeight: Sizes.windowHeight
         color: Theme.background
-        onVisibleChanged: if (!visible) Qt.quit()
+        onVisibleChanged: if (!visible) { page.keep(); Qt.quit(); }
         sentence: page.said()
         sentenceFailed: page.copyFailed
-        // The three words that change the page; Ctrl+G, Tab and Ctrl+L do the same from the keys.
+        // The words that change the page; Ctrl+G, Tab and Ctrl+L do the same from the keys. How angles are
+        // read is said only while a line uses sin, cos, tan or their inverses: the one time it changes an answer.
         actions: Row {
             spacing: Style.stepHair
             Act {
@@ -37,6 +38,12 @@ ShellRoot {
                 text: Words.tr("Graph")
                 lit: page.graphShown
                 onClicked: page.hideGraph = !page.hideGraph
+            }
+            Act {
+                visible: page.angled
+                text: page.degrees ? Words.tr("Deg") : Words.tr("Rad")
+                accessibleName: page.degrees ? Words.tr("Angles in degrees: press for radians") : Words.tr("Angles in radians: press for degrees")
+                onClicked: page.degrees = !page.degrees
             }
             Act {
                 text: Words.tr("Keypad")
@@ -53,7 +60,7 @@ ShellRoot {
         CalcPage {
             id: page
             anchors.fill: parent
-            onCloseRequested: Qt.quit()
+            onCloseRequested: { keep(); Qt.quit(); }
         }
     }
 

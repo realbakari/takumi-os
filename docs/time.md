@@ -77,8 +77,9 @@ Its first page is the time here, large, and under it the world as it is lit at t
   place, fading through twilight until the sun is 12° under the horizon, and a disc marks where the sun is
   overhead (`shell/Look/Sun.js`). It is drawn again when the minute changes.
 - **Cities** are dots, each tied by a short line to its name and the time there at the hour shown, yours in
-  the accent (`shell/Look/Pins.js` finds each name its room). A city's place comes from Clock's own list, or
-  for any other time zone from tzdata's `zone.tab`. Under the map each city has its time and how far ahead
+  the accent (`shell/Look/Pins.js` finds each name its room). A city's place comes from Takumi's table of
+  cities (`default/clock/cities.tsv`), so Kyoto sits at Kyoto and not at Tokyo, or for any other city from
+  its time zone's place in tzdata's `zone.tab`. Under the map each city has its time and how far ahead
   or behind it is.
 - **The cities in a sentence**, above the map: how many there are, in how many it is night at the hour
   shown, and which is furthest ahead or behind ("3 cities · night in 2 · New York is furthest behind, 15 h").
@@ -88,13 +89,26 @@ Its first page is the time here, large, and under it the world as it is lit at t
 
 Clock starts with the cities in Today and keeps its own list in `~/.config/takumi/world-clocks.json`.
 Use the up and down buttons beside a city, or press Tab to focus the list, choose a city with the arrows
-and press Alt+Up or Alt+Down to move it. The cross removes a city from Clock. Changes to Clock leave
-Today's three slots alone. Edits replace the saved file only after the new list has been written.
+and press Alt+Up or Alt+Down to move it. The cross removes a city from Clock, and the line that says so
+offers **Undo**, which puts it back where it was. Changes to Clock leave Today's three slots alone. Edits
+replace the saved file only after the new list has been written. **+ Add city** opens a field: a city's
+name or another name it goes by, from Takumi's table of cities ("Boston", "Okinawa" is listed as Naha) or the
+zone database's own, or a zone typed in any case ("america/chicago" is listed as Chicago, the zone
+database's spelling). As you type, up to eight cities of the table whose name, or a word of it, starts so
+are offered, the biggest first, each with its country code; with nothing typed, the biggest you do not
+have. `shell/apps/Clock/cities.py` reads the checkout's table, then the installed one.
+The field keeps what you typed until the city is added, so a name that is not found can be corrected.
 
 The next two
 pages are a timer, which is `takumi timer` and so counts down in Today too, and a stopwatch with laps.
+While a timer runs, the presets, the length and the label rest, and every running timer is listed with
+its own **Stop** (`takumi timer stop <number>`), so stopping one leaves the others.
 On the stopwatch page, Space starts or pauses, L records a lap while running, and R resets
-while paused. Each lap uses the press time rather than the last dial refresh.
+while paused. Each lap uses the press time rather than the last dial refresh. Every control is a Tab stop
+with the focus ring, and Enter or Space presses it.
+
+What just happened shows on every page in one line at the bottom: a timer started, a city added. A failure
+says why in red and stays until you dismiss it.
 
 **Weather** is Clock's fourth page (`takumi clock open weather`). It is for knowing what the sky will do and
 when, so it reads from the top:
@@ -135,10 +149,14 @@ type a new one. An event's alert is a reminder too, added through `remind_add`.
 `takumi clock zone <place>` takes a city ("Lisbon", "São Paulo", accents and
 case aside), a country with one time zone ("Japan"), or a zone's own name
 ("Europe/Lisbon", "UTC"). The places are the ones the setup disc offers
-(`takumi setup zones`). A town the table does not name ("San Francisco") is
-looked up on Open-Meteo's place search, which answers with its time zone. A
-country with several time zones is asked again: "Brazil has several time zones:
-try Manaus or Sao Paulo".
+(`takumi setup zones`) and Takumi's own table of cities, `default/clock/cities.tsv`
+(installed in `/usr/share/takumi/default/clock/`): the big cities of every continent, every capital and the
+places people travel to, each with the other names it goes by ("Bombay", "Bengaluru"), its country, its zone and
+where it is, biggest first. A city named whole hides the ones that merely start the same way: "Porto" is
+Lisbon's zone, not Porto Velho's. A town neither table names ("Carmel-by-the-Sea") is looked up on Open-Meteo's
+place search, which answers with its time zone. A country with several time zones is asked again, its biggest
+cities first: "Brazil has several time zones: try São Paulo, Recife, Fortaleza or Salvador". Two cities of one
+name say their country: "San Jose (United States) or San José (Costa Rica)".
 
 The change goes through timedated (`timedatectl set-timezone`). systemd's
 polkit rule lets the person at the computer change the time zone without a
@@ -280,7 +298,7 @@ Both settings files are written whole by the commands, like `power.toml`.
 
 ## Not yet
 
-- A city name only finds the places in tzdata's table or Open-Meteo's search;
+- A city name only finds the places in tzdata's table, Takumi's table of cities or Open-Meteo's search;
   a street address does not.
 - A VPN that sends everything through another country turns the lookup off
   rather than guessing.
@@ -290,7 +308,8 @@ Both settings files are written whole by the commands, like `power.toml`.
 
 `test/time` runs on any machine with fake timedated, systemd-run, systemctl,
 curl, NetworkManager and notify-send, and a small zone table: words to moments
-either way round, timer lengths, places by city, country and zone name, the
+either way round, timer lengths, places by city (Takumi's table of cities too), country and zone name, the
+hints biggest city first, the
 time zone set without and then with a password, a town found on Open-Meteo, the
 conversations' lines in the Core, the format, clocks for other cities, the time
 zone by location (once per network, never within five minutes, never with a

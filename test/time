@@ -128,7 +128,14 @@ check "12 and 24 hours, differences, lengths" '[[ "$(lib clock_hm "$now" Asia/To
 find1() { lib clock_find "$1" | cut -f1 | tr '\n' ' '; }
 check "a city, accents and case aside" '[[ "$(find1 "São Paulo")" == "America/Sao_Paulo " && "$(find1 lisbon)" == "Europe/Lisbon " && "$(find1 "new york")" == "America/New_York " ]]'
 check "a country with one zone, a zone by name, UTC" '[[ "$(find1 Japan)" == "Asia/Tokyo " && "$(find1 europe/paris)" == "Europe/Paris " && "$(find1 UTC)" == "UTC " ]]'
-check "a country with several zones gives them all" '[[ "$(find1 Brazil)" == "America/Manaus America/Sao_Paulo " ]]'
+check "a country with several zones gives them all, biggest city first" '[[ "$(find1 Brazil)" == "America/Sao_Paulo America/Manaus " ]]'
+check "a country names each zone by the biggest city Takumi's table has in it" '[[ "$(lib clock_find Brazil | cut -f2 | tr "\n" "|")" == "São Paulo|Manaus|" && "$(lib clock_find India | cut -f2)" == Delhi ]]'
+check "cities zone.tab does not name, from Takumi's table (default/clock/cities.tsv)" '[[ "$(find1 Mumbai)" == "Asia/Kolkata " && "$(find1 bombay)" == "Asia/Kolkata " && "$(find1 Osaka)" == "Asia/Tokyo " && "$(find1 "San Francisco")" == "America/Los_Angeles " && "$(find1 Bengaluru)" == "Asia/Kolkata " ]]'
+check "the same, in the format others read: zone, the city as the table spells it, the country" '[[ "$(lib clock_find bombay)" == "Asia/Kolkata	Mumbai	India" && "$(lib clock_find "sao paulo")" == "America/Sao_Paulo	São Paulo	Brazil" ]]'
+check "a city named whole is one zone, not the start of others (Porto, not Porto Velho)" '[[ "$(lib clock_match Porto | cut -f1,2)" == "exact	Europe/Lisbon" ]]'
+check "the start of a name is said to be only that" '[[ "$(lib clock_match "San Fran" | cut -f1,2)" == "start	America/Los_Angeles" && "$(lib clock_match Lisbon | cut -f1)" == exact ]]'
+check "a city whose zone this computer does not have is not offered" '[[ -z "$(find1 Berlin)" && -z "$(find1 Munich)" ]]'
+check "hints: the first four, biggest first, and a city named twice says its country" '[[ "$(lib clock_several "$(printf "America/Los_Angeles\tSan Jose\tUnited States\nAmerica/Costa_Rica\tSan José\tCosta Rica\n")")" == "San Jose (United States) or San José (Costa Rica)" && "$(lib clock_several "$(printf "a\tA\tx\nb\tB\tx\nc\tC\tx\nd\tD\tx\ne\tE\tx\n")")" == "A, B, C or D" ]]'
 
 # ---- The time zone
 out=$(takumi clock zone Tokyo); rc=$?
@@ -139,10 +146,14 @@ takumi clock zone tokyo >/dev/null
 check "when timedated wants a password, sudo asks for it" 'grep -qx "sudo timedatectl set-timezone Asia/Tokyo" "$FAKE/calls" && [[ "$(cat "$FAKE/zone")" == Asia/Tokyo ]]'
 reset
 rc=0; out=$(last takumi clock zone Brazil </dev/null) || rc=$?
-check "a country with several zones: 4, and which cities ($out)" '[[ $rc -eq 4 && "$out" == "Brazil has several time zones: try Manaus or Sao Paulo" ]]'
-printf '%s' '{"results":[{"name":"San Francisco","latitude":37.77,"longitude":-122.42,"country":"United States","country_code":"US","admin1":"California","timezone":"America/Los_Angeles"}]}' > "$FAKE/search-San%20Francisco"
+check "a country with several zones: 4, and which cities ($out)" '[[ $rc -eq 4 && "$out" == "Brazil has several time zones: try São Paulo or Manaus" ]]'
+reset
 out=$(last takumi clock zone San Francisco)
-check "a town the table lacks, through Open-Meteo's search ($out)" '[[ "$out" == "Time zone: San Francisco · 02:00" ]] && grep -q "geocoding-api.open-meteo.com/v1/search?name=San%20Francisco&" "$FAKE/urls"'
+check "a city of Takumi's table, asked of no one ($out)" '[[ "$out" == "Time zone: San Francisco · 02:00" ]] && ! grep -q open-meteo "$FAKE/urls" 2>/dev/null'
+reset
+printf '%s' '{"results":[{"name":"Carmel-by-the-Sea","latitude":36.56,"longitude":-121.92,"country":"United States","country_code":"US","admin1":"California","timezone":"America/Los_Angeles"}]}' > "$FAKE/search-Carmel-by-the-Sea"
+out=$(last takumi clock zone Carmel-by-the-Sea)
+check "a town the tables lack, through Open-Meteo's search ($out)" '[[ "$out" == "Time zone: Carmel-by-the-Sea · 02:00" ]] && grep -q "geocoding-api.open-meteo.com/v1/search?name=Carmel-by-the-Sea&" "$FAKE/urls"'
 reset
 said=$(printf '%s\n' Atlantis Lisbon | TAKUMI_CORE=1 takumi clock zone; echo "rc=$?")
 want=$(printf '%s\n' "ask Which city?" "note Looking for Atlantis on Open-Meteo…" "wrong No time zone found for Atlantis" "ask Which city?" "done The time zone is already Lisbon's: 10:00" "rc=0")

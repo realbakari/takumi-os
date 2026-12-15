@@ -1,7 +1,7 @@
 // A year at a glance, and what Calendar adds to one: every day with something on it is washed in the accent,
 // stronger the fuller it is, so the busy weeks and the open ones show before a single number is read. Today is
 // the one filled disc. A month shows only its own days. Pressing a day opens its month on that day; pressing a
-// month's name opens the month.
+// month's name opens the month. The chosen day's month is always scrolled into view.
 // How full each day is comes from the model (CalendarModel.full, from takumi calendar list); the months are laid
 // out here from the year's number and the weekday the week starts on.
 import QtQuick
@@ -31,7 +31,20 @@ Item {
     readonly property real tall: down * monthHeight + (down - 1) * Style.stepRegion
     readonly property real room: Math.max(0, tall - height)
     property real offset: 0
-    onRoomChanged: offset = Math.min(offset, room)
+    // The chosen day's month is in view: the year opens on its row, and a new year or a new day brings it back.
+    function reveal() {
+        if (year === "" || chosen.slice(0, 4) !== year) { offset = Math.min(offset, room); return; }
+        const row = Math.floor((Number(chosen.slice(5, 7)) - 1) / across);
+        const top = row * (monthHeight + Style.stepRegion), bottom = top + monthHeight;
+        if (top < offset) offset = top;
+        else if (bottom > offset + height) offset = Math.min(room, bottom - height);
+        offset = Math.max(0, Math.min(room, offset));
+    }
+    onYearChanged: Qt.callLater(reveal)
+    onChosenChanged: Qt.callLater(reveal)
+    onRoomChanged: Qt.callLater(reveal)
+    onAcrossChanged: Qt.callLater(reveal)
+    Component.onCompleted: reveal()
     clip: true
 
     function two(n) { return (n < 10 ? "0" : "") + n; }
@@ -141,6 +154,16 @@ Item {
                     }
                 }
             }
+        }
+    }
+    // A soft fade where the months run under the line above them
+    Rectangle {
+        width: parent.width
+        height: Style.fadeEdge
+        visible: grid.offset > 0
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Theme.background }
+            GradientStop { position: 1.0; color: Theme.withAlpha(Theme.background, 0) }
         }
     }
     WheelHandler {

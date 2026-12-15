@@ -27,15 +27,21 @@ today, now and what is chosen, and nothing else, and no red is used for
 either: red is for what failed or takes something away.
 
 **Week.** Seven days by the hour. A thing sits where it starts and is as tall
-as it lasts, a faint wash of its calendar's colour with a rail; two at one
-time share the day's width; what lasts all day is in a strip under the days'
-names. What is over is dimmed, so what is still to come is what you see, and a
+as it lasts, a faint wash of its calendar's colour with a rail; things at one
+time share the day's width, three at most: past three, the third column says
+how many more there are ("+2"), and pressing it chooses the day, whose pane
+lists them all. A title wraps between words and is cut short with an ellipsis;
+a column too narrow for a word keeps its rail and wash, and its title is in
+the day's pane. In a narrow window (under about 70 points a day) each day is
+named by its initial over its number. What lasts all day is in a strip under
+the days' names. What is over is dimmed, so what is still to come is what you see, and a
 line crosses today at this minute, with the minute in the margin. The week
 opens an hour before its first thing, or before now when that is earlier.
 Pressing a day chooses it; pressing an hour twice starts an event at that
 hour. Beside the month a sentence says how many things the week holds and how
 many of its hours they take; a thing with no end counts for half an hour, as
-it is drawn, and an all-day thing for none.
+it is drawn, and an all-day thing for none. When the sentence does not fit
+whole beside the month's name it is not shown; Year's sentence does the same.
 
 **Month.** The month in whole weeks. A day shows its number (today's on the
 accent) and as many things as its cell has room for, a line each with a rail
@@ -47,7 +53,9 @@ right corner: the week its Thursday falls in, whichever day weeks start on.
 on it is washed in the accent, stronger the fuller it is (one, two, three,
 four or more), so the full weeks and the open ones show before a number is
 read; beside the year a sentence says how much is on it and which month is
-fullest. Pressing a day opens its month on that day. The counts come from
+fullest. The year opens scrolled to the chosen day's month, and a new year or
+a new day brings that month back into view. Pressing a day opens its month on
+that day. The counts come from
 `takumi calendar list --from --to` for the year; reminders and timers are not
 counted.
 

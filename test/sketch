@@ -37,6 +37,7 @@ FAKE
 cat > "$t/bin/wl-copy" <<'FAKE'
 #!/bin/sh
 printf 'wl-copy %s\n' "$*" >> "$FAKE/calls"
+[ -e "$FAKE/copy-fails" ] && { cat > /dev/null; echo "Failed to connect to a Wayland server: No such file or directory" >&2; exit 1; }
 cat > "$FAKE/clipboard"
 FAKE
 # The clipboard to paste from: the types in $FAKE/types, each one's bytes in $FAKE/clip.<type with / as _>.
@@ -155,6 +156,12 @@ check "copy: the picture, as a picture" '[[ "$(run copy "$s")" == "0|Copied the 
 check "copy again: the picture is not drawn again when the sketch has not changed" '! grep -q "^python" "$FAKE/calls"'
 sleep 1; touch "$s"; : > "$FAKE/calls"; run copy "$s" >/dev/null
 check "copy after a change: drawn again" 'grep -q "^python" "$FAKE/calls"'
+touch "$FAKE/copy-fails"
+said=$("$repo/commands/sketch/copy" "$s" 2>&1 </dev/null) && rc=0 || rc=$?
+check "copy refused by the clipboard: 1, in our words, nothing of wl-copy's own ($said)" '(( rc == 1 )) && [[ "$said" == "The sketch could not be put on the clipboard" ]]'
+said=$(printf '[{"kind":"pen","points":[[0,0]]}]' | "$repo/commands/sketch/copy" --parts 2>&1) && rc=0 || rc=$?
+check "copy --parts refused: 1, in our words ($said)" '(( rc == 1 )) && [[ "$said" == "The parts could not be put on the clipboard" ]]'
+rm -f "$FAKE/copy-fails"
 check "copy: usage, no sketch" '[[ "$(run copy)" == 2\|usage:* && "$(run copy "$t/other.json")" == 2\|* ]]'
 
 mkdir -p "$HOME/Documents"; echo "$HOME/Documents/plan" > "$FAKE/chosen"

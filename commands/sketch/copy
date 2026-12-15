@@ -10,25 +10,26 @@ set -euo pipefail
 # The picture beside it (drawn again when the sketch is newer), on white paper so it reads in a dark chat too; wl-copy
 # holds it until something else is copied. With --parts, the parts Sketch has chosen, read as JSON from standard
 # input (their pictures named in full), go on the clipboard as Sketch's own, for takumi sketch paste. Exit status:
-# 0 copied · 1 wl-copy is missing, or it could not be drawn · 2 usage, no such sketch, or parts that are not parts
+# 0 copied · 1 wl-copy is missing or refused it, or it could not be drawn · 2 usage, no such sketch, or parts that are not parts
 # · 3 nothing drawn yet. See docs/sketch.md.
 here=$(dirname "$(readlink -f "$0")")
-for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/sketch.sh"; break; }; done
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/sketch.sh" ]] && { . "$l/words.sh"; . "$l/sketch.sh"; break; }; done
 declare -F sketch_png >/dev/null || { echo "takumi: the sketch library is missing" >&2; exit 1; }
 (( $# == 1 )) || { echo "usage: takumi sketch copy <sketch.json> | --parts" >&2; exit 2; }
 if [[ "$1" == --parts ]]; then
-  command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1; }
+  command -v wl-copy >/dev/null || { words "Copying needs wl-clipboard" >&2; exit 1; }
   parts=$(jq -c 'select(type == "array" and length > 0 and all(.[]; type == "object" and (.kind | type) == "string"))
                  | { takumi: "sketch-parts", items: . }' 2>/dev/null) || parts=""
-  [[ -n "$parts" ]] || { echo "Those are not parts of a sketch" >&2; exit 2; }
-  printf '%s' "$parts" | wl-copy --type "$sketch_parts_type"
-  echo "Copied: paste them into a sketch"
+  [[ -n "$parts" ]] || { words "Those are not parts of a sketch" >&2; exit 2; }
+  printf '%s' "$parts" | wl-copy --type "$sketch_parts_type" 2>/dev/null || { words "The parts could not be put on the clipboard" >&2; exit 1; }
+  words "Copied: paste them into a sketch"
   exit 0
 fi
 [[ "$1" != -* ]] || { echo "usage: takumi sketch copy <sketch.json> | --parts" >&2; exit 2; }
-json=$(sketch_json "$1") || { echo "$(basename "$1") is not a sketch" >&2; exit 2; }
-command -v wl-copy >/dev/null || { echo "Copying needs wl-clipboard" >&2; exit 1; }
+json=$(sketch_json "$1") || { words "{file} is not a sketch" file="$(basename "$1")" >&2; exit 2; }
+command -v wl-copy >/dev/null || { words "Copying needs wl-clipboard" >&2; exit 1; }
 rc=0; png=$(sketch_png "$json") || rc=$?
-(( rc == 0 )) || { sketch_said "$rc" >&2; (( rc == 3 || rc == 4 )) && exit 3; exit 1; }
-wl-copy --type image/png < "$png"
-echo "Copied the sketch: paste it in a message or a document"
+(( rc == 0 )) || { words "$(sketch_said "$rc")" >&2; (( rc == 3 || rc == 4 )) && exit 3; exit 1; }
+# What wl-copy says when it fails is its own, in English: the window shows a sentence of ours instead.
+wl-copy --type image/png < "$png" 2>/dev/null || { words "The sketch could not be put on the clipboard" >&2; exit 1; }
+words "Copied the sketch: paste it in a message or a document"

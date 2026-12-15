@@ -1,8 +1,9 @@
 // Where everyone is: the people who have a city, on the world as it is lit now, each place tied to its name
 // and the time there; a sentence that counts them; and under the map a line a place with who is there.
-// Pressing a place's line opens the first person in it. A person whose city the Clock's table of cities
-// cannot place is counted in the sentence and listed under the map, without a point. Nothing here is asked
-// of anyone: the places come from the cities you wrote, the time from this computer's clock.
+// Pressing a place's line opens the first person in it. A person whose city gives no time zone (a town the
+// tables do not know) is counted apart and listed after the others, without a point or a time; a person
+// with no city at all is only counted. Nothing here is asked of anyone: the places come from the cities you
+// wrote, the time from this computer's clock.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -17,34 +18,44 @@ Item {
     property var people: []                  // those on show (the list as it is found)
     signal picked(string id)
 
-    // The places: people with a time, gathered by city. { name, offset, diff, lat, lon, ids, names, dark }
+    // The places, gathered by city: first those with a time, by how far ahead they are; then the cities that
+    // give no time zone (zoneless), by name. { name, offset, diff, lat, lon, ids, names, dark, zoneless }
     readonly property var places: {
-        const by = {}, out = [], sub = Sun.subsolarPoint(store ? store.clock : 0);
+        const by = {}, out = [], lost = [], sub = Sun.subsolarPoint(store ? store.clock : 0);
         for (const p of people) {
-            if (p.offset === null || p.offset === undefined) continue;
-            const name = p.city || p.zone || "";
+            const timed = p.offset !== null && p.offset !== undefined;
+            const name = timed ? (p.city || p.zone || "") : (p.city || "");
             if (name === "") continue;
-            let at = by[name];
+            const key = (timed ? "t:" : "c:") + name;
+            let at = by[key];
             if (!at) {
-                const where = World.findCoords(p.city || "", "") || World.findCoords("", p.zone || "");
-                at = by[name] = { name: name, offset: p.offset, diff: p.diff || "", lat: where ? where.lat : null, lon: where ? where.lon : null,
-                                  ids: [], names: [], dark: where ? Sun.sunHeight(where.lat, where.lon, sub) < 0 : false };
-                out.push(at);
+                const where = timed ? (World.findCoords(p.city || "", "") || World.findCoords("", p.zone || "")) : null;
+                at = by[key] = { name: name, offset: timed ? p.offset : 0, diff: timed ? (p.diff || "") : "", lat: where ? where.lat : null, lon: where ? where.lon : null,
+                                 ids: [], names: [], dark: where ? Sun.sunHeight(where.lat, where.lon, sub) < 0 : false, zoneless: !timed };
+                (timed ? out : lost).push(at);
             }
             at.ids.push(p.id); at.names.push(p.name);
         }
-        return out.sort((a, b) => a.offset - b.offset || a.name.localeCompare(b.name));
+        return out.sort((a, b) => a.offset - b.offset || a.name.localeCompare(b.name))
+                  .concat(lost.sort((a, b) => a.name.localeCompare(b.name)));
     }
-    readonly property int placed: places.reduce((n, p) => n + p.ids.length, 0)
-    readonly property int nowhere: people.length - placed
-    readonly property int dark: places.reduce((n, p) => n + (p.dark ? p.ids.length : 0), 0)
+    readonly property var timedPlaces: places.filter(p => !p.zoneless)
+    readonly property int placed: timedPlaces.reduce((n, p) => n + p.ids.length, 0)
+    readonly property int zoneless: places.reduce((n, p) => n + (p.zoneless ? p.ids.length : 0), 0)
+    readonly property int nowhere: people.length - placed - zoneless
+    readonly property int dark: timedPlaces.reduce((n, p) => n + (p.dark ? p.ids.length : 0), 0)
     function said() {
         if (people.length === 0) return "";
-        if (placed === 0) return Words.tr("No one has a city yet. Give someone a city and they appear here.");
-        let out = Words.n(placed, "{n} person", "{n} people") + " " + Words.n(places.length, "in {n} place", "in {n} places");
-        out += " · " + (dark === 0 ? Words.tr("day for all of them") : dark === placed ? Words.tr("night for all of them") : Words.n(dark, "night for {n}", "night for {n}"));
-        if (nowhere > 0) out += " · " + Words.n(nowhere, "{n} without a city", "{n} without a city");
-        return out;
+        if (placed === 0 && zoneless === 0) return Words.tr("No one has a city yet. Give someone a city and they appear here.");
+        const out = [];
+        if (placed > 0) {
+            out.push(Words.n(placed, "{n} person", "{n} people") + " " + Words.n(timedPlaces.length, "in {n} place", "in {n} places"));
+            out.push(dark === 0 ? Words.tr("day for all of them") : dark === placed ? Words.tr("night for all of them") : Words.n(dark, "night for {n}", "night for {n}"));
+        }
+        if (zoneless > 0) out.push(Words.n(zoneless, "{n} whose city gives no time zone", "{n} whose city gives no time zone"));
+        if (nowhere > 0) out.push(Words.n(nowhere, "{n} without a city", "{n} without a city"));
+        // Each phrase holds together when the sentence wraps: "1 without a city" never splits after its number.
+        return out.map(b => b.replace(/ /g, "\u00a0")).join(" · ");
     }
 
     Item {
@@ -79,7 +90,7 @@ Item {
             anchors.left: parent.left; anchors.right: parent.right
             height: Math.min(Math.round(width * shape), Math.round(frame.height * Sizes.mapShare))
             visible: view.placed > 0
-            spots: view.places.filter(p => p.lat !== null).map(p => ({ lat: p.lat, lon: p.lon, count: p.ids.length,
+            spots: view.timedPlaces.filter(p => p.lat !== null).map(p => ({ lat: p.lat, lon: p.lon, count: p.ids.length,
                 label: p.name + "  " + Find.timeAt(view.store.clock, p.offset, view.store.twelve) + (p.ids.length > 1 ? "  " + p.ids.length : "") }))
         }
         Scroller {
@@ -96,11 +107,12 @@ Item {
                         id: line
                         required property var modelData
                         width: lines.width; height: Sizes.row
-                        accessibleName: modelData.name + ", " + modelData.names.join(", ")
+                        accessibleName: [modelData.name, modelData.names.join(", "), modelData.zoneless ? Words.tr("no time zone") : ""].filter(b => b !== "").join(", ")
                         onClicked: view.picked(modelData.ids[0])
                         Column {
                             anchors.left: parent.left; anchors.leftMargin: Sizes.inset
-                            anchors.right: clockThere.left; anchors.rightMargin: Style.stepGroup
+                            anchors.right: line.modelData.zoneless ? parent.right : clockThere.left
+                            anchors.rightMargin: line.modelData.zoneless ? Sizes.inset : Style.stepGroup
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Style.stepHair
                             Label { width: parent.width; text: line.modelData.names.join(", ") }
@@ -108,7 +120,9 @@ Item {
                                 width: parent.width
                                 dim: Style.textMicro
                                 font.pixelSize: Style.caption
-                                text: [line.modelData.name, line.modelData.diff, line.modelData.dark ? Words.tr("night there") : "",
+                                text: line.modelData.zoneless
+                                    ? [line.modelData.name, Words.tr("no time zone: a large city nearby gives their time")].join(" · ")
+                                    : [line.modelData.name, line.modelData.diff, line.modelData.dark ? Words.tr("night there") : "",
                                        line.modelData.lat === null ? Words.tr("not on the map") : ""].filter(b => b !== "").join(" · ")
                             }
                         }
@@ -116,7 +130,8 @@ Item {
                             id: clockThere
                             anchors.right: parent.right; anchors.rightMargin: Sizes.inset
                             anchors.verticalCenter: parent.verticalCenter
-                            text: Find.timeAt(view.store.clock, line.modelData.offset, view.store.twelve)
+                            visible: !line.modelData.zoneless
+                            text: line.modelData.zoneless ? "" : Find.timeAt(view.store.clock, line.modelData.offset, view.store.twelve)
                             pixelSize: Style.title
                             weight: Font.DemiBold
                             color: Theme.withAlpha(Theme.foreground, line.modelData.dark ? Style.textDim : 1)

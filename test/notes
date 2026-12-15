@@ -390,7 +390,38 @@ is("a note that is gone: said, and the desk is as it was", [e.ok, e.said, d.doc.
 if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
 JS
   check "the order the window does things in (shell/apps/Notes/Desk.js)" '"$node" "$t/desk.js" "$t/Desk.cjs"'
+
+  # --- A note drawn for reading (shell/apps/Notes/Read.js) ---
+  { sed '/^\.pragma/d' shell/apps/Notes/Read.js; echo 'module.exports = { blocks, inline, ticked };'; } > "$t/Read.cjs"
+  cat > "$t/read.js" <<'JS'
+const R = require(process.argv[2]);
+const bad = [];
+const is = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ": " + JSON.stringify(got) + " not " + JSON.stringify(want)); };
+const look = { mono: "JetBrains Mono", code: "#eeeeee" };
+const text = "Shopping\nBuy `a<b>_c` and **milk**, *soon*\nsecond line\n\n- [ ] eggs\n  - [x] bread [shop](https://a.b/?x=1&y=2)\n1. one\n> said\n```\n<b>**raw**</b>\n```\n---\nsnake_case and a\\*b";
+const b = R.blocks(text, look);
+is("the blocks, in order", b.map(x => x.kind), ["heading", "lines", "gap", "task", "task", "item", "quote", "code", "rule", "lines"]);
+is("the first line is the heading", [b[0].level, b[0].html], [1, "Shopping"]);
+is("code in the code face, its letters as they are; strong and emphasis; each line end kept",
+   b[1].html, "Buy <span style=\"font-family:'JetBrains Mono'; background-color:#eeeeee\">a&lt;b&gt;_c</span> and <b>milk</b>, <i>soon</i><br>second line");
+is("a box: open or ticked, how deep, and where its letter is", [b[3].done, b[3].depth, text.charAt(b[3].at), b[4].done, b[4].depth, text.charAt(b[4].at)], [false, 0, " ", true, 1, "x"]);
+is("a link, its address escaped once", b[4].html, "bread <a href=\"https://a.b/?x=1&amp;y=2\">shop</a>");
+is("a numbered item keeps its number", b[5].marker, "1.");
+is("a link in the colour given, a code span at the size given", R.inline("[x](y) `z`", { mono: "M", link: "#c0552f", codeSize: 14 }),
+   "<a href=\"y\"><font color=\"#c0552f\">x</font></a> <span style=\"font-family:'M'; font-size:14px\">z</span>");
+is("fenced code is left as it is", b[7].text, "<b>**raw**</b>");
+is("words inside a name are not emphasis; an escaped star is a star", b[9].html, "snake_case and a*b");
+is("ticking a box changes the one letter", R.ticked(text, b[3].at).split("\n")[4], "- [x] eggs");
+is("and clearing it", R.ticked(text, b[4].at).split("\n")[5], "  - [ ] bread [shop](https://a.b/?x=1&y=2)");
+is("what is not a box is not ticked", [R.ticked(text, 3), R.ticked(text, 0)], [null, null]);
+is("a heading marked as one keeps its level", R.blocks("Title\n## Part", look)[1], { kind: "heading", level: 2, html: "Part" });
+is("a fence never closed runs to the end", R.blocks("T\n```\nx\ny", look)[1], { kind: "code", text: "x\ny" });
+if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
+JS
+  check "a note drawn for reading: code, boxes, links and ticks (shell/apps/Notes/Read.js)" '"$node" "$t/read.js" "$t/Read.cjs"'
 else echo "   (node not installed; the window's own logic not run)"; fi
+check "a box ticked in Read is written into the note, and Ctrl+Z in Read clears it" 'grep -q "onTicked: Qt.callLater(page.tickBox, modelData.at)" shell/apps/Notes/NotesPage.qml && grep -q "page.untick()" shell/apps/Notes/NotesPage.qml && grep -q "edit.insert(at, next.charAt(at))" shell/apps/Notes/NotesPage.qml'
+check "what an action said leaves the bar after a few seconds; a failure stays" 'grep -q "readonly property int hush: *5000" shell/apps/Notes/Sizes.qml && grep -q "onTriggered: if (!store.failed) store.said = \"\"" shell/apps/Notes/NotesModel.qml'
 
 # --- The window ---
 w="shell/apps/notes.qml shell/apps/Notes"

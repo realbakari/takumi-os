@@ -295,6 +295,7 @@ shell/apps/people.qml, shell/apps/People/   /usr/share/takumi/shell/apps/   the 
 default/applications/takumi-people.desktop  /usr/share/applications/        its app entry: the Palette row "People"
 default/app-faces/takumi-people.svg         /usr/share/takumi/app-faces/    its icon
 lib/people.sh                               /usr/share/takumi/lib/          the people kept, the time where each is, birthdays, vCards in and out
+default/clock/cities.tsv                    /usr/share/takumi/default/clock/   Takumi's table of cities: the time zone of a town zone.tab does not name, for People and the Clock
 ~/.config/takumi/people/people.json         the people you keep, yours alone (0600); moved here from ~/.local/share/takumi/people.json at its first reading
 ~/.config/takumi/people/photos/<id>.jpg     a person's photo (.jpg, .png or .webp): a copy of the picture chosen, yours alone (0600), gone with the person
 ~/Downloads/<name>.vcf                      a person saved as a vCard; People <date>.vcf for everyone

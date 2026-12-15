@@ -3,7 +3,8 @@
 // computer is talking to) and People (where everyone is). Land from Look/Land.js on a plain
 // equirectangular grid, 78° north to 58° south, over a faint grid of thirty degrees with the longitudes
 // written along the foot. It fills its width; with less height than that needs, the far north and south are
-// cut evenly. Each place's words are tied to its point by a short line (Look/Pins.js). Each line is the
+// cut evenly. Each place's words are tied to its point by a short line (Look/Pins.js), and laid over no
+// other point: a name with no room left is dropped and its point stays. Each line is the
 // shortest way over the globe, which on a flat map bends toward the poles and, across the Pacific, leaves by
 // one edge and comes back by the other. Night lies over the land where it is night now (Look/Sun.js),
 // redrawn every five minutes. It paints when what it is given changes, not on a clock of its own.
@@ -132,7 +133,15 @@ Item {
 
             // The places: a dot, the country and how many, tied by a hairline (Look/Pins.js).
             ctx.font = "500 " + Style.caption + "px '" + Style.uiFamily + "'";
-            var taken = [];
+            // Every point's room is taken before any name looks for its own, so no name is laid over a point
+            // drawn after it.
+            var taken = [], dotRoom = Style.spaceReal(3.5) + 3;
+            function hold(lat, lon) {
+                var x = px(lon), y = Math.max(4, Math.min(h - 4, py(lat)));
+                taken.push({ x: x - dotRoom, y: y - dotRoom, w: dotRoom * 2, h: dotRoom * 2 });
+            }
+            if (map.here) hold(map.here.lat, map.here.lon);
+            for (var d = 0; d < spots.length; d++) hold(spots[d].lat, spots[d].lon);
             function pin(lat, lon, name, ink, dot) {
                 Pins.pin(ctx, taken, w, h, px(lon), py(lat), name, { ink: ink, ground: Theme.background, tie: Theme.withAlpha(ink, 0.45),
                     dot: dot, gap: Style.space(16), tall: Style.caption + 2 });
@@ -142,8 +151,11 @@ Item {
                 ctx.beginPath(); ctx.arc(px(map.here.lon), py(map.here.lat), Style.spaceReal(9), 0, Math.PI * 2); ctx.stroke();
                 pin(map.here.lat, map.here.lon, map.here.city, Theme.accent, Style.spaceReal(3.5));
             }
-            for (var k = 0; k < spots.length; k++) {
-                var q = spots[k], hot = lit(q);
+            // Lit first, then the biggest, then north to south: a name above takes its line before the one
+            // under it, so in a cluster the names fall in the order of their points and their ties do not cross.
+            var order = spots.slice().sort(function(a, b) { return (lit(b) ? 1 : 0) - (lit(a) ? 1 : 0) || (b.count || 1) - (a.count || 1) || b.lat - a.lat; });
+            for (var k = 0; k < order.length; k++) {
+                var q = order[k], hot = lit(q);
                 pin(q.lat, q.lon, q.label, hot ? Theme.accent : Theme.withAlpha(Theme.foreground, picked ? Style.textFaint : 1), Style.spaceReal(2.5));
             }
         }

@@ -11,7 +11,10 @@ a finger or the mouse, each treated the same. "sketch", "draw", "whiteboard",
 own titled "Sketch", started by `takumi sketch open`. The paper fills it:
 white whatever the theme, as the page a sketch ends up on, plain or with
 faint dots, squares or lines that move as the paper moves. Three small
-capsules float at the top, in the theme's surface:
+bars float at the top, in the theme's surface, with a row's corner
+(`Style.rowRadius`; capsules are the Core's alone), each tool inside with the
+corner that leaves (`Sizes.toolRadius`), and Use it, the zoom and what a verb
+said with a text button's (`Style.buttonRadius`):
 
 - **New**, **Recent** and **Paper** on the left. Recent opens a strip of the
   sketches in `~/Pictures/Sketches`, the last changed first; one opens where
@@ -26,7 +29,8 @@ capsules float at the top, in the theme's surface:
   a second's hover, and its neighbours' at once while one is showing.
 - **Use it** on the right: Copy as image (Super+C), Save as PNG… (Super+S),
   Save as PDF… (Super+Shift+S), Send to phone, Share nearby, Put into a PDF…,
-  Make this my signature.
+  Make this my signature. In a window too short for all of them, the menu
+  stops above the window's edge and its verbs scroll inside it.
 
 In a window too narrow for all three on one row, the tools take a row of
 their own under New and Use it, and what a verb said, Recent, Paper and Use
@@ -213,7 +217,8 @@ path.
 ## Using it
 
 - **Copy as image**: its picture on white paper, so it reads in a dark chat
-  too (`wl-copy --type image/png`).
+  too (`wl-copy --type image/png`). When the clipboard refuses it, Sketch
+  says so in its own words; what wl-copy prints is not shown.
 - **Save as PNG or PDF**: the file chooser, starting in Pictures with its
   name; a PDF is one page the sketch's size. Without a chooser it goes in
   Pictures, never over a file. Only into your home folder.
