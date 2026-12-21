@@ -3769,5 +3769,16 @@
   "Take a city out of your clocks, in Clock and in Today": "Tirar uma cidade dos seus relógios, no Relógio e em Hoje",
   "{n} update waits": "{n} atualização aguarda",
   "press to update": "pressione para atualizar",
-  "Restart to update": "Reiniciar para atualizar"
+  "Restart to update": "Reiniciar para atualizar",
+  "Could not read your calendar": "Não foi possível ler sua agenda",
+  "Could not read your people": "Não foi possível ler seus contatos",
+  "Could not read your notes": "Não foi possível ler suas notas",
+  "Could not read your focus": "Não foi possível ler seu foco",
+  "Could not read your day": "Não foi possível ler seu dia",
+  "Could not read your captures": "Não foi possível ler suas capturas",
+  "Could not read your routines": "Não foi possível ler suas rotinas",
+  "Could not read this computer": "Não foi possível ler este computador",
+  "Could not read this conversation": "Não foi possível ler esta conversa",
+  "Your folders could not be measured": "Não foi possível medir suas pastas",
+  "Could not make the code": "Não foi possível gerar o código"
 }

@@ -391,7 +391,7 @@ FocusScope {
                             visible: login.modelData.code === true
                             label: Words.tr("Code")
                             mono: true
-                            value: page.store.spaced(page.store.code(login.modelData.id)) || "…"
+                            value: page.store.spaced(page.store.code(login.modelData.id)) || (page.store.codesFailed ? Words.tr("Could not make the code") : "…")
                             Ring {
                                 anchors.verticalCenter: parent.verticalCenter
                                 period: login.modelData.period || 30
@@ -583,7 +583,7 @@ FocusScope {
                             id: digits
                             anchors.right: ring.left; anchors.rightMargin: Style.stepGroup
                             anchors.verticalCenter: parent.verticalCenter
-                            text: page.store.spaced(page.store.code(entry.modelData.id)) || "…"
+                            text: page.store.spaced(page.store.code(entry.modelData.id)) || (page.store.codesFailed ? Words.tr("Could not make the code") : "…")
                             color: ring.remaining <= 5 && ring.remaining > 0 ? Theme.waitingText : Theme.foreground
                             font.family: Style.monoFamily
                             font.pixelSize: Style.heading

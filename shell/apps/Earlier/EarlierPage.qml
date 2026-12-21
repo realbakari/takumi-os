@@ -289,4 +289,14 @@ FocusScope {
             visible: footRow.x + footRow.childrenRect.width + Style.space(24) + implicitWidth + page.pad <= foot.width
         }
     }
+
+    // The first reading failed: say so in place of a blank page, with the reason and Try again.
+    ReadFailed {
+        anchors.centerIn: parent
+        z: 3
+        visible: !!page.earlier && !page.earlier.loaded && page.earlier.readFailed
+        title: Words.tr("Could not read your day")
+        why: page.earlier ? page.earlier.readWhy : ""
+        onRetry: page.earlier.load()
+    }
 }

@@ -24,6 +24,8 @@ Item {
     property var routines: []
     property ListModel routineModel: ListModel {}   // the same, as {rid, json}, for the page
     property bool routinesRead: false
+    property bool routinesFailed: false        // the first listing failed: the page says so, with Try again
+    property string routinesWhy: ""
     readonly property string home: Quickshell.env("HOME")
     readonly property string transcript: home + "/.local/state/takumi/intent/transcript.jsonl"
 
@@ -117,10 +119,15 @@ Item {
         id: lister
         property int gen: 0
         command: ["takumi", "routine", "list", "--json"]
+        stderr: StdioCollector { id: listerErr }
         stdout: StdioCollector {
             onStreamFinished: {
                 if (lister.gen !== book.routinesGen) return;
-                try { book.routines = JSON.parse(this.text); book.routinesRead = true; } catch (e) { return; /* keep the last reading */ }
+                try { book.routines = JSON.parse(this.text); book.routinesRead = true; book.routinesFailed = false; }
+                catch (e) {
+                    if (!book.routinesRead) { book.routinesFailed = true; book.routinesWhy = (listerErr.text || "").trim().split("\n")[0]; }
+                    return;   /* keep the last reading */
+                }
                 // In place, as the conversations are: a routine being edited keeps its open section.
                 const ids = book.routines.map(r => r.id);
                 for (let i = book.routineModel.count - 1; i >= 0; i--) if (ids.indexOf(book.routineModel.get(i).rid) < 0) book.routineModel.remove(i);

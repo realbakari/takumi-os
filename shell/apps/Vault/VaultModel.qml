@@ -13,6 +13,7 @@ QtObject {
     property var logins: []          // [{ id, name, username, url, notes, code }]
     property var codes: []           // [{ id, issuer, account, period, digits }]
     property var now: ({})           // id -> { code, next, period, step }: the code and the stretch of time it is for
+    property bool codesFailed: false         // the codes could not be made: say so, never "…" for ever
     property string store: ""        // "keyring" or "file"
     property bool loaded: false
     property string problem: ""      // the list could not be read: nothing is shown, nothing is written
@@ -121,11 +122,12 @@ QtObject {
                     const at = Math.floor(Date.now() / 1000), next = {};
                     for (const c of JSON.parse(text)) next[c.id] = { code: c.code, next: c.next || "", period: c.period, step: Math.floor(at / c.period) };
                     model.now = next;
+                    model.codesFailed = false;
                 } catch (e) { console.warn("Vault could not read the code list"); }
             }
         }
         stderr: StdioCollector { onStreamFinished: { if (text.trim()) console.warn("Vault could not refresh codes"); } }
-        onExited: code => { if (code !== 0) console.warn("vault codes: status", code); }
+        onExited: code => { if (code !== 0) { model.codesFailed = true; console.warn("vault codes: status", code); } }
     }
     property Process showProc: Process {
         property string id: ""

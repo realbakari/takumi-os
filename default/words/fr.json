@@ -3772,5 +3772,16 @@
   "Take a city out of your clocks, in Clock and in Today": "Retirer une ville de vos horloges, dans Horloge et Aujourd’hui",
   "{n} update waits": "{n} mise à jour attend",
   "press to update": "appuyez pour mettre à jour",
-  "Restart to update": "Redémarrer pour mettre à jour"
+  "Restart to update": "Redémarrer pour mettre à jour",
+  "Could not read your calendar": "Impossible de lire ton calendrier",
+  "Could not read your people": "Impossible de lire tes contacts",
+  "Could not read your notes": "Impossible de lire tes notes",
+  "Could not read your focus": "Impossible de lire ta concentration",
+  "Could not read your day": "Impossible de lire ta journée",
+  "Could not read your captures": "Impossible de lire tes captures",
+  "Could not read your routines": "Impossible de lire tes routines",
+  "Could not read this computer": "Impossible de lire cet ordinateur",
+  "Could not read this conversation": "Impossible de lire cette conversation",
+  "Your folders could not be measured": "Impossible de mesurer tes dossiers",
+  "Could not make the code": "Impossible de créer le code"
 }

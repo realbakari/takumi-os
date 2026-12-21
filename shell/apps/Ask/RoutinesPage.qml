@@ -59,4 +59,12 @@ Item {
         }
         AskButton { anchors.horizontalCenter: parent.horizontalCenter; text: Words.tr("Ask for something"); onClicked: page.ask() }
     }
+    // The first listing failed: say so in place of an empty page, with the reason and Try again.
+    ReadFailed {
+        anchors.centerIn: parent
+        visible: !page.store.routinesRead && page.store.routinesFailed
+        title: Words.tr("Could not read your routines")
+        why: page.store.routinesWhy
+        onRetry: page.store.readRoutines()
+    }
 }

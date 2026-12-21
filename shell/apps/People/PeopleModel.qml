@@ -16,6 +16,8 @@ Scope {
     property int here: 0                     // this computer's seconds east of UTC
     property string problem: ""              // why the file cannot be read; then nobody is listed
     property bool loaded: false              // the list has been read once: only then is a page drawn
+    property bool readFailed: false          // the first reading failed: the page says so, with Try again
+    property string readWhy: ""              // the reason the command gave, its first line
     property string busy: ""                 // the action running: save, remove, pin, export, exportAll, import, email, copy, photo
     property string said: ""                 // what the last action said
     property string saidBy: ""               // and which action that was
@@ -43,6 +45,7 @@ Scope {
     property bool again: false
     Process {
         id: reader
+        stderr: StdioCollector { id: readerErr; onStreamFinished: if (store.readFailed) store.readWhy = (this.text || "").trim().split("\n")[0] }
         command: ["takumi", "people", "list"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -55,8 +58,8 @@ Scope {
                     store.here = v.offset ?? 0;
                     store.people = v.people;
                     store.clock = Date.now() / 1000;
-                    store.loaded = true;
-                }
+                    store.loaded = true; store.readFailed = false;
+                } else if (!store.loaded) { store.readFailed = true; store.readWhy = (readerErr.text || "").trim().split("\n")[0]; }
                 if (store.again) { store.again = false; store.read(); }
             }
         }

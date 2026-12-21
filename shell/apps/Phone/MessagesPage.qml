@@ -62,7 +62,7 @@ Item {
              : page.ps.threadsState === "ok" ? Words.tr("No texts on {name} yet", { name: page.ps.name })
              : Words.tr("Asking {name} for its texts…", { name: page.ps.name })
         detail: !page.ps ? "" : page.blocked !== "" ? page.blocked
-              : page.ps.threadsState === "failed" ? Words.tr("It may be locked, or busy. Unlock it, and look again.")
+              : page.ps.threadsState === "failed" ? (page.ps.threadsWhy || Words.tr("It may be locked, or busy. Unlock it, and look again."))
               : page.ps.threadsState === "ok" ? Words.tr("Conversations show here once the phone has some. A new text also comes into the Core as it arrives.")
               : Words.tr("The first time can take a few seconds while the phone gathers them.")
         verb: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected && page.ps.feature("texts") === "off" ? Words.tr("Turn on texts") : "")
@@ -157,6 +157,14 @@ Item {
             text: Words.tr("Asking {name} for this conversation…", { name: page.ps ? page.ps.name : "" })
             dim: Style.textFaint
             font.pixelSize: Style.body
+        }
+        // The conversation could not be read: say why, and offer to ask again, rather than a blank page.
+        ReadFailed {
+            anchors.centerIn: lines
+            visible: !!page.ps && !page.ps.messagesLoading && page.ps.messagesWhy !== "" && page.ps.messages.length === 0
+            title: Words.tr("Could not read this conversation")
+            why: page.ps ? page.ps.messagesWhy : ""
+            onRetry: page.ps.loadMessages()
         }
         ListView {
             id: lines

@@ -157,6 +157,15 @@ ShellRoot {
                     }
                 }
 
+                // The first listing failed: say so in place of an empty library, with the reason and Try again.
+                ReadFailed {
+                    anchors.centerIn: parent
+                    z: 3
+                    visible: !store.loaded && store.readFailed
+                    title: Words.tr("Could not read your captures")
+                    why: store.readWhy
+                    onRetry: store.refresh()
+                }
                 Detail {
                     id: pane
                     // With nothing captured yet the library is empty, so the pane, and its words on how captures

@@ -14,6 +14,8 @@ Item {
     property var byPath: ({})
     property var where: ({})           // path -> [day, index] in days
     property bool loaded: false
+    property bool readFailed: false    // the first listing failed: the window says so, with Try again
+    property string readWhy: ""
     property bool recording: false     // a recording runs: its file joins when it is saved
     property string selected: ""
     property var current: null         // the selected capture
@@ -42,7 +44,11 @@ Item {
         command: ["takumi", "studio", "list"]
         onStarted: lines = []
         stdout: SplitParser { onRead: line => lister.lines.push(line) }
-        onExited: (code, status) => { if (code === 0) lib.apply(lister.lines); }
+        stderr: StdioCollector { id: listerErr }
+        onExited: (code, status) => {
+            if (code === 0) { lib.apply(lister.lines); lib.readFailed = false; }
+            else if (!lib.loaded) { lib.readFailed = true; lib.readWhy = (listerErr.text || "").trim().split("\n")[0]; }
+        }
     }
     // The small pictures and measures still missing, made one by one; each line replaces the capture's.
     Process {

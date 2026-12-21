@@ -3843,5 +3843,16 @@
   "Take a city out of your clocks, in Clock and in Today": "Ondoa mji kwenye saa zako, kwenye Saa na Leo",
   "{n} update waits": "Sasisho {n} linasubiri",
   "press to update": "bonyeza kusasisha",
-  "Restart to update": "Washa upya kusasisha"
+  "Restart to update": "Washa upya kusasisha",
+  "Could not read your calendar": "Kalenda yako haikuweza kusomwa",
+  "Could not read your people": "Watu wako hawakuweza kusomwa",
+  "Could not read your notes": "Madokezo yako hayakuweza kusomwa",
+  "Could not read your focus": "Umakini wako haukuweza kusomwa",
+  "Could not read your day": "Siku yako haikuweza kusomwa",
+  "Could not read your captures": "Picha na rekodi zako hazikuweza kusomwa",
+  "Could not read your routines": "Taratibu zako hazikuweza kusomwa",
+  "Could not read this computer": "Kompyuta hii haikuweza kusomwa",
+  "Could not read this conversation": "Mazungumzo haya hayakuweza kusomwa",
+  "Your folders could not be measured": "Folda zako hazikuweza kupimwa",
+  "Could not make the code": "Msimbo haukuweza kutengenezwa"
 }

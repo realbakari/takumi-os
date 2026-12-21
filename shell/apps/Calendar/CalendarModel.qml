@@ -32,6 +32,8 @@ Scope {
     property int fullMonth: -1               // and its fullest month (0 January), -1 when the year is empty
     property string problem: ""              // why your events or calendars cannot be read; then nothing is written
     property bool loaded: false              // the days have been read once: only then is a page drawn
+    property bool readFailed: false          // the first reading failed: the page says so, with Try again
+    property string readWhy: ""              // the reason the command gave, its first line
     property string asked: Quickshell.env("TAKUMI_CALENDAR_DAY") || "today"   // the month to read: a day in it, its key, or today
     property bool repick: true               // the month asked for is another one: its own day is chosen
     property string chosen: ""               // the day on show, as the command names it
@@ -47,6 +49,7 @@ Scope {
     property bool again: false
     Process {
         id: reader
+        stderr: StdioCollector { id: readerErr; onStreamFinished: if (store.readFailed) store.readWhy = (this.text || "").trim().split("\n")[0] }
         command: ["takumi", "calendar", "list", "--month", store.asked, "--agenda", String(Sizes.agendaDays)]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -67,8 +70,8 @@ Scope {
                     if (store.repick || !here) store.chosen = v.month.pick;
                     store.repick = false;
                     store.asked = v.month.key;
-                    store.loaded = true;
-                }
+                    store.loaded = true; store.readFailed = false;
+                } else if (!store.loaded) { store.readFailed = true; store.readWhy = (readerErr.text || "").trim().split("\n")[0]; }
                 if (store.again) { store.again = false; store.read(); }
             }
         }

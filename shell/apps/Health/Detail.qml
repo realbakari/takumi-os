@@ -104,6 +104,14 @@ Item {
                     font.pixelSize: Style.caption
                     dim: Style.textDim
                 }
+                Label {
+                    width: parent.width
+                    visible: !!detail.health && detail.health.spaceLoaded && detail.health.spaceWhy !== ""
+                    text: detail.health ? detail.health.spaceWhy : ""
+                    font.pixelSize: Style.caption
+                    dim: Style.textDim
+                    wrapMode: Text.WordWrap
+                }
                 Repeater {
                     model: detail.kind === "storage" && detail.health ? detail.health.space : []
                     LineRow {

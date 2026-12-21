@@ -19,6 +19,8 @@ Item {
     id: page
     property Talk talk: null
     property var reading: null          // takumi model --json: {computer, models, loaded}
+    property bool readFailed: false
+    property string readWhy: ""
     property string asked: ""           // the model a command was started for, while it runs
     property string confirmDelete: ""   // the model whose Delete was pressed once
     signal run(var argv, string name)
@@ -53,11 +55,15 @@ Item {
     Process {
         id: reader
         command: ["takumi", "model", "--json"]
-        stdout: StdioCollector { onStreamFinished: { try { page.reading = JSON.parse(text); } catch (e) {} } }
+        stdout: StdioCollector { onStreamFinished: { try { page.reading = JSON.parse(text); page.readFailed = false; } catch (e) {} } }
+        stderr: StdioCollector { id: readerErr }
+        // Never "Reading this computer…" for ever: a failed reading says so, with the reason, and Try again.
+        onExited: (code, status) => { if (code !== 0 && !page.reading) { page.readFailed = true; page.readWhy = (readerErr.text || "").trim().split("\n")[0]; } }
     }
 
     Item {
         id: viewport
+        visible: !page.readFailed || page.reading !== null
         anchors { fill: parent; margins: AskStyle.pad }
         clip: true
         property real offset: 0
@@ -337,5 +343,12 @@ Item {
                 text: Words.tr("Models come from ollama.com and run in Ollama, on this computer only. The list is Takumi's: models that call tools, which is how the assistant acts. takumi model says the same in a terminal.")
             }
         }
+    }
+    ReadFailed {
+        anchors.centerIn: parent
+        visible: page.readFailed && page.reading === null
+        title: Words.tr("Could not read this computer")
+        why: page.readWhy
+        onRetry: { page.readFailed = false; page.read(); }
     }
 }

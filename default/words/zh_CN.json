@@ -3691,5 +3691,16 @@
   "Take a city out of your clocks, in Clock and in Today": "把城市从你的时钟中移除（时钟和今天）",
   "{n} update waits": "{n} 个更新待安装",
   "press to update": "按下以更新",
-  "Restart to update": "重启以更新"
+  "Restart to update": "重启以更新",
+  "Could not read your calendar": "无法读取你的日历",
+  "Could not read your people": "无法读取你的联系人",
+  "Could not read your notes": "无法读取你的笔记",
+  "Could not read your focus": "无法读取你的专注记录",
+  "Could not read your day": "无法读取这一天",
+  "Could not read your captures": "无法读取你的截图和录屏",
+  "Could not read your routines": "无法读取你的例程",
+  "Could not read this computer": "无法读取这台电脑的信息",
+  "Could not read this conversation": "无法读取这段对话",
+  "Your folders could not be measured": "无法测量你的文件夹",
+  "Could not make the code": "无法生成验证码"
 }

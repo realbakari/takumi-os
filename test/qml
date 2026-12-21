@@ -189,5 +189,17 @@ done
 grep -q '    Popover {' shell/apps/Files/Menu.qml || { echo "Files' menu draws its own card: use Parts/Popover.qml"; status=1; }
 grep -q '^Sheet {' shell/apps/Health/ReportSheet.qml || { echo "the health report draws its own sheet: use Parts/Sheet.qml"; status=1; }
 
+# An app whose first reading fails says so, with the reason and Try again, never a blank window or a line that
+# says it is loading for ever (Parts/ReadFailed.qml).
+for f in shell/apps/Calendar/CalendarPage.qml shell/apps/People/PeoplePage.qml shell/apps/Notes/NotesPage.qml \
+         shell/apps/Focus/FocusPage.qml shell/apps/Earlier/EarlierPage.qml shell/apps/studio.qml \
+         shell/apps/Ask/ModelsPage.qml shell/apps/Ask/RoutinesPage.qml shell/apps/Phone/MessagesPage.qml; do
+  grep -q "ReadFailed {" "$f" || { echo "$f shows nothing when its first reading fails: use Parts/ReadFailed.qml"; status=1; }
+done
+for f in shell/apps/Calendar/CalendarModel.qml shell/apps/People/PeopleModel.qml shell/apps/Notes/NotesModel.qml \
+         shell/apps/Focus/FocusModel.qml shell/apps/Earlier/EarlierModel.qml shell/apps/Studio/Library.qml; do
+  grep -q "readFailed = true" "$f" || { echo "$f never marks a failed first reading"; status=1; }
+done
+
 echo "   $(echo "$qml" | wc -l | tr -d ' ') shell files, $(echo "$used" | wc -w | tr -d ' ') icons, $(echo "$glyphs" | wc -w | tr -d ' ') row glyphs, tokens checked"
 exit $status

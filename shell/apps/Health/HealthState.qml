@@ -29,6 +29,7 @@ Item {
     readonly property var current: byId[selected] ?? (shown.length ? shown[0] : null)
     property var space: []             // what fills the disk, biggest first
     property bool spaceLoaded: false
+    property string spaceWhy: ""             // the folders could not be measured: why, in place of "Measuring…"
     property real checkedAt: 0         // when every area was last read (ms)
     property alias talk: talker
     property bool report: false        // the report's sheet is open
@@ -55,9 +56,14 @@ Item {
         id: spacer
         command: ["takumi", "health", "space"]
         stdout: StdioCollector { id: spaceOut }
+        stderr: StdioCollector { id: spaceErr }
         onExited: code => {
-            if (code !== 0) return;
-            try { store.space = JSON.parse(spaceOut.text); } catch (e) { store.space = []; }
+            if (code !== 0) {
+                store.space = []; store.spaceLoaded = true;
+                store.spaceWhy = (spaceErr.text || "").trim().split("\n")[0] || Words.tr("Your folders could not be measured");
+                return;
+            }
+            try { store.space = JSON.parse(spaceOut.text); store.spaceWhy = ""; } catch (e) { store.space = []; store.spaceWhy = Words.tr("Your folders could not be measured"); }
             store.spaceLoaded = true;
         }
     }

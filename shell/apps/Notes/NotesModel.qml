@@ -17,6 +17,8 @@ Scope {
     property int total: 0                    // how many there are, found or not
     property string problem: ""              // why the folder cannot be read; then nothing is listed
     property bool loaded: false              // the list has been read once
+    property bool readFailed: false          // the first reading failed: the page says so, with Try again
+    property string readWhy: ""              // the reason the command gave, its first line
     property string query: ""                // what is being looked for
 
     // The open note, as Desk.js has it.
@@ -74,6 +76,7 @@ Scope {
     property string listedQuery: ""          // the query whose rows are actually on screen
     Process {
         id: reader
+        stderr: StdioCollector { id: readerErr; onStreamFinished: if (store.readFailed) store.readWhy = (this.text || "").trim().split("\n")[0] }
         stdout: StdioCollector {
             onStreamFinished: {
                 let v = null;
@@ -86,9 +89,9 @@ Scope {
                     const now = JSON.stringify(v.notes);
                     if (now !== store.listed) { store.listed = now; store.notes = v.notes; }
                     store.listedQuery = store.query;
-                    store.loaded = true;
+                    store.loaded = true; store.readFailed = false;
                     store.listRead();
-                }
+                } else if (!store.loaded) { store.readFailed = true; store.readWhy = (readerErr.text || "").trim().split("\n")[0]; }
                 if (store.again) { store.again = false; Qt.callLater(store.read); }
             }
         }

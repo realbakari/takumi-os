@@ -218,6 +218,7 @@ Item {
     readonly property var current: threads.find(t => String(t.thread) === openThread) ?? null
     property var messages: []              // the open conversation: {uid, body, time, mine, failed, from, attachments}
     property bool messagesLoading: false
+    property string messagesWhy: ""          // why the open conversation could not be read; "" once it is
     property var drafts: ({})
     property var pending: ({})
     readonly property string sending: pending[openThread] ?? ""
@@ -244,7 +245,7 @@ Item {
     function openConversation(t) {
         if (String(t) === openThread) return;
         openThread = String(t);
-        messages = [];
+        messages = []; messagesWhy = "";
         loadMessages();
     }
     property var messagesJob: null
@@ -256,7 +257,8 @@ Item {
             messagesJob = null;
             messagesLoading = false;
             if (want !== openThread) { loadMessages(); return; }
-            if (code !== 0) return;
+            if (code !== 0) { if (!messages.length) messagesWhy = told(code, out, err, Words.tr("{name} did not answer", { name: name })); return; }
+            messagesWhy = "";
             const list = [];
             for (const l of out) { try { list.push(JSON.parse(l)); } catch (e) {} }
             // A text just sent stays shown until the phone's own copy of it arrives.

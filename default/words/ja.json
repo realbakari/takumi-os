@@ -3697,5 +3697,16 @@
   "Take a city out of your clocks, in Clock and in Today": "都市を時計から外します (時計と今日)",
   "{n} update waits": "{n} 件のアップデートが待っています",
   "press to update": "押してアップデート",
-  "Restart to update": "再起動してアップデート"
+  "Restart to update": "再起動してアップデート",
+  "Could not read your calendar": "カレンダーを読み込めませんでした",
+  "Could not read your people": "連絡先を読み込めませんでした",
+  "Could not read your notes": "メモを読み込めませんでした",
+  "Could not read your focus": "集中の記録を読み込めませんでした",
+  "Could not read your day": "この日の記録を読み込めませんでした",
+  "Could not read your captures": "キャプチャを読み込めませんでした",
+  "Could not read your routines": "ルーティンを読み込めませんでした",
+  "Could not read this computer": "このコンピュータの情報を読み込めませんでした",
+  "Could not read this conversation": "この会話を読み込めませんでした",
+  "Your folders could not be measured": "フォルダの大きさを測れませんでした",
+  "Could not make the code": "コードを作成できませんでした"
 }

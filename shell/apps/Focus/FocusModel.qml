@@ -14,6 +14,8 @@ Scope {
     property var apps: []                    // every app a kind can open, read when the editor first needs them
     property var themes: []
     property bool loaded: false              // the session has been read once: only then is a page drawn
+    property bool readFailed: false          // the first reading failed: the page says so, with Try again
+    property string readWhy: ""              // the reason the command gave, its first line
     property string busy: ""                 // the action running: start, pause, resume, end, note, draft, kind, remove
     property string said: ""                 // what the last action said, under its button
     property bool failed: false              // and whether it failed: then it is red
@@ -46,6 +48,7 @@ Scope {
     property bool stateAgain: false
     Process {
         id: stateReader
+        stderr: StdioCollector { id: stateReaderErr; onStreamFinished: if (store.readFailed) store.readWhy = (this.text || "").trim().split("\n")[0] }
         command: ["takumi", "focus", "state"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -55,10 +58,10 @@ Scope {
                     const was = store.mode;
                     store.session = v;
                     store.clock = Date.now() / 1000;
-                    if (!store.loaded) { store.loaded = true; store.readWeek(); store.readKinds(); }
+                    if (!store.loaded) { store.loaded = true; store.readFailed = false; store.readWeek(); store.readKinds(); }
                     else if (was !== v.state) store.readWeek();
                     if (v.state !== "ended") { store.draft = ""; store.draftWhy = ""; }
-                }
+                } else if (!store.loaded) { store.readFailed = true; store.readWhy = (stateReaderErr.text || "").trim().split("\n")[0]; }
                 if (store.stateAgain) { store.stateAgain = false; store.readState(); }
             }
         }

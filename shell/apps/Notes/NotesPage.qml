@@ -667,4 +667,14 @@ FocusScope {
             }
         }
     }
+
+    // The first reading failed: say so in place of a blank page, with the reason and Try again.
+    ReadFailed {
+        anchors.centerIn: parent
+        z: 3
+        visible: !!page.store && !page.store.loaded && page.store.readFailed
+        title: Words.tr("Could not read your notes")
+        why: page.store ? page.store.readWhy : ""
+        onRetry: page.store.read()
+    }
 }

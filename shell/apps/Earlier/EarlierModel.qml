@@ -13,6 +13,8 @@ Scope {
     property var info: ({})                  // the day's words, the days around it, where each source stands
     property var moments: []                 // every moment of the day, in order of time
     property bool loaded: false              // the first day has been read: only then can it be empty
+    property bool readFailed: false          // the first reading failed: the page says so, with Try again
+    property string readWhy: ""              // the reason the command gave, its first line
     property string filter: "all"            // all, files, copies, messages, apps
     property string query: ""
     property var shown: []                   // the moments the filter and the search leave, each with its hour heading
@@ -51,11 +53,12 @@ Scope {
     property bool again: false
     Process {
         id: reader
+        stderr: StdioCollector { id: readerErr; onStreamFinished: if (store.readFailed) store.readWhy = (this.text || "").trim().split("\n")[0] }
         stdout: StdioCollector {
             onStreamFinished: {
                 let v = null;
                 try { v = JSON.parse(this.text); } catch (e) { v = null; }
-                if (v && v.moments) store.take(v);
+                if (v && v.moments) { store.take(v); store.readFailed = false; } else if (!store.loaded) { store.readFailed = true; store.readWhy = (readerErr.text || "").trim().split("\n")[0]; }
                 if (store.again) { store.again = false; store.load(); }
             }
         }
