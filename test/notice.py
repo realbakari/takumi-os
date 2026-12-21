@@ -134,12 +134,12 @@ Rectangle {
         for step in range(1, 11):
             QTest.mouseMove(view, start + QPoint(round(dx * step / 10), 0))
             QTest.qWait(30)
-        moved = card.property("flick")
+        moved = (card.property("flick"), card.property("fade"))
         QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, start + QPoint(dx, 0))
         QTest.qWait(400)
         return moved
-    moved = drag(40)
-    assert moved > 20 and card.property("fade") < 1, (moved, card.property("fade"))
+    moved, faded = drag(40)
+    assert moved > 20 and faded < 1, (moved, faded)
     assert root.property("result") == "" and card.property("flick") == 0, (root.property("result"), card.property("flick"))
     drag(-round(card.width() * 0.6))
     assert root.property("result") == "dismiss", root.property("result")

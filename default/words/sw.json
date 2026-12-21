@@ -1194,7 +1194,6 @@
   "This workspace has no name now": "Nafasi hii ya kazi haina jina sasa",
   "Thunderbolt devices need bolt, which is not installed.": "Vifaa vya Thunderbolt vinahitaji bolt, ambayo haijasakinishwa.",
   "To finish, run claude auth login in a terminal, then choose Use Claude for the assistant again.": "Kumaliza, endesha claude auth login kwenye terminal, kisha uchague Use Claude for the assistant tena.",
-  "Today has three clocks already: take one out first": "Leo tayari ina saa tatu: ondoa moja kwanza",
   "Today shows the weather once Open-Meteo answers": "Leo itaonyesha hali ya hewa Open-Meteo ikishajibu",
   "Trimming needs ffmpeg from Arch's packages. Install now? It asks for your password.": "Kukata kunahitaji ffmpeg kutoka kwenye vifurushi vya Arch. Isakinishwe sasa? Itaomba nenosiri lako.",
   "Trimming needs ffmpeg: run takumi video trim in the Core to install it": "Kukata kunahitaji ffmpeg: endesha takumi video trim kwenye Core ili kuisakinisha",
@@ -1284,7 +1283,6 @@
     "other": "Masasisho {n} yanasubiri"
   },
   "Add a VPN from a WireGuard (.conf) or OpenVPN (.ovpn) file; asks for its username and password when it needs them": "Ongeza VPN kutoka faili ya WireGuard (.conf) au OpenVPN (.ovpn); inauliza jina la mtumiaji na nenosiri inapovihitaji",
-  "Add a clock for another city to Today, with how far ahead or behind it is": "Ongeza kwenye Leo saa ya jiji jingine, na jinsi ilivyo mbele au nyuma",
   "Answer a text conversation on your phone; the phone sends it as its own": "Jibu mazungumzo ya ujumbe kwenye simu yako; simu inautuma kama wake",
   "App history for Earlier: turn it on or off, forget it, or say whether it is on": "Historia ya programu kwa Awali: iwashe au uizime, isahau, au sema kama imewashwa",
   "Ask the assistant to do something; it acts through Takumi's commands and asks once before anything risky": "Omba msaidizi afanye jambo; anatenda kupitia amri za Takumi na anauliza mara moja kabla ya jambo lolote la hatari",
@@ -1382,7 +1380,6 @@
   "Stop showing the weather in Today; Open-Meteo is not asked again": "Acha kuonyesha hali ya hewa kwenye Leo; Open-Meteo haiulizwi tena",
   "Switch to a theme by name and re-render the current phase": "Badili kwenda mandhari kwa jina lake na uchore upya kipindi cha sasa",
   "Tailscale: set it up and sign in, turn it off, or send your internet through one of your exit nodes": "Tailscale: iweke na uingie, izime, au pitisha intaneti yako kupitia moja ya nodi zako za kutokea",
-  "Take a city's clock out of Today": "Ondoa saa ya jiji kwenye Leo",
   "The USB drives and memory cards plugged in: how big, how full, and where each one is open": "Diski za USB na kadi za kumbukumbu zilizochomekwa: ukubwa, zimejaa kiasi gani, na kila moja imefunguliwa wapi",
   "The fonts in use and the families on this computer": "Fonti zinazotumika na familia zilizo kwenye kompyuta hii",
   "The keyboards you type with: list them, add or remove one, or switch to the next": "Kibodi unazoandikia: ziorodheshe, ongeza au ondoa moja, au badili kwenda inayofuata",
@@ -2635,8 +2632,6 @@
   "Looking for {place} on Open-Meteo…": "Inatafuta {place} kwenye Open-Meteo…",
   "{place} has several time zones: try {zones}": "{place} ina saa za eneo kadhaa: jaribu {zones}",
   "No time zone found for {place}": "Hakuna saa za eneo zilizopatikana kwa {place}",
-  "{clock} · in Today": "{clock} · kwenye Leo",
-  "{city} is in Today already": "{city} tayari iko kwenye Leo",
   "The time zone is already {city}'s: {time}": "Saa za eneo tayari ni za {city}: {time}",
   "Time zone: {city} · {time}": "Saa za eneo: {city} · {time}",
   "The time zone follows you now · you're in {city}": "Saa za eneo zinakufuata sasa · uko {city}",
@@ -3840,5 +3835,10 @@
   "The disk is nearly full": "Diski inakaribia kujaa",
   "{size} free · press to see what fills it": "{size} wazi · bonyeza kuona kinachoijaza",
   "{app} still hears your microphone": "{app} bado inasikia maikrofoni yako",
-  "{app} and {n} more still hear your microphone": "{app} na {n} zaidi bado zinasikia maikrofoni yako"
+  "{app} and {n} more still hear your microphone": "{app} na {n} zaidi bado zinasikia maikrofoni yako",
+  "{clock} · in Clock and Today": "{clock} · kwenye Saa na Leo",
+  "{clock} · in Clock; Today shows the first three": "{clock} · kwenye Saa; Leo inaonyesha tatu za kwanza",
+  "{city} is in Clock already": "{city} tayari iko kwenye Saa",
+  "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "Ongeza mji kwenye saa zako, kwenye Saa na Leo (tatu za kwanza), pamoja na tofauti ya muda",
+  "Take a city out of your clocks, in Clock and in Today": "Ondoa mji kwenye saa zako, kwenye Saa na Leo"
 }

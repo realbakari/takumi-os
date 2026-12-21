@@ -1120,7 +1120,6 @@
   "This workspace has no name now": "Este espaço de trabalho agora não tem nome",
   "Thunderbolt devices need bolt, which is not installed.": "Dispositivos Thunderbolt precisam do bolt, que não está instalado.",
   "To finish, run claude auth login in a terminal, then choose Use Claude for the assistant again.": "Para terminar, rode claude auth login num terminal e escolha Use Claude for the assistant de novo.",
-  "Today has three clocks already: take one out first": "Hoje já tem três relógios: tire um primeiro",
   "Today shows the weather once Open-Meteo answers": "Hoje mostra o tempo assim que o Open-Meteo responder",
   "Trimming needs ffmpeg from Arch's packages. Install now? It asks for your password.": "Cortar precisa do ffmpeg dos pacotes do Arch. Instalar agora? Sua senha será pedida.",
   "Trimming needs ffmpeg: run takumi video trim in the Core to install it": "Cortar precisa do ffmpeg: rode takumi video trim no Core para instalar",
@@ -1210,7 +1209,6 @@
     "other": "{n} atualizações aguardam"
   },
   "Add a VPN from a WireGuard (.conf) or OpenVPN (.ovpn) file; asks for its username and password when it needs them": "Adicionar uma VPN de um arquivo WireGuard (.conf) ou OpenVPN (.ovpn); pede o usuário e a senha quando precisa deles",
-  "Add a clock for another city to Today, with how far ahead or behind it is": "Adicionar a Hoje o relógio de outra cidade, com quanto está adiantado ou atrasado",
   "Answer a text conversation on your phone; the phone sends it as its own": "Responder a uma conversa de texto no seu celular; o celular envia como se fosse dele",
   "App history for Earlier: turn it on or off, forget it, or say whether it is on": "Histórico de apps para Antes: ligar ou desligar, esquecer ou dizer se está ligado",
   "Ask the assistant to do something; it acts through Takumi's commands and asks once before anything risky": "Pedir algo ao assistente; ele age pelos comandos do Takumi e pergunta uma vez antes de qualquer coisa arriscada",
@@ -1308,7 +1306,6 @@
   "Stop showing the weather in Today; Open-Meteo is not asked again": "Parar de mostrar o clima em Hoje; o Open-Meteo não é mais consultado",
   "Switch to a theme by name and re-render the current phase": "Mudar para um tema pelo nome e redesenhar a fase atual",
   "Tailscale: set it up and sign in, turn it off, or send your internet through one of your exit nodes": "Tailscale: configurar e entrar, desligar ou mandar sua internet por um dos seus nós de saída",
-  "Take a city's clock out of Today": "Tirar de Hoje o relógio de uma cidade",
   "The USB drives and memory cards plugged in: how big, how full, and where each one is open": "Os pendrives e cartões de memória conectados: tamanho, quanto estão cheios e onde cada um está aberto",
   "The fonts in use and the families on this computer": "As fontes em uso e as famílias neste computador",
   "The keyboards you type with: list them, add or remove one, or switch to the next": "Os teclados com que você digita: listar, adicionar ou remover um, ou trocar para o próximo",
@@ -2561,8 +2558,6 @@
   "Looking for {place} on Open-Meteo…": "Procurando {place} no Open-Meteo…",
   "{place} has several time zones: try {zones}": "{place} tem vários fusos horários: tente {zones}",
   "No time zone found for {place}": "Nenhum fuso horário encontrado para {place}",
-  "{clock} · in Today": "{clock} · em Hoje",
-  "{city} is in Today already": "{city} já está em Hoje",
   "The time zone is already {city}'s: {time}": "O fuso horário já é o de {city}: {time}",
   "Time zone: {city} · {time}": "Fuso horário: {city} · {time}",
   "The time zone follows you now · you're in {city}": "O fuso horário agora segue você · você está em {city}",
@@ -3766,5 +3761,10 @@
   "The disk is nearly full": "O disco está quase cheio",
   "{size} free · press to see what fills it": "{size} livres · pressione para ver o que o ocupa",
   "{app} still hears your microphone": "{app} ainda ouve o seu microfone",
-  "{app} and {n} more still hear your microphone": "{app} e mais {n} ainda ouvem o seu microfone"
+  "{app} and {n} more still hear your microphone": "{app} e mais {n} ainda ouvem o seu microfone",
+  "{clock} · in Clock and Today": "{clock} · no Relógio e em Hoje",
+  "{clock} · in Clock; Today shows the first three": "{clock} · no Relógio; Hoje mostra as três primeiras",
+  "{city} is in Clock already": "{city} já está no Relógio",
+  "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "Adicionar uma cidade aos seus relógios, no Relógio e em Hoje (as três primeiras), com quanto está adiantada ou atrasada",
+  "Take a city out of your clocks, in Clock and in Today": "Tirar uma cidade dos seus relógios, no Relógio e em Hoje"
 }

@@ -41,26 +41,38 @@ clock_save() {
 }
 clock_auto_on() { [[ "$(clock_setting auto)" == true ]]; }
 clock_auto_word() { if clock_auto_on; then echo true; else echo false; fi; }
-clock_cities() { clock_setting cities | grep -o '"[^"]*"' | tr -d '"' || true; }
-# clock_cities_in_order: the same clocks in the order you keep your cities in Clock
-# (~/.config/takumi/world-clocks.json, shell/apps/Clock/cities.py), matched by name, then by zone; one Clock
-# does not list comes after them, as it was. No list, or one that cannot be read: as clock.toml has them.
+# Your cities: one list, ~/.config/takumi/world-clocks.json, in your order, kept by shell/apps/Clock/cities.py.
+# The Clock window, takumi clock add and remove, and Today (its first three) all read and write that one list,
+# so a city added anywhere is everywhere. clock.toml's `cities` is only where it starts: the list is made from it
+# the first time it is needed (cities.py), and it is written back there as a copy.
 clock_world="$HOME/.config/takumi/world-clocks.json"
-clock_cities_in_order() {
-  local list
-  list=$(clock_cities)
-  [[ -n "$list" ]] || return 0
-  if [[ -s "$clock_world" ]] && command -v jq >/dev/null \
-     && jq -nRr --slurpfile w "$clock_world" '
-       ($w[0] | if type == "array" then map(select(type == "object")) else [] end) as $o
-       | ($o | map(.city // "" | ascii_downcase)) as $names | ($o | map(.zone // "")) as $zones
-       | [inputs | select(. != "")] | to_entries
-       | sort_by((.value | split("|")) as [$city, $zone]
-                 | ($names | index($city | ascii_downcase)) // ($zones | index($zone)) // 1e9, .key)
-       | .[].value' <<< "$list" 2>/dev/null; then
+clock_toml_cities() { clock_setting cities | grep -o '"[^"]*"' | tr -d '"' || true; }
+clock_cities() {
+  if [[ -s "$clock_world" ]] && command -v jq >/dev/null && jq -e 'type == "array"' "$clock_world" >/dev/null 2>&1; then
+    jq -r '.[] | select(type == "object" and (.city | type) == "string" and (.zone | type) == "string" and .city != "" and .zone != "")
+           | "\(.city)|\(.zone)"' "$clock_world"
     return 0
   fi
-  printf '%s\n' "$list"
+  clock_toml_cities
+}
+clock_cities_in_order() { clock_cities; }   # the one list is in your order
+# clock_world_edit <add|remove> <city> <zone or "">: the change made by Clock's own code, under its lock, so the
+# window and a command never lose each other's edits; an open Clock window sees it at once (it watches the
+# file). Exit 0 changed · 1 refused (already listed, no longer listed) · 2 cannot be done.
+clock_world_edit() {
+  local py="" f seed out rc=0
+  for f in "${BASH_SOURCE[0]%/*}/../shell/apps/Clock/cities.py" /usr/share/takumi/shell/apps/Clock/cities.py; do
+    [[ -f "$f" ]] && { py=$f; break; }
+  done
+  [[ -n "$py" ]] && command -v python3 >/dev/null && command -v jq >/dev/null || return 2
+  seed=$(clock_toml_cities | jq -Rnc '[inputs | select(contains("|")) | split("|") | {city: .[0], zone: .[1]}]')
+  out=$(python3 "$py" "$clock_world" "$seed" "$(clock_offset)" "$(clock_zone)" "$1" "$2" "$3") || rc=$?
+  if (( rc != 0 )); then
+    jq -e '.error | test("listed")' <<< "$out" >/dev/null 2>&1 && return 1
+    return 2
+  fi
+  # The copy in clock.toml, so an older reader still finds them.
+  clock_save "$(clock_setting format)" "$(clock_auto_word)" "$(clock_cities)"
 }
 
 # clock_format: 12h or 24h, as chosen, else as the language writes the time (en_US: 12h).
@@ -501,22 +513,18 @@ clock_diff() {
 # The clocks for other places Today shows, as "City|Area/Zone". clock_city_name keeps a typed name safe to
 # write into clock.toml.
 clock_city_name() { printf '%s' "$1" | tr -d '"|\\#' | tr '\t' ' ' | sed 's/^ *//; s/ *$//'; }
-clock_city_add() {  # <city> <zone>: false when it is already there
-  local list c
-  list=$(clock_cities)
-  while IFS= read -r c; do [[ -n "$c" && "${c#*|}" == "$2" ]] && return 1; done <<< "$list"
-  clock_save "$(clock_setting format)" "$(clock_auto_word)" "$(printf '%s\n%s|%s' "$list" "$(clock_city_name "$1")" "$2")"
+clock_city_add() {  # <city> <zone>: 1 when it is already there, 2 when the list cannot be changed
+  clock_world_edit add "$(clock_city_name "$1")" "$2" >/dev/null
 }
-clock_city_remove() {  # <city or zone>: false when no such clock is there
-  local q list c keep="" gone=no
-  q=$(clock_fold "$1"); list=$(clock_cities)
+clock_city_remove() {  # <city or zone>: 1 when no such clock is there, 2 when the list cannot be changed
+  local q c found=""
+  q=$(clock_fold "$1")
   while IFS= read -r c; do
     [[ -n "$c" ]] || continue
-    if [[ "$(clock_fold "${c%%|*}")" == "$q" || "$(clock_fold "${c#*|}")" == "$q" ]]; then gone=yes; continue; fi
-    keep+="$c"$'\n'
-  done <<< "$list"
-  [[ $gone == yes ]] || return 1
-  clock_save "$(clock_setting format)" "$(clock_auto_word)" "$keep"
+    if [[ "$(clock_fold "${c%%|*}")" == "$q" || "$(clock_fold "${c#*|}")" == "$q" ]]; then found=${c%%|*}; break; fi
+  done <<< "$(clock_cities)"
+  [[ -n "$found" ]] || return 1
+  clock_world_edit remove "$found" "" >/dev/null
 }
 
 # ---- Reminders and timers

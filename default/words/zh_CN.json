@@ -1119,7 +1119,6 @@
   "This workspace has no name now": "这个工作区现在没有名字了",
   "Thunderbolt devices need bolt, which is not installed.": "Thunderbolt 设备需要 bolt，但它没有安装。",
   "To finish, run claude auth login in a terminal, then choose Use Claude for the assistant again.": "最后，在终端中运行 claude auth login，然后再次选择 Use Claude for the assistant。",
-  "Today has three clocks already: take one out first": "“今天”已经有三个时钟了：请先移除一个",
   "Today shows the weather once Open-Meteo answers": "Open-Meteo 响应后，“今天”会显示天气",
   "Trimming needs ffmpeg from Arch's packages. Install now? It asks for your password.": "剪辑需要 Arch 软件包中的 ffmpeg。现在安装吗？会要求输入你的密码。",
   "Trimming needs ffmpeg: run takumi video trim in the Core to install it": "剪辑需要 ffmpeg：在 Core 中运行 takumi video trim 来安装",
@@ -1208,7 +1207,6 @@
     "other": "{n} 个更新待处理"
   },
   "Add a VPN from a WireGuard (.conf) or OpenVPN (.ovpn) file; asks for its username and password when it needs them": "从 WireGuard (.conf) 或 OpenVPN (.ovpn) 文件添加 VPN；需要时询问用户名和密码",
-  "Add a clock for another city to Today, with how far ahead or behind it is": "在“今天”中添加另一个城市的时钟，并显示快慢多少",
   "Answer a text conversation on your phone; the phone sends it as its own": "回复手机上的短信对话；由手机以自己的名义发送",
   "App history for Earlier: turn it on or off, forget it, or say whether it is on": "“早些时候”的应用历史：开启或关闭、清除，或说明是否开启",
   "Ask the assistant to do something; it acts through Takumi's commands and asks once before anything risky": "请助手做一件事；它通过 Takumi 的命令操作，在任何有风险的操作前询问一次",
@@ -1306,7 +1304,6 @@
   "Stop showing the weather in Today; Open-Meteo is not asked again": "不再在“今天”中显示天气；不再查询 Open-Meteo",
   "Switch to a theme by name and re-render the current phase": "按名称切换主题，并重新绘制当前时段",
   "Tailscale: set it up and sign in, turn it off, or send your internet through one of your exit nodes": "Tailscale：设置并登录、关闭，或让网络流量经由你的某个出口节点",
-  "Take a city's clock out of Today": "从“今天”中移除某个城市的时钟",
   "The USB drives and memory cards plugged in: how big, how full, and where each one is open": "已插入的 U 盘和存储卡：容量、已用多少，以及各自在哪里打开",
   "The fonts in use and the families on this computer": "正在使用的字体和这台电脑上的字体家族",
   "The keyboards you type with: list them, add or remove one, or switch to the next": "你用来打字的键盘：列出、添加或移除，或切换到下一个",
@@ -2524,8 +2521,6 @@
   "Looking for {place} on Open-Meteo…": "正在 Open-Meteo 上查找 {place}…",
   "{place} has several time zones: try {zones}": "{place} 有多个时区：试试 {zones}",
   "No time zone found for {place}": "找不到 {place} 的时区",
-  "{clock} · in Today": "{clock} · 已加入今天",
-  "{city} is in Today already": "{city} 已在今天中",
   "The time zone is already {city}'s: {time}": "时区已经是 {city} 的:{time}",
   "Time zone: {city} · {time}": "时区:{city} · {time}",
   "The time zone follows you now · you're in {city}": "时区现在跟随你 · 你在 {city}",
@@ -3688,5 +3683,10 @@
   "The disk is nearly full": "磁盘快满了",
   "{size} free · press to see what fills it": "可用 {size} · 按下查看占用内容",
   "{app} still hears your microphone": "{app} 仍能听到你的麦克风",
-  "{app} and {n} more still hear your microphone": "{app} 等另外 {n} 个应用仍能听到你的麦克风"
+  "{app} and {n} more still hear your microphone": "{app} 等另外 {n} 个应用仍能听到你的麦克风",
+  "{clock} · in Clock and Today": "{clock} · 已加入时钟和今天",
+  "{clock} · in Clock; Today shows the first three": "{clock} · 已加入时钟；今天只显示前三个",
+  "{city} is in Clock already": "{city} 已在时钟中",
+  "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "把城市加入你的时钟，在时钟和今天（前三个）中显示，并注明快慢多少",
+  "Take a city out of your clocks, in Clock and in Today": "把城市从你的时钟中移除（时钟和今天）"
 }

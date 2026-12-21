@@ -170,8 +170,9 @@ check "the 12-hour clock, kept for the shell ($out)" '[[ "$out" == "The 12-hour 
 rc=0; takumi clock format 13h >/dev/null 2>&1 || rc=$?
 check "anything else is usage: 2" '[[ $rc -eq 2 ]]'
 takumi clock format 24h >/dev/null
+w="$HOME/.config/takumi/world-clocks.json"; rm -f "$w"
 out=$(takumi clock add Tokyo); again=$(takumi clock add tokyo)
-check "a world clock in Today, once ($out / $again)" '[[ "$out" == "Tokyo · 19:00 · +9 h · in Today" && "$again" == "Tokyo is in Today already" ]] && grep -q "^cities = \[\"Tokyo|Asia/Tokyo\"\]" "$HOME/.config/takumi/clock.toml"'
+check "a city added: into the one list Clock keeps, once ($out / $again)" '[[ "$out" == "Tokyo · 19:00 · +9 h · in Clock and Today" && "$again" == "Tokyo is in Clock already" ]] && [[ "$(jq -c . "$w")" == "[{\"city\":\"Tokyo\",\"zone\":\"Asia/Tokyo\"}]" ]] && grep -q "^cities = \[\"Tokyo|Asia/Tokyo\"\]" "$HOME/.config/takumi/clock.toml"'
 takumi clock add New York >/dev/null
 check "hour format and city changes preserve the lock clock" 'grep -qx "face = \"digital\"" "$HOME/.config/takumi/clock.toml"'
 check "the format survives a clock added" 'grep -q "^format = \"24h\"" "$HOME/.config/takumi/clock.toml"'
@@ -180,18 +181,32 @@ check "Today: the clocks with their offsets and differences" '[[ "$(jq -c "[.zon
 out=$(takumi clock)
 check "takumi clock: here, the format, the clocks" '[[ "$(sed -n 1p <<< "$out")" == "10:00 · Monday 9 November · Lisbon (Europe/Lisbon)" && "$(sed -n 3p <<< "$out")" == "Tokyo · 19:00 · +9 h" ]]'
 check "takumi clock <place>: the time there" '[[ "$(takumi clock Sydney)" == "Sydney · 21:00 · +11 h" ]]'
-# Today's clocks keep the order you put your cities in, in Clock (world-clocks.json), by name or by zone.
-w="$HOME/.config/takumi/world-clocks.json"
-printf '[{"city": "NYC", "zone": "America/New_York"}, {"city": "Sydney", "zone": "Australia/Sydney"}, {"city": "tokyo", "zone": "Asia/Tokyo"}]' > "$w"
-check "Today: the clocks in Clock's order, matched by name or zone" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"New York\",\"Tokyo\"]" ]]'
+# A city added in the Clock window (cities.py, as ClockModel runs it) is in Today and takumi clock too.
+python3 shell/apps/Clock/cities.py "$w" '[]' 0 Europe/Lisbon add Sydney Australia/Sydney >/dev/null
+check "added in the Clock window: in Today as well" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"Tokyo\",\"New York\",\"Sydney\"]" ]]'
+# Moved in Clock: Today and takumi clock follow its order.
+printf '[{"city": "New York", "zone": "America/New_York"}, {"city": "Sydney", "zone": "Australia/Sydney"}, {"city": "Tokyo", "zone": "Asia/Tokyo"}]' > "$w"
+check "Today: the clocks in Clock's order" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"New York\",\"Sydney\",\"Tokyo\"]" ]]'
 check "takumi clock: the same order" '[[ "$(takumi clock | sed -n 3p)" == "New York · 05:00 · −5 h" ]]'
-printf '[{"city": "Sydney", "zone": "Australia/Sydney"}, {"city": "New York", "zone": "America/New_York"}]' > "$w"
-check "a clock Clock does not list comes after the ones it does" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"New York\",\"Tokyo\"]" ]]'
-printf '[' > "$w"
-check "a Clock list that cannot be read: as clock.toml has them" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"Tokyo\",\"New York\"]" ]]'
-rm -f "$w"
+out=$(takumi clock add Paris)
+check "a fourth city has room: in Clock, Today shows three ($out)" '[[ "$out" == "Paris · 11:00 · +1 h · in Clock; Today shows the first three" ]] && [[ "$(jq -r ".[3].zone" "$w")" == Europe/Paris ]]'
+cp "$w" "$t/w.good"; printf '[' > "$w"
+check "a list that cannot be read: the copy clock.toml keeps" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"New York\",\"Sydney\",\"Tokyo\",\"Paris\"]" ]]'
+cp "$t/w.good" "$w"
 takumi clock remove tokyo >/dev/null; rc=0; takumi clock remove Tokyo >/dev/null || rc=$?
-check "a clock taken out, then 4 for one not there" '[[ $rc -eq 4 && "$(lib clock_cities)" == "New York|America/New_York" ]]'
+check "a clock taken out (by any case), then 4 for one not there" '[[ $rc -eq 4 && "$(lib clock_cities | tr "\n" " ")" == "New York|America/New_York Sydney|Australia/Sydney Paris|Europe/Paris " ]]'
+takumi clock remove america/new_york >/dev/null
+check "taken out by its zone" '! lib clock_cities | grep -q "New York"'
+takumi clock remove Sydney >/dev/null; takumi clock remove Paris >/dev/null
+check "every city taken out: none, not clock.toml's old ones" '[[ -z "$(lib clock_cities)" && "$(jq -c . "$w")" == "[]" ]]'
+# Older homes: a city takumi clock add put only in clock.toml joins Clock's list at its end (the migration).
+printf '[{"city": "Paris", "zone": "Europe/Paris"}]' > "$w"
+sed -i.bak 's/^cities = .*/cities = ["Tokyo|Asia\/Tokyo", "paris|Europe\/Paris"]/' "$HOME/.config/takumi/clock.toml"; rm -f "$HOME/.config/takumi/clock.toml.bak"
+migrations/20261221150000-clock-one-city-list.sh; migrations/20261221150000-clock-one-city-list.sh
+check "the migration: clock.toml's cities join the list once, none twice" '[[ "$(jq -c "map(.city)" "$w")" == "[\"Paris\",\"Tokyo\"]" ]]'
+rm -f "$w"
+check "with no list yet the migration leaves it to be made" 'migrations/20261221150000-clock-one-city-list.sh && ! [[ -e "$w" ]]'
+check "the Clock window rereads the list as soon as it changes" 'grep -q "path: model.storePath" shell/apps/Clock/ClockModel.qml && grep -q "onFileChanged: model.cityRequest(\"load\", \"\", \"\")" shell/apps/Clock/ClockModel.qml'
 
 # ---- The time zone by location
 reset

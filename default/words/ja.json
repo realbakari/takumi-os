@@ -1125,7 +1125,6 @@
   "This workspace has no name now": "このワークスペースの名前を外しました",
   "Thunderbolt devices need bolt, which is not installed.": "Thunderbolt デバイスには bolt が必要ですが、インストールされていません。",
   "To finish, run claude auth login in a terminal, then choose Use Claude for the assistant again.": "仕上げに、ターミナルで claude auth login を実行してから、もう一度 Use Claude for the assistant を選んでください。",
-  "Today has three clocks already: take one out first": "「今日」にはすでに時計が 3 つあります。先に 1 つ外してください",
   "Today shows the weather once Open-Meteo answers": "Open-Meteo が応答すると、「今日」に天気が表示されます",
   "Trimming needs ffmpeg from Arch's packages. Install now? It asks for your password.": "トリミングには Arch のパッケージの ffmpeg が必要です。今すぐインストールしますか? パスワードを求められます。",
   "Trimming needs ffmpeg: run takumi video trim in the Core to install it": "トリミングには ffmpeg が必要です。Core で takumi video trim を実行するとインストールできます",
@@ -1214,7 +1213,6 @@
     "other": "{n} 件の更新が待機中"
   },
   "Add a VPN from a WireGuard (.conf) or OpenVPN (.ovpn) file; asks for its username and password when it needs them": "WireGuard (.conf) または OpenVPN (.ovpn) のファイルから VPN を追加します。必要なときはユーザー名とパスワードを尋ねます",
-  "Add a clock for another city to Today, with how far ahead or behind it is": "別の都市の時計を「今日」に追加します。何時間進んでいるか遅れているかも表示します",
   "Answer a text conversation on your phone; the phone sends it as its own": "電話のテキストの会話に返信します。電話が自分のメッセージとして送ります",
   "App history for Earlier: turn it on or off, forget it, or say whether it is on": "「以前」のアプリ履歴:オンかオフにする、消去する、オンかどうかを表示する",
   "Ask the assistant to do something; it acts through Takumi's commands and asks once before anything risky": "アシスタントに頼みごとをします。Takumi のコマンドで操作し、危険なことの前には一度確認します",
@@ -1312,7 +1310,6 @@
   "Stop showing the weather in Today; Open-Meteo is not asked again": "「今日」の天気表示をやめます。Open-Meteo にはもう問い合わせません",
   "Switch to a theme by name and re-render the current phase": "名前でテーマを切り替え、今のフェーズを描き直します",
   "Tailscale: set it up and sign in, turn it off, or send your internet through one of your exit nodes": "Tailscale:設定してサインインする、オフにする、または出口ノードのどれかを通してインターネットに接続します",
-  "Take a city's clock out of Today": "都市の時計を「今日」から外します",
   "The USB drives and memory cards plugged in: how big, how full, and where each one is open": "接続中の USB ドライブとメモリカード:容量、使用量、それぞれが開かれている場所",
   "The fonts in use and the families on this computer": "使用中のフォントと、このコンピュータにあるファミリー",
   "The keyboards you type with: list them, add or remove one, or switch to the next": "入力に使うキーボード:一覧、追加、削除、次への切り替え",
@@ -2530,8 +2527,6 @@
   "Looking for {place} on Open-Meteo…": "Open-Meteo で {place} を探しています…",
   "{place} has several time zones: try {zones}": "{place} には複数のタイムゾーンがあります。{zones} を試してください",
   "No time zone found for {place}": "{place} のタイムゾーンが見つかりません",
-  "{clock} · in Today": "{clock} · 今日に追加",
-  "{city} is in Today already": "{city} はすでに今日にあります",
   "The time zone is already {city}'s: {time}": "タイムゾーンはすでに {city} です:{time}",
   "Time zone: {city} · {time}": "タイムゾーン:{city} · {time}",
   "The time zone follows you now · you're in {city}": "タイムゾーンが現在地に合わせて変わるようになりました · 現在地は {city} です",
@@ -3694,5 +3689,10 @@
   "The disk is nearly full": "ディスクがほぼいっぱいです",
   "{size} free · press to see what fills it": "空き {size} · 押して何が占めているかを見る",
   "{app} still hears your microphone": "{app} はまだマイクを聞いています",
-  "{app} and {n} more still hear your microphone": "{app} ほか {n} 件がまだマイクを聞いています"
+  "{app} and {n} more still hear your microphone": "{app} ほか {n} 件がまだマイクを聞いています",
+  "{clock} · in Clock and Today": "{clock} · 時計と今日に追加",
+  "{clock} · in Clock; Today shows the first three": "{clock} · 時計に追加。今日には最初の 3 つが表示されます",
+  "{city} is in Clock already": "{city} はすでに時計にあります",
+  "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "都市を時計に追加します。時計と今日 (最初の 3 つ) に、時差とともに表示されます",
+  "Take a city out of your clocks, in Clock and in Today": "都市を時計から外します (時計と今日)"
 }

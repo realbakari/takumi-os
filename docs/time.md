@@ -50,8 +50,8 @@ Today keeps the month and the day as they were, and adds what is around them:
 
 - **The weather**, when it is on, at the right of the day's name: "Lisbon 19°
   · light rain · 24° later". A press opens the Palette on "weather".
-- **Clocks for other cities**, three at most, under the date, in the order you
-  keep them in Clock: the city, its
+- **Clocks for other cities**: the first three of your cities, under the
+  date, in the order you keep them in Clock: the city, its
   time, "+1" when it is already tomorrow there, and how far ahead or behind
   it is ("+9 h", "−5 h", "+5 h 30 min"). A press opens the Palette on "clock".
 - **Coming up**, under the month: running timers counting down by the second,
@@ -88,8 +88,13 @@ Its first page is the time here, large, and under it the world as it is lit at t
 - **Dragging the map sideways**, or scrolling on it, moves the hour for the map and every city, twelve
   hours either way; a double press, or Esc, comes back to now.
 
-Clock starts with the cities in Today and keeps its own list, in your order, in
-`~/.config/takumi/world-clocks.json`. Your own city is the large one above the map and always comes first;
+Your cities are one list, in your order, in `~/.config/takumi/world-clocks.json`:
+Clock shows all of them, Today the first three, and `takumi clock add` and
+`remove` change the same list (`clock_world` in `lib/clock.sh`, through
+Clock's own `cities.py`, under the same lock). A city added anywhere is
+everywhere: an open Clock window reads the list again the moment it changes.
+The list is made from clock.toml's `cities` the first time it is needed, and
+clock.toml keeps a copy of it. Your own city is the large one above the map and always comes first;
 the list under the map is your other cities, and you put them in the order you like:
 
 - **With the keys**: Tab to the list, choose a city with the arrows and press Alt+Up or Alt+Down. It moves
@@ -103,8 +108,7 @@ the list under the map is your other cities, and you put them in the order you l
   and **Move later** buttons.
 
 The order shows wherever your cities do: in Clock's list, on the map (the first cities choose where their
-names go first) and among the Weather page's places. Today keeps its own three cities, but shows them in the
-order Clock has them; one Clock does not list comes after. The cross removes a city from Clock, and the
+names go first) and among the Weather page's places. The cross removes a city from Clock, and the
 line that says so offers **Undo**, which puts it back where it was. Edits replace the saved file only after
 the new list has been written. **+ Add city** opens a field: a city's
 name or another name it goes by, from Takumi's table of cities ("Boston", "Okinawa" is listed as Naha) or the
@@ -284,7 +288,7 @@ takumi clock [place]                         the time here and in your cities; o
 takumi clock zone [place]                    set the time zone (asks which city without one)
 takumi clock auto on|off|check               the time zone by location
 takumi clock format 12h|24h                  the clock's format
-takumi clock add [city] | remove <city>      clocks for other cities in Today
+takumi clock add [city] | remove <city>      your cities, in Clock and Today (its first three)
 takumi remind <when> <what>                  a reminder, either order; asks for what is missing
 takumi remind list [--json] | cancel <n>     what is coming; cancel one
 takumi timer <length> [name] | stop [n]      a timer; stop one, or all
@@ -311,7 +315,7 @@ The conversations end with a line that says it in words, and an exit status:
 ```
 ~/.config/takumi/clock.toml       format = "24h" | "12h" | ""   auto = true | false   cities = ["Tokyo|Asia/Tokyo"]
 ~/.config/takumi/weather.toml     show = true | false   place = "Porto, Portugal" | ""   units = "celsius" | "fahrenheit" | ""
-~/.config/takumi/world-clocks.json   Clock's cities in your order: [{"city": "Tokyo", "zone": "Asia/Tokyo"}, …]
+~/.config/takumi/world-clocks.json   your cities in your order, for Clock, Today and takumi clock: [{"city": "Tokyo", "zone": "Asia/Tokyo"}, …]
 ~/.local/state/takumi/reminders.tsv   id, remind or timer, moment, made, words (tab-separated)
 ~/.cache/takumi/weather.json      the last forecast for Today's place
 ```

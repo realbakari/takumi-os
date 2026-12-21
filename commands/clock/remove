@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Take a city's clock out of Today
+summary: Take a city out of your clocks, in Clock and in Today
 usage: <city>
 example: takumi clock remove Tokyo
 risk: 0
@@ -10,6 +10,8 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 declare -F clock_city_remove >/dev/null || { echo "takumi: the clock library is missing" >&2; exit 1; }
 place="$*"
 [[ -n "$place" ]] || { echo "usage: takumi clock remove <city>" >&2; exit 2; }
-clock_city_remove "$place" || { echo "Today has no clock for $place"; exit 4; }
-takumi notice clock "$place is out of Today" >/dev/null 2>&1 || true
-echo "$place is out of Today"
+rc=0; clock_city_remove "$place" || rc=$?
+(( rc != 1 )) || { echo "No clock for $place"; exit 4; }
+(( rc == 0 )) || { echo "Could not read or save the city list" >&2; exit 1; }
+takumi notice clock "Removed $place" >/dev/null 2>&1 || true
+echo "Removed $place"

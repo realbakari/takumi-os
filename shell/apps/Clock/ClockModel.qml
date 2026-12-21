@@ -38,6 +38,16 @@ QtObject {
         onTriggered: model.nowMs = Date.now()
     }
 
+    // The one list of cities changed outside this window (takumi clock add or remove, another Clock window): read
+    // it again at once, rather than at the next 15 second refresh. Its own saves come back here too, and a read
+    // already waiting is not asked twice (cityRequest).
+    property FileView storeFile: FileView {
+        path: model.storePath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: model.cityRequest("load", "", "")
+    }
+
     property Timer pollTimer: Timer {
         interval: 15000
         running: true
