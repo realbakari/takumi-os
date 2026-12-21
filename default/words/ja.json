@@ -1248,7 +1248,6 @@
   "Install optional software by name": "オプションのソフトウェアを名前でインストールします",
   "Join a Wi-Fi network; asks for its password only when it has to, and at work or school for your username too": "Wi-Fi ネットワークに接続します。パスワードは必要なときだけ尋ね、職場や学校ではユーザー名も尋ねます",
   "Keep a room from ever being deleted": "ルームが削除されないようにします",
-  "Keep the battery at 80% so it lasts more years, let it charge to 100% again, or charge it to full once": "バッテリーを 80% に保って長持ちさせる、再び 100% まで充電させる、または一度だけ満充電します",
   "Keep the computer awake for a while: no lock, no sleep": "しばらくコンピュータを起こしておきます:ロックもスリープもしません",
   "Keep what Ask did as a routine: the steps that worked in one conversation, under a name, to run again": "「質問」がしたことをルーティンとして残します:1 つの会話でうまくいったステップに名前を付けて、もう一度実行できるように",
   "Let other devices reach an app through the firewall, such as LocalSend; asks first": "LocalSend などのアプリに、ファイアウォール越しにほかのデバイスから届くようにします。先に確認します",
@@ -3921,5 +3920,16 @@
   "No program named “{name}” among the {n} busiest": "最も忙しい {n} 個の中に「{name}」という名前のプログラムはありません",
   "Find in your calendar": "カレンダーを検索",
   "Looking a year back and a year ahead": "1 年前から 1 年先までを探しています",
-  "Nothing holds “{words}” from a year ago to a year ahead": "1 年前から 1 年先までに「{words}」を含むものはありません"
+  "Nothing holds “{words}” from a year ago to a year ahead": "1 年前から 1 年先までに「{words}」を含むものはありません",
+  "Play a test sound, left then right": "テスト音を再生（左、次に右）",
+  "The test sound could not be played": "テスト音を再生できませんでした",
+  "Played on {output}: left, then right": "{output} で再生しました: 左、次に右",
+  "Played on the left of {output}": "{output} の左側で再生しました",
+  "Played on the right of {output}": "{output} の右側で再生しました",
+  "{output} is muted: unmute it to hear the test sound": "{output} はミュートされています。テスト音を聞くにはミュートを解除してください",
+  "There is no output to play the test sound on": "テスト音を再生する出力がありません",
+  "Nothing here can play a sound: pw-play and paplay are missing": "音を再生できるものがありません: pw-play と paplay がありません",
+  "The test sound needs python3": "テスト音には python3 が必要です",
+  "Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once": "バッテリーを満充電未満に保って長持ちさせる（ふつうは 80%）、再び 100% まで充電する、または一度だけ満充電する",
+  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "使用中の出力で短いテスト音を再生します。左、次に右で、両方が鳴るか確かめます"
 }

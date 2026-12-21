@@ -188,6 +188,10 @@ battery that is taken out does not count.
 "Keep the battery at 80%" stops charging at 80% and, where the laptop can
 say so, starts again only below 75%. A battery that sits full on a charger
 wears out sooner, so this is for a laptop that is mostly plugged in.
+Another level is asked for by its number, from 50 to 100: "charge limit 60"
+in the Palette, or `takumi power charge-limit 60`. Charging then starts again
+five points under it. Some laptops take only a few levels (many ASUS: 60, 80
+and 100); one the laptop refuses is said, and nothing changes.
 
 "Charge to full once" is for a long day away from a socket: the battery
 charges to 100% now, and the limit comes back by itself the first time the
@@ -267,7 +271,7 @@ takumi power when <lock|sleep> [minutes] [battery|power]
 takumi power lid <sleep|hibernate|nothing> [on-charger]
 takumi power hibernate <on|off|now>
 takumi power hibernate-after <hours|never>
-takumi power charge-limit <80|100|once>
+takumi power charge-limit <50-100|once>
 takumi power history [--json]
 takumi power off | restart | sleep | logout
 takumi power restart firmware | --can-firmware
@@ -436,7 +440,6 @@ same line, so a restart while lifted keeps it lifted.
 - Systems kept from before hibernation was turned on start without it, and
   turning it off in one system leaves the others' start options as they
   were; they start normally either way.
-- A charge limit other than 80%.
 - Hiding sleep on a computer whose sleep is broken.
 
 ## Testing

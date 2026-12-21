@@ -1318,7 +1318,6 @@
   "Install optional software by name": "Sakinisha programu ya hiari kwa jina lake",
   "Join a Wi-Fi network; asks for its password only when it has to, and at work or school for your username too": "Jiunge na mtandao wa Wi-Fi; inauliza nenosiri lake inapolazimika tu, na kazini au shuleni jina lako la mtumiaji pia",
   "Keep a room from ever being deleted": "Zuia chumba kisifutwe kamwe",
-  "Keep the battery at 80% so it lasts more years, let it charge to 100% again, or charge it to full once": "Weka betri kwenye 80% ili idumu miaka zaidi, iache ijae hadi 100% tena, au ijaze kabisa mara moja",
   "Keep the computer awake for a while: no lock, no sleep": "Weka kompyuta macho kwa muda: bila kufunga, bila kulala",
   "Keep what Ask did as a routine: the steps that worked in one conversation, under a name, to run again": "Hifadhi alichofanya Uliza kama ratiba: hatua zilizofanya kazi katika mazungumzo moja, kwa jina, ili kuziendesha tena",
   "Let other devices reach an app through the firewall, such as LocalSend; asks first": "Ruhusu vifaa vingine kufikia programu kupitia ngome, kama LocalSend; inauliza kwanza",
@@ -4081,5 +4080,16 @@
   "No program named “{name}” among the {n} busiest": "Hakuna programu iitwayo “{name}” kati ya {n} zenye shughuli zaidi",
   "Find in your calendar": "Tafuta kwenye kalenda yako",
   "Looking a year back and a year ahead": "Inatafuta mwaka mmoja nyuma na mwaka mmoja mbele",
-  "Nothing holds “{words}” from a year ago to a year ahead": "Hakuna chenye “{words}” kuanzia mwaka uliopita hadi mwaka ujao"
+  "Nothing holds “{words}” from a year ago to a year ahead": "Hakuna chenye “{words}” kuanzia mwaka uliopita hadi mwaka ujao",
+  "Play a test sound, left then right": "Cheza sauti ya majaribio, kushoto kisha kulia",
+  "The test sound could not be played": "Sauti ya majaribio haikuweza kuchezwa",
+  "Played on {output}: left, then right": "Imechezwa kwenye {output}: kushoto, kisha kulia",
+  "Played on the left of {output}": "Imechezwa upande wa kushoto wa {output}",
+  "Played on the right of {output}": "Imechezwa upande wa kulia wa {output}",
+  "{output} is muted: unmute it to hear the test sound": "{output} imenyamazishwa: iwashe sauti kusikia sauti ya majaribio",
+  "There is no output to play the test sound on": "Hakuna kifaa cha kutoa sauti ya majaribio",
+  "Nothing here can play a sound: pw-play and paplay are missing": "Hakuna kinachoweza kucheza sauti hapa: pw-play na paplay hazipo",
+  "The test sound needs python3": "Sauti ya majaribio inahitaji python3",
+  "Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once": "Weka betri chini ya kujaa (asilimia 80 ni chaguo la kawaida) ili idumu miaka zaidi, iache ijae hadi 100% tena, au ijaze kikamilifu mara moja",
+  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "Cheza sauti fupi ya majaribio kwenye kifaa kinachotumika: upande wa kushoto, kisha kulia, usikie kuwa zote zinafanya kazi"
 }

@@ -46,6 +46,15 @@ Item {
     function act(words) { Quickshell.execDetached(["takumi", "audio"].concat(words)); again.restart(); }
     // The output muted or not, said as wanted, and shown at once: a second press before the deck is read again
     // turns it back, instead of sending the same word twice.
+    // The test sound: what it said ("Played on Speakers: left, then right", or why not) shows as the hint.
+    function test() { if (!tester.running) tester.running = true; }
+    Process {
+        id: tester
+        command: ["takumi", "audio", "test"]
+        stdout: StdioCollector { id: testerOut }
+        // The command says it in the person's language already (words); only its silence is said here.
+        onExited: store.say((testerOut.text || "").trim().split("\n").pop() || Words.tr("The test sound could not be played"))
+    }
     function mute(on) {
         if (!out) return;
         outputs = outputs.map(o => o.default ? Object.assign({}, o, { muted: on }) : o);

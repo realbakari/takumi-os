@@ -198,6 +198,7 @@ takumi audio mic <mute|unmute|toggle>          the microphone in use
 takumi audio app <stream id> <0-100|mute|unmute> [serial]  one app's own volume
 takumi audio player [next|previous|<name>]     which app the media keys control; alone, the list
 takumi audio media <play-pause|next|previous|forward|back|pause-all>
+takumi audio test [left|right|both]            a short sound on the output in use: left, then right
 takumi audio codec                             how a Bluetooth headset's sound travels
 takumi audio quality [studio|balanced]         alone, the one in use
 takumi audio tuning [on [<tuning>] [--for <output>] | off | list]
@@ -294,7 +295,6 @@ limiter (LADSPA).
 
 - Balance, and choosing a Bluetooth headset's profile by hand: the switch
   while an app records covers the everyday case.
-- A test sound.
 - Tunings measured for particular models: only the general one ships, and
   the hardware data names the others as they come.
 - The microphone key's light on laptops that do not link it to the sound

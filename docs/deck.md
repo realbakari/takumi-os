@@ -31,7 +31,8 @@ scale from silence at the middle out to full scale at the edges, with −6, −1
 a margin left of the trace, each on its line. Each half reads from the middle out, louder towards the edge: −24 then −6
 above, −24 then −12 below, so no two names crowd. What passes
 −6 is drawn in the waiting colour: it is close to clipping. Under it, the peak (held half a second, so it
-can be read) and the loudest of the twelve seconds in decibels, and the output's own fader. Twelve seconds
+can be read) and the loudest of the twelve seconds in decibels, and the output's own fader with **Test**
+(`takumi audio test`: a short sound on the left, then the right, said as it plays) and its mute. Twelve seconds
 of silence are said once, as "Level: Silent", not drawn as a flat line of noise. The trace sits on the page
 itself, with no box round it. With no output there is nothing to hear: no scale, no figures, the level is
 not read, and the well says "Nothing can be heard: this computer has no output" in amber, since it waits

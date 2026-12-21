@@ -477,5 +477,24 @@ if command -v node >/dev/null; then
   check "short names: the driver's words go" '[[ "$(short "Built-in Audio Analog Stereo")" == Speakers && "$(short "Built-in Audio Analog Stereo" in)" == "Built-in microphone" && "$(short "Scarlett 2i2 USB Analog Stereo")" == "Scarlett 2i2 USB" ]]'
 fi
 
+# --- The test sound (takumi audio test): made, played on one side then the other, and gone.
+rm -f "$FAKE/down"; cp "$t/dump.orig" "$FAKE/dump.json"
+printf '#!/bin/sh\ncp "$1" "$FAKE/played.wav"; printf "pw-play %%s\\n" "$1" >> "$FAKE/calls"\n' > "$t/bin/pw-play"; chmod +x "$t/bin/pw-play"
+: > "$FAKE/calls"; out=$(commands/audio/test) || true
+check "the test sound plays on the output in use, left then right ($out)" '[[ "$out" == "Played on "*": left, then right" ]] && grep -q "^pw-play $XDG_RUNTIME_DIR/takumi/test-sound\." "$FAKE/calls" && ! compgen -G "$XDG_RUNTIME_DIR/takumi/test-sound.*" >/dev/null'
+sides=$(python3 -I -c 'import struct, sys, wave
+w = wave.open(sys.argv[1]); n = w.getnframes(); d = w.readframes(n); half = n // 2
+f = [struct.unpack_from("<hh", d, i * 4) for i in range(n)]
+e = lambda a, b, c: sum(abs(x[c]) for x in f[a:b])
+print(w.getnchannels(), w.getframerate(), e(0, half, 0) > 0, e(0, half, 1) == 0, e(half, n, 1) > 0, e(half, n, 0) == 0)' "$FAKE/played.wav")
+check "left first, then right, each side silent while the other plays ($sides)" '[[ "$sides" == "2 48000 True True True True" ]]'
+out=$(commands/audio/test right) || true
+check "one side asked for: that side alone ($out)" '[[ "$out" == "Played on the right of "* ]]'
+jq 'map(if .id == 60 then .info.params.Props[0].mute = true else . end)' "$t/dump.orig" > "$FAKE/dump.json"
+rc=0; out=$(commands/audio/test) || rc=$?
+check "muted: it says so and plays nothing (5) ($out)" '[[ $rc == 5 && "$out" == *"is muted: unmute it to hear the test sound" ]]'
+cp "$t/dump.orig" "$FAKE/dump.json"
+check "a side it does not know is usage (2)" 'rc=0; commands/audio/test middle >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]]'
+
 echo "   $(grep -c '^ *check ' "$0") sound checks against a fake PipeWire, playerctl and systemd"
 exit $status

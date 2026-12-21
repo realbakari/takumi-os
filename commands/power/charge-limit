@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Keep the battery at 80% so it lasts more years, let it charge to 100% again, or charge it to full once
-usage: <80|100|once>
+summary: Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once
+usage: <50-100|once>
 example: takumi power charge-limit 80
+example: takumi power charge-limit 60
 example: takumi power charge-limit once
 risk: 1
 sudo: yes
@@ -14,6 +15,8 @@ for l in "$(dirname "$self")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/powe
 declare -F power_charge_batteries >/dev/null && declare -F core_sudo >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
 # Through the kernel's charge_control_end_threshold, where the laptop offers one (docs/power.md). A conversation for
 # the password. once lifts a kept limit until the charger is next unplugged; then the limit comes back by itself.
+# Any whole percent from 50 to 100: some laptops take only a few (60, 80, 100 on many ASUS), and each write is read
+# back, so one the laptop refuses is said and changes nothing.
 # Exit status: 0 done · 2 usage · 3 the password was not given · 5 this computer cannot hold its battery below full
 # · 1 anything else.
 
@@ -82,7 +85,8 @@ case "${1:-}" in
     exit 0 ;;
   --root)
     want=${2:-}
-    case "$want" in 80 | 100 | once) ;; *) exit 2 ;; esac
+    [[ "$want" == once ]] || { [[ "$want" =~ ^[0-9]+$ ]] && (( 10#$want >= 50 && 10#$want <= 100 )); } || exit 2
+    [[ "$want" == once ]] || want=$(( 10#$want ))
     if [[ "$want" == once ]]; then
       kept=$(power_charge_kept)
       [[ -n "$kept" ]] && (( kept < 100 )) || { echo "The battery already charges to 100%"; exit 6; }
@@ -114,7 +118,8 @@ case "${1:-}" in
 esac
 
 want=${1:-}
-case "$want" in 80 | 100 | once) ;; *) echo "usage: takumi power charge-limit <80|100|once>" >&2; exit 2 ;; esac
+[[ "$want" == once ]] || { [[ "$want" =~ ^[0-9]+$ ]] && (( 10#$want >= 50 && 10#$want <= 100 )); } || { echo "usage: takumi power charge-limit <50-100|once>" >&2; exit 2; }
+[[ "$want" == once ]] || want=$(( 10#$want ))
 if [[ -z "$(power_charge_batteries)" ]]; then
   if [[ -n "$(power_battery)" ]]; then core_fail 5 "This laptop does not let the system hold its battery below full"; fi
   core_fail 5 "This computer has no battery"

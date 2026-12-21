@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Play a short test sound on the output in use: the left side, then the right, so you hear both work
+usage: [left|right|both]
+example: takumi audio test
+example: takumi audio test right
+risk: 0
+words: test sound speakers headphones left right check hear sound check
+glyph: vol
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; . "$l/words.sh"; break; }; done
+declare -F audio_devices >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
+# Two soft notes, a fifth apart, on one side and then the other, at a level well under full: a check that the
+# output you hear is the one you think and that both sides work. Made by python3 into the runtime folder each time
+# (nothing kept), played with pw-play, or paplay where only that is there. It plays at the output's own volume:
+# muted, it says so instead of playing nothing. Exit status: 0 played · 1 sound is not running, or nothing could
+# play it · 2 usage · 5 the output is muted.
+side=${1:-both}
+case "$side" in left | right | both) ;; *) echo "usage: takumi audio test [left|right|both]" >&2; exit 2 ;; esac
+[[ -z "${2:-}" ]] || { echo "usage: takumi audio test [left|right|both]" >&2; exit 2; }
+
+dump=$(audio_dump) || audio_fail 1 "Sound is not running"
+out=$(audio_devices <<< "$dump" | jq -c 'select(.dir == "out" and .default)' | head -n 1)
+[[ -n "$out" ]] || audio_fail 1 "There is no output to play the test sound on"
+name=$(jq -r .plain <<< "$out")
+if [[ "$(jq -r .muted <<< "$out")" == true ]]; then
+  words "{output} is muted: unmute it to hear the test sound" output="$name"; exit 5
+fi
+player=""
+if command -v pw-play >/dev/null; then player=pw-play; elif command -v paplay >/dev/null; then player=paplay; fi
+[[ -n "$player" ]] || audio_fail 1 "Nothing here can play a sound: pw-play and paplay are missing"
+command -v python3 >/dev/null || audio_fail 1 "The test sound needs python3"
+
+dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/takumi"; mkdir -p "$dir"
+wav=$(mktemp "$dir/test-sound.XXXXXX")
+trap 'rm -f "$wav"' EXIT
+# A stereo WAV: each note fades in and out (no click), silent on the side not being tested.
+python3 -I - "$wav" "$side" <<'PY'
+import math, struct, sys, wave
+path, side = sys.argv[1], sys.argv[2]
+rate, level = 48000, 0.22
+def note(freq, secs):
+    n = int(rate * secs)
+    for i in range(n):
+        t = i / rate
+        env = min(1.0, t / 0.02, (secs - t) / 0.12)
+        yield level * env * (math.sin(2 * math.pi * freq * t) + 0.25 * math.sin(4 * math.pi * freq * t)) / 1.25
+def silence(secs):
+    for _ in range(int(rate * secs)): yield 0.0
+frames = []
+def play(which):
+    for f in (659.25, 987.77):
+        for v in note(f, 0.28): frames.append((v if which == "left" else 0.0, v if which == "right" else 0.0))
+    for v in silence(0.25): frames.append((0.0, 0.0))
+for which in (["left", "right"] if side == "both" else [side]): play(which)
+with wave.open(path, "wb") as w:
+    w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate)
+    w.writeframes(b"".join(struct.pack("<hh", int(l * 32767), int(r * 32767)) for l, r in frames))
+PY
+"$player" "$wav" >/dev/null 2>&1 || audio_fail 1 "The test sound could not be played"
+case "$side" in
+  left) words "Played on the left of {output}" output="$name" ;;
+  right) words "Played on the right of {output}" output="$name" ;;
+  *) words "Played on {output}: left, then right" output="$name" ;;
+esac

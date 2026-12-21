@@ -303,10 +303,19 @@ Item {
                     }
                     Roll {
                         id: outFigure
-                        anchors { right: outHush.left; rightMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
+                        anchors { right: outTest.left; rightMargin: Style.stepSnug; verticalCenter: parent.verticalCenter }
                         text: (page.store && page.store.out ? page.store.out.percent : 0) + "%"
                         pixelSize: Style.body
                         weight: Font.DemiBold
+                    }
+                    // A short sound on the left, then the right (takumi audio test): which output, and both sides.
+                    Act {
+                        id: outTest
+                        anchors { right: outHush.left; rightMargin: Style.stepHair; verticalCenter: parent.verticalCenter }
+                        words: Words.tr("Test")
+                        accessibleName: Words.tr("Play a test sound, left then right")
+                        enabled: !!page.store && !!page.store.out && !page.store.out.muted
+                        onClicked: page.store.test()
                     }
                     Act {
                         id: outHush

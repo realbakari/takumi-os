@@ -1251,7 +1251,6 @@
   "Install optional software by name": "Instalar software opcional por su nombre",
   "Join a Wi-Fi network; asks for its password only when it has to, and at work or school for your username too": "Conectarse a una red Wi-Fi; pide la contraseña solo cuando hace falta y, en el trabajo o la escuela, también tu usuario",
   "Keep a room from ever being deleted": "Evitar que un sistema se elimine nunca",
-  "Keep the battery at 80% so it lasts more years, let it charge to 100% again, or charge it to full once": "Mantener la batería al 80 % para que dure más años, dejarla cargar al 100 % de nuevo, o cargarla al máximo una vez",
   "Keep the computer awake for a while: no lock, no sleep": "Mantener el equipo despierto un rato: sin bloqueo, sin suspensión",
   "Keep what Ask did as a routine: the steps that worked in one conversation, under a name, to run again": "Guardar lo que hizo Preguntar como rutina: los pasos que funcionaron en una conversación, con un nombre, para repetirlos",
   "Let other devices reach an app through the firewall, such as LocalSend; asks first": "Dejar que otros dispositivos accedan a una app a través del cortafuegos, como LocalSend; pregunta antes",
@@ -4014,5 +4013,16 @@
   "No program named “{name}” among the {n} busiest": "Ningún programa llamado «{name}» entre los {n} más activos",
   "Find in your calendar": "Buscar en tu calendario",
   "Looking a year back and a year ahead": "Buscando un año atrás y un año adelante",
-  "Nothing holds “{words}” from a year ago to a year ahead": "Nada contiene «{words}» desde hace un año hasta dentro de un año"
+  "Nothing holds “{words}” from a year ago to a year ahead": "Nada contiene «{words}» desde hace un año hasta dentro de un año",
+  "Play a test sound, left then right": "Reproducir un sonido de prueba, izquierda y luego derecha",
+  "The test sound could not be played": "No se pudo reproducir el sonido de prueba",
+  "Played on {output}: left, then right": "Reproducido en {output}: izquierda y luego derecha",
+  "Played on the left of {output}": "Reproducido a la izquierda de {output}",
+  "Played on the right of {output}": "Reproducido a la derecha de {output}",
+  "{output} is muted: unmute it to hear the test sound": "{output} está silenciado: actívalo para oír el sonido de prueba",
+  "There is no output to play the test sound on": "No hay ninguna salida para reproducir el sonido de prueba",
+  "Nothing here can play a sound: pw-play and paplay are missing": "Nada aquí puede reproducir un sonido: faltan pw-play y paplay",
+  "The test sound needs python3": "El sonido de prueba necesita python3",
+  "Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once": "Mantener la batería por debajo del máximo (lo habitual es 80 %) para que dure más años, dejar que cargue al 100 % de nuevo o cargarla al máximo una vez",
+  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "Reproducir un breve sonido de prueba en la salida en uso: el lado izquierdo y luego el derecho, para oír que ambos funcionan"
 }
