@@ -18,7 +18,6 @@ Singleton {
     readonly property int ring:         2                     // round the ink in use
     readonly property int menuWidth:    Style.space(280)      // Use it
     readonly property int menuRow:      Style.space(36)
-    readonly property int menuRadius:   Style.space(16)
     readonly property int thumbWidth:   Style.space(132)      // a sketch in the recent strip
     readonly property int thumbHeight:  Style.space(88)
     readonly property int thumbRadius:  Style.space(10)

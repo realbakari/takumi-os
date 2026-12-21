@@ -15,7 +15,7 @@ Pressable {
     width: parent ? parent.width : implicitWidth
     implicitWidth: words.implicitWidth + Sizes.menuRow + Style.stepBlock * 2 + (hint.visible ? hint.implicitWidth + Style.stepGroup : 0)
     height: Sizes.menuRow
-    radius: primary ? Style.buttonRadius : Style.concentric(Sizes.menuRadius, Style.stepTight)
+    radius: primary ? Style.buttonRadius : Style.slotRadius
     accessibleName: text
     color: primary ? (pressed ? Qt.darker(Theme.accent, 1.08) : Theme.accent)
          : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"

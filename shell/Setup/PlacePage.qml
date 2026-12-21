@@ -67,7 +67,8 @@ Page {
         clip: true
         model: page.found
         boundsBehavior: Flickable.StopAtBounds
-        delegate: Choice {
+        delegate: ChoiceRow {
+            beside: true
             required property var modelData
             required property int index
             title: modelData.city

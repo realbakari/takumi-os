@@ -97,15 +97,15 @@ Column {
                 required property int index
                 readonly property int risk: sheet.store ? sheet.store.risk(modelData) : 0
                 width: sheet.width
-                Check {
+                CheckRow {
                     width: parent.width
                     text: (sheet.store ? sheet.store.words(line.modelData) : "") || line.modelData
                     detail: line.modelData
                     checked: sheet.include[line.index] ?? true
                     onToggled: { const n = sheet.include.slice(); n[line.index] = !n[line.index]; sheet.include = n; }
                 }
-                Check {
-                    x: AskStyle.check + Style.stepItem
+                CheckRow {
+                    x: Style.checkBox + Style.stepItem
                     width: parent.width - x
                     visible: sheet.include[line.index] ?? true
                     locked: line.risk > 0

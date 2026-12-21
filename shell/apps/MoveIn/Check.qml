@@ -22,19 +22,14 @@ Pressable {
     onClicked: row.toggled()
     Keys.onSpacePressed: row.toggled()
     FocusRing {}
-    // The box: filled with the accent when the row is taken. It changes at once: rows are ticked many in a row.
-    Rectangle {
+    // The shell's one check box (Parts/CheckBox.qml): grey, since most rows are taken at once.
+    CheckBox {
         id: box
         anchors.left: parent.left
         anchors.leftMargin: Style.stepGroup
         anchors.verticalCenter: parent.verticalCenter
-        width: Style.icon
-        height: Style.icon
-        radius: Style.space(5)
-        color: row.taken ? Theme.accent : "transparent"
-        border.width: row.taken ? 0 : 1.5
-        border.color: Theme.tint(Style.textFaint)
-        Icon { anchors.centerIn: parent; visible: row.taken; name: "check"; size: Style.iconSmall; color: Theme.accentInk }
+        checked: row.taken
+        hot: row.hovered
     }
     Column {
         id: textCol

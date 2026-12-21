@@ -12,6 +12,7 @@ Item {
     property real atX: 0
     property real atY: 0
     property int at: 0
+    property bool keyed: false            // opened from the keys: there at once, with no growing
     property string mode: ""             // "with": the apps that open the file, in place of the acts
     signal closed()
     anchors.fill: parent
@@ -33,7 +34,7 @@ Item {
         }
         if (t.length) {
             add(Words.tr("Open"), "Enter", () => store.openChosen());
-            add(Words.tr("Open with…"), "", () => { store.readWith(one); menu.mode = "with"; menu.at = 0; menu.open = true; grow.restart(); },
+            add(Words.tr("Open with…"), "", () => { store.readWith(one); menu.mode = "with"; menu.at = 0; menu.open = true; },
                 one !== null && one.kind !== "folder" && one.kind !== "link");
             add(Words.tr("Use as profile picture…"), "", () => store.choosePhoto(), one?.kind === "picture");
             add(Words.tr("Show"), "Space", () => store.togglePeek(), one !== null);
@@ -68,8 +69,8 @@ Item {
     // From the pointer it grows from where it was opened; from the keys it is simply there, as keys want.
     function show(x, y, keyed) {
         const point = mapFromItem(null, x, y);
+        menu.keyed = !!keyed;
         atX = point.x; atY = point.y; at = 0; mode = ""; open = true;
-        if (keyed) { grow.stop(); card.scale = 1; card.opacity = 1; } else grow.restart();
         const t = store ? store.targets() : [];
         if (t.length === 1 && t[0].kind !== "folder" && t[0].kind !== "link" && !store.inTrash) store.readWith(t[0]);
     }
@@ -80,29 +81,20 @@ Item {
 
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: menu.shut() }
 
-    Rectangle {
+    Popover {
         id: card
+        open: menu.open
+        instant: menu.keyed
         x: Math.min(menu.atX, menu.width - width - Style.stepItem)
         y: Math.min(menu.atY, menu.height - height - Style.stepItem)
         width: Sizes.menuWidth
-        height: column.implicitHeight + Style.stepTight * 2
-        // Its corners hold the rows' corners: the rows' radius and the padding between.
-        radius: Style.slotRadius + Style.stepTight
+        height: column.implicitHeight + Style.menuPad * 2
         // It grows from the point it was opened at, the corner nearest that point staying put.
         transformOrigin: x < menu.atX - 1 ? (y < menu.atY - 1 ? Item.BottomRight : Item.TopRight)
                                           : (y < menu.atY - 1 ? Item.BottomLeft : Item.TopLeft)
-        ParallelAnimation {
-            id: grow
-            NumberAnimation { target: card; property: "scale"; from: Style.popFrom; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-            NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: Style.calmFade; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
-        }
-        color: Theme.surface
-        border.width: Style.hairline
-        border.color: Theme.tint(Style.lineHair)
-        Elevation { anchors.fill: parent; radius: parent.radius; level: 16; z: -1 }
         Column {
             id: column
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.stepTight }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.menuPad }
             Repeater {
                 model: menu.acts
                 Pressable {

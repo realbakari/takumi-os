@@ -72,7 +72,8 @@ Page {
         model: page.found
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: Style.glide
-        delegate: Choice {
+        delegate: ChoiceRow {
+            beside: true
             required property var modelData
             required property int index
             title: modelData.name

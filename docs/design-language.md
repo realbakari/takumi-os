@@ -186,6 +186,29 @@ boundary between floating controls and work content:
   (`accentInk`) when on, no outline, Space or Enter to flip, the focus ring.
   Inside a row that is the control (Phone's, a Focus kind's Do not disturb)
   it only shows the state, and the row takes the press, keys and name.
+- **One check box:** every on/off among several (what a routine asks, what
+  a report includes, what Move in brings, what Studio blurs) is
+  `Parts/CheckBox.qml`, `checkBox` (18) square: a hairline when off that
+  darkens under the pointer, a faint wash of the ink with the check in full
+  ink when on. Grey, never the accent: many on at once must not become a
+  column of colour. With its words it is `Parts/CheckRow.qml`, a Tab stop
+  that Space and Enter toggle, saying why beside it when locked.
+- **One choice row:** a list of a few, one of them chosen (Setup's language,
+  keyboard, place and disk, Move in's pages), is `Parts/ChoiceRow.qml`: an
+  optional icon in ink, the name, a quieter line under it (or after it while
+  it fits), a word or size at the end in tabular figures, and the chosen one
+  a faint wash of the accent with the accent's check, its room kept while
+  unchosen. Nothing in it is cut short; the row grows instead.
+- **One menu card:** anything that opens over an app from a button or the
+  pointer (Files' menu, Sketch's paper, Use it and Recent) is
+  `Parts/Popover.qml`: the surface, a hairline, the shadow of something
+  lifted, `menuRadius` (14) holding `slotRadius` rows at `menuPad` (6). It
+  grows from the corner nearest its trigger, and is there at once from the
+  keys.
+- **One sheet:** a short task that needs the whole window (the health
+  report) is `Parts/Sheet.qml`: the window dims under the Core's scrim, and
+  the card stands centred at `coreOpenRadius`, growing a little from the
+  middle; a press on the dim or Escape closes it.
 - **Restraint:** no gradients on controls, and none behind open surfaces.
   Washes are faint (4 to 10% of the foreground or the accent) and lines are
   one pixel. The accent is spent only where it means something: the selected

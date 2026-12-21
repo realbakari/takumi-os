@@ -485,7 +485,8 @@ unset TAKUMI_LIVE_MARK
 
 # --- The setup screen's words (shell/Setup): a long choice wraps under its name, a failure is marked and its log
 # folded behind Show details, a disk on a cable says it must stay plugged in.
-grep -q 'readonly property bool stacked' shell/Setup/Choice.qml && grep -q 'wrapMode: row.stacked ? Text.WordWrap' shell/Setup/Choice.qml && ok || bad "a choice's long words are cut short instead of wrapping"
+grep -q 'readonly property bool under' shell/Parts/ChoiceRow.qml && grep -q 'wrapMode: row.under ? Text.WordWrap' shell/Parts/ChoiceRow.qml && ok || bad "a choice's long words are cut short instead of wrapping"
+grep -q 'delegate: ChoiceRow' shell/Setup/DiskPage.qml && grep -q 'tag: modelData.sizeText' shell/Setup/DiskPage.qml && ok || bad "a disk's size can be cut short by a long name"
 grep -q 'failed: true' shell/Setup/FailedPage.qml && grep -q 'name: "warn"; size: Style.icon; color: Theme.dangerText' shell/Setup/Page.qml && grep -q 'border.color: failed.current ? Theme.withAlpha(Theme.danger' shell/setup.qml && ok || bad "the failed page has no red mark"
 grep -q 'visible: page.details && page.setup.failureLog.length > 0' shell/Setup/FailedPage.qml && grep -q 'Words.tr("Show details")' shell/Setup/FailedPage.qml && ok || bad "the failed page shows its log before anyone asks"
 grep -q 'page.chosen.kind === "usb"' shell/Setup/DiskPage.qml && grep -q 'Keep this disk plugged in' shell/Setup/DiskPage.qml && ok || bad "a disk on a cable does not say it must stay plugged in"

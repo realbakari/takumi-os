@@ -85,7 +85,8 @@ Page {
         spacing: Style.stepHair
         model: page.moveState.nets
         boundsBehavior: Flickable.StopAtBounds
-        delegate: Choice {
+        delegate: ChoiceRow {
+            keyboard: true
             required property var modelData
             readonly property string result: move.wifiResults[modelData.name] ?? ""
             width: ListView.view.width

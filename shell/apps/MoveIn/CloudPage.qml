@@ -36,7 +36,8 @@ Page {
         }
         Repeater {
             model: move.clouds
-            delegate: Choice {
+            delegate: ChoiceRow {
+                keyboard: true
                 required property var modelData
                 icon: "folder"
                 title: modelData.label

@@ -45,7 +45,8 @@ Page {
         }
         Repeater {
             model: move.drives
-            delegate: Choice {
+            delegate: ChoiceRow {
+                keyboard: true
                 required property var modelData
                 icon: modelData.state === "locked" ? "lock" : "drive"
                 title: modelData.label

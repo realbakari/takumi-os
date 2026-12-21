@@ -12,7 +12,6 @@ SetupPanel 1.0 SetupPanel.qml
 KeepSheet 1.0 KeepSheet.qml
 SchedulePicker 1.0 SchedulePicker.qml
 Chip 1.0 Chip.qml
-Check 1.0 Check.qml
 AskButton 1.0 AskButton.qml
 RoutinesPage 1.0 RoutinesPage.qml
 RoutineRow 1.0 RoutineRow.qml

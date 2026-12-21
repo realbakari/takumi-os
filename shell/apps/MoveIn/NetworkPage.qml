@@ -103,7 +103,8 @@ Page {
             visible: page.move.nearby.length + page.move.shares.length > 0
             Repeater {
                 model: page.move.shares.concat(page.move.nearby).slice(0, 3)
-                delegate: Choice {
+                delegate: ChoiceRow {
+                    keyboard: true
                     required property var modelData
                     compact: true
                     icon: "laptop"

@@ -175,5 +175,19 @@ deaf=$(grep -rl "WheelHandler" shell | while IFS= read -r f; do awk "$wheel" "$f
 bad=$(grep -rln 'import "\.\./\.\./Look"' shell/apps/*/ 2>/dev/null || true)
 [[ -z "$bad" ]] || { echo "these reach shell/Look past their own link, which splits its singletons: $bad"; status=1; }
 
+# One of each control: a check box, a choice row, a menu card and a sheet live in shell/Parts, and no app grows its
+# own again (docs/design-language.md).
+for f in Choice Check Tick; do
+  forks=$(find shell/Setup shell/apps -name "$f.qml" ! -path "*/Calendar/*" ! -path "*/MoveIn/Check.qml" 2>/dev/null || true)
+  [[ -z "$forks" ]] || { echo "a second $f part beside the shared one in shell/Parts: $forks"; status=1; }
+done
+boxes=$(grep -rlE 'color: [a-z.]+(taken|hiding|checked) \? Theme.accent : "transparent"' shell 2>/dev/null || true)
+[[ -z "$boxes" ]] || { echo "a check box filled with the accent: use Parts/CheckBox.qml, which is grey: $boxes"; status=1; }
+for f in shell/apps/Sketch/PaperMenu.qml shell/apps/Sketch/UseMenu.qml shell/apps/Sketch/Recent.qml; do
+  grep -q '^Popover {' "$f" || { echo "$f draws its own menu card: use Parts/Popover.qml"; status=1; }
+done
+grep -q '    Popover {' shell/apps/Files/Menu.qml || { echo "Files' menu draws its own card: use Parts/Popover.qml"; status=1; }
+grep -q '^Sheet {' shell/apps/Health/ReportSheet.qml || { echo "the health report draws its own sheet: use Parts/Sheet.qml"; status=1; }
+
 echo "   $(echo "$qml" | wc -l | tr -d ' ') shell files, $(echo "$used" | wc -w | tr -d ' ') icons, $(echo "$glyphs" | wc -w | tr -d ' ') row glyphs, tokens checked"
 exit $status

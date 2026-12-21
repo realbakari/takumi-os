@@ -232,14 +232,12 @@ Item {
                 accessibleName: hiding ? Words.tr("{name}, hidden", { name: sheet.word(kind) + (words ? ", " + words : "") }) : Words.tr("{name}, showing", { name: sheet.word(kind) + (words ? ", " + words : "") })
                 onClicked: sheet.toggle(index)
                 onHoveredChanged: sheet.hot = hovered ? index : (sheet.hot === index ? -1 : sheet.hot)
-                Rectangle {
+                // The shell's one check box: grey, so a picture with many parts hidden is not a column of colour.
+                CheckBox {
                     id: tick
                     anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
-                    width: Sizes.check; height: width; radius: Style.stepTight
-                    color: row.hiding ? Theme.accent : "transparent"
-                    border.width: row.hiding ? 0 : Style.hairline
-                    border.color: Theme.withAlpha(Theme.foreground, Sizes.offLine)
-                    Mark { anchors.centerIn: parent; visible: row.hiding; glyph: "check"; size: Style.iconSmall; color: Theme.accentInk }
+                    checked: row.hiding
+                    hot: row.hovered
                 }
                 Label {
                     id: what

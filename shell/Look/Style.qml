@@ -101,6 +101,9 @@ Singleton {
     readonly property int emojiGlyph:     space(26)
     readonly property int previewSlotWidth: space(50)
     readonly property int slotRadius:     space(8)
+    readonly property int checkBox:       space(18)   // the one check box (Parts/CheckBox.qml)
+    readonly property int menuPad:        space(6)    // inside the one menu card (Parts/Popover.qml)
+    readonly property int menuRadius:     space(14)   // concentric with slotRadius rows at menuPad
     function concentric(outer, inset) { return Math.max(space(4), outer - inset); }
     readonly property int icon:           space(18)
     readonly property int iconSmall:      space(15)

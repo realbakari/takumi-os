@@ -163,7 +163,8 @@ window.
 Ctrl+R checks the computer and disk space again. A failed first check offers
 **Look again** and retries each minute. A failed refresh keeps the previous
 readings and timestamp visible with a warning until a complete check succeeds.
-The report sheet blocks interaction with the readings behind it.
+The report sheet (`Parts/Sheet.qml`, the shell's one sheet) blocks interaction with the readings
+behind it; a press beside it closes it, as Esc does.
 
 ## Testing
 

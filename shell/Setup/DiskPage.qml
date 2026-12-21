@@ -50,27 +50,17 @@ Page {
         spacing: Style.space(6)
         Repeater {
             model: page.setup.disks
-            delegate: Pressable {
+            // The size at the row's end in tabular figures, so a long disk name never cuts it short.
+            delegate: ChoiceRow {
                 required property var modelData
-                readonly property bool chosen: modelData.path === page.setup.disk
-                width: parent.width
-                height: Style.space(64)
+                keyboard: true
+                icon: modelData.kind === "usb" ? "usb" : "drive"
+                title: modelData.name
+                tag: modelData.sizeText
+                detail: modelData.ok ? page.holds(modelData) : Words.tr(modelData.why)
                 enabled: modelData.ok
-                opacity: modelData.ok ? 1 : 0.45
-                selected: chosen
-                accessibleName: modelData.name + ", " + modelData.sizeText + ", " + (modelData.ok ? page.holds(modelData) : Words.tr(modelData.why))
+                chosen: modelData.path === page.setup.disk
                 onClicked: { page.setup.pickDisk(modelData.path); page.confirmed = ""; }
-                Icon { x: Style.space(18); anchors.verticalCenter: parent.verticalCenter; name: modelData.kind === "usb" ? "usb" : "drive"; size: Style.space(24); color: Theme.withAlpha(Theme.foreground, chosen ? 1 : Style.textDim) }
-                Column {
-                    anchors { left: parent.left; leftMargin: Style.space(58); right: parent.right; rightMargin: Style.space(44); verticalCenter: parent.verticalCenter }
-                    spacing: Style.space(3)
-                    Label { width: parent.width; text: modelData.name + "  ·  " + modelData.sizeText; font.pixelSize: Style.subtitle }
-                    Label { width: parent.width; text: modelData.ok ? page.holds(modelData) : Words.tr(modelData.why); dim: Style.textDim; font.weight: Font.Normal }
-                }
-                Icon {
-                    anchors { right: parent.right; rightMargin: Style.space(16); verticalCenter: parent.verticalCenter }
-                    name: "check"; size: Style.iconSmall; color: Theme.accent; visible: chosen
-                }
             }
         }
     }
@@ -86,14 +76,16 @@ Page {
         width: parent.width
         spacing: Style.space(4)
         visible: !!page.chosen && page.chosen.beside
-        Choice {
+        ChoiceRow {
+            beside: true; keyboard: true
             width: parent.width
             title: Words.tr("Beside Windows")
             detail: Words.tr("Uses the {size} of free space; Windows stays", { size: page.chosen ? page.chosen.freeText : "" })
             chosen: page.beside
             onClicked: { page.setup.mode = "beside"; page.confirmed = ""; }
         }
-        Choice {
+        ChoiceRow {
+            beside: true; keyboard: true
             width: parent.width
             title: Words.tr("Erase the whole disk")
             detail: Words.tr("Windows and every file on the disk go")

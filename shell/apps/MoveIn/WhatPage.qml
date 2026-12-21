@@ -53,7 +53,8 @@ Page {
             value: ""
             unit: ""
         }
-        Choice {
+        ChoiceRow {
+            keyboard: true
             compact: true
             icon: "globe"
             title: Words.tr("Bookmarks and passwords")
@@ -66,7 +67,8 @@ Page {
             opens: true
             onClicked: move.page = "browser"
         }
-        Choice {
+        ChoiceRow {
+            keyboard: true
             compact: true
             icon: "wifi"
             title: Words.tr("Wi-Fi networks")
@@ -74,7 +76,8 @@ Page {
             opens: true
             onClicked: move.page = "wifi"
         }
-        Choice {
+        ChoiceRow {
+            keyboard: true
             compact: true
             icon: "apps"
             title: Words.tr("Apps")

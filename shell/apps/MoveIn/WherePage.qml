@@ -34,7 +34,8 @@ Page {
     Column {
         width: parent.width
         spacing: Style.stepTight
-        Choice {
+        ChoiceRow {
+            keyboard: true
             visible: move.canResume
             icon: "history"
             title: move.last.place ? Words.tr("Carry on from {place}", { place: move.last.place }) : Words.tr("Carry on from your old computer")
@@ -46,7 +47,8 @@ Page {
         Item { width: 1; height: Style.stepGroup; visible: move.canResume }
         Repeater {
             model: page.ways
-            delegate: Choice {
+            delegate: ChoiceRow {
+                keyboard: true
                 required property var modelData
                 icon: modelData.icon
                 title: modelData.title

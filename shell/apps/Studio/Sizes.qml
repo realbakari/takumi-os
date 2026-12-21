@@ -24,7 +24,6 @@ Singleton {
     readonly property int ring:         2                     // the selected capture's outline
     readonly property int boxLine:      2                     // a part to hide, outlined
     readonly property int regionRow:    Style.space(40)       // a part found, in the blur pane's list
-    readonly property int check:        Style.space(18)
     readonly property real scrimChip:   0.55                  // under a video's length, so it reads on any picture
     readonly property real offLine:     0.45                  // a part found and left showing
     readonly property int poll:         3000                  // the library is read again this often (ms)

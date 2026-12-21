@@ -21,7 +21,8 @@ Page {
         spacing: Style.stepTight
         Repeater {
             model: move.homes
-            delegate: Choice {
+            delegate: ChoiceRow {
+                keyboard: true
                 required property var modelData
                 icon: "person"
                 title: modelData.name

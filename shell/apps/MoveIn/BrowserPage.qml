@@ -35,7 +35,8 @@ Page {
         // What was found.
         Repeater {
             model: page.marks.concat(page.words)
-            delegate: Choice {
+            delegate: ChoiceRow {
+                keyboard: true
                 required property var modelData
                 compact: true
                 enabled: false

@@ -273,10 +273,7 @@ ShellRoot {
             ReportSheet {
                 id: report
                 anchors.fill: parent
-                visible: opacity > 0
-                enabled: store.report
-                opacity: store.report ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Style.calmFade } }
+                open: store.report
                 onClosed: store.report = false
             }
         }

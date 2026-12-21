@@ -22,8 +22,6 @@ Singleton {
     readonly property int bar:          Style.space(8)         // the disk, used against free
     readonly property int readable:     Style.space(420)       // a sentence on its own never runs wider than this
     readonly property int sheet:        Style.space(460)       // the report's sheet
-    readonly property int check:        Style.space(18)
-    readonly property real scrim:       0.55                   // behind the report's sheet
     // The drawing (Vessel.qml), and the case round the parts inside the computer.
     readonly property int inset:        Style.space(20)        // from the row's edge to the drawing
     readonly property int vessel:       Style.space(176)       // a part's drawing, at its narrowest

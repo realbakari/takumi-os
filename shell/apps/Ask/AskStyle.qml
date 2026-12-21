@@ -15,7 +15,6 @@ Singleton {
     readonly property int button:       Style.space(34)    // a capsule button on a card
     readonly property int chip:         Style.space(30)    // a choice in the schedule
     readonly property int timeField:    Style.space(84)    // "07:30", typed
-    readonly property int check:        Style.space(18)    // a box that is ticked or not
     readonly property int slot:         Style.iconSlot     // a step's state, at its left
     readonly property int rail:         Style.stepHair     // the amber line beside a step that waits on you
     readonly property int ring:         Style.space(16)    // a step running: its ring

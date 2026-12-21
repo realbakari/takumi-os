@@ -214,7 +214,7 @@ Rectangle {
                             onClicked: row.act(["takumi", "routine", "step", row.routine.id, String(stepItem.index + 1), "remove"])
                         }
                     }
-                    Check {
+                    CheckRow {
                         width: parent.width
                         locked: stepItem.modelData.locked
                         checked: stepItem.modelData.ask

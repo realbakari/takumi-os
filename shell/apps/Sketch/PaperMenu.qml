@@ -4,36 +4,19 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Item {
+Popover {
     id: menu
     property var model
-    property bool open: false
     signal chosen()
-    width: Math.max(Sizes.paperWidth, plainRow.implicitWidth, dotsRow.implicitWidth, squaresRow.implicitWidth, linesRow.implicitWidth) + Style.stepSnug * 2
-    height: body.implicitHeight + Style.stepSnug * 2
-    visible: opacity > 0
-    opacity: open ? 1 : 0
-    scale: open ? 1 : Style.popFrom
+    width: Math.max(Sizes.paperWidth, plainRow.implicitWidth, dotsRow.implicitWidth, squaresRow.implicitWidth, linesRow.implicitWidth) + Style.menuPad * 2
+    height: body.implicitHeight + Style.menuPad * 2
     transformOrigin: Item.TopLeft
-    Behavior on opacity { NumberAnimation { duration: menu.open ? Style.calmFade : Style.fade } }
-    Behavior on scale { NumberAnimation { duration: menu.open ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
 
     function use(p) { model.setPaper(p); chosen(); }
 
-    Elevation { anchors.fill: parent; level: 16; radius: Sizes.menuRadius }
-    Rectangle {
-        anchors.fill: parent
-        radius: Sizes.menuRadius
-        color: Theme.surface
-        border.width: Style.hairline
-        border.color: Theme.tint(Style.lineHair)
-    }
-    // A press inside the menu stays in it, and never reaches the paper under it.
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
-
     Column {
         id: body
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.stepSnug }
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.menuPad }
         UseRow { id: plainRow; glyph: "paperPlain"; text: Words.tr("Plain"); current: menu.model.paper === "plain"; onClicked: menu.use("plain") }
         UseRow { id: dotsRow; glyph: "paperDots"; text: Words.tr("Dots"); current: menu.model.paper === "dots"; onClicked: menu.use("dots") }
         UseRow { id: squaresRow; glyph: "paperSquares"; text: Words.tr("Squares"); current: menu.model.paper === "squares"; onClicked: menu.use("squares") }
@@ -41,7 +24,7 @@ Item {
         Label {
             width: parent.width
             leftPadding: Style.stepGroup; rightPadding: Style.stepGroup
-            topPadding: Style.stepTight; bottomPadding: Style.stepSnug
+            topPadding: Style.stepTight; bottomPadding: Style.menuPad
             wrapMode: Text.WordWrap; elide: Text.ElideNone
             text: Words.tr("The guides stay on screen: saved and copied pictures leave them out")
             micro: true

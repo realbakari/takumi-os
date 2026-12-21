@@ -47,7 +47,8 @@ Page {
         Item { width: 1; height: Style.stepGroup; visible: (page.sum.failed || 0) > 0 }
         Repeater {
             model: page.parts
-            delegate: Choice {
+            delegate: ChoiceRow {
+                keyboard: true
                 required property var modelData
                 readonly property var h: move.human(modelData.bytes)
                 icon: "folder"

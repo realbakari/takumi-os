@@ -30,14 +30,16 @@ Page {
         width: parent.width
         spacing: Style.space(4)
         visible: !page.owner
-        Choice {
+        ChoiceRow {
+            beside: true; keyboard: true
             width: parent.width
             title: Words.tr("For me")
             detail: Words.tr("Set it up as yours now")
             chosen: !page.other
             onClicked: { page.setup.forOther = false; page.clear(); page.focusFirst(); }
         }
-        Choice {
+        ChoiceRow {
+            beside: true; keyboard: true
             width: parent.width
             title: Words.tr("For someone else")
             detail: Words.tr("They choose their name and password when it first starts")

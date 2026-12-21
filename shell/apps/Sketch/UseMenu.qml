@@ -6,41 +6,25 @@ import QtQuick
 import "../Look"
 import "../Parts"
 
-Item {
+Popover {
     id: menu
     property var model
-    property bool open: false
     property real most: Infinity     // the room there is under the button
     signal chosen()
     // As wide as its longest verb needs, never narrower than the usual width: longer words (German, French) widen
     // the menu rather than being cut short.
     width: Math.max(Sizes.menuWidth, copyRow.implicitWidth, pngRow.implicitWidth, pdfRow.implicitWidth, phoneRow.implicitWidth,
-                    nearbyRow.implicitWidth, stampRow.implicitWidth, signRow.implicitWidth, replaceRow.implicitWidth, keepRow.implicitWidth) + Style.stepSnug * 2
-    height: Math.min(body.implicitHeight + Style.stepSnug * 2, Math.max(Sizes.menuRow + Style.stepSnug * 2, most))
-    visible: opacity > 0
-    opacity: open ? 1 : 0
-    scale: open ? 1 : Style.popFrom
+                    nearbyRow.implicitWidth, stampRow.implicitWidth, signRow.implicitWidth, replaceRow.implicitWidth, keepRow.implicitWidth) + Style.menuPad * 2
+    height: Math.min(body.implicitHeight + Style.menuPad * 2, Math.max(Sizes.menuRow + Style.menuPad * 2, most))
     transformOrigin: Item.TopRight
-    Behavior on opacity { NumberAnimation { duration: menu.open ? Style.calmFade : Style.fade } }
-    Behavior on scale { NumberAnimation { duration: menu.open ? Style.enter : Style.exit; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
 
     onOpenChanged: if (open) scroller.contentY = 0
     function use(verb) { model.act(verb); if (verb !== "signature") chosen(); }
 
-    Elevation { anchors.fill: parent; level: 16; radius: Sizes.menuRadius }
-    Rectangle {
-        anchors.fill: parent
-        radius: Sizes.menuRadius
-        color: Theme.surface
-        border.width: Style.hairline
-        border.color: Theme.tint(Style.lineHair)
-    }
-    // A press inside the menu stays in it, and never reaches the paper under it.
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
     Flickable {
         id: scroller
-        anchors { fill: parent; margins: Style.stepSnug }
+        anchors { fill: parent; margins: Style.menuPad }
         contentWidth: width
         contentHeight: body.implicitHeight
         clip: true
@@ -87,7 +71,7 @@ Item {
                 visible: menu.model.asking === "signature"
                 width: parent.width
                 spacing: Style.stepItem
-                topPadding: Style.stepSnug
+                topPadding: Style.menuPad
                 Row {
                     x: Style.stepGroup
                     width: parent.width - Style.stepGroup * 2
