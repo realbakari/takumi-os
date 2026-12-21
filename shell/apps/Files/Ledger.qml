@@ -30,8 +30,8 @@ Item {
     readonly property int whenW: {
         void figures.font;      // measured again once the font is set, not with the default it starts with
         const old = new Date(2024, 11, 30, 23, 59), sat = new Date(2026, 0, 3, 23, 59);
-        const said = [Words.tr("Yesterday {time}", { time: "00:00" }), Qt.formatDate(sat, "ddd") + " 00:00",
-                      Qt.formatDate(old, "d MMM yyyy"), Words.tr("{n} min", { n: 59 })];
+        const said = [Words.tr("Yesterday {time}", { time: "00:00" }), Words.date(sat, "ddd") + " 00:00",
+                      Words.date(old, "d MMM yyyy"), Words.tr("{n} min", { n: 59 })];
         return Math.ceil(Math.max(...said.map(w => figures.advanceWidth(w)))) + Style.stepTight;
     }
     readonly property int sizeW: {

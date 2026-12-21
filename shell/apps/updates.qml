@@ -36,7 +36,7 @@ ShellRoot {
                        : m + ":" + String(r).padStart(2, "0");
     }
     function lookedAt() {
-        return store.checked > 0 ? Words.tr("looked at {time}", { time: new Date(store.checked * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) }) : "";
+        return store.checked > 0 ? Words.tr("looked at {time}", { time: Style.formatTime(new Date(store.checked * 1000)) }) : "";
     }
     // "Takumi itself · 2 apps · the kernel · 31 libraries and tools": what is in it, in the words of its groups.
     function inIt(c) {
@@ -52,7 +52,7 @@ ShellRoot {
     }
     readonly property var stepWords: ({
         space: Words.tr("Room on the disk"), takumi: Words.tr("Takumi itself"), snapshot: Words.tr("A new system beside yours"),
-        upgrade: Words.tr("Downloading and installing"), install: Words.tr("Takumi's new version"),
+        upgrade: Words.tr("Downloading and installing"), install: Words.tr("Takumi’s new version"),
         stage: Words.tr("Ready to start"), migrate: Words.tr("Your settings") })
 
     AppWindow {
@@ -80,7 +80,8 @@ ShellRoot {
             case "ready": return Words.tr("Ready · restart to use it");
             case "failed": return Words.tr("Did not finish");
             case "waiting": return [Words.n(store.waiting.count, "{n} update", "{n} updates"), root.lookedAt()].filter(Boolean).join(" · ");
-            default: return [Words.tr("Up to date"), root.lookedAt()].filter(Boolean).join(" · ");
+            case "unlisted": return Words.n(store.status.count, "{n} update", "{n} updates");
+            default: return store.loaded ? Words.tr("Up to date") : "";
             }
         }
 
@@ -125,17 +126,19 @@ ShellRoot {
                             Label {
                                 id: figure
                                 text: store.waiting.count
+                                anchors.verticalCenter: parent.verticalCenter
                                 font.pixelSize: Style.display
                                 font.features: { "tnum": 1 }
                             }
                             Column {
-                                anchors.verticalCenter: figure.verticalCenter
+                                anchors.verticalCenter: parent.verticalCenter
                                 Label { text: Words.n(store.waiting.count, "update waiting", "updates waiting"); font.pixelSize: Style.title }
                                 Label {
                                     width: Math.max(0, body.width - figure.width - prepare.width - Style.stepRegion * 2)
                                     text: root.inIt(store.waiting)
                                     font.pixelSize: Style.caption
                                     color: Theme.withAlpha(Theme.foreground, Style.textDim)
+                                    wrapMode: Text.WordWrap; maximumLineCount: 3
                                     elide: Text.ElideRight
                                 }
                             }
@@ -296,12 +299,15 @@ ShellRoot {
 
                     // Up to date.
                     Item {
-                        visible: store.mode === "current"
+                        visible: store.loaded && (store.mode === "current" || store.mode === "unlisted")
                         width: parent.width; height: Math.max(current.implicitHeight, look.height)
                         Column {
                             id: current
                             anchors.verticalCenter: parent.verticalCenter
-                            Label { text: Words.tr("Up to date"); font.pixelSize: Style.heading }
+                            Label {
+                                text: store.mode === "unlisted" ? store.status.count + " " + Words.n(store.status.count, "update waiting", "updates waiting") : Words.tr("Up to date")
+                                font.pixelSize: Style.heading
+                            }
                             Label {
                                 text: store.talk.live ? (store.talk.steps.length ? store.talk.steps[store.talk.steps.length - 1] : Words.tr("Looking for updates"))
                                     : store.talk.ended && store.talk.said ? store.talk.said : root.lookedAt()
@@ -329,7 +335,7 @@ ShellRoot {
                         spacing: Style.stepBlock
                         Label {
                             text: store.mode === "ready" ? Words.tr("What is in the new system")
-                                : store.mode === "current" ? (store.last.when ? Words.tr("What the last update brought, {day}", { day: new Date(store.last.when * 1000).toLocaleDateString(Qt.locale(), "d MMMM") }) : Words.tr("What the last update brought"))
+                                : store.mode === "current" ? (store.last.when ? Words.tr("What the last update brought, {day}", { day: Words.date(new Date(store.last.when * 1000), "d MMMM") }) : Words.tr("What the last update brought"))
                                 : Words.tr("What changes")
                             font.pixelSize: Style.title
                         }

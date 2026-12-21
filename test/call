@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# lib/call.sh: every value reaches the shell whole, and an unanswered call fails. The qs here reads its arguments as
+# Quickshell 0.3.2 does: a value written [a,b] is a list, one that starts with "-" an option until "--", and what goes
+# wrong is said on stdout with status 0.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+t=$(mktemp -d); trap 'rm -rf "${t:?}"' EXIT
+mkdir -p "$t/bin"
+cat > "$t/bin/qs" <<'QS'
+#!/usr/bin/env bash
+printf '%s\n' "$*" > "$CALLS/line"; : > "$CALLS/values"
+shift 5                                                   # -c takumi ipc --any-display call
+plain=""; got=()
+for a; do
+  if [[ -z "$plain" && "$a" == -- ]]; then plain=yes; continue; fi
+  if [[ -z "$plain" && "$a" == -* && ! "$a" =~ ^-[0-9]+$ ]]; then echo "call: The following argument was not expected: $a" >&2; exit 109; fi
+  if [[ "$a" == \[*\] ]]; then a=${a#\[}; a=${a%\]}; [[ -z "$a" ]] || IFS=, read -ra l <<<"$a"; [[ -z "$a" ]] || got+=("${l[@]}"); continue; fi
+  got+=("$a")
+done
+case "${got[1]}" in nope) echo "Function not found."; exit 0 ;; level) echo 40; exit 0 ;; quiet) exit 0 ;; esac
+[[ "${got[0]}" == app ]] || { echo "Target not found."; exit 0; }
+(( ${#got[@]} >= 4 )) || { echo "Too few arguments provided (2 required but $(( ${#got[@]} - 2 )) were provided.)"; exit 0; }
+(( ${#got[@]} == 4 )) || { echo "Too many arguments provided (2 required but $(( ${#got[@]} - 2 )) were provided.)"; exit 0; }
+printf '%s|%s' "${got[2]}" "${got[3]}" > "$CALLS/values"
+QS
+chmod +x "$t/bin/qs"; export CALLS=$t PATH="$t/bin:$PATH"
+. lib/call.sh
+status=0 checks=0
+check() { checks=$((checks + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+say() { rc=0; out=$(shell_call -c takumi "$@") || rc=$?; got=$(cat "$t/values"); }
+
+say app two "" "[]"; check "an empty list arrives as one value ($rc $got)" '[[ $rc == 0 && "$got" == "|[] " ]]'
+say app two "~" '["ls","-l"]'; check "a list of words stays one value, and still reads as JSON ($rc $got)" '[[ $rc == 0 && "$(jq -c . <<<"${got#*|}")" == "[\"ls\",\"-l\"]" ]]'
+say app two "[done]" "-5 % since"; check "a title in brackets, a detail that starts with a dash ($rc $got)" '[[ $rc == 0 && "$got" == "[done] |-5 % since" ]]'
+say app two a b; check "ordinary words are sent as they are, with nothing added" '[[ "$(cat "$t/line")" == "-c takumi ipc --any-display call app two a b" ]]'
+say app two a; check "too few values: it fails, and says nothing ($rc $out)" '[[ $rc == 1 && -z "$out" ]]'
+say app nope a b; check "a function that is not there: it fails" '[[ $rc == 1 && -z "$out" ]]'
+say gone two a b; check "a target that is not there: it fails" '[[ $rc == 1 && -z "$out" ]]'
+say app level; check "what it answers is printed ($out)" '[[ $rc == 0 && "$out" == 40 ]]'
+say app quiet; check "no answer, and it was taken: 0" '[[ $rc == 0 && -z "$out" ]]'
+check "a list or free text goes through shell_call, never through qs ipc itself" \
+  '! grep -nE "^[^#]*qs (-c takumi|-p \"\\\$qml\") ipc.* call .*(json|batch|title|detail|line|why|request)\b" commands/*/*'
+# app_start: an app that loads stays; one that cannot ends with a status and its reason is in Quickshell's log.
+printf '#!/bin/sh\nshift 2\n[ "$1" = log ] && { echo "  ERROR:   caused by @clock.qml[3:1]: Dates is not a type"; exit 0; }\nexit 255\n' > "$t/bin/qs"
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$CALLS/notices"\n' > "$t/bin/takumi"; chmod +x "$t/bin/takumi"
+rc=0; out=$(app_start /x/clock.qml Clock 2>&1) || rc=$?
+check "an app that cannot load: 1, with the reason ($rc $out)" '[[ $rc == 1 && "$out" == "Clock could not open: @clock.qml[3:1]: Dates is not a type" ]]'
+check "and a notice, for one opened from the Core" 'grep -qF "notice|warn|Clock could not open|Its window did not load|" "$t/notices"'
+printf '#!/bin/sh\nsleep 2\n' > "$t/bin/qs"
+rc=0; out=$(app_start /x/clock.qml Clock 2>&1) || rc=$?
+check "an app that loads: 0, and nothing said ($rc $out)" '[[ $rc == 0 && -z "$out" ]]'
+
+echo "   $checks checks on asking the shell"
+exit $status

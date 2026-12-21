@@ -277,13 +277,14 @@ earlier_day_json() {
       cliphist list 2>/dev/null > "$tmp/clip" || true
       awk -F'\t' -v a="$start" -v b="$end" '$1 >= a && $1 < b' "$earlier_clip_times" > "$tmp/times"
       jq -R -s -c --rawfile clip "$tmp/clip" '
+        def picture: (capture("binary data (?<n>[0-9.]+) (?<u>[KMG]?)i?B (?<f>[a-z0-9]+) (?<w>[0-9]+)x(?<h>[0-9]+)") | "\(.w) × \(.h) · \(.n) \(.u)B") // (capture("binary data (?<s>.*) \\]\\]").s) // null;
         ($clip | split("\n") | map(select(. != "") | split("\t") | {key: .[0], value: (.[1:] | join("\t"))}) | from_entries) as $have
         | split("\n")[] | select(. != "") | split("\t") | {t: (.[0] | tonumber), id: .[1]}
         | select($have[.id] != null)
         | $have[.id] as $text | ($text | test("^\\[\\[ binary data")) as $pic
         | {t, kind: "copy", glyph: (if $pic then "picture" else "edit" end),
            title: (if $pic then "A picture" else ($text | gsub("\\s+"; " ") | .[0:120]) end),
-           detail: (if $pic then ($text | capture("binary data (?<s>.*) \\]\\]").s // "a picture") else "Copied" end),
+           detail: (if $pic then (([$text | picture][0]) // "a picture") else "Copied" end),
            actions: [{label: "Copy again", run: ["takumi", "earlier", "copy", .id]}]}' "$tmp/times" >> "$tmp/m" || true
     fi
   fi

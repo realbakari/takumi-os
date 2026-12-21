@@ -303,15 +303,16 @@ check "open with: the apps for its type, and for plain text, the one in use firs
 # Exercise the running window path with an encoded URL and a literal sibling.
 mkdir -p "$t/bridge/.config/niri/takumi"
 printf '#!/bin/sh\nexit 0\n' > "$t/bin/pgrep"
-printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/args"\n' > "$t/bin/qs"
+# This qs drops a value written [like this], as the real one does (lib/call.sh).
+printf '#!/bin/sh\nfor a; do case "$a" in \\[*\\]) echo "Too few arguments provided (3 required but 2 were provided.)"; exit 0 ;; esac; done\nprintf "%%s\\n" "$@" > "$HOME/args"\n' > "$t/bin/qs"
 printf '#!/bin/sh\necho "[]"\n' > "$t/bin/niri"
 chmod +x "$t/bin/pgrep" "$t/bin/qs" "$t/bin/niri"
 touch "$W/A #1" "$W/-100%"
 HOME="$t/bridge" takumi files --reveal "file://localhost$W/A%20%231" "$W/-100%" >/dev/null
-check "browser reveal reuses Files over IPC, keeping names literal" 'grep -qx reveal "$t/bridge/args" && grep -Fxq "[\"A #1\",\"-100%\"]" "$t/bridge/args"'
+check "browser reveal reuses Files over IPC, keeping names literal" 'grep -qx reveal "$t/bridge/args" && grep -Fxq "[\"A #1\",\"-100%\"] " "$t/bridge/args"'
 touch "$W/Travel photos.ZIP"
 HOME="$t/bridge" takumi files "file://$W/Travel%20photos.ZIP" >/dev/null
-check "opening a ZIP requests Peek without extracting it" '[[ "$(tail -1 "$t/bridge/args")" == 1 ]] && grep -Fxq "[\"Travel photos.ZIP\"]" "$t/bridge/args"'
+check "opening a ZIP requests Peek without extracting it" '[[ "$(tail -1 "$t/bridge/args")" == 1 ]] && grep -Fxq "[\"Travel photos.ZIP\"] " "$t/bridge/args"'
 HOME="$t/bridge" takumi files --reveal "$W/Travel photos.ZIP" >/dev/null
 check "Show in folder selects the archive without opening Peek" '[[ "$(tail -1 "$t/bridge/args")" == 0 ]]'
 mime=$t/bridge/.config/mimeapps.list

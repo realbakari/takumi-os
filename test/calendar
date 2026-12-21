@@ -323,6 +323,10 @@ check "from one time to another" '[[ "$(takumi calendar add Flight 20 Dec 6:15am
 check "a range said with one am or pm" '[[ "$(takumi calendar add Meet 3 to 5pm 2 January)" == "Added Meet: Saturday 2 January 2027, 15:00 to 17:00" ]]'
 check "a date with no time is all day" '[[ "$(takumi calendar add Holiday 2026-12-24)" == "Added Holiday: Thursday 24 December, all day" && "$(takumi calendar add Party on 31 December)" == "Added Party: Thursday 31 December, all day" ]]'
 check "every Monday repeats each week from the next one" '[[ "$(takumi calendar add Team sync every Monday 10am)" == "Added Team sync: Monday 14 December at 10:00, every Monday" && "$(jq -r "[.events[] | select(.title == \"Team sync\")][0].rule.freq // [.events[] | select(.title == \"Team sync\")][0].rule" "$store")" == *eekly* ]]'
+check "a stretch on a day said by its word: the end kept, the words out of the title" '[[ "$(takumi calendar add Dentist today 11am to 11:30am)" == "Added Dentist: Wednesday 9 December, 11:00 to 11:30" && "$(takumi calendar add 王秀英 tomorrow 2:30pm to 3pm)" == "Added 王秀英: Thursday 10 December, 14:30 to 15:00" && "$(takumi calendar add Review friday 9:00-11:00)" == "Added Review: Friday 11 December, 09:00 to 11:00" ]]'
+check "a stretch that has begun: a weekday is next week, no day at all is tomorrow, today stays today" '[[ "$(takumi calendar add Gym wednesday 8am to 9am)" == "Added Gym: Wednesday 16 December, 08:00 to 09:00" && "$(takumi calendar add Read 8am to 9am)" == "Added Read: Thursday 10 December, 08:00 to 09:00" && "$(takumi calendar add Ran today 8am to 9am)" == "Added Ran: Wednesday 9 December, 08:00 to 09:00" ]]'
+check "numbers that are no hours are left in the title" '[[ "$(takumi calendar add Read pages 3 to 9 tomorrow)" == "Added Read pages 3 to 9: Thursday 10 December, all day" ]]'
+check "every weekday repeats Monday to Friday, said as one, and keeps its word in the form" '[[ "$(takumi calendar add Standup every weekday 9:30am)" == "Added Standup: Wednesday 9 December at 09:30, every weekday" && "$(jq -c "[.events[] | select(.title == \"Standup\")][0].rule.byday" "$store")" == "[\"MO\",\"TU\",\"WE\",\"TH\",\"FR\"]" && "$(takumi calendar list --from 2026-12-09 --to 2026-12-15 | jq -r "[.items[] | select(.title == \"Standup\") | .start[8:10]] | join(\" \")")" == "09 10 11 14 15" && "$(takumi calendar list --from 2026-12-09 --to 2026-12-09 | jq -r ".items[] | select(.title == \"Standup\") | .repeat + \"|\" + .form.repeat")" == "Every weekday|weekdays" ]]'
 check "a date that is no day is refused, never moved to today (4)" 'rc=0; out=$(takumi calendar add Lunch 31 February 1pm) || rc=$?; (( rc == 4 )) && [[ "$(jq "[.events[] | select(.title | test(\"Lunch\"))] | length" "$store")" == 1 ]]'
 export HOME=$was_home; store=$was_store
 check "a reminder still cannot be set for earlier today" 'rc=0; HOME=$t/past takumi remind me today 9:00 standup </dev/null >/dev/null 2>&1 || rc=$?; (( rc != 0 ))'
@@ -424,7 +428,7 @@ function cut(name) {
   let i = src.indexOf("{", at), depth = 0;
   for (let j = i; j < src.length; j++) { if (src[j] === "{") depth++; else if (src[j] === "}" && --depth === 0) return src.slice(at, j + 1); }
 }
-const grid = {}, lanesMost = 3;
+const grid = { dayWidth: 240 }, lanesMost = 3, Style = { stepTight: 4, space: x => x };
 eval(cut("whole") + ";" + cut("minutes") + ";" + cut("laid") + "; grid.whole = whole; grid.minutes = minutes; grid.laid = laid;");
 const at = (h, m, title) => ({ title, start: "2026-12-15T" + h + ":" + m, end: "2026-12-15T" + (Number(h) + 1) + ":" + m });
 const bad = [];
@@ -436,6 +440,12 @@ l = grid.laid({ date: "2026-12-15", items: [at("09", "00", "A"), at("09", "30", 
 is("three at once stay three", l.map(x => x.item.title + "@" + x.lane + "/" + x.lanes), ["A@0/3", "B@1/3", "C@2/3"]);
 l = grid.laid({ date: "2026-12-15", items: [at("09", "00", "A"), at("11", "00", "B")] });
 is("apart, each has the day", l.map(x => x.lanes), [1, 1]);
+is("a wide day never cascades", l.some(x => x.slim), false);
+grid.dayWidth = 78;
+l = grid.laid({ date: "2026-12-15", items: [at("09", "00", "A"), at("09", "30", "B"), at("11", "00", "C")] });
+is("a narrow day cascades what overlaps: B over A, A's words in the half hour before it, C alone", l.map(x => [x.item.title, !!x.slim, x.depth, x.clear]), [["A", true, 0, 30], ["B", true, 1, 60], ["C", false, null, null]].map(r => r.map(v => v === null ? undefined : v)));
+l = grid.laid({ date: "2026-12-15", items: [at("13", "00", "A"), at("13", "00", "B")] });
+is("starting together, they share the day", l.map(x => [x.peer, x.peers, x.depth]), [[0, 2, 0], [1, 2, 0]]);
 if (bad.length) { console.log(bad.join("\n")); process.exit(1); }
 JS
   check "the week lays out three side by side at most, the rest counted (WeekGrid.qml under node)" 'node "$t/week.js" shell/apps/Calendar/WeekGrid.qml'

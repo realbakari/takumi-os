@@ -241,7 +241,7 @@ FocusScope {
         if (copyFailed) return Words.tr("Could not copy");
         if (copyFlash !== "") return Words.tr("Copied {value}", { value: copyFlash });
         const answered = results.filter(r => r && r.ok).length;
-        return answered === 0 ? Words.tr("Nothing worked out yet") : Words.n(answered, "{n} answer", "{n} answers");
+        return answered === 0 ? "" : Words.n(answered, "{n} answer", "{n} answers");
     }
 
     // The page keeps the window's margin on every side and uses the whole width, as the other apps do.

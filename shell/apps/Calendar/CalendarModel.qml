@@ -62,7 +62,7 @@ Scope {
         const kept = (room > 0 ? gone.slice(Math.max(0, gone.length - room)) : []).concat(coming.slice(0, Sizes.findMost));
         const by = {}, days = [];
         for (const i of kept) { if (!by[i.day]) { by[i.day] = []; days.push(i.day); } by[i.day].push(i); }
-        return days.map(d => ({ date: d, items: by[d], past: d < today, heading: Qt.locale().toString(new Date(d + "T12:00:00"), "dddd d MMMM yyyy") }));
+        return days.map(d => ({ date: d, items: by[d], past: d < today, heading: Words.date(new Date(d + "T12:00:00"), "dddd d MMMM yyyy") }));
     }
     readonly property int foundCount: { const q = query.trim().toLocaleLowerCase(); return q === "" ? 0 : findAll.filter(i => [i.title, i.place, i.note, i.calendar].some(w => (w || "").toLocaleLowerCase().includes(q))).length; }
     onQueryChanged: if (query.trim() !== "" && findStale && !finder.running) readFound()
@@ -91,6 +91,22 @@ Scope {
         }
     }
 
+    // The command names days and months in English; the window says them in its own language, from the dates.
+    function worded(v) {
+        const at = day => new Date(day + "T12:00:00"), m = v.month;
+        m.name = Words.locale.standaloneMonthName(at(m.key + "-01").getMonth(), Locale.LongFormat);
+        m.weekdays = m.weeks[0].days.map(d => {
+            const i = at(d.date).getDay();
+            return { initial: Words.locale.dayName(i, Locale.NarrowFormat), short: Words.locale.dayName(i, Locale.ShortFormat), name: Words.locale.dayName(i, Locale.LongFormat) };
+        });
+        for (const week of m.weeks) for (const d of week.days) d.long = Words.date(at(d.date), "dddd d MMMM yyyy");
+        if (v.today) v.today_long = Words.date(at(v.today), "dddd d MMMM yyyy");
+        for (const a of v.agenda ?? [])
+            a.heading = a.date === v.today ? Words.tr("Today") : a.date === shift(v.today, 1) ? Words.tr("Tomorrow")
+                      : Words.date(at(a.date), a.date.slice(0, 4) === v.today.slice(0, 4) ? "dddd d MMMM" : "dddd d MMMM yyyy");
+        return v;
+    }
+
     // --- Reading: an answer that is not a month never replaces one that was read. ---
     property bool again: false
     Process {
@@ -103,6 +119,7 @@ Scope {
                 try { v = JSON.parse(this.text); } catch (e) { v = null; }
                 if (v && v.month && Array.isArray(v.month.weeks)) {
                     const here = v.month.weeks.some(week => week.days.some(d => d.date === store.chosen));
+                    store.worded(v);
                     store.problem = v.problem ?? "";
                     store.todayLong = v.today_long ?? "";
                     store.today = v.today ?? "";

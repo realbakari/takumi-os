@@ -27,6 +27,12 @@ ShellRoot {
         if (!dir && lastActive && lastActive.active && lastActive.page.pane) dir = lastActive.page.pane.session.cwd;
         windows.append({ key: ++opened, dir: dir || "", run: JSON.stringify(run || []) });
     }
+    // A window's last tab went. Said here, not in the window: taking its line out destroys the window, and what it
+    // had left to do with it, so the process stayed with no window at all.
+    function gone(key) {
+        for (let i = 0; i < windows.count; i++) if (windows.get(i).key === key) { windows.remove(i); break; }
+        if (windows.count === 0) Qt.quit();
+    }
     function parseRun(text) {
         if (!text) return [];
         try { const v = JSON.parse(text); return Array.isArray(v) ? v.map(String) : []; } catch (e) { return []; }
@@ -86,11 +92,7 @@ ShellRoot {
                 }
             }
             MouseArea { anchors.fill: parent; z: 9; visible: newMenu.open; onClicked: newMenu.open = false }
-            function leave() {
-                win.visible = false;
-                for (let i = 0; i < windows.count; i++) if (windows.get(i).key === win.key) { windows.remove(i); break; }
-                if (windows.count === 0) Qt.quit();
-            }
+            function leave() { win.visible = false; Qt.callLater(root.gone, win.key); }
         }
     }
 }

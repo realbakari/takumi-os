@@ -204,7 +204,8 @@ E = os.environ
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 BY = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
-REPEATS = [("never", "Never", None), ("daily", "Every day", ("daily", 1)), ("weekly", "Every week", ("weekly", 1)),
+WORKDAYS = ["MO", "TU", "WE", "TH", "FR"]
+REPEATS = [("never", "Never", None), ("daily", "Every day", ("daily", 1)), ("weekdays", "Every weekday", ("weekly", 1, WORKDAYS)), ("weekly", "Every week", ("weekly", 1)),
            ("biweekly", "Every 2 weeks", ("weekly", 2)), ("monthly", "Every month", ("monthly", 1)), ("yearly", "Every year", ("yearly", 1))]
 ALERTS = [("none", "None"), ("0", "At the time"), ("10", "10 minutes before"), ("60", "1 hour before"), ("1440", "1 day before")]
 ALLDAY_RINGS = 540   # an all-day event's alert counts back from 09:00 on its first day
@@ -547,6 +548,8 @@ def rule_word(ev):
     if "unread" in r or r.get("count") or r.get("wkst"):
         return "custom"
     s = pdate(ev["start"][:10])
+    if r["freq"] == "weekly" and int(r.get("interval") or 1) == 1 and r.get("byday") == WORKDAYS:
+        return "weekdays"
     if r.get("byday") and r["byday"] != [BY[s.weekday()]]:
         return "custom"
     for word, _, shape in REPEATS:
@@ -565,7 +568,9 @@ def rule_label(ev):
     unit = {"daily": "day", "weekly": "week", "monthly": "month", "yearly": "year"}[r["freq"]]
     text = "Every %s" % unit if step == 1 else "Every %d %ss" % (step, unit)
     by = r.get("byday") or []
-    if r["freq"] == "weekly" and by and by != [BY[pdate(ev["start"][:10]).weekday()]]:
+    if r["freq"] == "weekly" and step == 1 and by == WORKDAYS:
+        text = "Every weekday"
+    elif r["freq"] == "weekly" and by and by != [BY[pdate(ev["start"][:10]).weekday()]]:
         text += " on " + join_and([DAYS[BY.index(b)] for b in by])
     if r.get("count"):
         text += ", %d times" % r["count"]
@@ -1286,10 +1291,12 @@ def do_save():
         elif word in shapes:
             kept = (ev.get("rule") or {}).get("until")
             ev["rule"] = {"freq": shapes[word][0], "interval": shapes[word][1]}
+            if len(shapes[word]) > 2:
+                ev["rule"]["byday"] = list(shapes[word][2])
             if kept:
                 ev["rule"]["until"] = kept
         elif word != "custom":
-            fail(2, "usage: repeat is never, daily, weekly, biweekly, monthly or yearly")
+            fail(2, "usage: repeat is never, daily, weekdays, weekly, biweekly, monthly or yearly")
     r = ev.get("rule")
     if "until" in inp and r and "unread" not in r:
         if said("until"):
@@ -1454,19 +1461,22 @@ def do_sentence(text):
     t = " " + " ".join(str(text).split()) + " "
     low = t.lower()
     day = repeat = again = None
+    later = 0
     span = []                                   # the parts of the sentence that were the moment
 
     def cut(m):
         span.append((m.start(), m.end()))
 
-    m = re.search(r" every (day|week|month|year|(mon|tues|wednes|thurs|fri|satur|sun)day)(?= )", low)
+    m = re.search(r" every (day|weekday|week|month|year|(mon|tues|wednes|thurs|fri|satur|sun)day)(?= )", low)
     if m:
         word = m.group(1)
-        repeat = {"day": "daily", "week": "weekly", "month": "monthly", "year": "yearly"}.get(word, "weekly")
+        repeat = {"day": "daily", "weekday": "weekdays", "week": "weekly", "month": "monthly", "year": "yearly"}.get(word, "weekly")
         again = "every " + (word.capitalize() if m.group(2) else word)
         if m.group(2):
             want = [d.lower() for d in DAYS].index(word)
             day = TODAY + D.timedelta(days=(want - TODAY.weekday()) % 7)
+        elif word == "weekday":                 # from today, or from Monday when today is in the weekend
+            day = TODAY + D.timedelta(days=max(0, 7 - TODAY.weekday()) if TODAY.weekday() > 4 else 0)
         cut(m)
     month = r"[a-z]{3,}\.?"
     for pat in (r" (?:on )?(\d{4}-\d{1,2}-\d{1,2})(?= )",
@@ -1492,6 +1502,22 @@ def do_sentence(text):
                 break
         if day is not None:
             break
+    # "Dentist today 10am to 10:30", "Review friday 9:00-11:00", "Call 3 to 4pm": a stretch of time on a day said by
+    # its word, or on no day at all, is read here too: the clock's words know one moment, never an end.
+    hour = r"\d{1,2}(?:[:.h]\d{2})? ?(?:am|pm)?"
+    if day is None:
+        two = re.search(r" (?:from |at )?(%s) ?(?:-|–|to|until|till) ?(%s)(?= )" % (hour, hour), low)
+        if two and re.search(r"\d ?(?:am|pm)|\d[:.h]\d", two.group(0)):
+            m = re.search(r" (?:on )?(today|tomorrow|(next )?(mon|tue|tues|wed|weds|wednes|thu|thur|thurs|fri|sat|satur|sun)(?:day)?)(?= )", low)
+            if m and m.group(3):
+                want = [d[:3].lower() for d in DAYS].index(m.group(3)[:3])
+                ahead = (want - TODAY.weekday()) % 7
+                day = TODAY + D.timedelta(days=7 if ahead == 0 and m.group(2) else ahead)
+            else:
+                day = TODAY + D.timedelta(days=1 if m and m.group(1) == "tomorrow" else 0)
+            if m:
+                cut(m)
+            later = 1 if not m else 7 if m.group(3) else 0     # begun already today: tomorrow, or that day next week
     if day is None:
         # A date that is no day ("31 February", "2026-13-01") is said, never read as today's.
         mon = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
@@ -1537,6 +1563,8 @@ def do_sentence(text):
             cut(m)
     if any(h > 23 or mi > 59 for h, mi in [x for x in (frm, to) if x]):
         return 1
+    if later and day == TODAY and frm and D.datetime.combine(day, D.time(*frm)).replace(tzinfo=HERE).timestamp() <= NOW:
+        day += D.timedelta(days=later)
     keep = list(t)
     for a, b in span:
         keep[a:b] = " " * (b - a)

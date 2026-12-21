@@ -31,7 +31,7 @@ opens it.
 
 [Computer Health](health.md) is the same check as a picture: every part of the
 computer with its state in words and its numbers. When something there needs
-you, its one prominent action, **Fix what's safe**, runs `takumi doctor` in
+you, its one prominent action, **Fix what’s safe**, runs `takumi doctor` in
 the window as a conversation, listing each note as a step and ending on the
 same sentence; a password it needs is asked by the Core. The window reads
 every part again when it ends. `takumi doctor`'s thresholds are Computer

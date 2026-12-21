@@ -9,15 +9,21 @@
 //   tie     the hairline's ink, or null for none (the name then sits close)
 //   dot     the dot's radius                 gap     from the point to the words
 //   tall    a line of words' height          lift    how far a line of words steps when it must move
+//   brief   a shorter name for when the whole one has no room anywhere ("Tokyo" for "Tokyo 5:58 am")
+// Every point goes to keep() before the first pin(), or a name is written across a dot drawn after it.
 // The name is tried beside the point, right then left, then a line higher or lower on either side, then two.
 // With no room anywhere the name is left out and the dot stays. Returns true when the name was drawn.
 function free(taken, x0, y0, wide, tall, w, h) {
     if (x0 < 2 || x0 + wide > w - 2 || y0 < 0 || y0 + tall > h) return false;
     for (var t = 0; t < taken.length; t++) {
         var o = taken[t];
-        if (x0 < o.x + o.w && o.x < x0 + wide && y0 < o.y + o.h && o.y < y0 + tall) return false;
+        if (x0 < o.x + o.w + 6 && o.x < x0 + wide + 6 && y0 < o.y + o.h && o.y < y0 + tall) return false;
     }
     return true;
+}
+function keep(taken, h, cx, cy, dot) {
+    cy = Math.max(4, Math.min(h - 4, cy));
+    taken.push({ x: cx - dot - 2, y: cy - dot - 2, w: dot * 2 + 4, h: dot * 2 + 4 });
 }
 var TRIES = [[1, 0], [-1, 0], [1, -1], [1, 1], [-1, -1], [-1, 1], [1, -2], [1, 2], [-1, -2], [-1, 2]];
 function pin(ctx, taken, w, h, cx, cy, name, o) {
@@ -27,13 +33,15 @@ function pin(ctx, taken, w, h, cx, cy, name, o) {
     ctx.beginPath(); ctx.arc(cx, cy, dot + 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = o.ink;
     ctx.beginPath(); ctx.arc(cx, cy, dot, 0, Math.PI * 2); ctx.fill();
-    taken.push({ x: cx - dot - 2, y: cy - dot - 2, w: dot * 2 + 4, h: dot * 2 + 4 });
     if (!name) return false;
     var wide = ctx.measureText(name).width, mid = Math.max(tall / 2, Math.min(h - tall / 2, cy)) - tall / 2;
     var tx = -1, ty = mid;
-    for (var a = 0; a < TRIES.length && tx < 0; a++) {
-        var x0 = TRIES[a][0] > 0 ? cx + gap : cx - gap - wide, y0 = mid + TRIES[a][1] * lift;
-        if (free(taken, x0, y0, wide, tall, w, h)) { tx = x0; ty = y0; }
+    for (var said = 0; said < (o.brief ? 2 : 1) && tx < 0; said++) {
+        if (said === 1) { name = o.brief; wide = ctx.measureText(name).width; }
+        for (var a = 0; a < TRIES.length && tx < 0; a++) {
+            var x0 = TRIES[a][0] > 0 ? cx + gap : cx - gap - wide, y0 = mid + TRIES[a][1] * lift;
+            if (free(taken, x0, y0, wide, tall, w, h)) { tx = x0; ty = y0; }
+        }
     }
     if (tx < 0) return false;
     taken.push({ x: tx, y: ty, w: wide, h: tall });

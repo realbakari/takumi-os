@@ -70,6 +70,8 @@ case "$provider" in
       grep -q '^Hidden=true' "$f" && continue
       # Helper and niche sub-launcher entries that clutter All apps (Writer, Calc and Impress stay; startcenter/base/math/draw stay hidden unless launched directly).
       case "$id" in foot-server|footclient|avahi-discover|bssh|bvnc|qv4l2|qvidcap|lstopo|cups|org.gnome.Sushi|nvim|mpv|libreoffice-startcenter|libreoffice-base|libreoffice-math|libreoffice-draw|qt6ct|qt5ct) continue ;; esac
+      # foot is Takumi's spare terminal, for when its own cannot open (takumi terminal open): not an app to pick.
+      [[ "$id" != foot || ! ( -f /usr/share/applications/takumi-terminal.desktop || -f "$HOME/.local/share/applications/takumi-terminal.desktop" ) ]] || continue
       name=$(sed -n 's/^Name=//p' "$f" | head -n 1); icon=$(sed -n 's/^Icon=//p' "$f" | head -n 1)
       # Takumi's own app icon, for an app Takumi makes (default/app-faces), as its file: the grid knows one by
       # where it lives (shell/Look/Icons.js), and a file bypasses Qt's icon-theme cache from the shell's start.

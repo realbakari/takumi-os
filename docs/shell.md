@@ -45,7 +45,7 @@ Sources/Approvals.qml the questions the Core asks (docs/approvals.md); AgentAct.
 Parts/                Label, Icon, SignalIcon, Emblem, AppIcon (every app's icon, on Takumi's plate), Pressable, Switch (the one on/off), Arrival, Trace (the light along the Core's top edge as it opens),
                       Face (the emblem as the companion's face: its breath, its wave, its moods), Shimmer (the light along the edge while Intent thinks)
 Hands/                Hands working the computer with you (docs/hands.md): HandsState.qml (a singleton: state.json, draw.json and ask.json watched, the answer and touched files, the idle monitor), Overlay.qml (a layer per screen above everything, taking no input), Drawing.qml (words, labels, rings, arrows, lists, sketches, its pointer), checked by test/hands-shell
-Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Daylight.qml (the clock on an empty workspace), Screensaver.qml, Dates.js (their date in the person's language)
+Sky/                  Sky.qml (background layer surface), SkyCanvas.qml (the painting), Daylight.qml (the clock on an empty workspace), Screensaver.qml
 Core/                 Core.qml, Rest.qml, Segment.qml, Notice.qml, Voice.qml (the Core talking with you), Open.qml, ResultRow.qml, Providers.qml, Card.qml, Scrim.qml,
                       AppGrid.qml (the app row and the grid of every app), ThemeGrid.qml (visual theme gallery with live phase preview),
                       EmojiGrid.qml (visual emoji grid), KeysSheet.qml (native shortcut cheat sheet), SoundDeck.qml (in-Core
@@ -330,7 +330,7 @@ Quick settings details:
   lit rim are kept for when something matters (it asks for your password,
   says something, hears you, or a command works for you), and opening it is
   your own doing; open, it only lifts higher off the windows. Armed,
-  one of the four ways to stop says "Press again" in amber. The arrow at a tile's end (shown only while the pointer or the keyboard is on the tile; its room is kept, so the name never moves),
+  one of the four ways to stop says "Press again" in amber. The arrow at a tile's end (shown only while the pointer or the keyboard is on the tile, beside a name that stays centred under its disc),
   or the right button, opens the Palette on its
   topic: "wifi", "bluetooth", "night light", "power". Power mode steps
   through the modes the computer has.
@@ -451,7 +451,7 @@ At the top everything is the same Core turned to face down the screen:
 
 On each empty workspace, Daylight shows the date (the weekday, day and month as
 the person's language writes them: its long date without the year,
-`Sky/Dates.js`, which the screensaver uses too), the current phase's sun or moon
+`Look/Dates.js`, which the screensaver uses too), the current phase's sun or moon
 and local time. Behind it the theme's background fades softly out from the
 reading: deep over a picture, only a breath over the painted sky, where a
 stronger wash read as a smudge. The line below spans midnight to midnight, with half-hour ticks

@@ -172,7 +172,7 @@ Item {
         onExited: (code, status) => {
             if (lookProc.ticket !== move.ticket) return;
             move.looking = false;
-            if (code !== 0) { move.reachError = Words.tr("The old computer's folder could not be read"); return; }
+            if (code !== 0) { move.reachError = Words.tr("The old computer’s folder could not be read"); return; }
             // A whole disk with several accounts: ask whose.
             if (move.page !== "what" && move.homes.length > 1) move.page = "whose";
             else if (move.page !== "what") move.reachError = Words.tr("Nothing to bring was found there");

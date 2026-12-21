@@ -20,7 +20,7 @@ Rectangle {
         const name = History.day(date, new Date());
         if (name === "Today") return Words.tr("Today");
         if (name === "Yesterday") return Words.tr("Yesterday");
-        return Qt.formatDate(date, "ddd d MMM");
+        return Words.date(date, "ddd d MMM");
     }
     readonly property var matches: {
         const term = query.text.trim().toLocaleLowerCase();

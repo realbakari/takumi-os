@@ -7,6 +7,7 @@ example: takumi files ~/Pictures/ticket.png
 risk: 0
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/files.sh" ]] && { . "$l/files.sh"; break; }; done
 declare -F files_list >/dev/null || { echo "takumi: the files library is missing" >&2; exit 1; }
@@ -74,7 +75,7 @@ if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
   action=(reveal "$folder" "$batch" "$details")
   if (( profile )); then action=(profile "$folder"); fi
   for _ in 1 2 3 4; do
-    if qs -p "$qml" ipc call files "${action[@]}" >/dev/null 2>&1; then
+    if shell_call -p "$qml" files "${action[@]}" >/dev/null 2>&1; then
       id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Files") | .id) // empty' 2>/dev/null || true)
       [[ -z "$id" ]] || niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
       echo "Files is open at $folder"; exit 0
@@ -90,6 +91,5 @@ fi
 export TAKUMI_FILES_NAMES=$batch TAKUMI_FILES_DETAILS=$details
 export TAKUMI_FILES_PROFILE=$profile TAKUMI_FILES_START=$folder TAKUMI_FILES_SELECT=$select
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
-if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
-else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+app_start "$qml" "Files" || exit 1
 echo "Files is open at $folder"

@@ -56,7 +56,7 @@ Item {
              : page.ps.notesState === "ok" ? Words.tr("Nothing on {name} right now", { name: page.ps.name })
              : Words.tr("Asking {name}…", { name: page.ps.name })
         detail: !page.ps ? "" : page.blocked !== "" ? page.blocked
-              : page.ps.notesState === "ok" ? Words.tr("New ones come into the Core as they arrive, like any app's, and wait here until you or the phone dismiss them.")
+              : page.ps.notesState === "ok" ? Words.tr("New ones come into the Core as they arrive, like any app’s, and wait here until you or the phone dismiss them.")
               : ""
         verb: !page.ps ? "" : page.blocked !== "" ? (page.ps.connected && page.ps.feature("notifications") === "off" ? Words.tr("Turn on notifications") : "")
             : page.ps.notesState === "failed" ? Words.tr("Look again") : ""

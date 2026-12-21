@@ -77,12 +77,11 @@ Sheet {
             contentWidth: shown.implicitWidth; contentHeight: shown.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             Text {
-                textFormat: Text.PlainText   // what programs and folders say is never read as markup
+                textFormat: Text.PlainText
                 id: shown
                 text: Guard.shown(check.text).replace(/\r\n?/g, "\n").split("\n").map((l, i) => String(i + 1).padStart(3, " ") + "  " + l).join("\n")
                 font.family: Style.monoFamily; font.pixelSize: Style.micro
                 color: Theme.foreground
-                textFormat: Text.PlainText
             }
         }
     }

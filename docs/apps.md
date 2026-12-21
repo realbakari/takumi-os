@@ -313,7 +313,7 @@ when they check whether they are the default. Both write
 the first line of `~/.config/xdg-terminals.list`, which
 `xdg-terminal-exec` follows; without that file, Super+Return opens
 Takumi's own terminal (`takumi terminal open`), and foot when its engine is
-not built.
+not built or its window cannot load.
 
 **The Shelf.** `install/shelf.tsv` holds a name, a Flathub ID or a web
 address, search words and one line. `takumi app shelf <query>` prints its

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Contract checks for the assistant (lib/intent.sh, commands/intent/*, commands/mcp/serve, the Palette's assistant
-# rows) against fake claude, curl, secret-tool and foot, in a small world of fake takumi commands: the plan's shape
+# rows) against fake claude, curl, secret-tool and terminal, in a small world of fake takumi commands: the plan's shape
 # on each engine, the agent loop running risk 0 at once and asking once before anything risky, the MCP server over
 # a pipe, and that a key never appears in any command's arguments or in any log. Nothing here reaches a network,
 # a keyring or a real Claude Code.
@@ -111,12 +111,7 @@ if [[ -n "$mcp" ]]; then
   cat "$FAKE/claude.result"
 fi
 FAKE
-cat > "$t/bin/foot" <<'FAKE'
-#!/usr/bin/env bash
-printf '%s\n' "$@" | jq -Rsc 'split("\n")[:-1]' >> "$FAKE/foot.args"
-[[ "${1:-}" == -e ]] && shift
-"$@" </dev/null
-FAKE
+fake_command app/open $'summary: Open an app\nrisk: 0\nhidden: yes' 'printf "%s\n" "$@" | jq -Rsc "split(\"\n\")[:-1]" >> "$FAKE/terminal.args"; shift; "$@" </dev/null'
 chmod +x "$t/bin/"* "$FAKE/claude-fake"
 cp "$FAKE/claude-fake" "$t/bin/claude"
 # Anthropic's installer, as the fake serves it: puts the fake Claude Code in ~/.local/bin.
@@ -329,7 +324,7 @@ oturn3='{"choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"a
 printf '%s\n' "200 $oturn3" "200 $oturn2" > "$FAKE/replies"; : > "$FAKE/ran"
 said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "clean up old rooms"; echo "rc=$?")
 for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$FAKE/ran" ]] && break; sleep 0.2; done
-check "risk 2 that needs a terminal: asked with no default (decide), then opened in one ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"decide Run takumi room prune --auto?"*"done Opened in a terminal: takumi room prune --auto."*"rc=0" && "$(cat "$FAKE/ran")" == "room prune --auto" ]] && grep -q "\"-e\",\"sh\",\"-c\"" "$FAKE/foot.args"'
+check "risk 2 that needs a terminal: asked with no default (decide), then opened in one ($(tail -n 2 <<< "$said" | head -n 1))" '[[ "$said" == *"decide Run takumi room prune --auto?"*"done Opened in a terminal: takumi room prune --auto."*"rc=0" && "$(cat "$FAKE/ran")" == "room prune --auto" ]] && grep -q "\"terminal\",\"sh\",\"-c\"" "$FAKE/terminal.args"'
 echo "200 $oturn2" > "$FAKE/replies"
 check "takumi intent <request> is ask" '[[ "$("$repo/commands/intent/main" "how bright is it" | tail -n 1)" == "The screen is at 30 percent." ]]'
 
@@ -352,7 +347,7 @@ else
     "note Installing Claude Code…" "confirm Claude Code needs you to sign in once with your Claude account: a terminal opens, then your browser. Open it now?" \
     "note Sign in in your browser, then come back here…" "done The assistant now uses Claude, through your Claude account." "rc=0")
   check "claude setup in the Core: install, sign in, done" '[[ "$said" == "$want" ]]'
-  check "Anthropic's installer ran, the sign-in opened in a terminal" '[[ -f "$FAKE/installer" && -x "$HOME/.local/bin/claude" ]] && [[ "$(jq -c ".[1:]" "$FAKE/foot.args")" == "[\"$HOME/.local/bin/claude\",\"auth\",\"login\"]" ]] && conf_is engine claude'
+  check "Anthropic's installer ran, the sign-in opened in a terminal" '[[ -f "$FAKE/installer" && -x "$HOME/.local/bin/claude" ]] && [[ "$(tail -n 1 "$FAKE/terminal.args" | jq -r ".[0], .[-1]" | tr "\n" " ")" == "terminal $HOME/.local/bin/claude " ]] && conf_is engine claude'
   reset
   res=$(setup claude no)
   check "declining the install: 3 ($res)" '[[ "$res" == "3|Nothing changed. The assistant needs Claude Code, or an API key." && ! -f "$FAKE/installer" ]]'

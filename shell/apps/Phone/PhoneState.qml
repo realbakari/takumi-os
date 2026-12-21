@@ -55,8 +55,8 @@ Item {
             clipboard: Words.tr("Sharing the clipboard is turned off for {name} in KDE Connect.", a) })[f] ?? Words.tr("{what} is turned off for {name} in KDE Connect.", { what: f, name: name });
         if (f === "texts") return Words.tr("{name} does not share its texts. On Android, open KDE Connect there and allow it to read and send SMS. An iPhone never shares its texts with a computer.", a);
         if (f === "notifications") return Words.tr("{name} does not share its notifications. On Android, allow KDE Connect to read notifications when it asks. An iPhone keeps them to itself.", a);
-        if (f === "photos") return Words.tr("{name} does not open its folders here. On Android, allow KDE Connect to reach files in the phone's settings, under Apps › KDE Connect › Permissions. An iPhone does not open its folders.", a);
-        return Words.tr("{name} does not offer that. Its KDE Connect app may be older than this computer's.", a);
+        if (f === "photos") return Words.tr("{name} does not open its folders here. On Android, allow KDE Connect to reach files in the phone’s settings, under Apps › KDE Connect › Permissions. An iPhone does not open its folders.", a);
+        return Words.tr("{name} does not offer that. Its KDE Connect app may be older than this computer’s.", a);
     }
     // Turning a feature on, while it runs and once it is on: whole sentences, so each language says them its way.
     function turningOn(f) {
@@ -398,8 +398,8 @@ Item {
         const days = Math.round((start(now) - start(d)) / 86400000);
         if (days === 0) return Style.formatTime(d);
         if (days === 1) return Words.tr("Yesterday");
-        if (days > 1 && days < 7) return Qt.locale().dayName(d.getDay(), Locale.ShortFormat);
-        return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy");
+        if (days > 1 && days < 7) return Words.locale.dayName(d.getDay(), Locale.ShortFormat);
+        return Words.date(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy");
     }
     function bytesWord(b) {
         if (b >= 1e9) return (b / 1e9).toFixed(1) + " GB";

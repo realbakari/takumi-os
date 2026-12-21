@@ -11,6 +11,7 @@ words: terminal shell console prompt command line bash zsh window
 glyph: term
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # The window is shell/apps/terminal.qml, one Quickshell process for every terminal window, drawn by the native
 # engine (native/terminal, the QML module Takumi.Terminal). Running already, it is asked for one more window
 # (qs ipc, "terminal open <folder> <command as JSON>"). With no folder named it starts where it was started, or,
@@ -60,11 +61,10 @@ command -v jq >/dev/null || fallback "jq is not installed"
 json=$(jq -cn '$ARGS.positional' --args -- ${run[@]+"${run[@]}"})
 # Open already: one more window from the same process.
 if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
-  if QML_IMPORT_PATH="$engine" qs -p "$qml" ipc --any-display call terminal open "$dir" "$json" >/dev/null 2>&1; then exit 0; fi
+  if shell_call -p "$qml" terminal open "$dir" "$json" >/dev/null 2>&1; then exit 0; fi
 fi
 # The window runs takumi for its notices: from a checkout, this checkout's.
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
 export TAKUMI_TERMINAL_DIR=$dir TAKUMI_TERMINAL_RUN=$json
 export QML_IMPORT_PATH="$engine${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
-if command -v setsid >/dev/null; then setsid -f qs -p "$qml" </dev/null >/dev/null 2>&1
-else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+app_start "$qml" Terminal || fallback "its window did not load"

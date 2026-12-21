@@ -134,7 +134,7 @@ FocusScope {
         Rectangle {
             visible: field.find
             anchors.fill: parent
-            radius: height / 2
+            radius: Math.min(height / 2, Style.fieldRadius)
             color: Theme.tint(field.typing ? Style.fillSelected : Style.fillHover)
             border.width: Style.hairline
             border.color: field.typing ? Theme.accent : Theme.tint(Style.lineHair)
@@ -336,6 +336,7 @@ FocusScope {
                             Text {
                                 width: parent.width
                                 text: login.modelData.name
+                                horizontalAlignment: Text.AlignLeft
                                 color: Theme.foreground
                                 elide: Text.ElideRight
                                 font.family: Style.uiFamily
@@ -346,6 +347,7 @@ FocusScope {
                                 width: parent.width
                                 visible: text !== ""
                                 text: login.modelData.username
+                                horizontalAlignment: Text.AlignLeft
                                 color: Theme.muted
                                 elide: Text.ElideRight
                                 font.family: Style.uiFamily
@@ -575,6 +577,7 @@ FocusScope {
                                 width: parent.width
                                 visible: entry.modelData.issuer !== "" && entry.modelData.account !== ""
                                 text: entry.modelData.account
+                                horizontalAlignment: Text.AlignLeft
                                 color: Theme.muted
                                 elide: Text.ElideRight
                                 font.family: Style.uiFamily

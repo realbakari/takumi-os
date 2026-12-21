@@ -86,7 +86,7 @@ Page {
         Label {
             visible: move.forgot
             width: parent.width
-            text: Words.tr("The passwords file is deleted here and on the old computer's drive. If you also saved it somewhere else, delete it there and empty the Recycle Bin or the Trash.")
+            text: Words.tr("The passwords file is deleted here and on the old computer’s drive. If you also saved it somewhere else, delete it there and empty the Recycle Bin or the Trash.")
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             font.pixelSize: Style.body

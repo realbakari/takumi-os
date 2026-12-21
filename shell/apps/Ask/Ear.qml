@@ -70,7 +70,7 @@ Item {
             if (exitCode === 0 && ear.heardWords !== "") { ear.heard(ear.heardWords); return; }
             ear.needsSetup = exitCode === 3;
             ear.problem = exitCode === 4 ? Words.tr("Nothing heard. Hold the microphone and speak, then let go.")
-                : exitCode === 3 ? Words.tr("Talking needs dictation's speech model on this computer first.")
+                : exitCode === 3 ? Words.tr("Talking needs dictation’s speech model on this computer first.")
                 : (proc.last || Words.tr("The microphone did not work."));
         }
     }

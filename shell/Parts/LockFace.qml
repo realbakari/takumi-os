@@ -12,7 +12,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import "../Look"
-import "../Sky/Dates.js" as Dates
+import "../Look/Dates.js" as Dates
 
 Item {
     id: face
@@ -237,7 +237,7 @@ Item {
             }
             Item { width: 1; height: Style.space(10) }
             // The date belongs to the clock: close under it, large enough to read from across a room.
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, Dates.dayMonth((Words.language ? Qt.locale(Words.language) : Qt.locale()).dateFormat(Locale.LongFormat))); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Words.locale.toString(clock.date, Dates.dayMonth(Words.locale.dateFormat(Locale.LongFormat))); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
         }
     }
 

@@ -14,7 +14,7 @@ Page {
     readonly property bool busy: move.reaching !== "" || move.looking
     next: busy ? Words.tr("Connecting") : Words.tr("Connect")
     canGo: !busy && computer.text.trim() !== "" && user.text.trim() !== "" && password.text !== ""
-    reason: move.reachError !== "" ? move.reachError : (canGo || busy ? "" : Words.tr("Type the computer's name, your user name and password"))
+    reason: move.reachError !== "" ? move.reachError : (canGo || busy ? "" : Words.tr("Type the computer’s name, your user name and password"))
     reasonWaits: move.reachError !== "" && !move.reachFailed
     reasonFails: move.reachError !== "" && move.reachFailed
     onGoBack: { move.cancel(); move.page = "where"; }
@@ -70,7 +70,7 @@ Page {
             ] : [
                 Words.tr("On the Mac, open System Settings › General › Sharing and turn on File Sharing."),
                 Words.tr("Press ⓘ beside it, then Options…, and turn on your account under Windows File Sharing."),
-                Words.tr("Its name is shown there under File Sharing, and Macs that share are listed below. Sign in with the Mac's user name and password.")
+                Words.tr("Its name is shown there under File Sharing, and Macs that share are listed below. Sign in with the Mac’s user name and password.")
             ]
             delegate: Row {
                 required property string modelData
@@ -119,7 +119,7 @@ Page {
                 }
             }
         }
-        Field { id: computer; onTextChanged: password.clear(); hint: Words.tr("The computer's name, like DESKTOP-4KQ2 or Miras-MacBook.local") }
+        Field { id: computer; onTextChanged: password.clear(); hint: Words.tr("The computer’s name, like DESKTOP-4KQ2 or Miras-MacBook.local") }
         Field { id: user; onTextChanged: password.clear(); hint: Words.tr("Your user name on it") }
         Field { id: password; hint: Words.tr("Its password"); secret: true; onCorrected: page.move.reachError = "" }
     }

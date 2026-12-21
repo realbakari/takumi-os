@@ -19,7 +19,7 @@ Item {
         { id: "takumi",   words: Words.tr("Takumi itself") },
         { id: "snapshot", words: Words.tr("A new system beside yours") },
         { id: "upgrade",  words: Words.tr("Downloading and installing") },
-        { id: "install",  words: Words.tr("Takumi's new version") },
+        { id: "install",  words: Words.tr("Takumi’s new version") },
         { id: "stage",    words: Words.tr("Ready to start") },
         { id: "migrate",  words: Words.tr("Your settings") }
     ]

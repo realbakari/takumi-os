@@ -337,7 +337,7 @@ Item {
         const ago = Math.round((day(now) - day(d)) / 86400000);
         const time = Style.formatTime(d);
         return ago === 0 ? Words.tr("Today {time}", { time: time }) : ago === 1 ? Words.tr("Yesterday {time}", { time: time })
-            : Qt.formatDate(d, "d MMM") + " " + time;
+            : Words.date(d, "d MMM") + " " + time;
     }
 
     // --- Using it ---

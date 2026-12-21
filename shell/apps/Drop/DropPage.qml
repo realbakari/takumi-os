@@ -218,7 +218,7 @@ Flickable {
             Note {
                 width: parent.width
                 visible: page.live
-                text: Words.tr("A phone's camera opens it in the browser: nothing to install, nobody to sign in to. The phone must be on this network, and anyone on it who sees the code can take what is offered.")
+                text: Words.tr("A phone’s camera opens it in the browser: nothing to install, nobody to sign in to. The phone must be on this network, and anyone on it who sees the code can take what is offered.")
             }
         }
     }

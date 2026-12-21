@@ -38,12 +38,24 @@ function dayShift(secs, offset, here) {
 function address(email) { return /^[^\s@?&%#,;<>"]+@[^\s@?&%#,;<>"]+$/.test(String(email ?? "")); }
 
 // The letters that stand for a person where they have no photo: the first of their first word and of their
-// last, "Ana Silva" as "AS", "Émile" as "É". Whole characters, so a name in any script gives its own.
+// last, "Ana Silva" as "AS", "Émile" as "É". Emoji and marks are not letters ("👩🏽‍💻 Priya" is "P"), nor is what follows
+// a name ("Montgomery III", "Reyes, Jr."). Arabic, Hebrew and the scripts of India give one letter: two would join into a word.
 function initials(name) {
-    const words = String(name ?? "").trim().split(/\s+/).filter(w => w !== "");
+    const letter = w => {
+        for (const c of w) {
+            const at = c.codePointAt(0);
+            if (at >= 0xD800 && at <= 0xDFFF) continue;                       // half of an emoji's pair
+            if (at >= 0x1F000 && at <= 0x1FAFF || at >= 0xFE00 && at <= 0xFE0F || at >= 0x2000 && at <= 0x2BFF) continue;
+            if (at < 0x80 ? /[A-Za-z0-9]/.test(c) : at >= 0xC0) return c;
+        }
+        return "";
+    };
+    const said = String(name ?? "").trim().split(/\s+/).filter(w => letter(w) !== "");
+    const words = said.filter((w, i) => i === 0 || !/^(jr|sr|i{2,3}|iv|vi{0,3}|ix|phd|md)\.?$/i.test(w.replace(/,/g, "")));
     if (words.length === 0) return "";
-    const first = w => Array.from(w)[0].toUpperCase();
-    return words.length === 1 ? first(words[0]) : first(words[0]) + first(words[words.length - 1]);
+    const a = letter(words[0]), b = letter(words[words.length - 1]);
+    const at = a.charCodeAt(0);
+    return words.length === 1 || (at >= 0x0590 && at <= 0x0EFF) ? a.toUpperCase() : a.toUpperCase() + b.toUpperCase();
 }
 
 // A picture's file as an address an Image can load: each part of the path escaped, and after "?v=" a word that

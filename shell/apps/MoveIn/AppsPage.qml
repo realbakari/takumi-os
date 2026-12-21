@@ -58,7 +58,7 @@ Page {
             width: parent.width
             text: page.from === "windows"
                 ? Words.tr("On the PC, right-click Start, open Terminal, paste this and press Enter. It writes apps-for-takumi.txt to the Desktop.")
-                : Words.tr("On the Mac, open Terminal, paste this and press Enter. It writes apps-for-takumi.txt to the Desktop. When the Mac's own disk is here, nothing is needed: its Applications folder is read.")
+                : Words.tr("On the Mac, open Terminal, paste this and press Enter. It writes apps-for-takumi.txt to the Desktop. When the Mac’s own disk is here, nothing is needed: its Applications folder is read.")
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             font.pixelSize: Style.body

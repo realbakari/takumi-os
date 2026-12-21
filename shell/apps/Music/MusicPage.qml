@@ -333,25 +333,25 @@ Item {
     Column {
         id: noSongs
         visible: page.bare && page.song === null
-        anchors { left: parent.left; top: parent.top }
+        anchors.centerIn: parent
         width: Math.min(page.width, Sizes.measure)
         spacing: Style.stepGroup
         Label {
-            width: parent.width
+            width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: page.store && page.store.libraryFailed ? Words.tr("Your library is unavailable") : Words.tr("Your Music folder has no songs yet")
             font.pixelSize: Style.title
             font.weight: Font.DemiBold
             wrapMode: Text.WordWrap
         }
         Label {
-            width: parent.width
+            width: parent.width; horizontalAlignment: Text.AlignHCenter
             bottomPadding: Style.stepTight
             text: page.store && page.store.libraryFailed ? Words.tr("Check that your Music folder is available and try again.") : Words.tr("Music plays the songs in your Music folder, by album and artist, read from their tags. Copy songs or whole albums into it and they show here.")
             font.pixelSize: Style.body
             dim: Style.textDim
             wrapMode: Text.WordWrap
         }
-        Verb { words: Words.tr("Open the Music folder"); onClicked: page.store.act(["folder"]) }
+        Verb { anchors.horizontalCenter: parent.horizontalCenter; words: Words.tr("Open the Music folder"); onClicked: page.store.act(["folder"]) }
     }
 
     // The shelf runs from under what plays (beside it, when wide) to the page's foot, so the line to type on

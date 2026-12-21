@@ -6,6 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # sudo -A runs this with SUDO_ASKPASS pointing here (the session sets it) and reads the password from our
 # stdout. The Core asks; the answer comes back through a FIFO only this user can open, never as an
 # argument. TAKUMI_SUDO_WHY, when the caller sets it, says what for. With no shell answering, it asks at
@@ -68,12 +69,12 @@ if command -v qs >/dev/null; then
   asked=""
   gone() {
     rm -f "$fifo"
-    [[ -z "$asked" ]] || qs -c takumi ipc --any-display call approvals gone "$fifo" >/dev/null 2>&1 || true
+    [[ -z "$asked" ]] || shell_call -c takumi approvals gone "$fifo" >/dev/null 2>&1 || true
   }
   rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP
   # askFrom names the agent; a shell from before it knows only ask.
-  if { [[ -n "$who" ]] && qs -c takumi ipc --any-display call approvals askFrom "$fifo" "$why" "$who" "$what" >/dev/null 2>&1; } ||
-     qs -c takumi ipc --any-display call approvals ask "$fifo" "$why" >/dev/null 2>&1; then
+  if { [[ -n "$who" ]] && shell_call -c takumi approvals askFrom "$fifo" "$why" "$who" "$what" >/dev/null 2>&1; } ||
+     shell_call -c takumi approvals ask "$fifo" "$why" >/dev/null 2>&1; then
     asked=yes
     IFS= read -r answer < "$fifo" || exit 1
     asked=""                                     # answered: the Core already stopped asking

@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "WorldData.js" as World
 import "../Look"
-import "../../Sky/Dates.js" as Dates
+import "../Look/Dates.js" as Dates
 
 QtObject {
     id: model
@@ -233,10 +233,10 @@ QtObject {
     }
 
     function formatDateLine(epochSec, offsetSec) {
-        // The weekday, day and month as the language writes them (Sky/Dates.js), for the place's own date.
+        // The weekday, day and month as the language writes them (Look/Dates.js), for the place's own date.
         var d = new Date((epochSec + offsetSec) * 1000);
         var there = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12);
-        var loc = Words.language ? Qt.locale(Words.language) : Qt.locale();
+        var loc = Words.locale;
         return loc.toString(there, Dates.dayMonth(loc.dateFormat(Locale.LongFormat)));
     }
 

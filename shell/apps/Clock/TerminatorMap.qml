@@ -114,15 +114,16 @@ Item {
             // so no name is written across them.
             ctx.font = "500 " + Style.micro + "px '" + Style.uiFamily + "'";
             var taken = [{ x: sx - rayTo - 1, y: sy - rayTo - 1, w: rayTo * 2 + 2, h: rayTo * 2 + 2 }];
-            function pin(place, name, isHome) {
+            function pin(place, name, isHome, brief) {
                 if (!place) return;
                 var ink = isHome ? Theme.accent : Theme.foreground;
                 Pins.pin(ctx, taken, w, h, px(place.lon), py(place.lat), name, { ink: ink, ground: Theme.background,
-                    tie: Theme.withAlpha(ink, 0.45), dot: Style.spaceReal(isHome ? 3.5 : 2.5), gap: Style.space(14), tall: Style.micro + 2 });
+                    tie: Theme.withAlpha(ink, 0.45), dot: Style.spaceReal(isHome ? 3.5 : 2.5), gap: Style.space(14), tall: Style.micro + 2, brief: brief || "" });
             }
+            var list = map.cities || [], every = map.home ? list.concat([map.home]) : list;
+            for (var p = 0; p < every.length; p++) Pins.keep(taken, h, px(every[p].lon), py(every[p].lat), Style.spaceReal(every[p] === map.home ? 3.5 : 2.5));
             pin(map.home, map.homeCity, true);
-            var list = map.cities || [];
-            for (var i = 0; i < list.length; i++) pin(list[i], list[i].label || list[i].city, false);
+            for (var i = 0; i < list.length; i++) pin(list[i], list[i].label || list[i].city, false, list[i].city);
         }
     }
 

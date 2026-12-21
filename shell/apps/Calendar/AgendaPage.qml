@@ -12,6 +12,13 @@ Item {
     property var store: null                 // CalendarModel
     readonly property var ahead: store ? store.agenda : []
     readonly property bool writable: store !== null && store.problem === ""
+    // As wide as the longest pair of times the clock writes: "10:00 – 22:00", or "10:00 AM – 12:00 PM".
+    readonly property int timeWidth: Math.max(Sizes.timeColumn, Math.ceil(widest.advanceWidth) + Style.stepHair)
+    TextMetrics {
+        id: widest
+        font.family: Style.uiFamily; font.pixelSize: Style.body; font.features: { "tnum": 1 }
+        text: page.store && page.store.format === "12h" ? "10:00 AM – 12:00 PM" : "10:00 – 22:00"
+    }
     signal opened(string date)
     signal add()
     signal leave()                           // Escape in an empty find: the keys go back to the page
@@ -199,7 +206,7 @@ Item {
             id: time
             x: Style.stepItem
             anchors.verticalCenter: parent.verticalCenter
-            width: Sizes.timeColumn
+            width: page.timeWidth
             text: thing.item.time ?? ""
             color: Theme.withAlpha(Theme.foreground, Style.textDim)
             elide: Text.ElideRight
@@ -225,6 +232,7 @@ Item {
                 color: Theme.foreground
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignLeft
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
             }
@@ -235,6 +243,7 @@ Item {
                 color: Theme.muted
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignLeft
                 font.family: Style.uiFamily
                 font.pixelSize: Style.caption
             }

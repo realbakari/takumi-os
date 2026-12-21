@@ -45,7 +45,7 @@ Item {
         const h = Number(hm.slice(0, 2));
         return ((h % 12) || 12) + hm.slice(2) + (h < 12 ? " am" : " pm");
     }
-    function dayWord(d, i) { return i === 0 ? Words.tr("Today") : Qt.locale().standaloneDayName(d.weekday, Locale.LongFormat); }
+    function dayWord(d, i) { return i === 0 ? Words.tr("Today") : Words.locale.standaloneDayName(d.weekday, Locale.LongFormat); }
     function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
     // The widest of the ten days' words and figures, to say whether a day's row has them on one line
     FontMetrics { id: captionMetrics; font.family: Style.uiFamily; font.pixelSize: Style.caption }
@@ -424,7 +424,7 @@ Item {
             Column {
                 id: days
                 width: weather.leftWidth
-                Part { width: parent.width; text: Words.tr("Ten days · each day's low and high, set against the whole stretch") }
+                Part { width: parent.width; text: Words.tr("Ten days · each day’s low and high, set against the whole stretch") }
                 Repeater {
                     model: weather.has ? weather.got.days : []
                     delegate: Item {

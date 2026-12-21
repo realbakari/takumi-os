@@ -26,7 +26,7 @@ GridView {
     }
     onVisibleChanged: pointer = Qt.point(-1, -1)
     // The words a name may lose on a tile's one line: a maker's, before the app's own name.
-    readonly property var makers: ["Google", "Mozilla", "GNOME", "KDE", "Microsoft", "Proton", "Adobe", "JetBrains", "LibreOffice"]
+    readonly property var makers: ["Google", "Mozilla", "GNOME", "KDE", "Microsoft", "Proton", "Adobe", "JetBrains", "LibreOffice", "Computer"]
     function caption(name, room, metrics) {
         if (metrics.advanceWidth(name) <= room) return name;
         const m = name.match(/^(\S+)\s+(\S.*)$/);

@@ -9,6 +9,7 @@ words: update window changes whats new progress
 glyph: restart
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # The window is shell/apps/updates.qml, a Quickshell window of its own: the checkout's tree first, then the
 # installed one. The bar's update door and the Palette's update rows open it. Open already, it comes back and
 # reads again (qs ipc, "updates go"), and comes to the front, found through niri by its title.
@@ -27,6 +28,5 @@ if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1 && qs -p "$qml" ipc --any
 fi
 # The window runs takumi for its work: from a checkout, this checkout's.
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
-if command -v setsid >/dev/null; then setsid -f qs -p "$qml" </dev/null >/dev/null 2>&1
-else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+app_start "$qml" "Updates" || exit 1
 echo "Updates is open"

@@ -224,7 +224,7 @@ Item {
     // empties. They give way to the window's name and the strip's marks as soon as a window opens.
     readonly property int faceRoom: compact ? 3 : 5
     readonly property string historyPath: Quickshell.env("HOME") + "/.local/state/takumi/palette/history"
-    readonly property var everyday: ["firefox", "takumi-files", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
+    readonly property var everyday: ["firefox", "takumi-files", "takumi-terminal", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
     property var opened: ({})
     Process {
         id: openedReader
@@ -717,11 +717,11 @@ Item {
         // The time. A press opens Today: the month, and what your apps said earlier.
         Segment {
             id: clockSeg
-            hint: Qt.formatDateTime(clock.date, "dddd d MMMM yyyy")
+            hint: Words.date(clock.date, "dddd d MMMM yyyy")
             onHoveredChanged: rest.hover(clockSeg, hovered)
             onClicked: rest.todayRequested()
             SystemClock { id: clock; precision: SystemClock.Minutes }
-            Label { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(clock.date, "ddd d MMM"); dim: Style.textDim; font.pixelSize: Style.restText }
+            Label { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; text: Words.date(clock.date, "ddd d MMM"); dim: Style.textDim; font.pixelSize: Style.restText }
             Label { id: time; anchors.verticalCenter: parent.verticalCenter; text: Style.formatTime(clock.date); font.weight: Font.DemiBold; font.pixelSize: Style.restTime }
         }
 

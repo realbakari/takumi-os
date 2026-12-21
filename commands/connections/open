@@ -5,6 +5,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # The window is shell/apps/connections.qml, a Quickshell window of its own: the checkout's tree first, then the
 # installed one. Its Palette row is its app entry (default/applications/takumi-connections.desktop). Open
 # already, it comes to the front; niri knows it by its title. Exit status: 0 open · 1 Quickshell or the
@@ -26,6 +27,5 @@ if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
   sleep 0.3
 fi
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
-if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
-else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+app_start "$qml" "Connections" || exit 1
 echo "Connections is open"

@@ -67,6 +67,7 @@ Item {
                             Text {
                                 width: parent.width
                                 text: reminder.modelData.title
+                                horizontalAlignment: Text.AlignLeft
                                 color: Theme.foreground
                                 elide: Text.ElideRight
                                 textFormat: Text.PlainText
@@ -75,7 +76,7 @@ Item {
                             }
                             Text {
                                 width: parent.width
-                                text: reminder.modelData.alert ? Words.tr("{when} · an event's alert", { when: reminder.modelData.when })
+                                text: reminder.modelData.alert ? Words.tr("{when} · an event’s alert", { when: reminder.modelData.when })
                                                                : reminder.modelData.when
                                 color: Theme.muted
                                 elide: Text.ElideRight

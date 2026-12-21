@@ -141,7 +141,7 @@ Scope {
         if (!born) return "";
         const d = new Date(born.year ?? 2000, born.month - 1, born.day);
         if (born.year !== null && born.year !== undefined) d.setFullYear(born.year);
-        return d.toLocaleDateString(Qt.locale(), born.year ? "d MMMM yyyy" : "d MMMM");
+        return Words.date(d, born.year ? "d MMMM yyyy" : "d MMMM");
     }
     function untilWords(days) {
         return days === 0 ? Words.tr("today") : days === 1 ? Words.tr("tomorrow") : Words.n(days, "in {n} day", "in {n} days");

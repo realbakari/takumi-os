@@ -60,7 +60,7 @@ Sheet {
             visible: sheet.written === ""
             checked: sheet.serials
             text: Words.tr("Include serial numbers")
-            detail: Words.tr("The computer's and its disks'. Some helpers need them for a warranty.")
+            detail: Words.tr("The computer’s and its disks’. Some helpers need them for a warranty.")
             onToggled: sheet.serials = !sheet.serials
         }
         Label {

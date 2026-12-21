@@ -210,6 +210,7 @@ FocusScope {
                                 }
                                 Text {
                                     id: yearName
+                                    anchors.baseline: page.mode === "year" ? undefined : monthName.baseline      // 12月 is drawn in a taller font than 2026
                                     text: page.mode === "year" ? page.yearShown : page.ready && page.store.month ? page.store.month.year : ""
                                     color: page.mode === "year" ? Theme.foreground : Theme.muted
                                     font.weight: page.mode === "year" ? Font.DemiBold : Font.Normal
@@ -238,7 +239,7 @@ FocusScope {
                                     leftPadding: Style.stepItem
                                     text: !page.ready ? "" : page.store.fullDays === 0 ? Words.tr("Nothing on it yet")
                                         : Words.n(page.store.fullThings, "{n} thing", "{n} things") + " " + Words.n(page.store.fullDays, "on {n} day", "on {n} days")
-                                          + (page.store.fullMonth >= 0 ? " · " + Words.tr("{month} is the fullest", { month: Qt.locale().standaloneMonthName(page.store.fullMonth, Locale.LongFormat) }) : "")
+                                          + (page.store.fullMonth >= 0 ? " · " + Words.tr("{month} is the fullest", { month: Words.locale.standaloneMonthName(page.store.fullMonth, Locale.LongFormat) }) : "")
                                     color: Theme.muted
                                     font.family: Style.uiFamily
                                     font.pixelSize: Style.body

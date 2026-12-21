@@ -6,6 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # The Core widens, says one thing, and settles back. Silent when the shell is not running. With --open,
 # pressing the notice opens that file or link (a recording, a scanned link), and window:<id> brings that niri
 # window forward (an agent waiting for you, takumi agent report), and health:<area> opens Computer Health
@@ -21,9 +22,9 @@ if [[ "${1:-}" == --open ]]; then
 fi
 said title "${2:-}"; said detail "${3:-}"
 if [[ -n "$open" ]]; then
-  qs -c takumi ipc --any-display call core offer "${1:-cmd}" "$title" "$detail" "$open" "${5:-5}" >/dev/null 2>&1 || true
+  shell_call -c takumi core offer "${1:-cmd}" "$title" "$detail" "$open" "${5:-5}" >/dev/null 2>&1 || true
 elif [[ -n "${5:-}" ]]; then
-  qs -c takumi ipc --any-display call core announce "${1:-cmd}" "$title" "$detail" "$5" >/dev/null 2>&1 || true
+  shell_call -c takumi core announce "${1:-cmd}" "$title" "$detail" "$5" >/dev/null 2>&1 || true
 else
-  qs -c takumi ipc --any-display call core notice "${1:-cmd}" "$title" "$detail" "${4:--1}" >/dev/null 2>&1 || true
+  shell_call -c takumi core notice "${1:-cmd}" "$title" "$detail" "${4:--1}" >/dev/null 2>&1 || true
 fi

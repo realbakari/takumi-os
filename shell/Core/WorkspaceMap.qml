@@ -228,7 +228,7 @@ FocusScope {
                 Label { width: parent.width; text: lane.space ? map.titleOf(lane.space) : ""; font.pixelSize: Style.subtitle; font.weight: Font.DemiBold }
                 Label {
                     width: parent.width; font.pixelSize: Style.caption; dim: Style.textDim
-                    text: Words.n(lane.space?.tiles.length ?? 0, "{n} window", "{n} windows")
+                    text: lane.space?.tiles.length ? Words.n(lane.space.tiles.length, "{n} window", "{n} windows") : Words.tr("Empty")
                 }
             }
             ListView {
@@ -303,11 +303,6 @@ FocusScope {
                         }
                     }
                 }
-            }
-            Label {
-                visible: cards.count === 0 && !(map.moving && lane.picked)
-                anchors.centerIn: cards
-                text: Words.tr("Empty"); dim: Style.textMicro
             }
         }
         spacing: Style.stepSnug

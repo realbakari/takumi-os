@@ -8,7 +8,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../Look"
 import "../Parts"
-import "Dates.js" as Dates
+import "../Look/Dates.js" as Dates
 
 PanelWindow {
     id: win
@@ -25,7 +25,7 @@ PanelWindow {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     // The weekday, day and month as the person's language writes them (Dates.js).
-    readonly property string dayFormat: Dates.dayMonth((Words.language ? Qt.locale(Words.language) : Qt.locale()).dateFormat(Locale.LongFormat))
+    readonly property string dayFormat: Dates.dayMonth(Words.locale.dateFormat(Locale.LongFormat))
 
     Item {
         id: veil
@@ -72,7 +72,7 @@ PanelWindow {
                     dim: Style.textDim; elide: Text.ElideNone
                 }
             }
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, win.dayFormat); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: Words.locale.toString(clock.date, win.dayFormat); font.pixelSize: Style.title; dim: Style.textDim; elide: Text.ElideNone }
         }
 
         MouseArea {

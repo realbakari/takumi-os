@@ -8,6 +8,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # The window is shell/apps/health.qml, a Quickshell window of its own: the checkout's tree first, then the installed
 # one. Its Palette row is its app entry (default/applications/takumi-health.desktop). Open already, it goes to the
 # area asked for (qs ipc, "health go <area>") and comes to the front, found through niri by its title.
@@ -35,6 +36,5 @@ fi
 # The window runs takumi for its work: from a checkout, this checkout's.
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
 export TAKUMI_HEALTH_AREA=$area
-if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
-else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+app_start "$qml" "Computer Health" || exit 1
 echo "Computer Health is open"

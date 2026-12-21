@@ -67,7 +67,7 @@ Item {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: Words.tr("Its texts, notifications and photos here, files and the clipboard both ways, and a ring when it is lost. Through KDE Connect, on your own Wi-Fi, with nothing in between.")
+                    text: Words.tr("Its texts, notifications and photos here, files and the clipboard both ways, and a ring when it is lost. Through KDE Connect, on your own network, with nothing in between.")
                     dim: Style.textDim
                     font.pixelSize: Style.body
                     lineHeight: 1.15
@@ -83,7 +83,7 @@ Item {
                     model: [
                         { title: Words.tr("Install KDE Connect on your phone"), detail: Words.tr("From Google Play or F-Droid on Android, or the App Store on an iPhone. Open it.") },
                         { title: Words.tr("Put it on the same Wi-Fi as this computer"), detail: Words.tr("The phone shows up here within seconds.") },
-                        { title: Words.tr("Check the code, then tap Accept on the phone"), detail: Words.tr("Both screens show the same code, so you know it is your phone and no one else's.") }
+                        { title: Words.tr("Check the code, then tap Accept on the phone"), detail: Words.tr("Both screens show the same code, so you know it is your phone and no one else’s.") }
                     ]
                     delegate: Item {
                         required property var modelData
@@ -135,7 +135,7 @@ Item {
                     id: which
                     visible: !!page.q && page.q.kind === "ask"
                     width: parent.width
-                    hint: Words.tr("The phone's name, or its first letters")
+                    hint: Words.tr("The phone’s name, or its first letters")
                     onSubmitted: words => { talk.reply(words); which.value = ""; }
                 }
                 Row {

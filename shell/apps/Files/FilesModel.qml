@@ -172,12 +172,12 @@ Item {
         if (s < 3600) return Words.tr("{n} min", { n: Math.floor(s / 60) });
         const d = new Date(t * 1000), now = new Date(clock * 1000);
         const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
-        const hm = Qt.formatTime(d, "hh:mm");
+        const hm = Style.formatTime(d);
         if (d >= midnight) return hm;
         if (d >= midnight - 86400000) return Words.tr("Yesterday {time}", { time: hm });
-        if (d >= midnight - 6 * 86400000) return Qt.formatDate(d, "ddd") + " " + hm;
-        if (d.getFullYear() === now.getFullYear()) return Qt.formatDate(d, "d MMM");
-        return Qt.formatDate(d, "d MMM yyyy");
+        if (d >= midnight - 6 * 86400000) return Words.date(d, "ddd") + " " + hm;
+        if (d.getFullYear() === now.getFullYear()) return Words.date(d, "d MMM");
+        return Words.date(d, "d MMM yyyy");
     }
     // In the Trash, where a thing came from and when it went: "from ~/work/b · trashed 09:23".
     function trashedFrom(item) {
@@ -185,7 +185,7 @@ Item {
         if (!t || !t.from) return "";
         if (!t.trashed) return Words.tr("from {place}", { place: said(t.from) });
         const d = new Date(t.trashed * 1000), midnight = new Date(clock * 1000); midnight.setHours(0, 0, 0, 0);
-        return Words.tr("from {place} · trashed {time}", { place: said(t.from), time: d >= midnight ? Qt.formatTime(d, "hh:mm") : when(t.trashed) });
+        return Words.tr("from {place} · trashed {time}", { place: said(t.from), time: d >= midnight ? Style.formatTime(d) : when(t.trashed) });
     }
     onItemsChanged: {
         if (!inTrash) trashed = ({});
@@ -196,7 +196,7 @@ Item {
         command: ["takumi", "files", "trashed"]
         stdout: StdioCollector { onStreamFinished: { try { store.trashed = JSON.parse(text); } catch (e) { store.trashed = ({}); } } }
     }
-    function exactly(t) { return Qt.formatDateTime(new Date(t * 1000), "d MMMM yyyy, hh:mm:ss"); }
+    function exactly(t) { return Words.date(new Date(t * 1000), "d MMMM yyyy, hh:mm:ss"); }
     function kindWords(k, lang) {
         if (lang) return k === "code" ? Words.tr("{lang} code", { lang: lang }) : lang;
         switch (k) {

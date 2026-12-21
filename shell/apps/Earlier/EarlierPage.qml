@@ -111,7 +111,7 @@ FocusScope {
             anchors.right: parent.right
             y: (page.headHeight - height) / 2
             width: Math.min(page.searchWidth, head.width / 2); height: page.fieldHeight
-            radius: height / 2
+            radius: Math.min(height / 2, Style.fieldRadius)
             color: Theme.tint(Style.fillField)
             border.width: Style.hairline
             border.color: search.activeFocus ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.lineHair)

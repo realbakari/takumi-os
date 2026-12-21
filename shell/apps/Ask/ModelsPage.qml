@@ -103,7 +103,7 @@ Item {
                     wrapMode: Text.WordWrap
                     visible: page.noneFits && page.smallest !== null
                     dim: Style.textDim
-                    text: page.smallest ? Words.tr("None of these fits here: the smallest holds {small}, and a model may take {room} of this computer's memory.", { small: page.gb(page.smallest.memory_gb), room: page.gb(page.room) }) : ""
+                    text: page.smallest ? Words.tr("None of these fits here: the smallest holds {small}, and a model may take {room} of this computer’s memory.", { small: page.gb(page.smallest.memory_gb), room: page.gb(page.room) }) : ""
                 }
             }
 
@@ -124,7 +124,7 @@ Item {
                     Repeater {
                         model: page.pc ? [
                             { v: page.pc.card_gb, words: Words.tr("graphics card {gb}", { gb: page.gb(page.pc.card_gb) }), dim: Style.textDim, show: page.pc.card !== "" },
-                            { v: page.room, words: Words.tr("a model's room {gb}", { gb: page.gb(page.room) }), dim: Style.textDim, show: true },
+                            { v: page.room, words: Words.tr("a model’s room {gb}", { gb: page.gb(page.room) }), dim: Style.textDim, show: true },
                             { v: page.pc.memory_gb, words: Words.tr("memory {gb}", { gb: page.gb(page.pc.memory_gb) }), dim: Style.textFaint, show: true }
                         ].filter(l => l.show) : []
                         delegate: Item {
@@ -340,7 +340,7 @@ Item {
                 wrapMode: Text.WordWrap
                 font.pixelSize: Style.caption
                 dim: Style.textFaint
-                text: Words.tr("Models come from ollama.com and run in Ollama, on this computer only. The list is Takumi's: models that call tools, which is how the assistant acts. takumi model says the same in a terminal.")
+                text: Words.tr("Models come from ollama.com and run in Ollama, on this computer only. The list is Takumi’s: models that call tools, which is how the assistant acts. takumi model says the same in a terminal.")
             }
         }
     }

@@ -111,8 +111,8 @@ Item {
         const ago = Math.round((start(now) - start(d)) / 86400000);
         if (ago === 0) return Words.tr("Today");
         if (ago === 1) return Words.tr("Yesterday");
-        if (ago > 1 && ago < 7) return Qt.locale().dayName(d.getDay(), Locale.LongFormat);
-        return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "d MMMM" : "d MMMM yyyy");
+        if (ago > 1 && ago < 7) return Words.locale.dayName(d.getDay(), Locale.LongFormat);
+        return Words.date(d, d.getFullYear() === now.getFullYear() ? "d MMMM" : "d MMMM yyyy");
     }
 
     function rebuild(list) {

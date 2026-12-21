@@ -1,6 +1,6 @@
 // One thing on a day, said in full: its mark and title, its time ("09:00 – 10:00", "All day"), the calendar it
-// is from, its place and note, how it repeats and when it alerts, all in the words the command gave. Under an
-// event of yours: Change, and Take out, which asks first, here, and for an event that repeats asks whether every
+// is from, its place and note, how it repeats and when it alerts, all in the words the command gave. Beside the
+// time of an event of yours: Change, and Take out, which asks first, here, and for an event that repeats asks whether every
 // time or only this day. A birthday leads to the person; a reminder can be cancelled.
 import QtQuick
 import "../Look"
@@ -38,22 +38,38 @@ Column {
             text: line.item ? line.item.title : ""
             color: Theme.foreground
             wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignLeft
             textFormat: Text.PlainText
             font.family: Style.uiFamily
             font.pixelSize: Style.body
             font.weight: Font.Medium
         }
     }
-    Text {
+    // Its time and, at the right of the same line, what can be done with an event of yours: two quiet marks rather
+    // than two words under every event, so a full day reads as its events. They come to full ink with the pointer
+    // on the event or the keys on them.
+    Item {
         x: mark.width + Style.stepSnug
         width: parent.width - x
-        text: line.item ? line.item.time : ""
-        color: Theme.withAlpha(Theme.foreground, Style.textDim)
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        font.family: Style.uiFamily
-        font.pixelSize: Style.body
-        font.features: { "tnum": 1 }
+        height: when.implicitHeight        // the marks reach a little past it, so every event keeps the same rhythm
+        Text {
+            id: when
+            anchors { left: parent.left; right: does.visible ? does.left : parent.right; verticalCenter: parent.verticalCenter }
+            text: line.item ? line.item.time : ""
+            color: Theme.withAlpha(Theme.foreground, Style.textDim)
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            font.family: Style.uiFamily
+            font.pixelSize: Style.body
+            font.features: { "tnum": 1 }
+        }
+        Row {
+            id: does
+            visible: !line.asking && line.own && line.writable
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            Do { glyph: "edit"; accessibleName: Words.tr("Change"); onClicked: line.change() }
+            Do { glyph: "bin"; accessibleName: Words.tr("Take out"); onClicked: line.ask() }
+        }
     }
     Repeater {
         model: line.facts
@@ -70,12 +86,23 @@ Column {
         }
     }
 
-    // What can be done with it
+    HoverHandler { id: over }
+    component Do: AppAction {
+        id: does_
+        property string glyph: ""
+        flat: true
+        implicitWidth: Style.space(28); implicitHeight: Style.space(28)
+        Accessible.description: line.item ? line.item.title : ""
+        Icon {
+            anchors.centerIn: parent
+            name: does_.glyph; size: Style.iconSmall
+            color: Theme.withAlpha(Theme.foreground, over.hovered || does_.hovered || does_.activeFocus ? 1 : Style.textFaint)
+        }
+    }
+    // A birthday, a reminder or a timer: where it leads
     Row {
-        visible: !line.asking && line.item !== null && (line.own ? line.writable : line.item.source !== "calendar")
+        visible: !line.asking && line.item !== null && !line.own && line.item.source !== "calendar"
         x: mark.width + Style.stepSnug - Style.stepGroup
-        Act { visible: line.own; text: Words.tr("Change"); onClicked: line.change() }
-        Act { visible: line.own; text: Words.tr("Take out"); onClicked: line.ask() }
         Act { visible: line.item !== null && line.item.source === "birthday"; text: Words.tr("Open in People"); onClicked: line.person() }
         Act {
             visible: line.item !== null && (line.item.source === "reminder" || line.item.source === "timer")

@@ -1,7 +1,7 @@
 // A row in a deck (Connections, Sound), in the Palette's row language: rows of one kind share one surface
 // (DeckGroup.qml), a hairline between them inset to where the words start, and the current one (the network you
-// are on, the output in use) is the accent's rail with the current row's wash (Style.fillCurrent), not a lit
-// box. The line beside a lit row (current, under the pointer, pressed) steps aside, as the Palette's do.
+// are on, the output in use) is the accent's rail with the accent's wash, as the Palette's chosen row, not a
+// lit box. The line beside a lit row (current, under the pointer, pressed) steps aside, as the Palette's do.
 import QtQuick
 import "../Look"
 import "../Parts"
@@ -15,7 +15,7 @@ Pressable {
     width: parent ? parent.width : 0
     radius: Style.concentric(Style.tileRadius, Style.stepTight)
     selected: false
-    color: pressed ? Theme.tint(Style.fillPressed) : current ? Theme.tint(Style.fillCurrent) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+    color: pressed ? Theme.tint(Style.fillPressed) : current ? Theme.accentTint(Style.fillSelected) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     Accessible.selected: current
 
     RowRail { visible: row.current }

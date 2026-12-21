@@ -102,6 +102,7 @@ Item {
             // The marks, the one pointed at last. A crowd at one distance has its count over it; a kept station's
             // mark has a cap. Neither is the accent: that is the needle's.
             const marks = tuner.marks, low = Math.round(tuner.tallest * 0.16), cap = Style.spaceReal(2.5);
+            const counted = [];              // where a count is written already: one that would run into it, or across a mark, is left out
             ctx.lineCap = "round";
             ctx.lineWidth = Math.max(2, Style.spaceReal(3));
             for (let pass = 0; pass < 2; pass++) {
@@ -118,10 +119,13 @@ Item {
                         ctx.beginPath(); ctx.arc(m.x + 0.5, top - cap * 2, cap, 0, Math.PI * 2); ctx.fill();
                     }
                     // The count stands just right of the mark's top, clear of a needle on the same place.
-                    if (m.count > 1) {
+                    const cx = m.x + cap * 2 + Style.stepHair, wide = ctx.measureText(String(m.count)).width + Style.stepHair;
+                    if (m.count > 1 && (on || !counted.some(c => cx < c.x + c.wide && c.x < cx + wide && Math.abs(c.top - top) < Style.micro)
+                                                && !marks.some(o => o.x > m.x && o.x < cx + wide && g - low - o.lift * (tuner.tallest - low) < top + Style.micro / 2))) {
+                        counted.push({ x: cx, wide: wide, top: top });
                         ctx.fillStyle = Theme.withAlpha(Theme.foreground, on ? 1 : Style.textDim);
                         ctx.textAlign = "left";
-                        ctx.fillText(String(m.count), m.x + cap * 2 + Style.stepHair, top + Style.micro / 2);
+                        ctx.fillText(String(m.count), cx, top + Style.micro / 2);
                     }
                 }
             }

@@ -249,7 +249,7 @@ Item {
                     : page.store.failed !== "" ? Words.tr("The level shows again once the sound server answers")
                     : !page.store.running ? ""
                     : page.store.out === null ? Words.tr("Nothing can be heard: this computer has no output")
-                    : !page.store.metered ? Words.tr("This computer does not let the output's level be read") : ""
+                    : !page.store.metered ? Words.tr("This computer does not let the output’s level be read") : ""
             }
         }
         Row {
@@ -297,7 +297,7 @@ Item {
                         anchors { left: parent.left; right: outFigure.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                         value: page.store && page.store.out ? page.store.out.percent : 0
                         muted: page.store && page.store.out ? page.store.out.muted : false
-                        name: Words.tr("The output's volume")
+                        name: Words.tr("The output’s volume")
                         onDraggingChanged: page.store.adjusting = dragging
                         onMoved: level => page.store.act(["volume", String(level)])
                     }

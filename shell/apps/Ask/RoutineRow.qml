@@ -34,7 +34,7 @@ Rectangle {
         return day === "Today" ? Words.tr("today at {time}", { time: time })
             : day === "Tomorrow" ? Words.tr("tomorrow at {time}", { time: time })
             : day === "Yesterday" ? Words.tr("yesterday at {time}", { time: time })
-            : Words.tr("{day} at {time}", { day: Qt.formatDate(d, "ddd d MMM"), time: time });
+            : Words.tr("{day} at {time}", { day: Words.date(d, "ddd d MMM"), time: time });
     }
     function act(argv) { doer.command = argv; doer.running = true; }
 

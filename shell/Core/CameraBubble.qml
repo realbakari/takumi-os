@@ -318,7 +318,7 @@ PanelWindow {
                         }
                         Rectangle {
                             visible: lookRow.offered
-                            x: lookRow.level * (track.width - width); anchors.verticalCenter: parent.verticalCenter
+                            x: (lookRow.level ?? 0) * (track.width - width); anchors.verticalCenter: parent.verticalCenter
                             width: Style.space(16); height: width; radius: width / 2
                             color: lookRow.isAuto ? Theme.surface : Theme.accent
                             border.width: Style.space(2); border.color: lookRow.isAuto ? Theme.tint(0.4) : Theme.codePaper

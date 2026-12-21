@@ -175,15 +175,20 @@ The engine's own checks are in `native/terminal/test/engine_test.cpp`.
 and make, and `takumi terminal build --check` also builds and runs the
 engine's checks. The installer (`install/steps/20-system.sh`) and the
 `takumi-shell` package (`packaging/PKGBUILD`) build it and install it to
-`/usr/lib/qt6/qml/Takumi/Terminal/`. When the engine is missing,
-`takumi terminal open` says so and opens foot instead.
+`/usr/lib/qt6/qml/Takumi/Terminal/`. 
+foot stays installed (under 1 MB) as the spare: when the engine is missing or
+the window cannot load, `takumi terminal open` says so and opens foot, so
+there is always a terminal to put things right from. It is not among the apps
+in the Palette.
 
 `takumi terminal open` takes `--dir <folder>` (or `--dir=<folder>`) and a
 command after `-e` or `--`, the words `xdg-terminal-exec` uses. With no
 folder named, it opens where it was started. Started from home, as
 `Super+Return` is, it opens in the folder of the terminal window in front.
 All windows are one Quickshell process: a second `open` asks the running
-one over `qs ipc` for another window.
+one over `qs ipc` (`lib/call.sh`) for another window. The process ends with
+its last window, and does not load again when Takumi's files change under it,
+so an update never ends what runs in a terminal.
 
 `./test/run terminal` checks the paste reasons and the readings
 (`test/terminal.js`), `takumi terminal open` against fake programs, the

@@ -320,7 +320,7 @@ FocusScope {
                 anchors { left: crumbs.left; right: crumbs.right; verticalCenter: parent.verticalCenter }
                 height: Sizes.field
                 visible: page.store.typingPath
-                radius: height / 2
+                radius: Math.min(height / 2, Style.fieldRadius)
                 color: Theme.tint(Style.fillField)
                 border.width: Style.hairline
                 border.color: Theme.accent
@@ -468,7 +468,7 @@ FocusScope {
                     y: latest.stacked ? message.height + Style.stepHair : 0
                     width: Math.min(implicitWidth, parent.width)
                     height: latest.stacked ? implicitHeight : Sizes.job
-                    text: page.store.last ? Qt.formatTime(new Date(page.store.last.when * 1000), "hh:mm") + (page.store.undos.length ? "  ·  " + Words.tr("Ctrl+Z takes it back") : "") : ""
+                    text: page.store.last ? Style.formatTime(new Date(page.store.last.when * 1000)) + (page.store.undos.length ? "  ·  " + Words.tr("Ctrl+Z takes it back") : "") : ""
                     font.pixelSize: Style.caption
                     font.family: Style.monoFamily
                     dim: Style.textDim
@@ -730,7 +730,7 @@ FocusScope {
                         text: page.store.readingHistory ? Words.tr("Reading")
                             : page.store.backupsOff ? Words.tr("Backups are off, so there are no earlier copies of {name}", { name: page.store.historyTarget.replace(/^.*\//, "") })
                             : !chosen ? Words.tr("No indexed versions")
-                            : Qt.formatDateTime(new Date(chosen.time * 1000), "d MMM yyyy  HH:mm")
+                            : Words.date(new Date(chosen.time * 1000), "d MMM yyyy") + "  " + Style.formatTime(new Date(chosen.time * 1000))
                         horizontalAlignment: page.store.backupsOff ? Text.AlignLeft : Text.AlignHCenter
                         elide: Text.ElideMiddle
                         font.pixelSize: Style.caption

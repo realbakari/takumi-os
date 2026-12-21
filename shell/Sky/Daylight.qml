@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import "../Look"
 import "../Parts"
-import "Dates.js" as Dates
+import "../Look/Dates.js" as Dates
 
 Item {
     id: dial
@@ -23,7 +23,7 @@ Item {
     }
     SystemClock { id: clock; precision: SystemClock.Minutes }
     // The weekday, day and month as the person's language writes them (Dates.js).
-    readonly property string dayFormat: Dates.dayMonth((Words.language ? Qt.locale(Words.language) : Qt.locale()).dateFormat(Locale.LongFormat))
+    readonly property string dayFormat: Dates.dayMonth(Words.locale.dateFormat(Locale.LongFormat))
     // Local contrast leaves most of a photograph untouched, including the horizon. Over the painted sky, whose
     // colours the theme already keeps readable, the wash is only a breath: strong enough there, it reads as a smudge.
     Canvas {
@@ -63,7 +63,7 @@ Item {
             }
             Label {
                 width: dial.width - Style.icon - Style.stepItem
-                text: Qt.formatDateTime(clock.date, dial.dayFormat)
+                text: Words.locale.toString(clock.date, dial.dayFormat)
                 font.pixelSize: Style.title
                 font.weight: Font.DemiBold
             }

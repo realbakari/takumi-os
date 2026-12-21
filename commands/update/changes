@@ -61,14 +61,19 @@ else
   # The packages that bring an app you can open, and its name there: one pacman -Ql for all of them.
   apps=""
   if [[ -n "$list" ]] && command -v pacman >/dev/null; then
+    # A package may bring several entries: the one named as the package, or the suite's own, speaks for it ("Foot",
+    # not "Foot Server"; "LibreOffice", not "LibreOffice Base"); else the first.
     # shellcheck disable=SC2046 # one word per package name
     while read -r pkg file; do
+      [[ $'\n'"$apps" != *$'\n'"$pkg"$'\t'* ]] || continue
       [[ -f "$file" ]] || continue
       grep -qix 'NoDisplay=true' "$file" && continue
       name=$(sed -n 's/^Name=//p' "$file" | head -n 1)
       [[ -n "$name" ]] && apps+="$pkg"$'\t'"$name"$'\n'
     done < <(pacman -Ql -- $(awk '{ print $1 }' <<< "$list") 2>/dev/null |
-             awk -v d="${TAKUMI_APPLICATIONS:-/usr/share/applications}/" 'index($2, d) == 1 && substr($2, length(d) + 1) ~ /^[^\/]*\.desktop$/ && !seen[$1]++')
+             awk -v d="${TAKUMI_APPLICATIONS:-/usr/share/applications}/" 'index($2, d) == 1 && substr($2, length(d) + 1) ~ /^[^\/]*\.desktop$/ {
+               f = substr($2, length(d) + 1); sub(/\.desktop$/, "", f)
+               print $1, (f == $1 || f ~ /startcenter$/ ? 0 : 1), NR, $2 }' | sort -k1,1 -k2,2n -k3,3n | cut -d" " -f1,4-)
   fi
   data=$(jq -n --arg list "$list" --arg apps "$apps" --arg subjects "$subjects" --arg from "$installed" --arg to "$remote" \
     --argjson checked "$(updates_get checked | grep -E '^[0-9]+$' || echo 0)" '

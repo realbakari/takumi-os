@@ -50,6 +50,7 @@ Row {
                     textFormat: Text.PlainText   // what programs and folders say is never read as markup
                     anchors.verticalCenter: parent.verticalCenter
                     text: tab.pane ? tab.pane.label : ""
+                    horizontalAlignment: Text.AlignLeft
                     width: Math.min(implicitWidth, Sizes.tabMax)
                     elide: Text.ElideMiddle
                     color: tab.isFront || area.containsMouse ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)

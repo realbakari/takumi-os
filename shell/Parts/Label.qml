@@ -41,5 +41,8 @@ Text {
     renderType: Text.NativeRendering
     elide: Text.ElideRight
     verticalAlignment: Text.AlignVCenter
+    // An Arabic or Hebrew name in a list lines up with the names above it, as its reader expects of a list in this
+    // language; left to itself Qt sets it against the far side. A caller that centres or right-aligns still does.
+    horizontalAlignment: Text.AlignLeft
     // Text and its background must switch palettes in the same frame.
 }

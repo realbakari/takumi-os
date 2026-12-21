@@ -19,7 +19,8 @@ while [[ $# -gt 0 && "$1" != ask && "$1" != askFrom && "$1" != gone ]]; do shift
 fifo=${2:-}; why=${3:-}
 printf '%s\n' "$why" > "$FAKE/why"
 stat -f %Lp "$fifo" 2>/dev/null > "$FAKE/mode" || stat -c %a "$fifo" > "$FAKE/mode"
-[[ -f "$FAKE/silent" ]] || ( printf '%s\n' "$(cat "$FAKE/answer")" > "$fifo" ) &
+# The shell answers later; qs itself has ended, so nothing here keeps its output open.
+{ [[ -f "$FAKE/silent" ]] || printf '%s\n' "$(cat "$FAKE/answer")" > "$fifo"; } >/dev/null 2>&1 &
 exit 0
 FAKE
 chmod +x "$t/bin/qs"

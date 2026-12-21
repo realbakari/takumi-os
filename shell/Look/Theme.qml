@@ -94,7 +94,7 @@ Singleton {
 
     // The login screen runs as the greeter user and reads a copy of your theme (commands/greeter/main).
     readonly property string path: Quickshell.env("TAKUMI_THEME_FILE") || (Quickshell.env("HOME") + "/.local/state/takumi/look/palette.toml")
-    readonly property string repoThemesDir: String(Qt.resolvedUrl("../../themes")).replace(/^file:\/\//, "").replace(/\/$/, "")
+    readonly property string repoThemesDir: Quickshell.shellDir + "/../themes"   // Qt.resolvedUrl gives one dead address for what is outside the shell
     property Timer reloadRetry: Timer { interval: 150; onTriggered: theme.file.reload() }
     property FileView file: FileView {
         path: theme.path

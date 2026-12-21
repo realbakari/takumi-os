@@ -19,7 +19,7 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         title: Words.tr("Send")
-        note: page.blocked === "" && page.ps ? Words.tr("Files land in the phone's Downloads") : ""
+        note: page.blocked === "" && page.ps ? Words.tr("Files land in the phone’s Downloads") : ""
     }
 
     Why {

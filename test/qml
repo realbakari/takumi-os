@@ -25,6 +25,22 @@ for f in $(find shell -name '*.qml' | sort); do
   done
 done
 
+# A property set twice in one object, or an import from outside the folder Quickshell loads: the window never opens.
+python3 -I test/qml-objects.py || status=1
+# A FileView whose path changes inside its own onLoadFailed never reads the new one (Quickshell 0.3.2): the next place
+# is taken after the handler (shell/Look/Words.qml), or every window stays in English.
+if grep -rnE 'onLoadFailed: *(\{[^}]*)?[a-zA-Z.]+(\+\+| *\+= *1)' shell --include='*.qml'; then
+  echo "a FileView moves to its next path inside onLoadFailed: use Qt.callLater"; status=1
+fi
+# Qt.formatDate with a form written out names days and months in English, whatever the language: Words.date says them.
+if grep -rnE 'Qt\.formatDate(Time)?\(.*"[^"]*(ddd|MMM)' shell --include='*.qml'; then
+  echo "a date in words is always English this way: use Words.date"; status=1
+fi
+# What is outside the shell's folder has no address through Qt.resolvedUrl (Quickshell 0.3.2): Quickshell.shellDir.
+if grep -rnE 'Qt\.resolvedUrl\("(\.\./)+(themes|default|commands|lib|config)' shell --include='*.qml'; then
+  echo "outside the shell Qt.resolvedUrl gives a dead address: use Quickshell.shellDir"; status=1
+fi
+
 # A component from shell/Parts is a type only where its folder is imported: a file outside Parts that uses one
 # without `import "../Parts"` (or `import "Parts"`, or `import "../../Parts"` from an app's own folder under
 # shell/apps) fails to load, and Quickshell then keeps the old shell.

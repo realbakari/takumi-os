@@ -75,8 +75,12 @@ Item {
     readonly property int fixedWidth: slot.width + row.spacing
         + (meter.visible ? meter.width + row.spacing : 0)
         + (valueText.visible ? valueText.width + row.spacing : 0)
-    readonly property int titleWidth: Math.ceil(Math.min(titleLabel.implicitWidth, Style.space(360)))
-    readonly property int detailWidth: Math.ceil(Math.min(detailLabel.implicitWidth, Style.space(520)))
+    // Measured on labels nobody sees, which have no width of their own: one that is cut short goes on giving the width
+    // it was cut to, so a notice that took another's place kept that one's ("Update finished" in the room for "Volume").
+    Label { id: titleMeasure; visible: false; elide: Text.ElideNone; text: titleLabel.text; font.weight: titleLabel.font.weight }
+    Label { id: detailMeasure; visible: false; elide: Text.ElideNone; text: detailLabel.text; textFormat: detailLabel.textFormat }
+    readonly property int titleWidth: Math.ceil(Math.min(titleMeasure.implicitWidth, Style.space(360)))
+    readonly property int detailWidth: Math.ceil(Math.min(detailMeasure.implicitWidth, Style.space(520)))
     readonly property int repeats: timesLabel.visible ? Math.ceil(timesLabel.width) + row.spacing : 0
     readonly property bool stacked: controlsWidth > 0 && controlsWidth + row.spacing + fixedWidth + repeats
         + Math.min(titleWidth, Style.space(176)) + (detailWidth ? row.spacing + Math.min(detailWidth, Style.space(100)) : 0) > room

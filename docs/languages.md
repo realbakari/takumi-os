@@ -142,6 +142,11 @@ as the code writes it; the value is the translation:
 - `{name}`, `{n}`, `{percent}` are filled in by the code, with the same
   braces in bash and QML. A translation keeps every placeholder of its key
   and adds none.
+- A date in words is `Words.date(day, "ddd d MMM")` in QML: the form as
+  English orders it, said in the language's own order and names ("Di. 22.
+  Dez.", "12月22日(火)"; `inOrder` in `shell/Look/Dates.js`). `Qt.formatDate`
+  with a form written out is always English, and `test/qml` refuses it. The
+  first day of the week and the 12 or 24 hour clock follow the formats.
 - A sentence with a number is kept under its English "other" form, as
   `one` and `other`. One is n = 1, except French and Portuguese (Brazil),
   where 0 is one too, as in [CLDR's plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html);

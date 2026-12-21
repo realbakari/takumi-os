@@ -38,7 +38,7 @@ Item {
             ledger.offset = Math.min(ledger.room, row.y);
     }
     // What the window's bar says beside the name
-    readonly property string sentence: !store || !store.loaded ? "" : store.failed && store.readAt === "" ? Words.tr("This computer's sockets could not be read")
+    readonly property string sentence: !store || !store.loaded ? "" : store.failed && store.readAt === "" ? Words.tr("This computer’s sockets could not be read")
         : store.failed ? Words.tr("Not read again since {time}", { time: store.readAt.slice(0, 5) }) + " · " + said() : said()
     function said() {
         const n = store.links.length;
@@ -136,7 +136,7 @@ Item {
             font.pixelSize: Style.caption
             text: !page.ready ? ""
                 : !page.store.places && page.store.world > 0 ? Words.tr("Countries are not known: the country table is not installed (geoip, geoip-database)")
-                : !page.store.here && page.store.spots.length > 0 ? Words.tr("No lines: this computer's time zone names no city to draw them from")
+                : !page.store.here && page.store.spots.length > 0 ? Words.tr("No lines: this computer’s time zone names no city to draw them from")
                 : page.store.unplaced > 0 ? Words.n(page.store.unplaced, "{n} connection to the world is not on the map: its country is not known", "{n} connections to the world are not on the map: their countries are not known")
                 : ""
             visible: text !== ""
@@ -488,7 +488,7 @@ Item {
         anchors.centerIn: parent
         z: 4
         visible: !!page.store && page.store.failed && page.store.readAt === ""
-        title: Words.tr("This computer's sockets could not be read")
+        title: Words.tr("This computer’s sockets could not be read")
         why: page.store ? page.store.failedWhy : ""
         onRetry: page.store.read()
     }

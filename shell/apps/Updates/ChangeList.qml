@@ -68,7 +68,7 @@ Column {
         Label {
             visible: parent.said.length === 0
             x: Style.stepGroup
-            text: Words.tr("A new version of Takumi's desktop and commands")
+            text: Words.tr("A new version of Takumi’s desktop and commands")
             color: Theme.withAlpha(Theme.foreground, Style.textDim)
         }
     }
@@ -125,10 +125,17 @@ Column {
                         text: pkg.modelData.name
                         elide: Text.ElideRight
                     }
+                    // Both versions and, at the far side, how far it moves. With no room for all, the version you have
+                    // gives way: the one that comes is the news.
+                    readonly property real stepRoom: major.visible ? major.width + Style.stepItem : rebuilt.visible ? rebuilt.implicitWidth + Style.stepItem : 0
+                    readonly property bool both: pkgName.width + Style.stepGroup + Math.min(Sizes.versionWidth, fromWords.implicitWidth)
+                        + arrow.implicitWidth + Math.min(Sizes.versionWidth, toWords.implicitWidth) + Style.stepItem * 2 + stepRoom <= width
                     Row {
                         anchors { left: pkgName.right; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                         spacing: Style.stepItem
                         Label {
+                            id: fromWords
+                            visible: pkg.both
                             width: Math.min(Sizes.versionWidth, implicitWidth)
                             text: pkg.modelData.from
                             font.family: Style.monoFamily; font.pixelSize: Style.caption
@@ -136,8 +143,9 @@ Column {
                             color: Theme.withAlpha(Theme.foreground, Style.textFaint)
                             elide: Text.ElideMiddle
                         }
-                        Label { text: "→"; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, Style.textFaint) }
+                        Label { id: arrow; text: "→"; font.pixelSize: Style.caption; color: Theme.withAlpha(Theme.foreground, Style.textFaint) }
                         Label {
+                            id: toWords
                             width: Math.min(Sizes.versionWidth, implicitWidth)
                             text: pkg.modelData.to
                             font.family: Style.monoFamily; font.pixelSize: Style.caption
@@ -147,6 +155,7 @@ Column {
                     }
                     // How far it moves, when that is news.
                     Rectangle {
+                        id: major
                         visible: pkg.modelData.step === "major"
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         width: majorWord.implicitWidth + Style.stepItem * 2; height: majorWord.implicitHeight + Style.stepTight
@@ -157,6 +166,7 @@ Column {
                         Label { id: majorWord; anchors.centerIn: parent; text: Words.tr("major"); font.pixelSize: Style.micro; color: Theme.withAlpha(Theme.foreground, Style.textDim) }
                     }
                     Label {
+                        id: rebuilt
                         visible: pkg.modelData.step === "rebuild"
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         text: Words.tr("rebuilt")

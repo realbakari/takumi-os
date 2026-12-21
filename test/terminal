@@ -26,9 +26,9 @@ built=$repo/native/terminal/Takumi/Terminal/qmldir
 mkdir -p "$(dirname "$built")" 2>/dev/null || true
 made=0; [[ -f "$built" ]] || { printf 'module Takumi.Terminal\n' > "$built"; made=1; }
 open
-check "from home: no folder, so the window in front decides; no command" 'grep -q "^setsid -f qs -p .*shell/apps/terminal.qml||\[\]$" "$FAKE/calls"'
+check "from home: no folder, so the window in front decides; no command" 'grep -q "^setsid qs -p .*shell/apps/terminal.qml||\[\]$" "$FAKE/calls"'
 CWD=$HOME/Work open -- git log --oneline
-check "from a folder, with a command: both reach the window" 'grep -q "^setsid -f qs -p .*terminal.qml|$HOME/Work|\[\"git\",\"log\",\"--oneline\"\]$" "$FAKE/calls"'
+check "from a folder, with a command: both reach the window" 'grep -q "^setsid qs -p .*terminal.qml|$HOME/Work|\[\"git\",\"log\",\"--oneline\"\]$" "$FAKE/calls"'
 open --dir=~/Work -- htop
 check "xdg-terminal-exec's words: --dir= and --" 'grep -q "|$HOME/Work|\[\"htop\"\]$" "$FAKE/calls"'
 touch "$FAKE/running"; open --dir "$HOME/Work" ls

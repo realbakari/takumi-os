@@ -58,7 +58,7 @@ Page {
         Label {
             width: parent.width
             text: page.from === "windows"
-                ? Words.tr("On the PC, right-click Start and open Terminal (Admin), then paste this and press Enter. Windows writes each network's password only for an administrator.")
+                ? Words.tr("On the PC, right-click Start and open Terminal (Admin), then paste this and press Enter. Windows writes each network’s password only for an administrator.")
                 : Words.tr("On the Mac, open Terminal, paste this and press Enter. The Mac asks for its password once for each network; Always Allow saves asking again.")
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
@@ -69,7 +69,7 @@ Page {
         CodeLine { line: page.from === "windows" ? (move.wifiHelp ? move.wifiHelp.windows : "") : (move.wifiHelp ? move.wifiHelp.mac : "") }
         Label {
             width: parent.width
-            text: Words.tr("It saves them on the old computer's Desktop. If its files came on a drive, copy that onto the drive too.")
+            text: Words.tr("It saves them on the old computer’s Desktop. If its files came on a drive, copy that onto the drive too.")
             wrapMode: Text.WordWrap
             elide: Text.ElideNone
             font.pixelSize: Style.caption

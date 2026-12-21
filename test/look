@@ -402,7 +402,7 @@ g=shell/Core/ThemeGrid.qml; o=shell/Core/Open.qml
 check "the gallery's one accent is the ring on the theme you are on; the filters are grey" '[[ $(grep -c "border.color: Theme.accent" $g) == 1 ]] && ! grep -q "accentTint" $g && ! sed -n "/id: themeHead/,/ThemeGrid {/p" $o | grep -q "Theme.accent"'
 check "each card shows its four colours, says In use in words, and no longer says Dark or Light" 'grep -q "model: card.sw" $g && grep -q "Words.tr(\"In use\")" $g && ! grep -q "Words.tr(\"Light\")\|Words.tr(\"Dark\")" $g'
 check "a card name keeps its width (no change of weight) and nothing rises in when the gallery opens" '! grep -q "Font.DemiBold" $g && ! grep -q "Translate\|PauseAnimation" $g'
-check "the filters carry their counts, and Auto never repeats the phase it shows" 'grep -q "reading: String(pane.galleryCounts" $o && ! grep -q "Words.tr(\"Auto\") + \" · \"" $o && grep -q "visible: phasePill.now" $o'
+check "the filters carry their counts once the themes were read, never a 0 before; Auto never repeats the phase it shows" 'grep -q "reading: providers.themesRead ? String(pane.galleryCounts" $o && ! grep -q "Words.tr(\"Auto\") + \" · \"" $o && grep -q "visible: phasePill.now" $o'
 check "a theme previews once its card has rested, not at every card the pointer crosses" 'grep -q "previewRest.restart()" $g && grep -q "interval: Style.previewDwell" $g && grep -q "interval: Style.previewDwell" $o && ! sed -n "/onCurrentIndexChanged/,/^    }/p" $g | grep -q "previewRequested("'
 check "choosing a theme ends any preview at once; only the same theme's new phase waits for it" 'grep -q "if (next.name === name && next.name !== previewing) return;" shell/Look/Theme.qml && ! grep -q "if (next.name !== previewing) return;" shell/Look/Theme.qml'
 check "theme switches clear stale sky captures, phase previews and cached app icons" 'grep -q "id: revealGuard" shell/Sky/SkyCanvas.qml && grep -q "function clearTransition()" shell/Sky/SkyCanvas.qml && grep -q "if (!ok)" shell/Sky/SkyCanvas.qml && grep -q "previewingPhase = \"\"" shell/Look/Theme.qml && (( $(grep -c "peek.running = false" shell/Look/Theme.qml) >= 2 )) && grep -q "lines.shift() !== String(theme.peekSerial)" shell/Look/Theme.qml && grep -q "onChosen: previewRest.stop()" shell/Core/ThemeGrid.qml && grep -q "r=\" + Theme.iconRevision" shell/Parts/AppIcon.qml && (( $(grep -n "call theme reload" commands/theme/apply | cut -d: -f1) > $(grep -n "theme_folders " commands/theme/apply | cut -d: -f1) ))'
@@ -452,16 +452,24 @@ res=$(run takumi theme sky next)
 check "sky: a theme with no pictures says so ($res)" '[[ "$res" == "4|"*"no pictures"* ]]'
 check "sky: Super+Ctrl+B is the next picture" 'grep -q "Mod+Ctrl+B.*\"theme\" \"sky\" \"next\"" config/niri/takumi/defaults.kdl'
 
-# --- The clocks on the sky (shell/Sky/Dates.js): the locale's long date without its year, read as the shell does.
+# --- The clocks on the sky (shell/Look/Dates.js): the locale's long date without its year, read as the shell does.
 if command -v node >/dev/null; then
   days=$(node -e '
-    const src = require("fs").readFileSync("shell/Sky/Dates.js", "utf8").replace(/^\.pragma .*$/m, "");
+    const src = require("fs").readFileSync("shell/Look/Dates.js", "utf8").replace(/^\.pragma .*$/m, "");
     const m = { exports: {} }; new Function("module", src)(m);
     const out = [];
     for (const f of ["dddd d MMMM yyyy", "dddd, MMMM d, yyyy", "dddd, d. MMMM yyyy", "yyyy年M月d日dddd", "dddd, d \u0027de\u0027 MMMM \u0027de\u0027 yyyy", "dddd, d MMMM yyyy \u0027г\u0027.", "yyyy"])
       out.push(m.exports.dayMonth(f));
     console.log(out.join("|"));')
   check "sky dates: the long date without its year, in each language's order ($days)" '[[ "$days" == "dddd d MMMM|dddd, MMMM d|dddd, d. MMMM|M月d日dddd|dddd, d '"'de'"' MMMM|dddd, d MMMM|dddd d MMMM" ]]'
+fi
+# A date in words, in the language's own order (Words.date): English as written, the others with their marks.
+if command -v node >/dev/null; then
+  order=$(node -e '
+    const src = require("fs").readFileSync("shell/Look/Dates.js", "utf8").replace(/^\.pragma .*$/m, "");
+    const m = { exports: {} }; new Function("module", src)(m); const f = m.exports.inOrder;
+    console.log([f("ddd d MMM", "en_US"), f("dddd d MMMM yyyy", "de_DE"), f("d MMMM yyyy", "es_ES"), f("ddd d MMM", "ja_JP"), f("d MMM yyyy", "zh_CN"), f("dddd d MMMM", "fr_FR"), f("ddd", "ja_JP"), f("d MMMM yyyy, hh:mm:ss", "de_DE")].join("|"));')
+  check "dates in words: each language in its own order ($order)" '[[ "$order" == "ddd d MMM|dddd, d. MMMM yyyy|d '"'de'"' MMMM '"'de'"' yyyy|M月d日(ddd)|yyyy年M月d日|dddd d MMMM|ddd|d. MMMM yyyy, hh:mm:ss" ]]'
 fi
 check "sky dates: the screensaver and the reading on an empty strip follow the language" '! grep -q "\"dddd d MMMM\")" shell/Sky/Screensaver.qml shell/Sky/Daylight.qml && grep -q "Dates.dayMonth" shell/Sky/Screensaver.qml && grep -q "Dates.dayMonth" shell/Sky/Daylight.qml'
 

@@ -16,7 +16,7 @@ Item {
     Row {
         id: tabs
         anchors { left: parent.left; leftMargin: header.gap; verticalCenter: parent.verticalCenter }
-        spacing: Style.stepHair
+        spacing: header.width < Style.space(500) ? Style.stepHair : Style.stepGroup
         Repeater {
             model: [{ slot: 0, id: "ask", text: Words.tr("Ask") }, { slot: 1, id: "routines", text: Words.tr("Routines") }, { slot: 2, id: "models", text: Words.tr("Models") }]
             delegate: AppAction {
@@ -30,10 +30,17 @@ Item {
                                 label.implicitWidth + mark + header.gap * 2)
                 height: AskStyle.tab
                 radius: Math.min(height / 2, Style.buttonRadius)
-                color: current ? Theme.tint(Style.fillCurrent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
+                color: current ? "transparent" : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
                 accessibleName: current ? Words.tr("{page}, shown", { page: modelData.text }) : modelData.text
                 Accessible.role: Accessible.PageTab
                 onClicked: header.pick(modelData.id)
+                // The page you are on: a short accent line under its word, as in every app's tabs (Shared/BarTabs.qml)
+                Rectangle {
+                    visible: tab.current
+                    anchors { top: parent.bottom; left: tabRow.left; right: tabRow.right }
+                    height: Style.stepHair; radius: height / 2
+                    color: Theme.accent
+                }
                 Row {
                     id: tabRow
                     anchors.centerIn: parent

@@ -9,7 +9,7 @@ Page {
     id: page
     key: "drive"
     title: Words.tr("Plug in the drive")
-    detail: Words.tr("A drive you copied your files to, or the old computer's own disk in a USB case. A Mac's own disk cannot be read here: share its folder over the network instead.")
+    detail: Words.tr("A drive you copied your files to, or the old computer’s own disk in a USB case. A Mac’s own disk cannot be read here: share its folder over the network instead.")
     property string picked: ""
     readonly property var drive: move.drives.find(d => d.id === picked) ?? null
     readonly property bool locked: drive !== null && drive.state === "locked"
@@ -59,6 +59,6 @@ Page {
             }
         }
         Item { width: 1; height: Style.stepItem; visible: page.locked }
-        Field { id: password; visible: page.locked; hint: Words.tr("The drive's password or recovery key"); secret: true; onCorrected: page.move.reachError = "" }
+        Field { id: password; visible: page.locked; hint: Words.tr("The drive’s password or recovery key"); secret: true; onCorrected: page.move.reachError = "" }
     }
 }

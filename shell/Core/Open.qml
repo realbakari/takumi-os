@@ -98,7 +98,7 @@ Item {
         Component.onCompleted: running = true
     }
     // The everyday apps lead until your own use says otherwise.
-    readonly property var everyday: ["firefox", "takumi-files", "foot", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
+    readonly property var everyday: ["firefox", "takumi-files", "takumi-terminal", "org.gnome.TextEditor", "libreoffice-writer", "io.github.celluloid_player.Celluloid"]
     readonly property var stripApps: {
         const h = providers.history, pick = id => { const i = everyday.indexOf(String(id).replace(/^app:/, "")); return i < 0 ? 99 : i; };
         const most = apps.slice().sort((a, b) => ((h[b.id] ?? 0) - (h[a.id] ?? 0)) || (pick(a.id) - pick(b.id)));
@@ -298,6 +298,15 @@ Item {
         else { previewDwell.stop(); Theme.endPreview(); }
     }
 
+    // Asked for while the Palette is already open (takumi's own "core search", a row that leads to another): typed in it.
+    Connections {
+        target: pane.core
+        function onQueryChanged() {
+            if (!pane.active || pane.core.query === "" || pane.talk) return;
+            field.text = pane.core.query; pane.core.query = "";
+            field.forceActiveFocus();
+        }
+    }
     onActiveChanged: {
         if (active) {
             previewSafety.stop();
@@ -390,7 +399,7 @@ Item {
     // Anything that may ask a question runs where the user can see it answer.
     function inTerminal(argv) {
         const quoted = argv.map(a => "'" + String(a).replace(/'/g, "'\\''") + "'").join(" ");
-        launch(["foot", "-e", "sh", "-c", quoted + "; echo; read -p 'Enter to close' _"]);
+        launch(["takumi", "app", "open", "terminal", "sh", "-c", quoted + "; echo; read -p 'Enter to close' _"]);
     }
 
     // A conversation. The command runs with TAKUMI_CORE=1 and its stdin open; its stdout is read a line
@@ -712,7 +721,7 @@ Item {
         Label {
             anchors { right: parent.right; baseline: browseTitle.baseline }
             visible: implicitWidth + Style.stepBlock <= parent.width - browseCount.x - browseCount.width
-            font.pixelSize: Style.caption; dim: Style.textFaint; text: Words.tr("Type an app's name to get a new one")
+            font.pixelSize: Style.caption; dim: Style.textFaint; text: Words.tr("Type an app’s name to get a new one")
         }
     }
     AppGrid {
@@ -781,7 +790,7 @@ Item {
                     limit: Math.max(1, Math.floor((themeHead.width - 2 * modes.spacing) / 3))
                     chosen: pane.galleryMode === modelData.id
                     word: modelData.label
-                    reading: String(pane.galleryCounts[modelData.id] ?? "")
+                    reading: providers.themesRead ? String(pane.galleryCounts[modelData.id] ?? "") : ""
                     accessibleName: Words.tr("{which}, {n} themes", { which: modelData.id === "all" ? Words.tr("All themes") : modelData.id === "dark" ? Words.tr("Dark themes") : Words.tr("Light themes"), n: reading })
                     onClicked: pane.pickMode(modelData.id)
                 }

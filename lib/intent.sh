@@ -281,9 +281,8 @@ intent_run_now() {
 
 intent_terminal() {  # <command...>: opens it in a terminal window, where it can ask what it needs
   local wrap='"$@"; s=$?; echo; printf "Enter to close "; read -r _; exit $s'
-  if command -v foot >/dev/null; then foot -e sh -c "$wrap" sh "$@" >/dev/null 2>&1 &
-  elif command -v xdg-terminal-exec >/dev/null; then xdg-terminal-exec sh -c "$wrap" sh "$@" >/dev/null 2>&1 &
-  else return 1; fi
+  # The terminal you chose, or Takumi's own (takumi app open terminal).
+  takumi app open terminal sh -c "$wrap" sh "$@" >/dev/null 2>&1 &
 }
 
 # intent_run_for_person <call>: runs an approved call where the person can answer it: in the Core through this

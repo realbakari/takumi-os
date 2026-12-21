@@ -5,6 +5,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # gpg-agent runs a pinentry when a key's passphrase is needed (to sign, to decrypt, to make a key, and for SSH
 # keys it keeps) and talks to it over stdin and stdout in the Assuan protocol. Arch's /usr/bin/pinentry reads
 # /etc/pinentry/preexec first, and Takumi's (etc/pinentry/preexec) sends it here. The Core asks, in Takumi's
@@ -31,7 +32,7 @@ NOT_CONFIRMED="ERR 83886194 Not confirmed <Pinentry>"
 fifo="$dir/takumi-pinentry.$$" asked=""
 gone() {
   rm -f "$fifo"
-  [[ -z "$asked" || -n "$ASK" ]] || qs -c takumi ipc --any-display call approvals gone "$fifo" >/dev/null 2>&1 || true
+  [[ -z "$asked" || -n "$ASK" ]] || shell_call -c takumi approvals gone "$fifo" >/dev/null 2>&1 || true
 }
 trap gone EXIT; trap 'exit 1' INT TERM HUP
 
@@ -41,8 +42,8 @@ ask() {   # <kind: password|confirm> <title> <detail> <hint or yes label> <faile
   rm -f "$fifo"; mkfifo -m 600 "$fifo"
   local ok=0
   if [[ -n "$ASK" ]]; then "$ASK" "$1" "$fifo" "$2" "$3" "$4" "$5" "${6:-}" >/dev/null 2>&1 || ok=1
-  elif [[ $1 == confirm ]]; then qs -c takumi ipc --any-display call approvals confirm "$fifo" "$2" "$3" "$4" >/dev/null 2>&1 || ok=1
-  else qs -c takumi ipc --any-display call approvals askWith "$fifo" "$2" "$3" "$4" "$5" "${6:-}" >/dev/null 2>&1 || ok=1
+  elif [[ $1 == confirm ]]; then shell_call -c takumi approvals confirm "$fifo" "$2" "$3" "$4" >/dev/null 2>&1 || ok=1
+  else shell_call -c takumi approvals askWith "$fifo" "$2" "$3" "$4" "$5" "${6:-}" >/dev/null 2>&1 || ok=1
   fi
   (( ok == 0 )) || { rm -f "$fifo"; return 1; }
   asked=yes

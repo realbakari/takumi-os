@@ -90,6 +90,11 @@ setting by number.
 | Qt apps | `general` in qt6ct's and qt5ct's settings | `fixed` | 11 points at 13, in step |
 | Browsers, Electron apps | fontconfig's `sans-serif` and `system-ui` | fontconfig's `monospace` | their own |
 
+Arabic beside any of these faces is drawn in Noto Sans Arabic
+(`~/.config/fontconfig/conf.d/61-takumi-arabic.conf`, which a home starts with, and the same rule in
+`look/fontconfig.conf` for a face you chose): without it fontconfig takes the first face with the letters, often
+Noto Nastaliq Urdu, twice as tall as a row.
+
 The fontconfig aliases are `look/fontconfig.conf`, linked as
 `~/.config/fontconfig/conf.d/60-takumi-fonts.conf`. GTK apps change at once,
 Qt apps within three seconds ("Qt and KDE apps", below); the others as they

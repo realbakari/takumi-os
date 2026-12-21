@@ -67,7 +67,7 @@ Column {
                 maximumLength: 60
                 clip: true
                 Accessible.role: Accessible.EditableText
-                Accessible.name: Words.tr("The routine's name")
+                Accessible.name: Words.tr("The routine’s name")
                 Keys.onReturnPressed: sheet.save()
                 Keys.onEnterPressed: sheet.save()
                 Keys.onEscapePressed: sheet.cancelled()

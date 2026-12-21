@@ -92,7 +92,7 @@ Flickable {
                       verb: empty.sources.backups === "off" ? Words.tr("Set up backups") : "",
                       run: ["qs", "-c", empty.shellName, "ipc", "--any-display", "call", "core", "search", "backup"] },
                     { glyph: "edit", name: Words.tr("What you copy"),
-                      detail: empty.sources.clipboard === "on" ? Words.tr("Text and pictures, from the clipboard history; never a password manager's copies") : Words.tr("Once the clipboard history is running"),
+                      detail: empty.sources.clipboard === "on" ? Words.tr("Text and pictures, from the clipboard history; never a password manager’s copies") : Words.tr("Once the clipboard history is running"),
                       verb: "", run: [] },
                     { glyph: "bell", name: Words.tr("What apps said"), detail: Words.tr("Their messages, as they left the Core"), verb: "", run: [] },
                     { glyph: "apps", name: Words.tr("The apps you use"),

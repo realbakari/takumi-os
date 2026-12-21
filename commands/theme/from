@@ -10,6 +10,7 @@ words: theme look colours colors picture photo wallpaper background sky make cre
 glyph: picture
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 here=$(dirname "$(readlink -f "$0")")
 for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/theme.sh" ]] && { . "$l/theme.sh"; break; }; done
 declare -F theme_derive >/dev/null || { echo "takumi: the theme library is missing" >&2; exit 1; }
@@ -93,7 +94,7 @@ mode_made=$(theme_meta "$theme_user_dir/$slug/theme.toml" mode)
 if [[ "$(theme_current)" == "$slug" ]]; then takumi theme set "$slug" >/dev/null; fi
 query="theme $(printf '%s' "$title" | tr '[:upper:]' '[:lower:]')"
 shown=no
-if command -v qs >/dev/null && qs -c takumi ipc --any-display call core search "$query" >/dev/null 2>&1; then shown=yes; fi
+if command -v qs >/dev/null && shell_call -c takumi core search "$query" >/dev/null 2>&1; then shown=yes; fi
 [[ $shown == yes ]] || takumi notice drop "Theme $title made" "type its name in the Core to see it" >/dev/null 2>&1 || true
 
 if [[ -t 1 ]]; then

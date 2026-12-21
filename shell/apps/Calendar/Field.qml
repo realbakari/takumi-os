@@ -1,6 +1,6 @@
 // A line to type on, under its small label when it has one, with what belongs there said faintly until you do.
 // Return says accepted. large: the one line a page is for. boxed: a line that stands alone on a page, drawn as
-// every app's own line to type on is (a faint capsule, its mark at the left), so it reads as a place to type. The
+// every app's own line to type on is (a faint rounded field, its mark at the left), so it reads as a place to type. The
 // accent marks the line only while it has the keys in the window you are in.
 import QtQuick
 import "../Look"
@@ -37,7 +37,7 @@ Item {
         Rectangle {
             visible: field.boxed
             anchors.fill: parent
-            radius: height / 2
+            radius: Math.min(height / 2, Style.fieldRadius)
             color: Theme.tint(field.typing ? Style.fillSelected : Style.fillHover)
             border.width: Style.hairline
             border.color: field.typing ? Theme.accent : Theme.tint(Style.lineHair)

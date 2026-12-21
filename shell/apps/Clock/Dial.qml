@@ -14,7 +14,8 @@ Item {
     // Inside the track (the canvas draws it 26 px in from the edge): a smaller dial sets its figures smaller with it
     readonly property real inside: Math.min(width, height) - 52
     readonly property real fit: Math.max(0, Math.min(1, inside / (Sizes.dialSize - 52)))
-    readonly property int readoutSize: Math.round(Sizes.dialReadout * fit)
+    // A longer reading (the stopwatch's hundredths, an hour) is set smaller, so it keeps clear of the ring.
+    readonly property int readoutSize: Math.round(Sizes.dialReadout * fit * Math.min(1, 6.4 / Math.max(1, readout.length)))
 
     onProgressChanged: canvas.requestPaint()
     onActiveChanged: canvas.requestPaint()

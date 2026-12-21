@@ -135,11 +135,8 @@ Item {
             ctx.font = "500 " + Style.micro + "px '" + Style.uiFamily + "'";
             // Every point's room is taken before any name looks for its own, so no name is laid over a point
             // drawn after it.
-            var taken = [], dotRoom = Style.spaceReal(3.5) + 3;
-            function hold(lat, lon) {
-                var x = px(lon), y = Math.max(4, Math.min(h - 4, py(lat)));
-                taken.push({ x: x - dotRoom, y: y - dotRoom, w: dotRoom * 2, h: dotRoom * 2 });
-            }
+            var taken = [], dotRoom = Style.spaceReal(3.5) + 1;
+            function hold(lat, lon) { Pins.keep(taken, h, px(lon), py(lat), dotRoom); }
             if (map.here) hold(map.here.lat, map.here.lon);
             for (var d = 0; d < spots.length; d++) hold(spots[d].lat, spots[d].lon);
             function pin(lat, lon, name, ink, dot) {

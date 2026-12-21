@@ -18,6 +18,7 @@ done
 command -v cliphist >/dev/null && command -v jq >/dev/null || exit 0
 cliphist list 2>/dev/null | awk -F '\t' -v rest="$rest" 'rest == "" || index(tolower($2), rest) > 0' | head -n 40 |
   jq -R -c '
+    def picture: (capture("binary data (?<n>[0-9.]+) (?<u>[KMG]?)i?B (?<f>[a-z0-9]+) (?<w>[0-9]+)x(?<h>[0-9]+)") | "\(.w) × \(.h) · \(.n) \(.u)B") // (capture("binary data (?<s>.*) \\]\\]").s) // null;
     split("\t") as [$id, $text]
     | ($text | test("^\\[\\[ binary data")) as $pic
     | ($text | gsub("^\\s+|\\s+$"; "")) as $trimmed
@@ -25,7 +26,7 @@ cliphist list 2>/dev/null | awk -F '\t' -v rest="$rest" 'rest == "" || index(tol
     | (if $isHex and ($trimmed | length) == 4 then "#" + ($trimmed[1:2]*2) + ($trimmed[2:3]*2) + ($trimmed[3:4]*2) else $trimmed end) as $hex6
     | {id: ("clip:" + $id),
        title: (if $pic then "A picture" else ($text | gsub("\\s+"; " ") | .[0:90]) end),
-       subtitle: (if $pic then ($text | capture("binary data (?<s>.*) \\]\\]").s // "copied earlier") + " · Enter pastes it"
+       subtitle: (if $pic then (([$text | picture][0]) // "copied earlier") + " · Enter pastes it"
                   elif $isHex then "Colour swatch · Enter pastes it"
                   else "Copied earlier · Enter pastes it" end),
        glyph: (if $pic then "shot" else "edit" end), kind: "Clipboard", steady: true,

@@ -8,6 +8,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # The window is shell/apps/phone.qml, a Quickshell window of its own: the checkout's tree first, then the installed
 # one. Its Palette row is its app entry (default/applications/takumi-phone.desktop). A section opens it there; open
 # already, it comes to the front on that section (it watches $XDG_RUNTIME_DIR/takumi-phone.section). ring also rings
@@ -48,6 +49,5 @@ if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
 fi
 # The window runs takumi for its work: from a checkout, this checkout's.
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
-if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
-else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+app_start "$qml" "Phone" || exit 1
 echo "Phone is open"

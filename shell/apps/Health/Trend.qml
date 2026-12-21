@@ -23,7 +23,7 @@ Item {
     function yAt(h) { return plotTop + (100 - Math.min(100, h)) / (100 - low) * (plotBottom - plotTop); }
     function monthWords(t) {
         const d = new Date(t * 1000);
-        return Qt.locale().monthName(d.getMonth(), Locale.ShortFormat) + " " + d.getFullYear();
+        return Words.locale.monthName(d.getMonth(), Locale.ShortFormat) + " " + d.getFullYear();
     }
     readonly property string path: {
         let s = "";

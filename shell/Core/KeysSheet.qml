@@ -68,13 +68,25 @@ FocusScope {
     ]
 
     Keys.onPressed: event => {
+        const steps = { [Qt.Key_Down]: Style.space(48), [Qt.Key_Up]: -Style.space(48), [Qt.Key_PageDown]: height * 0.8, [Qt.Key_PageUp]: -height * 0.8 };
         if (event.key === Qt.Key_Escape) { core.close(); event.accepted = true; }
+        else if (steps[event.key] !== undefined) { scroll.by(steps[event.key]); event.accepted = true; }
         else if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             core.search(event.text);
             event.accepted = true;
         }
     }
 
+    // Longer than the Core's surface (a language with longer words, a larger text size), it scrolls: the wheel, or the
+    // arrows and Page Up and Down.
+    Flickable {
+        id: scroll
+        anchors.fill: parent
+        contentWidth: width; contentHeight: column.height + Style.space(32)
+        interactive: contentHeight > height + 1
+        clip: interactive
+        boundsBehavior: Flickable.StopAtBounds
+        function by(step) { contentY = Math.max(0, Math.min(contentHeight - height, contentY + step)); }
     Column {
         id: column
         x: Style.space(18); y: Style.space(16)
@@ -101,45 +113,52 @@ FocusScope {
             }
         }
 
-        Grid {
+        // Two columns, each its own stack: the Core with the apps, the Strip with Harmony, about as long as each other.
+        Row {
+            id: halves
             width: parent.width
-            columns: 2
-            columnSpacing: Style.space(18)
-            rowSpacing: Style.space(14)
-            readonly property real colW: (width - columnSpacing) / 2
-
+            spacing: Style.space(18)
             Repeater {
-                model: sheet.groups
+                model: [[sheet.groups[0], sheet.groups[3]], [sheet.groups[1], sheet.groups[2]]]
                 delegate: Column {
+                    id: half
                     required property var modelData
-                    width: parent.colW
-                    spacing: Style.space(5)
-                    Label { micro: true; text: modelData.name }   // a group's name: the small labels' ink, not the accent
+                    width: (halves.width - halves.spacing) / 2
+                    spacing: Style.space(14)
                     Repeater {
-                        model: modelData.items
-                        delegate: Item {
+                        model: half.modelData
+                        delegate: Column {
                             required property var modelData
-                            width: parent.width; height: Math.max(Style.space(24), doesLabel.implicitHeight + Style.space(4))
-                            // What a key does wraps when the language says it longer; the key itself stays on one line.
-                            Label {
-                                id: doesLabel
-                                anchors { left: parent.left; right: keyPill.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-                                text: modelData.d; wrapMode: Text.WordWrap
-                                font.pixelSize: Style.caption; dim: Style.textDim
-                            }
-                            Rectangle {
-                                id: keyPill
-                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                width: keyText.implicitWidth + Style.space(12); height: Style.space(20)
-                                radius: Style.space(5)
-                                color: Theme.tint(Style.fillField)
-                                border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
-                                Label {
-                                    id: keyText
-                                    anchors.centerIn: parent
-                                    text: modelData.key
-                                    font.family: Style.monoFamily; font.pixelSize: Style.micro; font.weight: Font.Medium
-                                    color: Theme.foreground
+                            width: half.width
+                            spacing: Style.space(5)
+                            Label { micro: true; text: modelData.name }   // a group's name: the small labels' ink, not the accent
+                            Repeater {
+                                model: modelData.items
+                                delegate: Item {
+                                    required property var modelData
+                                    width: parent.width; height: Math.max(Style.space(24), doesLabel.implicitHeight + Style.space(4))
+                                    // What a key does wraps when the language says it longer; the key itself stays on one line.
+                                    Label {
+                                        id: doesLabel
+                                        anchors { left: parent.left; right: keyPill.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
+                                        text: modelData.d; wrapMode: Text.WordWrap
+                                        font.pixelSize: Style.caption; dim: Style.textDim
+                                    }
+                                    Rectangle {
+                                        id: keyPill
+                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                        width: keyText.implicitWidth + Style.space(12); height: Style.space(20)
+                                        radius: Style.space(5)
+                                        color: Theme.tint(Style.fillField)
+                                        border.width: Style.hairline; border.color: Theme.tint(Style.lineHair)
+                                        Label {
+                                            id: keyText
+                                            anchors.centerIn: parent
+                                            text: modelData.key
+                                            font.family: Style.monoFamily; font.pixelSize: Style.micro; font.weight: Font.Medium
+                                            color: Theme.foreground
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -147,5 +166,6 @@ FocusScope {
                 }
             }
         }
+    }
     }
 }

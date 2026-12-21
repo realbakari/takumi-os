@@ -32,9 +32,14 @@ Item {
     // Rooms (takumi room enabled): without them an update happens in place and cannot be undone.
     property bool rooms: true
     readonly property bool ready: !preparing && (status.ready === true || end === "ready")
-    // waiting · preparing · ready · failed · current
+    // The last look counted updates the list does not explain (an older look kept only their number, or the list is
+    // gone): never "Up to date" then, whatever the list says. The window looks again by itself, once, which settles both.
+    readonly property bool unlisted: loaded && !(waiting.count > 0) && (status.count || 0) > 0
+    property bool lookedAgain: false
+    onUnlistedChanged: if (unlisted && !lookedAgain && !talk.live && !preparing && !ready) { lookedAgain = true; look(); }
+    // waiting · preparing · ready · failed · unlisted · current
     readonly property string mode: preparing ? "preparing" : ready ? "ready" : end === "failed" ? "failed"
-        : waiting.count > 0 ? "waiting" : "current"
+        : waiting.count > 0 ? "waiting" : unlisted ? "unlisted" : "current"
     readonly property bool inPlace: watch.room === "in place"
     readonly property int checked: status.checked || 0
 

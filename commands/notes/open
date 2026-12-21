@@ -6,6 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # The window is shell/apps/notes.qml, a Quickshell window of its own: the checkout's tree first, then the installed
 # one. Its Palette row is its app entry (default/applications/takumi-notes.desktop). Open already, it goes to the
 # note asked for (qs ipc, "notes note <id>") and comes to the front, found through niri by its title. An id is a
@@ -24,7 +25,7 @@ command -v qs >/dev/null || { echo "Notes needs Quickshell (qs)" >&2; exit 1; }
 
 # Open already: to the note, then to the front. Running without its window, it starts again.
 if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
-  if qs -p "$qml" ipc --any-display call notes note "$note" >/dev/null 2>&1; then
+  if shell_call -p "$qml" notes note "$note" >/dev/null 2>&1; then
     id=$(niri msg -j windows 2>/dev/null | jq -r 'first(.[] | select(.title == "Notes") | .id) // empty' 2>/dev/null || true)
     [[ -n "$id" ]] && niri msg action focus-window --id "$id" >/dev/null 2>&1 || true
     echo "Notes is open"
@@ -36,6 +37,5 @@ fi
 # The window runs takumi for its work: from a checkout, this checkout's.
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
 export TAKUMI_NOTES_NOTE=$note
-if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
-else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+app_start "$qml" "Notes" || exit 1
 echo "Notes is open"

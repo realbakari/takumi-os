@@ -87,20 +87,19 @@ Item {
             height: name.implicitHeight
             Label {
                 id: name
-                // Centre the text under the disc. Let only long names move
-                // left to make room for their disclosure arrow.
-                x: Math.min((tile.width - width) / 2, tile.width - width - arrowSpace)
-                readonly property int arrowSpace: tile.more ? Style.space(11) : 0
+                // Centred under the disc, always. The arrow takes the room a short name leaves; beside a long one it
+                // hangs into the gap between two tiles.
+                x: (tile.width - width) / 2
                 text: tile.label; font.pixelSize: Style.caption
                 dim: !tile.available ? Style.textFaint : tile.overWords ? 1 : Style.textDim + 0.2
-                width: Math.min(implicitWidth, tile.width - arrowSpace)
+                width: Math.min(implicitWidth, tile.width)
                 // Never under the 12 px floor (Style.micro): a longer word in another language ("Nicht stören") is cut short with an ellipsis.
                 fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
             }
             Icon {
                 anchors.left: name.right; anchors.leftMargin: Style.space(1)
                 // Only while the pointer or the keyboard is on the tile (docs/shell.md): eight arrows at rest are noise.
-                // Its room stays kept, so the name never moves when it shows.
+                // The name never moves when it shows.
                 visible: tile.more && (area.containsMouse || tile.activeFocus)
                 anchors.verticalCenter: parent.verticalCenter
                 name: "chevron"; size: Style.space(10)

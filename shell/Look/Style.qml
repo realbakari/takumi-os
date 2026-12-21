@@ -268,7 +268,11 @@ Singleton {
     readonly property int enter:      duration(167)
     readonly property int exit:       duration(133)   // ~20% quicker than enter
     readonly property int fade:       gentle(83)      // opacity alone
-    readonly property int recolor:    gentle(120)     // a hover, press or selection tint
+    readonly property int recolor:    settled ? gentle(120) : 0     // a hover, press or selection tint
+    // False for the first moments of a shell or a window, while the theme's colours come in: what is drawn then is
+    // drawn in them at once, rather than fading over from the colours the theme file starts with.
+    property bool settled: false
+    property Timer settling: Timer { interval: 600; running: true; onTriggered: style.settled = true }
     readonly property int quick:      duration(120)   // a press's scale, small moves under the pointer
     readonly property int swap:       duration(220)   // a label, glyph or chip changing in place
     readonly property int fold:       duration(260)   // a section opening or closing

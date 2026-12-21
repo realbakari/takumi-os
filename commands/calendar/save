@@ -13,7 +13,7 @@ command -v jq >/dev/null && command -v python3 >/dev/null || { echo "Calendar ne
 # anything left out stays as it was. day, last (its last day, when it runs over several) and until are a day as
 # typed: 2026-12-11, 11 December 2026, tomorrow, friday. from and to are a time as takumi remind reads one: 9:00,
 # 15h30, 3pm (a bare hour from 1 to 7 is the afternoon). Without to it lasts an hour; a to at or before from ends
-# the next day. repeat is never, daily, weekly, biweekly, monthly or yearly; alert is none or minutes before
+# the next day. repeat is never, daily, weekdays, weekly, biweekly, monthly or yearly; alert is none or minutes before
 # (before 09:00 for an all-day event). A new event is kept in the computer's time zone, so it stays at its hour
 # there. Prints the event's id. Exit status: 0 · 2 usage · 4 no such event · 5 no title, or not a day or a time
 # (the line says which) · 6 your events cannot be read: nothing is written.

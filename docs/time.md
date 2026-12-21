@@ -55,9 +55,13 @@ Today keeps the month and the day as they were, and adds what is around them:
   time, "+1" when it is already tomorrow there, and how far ahead or behind
   it is ("+9 h", "−5 h", "+5 h 30 min"). A press opens the Palette on "clock".
 - **Coming up**, under the month: running timers counting down by the second,
-  with a line that shortens as they run, then reminders with their moment
-  ("15:00", "Tomorrow 09:00", "Fri 18:00"). Three at most; a press opens the
-  Palette on them.
+  with a line that shortens as they run, then today's events from Calendar and
+  your reminders with their moment ("15:00", "until 11:00" for one that is on
+  now, "Tomorrow 09:00"), and last what lasts all day. Three at most; a press
+  opens Calendar on today, or the Palette on the timer or reminder.
+- **The month**: a day with anything in Calendar on it has a dot (your events,
+  the calendars you follow, birthdays, reminders). A press on a day lists its
+  things under the month, read from `takumi calendar list --month`.
 - **Earlier**: what your apps said, as before, in the room that is left. The
   Core's surface is `Style.coreSurface` tall, so with clocks and three things
   coming up the earlier messages make way; they never push Today past it.

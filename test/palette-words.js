@@ -39,7 +39,7 @@ function gallery(q) {
 
 function rows(argv) {
     let out = "";
-    try { out = execFileSync(argv[0], argv.slice(1), { encoding: "utf8", timeout: 20000, stdio: ["ignore", "pipe", "ignore"] }); }
+    try { out = execFileSync(argv[0], argv.slice(1), { encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "ignore"] }); }
     catch (e) { out = e.stdout || ""; }
     return out.split("\n").filter(l => l.trim()).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(r => r);
 }

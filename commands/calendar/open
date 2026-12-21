@@ -6,6 +6,7 @@ risk: 0
 hidden: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/call.sh" ]] && { . "$l/call.sh"; break; }; done
 # The window is shell/apps/calendar.qml, a Quickshell window of its own: the checkout's tree first, then the
 # installed one. Its Palette row is its app entry (default/applications/takumi-calendar.desktop). Open already,
 # it goes to the page and the day asked for (qs ipc, "calendar go <page> <day>") and comes to the front, found
@@ -34,6 +35,5 @@ fi
 [[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
 export TAKUMI_CALENDAR_PAGE=$page TAKUMI_CALENDAR_DAY=$day
 unset TAKUMI_CORE   # the window reads plain lines from the commands it runs, not the Core's conversation
-if command -v setsid >/dev/null; then setsid qs -p "$qml" </dev/null >/dev/null 2>&1 &
-else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi
+app_start "$qml" "Calendar" || exit 1
 echo "Calendar is open"

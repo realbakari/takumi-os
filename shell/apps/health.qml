@@ -153,7 +153,7 @@ ShellRoot {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         visible: !store.talk.live && !store.talk.ended
                         primary: !store.readFailed && store.summary.needs > 0
-                        text: action.primary ? Words.tr("Fix what's safe") : Words.tr("Look again")
+                        text: action.primary ? Words.tr("Fix what’s safe") : Words.tr("Look again")
                         glyph: action.primary ? "" : "restart"
                         onClicked: action.primary ? store.fixSafe() : store.refresh()
                     }

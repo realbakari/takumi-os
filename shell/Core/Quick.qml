@@ -72,7 +72,7 @@ FocusScope {
         if (!order.length) return "";
         return order[(order.indexOf(st.profile) + 1) % order.length];
     }
-    function inHour() { const d = new Date(Date.now() + 3600 * 1000); return Qt.formatTime(d, "HH:mm"); }
+    function inHour() { const d = new Date(Date.now() + 3600 * 1000); return Style.formatTime(d); }
     function duration(m) { const h = Math.floor(m / 60), r = m % 60; return h > 0 ? Words.tr("{h} h", { h: h }) + (r ? " " + Words.tr("{m} min", { m: r }) : "") : Words.tr("{m} min", { m: r }); }
     readonly property string powerWords: {
         const b = poll.battery;
@@ -376,7 +376,7 @@ FocusScope {
                 model: [
                     { id: "sleep",   icon: "moon",    title: Words.tr("Sleep"),     detail: Words.tr("Lock, then sleep; everything stays open"), again: "", run: ["takumi", "power", "sleep"],   asks: false },
                     quick.altHeld
-                        ? { id: "firmware", icon: "restart", title: Words.tr("Restart into firmware settings"), detail: Words.tr("Close every app and start in this computer's own setup"), again: Words.tr("Press again to restart into firmware settings"), run: ["takumi", "power", "restart", "firmware"], asks: true }
+                        ? { id: "firmware", icon: "restart", title: Words.tr("Restart into firmware settings"), detail: Words.tr("Close every app and start in this computer’s own setup"), again: Words.tr("Press again to restart into firmware settings"), run: ["takumi", "power", "restart", "firmware"], asks: true }
                         : { id: "restart", icon: "restart", title: Words.tr("Restart"),   detail: Words.tr("Close every app and start again"), again: Words.tr("Press again to restart"), run: ["takumi", "power", "restart"], asks: true },
                     { id: "off",     icon: "power",   title: Words.tr("Shut down"), detail: Words.tr("Close every app and turn off"), again: Words.tr("Press again to shut down"), run: ["takumi", "power", "off"],     asks: true },
                     { id: "logout",  icon: "logout",  title: Words.tr("Log out"),   detail: Words.tr("Close every app and end the session"), again: Words.tr("Press again to log out"), run: ["takumi", "power", "logout"],  asks: true }
@@ -427,10 +427,12 @@ FocusScope {
         Row {
             id: capRow
             visible: !quick.aside
-            readonly property var labels: [Words.tr("Screenshot"), quick.poll.recording ? Words.tr("Stop") : Words.tr("Record"), Words.tr("Colour"), Words.tr("Text")]
+            // What the four ask for together; what is left over is shared, so each word has the same room around it.
+            readonly property real asked: { let sum = 0; for (let i = 0; i < caps.count; i++) sum += caps.itemAt(i)?.want ?? 0; return sum; }
             width: parent.width
             spacing: Style.tileGap
             Repeater {
+                id: caps
                 model: [
                     { icon: "shot",  label: Words.tr("Screenshot"), run: ["takumi", "screen", "shot"] },
                     { icon: "video", label: quick.poll.recording ? Words.tr("Stop") : Words.tr("Record"), stop: quick.poll.recording, run: ["takumi", "screen", "record"] },
@@ -443,9 +445,8 @@ FocusScope {
                     readonly property bool stop: modelData.stop === true
                     // A capsule, as the levels above it are: the panel is discs and capsules throughout.
                     // Each as wide as its word asks, in the language it is in: "Screenshot" is longer than "Text".
-                    readonly property real share: (modelData.label.length + 6) / shares
-                    readonly property real shares: capRow.labels.reduce((n, w) => n + w.length + 6, 0)
-                    width: (parent.width - Style.tileGap * 3) * share; height: Style.space(38)
+                    readonly property real want: capWord.implicitWidth + Style.iconSmall + Style.space(5)
+                    width: want + (parent.width - Style.tileGap * 3 - capRow.asked) / 4; height: Style.space(38)
                     radius: height / 2
                     accessibleName: stop ? Words.tr("Stop recording") : modelData.label; raised: true; rim: false
                     activeFocusOnTab: true
@@ -459,8 +460,9 @@ FocusScope {
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: cap.modelData.icon; size: Style.iconSmall; color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, 0.85) }
                         // A long word (German's "Bildschirmfoto") ends in an ellipsis within its capsule; the text never goes under the 12 px floor.
                         Label {
+                            id: capWord
                             anchors.verticalCenter: parent.verticalCenter; text: cap.modelData.label; font.pixelSize: Style.caption
-                            width: Math.min(implicitWidth, cap.width - Style.iconSmall - Style.space(5) - Style.space(16))
+                            width: Math.min(implicitWidth, cap.width - Style.iconSmall - Style.space(5) - Style.space(8))
                             fontSizeMode: Text.HorizontalFit; minimumPixelSize: Style.micro
                             color: cap.stop ? Theme.waiting : Theme.withAlpha(Theme.foreground, Style.textDim)
                         }

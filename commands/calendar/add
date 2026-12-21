@@ -38,7 +38,7 @@ if (( rc == 0 )) && [[ -n "$ev" ]]; then
   else words -v done_ "Added {title}: {day} at {time}" title="$what" day="$long" time="$(jq -r .time <<< "$ev")"; fi
   # Each repeat said whole, so every one is in the catalogues.
   case "$(jq -r '.again // ""' <<< "$ev")" in
-    "every day") done_+=", $(words "every day")" ;; "every week") done_+=", $(words "every week")" ;;
+    "every day") done_+=", $(words "every day")" ;; "every weekday") done_+=", $(words "every weekday")" ;; "every week") done_+=", $(words "every week")" ;;
     "every month") done_+=", $(words "every month")" ;; "every year") done_+=", $(words "every year")" ;;
     "every Monday") done_+=", $(words "every Monday")" ;; "every Tuesday") done_+=", $(words "every Tuesday")" ;;
     "every Wednesday") done_+=", $(words "every Wednesday")" ;; "every Thursday") done_+=", $(words "every Thursday")" ;;

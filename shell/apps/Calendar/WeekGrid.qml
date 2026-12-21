@@ -27,7 +27,7 @@ Item {
     readonly property real dayWidth: (width - gutter) / 7
     readonly property bool initials: dayWidth < Style.space(70)      // a day's name as its initial, over its number
     readonly property int lanesMost: 3                                // things side by side; past that a "+n" column
-    readonly property real wordsAbove: Style.space(34)               // a thing this wide has room for its title
+    readonly property real wordsAbove: Style.space(24)               // a thing this wide has room for its title
     readonly property int stripLines: Math.min(3, days.reduce((most, d) => Math.max(most, d.items.filter(i => grid.whole(i)).length), 0))
     readonly property real stripHeight: stripLines > 0 ? stripLines * Sizes.itemLine + Style.stepItem : 0
     readonly property real hoursTop: Sizes.weekHead + stripHeight
@@ -67,6 +67,8 @@ Item {
     // The things of a day with an hour, each with where it sits: from, to (minutes), lane and lanes (side by side).
     // Where more than lanesMost overlap, the last column is one entry for all the things that would be in it or
     // after it: { more: how many, items, from, to, lane, lanes }.
+    // In a day too narrow for lanes with words (slim), they cascade instead: each lies over the one before it, a
+    // little to the right (depth), so every one shows the start of its title; those that start together share (peers).
     function laid(day) {
         const timed = day.items.filter(i => !grid.whole(i)).map(i => {
             const from = grid.minutes(i.start, day.date);
@@ -81,6 +83,17 @@ Item {
                 rest.push({ more: over.length, items: over.map(g => g.item), lane: lanesMost - 1, lanes: lanesMost,
                             from: Math.min.apply(null, over.map(g => g.from)), to: Math.max.apply(null, over.map(g => g.to)) });
             } else for (const g of group) g.lanes = ends.length;
+            if (ends.length > 1 && (grid.dayWidth - Style.stepTight * 2) / Math.min(ends.length, lanesMost) < Style.space(56)) {
+                const seen = group.filter(g => !g.hidden), over = ends.length > lanesMost;
+                for (const g of seen) {
+                    const peers = seen.filter(o => Math.abs(o.from - g.from) < 30);
+                    g.slim = true; g.over = over; g.peers = peers.length; g.peer = peers.indexOf(g);
+                    // How long until something lies over it: its words keep to that part
+                    g.clear = Math.min(g.to, ...seen.filter(o => o.from >= g.from + 30 && o.from < g.to).map(o => o.from)) - g.from;
+                    g.depth = seen.filter(o => o.from <= g.from - 30 && o.to > g.from).length;
+                }
+                if (over) Object.assign(rest[rest.length - 1], { slim: true, over: true });
+            }
             group = []; ends = [];
         };
         for (const t of timed) {
@@ -145,7 +158,7 @@ Item {
                     horizontalItemAlignment: Grid.AlignHCenter
                     verticalItemAlignment: Grid.AlignVCenter
                     Text {
-                        text: grid.weekdays.length !== 7 ? "" : grid.initials ? grid.weekdays[head.index].initial : grid.weekdays[head.index].name.slice(0, 3)
+                        text: grid.weekdays.length !== 7 ? "" : grid.initials ? grid.weekdays[head.index].initial : grid.weekdays[head.index].short
                         color: Theme.withAlpha(Theme.foreground, head.modelData.today || head.current ? 1 : Style.textMicro)
                         font.family: Style.uiFamily
                         font.pixelSize: grid.initials ? Style.micro : Style.body
@@ -187,6 +200,7 @@ Item {
                             anchors.fill: parent; anchors.leftMargin: Style.stepSnug; anchors.rightMargin: Style.stepTight
                             verticalAlignment: Text.AlignVCenter
                             text: allDay.modelData.title
+                            horizontalAlignment: Text.AlignLeft
                             color: Theme.foreground
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
@@ -265,14 +279,24 @@ Item {
                             readonly property bool past: column.over || (column.modelData.date === grid.today && modelData.to <= grid.minute)
                             readonly property real lane: (column.width - Style.stepTight * 2) / modelData.lanes
                             readonly property bool worded: width >= grid.wordsAbove
-                            x: Style.stepTight + Math.round(modelData.lane * lane)
+                            readonly property bool slim: modelData.slim === true
+                            readonly property real whole: column.width - Style.stepTight * 2
+                            readonly property real tail: Style.space(22)          // the "+n" beside a cascade
+                            readonly property real inset: slim && !rest ? modelData.depth * Style.stepItem : 0
+                            readonly property real share: slim && !rest ? (whole - inset - (modelData.over ? tail : 0)) / modelData.peers : 0
+                            readonly property real open: slim && !rest ? Math.min(height, Math.round(modelData.clear / 60 * Sizes.hour)) : height
+                            z: slim && !rest ? modelData.depth : 0
+                            x: Style.stepTight + (!slim ? Math.round(modelData.lane * lane) : rest ? Math.round(whole - tail) : Math.round(inset + modelData.peer * share))
                             y: Math.round(modelData.from / 60 * Sizes.hour) + Style.hairline
-                            width: Math.round(lane) - Style.stepHair
+                            width: Math.round(!slim ? lane : rest ? tail : share) - Style.stepHair
                             height: Math.max(Sizes.itemLine, Math.round((modelData.to - modelData.from) / 60 * Sizes.hour) - Style.stepHair)
                             radius: Style.stepSnug
                             opacity: past ? Style.textFaint : 1
                             color: rest ? Theme.tint(pressed ? Style.fillPressed : hovered ? Style.fillSelected : Style.fillHover)
-                                        : Theme.withAlpha(tone, pressed ? 0.26 : hovered ? 0.22 : 0.16)
+                                        // Solid over the page, so in a cascade nothing under it shows through its words
+                                        : Qt.tint(Theme.background, Theme.withAlpha(tone, pressed ? 0.26 : hovered ? 0.22 : 0.16))
+                            border.width: slim && !rest && modelData.depth > 0 ? Style.hairline : 0
+                            border.color: Theme.background
                             accessibleName: rest ? Words.n(modelData.more, "{n} more", "{n} more") + ": " + modelData.items.map(i => i.title).join(", ")
                                                  : modelData.item.title + ", " + modelData.item.time
                             onClicked: grid.picked(column.modelData.date)
@@ -306,7 +330,7 @@ Item {
                                     width: parent.width
                                     Repeater {
                                         model: block.rest ? [] : grid.titleLines(block.modelData.item.title, blockTitle.width,
-                                            Math.max(1, Math.floor((block.height - Style.stepHair * 2) / grid.titleLine)))
+                                            Math.max(1, Math.floor((block.open - Style.stepHair * 2) / grid.titleLine)))
                                         delegate: Text {
                                             required property string modelData
                                             width: blockTitle.width
@@ -314,6 +338,7 @@ Item {
                                             text: modelData
                                             color: Theme.foreground
                                             elide: Text.ElideRight
+                                            horizontalAlignment: Text.AlignLeft
                                             textFormat: Text.PlainText
                                             font: titleMetrics.font
                                         }
@@ -321,7 +346,7 @@ Item {
                                 }
                                 Text {
                                     // Under the title when there is room, and only whole
-                                    visible: block.height >= blockTitle.height + Sizes.itemLine && implicitWidth <= width
+                                    visible: block.open >= blockTitle.height + Sizes.itemLine && implicitWidth <= width
                                     width: parent.width
                                     // The whole stretch where it fits, else when it starts
                                     text: block.rest ? "" : block.width >= Sizes.timeAbove ? block.modelData.item.time : String(block.modelData.item.time).split(" ")[0]

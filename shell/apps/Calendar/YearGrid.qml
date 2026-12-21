@@ -106,7 +106,7 @@ Item {
                         id: monthName
                         x: Style.stepItem
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Qt.locale().standaloneMonthName(month.index, Locale.LongFormat)
+                        text: Words.locale.standaloneMonthName(month.index, Locale.LongFormat)
                         color: month.current ? Theme.accent : Theme.foreground
                         font.family: Style.uiFamily
                         font.pixelSize: Style.title

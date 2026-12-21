@@ -106,7 +106,7 @@ Column {
                     parts.push(d === "Today" ? time
                         : d === "Yesterday" ? Words.tr("Yesterday {time}", { time: time })
                         : d === "Tomorrow" ? Words.tr("Tomorrow {time}", { time: time })
-                        : Qt.formatDate(at, "ddd d MMM") + " " + time);
+                        : Words.date(at, "ddd d MMM") + " " + time);
                 }
                 return parts.join(" · ");
             }

@@ -23,11 +23,35 @@ FocusScope {
     SystemClock { id: clock; precision: SystemClock.Minutes }
     property int offset: 0                       // months away from this one
     property string selectedDayKey: ""           // YYYY-M-D when a day in the month is clicked
-    onActiveChanged: if (active) { offset = 0; selectedDayKey = ""; nowMs = Date.now(); clockFile.reload(); read(); Qt.callLater(() => today.forceActiveFocus()); }
+    onActiveChanged: if (active) { offset = 0; selectedDayKey = ""; nowMs = Date.now(); clockFile.reload(); read(); readDays(); Qt.callLater(() => today.forceActiveFocus()); }
 
     function dateKey(d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+    // The calendar's days in the months looked at, {key: items}, as `takumi calendar list` gives them: your events,
+    // the calendars you follow, birthdays, reminders and timers. Kept month by month, so going back shows at once.
+    property var calendarDays: ({})
+    function monthKey(by) { const d = new Date(now.getFullYear(), now.getMonth() + by, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+    function readDays() { daysReader.running = false; daysReader.command = ["takumi", "calendar", "list", "--month", monthKey(offset)]; daysReader.running = true; }
+    onOffsetChanged: if (active) readDays()
+    Process {
+        id: daysReader
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const got = Object.assign({}, today.calendarDays);
+                    for (const w of JSON.parse(this.text).month.weeks) for (const d of w.days) got[d.date.split("-").map(Number).join("-")] = d.items;
+                    today.calendarDays = got;
+                } catch (e) {}   // stopped for a newer month, or no Calendar here: what was read stays
+            }
+        }
+    }
+    function openDay(key) {
+        const day = key.split("-").map(s => s.padStart(2, "0")).join("-");
+        Quickshell.execDetached(["takumi", "calendar", "open", "week", day]);
+        core.close();
+    }
     readonly property var eventDayKeys: {
         const set = {};
+        for (const key in calendarDays) if (calendarDays[key].length > 0) set[key] = true;
         for (const c of (info.coming ?? [])) {
             if (!c.at) continue;
             set[dateKey(new Date(c.at * 1000))] = true;
@@ -36,7 +60,9 @@ FocusScope {
     }
     readonly property var selectedDayEvents: {
         if (!selectedDayKey) return [];
-        return (info.coming ?? []).filter(c => c.at && dateKey(new Date(c.at * 1000)) === selectedDayKey).slice(0, 3);
+        if (calendarDays[selectedDayKey]) return calendarDays[selectedDayKey];
+        return (info.coming ?? []).filter(c => c.at && dateKey(new Date(c.at * 1000)) === selectedDayKey)
+                                  .map(c => ({ title: c.text || Words.tr("Timer"), start: "", time: moment(c.at), allday: false }));
     }
 
     readonly property var now: clock.date
@@ -51,7 +77,7 @@ FocusScope {
         for (let i = 0; i < cells; i++) {
             const d = new Date(y, m, 1 - lead + i);
             const key = dateKey(d);
-            out.push({ n: d.getDate(), key: key, label: Qt.formatDate(d, "ddd d MMM"), inMonth: d.getMonth() === m,
+            out.push({ n: d.getDate(), key: key, label: Words.date(d, "ddd d MMM"), inMonth: d.getMonth() === m,
                        isToday: d.toDateString() === now.toDateString(), hasEvent: !!eventDayKeys[key],
                        weekend: d.getDay() === 0 || d.getDay() === 6 });
         }
@@ -59,7 +85,7 @@ FocusScope {
     }
     readonly property var weekdays: {
         const out = [];
-        for (let i = 0; i < 7; i++) out.push(Qt.locale().dayName((firstDay + i) % 7, Locale.NarrowFormat));
+        for (let i = 0; i < 7; i++) out.push(Words.locale.dayName((firstDay + i) % 7, Locale.NarrowFormat));
         return out;
     }
     // ISO 8601: the week with the year's first Thursday is week 1.
@@ -73,7 +99,7 @@ FocusScope {
         const d = new Date(at), f = twelve ? "h:mm AP" : "HH:mm";
         if (d.toDateString() === now.toDateString()) return Qt.formatTime(d, f);
         const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-        return d.toDateString() === y.toDateString() ? Words.tr("Yesterday {time}", { time: Qt.formatTime(d, f) }) : Qt.formatDate(d, "d MMM ") + Qt.formatTime(d, f);
+        return d.toDateString() === y.toDateString() ? Words.tr("Yesterday {time}", { time: Qt.formatTime(d, f) }) : Words.date(d, "d MMM ") + Qt.formatTime(d, f);
     }
 
     // The 12- or 24-hour clock: `format` in clock.toml (takumi clock format), else what takumi clock today
@@ -126,10 +152,19 @@ FocusScope {
         }
     }
     Component.onCompleted: read()
-    Timer { interval: 30000; repeat: true; running: today.active; onTriggered: today.read() }
+    Timer { interval: 30000; repeat: true; running: today.active; onTriggered: { today.nowMs = Date.now(); today.read(); if (today.offset === 0) today.readDays(); } }
     // A running timer counts down by the second while Today is open.
     property real nowMs: Date.now()
-    readonly property var coming: (info.coming ?? []).filter(c => c.at * 1000 > nowMs - 60000).slice(0, 3)
+    // Today's own: a running timer first, then what is on now or still to come, soonest first; all-day things last.
+    readonly property var coming: {
+        const own = (info.coming ?? []).filter(c => c.at * 1000 > nowMs - 60000);
+        const day = (calendarDays[dateKey(now)] ?? []).filter(i => i.source !== "timer" && i.source !== "reminder")
+            .map(i => ({ kind: "event", text: i.title, allday: i.allday, at: i.allday ? 0 : new Date(i.start).getTime() / 1000,
+                         until: i.allday ? 0 : new Date(i.end || i.start).getTime() / 1000 }))
+            .filter(i => i.allday || i.until * 1000 > nowMs);
+        const rank = c => c.kind === "timer" ? 0 : c.allday ? 2 : 1;
+        return own.concat(day).sort((a, b) => rank(a) - rank(b) || a.at - b.at).slice(0, 3);
+    }
     Timer { interval: 1000; repeat: true; running: today.active && today.coming.some(c => c.kind === "timer"); onTriggered: today.nowMs = Date.now() }
 
     function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -141,8 +176,8 @@ FocusScope {
         const d = dayOf(secs, info.offset ?? 0) - dayOf(nowMs / 1000, info.offset ?? 0), t = timeAt(secs, info.offset ?? 0);
         if (d === 0) return t;
         if (d === 1) return Words.tr("Tomorrow {time}", { time: t });
-        if (d > 1 && d < 7) return Qt.locale().dayName(((dayOf(secs, info.offset ?? 0) + 4) % 7 + 7) % 7, Locale.ShortFormat) + " " + t;
-        return Qt.formatDate(new Date(secs * 1000), "d MMM ") + t;
+        if (d > 1 && d < 7) return Words.locale.dayName(((dayOf(secs, info.offset ?? 0) + 4) % 7 + 7) % 7, Locale.ShortFormat) + " " + t;
+        return Words.date(new Date(secs * 1000), "d MMM ") + t;
     }
     // A timer's time left: "4:05", "1:02:05".
     function remaining(secs) {
@@ -194,7 +229,7 @@ FocusScope {
         Item {
             id: dayLine
             width: parent.width; height: dayName.implicitHeight + date.implicitHeight + Style.space(2)
-            Label { id: dayName; micro: true; text: Qt.locale().dayName(today.now.getDay(), Locale.LongFormat) }
+            Label { id: dayName; micro: true; text: Words.locale.dayName(today.now.getDay(), Locale.LongFormat) }
             Label {
                 id: weather
                 visible: text !== ""
@@ -208,7 +243,7 @@ FocusScope {
             Label {
                 id: date
                 anchors.top: dayName.bottom; anchors.topMargin: Style.space(2)
-                text: today.now.getDate() + " " + Qt.locale().standaloneMonthName(today.now.getMonth(), Locale.LongFormat)
+                text: Words.date(today.now, "d MMMM")
                 font.pixelSize: Style.space(26); font.weight: Font.Light; tracked: false; font.letterSpacing: -0.4
             }
             Label { anchors { right: parent.right; baseline: date.baseline } text: Words.tr("Week {n}", { n: today.week(today.now) }); font.pixelSize: Style.caption; dim: Style.textFaint }
@@ -236,7 +271,7 @@ FocusScope {
                 id: solarHead
                 anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Style.space(12); rightMargin: Style.space(12); topMargin: Style.space(9) }
                 height: Style.space(16)
-                Label { anchors { left: parent.left; verticalCenter: parent.verticalCenter } micro: true; text: Words.tr("Today's light") }
+                Label { anchors { left: parent.left; verticalCenter: parent.verticalCenter } micro: true; text: Words.tr("Today’s light") }
                 Label {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     font.pixelSize: Style.caption; dim: Style.textDim
@@ -338,8 +373,11 @@ FocusScope {
                     onClicked: today.core.search("clock")
                     // The place and how far ahead it is on one line, its time under them: the difference never
                     // has to share a line with the time, so neither is cut short.
-                    Label { id: cityName; x: Style.space(8); y: Style.space(6); width: parent.width - Style.space(16) - cityDiff.implicitWidth - Style.space(6); elide: Text.ElideRight; micro: true; text: cityClock.modelData.city }
-                    Label { id: cityDiff; anchors.right: parent.right; anchors.rightMargin: Style.space(8); anchors.baseline: cityName.baseline; micro: true; dim: Style.textFaint; text: cityClock.modelData.diff }
+                    Label { id: cityName; x: Style.space(8); y: Style.space(6); width: parent.width - Style.space(16) - (cityDiff.visible ? cityDiff.implicitWidth + Style.space(6) : 0); elide: Text.ElideRight; micro: true; text: cityClock.modelData.city
+                        TextMetrics { id: cityWords; font: cityName.font; text: cityName.text } }
+                    Label { id: cityDiff; anchors.right: parent.right; anchors.rightMargin: Style.space(8); anchors.baseline: cityName.baseline; micro: true; dim: Style.textFaint; text: cityClock.modelData.diff
+                        // The city's name is worth more than the difference: where both do not fit, the name is whole.
+                        visible: cityWords.advanceWidth + implicitWidth + Style.space(22) <= parent.width }
                     Label {
                         id: cityTime; x: Style.space(8); anchors.top: cityName.bottom
                         width: parent.width - Style.space(16); elide: Text.ElideRight
@@ -356,7 +394,7 @@ FocusScope {
             width: parent.width; height: Style.space(30)
             Label {
                 anchors { left: parent.left; leftMargin: Style.space(4); verticalCenter: parent.verticalCenter }
-                text: Qt.locale().standaloneMonthName(today.month.getMonth(), Locale.LongFormat)
+                text: Words.locale.standaloneMonthName(today.month.getMonth(), Locale.LongFormat)
                       + (today.month.getFullYear() !== today.now.getFullYear() ? " " + today.month.getFullYear() : "")
                 font.weight: Font.DemiBold
             }
@@ -409,7 +447,7 @@ FocusScope {
                         readonly property bool picked: today.selectedDayKey === modelData.key
                         width: column.width / 7; height: Style.dayCell
                         radius: height / 2
-                        accessibleName: modelData.label + (modelData.isToday ? ", today" : "")
+                        accessibleName: modelData.label + (modelData.isToday ? ", " + Words.tr("Today") : "") + (today.eventDayKeys[modelData.key] ? ", " + Words.n((today.calendarDays[modelData.key] ?? [0]).length, "{n} thing", "{n} things") : "")
                         color: "transparent"
                         onClicked: today.selectedDayKey = picked ? "" : modelData.key
                         Rectangle {
@@ -440,30 +478,60 @@ FocusScope {
             }
         }
 
-        // The day you picked: what is set for it, or "Nothing scheduled", and the way to add a reminder.
-        Row {
+        // The day you picked: its things, each with its hour, three at most and how many more; or "Nothing scheduled".
+        // A press on one opens Calendar on that day. Beside its name, the way to add a reminder.
+        Column {
             id: pickedBar
             visible: today.selectedDayKey !== ""
             width: parent.width
-            spacing: Style.space(8)
+            spacing: Style.space(2)
             readonly property var pickedDay: today.days.find(d => d.key === today.selectedDayKey) ?? null
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - addRem.width - parent.spacing
-                font.pixelSize: Style.caption; dim: Style.textDim
-                text: {
-                    const lbl = pickedBar.pickedDay ? pickedBar.pickedDay.label : "";
-                    const ev = today.selectedDayEvents;
-                    return ev.length > 0 ? lbl + " · " + ev.map(e => e.text || Words.tr("Timer")).join(", ") : lbl + " · " + Words.tr("Nothing scheduled");
+            readonly property var things: today.selectedDayEvents
+            Item {
+                width: parent.width; height: addRem.height
+                Label {
+                    anchors { left: parent.left; right: addRem.left; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
+                    font.pixelSize: Style.caption; dim: Style.textDim
+                    text: (pickedBar.pickedDay ? pickedBar.pickedDay.label : "")
+                          + (pickedBar.things.length === 0 ? " · " + Words.tr("Nothing scheduled") : "")
+                }
+                Pressable {
+                    id: addRem
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    width: addRemLbl.implicitWidth + Style.space(16); height: Style.space(24); radius: height / 2
+                    accessibleName: Words.tr("Add reminder")
+                    color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.accentTint(0.24) : Theme.accentTint(0.14)
+                    onClicked: today.core.search("remind ")
+                    Label { id: addRemLbl; anchors.centerIn: parent; text: Words.tr("Add reminder"); font.pixelSize: Style.caption; color: Theme.accent }
                 }
             }
-            Pressable {
-                id: addRem
-                width: addRemLbl.implicitWidth + Style.space(16); height: Style.space(24); radius: height / 2
-                accessibleName: Words.tr("Add reminder")
-                color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.accentTint(0.24) : Theme.accentTint(0.14)
-                onClicked: today.core.search("remind ")
-                Label { id: addRemLbl; anchors.centerIn: parent; text: Words.tr("Add reminder"); font.pixelSize: Style.caption; color: Theme.accent }
+            Repeater {
+                model: pickedBar.things.slice(0, pickedBar.things.length > 3 ? 2 : 3)
+                delegate: Pressable {
+                    id: thing
+                    required property var modelData
+                    width: pickedBar.width; height: Style.space(24)
+                    radius: Style.slotRadius
+                    accessibleName: modelData.title + ", " + modelData.time
+                    onClicked: today.openDay(today.selectedDayKey)
+                    Label {
+                        anchors { left: parent.left; leftMargin: Style.space(4); right: thingWhen.left; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
+                        text: thing.modelData.title
+                        font.pixelSize: Style.caption
+                    }
+                    Label {
+                        id: thingWhen
+                        anchors { right: parent.right; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
+                        text: thing.modelData.time
+                        font.pixelSize: Style.caption; dim: Style.textDim
+                    }
+                }
+            }
+            Label {
+                visible: pickedBar.things.length > 3
+                x: Style.space(4)
+                font.pixelSize: Style.caption; dim: Style.textDim
+                text: Words.n(pickedBar.things.length - 2, "{n} more", "{n} more")
             }
         }
 
@@ -483,12 +551,16 @@ FocusScope {
                     id: soon
                     required property var modelData
                     readonly property bool isTimer: modelData.kind === "timer"
+                    readonly property bool isEvent: modelData.kind === "event"
+                    readonly property bool begun: isEvent && !modelData.allday && modelData.at * 1000 <= today.nowMs
                     readonly property string words: modelData.text !== "" ? modelData.text : Words.tr("Timer")
+                    readonly property string when: isTimer ? today.remaining(modelData.at) : isEvent && modelData.allday ? Words.tr("All day")
+                        : begun ? Words.tr("until {time}", { time: today.moment(modelData.until) }) : today.moment(modelData.at)
                     width: comingCol.width; height: Style.space(30)
                     radius: Style.rowRadius
-                    accessibleName: words + ", " + (isTimer ? Words.tr("{time} left", { time: today.remaining(modelData.at) }) : today.moment(modelData.at))
-                    onClicked: today.core.search(isTimer ? "timer" : "reminders")
-                    Icon { id: soonIcon; x: Style.space(6); anchors.verticalCenter: parent.verticalCenter; name: soon.isTimer ? "clock" : "bell"; size: Style.iconSmall }
+                    accessibleName: words + ", " + (isTimer ? Words.tr("{time} left", { time: when }) : when)
+                    onClicked: if (isEvent) today.openDay(today.dateKey(today.now)); else today.core.search(isTimer ? "timer" : "reminders")
+                    Icon { id: soonIcon; x: Style.space(6); anchors.verticalCenter: parent.verticalCenter; name: soon.isTimer ? "clock" : soon.isEvent ? "calendar" : "bell"; size: Style.iconSmall }
                     Label {
                         anchors { left: soonIcon.right; leftMargin: Style.space(10); right: soonWhen.left; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
                         text: soon.words
@@ -496,7 +568,7 @@ FocusScope {
                     Label {
                         id: soonWhen
                         anchors { right: parent.right; rightMargin: Style.space(8); verticalCenter: parent.verticalCenter }
-                        text: soon.isTimer ? today.remaining(soon.modelData.at) : today.moment(soon.modelData.at)
+                        text: soon.when
                         color: soon.isTimer ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
                         font.weight: soon.isTimer ? Font.DemiBold : Font.Medium
                     }

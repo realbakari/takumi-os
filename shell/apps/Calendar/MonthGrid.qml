@@ -36,7 +36,7 @@ Item {
             horizontalAlignment: grid.timed ? Text.AlignLeft : Text.AlignHCenter
             height: Sizes.weekdayRow
             micro: true
-            text: grid.timed ? modelData.name.slice(0, 3) : modelData.initial
+            text: grid.timed ? modelData.short : modelData.initial
             Accessible.name: modelData.name
         }
     }
@@ -158,6 +158,7 @@ Item {
                                     anchors.rightMargin: thingTime.visible ? Style.stepTight : 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: thing.modelData.title
+                                    horizontalAlignment: Text.AlignLeft
                                     color: Theme.foreground
                                     elide: Text.ElideRight
                                     textFormat: Text.PlainText

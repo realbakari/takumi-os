@@ -146,7 +146,7 @@ Item {
         }
         stderr: SplitParser { onRead: line => { if (line.trim()) store.failedWhy = line.trim(); } }
         onStarted: { store.failed = false; store.failedWhy = ""; }
-        onExited: { store.failed = true; store.lastAt = Qt.formatTime(new Date(), "HH:mm"); }
+        onExited: { store.failed = true; store.lastAt = Style.formatTime(new Date()); }
     }
     // Try again: the reader started anew; what it read before stays on screen until the first new reading.
     function readAgain() { if (!watch.running) watch.running = true; }

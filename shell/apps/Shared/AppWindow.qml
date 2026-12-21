@@ -6,6 +6,7 @@
 // prints its name again below it.
 import QtQuick
 import QtQuick.Window
+import Quickshell
 import Quickshell.Io
 import "../Look"
 import "../Parts"
@@ -30,7 +31,9 @@ Window {
           + (actionsSlot.item && actionsSlot.item.visible ? Style.stepItem + actionsSlot.width + Style.stepGroup : 0)))
     minimumWidth: Math.max(minimumSize.width, barNeeds)
     minimumHeight: minimumSize.height
-    Component.onCompleted: { width = preferredWidth; height = preferredHeight; }
+    // An open app stays as it is when its files change under it (an update in place, a sync): Quickshell would load it
+    // again from the start, ending a terminal's shells and losing what was typed or drawn. The next opening is new.
+    Component.onCompleted: { Quickshell.watchFiles = false; width = preferredWidth; height = preferredHeight; }
     visible: true
 
     // Keep the app's existing close path, including draft saves and recorder cleanup. An app that decides for
