@@ -458,5 +458,9 @@ JS
   check "a week title fills the lines its block has, and only the last is cut short (WeekGrid.qml under node)" 'node "$t/titles.js" shell/apps/Calendar/WeekGrid.qml'
 fi
 
+# Find (Agenda, Ctrl+F): two years read once, each thing with the day it falls on, matched in the window.
+check "find reads each thing with its day, title, place and note" '[[ "$(on 2025-12-09 2027-12-09 "[.items[] | select(.title == \"Lunch with Ana\") | (.on | test(\"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\")), has(\"place\"), has(\"note\")] | unique")" == "[true]" ]]'
+check "find: Ctrl+F from any page, the field at the top of Agenda, the same rows as the days ahead" 'grep -q "event.key === Qt.Key_F && !pane.writing) { page.find()" shell/apps/Calendar/CalendarPage.qml && grep -q "\"--from\", day(from), \"--to\", day(to)" shell/apps/Calendar/CalendarModel.qml && [[ "$(grep -c "delegate: Thing {" shell/apps/Calendar/AgendaPage.qml)" == 2 ]]'
+
 echo "   $n calendar checks"
 exit $status

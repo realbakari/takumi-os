@@ -4007,5 +4007,8 @@
   "Blurring needs ImageMagick": "Le flou nécessite ImageMagick",
   "Find a program": "Trouver un programme",
   "{n} of {total}": "{n} sur {total}",
-  "No program named “{name}” among the {n} busiest": "Aucun programme nommé « {name} » parmi les {n} plus actifs"
+  "No program named “{name}” among the {n} busiest": "Aucun programme nommé « {name} » parmi les {n} plus actifs",
+  "Find in your calendar": "Rechercher dans votre calendrier",
+  "Looking a year back and a year ahead": "Recherche un an en arrière et un an en avant",
+  "Nothing holds “{words}” from a year ago to a year ahead": "Rien ne contient « {words} » d’il y a un an à dans un an"
 }

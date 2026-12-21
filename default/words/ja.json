@@ -3918,5 +3918,8 @@
   "Blurring needs ImageMagick": "ぼかしには ImageMagick が必要です",
   "Find a program": "プログラムを探す",
   "{n} of {total}": "{total} 件中 {n} 件",
-  "No program named “{name}” among the {n} busiest": "最も忙しい {n} 個の中に「{name}」という名前のプログラムはありません"
+  "No program named “{name}” among the {n} busiest": "最も忙しい {n} 個の中に「{name}」という名前のプログラムはありません",
+  "Find in your calendar": "カレンダーを検索",
+  "Looking a year back and a year ahead": "1 年前から 1 年先までを探しています",
+  "Nothing holds “{words}” from a year ago to a year ahead": "1 年前から 1 年先までに「{words}」を含むものはありません"
 }

@@ -17,6 +17,12 @@ Ctrl+L focuses the quick event field in Week, Month or Year. Ctrl+N opens
 the detailed form. While editing an event, navigation waits until you save
 or leave the form with Escape. Holding Escape cannot also close the window.
 
+Ctrl+F opens **Find in your calendar** at the top of Agenda, from any page:
+what you type is matched in titles, places, notes and calendar names from a
+year ago to a year ahead, and each thing found sits under its day (past days
+fainter), with how many were found. Enter or a press opens its day in Month;
+Escape clears the words, then leaves the field.
+
 Week, Month and Year are the same days at three distances. They share one
 heading with three quiet words to move through them (before, **Today**,
 after; Left, Right and T do the same while no line is being typed on), and

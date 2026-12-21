@@ -68,6 +68,8 @@ FocusScope {
         if (day && store) store.choose(day);
         Qt.callLater(page.settle);
     }
+    // Find: the Agenda's field, from any page (Ctrl+F).
+    function find() { if (pane.writing) return; mode = "agenda"; Qt.callLater(() => agenda.focusFind()); }
     function write() { if (mode !== "month" && mode !== "week") go("month", ""); pane.write(null); }
     function back() {
         if (dated) {
@@ -96,6 +98,7 @@ FocusScope {
             if (to) { page.go(to, ""); event.accepted = true; }
             else if (event.key === Qt.Key_L && page.dated && page.writable && !pane.writing) { quick.take(); event.accepted = true; }
             else if (event.key === Qt.Key_N && page.writable && !pane.writing) { page.write(); event.accepted = true; }
+            else if (event.key === Qt.Key_F && !pane.writing) { page.find(); event.accepted = true; }
         }
     }
     // Where the keys are while no line is being typed on: only then do Left, Right and T move the month.
@@ -365,11 +368,13 @@ FocusScope {
 
             // ---- Agenda
             AgendaPage {
+                id: agenda
                 visible: page.mode === "agenda"
                 anchors.fill: parent
                 store: page.store
                 onOpened: date => page.go("month", date)
                 onAdd: page.write()
+                onLeave: page.rest()
             }
 
             // ---- Reminders

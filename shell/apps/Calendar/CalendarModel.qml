@@ -45,6 +45,44 @@ Scope {
     property bool failed: false              // and whether it failed
     signal finished(string what, bool ok, string id)
 
+    // --- Finding: a year back and a year ahead, read once when you first type and again after a change; what you
+    // type is matched in the title, the place, the note and the calendar's name, here, as you type. ---
+    property string query: ""
+    property var findAll: []
+    property bool findRead: false
+    property bool findStale: true
+    readonly property var found: {
+        const q = query.trim().toLocaleLowerCase();
+        if (q === "") return [];
+        const hit = findAll.filter(i => [i.title, i.place, i.note, i.calendar].some(w => (w || "").toLocaleLowerCase().includes(q)));
+        const by = {}, days = [];
+        for (const i of hit.slice(0, Sizes.findMost)) { if (!by[i.on]) { by[i.on] = []; days.push(i.on); } by[i.on].push(i); }
+        return days.map(d => ({ date: d, items: by[d], past: d < today, heading: Qt.locale().toString(new Date(d + "T12:00:00"), "dddd d MMMM yyyy") }));
+    }
+    readonly property int foundCount: { const q = query.trim().toLocaleLowerCase(); return q === "" ? 0 : findAll.filter(i => [i.title, i.place, i.note, i.calendar].some(w => (w || "").toLocaleLowerCase().includes(q))).length; }
+    onQueryChanged: if (query.trim() !== "" && findStale && !finder.running) readFound()
+    onFinished: { findStale = true; if (query.trim() !== "" && !finder.running) readFound(); }
+    function readFound() {
+        const at = today ? new Date(today + "T12:00:00") : new Date();
+        const day = d => Qt.formatDate(d, "yyyy-MM-dd");
+        const from = new Date(at), to = new Date(at);
+        from.setFullYear(at.getFullYear() - 1); to.setFullYear(at.getFullYear() + 1);
+        findStale = false;
+        finder.command = ["takumi", "calendar", "list", "--from", day(from), "--to", day(to)];
+        finder.running = true;
+    }
+    Process {
+        id: finder
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let v = null;
+                try { v = JSON.parse(this.text); } catch (e) { v = null; }
+                store.findAll = v && Array.isArray(v.items) ? v.items.filter(i => i.on) : [];
+                store.findRead = true;
+            }
+        }
+    }
+
     // --- Reading: an answer that is not a month never replaces one that was read. ---
     property bool again: false
     Process {

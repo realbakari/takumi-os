@@ -4004,5 +4004,8 @@
   "Blurring needs ImageMagick": "Para desfocar é preciso o ImageMagick",
   "Find a program": "Encontrar um programa",
   "{n} of {total}": "{n} de {total}",
-  "No program named “{name}” among the {n} busiest": "Nenhum programa chamado “{name}” entre os {n} mais ativos"
+  "No program named “{name}” among the {n} busiest": "Nenhum programa chamado “{name}” entre os {n} mais ativos",
+  "Find in your calendar": "Buscar no seu calendário",
+  "Looking a year back and a year ahead": "Procurando um ano para trás e um ano à frente",
+  "Nothing holds “{words}” from a year ago to a year ahead": "Nada contém “{words}” de um ano atrás até daqui a um ano"
 }

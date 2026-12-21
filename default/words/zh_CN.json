@@ -3912,5 +3912,8 @@
   "Blurring needs ImageMagick": "模糊处理需要 ImageMagick",
   "Find a program": "查找程序",
   "{n} of {total}": "{n} / {total}",
-  "No program named “{name}” among the {n} busiest": "在最忙的 {n} 个程序中没有名为“{name}”的程序"
+  "No program named “{name}” among the {n} busiest": "在最忙的 {n} 个程序中没有名为“{name}”的程序",
+  "Find in your calendar": "在日历中查找",
+  "Looking a year back and a year ahead": "正在查找前后各一年",
+  "Nothing holds “{words}” from a year ago to a year ahead": "从一年前到一年后，没有包含“{words}”的内容"
 }

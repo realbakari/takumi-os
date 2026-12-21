@@ -13,6 +13,7 @@ Singleton {
     readonly property int paneMin:      Style.space(244)     // and at its narrowest
     readonly property int paneLeast:    Style.space(168)     // under the days, never shorter: the date and a thing on it
     readonly property int columnMax:    Style.space(640)     // the line length the days ahead and the reminders keep to
+    readonly property int findMost:     200                  // things found, shown at most (the count says all of them)
     readonly property int pad:          Style.stepRegionWide // the window's margin
     readonly property int titleRow:     Style.space(40)      // the month's name, and the three words that move it
     readonly property int fieldHeight:  Style.space(40)

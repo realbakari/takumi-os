@@ -4025,5 +4025,8 @@
   "Blurring needs ImageMagick": "Zum Weichzeichnen wird ImageMagick gebraucht",
   "Find a program": "Programm finden",
   "{n} of {total}": "{n} von {total}",
-  "No program named “{name}” among the {n} busiest": "Kein Programm namens „{name}“ unter den {n} aktivsten"
+  "No program named “{name}” among the {n} busiest": "Kein Programm namens „{name}“ unter den {n} aktivsten",
+  "Find in your calendar": "In deinem Kalender suchen",
+  "Looking a year back and a year ahead": "Suche ein Jahr zurück und ein Jahr voraus",
+  "Nothing holds “{words}” from a year ago to a year ahead": "Nichts enthält „{words}“ von vor einem Jahr bis in einem Jahr"
 }

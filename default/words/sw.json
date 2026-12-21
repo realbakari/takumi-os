@@ -4078,5 +4078,8 @@
   "Blurring needs ImageMagick": "Kufifisha kunahitaji ImageMagick",
   "Find a program": "Tafuta programu",
   "{n} of {total}": "{n} kati ya {total}",
-  "No program named “{name}” among the {n} busiest": "Hakuna programu iitwayo “{name}” kati ya {n} zenye shughuli zaidi"
+  "No program named “{name}” among the {n} busiest": "Hakuna programu iitwayo “{name}” kati ya {n} zenye shughuli zaidi",
+  "Find in your calendar": "Tafuta kwenye kalenda yako",
+  "Looking a year back and a year ahead": "Inatafuta mwaka mmoja nyuma na mwaka mmoja mbele",
+  "Nothing holds “{words}” from a year ago to a year ahead": "Hakuna chenye “{words}” kuanzia mwaka uliopita hadi mwaka ujao"
 }
