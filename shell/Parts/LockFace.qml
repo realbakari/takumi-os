@@ -102,9 +102,10 @@ Item {
     Component.onCompleted: Qt.callLater(readAvatar)
     onUserChanged: Qt.callLater(readAvatar)
 
-    // Arriving: the corner marks draw out from each corner and the great 匠 comes up behind (0 to 1).
+    // Arriving: the corner marks draw out from each corner (0 to 1), as quickly as anything arrives. A lock happens
+    // many times a day, so it never makes you wait for it.
     property real frame: 0
-    NumberAnimation on frame { from: 0; to: 1; duration: Style.duration(900); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter }
+    NumberAnimation on frame { from: 0; to: 1; duration: Style.enter; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeEnter }
 
     // A photograph can put bright sky directly behind the clock. Feather
     // the theme background around the reading area without dimming the edges.
@@ -128,47 +129,6 @@ Item {
             wash.addColorStop(1, Theme.withAlpha(ground, 0));
             ctx.fillStyle = wash;
             ctx.fillRect(0, 0, 1, 1);
-        }
-    }
-
-    // 匠, as tall as most of the screen, as a faint shade behind everything. One glyph of text, not a path:
-    // its strokes overlap, and a path draws their outlines crossing (stray boxes) or leaves holes where they meet.
-    // It fades out behind the time and date and behind the name and field, so its strokes never cross the words
-    // (on a light theme they read as pale boxes): drawn once on a canvas, then thinned there, feathered.
-    Canvas {
-        id: ghost
-        readonly property real size: Math.min(face.height * 0.86, face.width * 0.62)
-        anchors.fill: parent
-        opacity: Style.lockGhost * face.frame * face.reveal
-        scale: 0.96 + 0.04 * face.frame
-        readonly property var keep: [face.width, face.height, Theme.foreground, upper.x, upper.y, upper.width, upper.height,
-                                     lower.x, lower.y, lower.width, lower.height]
-        onKeepChanged: requestPaint()
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            ctx.fillStyle = Theme.foreground;
-            ctx.font = "900 " + Math.round(size) + "px '" + Style.cjkFamily + "'";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            // Centred on its ink, a little above the middle, as the time is.
-            ctx.fillText("匠", width / 2, height / 2 + size * 0.04);
-            ctx.globalCompositeOperation = "destination-out";
-            const thin = (x, y, w, h) => {
-                const rx = w / 2 + Style.space(56), ry = h / 2 + Style.space(40);
-                ctx.save();
-                ctx.translate(x + w / 2, y + h / 2);
-                ctx.scale(1, ry / rx);
-                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-                g.addColorStop(0, "rgba(0,0,0,0.85)");
-                g.addColorStop(0.6, "rgba(0,0,0,0.85)");
-                g.addColorStop(1, "rgba(0,0,0,0)");
-                ctx.fillStyle = g;
-                ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
-                ctx.restore();
-            };
-            thin(upper.x, upper.y, upper.width, upper.height);
-            thin(lower.x, lower.y, lower.width, lower.height);
         }
     }
 
@@ -300,8 +260,7 @@ Item {
                 anchors.fill: parent; radius: width / 2
                 color: Theme.withAlpha(Theme.surface, Style.lockGlass)
                 border.width: Style.hairline
-                border.color: face.typed.length > 0 && !face.failed ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
-                Behavior on border.color { ColorAnimation { duration: Style.recolor } }
+                border.color: Theme.tint(Style.rimTop)
                 Label {
                     visible: !portrait.ready
                     anchors.centerIn: parent
@@ -331,15 +290,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(face.width - Style.stepRegionWide * 2, Math.max(Style.lockField, Style.space(352)))
             height: Style.space(50)
-        // Glass with the accent's light under it while you type. A wrong try reddens the outline alone: one red.
-        RectangularShadow {
-            visible: Style.glow
-            anchors.fill: field
-            radius: field.radius; blur: Style.space(36)
-            color: Theme.accentTint(Style.auraAlpha)
-            opacity: face.typed.length > 0 && !face.showFailure ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Style.enter } }
-        }
+        // While you type the outline brightens, in ink: the Go button is the one mark in the accent. A wrong try
+        // reddens the outline alone: one red.
         Rectangle {
             id: field
             anchors.fill: parent
@@ -348,7 +300,7 @@ Item {
             // Keep the retry outline at least one physical pixel on a scaled face.
             border.width: Style.hairline / face.fit
             border.pixelAligned: false
-            border.color: face.showFailure ? Theme.danger : face.typed.length > 0 ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
+            border.color: face.showFailure ? Theme.danger : face.typed.length > 0 ? Theme.tint(Style.rimLit) : Theme.tint(Style.rimTop)
             Behavior on border.color { ColorAnimation { duration: Style.recolor } }
             transform: Translate { id: shakeX }
             Row {
@@ -486,6 +438,8 @@ Item {
         face.keyActivity();
         event.accepted = true;
         if (waking) return;         // never typed into the password, so waking the screen is not a wrong try
+        // Tab and Shift+Tab go on to the buttons (Restart, Shut down, the layout, play), and come back here.
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { event.accepted = false; return; }
         if (face.busy) return;
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
         const alt = (event.modifiers & Qt.AltModifier) !== 0;
@@ -513,6 +467,9 @@ Item {
     Item {
         anchors.fill: parent
         focus: true
+        activeFocusOnTab: true
+        Accessible.role: Accessible.EditableText
+        Accessible.name: Words.tr("Password")
         Component.onCompleted: forceActiveFocus()
         Keys.onPressed: event => face.handleKey(event)
     }
@@ -523,7 +480,7 @@ Item {
         opacity: face.reveal
         anchors { left: parent.left; leftMargin: Style.space(40); bottom: parent.bottom; bottomMargin: Style.space(28) }
         width: media.implicitWidth + Style.space(26); height: Style.space(38); radius: Style.buttonRadius
-        raised: true
+        raised: true; keyboard: true
         color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
         accessibleName: face.player?.isPlaying ? Words.tr("Pause") : Words.tr("Play")
         onClicked: if (face.player?.canTogglePlaying) face.player.togglePlaying()
@@ -548,7 +505,7 @@ Item {
                 id: stop
                 required property var modelData
                 width: stopRow.implicitWidth + Style.space(26); height: Style.space(34); radius: Style.buttonRadius
-                accessibleName: modelData.label; raised: true
+                accessibleName: modelData.label; raised: true; keyboard: true
                 color: pressed ? Theme.withAlpha(Theme.surface, 0.9) : Theme.withAlpha(Theme.surface, hovered ? 0.75 : Style.lockGlass)
                 onClicked: face.stopRequested(modelData.how)
                 Row {
@@ -572,7 +529,7 @@ Item {
             enabled: !face.busy
             anchors.verticalCenter: parent.verticalCenter
             width: code.implicitWidth + Style.space(24); height: Style.space(34); radius: Style.buttonRadius
-            raised: true
+            raised: true; keyboard: true
             accessibleName: Words.tr("Next keyboard layout") + " · " + code.text
             color: Theme.withAlpha(Theme.surface, pressed ? 0.9 : hovered ? 0.75 : Style.lockGlass)
             onClicked: face.switchLayout()

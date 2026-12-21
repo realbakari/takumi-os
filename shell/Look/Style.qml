@@ -222,7 +222,6 @@ Singleton {
     readonly property real rimLit:        0.60
     readonly property real auraAlpha:     0.26
     readonly property real lockGlass:     0.55   // the lock's field over the sky
-    readonly property real lockGhost:     0.035  // the shade of the great 匠 behind the Lock's clock
     readonly property real lockCorner:    0.30   // the marks at the Lock's corners
     readonly property real fillTile:      0.055  // a switch that is off
     readonly property real fillTileOn:    0.17   // a switch that is on, of the accent

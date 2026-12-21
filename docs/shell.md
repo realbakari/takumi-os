@@ -542,8 +542,10 @@ the glyph in dim ink and a hairline, so the time is the one thing that speaks), 
 the date, a 68 px circular profile picture (from `~/.config/takumi/avatar`,
 `~/.face`, `/var/lib/AccountsService/icons/<user>`, or `/var/lib/takumi/greeter/avatar-<user>` on the login screen,
 falling back to a frosted-glass initial monogram when none is set via
-`takumi settings avatar`), the name the account gives (its login when it gives none), and one password field, in front of 匠
-as a faint shade most of the screen tall, faded behind the words and the field. The face keeps off the painted sky's
+`takumi settings avatar`), the name the account gives (its login when it gives none), and one password field. While
+you type, the field's outline brightens in ink and the round Go button is the one mark in the accent; a wrong try
+reddens the outline alone. Tab goes from the password to the buttons (Restart and Shut down on the login screen, the
+keyboard layout, play) and back, each ringed while it has the focus. The face keeps off the painted sky's
 lines: the emblem, time and date sit centred in the sky above the ridges, and
 the picture, the name and the field stand on the ground just under the horizon
 (`SkyCanvas.horizonY` and `ridgeTop`), never across it. A theme's picture has
@@ -713,10 +715,10 @@ motion is not reduced.
 
 A few moments are allowed to be a show, each short and played once: the
 Core's light running along its top edge as it opens (a line of the accent,
-0.6 s), the Lock's corner
-marks drawing out and its great 匠 coming up (0.9 s), and the Sky opening
+0.6 s) and the Sky opening
 along its horizon when you choose a theme
-(1.15 s).
+(1.15 s). The Lock comes up at once, its corner marks drawing out in the time anything
+arrives (167 ms): it happens many times a day.
 
 Rows arrive with the surface they are in, together: the Palette opens many
 times a day, so its rows are not staggered (`stagger` is 0). Typing into the
