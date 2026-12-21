@@ -13,6 +13,7 @@ Pressable {
     width: row.implicitWidth + Style.stepBlock * 2
     radius: Math.min(height / 2, Style.buttonRadius)
     accessibleName: text
+    keyboard: true
     Row {
         id: row
         anchors.centerIn: parent

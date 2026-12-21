@@ -63,6 +63,7 @@ Flickable {
         height: Sizes.verb
         radius: Math.min(height / 2, Style.buttonRadius)
         raised: true
+        keyboard: true
         accessibleName: words
         Label { id: verbWords; anchors.centerIn: parent; text: verb.words; font.pixelSize: Style.caption }
     }
@@ -315,6 +316,7 @@ Flickable {
                         height: Sizes.row + Style.stepTight
                         radius: Style.rowRadius
                         accessibleName: modelData.name
+                        keyboard: modelData.done
                         onClicked: if (modelData.done) page.store.reveal(modelData.path)
                         Label { id: cameName; anchors { left: parent.left; leftMargin: Style.stepItem; right: cameSize.left; rightMargin: Style.stepGroup; top: parent.top; topMargin: Style.stepTight } text: came.modelData.name; font.pixelSize: Style.body; font.weight: Font.Medium; elide: Text.ElideMiddle }
                         Label { id: cameSize; anchors { right: parent.right; rightMargin: Style.stepItem; baseline: cameName.baseline } text: page.store.size(came.modelData.size); font.pixelSize: Style.caption; font.family: Style.monoFamily; dim: Style.textDim }

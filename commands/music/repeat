@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Repeat what plays: off, all of it, or the one song; with nothing named, the next of the three
+usage: [off|all|one]
+example: takumi music repeat all
+risk: 0
+title: Repeat music
+words: music repeat loop again song album queue
+glyph: restart
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; . "$l/core.sh"; break; }; done
+declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Music needs jq"
+# mpv's loop-playlist and loop-file (https://mpv.io/manual/stable/#options-loop-playlist), over its socket. It holds
+# for what plays now; a new album played starts with repeat off. Exit status: 0 · 1 nothing is playing · 2 usage.
+usage() { echo "usage: takumi music repeat [off|all|one]" >&2; exit 2; }
+(( $# <= 1 )) || usage
+music_running && [[ -S "$(music_socket)" ]] || core_fail 1 "No music is playing"
+want=${1:-}
+if [[ -z "$want" ]]; then
+  case "$(music_repeat)" in off) want=all ;; all) want=one ;; *) want=off ;; esac
+fi
+case "$want" in
+  off) music_ask '[["set_property","loop-file","no"],["set_property","loop-playlist","no"]]' strict >/dev/null || core_fail 1 "No music is playing"
+       core_done "Repeat off" ;;
+  all) music_ask '[["set_property","loop-file","no"],["set_property","loop-playlist","inf"]]' strict >/dev/null || core_fail 1 "No music is playing"
+       core_done "Repeating all of it" ;;
+  one) music_ask '[["set_property","loop-file","inf"]]' strict >/dev/null || core_fail 1 "No music is playing"
+       core_done "Repeating this song" ;;
+  *) usage ;;
+esac

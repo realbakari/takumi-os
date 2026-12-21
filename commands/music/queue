@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Change what plays next: a song after this one, a song at the end, or one taken out
+usage: next <file…> | add <file…> | remove <place>
+example: takumi music queue next ~/Music/Miles\ Davis/Kind\ of\ Blue/02\ Freddie\ Freeloader.flac
+risk: 0
+title: Queue music
+words: music queue play next later add up next remove song
+glyph: next
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/music.sh" ]] && { . "$l/music.sh"; . "$l/core.sh"; break; }; done
+declare -F music_play >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+command -v jq >/dev/null || core_fail 1 "Music needs jq"
+# Over mpv's socket (https://mpv.io/manual/stable/#command-interface-loadfile): next puts the songs straight after
+# the one playing, in the order given; add puts them at the end; remove takes out the song at a place in what
+# plays (0 first, as takumi music now counts), never the one playing. With nothing playing, next and add play the
+# songs. Exit status: 0 · 1 nothing is playing, or no song at that place · 2 usage · 4 a file is not there.
+usage() { echo "usage: takumi music queue next <file…> | add <file…> | remove <place>" >&2; exit 2; }
+(( $# >= 2 )) || usage
+verb=$1; shift
+case "$verb" in
+  next|add)
+    files=()
+    for f in "$@"; do
+      [[ -f "$f" && -r "$f" ]] || core_fail 4 "$(words "{file} is not there" "file=${f##*/}")"
+      [[ "$f" != *$'\n'* ]] || core_fail 4 "$(words "{file} is not there" "file=${f##*/}")"
+      files+=("$(cd "$(dirname "$f")" && pwd)/$(basename "$f")")
+    done
+    if ! music_running || [[ ! -S "$(music_socket)" ]]; then
+      exec "$(dirname "$(readlink -f "$0")")/play" "${files[@]}"
+    fi
+    if [[ "$verb" == add ]]; then
+      cmds=$(printf '%s\n' "${files[@]}" | jq -R . | jq -sc 'map(["loadfile", ., "append"])')
+      music_ask "$cmds" strict >/dev/null || core_fail 1 "No music is playing"
+      core_done "$(words_n ${#files[@]} "{n} song added at the end" "{n} songs added at the end")"
+      exit 0
+    fi
+    # After the one playing, in order: each goes in at the end, then moves to its place (playlist-move puts the
+    # song before the index given), so it works on any mpv that has playlist-move.
+    place=$(music_ask '[["get_property","playlist-pos"],["get_property","playlist-count"]]' | jq -r '.[0] // -1')
+    [[ "$place" =~ ^[0-9]+$ ]] || core_fail 1 "No music is playing"
+    at=$((place + 1))
+    for f in "${files[@]}"; do
+      count=$(music_ask '[["get_property","playlist-count"]]' | jq -r '.[0] // 0')
+      music_ask "$(jq -nc --arg f "$f" '[["loadfile", $f, "append"]]')" strict >/dev/null || core_fail 1 "No music is playing"
+      music_ask "$(jq -nc --argjson from "$count" --argjson to "$at" '[["playlist-move", $from, $to]]')" strict >/dev/null || true
+      at=$((at + 1))
+    done
+    core_done "$(words_n ${#files[@]} "{n} song plays next" "{n} songs play next")"
+    ;;
+  remove)
+    (( $# == 1 )) && [[ "$1" =~ ^[0-9]+$ ]] || usage
+    music_running && [[ -S "$(music_socket)" ]] || core_fail 1 "No music is playing"
+    read -r place count < <(music_ask '[["get_property","playlist-pos"],["get_property","playlist-count"]]' | jq -r '"\(.[0] // -1) \(.[1] // 0)"')
+    n=$((10#$1))
+    (( n < count )) && [[ "$n" != "$place" ]] || core_fail 1 "No song to take out there"
+    music_ask "$(jq -nc --argjson n "$n" '[["playlist-remove", $n]]')" strict >/dev/null || core_fail 1 "No song to take out there"
+    core_done "Taken out of what plays next"
+    ;;
+  *) usage ;;
+esac

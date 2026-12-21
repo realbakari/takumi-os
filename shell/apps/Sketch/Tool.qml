@@ -15,6 +15,7 @@ Pressable {
     radius: Sizes.toolRadius
     enabled: why === ""
     accessibleName: words + (why ? ". " + why : "")
+    keyboard: true
     Mark {
         anchors.centerIn: parent
         glyph: tool.glyph

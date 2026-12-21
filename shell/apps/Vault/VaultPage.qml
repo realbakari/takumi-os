@@ -311,6 +311,7 @@ FocusScope {
                         width: parent.width
                         height: Sizes.rowHeight
                         accessibleName: login.modelData.name
+                        keyboard: true
                         onClicked: { page.askId = ""; page.store.hide(); page.openId = login.open ? "" : login.modelData.id; }
                         Rectangle {
                             id: loginTile
@@ -539,6 +540,7 @@ FocusScope {
                         width: parent.width
                         height: Sizes.rowHeight
                         accessibleName: Words.tr("Copy the code for {title}", { title: entry.title })
+                        keyboard: true
                         onClicked: page.store.copy(entry.modelData.id, "code")
                         Rectangle {
                             id: codeTile

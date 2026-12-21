@@ -248,6 +248,7 @@ FocusScope {
                                 Pressable {
                                     width: Sizes.buttonHeight; height: Sizes.buttonHeight
                                     accessibleName: page.mode === "week" ? Words.tr("The week before") : page.mode === "year" ? Words.tr("The year before") : Words.tr("The month before")
+                                    keyboard: true
                                     onClicked: { page.step(-1); page.rest(); }
                                     Icon { anchors.centerIn: parent; name: "chevron"; rotation: 180 }
                                 }
@@ -255,6 +256,7 @@ FocusScope {
                                 Pressable {
                                     width: Sizes.buttonHeight; height: Sizes.buttonHeight
                                     accessibleName: page.mode === "week" ? Words.tr("The week after") : page.mode === "year" ? Words.tr("The year after") : Words.tr("The month after")
+                                    keyboard: true
                                     onClicked: { page.step(1); page.rest(); }
                                     Icon { anchors.centerIn: parent; name: "chevron" }
                                 }

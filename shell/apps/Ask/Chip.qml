@@ -14,7 +14,8 @@ Pressable {
     color: chosen ? Theme.tint(Style.fillCurrent) : pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     border.width: Style.hairline
     border.color: Theme.tint(chosen ? Style.textFaint : Style.lineHair)
-    accessibleName: text + (chosen ? ", chosen" : "")
+    accessibleName: chosen ? Words.tr("{name}, chosen", { name: text }) : text
+    keyboard: true
     Label {
         id: label
         anchors.centerIn: parent

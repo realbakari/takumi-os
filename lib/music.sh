@@ -225,13 +225,21 @@ music_running() {
   [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null
 }
 
+# music_repeat: off, all or one, as mpv has it now (loop-file over loop-playlist); off when nothing plays.
+music_repeat() {
+  local said; said=$(music_ask '[["get_property","loop-file"],["get_property","loop-playlist"]]' 2>/dev/null || true)
+  jq -r 'if (.[0] // false) != false and .[0] != "no" then "one" elif (.[1] // false) != false and .[1] != "no" then "all" else "off" end' \
+    <<< "${said:-[false,false]}" 2>/dev/null || echo off
+}
+
 # music_remember <album id>: the album played last, which the window offers when nothing plays.
 music_remember() {
   [[ -n "$1" ]] || return 0
   mkdir -p "${music_last%/*}" && printf '%s\n' "$1" > "$music_last"
 }
 
-# What plays now, as one JSON line: {playing, paused, at, length, place, count, shuffle, quiet, song, next}: song is
+# What plays now, as one JSON line: {playing, paused, at, length, place, count, shuffle, repeat, quiet, song, next}:
+# repeat is off, all or one; song is
 # the index's line for it with its album's picture, next the five songs after it. quiet is "" when it can be heard,
 # "nowhere" when there is nothing to play on, "muted" when Music is muted in the Audio Deck.
 music_now() {
@@ -242,8 +250,8 @@ music_now() {
   # A download can start before the library has ever been indexed.
   local said index=$music_index
   [[ -r "$index" ]] || index=/dev/null
-  said=$(music_ask '[["get_property","pause"],["get_property","time-pos"],["get_property","duration"],["get_property","playlist-pos"],["get_property","playlist"],["get_property","current-ao"],["get_property","ao-mute"],["get_property","ao-volume"]]' || true)
-  jq -e 'type == "array"' >/dev/null 2>&1 <<< "${said:-}" || said='[false,0,0,0,[],null,null,null]'
+  said=$(music_ask '[["get_property","pause"],["get_property","time-pos"],["get_property","duration"],["get_property","playlist-pos"],["get_property","playlist"],["get_property","current-ao"],["get_property","ao-mute"],["get_property","ao-volume"],["get_property","loop-file"],["get_property","loop-playlist"]]' || true)
+  jq -e 'type == "array"' >/dev/null 2>&1 <<< "${said:-}" || said='[false,0,0,0,[],null,null,null,false,false]'
   # Whether it can be heard, as Radio says it (lib/radio.sh, radio_now): mpv leaves PipeWire only when PipeWire has
   # no output to play on, so another output plays into nothing, and so does PipeWire's "Dummy Output", its
   # stand-in when it found no sound card. ao-mute and ao-volume are Music's own stream in the Audio Deck.
@@ -253,10 +261,12 @@ music_now() {
     def song($by; $f): ($by[$f] // {p: $f, t: ($f | sub("^.*/"; "") | sub("\\.[^.]+$"; "")), a: "", b: "", s: 0, k: ""})
                        | {p, t, a, b, s, k, cover: ($covers[.k] // "")};
     (map({(.p): .}) | add // {}) as $by
-    | $said as [$paused, $at, $length, $place, $list, $ao, $mute, $vol]
+    | $said as [$paused, $at, $length, $place, $list, $ao, $mute, $vol, $loopFile, $loopList]
     | ($list // []) as $list
     | {playing: true, paused: ($paused == true), at: (($at // 0) | floor), length: (($length // 0) | floor),
      place: ($place // 0), count: ($list | length), shuffle: ($shuffle == "yes"),
+     repeat: (if ($loopFile // false) != false and $loopFile != "no" then "one"
+              elif ($loopList // false) != false and $loopList != "no" then "all" else "off" end),
      quiet: (if $ao == null or $ao == "" then ""
              elif $ao != "pipewire" or $dummy == "yes" then "nowhere"
              elif $mute == true or ($vol == 0) then "muted"

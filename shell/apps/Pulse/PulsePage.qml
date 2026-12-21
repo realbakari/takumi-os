@@ -133,6 +133,26 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: words
         Accessible.onPressAction: if (!held && visible && enabled) done()
+        // From the keys as from the pointer: Space or Enter presses it, and a held one fills while the key is down.
+        activeFocusOnTab: true
+        property bool keyDown: false
+        FocusRing {}
+        Keys.onPressed: event => {
+            if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+            event.accepted = true;
+            if (event.isAutoRepeat || verb.keyDown) return;
+            verb.keyDown = true; verb.armed = true;
+            if (verb.held) filling.restart();
+        }
+        Keys.onReleased: event => {
+            if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+            event.accepted = true;
+            if (event.isAutoRepeat) return;
+            if (!verb.held && verb.armed) verb.done();
+            verb.keyDown = false;
+            verb.cancel();
+        }
+        onActiveFocusChanged: if (!activeFocus) { keyDown = false; cancel(); }
         // A reordered row is harmless. A different selection cancels even if the user moves back.
         readonly property int targetId: page.store ? page.store.chosenId : -1
         property bool armed: false
@@ -168,7 +188,7 @@ Item {
             to: 1
             duration: Sizes.hold
             onFinished: {
-                if (verb.armed && press.pressed && press.containsMouse) verb.done();
+                if (verb.armed && ((press.pressed && press.containsMouse) || verb.keyDown)) verb.done();
                 verb.armed = false;
                 verb.filled = 0;
             }

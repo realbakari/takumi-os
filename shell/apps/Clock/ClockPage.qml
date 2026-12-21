@@ -192,6 +192,11 @@ FocusScope {
             if (page.choosingFace) { page.choosingFace = false; faceToggle.forceActiveFocus(); event.accepted = true; return; }
             if (page.addingCity) { page.addingCity = false; page.cityQuery = ""; event.accepted = true; return; }
             if (page.scrubMinutes !== 0) { page.scrubMinutes = 0; event.accepted = true; return; }
+            // A stopwatch holding a time is never lost to Escape: it shows its page, and Ctrl+W still closes.
+            if (page.swRunning || page.swAccumMs > 0 || page.swLaps.length > 0) {
+                if (page.mode !== "stopwatch") page.mode = "stopwatch";
+                event.accepted = true; return;
+            }
             page.closeRequested(); event.accepted = true;
         } else if (event.key === Qt.Key_1 && (event.modifiers & Qt.ControlModifier)) {
             page.mode = "world"; event.accepted = true;

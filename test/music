@@ -70,9 +70,22 @@ while True:
         props["ao-volume"] = 100
         if cmd[0] == "get_property":
             if cmd[1] == "playlist": out["data"] = [{"filename": f} for f in songs]
+            elif cmd[1] == "playlist-count": out["data"] = len(songs)
+            elif cmd[1] in ("loop-file", "loop-playlist"): out["data"] = props.get(cmd[1], False)
             else: out["data"] = props.get(cmd[1])
         elif cmd[0] == "set_property": props[cmd[1]] = cmd[2]
         elif cmd == ["cycle", "pause"]: props["pause"] = not props["pause"]
+        # As mpv: loadfile appends, playlist-move takes the place of the entry at the second index, playlist-remove
+        # keeps the song playing where it is.
+        elif cmd[0] == "loadfile" and cmd[2:3] == ["append"]: songs.append(cmd[1]); log("append " + cmd[1])
+        elif cmd[0] == "playlist-move":
+            a, b = cmd[1], cmd[2]; f = songs.pop(a); songs.insert(b if b < a else b - 1, f)
+            if a == props["playlist-pos"]: props["playlist-pos"] = songs.index(f)
+        elif cmd[0] == "playlist-remove":
+            if cmd[1] == props["playlist-pos"] or cmd[1] >= len(songs): out["error"] = "error running command"
+            else:
+                songs.pop(cmd[1])
+                if cmd[1] < props["playlist-pos"]: props["playlist-pos"] -= 1
         elif cmd[0] == "playlist-next":
             if cmd[1:] == ["strict"] and props["playlist-pos"] >= len(songs) - 1: out["error"] = "error running command"
             else: props["playlist-pos"] += 1; log("next")
@@ -143,10 +156,16 @@ check "PipeWire found no sound card and plays into its Dummy Output: said as now
 rm -f "${FAKE:?}/dummy"
 check "next" '[[ "$(takumi music next)" == "Next song" ]] && grep -qx next "$FAKE/mpv-log" && [[ "$(takumi music now | jq -r .song.t)" == "Freddie Freeloader" ]]'
 check "next on the last song: 1, said, and the song plays on" '[[ "$(said takumi music next)" == "1|This is the last song" && "$(takumi music now | jq -r .song.t)" == "Freddie Freeloader" && $(grep -c "^next$" "$FAKE/mpv-log") -eq 1 ]]'
+check "repeat goes off, all, one and off again, and what plays says it" '[[ "$(takumi music now | jq -r .repeat)" == off && "$(takumi music repeat)" == "Repeating all of it" && "$(takumi music now | jq -r .repeat)" == all && "$(takumi music repeat)" == "Repeating this song" && "$(takumi music now | jq -r .repeat)" == one && "$(takumi music repeat)" == "Repeat off" && "$(takumi music now | jq -r .repeat)" == off ]]'
+check "repeat named, and a wrong word is usage" '[[ "$(takumi music repeat one)" == "Repeating this song" && "$(said takumi music repeat twice)" == 2* ]] && takumi music repeat off >/dev/null'
 check "back, ten seconds in: the song from its start" '[[ "$(takumi music back)" == "From the start" ]] && grep -qx "seek 0" "$FAKE/mpv-log"'
 check "back, at its start: the song before" '[[ "$(takumi music back)" == "Previous song" ]] && grep -qx prev "$FAKE/mpv-log"'
 takumi music pause >/dev/null
 check "play with nothing named while paused plays on" '[[ "$(takumi music play)" == "Playing on" ]]'
+check "play next: the songs go straight after the one playing, in the order given" '[[ "$(said takumi music queue next "$pb/03 - Sinnerman.mp3" "$kob/01 So What.flac")" == "0|2 songs play next" ]] && [[ "$(takumi music now | jq -c "[.song.t, [.next[].t]]")" == "[\"So What\",[\"Sinnerman\",\"So What\",\"Freddie Freeloader\"]]" ]]'
+check "add: a song at the end" '[[ "$(said takumi music queue add "$kob/02 Freddie Freeloader.flac")" == "0|1 song added at the end" ]] && [[ "$(takumi music now | jq -r ".next[-1].t")" == "Freddie Freeloader" ]]'
+check "remove: a song taken out by its place, never the one playing" 'p=$(takumi music now | jq .place); [[ "$(said takumi music queue remove $((p + 1)))" == "0|Taken out of what plays next" && "$(takumi music now | jq -r ".next[0].t")" == "So What" && "$(said takumi music queue remove $p)" == "1|No song to take out there" && "$(said takumi music queue remove 99)" == "1|No song to take out there" ]]'
+check "a file that is not there: 4, said, and nothing changes" 'was=$(takumi music now | jq .count); [[ "$(said takumi music queue next "$m/gone.flac")" == "4|gone.flac is not there" && "$(takumi music now | jq .count)" == "$was" ]]'
 check "a song by its name: its album, from that song" '[[ "$(said takumi music play sinnerman)" == "0|Playing Sinnerman by Nina Simone" ]] && args --playlist-start=1'
 check "an artist by part of the name, every song of theirs" '[[ "$(said takumi music play nina)" == "0|Playing Nina Simone" ]] && [[ $(wc -l < "$XDG_RUNTIME_DIR/takumi/music/queue.txt") -eq 2 ]]'
 check "--artist and --shuffle" '[[ "$(said takumi music play --shuffle --artist "miles davis")" == "0|Playing Miles Davis, shuffled" ]] && args --shuffle'
@@ -155,6 +174,8 @@ check "everything, shuffled, when nothing is named" '[[ "$(said takumi music pla
 check "a file by its path" '[[ "$(said takumi music play "$pb/03 - Sinnerman.mp3")" == "0|Playing 03 - Sinnerman.mp3" ]]'
 check "stop stops" '[[ "$(takumi music stop)" == "The music is off" ]] && sleep 0.3 && [[ "$(takumi music now)" == "{\"playing\":false}" ]] && [[ ! -e "$XDG_RUNTIME_DIR/takumi/music/mpv.sock" ]]'
 check "pause and next with nothing playing: 1" '[[ "$(said takumi music pause)" == "1|No music is playing" && "$(said takumi music next)" == "1|No music is playing" ]]'
+check "repeat and remove with nothing playing: 1" '[[ "$(said takumi music repeat)" == "1|No music is playing" && "$(said takumi music queue remove 1)" == "1|No music is playing" ]]'
+check "play next with nothing playing plays the song" '[[ "$(said takumi music queue next "$kob/01 So What.flac")" == "0|Playing 01 So What.flac" ]] && takumi music stop >/dev/null'
 mv "$m" "$t/away"; rm -rf "$XDG_CACHE_HOME/takumi/music"
 check "an empty Music folder: 3, said" '[[ "$(said takumi music play)" == "3|No songs in $m yet" ]]'
 mv "$t/away" "$m"

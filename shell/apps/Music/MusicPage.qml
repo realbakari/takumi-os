@@ -42,6 +42,11 @@ Item {
         if (i >= 0) grid.currentIndex = i;
         grid.forceActiveFocus();
     }
+    // Play this song straight after the one playing, keeping what plays; with nothing playing, play it.
+    function playNext(i) {
+        if (!open || i < 0 || i >= open.songs.length) return;
+        store.act(["queue", "next", open.songs[i].p]);
+    }
     function playTrack(i) {
         if (!open || i < 0 || i >= open.songs.length) return;
         list.currentIndex = i;
@@ -254,8 +259,15 @@ Item {
             Verb { visible: page.song !== null; words: Words.tr("Back"); onClicked: page.store.act(["back"]) }
             Verb { visible: page.song !== null; words: page.now.paused ? Words.tr("Play") : Words.tr("Pause"); onClicked: page.store.act(["pause"]) }
             // The last song has no next: the button rests, and the line under it says why.
-            Verb { visible: page.song !== null; enabled: !page.store.lastSong; words: Words.tr("Next"); onClicked: page.store.act(["next"]) }
+            Verb { visible: page.song !== null; enabled: !page.store.lastSong || page.now.repeat === "all"; words: Words.tr("Next"); onClicked: page.store.act(["next"]) }
             Verb { visible: page.song !== null; words: Words.tr("Stop"); onClicked: page.store.act(["stop"]) }
+            // Off, all of it, then this one song: lit in the accent while it repeats, as a chosen thing is.
+            Verb {
+                visible: page.song !== null
+                lit: (page.now.repeat ?? "off") !== "off"
+                words: page.now.repeat === "one" ? Words.tr("Repeating this song") : page.now.repeat === "all" ? Words.tr("Repeating all") : Words.tr("Repeat")
+                onClicked: page.store.act(["repeat"])
+            }
             Verb {
                 visible: again.visible
                 widest: parent.width
@@ -267,7 +279,8 @@ Item {
         Note {
             visible: page.song !== null && (page.now.count > 1 || page.store.lastSong)
             width: parent.width
-            text: (page.store.lastSong ? Words.tr("Last song") : Words.tr("Song {i} of {n}", { i: page.now.place + 1, n: page.now.count }))
+            // Repeating all, the last song comes round to the first, so it is not "Last song".
+            text: (page.store.lastSong && page.now.repeat !== "all" ? Words.tr("Last song") : Words.tr("Song {i} of {n}", { i: page.now.place + 1, n: page.now.count }))
                   + (page.now.shuffle ? " · " + Words.tr("shuffled") : "")
         }
         Note {
@@ -283,13 +296,33 @@ Item {
             Head { topPadding: Style.stepItem; text: Words.tr("Up next") }
             Repeater {
                 model: (page.now.next ?? []).slice(0, Sizes.nextShown)
-                Label {
+                // A song to come, and a cross that takes it out: shown under the pointer or on the keys' focus.
+                Item {
+                    id: coming
                     required property var modelData
+                    required property int index
                     width: parent.width
-                    text: modelData.t + (modelData.a !== "" && page.song && modelData.a !== page.song.a ? " · " + modelData.a : "")
-                    font.pixelSize: Style.body
-                    dim: Style.textDim
-                    elide: Text.ElideRight
+                    height: Math.max(comingName.implicitHeight, Style.iconSlot)
+                    HoverHandler { id: comingHover }
+                    Label {
+                        id: comingName
+                        anchors { left: parent.left; right: takeOut.left; rightMargin: Style.stepTight; verticalCenter: parent.verticalCenter }
+                        text: coming.modelData.t + (coming.modelData.a !== "" && page.song && coming.modelData.a !== page.song.a ? " · " + coming.modelData.a : "")
+                        font.pixelSize: Style.body
+                        dim: Style.textDim
+                        elide: Text.ElideRight
+                    }
+                    Pressable {
+                        id: takeOut
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        width: Style.iconSlot; height: Style.iconSlot
+                        radius: Style.slotRadius
+                        keyboard: true
+                        opacity: comingHover.hovered || activeFocus ? 1 : 0
+                        accessibleName: Words.tr("Take {song} out of what plays next", { song: coming.modelData.t })
+                        onClicked: page.store.act(["queue", "remove", String(page.now.place + 1 + coming.index)])
+                        Icon { anchors.centerIn: parent; name: "cross"; size: Style.iconSmall; color: Theme.withAlpha(Theme.foreground, takeOut.hovered ? 1 : Style.textDim) }
+                    }
                 }
             }
         }
@@ -514,8 +547,9 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 model: album.a ? album.a.songs : []
                 activeFocusOnTab: activeFocus || count > 0
-                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) page.playTrack(currentIndex); }
-                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) page.playTrack(currentIndex); }
+                // Shift+Enter plays the selected song next instead, keeping what plays.
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) { if (event.modifiers & Qt.ShiftModifier) page.playNext(currentIndex); else page.playTrack(currentIndex); } }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) { if (event.modifiers & Qt.ShiftModifier) page.playNext(currentIndex); else page.playTrack(currentIndex); } }
                 delegate: Pressable {
                     id: row
                     required property var modelData
@@ -548,8 +582,22 @@ Item {
                         font.family: Style.monoFamily
                         dim: Style.textFaint
                     }
+                    // Play next: shown while something else plays, under the pointer or on the row the keys chose.
+                    Pressable {
+                        id: soon
+                        readonly property bool offered: page.song !== null && !row.on
+                        visible: offered && (row.hovered || hovered || (list.activeFocus && row.ListView.isCurrentItem))
+                        anchors { right: span.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                        width: soonWords.implicitWidth + Style.stepGroup * 2
+                        height: Sizes.verb
+                        radius: Math.min(height / 2, Style.buttonRadius)
+                        raised: true
+                        accessibleName: Words.tr("Play {song} next", { song: row.modelData.t })
+                        onClicked: page.playNext(row.index)
+                        Label { id: soonWords; anchors.centerIn: parent; text: Words.tr("Play next"); font.pixelSize: Style.caption }
+                    }
                     Label {
-                        anchors { left: parent.left; leftMargin: Style.stepItem * 2 + Sizes.number; right: span.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: Style.stepItem * 2 + Sizes.number; right: soon.visible ? soon.left : span.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
                         text: row.modelData.t + (row.modelData.a !== "" && album.a && row.modelData.a !== album.a.artist ? " · " + row.modelData.a : "")
                         font.pixelSize: Style.body
                         font.weight: row.on ? Font.Medium : Font.Normal

@@ -201,5 +201,14 @@ for f in shell/apps/Calendar/CalendarModel.qml shell/apps/People/PeopleModel.qml
   grep -q "readFailed = true" "$f" || { echo "$f never marks a failed first reading"; status=1; }
 done
 
+# Every app's buttons and rows are reachable from the keys: Tab reaches them and Space or Enter presses them.
+for f in shell/apps/Focus/Chip.qml shell/apps/Focus/KindRow.qml shell/apps/Ask/Chip.qml shell/apps/Studio/TakeButton.qml \
+         shell/apps/Sketch/UseRow.qml shell/apps/Sketch/Tool.qml shell/apps/Sketch/Swatch.qml shell/apps/Sketch/Weight.qml \
+         shell/apps/Sketch/Thumb.qml shell/apps/Files/Places.qml shell/apps/Drop/DropPage.qml shell/apps/Vault/VaultPage.qml \
+         shell/apps/Calendar/CalendarPage.qml; do
+  grep -q "keyboard: " "$f" || { echo "$f has buttons the keys cannot reach: give its Pressable keyboard: true"; status=1; }
+done
+grep -q "activeFocusOnTab: true" shell/apps/Pulse/PulsePage.qml || { echo "Pulse's quit buttons cannot be reached from the keys"; status=1; }
+
 echo "   $(echo "$qml" | wc -l | tr -d ' ') shell files, $(echo "$used" | wc -w | tr -d ' ') icons, $(echo "$glyphs" | wc -w | tr -d ' ') row glyphs, tokens checked"
 exit $status

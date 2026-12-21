@@ -12,6 +12,7 @@ Pressable {
     signal edit()
     implicitHeight: Math.max(Sizes.kindRow, words.implicitHeight + Style.space(16))
     accessibleName: (kind.name ?? "") + ", " + (store ? store.kindWords(kind) : "")
+    keyboard: true
 
     Rectangle {
         x: 0

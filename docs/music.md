@@ -17,6 +17,10 @@ takumi music pause                    pause, or play on
 takumi music next                     the next song
 takumi music back                     the song from its start, or the one before in its first three seconds
 takumi music seek <seconds>           jump to a whole second while playing or paused
+takumi music repeat [off|all|one]     repeat what plays, or the one song; nothing named, the next of the three
+takumi music queue next <file…>       play songs straight after this one, in order, keeping what plays
+takumi music queue add <file…>        put songs at the end of what plays
+takumi music queue remove <place>     take out the song at a place in what plays (0 first), never the one playing
 takumi music stop                     stop
 takumi music list [--json]            read what changed, then the albums (the window reads --json)
 takumi music folder                   open the Music folder in Files, made first if it is not there yet
@@ -33,6 +37,8 @@ song" are Palette rows too.
 | `play` | 0 playing · 1 mpv missing, or nothing matched · 2 usage · 3 no songs in the Music folder |
 | `pause`, `back`, `seek` | 0 · 1 nothing is playing · 2 usage |
 | `next` | 0 · 1 nothing is playing, or this is the last song · 2 usage |
+| `repeat` | 0 · 1 nothing is playing · 2 usage |
+| `queue` | 0 · 1 nothing is playing, or no song at that place · 2 usage · 4 a file is not there |
 | `list` | 0 · 1 ffprobe is missing and nothing was read before · 2 usage |
 | `folder` | 0 · 1 the folder could not be made · 2 usage · 3 no app opens folders |
 
@@ -76,9 +82,12 @@ plays, "So What by Miles Davis" (the song alone when its file names no artist).
 
 **What plays**, on the left: its album's picture, the song's name large, who and from what album, a hairline
 that fills in the accent as the song goes (grey while paused) with where it is and how long it is in figures
-that keep their width, then Back, Pause, Next and Stop, "Song 2 of 5 · shuffled", and the next five songs.
-On the last song Next rests and the line under it says "Last song"; `takumi music next` there says "This is
-the last song" and exits 1.
+that keep their width, then Back, Pause, Next, Stop and Repeat, "Song 2 of 5 · shuffled", and the next five
+songs. Repeat goes from off to all of it ("Repeating all") to the one song ("Repeating this song") and off
+again, in the accent while it repeats; it holds for what plays, and a new album starts with it off. Each of
+the next five songs has a cross, under the pointer or on the keys' focus, that takes it out of what plays.
+On the last song Next rests and the line under it says "Last song", unless it repeats all of it; `takumi
+music next` there says "This is the last song" and exits 1.
 Playing but heard nowhere, it says so in amber under the track, as Radio does, with **Open the Audio Deck**:
 "Nothing can be heard: this computer has no speakers or headphones to play on" when mpv plays on no output
 PipeWire has (or on PipeWire's Dummy Output, its stand-in when it found no sound card), or "Nothing can be
@@ -97,7 +106,9 @@ opens the one left. The album playing has its name in the accent, after the acce
 the shell's focus ring around a picture or a song, so it never reads as "playing". Pressing an album
 opens its songs: its picture, name, artist, year, how many songs and how long, Play and Shuffle, then its
 songs by disc and track, their numbers and lengths in figures. A song pressed plays the album from there;
-the playing one is marked with the accent's dot and its name in the accent, and pressing it pauses. Esc or
+the playing one is marked with the accent's dot and its name in the accent, and pressing it pauses. While
+something plays, a song under the pointer, or the one the keys chose, offers **Play next**, which puts it
+straight after the song playing and keeps the rest; Shift+Enter does the same from the keys. Esc or
 "‹ All albums", a Tab stop of its own, goes back.
 
 Refresh or Ctrl+R reads the library again without stopping playback. An album still in the library
@@ -119,7 +130,8 @@ Ctrl+W closes the window and leaves the music playing.
 mpv on its own with `--playlist` and `--playlist-start`, `--shuffle` when asked, `--audio-client-name=Music`
 and its JSON IPC on `$XDG_RUNTIME_DIR/takumi/music/mpv.sock`. Pause, next, back and what plays are mpv
 commands and properties over that socket (`pause`, `playlist-next` with `strict`, `playlist-prev`, `seek`,
-`time-pos`, `duration`, `playlist-pos`, `playlist`, and `current-ao`, `ao-mute` and `ao-volume` for whether
+`time-pos`, `duration`, `playlist-pos`, `playlist`, `loop-playlist` and `loop-file` for repeat, `loadfile` with
+`append` then `playlist-move` for play next, `playlist-remove`, and `current-ao`, `ao-mute` and `ao-volume` for whether
 it can be heard, with `wpctl inspect` for the Dummy Output), several in one connection, each answered by its
 `request_id`. `takumi music now` says it as `quiet`: "" heard, "nowhere" or "muted".
 
@@ -129,7 +141,8 @@ it can be heard, with `wpctl inspect` for the Dummy Output), several in one conn
 file beside it, a fake ffmpeg that makes pictures and a fake mpv that answers on its socket: tags in any case
 and in the stream, names from files and folders, hidden folders and other files left out, pictures from the
 folder and from the song, a second look that reads only what changed, an album, an artist, a song and a file
-played, everything shuffled, pause, next, back and stop, next refused on the last song, quiet as nowhere
+played, everything shuffled, pause, next, back and stop, next refused on the last song, repeat off, all and
+one, songs played next in order, added at the end and taken out (never the one playing), quiet as nowhere
 (another output, or the Dummy Output through a fake wpctl) and as muted, the album played last kept, the
 list's words ("1 song", "18 min"), the radio stopped when music starts, and that the
 window runs nothing but takumi and uses only the shell's sizes and colours.

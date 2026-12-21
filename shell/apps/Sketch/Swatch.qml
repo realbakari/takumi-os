@@ -14,6 +14,7 @@ Pressable {
     width: Sizes.tool; height: Sizes.tool
     radius: Sizes.toolRadius
     accessibleName: Words.tr("{name} ink", { name: words })
+    keyboard: true
     color: pressed ? Theme.tint(Style.fillPressed) : hovered ? Theme.tint(Style.fillHover) : "transparent"
     Rectangle {
         anchors.centerIn: parent

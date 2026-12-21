@@ -45,7 +45,7 @@ Item {
         const h = Number(hm.slice(0, 2));
         return ((h % 12) || 12) + hm.slice(2) + (h < 12 ? " am" : " pm");
     }
-    function dayWord(d, i) { return i === 0 ? "Today" : Qt.locale().standaloneDayName(d.weekday, Locale.LongFormat); }
+    function dayWord(d, i) { return i === 0 ? Words.tr("Today") : Qt.locale().standaloneDayName(d.weekday, Locale.LongFormat); }
     function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
     // The widest of the ten days' words and figures, to say whether a day's row has them on one line
     FontMetrics { id: captionMetrics; font.family: Style.uiFamily; font.pixelSize: Style.caption }
@@ -62,7 +62,7 @@ Item {
             onStreamFinished: { try { const j = JSON.parse(text); if (j && (j.now || j.shown === false)) { weather.got = j; weather.offset = 0; } } catch (e) {} }
         }
         stderr: StdioCollector { onStreamFinished: { const t = text.trim(); if (t) weather.problem = t.split("\n").pop(); } }
-        onExited: code => { if (code !== 0 && weather.problem === "") weather.problem = "Open-Meteo did not answer: no weather for now"; }
+        onExited: code => { if (code !== 0 && weather.problem === "") weather.problem = Words.tr("Open-Meteo did not answer: no weather for now"); }
     }
     Process { id: turnOn; command: ["takumi", "weather", "on"]; onExited: weather.look("", true) }
 
@@ -171,7 +171,7 @@ Item {
             width: parent.width
             spacing: Style.stepTight
             visible: (weather.store.cities || []).length > 0 && !weather.off
-            Word { text: weather.place === "" && weather.has ? weather.got.place : "Here"; chosen: weather.place === ""; onClicked: weather.look("", true) }
+            Word { text: weather.place === "" && weather.has ? weather.got.place : Words.tr("Here"); chosen: weather.place === ""; onClicked: weather.look("", true) }
             Repeater {
                 model: weather.store.cities || []
                 delegate: Word {
@@ -188,20 +188,23 @@ Item {
             visible: weather.off && weather.problem === ""
             width: Math.min(parent.width, Sizes.columnMax)
             spacing: Style.stepGroup
-            Text { text: "The weather is off"; color: Theme.foreground; font.family: Style.uiFamily; font.pixelSize: Style.heading }
+            Text { text: Words.tr("The weather is off"); color: Theme.foreground; font.family: Style.uiFamily; font.pixelSize: Style.heading }
             Text {
                 width: parent.width
                 wrapMode: Text.Wrap
                 lineHeight: 1.25
-                text: "It comes from Open-Meteo. Asking sends the name of your city, " + (weather.got ? weather.got.place : "") + ", and where on the map that is; nothing else, and no account."
+                // Never "your city, , and": with no place read yet, the sentence leaves the name out.
+                text: weather.got && weather.got.place
+                    ? Words.tr("It comes from Open-Meteo. Asking sends the name of your city, {place}, and where on the map that is; nothing else, and no account.", { place: weather.got.place })
+                    : Words.tr("It comes from Open-Meteo. Asking sends the name of your city and where on the map that is; nothing else, and no account.")
                 color: weather.detailInk
                 font.family: Style.uiFamily
                 font.pixelSize: Style.body
             }
             Row {
                 spacing: Style.stepTight
-                Word { text: "Ask once"; chosen: true; onClicked: weather.look("", true) }
-                Word { text: "Show it in Today too"; onClicked: turnOn.running = true }
+                Word { text: Words.tr("Ask once"); chosen: true; onClicked: weather.look("", true) }
+                Word { text: Words.tr("Show it in Today too"); onClicked: turnOn.running = true }
             }
         }
 
@@ -283,7 +286,7 @@ Item {
                 Text {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: weather.has ? "High " + weather.got.now.high + "° · low " + weather.got.now.low + "° · feels like " + weather.got.now.feels + "°: "
+                    text: weather.has ? Words.tr("High {high}° · low {low}° · feels like {feels}°", { high: weather.got.now.high, low: weather.got.now.low, feels: weather.got.now.feels }) + ": "
                         + weather.got.now.feels_why.charAt(0).toLowerCase() + weather.got.now.feels_why.slice(1) : ""
                     color: weather.detailInk
                     font.family: Style.uiFamily
@@ -297,7 +300,7 @@ Item {
             visible: weather.has
             width: parent.width
             spacing: Style.stepItem
-            Part { width: parent.width; text: "The next 24 hours · the line is the temperature, the bars the chance of rain, the shade the night" }
+            Part { width: parent.width; text: Words.tr("The next 24 hours · the line is the temperature, the bars the chance of rain, the shade the night") }
             Item {
                 id: day
                 width: parent.width
@@ -402,7 +405,7 @@ Item {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: day.floor + Style.space(20)
-                            text: mark.index === 0 ? "Now" : weather.hourWord(mark.modelData.hour)
+                            text: mark.index === 0 ? Words.tr("Now") : weather.hourWord(mark.modelData.hour)
                             color: mark.index === 0 ? Theme.foreground : weather.detailInk
                             font.family: Style.uiFamily
                             font.pixelSize: Style.micro
@@ -421,7 +424,7 @@ Item {
             Column {
                 id: days
                 width: weather.leftWidth
-                Part { width: parent.width; text: "Ten days · each day's low and high, set against the whole stretch" }
+                Part { width: parent.width; text: Words.tr("Ten days · each day's low and high, set against the whole stretch") }
                 Repeater {
                     model: weather.has ? weather.got.days : []
                     delegate: Item {
@@ -525,7 +528,7 @@ Item {
                 x: weather.wide ? weather.leftWidth + Style.stepRegionWide : 0
                 y: weather.wide ? 0 : days.height + Style.stepBlock
                 width: weather.rightWidth
-                Part { width: parent.width; text: "Now, measured" }
+                Part { width: parent.width; text: Words.tr("Now, measured") }
                 Grid {
                     id: grid
                     width: parent.width
@@ -534,9 +537,9 @@ Item {
 
                     Measure {
                         width: grid.cell
-                        label: "Wind"
+                        label: Words.tr("Wind")
                         value: weather.has ? weather.got.wind.speed + " " + weather.got.unit.wind + " " + weather.got.wind.compass : ""
-                        note: weather.has ? weather.cap(weather.got.wind.words) + " · gusts " + weather.got.wind.gusts : ""
+                        note: weather.has ? weather.cap(weather.got.wind.words) + " · " + Words.tr("gusts {speed}", { speed: weather.got.wind.gusts }) : ""
                         // A compass: north is up, and the arrow flies the way the wind blows
                         ForecastDrawing {
                             anchors.fill: parent
@@ -564,9 +567,9 @@ Item {
                     }
                     Measure {
                         width: grid.cell
-                        label: "Sun"
-                        value: weather.has ? weather.clockWord(weather.got.sun.rise) + " to " + weather.clockWord(weather.got.sun.set) : ""
-                        note: weather.has ? weather.got.sun.light + " of daylight" : ""
+                        label: Words.tr("Sun")
+                        value: weather.has ? Words.tr("{rise} to {set}", { rise: weather.clockWord(weather.got.sun.rise), set: weather.clockWord(weather.got.sun.set) }) : ""
+                        note: weather.has ? Words.tr("{span} of daylight", { span: weather.got.sun.light }) : ""
                         // The day's arc over the horizon, and the sun where it is on it
                         ForecastDrawing {
                             anchors.fill: parent
@@ -592,37 +595,37 @@ Item {
                     }
                     Measure {
                         width: grid.cell
-                        label: "Rain"
-                        value: weather.has ? weather.got.rain.today + " " + weather.got.unit.rain + " today" : ""
-                        note: weather.has ? weather.got.rain.chance + "% chance · " + weather.got.rain.tomorrow + " " + weather.got.unit.rain + " tomorrow" : ""
+                        label: Words.tr("Rain")
+                        value: weather.has ? Words.tr("{amount} today", { amount: weather.got.rain.today + " " + weather.got.unit.rain }) : ""
+                        note: weather.has ? Words.tr("{chance}% chance · {amount} tomorrow", { chance: weather.got.rain.chance, amount: weather.got.rain.tomorrow + " " + weather.got.unit.rain }) : ""
                     }
                     Measure {
                         width: grid.cell
-                        label: "Ultraviolet"
+                        label: Words.tr("Ultraviolet")
                         value: weather.has ? weather.got.uv.now + " · " + weather.got.uv.words : ""
-                        note: weather.has ? "Up to " + weather.got.uv.max + " today, " + weather.got.uv.top : ""
+                        note: weather.has ? Words.tr("Up to {max} today, {when}", { max: weather.got.uv.max, when: weather.got.uv.top }) : ""
                     }
                     Measure {
                         width: grid.cell
-                        label: "Air"
+                        label: Words.tr("Air")
                         value: weather.has ? weather.got.air.humidity + "% humid" : ""
                         note: weather.has ? weather.cap(weather.got.air.words) + " · dew point " + weather.got.air.dew + "°" : ""
                     }
                     Measure {
                         width: grid.cell
-                        label: "You can see"
+                        label: Words.tr("You can see")
                         value: weather.has ? weather.got.far.reach + " " + weather.got.unit.far : ""
                         note: weather.has ? weather.cap(weather.got.far.words) + " · " + weather.got.now.cloud + "% cloud" : ""
                     }
                     Measure {
                         width: grid.cell
-                        label: "Pressure"
+                        label: Words.tr("Pressure")
                         value: weather.has ? weather.got.pressure.now + " hPa" : ""
                         note: weather.has ? weather.cap(weather.got.pressure.words) : ""
                     }
                     Measure {
                         width: grid.cell
-                        label: "Moon"
+                        label: Words.tr("Moon")
                         value: weather.has ? weather.cap(weather.got.moon.words) : ""
                         note: weather.has ? Math.round(weather.got.moon.lit * 100) + "% lit" : ""
                         // The moon as it is lit tonight: waxing lit on the right, waning on the left
@@ -652,7 +655,7 @@ Item {
         Text {
             visible: weather.has
             width: parent.width
-            text: "From Open-Meteo, asked at " + (weather.has ? Qt.formatTime(new Date(weather.got.fetched * 1000), weather.twelve ? "h:mm ap" : "HH:mm") : "")
+            text: Words.tr("From Open-Meteo, asked at {time}", { time: weather.has ? Qt.formatTime(new Date(weather.got.fetched * 1000), weather.twelve ? "h:mm ap" : "HH:mm") : "" })
                 + " by this computer's clock; the hours above are " + (weather.has ? weather.got.place : "") + "'s" + (weather.busy ? " · asking…" : "")
             color: weather.detailInk
             wrapMode: Text.WordWrap

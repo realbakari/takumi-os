@@ -14,6 +14,7 @@ Pressable {
     radius: Math.min(height / 2, Style.buttonRadius)
     raised: !selected
     accessibleName: word !== "" ? word : number + " " + unit
+    keyboard: true
     Accessible.checkable: true
     Accessible.checked: selected
     border.width: selected ? Style.hairline : 0

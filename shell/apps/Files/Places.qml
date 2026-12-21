@@ -34,6 +34,7 @@ Item {
 
     component Place: Pressable {
         id: place
+        keyboard: true
         property string label: ""
         property string glyph: "folder"
         property string path: ""
@@ -141,6 +142,7 @@ Item {
                 model: side.info ? side.info.drives : []
                 Pressable {
                     id: drive
+                    keyboard: true
                     required property var modelData
                     readonly property bool open: modelData.state === "open"
                     readonly property bool here: open && side.here !== "" && (side.here === modelData.mount || side.here.startsWith(modelData.mount + "/"))
@@ -191,6 +193,7 @@ Item {
                     }
                     Pressable {
                         id: eject
+                        keyboard: true
                         anchors { right: parent.right; rightMargin: Style.stepTight; verticalCenter: driveGlyph.verticalCenter }
                         width: Style.iconSlot; height: Style.iconSlot
                         radius: height / 2
