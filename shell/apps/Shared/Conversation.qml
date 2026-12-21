@@ -1,7 +1,9 @@
-// One conversation with a takumi command, as the Core has them (lib/core.sh): the command runs with TAKUMI_CORE=1 and
+// One conversation with a takumi command, as the Core has them (lib/core.sh), for a window that holds one
+// (Computer Health, Updates): the command runs with TAKUMI_CORE=1 and
 // its stdin open, and speaks a line at a time. Each note becomes a step the window lists, a question waits for an
 // answer, done is the last word. A password goes through sudo's helper, which asks in the Core, not here. A late line
-// from a conversation that was stopped or replaced is dropped: each start has its own generation. See docs/health.md.
+// from a conversation that was stopped or replaced is dropped: each start has its own generation. See docs/health.md
+// and docs/updates.md.
 import QtQuick
 import Quickshell
 import Quickshell.Io

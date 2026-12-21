@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Shared"
 
 Item {
     id: store
@@ -129,7 +130,7 @@ Item {
     function fixSafe() { talker.start(["takumi", "doctor"], Words.tr("Fixing what is safe")); }
     function open(path) { Quickshell.execDetached(["gio", "open", path]); }
 
-    Talk {
+    Conversation {
         id: talker
         onFinished: { store.refresh(); store.refreshSpace(); }
     }

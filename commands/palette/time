@@ -211,6 +211,14 @@ if has update updates upgrade software; then
     row '{id: "update:check", title: "Look for updates", subtitle: "Asks the package mirrors what is new; nothing changes", glyph: "restart", kind: "Update",
       keywords: "update updates upgrade software new version check", converse: true, run: ["takumi", "update", "check"], score: 0.8}'
   fi
+  # The Updates window: what changes before, the update as it is made, what the last one brought after.
+  if [[ "${count:-0}" =~ ^[1-9] ]]; then
+    row '{id: "update:open", title: "See what the update changes", subtitle: "Takumi itself, your apps and the system, each with its versions",
+      glyph: "restart", kind: "Update", keywords: "update updates changes changelog whats new versions release notes", run: ["takumi", "update", "open"], score: 0.88}'
+  elif [[ -s "$HOME/.local/state/takumi/updates-last.json" ]]; then
+    row '{id: "update:open", title: "What the last update brought", subtitle: "Takumi itself, your apps and the system, each with its versions",
+      glyph: "restart", kind: "Update", keywords: "update updates changes changelog whats new versions release notes", run: ["takumi", "update", "open"], score: 0.8}'
+  fi
   if systemctl cat takumi-update-build.service >/dev/null 2>&1 && takumi room enabled >/dev/null 2>&1; then
     if [[ -e "$HOME/.config/systemd/user/timers.target.wants/takumi-update-prepare.timer" ]]; then
       S=$(updates_ready >/dev/null && echo "Ready · restart to use it" || echo "Builds the next system while plugged in · Enter to turn off") row '

@@ -29,6 +29,21 @@ password, then shows each step under the row. At the end it asks whether to
 restart now. Enter says yes to each; Esc means later: the new system starts the next time you
 restart, and the Palette shows "Restart to use the update" until then.
 
+### See what changes, and watch it happen
+
+Press the arrow and number in the bar (or type `what changes` in the
+Palette) to open **Updates**. Before you update it lists every change:
+Takumi's own, each in a sentence, then your apps, the system and the
+libraries underneath, each with its old and new version, and "major" where
+the first number changes. Press **Prepare the update** there and the window
+shows the update as it is made: each step, with the one it is on lit, every
+package filling in as it downloads and installs, and how long it has taken.
+When it is ready, **Restart now** is the one button. After the restart, the
+window shows what the update brought.
+
+In a terminal, `takumi update changes` prints the same list, and
+`takumi update watch` shows an update being prepared, live.
+
 Nothing restarts your computer by itself. While an update is prepared, the
 computer does not go to sleep on its own; closing the lid still sleeps it.
 

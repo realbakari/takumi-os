@@ -3842,7 +3842,6 @@
   "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "Ongeza mji kwenye saa zako, kwenye Saa na Leo (tatu za kwanza), pamoja na tofauti ya muda",
   "Take a city out of your clocks, in Clock and in Today": "Ondoa mji kwenye saa zako, kwenye Saa na Leo",
   "{n} update waits": "Sasisho {n} linasubiri",
-  "press to update": "bonyeza kusasisha",
   "Restart to update": "Washa upya kusasisha",
   "Could not read your calendar": "Kalenda yako haikuweza kusomwa",
   "Could not read your people": "Watu wako hawakuweza kusomwa",
@@ -3980,5 +3979,93 @@
   "It holds {n} hidden character, shown below as ⟨U+…⟩": {
     "one": "Ina herufi {n} iliyofichwa, inaonyeshwa chini kama ⟨U+…⟩",
     "other": "Ina herufi {n} zilizofichwa, zinaonyeshwa chini kama ⟨U+…⟩"
+  },
+  "A new system beside yours": "Mfumo mpya kando ya wako",
+  "A new version of Takumi's desktop and commands": "Toleo jipya la eneo-kazi na amri za Takumi",
+  "Did not finish": "Haikukamilika",
+  "Downloading and installing": "Kupakua na kusakinisha",
+  "Fold": "Kunja",
+  "It is built beside the system you use, which is not touched until you restart. If the new one does not start, you are back on this one.": "Unajengwa kando ya mfumo unaoutumia, ambao haugusiwi hadi uwashe upya. Ukishindwa kuanza, unarudi kwenye huu.",
+  "Later": "Baadaye",
+  "Libraries and tools the apps above stand on: {names}": "Maktaba na zana ambazo programu zilizo juu zinategemea: {names}",
+  "Look now": "Angalia sasa",
+  "Looking for updates": "Inatafuta masasisho",
+  "No update has been installed here yet": "Bado hakuna sasisho lililosakinishwa hapa",
+  "No update is being prepared. takumi update starts one": "Hakuna sasisho linaloandaliwa. takumi update huanzisha moja",
+  "Nothing changed; your system is as it was.": "Hakuna kilichobadilika; mfumo wako uko kama ulivyokuwa.",
+  "Nothing is waiting: Takumi is up to date": "Hakuna kinachosubiri: Takumi iko sasa",
+  "Open the log": "Fungua kumbukumbu",
+  "Prepare it?": "Iandae?",
+  "Prepare the update": "Andaa sasisho",
+  "Preparing a new system": "Inaandaa mfumo mpya",
+  "Preparing the update": "Inaandaa sasisho",
+  "Ready to restart": "Tayari kuwasha upya",
+  "Ready to start": "Tayari kuanza",
+  "Ready · restart to use it": "Tayari · washa upya kuutumia",
+  "Ready: restart to use the new system": "Tayari: washa upya kutumia mfumo mpya",
+  "Room on the disk": "Nafasi kwenye diski",
+  "Show them": "Zionyeshe",
+  "Takumi itself": "Takumi yenyewe",
+  "Takumi's new version": "Toleo jipya la Takumi",
+  "The last update did not finish: {why}": "Sasisho la mwisho halikukamilika: {why}",
+  "The last update is done": "Sasisho la mwisho limekamilika",
+  "The last update is ready: restart to use it": "Sasisho la mwisho liko tayari: washa upya kulitumia",
+  "The new system starts the next time you restart. If it does not start, you are back on this one.": "Mfumo mpya unaanza utakapowasha upya. Usipoanza, unarudi kwenye huu.",
+  "The system": "Mfumo",
+  "The update did not finish": "Sasisho halikukamilika",
+  "The update stopped": "Sasisho limesimama",
+  "Underneath": "Chini yake",
+  "Up to date": "Iko sasa",
+  "Updating this system": "Inasasisha mfumo huu",
+  "Waiting for the list of packages": "Inasubiri orodha ya vifurushi",
+  "What changes": "Kinachobadilika",
+  "What is in the new system": "Kilichomo kwenye mfumo mpya",
+  "What the last update brought": "Kile sasisho la mwisho lilileta",
+  "What the last update brought, {day}": "Kile sasisho la mwisho lilileta, {day}",
+  "What the update changes could not be read": "Haikuwezekana kusoma kile sasisho linabadilisha",
+  "Yes": "Ndiyo",
+  "Your settings": "Mipangilio yako",
+  "and {n} more · takumi update changes --json lists them all": "na {n} zaidi · takumi update changes --json huziorodhesha zote",
+  "installed": "zimesakinishwa",
+  "installed {day}": "ilisakinishwa {day}",
+  "looked at {time}": "iliangaliwa saa {time}",
+  "major": "kubwa",
+  "of {total} installed": "kati ya {total} zimesakinishwa",
+  "press to see what changes": "bonyeza kuona kinachobadilika",
+  "rebuilt": "imejengwa upya",
+  "the kernel": "kerneli",
+  "{n} downloaded": "{n} zimepakuliwa",
+  "{n} of {total} installed": "{n} kati ya {total} zimesakinishwa",
+  "and {n} more change": {
+    "one": "na badiliko {n} zaidi",
+    "other": "na mabadiliko {n} zaidi"
+  },
+  "update waiting": {
+    "one": "sasisho linasubiri",
+    "other": "masasisho yanasubiri"
+  },
+  "{n} app": {
+    "one": "programu {n}",
+    "other": "programu {n}"
+  },
+  "{n} change in this system": {
+    "one": "badiliko {n} katika mfumo huu",
+    "other": "mabadiliko {n} katika mfumo huu"
+  },
+  "{n} library or tool": {
+    "one": "maktaba au zana {n}",
+    "other": "maktaba na zana {n}"
+  },
+  "{n} part of the system": {
+    "one": "sehemu {n} ya mfumo",
+    "other": "sehemu {n} za mfumo"
+  },
+  "{n} update is waiting": {
+    "one": "sasisho {n} linasubiri",
+    "other": "masasisho {n} yanasubiri"
+  },
+  "{n} update": {
+    "one": "sasisho {n}",
+    "other": "masasisho {n}"
   }
 }

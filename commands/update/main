@@ -35,6 +35,13 @@ case "${1:-}" in
 esac
 exec 9> "${XDG_RUNTIME_DIR:-/tmp}/takumi-update.lock"
 flock -n 9 || core_fail 1 "An update is already being prepared."
+# Every step goes to $XDG_RUNTIME_DIR/takumi/update.json for the Updates window (update_step in lib/update.sh),
+# and so does how it ended: a failure says its sentence there too.
+core_fail() { local __c=$1 __t; shift; words_as_is __t "$*"; update_step "" failed "$__t"; printf '%s\n' "$__t"; exit "$__c"; }
+trap 'update_step_close $?' EXIT
+update_step space
+# At a terminal each step stands out from pacman's lines.
+if ! core_in_core && [[ -t 0 ]]; then core_note() { local __t; words_as_is __t "$*"; printf '\n\033[1m› %s\033[0m\n' "$__t"; }; fi
 # Not asleep halfway: an update stopped by sleep starts again from the beginning (lib/power.sh).
 if declare -F power_hold_awake >/dev/null; then power_hold_awake "Preparing an update"; fi
 state="$HOME/.local/state/takumi"; mkdir -p "$state"
@@ -82,6 +89,7 @@ explain() {
 free_up_space() {
   (( unattended )) && return 0
   yes_or_no "$1 Free up space now?" || return 0
+  update_step "" failed "$1"
   TAKUMI_UPDATE_LOCK_HELD=1 exec takumi update clean
 }
 
@@ -91,6 +99,7 @@ free_up_space() {
 new_takumi=""
 fetch_takumi() {
   local out rc=0
+  update_step takumi
   if [[ -n "$bootstrap" ]]; then
     # Install exactly the clone the user chose, never merge changes into
     # the running script. Reject extra files before copying into the room.
@@ -121,9 +130,20 @@ if ! quiet takumi update check-space; then
   core_fail 1 "$(words "{space} Free up space, then update again." space="$space")"
 fi
 
+# At a terminal, what the update changes, before the question (takumi update changes).
+show_changes() { if ! core_in_core && (( ! unattended )) && [[ -t 0 ]]; then TAKUMI_UPDATE_TTY=1 takumi update changes 2>/dev/null || true; echo; fi; }
+# keep_changes [room]: what went in, for "What's new in this system" (takumi update changes --last).
+keep_changes() {
+  local out
+  out=$(takumi update changes --json 2>/dev/null) || return 0
+  jq --arg room "${1:-}" --argjson when "$(date +%s)" '. + {room: $room, when: $when}' <<< "$out" > "$state/updates-last.json.tmp" 2>/dev/null &&
+    mv "$state/updates-last.json.tmp" "$state/updates-last.json" || true
+}
 if ! takumi room enabled; then
   [[ -z "$bootstrap" ]] || core_fail 1 "This upgrade requires rooms. Nothing changed."
+  update_room="in place"
   core_note "This computer is not using rooms, so the update happens in place and cannot be undone."
+  show_changes
   # In place changes the system you are using, with no room to go back to: no default in the Core.
   if core_in_core; then core_decide "Update in place?" || core_fail 1 "Nothing changed."
   else yes_or_no "Update in place?" || core_fail 1 "Nothing changed."; fi
@@ -137,6 +157,7 @@ if ! takumi room enabled; then
     else sudo bash -c 'set -uo pipefail; . "$0"; update_pacman / "$@"' "$TAKUMI_UPDATE_LIB/update.sh" "$@"; fi
   }
   tries=0; sync=-Syu
+  update_step upgrade
   while true; do
     start=$(lines)
     if core_in_core; then root_pacman "$sync" --noconfirm && break
@@ -168,10 +189,14 @@ if ! takumi room enabled; then
   if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
   if [[ -n "$new_takumi" ]]; then
     core_note "Installing the new version of Takumi…"
+    update_step install
     start=$(lines)
     quiet env TAKUMI_COMMIT="$new_takumi" bash "$(source_dir)/install/run.sh" || core_fail 1 "$(words "The software is updated, but the new version of Takumi did not install: {why}" why="$(said)")"
   fi
+  update_step migrate
   quiet takumi migrate
+  keep_changes "$(rooms_current 2>/dev/null || true)"
+  update_step "" done
   core_done "Updated in place."
   exit 0
 fi
@@ -180,6 +205,7 @@ fi
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; break; }; done
 if declare -F updates_ready >/dev/null && updates_ready >/dev/null 2>&1; then
   [[ -z "$bootstrap" ]] || core_fail 1 "Restart to finish the previous update, then repeat the bootstrap command."
+  update_step "" ready
   if (( unattended )); then core_done "An update is ready. Restart to use it."; exit 0; fi
   core_note "Restart to finish the prepared update. Run takumi update again after restart to include any newer changes."
   if yes_or_no "An update is already prepared. Restart now to use it? If the new system does not start, you are back on this one."; then systemctl reboot; fi
@@ -194,10 +220,12 @@ fi
 if ! boot=$(rooms_boot_ready 2>/dev/null) && [[ "$boot" != *ermission* ]] && [[ "$(id -u)" == 0 || -r "$(rooms_esp 2>/dev/null || echo /efi)" ]]; then
   core_fail 1 "$(words "Updates cannot be prepared here: {boot}. Nothing changed." boot="$boot")"
 fi
-room=$(date -u +%Y%m%d-%H%M%S)
+room=$(date -u +%Y%m%d-%H%M%S); update_room=$room
 core_note "Preparing a new system. The one you are using is not touched."
+show_changes
 yes_or_no "Prepare it?" || core_fail 1 "Nothing changed."
 fetch_takumi
+update_step snapshot
 start=$(lines)
 if ! quiet admin takumi room snapshot "$room"; then
   explain "$start"
@@ -210,6 +238,7 @@ if [[ -n "$new_takumi" ]] && ! quiet admin takumi room takumi "$room" copy "$(so
   not_prepared
 fi
 core_note "Downloading and installing the updates in the new system…"
+update_step upgrade
 tries=0
 while true; do
   start=$(lines)
@@ -226,6 +255,7 @@ done
 if aside=$(tail -n +"$(( start + 1 ))" "$log" | update_aside); then core_note "$aside"; fi
 if [[ -n "$new_takumi" ]]; then
   core_note "Installing the new version of Takumi in the new system…"
+  update_step install
   if ! quiet admin takumi room takumi "$room" install; then
     why_said="The new version of Takumi did not install: $(said)"
     quiet admin takumi room discard "$room" || true
@@ -233,6 +263,7 @@ if [[ -n "$new_takumi" ]]; then
   fi
 fi
 core_note "Getting the new system ready to start…"
+update_step stage
 start=$(lines)
 # A room whose kernel did not reach the boot partition is not chosen (takumi room stage proves it first).
 if ! quiet admin takumi room stage "$room"; then
@@ -240,8 +271,11 @@ if ! quiet admin takumi room stage "$room"; then
   quiet admin takumi room discard "$room" || true
   not_prepared
 fi
+update_step migrate
 quiet takumi migrate --stage
+keep_changes "$room"
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hooks.sh" ]] && { . "$l/hooks.sh"; quiet hooks_run update-ready "$room"; break; }; done
+update_step "" ready
 takumi notice restart "Update ready" "restart to use it" -1 6
 takumi update check --local >/dev/null 2>&1 || true   # the waiting count clears: they are in the new system
 if (( unattended )); then core_done "Ready. Restart to use the new system."; exit 0; fi

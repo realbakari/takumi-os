@@ -3690,7 +3690,6 @@
   "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "把城市加入你的时钟，在时钟和今天（前三个）中显示，并注明快慢多少",
   "Take a city out of your clocks, in Clock and in Today": "把城市从你的时钟中移除（时钟和今天）",
   "{n} update waits": "{n} 个更新待安装",
-  "press to update": "按下以更新",
   "Restart to update": "重启以更新",
   "Could not read your calendar": "无法读取你的日历",
   "Could not read your people": "无法读取你的联系人",
@@ -3822,5 +3821,85 @@
   },
   "It holds {n} hidden character, shown below as ⟨U+…⟩": {
     "other": "包含 {n} 个隐藏字符，下方显示为 ⟨U+…⟩"
+  },
+  "A new system beside yours": "在你的系统旁的新系统",
+  "A new version of Takumi's desktop and commands": "Takumi 桌面和命令的新版本",
+  "Did not finish": "未完成",
+  "Downloading and installing": "下载并安装",
+  "Fold": "收起",
+  "It is built beside the system you use, which is not touched until you restart. If the new one does not start, you are back on this one.": "它在你正在使用的系统旁构建，重启前不会动你的系统。如果新系统无法启动，你会回到这个系统。",
+  "Later": "稍后",
+  "Libraries and tools the apps above stand on: {names}": "上面的应用所依赖的库和工具：{names}",
+  "Look now": "立即检查",
+  "Looking for updates": "正在检查更新",
+  "No update has been installed here yet": "这里还没有安装过更新",
+  "No update is being prepared. takumi update starts one": "没有正在准备的更新。takumi update 可开始一个",
+  "Nothing changed; your system is as it was.": "什么都没有改变；你的系统保持原样。",
+  "Nothing is waiting: Takumi is up to date": "没有待处理的：Takumi 已是最新",
+  "Open the log": "打开日志",
+  "Prepare it?": "准备吗？",
+  "Prepare the update": "准备更新",
+  "Preparing a new system": "正在准备新系统",
+  "Preparing the update": "正在准备更新",
+  "Ready to restart": "可以重启了",
+  "Ready to start": "准备启动",
+  "Ready · restart to use it": "就绪 · 重启后使用",
+  "Ready: restart to use the new system": "就绪：重启后使用新系统",
+  "Room on the disk": "磁盘空间",
+  "Show them": "显示",
+  "Takumi itself": "Takumi 本身",
+  "Takumi's new version": "Takumi 的新版本",
+  "The last update did not finish: {why}": "上次更新未完成：{why}",
+  "The last update is done": "上次更新已完成",
+  "The last update is ready: restart to use it": "上次更新已就绪：重启后使用",
+  "The new system starts the next time you restart. If it does not start, you are back on this one.": "新系统会在你下次重启时启动。如果无法启动，你会回到这个系统。",
+  "The system": "系统",
+  "The update did not finish": "更新未完成",
+  "The update stopped": "更新已停止",
+  "Underneath": "底层",
+  "Up to date": "已是最新",
+  "Updating this system": "正在更新此系统",
+  "Waiting for the list of packages": "正在等待软件包列表",
+  "What changes": "会改变什么",
+  "What is in the new system": "新系统里有什么",
+  "What the last update brought": "上次更新带来了什么",
+  "What the last update brought, {day}": "上次更新带来了什么（{day}）",
+  "What the update changes could not be read": "无法读取更新会改变什么",
+  "Yes": "是",
+  "Your settings": "你的设置",
+  "and {n} more · takumi update changes --json lists them all": "还有 {n} 个 · takumi update changes --json 会全部列出",
+  "installed": "已安装",
+  "installed {day}": "{day} 安装",
+  "looked at {time}": "{time} 检查",
+  "major": "大版本",
+  "of {total} installed": "/ {total} 已安装",
+  "press to see what changes": "按下查看会改变什么",
+  "rebuilt": "重新构建",
+  "the kernel": "内核",
+  "{n} downloaded": "已下载 {n} 个",
+  "{n} of {total} installed": "已安装 {n} / {total}",
+  "and {n} more change": {
+    "other": "还有 {n} 项更改"
+  },
+  "update waiting": {
+    "other": "个更新待处理"
+  },
+  "{n} app": {
+    "other": "{n} 个应用"
+  },
+  "{n} change in this system": {
+    "other": "此系统中有 {n} 项更改"
+  },
+  "{n} library or tool": {
+    "other": "{n} 个库和工具"
+  },
+  "{n} part of the system": {
+    "other": "{n} 个系统组件"
+  },
+  "{n} update is waiting": {
+    "other": "{n} 个更新待处理"
+  },
+  "{n} update": {
+    "other": "{n} 个更新"
   }
 }

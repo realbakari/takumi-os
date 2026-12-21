@@ -1,0 +1,6 @@
+singleton Sizes 1.0 Sizes.qml
+UpdatesState 1.0 UpdatesState.qml
+Act 1.0 Act.qml
+StepRail 1.0 StepRail.qml
+PackageField 1.0 PackageField.qml
+ChangeList 1.0 ChangeList.qml

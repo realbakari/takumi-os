@@ -200,9 +200,57 @@ check "the daily look: a timer every hour, the service looks when a day has pass
 check "preparing: a timer every half hour, enabled per person" 'grep -qx "ExecStart=/usr/bin/takumi update prepare --auto" "$u/takumi-update-prepare.service" && grep -qx "OnUnitActiveSec=30min" "$u/takumi-update-prepare.timer" && grep -qx "WantedBy=timers.target" "$u/takumi-update-prepare.timer"'
 
 # The bar: updates have a door of their own (shell/Core/Rest.qml, updateSeg), not a dot on the status door.
-check "the bar: waiting updates are the arrow and how many, a press opens the update" 'grep -q "id: updateSeg" shell/Core/Rest.qml && grep -q "name: updateSeg.ready ? \"restart\" : \"down\"" shell/Core/Rest.qml && grep -q "onClicked: rest.searchRequested(\[\"update\", \"restart\"\]\[ready ? 1 : 0\])" shell/Core/Rest.qml'
+check "the bar: waiting updates are the arrow and how many, a press opens Updates" 'grep -q "id: updateSeg" shell/Core/Rest.qml && grep -q "name: updateSeg.ready ? \"restart\" : \"down\"" shell/Core/Rest.qml && grep -q "onClicked: Quickshell.execDetached(\[\"takumi\", \"update\", \"open\"\])" shell/Core/Rest.qml'
 check "the bar: a ready update says Restart to update, in the accent" 'grep -q "Words.tr(\"Restart to update\")" shell/Core/Rest.qml && grep -q "color: updateSeg.ready ? Theme.accentText" shell/Core/Rest.qml'
 check "no dot left at the status door's corner" '! grep -q "a small dot in the accent at the door" shell/Core/Rest.qml'
+
+# ---- What changes (takumi update changes) and watching an update (takumi update watch)
+reset
+printf '%s\n' "firefox 132.0-1 -> 133.0-1" "linux 6.11.5-1 -> 6.11.6-1" "zlib 1.3.1-1 -> 1.3.1-2" "mesa 1:24.2.7-1 -> 1:24.3.1-1" \
+  "takumi-shell 0.9-1 -> 0.10-1" "qt6-base 6.8.0-1 -> 7.0.0-1" > "$FAKE/updates"
+takumi update check >/dev/null
+check "the look keeps its list for takumi update changes" '[[ "$(wc -l < "$state/updates-list.txt" | tr -d " ")" == 6 ]] && grep -qx "firefox 132.0-1 -> 133.0-1" "$state/updates-list.txt"'
+mkdir -p "$t/apps"; printf '[Desktop Entry]\nName=Firefox\n' > "$t/apps/firefox.desktop"; printf '[Desktop Entry]\nName=Qt Settings\nNoDisplay=true\n' > "$t/apps/qt.desktop"
+printf '#!/bin/sh\necho "firefox %s/apps/firefox.desktop"\necho "firefox /usr/lib/firefox/firefox"\necho "qt6-base %s/apps/qt.desktop"\n' "$t" "$t" > "$t/bin/pacman"; chmod +x "$t/bin/pacman"
+export TAKUMI_APPLICATIONS=$t/apps
+c=$(takumi update changes --json)
+check "four groups in order: Takumi, your apps, the system, underneath" '[[ "$(jq -c "[.groups[] | .id + \"=\" + (.items | map(.package) | join(\",\"))]" <<< "$c")" == "[\"takumi=takumi-shell\",\"apps=firefox\",\"system=mesa,linux\",\"underneath=qt6-base,zlib\"]" ]]'
+check "an app by the name its entry gives; a hidden entry is no app; the kernel by its name" '[[ "$(jq -r "[.groups[].items[].name] | join(\"|\")" <<< "$c")" == "Takumi'"'"'s desktop|Firefox|Graphics drivers (Mesa)|The Linux kernel|qt6-base|zlib" ]]'
+check "how far each moves: major, minor, rebuild (an epoch and the release do not count)" '[[ "$(jq -r "[.groups[].items[] | .package + \"=\" + .step] | join(\" \")" <<< "$c")" == "takumi-shell=minor firefox=major mesa=minor linux=minor qt6-base=major zlib=rebuild" ]]'
+check "the count is the look's; no Takumi change without a newer commit" '[[ "$(jq -c "[.count, .takumi]" <<< "$c")" == "[6,null]" ]]'
+out=$(takumi update changes)
+check "at a terminal: a sentence, then each group with its versions" '[[ "$(head -n 1 <<< "$out")" == "6 updates are waiting" ]] && grep -q "^Your apps · 1$" <<< "$out" && grep -qE "^  Firefox +132.0-1  →  133.0-1  major$" <<< "$out" && grep -qE "^  zlib .*rebuilt$" <<< "$out"'
+check "nothing installed here yet: --last says so" '[[ "$(takumi update changes --last)" == "No update has been installed here yet" && "$(takumi update changes --last --json | jq -c .count)" == 0 ]]'
+jq '. + {room: "20261109-100000", when: 1794218400}' <<< "$c" > "$state/updates-last.json"
+check "--last reads what the last update kept" '[[ "$(takumi update changes --last | head -n 1)" == "6 changes in this system · installed 2026-11-09" ]]'
+echo 20261109-100000 > "$FAKE/current"
+check "a list counted against another system is stale" '[[ "$(takumi update changes --json | jq -c .count)" == 0 ]]'
+check "a usage error: 2" 'rc=0; takumi update changes --frob >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]]'
+unset TAKUMI_APPLICATIONS; rm -f "$t/bin/pacman"
+
+# The step file (update_step in lib/update.sh) and pacman's lines, read by takumi update watch.
+( . lib/update.sh; update_room=20261222-031500; update_step upgrade )
+p="$XDG_RUNTIME_DIR/takumi/update.json"
+check "a step is written with its room, its process and when it began" '[[ "$(jq -c "[.step, .room, .end, (.pid | type), (.started == .since)]" "$p")" == "[\"upgrade\",\"20261222-031500\",\"\",\"number\",true]" ]]'
+( . lib/update.sh; update_started=5; update_step_close 1 )
+check "an update that stops without saying how has failed, in words" '[[ "$(jq -r .end "$p")" == failed && "$(jq -r .why "$p")" == "The update stopped. Nothing changed; your system is as it was." ]]'
+mkdir -p "$state"
+printf '%s\n' ":: Starting full system upgrade..." "Packages (3) firefox-133.0-1  linux-6.11.6-1  zlib-1.3.1-2" ":: Retrieving packages..." \
+  " firefox-133.0-1-x86_64 downloading..." " linux-6.11.6-1-x86_64 downloading..." "checking keyring..." ":: Processing package changes..." \
+  "(1/3) upgrading firefox                    [####] 100%" "(2/3) upgrading linux" > "$state/update.log"
+jq -cn --argjson pid $$ '{step: "upgrade", since: 1, started: 1, pid: $pid, room: "r", end: "", why: ""}' > "$p"
+w=$(takumi update watch --json)
+check "watch: packages from pacman's own lines, and live while its process runs ($w)" '[[ "$(jq -c "[.live, .total, .downloaded, .installed, .doing, (.lines | length), .lines[-1]]" <<< "$w")" == "[true,3,2,2,\"upgrading linux\",8,\"(2/3) upgrading linux\"]" ]]'
+printf '%s\n' "Packages (2) a-1 b-1" "upgrading a..." "upgrading b..." ":: Running post-transaction hooks..." "(1/4) Updating icon theme caches..." > "$state/update.log"
+check "watch: pacman without a terminal, then its hooks" '[[ "$(takumi update watch --json | jq -c "[.total, .installed, .doing]")" == "[2,2,\"Updating icon theme caches\"]" ]]'
+jq -cn '{step: "upgrade", since: 1, started: 1, pid: 999999, room: "r", end: "", why: ""}' > "$p"
+check "watch: a step file whose process is gone is not live" '[[ "$(takumi update watch --json | jq -c .live)" == false ]]'
+jq -cn '{step: "", since: 1, started: 1, pid: 1, room: "r", end: "failed", why: "There is not enough space on the disk for the update."}' > "$p"
+check "watch at a terminal, after a failure: why" '[[ "$(takumi update watch)" == "The last update did not finish: There is not enough space on the disk for the update." ]]'
+rm -f "$p"
+check "watch with nothing running says how to start one" '[[ "$(takumi update watch)" == "No update is being prepared. takumi update starts one" ]]'
+check "takumi update writes every step, keeps what went in before it is ready, and closes the step file" 'for s in space takumi snapshot upgrade install stage migrate; do grep -q "update_step $s" commands/update/main || exit 1; done; grep -q "trap .update_step_close" commands/update/main && [[ "$(grep -n "keep_changes \"\$room\"" commands/update/main | cut -d: -f1)" -lt "$(grep -n "^update_step \"\" ready" commands/update/main | cut -d: -f1)" ]]'
+check "the Palette opens Updates while updates wait" '[[ "$(takumi palette time update | jq -r "select(.id == \"update:open\") | .run | join(\" \")")" == "takumi update open" ]] || [[ ! -s "$state/updates.json" ]]'
 
 echo "   $n update checks against fake checkupdates, NetworkManager and systemd"
 exit $status

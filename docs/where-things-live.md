@@ -351,6 +351,18 @@ lib/connections.sh                                    /usr/share/takumi/lib/    
 
 It keeps no file: what it shows is read from this computer while the window is open. See [connections.md](connections.md).
 
+<!-- Updates -->
+## Updates
+
+```
+shell/apps/updates.qml, shell/apps/Updates/   /usr/share/takumi/shell/apps/        the window, run by takumi update open (qs -p)
+~/.local/state/takumi/updates-list.txt        what the last look found, a line a package (takumi update changes)
+~/.local/state/takumi/updates-last.json       what the last update brought (takumi update changes --last)
+$XDG_RUNTIME_DIR/takumi/update.json           the step an update is on, and how it ended (takumi update watch)
+```
+
+See [updates.md](updates.md#the-updates-window).
+
 <!-- Terminal -->
 ## Terminal
 

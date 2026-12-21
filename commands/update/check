@@ -38,6 +38,8 @@ important() {
     esac
   done | awk '!seen[$0]++' | jq -Rsc 'split("\n") | map(select(length > 0))'
 }
+# keep_list <lines>: what checkupdates found, for takumi update changes (docs/updates.md, "What changes").
+keep_list() { mkdir -p "$state"; printf '%s\n' "$1" > "$state/updates-list.txt.tmp" && mv "$state/updates-list.txt.tmp" "$state/updates-list.txt"; }
 write() {  # <count> <important as JSON> <checked>
   mkdir -p "$state"
   jq -cn --argjson count "$1" --argjson important "$2" --argjson checked "$3" --argjson ready "$ready" --arg room "$cur" --arg source "$remote" \
@@ -57,7 +59,7 @@ count=$(updates_get count); count=${count:-0}
 checked=$(updates_get checked); checked=${checked:-0}
 imp=$(jq -c '.important // []' "$updates_file" 2>/dev/null || echo '[]')
 # The running room is not the one counted against: an update was used or undone, so the count is stale.
-if [[ -n "$(updates_get room)" && "$(updates_get room)" != "$cur" ]]; then count=0; checked=0; remote=''; imp='[]'; fi
+if [[ -n "$(updates_get room)" && "$(updates_get room)" != "$cur" ]]; then count=0; checked=0; remote=''; imp='[]'; rm -f "$state/updates-list.txt"; fi
 
 if [[ $mode == local ]]; then
   # Recounted against the package lists the last look fetched (checkupdates --nosync, no network): after an
@@ -67,6 +69,7 @@ if [[ $mode == local ]]; then
     if (( rc == 0 || rc == 2 )); then
       list=$(grep -e ' -> ' <<< "$out" || true)
       count=$(grep -c . <<< "$list" || true)
+      keep_list "$list"
       # Older caches only recorded the name. Keep it until the next complete check.
       if [[ -n "$remote" && "$remote" != "$(source_installed)" ]] ||
          { [[ -z "$remote" ]] && jq -e 'index("Takumi itself") != null' <<< "$imp" >/dev/null; }; then
@@ -97,6 +100,7 @@ case $rc in
 esac
 list=$(grep -e ' -> ' <<< "$out" || true)
 n=$(grep -c . <<< "$list" || true)
+keep_list "$list"
 # Takumi itself: a commit the system in use was not installed from counts as one update, named first
 # (takumi update fetch --check asks the repository and changes nothing).
 rc=0; result=$(takumi update fetch --check 2>/dev/null) || rc=$?

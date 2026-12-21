@@ -270,3 +270,29 @@ update_unlisted() {
 update_human() {
   awk -v k="${1:-0}" 'BEGIN { if (k >= 1048576) printf "%.1f GB\n", k / 1048576; else if (k >= 1024) printf "%d MB\n", k / 1024; else print "under 1 MB" }'
 }
+
+# The update being prepared, for the Updates window (docs/updates.md, "Watching an update"): one JSON object in
+# $XDG_RUNTIME_DIR/takumi/update.json, rewritten at every step by takumi update. It holds the step (space,
+# takumi, snapshot, upgrade, install, stage, migrate), when the update and the step began, the process (so a
+# reader knows a file left by one that was killed), the room being made or "in place", and at the end how it
+# ended (ready, done, failed) and in a sentence why. The window reads pacman's own lines from update.log for
+# the packages themselves.
+update_progress_file() { printf '%s\n' "${XDG_RUNTIME_DIR:-/tmp}/takumi/update.json"; }
+update_started=""; update_room=""; update_ended=""
+# update_step <step> [end] [why]
+update_step() {
+  local f now; f=$(update_progress_file); now=$(date +%s)
+  command -v jq >/dev/null 2>&1 || return 0
+  mkdir -p "$(dirname "$f")" 2>/dev/null || return 0
+  [[ -n "$update_started" ]] || update_started=$now
+  [[ -z "${2:-}" ]] || update_ended=$2
+  jq -cn --arg step "$1" --arg end "${2:-}" --arg why "${3:-}" --arg room "$update_room" --argjson pid "$$" \
+    --argjson started "$update_started" --argjson since "$now" \
+    '{step: $step, since: $since, started: $started, pid: $pid, room: $room, end: $end, why: $why}' > "$f.tmp" 2>/dev/null &&
+    mv "$f.tmp" "$f" 2>/dev/null || true
+}
+# update_step_close <exit status>: from an EXIT trap: an update that ended without saying how stopped.
+update_step_close() {
+  [[ -n "$update_started" && -z "$update_ended" ]] || return 0
+  if [[ "$1" == 0 ]]; then update_step "" done; else update_step "" failed "The update stopped. Nothing changed; your system is as it was."; fi
+}

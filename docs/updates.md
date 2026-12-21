@@ -11,16 +11,88 @@ too, and the update is one restart away.
 In the bar, updates have a door of their own beside the status marks, from
 the moment the daily look finds some until they are used. While updates wait
 it is the arrow and how many ("↓ 3"), in the same quiet ink as the other
-marks; resting on it says "3 updates wait · press to update", and a press
-opens the update rows below. When a new system is ready it turns to the
-accent with the words **Restart to update**, and a press offers Restart. The
-daily look also says it once in the Core, and the bar keeps saying it until
-you act.
+marks; resting on it says "3 updates wait · press to see what changes". When
+a new system is ready it turns to the accent with the words **Restart to
+update**. Either way a press opens Updates (below). The daily look also says
+it once in the Core, and the bar keeps saying it until you act.
+
+## The Updates window
+
+`takumi update open` (the bar's door, or "See what the update changes" in the
+Palette) opens one window that follows an update from start to end
+(`shell/apps/updates.qml`, `shell/apps/Updates/`):
+
+- **Waiting.** The count is the large number, with a line of what is in it
+  ("Takumi itself · 4 apps · the kernel · 12 libraries and tools") and one
+  thing to press: **Prepare the update**. Under it, every change (below).
+- **Preparing.** The steps on a rail: room on the disk, Takumi itself, a new
+  system beside yours, downloading and installing, Takumi's new version, ready
+  to start, your settings. The step it is on is in the accent with its own
+  clock, and the whole update has one too. Every package is a tick that turns
+  half ink once downloaded and full ink once installed; the one being
+  installed is in the accent, and the count of installed packages is the large
+  number. pacman's own last lines are under it, as they are. A question on
+  the way (try again, free up space) is asked here, in amber.
+- **Ready.** Restart now, and what is in the new system.
+- **Did not finish.** Why, in its sentence (below, "When an update fails"),
+  Try again, Free up space when that is the cause, and the log.
+- **Up to date.** When it last looked, Look now, and what the last update
+  brought.
+
+Pressing Prepare runs `takumi update` as a conversation in the window
+(`shell/apps/Shared/Conversation.qml`, which Computer Health uses too). Your
+password is asked by the Core. An update started elsewhere, from the Palette
+or a terminal, is watched the same way. Closing the window while its own
+update runs only hides it: the update goes on, and the window ends with it.
+
+## What changes
+
+`takumi update changes` says what the waiting update changes, and
+`takumi update changes --last` says what the last one brought. `--json` gives
+the same for the window. It reads the list the last look kept
+(`~/.local/state/takumi/updates-list.txt`, checkupdates' lines) into four
+groups:
+
+| Group | What is in it |
+|---|---|
+| Takumi itself | Takumi's own changes since the version installed, one sentence each (its commit subjects, `git log`), and its packages: `takumi-*`, niri, Quickshell |
+| Your apps | packages that bring an app you can open: a desktop entry that shows, by the name it gives (`pacman -Ql`) |
+| The system | the kernel, firmware, graphics and NVIDIA drivers, processor fixes, systemd, the C library, pacman, sound, network and Bluetooth |
+| Underneath | everything else: libraries and tools, folded in the window |
+
+Every package has its exact versions, and how far it moves when that is
+news: **major** when its first number changes, **rebuilt** when it is the same
+version built again. In the window, `--fetch` brings Takumi's new commits into
+your copy first when they are not there yet (`git fetch`: nothing else
+changes). When the new system is ready, or an update in place is done,
+`takumi update` keeps what went in, with the room and the time, in
+`~/.local/state/takumi/updates-last.json`.
+
+## Watching an update
+
+`takumi update` writes the step it is on to
+`$XDG_RUNTIME_DIR/takumi/update.json`: the step, when the step and the update
+began, its process, the room (or "in place"), and at the end how it ended
+(`ready`, `done`, `failed`) and why (`update_step` in `lib/update.sh`). A
+failure writes its sentence there too, and an update that ends without saying
+how is written down as stopped.
+
+`takumi update watch` reads that file and pacman's own lines in
+`~/.local/state/takumi/update.log`: "Packages (42)" for the total, each
+"downloading…", and each "(12/42) upgrading firefox" (or "upgrading
+firefox..." where pacman has no terminal). In a terminal it draws the steps
+as dots, a bar with a cell for every package, and what pacman does now, and
+redraws until the update ends. `--json` gives one reading, which the window
+asks for again while an update runs. At a terminal, `takumi update` itself
+prints what changes before it asks, and each step stands out from pacman's
+lines.
 
 Type "update" in the Palette. The rows come from `commands/palette/time`:
 
 | When | Row | Enter |
 |---|---|---|
+| updates are waiting | See what the update changes · Takumi itself, your apps and the system, each with its versions | `takumi update open` |
+| none are, after an update | What the last update brought | `takumi update open` |
 | updates are waiting | Update Takumi · 42 waiting · Firefox and the Takumi kernel among them · yours is not touched until you restart | `takumi update` (asks first) |
 | none are | No updates waiting · Looked at 09:12 · Enter to verify the desktop | `takumi update check` |
 | it never looked | Update Takumi, and Look for updates | either |
@@ -242,6 +314,9 @@ takumi update check [--auto|--local]    look now; --auto as the timer does; --lo
 takumi update prepare on|off|status     prepare updates on the charger
 takumi update clean                     free up space
 takumi update fetch [--check]           Takumi's own code: bring your copy to the newest; --check only asks
+takumi update changes [--last] [--json] [--fetch]   what the waiting update changes, or what the last one brought
+takumi update watch [--json]            the update being prepared: its steps and every package, live
+takumi update open                      the Updates window
 ```
 
 | Exit | `update check` | `update prepare` | `update clean` |
@@ -265,6 +340,12 @@ standing in for GitHub: the disc's copy replaced and kept, a checkout moved
 forward, your own changes and a copy gone its own way left alone, no answer,
 the daily look counting Takumi itself, and the order in which `takumi update`
 fetches, copies, upgrades, installs and stages.
+
+`test/updates` also runs `takumi update changes` against a fake list and a
+fake `pacman -Ql` (its groups, names and how far each package moves, at a
+terminal and as JSON, and a stale list), the step file `update_step` writes,
+and `takumi update watch` against pacman's lines with and without a terminal,
+a step file whose process is gone, and a failure.
 
 `test/updates` runs on any machine with fake checkupdates, NetworkManager,
 systemd, flock and notify-send: the count and the names a person knows, no

@@ -898,17 +898,18 @@ Item {
             Label { anchors.verticalCenter: parent.verticalCenter; text: rest.niri.layoutShort(rest.niri.layout); font.pixelSize: Style.restSmall; font.weight: Font.DemiBold; dim: Style.textDim }
         }
         // Updates, a door of their own, never a dot to find. Waiting: the arrow and how many, in the quiet ink of
-        // the other marks; a press opens the update in the Core. Ready (a new system prepared): the one thing to
-        // do, in the accent, with the word for it; a press offers Restart.
+        // the other marks. Ready (a new system prepared): the one thing to do, in the accent, with the word for
+        // it. Either way a press opens Updates (takumi update open): what changes, the update being made, and
+        // Restart now once it is ready.
         Segment {
             id: updateSeg
             readonly property bool ready: rest.poll.updateReady
             visible: ready || rest.poll.updates > 0
             pad: Style.space(9)
             hint: ready ? Words.tr("Update ready, restart to use it")
-                        : Words.n(rest.poll.updates, "{n} update waits", "{n} updates wait") + " · " + Words.tr("press to update")
+                        : Words.n(rest.poll.updates, "{n} update waits", "{n} updates wait") + " · " + Words.tr("press to see what changes")
             onHoveredChanged: rest.hover(updateSeg, hovered)
-            onClicked: rest.searchRequested(["update", "restart"][ready ? 1 : 0])   // Palette words, as the other doors use
+            onClicked: Quickshell.execDetached(["takumi", "update", "open"])
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 name: updateSeg.ready ? "restart" : "down"; size: Style.restIcon

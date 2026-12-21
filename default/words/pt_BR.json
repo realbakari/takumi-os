@@ -3768,7 +3768,6 @@
   "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "Adicionar uma cidade aos seus relógios, no Relógio e em Hoje (as três primeiras), com quanto está adiantada ou atrasada",
   "Take a city out of your clocks, in Clock and in Today": "Tirar uma cidade dos seus relógios, no Relógio e em Hoje",
   "{n} update waits": "{n} atualização aguarda",
-  "press to update": "pressione para atualizar",
   "Restart to update": "Reiniciar para atualizar",
   "Could not read your calendar": "Não foi possível ler sua agenda",
   "Could not read your people": "Não foi possível ler seus contatos",
@@ -3906,5 +3905,93 @@
   "It holds {n} hidden character, shown below as ⟨U+…⟩": {
     "one": "Contém {n} caractere oculto, mostrado abaixo como ⟨U+…⟩",
     "other": "Contém {n} caracteres ocultos, mostrados abaixo como ⟨U+…⟩"
+  },
+  "A new system beside yours": "Um sistema novo ao lado do seu",
+  "A new version of Takumi's desktop and commands": "Uma nova versão da área de trabalho e dos comandos do Takumi",
+  "Did not finish": "Não terminou",
+  "Downloading and installing": "Baixando e instalando",
+  "Fold": "Recolher",
+  "It is built beside the system you use, which is not touched until you restart. If the new one does not start, you are back on this one.": "Ele é montado ao lado do sistema que você usa, que não é tocado até você reiniciar. Se o novo não iniciar, você volta para este.",
+  "Later": "Depois",
+  "Libraries and tools the apps above stand on: {names}": "Bibliotecas e ferramentas em que os apps acima se apoiam: {names}",
+  "Look now": "Verificar agora",
+  "Looking for updates": "Procurando atualizações",
+  "No update has been installed here yet": "Nenhuma atualização foi instalada aqui ainda",
+  "No update is being prepared. takumi update starts one": "Nenhuma atualização sendo preparada. takumi update inicia uma",
+  "Nothing changed; your system is as it was.": "Nada mudou; seu sistema está como estava.",
+  "Nothing is waiting: Takumi is up to date": "Nada pendente: o Takumi está atualizado",
+  "Open the log": "Abrir o registro",
+  "Prepare it?": "Preparar?",
+  "Prepare the update": "Preparar a atualização",
+  "Preparing a new system": "Preparando um sistema novo",
+  "Preparing the update": "Preparando a atualização",
+  "Ready to restart": "Pronto para reiniciar",
+  "Ready to start": "Pronto para iniciar",
+  "Ready · restart to use it": "Pronto · reinicie para usar",
+  "Ready: restart to use the new system": "Pronto: reinicie para usar o sistema novo",
+  "Room on the disk": "Espaço no disco",
+  "Show them": "Mostrar",
+  "Takumi itself": "O próprio Takumi",
+  "Takumi's new version": "A nova versão do Takumi",
+  "The last update did not finish: {why}": "A última atualização não terminou: {why}",
+  "The last update is done": "A última atualização foi concluída",
+  "The last update is ready: restart to use it": "A última atualização está pronta: reinicie para usar",
+  "The new system starts the next time you restart. If it does not start, you are back on this one.": "O sistema novo inicia na próxima vez que você reiniciar. Se não iniciar, você volta para este.",
+  "The system": "O sistema",
+  "The update did not finish": "A atualização não terminou",
+  "The update stopped": "A atualização parou",
+  "Underneath": "Por baixo",
+  "Up to date": "Atualizado",
+  "Updating this system": "Atualizando este sistema",
+  "Waiting for the list of packages": "Aguardando a lista de pacotes",
+  "What changes": "O que muda",
+  "What is in the new system": "O que há no sistema novo",
+  "What the last update brought": "O que a última atualização trouxe",
+  "What the last update brought, {day}": "O que a última atualização trouxe, {day}",
+  "What the update changes could not be read": "Não foi possível ler o que a atualização muda",
+  "Yes": "Sim",
+  "Your settings": "Suas configurações",
+  "and {n} more · takumi update changes --json lists them all": "e mais {n} · takumi update changes --json lista todos",
+  "installed": "instalados",
+  "installed {day}": "instalada em {day}",
+  "looked at {time}": "verificado às {time}",
+  "major": "grande",
+  "of {total} installed": "de {total} instalados",
+  "press to see what changes": "pressione para ver o que muda",
+  "rebuilt": "recompilado",
+  "the kernel": "o kernel",
+  "{n} downloaded": "{n} baixados",
+  "{n} of {total} installed": "{n} de {total} instalados",
+  "and {n} more change": {
+    "one": "e mais {n} mudança",
+    "other": "e mais {n} mudanças"
+  },
+  "update waiting": {
+    "one": "atualização pendente",
+    "other": "atualizações pendentes"
+  },
+  "{n} app": {
+    "one": "{n} app",
+    "other": "{n} apps"
+  },
+  "{n} change in this system": {
+    "one": "{n} mudança neste sistema",
+    "other": "{n} mudanças neste sistema"
+  },
+  "{n} library or tool": {
+    "one": "{n} biblioteca ou ferramenta",
+    "other": "{n} bibliotecas e ferramentas"
+  },
+  "{n} part of the system": {
+    "one": "{n} parte do sistema",
+    "other": "{n} partes do sistema"
+  },
+  "{n} update is waiting": {
+    "one": "{n} atualização pendente",
+    "other": "{n} atualizações pendentes"
+  },
+  "{n} update": {
+    "one": "{n} atualização",
+    "other": "{n} atualizações"
   }
 }

@@ -3696,7 +3696,6 @@
   "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "都市を時計に追加します。時計と今日 (最初の 3 つ) に、時差とともに表示されます",
   "Take a city out of your clocks, in Clock and in Today": "都市を時計から外します (時計と今日)",
   "{n} update waits": "{n} 件のアップデートが待っています",
-  "press to update": "押してアップデート",
   "Restart to update": "再起動してアップデート",
   "Could not read your calendar": "カレンダーを読み込めませんでした",
   "Could not read your people": "連絡先を読み込めませんでした",
@@ -3828,5 +3827,85 @@
   },
   "It holds {n} hidden character, shown below as ⟨U+…⟩": {
     "other": "{n} 個の隠し文字を含みます。下に ⟨U+…⟩ として表示しています"
+  },
+  "A new system beside yours": "今のシステムの隣に新しいシステム",
+  "A new version of Takumi's desktop and commands": "Takumi のデスクトップとコマンドの新しいバージョン",
+  "Did not finish": "完了しませんでした",
+  "Downloading and installing": "ダウンロードとインストール",
+  "Fold": "たたむ",
+  "It is built beside the system you use, which is not touched until you restart. If the new one does not start, you are back on this one.": "使っているシステムの隣に作られ、再起動するまで今のシステムには触れません。新しいシステムが起動しなければ、今のシステムに戻ります。",
+  "Later": "あとで",
+  "Libraries and tools the apps above stand on: {names}": "上のアプリが土台にしているライブラリとツール: {names}",
+  "Look now": "今すぐ確認",
+  "Looking for updates": "アップデートを確認中",
+  "No update has been installed here yet": "まだここにはアップデートがインストールされていません",
+  "No update is being prepared. takumi update starts one": "準備中のアップデートはありません。takumi update で始めます",
+  "Nothing changed; your system is as it was.": "何も変わっていません。システムは元のままです。",
+  "Nothing is waiting: Takumi is up to date": "待っているものはありません。Takumi は最新です",
+  "Open the log": "ログを開く",
+  "Prepare it?": "準備しますか?",
+  "Prepare the update": "アップデートを準備",
+  "Preparing a new system": "新しいシステムを準備中",
+  "Preparing the update": "アップデートを準備中",
+  "Ready to restart": "再起動の準備ができました",
+  "Ready to start": "起動の準備",
+  "Ready · restart to use it": "準備完了 · 再起動して使う",
+  "Ready: restart to use the new system": "準備完了: 再起動すると新しいシステムを使えます",
+  "Room on the disk": "ディスクの空き",
+  "Show them": "表示する",
+  "Takumi itself": "Takumi 本体",
+  "Takumi's new version": "Takumi の新しいバージョン",
+  "The last update did not finish: {why}": "前回のアップデートは完了しませんでした: {why}",
+  "The last update is done": "前回のアップデートは完了しました",
+  "The last update is ready: restart to use it": "前回のアップデートの準備ができました: 再起動して使います",
+  "The new system starts the next time you restart. If it does not start, you are back on this one.": "新しいシステムは次の再起動で起動します。起動しなければ、今のシステムに戻ります。",
+  "The system": "システム",
+  "The update did not finish": "アップデートは完了しませんでした",
+  "The update stopped": "アップデートは止まりました",
+  "Underneath": "その下",
+  "Up to date": "最新",
+  "Updating this system": "このシステムを更新中",
+  "Waiting for the list of packages": "パッケージの一覧を待っています",
+  "What changes": "変わるもの",
+  "What is in the new system": "新しいシステムに入っているもの",
+  "What the last update brought": "前回のアップデートで来たもの",
+  "What the last update brought, {day}": "前回のアップデートで来たもの（{day}）",
+  "What the update changes could not be read": "アップデートで変わるものを読み取れませんでした",
+  "Yes": "はい",
+  "Your settings": "あなたの設定",
+  "and {n} more · takumi update changes --json lists them all": "ほか {n} 件 · takumi update changes --json ですべて表示",
+  "installed": "インストール済み",
+  "installed {day}": "{day} にインストール",
+  "looked at {time}": "{time} に確認",
+  "major": "メジャー",
+  "of {total} installed": "/ {total} インストール済み",
+  "press to see what changes": "押すと変わるものを表示",
+  "rebuilt": "再ビルド",
+  "the kernel": "カーネル",
+  "{n} downloaded": "{n} 件ダウンロード済み",
+  "{n} of {total} installed": "{total} 件中 {n} 件インストール済み",
+  "and {n} more change": {
+    "other": "ほか {n} 件の変更"
+  },
+  "update waiting": {
+    "other": "件のアップデートが待機中"
+  },
+  "{n} app": {
+    "other": "{n} 個のアプリ"
+  },
+  "{n} change in this system": {
+    "other": "このシステムの変更 {n} 件"
+  },
+  "{n} library or tool": {
+    "other": "ライブラリとツール {n} 個"
+  },
+  "{n} part of the system": {
+    "other": "システムの部品 {n} 個"
+  },
+  "{n} update is waiting": {
+    "other": "{n} 件のアップデートが待機中"
+  },
+  "{n} update": {
+    "other": "{n} 件のアップデート"
   }
 }

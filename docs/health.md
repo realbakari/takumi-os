@@ -150,7 +150,7 @@ health disks` exits as `takumi drive health` does.
 ## The window
 
 `shell/apps/health.qml` with its parts in `shell/apps/Health/`: the state
-(`HealthState.qml`), a conversation (`Talk.qml`), the list's rows
+(`HealthState.qml`), a conversation (`shell/apps/Shared/Conversation.qml`, shared with Updates), the list's rows
 (`AreaRow.qml`), the part on show (`Detail.qml`), a verb at work
 (`RunView.qml`), the report's sheet (`ReportSheet.qml`), and its own sizes
 (`Sizes.qml`). Its title is "Computer Health", the app entry's name, which is
