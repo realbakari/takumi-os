@@ -125,11 +125,8 @@ Singleton {
     readonly property int menuWidth:      space(280)  // a window's menu above its mark
     readonly property int menuRow:        space(36)
     readonly property int handleHeight:   space(36)   // a floating window's handle, in the gap above it (Core/Handle.qml)
-    readonly property int handleControl:  space(24)   // its three controls: inset 6 px, so their curve matches the bar's
+    readonly property int handleControl:  space(24)   // its controls: inset 6 px, so their curve matches the bar's
     readonly property int handleWords:    space(220)
-    readonly property int handleLight:    space(22)   // one of its controls: close, minimise, fill
-    readonly property int handleLightGap: space(4)
-    readonly property int handleLightMark: space(12)   // the permanent mark in a control
     readonly property int messagesWidth:  space(460)  // Everything today: what apps said, by app
     readonly property int messageRow:     space(52)   // a message: its title and first line
     readonly property int emblemLock:     space(34)

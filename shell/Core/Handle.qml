@@ -1,4 +1,5 @@
-// A floating window's handle combines a three-light control bank, a stable drag grip and a return to the strip.
+// A floating window's handle: a stable drag grip that reads the app and its size, a return to the strip and the
+// shell's one set of window controls (Parts/WindowControls.qml).
 // Minimise parks the window on the last workspace. The Core keeps its place until it is restored.
 // Where the window is comes from niri's event stream (Sources/Niri.qml: layout.tile_pos_in_workspace_view, which
 // niri gives only floating windows). Every action goes through takumi window act (commands/window/act). A move is
@@ -113,15 +114,6 @@ PanelWindow {
         color: Theme.withAlpha(Theme.surface, Style.coreFillOpen)
         border.width: Style.hairline; border.color: win.dragging ? Theme.accentTint(Style.rimLit) : Theme.tint(Style.rimTop)
         Behavior on border.color { ColorAnimation { duration: Style.recolor } }
-        Rectangle {
-            anchors.fill: parent; anchors.margins: Style.hairline
-            radius: height / 2
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.tint(Style.fillField) }
-                GradientStop { position: 1; color: Theme.accentTint(Style.fillSelected) }
-            }
-        }
         Elevation { anchors.fill: parent; radius: parent.radius; level: 8; z: -1 }
         // It explains a change of focus, so the fade stays with reduced motion; it does not travel to its place:
         // the window does not wait for it.
@@ -151,65 +143,17 @@ PanelWindow {
             onTranslationChanged: if (active) win.moved = Qt.point(activeTranslation.x, activeTranslation.y)
         }
 
-        // Each light has a visible symbol as well as its own colour, including at rest.
         Row {
             id: row
             anchors.centerIn: parent
             spacing: Style.stepSnug
-
-            Row {
-                id: lights
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.handleLightGap
-                leftPadding: Style.stepTight
-                component Light: Rectangle {
-                    id: light
-                    property color ink
-                    property string glyph: ""
-                    property string word: ""
-                    // What it put in the reading, so it takes back its own words even after they changed under the
-                    // pointer (green says "Back to its size" once the window fills), and says the new ones at once.
-                    property string said: ""
-                    onWordChanged: if (said !== "" && win.hint === said) { said = Words.tr(word); win.hint = said; }
-                    signal pressed()
-                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                    width: Style.handleLight; height: width; radius: Style.stepSnug
-                    color: Theme.withAlpha(ink, lightArea.pressed ? Style.rimLit : lightArea.containsMouse ? Style.rimTop : Style.fillTileOn)
-                    border.width: Style.hairline; border.color: Theme.withAlpha(ink, lightArea.containsMouse ? Style.rimLit : Style.rimTop)
-                    Behavior on color { ColorAnimation { duration: Style.recolor } }
-                    scale: lightArea.pressed ? Style.press : 1
-                    Behavior on scale { NumberAnimation { duration: Style.quick; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
-                    Accessible.role: Accessible.Button
-                    Accessible.name: Words.tr(word)
-                    Accessible.onPressAction: light.pressed()
-                    Icon {
-                        anchors.centerIn: parent
-                        name: light.glyph
-                        size: Style.handleLightMark
-                        color: Theme.foreground
-                    }
-                    MouseArea {
-                        id: lightArea
-                        anchors.fill: parent; anchors.margins: -Style.stepHair
-                        hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onContainsMouseChanged: {
-                            if (containsMouse) { light.said = Words.tr(light.word); win.hint = light.said; }
-                            else { if (win.hint === light.said) win.hint = ""; light.said = ""; }
-                        }
-                        onClicked: light.pressed()
-                    }
-                }
-                Light { ink: Theme.red; glyph: "cross"; word: "Close"; onPressed: win.act("close") }
-                Light { ink: Theme.yellow; glyph: "minus"; word: "Minimise"; onPressed: win.act("minimise") }
-                Light { ink: Theme.green; glyph: win.filled ? "unfill" : "fill"; word: win.filled ? "Back to its size" : "Fill the screen"; onPressed: win.act("fill") }
-            }
 
             // The reading: its name and its size, or what the control under the pointer does. It keeps the width of
             // its longest words, so a hover never moves the controls out from under the pointer.
             Item {
                 id: gripWords
                 readonly property real available: win.width - Style.gap * 2 - Style.stepItem * 2
-                                                 - lights.width - toStrip.width - row.spacing * 2
+                                                 - controls.width - toStrip.width - row.spacing * 2
                 // Only the resting words determine geometry. Hints never shift a control under the pointer.
                 width: Math.max(0, Math.min(available, Style.handleWords, Math.max(
                     Math.ceil(longest.advanceWidth), Math.ceil(nameMeasure.advanceWidth) + sizeLabel.implicitWidth + Style.stepGroup)))
@@ -259,6 +203,22 @@ PanelWindow {
                     size: Style.iconSmall
                     color: toStrip.hovered ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
+            }
+
+            // The window's controls, close last, as every Takumi window has them. Their words show in the reading.
+            WindowControls {
+                id: controls
+                anchors.verticalCenter: parent.verticalCenter
+                size: Style.handleControl
+                filled: win.filled
+                property string said: ""
+                onHinted: words => {
+                    if (words !== "") { said = words; win.hint = words; }
+                    else { if (win.hint === said) win.hint = ""; said = ""; }
+                }
+                onMinimise: win.act("minimise")
+                onFill: win.act("fill")
+                onClose: win.act("close")
             }
         }
     }

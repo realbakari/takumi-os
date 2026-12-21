@@ -209,6 +209,11 @@ boundary between floating controls and work content:
   report) is `Parts/Sheet.qml`: the window dims under the Core's scrim, and
   the card stands centred at `coreOpenRadius`, growing a little from the
   middle; a press on the dim or Escape closes it.
+- **One set of window controls:** Takumi's own windows and a floating
+  window's handle end with `Parts/WindowControls.qml`: minimise, fill the
+  screen (back to its size once filled) and close, close last, marks in ink
+  that are dim at rest and full under the pointer. None is coloured: none
+  fails or waits on you.
 - **Restraint:** no gradients on controls, and none behind open surfaces.
   Washes are faint (4 to 10% of the foreground or the accent) and lines are
   one pixel. The accent is spent only where it means something: the selected

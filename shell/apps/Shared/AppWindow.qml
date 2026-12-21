@@ -101,47 +101,14 @@ Window {
                     color: frame.sentenceFailed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
                 }
             }
-            Row {
+            // The shell's one set of window controls (Parts/WindowControls.qml), close last.
+            WindowControls {
                 id: controls
                 anchors { right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                spacing: Style.stepHair
-                AppAction {
-                    flat: true
-                    width: Style.space(30); height: width
-                    accessibleName: Words.tr("Minimise")
-                    onClicked: frame.minimise.running = true
-                    Icon { anchors.centerIn: parent; name: "minus"; size: Style.iconSmall; color: Theme.foreground }
-                }
-                AppAction {
-                    flat: true
-                    width: Style.space(30); height: width
-                    readonly property bool zoomed: frame.visibility === Window.Maximized
-                    accessibleName: zoomed ? Words.tr("Back to its size") : Words.tr("Fill the screen")
-                    onClicked: frame.zoom()
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: Style.space(11); height: width
-                        radius: Style.stepHair
-                        color: "transparent"
-                        border.width: Style.hairline
-                        border.color: Theme.foreground
-                        Rectangle {
-                            visible: parent.parent.zoomed
-                            x: -Style.stepHair; y: Style.stepHair
-                            width: parent.width; height: width; radius: parent.radius
-                            color: Theme.surface; border.width: Style.hairline; border.color: Theme.foreground
-                        }
-                    }
-                }
-                AppAction {
-                    id: closeButton
-                    flat: true
-                    width: Style.space(30); height: width
-                    accessibleName: Words.tr("Close window")
-                    // Closing loses nothing (drafts are kept), so it is not red: red is for what fails or destroys.
-                    onClicked: frame.close()
-                    Icon { anchors.centerIn: parent; name: "cross"; size: Style.iconSmall; color: Theme.foreground }
-                }
+                filled: frame.visibility === Window.Maximized
+                onMinimise: frame.minimise.running = true
+                onFill: frame.zoom()
+                onClose: frame.close()
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
         }

@@ -157,12 +157,14 @@ wider side gap if it fits, then falls back to the inside top edge. The Core's ba
   in mono and dimmer than the name. While the pointer is on a control the
   reading says what that control does instead, and it keeps the width of
   its longest words, so the controls never move under the pointer.
-- **The three lights** show permanent symbols for **Close**,
-  **Minimise** and **Fill the screen**. The theme's red, yellow and
-  green tint each control. When the window fills the screen the last
-  symbol changes to **Back to its size**. Double-click the reading
-  to switch between the two sizes.
-- **Put back on the strip** sits at the right.
+- **Put back on the strip**, then the window's controls at the right,
+  the same three every Takumi window has (`Parts/WindowControls.qml`):
+  **Minimise**, **Fill the screen** and **Close window**, close last. Each
+  is a mark in ink, dim at rest and full under the pointer with the
+  hover's fill; none is coloured, since none fails or waits on you. When
+  the window fills the screen, fill becomes **Back to its size**.
+  Double-click the reading to switch between the two sizes. The capsule
+  is the surface's colour alone, with no gradient.
 - **Drag the handle** to move the window. The handle follows the pointer and
   niri is told where the window goes every 33 ms; after you let go, the
   handle stays put for 0.4 s until niri says where the window is.
