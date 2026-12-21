@@ -102,6 +102,14 @@ ShellRoot {
                     TakeButton { glyph: "display"; text: Words.tr("Take the screen"); onClicked: store.take("screen") }
                     TakeButton { glyph: "area"; text: Words.tr("Take an area"); onClicked: store.take("area") }
                     TakeButton { glyph: "window"; text: Words.tr("Take a window"); onClicked: store.take("window") }
+                    // On, the three above count first, a notice a second; the button says it is on, as a switch does.
+                    TakeButton {
+                        glyph: "clock"
+                        text: Words.tr("Count {n} s", { n: Sizes.countIn })
+                        selected: store.counting
+                        accessibleName: Words.tr("Count {n} seconds before a screenshot", { n: Sizes.countIn }) + (store.counting ? ", " + Words.tr("on") : ", " + Words.tr("off"))
+                        onClicked: store.counting = !store.counting
+                    }
                     TakeButton { glyph: "record"; text: Words.tr("Record the screen"); onClicked: store.take("record") }
                     TakeButton { glyph: "person"; text: Words.tr("Record me"); onClicked: store.take("camera") }
                     TakeButton { glyph: "quote"; text: Words.tr("Copy text on screen"); onClicked: store.take("text") }

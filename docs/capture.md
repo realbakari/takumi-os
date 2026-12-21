@@ -30,7 +30,9 @@ niri draws the selection and saves the picture in `~/Pictures/Screenshots`
 shell hears niri's `ScreenshotCaptured` event and the Core shows the picture,
 small, with "Screenshot copied · Saved in Pictures": a press opens it in the
 image viewer, and Mark up beside it opens it to draw on. `takumi screen shot
-[area|window|screen]` does the same from a command. An app asking through the
+[area|window|screen]` does the same from a command; `--in <seconds>` (1 to
+30) counts first, a notice a second, so a menu can be opened or a window
+brought up before it is taken. An app asking through the
 desktop portal for a screenshot or a colour from the screen gets the same
 tools ([approvals.md](approvals.md#screenshots-a-colour-a-picture-for-the-sky)).
 
@@ -408,7 +410,8 @@ elsewhere.
 
 **Taking something new**: the row along the top runs **Take the screen**,
 **Take an area**, **Take a window** (`takumi screen shot <how> --wait`, which
-prints the picture's path once niri has saved it), **Record the screen**
+prints the picture's path once niri has saved it), **Count 5 s** (on, the
+three before it count five seconds first: `--in 5`), **Record the screen**
 (`takumi screen record`, what was chosen last), **Record me** (`takumi video
 camera`) and **Copy text on screen** (`takumi screen text`). The window steps
 aside first, so niri does not take it (a window taken is the one niri focuses
@@ -459,7 +462,7 @@ my last screenshot".
 ## Commands
 
 ```
-takumi screen shot [area|window|screen] [--markup|--wait]    a picture; --markup opens it to mark up, --wait prints its path
+takumi screen shot [area|window|screen] [--markup|--wait] [--in <s>]    a picture; --markup opens it to mark up, --wait prints its path, --in counts first
 takumi screen markup [file]                                   mark up the newest screenshot, or a picture
 takumi screen record [area|screen|stop] [--sound none|computer|mic|both] [--camera]
 takumi screen colour | text | code

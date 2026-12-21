@@ -626,7 +626,6 @@
   "Screen sharing": "Compartilhamento de tela",
   "While you share your screen in a call: show the window you are in, the whole screen, nothing for now, or stop": "Enquanto você compartilha a tela numa chamada: mostrar a janela em que você está, a tela inteira, nada por enquanto, ou parar",
   "Take a screenshot": "Fazer uma captura de tela",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up": "Fazer uma captura de tela: uma área que você desenhar, uma janela ou a tela inteira; com --markup ela abre para marcação",
   "Copy text from the screen": "Copiar texto da tela",
   "Copy the words in an area of the screen you draw": "Copiar as palavras de uma área da tela que você desenhar",
   "Use picture": "Usar foto",
@@ -4017,5 +4016,11 @@
   "Nothing here can play a sound: pw-play and paplay are missing": "Nada aqui pode tocar um som: faltam pw-play e paplay",
   "The test sound needs python3": "O som de teste precisa do python3",
   "Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once": "Manter a bateria abaixo do máximo (80% é a escolha comum) para durar mais anos, deixá-la carregar até 100% de novo, ou carregá-la por completo uma vez",
-  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "Tocar um som de teste curto na saída em uso: o lado esquerdo e depois o direito, para ouvir que os dois funcionam"
+  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "Tocar um som de teste curto na saída em uso: o lado esquerdo e depois o direito, para ouvir que os dois funcionam",
+  "Count {n} s": "Contar {n} s",
+  "Count {n} seconds before a screenshot": "Contar {n} segundos antes de uma captura de tela",
+  "a screenshot of the window in front": "uma captura da janela da frente",
+  "a screenshot of the screen": "uma captura da tela",
+  "then draw the area to keep": "depois desenhe a área a guardar",
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "Fazer uma captura de tela: uma área que você desenha, uma janela ou a tela inteira; com --markup abre para marcar; --in conta antes"
 }

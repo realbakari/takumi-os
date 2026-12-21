@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up
-usage: [area|window|screen] [--markup|--wait]
+summary: Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first
+usage: [area|window|screen] [--markup|--wait] [--in <seconds>]
 example: takumi screen shot window --markup
+example: takumi screen shot screen --in 5
 risk: 0
 title: Take a screenshot
 words: screenshot screen shot capture snip snipping print picture
@@ -12,22 +13,35 @@ set -euo pipefail
 # niri draws the selection, saves the picture in ~/Pictures/Screenshots and copies it; the shell hears it
 # (ScreenshotCaptured) and shows it in the Core, a press away from opening. Super+Shift+3, 4 and 5 do the same
 # from the keyboard (docs/capture.md). With --markup the picture opens to mark up as soon as niri has saved it;
-# with --wait its path is printed then (Capture Studio comes back on it).
+# with --wait its path is printed then (Capture Studio comes back on it). --in <seconds> (1 to 30) counts first, a
+# notice a second, so a menu can be opened or a window brought up: the window shot takes the window in front then.
 # Exit status: 0 taken, or nothing chosen · 1 niri did not take it · 2 usage · 3 --wait, and nothing was taken.
-mode=area after=no
-for a in "$@"; do
-  case "$a" in
-    area | window | screen) mode=$a ;;
+usage() { echo "usage: takumi screen shot [area|window|screen] [--markup|--wait] [--in <seconds>]" >&2; exit 2; }
+mode=area after=no count=0
+while (( $# )); do
+  case "$1" in
+    area | window | screen) mode=$1 ;;
     --markup) after=markup ;;
     --wait) after="wait" ;;
-    *) echo "usage: takumi screen shot [area|window|screen] [--markup|--wait]" >&2; exit 2 ;;
+    --in) [[ "${2:-}" =~ ^[0-9]+$ ]] && (( 10#$2 >= 1 && 10#$2 <= 30 )) || usage; count=$((10#$2)); shift ;;
+    *) usage ;;
   esac
+  shift
 done
 case "$mode" in area) action=screenshot ;; window) action=screenshot-window ;; *) action=screenshot-screen ;; esac
-[[ $after != no ]] || exec niri msg action "$action"
+[[ $after != no || $count -gt 0 ]] || exec niri msg action "$action"
 
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/capture.sh" ]] && { . "$l/capture.sh"; break; }; done
 declare -F capture_wait_shot >/dev/null || { echo "takumi: the capture library is missing" >&2; exit 1; }
+if (( count > 0 )); then
+  # The same count a photo has (takumi video photo): one notice a second, replacing the one before.
+  case "$mode" in window) what="a screenshot of the window in front" ;; screen) what="a screenshot of the screen" ;; *) what="then draw the area to keep" ;; esac
+  for ((s = count; s > 0; s--)); do
+    capture_notice shot "$s" "$what" 1 1
+    sleep 1
+  done
+  [[ $after != no ]] || exec niri msg action "$action"
+fi
 dir=$(capture_shots); mkdir -p "$dir"
 before=$(capture_newest_shot)
 # Saved where niri saves every screenshot, named the same way; a niri too old for --path names it itself.

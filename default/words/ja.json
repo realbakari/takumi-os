@@ -632,7 +632,6 @@
   "Screen sharing": "画面共有",
   "While you share your screen in a call: show the window you are in, the whole screen, nothing for now, or stop": "通話で画面を共有している間に選びます:使用中のウインドウ、画面全体、今は何も表示しない、または停止",
   "Take a screenshot": "スクリーンショットを撮る",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up": "スクリーンショットを撮ります:囲んだ範囲、ウインドウ、または画面全体。--markup を付けるとマークアップ用に開きます",
   "Copy text from the screen": "画面からテキストをコピー",
   "Copy the words in an area of the screen you draw": "画面上で囲んだ範囲の文字をコピーします",
   "Use picture": "この画像を使う",
@@ -3931,5 +3930,11 @@
   "Nothing here can play a sound: pw-play and paplay are missing": "音を再生できるものがありません: pw-play と paplay がありません",
   "The test sound needs python3": "テスト音には python3 が必要です",
   "Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once": "バッテリーを満充電未満に保って長持ちさせる（ふつうは 80%）、再び 100% まで充電する、または一度だけ満充電する",
-  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "使用中の出力で短いテスト音を再生します。左、次に右で、両方が鳴るか確かめます"
+  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "使用中の出力で短いテスト音を再生します。左、次に右で、両方が鳴るか確かめます",
+  "Count {n} s": "{n} 秒数える",
+  "Count {n} seconds before a screenshot": "スクリーンショットの前に {n} 秒数える",
+  "a screenshot of the window in front": "前面のウィンドウのスクリーンショット",
+  "a screenshot of the screen": "画面のスクリーンショット",
+  "then draw the area to keep": "次に残す範囲をドラッグ",
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "スクリーンショットを撮ります。ドラッグした範囲、ウィンドウ、または画面全体。--markup で書き込み用に開き、--in で先に数えます"
 }

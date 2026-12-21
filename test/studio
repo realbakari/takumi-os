@@ -266,6 +266,10 @@ reset
 res=$(commands/screen/shot window --wait 2>&1)
 check "screen shot --wait: niri saves it where screenshots go, and its path is printed" '[[ "$res" == "$shots/"*.png && -s "$res" ]] && grep -q "^niri msg action screenshot-window --path $shots/" "$FAKE/calls"'
 check "screen shot: --markup and --wait, usage" '[[ "$(commands/screen/shot --nope 2>&1 || true)" == usage:* ]]'
+reset
+res=$(commands/screen/shot screen --wait --in 1 2>&1)
+check "screen shot --in: a notice a second, then the shot ($res)" '[[ "$res" == "$shots/"*.png ]] && grep -q "^shot|1|a screenshot of the screen|" "$FAKE/notices" && grep -q "^niri msg action screenshot-screen --path $shots/" "$FAKE/calls"'
+check "screen shot --in: 1 to 30 seconds, else usage" 'for w in 0 31 soon ""; do rc=0; commands/screen/shot --in "$w" >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]] || exit 1; done'
 
 # --- The window ---
 

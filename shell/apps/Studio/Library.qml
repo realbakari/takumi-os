@@ -315,6 +315,8 @@ Item {
     property bool away: false
     property string awayFor: ""        // area, window, screen, text, record, camera
     property bool sawRecording: false
+    // A count before a screenshot (takumi screen shot --in): time to open a menu or bring a window up.
+    property bool counting: false
     function take(what) {
         if (away || worker.running) return;
         awayFor = what; sawRecording = false; away = true;
@@ -330,7 +332,7 @@ Item {
         onTriggered: {
             const w = lib.awayFor;
             if (w === "area" || w === "window" || w === "screen") {
-                lib.run(Words.tr("Taking a screenshot…"), ["takumi", "screen", "shot", w, "--wait"], (code, out, err) => {
+                lib.run(Words.tr("Taking a screenshot…"), ["takumi", "screen", "shot", w, "--wait"].concat(lib.counting ? ["--in", String(Sizes.countIn)] : []), (code, out, err) => {
                     const got = out.filter(l => l.startsWith("/")).pop();
                     if (code === 0 && got) { lib.wanted = got; lib.say(Words.tr("Taken, and copied")); }
                     else if (code !== 3) lib.say(lib.told(code, out, err, Words.tr("Takumi could not take the screenshot")), true);

@@ -626,7 +626,6 @@
   "Screen sharing": "屏幕共享",
   "While you share your screen in a call: show the window you are in, the whole screen, nothing for now, or stop": "在通话中共享屏幕时：显示当前窗口、整个屏幕、暂不显示，或停止共享",
   "Take a screenshot": "截屏",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up": "截屏：框选区域、窗口或整个屏幕；使用 --markup 时会打开以便标注",
   "Copy text from the screen": "从屏幕拷贝文字",
   "Copy the words in an area of the screen you draw": "拷贝屏幕上框选区域中的文字",
   "Use picture": "使用图片",
@@ -3925,5 +3924,11 @@
   "Nothing here can play a sound: pw-play and paplay are missing": "这里无法播放声音：缺少 pw-play 和 paplay",
   "The test sound needs python3": "测试音需要 python3",
   "Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once": "让电池保持在充满以下（通常是 80%）以延长寿命，重新允许充到 100%，或充满一次",
-  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "在正在使用的输出上播放一段简短的测试音：先左后右，确认两侧都正常"
+  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "在正在使用的输出上播放一段简短的测试音：先左后右，确认两侧都正常",
+  "Count {n} s": "倒数 {n} 秒",
+  "Count {n} seconds before a screenshot": "截图前倒数 {n} 秒",
+  "a screenshot of the window in front": "前台窗口的截图",
+  "a screenshot of the screen": "整个屏幕的截图",
+  "then draw the area to keep": "然后框选要保留的区域",
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "截图：框选的区域、一个窗口或整个屏幕；用 --markup 打开以标注；--in 先倒数"
 }

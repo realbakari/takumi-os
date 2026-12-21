@@ -647,7 +647,6 @@
   "Screen sharing": "Bildschirm teilen",
   "While you share your screen in a call: show the window you are in, the whole screen, nothing for now, or stop": "Während du deinen Bildschirm in einem Anruf teilst: das aktuelle Fenster zeigen, den ganzen Bildschirm, vorerst nichts, oder beenden",
   "Take a screenshot": "Bildschirmfoto aufnehmen",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up": "Ein Bildschirmfoto aufnehmen: einen Bereich, den du aufziehst, ein Fenster oder den ganzen Bildschirm; mit --markup öffnet es sich zum Markieren",
   "Copy text from the screen": "Text vom Bildschirm kopieren",
   "Copy the words in an area of the screen you draw": "Den Text in einem Bildschirmbereich kopieren, den du aufziehst",
   "Use picture": "Bild verwenden",
@@ -4038,5 +4037,11 @@
   "Nothing here can play a sound: pw-play and paplay are missing": "Hier kann nichts einen Ton abspielen: pw-play und paplay fehlen",
   "The test sound needs python3": "Der Testton braucht python3",
   "Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once": "Den Akku unter voll halten (80 % ist die übliche Wahl), damit er länger hält, ihn wieder bis 100 % laden lassen oder einmal voll laden",
-  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "Einen kurzen Testton auf der genutzten Ausgabe abspielen: links, dann rechts, damit du hörst, dass beide gehen"
+  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "Einen kurzen Testton auf der genutzten Ausgabe abspielen: links, dann rechts, damit du hörst, dass beide gehen",
+  "Count {n} s": "{n} s zählen",
+  "Count {n} seconds before a screenshot": "Vor einem Bildschirmfoto {n} Sekunden zählen",
+  "a screenshot of the window in front": "ein Bildschirmfoto des vorderen Fensters",
+  "a screenshot of the screen": "ein Bildschirmfoto des Bildschirms",
+  "then draw the area to keep": "dann den Bereich ziehen, der bleiben soll",
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "Ein Bildschirmfoto machen: ein Bereich, den du ziehst, ein Fenster oder der ganze Bildschirm; mit --markup öffnet es sich zum Markieren; --in zählt vorher"
 }

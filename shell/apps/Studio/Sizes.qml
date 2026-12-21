@@ -29,5 +29,6 @@ Singleton {
     readonly property int poll:         3000                  // the library is read again this often (ms)
     readonly property int pollAway:     1000                  // while a capture is being taken
     readonly property int awayFor:      25000                 // the window comes back after this, whatever happened
+    readonly property int countIn:      5                     // seconds a screenshot counts first, when the count is on
     readonly property int saidFor:      6000                  // what a verb said stays this long
 }

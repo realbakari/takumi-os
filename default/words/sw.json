@@ -700,7 +700,6 @@
   "Screen sharing": "Kushiriki skrini",
   "While you share your screen in a call: show the window you are in, the whole screen, nothing for now, or stop": "Unaposhiriki skrini yako kwenye simu ya video: onyesha dirisha ulilomo, skrini nzima, hakuna kitu kwa sasa, au simamisha",
   "Take a screenshot": "Piga picha ya skrini",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up": "Piga picha ya skrini: eneo unalochora, dirisha, au skrini nzima; ukiwa na --markup inafunguka kwa kuweka alama",
   "Copy text from the screen": "Nakili maandishi kutoka kwenye skrini",
   "Copy the words in an area of the screen you draw": "Nakili maneno yaliyo katika eneo la skrini unalochora",
   "Use picture": "Tumia picha",
@@ -4091,5 +4090,11 @@
   "Nothing here can play a sound: pw-play and paplay are missing": "Hakuna kinachoweza kucheza sauti hapa: pw-play na paplay hazipo",
   "The test sound needs python3": "Sauti ya majaribio inahitaji python3",
   "Keep the battery below full (80% is the usual choice) so it lasts more years, let it charge to 100% again, or charge it to full once": "Weka betri chini ya kujaa (asilimia 80 ni chaguo la kawaida) ili idumu miaka zaidi, iache ijae hadi 100% tena, au ijaze kikamilifu mara moja",
-  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "Cheza sauti fupi ya majaribio kwenye kifaa kinachotumika: upande wa kushoto, kisha kulia, usikie kuwa zote zinafanya kazi"
+  "Play a short test sound on the output in use: the left side, then the right, so you hear both work": "Cheza sauti fupi ya majaribio kwenye kifaa kinachotumika: upande wa kushoto, kisha kulia, usikie kuwa zote zinafanya kazi",
+  "Count {n} s": "Hesabu sekunde {n}",
+  "Count {n} seconds before a screenshot": "Hesabu sekunde {n} kabla ya kupiga picha ya skrini",
+  "a screenshot of the window in front": "picha ya skrini ya dirisha lililo mbele",
+  "a screenshot of the screen": "picha ya skrini nzima",
+  "then draw the area to keep": "kisha chora eneo la kuhifadhi",
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "Piga picha ya skrini: eneo unalochora, dirisha, au skrini nzima; kwa --markup hufunguka kwa kuwekea alama; --in huhesabu kwanza"
 }
