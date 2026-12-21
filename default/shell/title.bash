@@ -17,7 +17,6 @@ __takumi_mark_prompt() {
     case "$c" in [A-Za-z0-9/._~-]) out+=$c ;; *) printf -v c '%d' "'$c"; printf -v c '%%%02X' $(( c & 255 )); out+=$c ;; esac
   done
   printf '\033]7;file://%s%s\007\033]133;A\007' "$host" "$out"
-  [[ "$PS1" == *'133;B'* ]] || PS1+='\[\033]133;B\007\]'
   return "$rc"
 }
 __takumi_title_prompt() {
@@ -27,6 +26,9 @@ __takumi_title_prompt() {
   n=$(HISTTIMEFORMAT='' builtin history 1); n=${n#"${n%%[0-9]*}"}; __takumi_title_seen=${n%%[!0-9]*}
   # Another start file may set PS0 after this one (starship does): Takumi's part is put back at each prompt.
   [[ "$PS0" == *'$(__takumi_title_run)'* ]] || PS0+='$(__takumi_title_run)'
+  # B, where the prompt ends, is added here, last of the prompt's commands: a prompt that builds PS1 afresh each
+  # time (starship, liquidprompt) has done so by now.
+  [[ "$PS1" == *'133;B'* ]] || PS1+='\[\033]133;B\007\]'
 }
 __takumi_title_run() {
   local line n

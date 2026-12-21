@@ -22,6 +22,7 @@ Pressable {
         Label { id: meaningLabel; width: parent.width; wrapMode: Text.WordWrap; text: row.meaning; visible: text !== ""; font.pixelSize: Style.caption; dim: Style.textDim }
     }
     Text {
+        textFormat: Text.PlainText   // what programs and folders say is never read as markup
         id: keysLabel
         anchors { right: parent.right; rightMargin: Style.stepGroup; top: parent.top; topMargin: Style.stepGroup + Style.stepHair }
         text: row.keys

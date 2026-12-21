@@ -35,7 +35,7 @@ Item {
 
     function focusScreen() { view.forceActiveFocus(); }
     // A paste: one plain line goes in; anything else is shown first (Guard.js, PasteCheck).
-    function paste(text) { if (Guard.look(text).plain) sh.paste(text); else pasteCheck.ask(text); }
+    function paste(text) { if (Guard.look(text, sh.bracketedPaste).plain) sh.paste(text); else pasteCheck.ask(text); }
     function askClose() {
         // A sandbox's shell runs under bwrap, so only a command it marked counts there.
         if (sh.alive && (sh.busy || (mode !== "sandbox" && sh.hasChildren()))) { ask.visible = true; stopButton.forceActiveFocus(); }
@@ -65,9 +65,16 @@ Item {
         program: pane.run.length ? pane.run[0] : ""
         arguments: pane.run.length ? pane.run.slice(1) : []
         startIn: pane.startIn
-        // A program that could not be started stays, and says so, rather than taking its pane away unexplained.
-        onFinished: code => { if (code === 127 && Date.now() - pane.bornAt < 3000) pane.failedToStart = true; else pane.ended(); }
-        onNotified: text => { if (!pane.windowActive) Quickshell.execDetached(["takumi", "notice", "term", text, ""]); }
+        confined: pane.mode === "sandbox"
+        // A program that could not be started stays, and says so, rather than taking its pane away unexplained: a
+        // shell not found (127), or a sandbox bubblewrap would not make (any failure in its first moments).
+        onFinished: code => {
+            const early = Date.now() - pane.bornAt < 3000;
+            if (early && (code === 127 || (pane.mode === "sandbox" && code !== 0))) pane.failedToStart = true; else pane.ended();
+        }
+        // A program's notices (OSC 9 and 777): one at a time, the newest kept, at most one every few seconds, and
+        // short; none from a sandbox (the session drops them).
+        onNotified: text => { if (!pane.windowActive) { pane.noticeText = text.slice(0, Sizes.noticeMost); if (!noticeGate.running) { pane.sendNotice(); noticeGate.start(); } } }
         onBell: if (!(pane.current && pane.windowActive)) pane.asked()
         onBlocksChanged: {
             const b = blocks.length ? blocks[blocks.length - 1] : null;
@@ -80,6 +87,10 @@ Item {
         }
     }
     property int told: -1
+    property string noticeText: ""
+    // A leading hyphen becomes a minus sign, so the text is never read as an option on its way to the Core.
+    function sendNotice() { if (noticeText !== "") { Quickshell.execDetached(["takumi", "notice", "term", noticeText.replace(/^\s*-/, "\u2212"), ""]); noticeText = ""; } }
+    Timer { id: noticeGate; interval: Sizes.noticeEvery; onTriggered: pane.sendNotice() }
     property double bornAt: 0
     property bool failedToStart: false
     Component.onCompleted: {
@@ -110,11 +121,13 @@ Item {
             anchors { left: parent.left; leftMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
             spacing: Style.stepItem
             Text {
+                textFormat: Text.PlainText   // what programs and folders say is never read as markup
                 text: sh.cwd !== "" ? Ink.home(sh.cwd, pane.home) : ""
                 font.family: Style.monoFamily; font.features: { "liga": 0, "calt": 0 }; font.pixelSize: Style.micro
                 color: Theme.withAlpha(Theme.foreground, pane.current ? 1 : Style.textDim)
             }
             Text {
+                textFormat: Text.PlainText   // what programs and folders say is never read as markup
                 visible: sh.branch !== ""
                 text: sh.branch
                 font.family: Style.monoFamily; font.features: { "liga": 0, "calt": 0 }; font.pixelSize: Style.micro
@@ -122,6 +135,7 @@ Item {
             }
         }
         Text {
+            textFormat: Text.PlainText   // what programs and folders say is never read as markup
             anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
             text: pane.reach === "root" ? Words.tr("as the administrator")
                 : pane.reach !== "" ? Words.tr("on {host}", { host: pane.reach })
@@ -157,6 +171,7 @@ Item {
                     opacity: entry.failed || entry.modelData.running || entry.lit ? 1 : Sizes.ledgerRest
                 }
                 Text {
+                    textFormat: Text.PlainText   // what programs and folders say is never read as markup
                     visible: entry.modelData.promptY >= 0 && entry.modelData.hasOutput
                     anchors { right: parent.right; rightMargin: Style.stepGroup; top: parent.top; topMargin: entry.modelData.promptY - entry.modelData.y + (view.cellHeight - height) / 2 }
                     text: entry.modelData.running ? Ink.clock(pane.now - entry.modelData.started)
@@ -229,6 +244,7 @@ Item {
         color: Theme.surface
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Style.hairline; color: Theme.tint(Style.lineHair) }
         Text {
+            textFormat: Text.PlainText   // what programs and folders say is never read as markup
             anchors { left: parent.left; leftMargin: view.padding; right: pinRead.left; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
             elide: Text.ElideRight
             text: pane.pinned ? "› " + pane.pinned.command : ""
@@ -236,6 +252,7 @@ Item {
             color: Theme.foreground
         }
         Text {
+            textFormat: Text.PlainText   // what programs and folders say is never read as markup
             id: pinRead
             anchors { right: parent.right; rightMargin: view.padding; verticalCenter: parent.verticalCenter }
             text: !pane.pinned ? "" : pane.pinned.running ? Ink.clock(pane.now - pane.pinned.started)
@@ -260,14 +277,15 @@ Item {
         Timer { running: !viewHover.hovered && !actions.hovered; interval: 250; onTriggered: actions.keep = -1 }
         Act { id: copyOut; flat: true; height: Sizes.chip; words: pane.copied === "out" ? Words.tr("Copied") : Words.tr("Copy output"); visible: !!actions.m && actions.m.hasOutput; onClicked: pane.copyOutput(actions.m.index) }
         Act { id: copyCmd; flat: true; height: Sizes.chip; words: pane.copied === "cmd" ? Words.tr("Copied") : Words.tr("Copy command"); onClicked: pane.copyCommand(actions.m.index) }
-        Act { id: again; flat: true; height: Sizes.chip; words: Words.tr("Run again"); visible: !sh.busy && sh.alive; onClicked: pane.runAgain(actions.m.index) }
+        // Not for a command typed over several lines: typed back, its continuation prompts would run as commands.
+        Act { id: again; flat: true; height: Sizes.chip; words: Words.tr("Run again"); visible: !sh.busy && sh.alive && actions.m && (actions.m.command || "").indexOf("\n") < 0; onClicked: pane.runAgain(actions.m.index) }
     }
     property string copied: ""
     Timer { id: copiedFor; interval: Sizes.copiedFor; onTriggered: pane.copied = "" }
     function copyOutput(i) { view.selectBlock(i); view.copy(); view.clearSelection(); copied = "out"; copiedFor.restart(); }
     function copyCommand(i) { view.copyText(sh.blockCommand(i)); copied = "cmd"; copiedFor.restart(); }
     // Typed at the prompt as it was, then Enter: it runs where the shell is now, as anything typed would.
-    function runAgain(i) { const c = sh.blockCommand(i); if (c && !sh.busy) { view.scrollToBottom(); sh.type(c + "\r"); focusScreen(); } }
+    function runAgain(i) { const c = sh.blockCommand(i); if (c && c.indexOf("\n") < 0 && !sh.busy) { view.scrollToBottom(); sh.type(c + "\r"); focusScreen(); } }
 
     // The history's strip: every command, the view as a bracket. Its room is kept whether or not there is history
     // yet, so the screen's width never changes because the history grew.
@@ -349,6 +367,7 @@ Item {
                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { view.findNext(event.modifiers & Qt.ShiftModifier ? 1 : -1); event.accepted = true; }
             }
             Text {
+                textFormat: Text.PlainText   // what programs and folders say is never read as markup
                 visible: !field.text
                 text: Words.tr("Find")
                 font: field.font
@@ -356,6 +375,7 @@ Item {
             }
         }
         Text {
+            textFormat: Text.PlainText   // what programs and folders say is never read as markup
             id: count
             anchors { right: parent.right; rightMargin: Style.stepGroup; verticalCenter: parent.verticalCenter }
             text: field.text === "" ? "" : view.found === 0 ? Words.tr("none") : Words.tr("{at} of {n}", { at: view.foundAt, n: view.found })

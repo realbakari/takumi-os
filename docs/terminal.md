@@ -92,8 +92,10 @@ codes other than tab and line ends) are shown as `⟨U+200B⟩`, and "Paste
 without them" drops them. A pasted command that looks like one thing and
 runs as another is the trick these catch. Pastes go in as bracketed pastes
 ([xterm](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Bracketed-Paste-Mode)),
-with any end marker inside the text removed, so a paste never runs a line
-by itself.
+with every escape byte inside the text removed, so the paste cannot end
+itself early. A program that does not take bracketed pastes runs each line
+as it arrives, so there any paste with a line end, even one at its end, is
+shown first.
 
 ## Scratch and sandbox
 
@@ -106,9 +108,13 @@ A **sandbox** tab is for trying what you do not yet trust: a script from a
 page, an installer, a downloaded program. It runs your shell in
 [bubblewrap](https://github.com/containers/bubblewrap) with the whole system
 and your home only to read, no network, its own `/tmp` and `/run`, and a
-scratch folder as the one place it can write. It cannot reach the desktop,
-D-Bus or your SSH agent. The pane says so at its top. When bubblewrap is
-missing, the pane says the sandbox needs it.
+scratch folder as the one place it can write. It has its own processes: it
+cannot see or signal yours. It cannot reach the desktop, D-Bus or your SSH
+agent, and what its programs say stays in the pane: no clipboard writes
+(OSC 52) and no notices (OSC 9, 777). A new tab, split or window opened from
+it starts in your home, not in its folder. The pane says so at its top. When
+bubblewrap is missing, or will not make the sandbox, the pane says so and
+stays.
 
 ## For coding agents
 
@@ -120,11 +126,14 @@ Agents in a terminal (Claude Code, Codex and others) get what they need:
   agents expect, and Enter still sends.
 - **Notices.** When a command that ran longer than 10 seconds ends while you
   are in another window, a notice says it finished or failed. OSC 9 and
-  OSC 777 notices from a program become Takumi notices, and the tab turns
-  amber until you look.
+  OSC 777 notices from a program become Takumi notices (at most one every
+  four seconds, the newest kept, 200 characters), and the tab turns amber
+  until you look.
 - **OSC 52.** A program can put text on the clipboard, for example from an
   agent over `ssh`. Reading the clipboard this way is not allowed.
-- **Run again** is one press for an agent's last test command.
+- **Run again** is one press for an agent's last test command. A command
+  typed over several lines has none: typed back, its continuation prompts
+  would run.
 
 `TERM` is `xterm-256color`, `COLORTERM` is `truecolor`, `TERM_PROGRAM` is
 `takumi` and `TAKUMI_TERMINAL` is `1`, so programs can tell where they run.
@@ -138,6 +147,10 @@ starts, and `D;<code>` where a command ended. OSC 7 gives the folder as a
 `file://host/path` address with each special byte as `%XX`. Bash and zsh
 print them from `default/shell/title.bash` and `title.zsh`, the same files
 that set terminal titles ([the-strip.md](the-strip.md#a-terminals-title)).
+`B` is written last: in bash by the prompt's last command, in zsh as the line
+editor starts, so prompts that rebuild themselves each time (starship,
+powerlevel10k) keep it. Colour questions (OSC 4, 10, 11 with `?`) are
+answered with the colours the view draws.
 Without the marks the terminal still works, but it has no ledger, no
 strip and no per-command actions.
 

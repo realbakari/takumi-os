@@ -47,9 +47,18 @@ fi
 # The shell marks: bash's prompt prints D with how the command ended, the folder as a file address, then A.
 if bash --version | grep -q 'version [45]'; then
   mkdir -p "$t/Ünï code"
-  out=$(cd "$t/Ünï code" && HOME=$t HOSTNAME=box bash --norc -i -c 'source "'"$repo"'/default/shell/title.bash"; false; __takumi_mark_prompt; echo; printf "%s" "$PS1"' 2>/dev/null </dev/null | od -An -c | tr -d ' \n')
+  out=$(cd "$t/Ünï code" && HOME=$t HOSTNAME=box bash --norc -i -c 'source "'"$repo"'/default/shell/title.bash"; false; __takumi_mark_prompt; PS1="\$ "; __takumi_title_prompt; echo; printf "%s" "$PS1"' 2>/dev/null </dev/null | od -An -c | tr -d ' \n')
   check "bash: D;1, the folder with its UTF-8 bytes as %XX, A, and B at the prompt's end" '[[ "$out" == *"033]133;D;1\a033]7;file://box"*"/%C3%9Cn%C3%AF%20code\a033]133;A\a"* && "$out" == *"133;B"* ]]'
 fi
+if command -v zsh >/dev/null; then
+  mkdir -p "$t/C# a?b"
+  out=$(cd "$t/C# a?b" && HOST=box zsh -fic 'source "'"$repo"'/default/shell/title.zsh"; __takumi_title_prompt' 2>/dev/null </dev/null | LC_ALL=C tr -d '\000-\037')
+  check "zsh: the folder byte by byte, so # and ? do not cut the address short ($out)" '[[ "$out" == *"]7;file://box"*"/C%23%20a%3Fb]133;A"* ]]'
+fi
+check "B is written after prompts that rebuild themselves: last in bash, at line start in zsh" 'grep -q "add-zle-hook-widget line-init __takumi_mark_input" default/shell/title.zsh && [[ "$(grep -n "133;B" default/shell/title.bash | cut -d: -f1)" -gt "$(grep -n "^__takumi_title_prompt()" default/shell/title.bash | cut -d: -f1)" ]]'
+check "a sandbox has its own processes, keeps what its programs say, and new shells from it start at home" 'grep -q "\"--unshare-pid\"" shell/apps/Terminal/Ink.js && grep -q "confined: pane.mode === \"sandbox\"" shell/apps/Terminal/TermPane.qml && grep -q "p.mode !== \"sandbox\" ? p.session.cwd" shell/apps/Terminal/TerminalPage.qml'
+bare=$(grep -h "^ *Text {$" -A1 shell/apps/Terminal/*.qml | grep -Ecv "Text \{$|textFormat: Text.PlainText|^--$" || true)
+check "what programs and folders say is drawn as plain text ($bare without)" '[[ "$bare" == 0 ]]'
 check "zsh: the marks too, first among precmd's hooks" 'grep -q "133;D;" default/shell/title.zsh && grep -q "precmd_functions=(__takumi_title_prompt" default/shell/title.zsh && grep -q "133;C" default/shell/title.zsh'
 
 # The window file and its parts.

@@ -16,6 +16,7 @@
 #include <pty.h>
 #include <pwd.h>
 #include <sys/ioctl.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
@@ -26,10 +27,11 @@ Session::Session(QObject *parent) : QObject(parent), m_screen(80, 24, 10000), m_
     m_parser.reply = [this](const QByteArray &b) { write(b); };
     // A program may set the clipboard (OSC 52, over ssh too); it can never read it.
     m_parser.clipboardWrite = [this](const QString &t) {
+        if (m_confined) return;
         if (QGuiApplication::clipboard()) QGuiApplication::clipboard()->setText(t);
         emit clipboardSet(t);
     };
-    m_parser.notify = [this](const QString &t) { m_bellCount++; emit bell(); emit notified(t); };
+    m_parser.notify = [this](const QString &t) { m_bellCount++; emit bell(); if (!m_confined) emit notified(t); };
     // A command that ends may have changed the branch (git switch): it is read again then.
     m_screen.onBlocksChanged = [this]() {
         if (!m_screen.blocks.isEmpty() && m_screen.blocks.last().finished.isValid()) readBranch();
@@ -55,7 +57,15 @@ Session::Session(QObject *parent) : QObject(parent), m_screen(80, 24, 10000), m_
 
 Session::~Session() {
     hangUp();
-    if (m_fd >= 0) ::close(m_fd);
+    m_childN.reset();
+    if (m_fd >= 0) { ::close(m_fd); m_fd = -1; }
+    // Reaped here, so a pane closed leaves no zombie behind: a shell ends on its hang-up within moments; one that
+    // does not is killed after a tenth of a second, and then reaped.
+    if (m_pid > 0 && !m_reaped) {
+        for (int i = 0; i < 20 && !reapNow(false); i++) ::usleep(5000);
+        if (!m_reaped) { ::kill(pid_t(m_pid), SIGKILL); reapNow(true); }
+    }
+    if (m_pidfd >= 0) ::close(m_pidfd);
 }
 
 bool Session::start() {
@@ -118,6 +128,15 @@ bool Session::start() {
     m_writeN = std::make_unique<QSocketNotifier>(m_fd, QSocketNotifier::Write);
     m_writeN->setEnabled(false);
     connect(m_writeN.get(), &QSocketNotifier::activated, this, &Session::flushWrites);
+    m_reaped = m_finished = false;
+#ifdef SYS_pidfd_open
+    m_pidfd = int(::syscall(SYS_pidfd_open, pid, 0));
+    if (m_pidfd >= 0) {
+        ::fcntl(m_pidfd, F_SETFD, FD_CLOEXEC);
+        m_childN = std::make_unique<QSocketNotifier>(m_pidfd, QSocketNotifier::Read);
+        connect(m_childN.get(), &QSocketNotifier::activated, this, &Session::childGone);
+    }
+#endif
     emit aliveChanged();
     return true;
 }
@@ -129,20 +148,56 @@ void Session::readable() {
         ssize_t n = ::read(m_fd, buf, sizeof buf);
         if (n > 0) { m_parser.feed(buf, n); m_lastOutput = double(QDateTime::currentMSecsSinceEpoch()); continue; }
         if (n < 0 && (errno == EAGAIN || errno == EINTR)) break;
-        // 0 or EIO: the shell and everything holding the terminal are gone.
-        reap();
+        // 0 or EIO: everything holding the terminal is gone.
+        ptyGone();
         break;
     }
     if (!m_frame.isActive()) m_frame.start();
 }
 
-void Session::reap() {
+// reapNow: the shell's end collected, if it has ended (or waited for, with wait); its exit code kept.
+bool Session::reapNow(bool wait) {
+    if (m_reaped) return true;
+    if (m_pid <= 0) return false;
+    int status = 0;
+    pid_t r = ::waitpid(pid_t(m_pid), &status, wait ? 0 : WNOHANG);
+    if (r != pid_t(m_pid)) return false;
+    m_exit = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+    m_reaped = true;
+    return true;
+}
+
+// The terminal closed by everything that held it. The shell has usually ended too; one still running with its
+// terminal closed is finished by childGone when it ends, never waited for here (that would freeze the window).
+void Session::ptyGone() {
     if (m_readN) m_readN->setEnabled(false);
     if (m_writeN) m_writeN->setEnabled(false);
-    int status = 0;
-    if (m_pid > 0 && ::waitpid(pid_t(m_pid), &status, 0) > 0) m_exit = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
-    m_pid = 0;
     if (m_fd >= 0) { ::close(m_fd); m_fd = -1; }
+    if (reapNow(false) || !m_childN) { reapNow(true); finish(); }
+}
+
+// The shell ended. A job it left behind may still hold the terminal: what is waiting is read, then the terminal is
+// closed (the job hears its hang-up) and the tab knows the shell is gone.
+void Session::childGone() {
+    if (m_childN) m_childN->setEnabled(false);
+    if (!reapNow(false)) { if (m_childN) m_childN->setEnabled(true); return; }
+    if (m_fd >= 0) {
+        char buf[65536];
+        for (int round = 0; round < 16; round++) {
+            ssize_t n = ::read(m_fd, buf, sizeof buf);
+            if (n > 0) { m_parser.feed(buf, n); continue; }
+            break;
+        }
+    }
+    ptyGone();
+}
+
+void Session::finish() {
+    if (m_finished) return;
+    m_finished = true;
+    m_childN.reset();
+    if (m_pidfd >= 0) { ::close(m_pidfd); m_pidfd = -1; }
+    m_pid = 0;
     if (!m_screen.blocks.isEmpty() && m_screen.blocks.last().running()) m_screen.markEnd(-1);
     emit aliveChanged();
     emit contentChanged();
@@ -171,7 +226,9 @@ void Session::paste(const QString &text) {
     // paste; the end marker inside it is taken out so the paste cannot end itself early.
     b.replace("\r\n", "\r").replace('\n', '\r');
     if (m_screen.bracketedPaste) {
-        b.replace("\033[201~", "");
+        // No escape at all inside it: taking out only the end marker once would let "\e[20\e[201~1~" put it
+        // back together.
+        b.replace('\033', QByteArray());
         b = "\033[200~" + b + "\033[201~";
     }
     write(b);
@@ -198,7 +255,7 @@ void Session::resize(int cols, int rows) {
 }
 
 void Session::hangUp() {
-    if (m_pid > 0) ::kill(pid_t(m_pid), SIGHUP);
+    if (m_pid > 0 && !m_reaped) ::kill(pid_t(m_pid), SIGHUP);
 }
 
 bool Session::hasChildren() const {

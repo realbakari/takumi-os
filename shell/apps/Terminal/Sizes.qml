@@ -34,6 +34,8 @@ Singleton {
     readonly property real selection:   0.24                 // selected text: a wash of the accent
     readonly property real found:       0.28                 // what search found: a wash of "waiting"
     readonly property int noticeAfter:  10000                // a command this long, ended while you were elsewhere, says so (ms)
+    readonly property int noticeEvery:  4000                 // a program's own notices (OSC 9, 777): at most one this often (ms)
+    readonly property int noticeMost:   200                  // and this many characters of each
     readonly property int copiedFor:    1400                 // "copied" stays this long (ms)
     readonly property int minFont:      8
     readonly property int maxFont:      40

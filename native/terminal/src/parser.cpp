@@ -41,6 +41,9 @@ void Parser::feed(const char *data, qsizetype n) {
             m_state = Escape; clear();
         }
 
+        // A sequence broken by a control byte (ESC most often: a colour after output cut short) is U+FFFD, and the
+        // control byte is then read as one, below.
+        if (m_state == Ground && m_need && c < 0x20) { m_need = 0; m_screen->print(U'\uFFFD'); }
         // Text: UTF-8 is put together here; a broken sequence prints U+FFFD and the byte is read again.
         if (m_state == Ground && (c >= 0x20 || m_need)) {
             if (m_need) {
@@ -51,7 +54,6 @@ void Parser::feed(const char *data, qsizetype n) {
                 }
                 m_need = 0;
                 m_screen->print(U'\uFFFD');
-                if (c < 0x20) { execute(c); continue; }
             }
             if (c < 0x80) { if (c != 0x7f) m_screen->print(c); }
             else if ((c & 0xe0) == 0xc0) { m_cp = c & 0x1f; m_need = 1; }
@@ -327,8 +329,9 @@ void Parser::oscDispatch() {
         QString uri = j < 0 ? QString() : QString::fromUtf8(rest.mid(j + 1));
         if (uri.isEmpty()) { sc.pen().link = 0; break; }
         int idx = int(sc.links.indexOf(uri));
-        if (idx < 0) { sc.links.append(uri); idx = int(sc.links.size()) - 1; if (sc.links.size() > 60000) sc.links.removeFirst(); }
-        sc.pen().link = quint16(idx + 1);
+        // Cells hold a link by its number, so the table only grows: past 60,000 links a new one is plain text.
+        if (idx < 0 && sc.links.size() < 60000) { sc.links.append(uri); idx = int(sc.links.size()) - 1; }
+        sc.pen().link = idx < 0 ? 0 : quint16(idx + 1);
         break;
     }
     case 9: if (notify && !rest.startsWith("4;")) notify(QString::fromUtf8(rest)); break;
@@ -336,6 +339,7 @@ void Parser::oscDispatch() {
     case 10: case 11: case 12:
         if (rest == "?" && colourOf) {
             QString hex = colourOf(n == 11 ? -2 : -1);   // #rrggbb, said back as rgb:rrrr/gggg/bbbb
+            if (hex.size() != 7) break;
             QByteArray r = hex.mid(1, 2).toLatin1(), g = hex.mid(3, 2).toLatin1(), b = hex.mid(5, 2).toLatin1();
             say("\033]" + num + ";rgb:" + r + r + '/' + g + g + '/' + b + b + end(num));
         }
@@ -345,9 +349,14 @@ void Parser::oscDispatch() {
         QList<QByteArray> parts = rest.split(';');
         for (int i = 0; i + 1 < parts.size(); i += 2) {
             if (parts[i + 1] != "?") continue;
-            QString hex = colourOf(parts[i].toInt());
+            // Only a number 0–255 is answered, said back as a number: nothing the program sent is echoed.
+            bool isIdx = false;
+            const int idx = parts[i].toInt(&isIdx);
+            if (!isIdx || idx < 0 || idx > 255) continue;
+            QString hex = colourOf(idx);
+            if (hex.size() != 7) continue;
             QByteArray r = hex.mid(1, 2).toLatin1(), g = hex.mid(3, 2).toLatin1(), b = hex.mid(5, 2).toLatin1();
-            say("\033]4;" + parts[i] + ";rgb:" + r + r + '/' + g + g + '/' + b + b + "\033\\");
+            say("\033]4;" + QByteArray::number(idx) + ";rgb:" + r + r + '/' + g + g + '/' + b + b + "\033\\");
         }
         break;
     }

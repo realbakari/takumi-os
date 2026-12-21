@@ -61,11 +61,14 @@ function reach(command) {
     return "";
 }
 
-// A sandbox: the system and your home only to read, no network, its own /tmp and /run (no way to your desktop,
-// your sound or your keyring), and one folder to write in. bubblewrap's own words: https://github.com/containers/bubblewrap
+// A sandbox: the system and your home only to read, no network, its own processes (it sees and can signal none of
+// yours, and gets its own /proc), its own /tmp and /run (no way to your desktop, your sound or your keyring), and one
+// folder to write in. bubblewrap's own words: https://github.com/containers/bubblewrap
+// Not --new-session: it would take job control from the shell, and the only terminal it could type into (TIOCSTI)
+// is its own, which nothing outside the sandbox reads; the session drops its clipboard writes and notices.
 function sandbox(dir, shell) {
-    return ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run",
-            "--bind", dir, dir, "--chdir", dir, "--unshare-net", "--unshare-ipc", "--die-with-parent",
+    return ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--unshare-pid", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run",
+            "--bind", dir, dir, "--chdir", dir, "--unshare-net", "--unshare-ipc", "--unshare-uts", "--die-with-parent",
             "--setenv", "HISTFILE", dir + "/.history", "--setenv", "TAKUMI_SANDBOX", "1", "--unsetenv", "WAYLAND_DISPLAY",
             "--unsetenv", "DISPLAY", "--unsetenv", "DBUS_SESSION_BUS_ADDRESS", "--unsetenv", "SSH_AUTH_SOCK", "--", shell, "-i"];
 }

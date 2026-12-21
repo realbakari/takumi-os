@@ -47,6 +47,7 @@ Row {
                     color: tab.mood === "waiting" ? Theme.waiting : tab.mood === "failed" ? Theme.danger : Theme.accent
                 }
                 Text {
+                    textFormat: Text.PlainText   // what programs and folders say is never read as markup
                     anchors.verticalCenter: parent.verticalCenter
                     text: tab.pane ? tab.pane.label : ""
                     width: Math.min(implicitWidth, Sizes.tabMax)
@@ -57,6 +58,7 @@ Row {
                     font.weight: tab.isFront ? Font.DemiBold : Font.Normal
                 }
                 Text {
+                    textFormat: Text.PlainText   // what programs and folders say is never read as markup
                     anchors.verticalCenter: parent.verticalCenter
                     visible: bar.tabs.length > 1 && (area.containsMouse || closeArea.containsMouse)
                     text: "×"

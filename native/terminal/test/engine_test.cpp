@@ -111,6 +111,19 @@ int main(int argc, char **argv) {
     { T t(20, 3); t.w("abc\033[?6h\033[2;3r\033[1;1HZ");
       check(t.row(1) == "Z", "origin mode counts from the top margin"); }
 
+    // Review fixes: a sequence cut short before a colour keeps the colour; copying ends on a whole emoji; colour
+    // questions are answered by number only; a reset ends a synchronized frame.
+    { T t; t.w("ab\xe2\x94\033[31mred");
+      check(t.row(0) == QString::fromUtf8("ab\xef\xbf\xbdred") && t.s.row(0).cells[3].fg == Color::indexed(1), "broken UTF-8 then ESC: the colour is read, not printed"); }
+    { T t; t.w("done \xf0\x9f\x8e\x89");
+      const QString r = t.row(0);
+      check(r.endsWith(QString::fromUtf8("\xf0\x9f\x8e\x89")) && !r.back().isHighSurrogate(), "a line ending in an emoji is copied whole"); }
+    { T t; t.p.colourOf = [](int i) { return i == 1 ? QStringLiteral("#ff0000") : QStringLiteral("#000000"); };
+      t.w("\033]4;1;?\007\033]4;\nrm -rf x\n;?\007\033]4;999;?\007");
+      check(t.replies == QByteArray("\033]4;1;rgb:ffff/0000/0000\033\\"), "OSC 4: an index 0-255 is answered by its number; anything else is not echoed"); }
+    { T t; t.w("\033[?2026h\033c");
+      check(!t.s.syncOutput, "a reset ends a synchronized frame"); }
+
     QTextStream(stdout) << "   " << checks << " engine checks\n";
     return failures ? 1 : 0;
 }

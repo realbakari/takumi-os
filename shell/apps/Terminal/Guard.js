@@ -21,17 +21,22 @@ const asks = [
     { re: /:\(\)\s*\{\s*:\|:&\s*\};:/m, says: "bomb" },
     { re: /\b(eval|exec)\s+["'$(`]/m, says: "eval" },
     { re: /(^|\s)(\/etc\/(passwd|shadow|sudoers)|~\/\.ssh\/|\.ssh\/authorized_keys)/m, says: "keys" },
+    { re: /\.gnupg\b|\.local\/share\/keyrings\b|\bsecret-tool\b|\bgpg\s+--export-secret/m, says: "keys" },
     { re: /\b(history\s+-c|unset\s+HISTFILE|HISTFILE=\/dev\/null)\b/m, says: "history" },
-    { re: /\b(nc|ncat|socat)\b[^\n]*\s-e\s/m, says: "remote" }
+    { re: /\b(nc|ncat|socat)\b[^\n]*\s-e\s/m, says: "remote" },
+    { re: /\/dev\/(tcp|udp)\//m, says: "remote" }
 ];
 
-// {lines, hidden, asks: [ids…], plain}: plain means it goes in without a word.
-function look(text) {
+// {lines, hidden, asks: [ids…], runs, plain}: plain means it goes in without a word. bracketed: the program takes
+// a paste as one (mode 2004); without it, any line end in the paste runs what came before it at once (runs).
+function look(text, bracketed) {
     const lines = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
     const found = (text.match(hidden) || []).length;
     const said = [];
     for (const a of asks) if (a.re.test(text) && said.indexOf(a.says) < 0) said.push(a.says);
-    return { lines: lines.length, hidden: found, asks: said, plain: lines.length <= 1 && found === 0 && said.length === 0 };
+    const runs = bracketed === false && /[\r\n]/.test(text);
+    return { lines: lines.length, hidden: found, asks: said, runs: runs,
+             plain: lines.length <= 1 && found === 0 && said.length === 0 && !runs };
 }
 
 // The paste as it would be shown, hidden characters made visible as ⟨U+200B⟩.

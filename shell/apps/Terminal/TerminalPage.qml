@@ -88,7 +88,7 @@ Item {
         const s = splitKind.createObject(at, { across: across });
         if (at === h) h.root = s; else if (at.first === p) at.first = s; else at.second = s;
         p.parent = s;
-        const q = makePane(s, h, p.session.cwd, []);
+        const q = makePane(s, h, page.folderOf(p), []);
         s.first = p;
         s.second = q;
         h.current = q;
@@ -149,10 +149,13 @@ Item {
     function busyPane() { for (const h of tabs) for (const q of panesOf(h.root)) if (q.session.alive && (q.session.busy || (q.mode !== "sandbox" && q.session.hasChildren()))) return { h: h, q: q }; return null; }
 
     // The keys. Ctrl+Shift so a program in the terminal keeps every plain Ctrl key.
-    Shortcut { sequence: "Ctrl+Shift+T"; onActivated: page.newTab(page.pane ? page.pane.session.cwd : "", []) }
+    Shortcut { sequence: "Ctrl+Shift+T"; onActivated: page.newTab(page.folderOf(page.pane), []) }
     Shortcut { sequence: "Ctrl+Shift+X"; onActivated: page.newTab("", [], "scratch") }
     Shortcut { sequence: "Ctrl+Shift+B"; onActivated: page.newTab("", [], "sandbox") }
-    Shortcut { sequence: "Ctrl+Shift+N"; onActivated: page.newWindow(page.pane ? page.pane.session.cwd : "") }
+    Shortcut { sequence: "Ctrl+Shift+N"; onActivated: page.newWindow(page.folderOf(page.pane)) }
+    // Where a new shell beside this one starts: its folder, except from a sandbox, whose folder the sandbox could
+    // have filled with anything (a .git that runs a command): those start at home.
+    function folderOf(p) { return p && p.mode !== "sandbox" ? p.session.cwd : ""; }
     Shortcut { sequence: "Ctrl+Shift+W"; onActivated: page.closePane() }
     Shortcut { sequence: "Ctrl+Shift+D"; onActivated: page.split(true) }
     Shortcut { sequence: "Ctrl+Shift+E"; onActivated: page.split(false) }

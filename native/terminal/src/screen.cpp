@@ -357,7 +357,7 @@ void Screen::reset() {
     m_pendingWrap = false; m_originMode = false;
     autoWrap = true; insertMode = false; cursorVisible = true; appCursorKeys = false; appKeypad = false;
     bracketedPaste = false; focusEvents = false; reverseVideo = false; newlineMode = false; mouse = MouseOff; mouseSgr = false;
-    cursorShape = 0;
+    cursorShape = 0; syncOutput = false;
     m_charset[0] = m_charset[1] = 'B'; m_gl = 0;
     resetTabs();
     touch();
@@ -377,10 +377,10 @@ QString Screen::lineText(int i, int from, int to) const {
     for (int x = from; x < to; x++) {
         const Cell &c = l.cells[x];
         if (c.width == 0) continue;
-        if (c.ch != U' ') lastInk = s.size() + 1;
         char32_t cp[2] = {c.ch, c.mark};
         s += QString::fromUcs4(cp, c.mark ? 2 : 1);
-        if (c.ch != U' ' && c.mark) lastInk = s.size();
+        // Where the ink ends, counted after the character went in: one outside the BMP is two UTF-16 units.
+        if (c.ch != U' ') lastInk = s.size();
     }
     s.truncate(lastInk < 0 ? 0 : lastInk);
     return s;

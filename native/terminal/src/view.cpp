@@ -38,9 +38,15 @@ View::View(QQuickItem *parent) : QQuickPaintedItem(parent) {
 
 void View::setSession(Session *s) {
     if (s == m_session) return;
-    if (m_session) disconnect(m_session, nullptr, this, nullptr);
+    if (m_session) { disconnect(m_session, nullptr, this, nullptr); m_session->setColourLookup(nullptr); }
     m_session = s;
     if (s) {
+        // A program asking for a colour (OSC 4, 10, 11) is told this view's, as it draws them.
+        s->setColourLookup([v = QPointer<View>(this)](int i) -> QString {
+            if (!v) return {};
+            Color c = i == -1 || i == -2 ? Color() : Color::indexed(quint8(i));
+            return v->colourOf(c, i != -2, 0).name(QColor::HexRgb);
+        });
         connect(s, &Session::contentChanged, this, &View::contentChanged);
         connect(s, &Session::blocksChanged, this, &View::viewMoved);
         m_seen = s->screen().firstKept() + s->screen().scrollbackCount();

@@ -10,6 +10,7 @@
 #include <QSocketNotifier>
 #include <QTimer>
 #include <QVariantList>
+#include <functional>
 #include <memory>
 
 namespace takumi {
@@ -35,6 +36,9 @@ class Session : public QObject {
     Q_PROPERTY(qint64 pid READ pid NOTIFY aliveChanged)
     Q_PROPERTY(double lastOutput READ lastOutput NOTIFY contentChanged)   // when the program last wrote (ms since 1970)
     Q_PROPERTY(int bells READ bellCount NOTIFY bell)
+    // A sandbox's session: what its programs say never leaves the pane (no clipboard, no notices).
+    Q_PROPERTY(bool confined READ confined WRITE setConfined NOTIFY programChanged)
+    Q_PROPERTY(bool bracketedPaste READ bracketedPaste NOTIFY contentChanged)   // the program takes a paste as one (mode 2004)
     Q_PROPERTY(QString branch READ branch NOTIFY branchChanged)           // the git branch of the folder, if it is in a repository                      // bells and notices so far: something asked for you
 
 public:
@@ -64,6 +68,11 @@ public:
     double lastOutput() const { return m_lastOutput; }
     int bellCount() const { return m_bellCount; }
     QString branch() const { return m_branch; }
+    bool confined() const { return m_confined; }
+    void setConfined(bool c) { if (c != m_confined) { m_confined = c; emit programChanged(); } }
+    bool bracketedPaste() const { return m_screen.bracketedPaste; }
+    // How a view answers a program asking for a colour (OSC 4, 10, 11): -1 ink, -2 ground, 0–255; #rrggbb.
+    void setColourLookup(std::function<QString(int)> f) { m_parser.colourOf = std::move(f); }
 
     Screen &screen() { return m_screen; }
     const Screen &screen() const { return m_screen; }
@@ -102,7 +111,10 @@ signals:
 private:
     void readable();
     void flushWrites();
-    void reap();
+    void ptyGone();
+    void childGone();
+    bool reapNow(bool wait);
+    void finish();
     void readBranch();
 
     Screen m_screen;
@@ -112,7 +124,9 @@ private:
     int m_fd = -1;
     qint64 m_pid = 0;
     int m_exit = -1;
-    std::unique_ptr<QSocketNotifier> m_readN, m_writeN;
+    std::unique_ptr<QSocketNotifier> m_readN, m_writeN, m_childN;
+    int m_pidfd = -1;          // the shell, watched for its end (pidfd_open): a job left holding the terminal no longer hides it
+    bool m_reaped = false, m_finished = false, m_confined = false;
     QByteArray m_pending;
     QTimer m_frame;            // coalesces what the program writes into one change a frame
     QString m_lastTitle, m_lastCwd;
