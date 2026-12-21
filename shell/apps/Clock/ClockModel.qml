@@ -138,7 +138,11 @@ QtObject {
         cityRequest("restore", r.city, r.zone + "\t" + r.at);
     }
     function moveCity(city, delta) { cityRequest("move", city, String(delta)); }
+    // A city dragged to another place in the list (ClockPage): it lands at <to>, the others make room.
+    function placeCity(city, to) { cityRequest("place", city, String(to)); }
     signal cityMoved(string city)
+    // Every answer from cities.py, saved or refused: the page lets go of a row it was holding in place.
+    signal answered(string action)
     property var requests: []
     function cityRequest(action, city, value) {
         // Serialize edits with the 15 second refresh. A late read must never
@@ -259,6 +263,7 @@ QtObject {
                 try { result = JSON.parse(this.text); } catch (e) { result = {}; }
                 if (!Array.isArray(result.cities)) {
                     model.fail(result.error ? model.said(result.error, { name: result.name || "" }) : model.said("Could not load cities"));
+                    model.answered(cityProc.action);
                     return;
                 }
                 model.cities = result.cities;
@@ -266,12 +271,13 @@ QtObject {
                     model.places = result.places.map(p => ({ city: p[0], others: p[1] ? String(p[1]).split(", ") : [],
                                                              country: p[2], zone: p[3], lat: p[4], lon: p[5] }));
                 model.homePlace = result.home ? { lat: result.home[0], lon: result.home[1] } : null;
-                if (cityProc.action === "move") model.cityMoved(cityProc.city);
+                if (cityProc.action === "move" || cityProc.action === "place") model.cityMoved(cityProc.city);
                 if (cityProc.action === "remove") model.flash(model.said("Removed {name}", { name: cityProc.city }), false, model.removed);
                 if (cityProc.action === "add" || cityProc.action === "restore") {
                     model.flash(model.said("Added {name}", { name: result.city || cityProc.city }));
                     model.cityAdded(result.city || cityProc.city);
                 }
+                model.answered(cityProc.action);
             }
         }
         onExited: Qt.callLater(model.nextRequest)

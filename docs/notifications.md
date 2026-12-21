@@ -19,7 +19,7 @@ untouched.
 | You see | It means |
 |---|---|
 | a number on the app's icon | several messages from that app, the newest on show |
-| "3 times" after the title | the app said exactly this three times, each within ten minutes of the one before: one notice, not three |
+| "3 times" after the title | the app said exactly this three times, each within ten minutes of the one before: one notice, not three. Each time it is said its time starts over and its buttons are the newest's, so a press answers the latest; a screen reader says "3 times" with it, and the history keeps all three. Other words are a message of their own; an urgent one said again still shows, as the same one notice |
 | "3 more" at the right end | three other apps' messages wait behind this one; a press brings the next |
 | the notice stays | it is urgent (a battery nearly empty, a call): it waits until you put it away |
 | the mark in red and a red hairline round the Core | something failed: Takumi's own notice with the `warn` mark ("The camera did not give a picture"); it says why in words, never a log path |
@@ -311,7 +311,9 @@ notifications, going back and forth through the queue, messages held over a
 full-screen window and let in after it, messages that ran out kept open for
 Everything today (a passing one and one put away are not), Reply first on a
 message that takes an answer, the same message three times making one
-notice that counts, a message with no action bringing its app's window
+notice that counts (its time starting over, a press acting on the newest,
+other words a message of their own, the same urgent message twice one notice
+that still shows while do not disturb is on), a message with no action bringing its app's window
 forward, and the links found in a message's
 body and drawn on its line. `test/logic` checks Everything today's list
 (`Look/Messages.js`: today's from the session and the file without

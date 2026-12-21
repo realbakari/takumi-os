@@ -188,6 +188,7 @@ FocusScope {
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
+            if (cityList.dragFrom >= 0) { cityList.cancelDrag(); event.accepted = true; return; }
             if (page.choosingFace) { page.choosingFace = false; faceToggle.forceActiveFocus(); event.accepted = true; return; }
             if (page.addingCity) { page.addingCity = false; page.cityQuery = ""; event.accepted = true; return; }
             if (page.scrubMinutes !== 0) { page.scrubMinutes = 0; event.accepted = true; return; }
@@ -587,15 +588,27 @@ FocusScope {
                 }
             }
 
-            // The cities, a hairline between them
+            // The cities, in your order. A city moves with Alt+↑ or ↓ on its row, its up and down buttons, or by
+            // the handle that shows at its left under the pointer: the row lifts and follows the pointer, the
+            // others make room (Style.swap; with Reduce Motion they step at once), and where it is let go is saved
+            // (cities.py place). The keys move it at once: motion on a key reads as lag. Your own city is the large
+            // one above the map and stays first; this list is the others.
             ListView {
                 id: cityList
                 objectName: "worldClocks"
+                // Room for the focus ring round the first and last rows, inside the clip (Parts/FocusRing.qml).
+                readonly property int room: Style.focusGap
                 anchors.top: topBlock.bottom
-                anchors.topMargin: Style.stepBlock
+                anchors.topMargin: Style.stepBlock - room
                 anchors.left: parent.left
+                anchors.leftMargin: -room
                 anchors.right: parent.right
+                anchors.rightMargin: -room
                 anchors.bottom: parent.bottom
+                topMargin: room
+                bottomMargin: room
+                leftMargin: room
+                rightMargin: room
                 // Time and offsets are row data, not the model. Replacing the model
                 // every second discards focus, pointer presses and scroll position.
                 model: page.cityEntries.length
@@ -604,12 +617,13 @@ FocusScope {
                 keyNavigationEnabled: true
                 highlightMoveDuration: 0
                 boundsBehavior: Flickable.StopAtBounds
+                interactive: dragFrom < 0
                 Accessible.role: Accessible.List
                 Accessible.name: Words.tr("World clocks")
                 Keys.onPressed: event => {
                     if (event.modifiers !== Qt.AltModifier || (event.key !== Qt.Key_Up && event.key !== Qt.Key_Down)) return;
                     event.accepted = true;
-                    if (!event.isAutoRepeat && currentItem) currentItem.shift(event.key === Qt.Key_Up ? -1 : 1);
+                    if (!event.isAutoRepeat && currentItem && dragFrom < 0) currentItem.shift(event.key === Qt.Key_Up ? -1 : 1);
                 }
                 Connections {
                     target: page.store
@@ -619,40 +633,197 @@ FocusScope {
                         cityList.currentIndex = next;
                         cityList.positionViewAtIndex(next, ListView.Contain);
                     }
+                    // The new order arrived (or was refused): the rows read their cities in place, so letting go of
+                    // the offsets in the same moment moves nothing on screen.
+                    function onAnswered(action) { if (action === "place" && cityList.saving) cityList.release(); }
                 }
+
+                // A city being moved: the row it was (dragFrom), where it would land (dragTo), and how far it has
+                // moved, in the list's content. sliding lets the rows glide to their offsets; release() turns it off
+                // first, so the offsets let go at once.
+                property int dragFrom: -1
+                property int dragTo: -1
+                property real dragDelta: 0
+                property bool sliding: false
+                property bool settling: false      // let go: the row glides into its place, then the order is saved
+                property bool saving: false        // saved; the rows hold their places until cities.py answers
+                property real pressAt: 0           // where the pointer took the row, in the content
+                property real pointerY: 0          // the pointer, in the list's own coordinates
+                readonly property int step: Sizes.cityRowHeight
+                onCountChanged: if (dragFrom >= 0 && !saving) release()
+
+                function grab(i, y) {
+                    if (dragFrom >= 0 || count < 2) return;
+                    currentIndex = i;
+                    pressAt = y + contentY;
+                    pointerY = y;
+                    dragDelta = 0;
+                    dragTo = i;
+                    sliding = true;
+                    settling = false;
+                    dragFrom = i;
+                }
+                function follow(y) {
+                    if (dragFrom < 0 || settling) return;
+                    pointerY = y;
+                    place();
+                }
+                function place() {
+                    const d = pointerY + contentY - pressAt;
+                    dragDelta = Math.max(-dragFrom * step, Math.min((count - 1 - dragFrom) * step, d));
+                    dragTo = Math.max(0, Math.min(count - 1, Math.round(dragFrom + dragDelta / step)));
+                }
+                function letGo() {
+                    if (dragFrom < 0 || settling) return;
+                    settling = true;
+                    dragDelta = (dragTo - dragFrom) * step;
+                    landing.restart();
+                }
+                // Esc, or the pointer taken away: the row goes back where it was and nothing is saved.
+                function cancelDrag() {
+                    if (dragFrom < 0 || settling) return;
+                    dragTo = dragFrom;
+                    letGo();
+                }
+                // A press on a row's up or down button: the same glide, a place at a time.
+                function slideBy(i, delta) {
+                    if (dragFrom >= 0 || i + delta < 0 || i + delta >= count) return;
+                    currentIndex = i;
+                    dragDelta = 0;
+                    dragTo = i + delta;
+                    sliding = true;
+                    settling = true;
+                    dragFrom = i;
+                    dragDelta = delta * step;
+                    landing.restart();
+                }
+                function release() {
+                    landing.stop();
+                    sliding = false;
+                    settling = false;
+                    saving = false;
+                    dragFrom = -1;
+                    dragTo = -1;
+                    dragDelta = 0;
+                }
+                Timer {
+                    id: landing
+                    interval: Style.swap
+                    onTriggered: {
+                        const c = page.cityEntries[cityList.dragFrom];
+                        if (!c || cityList.dragTo === cityList.dragFrom) { cityList.release(); return; }
+                        cityList.saving = true;
+                        page.store.placeCity(c.city, cityList.dragTo);
+                    }
+                }
+                // Held near the list's top or bottom edge, the list scrolls under the row.
+                Timer {
+                    interval: 16
+                    repeat: true
+                    running: cityList.dragFrom >= 0 && !cityList.settling
+                        && (cityList.pointerY < Style.fadeEdge || cityList.pointerY > cityList.height - Style.fadeEdge)
+                    onTriggered: {
+                        const top = cityList.originY - cityList.topMargin;
+                        const bottom = cityList.originY + cityList.contentHeight + cityList.bottomMargin - cityList.height;
+                        if (bottom <= top) return;
+                        const by = cityList.pointerY < Style.fadeEdge ? -Style.space(6) : Style.space(6);
+                        cityList.contentY = Math.max(top, Math.min(bottom, cityList.contentY + by));
+                        cityList.place();
+                    }
+                }
+
                 delegate: Rectangle {
                     id: cityRow
                     required property int index
                     readonly property var entry: page.cityEntries[index] ?? {}
                     readonly property bool focused: ListView.isCurrentItem && cityList.activeFocus
-                    width: cityList.width
+                    readonly property bool lifted: cityList.dragFrom === index
+                    // Where the row is drawn, from its place: the one moving follows the pointer, the ones it passes
+                    // step a row the other way. The layout never changes until the new order is in.
+                    readonly property real offset: {
+                        const f = cityList.dragFrom, t = cityList.dragTo;
+                        if (f < 0) return 0;
+                        if (index === f) return cityList.dragDelta;
+                        if (f < t && index > f && index <= t) return -height;
+                        if (t < f && index >= t && index < f) return height;
+                        return 0;
+                    }
+                    property real slide: offset
+                    Behavior on slide {
+                        enabled: cityList.sliding && (!cityRow.lifted || cityList.settling)
+                        NumberAnimation { duration: Style.swap; easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
+                    }
+                    transform: Translate { y: cityRow.slide }
+                    z: lifted ? 2 : 0
+                    width: cityList.width - cityList.room * 2
                     height: Sizes.cityRowHeight
                     radius: Style.rowRadius
-                    color: focused ? Theme.accentTint(Style.fillSelected) : rowHover.hovered ? Theme.tint(Style.fillHover) : "transparent"
-                    border.color: focused ? Theme.accent : "transparent"
+                    // Lifted: the surface a menu sits on, its hairline and the lightest shadow; nothing heavier.
+                    color: lifted ? Theme.surface : rowHover.hovered && cityList.dragFrom < 0 ? Theme.tint(Style.fillHover) : "transparent"
+                    border.color: lifted ? Theme.tint(Style.lineHair) : "transparent"
                     border.width: Style.hairline
+                    Elevation { visible: cityRow.lifted; anchors.fill: parent; radius: parent.radius; level: 2; z: -1 }
+                    FocusRing { shown: cityRow.focused }
                     Accessible.role: Accessible.ListItem
                     Accessible.name: title.text + ", " + time.text + " " + period.text + ", " + detail.text
+                    Accessible.description: cityList.count > 1 ? Words.tr("Move a city with Alt + ↑ or ↓") : ""
                     Accessible.selected: focused
                     HoverHandler { id: rowHover }
                     MouseArea {
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: actions.left }
+                        anchors { left: grip.right; top: parent.top; bottom: parent.bottom; right: actions.left }
                         onClicked: cityRow.selectRow()
                     }
                     function selectRow() {
                         cityList.currentIndex = index;
                         cityList.forceActiveFocus();
                     }
+                    // The keys: at once.
                     function shift(delta) {
                         if (index + delta < 0 || index + delta >= cityList.count) return;
                         selectRow();
                         page.store.moveCity(entry.city, delta);
                     }
 
+                    // The handle: six dots, shown while the pointer is on the row. Taking it lifts the row.
+                    Item {
+                        id: grip
+                        readonly property bool shown: cityList.count > 1
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                        width: shown ? Style.stepRegion : Style.stepItem
+                        Accessible.ignored: true
+                        Grid {
+                            visible: grip.shown
+                            anchors.centerIn: parent
+                            columns: 2
+                            spacing: Style.space(3)
+                            opacity: (rowHover.hovered && cityList.dragFrom < 0) || cityRow.lifted ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Style.fade } }
+                            Repeater {
+                                model: 6
+                                Rectangle {
+                                    width: Style.space(3); height: width; radius: width / 2
+                                    color: gripArea.containsMouse || cityRow.lifted ? Theme.foreground : page.dimInk
+                                }
+                            }
+                        }
+                        MouseArea {
+                            id: gripArea
+                            enabled: grip.shown
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: cityRow.lifted ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            onPressed: mouse => cityList.grab(cityRow.index, mapToItem(cityList, mouse.x, mouse.y).y)
+                            onPositionChanged: mouse => { if (pressed) cityList.follow(mapToItem(cityList, mouse.x, mouse.y).y); }
+                            onReleased: cityList.letGo()
+                            onCanceled: cityList.cancelDrag()
+                        }
+                    }
+
                     Column {
-                        anchors.left: parent.left
+                        anchors.left: grip.right
                         anchors.right: actions.left
-                        anchors.margins: Style.stepItem
+                        anchors.rightMargin: Style.stepItem
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: Style.stepHair
                         Label {
@@ -709,10 +880,9 @@ FocusScope {
                                     visible: !modelData || cityList.count > 1
                                     enabled: cityRow.index + modelData >= 0 && cityRow.index + modelData < cityList.count
                                     accessibleName: modelData === 0 ? Words.tr("Remove {city}", { city: cityRow.entry.city })
-                                        : modelData < 0 ? Words.tr("Move {city} up", { city: cityRow.entry.city })
-                                        : Words.tr("Move {city} down", { city: cityRow.entry.city })
+                                        : modelData < 0 ? Words.tr("Move earlier") : Words.tr("Move later")
                                     onClicked: {
-                                        if (modelData) cityRow.shift(modelData);
+                                        if (modelData) { cityRow.selectRow(); cityList.slideBy(cityRow.index, modelData); }
                                         else page.store.removeCity(cityRow.entry.city);
                                     }
                                     Icon {

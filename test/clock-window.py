@@ -80,7 +80,8 @@ ClockPage {
     QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, pos)
     root.tick()
     QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, pos)
-    assert finish(["move", "Amsterdam", "1"]) == original
+    QTest.qWait(300)   # the rows glide (Style.swap), then the new place is saved
+    assert finish(["place", "Amsterdam", "1"]) == original
     assert city_list.property("currentIndex") == 1
     root.setProperty("addingCity", True)
     root.setProperty("cityQuery", "New York")

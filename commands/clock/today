@@ -10,7 +10,8 @@ declare -F clock_zone >/dev/null && declare -F weather_cached >/dev/null || exit
 command -v jq >/dev/null || exit 0
 # Read by shell/Core/Today.qml when it opens and every half minute while it is open. Offsets are seconds east
 # of UTC, so Today can tell the time anywhere from its own clock: {format, zone, city, offset, clocks: [{city,
-# zone, offset, diff}], weather: "Lisbon 19° · light rain" or "", coming: [{id, kind, at, made, text}]}.
+# zone, offset, diff}], in the order you keep your cities in Clock (clock_cities_in_order), weather: "Lisbon 19° ·
+# light rain" or "", coming: [{id, kind, at, made, text}]}.
 # Nothing here waits on the network: the weather is the kept one, asked again in the background when it is
 # older than half an hour (at most once a minute).
 now=$(clock_now); zone=$(clock_zone); here=$(clock_offset)
@@ -18,7 +19,7 @@ clocks=$(while IFS='|' read -r city z; do
   [[ -n "$city" && -n "$z" ]] || continue
   off=$(clock_offset "$z")
   C=$city Z=$z D=$(clock_diff $(( off - here ))) jq -cn --argjson o "$off" '{city: env.C, zone: env.Z, offset: $o, diff: env.D}'
-done <<< "$(clock_cities)" | jq -sc '.')
+done <<< "$(clock_cities_in_order)" | jq -sc '.')
 weather=""
 if weather_shown; then
   weather=$(weather_cached "" "$weather_stale" | jq -r '.line // empty' 2>/dev/null || true)

@@ -42,6 +42,26 @@ clock_save() {
 clock_auto_on() { [[ "$(clock_setting auto)" == true ]]; }
 clock_auto_word() { if clock_auto_on; then echo true; else echo false; fi; }
 clock_cities() { clock_setting cities | grep -o '"[^"]*"' | tr -d '"' || true; }
+# clock_cities_in_order: the same clocks in the order you keep your cities in Clock
+# (~/.config/takumi/world-clocks.json, shell/apps/Clock/cities.py), matched by name, then by zone; one Clock
+# does not list comes after them, as it was. No list, or one that cannot be read: as clock.toml has them.
+clock_world="$HOME/.config/takumi/world-clocks.json"
+clock_cities_in_order() {
+  local list
+  list=$(clock_cities)
+  [[ -n "$list" ]] || return 0
+  if [[ -s "$clock_world" ]] && command -v jq >/dev/null \
+     && jq -nRr --slurpfile w "$clock_world" '
+       ($w[0] | if type == "array" then map(select(type == "object")) else [] end) as $o
+       | ($o | map(.city // "" | ascii_downcase)) as $names | ($o | map(.zone // "")) as $zones
+       | [inputs | select(. != "")] | to_entries
+       | sort_by((.value | split("|")) as [$city, $zone]
+                 | ($names | index($city | ascii_downcase)) // ($zones | index($zone)) // 1e9, .key)
+       | .[].value' <<< "$list" 2>/dev/null; then
+    return 0
+  fi
+  printf '%s\n' "$list"
+}
 
 # clock_format: 12h or 24h, as chosen, else as the language writes the time (en_US: 12h).
 clock_format() {

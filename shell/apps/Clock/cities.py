@@ -1,4 +1,5 @@
-"""Read and edit Clock's ordered cities. Today seeds this file only on first use."""
+"""Read and edit Clock's ordered cities. Today seeds this file only on first use, and shows its own cities in
+this order (takumi clock today)."""
 import datetime
 import fcntl
 import json
@@ -153,6 +154,8 @@ def edit(items, action, city, value):
         j = i + int(value)
         if 0 <= j < len(items):
             items[i], items[j] = items[j], items[i]
+    elif action == "place" and value.isdigit():   # dragged to a place in the list: it lands there, the rest make room
+        items.insert(min(int(value), len(items) - 1), items.pop(i))
     else:
         raise ValueError("Unknown city action")
     return city

@@ -35,5 +35,5 @@ printf '%s · %s · %s (%s)\n' "$(clock_hm "$now")" "$(clock_date "$now" '+%A %-
 if [[ "$(clock_format)" == 12h ]]; then f="12-hour clock"; else f="24-hour clock"; fi
 if clock_auto_on; then a="the network sets the time zone"; else a="the time zone is set by hand"; fi
 echo "$f · $a"
-while IFS='|' read -r city z; do [[ -n "$city" && -n "$z" ]] && line "$city" "$z"; done <<< "$(clock_cities)"
+while IFS='|' read -r city z; do [[ -n "$city" && -n "$z" ]] && line "$city" "$z"; done <<< "$(clock_cities_in_order)"
 exit 0

@@ -33,6 +33,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run("move", "Tokyo station", "-1") == ["Tokyo station", "Tokyo", "Tokyo east"]
     assert run("move", "Tokyo station", "-1") == ["Tokyo station", "Tokyo", "Tokyo east"]
     assert run("move", "Tokyo station", "1") == ["Tokyo", "Tokyo station", "Tokyo east"]
+    # Dragged to a place: it lands there and the others make room; past the end is the end.
+    assert run("place", "Tokyo", "2") == ["Tokyo station", "Tokyo east", "Tokyo"]
+    assert run("place", "Tokyo", "0") == ["Tokyo", "Tokyo station", "Tokyo east"]
+    assert run("place", "Tokyo east", "9") == ["Tokyo", "Tokyo station", "Tokyo east"]
+    assert run("place", "Tokyo east", "1") == ["Tokyo", "Tokyo east", "Tokyo station"]
+    assert run("place", "Tokyo east", "2") == ["Tokyo", "Tokyo station", "Tokyo east"]
+    run("place", "Tokyo", "-1", fail=True)
+    run("place", "Nowhere", "0", fail=True)
     assert run("remove", "Tokyo") == ["Tokyo station", "Tokyo east"]
     assert run() == ["Tokyo station", "Tokyo east"]
     # A city outside the Clock's own list is found in the zone database, and a zone typed as the name is listed

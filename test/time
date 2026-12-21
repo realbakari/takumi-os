@@ -180,6 +180,16 @@ check "Today: the clocks with their offsets and differences" '[[ "$(jq -c "[.zon
 out=$(takumi clock)
 check "takumi clock: here, the format, the clocks" '[[ "$(sed -n 1p <<< "$out")" == "10:00 · Monday 9 November · Lisbon (Europe/Lisbon)" && "$(sed -n 3p <<< "$out")" == "Tokyo · 19:00 · +9 h" ]]'
 check "takumi clock <place>: the time there" '[[ "$(takumi clock Sydney)" == "Sydney · 21:00 · +11 h" ]]'
+# Today's clocks keep the order you put your cities in, in Clock (world-clocks.json), by name or by zone.
+w="$HOME/.config/takumi/world-clocks.json"
+printf '[{"city": "NYC", "zone": "America/New_York"}, {"city": "Sydney", "zone": "Australia/Sydney"}, {"city": "tokyo", "zone": "Asia/Tokyo"}]' > "$w"
+check "Today: the clocks in Clock's order, matched by name or zone" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"New York\",\"Tokyo\"]" ]]'
+check "takumi clock: the same order" '[[ "$(takumi clock | sed -n 3p)" == "New York · 05:00 · −5 h" ]]'
+printf '[{"city": "Sydney", "zone": "Australia/Sydney"}, {"city": "New York", "zone": "America/New_York"}]' > "$w"
+check "a clock Clock does not list comes after the ones it does" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"New York\",\"Tokyo\"]" ]]'
+printf '[' > "$w"
+check "a Clock list that cannot be read: as clock.toml has them" '[[ "$(takumi clock today | jq -c "[.clocks[].city]")" == "[\"Tokyo\",\"New York\"]" ]]'
+rm -f "$w"
 takumi clock remove tokyo >/dev/null; rc=0; takumi clock remove Tokyo >/dev/null || rc=$?
 check "a clock taken out, then 4 for one not there" '[[ $rc -eq 4 && "$(lib clock_cities)" == "New York|America/New_York" ]]'
 

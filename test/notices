@@ -555,6 +555,23 @@ const s6 = note("Backup", "Backup failed", "Disk full");
 state.message(s6);
 ok("the same words eleven minutes on: said anew", state.noticeTimes === 1 && state.noticeGroup === 2);
 state.clearNotices();
+// Said again while it shows: the card's time starts over, and a press acts on the newest, whose buttons it has.
+const t1 = note("Build", "Tests failed", "3 of 120", { actions: [["default", "Open"], ["log", "Show log"]] });
+state.message(t1); tick(6000);
+const t2 = note("Build", "Tests failed", "3 of 120", { actions: [["default", "Open"], ["log", "Show log"]] });
+state.message(t2); tick(6000);
+ok("said again: its time starts over", state.noticeActive && state.noticeTimes === 2 && state.queue.length === 1);
+state.invokeNoticeAction("log");
+ok("a press acts on the newest", t2.closedWith === "dismissed" && t1.closedWith === "expired" && !state.noticeActive);
+// Different words are a message of their own; urgent ones still show, and the same urgent one twice is one card.
+setQuiet(true);
+const v1 = note("Power", "Battery at 4%", "Plug in now", { urgent: true }), v2 = note("Power", "Battery at 4%", "Plug in now", { urgent: true });
+state.message(v1); state.message(v2);
+ok("quiet: the same urgent message twice shows, as one card that counts", state.noticeActive && state.noticeTimes === 2 && state.queue.length === 1 && state.queue[0].urgent);
+const v3 = note("Power", "Battery at 3%", "Plug in now", { urgent: true });
+state.message(v3); tick(120000);
+ok("an urgent one with other words: its own message, and it stays", state.noticeActive && state.noticeTitle === "Battery at 3%" && state.noticeGroup === 2 && state.noticeTimes === 1);
+state.clearNotices(); setQuiet(false); state.endFlash();
 // A press on a message with no action of its own: the app's window comes forward.
 state.niri = { focusedOutput: "DP-1", windows: [{ id: 7, app_id: "org.gnome.Nautilus" }, { id: 8, app_id: "foot" }], focusWindow: id => broughtForward.push(id) };
 const w1 = note("Files", "Copied 3 files", "");
@@ -604,6 +621,8 @@ else
   echo "   (node not installed; the queue's logic not run here)"; queue_checks=0
 fi
 
+check "the same message again: every one is still written to the history file, before the Core folds it" 'sed -n "/onNotification: n => {/,/notices.core.message(n)/p" shell/Sources/Notices.qml | grep -q "notices.heard(n);" && grep -q "if (!n.transient) notices.keep(" shell/Sources/Notices.qml'
+check "a screen reader hears the count, on the notice and in Everything today" 'grep -q "core.noticeTimes > 1 ? Words.tr(\"{n} times\", { n: core.noticeTimes })" shell/Core/Notice.qml && grep -q "r.times > 1 ? Words.tr(\"{n} times\", { n: r.times })" shell/Core/Messages.qml'
 check "Notices.qml reads only what CoreState has" '[[ -z "$(grep -ohE "\bc\.[a-zA-Z_]+" shell/Sources/Notices.qml | sed "s/^c\.//" | sort -u | while read -r u; do grep -qx "$u" <<< "$defs" || echo "$u"; done)" ]]'
 check "the keys move through waiting notices, and leave Super+Shift+Up and Down to windows" 'grep -qE "^    Mod\+Alt\+Page_Up .*\"notices\" \"previous\"; \}$" config/niri/takumi/defaults.kdl && grep -qE "^    Mod\+Alt\+Page_Down .*\"notices\" \"next\"; \}$" config/niri/takumi/defaults.kdl && grep -q "^    Mod+Shift+Up    { move-window-up-or-to-workspace-up; }" config/niri/takumi/defaults.kdl && grep -q "function next(): void { noticesService.next(); }" shell/shell.qml && grep -q "function previous(): void { noticesService.previous(); }" shell/shell.qml'
 check "a link opens only through gio, never a command a message chose" '[[ $(grep -c "execDetached" shell/Core/Notice.qml) -eq 1 ]] && grep -q "execDetached(\[\"gio\", \"open\", href\])" shell/Core/Notice.qml && grep -q "onLinkActivated: link => notice.openLink(link)" shell/Core/Notice.qml'

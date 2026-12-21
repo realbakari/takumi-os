@@ -50,7 +50,8 @@ Today keeps the month and the day as they were, and adds what is around them:
 
 - **The weather**, when it is on, at the right of the day's name: "Lisbon 19°
   · light rain · 24° later". A press opens the Palette on "weather".
-- **Clocks for other cities**, three at most, under the date: the city, its
+- **Clocks for other cities**, three at most, under the date, in the order you
+  keep them in Clock: the city, its
   time, "+1" when it is already tomorrow there, and how far ahead or behind
   it is ("+9 h", "−5 h", "+5 h 30 min"). A press opens the Palette on "clock".
 - **Coming up**, under the month: running timers counting down by the second,
@@ -87,11 +88,25 @@ Its first page is the time here, large, and under it the world as it is lit at t
 - **Dragging the map sideways**, or scrolling on it, moves the hour for the map and every city, twelve
   hours either way; a double press, or Esc, comes back to now.
 
-Clock starts with the cities in Today and keeps its own list in `~/.config/takumi/world-clocks.json`.
-Use the up and down buttons beside a city, or press Tab to focus the list, choose a city with the arrows
-and press Alt+Up or Alt+Down to move it. The cross removes a city from Clock, and the line that says so
-offers **Undo**, which puts it back where it was. Changes to Clock leave Today's three slots alone. Edits
-replace the saved file only after the new list has been written. **+ Add city** opens a field: a city's
+Clock starts with the cities in Today and keeps its own list, in your order, in
+`~/.config/takumi/world-clocks.json`. Your own city is the large one above the map and always comes first;
+the list under the map is your other cities, and you put them in the order you like:
+
+- **With the keys**: Tab to the list, choose a city with the arrows and press Alt+Up or Alt+Down. It moves
+  at once, and the focus ring goes with it.
+- **With the pointer**: rest on a city and a handle of six dots shows at its left. Take it and the row lifts
+  a little and follows the pointer while the others slide out of its way (220 ms; with Reduce Motion they
+  step at once); let go and it lands there. Held near the top or bottom of the list, the list scrolls.
+  Esc while dragging puts it back where it was. The up and down buttons beside a city move it a place,
+  with the same slide.
+- **With a screen reader**: each city's row says its time and how to move it, and holds **Move earlier**
+  and **Move later** buttons.
+
+The order shows wherever your cities do: in Clock's list, on the map (the first cities choose where their
+names go first) and among the Weather page's places. Today keeps its own three cities, but shows them in the
+order Clock has them; one Clock does not list comes after. The cross removes a city from Clock, and the
+line that says so offers **Undo**, which puts it back where it was. Edits replace the saved file only after
+the new list has been written. **+ Add city** opens a field: a city's
 name or another name it goes by, from Takumi's table of cities ("Boston", "Okinawa" is listed as Naha) or the
 zone database's own, or a zone typed in any case ("america/chicago" is listed as Chicago, the zone
 database's spelling). As you type, up to eight cities of the table whose name, or a word of it, starts so
@@ -296,6 +311,7 @@ The conversations end with a line that says it in words, and an exit status:
 ```
 ~/.config/takumi/clock.toml       format = "24h" | "12h" | ""   auto = true | false   cities = ["Tokyo|Asia/Tokyo"]
 ~/.config/takumi/weather.toml     show = true | false   place = "Porto, Portugal" | ""   units = "celsius" | "fahrenheit" | ""
+~/.config/takumi/world-clocks.json   Clock's cities in your order: [{"city": "Tokyo", "zone": "Asia/Tokyo"}, …]
 ~/.local/state/takumi/reminders.tsv   id, remind or timer, moment, made, words (tab-separated)
 ~/.cache/takumi/weather.json      the last forecast for Today's place
 ```
@@ -317,7 +333,10 @@ curl, NetworkManager and notify-send, and a small zone table: words to moments
 either way round, timer lengths, places by city (Takumi's table of cities too), country and zone name, the
 hints biggest city first, the
 time zone set without and then with a password, a town found on Open-Meteo, the
-conversations' lines in the Core, the format, clocks for other cities, the time
+conversations' lines in the Core, the format, clocks for other cities (in
+Clock's order, by name or zone, and as clock.toml has them when Clock's list
+cannot be read), Clock's own list (`test/clock-cities.py`: added, moved a
+place, dragged to a place, removed and put back), the time
 zone by location (once per network, never within five minutes, never with a
 VPN, never when off), the dispatcher asking only the person who turned it on,
 and fetching the weather again only for a Today that shows it and holds a
