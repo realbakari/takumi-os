@@ -199,5 +199,10 @@ u=default/systemd/user
 check "the daily look: a timer every hour, the service looks when a day has passed" 'grep -qx "ExecStart=/usr/bin/takumi update check --auto" "$u/takumi-update-check.service" && grep -qx "OnUnitActiveSec=1h" "$u/takumi-update-check.timer"'
 check "preparing: a timer every half hour, enabled per person" 'grep -qx "ExecStart=/usr/bin/takumi update prepare --auto" "$u/takumi-update-prepare.service" && grep -qx "OnUnitActiveSec=30min" "$u/takumi-update-prepare.timer" && grep -qx "WantedBy=timers.target" "$u/takumi-update-prepare.timer"'
 
+# The bar: updates have a door of their own (shell/Core/Rest.qml, updateSeg), not a dot on the status door.
+check "the bar: waiting updates are the arrow and how many, a press opens the update" 'grep -q "id: updateSeg" shell/Core/Rest.qml && grep -q "name: updateSeg.ready ? \"restart\" : \"down\"" shell/Core/Rest.qml && grep -q "onClicked: rest.searchRequested(\[\"update\", \"restart\"\]\[ready ? 1 : 0\])" shell/Core/Rest.qml'
+check "the bar: a ready update says Restart to update, in the accent" 'grep -q "Words.tr(\"Restart to update\")" shell/Core/Rest.qml && grep -q "color: updateSeg.ready ? Theme.accentText" shell/Core/Rest.qml'
+check "no dot left at the status door's corner" '! grep -q "a small dot in the accent at the door" shell/Core/Rest.qml'
+
 echo "   $n update checks against fake checkupdates, NetworkManager and systemd"
 exit $status

@@ -3840,5 +3840,8 @@
   "{clock} · in Clock; Today shows the first three": "{clock} · kwenye Saa; Leo inaonyesha tatu za kwanza",
   "{city} is in Clock already": "{city} tayari iko kwenye Saa",
   "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "Ongeza mji kwenye saa zako, kwenye Saa na Leo (tatu za kwanza), pamoja na tofauti ya muda",
-  "Take a city out of your clocks, in Clock and in Today": "Ondoa mji kwenye saa zako, kwenye Saa na Leo"
+  "Take a city out of your clocks, in Clock and in Today": "Ondoa mji kwenye saa zako, kwenye Saa na Leo",
+  "{n} update waits": "Sasisho {n} linasubiri",
+  "press to update": "bonyeza kusasisha",
+  "Restart to update": "Washa upya kusasisha"
 }

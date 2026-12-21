@@ -8,6 +8,15 @@ too, and the update is one restart away.
 
 ## What you see
 
+In the bar, updates have a door of their own beside the status marks, from
+the moment the daily look finds some until they are used. While updates wait
+it is the arrow and how many ("↓ 3"), in the same quiet ink as the other
+marks; resting on it says "3 updates wait · press to update", and a press
+opens the update rows below. When a new system is ready it turns to the
+accent with the words **Restart to update**, and a press offers Restart. The
+daily look also says it once in the Core, and the bar keeps saying it until
+you act.
+
 Type "update" in the Palette. The rows come from `commands/palette/time`:
 
 | When | Row | Enter |

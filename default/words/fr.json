@@ -3769,5 +3769,8 @@
   "{clock} · in Clock; Today shows the first three": "{clock} · dans Horloge ; Aujourd’hui montre les trois premières",
   "{city} is in Clock already": "{city} est déjà dans Horloge",
   "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "Ajouter une ville à vos horloges, dans Horloge et Aujourd’hui (les trois premières), avec son avance ou son retard",
-  "Take a city out of your clocks, in Clock and in Today": "Retirer une ville de vos horloges, dans Horloge et Aujourd’hui"
+  "Take a city out of your clocks, in Clock and in Today": "Retirer une ville de vos horloges, dans Horloge et Aujourd’hui",
+  "{n} update waits": "{n} mise à jour attend",
+  "press to update": "appuyez pour mettre à jour",
+  "Restart to update": "Redémarrer pour mettre à jour"
 }

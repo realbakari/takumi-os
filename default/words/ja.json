@@ -3694,5 +3694,8 @@
   "{clock} · in Clock; Today shows the first three": "{clock} · 時計に追加。今日には最初の 3 つが表示されます",
   "{city} is in Clock already": "{city} はすでに時計にあります",
   "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "都市を時計に追加します。時計と今日 (最初の 3 つ) に、時差とともに表示されます",
-  "Take a city out of your clocks, in Clock and in Today": "都市を時計から外します (時計と今日)"
+  "Take a city out of your clocks, in Clock and in Today": "都市を時計から外します (時計と今日)",
+  "{n} update waits": "{n} 件のアップデートが待っています",
+  "press to update": "押してアップデート",
+  "Restart to update": "再起動してアップデート"
 }

@@ -260,8 +260,6 @@ Item {
     readonly property string statusWords: {
         const parts = [];
         if (poll.dnd) parts.push(Words.tr("Do not disturb") + (core && core.noticesHeld > 0 ? " · " + Words.tr("{n} held", { n: core.noticesHeld }) : ""));
-        if (poll.updateReady) parts.push(Words.tr("Update ready, restart to use it"));
-        else if (poll.updates > 0) parts.push(poll.updates + (poll.updates === 1 ? " update" : " updates") + " waiting");
         if (poll.micMuted) parts.push(Words.tr("Microphone off"));
         if (poll.awake) parts.push(Words.tr("Staying awake"));
         else if (poll.heldBy.length) parts.push(Words.tr("Kept awake by {app}", { app: poll.heldBy.length > 2 ? Words.tr("{app} and {n} more", { app: poll.heldBy[0], n: poll.heldBy.length - 1 }) : poll.heldBy.length === 2 ? Words.tr("{a} and {b}", { a: poll.heldBy[0], b: poll.heldBy[1] }) : poll.heldBy[0] }));
@@ -899,6 +897,31 @@ Item {
             onClicked: rest.niri.nextLayout()
             Label { anchors.verticalCenter: parent.verticalCenter; text: rest.niri.layoutShort(rest.niri.layout); font.pixelSize: Style.restSmall; font.weight: Font.DemiBold; dim: Style.textDim }
         }
+        // Updates, a door of their own, never a dot to find. Waiting: the arrow and how many, in the quiet ink of
+        // the other marks; a press opens the update in the Core. Ready (a new system prepared): the one thing to
+        // do, in the accent, with the word for it; a press offers Restart.
+        Segment {
+            id: updateSeg
+            readonly property bool ready: rest.poll.updateReady
+            visible: ready || rest.poll.updates > 0
+            pad: Style.space(9)
+            hint: ready ? Words.tr("Update ready, restart to use it")
+                        : Words.n(rest.poll.updates, "{n} update waits", "{n} updates wait") + " · " + Words.tr("press to update")
+            onHoveredChanged: rest.hover(updateSeg, hovered)
+            onClicked: rest.searchRequested(["update", "restart"][ready ? 1 : 0])   // Palette words, as the other doors use
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: updateSeg.ready ? "restart" : "down"; size: Style.restIcon
+                color: updateSeg.ready ? Theme.accentText : Theme.withAlpha(Theme.foreground, Style.textDim)
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: updateSeg.ready ? Words.tr("Restart to update") : String(rest.poll.updates)
+                color: updateSeg.ready ? Theme.accentText : Theme.withAlpha(Theme.foreground, Style.textDim)
+                font.pixelSize: Style.restSmall; font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
+            }
+        }
         // Looking around on the setup disc: a quiet way back to setup (Setup/InstallMark.qml, docs/iso.md).
         Setup.InstallMark { id: installMark; onHoveredChanged: rest.hover(installMark, hovered); onClicked: rest.searchRequested("Install Takumi") }
         // How the computer is: the network (in words when something is in the way, amber when a sign-in page
@@ -916,15 +939,6 @@ Item {
             // accent stays for what is selected, red for what failed.
             readonly property color tone: rest.poll.connectivity === "portal" && rest.poll.link !== "none" ? Theme.waiting
                 : rest.poll.attention ? Theme.foreground : Theme.withAlpha(Theme.foreground, Style.textDim)
-            // Updates are waiting, or one is ready: a small dot in the accent at the door's corner.
-            Rectangle {
-                parent: status
-                visible: rest.poll.updates > 0 || rest.poll.updateReady
-                width: Style.space(6); height: width; radius: width / 2
-                color: Theme.accent
-                x: status.width - width - Style.space(3); y: Style.space(5)
-                z: 2
-            }
             // The modes you turned on, each a quiet mark while it lasts.
             Icon { visible: rest.poll.dnd; anchors.verticalCenter: parent.verticalCenter; name: "bellOff"; size: Style.restIcon }
             Label {   // messages held back while do not disturb is on

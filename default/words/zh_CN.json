@@ -3688,5 +3688,8 @@
   "{clock} · in Clock; Today shows the first three": "{clock} · 已加入时钟；今天只显示前三个",
   "{city} is in Clock already": "{city} 已在时钟中",
   "Add a city to your clocks, in Clock and in Today (its first three), with how far ahead or behind it is": "把城市加入你的时钟，在时钟和今天（前三个）中显示，并注明快慢多少",
-  "Take a city out of your clocks, in Clock and in Today": "把城市从你的时钟中移除（时钟和今天）"
+  "Take a city out of your clocks, in Clock and in Today": "把城市从你的时钟中移除（时钟和今天）",
+  "{n} update waits": "{n} 个更新待安装",
+  "press to update": "按下以更新",
+  "Restart to update": "重启以更新"
 }
