@@ -21,7 +21,8 @@ cleanup() {
 trap cleanup EXIT
 export FAKE=$t/fake HOME=$t/home XDG_RUNTIME_DIR=$t/run REPO=$repo PYTHONDONTWRITEBYTECODE=1
 mkdir -p "$t/bin" "$FAKE" "$HOME" "$XDG_RUNTIME_DIR" "$t/commands" "$t/see"
-export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$(dirname "$(command -v jq)"):$(dirname "$(command -v python3)")"
+jqdir=$(dirname "$(command -v jq)"); pydir=$(dirname "$(command -v python3)")
+export PATH="$t/bin:$repo/bin:/usr/bin:/bin:$jqdir:$pydir"
 export TAKUMI_COMMANDS="$t/commands"
 export TAKUMI_HANDS_FAKE_MODEL=$t/model.jsonl TAKUMI_HANDS_FAKE_SEE=$t/see TAKUMI_HANDS_FAKE_ACT=$t/acts.jsonl
 unset TAKUMI_CORE TAKUMI_HANDS_IDLE XDG_SESSION_ID
@@ -285,7 +286,7 @@ moments=$(bash -c '. lib/undo.sh; . lib/earlier.sh; earlier_day_json "$1"' _ "$d
 check "Earlier has Hands' acts" '[[ "$(jq "length" <<< "$moments")" -ge 5 ]] && jq -e "map(.title) | index(\"Hands pressed Bold in Geary\")" <<< "$moments" >/dev/null'
 check "a command's moment has Undo, the line it said" '[[ "$(jq -c "map(select(.title == \"Hands ran takumi theme set ember\"))[0] | [.glyph, .detail, .actions[0].label, .actions[0].run]" <<< "$moments")" == "[\"pointer\",\"Hands\",\"Undo\",[\"takumi\",\"theme\",\"set\",\"dawn\"]]" ]]'
 check "a press has no Undo, and says where" '[[ "$(jq -c "map(select(.title == \"Hands pressed Bold in Geary\"))[0] | [.detail, (.actions | length)]" <<< "$moments")" == "[\"Hands · Geary\",0]" ]]'
-check "a session file only its owner reads" '[[ "$(stat -f %Lp "$(session)" 2>/dev/null || stat -c %a "$(session)")" == 600 ]]'
+check "a session file only its owner reads" '[[ "$(stat -c %a "$(session)" 2>/dev/null || stat -f %Lp "$(session)")" == 600 ]]'
 
 # --- 10. The lock stops it; ten quiet minutes end it.
 begin '{"text": "Done."}'
