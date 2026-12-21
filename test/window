@@ -237,7 +237,8 @@ mkdir -p "$tt/home/Work"
 if command -v zsh >/dev/null; then
   echo ". $repo/default/shell/title.zsh" > "$tt/.zshrc"
   out=$(cd "$tt/home" && printf 'cd Work\nprint -r ok\n' | ZDOTDIR=$tt HOME=$tt/home zsh -i 2>/dev/null | tr '\033\007' '[]' || true)
-  check "zsh: the command as it runs, the folder as ~ at the prompt ($out)" '[[ "$out" == *"[]2;cd Work]"*"[]2;~/Work]"*"[]2;print -r ok]ok"* ]]'
+  check "zsh: the command as it runs, the folder as ~ at the prompt ($out)" '[[ "$out" == *"[]2;cd Work]"*"[]2;~/Work]"*"[]2;print -r ok][]133;C]ok"* ]]'
+  check "zsh: the terminal's marks: how the last command ended, the folder, where the prompt starts" '[[ "$out" == *"[]133;D;0][]7;file://"*"/home/Work][]133;A]"* ]]'
 fi
 if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then
   # Bash writes its prompts, PS0 among them, to stderr: the titles PS0 prints are read from there.

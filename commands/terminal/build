@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Build the terminal's engine from this checkout (native/terminal), and check it
+usage: [--check]
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# The engine is C++ against Qt 6 (QtQuick), built with Qt's own qmake: no other build tool. It is built in place,
+# into native/terminal/Takumi/Terminal, which takumi terminal open finds in a checkout; installed systems get it
+# from the installer (install/steps/20-system.sh) or the takumi-shell package. --check also builds and runs the
+# engine's own checks (native/terminal/test). Exit status: 0 built · 1 the build failed · 3 not a checkout, or
+# qmake6, make or a C++ compiler is missing. See docs/terminal.md.
+here=$(dirname "$(readlink -f "$0")")
+src="$here/../../native/terminal"
+[[ -f "$src/terminal.pro" ]] || { echo "The terminal's sources are not here: this is not a checkout of Takumi" >&2; exit 3; }
+qmake=""
+for q in qmake6 /usr/lib/qt6/bin/qmake6 qmake; do command -v "$q" >/dev/null && { qmake=$q; break; }; done
+[[ -n "$qmake" ]] || { echo "Building the terminal needs qmake6 (qt6-base)" >&2; exit 3; }
+command -v make >/dev/null && command -v c++ >/dev/null || { echo "Building the terminal needs make and a C++ compiler (base-devel)" >&2; exit 3; }
+jobs=$(nproc 2>/dev/null || echo 2)
+cd "$src"
+"$qmake" terminal.pro >/dev/null && make -j"$jobs" >/dev/null || { echo "The terminal's engine did not build" >&2; exit 1; }
+echo "Built the terminal's engine: native/terminal/Takumi/Terminal"
+if [[ "${1:-}" == --check ]]; then
+  cd test
+  "$qmake" engine_test.pro >/dev/null && make -j"$jobs" >/dev/null || { echo "The engine's checks did not build" >&2; exit 1; }
+  ./engine_test || exit 1
+fi

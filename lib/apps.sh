@@ -149,7 +149,7 @@ apps_kind_rule() {
 }
 # Takumi's own choice, for a kind nobody chose (config/mimeapps.list says the same). Mail has none.
 apps_takumi_default() {
-  case "$1" in browser) echo firefox.desktop ;; terminal) echo foot.desktop ;; editor) echo org.gnome.TextEditor.desktop ;;
+  case "$1" in browser) echo firefox.desktop ;; terminal) echo takumi-terminal.desktop ;; editor) echo org.gnome.TextEditor.desktop ;;
     pdf) echo org.gnome.Papers.desktop ;; images) echo org.gnome.Loupe.desktop ;; video) echo io.github.celluloid_player.Celluloid.desktop ;;
     music) echo takumi-music.desktop ;;
     files) echo takumi-files.desktop ;; esac

@@ -12,7 +12,7 @@ it, one row each:
 |---|---|
 | Browser: Firefox | web links and pages, and Super+B |
 | Mail: none chosen | email links |
-| Terminal: Foot | Super+Return and terminal apps |
+| Terminal: Terminal | Super+Return and terminal apps ([terminal.md](terminal.md)) |
 | Editor: Text Editor | text and code files |
 | PDFs: Papers | PDF documents |
 | Images: Image Viewer | pictures and photos |
@@ -311,7 +311,9 @@ when they check whether they are the default. Both write
 `~/.config/mimeapps.list`, the file Takumi's own defaults come in
 (`config/mimeapps.list`), and the Core reads it directly. The terminal is
 the first line of `~/.config/xdg-terminals.list`, which
-`xdg-terminal-exec` follows; without that file, Super+Return opens foot.
+`xdg-terminal-exec` follows; without that file, Super+Return opens
+Takumi's own terminal (`takumi terminal open`), and foot when its engine is
+not built.
 
 **The Shelf.** `install/shelf.tsv` holds a name, a Flathub ID or a web
 address, search words and one line. `takumi app shelf <query>` prints its

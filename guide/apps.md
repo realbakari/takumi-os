@@ -74,6 +74,18 @@ browser, an app from Flathub leaves its settings in your home folder, and an
 app you added from a download leaves what it saved in your home folder. The
 apps that come with Takumi stay, because every update would bring them back.
 
+## The terminal
+
+`Super+Return` opens Takumi's terminal. Beside each command it shows how long
+the command took, or `exit 1` in red when it failed. Point at a command to copy
+its output or run it again. `Ctrl+Shift+T` opens a tab, and `Ctrl+Shift+D`
+splits the window. `Ctrl+Shift+X` opens a scratch tab in an empty folder that
+goes away when the tab closes. `Ctrl+Shift+B` opens a sandbox, where a script
+you do not trust yet can read your home but not change it, and cannot reach the
+internet. When you paste several lines, or something that runs as the
+administrator or straight from the internet, the terminal shows you the text and
+why it stopped before anything runs.
+
 ## Choose the default apps
 
 Type `default` and the Palette lists each kind of app and the one that opens

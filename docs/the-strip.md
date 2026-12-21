@@ -74,6 +74,9 @@ set from `PROMPT_COMMAND` and `PS0` in bash
 ([bash prompting](https://www.gnu.org/software/bash/manual/html_node/Controlling-the-Prompt.html))
 and from `precmd` and `preexec` in zsh
 ([zsh hook functions](https://zsh.sourceforge.io/Doc/Release/Functions.html#Hook-Functions)).
+The same files print the marks Takumi's terminal reads, where each command
+starts and ends and which folder you are in (OSC 133 and OSC 7,
+[terminal.md](terminal.md#the-shell-marks)); other terminals ignore them.
 `test/window` runs both against a fake home.
 
 ## Names, and where an app opens

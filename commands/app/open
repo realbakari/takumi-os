@@ -27,8 +27,9 @@ if [[ $kind == terminal ]]; then
     [[ -n "$cwd" && -d "$cwd" ]] && cd "$cwd"
   fi
   # xdg-terminal-exec follows xdg-terminals.list, which takumi app default terminal writes. Without that
-  # list, Takumi's own terminal.
+  # list, Takumi's own terminal (takumi terminal open, which opens foot when its engine is missing).
   if [[ -f "$apps_terminals" ]] && command -v xdg-terminal-exec >/dev/null; then exec xdg-terminal-exec "$@"; fi
+  if [[ -f /usr/share/applications/takumi-terminal.desktop || -x "$(dirname "$(readlink -f "$0")")/../terminal/open" ]]; then exec takumi terminal open -- "$@"; fi
   if command -v foot >/dev/null; then exec foot "$@"; fi
   if command -v xdg-terminal-exec >/dev/null; then exec xdg-terminal-exec "$@"; fi
   takumi notice term "No terminal is installed" "" >/dev/null 2>&1 || true

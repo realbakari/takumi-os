@@ -33,8 +33,10 @@ Window {
     Component.onCompleted: { width = preferredWidth; height = preferredHeight; }
     visible: true
 
-    // Keep the app's existing close path, including draft saves and recorder cleanup.
-    onClosing: event => { event.accepted = false; hide(); }
+    // Keep the app's existing close path, including draft saves and recorder cleanup. An app that decides for
+    // itself (the terminal asks first when something runs) sets decidesClose and handles closing.
+    property bool decidesClose: false
+    onClosing: event => { event.accepted = false; if (!decidesClose) hide(); }
     function zoom() {
         if (visibility === Window.Maximized) showNormal();
         else showMaximized();

@@ -107,3 +107,4 @@ python-pikepdf     # signing a PDF: the signature stamped on a page (takumi pdf 
 python-pillow      # and the signature's picture read for it (https://pillow.readthedocs.io/)
 geoip              # which country an address is in, from a table on this disk (takumi connections)
 geoip-database     # and the table itself; nothing is asked of anyone
+bubblewrap         # the terminal's sandbox tab: your home only to read, no network (docs/terminal.md)

@@ -8,15 +8,25 @@ pkgname=('takumi-base' 'takumi-shell' 'takumi-themes' 'takumi-hardware')
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Takumi OS — Atomic Rooms, The Strip, The Core, Harmony, Phase Themes and Safe Intent"
-arch=('any')
+arch=('x86_64' 'aarch64')   # takumi-shell holds the terminal's engine; the others are arch=('any')
 url="https://github.com/takumi-os/takumi"
 license=('MIT')
-makedepends=('bash' 'jq')
+makedepends=('bash' 'jq' 'qt6-base' 'qt6-declarative')   # qt6: the terminal's engine (native/terminal)
 
 _root="${TAKUMI_SRC:-$startdir/..}"
 
+# The terminal's engine, C++ against Qt 6, built with Qt's own qmake in a copy (docs/terminal.md).
+build() {
+  rm -rf "$srcdir/terminal"
+  cp -a "$_root/native/terminal" "$srcdir/terminal"
+  cd "$srcdir/terminal"
+  qmake6 terminal.pro
+  make
+}
+
 package_takumi-base() {
   pkgdesc="Takumi OS router, commands, libraries, migrations, default configs and system integration"
+  arch=('any')
   depends=('bash' 'jq' 'niri' 'keyd' 'foot' 'networkmanager' 'pipewire' 'pipewire-pulse' 'wireplumber' 'btrfs-progs' 'pacman-contrib')
   optdepends=(
     'takumi-shell: Quickshell Sky, Core, Lock and Greeter'
@@ -56,15 +66,18 @@ package_takumi-base() {
 }
 
 package_takumi-shell() {
-  pkgdesc="Takumi OS Quickshell desktop: Sky, Core, isolated Lock, Greeter and Setup"
-  depends=('takumi-base' 'quickshell' 'inter-font' 'ttf-jetbrains-mono' 'noto-fonts-cjk')
+  pkgdesc="Takumi OS Quickshell desktop: Sky, Core, isolated Lock, Greeter, Setup and the terminal"
+  depends=('takumi-base' 'quickshell' 'qt6-declarative' 'bubblewrap' 'inter-font' 'ttf-jetbrains-mono' 'noto-fonts-cjk')
   install -d "$pkgdir/usr/share/takumi/shell"
   cp -a "$_root/shell/." "$pkgdir/usr/share/takumi/shell/"
   install -Dm644 -t "$pkgdir/usr/share/applications" "$_root"/default/applications/*.desktop   # Takumi's own apps (shell/apps)
+  install -Dm755 "$srcdir/terminal/Takumi/Terminal/libtakumiterminal.so" "$pkgdir/usr/lib/qt6/qml/Takumi/Terminal/libtakumiterminal.so"
+  install -Dm644 "$srcdir/terminal/Takumi/Terminal/qmldir" "$pkgdir/usr/lib/qt6/qml/Takumi/Terminal/qmldir"
 }
 
 package_takumi-themes() {
   pkgdesc="Takumi OS 55 contrast-checked 4-phase themes and native skies"
+  arch=('any')
   depends=('takumi-base')
   install -d "$pkgdir/usr/share/takumi/themes"
   cp -a "$_root/themes/." "$pkgdir/usr/share/takumi/themes/"
@@ -72,6 +85,7 @@ package_takumi-themes() {
 
 package_takumi-hardware() {
   pkgdesc="Takumi OS declarative hardware profiles and laptop speaker tunings"
+  arch=('any')
   depends=('takumi-base')
   install -d "$pkgdir/usr/share/takumi/default/hardware" "$pkgdir/usr/share/takumi/default/audio/tunings"
   cp -a "$_root/default/hardware/." "$pkgdir/usr/share/takumi/default/hardware/"

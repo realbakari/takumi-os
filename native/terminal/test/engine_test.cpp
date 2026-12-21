@@ -1,0 +1,116 @@
+// The terminal's engine without a window: sequences a program writes, fed to the parser, and the screen read back.
+// Built and run by test/terminal where Qt's qmake is installed (the test VM, a Takumi computer).
+#include "../src/parser.h"
+#include "../src/screen.h"
+
+#include <QCoreApplication>
+#include <QTextStream>
+#include <clocale>
+
+using namespace takumi;
+
+static int failures = 0, checks = 0;
+static void check(bool ok, const char *what) {
+    checks++;
+    if (!ok) { failures++; QTextStream(stdout) << "   FAIL: " << what << "\n"; }
+}
+
+struct T {
+    Screen s;
+    Parser p;
+    QByteArray replies;
+    T(int c = 20, int r = 5) : s(c, r, 100), p(&s) { p.reply = [this](const QByteArray &b) { replies += b; }; }
+    T &w(const char *x) { p.feed(QByteArray(x)); return *this; }
+    QString row(int r) const { return s.lineText(s.scrollbackCount() + r); }
+};
+
+int main(int argc, char **argv) {
+    std::setlocale(LC_ALL, "C.UTF-8");
+    QCoreApplication app(argc, argv);
+
+    { T t; t.w("hello\r\nworld");
+      check(t.row(0) == "hello" && t.row(1) == "world" && t.s.cursorRow() == 1 && t.s.cursorCol() == 5, "text, CR and LF"); }
+    { T t(10, 3); t.w("0123456789ab");
+      check(t.row(0) == "0123456789" && t.row(1) == "ab" && t.s.row(0).wrapped, "a long line wraps at the edge and says so"); }
+    { T t(10, 3); t.w("0123456789\r\n");
+      check(t.row(1).isEmpty() && t.s.cursorRow() == 1 && !t.s.row(0).wrapped, "writing to the last column waits to wrap"); }
+    { T t(10, 2); t.w("a\r\nb\r\nc\r\nd");
+      check(t.s.scrollbackCount() == 2 && t.s.lineText(0) == "a" && t.row(1) == "d", "lines scrolled off go into the history"); }
+    { T t; t.w("\033[2;3HX\033[1;1HY");
+      check(t.row(1) == "  X" && t.row(0) == "Y", "CUP moves, 1-based"); }
+    { T t; t.w("abcdef\033[3D\033[K");
+      check(t.row(0) == "abc", "EL erases to the end"); }
+    { T t; t.w("abcdef\033[1;3H\033[2P");
+      check(t.row(0) == "abef", "DCH deletes characters"); }
+    { T t; t.w("abcdef\033[1;3H\033[2@");
+      check(t.row(0) == "ab  cdef", "ICH inserts blanks"); }
+    { T t; t.w("\033[31;1mred\033[0m plain");
+      const Cell &c = t.s.row(0).cells[0], &d = t.s.row(0).cells[4];
+      check(c.fg == Color::indexed(1) && (c.attr & Bold) && d.fg == Color() && d.attr == 0, "SGR colour and bold, then reset"); }
+    { T t; t.w("\033[38;2;10;20;30mx\033[48;5;200my\033[38:2::1:2:3mz");
+      check(t.s.row(0).cells[0].fg == Color::rgb(10, 20, 30) && t.s.row(0).cells[1].bg == Color::indexed(200)
+            && t.s.row(0).cells[2].fg == Color::rgb(1, 2, 3), "24-bit and 256 colours, semicolon and colon forms"); }
+    { T t; t.w("\033[4:3mx\033[4:0my");
+      check((t.s.row(0).cells[0].attr & CurlyUnderline) && !(t.s.row(0).cells[1].attr & (Underline | CurlyUnderline)), "curly underline and none"); }
+    { T t; t.w("\xe6\x97\xa5\xe6\x9c\xac" "a");
+      check(t.s.row(0).cells[0].width == 2 && t.s.row(0).cells[1].width == 0 && t.s.row(0).cells[4].ch == U'a' && t.s.cursorCol() == 5, "wide characters take two columns"); }
+    { T t(5, 3); t.w("abcd\xe6\x97\xa5");
+      check(t.row(0) == "abcd" && t.s.row(1).cells[0].width == 2, "a wide character never splits across the edge"); }
+    { T t; t.w("e\xcc\x81x");
+      check(t.s.row(0).cells[0].mark == 0x301 && t.s.row(0).cells[1].ch == U'x', "a combining mark joins its character"); }
+    { T t; t.w("\xff" "a");
+      check(t.s.row(0).cells[0].ch == U'\uFFFD' && t.s.row(0).cells[1].ch == U'a', "broken UTF-8 prints a replacement"); }
+    { T t; t.w("main\033[?1049hfull\033[?1049l");
+      check(t.row(0) == "main" && !t.s.altScreen(), "the alternate screen keeps the main one underneath"); }
+    { T t(10, 3); t.w("\033[?1049h1\r\n2\r\n3\r\n4\033[?1049l");
+      check(t.s.scrollbackCount() == 0, "the alternate screen keeps no history"); }
+    { T t(10, 4); t.w("1\r\n2\r\n3\r\n4\033[2;3r\033[2;1H\033[S");
+      check(t.row(0) == "1" && t.row(1) == "3" && t.row(2).isEmpty() && t.row(3) == "4" && t.s.scrollbackCount() == 0, "scrolling inside margins"); }
+    { T t(10, 4); t.w("1\r\n2\r\n3\r\n4\033[1;1H\033[L");
+      check(t.row(0).isEmpty() && t.row(1) == "1" && t.row(3) == "3", "IL inserts a line"); }
+    { T t; t.w("\033[3;4H\033[6n");
+      check(t.replies == "\033[3;4R", "DSR answers where the cursor is"); }
+    { T t; t.w("\033[c");
+      check(t.replies == "\033[?62;22c", "DA answers what terminal this is"); }
+    { T t; t.w("\033]2;my title\007\033]7;file://host/home/me/Work\033\\");
+      check(t.s.title == "my title" && t.s.cwd == "/home/me/Work", "OSC 2 title and OSC 7 folder, both ends"); }
+    { T t; t.w("\033(0lqk\033(B");
+      check(t.row(0) == QString::fromUtf8("┌─┐"), "DEC line drawing"); }
+    { T t; t.w("a\tb");
+      check(t.s.row(0).cells[8].ch == U'b', "tab stops every eight"); }
+    { T t; t.w("\033[?25l\033[?2004h\033[?1h\033[?1006h\033[?1002h");
+      check(!t.s.cursorVisible && t.s.bracketedPaste && t.s.appCursorKeys && t.s.mouseSgr && t.s.mouse == Screen::MouseDrag, "private modes"); }
+    { T t; t.w("\033[5 q");
+      check(t.s.cursorShape == 5, "DECSCUSR sets the cursor's shape"); }
+    { T t; t.w("ab\033[3b");
+      check(t.row(0) == "abbbb", "REP repeats the last character"); }
+    { T t; t.w("\033]0;x\033[31mR");
+      check(t.s.title == "x" && t.s.row(0).cells[0].fg == Color::indexed(1), "a string ended by another escape still counts"); }
+    { T t(10, 3); t.w("one\r\ntwo\033[2J");
+      check(t.s.scrollbackCount() == 2 && t.s.lineText(0) == "one" && t.row(0).isEmpty(), "clearing the screen keeps what was on it in the history"); }
+    { T t; t.w("x\033]8;;https://example.org\007link\033]8;;\007y");
+      check(t.s.row(0).cells[0].link == 0 && t.s.row(0).cells[1].link == 1 && t.s.row(0).cells[5].link == 0 && t.s.links.value(0) == "https://example.org", "OSC 8 links"); }
+    {
+        // A command, as shell integration marks it: prompt, command line, output, end with its status.
+        T t(30, 6);
+        t.w("\033]133;A\007~ $ \033]133;B\007ls -la\r\n\033]133;C\007a\r\nb\r\n\033]133;D;2\007");
+        t.w("\033]133;A\007~ $ ");
+        const Block &b = t.s.blocks.value(0);
+        check(t.s.blocks.size() == 2 && b.command == "ls -la" && b.exit == 2 && b.prompt == 0 && b.output == 1 && b.end == 2
+              && b.finished.isValid(), "OSC 133 marks a command, its output and how it ended");
+        check(t.s.blocks.value(1).running() == false && t.s.blocks.value(1).output < 0, "the next prompt starts a new block");
+    }
+    { T t(10, 2); t.w("\033]133;A\007$ \033]133;B\007x\r\n\033]133;C\007o1\r\no2\r\no3\r\no4");
+      check(t.s.blocks.value(0).prompt == 0 && t.s.firstKept() == 0 && t.s.indexOfAbsolute(t.s.blocks.value(0).output) == 1, "marks keep their place as lines scroll"); }
+    { T t(10, 4); t.w("1\r\n2\r\n3\r\n4"); t.s.resize(10, 2);
+      check(t.row(0) == "3" && t.row(1) == "4" && t.s.scrollbackCount() == 2, "shrinking keeps the cursor's lines in sight");
+      t.s.resize(10, 4);
+      check(t.row(0) == "1" && t.row(3) == "4" && t.s.scrollbackCount() == 0, "growing brings lines back from the history"); }
+    { T t(10, 2); t.w("\033[8;1H\033[99;99HZ");
+      check(t.s.cursorRow() == 1 && t.s.cursorCol() == 9, "the cursor never leaves the screen"); }
+    { T t(20, 3); t.w("abc\033[?6h\033[2;3r\033[1;1HZ");
+      check(t.row(1) == "Z", "origin mode counts from the top margin"); }
+
+    QTextStream(stdout) << "   " << checks << " engine checks\n";
+    return failures ? 1 : 0;
+}

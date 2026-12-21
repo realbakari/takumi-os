@@ -1,0 +1,10 @@
+singleton Sizes 1.0 Sizes.qml
+TermPane 1.0 TermPane.qml
+Split 1.0 Split.qml
+Act 1.0 Act.qml
+TerminalPage 1.0 TerminalPage.qml
+TermTabs 1.0 TermTabs.qml
+MenuRow 1.0 MenuRow.qml
+NewMenu 1.0 NewMenu.qml
+PasteCheck 1.0 PasteCheck.qml
+TermBar 1.0 TermBar.qml

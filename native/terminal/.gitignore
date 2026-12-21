@@ -1,0 +1,10 @@
+# What qmake and make leave in a checkout (takumi terminal build)
+build/
+Takumi/
+Makefile
+.qmake.stash
+test/build/
+test/Makefile
+test/engine_test
+test/*.o
+test/moc_*

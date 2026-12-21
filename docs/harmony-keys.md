@@ -61,8 +61,8 @@ Harmony cluster.
 
 The reason to emit `XF86Copy` and not `Ctrl+C` is the terminal. `Ctrl+C` is
 an interrupt there, and a copy key that kills your process is a failed
-design. foot binds `XF86Copy`/`XF86Paste` to clipboard copy/paste out of the
-box, so `Super+C`/`V` are safe. `Super+Z` becomes `Ctrl+Z`, which suspends a
+design. foot and Takumi's terminal ([terminal.md](terminal.md)) bind
+`XF86Copy`/`XF86Paste` to clipboard copy/paste, so `Super+C`/`V` are safe. `Super+Z` becomes `Ctrl+Z`, which suspends a
 foreground job; the shipped `foot.ini` rebinds that to a no-op and leaves
 `Ctrl+Z` typed directly alone.
 

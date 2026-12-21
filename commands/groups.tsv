@@ -29,6 +29,7 @@ settings	Reset settings to Takumi's defaults
 setup	The setup disc
 switch	Bluetooth, Wi-Fi, night light, do not disturb, the touchpad, accessibility
 theme	Themes: set, list, make from a picture, check; the browsers and the prompt
+terminal	Takumi's terminal: a window, in a folder or running a command
 update	Atomic update into a new room
 version	Print the Takumi version
 vm	The virtual machine's screen

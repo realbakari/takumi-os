@@ -92,6 +92,16 @@ sudo rsync -a --delete "$TAKUMI_PATH/migrations/"     /usr/share/takumi/migratio
 sudo rsync -a --delete "$TAKUMI_PATH/install/packages/" /usr/share/takumi/packages/   # the lists a room upgrade reads
 sudo rsync -a --delete "$TAKUMI_PATH/config/"         /usr/share/takumi/config/
 sudo rsync -ac --delete "$TAKUMI_PATH/shell/"          /usr/share/takumi/shell/
+# The terminal's engine (native/terminal, docs/terminal.md): built with Qt's own qmake in a scratch copy, then put
+# where QML finds it. If it cannot be built, takumi terminal open says so and opens foot instead.
+term_build=$(mktemp -d)
+if cp -a "$TAKUMI_PATH/native/terminal/." "$term_build/" && (cd "$term_build" && qmake6 terminal.pro >/dev/null && make -j"$(nproc)" >/dev/null); then
+  sudo install -Dm755 "$term_build/Takumi/Terminal/libtakumiterminal.so" /usr/lib/qt6/qml/Takumi/Terminal/libtakumiterminal.so   # /usr/lib/qt6/qml/Takumi/Terminal/libtakumiterminal.so
+  sudo install -Dm644 "$term_build/Takumi/Terminal/qmldir" /usr/lib/qt6/qml/Takumi/Terminal/qmldir   # /usr/lib/qt6/qml/Takumi/Terminal/qmldir
+else
+  echo "The terminal's engine did not build; Super+Return opens foot until it does (takumi terminal build)" >&2
+fi
+rm -rf "${term_build:?}"
 sudo install -m644 "$TAKUMI_PATH/version" /usr/share/takumi/version
 # The commit this system was installed from, so an update knows when Takumi itself is newer (docs/updates.md):
 # given by takumi room takumi, else read from the checkout.

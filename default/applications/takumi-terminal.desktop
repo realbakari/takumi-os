@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+GenericName=Terminal
+Comment=Takumi's terminal: every command's result beside it, tabs and splits, a paste checked before it runs, scratch and sandbox tabs
+Exec=takumi terminal open
+Icon=takumi-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;console;terminal;bash;zsh;sandbox;scratch;
+StartupNotify=false
+X-TerminalArg-Exec=--
+X-TerminalArg-Dir=--dir=

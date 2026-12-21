@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="slate" data-spark="green">
+  <!-- Terminal. A pane with its ledger's line down the left, the prompt's chevron, and the cursor in the spark. -->
+  <defs>
+    <linearGradient id="te-ink" x1="20" y1="14" x2="42" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{ink-hi}}"/>
+      <stop offset="1" stop-color="{{ink-lo}}"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="16" width="38" height="34" rx="7" fill="{{tile-deep}}" fill-opacity="0.3"/>
+  <rect x="12" y="14" width="38" height="34" rx="7" fill="url(#te-ink)"/>
+  <path d="M20 21V41" fill="none" stroke="{{tile-hi}}" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55"/>
+  <path d="M26 24L32 30L26 36" fill="none" stroke="{{tile-hi}}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="35" y="34" width="9" height="4" rx="2" fill="{{spark}}"/>
+</svg>

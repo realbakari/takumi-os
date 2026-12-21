@@ -1,0 +1,3 @@
+module Takumi.Terminal
+plugin takumiterminal
+classname TakumiTerminalPlugin

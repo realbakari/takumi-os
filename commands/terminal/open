@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Open Takumi's terminal, in a folder or running a command, in a new window
+usage: [--dir <folder>] [-- command...]
+example: takumi terminal open
+example: takumi terminal open --dir ~/Work/site
+example: takumi terminal open -- htop
+risk: 0
+title: Terminal
+words: terminal shell console prompt command line bash zsh window
+glyph: term
+ABOUT
+set -euo pipefail
+# The window is shell/apps/terminal.qml, one Quickshell process for every terminal window, drawn by the native
+# engine (native/terminal, the QML module Takumi.Terminal). Running already, it is asked for one more window
+# (qs ipc, "terminal open <folder> <command as JSON>"). With no folder named it starts where it was started, or,
+# started from home (Super+Return), in the folder of the terminal window in front, else home. Without the engine (not built, or the shell is missing) the window
+# cannot be drawn, and foot opens instead, saying why on stderr. xdg-terminal-exec opens it as
+# "takumi terminal open --dir=<folder> -- <command>" (default/applications/takumi-terminal.desktop).
+# Exit status: 0 open · 1 Quickshell, the window and foot are all missing · 2 usage. See docs/terminal.md.
+here=$(dirname "$(readlink -f "$0")")
+dir="" run=()
+while (( $# )); do
+  case "$1" in
+    --dir) [[ $# -ge 2 ]] || { echo "usage: takumi terminal open [--dir <folder>] [-- command...]" >&2; exit 2; }; dir=$2; shift 2 ;;
+    --dir=*) dir=${1#--dir=}; shift ;;
+    -e | --) shift; run=("$@"); break ;;
+    -h | --help) echo "usage: takumi terminal open [--dir <folder>] [-- command...]"; exit 0 ;;
+    -*) echo "takumi terminal open: $1 is not something it takes" >&2; exit 2 ;;
+    *) run=("$@"); break ;;
+  esac
+done
+# No folder named: the folder this was started in, unless that is home (Super+Return starts it there), when the
+# window in front decides.
+[[ -n "$dir" || "$(pwd -P)" == "$(cd "$HOME" 2>/dev/null && pwd -P)" ]] || dir=$PWD
+if [[ -n "$dir" ]]; then
+  [[ "$dir" == "~" || "$dir" == "~/"* ]] && dir="$HOME${dir#\~}"
+  [[ -d "$dir" ]] || { echo "takumi terminal open: $dir is not a folder" >&2; exit 2; }
+  dir=$(cd "$dir" && pwd)
+fi
+
+qml=""
+for c in "$here/../../shell/apps/terminal.qml" /usr/share/takumi/shell/apps/terminal.qml; do [[ -f "$c" ]] && { qml=$(cd "$(dirname "$c")" && pwd)/terminal.qml; break; }; done
+# The engine: built in a checkout (takumi terminal build), or installed with the shell.
+engine=""
+for m in "$here/../../native/terminal" /usr/lib/qt6/qml; do [[ -f "$m/Takumi/Terminal/qmldir" ]] && { engine=$(cd "$m" && pwd); break; }; done
+
+fallback() {
+  echo "takumi terminal open: $1; opening foot" >&2
+  command -v foot >/dev/null || { echo "No terminal could open: foot is not installed either" >&2; exit 1; }
+  local a=()
+  [[ -n "$dir" ]] && a+=(--working-directory="$dir")
+  exec foot ${a[@]+"${a[@]}"} ${run[@]+"${run[@]}"}
+}
+[[ -n "$qml" ]] || fallback "the window is not installed (shell/apps/terminal.qml)"
+command -v qs >/dev/null || fallback "Quickshell (qs) is not installed"
+[[ -n "$engine" ]] || fallback "its engine is not built (takumi terminal build)"
+command -v jq >/dev/null || fallback "jq is not installed"
+
+json=$(jq -cn '$ARGS.positional' --args -- ${run[@]+"${run[@]}"})
+# Open already: one more window from the same process.
+if pgrep -u "$(id -u)" -f "qs -p $qml" >/dev/null 2>&1; then
+  if QML_IMPORT_PATH="$engine" qs -p "$qml" ipc --any-display call terminal open "$dir" "$json" >/dev/null 2>&1; then exit 0; fi
+fi
+# The window runs takumi for its notices: from a checkout, this checkout's.
+[[ -x "$here/../../bin/takumi" ]] && PATH="$(cd "$here/../../bin" && pwd):$PATH" && export PATH
+export TAKUMI_TERMINAL_DIR=$dir TAKUMI_TERMINAL_RUN=$json
+export QML_IMPORT_PATH="$engine${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+if command -v setsid >/dev/null; then setsid -f qs -p "$qml" </dev/null >/dev/null 2>&1
+else qs -p "$qml" </dev/null >/dev/null 2>&1 & fi

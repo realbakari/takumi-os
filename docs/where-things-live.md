@@ -12,6 +12,7 @@ packages yet: the installer's steps copy the files ([install-process.md](install
 | `commands/` | every command, `commands/<group>/<name>`, and `groups.tsv` | `/usr/lib/takumi/commands/` |
 | `lib/` | bash that commands and the installer read in: rooms, Wi-Fi, Bluetooth, sound, screens, power, the Core's conversations, the disk, the setup disc, updates | `/usr/share/takumi/lib/` |
 | `shell/` | the Quickshell desktop: the Core, the Sky, the Lock, the login screen and the setup screens ([shell.md](shell.md)) | `/usr/share/takumi/shell/` |
+| `native/` | C++ that Takumi builds itself: `terminal/`, the terminal's engine ([terminal.md](terminal.md)) | built by the installer and the `takumi-shell` package into `/usr/lib/qt6/qml/Takumi/Terminal/` |
 | `themes/` | one folder per theme: `theme.toml`, `sample.png`, sometimes `skies/` ([phase-themes.md](phase-themes.md)) | `/usr/share/takumi/themes/` |
 | `config/` | the settings a home starts with | `/usr/share/takumi/config/`, and copied into each home by its first migration |
 | `migrations/` | the changes that set a home up and keep it current ([migrations.md](migrations.md)) | `/usr/share/takumi/migrations/` |
@@ -36,7 +37,7 @@ default/words/<code>.json       /usr/share/takumi/default/words/            Taku
 default/keyring/                /usr/share/takumi/keyring/                  the keyring's password and an SSH key's passphrase asked in the Core, in place of gcr-prompter (docs/approvals.md)
 default/portal/                 /usr/share/takumi/portal/                   the portal backend for what the Core asks for apps: sharing the screen, the camera, your location, which app opens a file, screenshots, a colour, a picture for the sky (docs/approvals.md)
 default/coding-agents/takumi/   /usr/share/takumi/coding-agents/takumi/     the skill Claude Code reads (linked into ~/.claude/skills)
-default/shell/title.*          /usr/share/takumi/default/shell/            terminal titles follow the running program (docs/the-strip.md)
+default/shell/title.*          /usr/share/takumi/default/shell/            terminal titles follow the running program, and the marks the terminal reads (docs/the-strip.md)
 default/keyd/default.conf       /usr/share/takumi/default/keyd/             Harmony's layer, for turning it back on
 default/systemd/system/*        /usr/lib/systemd/system/                    a new room's health check and acceptance, the first start of a computer nobody owns yet, Wi-Fi following the time zone's country (takumi-wifi-country.path), the charge limit at each start (takumi-charge-limit) and back after charging to full once (takumi-charge-once)
 default/systemd/user/*          /usr/lib/systemd/user/                      the shell, the phase clock, idle, apps that keep the screen awake (takumi-screensaver), battery, clipboard and copies that outlive their app (takumi-clipboard-hold), speaker tuning, the microphone light, Thunderbolt docks, cloud folders (takumi-cloud@)
@@ -349,6 +350,20 @@ lib/connections.sh                                    /usr/share/takumi/lib/    
 ```
 
 It keeps no file: what it shows is read from this computer while the window is open. See [connections.md](connections.md).
+
+<!-- Terminal -->
+## Terminal
+
+```
+shell/apps/terminal.qml, shell/apps/Terminal/   /usr/share/takumi/shell/apps/      the window, run by takumi terminal open (qs -p)
+native/terminal/                              /usr/lib/qt6/qml/Takumi/Terminal/    the engine: the QML module Takumi.Terminal, built from C++
+default/applications/takumi-terminal.desktop  /usr/share/applications/             its app entry, the default Terminal
+default/app-faces/takumi-terminal.svg         /usr/share/takumi/app-faces/         its icon
+default/shell/title.bash, title.zsh           /usr/share/takumi/default/shell/     the marks it reads: where a command starts and ends, the folder
+~/.cache/takumi/terminal/scratch-<pid>-<n>/   a scratch or sandbox tab's folder, removed when the tab closes
+```
+
+See [terminal.md](terminal.md).
 
 <!-- Audio Deck -->
 ## Audio Deck

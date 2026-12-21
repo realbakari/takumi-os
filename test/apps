@@ -137,6 +137,7 @@ entry "$SYS" chromium.desktop Name=Chromium "Exec=/usr/bin/chromium %U" "Categor
 entry "$SYS" org.gnome.Nautilus.desktop Name=Files "Exec=nautilus --new-window %U" "Categories=GNOME;GTK;Utility;Core;FileManager;" "MimeType=inode/directory;"
 entry "$SYS" takumi-files.desktop Name=Files "Exec=takumi files %U" "Categories=System;FileTools;FileManager;Utility;" "MimeType=inode/directory;"
 entry "$SYS" foot.desktop Name=Foot Exec=foot "Categories=System;TerminalEmulator;"
+entry "$SYS" takumi-terminal.desktop Name=Terminal "Exec=takumi terminal open" "Categories=System;TerminalEmulator;"
 entry "$SYS" foot-server.desktop Name="Foot Server" "Exec=foot --server" NoDisplay=true "Categories=System;TerminalEmulator;"
 entry "$SYS" kitty.desktop Name=kitty Exec=kitty "Categories=System;TerminalEmulator;"
 entry "$SYS" org.gnome.TextEditor.desktop "Name=Text Editor" "Exec=gnome-text-editor %U" "Categories=GNOME;GTK;Utility;TextEditor;" "MimeType=text/plain;"
@@ -175,14 +176,14 @@ talk() { local answers=$1; shift; printf '%b' "$answers" | TAKUMI_CORE=1 "$@" 2>
 reset
 # Which apps can be which default.
 check "browsers: the web browsers, by name" '[[ "$(lib apps_candidates browser | names)" == "Chromium|Firefox|" ]]'
-check "terminals: the terminal emulators a person can see" '[[ "$(lib apps_candidates terminal | names)" == "Foot|kitty|" ]]'
+check "terminals: the terminal emulators a person can see" '[[ "$(lib apps_candidates terminal | names)" == "Foot|kitty|Terminal|" ]]'
 check "PDFs: viewers and browsers, not a drawing app" '[[ "$(lib apps_candidates pdf | names)" == "Chromium|Firefox|Papers|" ]]'
 check "images: image apps, not a browser" '[[ "$(lib apps_candidates images | names)" == "GNU Image Manipulation Program|Image Viewer|" ]]'
 check "editors and files" '[[ "$(lib apps_candidates editor | names)" == "Text Editor|Visual Studio Code|" && "$(lib apps_candidates files | names)" == "Files|GNOME Files|" ]]'
 check "Music is a real alternative to Celluloid for audio only" '[[ "$(lib apps_candidates music | names)" == "Celluloid|Music|" && "$(lib apps_candidates video | names)" == "Celluloid|" ]]'
 check "a name comes from the main entry, not an action" '[[ "$(lib apps_name firefox.desktop)" == Firefox && "$(lib apps_name firefox)" == Firefox ]]'
 list=$(commands/app/default)
-check "the defaults a new home has (config/mimeapps.list)" '[[ "$(tr -s " " <<< "$list" | tr "\n" "|")" == "Browser Firefox (firefox.desktop)|Mail none chosen|Terminal Foot (foot.desktop)|Editor Text Editor (org.gnome.TextEditor.desktop)|PDFs Papers (org.gnome.Papers.desktop)|Images Image Viewer (org.gnome.Loupe.desktop)|Video Celluloid (io.github.celluloid_player.Celluloid.desktop)|Music Music (takumi-music.desktop)|Files Files (takumi-files.desktop)|" ]]'
+check "the defaults a new home has (config/mimeapps.list)" '[[ "$(tr -s " " <<< "$list" | tr "\n" "|")" == "Browser Firefox (firefox.desktop)|Mail none chosen|Terminal Terminal (takumi-terminal.desktop)|Editor Text Editor (org.gnome.TextEditor.desktop)|PDFs Papers (org.gnome.Papers.desktop)|Images Image Viewer (org.gnome.Loupe.desktop)|Video Celluloid (io.github.celluloid_player.Celluloid.desktop)|Music Music (takumi-music.desktop)|Files Files (takumi-files.desktop)|" ]]'
 check "the defaults as JSON" '[[ "$(commands/app/default --json | jq -sc "map(.kind + \"=\" + .id) | .[0:2]")" == "[\"browser=firefox.desktop\",\"mail=\"]" ]]'
 check "a kind lists its apps, the one in use marked" '[[ "$(commands/app/default browser | tr -s " " | tr "\n" "|")" == " Chromium chromium.desktop| * Firefox firefox.desktop|" ]]'
 res=$(last commands/app/default browser chromium)
@@ -226,8 +227,8 @@ res=$(last commands/app/terminal nosuchprogram)
 check "a program not installed: 3" '[[ "${res%%|*}" == 3 ]]'
 res=$(last commands/app/terminal --remove git)
 check "and removed by its name" '[[ "${res%%|*}" == 0 && ! -f "$e" ]]'
-: > "$FAKE/calls"; commands/app/open terminal
-check "Super+Return: Takumi's terminal while none is chosen" 'grep -qx "foot " "$FAKE/calls"'
+: > "$FAKE/calls"; commands/app/open terminal 2>/dev/null
+check "Super+Return: Takumi's terminal while none is chosen (here without its engine: foot, in the folder it was started in)" 'grep -qx "foot --working-directory=$repo" "$FAKE/calls"'
 res=$(last commands/app/default terminal kitty)
 check "choosing a terminal writes xdg-terminals.list ($res)" '[[ "$res" == "0|Terminal: kitty" && "$(grep -v "^#" "$HOME/.config/xdg-terminals.list")" == kitty.desktop ]]'
 : > "$FAKE/calls"; commands/app/open terminal btop
@@ -252,7 +253,7 @@ check "only email links: 2" '[[ "${res%%|*}" == 2 ]]'
 reset
 d() { commands/palette/defaults "$1"; }
 r=$(d default)
-check "default: one row a kind, in order" '[[ "$(jq -r .title <<< "$r" | tr "\n" "|")" == "Browser: Firefox|Mail: none chosen|Terminal: Foot|Editor: Text Editor|PDFs: Papers|Images: Image Viewer|Video: Celluloid|Music: Music|Files: Files|" ]]'
+check "default: one row a kind, in order" '[[ "$(jq -r .title <<< "$r" | tr "\n" "|")" == "Browser: Firefox|Mail: none chosen|Terminal: Terminal|Editor: Text Editor|PDFs: Papers|Images: Image Viewer|Video: Celluloid|Music: Music|Files: Files|" ]]'
 check "a kind row says Enter chooses, and searches for its apps" '[[ "$(jq -c "select(.id == \"default:browser\") | [.subtitle, .run[-1], .kind]" <<< "$r")" == "[\"Web links and pages · Enter to choose\",\"default browser\",\"Defaults\"]" ]]'
 r=$(d browser)
 check "browser: the one in use, then the others, then more" '[[ "$(jq -r ".title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "Browser: Firefox · In use for web links and pages|Browser: Chromium · Enter to use it for web links and pages|Get another browser · Apps you can get by name|" ]]'
