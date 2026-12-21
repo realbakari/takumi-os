@@ -3915,5 +3915,8 @@
   "Focus ended · what did you get done? · press to say": "集中が終わりました · 何ができましたか? · 押して記録",
   "Focus paused · press for Focus": "集中を一時停止中 · 押して集中を開く",
   "Focus until {time} · press for Focus": "{time} まで集中 · 押して集中を開く",
-  "Blurring needs ImageMagick": "ぼかしには ImageMagick が必要です"
+  "Blurring needs ImageMagick": "ぼかしには ImageMagick が必要です",
+  "Find a program": "プログラムを探す",
+  "{n} of {total}": "{total} 件中 {n} 件",
+  "No program named “{name}” among the {n} busiest": "最も忙しい {n} 個の中に「{name}」という名前のプログラムはありません"
 }

@@ -22,6 +22,7 @@ Singleton {
     readonly property int share:        Style.space(64)        // a row's share: its track, the same in every row
     readonly property int trail:        Style.space(56)        // the chosen program's own two minutes
     readonly property int verb:         Style.space(32)        // a button's height
+    readonly property int find:         Style.space(180)       // the field that finds a program by name
     readonly property int dot:          Style.space(6)
     readonly property int kept:         60                     // readings: two minutes at one every two seconds
     readonly property int ribbons:      4                      // programs drawn by name; the rest are one ribbon

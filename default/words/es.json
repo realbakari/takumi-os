@@ -4008,5 +4008,8 @@
   "Focus ended · what did you get done? · press to say": "Concentración terminada · ¿qué lograste? · pulsa para decirlo",
   "Focus paused · press for Focus": "Concentración en pausa · pulsa para abrir Concentración",
   "Focus until {time} · press for Focus": "Concentración hasta las {time} · pulsa para abrir Concentración",
-  "Blurring needs ImageMagick": "Para difuminar hace falta ImageMagick"
+  "Blurring needs ImageMagick": "Para difuminar hace falta ImageMagick",
+  "Find a program": "Buscar un programa",
+  "{n} of {total}": "{n} de {total}",
+  "No program named “{name}” among the {n} busiest": "Ningún programa llamado «{name}» entre los {n} más activos"
 }

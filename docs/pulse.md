@@ -35,7 +35,9 @@ a dot before the name, in its ribbon's ink, is there for the programs the band n
 line at the foot. Pressing a program chooses it: its ribbon, its row and its part of memory turn to the
 accent. The Processor and Memory headings sort the reported programs, up to sixty, by the selected
 figure, largest first. P and M switch the order. Up and Down move the choice in that order. Escape lets
-go. The details column scrolls when there is too little room for everything.
+go. **Find a program**, beside the headings (Ctrl+F or /), keeps only the reported programs whose name
+holds what you type; the heading counts them ("3 of 214"), Enter chooses the first, Down moves into the
+list, and Escape clears it. The details column scrolls when there is too little room for everything.
 
 **Chosen.** With no program chosen, one line says how to choose one; the one doing the most is already in
 the sentence in the window's bar. Chosen: its name, and under it whose it is when it is not yours; how many

@@ -50,19 +50,22 @@ Item {
     readonly property real shareTop: listed.reduce((m, p) => Math.max(m, p.cpu), store ? store.ceiling : 1)
     readonly property var listed: {
         if (!now) return [];
-        const fit = Math.max(1, Math.floor(rows.height / Sizes.row)), list = store.programs.slice(0, fit);
+        const fit = Math.max(1, Math.floor(rows.height / Sizes.row)), list = store.found.slice(0, fit);
         const chosen = store.chosen;
-        if (chosen && !list.includes(chosen)) list[list.length - 1] = chosen;
+        if (chosen && !list.includes(chosen) && store.found.includes(chosen)) list[list.length - 1] = chosen;
         return list;
     }
     readonly property var unlisted: {
         if (!now) return { count: 0, memory: 0 };
         const ids = listed.map(p => p.id);
-        let count = now.rest.programs, memory = now.rest.memory;
-        for (const p of now.programs) if (!ids.includes(p.id)) { count++; memory += p.memory; }
+        // Finding: only the programs found that did not fit; the rest is said by the heading's "2 of 192".
+        const finding = store.query.trim() !== "";
+        let count = finding ? 0 : now.rest.programs, memory = finding ? 0 : now.rest.memory;
+        for (const p of (finding ? store.found : now.programs)) if (!ids.includes(p.id)) { count++; memory += p.memory; }
         return { count: count, memory: memory };
     }
 
+    function focusFind() { find.forceActiveFocus(); find.selectAll(); }
     component Head: Label { micro: true; dim: Style.textMicro }
     component Sort: Pressable {
         id: sort
@@ -284,9 +287,48 @@ Item {
             width: parent.width
             height: Sizes.verb
             Head {
-                anchors { left: parent.left; right: processor.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
-                text: now ? Words.n(now.programs.length + now.rest.programs, "{n} program", "{n} programs") : Words.tr("Programs")
+                anchors { left: parent.left; right: findBox.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                text: !now ? Words.tr("Programs")
+                    : page.store.query.trim() !== "" ? Words.tr("{n} of {total}", { n: page.store.found.length, total: now.programs.length + now.rest.programs })
+                    : Words.n(now.programs.length + now.rest.programs, "{n} program", "{n} programs")
                 elide: Text.ElideRight
+            }
+            // Find: Ctrl+F or / from anywhere in the window; Esc clears it, then leaves it.
+            Rectangle {
+                id: findBox
+                anchors { right: processor.left; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                width: Math.min(Sizes.find, Math.max(0, parent.width / 2 - Style.stepGroup))
+                height: Sizes.verb - Style.stepTight
+                radius: Style.rowRadius
+                color: Theme.tint(Style.fillHover)
+                border.width: find.activeFocus ? Style.hairline : 0
+                border.color: Theme.accent
+                TextInput {
+                    id: find
+                    objectName: "pulseFind"
+                    anchors { left: parent.left; leftMargin: Style.stepItem; right: parent.right; rightMargin: Style.stepItem; verticalCenter: parent.verticalCenter }
+                    font.family: Style.uiFamily
+                    font.pixelSize: Style.caption
+                    color: Theme.foreground
+                    selectionColor: Theme.accentTint(Style.fillTileOn)
+                    selectedTextColor: Theme.foreground
+                    selectByMouse: true
+                    clip: true
+                    Accessible.name: Words.tr("Find a program")
+                    onTextChanged: if (page.store) page.store.query = text
+                    Keys.onEscapePressed: { if (text !== "") text = ""; else page.forceActiveFocus(); }
+                    Keys.onReturnPressed: { page.forceActiveFocus(); if (page.store.found.length) page.store.chosenId = page.store.found[0].id; }
+                    Keys.onDownPressed: { page.forceActiveFocus(); page.store.step(1); }
+                    Connections { target: page.store; function onQueryChanged() { if (find.text !== page.store.query) find.text = page.store.query; } }
+                    Label {
+                        anchors.fill: parent
+                        visible: !find.text && !find.preeditText
+                        text: Words.tr("Find a program")
+                        font.pixelSize: Style.caption
+                        dim: Style.textFaint
+                        elide: Text.ElideRight
+                    }
+                }
             }
             Sort { id: processor; anchors { right: memorySort.left; rightMargin: Style.stepHair } }
             Sort { id: memorySort; memory: true; anchors { right: parent.right; rightMargin: Style.stepTight } }
@@ -295,6 +337,11 @@ Item {
             id: rows
             anchors { left: parent.left; right: parent.right; top: listHead.bottom; topMargin: Style.stepTight; bottom: parent.bottom; bottomMargin: Style.stepBlock }
             clip: true
+            Note {
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Style.stepItem; leftMargin: Style.stepItem }
+                visible: !!page.store && page.store.query.trim() !== "" && page.store.found.length === 0
+                text: Words.tr("No program named “{name}” among the {n} busiest", { name: page.store ? page.store.query.trim() : "", n: now ? now.programs.length : 0 })
+            }
             Column {
                 width: parent.width
                 Repeater {

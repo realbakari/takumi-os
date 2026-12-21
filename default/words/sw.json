@@ -4075,5 +4075,8 @@
   "Focus ended · what did you get done? · press to say": "Umakini umeisha · ulifanya nini? · bonyeza kusema",
   "Focus paused · press for Focus": "Umakini umesitishwa · bonyeza kwa Umakini",
   "Focus until {time} · press for Focus": "Umakini hadi {time} · bonyeza kwa Umakini",
-  "Blurring needs ImageMagick": "Kufifisha kunahitaji ImageMagick"
+  "Blurring needs ImageMagick": "Kufifisha kunahitaji ImageMagick",
+  "Find a program": "Tafuta programu",
+  "{n} of {total}": "{n} kati ya {total}",
+  "No program named “{name}” among the {n} busiest": "Hakuna programu iitwayo “{name}” kati ya {n} zenye shughuli zaidi"
 }

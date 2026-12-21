@@ -54,7 +54,8 @@ ShellRoot {
                 else if (!ctrl && event.key === Qt.Key_P) { reading.byMemory = false; event.accepted = true; }
                 else if (event.key === Qt.Key_Down) { reading.step(1); event.accepted = true; }
                 else if (event.key === Qt.Key_Up) { reading.step(-1); event.accepted = true; }
-                else if (event.key === Qt.Key_Escape) { reading.chosenId = -1; event.accepted = true; }
+                else if ((ctrl && event.key === Qt.Key_F) || (!ctrl && event.key === Qt.Key_Slash)) { page.focusFind(); event.accepted = true; }
+                else if (event.key === Qt.Key_Escape) { if (reading.chosenId === -1 && reading.query !== "") reading.query = ""; reading.chosenId = -1; event.accepted = true; }
             }
             PulsePage {
                 id: page

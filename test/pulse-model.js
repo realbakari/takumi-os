@@ -9,7 +9,9 @@ const state = {
     past: [], beat: 0, titles: {}, Sizes: {kept: 60}, quitter: {set command(argv) { sent.push(argv); }, running: false}, said: "", saidFor: -1, saidHow: "", asked: null, opened: null,
     Words: {tr: (s, a) => s.replace(/\{(\w+)\}/g, (_, k) => a[k])},
     get chosen() { return this.programs.find(p => p.id === this.chosenId); },
-    get programs() { return sorted(); }
+    get programs() { return sorted(); },
+    query: "",
+    get found() { const q = this.query.trim().toLocaleLowerCase(); return q === "" ? this.programs : this.programs.filter(p => (p.name || "").toLocaleLowerCase().includes(q)); }
 };
 const sorted = new Function("state", "with(state){return () => " + programs + ";}")(state);
 const model = new Function("state", "with(state){" + body + "return {step,quit,take,heard,lookAgain};}")(state);
@@ -68,3 +70,14 @@ model.take({programs: [a], cpu: 1, mine: [[11, 50, "a"], [12, 70, "b"]]});
 assert.deepEqual(state.opened, {"11:50": "a", "12:70": "b"});
 model.take({programs: [a], cpu: 1, mine: [[11, 50, "a"]]});
 assert.deepEqual(state.opened, {"11:50": "a", "12:70": "b"});
+
+// Find: the arrows move among the programs found, and nothing else.
+state.query = "";
+model.take({programs: [{id: 1, name: "firefox", cpu: 9, memory: 1}, {id: 2, name: "foot", cpu: 3, memory: 1}, {id: 3, name: "fish", cpu: 1, memory: 1}], cpu: 13});
+state.chosenId = -1; state.query = "f"; model.step(1);
+assert.equal(state.chosenId, 1);
+state.query = "foo"; state.chosenId = -1; model.step(1);
+assert.equal(state.chosenId, 2, "only foot holds foo");
+model.step(1);
+assert.equal(state.chosenId, 2, "the end of what was found");
+state.query = "";

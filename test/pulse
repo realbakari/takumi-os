@@ -129,5 +129,7 @@ if command -v node >/dev/null; then
   check "program identity and reading changes" 'node test/pulse-model.js'
 fi
 
+check "find a program: the list, the arrows and the count follow what is found; Ctrl+F and / reach it" 'grep -q "list = store.found.slice(0, fit)" shell/apps/Pulse/PulsePage.qml && grep -q "const list = found;" shell/apps/Pulse/PulseModel.qml && grep -q "Words.tr(\"{n} of {total}\"" shell/apps/Pulse/PulsePage.qml && grep -q "event.key === Qt.Key_Slash)) { page.focusFind()" shell/apps/pulse.qml'
+
 echo "   $n pulse checks"
 exit $status

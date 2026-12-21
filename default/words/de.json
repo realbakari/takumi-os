@@ -4022,5 +4022,8 @@
   "Focus ended · what did you get done? · press to say": "Fokus beendet · was hast du geschafft? · drücken, um es zu sagen",
   "Focus paused · press for Focus": "Fokus pausiert · drücken für Fokus",
   "Focus until {time} · press for Focus": "Fokus bis {time} · drücken für Fokus",
-  "Blurring needs ImageMagick": "Zum Weichzeichnen wird ImageMagick gebraucht"
+  "Blurring needs ImageMagick": "Zum Weichzeichnen wird ImageMagick gebraucht",
+  "Find a program": "Programm finden",
+  "{n} of {total}": "{n} von {total}",
+  "No program named “{name}” among the {n} busiest": "Kein Programm namens „{name}“ unter den {n} aktivsten"
 }

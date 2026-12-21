@@ -3909,5 +3909,8 @@
   "Focus ended · what did you get done? · press to say": "专注已结束 · 你完成了什么？ · 按下记录",
   "Focus paused · press for Focus": "专注已暂停 · 按下打开专注",
   "Focus until {time} · press for Focus": "专注到 {time} · 按下打开专注",
-  "Blurring needs ImageMagick": "模糊处理需要 ImageMagick"
+  "Blurring needs ImageMagick": "模糊处理需要 ImageMagick",
+  "Find a program": "查找程序",
+  "{n} of {total}": "{n} / {total}",
+  "No program named “{name}” among the {n} busiest": "在最忙的 {n} 个程序中没有名为“{name}”的程序"
 }

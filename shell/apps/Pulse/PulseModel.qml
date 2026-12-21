@@ -40,6 +40,12 @@ Item {
                  quit: names(Object.keys(opened).filter(k => !(k in here)).map(k => opened[k])) };
     }
     readonly property var programs: !now ? [] : byMemory ? now.programs.slice().sort((a, b) => b.memory - a.memory || b.cpu - a.cpu || a.id - b.id) : now.programs
+    // Finding a program by name, among the ones read (the busiest 60): the list, the arrows and the count follow.
+    property string query: ""
+    readonly property var found: {
+        const q = query.trim().toLocaleLowerCase();
+        return q === "" ? programs : programs.filter(p => (p.name || "").toLocaleLowerCase().includes(q));
+    }
     readonly property var chosen: programs.find(p => p.id === chosenId) ?? null
 
     // The programs the band names: the ones that took the most of the last two minutes, the busiest first.
@@ -73,7 +79,7 @@ Item {
         return Words.tr("started just now");
     }
     function step(by) {
-        const list = programs;
+        const list = found;
         if (list.length === 0) return;
         const at = list.findIndex(p => p.id === chosenId);
         chosenId = list[Math.max(0, Math.min(list.length - 1, at < 0 ? 0 : at + by))].id;
