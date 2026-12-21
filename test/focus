@@ -68,6 +68,10 @@ check "the session in its state and its mode file" '[[ "$(state "[.state, .inten
 check "do not disturb on, with nobody let through, and the shell told" '[[ -f "$dnd" ]] && ! grep -q "^allow" "$dnd" && grep -q "qs -c takumi ipc --any-display call notices dnd" "$FAKE/calls"'
 check "a notice says it started" 'grep -q "^notice leaf Focusing for 50 min Draft the intro · do not disturb until 10:50" "$FAKE/calls"'
 check "no look changed without a kind" '! grep -qE "theme set|phase set" "$FAKE/calls"'
+# The Core's own mark reads that file with the line in Sources/Poll.qml: taken from there, unescaped, and run.
+fo_line=$(grep -o '"fo=\$(awk.*tr -d .|.); " +' shell/Sources/Poll.qml | sed -e 's/^"fo=\$(//; s/ | tr -d .|.); " +$//' -e 's/\\"/"/g; s/\\\\t/\\t/g')
+fo=$(r=$XDG_RUNTIME_DIR; eval "$fo_line")
+check "the Core's Focus mark reads state, end and what it is for ($fo)" '[[ "$fo" == "running	1796813400	0	Draft the intro" ]] && grep -q "id: focusSeg" shell/Core/Rest.qml && grep -q "onClicked: Quickshell.execDetached(\[\"takumi\", \"focus\", \"open\"\])" shell/Core/Rest.qml'
 check "a second one waits for the first" 'rc=0; takumi focus start 25 >/dev/null || rc=$?; [[ $rc == 4 ]]'
 
 # Paused at 10:20: 30 minutes left; the timer goes; resumed at 10:30, it ends at 11:00.

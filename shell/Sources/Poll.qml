@@ -35,6 +35,12 @@ QtObject {
     property string driveOpen: ""     // a USB drive or card that is open (takumi drive)
     property bool dictating: false    // takumi voice is listening ($XDG_RUNTIME_DIR/takumi-voice)
     property real timerAt: 0          // the next running timer rings then (epoch seconds), 0 when none (reminders.tsv)
+    // A focus session ($XDG_RUNTIME_DIR/takumi-focus, docs/focus.md): running, paused or ended (waiting for what
+    // got done), "" when none; when it ends, seconds left while paused, and what it is for.
+    property string focusState: ""
+    property real focusEnds: 0
+    property int focusLeft: 0
+    property string focusFor: ""
     property int remote: 0            // takumi screen remote: 0 off, 1 on, 2 someone is connected
     property int recorderPid: 0       // the recorder's pid, which niri names as a capture (Niri.qml leaves it out of shares)
     readonly property bool recording: recordingSince > 0
@@ -72,12 +78,15 @@ QtObject {
             "o=$(head -n 1 \"$r/takumi-drives-open\" 2>/dev/null | tr -d '|'); " +
             "vo=no; read -r vp _ 2>/dev/null < \"$r/takumi-voice\" && kill -0 \"$vp\" 2>/dev/null && vo=yes; " +
             "ti=$(awk -F '\\t' -v now=\"$(date +%s)\" '$2 == \"timer\" && $3 > now && (m == \"\" || $3 < m) { m = $3 } END { print m + 0 }' \"$HOME/.local/state/takumi/reminders.tsv\" 2>/dev/null); " +
+            "fo=$(awk -F= '$1 == \"state\" { s = $2 } $1 == \"ends\" { e = $2 } $1 == \"left\" { f = $2 } $1 == \"intention\" { sub(/^intention=/, \"\"); i = $0 } END { if (s != \"\") printf \"%s\\t%d\\t%d\\t%s\", s, e, f, i }' \"$r/takumi-focus\" 2>/dev/null | tr -d '|'); " +
             "hb=$(cut -f2 \"$r/takumi-held\" 2>/dev/null | tr -d '|' | awk 'NF && !s[$0]++' | paste -sd '\\t' -); " +
             "re=0; read -r rp _ 2>/dev/null < \"$r/takumi-remote\" && kill -0 \"$rp\" 2>/dev/null && { re=1; c=$(wayvncctl -S \"$r/takumi-remote.d/ctl\" -j client-list 2>/dev/null | jq 'if type == \"array\" then length else (.clients // [] | length) end' 2>/dev/null); [ \"${c:-0}\" -gt 0 ] 2>/dev/null && re=2; }; " +
-            "printf '%s|%s|%s|%s|%s|%s|%s|%s %s %s %s %s|%s|%s|%s|%s %s %s|%s\\n' \"${b:--1}\" \"${s:-}\" \"${v:-}\" \"${n:-connected:unknown}\" \"$l\" \"${g:-0}\" \"${p:-no no no}\" \"$m\" \"$a\" \"$t\" \"$k\" \"$kq\" \"$w\" \"${u:-0 false}\" \"$o\" \"$vo\" \"${ti:-0}\" \"$re\" \"$hb\""]
+            "printf '%s|%s|%s|%s|%s|%s|%s|%s %s %s %s %s|%s|%s|%s|%s %s %s|%s|%s\\n' \"${b:--1}\" \"${s:-}\" \"${v:-}\" \"${n:-connected:unknown}\" \"$l\" \"${g:-0}\" \"${p:-no no no}\" \"$m\" \"$a\" \"$t\" \"$k\" \"$kq\" \"$w\" \"${u:-0 false}\" \"$o\" \"$vo\" \"${ti:-0}\" \"$re\" \"$hb\" \"$fo\""]
         stdout: SplitParser {
             onRead: line => {
-                const [b, s, v, n, l, g, p, modes, w, u, o, x, h] = line.split("|");
+                const [b, s, v, n, l, g, p, modes, w, u, o, x, h, fo] = line.split("|");
+                const fs = (fo ?? "").split("\t");
+                poll.focusState = fs[0] ?? ""; poll.focusEnds = Number(fs[1]) || 0; poll.focusLeft = Number(fs[2]) || 0; poll.focusFor = fs[3] ?? "";
                 const held = (h ?? "").split("\t").filter(a => a !== "");
                 if (held.join("\t") !== poll.heldBy.join("\t")) poll.heldBy = held;
                 const more = (x ?? "no 0 0").trim().split(" ");

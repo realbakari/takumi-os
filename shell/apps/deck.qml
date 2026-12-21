@@ -53,7 +53,8 @@ ShellRoot {
                     }
                     event.accepted = true;
                 }
-                else if (event.key === Qt.Key_M && sound.out) { sound.act(["volume", sound.out.muted ? "unmute" : "mute"]); event.accepted = true; }
+                // M: one press, one change; held, it does not flicker (sound.mute says what it wants, never "toggle").
+                else if (event.key === Qt.Key_M && sound.out) { if (!event.isAutoRepeat) sound.mute(!sound.out.muted); event.accepted = true; }
             }
             DeckPage {
                 id: page

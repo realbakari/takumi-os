@@ -52,7 +52,10 @@ Item {
     function letIn() { if (!letter.running) { refused = false; letter.running = true; } }
     function reveal(path) { Quickshell.execDetached(["takumi", "app", "open", "files", path.replace(/\/[^\/]*$/, "")]); }
     function start() {
-        opened = false; closed = false; trouble = ""; shut = false; refused = false; code = []; url = ""; visitors = []; going = []; arrivals = [];
+        // What already arrived stays listed (with Show in Files) when a Drop is opened again; only a file cut
+        // off half way leaves the list.
+        opened = false; closed = false; trouble = ""; shut = false; refused = false; code = []; url = ""; visitors = []; going = [];
+        arrivals = arrivals.filter(a => a.done);
         offered = []; address = ""; into = ""; until = 0; clock = Math.floor(Date.now() / 1000);
         startedWith = first.slice();
         page.command = ["takumi", "drop", "serve", "--minutes", String(Sizes.minutes)].concat(first);

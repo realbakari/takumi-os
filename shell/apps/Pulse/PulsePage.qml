@@ -25,6 +25,7 @@ Item {
     function said() {
         if (!store) return "";
         if (store.failed && !store.loaded) return Words.tr("This computer cannot be read");
+        if (store.failed) return Words.tr("Stopped reading at {time} · what is shown is from then", { time: store.lastAt });
         if (!now) return Words.tr("Taking the first reading");
         const top = now.programs.length ? now.programs[0] : null;
         const first = top && top.cpu >= 3 ? Words.tr("{who} is doing the most: {n}% of the processor", { who: top.name, n: Math.round(top.cpu) })
@@ -269,11 +270,7 @@ Item {
                 Label { id: tagShare; anchors { right: parent.right; baseline: tagName.baseline } text: tag.modelData.cpu >= 0.05 ? page.store.share(tag.modelData.cpu) : ""; font.pixelSize: Style.micro; font.family: Style.monoFamily; dim: Style.textDim }
             }
         }
-        Note {
-            anchors.centerIn: band
-            visible: page.store && page.store.failed && !page.store.loaded
-            text: Words.tr("Pulse reads /proc with jq, and one of them is not here")
-        }
+
     }
 
     // --- The programs ---
@@ -545,5 +542,25 @@ Item {
                 }
             }
         }
+    }
+
+    // The reader ended. Nothing read yet: what, why, Try again, in place of the page. Read before: the last
+    // reading stays, the sentence (in red) says from when, and Try again is in the window's bar (pulse.qml).
+    // On the window's own ground: the page's empty frame (its headings, its zeros) does not show through.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -Style.stepRegion
+        z: 3
+        visible: !!page.store && page.store.failed && !page.store.loaded
+        color: Theme.background
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: wheel => wheel.accepted = true }
+    }
+    ReadFailed {
+        anchors.centerIn: parent
+        z: 4
+        visible: !!page.store && page.store.failed && !page.store.loaded
+        title: Words.tr("This computer cannot be read")
+        why: page.store && page.store.failedWhy ? page.store.failedWhy : Words.tr("Pulse reads /proc with jq, and one of them is not here")
+        onRetry: page.store.readAgain()
     }
 }

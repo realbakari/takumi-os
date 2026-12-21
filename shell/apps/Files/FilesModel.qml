@@ -398,10 +398,14 @@ Item {
         if (!inTrash) return;
         const names = targets().map(i => i.name);
         if (!names.length) return;
-        let left = names.length;
+        // Each comes back on its own; the sentence counts the ones that did and says why one did not.
+        let left = names.length, back = 0, why = "";
         for (const n of names) run(["takumi", "files", "restore", n], (lines, code, err) => {
-            if (code !== 0) words(err);
-            if (--left === 0) { words(Words.n(names.length, "{n} item is back where it was", "{n} items are back where they were")); readPlaces(); }
+            if (code === 0) back++; else why = why || err || Words.tr("{name} could not be put back", { name: n });
+            if (--left > 0) return;
+            const done = back ? Words.n(back, "{n} item is back where it was", "{n} items are back where they were") : "";
+            words(why ? (done ? done + " · " + why : why) : done);
+            readPlaces();
         });
     }
     function startRename() { if (currentItem && !inTrash && writable) { renaming = currentItem.name; } }

@@ -14,6 +14,8 @@ Item {
 
     property bool loaded: false
     property bool failed: false            // the reader ended: no /proc, or no jq
+    property string failedWhy: ""          // its own last word on stderr
+    property string lastAt: ""             // when the last reading came, HH:MM, for a reader that ended later
     property var now: null                 // the latest reading
     property var past: []                  // the readings kept, oldest first: { cpu, by: { id: cpu } }
     property var titles: ({})              // id -> name, for every program seen while the window is open
@@ -136,6 +138,10 @@ Item {
                 store.take(j);
             }
         }
-        onExited: store.failed = true
+        stderr: SplitParser { onRead: line => { if (line.trim()) store.failedWhy = line.trim(); } }
+        onStarted: { store.failed = false; store.failedWhy = ""; }
+        onExited: { store.failed = true; store.lastAt = Qt.formatTime(new Date(), "HH:mm"); }
     }
+    // Try again: the reader started anew; what it read before stays on screen until the first new reading.
+    function readAgain() { if (!watch.running) watch.running = true; }
 }

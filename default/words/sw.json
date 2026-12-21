@@ -4067,5 +4067,13 @@
   "{n} update": {
     "one": "sasisho {n}",
     "other": "masasisho {n}"
-  }
+  },
+  "The picture could not be looked at. Drag over it to hide anything.": "Picha haikuweza kuchunguzwa. Buruta juu yake kuficha chochote.",
+  "{name} could not be put back": "{name} haikuweza kurudishwa",
+  "Not read again since {time}": "Haijasomwa tena tangu {time}",
+  "Stopped reading at {time} · what is shown is from then": "Iliacha kusoma saa {time} · kinachoonyeshwa ni cha wakati huo",
+  "Focus ended · what did you get done? · press to say": "Umakini umeisha · ulifanya nini? · bonyeza kusema",
+  "Focus paused · press for Focus": "Umakini umesitishwa · bonyeza kwa Umakini",
+  "Focus until {time} · press for Focus": "Umakini hadi {time} · bonyeza kwa Umakini",
+  "Blurring needs ImageMagick": "Kufifisha kunahitaji ImageMagick"
 }

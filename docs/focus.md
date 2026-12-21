@@ -143,15 +143,18 @@ whenever do not disturb turns off.
 
 ## What the Core reads
 
-Focus changes no file of the Core. At rest the Core already shows:
+At rest the Core shows a session as a mark of its own, beside the timers
+(`shell/Core/Rest.qml`, `focusSeg`; read by `Sources/Poll.qml`):
 
-- a **running timer**, what is left of the next one, from `reminders.tsv`
-  (`Sources/Poll.qml`): a session is one, so its time shows there and a press
-  opens Today, where it counts down by name;
-- **do not disturb**, the struck bell, from `~/.local/state/takumi/dnd`.
+- **running**: the leaf and what is left (`24:10`), resting on it says what
+  it is for and when it ends; the timer mark beside it steps aside while the
+  next timer to ring is the session's own;
+- **paused**: the leaf and what is left, fainter;
+- **ended**, waiting for "What did you get done?": the leaf and **Done** in
+  amber, the one thing waiting on you.
 
-For a mark of its own (a focus glyph with the time left, a press opening
-Focus) and for the Palette's rows above, the Core would read:
+A press opens Focus. **Do not disturb** shows as before, the struck bell,
+from `~/.local/state/takumi/dnd`. The mark and the Palette's rows above read:
 
 ```
 $XDG_RUNTIME_DIR/takumi-focus     key=value lines, a copy of the session, gone when none is on

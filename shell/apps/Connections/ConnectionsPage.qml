@@ -15,7 +15,7 @@ Item {
     property var store: null
     signal closeRequested()
 
-    readonly property bool ready: store !== null && store.loaded && !store.failed
+    readonly property bool ready: store !== null && store.loaded && (!store.failed || store.readAt !== "")
     readonly property bool beside: width >= Sizes.sideAbove
     focus: true
 
@@ -38,7 +38,8 @@ Item {
             ledger.offset = Math.min(ledger.room, row.y);
     }
     // What the window's bar says beside the name
-    readonly property string sentence: !store || !store.loaded ? "" : store.failed ? Words.tr("This computer's sockets could not be read") : said()
+    readonly property string sentence: !store || !store.loaded ? "" : store.failed && store.readAt === "" ? Words.tr("This computer's sockets could not be read")
+        : store.failed ? Words.tr("Not read again since {time}", { time: store.readAt.slice(0, 5) }) + " · " + said() : said()
     function said() {
         const n = store.links.length;
         if (n === 0) return Words.tr("Nothing is connected right now");
@@ -471,5 +472,24 @@ Item {
                 }
             }
         }
+    }
+
+    // Nothing read yet, and the reading failed: what, why, and Try again.
+    // On the window's own ground: the page's empty frame (its headings, its zeros) does not show through.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -Style.stepRegion
+        z: 3
+        visible: !!page.store && page.store.failed && page.store.readAt === ""
+        color: Theme.background
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: wheel => wheel.accepted = true }
+    }
+    ReadFailed {
+        anchors.centerIn: parent
+        z: 4
+        visible: !!page.store && page.store.failed && page.store.readAt === ""
+        title: Words.tr("This computer's sockets could not be read")
+        why: page.store ? page.store.failedWhy : ""
+        onRetry: page.store.read()
     }
 }

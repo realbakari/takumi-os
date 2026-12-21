@@ -3907,5 +3907,13 @@
   },
   "{n} update": {
     "other": "{n} 件のアップデート"
-  }
+  },
+  "The picture could not be looked at. Drag over it to hide anything.": "画像を調べられませんでした。隠したい所をドラッグしてください。",
+  "{name} could not be put back": "{name} を元に戻せませんでした",
+  "Not read again since {time}": "{time} 以降読み直していません",
+  "Stopped reading at {time} · what is shown is from then": "{time} に読み取りが止まりました · 表示はその時点のものです",
+  "Focus ended · what did you get done? · press to say": "集中が終わりました · 何ができましたか? · 押して記録",
+  "Focus paused · press for Focus": "集中を一時停止中 · 押して集中を開く",
+  "Focus until {time} · press for Focus": "{time} まで集中 · 押して集中を開く",
+  "Blurring needs ImageMagick": "ぼかしには ImageMagick が必要です"
 }

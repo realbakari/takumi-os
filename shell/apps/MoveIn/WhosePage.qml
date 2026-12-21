@@ -13,7 +13,7 @@ Page {
     next: Words.tr("Continue")
     canGo: chosenHome !== null && !move.looking
     reason: chosenHome === null ? Words.tr("Choose one") : ""
-    onGoBack: move.page = "where"
+    onGoBack: { move.cancel(); move.page = "where"; }
     onGo: move.chooseHome(chosenHome)
 
     Column {

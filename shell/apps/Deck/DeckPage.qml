@@ -314,7 +314,7 @@ Item {
                         readonly property bool hushed: page.store && page.store.out ? page.store.out.muted : false
                         glyph: hushed ? "mute" : "vol"
                         accessibleName: hushed ? Words.tr("Unmute") : Words.tr("Mute")
-                        onClicked: page.store.act(["volume", hushed ? "unmute" : "mute"])
+                        onClicked: page.store.mute(!hushed)
                     }
                 }
             }

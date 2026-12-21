@@ -17,7 +17,7 @@ Page {
     reason: move.reachError !== "" ? move.reachError : (canGo || busy ? "" : Words.tr("Type the computer's name, your user name and password"))
     reasonWaits: move.reachError !== "" && !move.reachFailed
     reasonFails: move.reachError !== "" && move.reachFailed
-    onGoBack: { move.reachError = ""; move.page = "where"; }
+    onGoBack: { move.cancel(); move.page = "where"; }
     onGo: move.reach({ kind: "computer", id: computer.text.trim(), host: computer.text.trim(), label: computer.text.trim() }, user.text.trim(), password.text)
     onShown: {
         move.reachError = "";

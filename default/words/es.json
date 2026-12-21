@@ -4000,5 +4000,13 @@
   "{n} update": {
     "one": "{n} actualización",
     "other": "{n} actualizaciones"
-  }
+  },
+  "The picture could not be looked at. Drag over it to hide anything.": "No se pudo revisar la imagen. Arrastra sobre ella para ocultar lo que quieras.",
+  "{name} could not be put back": "No se pudo devolver {name}",
+  "Not read again since {time}": "Sin leer de nuevo desde las {time}",
+  "Stopped reading at {time} · what is shown is from then": "Dejó de leer a las {time} · lo que se ve es de entonces",
+  "Focus ended · what did you get done? · press to say": "Concentración terminada · ¿qué lograste? · pulsa para decirlo",
+  "Focus paused · press for Focus": "Concentración en pausa · pulsa para abrir Concentración",
+  "Focus until {time} · press for Focus": "Concentración hasta las {time} · pulsa para abrir Concentración",
+  "Blurring needs ImageMagick": "Para difuminar hace falta ImageMagick"
 }

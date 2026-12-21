@@ -305,6 +305,10 @@ reset; echo "Volume: 0.65 [MUTED]" > "$FAKE/sink"
 jq 'map(if .id == 71 then .info.state = "idle" else . end)' "$t/dump.orig" > "$FAKE/dump.json"
 out=$(commands/audio/volume mute)
 check "a paused recording does not hear: just muted ($out)" '[[ "$out" == Muted ]]'
+reset; commands/audio/volume mute --on >/dev/null
+check "mute --on only mutes (the Deck says what it wants, never a toggle)" 'called "wpctl set-mute @DEFAULT_AUDIO_SINK@ 1" && ! called "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"'
+check "--on belongs to mute alone" 'rc=0; commands/audio/volume 40 --on >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]]'
+check "the Deck mutes by what it wants, once a press" 'grep -q "if (!event.isAutoRepeat) sound.mute(!sound.out.muted)" shell/apps/deck.qml && grep -q "onClicked: page.store.mute(!hushed)" shell/apps/Deck/DeckPage.qml && grep -q "act(on ? \[\"volume\", \"mute\", \"--on\"\] : \[\"volume\", \"unmute\"\])" shell/apps/Deck/DeckModel.qml'
 cp "$t/dump.orig" "$FAKE/dump.json"
 for bad in "loud" "up --loud" "40 --fine" "120" ""; do
   # shellcheck disable=SC2086 # the words are meant to split

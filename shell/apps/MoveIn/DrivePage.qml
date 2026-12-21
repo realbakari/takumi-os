@@ -24,7 +24,7 @@ Page {
         : locked && password.text === "" ? Words.tr("Type its password") : ""
     reasonWaits: move.reachError !== "" && !move.reachFailed
     reasonFails: move.reachError !== "" && move.reachFailed
-    onGoBack: { move.reachError = ""; move.page = "where"; }
+    onGoBack: { move.cancel(); move.page = "where"; }
     onGo: move.reach(drive, "", locked ? password.text : "")
     onShown: { move.reachError = ""; picked = move.drives.length === 1 ? move.drives[0].id : picked; }
     Connections {

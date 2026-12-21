@@ -26,6 +26,11 @@ Item {
     property string workingTitle: ""
     property string workingIcon: "cmd"
     signal mapRequested(int id)
+    // What is left of a timer or a focus session, as the bar shows it: 4:05, or 1:20 h past an hour.
+    function clockWords(secs) {
+        return secs >= 3600 ? Math.floor(secs / 3600) + ":" + String(Math.floor(secs % 3600 / 60)).padStart(2, "0") + " h"
+                            : Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
+    }
     function showMap(id) {
         closeMenu();
         peekFrom = null;
@@ -857,10 +862,38 @@ Item {
                 }
             }
         }
+        // A focus session (docs/focus.md): the leaf and what is left, a press opens Focus. Paused, the word for it
+        // and what is left, fainter. Ended, it waits on you to say what you got done: amber, the one waiting signal.
+        Segment {
+            id: focusSeg
+            readonly property string st: rest.poll.focusState
+            readonly property bool waits: st === "ended"
+            visible: st === "running" ? focusLeft.secs > 0 : st === "paused" || waits
+            pad: Style.space(9)
+            hint: (rest.poll.focusFor ? rest.poll.focusFor + " · " : "")
+                  + (waits ? Words.tr("Focus ended · what did you get done? · press to say")
+                   : st === "paused" ? Words.tr("Focus paused · press for Focus")
+                   : Words.tr("Focus until {time} · press for Focus", { time: Style.formatTime(new Date(rest.poll.focusEnds * 1000)) }))
+            onHoveredChanged: rest.hover(focusSeg, hovered)
+            onClicked: Quickshell.execDetached(["takumi", "focus", "open"])
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "leaf"; size: Style.restIcon; color: focusSeg.waits ? Theme.waitingText : Theme.withAlpha(Theme.foreground, Style.textDim) }
+            Label {
+                id: focusLeft
+                anchors.verticalCenter: parent.verticalCenter
+                font.pixelSize: Style.restText; font.features: { "tnum": 1 }
+                color: focusSeg.waits ? Theme.waitingText : Theme.withAlpha(Theme.foreground, focusSeg.st === "paused" ? Style.textFaint : Style.textDim)
+                property real nowSecs: Date.now() / 1000
+                readonly property int secs: focusSeg.st === "paused" ? rest.poll.focusLeft
+                    : rest.poll.focusEnds > 0 ? Math.max(0, Math.ceil(rest.poll.focusEnds - nowSecs)) : 0
+                text: focusSeg.waits ? Words.tr("Done") : rest.clockWords(secs)
+                Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: focusSeg.st === "running"; onTriggered: focusLeft.nowSecs = Date.now() / 1000 }
+            }
+        }
         // A timer is running (takumi timer): what is left of the next one. A press opens Today, which lists them.
+        // The next one is the focus session's own: the leaf above says it, so this stays out of the way.
         Segment {
             id: timerSeg
-            visible: timerLeft.secs > 0
+            visible: timerLeft.secs > 0 && !(focusSeg.st === "running" && Math.abs(rest.poll.timerAt - rest.poll.focusEnds) < 2)
             pad: Style.space(9)
             hint: Words.tr("Timer · rings at {time} · press for Today", { time: Style.formatTime(new Date(rest.poll.timerAt * 1000)) })
             onHoveredChanged: rest.hover(timerSeg, hovered)
@@ -872,8 +905,7 @@ Item {
                 font.pixelSize: Style.restText; dim: Style.textDim
                 property real nowSecs: Date.now() / 1000
                 readonly property int secs: rest.poll.timerAt > 0 ? Math.max(0, Math.ceil(rest.poll.timerAt - nowSecs)) : 0
-                text: secs >= 3600 ? Math.floor(secs / 3600) + ":" + String(Math.floor(secs % 3600 / 60)).padStart(2, "0") + " h"
-                                   : Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0")
+                text: rest.clockWords(secs)
                 Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: rest.poll.timerAt > 0; onTriggered: timerLeft.nowSecs = Date.now() / 1000 }
             }
         }

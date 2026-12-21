@@ -424,5 +424,6 @@ check "status before any move: nothing" '[[ "$(HOME=$t/empty takumi movein statu
 
 check "only the visible password field rejects and refocuses" 'grep -q "page.current && page.move.reachWrong" shell/apps/MoveIn/DrivePage.qml && grep -q "page.current && page.move.reachWrong" shell/apps/MoveIn/NetworkPage.qml && grep -q "clear(); wrong = true; input.forceActiveFocus()" shell/apps/MoveIn/Field.qml'
 check "held Enter and Escape cannot run through several steps" 'grep -q "event.isAutoRepeat.*Qt.Key_Enter.*Qt.Key_Escape" shell/apps/MoveIn/Page.qml'
+check "Back cancels what the page started: a late answer is dropped, waiting apps are not got" 'for f in Apps Cloud Drive Network Whose What; do grep -q "onGoBack: { move.cancel();" shell/apps/MoveIn/${f}Page.qml || exit 1; done; grep -q "if (reachProc.ticket !== move.ticket)" shell/apps/MoveIn/MoveInState.qml && grep -q "if (lookProc.ticket !== move.ticket) return;" shell/apps/MoveIn/MoveInState.qml && grep -q "getQueue = \[\]; getting = g;" shell/apps/MoveIn/MoveInState.qml'
 echo "   $n Move in checks against fake rsync, gio, udisks, nmcli, flatpak and avahi"
 exit $status

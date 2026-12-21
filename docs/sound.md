@@ -192,7 +192,8 @@ A left click on the speaker opens the sound rows; a right click mutes.
 ```
 takumi audio output <name|id|next> [serial]    send sound to an output; "hdmi" finds "HDMI 1"
 takumi audio input <name|id|next> [serial]     use a microphone
-takumi audio volume <0-100|up|down|mute|unmute> [--fine|--max|--min]
+takumi audio volume <0-100|up|down|mute|unmute> [--fine|--max|--min|--on]
+                                               mute turns muting over (the mute key); mute --on only mutes
 takumi audio mic <mute|unmute|toggle>          the microphone in use
 takumi audio app <stream id> <0-100|mute|unmute> [serial]  one app's own volume
 takumi audio player [next|previous|<name>]     which app the media keys control; alone, the list

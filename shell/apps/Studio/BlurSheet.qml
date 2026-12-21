@@ -16,6 +16,7 @@ Item {
     property bool facesLooked: true
     property bool wordsLooked: true
     property string hidden: ""
+    property string failed: ""   // why takumi studio blur find could not look (ImageMagick missing, not a picture)
     property int hot: -1
     readonly property ListModel regions: ListModel {}
     property int hidingCount: 0
@@ -29,7 +30,7 @@ Item {
         previewer.running = true;
     }
     function look() {
-        finding = true;
+        finding = true; failed = "";
         for (let i = regions.count - 1; i >= 0; i--) if (regions.get(i).kind !== "yours") regions.remove(i);
         finder.command = ["takumi", "studio", "blur", "find", path];
         finder.running = true;
@@ -41,6 +42,7 @@ Item {
     }
     function summary() {
         if (finding) return Words.tr("Looking for faces and numbers…");
+        if (failed) return failed;
         const n = {};
         for (let i = 0; i < regions.count; i++) { const k = regions.get(i).kind; n[k] = (n[k] ?? 0) + 1; }
         const counted = {
@@ -76,10 +78,14 @@ Item {
     Process {
         id: finder
         property var lines: []
-        onStarted: lines = []
+        property string why: ""
+        onStarted: { lines = []; why = ""; }
         stdout: SplitParser { onRead: line => finder.lines.push(line) }
+        stderr: SplitParser { onRead: line => { if (line.trim()) finder.why = line.trim(); } }
         onExited: (code, status) => {
             sheet.finding = false;
+            // A look that could not be made is said, never shown as "nothing found".
+            if (code !== 0) sheet.failed = finder.why ? Words.tr(finder.why) : Words.tr("The picture could not be looked at. Drag over it to hide anything.");
             for (const l of finder.lines) {
                 const f = l.split("\t");
                 if (f[0] === "#") {
@@ -184,8 +190,9 @@ Item {
             Label {
                 width: parent.width
                 wrapMode: Text.WordWrap; elide: Text.ElideNone
-                text: { void sheet.hidingCount; void sheet.regions.count; void sheet.finding; return sheet.summary(); }
-                dim: Style.textDim; font.pixelSize: Style.body
+                text: { void sheet.hidingCount; void sheet.regions.count; void sheet.finding; void sheet.failed; return sheet.summary(); }
+                font.pixelSize: Style.body
+                color: sheet.failed ? Theme.dangerText : Theme.withAlpha(Theme.foreground, Style.textDim)
             }
             Label {
                 width: parent.width

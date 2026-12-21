@@ -44,6 +44,13 @@ Item {
 
     function read() { if (!deck.running) { deck.running = true; stuck.restart(); } }
     function act(words) { Quickshell.execDetached(["takumi", "audio"].concat(words)); again.restart(); }
+    // The output muted or not, said as wanted, and shown at once: a second press before the deck is read again
+    // turns it back, instead of sending the same word twice.
+    function mute(on) {
+        if (!out) return;
+        outputs = outputs.map(o => o.default ? Object.assign({}, o, { muted: on }) : o);
+        act(on ? ["volume", "mute", "--on"] : ["volume", "unmute"]);
+    }
     function say(words) { hint = words; hintTimer.restart(); }
     Timer { id: hintTimer; interval: 3000; onTriggered: store.hint = "" }
 

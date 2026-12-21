@@ -4014,5 +4014,13 @@
   "{n} update": {
     "one": "{n} Update",
     "other": "{n} Updates"
-  }
+  },
+  "The picture could not be looked at. Drag over it to hide anything.": "Das Bild konnte nicht untersucht werden. Zieh darüber, um etwas zu verbergen.",
+  "{name} could not be put back": "{name} konnte nicht zurückgelegt werden",
+  "Not read again since {time}": "Seit {time} nicht neu gelesen",
+  "Stopped reading at {time} · what is shown is from then": "Lesen um {time} gestoppt · die Anzeige ist von da",
+  "Focus ended · what did you get done? · press to say": "Fokus beendet · was hast du geschafft? · drücken, um es zu sagen",
+  "Focus paused · press for Focus": "Fokus pausiert · drücken für Fokus",
+  "Focus until {time} · press for Focus": "Fokus bis {time} · drücken für Fokus",
+  "Blurring needs ImageMagick": "Zum Weichzeichnen wird ImageMagick gebraucht"
 }

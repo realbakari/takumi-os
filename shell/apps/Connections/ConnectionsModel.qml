@@ -12,6 +12,7 @@ Item {
 
     property bool loaded: false
     property bool failed: false              // the command did not answer: ss or jq is missing
+    property string failedWhy: ""            // its own reason, the last line it said on stderr
     property bool held: false                // the picture is kept still
     property bool places: false              // can a country be told at all
     property var here: null                  // { city, lat, lon } or null
@@ -91,7 +92,7 @@ Item {
         store.trend = trend.concat([links.length]).slice(-Sizes.kept);
         store.readAt = when;
         if (chosen !== "\n" && !(chosen in by)) chosen = "\n";
-        store.failed = false;
+        store.failed = false; store.failedWhy = "";
         store.loaded = true;
     }
 
@@ -103,10 +104,12 @@ Item {
                 if (store.held) return;
                 let v = null;
                 try { v = JSON.parse(this.text); } catch (e) { v = null; }
+                // A reading that fails keeps the last picture, when there was one; the sentence says when it is from.
                 if (v && Array.isArray(v.links)) store.take(v);
-                else { store.failed = true; store.loaded = true; }
+                else { store.failed = true; store.loaded = true; store.failedWhy = readerErr.text.trim().split("\n").pop() || ""; }
             }
         }
+        stderr: StdioCollector { id: readerErr }
     }
     function read() { if (!held && !reader.running) reader.running = true; }
     Timer {

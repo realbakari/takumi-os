@@ -33,6 +33,7 @@ ShellRoot {
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
         sentence: page.sentence
+        sentenceFailed: !!page.store && page.store.failed
         // When the picture was read, and holding it still (Space does the same from the page)
         actions: Row {
             spacing: Style.stepGroup

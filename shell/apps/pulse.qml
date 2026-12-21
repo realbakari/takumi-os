@@ -32,6 +32,17 @@ ShellRoot {
         // Closing the window ends Pulse, and with it the reader.
         onVisibleChanged: if (!visible) Qt.quit()
         sentence: page.said()
+        sentenceFailed: !!page.store && page.store.failed
+        // The reader ended after reading: the last reading stays, and this reads again.
+        actions: AppAction {
+            id: again
+            visible: !!page.store && page.store.failed && page.store.loaded
+            width: againWord.implicitWidth + Style.stepGroup * 2
+            height: Sizes.verb
+            accessibleName: againWord.text
+            onClicked: page.store.readAgain()
+            Label { id: againWord; anchors.centerIn: parent; text: Words.tr("Try again"); color: again.ink; font.pixelSize: Style.body }
+        }
 
         FocusScope {
             anchors.fill: parent

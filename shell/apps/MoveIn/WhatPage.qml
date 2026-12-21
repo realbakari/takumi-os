@@ -21,7 +21,7 @@ Page {
         : !move.fits ? Words.tr("Not enough space here: {size} free", { size: move.humanText(move.free) })
         : move.free > 0 ? Words.tr("{size} free here", { size: move.humanText(move.free) }) : ""
     reasonWaits: anything && !move.fits
-    onGoBack: move.page = move.homes.length > 1 ? "whose" : (move.way === "network" || move.way === "drive" || move.way === "cloud") ? move.way : "where"
+    onGoBack: { move.cancel(); move.page = move.homes.length > 1 ? "whose" : (move.way === "network" || move.way === "drive" || move.way === "cloud") ? move.way : "where"; }
     onGo: move.bring()
 
     // Scrolls when the window is short, keeping the focused row in view and the foot's actions clear of it.

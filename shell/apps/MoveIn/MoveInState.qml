@@ -72,12 +72,27 @@ Item {
     property bool reachWrong: false       // the password was not right: the field says so
     property bool reachFailed: false
     property string pending: ""
+    // Back cancels what the page started: opening a place, reading it, and the apps still waiting to be got.
+    // A process stopped here may still answer; its ticket is then old and the answer is dropped, so it never
+    // pulls the window to a page you left. The app being got when Back is pressed finishes (Flatpak is not
+    // stopped half way); the others are not started.
+    property int ticket: 0
+    function cancel() {
+        ticket++;
+        pending = ""; reaching = ""; looking = false; reachError = "";
+        if (reachProc.running) reachProc.running = false;
+        if (lookProc.running) lookProc.running = false;
+        const g = Object.assign({}, getting);
+        for (const a of getQueue) if (g[a.here] === "waiting") delete g[a.here];
+        getQueue = []; getting = g;
+    }
     function reach(place, user, password) {
         reachError = ""; reachWrong = false; reachFailed = false;
         placeLabel = place.label;
         if (place.path && place.state === "open") { open(place.path); return; }
         reaching = place.id;
         pending = (password || "") + "\n";
+        reachProc.ticket = ticket;
         reachProc.command = ["takumi", "movein", "reach", place.kind === "nearby" || place.kind === "network" || place.kind === "computer" ? (place.host || place.id) : place.id]
             .concat(user ? [user] : []);
         reachProc.running = true;
@@ -86,9 +101,11 @@ Item {
         id: reachProc
         stdinEnabled: true
         property string said: ""
+        property int ticket: -1
         onStarted: { reachProc.write(move.pending); move.pending = ""; }
         stdout: SplitParser { onRead: line => { if (line.trim() !== "") reachProc.said = line.trim(); } }
         onExited: (code, status) => {
+            if (reachProc.ticket !== move.ticket) { reachProc.said = ""; return; }
             move.pending = "";
             move.reaching = "";
             if (code === 0 && reachProc.said !== "") move.open(reachProc.said);
@@ -123,13 +140,16 @@ Item {
         apps = []; others = []; appsHelp = null; appsRead = false; getting = {};
         nets = []; wifiHelp = null; wifiResults = {}; wifiRead = false; prepared = null; forgot = false; browserRead = false; bringArgs = [];
         looking = true;
+        lookProc.ticket = ticket;
         lookProc.command = ["takumi", "movein", "look", path].concat(asHome ? ["--home"] : []);
         lookProc.running = true;
     }
     Process {
         id: lookProc
+        property int ticket: -1
         stdout: SplitParser {
             onRead: line => {
+                if (lookProc.ticket !== move.ticket) return;
                 let o; try { o = JSON.parse(line); } catch (e) { return; }
                 if (o.kind === "home") move.homes = move.homes.concat([o]);
                 else if (o.kind === "about") { move.home = o; move.free = o.free || move.free; move.page = "what"; }
@@ -145,6 +165,7 @@ Item {
             }
         }
         onExited: (code, status) => {
+            if (lookProc.ticket !== move.ticket) return;
             move.looking = false;
             if (code !== 0) { move.reachError = Words.tr("The old computer's folder could not be read"); return; }
             // A whole disk with several accounts: ask whose.

@@ -17,7 +17,7 @@ Page {
     reason: move.reachError !== "" ? move.reachError : cloud === null ? (move.clouds.length ? Words.tr("Choose the folder") : Words.tr("Set up a cloud folder first")) : ""
     other: move.placesRead && move.clouds.length === 0 ? Words.tr("Set one up") : ""
     onGoOther: move.search("cloud")
-    onGoBack: { move.reachError = ""; move.page = "where"; }
+    onGoBack: { move.cancel(); move.page = "where"; }
     onGo: move.reach(cloud, "", "")
     onShown: { move.reachError = ""; picked = move.clouds.length === 1 ? move.clouds[0].id : picked; }
 

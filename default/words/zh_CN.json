@@ -3901,5 +3901,13 @@
   },
   "{n} update": {
     "other": "{n} 个更新"
-  }
+  },
+  "The picture could not be looked at. Drag over it to hide anything.": "无法检查这张图片。在上面拖动以隐藏任何内容。",
+  "{name} could not be put back": "无法放回 {name}",
+  "Not read again since {time}": "自 {time} 起未再读取",
+  "Stopped reading at {time} · what is shown is from then": "已于 {time} 停止读取 · 显示的是当时的数据",
+  "Focus ended · what did you get done? · press to say": "专注已结束 · 你完成了什么？ · 按下记录",
+  "Focus paused · press for Focus": "专注已暂停 · 按下打开专注",
+  "Focus until {time} · press for Focus": "专注到 {time} · 按下打开专注",
+  "Blurring needs ImageMagick": "模糊处理需要 ImageMagick"
 }

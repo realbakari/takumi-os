@@ -3993,5 +3993,13 @@
   "{n} update": {
     "one": "{n} atualização",
     "other": "{n} atualizações"
-  }
+  },
+  "The picture could not be looked at. Drag over it to hide anything.": "Não foi possível analisar a imagem. Arraste sobre ela para esconder o que quiser.",
+  "{name} could not be put back": "Não foi possível devolver {name}",
+  "Not read again since {time}": "Não lido de novo desde {time}",
+  "Stopped reading at {time} · what is shown is from then": "Parou de ler às {time} · o que aparece é de então",
+  "Focus ended · what did you get done? · press to say": "Foco encerrado · o que você fez? · pressione para dizer",
+  "Focus paused · press for Focus": "Foco pausado · pressione para abrir o Foco",
+  "Focus until {time} · press for Focus": "Foco até {time} · pressione para abrir o Foco",
+  "Blurring needs ImageMagick": "Para desfocar é preciso o ImageMagick"
 }
