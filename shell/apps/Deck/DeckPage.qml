@@ -585,7 +585,7 @@ Item {
         width: page.wide ? outBox.width : micBox.width
         height: used
         readonly property real used: earHead.height + Style.stepItem + (page.store && page.store.listening.length ? earColumn.height : earEmpty.implicitHeight)
-        Head { id: earHead; text: Words.tr("Listening") }
+        Head { id: earHead; text: Words.tr("Using the microphone") }
         Empty {
             id: earEmpty
             anchors { top: earHead.bottom; topMargin: Style.stepItem }

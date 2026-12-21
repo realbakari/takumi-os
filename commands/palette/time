@@ -12,7 +12,7 @@ set -euo pipefail
 # docs/time.md and docs/updates.md. Nothing here waits on the network: the weather is the kept one, asked again
 # in the background when it is old.
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do
-  [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; . "$l/rooms.sh"; . "$l/palette.sh"; break; }
+  [[ -f "$l/clock.sh" ]] && { . "$l/clock.sh"; . "$l/weather.sh"; . "$l/rooms.sh"; . "$l/palette.sh"; . "$l/words.sh"; break; }
 done
 declare -F clock_zone >/dev/null && declare -F weather_cached >/dev/null && declare -F palette_filter >/dev/null || exit 0
 q=${1:-}
@@ -199,8 +199,9 @@ if has update updates upgrade software; then
     row '{id: "update:ready", title: "Restart to use the update", subtitle: "A new system is ready; the one you use now stays one restart away",
       glyph: "restart", kind: "Update", keywords: "update updates upgrade restart ready new version", risk: 1, run: ["takumi", "power", "restart"], score: 0.95}'
   elif (( ${count:-0} > 0 )); then
-    M=$(jq -r '.important // [] | if length == 0 then "" elif length == 1 then .[0] + " among them" else (.[0:-1] | join(", ")) + " and " + .[-1] + " among them" end' "$updates_file" 2>/dev/null || true)
-    N=$count M=$M row '{id: "update:main", title: "Update Takumi", subtitle: ([env.N + " waiting", env.M, "yours is not touched until you restart"] | map(select(. != "")) | join(" · ")),
+    M=$(updates_among "$(jq -c '.important // []' "$updates_file" 2>/dev/null || true)")
+    words_n -v N "$count" "{n} waiting" "{n} waiting"; words -v Y "yours is not touched until you restart"
+    N=$N M=$M Y=$Y row '{id: "update:main", title: "Update Takumi", subtitle: ([env.N, env.M, env.Y] | map(select(. != "")) | join(" · ")),
       glyph: "restart", kind: "Update", keywords: "update updates upgrade software new version", risk: 2, converse: true, run: ["takumi", "update"], score: 0.9}'
   elif [[ -n "$checked" && "$checked" != 0 ]]; then
     W=$(clock_say_when "$checked") row '{id: "update:main", title: "No updates waiting", subtitle: ("Looked " + env.W + " · Enter to verify the desktop"),

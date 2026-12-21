@@ -299,6 +299,13 @@ printf '[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox\nIcon=fire
 printf '[Desktop Entry]\nType=Application\nName=Ask\nExec=takumi ask open\nIcon=takumi-ask\n' > "$HOME/.local/share/applications/takumi-ask.desktop"
 rows=$(takumi palette index apps)
 check "the Palette is handed Takumi's own icon as its file, another maker's by its name, to set on the plate" '[[ "$(jq -r "select(.title == \"Ask\") | .icon" <<< "$rows")" == "$icons/scalable/apps/takumi-ask.svg" && "$(jq -r "select(.title == \"Firefox\") | .icon" <<< "$rows")" == firefox ]]'
+# In another language an app says its own words for itself, Takumi's say theirs through Words, and English still finds both.
+printf '[Desktop Entry]\nType=Application\nName=Text Editor\nName[de]=Texteditor\nGenericName=Editor\nComment=Edit text files\nComment[de]=Textdateien bearbeiten\nKeywords=write;plain;\nKeywords[de]=schreiben;\nExec=ed\n\n[Desktop Action new]\nName[de]=Neues Fenster\n' > "$HOME/.local/share/applications/ed.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Files\nExec=takumi files\n' > "$HOME/.local/share/applications/takumi-files.desktop"
+de=$(TAKUMI_LANGUAGE=de takumi palette index apps | jq -r '"\(.title)|\(.subtitle)|\(.keywords)"')
+check "an app's own German name and line, the English still finding it" 'grep -qxF "Texteditor|Textdateien bearbeiten|Editor write plain schreiben Text Editor" <<< "$de"'
+check "Takumi's own app by its name in the catalogue" 'grep -q "^Dateien|.*Files" <<< "$de"'
+check "in English the entry's plain lines" '[[ "$(TAKUMI_LANGUAGE=en takumi palette index apps | jq -r "select(.id == \"app:ed\") | .title + \"|\" + .subtitle + \"|\" + .keywords")" == "Text Editor|Edit text files|Editor write plain" ]]'
 mkdir -p "$HOME/.config/takumi/app-faces"
 printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-tile="green" data-spark="accent">\n  <rect id="mine" x="20" y="20" width="24" height="24" fill="{{ink}}"/>\n</svg>\n' > "$HOME/.config/takumi/app-faces/takumi-ask.svg"
 printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n  <path id="old" d="M4 4h16v16H4z"/>\n</svg>\n' > "$HOME/.config/takumi/app-faces/takumi-focus.svg"

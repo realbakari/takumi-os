@@ -59,7 +59,7 @@ cat > "$t/bin/qs" <<'FAKE'
 #!/usr/bin/env bash
 printf '%s\n' "$@" | jq -Rsc 'split("\n")[:-1]' >> "$FAKE/qs"
 case "$*" in
-  *" ipc call "*) [[ -f "$FAKE/qs.open" ]] ;;
+  *" ipc "*) [[ -f "$FAKE/qs.open" ]] ;;
   *) printf '%s|%s\n' "${TAKUMI_ASK_PAGE:-}" "${TAKUMI_ASK_REQUEST:-}" >> "$FAKE/qs.env" ;;
 esac
 FAKE
@@ -252,11 +252,11 @@ check "no such routine: 3" '[[ $rc == 3 ]]'
 # --- Opening Ask: a new window on the page asked for, or the open one brought forward.
 rm -f "$FAKE/qs" "$FAKE/qs.env"
 "$repo/commands/ask/open" --routines
-for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$FAKE/qs.env" ]] && break; sleep 0.2; done
-check "a new window: qs on Ask's own file, on Routines" '[[ "$(tail -n 1 "$FAKE/qs")" == "[\"-p\",\"$repo/shell/apps/ask.qml\"]" && "$(cat "$FAKE/qs.env")" == "routines|" ]]'
+for _ in 1 2 3 4 5 6 7 8 9 10; do grep -qFx "[\"-p\",\"$repo/shell/apps/ask.qml\"]" "$FAKE/qs" 2>/dev/null && [[ -s "$FAKE/qs.env" ]] && break; sleep 0.2; done
+check "a new window: qs on Ask's own file, on Routines" 'grep -qFx "[\"-p\",\"$repo/shell/apps/ask.qml\"]" "$FAKE/qs" && [[ "$(cat "$FAKE/qs.env")" == "routines|" ]]'
 touch "$FAKE/qs.open"; rm -f "$FAKE/qs"
 "$repo/commands/ask/open" "dim the screen"
-check "an open window: the page, then the request, over its IPC" '[[ "$(jq -c ".[3:]" "$FAKE/qs" | tr "\n" " ")" == "[\"call\",\"ask\",\"page\",\"ask\"] [\"call\",\"ask\",\"request\",\"dim the screen\"] " ]]'
+check "an open window: the page, then the request, over its IPC" '[[ "$(jq -c ".[3:] - [\"--any-display\"]" "$FAKE/qs" | tr "\n" " ")" == "[\"call\",\"ask\",\"page\",\"ask\"] [\"call\",\"ask\",\"request\",\"dim the screen\"] " ]]'
 check "and niri brings it forward" 'grep -qx "niri msg action focus-window --id 12" "$FAKE/niri"'
 check "the Palette's Routines row opens it" '[[ "$(commands/palette/index commands routines | jq -sr "map(select(.id == \"cmd:routine open\")) | first | [.title, (.run | join(\" \"))] | @tsv")" == "Routines	takumi routine open" ]]'
 check "and finds it for every morning" '[[ "$(commands/palette/index commands "every morning" | jq -sr "map(.id) | index(\"cmd:routine open\") != null")" == true ]]'

@@ -12,6 +12,7 @@ Item {
     property var month: null                 // CalendarModel.month
     property string chosen: ""               // the day on show
     property bool twelve: false              // the clock's format
+    FontMetrics { id: titleMetrics; font.family: Style.uiFamily; font.pixelSize: Style.micro }
     readonly property bool timed: cellWidth >= Sizes.timeAbove   // a cell wide enough to say when
     signal picked(string date)
 
@@ -157,7 +158,7 @@ Item {
                                     anchors.right: thingTime.visible ? thingTime.left : parent.right
                                     anchors.rightMargin: thingTime.visible ? Style.stepTight : 0
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: thing.modelData.title
+                                    text: thing.modelData.who && titleMetrics.advanceWidth(thing.modelData.title) > width ? thing.modelData.who : thing.modelData.title
                                     horizontalAlignment: Text.AlignLeft
                                     color: Theme.foreground
                                     elide: Text.ElideRight

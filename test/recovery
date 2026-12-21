@@ -473,10 +473,10 @@ hook "$on/theme-change.d/10-first" 'echo "first $1" >> "$FAKE/hooks"; echo "firs
 printf 'echo "not executable" >> "$FAKE/hooks"\n' > "$on/theme-change.d/30-not-executable"
 hook "$on/theme-change.d/40-hangs" 'sleep 5; echo woke >> "$FAKE/hooks"'
 hook "$HOME/.config/takumi/escaped" 'echo escaped >> "$FAKE/hooks"'
-rc=0; (. lib/hooks.sh; TAKUMI_HOOK_SECONDS=1 hooks_run theme-change ember) || rc=$?
+rc=0; (. lib/hooks.sh; TAKUMI_HOOK_SECONDS=2 hooks_run theme-change ember) || rc=$?
 hlog=$HOME/.local/state/takumi/hooks.log
 check "hooks: the file, then the folder in name order, only executables, each with the args" '[[ $rc -eq 0 && "$(cat "$FAKE/hooks")" == "$(printf "main ember\nfirst ember\nsecond ember")" ]]'
-check "hooks: a failing one and a hanging one are written down, and the caller carries on" 'grep -q "first says hello" "$hlog" && grep -qx "  exit 4" "$hlog" && grep -qx "  stopped after 1 seconds" "$hlog"'
+check "hooks: a failing one and a hanging one are written down, and the caller carries on" 'grep -q "first says hello" "$hlog" && grep -qx "  exit 4" "$hlog" && grep -qx "  stopped after 2 seconds" "$hlog"'
 for bad in ../escaped "theme-change/../../escaped" Theme-change theme.change "" "-x"; do
   rc=0; (. lib/hooks.sh; hooks_run "$bad") 2>/dev/null || rc=$?
   check "hooks: an event called \"$bad\" is refused" '[[ $rc -eq 2 ]] && ! grep -q escaped "$FAKE/hooks"'

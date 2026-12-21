@@ -110,7 +110,7 @@ fetch_takumi() {
     if ! out=$(git -C "$bootstrap" status --porcelain --ignored --untracked-files=all) || [[ -n "$out" ]]; then
       core_fail 1 "The checkout has local files or edits. Use a fresh clone for this upgrade."
     fi
-    core_note "Including the Takumi desktop and updater from ${new_takumi:0:7}."
+    core_note "$(words "Including the Takumi desktop and updater from {version}." version="${new_takumi:0:7}")"
     return 0
   fi
   out=$(takumi update fetch 2>&1) || rc=$?

@@ -199,7 +199,8 @@ Item {
                         Text {
                             anchors.fill: parent; anchors.leftMargin: Style.stepSnug; anchors.rightMargin: Style.stepTight
                             verticalAlignment: Text.AlignVCenter
-                            text: allDay.modelData.title
+                            // Too narrow for "Geburtstag von Ana Silva": whose it is, not that it is one
+                            text: allDay.modelData.who && titleMetrics.advanceWidth(allDay.modelData.title) > width ? allDay.modelData.who : allDay.modelData.title
                             horizontalAlignment: Text.AlignLeft
                             color: Theme.foreground
                             elide: Text.ElideRight

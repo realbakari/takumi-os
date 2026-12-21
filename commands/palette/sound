@@ -17,7 +17,7 @@ palette_short "$q" && exit 0
 command -v jq >/dev/null || exit 0
 words="sound audio volume output"
 if ! dump=$(audio_dump) || [[ -z "$dump" ]]; then
-  jq -cn --arg w "$words" '{id:"sound:none",title:"Sound is not running",subtitle:"Something is wrong? can look at it",glyph:"mute",kind:"Sound",keywords:$w,run:["true"],score:0.9}' | palette_filter "$q"
+  jq -cn --arg w "$words" '{id:"sound:none",title:"Sound is not running",subtitle:"Type “doctor” to find out why",glyph:"mute",kind:"Sound",keywords:$w,run:["true"],score:0.9}' | palette_filter "$q"
   exit 0
 fi
 devices=$(audio_devices <<< "$dump"); streams=$(audio_streams <<< "$dump")

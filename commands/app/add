@@ -63,7 +63,7 @@ done
 plain=$(printf '%s' "$stem" | awk '{ l = tolower($0)
   if (match(l, /[-_. ]+(v?[0-9]|linux|x86[-_]64|x64|amd64|arm64|aarch64)/) && RSTART > 1) print substr($0, 1, RSTART - 1); else print }')
 [[ -n "$plain" ]] || plain=$stem
-case "$plain" in [a-z]*) [[ "$plain" == *[A-Z]* ]] || plain="$(printf '%s' "${plain:0:1}" | tr '[:lower:]' '[:upper:]')${plain:1}" ;; esac
+case "$plain" in [[:lower:]]*) [[ "$plain" == *[[:upper:]]* ]] || plain="$(printf '%s' "${plain:0:1}" | tr '[:lower:]' '[:upper:]')${plain:1}" ;; esac
 
 mkdir -p "$apps_own_dir" "$apps_web_dir" || fail 1 "There is no room to add apps in your home"
 tmp=$(mktemp -d "$apps_own_dir/.adding.XXXXXX") || fail 1 "There is no room to add apps in your home"

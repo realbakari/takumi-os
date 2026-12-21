@@ -204,7 +204,7 @@ Item {
         };
         // Settings is a directory. Its first entry has no higher rank than its peers.
         if (field.text.trim() !== "" && !Rank.settingsQuery(field.text)) {
-            group(Words.tr("Best match"), [Object.assign({}, clean[0], { kindShown: true })]);
+            group(Words.tr("Best match"), [Object.assign({}, clean[0], { kindShown: true, kindSaid: Words.code === "" ? "" : name(clean[0]) })]);
             rest = clean.slice(1);
         }
         const order = [], byName = {};
@@ -921,9 +921,11 @@ Item {
         visible: list.count === 0 && !pane.card && !pane.browsing && !pane.browsingThemes && !pane.browsingEmoji && (pane.searching || !pane.showStrip)
         spacing: Style.space(6)
         Label { anchors.horizontalCenter: parent.horizontalCenter; dim: 0.72; width: Math.min(implicitWidth, pane.width - Style.space(48))
-            text: pane.searching ? Words.tr("No matches for “{query}”", { query: field.text.trim() }) : Words.tr("Type an app, a setting or a question") }
+            text: !pane.searching ? Words.tr("Type an app, a setting or a question")
+                : providers.looking ? Words.tr("Looking for “{w}”", { w: field.text.trim() }) : Words.tr("No matches for “{query}”", { query: field.text.trim() }) }
         Label { anchors.horizontalCenter: parent.horizontalCenter; dim: Style.textDim; font.pixelSize: Style.caption
             width: Math.min(implicitWidth, pane.width - Style.space(48))
+            opacity: pane.searching && providers.looking ? 0 : 1   // keeps its line, so nothing moves when it shows
             text: Words.tr("Try “wifi”, “theme” or “keys”") }
     }
 

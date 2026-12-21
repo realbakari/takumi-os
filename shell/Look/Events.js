@@ -75,7 +75,8 @@ function thing(i, W) {
     const out = Object.assign({}, i, { time: time(String(i.time || ""), W), repeat: repeat(i.repeat, W), alert: choice(i.alert, W) });
     if (i.title === "No title") out.title = W.tr("No title");
     if (i.source === "birthday") {
-        out.title = W.tr("{name}’s birthday", { name: String(i.title).replace(/’s birthday$/, "") });
+        out.who = String(i.title).replace(/’s birthday$/, "");   // what a place too narrow for the title says
+        out.title = W.tr("{name}’s birthday", { name: out.who });
         const m = String(i.note || "").match(/^Turns (\d+)$/);
         if (m) out.note = W.tr("Turns {n}", { n: m[1] });
     }

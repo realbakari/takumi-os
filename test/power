@@ -333,7 +333,7 @@ check "sleep pinned to plain sleep: turning hibernation on changes nothing else"
 said=$(talk '' commands/power/hibernate on)
 check "on again: already on, nothing asked" '[[ "$said" == *"done Hibernation is already on"*"rc=0" && "$(grep -c "^sudo " "$FAKE/calls")" == 1 ]]'
 r=$(commands/palette/power power)
-check "on: hibernate now, sleep then hibernate after 2 hours, turn it off" '[[ "$(jq -r "select(.id | startswith(\"power:hibernate\")) | .title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "Hibernate · Everything is kept on the disk and the computer turns off; it all comes back|Sleep, then hibernate after 2 hours · Asleep that long, it keeps everything on the disk and turns off|Turn off hibernation · Gives back 16 GB of the disk; sleep stays sleep|" ]]'
+check "on: hibernate now, sleep then hibernate after 2 hours, turn it off" '[[ "$(jq -r "select(.id | startswith(\"power:hibernate\")) | .title + \" · \" + .subtitle" <<< "$r" | tr "\n" "|")" == "Hibernate now · Everything is kept on the disk and the computer turns off; it all comes back|Sleep, then hibernate after 2 hours · Asleep that long, it keeps everything on the disk and turns off|Turn off hibernation · Gives back 16 GB of the disk; sleep stays sleep|" ]]'
 check "and the lid can hibernate" '[[ "$(commands/palette/power lid | jq -r ".id" | tr "\n" " ")" == "power:lid:sleep power:lid:hibernate power:lid:nothing " ]]'
 said=$(talk '' commands/power/lid hibernate)
 check "lid: hibernate" '[[ "$said" == *"done When the lid closes the computer hibernates"*"rc=0" ]] && grep -qx "HandleLidSwitch=hibernate" "$lidconf"'

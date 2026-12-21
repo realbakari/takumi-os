@@ -90,8 +90,8 @@ else
       "pacman": "pacman", "niri": "niri, the window manager", "quickshell": "Quickshell, the desktop shell",
       "pipewire": "PipeWire, the sound system", "networkmanager": "NetworkManager", "bluez": "Bluetooth (BlueZ)",
       "fwupd": "Firmware updates (fwupd)", "mkinitcpio": "mkinitcpio",
-      "takumi-base": "Takumi'"'"'s commands", "takumi-shell": "Takumi'"'"'s desktop", "takumi-themes": "Takumi'"'"'s themes",
-      "takumi-hardware": "Takumi'"'"'s hardware support" };
+      "takumi-base": "Takumi’s commands", "takumi-shell": "Takumi’s desktop", "takumi-themes": "Takumi’s themes",
+      "takumi-hardware": "Takumi’s hardware support" };
     def group($p):
       if ($p | test("^takumi-")) or $p == "niri" or $p == "quickshell" then "takumi"
       elif $p | test("^(linux(-lts|-zen|-hardened)?(-headers)?|linux-firmware(-.*)?|mesa|lib32-mesa|vulkan-.*|nvidia(-.*)?|lib32-nvidia-utils|intel-ucode|amd-ucode|sof-firmware|alsa-firmware|systemd|systemd-libs|glibc|pacman|mkinitcpio|fwupd|pipewire|wireplumber|networkmanager|bluez|keyd)$") then "system"

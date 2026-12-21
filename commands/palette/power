@@ -108,7 +108,7 @@ limit=$(power_charge_limit_now)
   hw="power hibernate hibernation suspend sleep disk days"
   if [[ $ready == yes ]]; then
     G=$(power_swapfile_gib) A=$after W="$hw" jq -cn '
-      {id: "power:hibernate:now", title: "Hibernate", subtitle: "Everything is kept on the disk and the computer turns off; it all comes back",
+      {id: "power:hibernate:now", title: "Hibernate now", subtitle: "Everything is kept on the disk and the computer turns off; it all comes back",
        glyph: "drive", kind: "Power", keywords: env.W, run: ["takumi", "power", "hibernate", "now"], score: 0.66},
       (if env.A == "" then
          {id: "power:hibernate:after", title: "Sleep, then hibernate after 2 hours", subtitle: "Asleep that long, it keeps everything on the disk and turns off",

@@ -304,3 +304,15 @@ rooms_carry() {
     if [[ -d "$p" ]]; then rsync -a --delete "$p/" "$r$p/"; else cp -a "$p" "$r$p"; fi
   done
 }
+
+# updates_among <names as JSON>: "Firefox and the Takumi kernel among them", each name in the person's language.
+updates_among() {
+  local names=() one list=""
+  while IFS= read -r one; do [[ -z "$one" ]] || { words_as_is one "$one"; names+=("$one"); }; done < <(jq -r '.[]?' <<< "${1:-[]}")
+  case "${#names[@]}" in
+    0) return 0 ;;
+    1) words "{name} among them" name="${names[0]}" ;;
+    *) for one in "${names[@]:0:${#names[@]}-1}"; do list+="${list:+, }$one"; done
+       words "{names} and {last} among them" names="$list" last="${names[${#names[@]}-1]}" ;;
+  esac
+}

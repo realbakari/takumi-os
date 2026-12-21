@@ -9,9 +9,8 @@ Takumi speaks eight languages of its own: English, Spanish, French, German,
 Portuguese (Brazil), Japanese, Chinese (Simplified) and Swahili. In those,
 the setup screens, the login screen, the Lock, Quick settings, Today, the
 Core's decks and cards, the Palette's own words and its rows' titles and
-summaries, the Core's conversations, and Takumi's own apps (Ask, Capture
-Studio, Computer Health, Earlier, Focus, Move in, Phone and Sketch) follow
-the language too. Each catalogue holds about 2,800 sentences.
+summaries, the Core's conversations, and all of Takumi's own apps follow
+the language too, dates included. Each catalogue holds about 5,100 sentences.
 In any other, Takumi's own words stay English, and the language row says so.
 "Takumi's own words", below, says how they work and how to add a language.
 
@@ -214,7 +213,23 @@ anything is cut.
 2. Put what you are unsure of in `_review`.
 3. Run `./test/run words`: it fails on a key the code no longer says, a
    placeholder that differs, or an empty value, and counts what each
-   catalogue still lacks (`TAKUMI_WORDS_LIST=1` lists it).
+   catalogue still lacks (`TAKUMI_WORDS_LIST=1` lists it). More than 100
+   lacking fails too, so a window never drifts back into two languages.
+
+What a command says for a terminal or an agent stays English there, and the
+window that shows it says it again in the language: `shell/Look/Events.js`
+does this for `takumi calendar list` ("Every weekday", "Turns 40"), with
+`Words` handed in as `W`. The Palette's live rows (`commands/palette/`) are
+written in English too, and `Providers.qml` says a title or a line under it
+in the language when it is a whole sentence the catalogue has; one with a
+name or a number joined into it is still English unless its command uses
+`words`.
+
+An app is listed under its own name in the language: `commands/palette/index`
+reads `Name[de]=` and `Comment[de]=` from its desktop entry, as the
+[specification](https://specifications.freedesktop.org/desktop-entry-spec/latest/localized-keys.html)
+has it, and a Takumi app's name and comment through `Words`. The English name
+still finds it.
 
 A new sentence in the shell is written `Words.tr("…")`; in a command, a
 fixed one in a Core line needs nothing, one with a value is

@@ -13,4 +13,4 @@ music_running || core_fail 1 "No music is playing"
 seconds=$((10#$1))
 # A seek has no result value, so check the command reply itself.
 music_ask "[[\"seek\",$seconds,\"absolute\"]]" strict >/dev/null || core_fail 1 "Could not seek in this song"
-core_done "Jumped to $seconds seconds"
+core_done "$(words "Jumped to {n} seconds" n="$seconds")"

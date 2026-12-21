@@ -630,7 +630,7 @@ Item {
     function drive(verb, d) {
         if (verb === "open" && d.state === "open" && d.mount) { go(d.mount, ""); return; }
         run(["takumi", "drive", verb, d.device], (lines, code, err) => {
-            if (code !== 0) words(err || Words.tr("{name} could not be {done}", { name: d.name, done: verb === "eject" ? Words.tr("ejected") : Words.tr("opened") }));
+            if (code !== 0) words(err || (verb === "eject" ? Words.tr("{name} could not be ejected", { name: d.name }) : Words.tr("{name} could not be opened", { name: d.name })));
             else if (verb === "eject") { words(Words.tr("{name} can be taken out", { name: d.name })); if (folder.startsWith(d.mount)) go(home(), ""); }
             readPlaces();
         });

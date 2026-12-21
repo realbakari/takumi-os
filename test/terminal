@@ -21,7 +21,9 @@ export HOME=$t/home FAKE=$t/state; mkdir -p "$HOME/Work" "$FAKE" "$t/bin" "$t/en
 for b in qs foot setsid; do printf '#!/bin/sh\nprintf "%s %%s|%%s|%%s\\n" "$*" "${TAKUMI_TERMINAL_DIR:-}" "${TAKUMI_TERMINAL_RUN:-}" >> "$FAKE/calls"\n' "$b" > "$t/bin/$b"; chmod +x "$t/bin/$b"; done
 printf '#!/bin/sh\n[ -f "$FAKE/running" ]\n' > "$t/bin/pgrep"; chmod +x "$t/bin/pgrep"
 export PATH="$t/bin:$PATH"
-open() { : > "$FAKE/calls"; (cd "${CWD:-$HOME}" && "$repo/commands/terminal/open" "$@") 2>"$FAKE/err"; }
+open() { : > "$FAKE/calls"; (cd "${CWD:-$HOME}" && "$repo/commands/terminal/open" "$@") 2>"$FAKE/err" || return
+  # what it starts writes its line from the background, a moment later on a busy computer
+  local i; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do [[ ! -s "$FAKE/calls" ]] || break; sleep 0.1; done; return 0; }
 built=$repo/native/terminal/Takumi/Terminal/qmldir
 mkdir -p "$(dirname "$built")" 2>/dev/null || true
 made=0; [[ -f "$built" ]] || { printf 'module Takumi.Terminal\n' > "$built"; made=1; }

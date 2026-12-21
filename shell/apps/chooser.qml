@@ -18,7 +18,7 @@ ShellRoot {
         printErrors: false
     }
     AppWindow {
-        title: "Choose in Files"
+        title: Words.tr("Choose in Files")
         preferredWidth: Style.space(770)
         preferredHeight: Style.space(530)
         minimumSize: Qt.size(Style.space(360), Style.space(330))

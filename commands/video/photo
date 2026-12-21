@@ -41,7 +41,7 @@ fi
 # From its row in the Core: the count starts once the Core has closed.
 if [[ -z "${now:-}" ]] && core_in_core; then
   capture_detach 0.6 takumi video photo --now --in "$wait_for"
-  core_done "A photo in $wait_for · look at the camera"
+  core_done "$(words "A photo in {n} · look at the camera" n="$wait_for")"
 fi
 
 pics=$(xdg-user-dir PICTURES 2>/dev/null || true); [[ -n "$pics" && "$pics" != "$HOME" ]] || pics="$HOME/Pictures"
@@ -67,4 +67,4 @@ if ! { snap -input_format mjpeg -video_size 1280x720 || snap; } || [[ ! -s "$fil
   core_fail 1 "$(words "The camera did not give a picture; ffmpeg said why in {log}" log="$log")"
 fi
 capture_notice --open "$file" shot "Photo saved" "in Pictures, Camera · press to see it" -1 6
-core_done "Saved $file"
+core_done "$(words "Saved {file}" file="$file")"

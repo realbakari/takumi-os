@@ -100,7 +100,8 @@ Item {
     readonly property var ownNames: ({ "foot": "Terminal", "footclient": "Terminal" })
     function nameFor(appId, entry) {
         const e = entry === undefined ? entryOf(appId) : entry;
-        return ownNames[appId ?? ""] ?? e?.name ?? plainId(appId);
+        if (ownNames[appId ?? ""]) return Words.tr(ownNames[appId]);
+        return (String(e?.id ?? "").startsWith("takumi-") ? Words.tr(e.name) : e?.name) ?? plainId(appId);   // others name themselves
     }
     // An app with no .desktop file to name it: the last part of its id, capitalised ("org.mozilla.firefox" is
     // Firefox, its mark F), never the reverse-domain id itself.

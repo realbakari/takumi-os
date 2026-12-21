@@ -46,14 +46,6 @@ write() {  # <count> <important as JSON> <checked>
     '{count: $count, checked: $checked, important: $important, ready: $ready, room: $room, source: $source}' > "$updates_file.tmp"
   mv "$updates_file.tmp" "$updates_file"
 }
-# "Firefox and the Takumi kernel among them"
-among() {
-  local n names last
-  n=$(jq -r 'length' <<< "$1")
-  if (( n == 0 )); then return 0
-  elif (( n == 1 )); then words "{name} among them" name="$(jq -r '.[0]' <<< "$1")"
-  else names=$(jq -r '.[0:-1] | join(", ")' <<< "$1"); last=$(jq -r '.[-1]' <<< "$1"); words "{names} and {last} among them" names="$names" last="$last"; fi
-}
 remote=$(updates_get source)
 count=$(updates_get count); count=${count:-0}
 checked=$(updates_get checked); checked=${checked:-0}
@@ -147,7 +139,7 @@ if [[ $mode == manual ]]; then
       core_done "$desktop"
     fi
   else
-    w=$(among "$imp"); w=${w:+, $w}
+    w=$(updates_among "$imp"); w=${w:+, $w}
     core_done "$(words_n "$n" "{n} update is waiting" "{n} updates are waiting")$w · $desktop"
   fi
   exit 0

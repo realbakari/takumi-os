@@ -352,7 +352,7 @@ notes_pin() {
   if [[ "$to" == on ]]; then { notes_pinned; printf '%s\n' "$1"; } | notes_pins_write || { notes_said=$(words "The pin could not be kept"); return 1; }
   else notes_pinned | ID=$1 awk '$0 != ENVIRON["ID"]' | notes_pins_write || { notes_said=$(words "The pin could not be kept"); return 1; }; fi
   notes_id=$1
-  if [[ "$to" == on ]]; then notes_said=$(words "Pinned"); else notes_said=$(words "Unpinned"); fi
+  if [[ "$to" == on ]]; then notes_said=$(words "Pinned to the top"); else notes_said=$(words "Unpinned"); fi
 }
 
 # notes_rows <query>: the Palette's rows, as JSON lines (commands/palette/notes says which).

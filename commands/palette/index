@@ -59,6 +59,15 @@ case "$provider" in
   topics) settings_topics ;;
   apps)
     # The first file with a name wins, as for every desktop: yours, then Flatpak's, then the system's.
+    # An app says its own name and what it is for in your language (Name[de]=), and Takumi's say theirs through
+    # Words; the English ones still find it, as words to type.
+    # https://specifications.freedesktop.org/desktop-entry-spec/latest/localized-keys.html
+    tongue=""; ! declare -F words_language >/dev/null || tongue=$(words_language)
+    if [[ -z "$tongue" ]]; then   # a language Takumi has no catalogue for: its apps may still speak it
+      tongue=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}; tongue=${tongue%%[.@]*}
+      case "$tongue" in C|POSIX|en|en_*) tongue="" ;; esac
+    fi
+    [[ -z "${TAKUMI_LANGUAGE:-}" || "$TAKUMI_LANGUAGE" != en* ]] || tongue=""
     seen=" "
     for f in "$HOME/.local/share/applications"/*.desktop "$HOME/.local/share/flatpak/exports/share/applications"/*.desktop \
              /var/lib/flatpak/exports/share/applications/*.desktop /usr/local/share/applications/*.desktop /usr/share/applications/*.desktop; do
@@ -72,7 +81,19 @@ case "$provider" in
       case "$id" in foot-server|footclient|avahi-discover|bssh|bvnc|qv4l2|qvidcap|lstopo|cups|org.gnome.Sushi|nvim|mpv|libreoffice-startcenter|libreoffice-base|libreoffice-math|libreoffice-draw|qt6ct|qt5ct) continue ;; esac
       # foot is Takumi's spare terminal, for when its own cannot open (takumi terminal open): not an app to pick.
       [[ "$id" != foot || ! ( -f /usr/share/applications/takumi-terminal.desktop || -f "$HOME/.local/share/applications/takumi-terminal.desktop" ) ]] || continue
-      name=$(sed -n 's/^Name=//p' "$f" | head -n 1); icon=$(sed -n 's/^Icon=//p' "$f" | head -n 1)
+      # One line each: the name, its icon, its comment and the words that find it.
+      { IFS= read -r name; IFS= read -r icon; IFS= read -r comment; IFS= read -r words; } < <(TONGUE=$tongue awk '
+        BEGIN { full = ENVIRON["TONGUE"]; half = full; sub(/_.*/, "", half) }
+        /^\[/ { if (++part > 1) exit; next }
+        { at = index($0, "="); if (!at) next; key = substr($0, 1, at - 1); if (!(key in v)) v[key] = substr($0, at + 1) }
+        function own(k) { return full == "" ? "" : ((k "[" full "]") in v) ? v[k "[" full "]"] : ((k "[" half "]") in v) ? v[k "[" half "]"] : "" }
+        function said(k, w) { w = own(k); return w != "" ? w : v[k] }
+        END {
+          find = v["GenericName"] " " v["Keywords"] " " own("GenericName") " " own("Keywords") (own("Name") != "" ? " " v["Name"] : "")
+          gsub(/[; ]+/, " ", find); sub(/^ /, "", find); sub(/ $/, "", find)
+          print said("Name"); print v["Icon"]; print said("Comment"); print find
+        }' "$f")
+      case "$id" in takumi-*) english=$name; words_as_is name "$name"; words_as_is comment "$comment"; [[ "$name" == "$english" ]] || words+=" $english" ;; esac
       # Takumi's own app icon, for an app Takumi makes (default/app-faces), as its file: the grid knows one by
       # where it lives (shell/Look/Icons.js), and a file bypasses Qt's icon-theme cache from the shell's start.
       # Any other app's icon goes by its name, its maker's, for the shell to set on Takumi's plate.
@@ -83,8 +104,6 @@ case "$provider" in
           icon="$HOME/.local/share/icons/Takumi/scalable/apps/$id.svg"
         fi
       fi
-      comment=$(sed -n 's/^Comment=//p' "$f" | head -n 1)
-      words="$(sed -n 's/^GenericName=//p' "$f" | head -n 1) $(sed -n 's/^Keywords=//p' "$f" | head -n 1 | tr ';' ' ')"
       jq -cn --arg id "app:$(basename "$f" .desktop)" --arg t "$name" --arg s "$comment" --arg i "$icon" --arg f "$f" --arg w "$words" \
         '{id:$id,title:$t,subtitle:$s,icon:$i,keywords:$w,run:["gio","launch",$f],score:1}'
     done ;;

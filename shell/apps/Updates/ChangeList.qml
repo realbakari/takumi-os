@@ -122,7 +122,7 @@ Column {
                         id: pkgName
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(Sizes.nameWidth, parent.width * 0.4)
-                        text: pkg.modelData.name
+                        text: Words.tr(pkg.modelData.name)   // "Graphics drivers (Mesa)"; a package Takumi has no words for keeps its name
                         elide: Text.ElideRight
                     }
                     // Both versions and, at the far side, how far it moves. With no room for all, the version you have

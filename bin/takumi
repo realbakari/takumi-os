@@ -16,6 +16,7 @@ SCAN_LIMIT=40
 KEYS=(); BINARY=(); SUMMARY=(); USAGE=(); RISK=(); SUDO=(); HIDDEN=(); EXAMPLES=()
 TITLE=(); WORDS=(); INTERACTIVE=(); GLYPH=(); CONVERSE=(); UNDO=()
 ALIAS_FROM=(); ALIAS_TO=()
+LOADED="|"   # every key read so far, to ask without a process
 
 word_ok() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]]; }
 
@@ -51,7 +52,7 @@ load_command() {
   local file=$1 group=$2 name=$3 line n=0 inside=0 key value done=0
   local summary="" usage="" risk="" sudo="no" hidden="no" examples="" aliases="" title="" words=""
   local interactive="no" glyph="" converse="no" undo=""
-  [[ -n "$(idx_of "$group $name")" ]] && return 0   # an earlier command dir has it
+  [[ "$LOADED" == *"|$group $name|"* ]] && return 0   # an earlier command dir has it
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1)); (( n > SCAN_LIMIT )) && break
     if (( ! inside )); then [[ "$line" == ": <<'ABOUT'" ]] && inside=1; continue; fi
@@ -75,6 +76,7 @@ load_command() {
   done < "$file"
   (( done )) && [[ -n "$summary" && -n "$risk" ]] || return 1
   local key="$group $name"
+  LOADED+="$key|"
   KEYS+=("$key"); BINARY+=("$file"); SUMMARY+=("$summary"); USAGE+=("$usage"); RISK+=("$risk")
   SUDO+=("$sudo"); HIDDEN+=("$hidden"); EXAMPLES+=("$examples")
   TITLE+=("$title"); WORDS+=("$words"); INTERACTIVE+=("$interactive"); GLYPH+=("$glyph"); CONVERSE+=("$converse"); UNDO+=("$undo")
@@ -104,22 +106,27 @@ load_all() {
   done
 }
 
-json_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+# json_escape <name> <text>: the text as JSON wants it, into $name. No process: the manifest asks 4,000 times.
+json_escape() {
+  local __t=$2
+  __t=${__t//\\/\\\\}; __t=${__t//\"/\\\"}
+  printf -v "$1" '%s' "$__t"
+}
 
 # The manifest in the person's language (lib/words.sh): each title and summary its catalogue has, and the words a
 # row is found by in both languages, so "wlan" and "wifi" both find Wi-Fi in German. Without a catalogue, English.
+# One pass over the finished JSON: a lookup in bash walks the whole catalogue, and this needs 1,500 of them.
 manifest_words() {
-  local lib=/usr/share/takumi/lib/words.sh i w
+  local lib=/usr/share/takumi/lib/words.sh
   [[ -f "$TAKUMI_BIN_DIR/../lib/words.sh" ]] && lib=$TAKUMI_BIN_DIR/../lib/words.sh
-  [[ -f "$lib" ]] || return 0
+  if [[ ! -f "$lib" ]] || ! command -v jq >/dev/null; then cat; return 0; fi
   . "$lib"
-  [[ -n "$(words_language)" ]] || return 0
-  for i in "${!KEYS[@]}"; do
-    words_as_is w "${SUMMARY[$i]}"; SUMMARY[$i]=$w   # bash 3.2's printf -v takes no array element
-    if [[ -n "${TITLE[$i]}" ]]; then words_as_is w "${TITLE[$i]}"; TITLE[$i]=$w; fi
-    if [[ -n "${WORDS[$i]}" ]]; then words_as_is w "${WORDS[$i]}"; [[ "$w" != "${WORDS[$i]}" ]] && WORDS[$i]="${WORDS[$i]} $w"; fi
-  done
-  return 0
+  words_language >/dev/null   # in this shell, so $__words_file is set
+  if [[ -z "$__words_file" ]]; then cat; return 0; fi
+  jq -c --slurpfile said "$__words_file" '
+    def own: . as $t | ($said[0][$t] // $t) | if type == "object" then (.other // $t) else . end;
+    map(.summary |= own | (if .title != "" then .title |= own else . end)
+      | .words as $w | ($w | own) as $o | if $w != "" and $o != $w then .words = $w + " " + $o else . end)'
 }
 
 print_manifest() {
@@ -129,19 +136,21 @@ print_manifest() {
     [[ "${HIDDEN[$i]}" == "yes" ]] && continue
     (( first )) || printf ','
     first=0
-    local key=${KEYS[$i]} sudo_json=false inter_json=false conv_json=false
+    local key=${KEYS[$i]} sudo_json=false inter_json=false conv_json=false s u t w g o e
+    json_escape s "${SUMMARY[$i]}"; json_escape u "${USAGE[$i]}"; json_escape t "${TITLE[$i]}"
+    json_escape w "${WORDS[$i]}"; json_escape g "${GLYPH[$i]}"; json_escape o "${UNDO[$i]}"
     [[ "${SUDO[$i]}" == yes ]] && sudo_json=true
     [[ "${INTERACTIVE[$i]}" == yes ]] && inter_json=true
     [[ "${CONVERSE[$i]}" == yes ]] && conv_json=true
     printf '{"group":"%s","name":"%s","summary":"%s","usage":"%s","risk":%s,"sudo":%s,"interactive":%s,"converse":%s,"title":"%s","words":"%s","glyph":"%s","undo":"%s","examples":[' \
-      "${key%% *}" "${key#* }" "$(json_escape "${SUMMARY[$i]}")" "$(json_escape "${USAGE[$i]}")" \
-      "${RISK[$i]}" "$sudo_json" "$inter_json" "$conv_json" "$(json_escape "${TITLE[$i]}")" "$(json_escape "${WORDS[$i]}")" "$(json_escape "${GLYPH[$i]}")" "$(json_escape "${UNDO[$i]}")"
+      "${key%% *}" "${key#* }" "$s" "$u" \
+      "${RISK[$i]}" "$sudo_json" "$inter_json" "$conv_json" "$t" "$w" "$g" "$o"
     local ex efirst=1
     while IFS= read -r ex; do
       [[ -n "$ex" ]] || continue
       (( efirst )) || printf ','
       efirst=0
-      printf '"%s"' "$(json_escape "$ex")"
+      json_escape e "$ex"; printf '"%s"' "$e"
     done <<< "${EXAMPLES[$i]}"
     printf ']}'
   done
@@ -207,7 +216,7 @@ complete_words() {
 main() {
   case "${1:-}" in
     "" | -h | --help) load_all; print_groups; exit 0 ;;
-    --manifest) load_all; manifest_words; print_manifest; exit 0 ;;
+    --manifest) load_all; print_manifest | manifest_words; exit 0 ;;
     --complete) shift; complete_words "$@"; exit 0 ;;
     --version | -v) version_string; exit 0 ;;
   esac

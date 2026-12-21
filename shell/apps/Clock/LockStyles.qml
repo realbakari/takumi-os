@@ -81,7 +81,7 @@ Column {
                     width: parent.width - Style.stepItem
                     horizontalAlignment: Text.AlignHCenter
                     font.pixelSize: Style.caption
-                    text: [Words.tr("Light"), Words.tr("Bold"), Words.tr("Digital")][card.index]
+                    text: [Words.tr("Thin"), Words.tr("Bold"), Words.tr("Digital")][card.index]
                     color: card.current ? Theme.accent : Theme.foreground
                 }
             }

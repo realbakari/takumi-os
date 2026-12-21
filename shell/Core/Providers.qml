@@ -29,6 +29,9 @@ QtObject {
     // In-memory session caches for static catalogues (warmed when the Core opens).
     property var cache: ({ apps: [], commands: [], keys: [], themes: [] })
     property bool cacheReady: false
+    // Whether an answer may still come: only when it is false is "No matches" true.
+    property int running: 0
+    readonly property bool looking: running > 0 || debounce.running
     property bool themesRead: false        // the themes catalogue came back once, empty or not: the gallery can say "none"
     readonly property var cachedThemes: (cache.themes ?? []).filter(r => String(r.id ?? "").startsWith("theme:"))
 
@@ -223,9 +226,17 @@ QtObject {
                 providers.cache = next;
                 providers.cacheReady = true;
                 if (key === "themes") providers.themesRead = true;
-                if (providers.query.trim() !== "") providers.refresh();
+                providers.arrived(prov, r);
             });
         }
+    }
+
+    // A list that comes in while words are already typed joins the answer; nothing else is asked again.
+    function arrived(prov, all) {
+        const q = query.trim();
+        if (q === "" || q.startsWith(":") || Rank.settingsQuery(q) || menuOnly(fold(q))) return;
+        acc = acc.filter(x => x.provider !== prov.kind).concat(all.filter(r => fits(r, q)));
+        rows = rank(acc);
     }
 
     function refresh() {
@@ -287,13 +298,9 @@ QtObject {
         if (q.includes(" ")) first.push({ id: "intent:" + q, title: q, subtitle: "Ask Intent", icon: "quote", kind: "Intent", score: 0.3, converse: true, run: ["takumi", "intent", "ask", q] });
         acc = first; rows = rank(acc);
 
-        // Dynamic providers: only launch those whose domain matches the query (or static ones not yet cached).
+        // Dynamic providers: only launch those whose domain matches the query (the cached ones join when they are read, `arrived`).
         for (const prov of builtin) {
-            if (prov.cached) {
-                if ((cache[prov.cached] ?? []).length > 0) continue;
-            } else if (prov.accept && !prov.accept(q, l)) {
-                continue;
-            }
+            if (prov.cached || (prov.accept && !prov.accept(q, l))) continue;
             start(prov, prov.cmd(q), gen, r => { acc = acc.concat(r.filter(x => bigChangeFits(x, q))); rows = rank(acc); refreshLater(prov, r, gen); });
         }
     }
@@ -327,15 +334,22 @@ QtObject {
 
     function start(prov, cmd, gen, done) {
         const proc = procComponent.createObject(providers, { command: cmd });
+        running++;
         proc.exited.connect(() => {
+            running--;
             if (gen === -1 || gen === generation) done(proc.buf.map(r => shaped(prov, r)));
             proc.destroy();
         });
         proc.running = true;
     }
     // A provider's row as the Palette draws it: its kind, its stroke icon or its app's, its score by the weight.
+    // A command writes its rows in English: a sentence of Takumi's is said in your language here, and the English
+    // still finds it. One word alone may be a network's or a file's name, so it stays as it came.
+    function said(text) { return typeof text === "string" && /[ …]/.test(text) ? Words.tr(text) : text; }
     function shaped(prov, r) {
-        return Object.assign({}, r, {
+        const title = said(r.title);
+        return Object.assign({}, r, title === r.title ? {} : { title: title, keywords: (r.keywords ?? "") + " " + r.title },
+            r.subtitle ? { subtitle: said(r.subtitle) } : {}, {
             provider: prov.kind,
             kind: r.kind ?? prov.kind,
             terminal: r.terminal ?? false,

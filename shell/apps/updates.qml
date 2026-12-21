@@ -138,7 +138,7 @@ ShellRoot {
                                     text: root.inIt(store.waiting)
                                     font.pixelSize: Style.caption
                                     color: Theme.withAlpha(Theme.foreground, Style.textDim)
-                                    wrapMode: Text.WordWrap; maximumLineCount: 3
+                                    wrapMode: Text.WordWrap; maximumLineCount: 5   // a longer language in a narrow window
                                     elide: Text.ElideRight
                                 }
                             }

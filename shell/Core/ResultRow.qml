@@ -220,7 +220,7 @@ Pressable {
         spacing: Style.space(10)
         // A command that asks before it changes anything says so in a word, not a badge.
         Label { anchors.verticalCenter: parent.verticalCenter; micro: true; visible: (row.modelData.risk ?? 0) > 0; text: Words.tr("Asks first") }
-        Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: row.modelData.kind ?? ""; visible: row.modelData.kindShown ?? true }
+        Label { anchors.verticalCenter: parent.verticalCenter; micro: true; text: row.modelData.kindSaid || (row.modelData.kind ?? ""); visible: row.modelData.kindShown ?? true }
         Icon {
             visible: !row.showKey && !row.wrap && !!(row.modelData.search || row.modelData.view)
             anchors.verticalCenter: parent.verticalCenter

@@ -87,7 +87,7 @@ fi
 # ---- The shipped catalogues.
 src=$t/source.txt
 # Takumi's own helpers in default/ (the keyring's prompter) say sentences the shell then translates.
-{ cat commands/*/* lib/*.sh bin/takumi; find shell \( -name "*.qml" -o -name "*.js" \) -exec cat {} +; find default lib -name "*.py" -exec cat {} +; } > "$src"
+{ cat commands/*/* lib/*.sh bin/takumi default/applications/*.desktop; find shell \( -name "*.qml" -o -name "*.js" \) -exec cat {} +; find default lib -name "*.py" -exec cat {} +; } > "$src"
 # The English sentences the code marks for translation: Words.tr("…") and Words.n(…, "…", "…") in the shell;
 # words "…", words -v x "…", words_n n "…" "…" and the Core's lines (lib/core.sh) with a fixed sentence in the
 # commands. The key of a sentence with a number is its "other" form.
@@ -100,13 +100,27 @@ marked() (  # a block that finds none is no failure
     find shell -name '*.js' -exec grep -ohE "W\.n\([^\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     find shell -name '*.qml' -exec grep -ohE "Words\.n\([^,\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v [a-z_]+)? $str" | sed -E "s/^.*words( -v [a-z_]+)? $str\$/\\2/"
+    grep -L '^NoDisplay=true' default/applications/*.desktop | xargs sed -n -e 's/^Name=//p' -e 's/^Comment=//p'
+    # The Palette's live rows: a title or a subtitle that is a whole sentence (Providers.qml's said)
+    grep -ohE "(title|subtitle): *$str *[,}]" commands/palette/* | sed -E 's/^[a-z]+: *"//; s/" *[,}]$//' | grep -vF '\(' | grep '[ …]' | grep -vE '^[^A-Z]'
+    sed -n '/def known: {/,/};/p' commands/update/changes | grep -oE ': "[A-Za-z][^"]* [^"]*"' | sed -E 's/^: "//; s/"$//'
+    sed -n '/^important() {/,/^}/p' commands/update/check | grep -oE 'echo "[^"]* [^"]*"' | sed 's/^echo "//; s/"$//'
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "words_n( -v [a-z_]+)? [^ ]+ $str $str" | sed -E "s/^.* $str $str\$/\\3/"
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' \
       | grep -ohE "core_(note|wrong|done|confirm|decide|fail [0-9]+|ask [a-z_]+|secret [a-z_]+) $str" | sed -E "s/^core_[a-z]+( [a-z0-9_]+)? $str\$/\\2/"
-  } | unq | grep -v '[$`]' | grep -vE '^\{[a-z_]+\}$' | grep -v '^$' | LC_ALL=C sort -u
+  } | unq | grep -v '[$`]' | grep -vE '^\{[a-z_]+\}$' | grep -v '^$' | grep -v '^ ' | LC_ALL=C sort -u
 )
 marked > "$t/marked"
 ph='def ph: [scan("\\{[A-Za-z_][A-Za-z0-9_]*\\}")] | unique;'
+# The keys the code no longer says, looked for once for every catalogue: each is somewhere in the source as written, or
+# with \\" for a quote. The source is read whole; concatenating it a line at a time in awk copies the buffer each time.
+jq -r 'keys[] | select(startswith("_") | not)' default/words/*.json | LC_ALL=C sort -u > "$t/all-keys"
+perl -e '
+  open my $src, "<", shift or die $!;
+  my $text = do { local $/; <$src> };
+  (my $said = $text) =~ s/\\"/"/g;
+  while (<>) { chomp; print "$_\n" if index($text, $_) < 0 && index($said, $_) < 0 }
+' "$src" "$t/all-keys" > "$t/gone"
 n_cat=0
 for f in default/words/*.json; do
   [[ -f "$f" ]] || continue
@@ -132,41 +146,37 @@ for f in default/words/*.json; do
   [[ -z "$stray" ]] || { echo "words: $code: to review, but not in the catalogue: $stray"; status=1; }
   # Every key is a sentence the code still says: it is somewhere in the commands, the libraries or the shell.
   jq -r 'keys[] | select(startswith("_") | not)' "$f" > "$t/keys"
-  # Read the source in one pass. Concatenating it a line at a time in awk
-  # copies the whole growing buffer for each line on macOS.
-  gone=$(perl -e '
-    open my $src, "<", shift or die $!;
-    my $text = do { local $/; <$src> };
-    while (<>) { chomp; print "$_\n" if index($text, $_) < 0 }
-  ' "$src" "$t/keys")
+  LC_ALL=C sort -u "$t/keys" > "$t/keys.sorted"
+  gone=$(LC_ALL=C comm -12 "$t/keys.sorted" "$t/gone")
   [[ -z "$gone" ]] || { echo "words: $code has sentences the code no longer says:"; sed 's/^/words:   /' <<< "$gone"; status=1; }
-  missing=$(LC_ALL=C comm -23 "$t/marked" <(LC_ALL=C sort -u "$t/keys") | wc -l | tr -d ' ')
+  missing=$(LC_ALL=C comm -23 "$t/marked" "$t/keys.sorted" | wc -l | tr -d ' ')
   review=$(jq -r '(._review // {}) | length' "$f")
   printf '   %-6s %4s sentences, %s marked for a native speaker to review, %s marked in the code not yet translated\n' \
     "$code" "$(wc -l < "$t/keys" | tr -d ' ')" "$review" "$missing"
-  if [[ "${TAKUMI_WORDS_LIST:-}" == 1 && $missing != 0 ]]; then LC_ALL=C comm -23 "$t/marked" <(LC_ALL=C sort -u "$t/keys") | sed "s/^/     $code lacks: /"; fi
+  (( missing <= 100 )) || { echo "words: $code lacks $missing sentences the code says (100 at most): TAKUMI_WORDS_LIST=1 test/words lists them"; status=1; }
+  if [[ "${TAKUMI_WORDS_LIST:-}" == 1 && $missing != 0 ]]; then LC_ALL=C comm -23 "$t/marked" "$t/keys.sorted" | sed "s/^/     $code lacks: /"; fi
 done
 check "seven catalogues ship" '(( n_cat >= 7 ))'
 for c in es fr de pt_BR ja zh_CN sw; do check "a catalogue for $c" '[[ -f default/words/$c.json ]]'; done
 
 # ---- What a person sees first is never English-only in another language: the setup screen, the login screen
 # and the Lock say every word through Words. A line the code means to keep English says so: "// words: English only".
-raw() {  # <file>: lines with a sentence written out, not passed through Words
-  grep -nE '"[A-Z][a-z]+[^"]*"' "$1" | grep -v '// words: ' \
+raw() {  # <file>…: <file>:<line>:, the lines with a sentence written out, not passed through Words
+  grep -HnE '"[A-Z][a-z]+[^"]*"' "$@" | grep -v '// words: ' \
     | sed -E 's#Words\.(tr|n)\([^"]*"([^"\\]|\\.)*"(, *"([^"\\]|\\.)*")?##g' \
-    | grep -vE '^[0-9]+:[[:space:]]*(//|import )' \
+    | grep -vE '^[^:]*:[0-9]+:[[:space:]]*(//|import )' \
     | sed -E 's#//.*$##; s#(===|!==) *"[^"]*"##g; s#\[("[A-Za-z]+", *)+"[A-Za-z]+"\]##g; s#(^|[^.A-Za-z])(case|kind|how|icon|name|id|key|glyph|mode|page|holds|link|phase): *"[^"]*"#\1#g' \
     | grep -E '"[A-Z][a-z]+[^"]*"' || true
 }
 first="shell/setup.qml $(ls shell/Setup/*.qml | tr '\n' ' ') shell/greeter.qml shell/lock.qml shell/Lock/Lock.qml shell/Parts/LockFace.qml"
-for f in $first; do
-  left=$(raw "$f")
-  [[ -z "$left" ]] || { echo "words: $f writes a sentence out instead of through Words:"; sed 's/^/words:   /' <<< "$left"; status=1; }
-done
+# shellcheck disable=SC2086  # a list of files, none with a space
+left=$(raw $first)
+[[ -z "$left" ]] || { echo "words: these write a sentence out instead of through Words:"; sed 's/^/words:   /' <<< "$left"; status=1; }
 
 # ---- Still only in English, counted so the rest can follow (TAKUMI_WORDS_LIST=1 lists them).
-qml_left=$t/qml-left; : > "$qml_left"
-for f in $(find shell -name '*.qml' | sort); do raw "$f" | sed "s#^#$f:#" >> "$qml_left"; done
+qml_left=$t/qml-left
+# shellcheck disable=SC2046  # none with a space
+raw $(find shell -name '*.qml' | sort) > "$qml_left"
 sh_left=$t/sh-left
 grep -nE "core_(note|wrong|done|confirm|decide|fail +[0-9\"\$a-z]+|ask +[a-z_]+|secret +[a-z_]+) +\"[^\"]*\\\$[^(]" commands/*/* lib/*.sh 2>/dev/null \
   | grep -v '\$(words ' | grep -vE ':[[:space:]]*#' > "$sh_left" || true

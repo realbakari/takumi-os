@@ -168,7 +168,7 @@ check "a message: its words, its app, Copy again and Open Mail" '[[ "$(q ".momen
 check "Copy again copies the message whole" '[[ "$(q ".moments[] | select(.kind == \"notice\") | .actions[0].run[-1]")" == "Invoice from Ada"$'"'"'\n'"'"'"Your invoice is ready"$'"'"'\n'"'"'"Second line" ]]'
 check "yesterday's message stays in yesterday" '! q ".moments[].title" | grep -qx Standup'
 check "copies by their times: a text and a picture, not one the history let go" '[[ "$(q "[.moments[] | select(.kind == \"copy\") | .title] | join(\"|\")")" == "hello world|A picture" ]]'
-check "a picture copy says what it is" '[[ "$(q ".moments[] | select(.title == \"A picture\") | [.detail, .glyph] | join(\"|\")")" == "23 KiB png 1920x1080|picture" ]]'
+check "a picture copy says what it is" '[[ "$(q ".moments[] | select(.title == \"A picture\") | [.detail, .glyph] | join(\"|\")")" == "1920 × 1080 · 23 KB|picture" ]]'
 check "Copy again names the copy" '[[ "$(q ".moments[] | select(.title == \"hello world\") | .actions[0].run | join(\" \")")" == "takumi earlier copy 12" ]]'
 check "app history folds the same window into one moment, with how long" '[[ "$(q ".moments[] | select(.kind == \"app\" and .title == \"Docs — Mozilla Firefox\") | [.detail, .icon, (.end - .t | tostring)] | join(\"|\")")" == "Firefox · 6 min|firefox|360" ]]'
 check "a new window is a new moment, and an app with no entry keeps its id" '[[ "$(q "[.moments[] | select(.kind == \"app\") | .title] | join(\"|\")")" == "Docs — Mozilla Firefox|Mail — Mozilla Firefox|Documents" ]] && [[ "$(q ".moments[] | select(.title == \"Documents\") | .detail")" == "org.gnome.Nautilus · 2 min" ]]'
@@ -244,7 +244,7 @@ check "an app with a window open goes to it" '[[ "$(takumi earlier app firefox)"
 check "an app with none opens from its entry, found by its name" '[[ "$(takumi earlier app Mail)" == "Opened Mail" ]] && grep -q "gtk-launch org.gnome.Geary" "$FAKE/calls"'
 check "an app that is gone says so" '! takumi earlier app nothing-here >/dev/null 2>&1'
 touch "$FAKE/qs-open" "$FAKE/locked"
-check "Open opens the file; Show in Files selects it in Takumi" 'takumi earlier file "$d/draft.md" >/dev/null && grep -q "gio open $d/draft.md" "$FAKE/calls" && takumi earlier file --show "$d/Report (12.00).odt" >/dev/null && grep -Fq "ipc call files reveal $d [\"Report (12.00).odt\"] 0" "$FAKE/calls"'
+check "Open opens the file; Show in Files selects it in Takumi" 'takumi earlier file "$d/draft.md" >/dev/null && grep -q "gio open $d/draft.md" "$FAKE/calls" && takumi earlier file --show "$d/Report (12.00).odt" >/dev/null && grep -Fq "ipc --any-display call files reveal $d [\"Report (12.00).odt\"]  0" "$FAKE/calls"'
 rm -f "$FAKE/qs-open" "$FAKE/locked"
 printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop\n' > "$HOME/.config/mimeapps.list"
 check "Show respects another folder app" 'takumi earlier file --show "$d/Report (12.00).odt" >/dev/null && grep -Fxq "gio open $d" "$FAKE/calls"'

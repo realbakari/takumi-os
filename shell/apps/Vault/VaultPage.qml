@@ -392,7 +392,7 @@ FocusScope {
                         }
                         Line {
                             visible: login.modelData.code === true
-                            label: Words.tr("Code")
+                            label: Words.tr("Sign-in code")
                             mono: true
                             value: page.store.spaced(page.store.code(login.modelData.id)) || (page.store.codesFailed ? Words.tr("Could not make the code") : "…")
                             Ring {

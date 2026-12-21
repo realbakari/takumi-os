@@ -55,28 +55,28 @@ s=$(state "$db")
 
 case "$act" in
   stop)
-    [[ "$s" == running ]] || { core_done "$db is not running"; exit 0; }
-    podman stop "$name" >/dev/null || core_fail 1 "$db did not stop"
-    core_done "$db stopped; its data stays" ;;
+    [[ "$s" == running ]] || { core_done "$(words "{name} is not running" name="$db")"; exit 0; }
+    podman stop "$name" >/dev/null || core_fail 1 "$(words "{name} did not stop" name="$db")"
+    core_done "$(words "{name} stopped; its data stays" name="$db")" ;;
   remove)
-    [[ -n "$s" ]] || { core_done "There is no $db container"; exit 0; }
-    podman rm -f "$name" >/dev/null || core_fail 1 "$db could not be removed"
-    core_done "$db is gone; its data stays in the volume $name (podman volume rm $name deletes it)" ;;
+    [[ -n "$s" ]] || { core_done "$(words "There is no {name} container" name="$db")"; exit 0; }
+    podman rm -f "$name" >/dev/null || core_fail 1 "$(words "{name} could not be removed" name="$db")"
+    core_done "$(words "{name} is gone; its data stays in the volume {volume} (podman volume rm {volume} deletes it)" name="$db" volume="$name")" ;;
   start)
-    if [[ "$s" == running ]]; then core_done "$db is running: $url"; exit 0; fi
+    if [[ "$s" == running ]]; then core_done "$(words "{name} is running: {address}" name="$db" address="$url")"; exit 0; fi
     if [[ -n "$s" ]]; then
-      podman start "$name" >/dev/null || core_fail 1 "$db did not start"
+      podman start "$name" >/dev/null || core_fail 1 "$(words "{name} did not start" name="$db")"
     else
       # Another program at the port means a second database would not answer there.
       if command -v ss >/dev/null && [[ -n "$(ss -Hltn "sport = :$port" 2>/dev/null)" ]]; then
-        core_fail 1 "Something on this computer already answers at port $port; stop it, or the other database, first"
+        core_fail 1 "$(words "Something on this computer already answers at port {port}; stop it, or the other database, first" port="$port")"
       fi
-      core_note "Fetching $db and starting it…"
+      core_note "$(words "Fetching {name} and starting it…" name="$db")"
       args=(run -d --name "$name" --restart always -p "127.0.0.1:$port:$port" -v "$name:$inside" --label takumi.database="$db")
       [[ -n "$env" ]] && args+=(-e "$env")
-      podman "${args[@]}" "$image" >/dev/null || core_fail 1 "$db did not start. Check the network: its image comes from Docker Hub"
+      podman "${args[@]}" "$image" >/dev/null || core_fail 1 "$(words "{name} did not start. Check the network: its image comes from Docker Hub" name="$db")"
       systemctl --user enable podman-restart.service >/dev/null 2>&1 || true
     fi
-    core_done "$db is running: $url" ;;
+    core_done "$(words "{name} is running: {address}" name="$db" address="$url")" ;;
   *) usage ;;
 esac

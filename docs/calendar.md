@@ -282,11 +282,13 @@ was written. The last line says it in words.
 - **Invitations and replies.** Attendees are not read.
 - **Changing one day of a series** in the window. A day can be taken out;
   a moved day in an imported file is shown and kept.
-- **Week and day views.** The day chosen is beside the month.
-- **Its words in other languages.** The window's own words go through
-  `Words`; the dates, times and sentences the commands write are English for
-  now, as the commands' other lines with a name or number in them are
-  ([languages.md](languages.md)).
+- **A day view.** The day chosen is beside the month, and the week has its
+  hours.
+- **The commands' lines in other languages.** What `takumi calendar` prints
+  with a date or a name in it is English, in a terminal and for an agent. The
+  window and Today say the same things in your language
+  (`shell/Look/Events.js`, [languages.md](languages.md)). A day typed in the
+  form is read in English or as 2026-12-31.
 
 ## Tests
 
