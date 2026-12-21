@@ -49,6 +49,8 @@ done
         | \"Web app · what you signed in to stays in the browser\" as \$sub | $row"
       apps_term_list | jq -Rc "split(\"\t\") | (\"takumi-term-\" + .[0]) as \$id | .[1] as \$name
         | \"Terminal app · the command itself stays installed\" as \$sub | $row"
+      apps_own_list | jq -Rc "split(\"\t\") | (\"takumi-own-\" + .[0]) as \$id | .[1] as \$name
+        | \"Added from a download · what it saved stays\" as \$sub | $row"
       apps_flatpak_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[1] as \$name
         | (if .[2] == \"system\" then \"From Flathub, for everyone here · needs your password\" else \"From Flathub, just for you\" end) as \$sub | $row"
       apps_pacman_apps | jq -Rc "split(\"\t\") | .[0] as \$id | .[2] as \$name | \"Installed apart from Takumi · needs your password\" as \$sub | $row"

@@ -437,6 +437,18 @@ Item {
             if (code !== 0 && err) words(err);
         });
     }
+    // A program someone ships as a tarball or an AppImage, made one of your apps (takumi app add): the download stays.
+    function addApp(item) {
+        if (!item) return;
+        words(Words.tr("Adding {name} to your apps…", { name: item.name }));
+        run(["takumi", "app", "add", "--json", pathOf(item)], (lines, code, err) => {
+            if (code !== 0 || !lines.length) { words(err || Words.tr("{name} could not be added to your apps", { name: item.name })); return; }
+            const a = lines[lines.length - 1];
+            words(a.again ? Words.tr("Updated {name}: type {name} in the Core", { name: a.name }) : Words.tr("Added {name}: type {name} in the Core", { name: a.name }));
+        });
+    }
+    // Where a program comes in a download: a tarball or an AppImage.
+    function mayBeApp(item) { return !!item && item.kind !== "folder" && /\.(tar\.(gz|xz|zst|bz2)|tgz|txz|appimage)$/i.test(item.name); }
     function zip() {
         const t = targets();
         if (!t.length || !writable || inTrash) return;

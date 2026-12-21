@@ -124,6 +124,51 @@ opens in the terminal you chose. The entry is
 installed, else the terminal's. `takumi app terminal --remove <name>` takes it
 away.
 
+## Apps from a download
+
+`takumi app add <file> [--name <name>] [--run <path inside>]` makes an app of a program its makers ship as an
+archive (tar.gz, tar.xz, tar.zst, tar.bz2, tgz, zip, 7z) or as an AppImage. Files offers it as **Add to your
+apps** on a tarball or an AppImage ([files.md](files.md)), running it with `--json`.
+
+The archive is listed first with `bsdtar -tf`. A name that starts at `/` or climbs out with `..` refuses the
+whole archive before anything is taken out. It is then taken out by
+[bsdtar](https://man.archlinux.org/man/bsdtar.1) into a hidden folder in `~/.local/share/takumi/apps`, and
+one folder at its top is the app's folder. Nothing in it is run. The program is:
+
+1. the file `--run` names;
+2. else the one the archive's own `.desktop` file runs;
+3. else the one executable ELF file at the top or in `bin/`, past shared libraries and sandbox and crash
+   helpers;
+4. else, of several, the one named like the app, or the only one at the top.
+
+An ELF made for another processor than this computer's (its `e_machine`) is refused. An AppImage (an ELF
+that says `AI` and 2 at its eighth byte, or a `.AppImage` file) is copied in as it is and made executable;
+it needs fuse2, which Takumi installs.
+
+The name is `--name`, else the archive's own entry's, else the download's name without its version and
+processor ("obsidian-1.7.7.tar.gz" is Obsidian, "Kdenlive-24.08.1-x86_64.AppImage" Kdenlive). The app's
+folder is `~/.local/share/takumi/apps/<name>`. Its entry is
+`~/.local/share/applications/takumi-own-<name>.desktop`, with `Path` its folder, the archive's own entry's
+comment, categories, file types, window class and `%f`/`%F`/`%u`/`%U`, and `X-Takumi-Added` the download's
+name. Its icon is the one the archive's entry names, else a picture named like the program or the app, or
+`icon` or `logo`, the largest. It is copied into your icon theme as `takumi-own-<name>`, else the entry
+shows the generic program icon.
+
+Adding the same name again puts the new folder in and only then takes the old one out ("Updated …"): that
+is how such an app is updated. The download stays. A refusal leaves nothing behind.
+
+| Exit | |
+|---|---|
+| 0 | added, or updated |
+| 1 | bsdtar missing, or it could not be put in place |
+| 2 | usage, or `--run` outside the folder |
+| 4 | no such file |
+| 5 | not an archive, or names that reach outside its folder |
+| 6 | source code (`configure`, `Makefile`, `CMakeLists.txt`, `meson.build`, `setup.py`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `package.json`) and no program |
+| 7 | more than one program: said with their names, and `--run` chooses |
+| 8 | made for another processor |
+| 9 | no program in it |
+
 ## Removing apps
 
 "remove", "remove apps", "uninstall" or "delete" lists what you can remove, and a name
@@ -134,6 +179,7 @@ first, and says what stays.
 |---|---|
 | Remove Gmail · Web app | its entry and icon; what you signed in to stays in the browser |
 | Remove Git · Terminal app | its entry; the command itself stays installed |
+| Remove Obsidian · Added from a download | its folder, entry and icon; what it saved in your home stays, and so does the download |
 | Remove Spotify · From Flathub, just for you | the app and the runtimes no other app uses; its settings stay in `~/.var/app` |
 | Remove Kdenlive · Installed apart from Takumi | the package and what only it needed (`pacman -Rs`), with your password |
 | Remove Windows | the container and its disk, with everything in it; `~/Windows` stays |
@@ -220,6 +266,8 @@ takumi app open <kind> [file, link or command]  the app of a kind, in a new wind
 takumi app web <address> [name]                 make a web app
 takumi app web-remove <name>                    remove one
 takumi app terminal <command> [name]            make an app of a terminal program; --remove <name> takes it away
+takumi app add <archive or AppImage> [--name <name>] [--run <path>] [--json]
+                                                make an app of a program you downloaded
 takumi app get <flathub id or address> [name]   a Shelf app: from Flathub, or a web app
 takumi app remove <id, package or name>         remove an app, asking first
 takumi install windows [--memory GB] [--cores N] [--disk GB]
@@ -311,3 +359,10 @@ removing each kind of app, Windows set up in the Core and opened, that
 Windows' password reaches no command's arguments, and the browsers' video
 features written into every flags file once, beside your own, and taken out
 again leaving yours.
+
+`test/appadd` makes archives and AppImages whose programs are ELF headers and nothing more, so nothing is
+ever run, with a fake `uname` for the processor: the program found past libraries and helpers, the one an
+archive's own entry names with its words and icon, source refused, several refused until `--run`, names
+that climb out refused before anything is taken out, another processor refused, an AppImage copied in, no
+program, not an archive, adding again, `--json`, removing by name and by entry, the downloads kept, and
+nothing written outside the home or left half-added.

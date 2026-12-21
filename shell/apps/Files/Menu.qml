@@ -43,6 +43,7 @@ Item {
             add(Words.tr("Cut"), "Ctrl+X", () => store.cutChosen(), store.writable);
             add(Words.tr("Copy"), "Ctrl+C", () => store.clip());
             add(Words.tr("Take out here"), "", () => store.unpack(), store.writable && t.some(i => i.kind === "archive"));
+            add(Words.tr("Add to your apps"), "", () => store.addApp(one), store.mayBeApp(one));
             add(t.length === 1 ? Words.tr("Put in a zip") : Words.tr("Put these in one zip"), "", () => store.zip(), store.writable);
             add(pasteWords, "Ctrl+V", () => store.paste(), store.writable && !store.cutIsHere);
             add(Words.tr("Offer to a phone with Drop"), "", () => store.offer(), t.some(i => i.kind !== "folder"));

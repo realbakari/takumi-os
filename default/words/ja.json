@@ -1281,7 +1281,7 @@
   "Remind you of something at a time or in a while; it rings in the Core, with \"Again in 10 min\"": "決まった時刻やしばらく後に、何かを知らせます。Core で鳴り、\"Again in 10 min\" が付きます",
   "Remove a printer from this computer, with the documents waiting for it; it can be set up again": "このコンピュータからプリンタを削除します。待っている書類も削除されます。もう一度設定できます",
   "Remove a web app made with takumi app web": "takumi app web で作った Web アプリを削除します",
-  "Remove an app: one from Flathub, a web app, Windows, or an app installed apart from Takumi": "アプリを削除します:Flathub のもの、Web アプリ、Windows、または Takumi とは別にインストールしたアプリ",
+  "Remove an app: one from Flathub, a web app, one you added from a download, Windows, or an app installed apart from Takumi": "アプリを削除します:Flathub のもの、Web アプリ、ダウンロードから追加したアプリ、Windows、または Takumi とは別にインストールしたアプリ",
   "Resume a paused routine's schedule": "一時停止したルーティンのスケジュールを再開します",
   "Run a routine now: its steps in order, asking before each one that asks, stopping at the first that fails": "ルーティンを今すぐ実行します:ステップを順に実行し、確認が必要なものはその前に尋ね、最初に失敗したところで止まります",
   "Run pending per-user migrations in order, stopping at the first that fails": "ユーザーごとの保留中の移行を順に実行し、最初に失敗したところで止まります",
@@ -3749,5 +3749,26 @@
   },
   "{n} songs play next": {
     "other": "{n} 曲を次に再生します"
-  }
+  },
+  "Add to your apps": "アプリに追加",
+  "Adding {name} to your apps…": "{name} をアプリに追加しています…",
+  "{name} could not be added to your apps": "{name} をアプリに追加できませんでした",
+  "Added {name}: type {name} in the Core": "{name} を追加しました：Core で {name} と入力",
+  "Updated {name}: type {name} in the Core": "{name} を更新しました：Core で {name} と入力",
+  "There is no {file}": "{file} はありません",
+  "There is no room to add apps in your home": "ホームにアプリを追加する空きがありません",
+  "{file} is not an AppImage": "{file} は AppImage ではありません",
+  "{file} is made for another kind of processor than this computer's": "{file} はこのコンピュータとは別の種類のプロセッサ向けです",
+  "{file} could not be copied in": "{file} をコピーできませんでした",
+  "Adding an app from an archive needs bsdtar (libarchive)": "アーカイブからアプリを追加するには bsdtar（libarchive）が必要です",
+  "{file} could not be read as an archive": "{file} をアーカイブとして読めませんでした",
+  "There is no program in {file}": "{file} にはプログラムがありません",
+  "{file} has names that reach outside its own folder, so nothing was taken out": "{file} には自分のフォルダの外を指す名前があるため、何も取り出していません",
+  "There is no {run} in {file}": "{file} に {run} はありません",
+  "{file} holds more than one program: {list}. Say which with --run": "{file} には複数のプログラムがあります：{list}。--run でどれかを指定してください",
+  "{file} is source code, not a program: it has to be built first. Look for {name} in the Shelf, which keeps it up to date": "{file} はプログラムではなくソースコードで、先にビルドが必要です。「棚」で {name} を探せば最新に保たれます",
+  "{name} could not be put in place": "{name} を配置できませんでした",
+  "Remove {name}? Its folder in ~/.local/share/takumi/apps goes; what it saved in your home stays.": "{name} を削除しますか？ ~/.local/share/takumi/apps のフォルダは消えますが、ホームに保存したものは残ります。",
+  "{name} was not removed": "{name} は削除されませんでした",
+  "Added from a download · what it saved stays": "ダウンロードから追加 · 保存したものは残ります"
 }

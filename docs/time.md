@@ -123,7 +123,8 @@ pages are a timer, which is `takumi timer` and so counts down in Today too, and 
 While a timer runs, the presets, the length and the label rest, and every running timer is listed with
 its own **Stop** (`takumi timer stop <number>`), so stopping one leaves the others.
 On the stopwatch page, Space starts or pauses, L records a lap while running, and R resets
-while paused. Each lap uses the press time rather than the last dial refresh. Every control is a Tab stop
+while paused. Each lap uses the press time rather than the last dial refresh. Escape never closes the window while the
+stopwatch holds a time: it shows the stopwatch instead, and Ctrl+W still closes. Every control is a Tab stop
 with the focus ring, and Enter or Space presses it.
 
 In a short window the timer's and the stopwatch's dial shrinks, its figures with it, down to 160 points;

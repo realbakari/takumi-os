@@ -228,6 +228,9 @@ cutting, copying, pasting, finding below the folder and the Trash it has:
 - **Open with…**: the apps that say they open the file, the one it opens in now first and marked "now".
 - **Take out here** for an archive: one thing at its top comes out as itself, more in a folder named after
   the archive. **Put in a zip** makes one beside what is chosen. Both can be taken back.
+- **Add to your apps** for one tarball (tar.gz, tar.xz, tar.zst, tar.bz2, tgz) or AppImage: `takumi app add
+  --json` makes the program in it an app with its own icon, and the line under the window says "Added
+  Obsidian: type Obsidian in the Core", or why it could not ([apps.md](apps.md#apps-from-a-download)).
 - **Offer to a phone with Drop** ([drop.md](drop.md)), and, where they are set up, **Send to…**, **Send to
   phone**, **Make smaller to send** and **Write to a USB stick** ([sharing.md](sharing.md),
   [drives.md](drives.md)).

@@ -1351,7 +1351,7 @@
   "Remind you of something at a time or in a while; it rings in the Core, with \"Again in 10 min\"": "Kukukumbusha jambo kwa wakati fulani au baada ya muda; inalia kwenye Core, na \"Again in 10 min\"",
   "Remove a printer from this computer, with the documents waiting for it; it can be set up again": "Ondoa printa kwenye kompyuta hii, pamoja na nyaraka zinazoisubiri; inaweza kuwekwa tena",
   "Remove a web app made with takumi app web": "Ondoa programu ya wavuti iliyotengenezwa kwa takumi app web",
-  "Remove an app: one from Flathub, a web app, Windows, or an app installed apart from Takumi": "Ondoa programu: kutoka Flathub, programu ya wavuti, Windows, au programu iliyosakinishwa nje ya Takumi",
+  "Remove an app: one from Flathub, a web app, one you added from a download, Windows, or an app installed apart from Takumi": "Ondoa programu: kutoka Flathub, programu ya wavuti, iliyoongezwa kutoka kwenye upakuaji, Windows, au programu iliyosakinishwa nje ya Takumi",
   "Resume a paused routine's schedule": "Endeleza wakati wa ratiba iliyositishwa",
   "Run a routine now: its steps in order, asking before each one that asks, stopping at the first that fails": "Endesha ratiba sasa: hatua zake kwa mpangilio, ukiuliza kabla ya kila moja inayouliza, ukisimama kwenye ya kwanza inayoshindwa",
   "Run pending per-user migrations in order, stopping at the first that fails": "Endesha uhamishaji unaosubiri wa kila mtumiaji kwa mpangilio, ukisimama kwenye wa kwanza unaoshindwa",
@@ -3897,5 +3897,26 @@
   "{n} songs play next": {
     "one": "Wimbo {n} utacheza unaofuata",
     "other": "Nyimbo {n} zitacheza zinazofuata"
-  }
+  },
+  "Add to your apps": "Ongeza kwenye programu zako",
+  "Adding {name} to your apps…": "Inaongeza {name} kwenye programu zako…",
+  "{name} could not be added to your apps": "{name} haikuweza kuongezwa kwenye programu zako",
+  "Added {name}: type {name} in the Core": "{name} imeongezwa: andika {name} kwenye Core",
+  "Updated {name}: type {name} in the Core": "{name} imesasishwa: andika {name} kwenye Core",
+  "There is no {file}": "Hakuna {file}",
+  "There is no room to add apps in your home": "Hakuna nafasi ya kuongeza programu kwenye folda yako",
+  "{file} is not an AppImage": "{file} si AppImage",
+  "{file} is made for another kind of processor than this computer's": "{file} imetengenezwa kwa aina nyingine ya prosesa, si ya kompyuta hii",
+  "{file} could not be copied in": "{file} haikuweza kunakiliwa",
+  "Adding an app from an archive needs bsdtar (libarchive)": "Kuongeza programu kutoka kwenye kumbukumbu kunahitaji bsdtar (libarchive)",
+  "{file} could not be read as an archive": "{file} haikuweza kusomwa kama kumbukumbu",
+  "There is no program in {file}": "Hakuna programu ndani ya {file}",
+  "{file} has names that reach outside its own folder, so nothing was taken out": "{file} ina majina yanayofika nje ya folda yake, kwa hiyo hakuna kilichotolewa",
+  "There is no {run} in {file}": "Hakuna {run} ndani ya {file}",
+  "{file} holds more than one program: {list}. Say which with --run": "{file} ina programu zaidi ya moja: {list}. Sema ipi kwa --run",
+  "{file} is source code, not a program: it has to be built first. Look for {name} in the Shelf, which keeps it up to date": "{file} ni msimbo chanzo, si programu: lazima ijengwe kwanza. Tafuta {name} kwenye Rafu, ambayo huiweka ya kisasa",
+  "{name} could not be put in place": "{name} haikuweza kuwekwa mahali pake",
+  "Remove {name}? Its folder in ~/.local/share/takumi/apps goes; what it saved in your home stays.": "Ondoa {name}? Folda yake katika ~/.local/share/takumi/apps inaondoka; ilichohifadhi kwenye folda yako kinabaki.",
+  "{name} was not removed": "{name} haikuondolewa",
+  "Added from a download · what it saved stays": "Imeongezwa kutoka kwenye upakuaji · ilichohifadhi kinabaki"
 }

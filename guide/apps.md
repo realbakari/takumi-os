@@ -27,6 +27,24 @@ the app opens like any other.
 | Remove an app | drag it to the Trash | Settings, Apps | `Super+Space`, `remove` and its name |
 | Force a stuck app to quit | `Cmd+Option+Esc` | Task Manager | `Super+Alt+Escape` |
 
+## An app you downloaded
+
+Some programs come from their makers' sites as a `.tar.gz` (or `.tar.xz`,
+`.tgz`) or as an `.AppImage`. A `.tar.gz` is a packed folder, not an
+installer. In Files, right-click the download and choose **Add to your apps**.
+Takumi finds the program inside and makes it an app with its own icon. Type
+its name in the Core to open it. The download stays where it was, so you can
+delete it afterwards.
+
+Adding a newer download of the same app replaces the old one. If the folder
+holds source code (a `configure` or `Makefile`), it has to be built first, and
+Takumi says so: look for the app in the Shelf instead, which keeps it up to
+date. If it holds more than one program, Takumi names them; from a terminal,
+`takumi app add <file> --run <program>` says which.
+
+Before you download one, try typing the app's name in the Core. An app from
+Flathub updates itself, and a download does not.
+
 ## Web apps in their own window
 
 Some services work best as a website in a window of its own, with its own
@@ -52,7 +70,8 @@ address makes a web app from any other site.
 
 Type `remove`, `uninstall` or `delete` with the app's name: "remove spotify".
 Enter asks first and says what stays: a web app's sign-ins stay in the
-browser, and an app from Flathub leaves its settings in your home folder. The
+browser, an app from Flathub leaves its settings in your home folder, and an
+app you added from a download leaves what it saved in your home folder. The
 apps that come with Takumi stay, because every update would bring them back.
 
 ## Choose the default apps

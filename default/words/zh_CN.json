@@ -1275,7 +1275,7 @@
   "Remind you of something at a time or in a while; it rings in the Core, with \"Again in 10 min\"": "在某个时间或过一会儿提醒你一件事；在 Core 中响起，带有 \"Again in 10 min\"",
   "Remove a printer from this computer, with the documents waiting for it; it can be set up again": "从这台电脑移除打印机，连同等待打印的文档；之后可以重新设置",
   "Remove a web app made with takumi app web": "移除用 takumi app web 制作的网页应用",
-  "Remove an app: one from Flathub, a web app, Windows, or an app installed apart from Takumi": "移除应用：来自 Flathub 的应用、网页应用、Windows，或在 Takumi 之外安装的应用",
+  "Remove an app: one from Flathub, a web app, one you added from a download, Windows, or an app installed apart from Takumi": "移除应用：来自 Flathub 的应用、网页应用、从下载添加的应用、Windows，或在 Takumi 之外安装的应用",
   "Resume a paused routine's schedule": "恢复已暂停的例行任务的计划",
   "Run a routine now: its steps in order, asking before each one that asks, stopping at the first that fails": "立即运行例行任务：按顺序执行各步骤，需要询问的步骤先询问，遇到第一个失败就停止",
   "Run pending per-user migrations in order, stopping at the first that fails": "按顺序运行待处理的用户迁移，遇到第一个失败就停止",
@@ -3743,5 +3743,26 @@
   },
   "{n} songs play next": {
     "other": "接下来播放 {n} 首歌曲"
-  }
+  },
+  "Add to your apps": "添加到你的应用",
+  "Adding {name} to your apps…": "正在将 {name} 添加到你的应用…",
+  "{name} could not be added to your apps": "无法将 {name} 添加到你的应用",
+  "Added {name}: type {name} in the Core": "已添加 {name}：在 Core 中输入 {name}",
+  "Updated {name}: type {name} in the Core": "已更新 {name}：在 Core 中输入 {name}",
+  "There is no {file}": "没有 {file}",
+  "There is no room to add apps in your home": "你的主文件夹没有空间添加应用",
+  "{file} is not an AppImage": "{file} 不是 AppImage",
+  "{file} is made for another kind of processor than this computer's": "{file} 是为另一种处理器制作的，不适用于这台电脑",
+  "{file} could not be copied in": "无法复制 {file}",
+  "Adding an app from an archive needs bsdtar (libarchive)": "从压缩包添加应用需要 bsdtar（libarchive）",
+  "{file} could not be read as an archive": "无法将 {file} 作为压缩包读取",
+  "There is no program in {file}": "{file} 中没有程序",
+  "{file} has names that reach outside its own folder, so nothing was taken out": "{file} 含有指向其文件夹之外的名称，因此没有解压任何内容",
+  "There is no {run} in {file}": "{file} 中没有 {run}",
+  "{file} holds more than one program: {list}. Say which with --run": "{file} 包含多个程序：{list}。请用 --run 指定",
+  "{file} is source code, not a program: it has to be built first. Look for {name} in the Shelf, which keeps it up to date": "{file} 是源代码，不是程序：需要先编译。请在“货架”中查找 {name}，它会保持更新",
+  "{name} could not be put in place": "无法放置 {name}",
+  "Remove {name}? Its folder in ~/.local/share/takumi/apps goes; what it saved in your home stays.": "移除 {name}？其在 ~/.local/share/takumi/apps 中的文件夹会被删除；它在你主文件夹中保存的内容会保留。",
+  "{name} was not removed": "{name} 未被移除",
+  "Added from a download · what it saved stays": "从下载添加 · 保存的内容会保留"
 }

@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Add an app you downloaded to your apps: a tar.gz, tar.xz, zip or other archive that holds a program, or an AppImage
+usage: <archive or AppImage> [--name <name>] [--run <path inside>] [--json]
+example: takumi app add ~/Downloads/obsidian-1.7.7.tar.gz
+example: takumi app add ~/Downloads/Kdenlive-24.08.AppImage --name Kdenlive
+risk: 0
+title: Add a downloaded app
+words: install app download tar gz tgz xz zip archive appimage program add tarball binary
+glyph: down
+ABOUT
+set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/apps.sh" ]] && { . "$l/apps.sh"; . "$l/core.sh"; break; }; done
+declare -F apps_own_list >/dev/null && declare -F core_fail >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+# A program someone ships as a folder in an archive, or as one AppImage, becomes an app like any other: its files
+# in ~/.local/share/takumi/apps/<name>, its entry ~/.local/share/applications/takumi-own-<name>.desktop (so the
+# Core, the Palette and takumi app remove know it), its icon in your icon theme when it brought one. The download
+# stays where it is. Nothing is run to find out what it is: the program is the one executable ELF file at the top
+# or in bin/, or the one its own .desktop file names. Adding the same name again replaces it, which is how such an
+# app is updated. Nothing is written outside your home, and nothing half-added is left.
+# Exit status: 0 added · 1 bsdtar missing, or it could not be put in place · 2 usage · 4 no such file · 5 not an
+# archive, or one with names that reach outside its folder · 6 source code, not a program · 7 more than one
+# program: say which with --run · 8 made for another kind of processor · 9 no program in it.
+usage() { echo "usage: takumi app add <archive or AppImage> [--name <name>] [--run <path inside>] [--json]" >&2; exit 2; }
+# --json (what Files reads): the app added as one line, {"name", "entry", "again"}, and a refusal on stderr.
+json=""
+fail() { local code=$1 w; shift; if [[ -n "$json" ]]; then words_as_is w "$*"; printf '%s\n' "$w" >&2; exit "$code"; fi; core_fail "$code" "$@"; }
+file=""; name=""; run=""
+while (( $# )); do
+  case "$1" in
+    --name) [[ -n "${2:-}" ]] || usage; name=$2; shift 2 ;;
+    --run) [[ -n "${2:-}" ]] || usage; run=$2; shift 2 ;;
+    --json) json=yes; shift ;;
+    -*) usage ;;
+    *) [[ -z "$file" ]] || usage; file=$1; shift ;;
+  esac
+done
+[[ -n "$file" ]] || usage
+[[ -f "$file" && -r "$file" ]] || fail 4 "$(words "There is no {file}" file="$file")"
+file="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
+base=$(basename "$file")
+low=$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]')
+
+hex() { od -An -tx1 -j "$2" -N "$3" -- "$1" 2>/dev/null | tr -d ' \n'; }
+is_elf() { [[ -f "$1" && "$(hex "$1" 0 4)" == 7f454c46 ]]; }
+# The processor an ELF file is made for (its e_machine), and this computer's, as ELF numbers them.
+elf_machine() { hex "$1" 18 2; }
+case "$(uname -m)" in
+  x86_64|amd64) here=3e00 ;;
+  aarch64|arm64) here=b700 ;;
+  i?86) here=0300 ;;
+  armv7*|armv6*) here=2800 ;;
+  riscv64) here=f300 ;;
+  *) here="" ;;
+esac
+fits() { [[ -z "$here" || "$(elf_machine "$1")" == "$here" ]]; }
+
+# The name: what --name says, else the app's own entry, else the download's name without its version and processor.
+stem=$base
+for x in .tar.gz .tar.xz .tar.zst .tar.bz2 .tgz .txz .tbz2 .zip .7z .tar .appimage; do
+  case "$low" in *"$x") stem=${stem:0:${#stem}-${#x}}; break ;; esac
+done
+plain=$(printf '%s' "$stem" | awk '{ l = tolower($0)
+  if (match(l, /[-_. ]+(v?[0-9]|linux|x86[-_]64|x64|amd64|arm64|aarch64)/) && RSTART > 1) print substr($0, 1, RSTART - 1); else print }')
+[[ -n "$plain" ]] || plain=$stem
+case "$plain" in [a-z]*) [[ "$plain" == *[A-Z]* ]] || plain="$(printf '%s' "${plain:0:1}" | tr '[:lower:]' '[:upper:]')${plain:1}" ;; esac
+
+mkdir -p "$apps_own_dir" "$apps_web_dir" || fail 1 "There is no room to add apps in your home"
+tmp=$(mktemp -d "$apps_own_dir/.adding.XXXXXX") || fail 1 "There is no room to add apps in your home"
+trap 'rm -rf -- "${tmp:?}"' EXIT
+
+shipped=""; prog=""
+if [[ "$low" == *.appimage || "$(hex "$file" 8 3)" == 414902 ]]; then
+  # An AppImage is one program: copied in as it is, never opened or run here.
+  is_elf "$file" || fail 5 "$(words "{file} is not an AppImage" file="$base")"
+  fits "$file" || fail 8 "$(words "{file} is made for another kind of processor than this computer's" file="$base")"
+  cp -- "$file" "$tmp/app.AppImage" && chmod 755 "$tmp/app.AppImage" || fail 1 "$(words "{file} could not be copied in" file="$base")"
+  prog="$tmp/app.AppImage"
+else
+  command -v bsdtar >/dev/null || fail 1 "Adding an app from an archive needs bsdtar (libarchive)"
+  names=$(bsdtar -tf "$file" 2>/dev/null) || fail 5 "$(words "{file} could not be read as an archive" file="$base")"
+  [[ -n "$names" ]] || fail 9 "$(words "There is no program in {file}" file="$base")"
+  # Names that start at / or climb out with .. are refused whole, before anything is taken out.
+  if printf '%s\n' "$names" | grep -Eq '^/|(^|/)\.\.(/|$)'; then
+    fail 5 "$(words "{file} has names that reach outside its own folder, so nothing was taken out" file="$base")"
+  fi
+  mkdir "$tmp/in"
+  bsdtar -xf "$file" -C "$tmp/in" --no-same-owner 2>/dev/null || fail 5 "$(words "{file} could not be read as an archive" file="$base")"
+  root="$tmp/in"
+  # One folder at the top (obsidian-1.7.7/…) is the app's folder.
+  tops=$(find "$root" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')
+  if [[ "$tops" == 1 ]]; then only=$(find "$root" -mindepth 1 -maxdepth 1); [[ -d "$only" && ! -L "$only" ]] && root=$only; fi
+
+  # The program: --run, else the one its own entry names, else the one ELF at the top, else in bin/.
+  shipped=$(find "$root" -maxdepth 3 -type f -name '*.desktop' 2>/dev/null | sort | head -n 1)
+  candidates() {
+    local f n
+    for f in "$root"/* "$root"/bin/*; do
+      [[ -f "$f" && ! -L "$f" && -x "$f" ]] || continue
+      n=$(basename "$f")
+      case "$n" in *.so|*.so.*|*sandbox*|*crashpad*|*.desktop) continue ;; esac
+      is_elf "$f" && printf '%s\n' "$f"
+    done
+  }
+  if [[ -n "$run" ]]; then
+    case "$run" in /*|*..*) usage ;; esac
+    prog="$root/$run"
+    [[ -f "$prog" && ! -L "$prog" ]] || fail 9 "$(words "There is no {run} in {file}" run="$run" file="$base")"
+  else
+    found=$(candidates)
+    if [[ -n "$shipped" ]]; then
+      want=$(apps_key "$shipped" Exec | sed -E 's/^env( +[A-Za-z_][A-Za-z0-9_]*=[^ ]*)* +//; s/^"([^"]*)".*/\1/; s/ .*//')
+      want=$(basename "${want:-}")
+      [[ -n "$want" ]] && prog=$(printf '%s\n' "$found" | awk -F/ -v w="$want" '$NF == w { print; exit }')
+      # Named by its own entry, it may be a script that starts the program.
+      [[ -n "$want" && -z "$prog" ]] && prog=$(find "$root" -maxdepth 3 -type f -name "$want" -perm -u+x 2>/dev/null | sort | head -n 1)
+    fi
+    if [[ -z "$prog" ]]; then
+      count=$(printf '%s' "$found" | grep -c . || true)
+      if (( count == 1 )); then prog=$found
+      elif (( count > 1 )); then
+        # Several: the one named like the app, else the top one if only one is at the top.
+        slugged=$(apps_slug "${name:-$plain}")
+        prog=$(printf '%s\n' "$found" | while read -r f; do [[ "$(apps_slug "$(basename "$f")")" == "$slugged" ]] && { echo "$f"; break; }; done || true)
+        if [[ -z "$prog" ]]; then
+          top=$(printf '%s\n' "$found" | grep -v "^$root/bin/" || true)
+          (( $(printf '%s' "$top" | grep -c . || true) == 1 )) && prog=$top
+        fi
+        if [[ -z "$prog" ]]; then
+          list=$(printf '%s\n' "$found" | sed "s|^$root/||" | head -n 6 | paste -sd ',' - | sed 's/,/, /g')
+          fail 7 "$(words "{file} holds more than one program: {list}. Say which with --run" file="$base" list="$list")"
+        fi
+      fi
+    fi
+    if [[ -z "$prog" ]]; then
+      for s in configure configure.ac CMakeLists.txt meson.build Makefile setup.py pyproject.toml Cargo.toml go.mod package.json; do
+        [[ -e "$root/$s" ]] && fail 6 "$(words "{file} is source code, not a program: it has to be built first. Look for {name} in the Shelf, which keeps it up to date" file="$base" name="$plain")"
+      done
+      fail 9 "$(words "There is no program in {file}" file="$base")"
+    fi
+  fi
+  if is_elf "$prog"; then fits "$prog" || fail 8 "$(words "{file} is made for another kind of processor than this computer's" file="$base")"; fi
+  chmod u+x "$prog"
+fi
+
+# Its own entry's words, when it brought one.
+if [[ -n "$shipped" ]]; then
+  [[ -n "$name" ]] || name=$(apps_key "$shipped" Name)
+  comment=$(apps_key "$shipped" Comment); categories=$(apps_key "$shipped" Categories); wmclass=$(apps_key "$shipped" StartupWMClass)
+  mimes=$(apps_key "$shipped" MimeType); codes=$(apps_key "$shipped" Exec | grep -oE '%[fFuU]' | head -n 1 || true)
+  icon_name=$(apps_key "$shipped" Icon)
+else
+  comment=""; categories=""; wmclass=""; mimes=""; codes=""; icon_name=""
+fi
+name=$(printf '%s' "${name:-$plain}" | tr -d '\n\r')
+slug=$(apps_slug "$name"); [[ -n "$slug" ]] || slug=$(apps_slug "$plain"); [[ -n "$slug" ]] || usage
+
+# Into place: the new folder in, then the old one (adding it again) out.
+dest="$apps_own_dir/$slug"
+if [[ -n "${root:-}" ]]; then rel=${prog#"$root"/}; else rel=$(basename "$prog"); root=$tmp; fi
+again=""; [[ -e "$dest" ]] && again=yes
+old=""
+if [[ -n "$again" ]]; then old=$(mktemp -d "$apps_own_dir/.replaced.XXXXXX") && mv -- "$dest" "$old/" || fail 1 "$(words "{name} could not be put in place" name="$name")"; fi
+if [[ "$root" == "$tmp" ]]; then mkdir -p "$dest" && mv -- "$prog" "$dest/$slug.AppImage" && rel="$slug.AppImage"
+else mv -- "$root" "$dest"; fi || { [[ -n "$old" ]] && mv -- "$old/$slug" "$dest"; fail 1 "$(words "{name} could not be put in place" name="$name")"; }
+[[ -z "$old" ]] || rm -rf -- "${old:?}"
+chmod 755 "$dest"
+
+# An icon it brought: the one its entry names, else one named like the program or the app, the largest picture.
+icon=application-x-executable
+pick=""
+for want in "${icon_name##*/}" "$(basename "$rel")" "$slug" icon logo; do
+  want=${want%.png}; want=${want%.svg}
+  [[ -n "$want" ]] || continue
+  pick=$(find "$dest" -maxdepth 6 -type f -iname "$want.svg" 2>/dev/null | head -n 1)
+  [[ -n "$pick" ]] && break
+  pick=$(find "$dest" -maxdepth 6 -type f -iname "$want.png" -exec ls -1S {} + 2>/dev/null | head -n 1)
+  [[ -n "$pick" ]] && break
+done
+if [[ -n "$pick" ]]; then
+  if [[ "$pick" == *.[sS][vV][gG] ]]; then to="$apps_icons/scalable/apps/takumi-own-$slug.svg"; else to="$apps_icons/256x256/apps/takumi-own-$slug.png"; fi
+  mkdir -p "$(dirname "$to")" && cp -- "$pick" "$to" && icon="takumi-own-$slug"
+fi
+
+entry="$apps_web_dir/takumi-own-$slug.desktop"
+{
+  echo "[Desktop Entry]"
+  echo "Type=Application"
+  echo "Name=$name"
+  [[ -z "$comment" ]] || echo "Comment=$comment"
+  echo "Exec=$(apps_exec_arg "$dest/$rel")${codes:+ $codes}"
+  echo "Path=$dest"
+  echo "Icon=$icon"
+  echo "Terminal=false"
+  echo "Categories=${categories:-Utility;}"
+  [[ -z "$mimes" ]] || echo "MimeType=$mimes"
+  [[ -z "$wmclass" ]] || echo "StartupWMClass=$wmclass"
+  echo "X-Takumi-Added=$base"
+} > "$entry.new" && mv -- "$entry.new" "$entry" || fail 1 "$(words "{name} could not be put in place" name="$name")"
+command -v update-desktop-database >/dev/null && update-desktop-database "$apps_web_dir" >/dev/null 2>&1 || true
+
+if [[ -n "$json" ]]; then jq -cn --arg name "$name" --arg entry "$entry" --argjson again "$([[ -n "$again" ]] && echo true || echo false)" '{name: $name, entry: $entry, again: $again}'
+elif [[ -n "$again" ]]; then core_done "$(words "Updated {name}: type {name} in the Core" name="$name")"
+else core_done "$(words "Added {name}: type {name} in the Core" name="$name")"; fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
-summary: Remove an app: one from Flathub, a web app, Windows, or an app installed apart from Takumi
+summary: Remove an app: one from Flathub, a web app, one you added from a download, Windows, or an app installed apart from Takumi
 usage: <app id, package or name>
 example: takumi app remove com.spotify.Client
 risk: 1
@@ -53,6 +53,19 @@ if [[ -n "$tslug" && -f "$apps_web_dir/takumi-term-$tslug.desktop" ]]; then
   name=$(apps_key "$apps_web_dir/takumi-term-$tslug.desktop" Name); name=${name:-$tslug}
   core_confirm "$(words "Remove the {name} terminal app? The command itself stays installed." name="$name")" || core_fail 3 "Nothing changed"
   apps_term_remove "$tslug"
+  core_done "$(words "Removed {name}" name="$name")"
+  exit 0
+fi
+
+# An app added from a download (takumi app add), by its entry or its name: its folder goes, what it saved in your
+# home stays, and so does the download it came from.
+oslug=${want%.desktop}; oslug=${oslug#takumi-own-}
+[[ -f "$apps_web_dir/takumi-own-$oslug.desktop" ]] || oslug=$(apps_own_list | W="$wl" awk -F '\t' '!f && tolower($2) == ENVIRON["W"] { print $1; f = 1 }')
+[[ -n "$oslug" && -f "$apps_web_dir/takumi-own-$oslug.desktop" ]] || oslug=$(apps_slug "$want")
+if [[ -n "$oslug" && -f "$apps_web_dir/takumi-own-$oslug.desktop" ]]; then
+  name=$(apps_key "$apps_web_dir/takumi-own-$oslug.desktop" Name); name=${name:-$oslug}
+  core_confirm "$(words "Remove {name}? Its folder in ~/.local/share/takumi/apps goes; what it saved in your home stays." name="$name")" || core_fail 3 "Nothing changed"
+  apps_own_remove "$oslug" || core_fail 1 "$(words "{name} was not removed" name="$name")"
   core_done "$(words "Removed {name}" name="$name")"
   exit 0
 fi

@@ -1280,7 +1280,7 @@
   "Remind you of something at a time or in a while; it rings in the Core, with \"Again in 10 min\"": "Vous rappeler quelque chose à une heure ou dans un moment ; sonne dans le Core, avec \"Again in 10 min\"",
   "Remove a printer from this computer, with the documents waiting for it; it can be set up again": "Retirer une imprimante de cet ordinateur, avec les documents qui l'attendent ; elle peut être réinstallée",
   "Remove a web app made with takumi app web": "Retirer une app web créée avec takumi app web",
-  "Remove an app: one from Flathub, a web app, Windows, or an app installed apart from Takumi": "Retirer une app : de Flathub, une app web, Windows ou une app installée en dehors de Takumi",
+  "Remove an app: one from Flathub, a web app, one you added from a download, Windows, or an app installed apart from Takumi": "Retirer une app : de Flathub, une app web, une app ajoutée depuis un téléchargement, Windows ou une app installée en dehors de Takumi",
   "Resume a paused routine's schedule": "Reprendre l'horaire d'une routine en pause",
   "Run a routine now: its steps in order, asking before each one that asks, stopping at the first that fails": "Lancer une routine maintenant : ses étapes dans l'ordre, en demandant avant chacune qui demande, en s'arrêtant à la première qui échoue",
   "Run pending per-user migrations in order, stopping at the first that fails": "Lancer dans l'ordre les migrations en attente de l'utilisateur, en s'arrêtant à la première qui échoue",
@@ -3826,5 +3826,26 @@
   "{n} songs play next": {
     "one": "{n} morceau sera lu ensuite",
     "other": "{n} morceaux seront lus ensuite"
-  }
+  },
+  "Add to your apps": "Ajouter à tes apps",
+  "Adding {name} to your apps…": "Ajout de {name} à tes apps…",
+  "{name} could not be added to your apps": "{name} n'a pas pu être ajouté à tes apps",
+  "Added {name}: type {name} in the Core": "{name} ajouté : tape {name} dans le Core",
+  "Updated {name}: type {name} in the Core": "{name} mis à jour : tape {name} dans le Core",
+  "There is no {file}": "{file} n'existe pas",
+  "There is no room to add apps in your home": "Il n'y a pas de place pour ajouter des apps dans ton dossier personnel",
+  "{file} is not an AppImage": "{file} n'est pas un AppImage",
+  "{file} is made for another kind of processor than this computer's": "{file} est fait pour un autre type de processeur que celui de cet ordinateur",
+  "{file} could not be copied in": "{file} n'a pas pu être copié",
+  "Adding an app from an archive needs bsdtar (libarchive)": "Ajouter une app depuis une archive nécessite bsdtar (libarchive)",
+  "{file} could not be read as an archive": "{file} n'a pas pu être lu comme une archive",
+  "There is no program in {file}": "Il n'y a pas de programme dans {file}",
+  "{file} has names that reach outside its own folder, so nothing was taken out": "{file} contient des noms qui sortent de son propre dossier, donc rien n'a été extrait",
+  "There is no {run} in {file}": "Il n'y a pas de {run} dans {file}",
+  "{file} holds more than one program: {list}. Say which with --run": "{file} contient plus d'un programme : {list}. Indique lequel avec --run",
+  "{file} is source code, not a program: it has to be built first. Look for {name} in the Shelf, which keeps it up to date": "{file} est du code source, pas un programme : il faut d'abord le compiler. Cherche {name} dans l'Étagère, qui le tient à jour",
+  "{name} could not be put in place": "{name} n'a pas pu être mis en place",
+  "Remove {name}? Its folder in ~/.local/share/takumi/apps goes; what it saved in your home stays.": "Supprimer {name} ? Son dossier dans ~/.local/share/takumi/apps disparaît ; ce qu'il a enregistré dans ton dossier personnel reste.",
+  "{name} was not removed": "{name} n'a pas été supprimé",
+  "Added from a download · what it saved stays": "Ajouté depuis un téléchargement · ce qu'il a enregistré reste"
 }

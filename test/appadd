@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Contract checks for takumi app add (commands/app/add) and taking such an app away (takumi app remove), against
+# archives and AppImages made here, with programs that are ELF headers and nothing more, so nothing is ever run:
+# the program found at the top, past its libraries and sandbox helpers; the one an app's own entry names, with its
+# name, file codes, categories and icon; source code refused; more than one program refused until --run says which;
+# names that climb out of the folder refused before anything is taken out; another processor refused; an AppImage
+# copied in; an archive with no program; adding again updates; nothing half-added is ever left.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+command -v bsdtar >/dev/null && command -v python3 >/dev/null || { echo "   (bsdtar or python3 not installed; app add checks skipped)"; exit 0; }
+repo=$PWD; status=0; n=0
+t=$(mktemp -d "${TMPDIR:-/tmp}/takumi-appadd.XXXXXX"); trap 'rm -rf "${t:?}"' EXIT
+unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_DATA_DIRS TAKUMI_CORE
+export HOME=$t/home FAKE=$t/state
+mkdir -p "$HOME/Downloads" "$FAKE" "$t/bin" "$t/make"
+# This computer is an x86-64 one, whatever runs the test.
+printf '#!/bin/sh\n[ "$1" = -m ] && cat "$FAKE/arch" || echo Linux\n' > "$t/bin/uname"; chmod +x "$t/bin/uname"
+echo x86_64 > "$FAKE/arch"
+export PATH="$t/bin:$PATH"
+check() { n=$((n + 1)); if ! eval "$2"; then echo "   FAIL: $1"; status=1; fi; }
+said() { local out rc=0; out=$("$@" 2>&1) || rc=$?; printf '%s|%s' "$rc" "$(tail -n 1 <<< "$out")"; }
+apps=$HOME/.local/share/takumi/apps; entries=$HOME/.local/share/applications; icons=$HOME/.local/share/icons/hicolor
+# An ELF header for a processor (3e x86-64, b7 arm64): enough for the command to know a program, never one that runs.
+elf() { mkdir -p "$(dirname "$1")"; printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\'"$2"'\000' > "$1"; chmod 755 "$1"; }
+pack() { local out=$1; shift; (cd "$t/make" && COPYFILE_DISABLE=1 bsdtar -czf "$out" "$@"); rm -rf "${t:?}/make/"*; }
+leftovers() { [[ -z "$(find "$apps" -maxdepth 1 -name '.*' ! -name . 2>/dev/null)" ]]; }
+
+# A program in a folder, past its libraries and its sandbox helper, with an icon among its resources.
+elf "$t/make/obsidian-1.7.7/obsidian" 076; elf "$t/make/obsidian-1.7.7/chrome-sandbox" 076; elf "$t/make/obsidian-1.7.7/libffmpeg.so" 076
+mkdir -p "$t/make/obsidian-1.7.7/resources"; printf 'png' > "$t/make/obsidian-1.7.7/resources/icon.png"
+pack "$HOME/Downloads/obsidian-1.7.7.tar.gz" obsidian-1.7.7
+check "a program in a tar.gz: added by the download's name without its version" '[[ "$(said commands/app/add "$HOME/Downloads/obsidian-1.7.7.tar.gz")" == "0|Added Obsidian: type Obsidian in the Core" ]]'
+e="$entries/takumi-own-obsidian.desktop"
+check "its entry runs the program in its own folder, with the icon it brought" 'grep -qx "Exec=$apps/obsidian/obsidian" "$e" && grep -qx "Path=$apps/obsidian" "$e" && grep -qx "Icon=takumi-own-obsidian" "$e" && grep -qx "X-Takumi-Added=obsidian-1.7.7.tar.gz" "$e" && [[ -f "$icons/256x256/apps/takumi-own-obsidian.png" && -x "$apps/obsidian/obsidian" ]]'
+check "the download stays, and nothing half-added is left" '[[ -f "$HOME/Downloads/obsidian-1.7.7.tar.gz" ]] && leftovers'
+check "adding it again updates it in place" '[[ "$(said commands/app/add "$HOME/Downloads/obsidian-1.7.7.tar.gz")" == "0|Updated Obsidian: type Obsidian in the Core" && $(find "$apps" -mindepth 1 -maxdepth 1 | wc -l) -eq 1 ]] && leftovers'
+
+# An app that brings its own entry: its name, its file codes, its categories, its icon.
+elf "$t/make/tool/bin/tool-bin" 076; elf "$t/make/tool/bin/helper" 076
+mkdir -p "$t/make/tool/share/applications" "$t/make/tool/share/icons"
+printf '[Desktop Entry]\nType=Application\nName=Tool Studio\nComment=Draws things\nExec=tool-bin %%F\nIcon=tool\nCategories=Graphics;\nStartupWMClass=ToolStudio\n' > "$t/make/tool/share/applications/tool.desktop"
+printf '<svg/>' > "$t/make/tool/share/icons/tool.svg"
+pack "$HOME/Downloads/tool-2.0-linux-x64.tar.gz" tool
+check "an app with its own entry takes its name from it" '[[ "$(said commands/app/add "$HOME/Downloads/tool-2.0-linux-x64.tar.gz")" == "0|Added Tool Studio: type Tool Studio in the Core" ]]'
+e="$entries/takumi-own-tool-studio.desktop"
+check "and runs the program it names, with its file codes, categories, window class and icon" 'grep -qx "Exec=$apps/tool-studio/bin/tool-bin %F" "$e" && grep -qx "Categories=Graphics;" "$e" && grep -qx "StartupWMClass=ToolStudio" "$e" && grep -qx "Comment=Draws things" "$e" && [[ -f "$icons/scalable/apps/takumi-own-tool-studio.svg" ]]'
+
+# Source code is not a program.
+mkdir -p "$t/make/proj-1.0"; : > "$t/make/proj-1.0/configure"; : > "$t/make/proj-1.0/Makefile"; : > "$t/make/proj-1.0/main.c"
+pack "$HOME/Downloads/proj-1.0.tar.gz" proj-1.0
+check "source code: 6, said, and nothing added" '[[ "$(said commands/app/add "$HOME/Downloads/proj-1.0.tar.gz")" == "6|proj-1.0.tar.gz is source code, not a program: it has to be built first. Look for Proj in the Shelf, which keeps it up to date" && ! -e "$apps/proj" ]] && leftovers'
+
+# Two programs and nothing to choose between them.
+elf "$t/make/suite/alpha" 076; elf "$t/make/suite/beta" 076
+pack "$HOME/Downloads/suite.tar.gz" suite
+check "more than one program: 7, naming them" '[[ "$(said commands/app/add "$HOME/Downloads/suite.tar.gz")" == "7|suite.tar.gz holds more than one program: alpha, beta. Say which with --run" && ! -e "$apps/suite" ]] && leftovers'
+check "--run says which" '[[ "$(said commands/app/add "$HOME/Downloads/suite.tar.gz" --run beta --name "Beta Suite")" == "0|Added Beta Suite: type Beta Suite in the Core" ]] && grep -qx "Exec=$apps/beta-suite/beta" "$entries/takumi-own-beta-suite.desktop"'
+check "--run outside the folder is usage" '[[ "$(said commands/app/add "$HOME/Downloads/suite.tar.gz" --run ../../x)" == 2* ]]'
+
+# Names that climb out of the folder.
+python3 -I - "$HOME/Downloads/evil.tar.gz" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w:gz") as t:
+    for name in ("app/app", "../../evil.txt"):
+        data = b"\x7fELF" if name == "app/app" else b"gotcha"
+        i = tarfile.TarInfo(name); i.size = len(data); i.mode = 0o755; t.addfile(i, io.BytesIO(data))
+PY
+check "names that reach outside: 5, refused whole before anything is taken out" '[[ "$(said commands/app/add "$HOME/Downloads/evil.tar.gz")" == "5|evil.tar.gz has names that reach outside its own folder, so nothing was taken out" && ! -e "$HOME/.local/share/evil.txt" && ! -e "$HOME/.local/share/takumi/evil.txt" ]] && leftovers'
+
+# Another processor.
+elf "$t/make/armapp/armapp" 267
+pack "$HOME/Downloads/armapp-1.0-arm64.tar.gz" armapp
+check "a program for another processor: 8" '[[ "$(said commands/app/add "$HOME/Downloads/armapp-1.0-arm64.tar.gz")" == "8|armapp-1.0-arm64.tar.gz is made for another kind of processor than this computer'"'"'s" && ! -e "$apps/armapp" ]] && leftovers'
+echo aarch64 > "$FAKE/arch"
+check "the same on an arm64 computer is added" '[[ "$(said commands/app/add "$HOME/Downloads/armapp-1.0-arm64.tar.gz")" == "0|Added Armapp: type Armapp in the Core" ]]'
+echo x86_64 > "$FAKE/arch"
+
+# No program at all, and no archive at all.
+mkdir -p "$t/make/docs"; echo hello > "$t/make/docs/README"
+pack "$HOME/Downloads/docs.tar.gz" docs
+check "no program: 9" '[[ "$(said commands/app/add "$HOME/Downloads/docs.tar.gz")" == "9|There is no program in docs.tar.gz" ]] && leftovers'
+echo "not an archive" > "$HOME/Downloads/fake.tar.gz"
+check "not an archive: 5" '[[ "$(said commands/app/add "$HOME/Downloads/fake.tar.gz")" == "5|fake.tar.gz could not be read as an archive" ]] && leftovers'
+check "no such file: 4, and nothing named is usage" '[[ "$(said commands/app/add "$HOME/Downloads/gone.tar.gz")" == "4|There is no $HOME/Downloads/gone.tar.gz" && "$(said commands/app/add)" == 2* ]]'
+
+# An AppImage: an ELF that says so at its eighth byte, copied in as it is.
+python3 -I -c 'import sys; open(sys.argv[1], "wb").write(b"\x7fELF\x02\x01\x01\x00AI\x02\x00\x00\x00\x00\x00\x02\x00\x3e\x00" + b"\x00" * 64)' "$HOME/Downloads/Kdenlive-24.08.1-x86_64.AppImage"
+check "an AppImage: copied in, executable, named without its version and processor" '[[ "$(said commands/app/add "$HOME/Downloads/Kdenlive-24.08.1-x86_64.AppImage")" == "0|Added Kdenlive: type Kdenlive in the Core" && -x "$apps/kdenlive/kdenlive.AppImage" && -f "$HOME/Downloads/Kdenlive-24.08.1-x86_64.AppImage" ]] && grep -qx "Exec=$apps/kdenlive/kdenlive.AppImage" "$entries/takumi-own-kdenlive.desktop" && grep -qx "Icon=application-x-executable" "$entries/takumi-own-kdenlive.desktop"'
+
+check "--json, as Files reads it: the app on stdout, a refusal on stderr alone" 'out=$(commands/app/add --json "$HOME/Downloads/tool-2.0-linux-x64.tar.gz" 2>/dev/null) && [[ "$(jq -c "[.name, .again, (.entry | endswith(\"takumi-own-tool-studio.desktop\"))]" <<< "$out")" == "[\"Tool Studio\",true,true]" ]] && [[ -z "$(commands/app/add --json "$HOME/Downloads/docs.tar.gz" 2>/dev/null)" && "$(commands/app/add --json "$HOME/Downloads/docs.tar.gz" 2>&1 >/dev/null)" == "There is no program in docs.tar.gz" ]]'
+
+# Taken away by takumi app remove, by its name, asking first.
+check "no to the question changes nothing" '[[ "$(printf "no\n" | said commands/app/remove Obsidian)" == "3|Nothing changed" && -d "$apps/obsidian" ]]'
+check "removed: its folder, entry and icon go" '[[ "$(printf "yes\n" | said commands/app/remove Obsidian)" == "0|Removed Obsidian" && ! -e "$apps/obsidian" && ! -e "$entries/takumi-own-obsidian.desktop" && ! -e "$icons/256x256/apps/takumi-own-obsidian.png" ]]'
+check "and by its entry" '[[ "$(printf "yes\n" | said commands/app/remove takumi-own-kdenlive.desktop)" == "0|Removed Kdenlive" && ! -e "$apps/kdenlive" ]]'
+check "the downloads stay" '[[ -f "$HOME/Downloads/obsidian-1.7.7.tar.gz" && -f "$HOME/Downloads/Kdenlive-24.08.1-x86_64.AppImage" ]]'
+check "nothing was written outside the home" '[[ -z "$(find "$t" -path "$t/home" -prune -o -path "$t/make" -prune -o -path "$t/state" -prune -o -type f -newer "$FAKE/arch" -print 2>/dev/null | grep -v "^$t/bin/")" ]]'
+
+echo "   $n app add checks"
+exit $status

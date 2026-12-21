@@ -360,6 +360,23 @@ apps_term_remove() {
   rm -f "$apps_web_dir/takumi-term-$1.desktop"
 }
 
+# Apps added from a download (takumi app add): each in its own folder under ~/.local/share/takumi/apps, with an entry
+# takumi-own-<name>.desktop and, when it brought one, an icon named the same in your icon theme.
+apps_own_dir="$apps_data/takumi/apps"
+apps_own_list() {
+  local f slug
+  for f in "$apps_web_dir"/takumi-own-*.desktop; do
+    [[ -f "$f" ]] || continue
+    slug=${f##*/takumi-own-}; slug=${slug%.desktop}
+    printf '%s\t%s\t%s\n' "$slug" "$(apps_key "$f" Name)" "$(apps_key "$f" X-Takumi-Added)"
+  done
+}
+apps_own_remove() {
+  [[ -n "$1" && "$1" != *[/.]* ]] || return 2
+  rm -rf -- "${apps_own_dir:?}/$1"
+  rm -f "$apps_web_dir/takumi-own-$1.desktop" "$apps_icons/scalable/apps/takumi-own-$1.svg" "$apps_icons/256x256/apps/takumi-own-$1.png"
+}
+
 # apps_html_tags <page> <tag>: rel or name <tab> sizes or property <tab> type <tab> href or content, for each
 # <link> (tag "link") or <meta> (tag "meta") in a page.
 apps_html_tags() {
