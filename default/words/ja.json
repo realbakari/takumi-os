@@ -3688,5 +3688,11 @@
   "{who} is busy. Try again in a minute.": "{who} が混み合っています。1 分ほどしてからもう一度お試しください。",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} によると、今はリクエストが多すぎるか、アカウントのクレジットが残っていません。1 分ほどしてからもう一度お試しください。",
   "{why}. Hands carries on with the apps' named parts and keys.": "{why}。Hands はアプリの名前の付いた部品とキーで続けます。",
-  "Hands does not end your session; do that yourself.": "Hands はセッションを終了しません。ご自身で行ってください。"
+  "Hands does not end your session; do that yourself.": "Hands はセッションを終了しません。ご自身で行ってください。",
+  "Only {size} free": "空き容量は {size} だけです",
+  "Apps cannot save soon · press to free up space": "まもなくアプリが保存できなくなります · 押して空き容量を増やす",
+  "The disk is nearly full": "ディスクがほぼいっぱいです",
+  "{size} free · press to see what fills it": "空き {size} · 押して何が占めているかを見る",
+  "{app} still hears your microphone": "{app} はまだマイクを聞いています",
+  "{app} and {n} more still hear your microphone": "{app} ほか {n} 件がまだマイクを聞いています"
 }

@@ -38,7 +38,12 @@ the app forward at that message. An app that gave its message no default
 action has its own window brought forward instead, when one is open: the
 window whose app id is the message's desktop entry (or ends as it does, so
 `nautilus` finds `org.gnome.Nautilus`), else the one named as the app, the
-one used last among several. The right button puts the notice away. The
+one used last among several. The right button puts the notice away, and so does a flick: drag it
+sideways (a finger, or the pointer held down) or swipe two fingers across a
+touchpad, and it follows the hand, fading; let go past a third of its width,
+or with a quick throw, and it slides out of the Core the way it went and is
+put away. Short of that it settles back. With Reduce Motion it only fades
+with the hand and goes or stays at once. The
 messages behind it come next, newest first; one that waited a minute behind
 others is old news and goes.
 

@@ -75,6 +75,13 @@ None of these use Super, so they never meet Harmony's keys.
 | Shift+Previous | the media keys move to the previous app |
 | Alt+Play | pause every app that is playing |
 
+Muting the sound is not muting the microphone. When an app is hearing the
+microphone right now (a recording stream running, not muted, the microphone
+on; a recording of the desktop sound does not count), the Core says so under
+"Muted": "Zoom still hears your microphone", or "Zoom and 1 more", so a call
+never hears you without your knowing (`audio_hearing` in `lib/audio.sh`).
+Alt+Mute turns the microphone off.
+
 Any change of level also unmutes: turning the sound up means you want to
 hear it. Speakers set louder on one side (a balance chosen in an
 app's sound settings) keep that balance: the loudest side is the volume the

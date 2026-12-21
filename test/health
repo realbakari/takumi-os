@@ -198,5 +198,22 @@ check "open: an area it does not know is usage, 2" '[[ $rc == 2 ]]'
 if [[ -n $node_path ]]; then
   check "invalid checks preserve the last complete sample until recovery" '"$node_path" test/health-read.js'
 fi
+# ---- The disk running low comes to you once per level (commands/health/watch, takumi-health-watch.timer).
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "%s"; echo >> "%s"\n' "$FAKE/notices" "$FAKE/notices" > "$t/commands/notice/main"
+watch() { echo "$1" > "$FAKE/free-kib"; : > "$FAKE/notices"; "$repo/commands/health/watch"; }
+rm -f "$XDG_RUNTIME_DIR/takumi/health-space"
+watch 7000000;  check "7 GB free: no warning" '! [[ -s "$FAKE/notices" ]]'
+watch 4100000;  check "4.2 GB free: nearly full, a press from Storage" 'grep -q "^--open|health:storage|drive|The disk is nearly full|4.2 GB free · press to see what fills it|" "$FAKE/notices"'
+watch 4000000;  check "still under 5 GB: said once" '! [[ -s "$FAKE/notices" ]]'
+watch 800000;   check "under 1 GB: said again, louder" 'grep -q "|Only 819 MB free|Apps cannot save soon · press to free up space|" "$FAKE/notices"'
+watch 4100000;  check "back to 4 GB after 1 GB: nothing new" '! [[ -s "$FAKE/notices" ]]'
+watch 5500000;  check "5.6 GB: not yet clear (6 GB is), so nothing is reset" '[[ "$(cat "$XDG_RUNTIME_DIR/takumi/health-space")" == full ]]'
+watch 6500000;  check "6.7 GB free: the warnings reset" '[[ "$(cat "$XDG_RUNTIME_DIR/takumi/health-space")" == none ]]'
+watch 4100000;  check "and a later fill warns again" 'grep -q "The disk is nearly full" "$FAKE/notices"'
+mkdir -p "$t/nodf"; printf '#!/bin/sh\nexit 1\n' > "$t/nodf/df"; chmod +x "$t/nodf/df"; : > "$FAKE/notices"
+check "a disk that does not answer is no warning" 'PATH="$t/nodf:$PATH" "$repo/commands/health/watch" && ! [[ -s "$FAKE/notices" ]]'
+check "the session starts the timer, every ten minutes" 'grep -q "takumi-health-watch.timer" default/takumi-session && grep -qx "OnUnitActiveSec=10min" default/systemd/user/takumi-health-watch.timer && grep -qx "ExecStart=/usr/bin/takumi health watch" default/systemd/user/takumi-health-watch.service'
+check "a health: notice opens Computer Health at that area" 'grep -q "\"takumi\", \"health\", \"open\", f.open.slice(7)" shell/Sources/CoreState.qml'
+
 echo "   $n health checks against a fake computer"
 exit $status

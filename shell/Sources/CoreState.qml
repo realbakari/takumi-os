@@ -234,6 +234,8 @@ QtObject {
             if (f.act) f.act();
             // "window:<id>": the notice is about a window (an agent waiting for you): bring it forward.
             else if (/^window:[0-9]+$/.test(f.open)) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", f.open.slice(7)]);
+            // "health:<area>": the notice is about this computer (the disk running low): Computer Health at that area.
+            else if (/^health:[a-z]+$/.test(f.open)) Quickshell.execDetached(["takumi", "health", "open", f.open.slice(7)]);
             else if (f.open) Quickshell.execDetached(["gio", "open", f.open]);
             return;
         }

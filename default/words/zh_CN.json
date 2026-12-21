@@ -3682,5 +3682,11 @@
   "{who} is busy. Try again in a minute.": "{who} 正忙。请一分钟后重试。",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} 表示目前请求过多，或账户余额不足。请一分钟后重试。",
   "{why}. Hands carries on with the apps' named parts and keys.": "{why}。Hands 将通过应用中已命名的部件和按键继续。",
-  "Hands does not end your session; do that yourself.": "Hands 不会结束你的会话，请自己操作。"
+  "Hands does not end your session; do that yourself.": "Hands 不会结束你的会话，请自己操作。",
+  "Only {size} free": "仅剩 {size} 可用",
+  "Apps cannot save soon · press to free up space": "应用很快将无法保存 · 按下以释放空间",
+  "The disk is nearly full": "磁盘快满了",
+  "{size} free · press to see what fills it": "可用 {size} · 按下查看占用内容",
+  "{app} still hears your microphone": "{app} 仍能听到你的麦克风",
+  "{app} and {n} more still hear your microphone": "{app} 等另外 {n} 个应用仍能听到你的麦克风"
 }

@@ -3763,5 +3763,11 @@
   "{who} is busy. Try again in a minute.": "{who} est surchargé. Réessayez dans une minute.",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} signale trop de requêtes pour l'instant, ou le compte n'a plus de crédit. Réessayez dans une minute.",
   "{why}. Hands carries on with the apps' named parts and keys.": "{why}. Hands continue avec les éléments nommés et les touches des apps.",
-  "Hands does not end your session; do that yourself.": "Hands ne met pas fin à votre session ; faites-le vous-même."
+  "Hands does not end your session; do that yourself.": "Hands ne met pas fin à votre session ; faites-le vous-même.",
+  "Only {size} free": "Plus que {size} libres",
+  "Apps cannot save soon · press to free up space": "Bientôt les apps ne pourront plus enregistrer · appuyez pour libérer de l’espace",
+  "The disk is nearly full": "Le disque est presque plein",
+  "{size} free · press to see what fills it": "{size} libres · appuyez pour voir ce qui le remplit",
+  "{app} still hears your microphone": "{app} entend toujours votre micro",
+  "{app} and {n} more still hear your microphone": "{app} et {n} autres entendent toujours votre micro"
 }

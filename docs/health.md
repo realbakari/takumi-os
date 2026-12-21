@@ -64,6 +64,16 @@ when Takumi is installed. A computer without a battery, without sensors (a
 virtual machine, some desktops) or whose disks were never asked says so in
 words, in grey.
 
+The disk running low is the one thing that comes to you without the window
+open: `takumi-health-watch.timer`, started with the session, runs `takumi
+health watch` every ten minutes. Under 5 GB free the Core says "The disk is
+nearly full", with how much is left; under 1 GB it says it once more ("Only
+819 MB free · Apps cannot save soon"). A press on either opens this window at
+Storage. Each level speaks once, and both are forgotten only when 6 GB are
+free again, so a disk wavering at the edge does not repeat itself; a restart
+forgets them too. The emptiest of `/` and your home counts, when they are
+apart.
+
 A verb that is a conversation ([commands.md](commands.md), `converse`) runs
 in place of the part: its steps listed as they come, a question with **Yes,
 go ahead** and **No** when it asks one, its last word, and **Done**. A
@@ -131,6 +141,7 @@ takumi health open [area]          the window, at that part (hidden: the app row
 takumi health report [--serials] [--to <file>]
 takumi health disks                ask the disks, keep the answer (hidden; asks for the password)
 takumi health space                what fills the disk, as JSON (hidden)
+takumi health watch                warn once when the disk runs low (hidden; its timer runs it)
 ```
 
 Exit status: 0 · 1 a library or the window is missing · 2 usage. `takumi

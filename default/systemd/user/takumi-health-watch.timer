@@ -1,0 +1,9 @@
+[Unit]
+Description=Takumi: look at the disk's free space every ten minutes
+
+[Timer]
+OnStartupSec=3min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

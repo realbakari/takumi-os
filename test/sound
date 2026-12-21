@@ -289,7 +289,23 @@ reset; commands/audio/volume 40 >/dev/null
 check "a level, unmuted" 'called "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 40%" && called "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"'
 reset; echo "Volume: 0.65 [MUTED]" > "$FAKE/sink"
 out=$(commands/audio/volume mute)
-check "mute: the other of muted and not, said ($out)" '[[ "$out" == Muted ]] && called "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" && noticed "mute|Muted||0|"'
+check "mute while Zoom hears the microphone: muted, and Zoom named ($out)" '[[ "$out" == "Muted · Zoom still hears your microphone" ]] && called "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" && noticed "mute|Muted|Zoom still hears your microphone|0|"'
+reset; echo "Volume: 0.65 [MUTED]" > "$FAKE/sink"; echo "Volume: 1.00 [MUTED]" > "$FAKE/source"
+out=$(commands/audio/volume mute)
+check "the microphone off too: just muted ($out)" '[[ "$out" == Muted ]] && noticed "mute|Muted||0|"'
+reset; echo "Volume: 0.65 [MUTED]" > "$FAKE/sink"
+jq 'map(select(.id != 71))' "$t/dump.orig" > "$FAKE/dump.json"
+out=$(commands/audio/volume mute)
+check "nothing hears the microphone (a desktop recording is not it): just muted ($out)" '[[ "$out" == Muted ]] && noticed "mute|Muted||0|"'
+reset; echo "Volume: 0.65 [MUTED]" > "$FAKE/sink"
+jq 'map(if .id == 72 then .info.props |= (del(."stream.capture.sink") | .["application.name"] = "Discord") else . end) | . + [.[] | select(.id == 71) | .id = 74 | .info.props["application.name"] = "Zoom"]' "$t/dump.orig" > "$FAKE/dump.json"
+out=$(commands/audio/volume mute)
+check "two apps hear it, Zoom twice: one named, one more ($out)" '[[ "$out" == "Muted · Zoom and 1 more still hear your microphone" ]]'
+reset; echo "Volume: 0.65 [MUTED]" > "$FAKE/sink"
+jq 'map(if .id == 71 then .info.state = "idle" else . end)' "$t/dump.orig" > "$FAKE/dump.json"
+out=$(commands/audio/volume mute)
+check "a paused recording does not hear: just muted ($out)" '[[ "$out" == Muted ]]'
+cp "$t/dump.orig" "$FAKE/dump.json"
 for bad in "loud" "up --loud" "40 --fine" "120" ""; do
   # shellcheck disable=SC2086 # the words are meant to split
   rc=0; commands/audio/volume $bad >/dev/null 2>&1 || rc=$?

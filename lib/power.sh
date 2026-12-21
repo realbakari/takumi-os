@@ -642,10 +642,31 @@ power_app_name() {
   printf '%s\n' "${name:-${2:-An app}}"
 }
 
+# power_once <what in words>: one leaving at a time. A second Shut down, Restart or Log out while one is under way
+# (asking the apps to close, the goodbye) joins it and ends at once, instead of asking every app twice and showing
+# the goodbye again. The first holds $power_run/takumi/leaving with its number until it exits; a leaving that died
+# without letting go is noticed (the number gone, or used again by another program) and taken over.
+power_once() {
+  local f="$power_run/takumi/leaving" pid
+  mkdir -p "${f%/*}"
+  if ! ( set -o noclobber; echo "$$" > "$f" ) 2>/dev/null; then
+    pid=$(cat "$f" 2>/dev/null || true)
+    if [[ "$pid" =~ ^[0-9]+$ ]] && [[ "$(ps -p "$pid" -o args= 2>/dev/null || true)" == *power* ]]; then
+      echo "takumi: already leaving; this $1 joins it" >&2
+      exit 0
+    fi
+    rm -f "$f"
+    ( set -o noclobber; echo "$$" > "$f" ) 2>/dev/null || exit 0
+  fi
+  # shellcheck disable=SC2064  # the path now, not when the trap runs
+  trap "rm -f '$f'" EXIT
+}
+
 # power_leave <what to do in words, "shut down"> : close the apps first; when one stays, say so in the Core and
 # stop (exit 3), leaving the computer as it is.
 power_leave() {
   local left n words
+  power_once "$1"
   left=$(power_close_apps) && return 0
   n=$(grep -c . <<< "$left" || true)
   words=$(head -n 1 <<< "$left"); (( n > 1 )) && words="$words and $((n - 1)) more"

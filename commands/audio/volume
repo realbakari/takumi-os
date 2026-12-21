@@ -10,7 +10,7 @@ set -euo pipefail
 # The volume keys run this (Alt for --fine, Shift for --max and --min), so it asks wpctl and never reads the
 # whole graph. Any change of level also unmutes: a person who turns it up wants to hear it. Exit 1 when sound
 # is not running, 2 for words it does not know.
-for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; break; }; done
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/audio.sh" ]] && { . "$l/audio.sh"; . "$l/words.sh"; break; }; done
 declare -F audio_level >/dev/null || { echo "takumi: the sound library is missing" >&2; exit 1; }
 usage() { echo "usage: takumi audio volume <0-100|up|down|mute|unmute> [--fine|--max|--min]" >&2; exit 2; }
 what=${1:-}; how=${2:-}
@@ -81,7 +81,14 @@ now=$(audio_level sink) || audio_fail 1 "Sound is not running"
 read -r pct muted <<< "$now"
 [[ -z "$shown" ]] || pct=$shown   # the loudest channel, which is the volume when they differ"
 if [[ $muted == yes ]]; then
-  takumi notice mute "Muted" "" 0 >/dev/null 2>&1 || true; echo "Muted"
+  # The sound off is not the microphone off: an app still hearing it is named, so a call never hears you unawares.
+  hearing=$(audio_hearing 2>/dev/null || true) heard=""
+  if [[ -n "$hearing" ]]; then
+    n=$(grep -c . <<< "$hearing"); first=$(head -n 1 <<< "$hearing")
+    if (( n > 1 )); then heard=$(words "{app} and {n} more still hear your microphone" app="$first" n="$((n - 1))")
+    else heard=$(words "{app} still hears your microphone" app="$first"); fi
+  fi
+  takumi notice mute "Muted" "$heard" 0 >/dev/null 2>&1 || true; echo "Muted${heard:+ · $heard}"
 else
   takumi notice vol "Volume" "" "$pct" >/dev/null 2>&1 || true; echo "Volume $pct%"
 fi

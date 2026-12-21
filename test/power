@@ -569,6 +569,24 @@ check "it is brought to the front and named in the Core ($out)" 'grep -q "focus-
 echo '[]' > "$FAKE/windows"
 rc=0; takumi power logout >/dev/null 2>&1 || rc=$?
 check "nothing open: logging out goes straight on" '[[ $rc == 0 ]] && grep -q "action quit --skip-confirmation" "$FAKE/calls" && ! grep -q close-window "$FAKE/calls"'
+# One leaving at a time (power_once): a second press while one is under way joins it and does nothing more.
+lv=$XDG_RUNTIME_DIR/takumi/leaving
+check "a leaving that ended lets go of its mark" '! [[ -e "$lv" ]]'
+printf '#!/bin/sh\nsleep 30; :\n' > "$t/power-wait"; chmod +x "$t/power-wait"; "$t/power-wait" & held=$!
+mkdir -p "${lv%/*}"; echo "$held" > "$lv"; : > "$FAKE/calls"
+echo '[{"id":4,"app_id":"firefox","title":"News"}]' > "$FAKE/windows"
+rc=0; out=$(takumi power off 2>&1) || rc=$?
+check "a second Shut down while one is under way joins it: nothing asked twice ($out)" '[[ $rc == 0 && "$out" == *"already leaving"* ]] && ! grep -q "close-window\|systemctl" "$FAKE/calls" && [[ "$(cat "$lv")" == "$held" ]]'
+rc=0; takumi power restart >/dev/null 2>&1 || rc=$?
+check "and so does a Restart" '[[ $rc == 0 ]] && ! grep -q "systemctl reboot" "$FAKE/calls"'
+kill "$held" 2>/dev/null; wait "$held" 2>/dev/null || true
+: > "$FAKE/calls"; echo '[]' > "$FAKE/windows"
+rc=0; takumi power off >/dev/null 2>&1 || rc=$?
+check "a leaving that died without letting go is taken over" '[[ $rc == 0 ]] && grep -q "systemctl poweroff" "$FAKE/calls" && ! [[ -e "$lv" ]]'
+sleep 30 & other=$!; echo "$other" > "$lv"; : > "$FAKE/calls"; rc=0; takumi power off >/dev/null 2>&1 || rc=$?
+kill "$other" 2>/dev/null; wait "$other" 2>/dev/null || true
+check "a number used again by another program is not a leaving" '[[ $rc == 0 ]] && grep -q "systemctl poweroff" "$FAKE/calls"'
+rm -f "$lv"
 
 # The goodbye: with a session shell that answers, the splash's picture comes first (core farewell), then logind; a
 # refusal lifts it with the reason (core stay). Without one, the command acts at once.

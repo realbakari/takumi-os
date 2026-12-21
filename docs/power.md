@@ -286,6 +286,12 @@ then nothing goes off. That window comes to the front, the Core says "Text
 Editor still open · Save or close it, then shut down again", and the command
 exits 3. Run it again once you have answered.
 
+One leaving runs at a time (`power_once`). A second Shut down, Restart or Log
+out pressed while one is under way, asking the apps or saying goodbye, joins
+it: it exits 0 at once, without asking the apps again or showing the goodbye
+twice. The one under way holds `$XDG_RUNTIME_DIR/takumi/leaving` with its
+process number until it ends; a mark left by one that died is taken over.
+
 Once the apps have closed, the desktop says goodbye before logind is asked
 (`power_go`): the boot splash's picture fades over every screen and holds
 about a second ([boot.md](boot.md)). If logind refuses, the picture lifts,

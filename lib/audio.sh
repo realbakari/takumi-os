@@ -108,6 +108,17 @@ audio_streams() {
        monitor: (prop("stream.capture.sink") | truthy)}'
 }
 
+# audio_hearing: the apps hearing the microphone right now, one name a line, each once: a recording stream that is
+# running, not muted and not a recording of the desktop sound, while the microphone itself is on. Nothing when the
+# microphone is off or nothing records. Muting the sound says so (takumi audio volume mute): the sound off is not
+# the microphone off, and a call still hears you.
+audio_hearing() {
+  local mic
+  mic=$(audio_level source) || return 0
+  [[ "${mic#* }" == no ]] || return 0
+  audio_dump | audio_streams | jq -r 'select(.dir == "in" and .running and (.muted | not) and (.monitor | not)) | .app' | awk '!seen[$0]++'
+}
+
 # The device line for <out|in> <id|name>: the PipeWire id, the node name, or the plain name or description
 # in any case; failing those, the first plain name that starts with it ("hdmi" finds "HDMI 1"). Device
 # lines on stdin; prints nothing when none matches.

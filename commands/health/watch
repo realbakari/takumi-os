@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+: <<'ABOUT'
+summary: Warn once when the disk runs low: under 5 GB free, and again under 1 GB, a press away from what fills it
+risk: 0
+hidden: yes
+ABOUT
+set -euo pipefail
+# Run every ten minutes by takumi-health-watch.timer (started by takumi-session). Computer Health already says the
+# disk waits on you; this is the one time it comes to you, before an app cannot save. Each level warns once: the
+# level warned about is kept in $XDG_RUNTIME_DIR/takumi/health-space and goes back to none only when 6 GB are free
+# again, so a disk wavering around 5 GB warns once. The emptiest of / and your home counts, when they are apart.
+# A press on the notice opens Computer Health at Storage (health:storage, shell/Sources/CoreState.qml).
+# Exit status: 0 always (a disk that does not answer is not a warning). See docs/health.md.
+here=$(dirname "$(readlink -f "$0")")
+for l in "$here/../../lib" /usr/share/takumi/lib; do [[ -f "$l/health.sh" ]] && { . "$l/health.sh"; . "$l/words.sh"; break; }; done
+declare -F health_size >/dev/null && declare -F words >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }
+
+low=${TAKUMI_SPACE_LOW:-5000000000} full=${TAKUMI_SPACE_FULL:-1000000000} clear=${TAKUMI_SPACE_CLEAR:-6000000000}
+state="${XDG_RUNTIME_DIR:-/tmp}/takumi/health-space"
+free=$(df -Pk / "$HOME" 2>/dev/null | awk 'NR > 1 && $4 ~ /^[0-9]+$/ && ($4 + 0 < m + 0 || m == "") { m = $4 } END { if (m != "") print m * 1024 }') || free=""
+[[ "$free" =~ ^[0-9]+$ ]] || exit 0
+warned=$(cat "$state" 2>/dev/null || true)
+case "$warned" in low | full) ;; *) warned=none ;; esac
+
+now=none
+if (( free < full )); then now=full; elif (( free < low )); then now=low; fi
+save() { mkdir -p "${state%/*}"; printf '%s\n' "$1" > "$state"; }
+if [[ $now == none ]]; then
+  (( free >= clear )) && [[ $warned != none ]] && save none
+  exit 0
+fi
+# Already said for this level, or for a worse one.
+[[ $warned == full || $warned == "$now" ]] && exit 0
+size=$(health_size "$free")
+if [[ $now == full ]]; then
+  title=$(words "Only {size} free" size="$size"); detail=$(words "Apps cannot save soon · press to free up space")
+else
+  title=$(words "The disk is nearly full"); detail=$(words "{size} free · press to see what fills it" size="$size")
+fi
+takumi notice --open health:storage drive "$title" "$detail" -1 12 >/dev/null 2>&1 || true
+save "$now"

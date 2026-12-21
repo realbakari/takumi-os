@@ -1,0 +1,7 @@
+[Unit]
+Description=Takumi: warn once when the disk runs low (takumi health watch)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/takumi health watch
+Nice=10

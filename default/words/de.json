@@ -3781,5 +3781,11 @@
   "{who} is busy. Try again in a minute.": "{who} ist ausgelastet. Versuch es in einer Minute noch einmal.",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} meldet gerade zu viele Anfragen, oder das Konto hat kein Guthaben mehr. Versuch es in einer Minute noch einmal.",
   "{why}. Hands carries on with the apps' named parts and keys.": "{why}. Hands macht mit den benannten Teilen und den Tasten der Apps weiter.",
-  "Hands does not end your session; do that yourself.": "Hands beendet deine Sitzung nicht; das machst du selbst."
+  "Hands does not end your session; do that yourself.": "Hands beendet deine Sitzung nicht; das machst du selbst.",
+  "Only {size} free": "Nur noch {size} frei",
+  "Apps cannot save soon · press to free up space": "Apps können bald nicht mehr speichern · drücken, um Platz zu schaffen",
+  "The disk is nearly full": "Der Datenträger ist fast voll",
+  "{size} free · press to see what fills it": "{size} frei · drücken, um zu sehen, was ihn füllt",
+  "{app} still hears your microphone": "{app} hört dein Mikrofon noch",
+  "{app} and {n} more still hear your microphone": "{app} und {n} weitere hören dein Mikrofon noch"
 }

@@ -3834,5 +3834,11 @@
   "{who} is busy. Try again in a minute.": "{who} ina shughuli nyingi. Jaribu tena baada ya dakika moja.",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} inasema kuna maombi mengi mno kwa sasa, au akaunti haina salio. Jaribu tena baada ya dakika moja.",
   "{why}. Hands carries on with the apps' named parts and keys.": "{why}. Hands inaendelea na sehemu zenye majina na vitufe vya programu.",
-  "Hands does not end your session; do that yourself.": "Hands haimalizi kipindi chako; fanya hivyo mwenyewe."
+  "Hands does not end your session; do that yourself.": "Hands haimalizi kipindi chako; fanya hivyo mwenyewe.",
+  "Only {size} free": "Zimebaki {size} tu",
+  "Apps cannot save soon · press to free up space": "Programu hazitaweza kuhifadhi hivi karibuni · bonyeza ili kupata nafasi",
+  "The disk is nearly full": "Diski inakaribia kujaa",
+  "{size} free · press to see what fills it": "{size} wazi · bonyeza kuona kinachoijaza",
+  "{app} still hears your microphone": "{app} bado inasikia maikrofoni yako",
+  "{app} and {n} more still hear your microphone": "{app} na {n} zaidi bado zinasikia maikrofoni yako"
 }

@@ -124,6 +124,26 @@ Rectangle {
     assert not root.property("result")
     QTest.mouseClick(view, Qt.RightButton, Qt.NoModifier, p)
     assert root.property("result") == "dismiss"
+    # Flicked away: a drag sideways carries it and fades it; let go short of a third
+    # of its width and it settles back, untouched; past it, it is put away. Neither
+    # drag is a press on the notice.
+    def drag(dx):
+        root.setProperty("result", "")
+        start = card.mapToScene(QPoint(22, 24)).toPoint()
+        QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, start)
+        for step in range(1, 11):
+            QTest.mouseMove(view, start + QPoint(round(dx * step / 10), 0))
+            QTest.qWait(30)
+        moved = card.property("flick")
+        QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, start + QPoint(dx, 0))
+        QTest.qWait(400)
+        return moved
+    moved = drag(40)
+    assert moved > 20 and card.property("fade") < 1, (moved, card.property("fade"))
+    assert root.property("result") == "" and card.property("flick") == 0, (root.property("result"), card.property("flick"))
+    drag(-round(card.width() * 0.6))
+    assert root.property("result") == "dismiss", root.property("result")
+    assert card.property("flick") == 0
     view.resize(320, 200)
     root.simple()
     QTest.qWait(150)

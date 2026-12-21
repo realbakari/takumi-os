@@ -3,7 +3,8 @@
 // of its messages waiting, a picture (a screenshot), a colour (an icon written as "#5ad7ff"), a meter, a
 // one-time code to copy, the app's own buttons, and "3 more" when others wait behind it. The pointer resting
 // on it keeps it. A press acts on it (opens what it is about, or the app's default action), the right button
-// puts it away, "3 more" brings the next one. See docs/notifications.md.
+// puts it away, and so does a flick sideways (a drag, or two fingers on a touchpad); "3 more" brings the next one.
+// See docs/notifications.md.
 import QtQuick
 import QtQuick.Window
 import Quickshell
@@ -97,7 +98,58 @@ Item {
         try { if (typeof notice.Accessible.announce === "function") notice.Accessible.announce(words); } catch (e) {}
     }
     onVisibleChanged: if (visible) speak()
-    Connections { target: notice.core; function onNoticeSerialChanged() { notice.speak(); } }
+    Connections { target: notice.core; function onNoticeSerialChanged() { flickOut.stop(); settle.stop(); notice.flick = 0; notice.speak(); } }
+
+    // Flicked away. A drag sideways (a finger, or the pointer held down) or two fingers swiped on a touchpad carry
+    // the notice with the hand, fading as it goes; let go past a third of its width, or with a quick throw, and it
+    // leaves the way it was thrown and is put away; short of that it settles back. The Core's capsule clips it, so
+    // it slides out of the Core, never over the bar. With Reduce Motion it does not travel: it only fades with the
+    // hand, and goes or comes back at once.
+    property real flick: 0
+    readonly property real shift: Style.reduceMotion ? 0 : flick
+    readonly property real fade: 1 - 0.85 * Math.min(1, Math.abs(flick) / Math.max(1, width * 0.5))
+    readonly property real throwSpeed: Style.space(900)   // px a second: a quick throw goes whatever the distance
+    function letGo(velocity) {
+        const far = Math.abs(flick) > width / 3;
+        const thrown = Math.abs(velocity) > throwSpeed && Math.sign(velocity) === Math.sign(flick);
+        if (flick !== 0 && (far || thrown)) {
+            flickOut.to = (flick < 0 ? -1 : 1) * width;
+            flickOut.start();
+        } else {
+            settle.start();
+            notice.core.holdNotice(hoverArea.containsMouse);
+        }
+    }
+    NumberAnimation {
+        id: flickOut
+        target: notice; property: "flick"
+        duration: Style.exit
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeExit
+        onFinished: { notice.core.dismissNotice(); notice.flick = 0; }
+    }
+    NumberAnimation {
+        id: settle
+        target: notice; property: "flick"; to: 0
+        duration: Style.enter
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeMove
+    }
+    // Two fingers sideways on a touchpad: the notice follows them, and when they rest (no movement for 140 ms) it
+    // is let go as a drag is. An up or down swipe is left alone.
+    WheelHandler {
+        acceptedDevices: PointerDevice.TouchPad
+        orientation: Qt.Horizontal
+        target: null
+        onWheel: event => {
+            const dx = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x / 8;
+            if (dx === 0 || Math.abs(event.angleDelta.x) < Math.abs(event.angleDelta.y)) { event.accepted = false; return; }
+            if (flickOut.running) return;
+            settle.stop();
+            if (!swipeRest.running) notice.core.holdNotice(true);
+            notice.flick += dx;
+            swipeRest.restart();
+        }
+    }
+    Timer { id: swipeRest; interval: 140; onTriggered: notice.letGo(0) }
 
     Rectangle {
         visible: notice.failed
@@ -108,7 +160,7 @@ Item {
         border.color: Theme.withAlpha(Theme.danger, 0.7)
     }
 
-    // A press acts on the notice; the right or middle button puts it away.
+    // A press acts on the notice; the right or middle button puts it away, and so does a drag sideways.
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -119,11 +171,26 @@ Item {
             if (mouse.button === Qt.LeftButton) notice.core.activateNotice();
             else notice.core.dismissNotice();
         }
+        // Here, not on the notice, so it sees the press before this area takes it, and a drag past the threshold
+        // takes the press over: the drag never becomes a press on the notice.
+        DragHandler {
+            id: flickDrag
+            target: null
+            yAxis.enabled: false
+            acceptedButtons: Qt.LeftButton
+            onActiveChanged: {
+                if (active) { flickOut.stop(); settle.stop(); notice.core.holdNotice(true); }
+                else notice.letGo(centroid.velocity.x);
+            }
+            onActiveTranslationChanged: if (active) notice.flick = activeTranslation.x
+        }
     }
 
     Row {
         id: row
         x: Style.corePadLeft + Style.space(2)
+        transform: Translate { x: notice.shift }
+        opacity: notice.fade
         height: Math.max(Style.coreHeight, words.height + Style.stepGroup * 2)
         spacing: Style.stepGroup
 
@@ -251,6 +318,8 @@ Item {
     Flow {
         id: controls
         spacing: Style.stepSnug
+        transform: Translate { x: notice.shift }
+        opacity: notice.fade
         x: notice.stacked ? row.x : row.x + Math.ceil(row.width) + row.spacing
         y: notice.stacked ? row.height : Math.round((row.height - implicitHeight) / 2)
         width: notice.stacked ? notice.room : notice.controlsWidth
@@ -292,6 +361,7 @@ Item {
     // The pointer resting anywhere on the notice keeps it. On top and taking no button, so presses reach the
     // notice and its buttons below.
     MouseArea {
+        id: hoverArea
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
