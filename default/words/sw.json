@@ -3833,5 +3833,6 @@
   "{who} has no model {model} for this key.": "{who} haina modeli {model} kwa ufunguo huu.",
   "{who} is busy. Try again in a minute.": "{who} ina shughuli nyingi. Jaribu tena baada ya dakika moja.",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} inasema kuna maombi mengi mno kwa sasa, au akaunti haina salio. Jaribu tena baada ya dakika moja.",
-  "{why}. Hands carries on with the apps' named parts and keys.": "{why}. Hands inaendelea na sehemu zenye majina na vitufe vya programu."
+  "{why}. Hands carries on with the apps' named parts and keys.": "{why}. Hands inaendelea na sehemu zenye majina na vitufe vya programu.",
+  "Hands does not end your session; do that yourself.": "Hands haimalizi kipindi chako; fanya hivyo mwenyewe."
 }

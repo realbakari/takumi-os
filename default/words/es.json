@@ -3766,5 +3766,6 @@
   "{who} has no model {model} for this key.": "{who} no tiene el modelo {model} para esta clave.",
   "{who} is busy. Try again in a minute.": "{who} tiene demasiada carga. Vuelve a intentarlo en un minuto.",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} dice que hay demasiadas solicitudes por ahora, o que la cuenta se quedó sin crédito. Vuelve a intentarlo en un minuto.",
-  "{why}. Hands carries on with the apps' named parts and keys.": "{why}. Hands sigue con las partes con nombre y las teclas de las apps."
+  "{why}. Hands carries on with the apps' named parts and keys.": "{why}. Hands sigue con las partes con nombre y las teclas de las apps.",
+  "Hands does not end your session; do that yourself.": "Hands no cierra tu sesión; hazlo tú."
 }

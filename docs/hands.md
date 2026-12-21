@@ -65,6 +65,17 @@ Reduce Motion its pointer jumps instead of travelling.
   Enter sends now · Esc stops", counting down three seconds (kept by the engine;
   the Core only shows it) before it goes on by itself unless "Always ask first" is on (`takumi hands confirm always`). A
   sent message says it cannot be unsent.
+- **A yes covers that one act.** Hands keeps what you said yes to: the button (its id, role and name), or the
+  window and the point, the keys, or a hash of the text. Just before it acts it checks that what is about to run
+  is still that; if the screen turned it into something else (the button under the pointer now reads Delete), it
+  asks you again about what is there now. A yes is never used for a later act, even the same one again.
+- **It never ends your session.** Logging out, shutting down, restarting, sleeping, hibernating and locking are
+  yours: Hands refuses them at once, asks nothing, and says "Hands does not end your session; do that yourself."
+  That covers Takumi's lock and quit keys (`Super+L`, `Super+Shift+Ctrl+Q`), `Ctrl+Alt+Delete`, the power and
+  sleep keys, any key your own niri config binds to `quit` or to a lock, sleep or power-off line, buttons named
+  "Shut Down…" or "Lock Screen" anywhere and "Log Out", "Restart" or "Sleep" in the system's own windows, the
+  same in a menu, a typed or filled line such as `systemctl poweroff`, and the commands `takumi power off`,
+  `restart`, `logout`, `sleep`, `hibernate now` and `takumi lock`.
 - **Takumi commands** keep their risk: risk 0 runs, risk 1 and 2 ask in the
   Core exactly as the assistant does ([intent.md](intent.md)).
 - **Passwords, card numbers and codes** it never types: it stops and asks you
@@ -95,7 +106,25 @@ says that apps already open show Hands their parts once reopened.
 
 It looks again after every act: a screenshot of the screen it works on,
 scaled to at most 1280 pixels wide, with the focused window's named parts and
-the list of windows from niri.
+the list of windows from niri. The parts are read fresh from each app, never
+from a copy kept by the accessibility library.
+
+**It checks again just before each act**, without a new screenshot:
+
+- a part to press, fill or choose must still be the same one, showing and
+  enabled, with the same role and name, where it was or moved only a little
+  (then Hands presses its new centre);
+- a press or drag at a point from the screenshot needs the same window under
+  that point and the same window in front, at the same place, as niri listed
+  them in the look;
+- keys and typed text go only to the window that was in front when they were
+  planned. Hands sends them in batches (eight keys, 32 characters) and checks
+  before each one; if another window came in front, the rest is not sent.
+
+When something changed it does nothing and looks again. A part to press that
+is cut off at the edge of a scrolled list is scrolled into view first, by the
+app's own toolkit where it can (GTK 4, Qt, Firefox, Chromium) or by giving it
+the focus (GTK 3), and pressed where it then is.
 
 ## The engine
 
@@ -203,6 +232,45 @@ Takumi commands of risk 1 or 2 ask first, as the assistant's do; one that
 needs `sudo` or a terminal opens in one after your yes. When the screen
 locks, Hands stops.
 
+**Just before each act** the engine reads the screen again, cheaply: the
+target part's states, role, name and extents through AT-SPI (0.3 to 0.4 ms in
+the VM's GTK 3 window), and niri's window list (`see.glance()`, one `niri msg`
+call) or the focused window (`see.focus_now()`, one call, before every batch of
+keys). A part that moved by at most 32 pixels is still the one planned on; a
+window that moved by more than 2 is not. What changed goes back to the model
+as "Not done: … look again", and the rest of that turn is not done either.
+
+**A held act** keeps your yes as the exact act (`fp()` in the engine: the
+part's id, role and name, or the window and point, the keys, or a hash of the
+text) until it runs. Right before it runs the engine checks again: when the
+target is gone, it looks again; when it is the same object under another name,
+it asks you again, up to three times. The yes is dropped when the act ends,
+done or not.
+
+**Never the end of the session.** The engine refuses, before anything else, a
+key whose chord is in its list (Takumi's binds in `defaults.kdl`, the console's,
+the XF86 power keys, and the chords the home's `~/.config/niri/config.kdl` and
+`~/.config/niri/takumi/*.kdl` bind to `quit` or to a lock, sleep or power-off
+line, read when Hands starts), a part whose name reads so, a typed or filled
+line that runs such a command, and the tools `power_off`, `power_restart`,
+`power_logout`, `power_sleep`, `power_hibernate now`, `lock_main`, `session_*`
+and `settings_erase`. Each refusal is a line in the record
+(`{"refused", "why": "session"}`), and the words go to the Core as Hands'
+reply. The commands themselves hold the line too: `takumi power off`,
+`restart`, `logout`, `sleep`, `hibernate now` and `takumi lock` refuse with the
+same words while Hands is on and its own last act (the `own` file) was under
+1.5 s ago ([lib/hands-own.sh](../lib/hands-own.sh)), so a press Hands made on
+the Core's own Shut down, or Enter on a Palette row it typed, ends nothing;
+yours always go through.
+
+**Fresh reads.** In at-spi2-core 2.62, libatspi keeps no copy of what apps say in
+a process that runs no AT-SPI event loop, as the engine does not, until a call
+turns caching on; `see.py` clears whatever it holds (`clear_cache`, 0.03 ms)
+before listing the apps, before each walk and before each recheck, and never
+sets a cache mask: a mask set on one app turned caching on for every other
+app, whose reads then went stale, and one set on the desktop kept an app started
+later from being found.
+
 **You first.** The Core watches for input that is not Hands' own (an idle
 monitor reset outside the moments Hands presses), writes `touched`, and the
 engine pauses before its next act.
@@ -219,9 +287,15 @@ thirty sessions), never the pictures or the sound.
 order of acts, a held send that waits for the answer, a touch that pauses,
 the stop, the inbox read mid-act, the record in Earlier, nothing of the
 screen kept, a secret field refused, teaching, both engines' requests against
-recorded answers. `test/hands-act` checks the eyes and hands against recorded
-trees and a fake Wayland, and in the VM drives a real GTK window through
-AT-SPI. The overlay is rendered offscreen with each kind of drawing.
+recorded answers, a target that moved or vanished between the look and the
+act, focus moving mid-sequence, every kind of session-ending key, button,
+typed line and command refused, and a yes that no longer matches or is
+offered for a second act. `test/hands-act` checks the eyes and hands against
+recorded trees and a fake Wayland: the recheck, niri's cheap calls, keys in
+batches, the cache cleared before a walk, a clipped part scrolled into view
+before it is pressed; in the VM it drives a real GTK window through AT-SPI,
+renames a button and sees it at once, and presses a row cut off by its
+scrolled list after bringing it into view. The overlay is rendered offscreen with each kind of drawing.
 The virtual pointer itself needs a running niri; it is checked by hand.
 
 ## Not done
@@ -235,3 +309,9 @@ The virtual pointer itself needs a running niri; it is checked by hand.
   Hands stops.
 - Apps that name nothing (some games, some Electron apps without their
   accessibility switch) are worked by pointer and keys only.
+- The checks before an act see niri's windows, not the shell's own surfaces:
+  a press on the Core or the bar at a point is checked against the window
+  beneath it (the Core's power entries are still refused, by the commands
+  they run).
+- Parts scrolled wholly out of a window are not listed, so they cannot be
+  pressed by name until Hands scrolls to them by keys or the pointer.

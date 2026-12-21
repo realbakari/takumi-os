@@ -7,6 +7,7 @@ Each line is one JSON object with its time ("t", epoch seconds):
   {"act": "Hands pressed Send in Mail", "kind", "app", "target"}   an act on the computer, as Earlier shows it
   {"act": "Hands ran takumi theme set ember", "kind": "command", "ran", "status", "undo", "undo_argv"}
   {"asked": question, "why", "answer": yes|no|timeout|stopped}       a question Hands waited on
+  {"refused": "takumi power off", "why": "session"}                  an act refused with no question asked
   {"end": why}                           the session ended
 Never a picture, never a key, never what was typed into a secret field (Hands refuses to type those).
 lib/earlier.sh reads the act lines as moments of the day, with Undo for a command that can be put back.

@@ -3687,5 +3687,6 @@
   "{who} has no model {model} for this key.": "{who} には、このキーで使えるモデル {model} がありません。",
   "{who} is busy. Try again in a minute.": "{who} が混み合っています。1 分ほどしてからもう一度お試しください。",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} によると、今はリクエストが多すぎるか、アカウントのクレジットが残っていません。1 分ほどしてからもう一度お試しください。",
-  "{why}. Hands carries on with the apps' named parts and keys.": "{why}。Hands はアプリの名前の付いた部品とキーで続けます。"
+  "{why}. Hands carries on with the apps' named parts and keys.": "{why}。Hands はアプリの名前の付いた部品とキーで続けます。",
+  "Hands does not end your session; do that yourself.": "Hands はセッションを終了しません。ご自身で行ってください。"
 }

@@ -18,14 +18,21 @@ It talks to the shell through $XDG_RUNTIME_DIR/takumi/hands/:
 
 What it will not do without the person is enforced here, not only asked of the model: an act whose target reads
 as sending, posting, paying, buying, deleting, submitting or publishing waits on ask.json (three seconds, then it
-goes on, unless hands.toml says confirm = "always"); risk 1 and 2 commands ask; it never types into a password or
-secret field; it stops when the screen locks; it pauses when the person touches the computer. Every act is a line
-in the session's record (lib/hands/record.py), which Earlier reads. Screenshots stay in memory.
+goes on, unless hands.toml says confirm = "always"), and runs only if what is about to run is still what the
+person said yes to (a yes covers that one act); risk 1 and 2 commands ask; it never types into a password or
+secret field; it never logs out, powers off, restarts, sleeps or locks (keys, parts, commands or typed lines that
+would), and says so; it stops when the screen locks; it pauses when the person touches the computer. Just before
+each act it checks that the target is still the one it planned on (see.recheck(), see.glance()) and that keys go
+only to the window that was in front when they were planned (see.focus_now(), before every batch); when not, it
+does nothing and tells the model to look again. Every act is a line in the session's record (lib/hands/record.py),
+which Earlier reads. Screenshots stay in memory.
 """
 from __future__ import annotations
 
 import collections
 import contextlib
+import glob
+import hashlib
 import json
 import os
 import re
@@ -61,6 +68,130 @@ SECRET = re.compile(r"pass ?(word|code|phrase)|\bpin\b|card|cvv|cvc|security cod
                     r"two[- ]factor|verification|\bcode\b|secret|token", re.I)
 NOT_SECRET = re.compile(r"postal|post ?code|zip|country|area code|promo|coupon|discount|gift|source code|code block", re.I)
 CARD_DIGITS = re.compile(r"^[\d \-]{13,23}$")
+ASKS = 3                     # times a held act is put to the person again when the screen changed it after a yes
+
+# Ending the person's session (docs/hands.md, "What it will not do without you"): never done, never asked.
+# A part's name that reads so anywhere, and a name that is only such a word, in the system's own windows.
+SESSION_ANYWHERE = re.compile(r"\b(shut\s*down|power\s*off|turn\s+off\s+(?:the\s+)?(?:computer|system|pc)|"
+                              r"(?:restart|reboot)\s+(?:the\s+)?(?:computer|system|pc)|hibernate|lock\s+(?:the\s+)?screen|"
+                              r"(?:log|sign)\s*out\s+of\s+(?:the\s+)?(?:session|computer)|end\s+(?:the\s+)?session|"
+                              r"suspend\s+(?:the\s+)?(?:computer|system|pc))\b", re.I)
+SESSION_EXACT = re.compile(r"^\s*(log\s*out|log\s*off|sign\s*out|restart|reboot|suspend|sleep|lock|lock\s+screen|power|"
+                           r"power\s+off|shut\s*down|hibernate|quit\s+niri|exit\s+session|end\s+session)(\s+now)?\s*(…|\.\.\.)?\s*$", re.I)
+SYSTEM_APPS = re.compile(r"^(org\.quickshell|quickshell|qs|takumi[\w.-]*|org\.takumi[\w.-]*|wlogout|wleave|nwg-bar|"
+                         r"gnome-session[\w.-]*|org\.gnome\.(?:Shell|SessionManager|Settings|ControlCenter)[\w.-]*|"
+                         r"gnome-control-center|lxqt-leave|xfce4-session[\w.-]*|ksmserver[\w.-]*|systemsettings|"
+                         r"org\.kde\.(?:ksmserver|systemsettings|plasmashell)[\w.-]*)$", re.I)
+SYSTEM_TITLE = re.compile(r"\b(power|session|shut\s*down|log\s*out)\b", re.I)
+MENUS = {"menu", "menu item", "push button menu", "check menu item", "radio menu item"}
+# A line that, run, ends the session: typed into a terminal, filled into a field, or spawned by a niri bind.
+SESSION_SHELL = re.compile(
+    r"^\s*(?:(?:sudo|doas|run0|exec|command)\s+(?:-\S+\s+)*)*"
+    r"(?:(?:shutdown|reboot|poweroff|halt)\b"
+    r"|systemctl\s+(?:-\S+\s+)*(?:poweroff|reboot|suspend|hibernate|hybrid-sleep|suspend-then-hibernate|halt|kexec|soft-reboot|sleep)\b"
+    r"|loginctl\s+(?:-\S+\s+)*(?:lock-sessions?|terminate-(?:session|user|seat)|kill-(?:session|user))\b"
+    r"|niri\s+msg\s+(?:-\S+\s+)*action\s+quit\b"
+    r"|takumi\s+(?:power\s+(?:off|restart|logout|sleep|hibernate\s+now)|lock)\b"
+    r"|(?:swaylock|hyprlock|gtklock|waylock)\b"
+    r"|(?:pkill|killall)\s+(?:-\S+\s+)*(?:niri|takumi-session|quickshell)\b)", re.I | re.M)
+# Takumi's commands that do (lib/intent.sh offers them as tools named <group>_<name>): power hibernate only with
+# "now", power restart except when it only asks whether it can.
+SESSION_TOOLS = re.compile(r"^(?:power_(?:logout|off|restart|sleep)|lock_main|session_[\w-]+|settings_erase)$")
+# Keys: Takumi's own binds in config/niri/takumi/defaults.kdl (Mod+L locks, Mod+Shift+Ctrl+Q quits niri), the
+# console's, and the power keys with any modifier; the home's own niri binds are read when Hands starts.
+SESSION_CHORDS = {"super+l", "ctrl+shift+super+q", "ctrl+alt+delete", "ctrl+alt+kp_delete", "ctrl+alt+backspace"}
+POWER_KEYS = {"xf86poweroff", "xf86powerdown", "xf86sleep", "xf86suspend", "xf86hibernate", "xf86logoff",
+              "xf86screensaver", "xf86standby", "xf86shutdown"}
+MODS = ("ctrl", "alt", "shift", "super", "altgr")
+MOD_NAMES = {"ctrl": "ctrl", "control": "ctrl", "ctrl_l": "ctrl", "ctrl_r": "ctrl", "control_l": "ctrl", "control_r": "ctrl",
+             "shift": "shift", "shift_l": "shift", "shift_r": "shift", "alt": "alt", "alt_l": "alt", "alt_r": "alt",
+             "option": "alt", "altgr": "altgr", "iso_level3_shift": "altgr", "super": "super", "super_l": "super",
+             "super_r": "super", "logo": "super", "meta": "super", "win": "super", "cmd": "super", "mod4": "super",
+             "mod": "super"}
+KEY_NAMES = {"del": "delete", "esc": "escape", "enter": "return", "kp_enter": "return", "back_space": "backspace"}
+BIND = re.compile(r"^\s*([A-Za-z0-9_]+(?:\+[A-Za-z0-9_]+)*)(?:\s[^{}]*)?\{\s*(.*?)\s*\}")
+
+
+def chords(combo: str) -> list:
+    """"Super+Shift+Ctrl+Q" or "ctrl+alt+Del" as one spelling each ("ctrl+shift+super+q"), chord by chord; niri's
+    Mod is Super, as in a session on its own screen."""
+    out = []
+    for chord in str(combo).split():
+        if chord.endswith("++"):
+            chord = chord[:-2] + "+plus"
+        bits = [b for b in chord.split("+") if b] or ["plus"]
+        *mods, key = bits
+        held = {MOD_NAMES.get(m.lower(), m.lower()) for m in mods}
+        key = KEY_NAMES.get(key.lower(), key.lower())
+        if key in MOD_NAMES and not mods:
+            held, key = {MOD_NAMES[key]}, ""
+        names = [m for m in MODS if m in held] + sorted(held - set(MODS))
+        out.append("+".join(names + ([key] if key else [])))
+    return out
+
+
+def niri_session_binds(home: str) -> set:
+    """The chords the home's niri config binds to ending the session: quit, or a spawn of a line SESSION_SHELL
+    reads as logging out, locking, sleeping or turning the computer off."""
+    base = os.path.join(home, ".config", "niri")
+    found = set()
+    for path in [os.path.join(base, "config.kdl")] + sorted(glob.glob(os.path.join(base, "takumi", "*.kdl"))):
+        try:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        for line in text.splitlines():
+            m = BIND.match(re.sub(r"^\s*//.*", "", line))
+            if not m:
+                continue
+            action = m.group(2)
+            spawn = re.match(r"spawn(?:-sh)?\s+(.*)", action)
+            line_run = " ".join(re.findall(r'"((?:[^"\\]|\\.)*)"', spawn.group(1))) if spawn else ""
+            if re.match(r"quit\b", action) or (line_run and SESSION_SHELL.search(line_run)):
+                found.update(chords(m.group(1)))
+    return found
+
+
+def digest(text) -> str:
+    """What a yes was given to, for text: a short hash, so the words themselves are kept nowhere new."""
+    return hashlib.sha256(str(text if text is not None else "").encode("utf-8")).hexdigest()[:16]
+
+
+def fp(*bits) -> str:
+    """An act as it is about to run, in one comparable line."""
+    return json.dumps(bits, ensure_ascii=False, sort_keys=True)
+
+
+def win_at(windows, gx, gy):
+    """The window under a point, of niri's list: the focused one when several are, else the smallest (a floating
+    window over the tiles)."""
+    best = None
+    for w in windows or []:
+        x, y, ww, hh = (w.get(k) for k in ("x", "y", "w", "h"))
+        if None in (x, y, ww, hh) or not (x <= gx <= x + ww and y <= gy <= y + hh):
+            continue
+        key = (not w.get("focused"), ww * hh)
+        if best is None or key < best[0]:
+            best = (key, w)
+    return best[1] if best else None
+
+
+def same_window(a, b, near: int = 2) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    return a.get("id") == b.get("id") and all(abs((a.get(k) or 0) - (b.get(k) or 0)) <= near for k in ("x", "y", "w", "h"))
+
+
+def focused_of(windows):
+    return next((w for w in windows or [] if w.get("focused")), None)
+
+
+def contains(p, gx, gy) -> bool:
+    x, y, w, h = (p.get(k, 0) or 0 for k in ("x", "y", "w", "h"))
+    return x <= gx <= x + w and y <= gy <= y + h
+
+
 # How a line of the inbox came, as the model is told it.
 HOW = {"typed": "typed", "voice-held": "said, holding the talk key", "voice-free": "heard while listening freely"}
 GO_ON = {"go on", "go", "carry on", "continue", "go ahead", "resume", "keep going"}
@@ -68,6 +199,11 @@ GO_ON = {"go on", "go", "carry on", "continue", "go ahead", "resume", "keep goin
 
 class TookOver(Exception):
     """Raised from act.py's on_act, before anything is sent, when the person touched the computer mid-act."""
+
+
+class FocusMoved(Exception):
+    """Raised from act.py's on_act, before a batch of keys or text is sent, when the window in front is no longer
+    the one that was in front when the act was planned (or niri could not say)."""
 
 
 def now_ms() -> int:
@@ -194,6 +330,11 @@ class Engine:
         self.pointer_at = None
         self.manifest_path = os.path.join(self.dir, "manifest.json")
         self.manifest: dict = {}
+        self.pinned = None        # (window id,) the keys of the act under way may go to; None outside an act
+        self.batches = 0          # batches of keys or text the act under way has sent
+        self.approval = None      # {"q", "what"}: the one act the person just said yes to, until it runs
+        self.checked: dict = {}   # what go_ahead() last found the act to be, just before it ran
+        self.session_keys = SESSION_CHORDS | niri_session_binds(os.path.expanduser("~"))
 
     # --- Files the shell reads ---
 
@@ -255,6 +396,13 @@ class Engine:
             self.touch_seen = time.time()
             if self.touched():
                 raise TookOver()
+        if kind in ("keys", "type") and self.pinned is not None:
+            # Keys and text go only to the window that was in front when the act was planned: checked before
+            # every batch, so focus moving mid-sequence stops the rest.
+            now = self.focus_now()
+            if now is None or now.get("id") != self.pinned[0]:
+                raise FocusMoved()
+            self.batches += 1
         if any(w in str(kind) for w in ("press", "click", "drag", "part")):
             self.pressing = True
         self.draw_pointer()
@@ -539,8 +687,10 @@ class Engine:
         self.pending_touch = []
         return answer
 
-    def hold(self, act, name: str, where=None, question: str = "") -> dict | None:
-        """An act that cannot be taken back waits on the person, with Hands' pointer on its target. None: go on."""
+    def hold(self, act, name: str, where=None, question: str = "", what=None) -> dict | None:
+        """An act that cannot be taken back waits on the person, with Hands' pointer on its target. None: go on,
+        with the yes kept for exactly `what` (fp()), to be spent by that act alone."""
+        self.approval = None
         if where is not None:
             with self.acting():
                 self.hands.move(*where)
@@ -550,10 +700,147 @@ class Engine:
         answer = self.ask("irreversible", question or self.say("Press {name} in {app}?", name=name, app=self.app()), detail,
                           yes=self.say("{name} now", name=name), no=self.say("Stop"), countdown=countdown, undo="never")
         if answer in ("yes", "timeout"):
+            self.approval = {"q": "q%d" % self.qn, "what": what}
             return None
         if answer == "no":
             return self.result(act, "The person said no: it was not done. Do not try it again unless they ask.", no=True)
         return self.result(act, "Not done: Hands was stopped.", error=True)
+
+    def spend(self, what) -> bool:
+        """The yes kept by hold(), spent: True only when the act about to run is the one it was given to. Either
+        way it is gone, so it never covers a later act."""
+        ok = self.approval is not None and self.approval.get("what") == what
+        self.approval = None
+        return ok
+
+    def go_ahead(self, act, check, held: bool):
+        """Just before an act. check() says how the act would run now: {"why": "" when its target is still the one
+        planned on, "text": why not, for the model, "fp": the act as it would run, "name", "where", "question"}.
+        When it is not, nothing is done and the model is told to look again. When the act is held, the person is
+        asked, and it runs only if what is about to run is what they said yes to; when the screen turned it into
+        another (a renamed button) they are asked again about that one. -> None to go on, else the result."""
+        c = self.checked = check()
+        if c.get("why"):
+            return self.stale(act, c.get("text", ""))
+        if not held:
+            return None
+        for _ in range(ASKS):
+            if self.ends_session(c.get("name", "")):
+                return self.refuse_session(act, c.get("name", ""))
+            stop = self.hold(act, c.get("name", ""), c.get("where"), c.get("question", ""), what=c.get("fp"))
+            if stop:
+                return stop
+            c = self.checked = check()
+            if c.get("why") not in ("", None, "changed"):
+                self.approval = None
+                return self.stale(act, c.get("text", "") + " The person's yes was for what was there before.")
+            if self.spend(c.get("fp")):
+                return None
+        return self.stale(act, "The screen kept changing while the person was asked.")
+
+    def stale(self, act, text: str) -> dict:
+        return self.result(act, ("Not done: %s Nothing was done; look again before going on." % text.strip()).replace("  ", " "),
+                           error=True, stale=True)
+
+    # --- Just before an act: is it still what was planned? ---
+
+    def glance(self):
+        """niri's windows now, without a picture; None when they could not be read."""
+        fn = getattr(self.see, "glance", None)
+        if fn is None:
+            return {"windows": self.look.get("windows") or []}
+        try:
+            return fn()
+        except Exception:
+            return None
+
+    def focus_now(self):
+        fn = getattr(self.see, "focus_now", None)
+        if fn is None:
+            return {"id": self.planned_focus()}
+        try:
+            return fn()
+        except Exception:
+            return None
+
+    def planned_focus(self):
+        """The window that was in front in the look the model acted on."""
+        f = self.look.get("focused") or {}
+        if "id" in f:
+            return f.get("id")
+        w = focused_of(self.look.get("windows"))
+        return w.get("id") if w else None
+
+    def window_moved(self, g) -> str:
+        if g is None:
+            return "the windows could not be read just before acting."
+        then, now = focused_of(self.look.get("windows")), focused_of(g.get("windows"))
+        if not same_window(then, now):
+            if now is not None and (then or {}).get("id") == now.get("id"):
+                return "the window in front moved or changed size since the look."
+            return "the window in front changed since the look (now %s)." % (
+                "“%s”" % now.get("title", "") if now else "none")
+        return ""
+
+    def point_moved(self, g, gx, gy) -> str:
+        why = self.window_moved(g)
+        if why:
+            return why
+        if not same_window(win_at(self.look.get("windows"), gx, gy), win_at(g.get("windows"), gx, gy)):
+            return "the window under that point changed since the look."
+        return ""
+
+    def recheck(self, p) -> dict:
+        fn = getattr(self.see, "recheck", None)
+        if fn is None or p is None:
+            return {"why": "", "part": p}
+        try:
+            return fn(str(p.get("id")))
+        except Exception:
+            return {"why": "unchecked", "part": None}
+
+    @staticmethod
+    def part_why(why: str, p: dict, fresh) -> str:
+        pid, name = p.get("id"), p.get("name", "") or p.get("id")
+        fresh = fresh or {}
+        return {"gone": "part %s (%s) is no longer on the screen." % (pid, name),
+                "hidden": "part %s (%s) is no longer showing." % (pid, name),
+                "disabled": "part %s (%s) can no longer be pressed." % (pid, name),
+                "changed": "part %s is now a %s named “%s”, not the “%s” planned on." % (pid, fresh.get("role", ""), fresh.get("name", ""), name),
+                "moved": "part %s (%s) moved since the look." % (pid, name),
+                "unchecked": "part %s (%s) could not be checked just before acting." % (pid, name)}.get(why, "")
+
+    # --- Never the end of the session ---
+
+    def system_ui(self) -> bool:
+        f = self.look.get("focused") or {}
+        return bool(SYSTEM_APPS.match(f.get("app_id", "") or "") or SYSTEM_TITLE.search(f.get("title", "") or ""))
+
+    def ends_session(self, name) -> bool:
+        """A part's name that reads as logging out, powering off, restarting, sleeping or locking: anywhere when it
+        says so in full ("Shut Down…", "Lock Screen"), in the system's own windows when it is only the word."""
+        name = str(name or "").strip()
+        return bool(name) and bool(SESSION_ANYWHERE.search(name) or (SESSION_EXACT.match(name) and self.system_ui()))
+
+    def ends_session_keys(self, combo: str) -> bool:
+        return any(c in self.session_keys or c.split("+")[-1] in POWER_KEYS for c in chords(combo))
+
+    @staticmethod
+    def ends_session_tool(name: str, args) -> bool:
+        args = [str(a) for a in (args or []) if isinstance(a, (str, int, float))]
+        if name == "power_hibernate":
+            return "now" in args
+        if name == "power_restart" and args == ["--can-firmware"]:
+            return False
+        return bool(SESSION_TOOLS.match(name))
+
+    def refuse_session(self, act, what: str) -> dict:
+        """Refused at once, with no question: the person is told in words, the model that it was not done."""
+        self.show_words(self.say("Hands does not end your session; do that yourself."))
+        self.rec.write(refused=str(what)[:120], why="session")
+        return self.result(act, "Refused, nothing done: %s would end the person's session (log out, power off, restart, "
+                                "sleep or lock). Hands never does that, in any way; the person was told to do it "
+                                "themselves. Do not try it another way." % what, error=True, refused=True)
 
     def refuse_secret(self, act, field: str) -> dict:
         answer = self.ask("secret", self.say("Type your {field} yourself", field=field or self.say("password")),
@@ -577,8 +864,11 @@ class Engine:
         self.set_state("working", step)
 
     def do(self, act: dict) -> dict:
+        k = act.get("kind")
+        # Keys this act sends go only to the window in front in the look it was planned on.
+        self.pinned = (self.planned_focus(),) if k in ("computer", "part") else None
+        self.batches, self.approval = 0, None
         try:
-            k = act.get("kind")
             if k == "computer":
                 return self.do_computer(act)
             if k == "part":
@@ -596,6 +886,11 @@ class Engine:
         except TookOver:
             return self.result(act, "Not done: the person took over in the middle of it. Look again before going on.",
                                error=True, took_over=True)
+        except FocusMoved:
+            sent = " %d batch%s of it had gone out before; nothing more was sent." % (self.batches, "" if self.batches == 1 else "es") \
+                if self.batches else " Nothing of it was sent."
+            return self.result(act, "Not done: the window in front changed before the keys were sent, so they would have "
+                                    "gone to another window.%s Look again before going on." % sent, error=True, stale=True)
         except Exception as e:  # an act that breaks is told to the model, never the end of Hands
             if type(e).__name__ == "Unavailable":   # act.Unavailable: no pointer device here, no wtype
                 if not self.unavailable_said:
@@ -604,6 +899,8 @@ class Engine:
                 return self.result(act, "%s. Use the named parts (part_press, part_fill, part_choose) and keys instead." % str(e).rstrip("."), error=True)
             traceback.print_exc()
             return self.result(act, "It did not work: %s" % e, error=True)
+        finally:
+            self.pinned, self.approval = None, None
         return self.result(act, "There is no such tool.", error=True)
 
     def do_computer(self, act: dict) -> dict:
@@ -628,10 +925,29 @@ class Engine:
         if n == "click":
             target = self.part_at(gx, gy)
             name = str((target or {}).get("name", ""))
-            if name and IRREVERSIBLE.search(name):
-                held = self.hold(act, name, (gx, gy))
-                if held:
-                    return held
+            if self.ends_session(name):
+                return self.refuse_session(act, name)
+            button, count = i.get("button", "left"), int(i.get("count", 1))
+
+            def check():
+                g = self.glance()
+                why = self.point_moved(g, gx, gy)
+                if why:
+                    return {"why": "window", "text": why}
+                fresh, code = target, ""
+                if target is not None:   # the named part under the point, still there and still under it
+                    r = self.recheck(target)
+                    code, fresh = r.get("why", ""), r.get("part") or target
+                    if code in ("", "changed") and not contains(fresh, gx, gy):
+                        code = "moved"
+                under = win_at(g.get("windows"), gx, gy) or {}
+                now = str((fresh or {}).get("name", ""))
+                return {"why": code, "text": self.part_why(code, target or {}, fresh), "name": now or name, "where": (gx, gy),
+                        "fp": fp("click", under.get("id"), gx, gy, button, count, (fresh or {}).get("role", ""), now)}
+            stop = self.go_ahead(act, check, bool(name and IRREVERSIBLE.search(name)))
+            if stop:
+                return stop
+            name = str(self.checked.get("name") or name) if target is not None else name   # renamed and asked again
             self.working(self.say("Pressing {name}", name=name) if name else self.say("Pressing in {app}", app=app))
             with self.acting():
                 if have_xy:
@@ -651,6 +967,10 @@ class Engine:
             if len(path) < 2:
                 return self.result(act, "A drag needs where it starts and where it ends.", error=True)
             (x1, y1), (x2, y2) = self.to_global(*path[0]), self.to_global(*path[-1])
+            g = self.glance()
+            why = self.point_moved(g, x1, y1) or self.point_moved(g, x2, y2)
+            if why:
+                return self.stale(act, why)
             self.working(self.say("Dragging in {app}", app=app))
             with self.acting():
                 self.hands.drag(x1, y1, x2, y2)
@@ -667,22 +987,25 @@ class Engine:
             combo = str(i.get("combo", "")).strip()
             if not combo:
                 return self.result(act, "Which keys?", error=True)
+            if self.ends_session_keys(combo):
+                return self.refuse_session(act, combo)
+            repeat = max(1, min(int(i.get("repeat", 1) or 1), 50))
             low = combo.lower().replace(" ", "")
             focus = self.focused_part()
             f = self.look.get("focused") or {}
             window = "%s %s" % (f.get("app_id", ""), f.get("title", ""))
+            held, name, question = False, combo, ""
             if low in SEND_KEYS and (COMPOSE.search(window) or (focus and IRREVERSIBLE.search(str(focus.get("name", ""))))):
-                held = self.hold(act, combo, question=self.say("Press {keys} in {app}? It sends.", keys=combo, app=app))
-                if held:
-                    return held
+                held, question = True, self.say("Press {keys} in {app}? It sends.", keys=combo, app=app)
             elif low in ("return", "enter", "kp_enter", "space") and focus and IRREVERSIBLE.search(str(focus.get("name", ""))):
-                held = self.hold(act, str(focus.get("name")))
-                if held:
-                    return held
+                held, name = True, str(focus.get("name"))
+            if held:
+                stop = self.go_ahead(act, lambda: self.check_focus(fp("keys", combo, repeat, self.planned_focus()), name, question), True)
+                if stop:
+                    return stop
             self.working(self.say("Pressing {keys}", keys=combo))
-            with self.acting():
-                for _ in range(max(1, min(int(i.get("repeat", 1) or 1), 50))):
-                    self.hands.keys(combo)
+            with self.acting():   # one sequence, sent in batches: the window in front is checked before each
+                self.hands.keys(" ".join([combo] * repeat))
             self.rec.act("Hands pressed %s in %s" % (combo, app), "keys", app, combo)
             return self.result(act, "OK")
         if n == "type":
@@ -690,11 +1013,14 @@ class Engine:
             focus = self.focused_part()
             if self.secret_part(focus) or CARD_DIGITS.match(text.strip()) and sum(c.isdigit() for c in text) >= 13:
                 return self.refuse_secret(act, str((focus or {}).get("name", "")))
+            if SESSION_SHELL.search(text):
+                return self.refuse_session(act, "typing “%s”" % SESSION_SHELL.search(text).group(0).strip())
             f = self.look.get("focused") or {}
             if text.endswith("\n") and COMPOSE.search("%s %s" % (f.get("app_id", ""), f.get("title", ""))):
-                held = self.hold(act, self.say("Enter"), question=self.say("Type and send it in {app}?", app=app))
-                if held:
-                    return held
+                stop = self.go_ahead(act, lambda: self.check_focus(fp("type", digest(text), self.planned_focus()), self.say("Enter"),
+                                                                   self.say("Type and send it in {app}?", app=app)), True)
+                if stop:
+                    return stop
             where = str((focus or {}).get("name", ""))
             self.working(self.say("Typing in {app}", app=app))
             with self.acting():
@@ -703,6 +1029,13 @@ class Engine:
             self.rec.act("Hands typed “%s”%s in %s" % (short.replace("\n", " "), " into " + where if where else "", app), "type", app, where)
             return self.result(act, "OK")
         return self.result(act, "Hands cannot do %s." % n, error=True)
+
+    def check_focus(self, what: str, name: str, question: str = "") -> dict:
+        """For keys and text: still the window in front that was in front when they were planned."""
+        now = self.focus_now()
+        if now is None or now.get("id") != self.planned_focus():
+            return {"why": "window", "text": "the window in front changed since the look."}
+        return {"why": "", "fp": what, "name": name, "question": question}
 
     def do_part(self, act: dict) -> dict:
         how = act["name"]
@@ -713,16 +1046,37 @@ class Engine:
             return self.result(act, "There is no part %s on the screen now; look again." % pid, error=True)
         name = str(p.get("name", "")) or pid
         app = self.app()
-        center = (int((p.get("x", 0) or 0) + (p.get("w", 0) or 0) / 2), int((p.get("y", 0) or 0) + (p.get("h", 0) or 0) / 2))
+        held = False
         if how == "fill":
             if self.secret_part(p) or (text and CARD_DIGITS.match(str(text).strip()) and sum(c.isdigit() for c in str(text)) >= 13):
                 return self.refuse_secret(act, name)
+            if text and SESSION_SHELL.search(str(text)):
+                return self.refuse_session(act, "filling in “%s”" % SESSION_SHELL.search(str(text)).group(0).strip())
         elif how in ("press", "choose"):
+            # A combo box's choice is a setting ("Sleep" when the lid closes); a menu's is an act.
+            if self.ends_session(name if how == "press" else "") or \
+                    (how == "choose" and str(p.get("role", "")) in MENUS and self.ends_session(text)):
+                return self.refuse_session(act, name if how == "press" else str(text))
             reads = name if how == "press" else "%s %s" % (name, text or "")
-            if IRREVERSIBLE.search(reads):
-                held = self.hold(act, name if how == "press" else str(text or name), center)
-                if held:
-                    return held
+            held = bool(IRREVERSIBLE.search(reads))
+
+        def check():
+            g = self.glance()
+            why = self.window_moved(g)
+            if why:
+                return {"why": "window", "text": why}
+            r = self.recheck(p)
+            fresh = r.get("part") or p
+            now = str(fresh.get("name", "")) or pid
+            centre = (int((fresh.get("x", 0) or 0) + (fresh.get("w", 0) or 0) / 2), int((fresh.get("y", 0) or 0) + (fresh.get("h", 0) or 0) / 2))
+            return {"why": r.get("why", ""), "text": self.part_why(r.get("why", ""), p, fresh), "where": centre,
+                    "name": now if how == "press" else str(text or now),
+                    "fp": fp("part", how, pid, fresh.get("role", ""), fresh.get("name", ""), digest(text))}
+        stop = self.go_ahead(act, check, held)
+        if stop:
+            return stop
+        if how == "press":
+            name = str(self.checked.get("name") or name)   # renamed and asked again: the record says what it pressed
         self.working({"press": self.say("Pressing {name}", name=name), "fill": self.say("Typing into {name}", name=name),
                       "choose": self.say("Choosing {option}", option=text or "")}.get(how, name))
         with self.acting():   # act.py's part() takes its pointer there first, so the person can follow it
@@ -860,6 +1214,10 @@ class Engine:
         self.manifest = {"%s_%s" % (e.get("group"), e.get("name")): e for e in entries if isinstance(e, dict)}
 
     def do_takumi(self, act: dict) -> dict:
+        args = (act.get("input") or {}).get("args") if isinstance(act.get("input"), dict) else []
+        if self.ends_session_tool(str(act.get("name", "")), args if isinstance(args, list) else []):
+            return self.refuse_session(act, "takumi " + str(act.get("name", "")).replace("_main", "").replace("_", " ", 1)
+                                       + "".join(" %s" % a for a in (args if isinstance(args, list) else [])))
         rc, out = bridge("check", act["name"], self.manifest_path, stdin=json.dumps(act.get("input") or {}))
         try:
             call = json.loads(out)
@@ -1009,7 +1367,11 @@ class Engine:
                 asked = True
             if r.get("teach"):
                 taught.append(r)
-            if r.get("no"):
+            if r.get("refused"):
+                abort = "Not done: an earlier step was refused."
+            elif r.get("stale"):
+                abort = "Not done: the screen changed since the look. Look again first."
+            elif r.get("no"):
                 abort = "Not done: the person said no to an earlier step."
             elif r.get("error") and act.get("kind") == "computer":
                 abort = "Not executed: an earlier computer action in this turn failed."

@@ -2,10 +2,12 @@
 # Contract checks for Hands' eyes and hands (lib/hands/see.py, act.py, vpointer.py; docs/hands.md) against fakes:
 # combos made into wtype's flags, text on wtype's stdin, the eased travel at each speed, the `own` file, the
 # TAKUMI_HANDS_FAKE_SEE and TAKUMI_HANDS_FAKE_ACT fakes, a look from fake niri and grim that keeps no file, the
-# focused window's parts flattened from a recorded tree, acts on parts through
-# fake AT-SPI objects, and the virtual pointer's requests against a fake pywayland, with the protocol generated
-# once into the cache in either of the scanner's layouts. Where gi.repository.Atspi loads (the VM), it is loaded
-# for real, and the AT-SPI desktop is read over a private D-Bus session when dbus-run-session is there.
+# focused window's parts flattened from a recorded tree, read fresh (no libatspi cache), checked again just before
+# an act (recheck, glance, focus_now), keys and text sent in batches, acts on parts through fake AT-SPI objects, a
+# clipped part scrolled into view before it is pressed, and the virtual pointer's requests against a fake
+# pywayland, with the protocol generated once into the cache in either of the scanner's layouts. Where
+# gi.repository.Atspi loads (the VM), it is loaded for real, and the AT-SPI desktop is read over a private D-Bus
+# session when dbus-run-session is there.
 # The pointer moving, presses landing and scrolling need a running niri; they are checked by hand.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -308,7 +310,7 @@ see._atspi = False                         # no AT-SPI here, whatever this compu
 s = see.look()
 check("a look keeps no file", files() == before)
 check("the look is of the focused output, with its place, its windows and the focused one", s["output"] == "eDP-1" and (s["x"], s["y"], s["width"]) == (0, 0, 1920) and len(s["windows"]) == 3
-      and s["focused"] == {"app_id": "org.gnome.Evolution", "title": "Inbox · Mail", "pid": 4242})
+      and s["focused"] == {"id": 11, "app_id": "org.gnome.Evolution", "title": "Inbox · Mail", "pid": 4242})
 check("grim scales a 1920-wide output to 1280: -s 0.6667, from its stdout", "grim -o eDP-1 -s 0.6667 -l 3 -" in calls())
 check("the scale is the picture's pixels per logical pixel", see.png_size(s["png"]) == (1280, 800) and abs(s["scale"] - 1280 / 1920) < 1e-9)
 clear(); os.environ["FAKE_GRIM_W"] = "2560"
@@ -355,6 +357,57 @@ check("a window drawing its own shadow starts at the shadow's corner", see.placi
 check("a frame that says nothing of its size changes nothing", see.placing({"x": 5, "y": 6, "w": 800, "h": 600}, (0, 0, 0, 0)) == (5, 6, 800, 600))
 check("a record is in the form flatten reads", see.record(see.FixtureNode(tree))["children"][0]["children"][0]["name"] == "Send")
 
+# ---- read fresh: libatspi's cache cleared before the apps are listed and before each walk; no cache mask set ----
+cache_calls = []
+class FakeA:
+    class CoordType: WINDOW = "window"
+    class ScrollType: ANYWHERE = "anywhere"
+    class _Desk:
+        def clear_cache(self): cache_calls.append(("desktop clear",))
+        def set_cache_mask(self, m): cache_calls.append(("desktop mask", m))
+        def get_child_count(self): return 0
+    @staticmethod
+    def get_desktop(i): return FakeA._Desk()
+class FakeApp:
+    def set_cache_mask(self, m): cache_calls.append(("app mask", m))
+class FakeWin:
+    def get_application(self): return FakeApp()
+    def set_cache_mask(self, m): cache_calls.append(("mask", m))
+    def clear_cache(self): cache_calls.append(("clear",))
+check("before a walk the window's cache is cleared, and no cache mask is set", see.AtspiNode(FakeWin(), FakeA).fresh() and cache_calls == [("clear",)])
+check("a window that cannot be cleared does not stop the walk", see.AtspiNode(object(), FakeA).fresh() is False)
+del cache_calls[:]
+saved_atspi, see._atspi = see._atspi, FakeA
+check("the apps are listed after the desktop's cache is cleared, so one started since is found", see.focused_root({"pid": 1, "title": "x"}) is None and cache_calls == [("desktop clear",)])
+see._atspi = saved_atspi
+saved_root = see.focused_root
+see.focused_root = lambda win: see.FixtureNode(tree)
+fresh_parts, _, cost = see.parts_of({"x": 16, "y": 40, "w": 1200, "h": 1100}, [])
+see.focused_root = saved_root
+check("the walk is made fresh first, and says so", cost["fresh"] is True and tree.get("fresh") is True and len(fresh_parts) == len(walked))
+
+# ---- checked again just before an act: the same object, showing, enabled, same role and name, where it was ----
+t2 = json.loads(json.dumps(tree))
+parts, live, _ = see.flatten(see.FixtureNode(t2), 16, 40, 1200, 1100)
+see._last.update(parts={p["id"]: p for p in parts}, nodes=live, origin=(16, 40), bounds=(1200, 1100))
+bold = next(p for p in parts if p["name"] == "Bold")
+bd = live[bold["id"]].d
+check("unchanged: it is the part planned on", see.recheck(bold["id"])["why"] == "")
+bd["extents"] = [110, 8, 32, 32]
+check("moved a little: still it, and the look's copy at its new place", see.recheck(bold["id"])["why"] == "" and see.last_part(bold["id"])["x"] == 126)
+bd["extents"] = [600, 8, 32, 32]
+check("moved far: not the one planned on", see.recheck(bold["id"])["why"] == "moved" and see.last_part(bold["id"])["x"] == 126)
+bd["extents"] = [110, 8, 32, 32]; bd["name"] = "Italic"
+r = see.recheck(bold["id"])
+check("renamed: changed, saying what it is now", r["why"] == "changed" and r["part"]["name"] == "Italic" and r["part"]["role"] == "toggle button")
+bd["name"] = "Bold"; bd["states"] = ["checked", "showing", "visible"]
+check("no longer enabled", see.recheck(bold["id"])["why"] == "disabled")
+bd["states"] = ["enabled"]
+check("no longer showing", see.recheck(bold["id"])["why"] == "hidden")
+bd["states"] = []
+check("an object that answers nothing is gone", see.recheck(bold["id"])["why"] == "gone")
+check("a part the last look did not have is gone", see.recheck("p999")["why"] == "gone")
+
 # ---- acting on parts through AT-SPI objects ----
 class Acc:
     def __init__(self, name="", actions=(), kids=(), sel=None, edit=None, comp=None, slow=False):
@@ -400,6 +453,99 @@ sel2 = Sel(); plain = Acc("Font", kids=[Acc("menu", kids=[Acc("Inter"), Acc("Gar
 check("an item with an action of its own is pressed (a GTK combo box's)", see.AtspiNode(plain, object()).choose("Garamond") and plain.kids[0].kids[1].done == ["click"] and sel2.chosen == [])
 check("an item with neither is not chosen", see.AtspiNode(Acc("Font", kids=[Acc("Garamond")]), object()).choose("Garamond") is False)
 check("a choice that is not there is not chosen", see.AtspiNode(font, object()).choose("Comic") is False)
+
+# ---- niri's cheap calls just before an act: the focused window, the windows placed, no picture ----
+see._last["outs"] = see.outputs()
+with open(os.path.join(FAKE, "niri-focused-window.json"), "w") as f: f.write('{"id": 11, "title": "Inbox · Mail"}')
+clear()
+check("focus_now: the focused window, in one call to niri", see.focus_now() == {"id": 11} and calls().count("niri ") == 1)
+with open(os.path.join(FAKE, "niri-focused-window.json"), "w") as f: f.write("null")
+check("focus_now: no window focused", see.focus_now() == {"id": None})
+os.remove(os.path.join(FAKE, "niri-focused-window.json"))
+check("focus_now: niri not answering is not taken for no window", see.focus_now() is None)
+clear(); g = see.glance()
+check("glance: the windows placed as a look places them, with no picture taken", {w["id"]: (w["x"], w["y"], w["focused"]) for w in g["windows"]}[11] == (16, 40, True)
+      and "grim" not in calls() and "outputs" not in calls())
+os.rename(os.path.join(FAKE, "niri-windows.json"), os.path.join(FAKE, "niri-windows.off"))
+check("glance: niri not answering is None", see.glance() is None)
+os.rename(os.path.join(FAKE, "niri-windows.off"), os.path.join(FAKE, "niri-windows.json"))
+
+# ---- keys and text in batches, each one an act on_act may stop ----
+clear(); batches = []
+def stop_second(kind, detail):
+    if kind == "keys":
+        batches.append(detail["combo"])
+        if len(batches) == 2: raise Stop()
+try:
+    act.Hands(on_act=stop_second).keys(" ".join(["Down"] * 20)); check("a stopped batch raises", False)
+except Stop: pass
+check("twenty keys go eight at a time; stopping the second batch leaves one sent", batches == [" ".join(["Down"] * 8)] * 2 and calls().count("wtype ") == 1)
+try:
+    act.Hands().keys("Down hyper+x"); check("a combo with a bad chord is refused", False)
+except ValueError: pass
+check("and nothing of it is sent", calls().count("wtype ") == 1)
+clear(); pieces = []
+text = "Dear Andrew, lunch on Friday is fine; the usual place at one o'clock?"
+act.Hands(on_act=lambda k, d: pieces.append(len(d["text"])) if k == "type" else None).type_text(text)
+check("text is typed 32 characters at a time, all of it on stdin", pieces == [32, 32, len(text) - 64] and calls().count("wtype -|") == 3
+      and "".join(l[6:] for l in calls().splitlines() if l.startswith("stdin ")) == text)
+
+# ---- a part clipped inside a scrolled container is scrolled into view before it is pressed ----
+order = []
+class St:
+    def __init__(self, n): self.value_nick = n
+class Box:
+    def __init__(self, x, y, w, h): self.x, self.y, self.width, self.height = x, y, w, h
+class Node:
+    def __init__(self, role, name="", ext=(0, 0, 0, 0), states=("showing", "visible", "enabled"), kids=(), actions=(), scrolls=None, focus_moves=None):
+        self.role, self.n, self.ext, self.st, self.kids, self.actions = role, name, ext, list(states), list(kids), list(actions)
+        self.scrolls, self.focus_moves = scrolls, focus_moves
+    def get_role_name(self): return self.role
+    def get_name(self): return self.n
+    def get_description(self): return ""
+    def get_state_set(self): return self
+    def get_states(self): return [St(n) for n in self.st]
+    def get_extents(self, how): return Box(*self.ext)
+    def get_child_count(self): return len(self.kids)
+    def get_child_at_index(self, i): return self.kids[i]
+    def get_action_iface(self): return self if self.actions else None
+    def get_n_actions(self): return len(self.actions)
+    def get_action_name(self, i): return self.actions[i]
+    def do_action(self, i): order.append(self.actions[i]); return True
+    def get_editable_text_iface(self): return None
+    def get_text_iface(self): return None
+    def get_component_iface(self): return self
+    def scroll_to(self, how):
+        order.append("scroll_to " + how)
+        if self.scrolls: self.ext = self.scrolls
+        return bool(self.scrolls)
+    def grab_focus(self):
+        order.append("grab_focus")
+        if self.focus_moves: self.ext = self.focus_moves
+        return True
+def pane(row):
+    """A 400×300 window, a list scrolled in its top 100 pixels, a footer below it."""
+    return Node("frame", "W", (0, 0, 400, 300), kids=[Node("scroll pane", "", (0, 0, 400, 100), kids=[Node("viewport", "", (0, 0, 400, 100), kids=[
+        Node("button", "Row 0", (10, 10, 100, 30), actions=["click"]), row])]), Node("button", "Footer", (0, 110, 400, 190), actions=["click"])])
+def press_row(row):
+    del order[:]
+    parts, live, _ = see.flatten(see.AtspiNode(pane(row), FakeA), 0, 0, 400, 300)
+    see._last.update(parts={p["id"]: p for p in parts}, nodes=live, origin=(0, 0), bounds=(400, 300))
+    pid = next(p["id"] for p in parts if p["name"] == row.n)
+    clipped = see.last_part(pid).get("clipped", False)
+    h = act.Hands(); h._vp_why = "no pointer in this check"
+    done = h.part(pid)
+    return clipped, done, see.last_part(pid)
+clipped, done, p = press_row(Node("button", "Row 9", (10, 150, 100, 30), actions=["click"], scrolls=(10, 60, 100, 30)))
+check("a part whose middle is beyond its scrolled container is marked clipped", clipped)
+check("it is scrolled into view (ScrollTo) before it is pressed", done and order == ["scroll_to anywhere", "click"])
+check("and its new place is read again", (p["y"], p.get("scrolled"), p.get("clipped")) == (60, True, None))
+clipped, done, p = press_row(Node("button", "Row 9", (10, 150, 100, 30), ("showing", "visible", "enabled", "focusable"), actions=["click"], focus_moves=(10, 66, 100, 30)))
+check("a toolkit without ScrollTo (GTK 3): focusing it scrolls it into view, then it is pressed", done and order == ["scroll_to anywhere", "grab_focus", "click"] and p["y"] == 66)
+clipped, done, p = press_row(Node("button", "Row 9", (10, 150, 100, 30), actions=["click"]))
+check("neither works: pressed as before, where it is", done and order == ["scroll_to anywhere", "click"] and p["y"] == 150 and p.get("clipped"))
+clipped, done, p = press_row(Node("button", "Row 1", (10, 50, 100, 30), actions=["click"]))
+check("a part in view is pressed with no scrolling", not clipped and done and order == ["click"])
 
 # ---- the virtual pointer, against a fake pywayland ----
 clear()
@@ -514,7 +660,7 @@ if python3 -c 'import gi; gi.require_version("Atspi", "2.0"); from gi.repository
 import os, sys
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk
+from gi.repository import Gtk, GLib
 log = sys.argv[1]
 def say(s):
     with open(log, "a") as f: f.write(s + "\n")
@@ -528,6 +674,17 @@ for f in ("Inter", "Garamond"): font.append_text(f)
 font.connect("changed", lambda c: say("chose " + (c.get_active_text() or "")))
 hidden = Gtk.Button(label="Hidden"); hidden.set_no_show_all(True)
 for x in (entry, send, bold, font, hidden): box.add(x)
+# A list scrolled in 180 pixels, a footer below it: its sixth row shows a few pixels, its middle beyond the edge.
+rows = Gtk.ScrolledWindow(); rows.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); rows.set_size_request(-1, 180)
+inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+for i in range(20):
+    b = Gtk.Button(label=f"Row {i}"); b.connect("clicked", lambda b, i=i: say(f"clicked Row {i}")); inner.add(b)
+rows.add(inner); box.pack_start(rows, False, False, 0); box.pack_start(Gtk.Label(label="Footer"), True, True, 0)
+def poll():
+    if os.path.exists(log + ".go"):
+        os.remove(log + ".go"); send.set_label("Sent"); say("renamed")
+    return True
+GLib.timeout_add(50, poll)
 w.add(box); w.show_all(); say(f"ready {os.getpid()}"); Gtk.main()
 PY
     cat > "$t/probe.py" <<'PY'
@@ -560,7 +717,38 @@ time.sleep(0.5)
 said = open(log).read()
 for want in ("clicked Send", "toggled Bold", "text Lunch on Friday", "chose Garamond"):
     assert want in said, f"the window was not given: {want}"
-print(f"RESULT GTK 3 window: {len(parts)} parts in {ms} ms; pressed, toggled, filled, focused and chosen through AT-SPI")
+# Read fresh: the window renames Send; a recheck and the next walk see it at once.
+assert root.fresh(), "the walk could not be made fresh"
+x0, y0, fw, fh = root.extents()
+parts, live, _ = see.flatten(root, 0, 0, fw, fh)
+see._last.update(parts={p["id"]: p for p in parts}, nodes=live, origin=(0, 0), bounds=(fw, fh))
+sid = next(p["id"] for p in parts if p["name"] == "Send")
+t = time.monotonic()
+for _ in range(20): r = see.recheck(sid)
+rms = (time.monotonic() - t) * 1000 / 20
+assert r["why"] == "", f"a part unchanged was not the one planned on: {r}"
+open(log + ".go", "w").close()
+for _ in range(100):
+    if "renamed" in open(log).read(): break
+    time.sleep(0.05)
+r = see.recheck(sid)
+assert r["why"] == "changed" and r["part"]["name"] == "Sent", f"the recheck did not see the new name: {r}"
+t = time.monotonic(); again, _, _ = see.flatten(root, 0, 0, fw, fh); wms = (time.monotonic() - t) * 1000
+assert "Sent" in {p["name"] for p in again}, "the next walk did not see the new name"
+# A row clipped by its scrolled list: GTK 3 has no ScrollTo, so focusing it scrolls it into view; then pressed.
+parts, live, _ = see.flatten(root, 0, 0, fw, fh)
+see._last.update(parts={p["id"]: p for p in parts}, nodes=live, origin=(0, 0), bounds=(fw, fh))
+clipped = [p for p in parts if p.get("clipped")]
+assert clipped, "no row was clipped by its list: " + str([(p["name"], p["y"], p["h"]) for p in parts if p["name"].startswith("Row")])
+row = clipped[0]
+import act
+h = act.Hands(); h._vp_why = "no pointer in the probe"
+assert h.part(row["id"]), "the clipped row was not pressed"
+time.sleep(0.5)
+assert see.last_part(row["id"]).get("scrolled"), "the clipped row was not scrolled into view"
+assert f"clicked {row['name']}" in open(log).read(), f"the window was not given: clicked {row['name']}"
+print(f"RESULT GTK 3 window: {len(parts)} parts in {ms} ms; pressed, toggled, filled, focused and chosen through AT-SPI;"
+      f" a recheck {rms:.2f} ms, a fresh walk {wms:.0f} ms, a rename seen at once; {row['name']} scrolled into view, then pressed")
 PY
     # Its own runtime folder, and no GVfs: a private session would start gvfsd-fuse in it and hold it. Settings in
     # memory: turning IsEnabled on writes toolkit-accessibility, which must not reach this computer's own.

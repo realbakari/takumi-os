@@ -10,6 +10,9 @@ words: reboot restart uefi bios firmware setup
 glyph: restart
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands-own.sh" ]] && { . "$l/hands-own.sh"; break; }; done
+# A press Hands itself made (the Core's own button, a Palette row it typed) never ends your session (docs/hands.md).
+if [[ "${1:-}" != --can-firmware ]] && declare -F hands_drove_this >/dev/null && hands_drove_this; then hands_refuse_session; fi
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
 # firmware: the computer starts in its own settings (UEFI setup) instead of Takumi, once. --can-firmware
 # answers whether it can, by its exit status alone (Quick settings asks before it offers it).

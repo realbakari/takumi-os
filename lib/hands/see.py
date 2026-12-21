@@ -2,16 +2,30 @@
 """Hands' eyes (docs/hands.md): what is on the screen it works on, as one dict, taken again after every act.
 
     look(output=None) -> {"output", "x", "y", "width", "height", "png", "scale", "windows", "focused", "parts",
-                          "parts_ms", "parts_cut", "taken"}     # x, y: the output's place on the layout
+                          "parts_ms", "parts_cut", "parts_fresh", "taken"}     # x, y: the output's place on the layout
     outputs()         -> [{"name", "x", "y", "width", "height", "scale", "focused"}]
+
+Just before an act, without a new picture (each a call or two):
+    glance()               -> {"windows"} as niri has them now, placed as the last look placed them; None if niri
+                              did not answer
+    focus_now()            -> {"id"} of the focused window now ({"id": None}: none); None if niri did not answer
+    recheck(part_id)       -> {"why", "part"}: is the last look's part still the one planned on (why "" when it is)
+    bring_into_view(part_id) -> the part, scrolled into view first when it is clipped inside a scrolled container
 
 The screenshot is grim's, of one output, scaled by grim itself to at most 1280 pixels wide and read from its
 stdout: no file is written. Outputs, workspaces and windows come from `niri msg -j`. The parts are the focused
 window's named parts, read through AT-SPI (gi.repository.Atspi): visible and actionable first, at most 150, in
 logical pixels of the global layout. Reading them is capped (nodes, depth, time) and timed: `parts_ms` says what
-it cost and `parts_cut` whether the cap ended it.
+it cost and `parts_cut` whether the cap ended it. They are read fresh from the app, never from libatspi's own cache
+(`parts_fresh`): libatspi caches nothing in a process that runs no AT-SPI event loop, as this one, until a call
+turns caching on, and whatever it holds is cleared (clear_cache) before the apps are listed, before each walk and
+before each recheck. set_cache_mask is never called: in at-spi2-core 2.62, calling it on one app turns caching on
+for every app in the process, whose reads then went stale, and on the desktop it kept an app started later from
+being found. Measured on a GTK 3 window, a walk costs 6.5 ms either way and clear_cache 0.03 ms.
 
 TAKUMI_HANDS_FAKE_SEE=<dir> makes look() return <dir>/look.json (and <dir>/look.png as the picture), for tests.
+The calls made just before an act read the screen as it is "now": look.json with <dir>/now.json laid over it, and
+over that the first line of <dir>/glances.jsonl, which each call takes away.
 
 Run by hand on a real session: `python3 lib/hands/see.py` prints a look without the picture and with what the
 parts cost; `--record` prints the focused window's tree in the form test/hands-act reads; `--a11y on|off` sets
@@ -33,6 +47,7 @@ WALK_DEPTH = 48
 WALK_SECONDS = 0.8    # and the time they may take,
 WALK_FLOOR = 120      # once this many are read: one slow call (an app's first answer) does not leave a look bare
 WALK_CHILDREN = 400   # children read of one node (a long list's first rows are the visible ones)
+SLACK = 32            # logical px a part may move between the look and the act and still be pressed, at its new centre
 
 # Roles a person presses, types into or chooses from, as AT-SPI names them (a push button is "button" since
 # at-spi2-core 2.50, "push button" before). Their insides (a button's label) are not listed again.
@@ -48,6 +63,8 @@ CONTAINERS = {"application", "frame", "window", "dialog", "filler", "panel", "se
               "viewport", "document web", "document frame", "internal frame", "layered pane", "split pane",
               "tool bar", "menu bar", "status bar", "grouping", "landmark", "form", "article", "table",
               "tree", "tree table", "list", "list box", "page tab list", "redundant object", "unknown"}
+# Roles that clip what is inside them: a part beyond their edge is scrolled out of sight.
+CLIPS = {"scroll pane", "viewport"}
 # Named roles worth reading when room is left after the actionable ones.
 INFORMATIVE = {"heading", "label", "static", "image", "icon", "status bar", "alert", "notification",
                "paragraph", "caption", "title bar", "dialog", "table cell", "text", "description value"}
@@ -55,17 +72,23 @@ SHOWN_STATES = {"enabled", "sensitive", "focusable", "focused", "checked", "sele
                 "collapsed", "editable", "multi-line", "read-only", "required", "indeterminate", "checkable",
                 "selectable", "invalid-entry", "has-popup", "modal"}
 
-_last = {"parts": {}, "nodes": {}}   # the last look's parts and their live nodes, for act.Hands.part()
+# The last look's parts and their live nodes (for act.Hands.part()), the outputs, and where the focused window's own
+# coordinates start on the layout and how far they reach (for the checks made just before an act).
+_last = {"parts": {}, "nodes": {}, "outs": [], "origin": (0, 0), "bounds": (None, None)}
 
 
 # ---- niri -------------------------------------------------------------------------------------------------
 
-def _niri(*args):
+FAILED = object()
+
+
+def _niri(*args, failed=None):
+    """`niri msg -j <args>`, read; `failed` when niri did not answer (None by default, as for an answer of null)."""
     try:
         r = subprocess.run(["niri", "msg", "-j", *args], capture_output=True, timeout=3, check=True)
         return json.loads(r.stdout or b"null")
     except (OSError, subprocess.SubprocessError, ValueError):
-        return None
+        return failed
 
 
 def outputs() -> list:
@@ -95,13 +118,14 @@ def layout_extent(outs: list) -> tuple:
     return (x0, y0, x1 - x0, y1 - y0)
 
 
-def windows(outs: list) -> list:
-    """`niri msg -j windows`, with each window's output and, where niri says (a visible window on an active
-    workspace), its place in logical pixels of the global layout; None where it does not."""
+def windows(outs: list, data=None) -> list:
+    """`niri msg -j windows` (or its answer, given as data), with each window's output and, where niri says (a
+    visible window on an active workspace), its place in logical pixels of the global layout; None where it does
+    not."""
     spaces = {w.get("id"): w for w in (_niri("workspaces") or [])}
     by_name = {o["name"]: o for o in outs}
     out = []
-    for w in _niri("windows") or []:
+    for w in (data if data is not None else _niri("windows")) or []:
         space = spaces.get(w.get("workspace_id")) or {}
         o = by_name.get(space.get("output"))
         lay = w.get("layout") or {}
@@ -164,6 +188,16 @@ class AtspiNode:
     def __init__(self, acc, A=None):
         self.acc = acc
         self.A = A or atspi()
+        self.clip = None          # the scrolled container round it, set by flatten()
+
+    def fresh(self):
+        """Whatever libatspi holds of this node and everything under it, cleared, so the next reads ask the app
+        itself. A local call (0.03 ms); the cache mask is left alone (see the top of this file). -> whether done"""
+        try:
+            self.acc.clear_cache()
+            return True
+        except Exception:
+            return False
 
     def role(self):
         try:
@@ -239,6 +273,11 @@ class AtspiNode:
         c = self.acc.get_component_iface()
         return bool(c and c.grab_focus())
 
+    def scroll_to(self):
+        """Scrolled into view by its own toolkit (Component.ScrollTo); False where the toolkit does not (GTK 3)."""
+        c = self.acc.get_component_iface()
+        return bool(c and c.scroll_to(self.A.ScrollType.ANYWHERE))
+
     def fill(self, text):
         e = self.acc.get_editable_text_iface()
         return bool(e and e.set_text_contents(text or ""))
@@ -294,6 +333,11 @@ class FixtureNode:
 
     def __init__(self, d):
         self.d = d
+        self.clip = None
+
+    def fresh(self):
+        self.d["fresh"] = True
+        return True
 
     def role(self): return self.d.get("role", "")
     def name(self): return self.d.get("name", "")
@@ -330,7 +374,7 @@ def flatten(root, ox=0, oy=0, width=None, height=None, limit=MAX_PARTS, nodes=WA
     visited, cut = 0, False
     found = []                                      # (kind, node, role, name, states, extents)
 
-    def consider(node, role, states):
+    def consider(node, role, states, clip):
         kind = classify(node, role, states)
         if not kind:
             return
@@ -343,15 +387,18 @@ def flatten(root, ox=0, oy=0, width=None, height=None, limit=MAX_PARTS, nodes=WA
         cx, cy = x + w / 2, y + h / 2
         if width is not None and height is not None and not (0 <= cx <= width and 0 <= cy <= height):
             return                                  # scrolled out of the window
-        found.append((kind, node, role, name, states, (x, y, w, h)))
+        node.clip = clip[1] if clip else None
+        found.append((kind, node, role, name, states, (x, y, w, h), clip[0] if clip else None))
 
     # Depth first, in the window's order, never into a part that is not showing (a closed menu, a hidden pane, a
     # page's rows scrolled away): that keeps a big page's walk to what is on the screen. AT-SPI's Collection, which
     # would return the showing parts in one call, walks the whole tree inside the app instead, cannot be cut short,
     # and was slower than this walk on a 3000-button GTK 3 window (1.2 s against 0.33 s).
-    stack = [(c, 1) for c in reversed(root.children())]
+    # Each node carries the scrolled container nearest round it, (its box in the window's pixels, its node), so a
+    # part beyond that box can be scrolled into view before it is pressed.
+    stack = [(c, 1, None) for c in reversed(root.children())]
     while stack:
-        node, d = stack.pop()
+        node, d, clip = stack.pop()
         visited += 1
         if visited > nodes or (visited > floor and clock() - start > seconds):
             cut = True
@@ -360,9 +407,14 @@ def flatten(root, ox=0, oy=0, width=None, height=None, limit=MAX_PARTS, nodes=WA
         if not _shown(states):
             continue                                # nothing inside a hidden part is visible either
         role = node.role()
-        consider(node, role, states)
+        consider(node, role, states, clip)
         if d < depth and role not in LEAVES:
-            stack.extend((c, d + 1) for c in reversed(node.children()))
+            inner = clip
+            if role in CLIPS:
+                box = node.extents()
+                if box[2] > 0 and box[3] > 0:
+                    inner = (_meet(box, clip[0]) if clip else tuple(box), node)
+            stack.extend((c, d + 1, inner) for c in reversed(node.children()))
         elif d >= depth:
             cut = True
 
@@ -378,17 +430,33 @@ def flatten(root, ox=0, oy=0, width=None, height=None, limit=MAX_PARTS, nodes=WA
             continue
         infos.append(f)
     parts, live = [], {}
-    for i, (kind, node, role, name, states, (x, y, w, h)) in enumerate((acts + infos)[:limit], 1):
+    for i, (kind, node, role, name, states, (x, y, w, h), clip) in enumerate((acts + infos)[:limit], 1):
         pid = f"p{i}"
         text = node.text() if (kind == "act" and ("editable" in states or role in ("entry", "combo box",
                                                                                     "spin button"))) else ""
-        parts.append({"id": pid, "role": role, "name": name[:160],
-                      "x": round(ox + x), "y": round(oy + y), "w": round(w), "h": round(h),
-                      "states": sorted(s for s in states if s in SHOWN_STATES), "text": text[:200]})
+        part = {"id": pid, "role": role, "name": name[:160],
+                "x": round(ox + x), "y": round(oy + y), "w": round(w), "h": round(h),
+                "states": sorted(s for s in states if s in SHOWN_STATES), "text": text[:200]}
+        if clip and not _sees((x, y, w, h), clip):
+            part["clipped"] = True                  # its middle is beyond the edge of the scrolled container round it
+        parts.append(part)
         live[pid] = node
     if len(acts) + len(infos) > limit:
         cut = True
     return parts, live, {"visited": visited, "ms": round((clock() - start) * 1000), "cut": cut}
+
+
+def _meet(a, b):
+    """Where two boxes (x, y, w, h) overlap; an empty box where they do not."""
+    x0, y0 = max(a[0], b[0]), max(a[1], b[1])
+    x1, y1 = min(a[0] + a[2], b[0] + b[2]), min(a[1] + a[3], b[1] + b[3])
+    return (x0, y0, max(0, x1 - x0), max(0, y1 - y0))
+
+
+def _sees(box, clip):
+    """Whether a box's middle shows inside clip: where a press on it would land on it."""
+    cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
+    return clip[0] <= cx <= clip[0] + clip[2] and clip[1] <= cy <= clip[1] + clip[3]
 
 
 def focused_root(win):
@@ -399,6 +467,7 @@ def focused_root(win):
         return None
     try:
         desk = A.get_desktop(0)
+        AtspiNode(desk, A).fresh()                  # the apps as they are now, those started since too
         apps = [desk.get_child_at_index(i) for i in range(desk.get_child_count())]
     except Exception:
         return None
@@ -433,9 +502,13 @@ def parts_of(win, outs):
     """The focused window's parts. -> (parts, live nodes, cost)"""
     root = focused_root(win)
     if root is None:
-        return [], {}, {"visited": 0, "ms": 0, "cut": False}
+        return [], {}, {"visited": 0, "ms": 0, "cut": False, "fresh": False}
+    fresh = root.fresh()
     ox, oy, bw, bh = placing(win, root.extents())
-    return flatten(root, ox, oy, bw, bh)
+    _last["origin"], _last["bounds"] = (ox, oy), (bw, bh)
+    parts, live, cost = flatten(root, ox, oy, bw, bh)
+    cost["fresh"] = fresh
+    return parts, live, cost
 
 
 def placing(win, frame):
@@ -470,6 +543,7 @@ def accessibility(on=None):
 def _fake(where):
     with open(os.path.join(where, "look.json"), encoding="utf-8") as f:
         seen = json.load(f)
+    _last["fake_look"] = json.loads(json.dumps(seen))
     try:
         with open(os.path.join(where, "look.png"), "rb") as f:
             seen["png"] = f.read()
@@ -493,18 +567,168 @@ def look(output: str | None = None) -> dict:
     png, scale = shot(o)
     wins = windows(outs)
     fw = next((w for w in wins if w["focused"]), None)
-    parts, live, cost = parts_of(fw, outs) if fw else ([], {}, {"visited": 0, "ms": 0, "cut": False})
+    parts, live, cost = parts_of(fw, outs) if fw else ([], {}, {"visited": 0, "ms": 0, "cut": False, "fresh": False})
     _last["parts"] = {p["id"]: p for p in parts}
     _last["nodes"] = live
+    _last["outs"] = outs
     return {"output": o["name"], "x": o["x"], "y": o["y"], "width": o["width"], "height": o["height"],
             "png": png, "scale": scale,
             "windows": wins,
-            "focused": {"app_id": fw["app_id"], "title": fw["title"], "pid": fw["pid"]} if fw else None,
-            "parts": parts, "parts_ms": cost["ms"], "parts_cut": cost["cut"], "taken": time.time()}
+            "focused": {"id": fw["id"], "app_id": fw["app_id"], "title": fw["title"], "pid": fw["pid"]} if fw else None,
+            "parts": parts, "parts_ms": cost["ms"], "parts_cut": cost["cut"], "parts_fresh": cost.get("fresh", False),
+            "taken": time.time()}
 
 
 def last_part(part_id):
     return _last["parts"].get(part_id)
+
+
+# ---- just before an act ---------------------------------------------------------------------------------------
+
+def _fake_now(where):
+    """The screen "now", under test: the last look, with now.json laid over it, then glances.jsonl's first line."""
+    seen = json.loads(json.dumps(_last.get("fake_look") or {}))
+    try:
+        with open(os.path.join(where, "now.json"), encoding="utf-8") as f:
+            seen.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    path = os.path.join(where, "glances.jsonl")
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = [l for l in f.read().splitlines() if l.strip()]
+    except OSError:
+        lines = []
+    if lines:
+        seen.update(json.loads(lines[0]))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("".join(l + "\n" for l in lines[1:]))
+    return seen
+
+
+def glance():
+    """The windows as niri has them now, placed with the last look's outputs: no picture, no parts. None when niri
+    does not answer."""
+    fake = os.environ.get("TAKUMI_HANDS_FAKE_SEE")
+    if fake:
+        return {"windows": _fake_now(fake).get("windows") or []}
+    data = _niri("windows", failed=FAILED)
+    if data is FAILED:
+        return None
+    return {"windows": windows(_last["outs"] or outputs(), data)}
+
+
+def focus_now():
+    """The focused window now: {"id"}, {"id": None} when none is, None when niri does not answer. One call."""
+    fake = os.environ.get("TAKUMI_HANDS_FAKE_SEE")
+    if fake:
+        w = next((w for w in _fake_now(fake).get("windows") or [] if w.get("focused")), None)
+        return {"id": w.get("id") if w else None}
+    w = _niri("focused-window", failed=FAILED)
+    if w is FAILED:
+        return None
+    return {"id": (w or {}).get("id")}
+
+
+def _same(a, b, slack=0):
+    return all(abs((a.get(k) or 0) - (b.get(k) or 0)) <= slack for k in ("x", "y", "w", "h"))
+
+
+def _enabled(states):
+    return "enabled" in states or "sensitive" in states
+
+
+def recheck(part_id):
+    """Is the last look's part still the one Hands planned on: the same object, showing and enabled, with the same
+    role and name, where it was or moved only a little? -> {"why", "part"}, why one of "" (it is), "gone",
+    "hidden", "disabled", "changed" (another role or name; part says which) or "moved". While the object is still
+    there the last look's copy takes its new place, so act.Hands.part() goes to its new centre. One call each for
+    its states, role, name and extents; nothing at all where there is no live node (a fake, no AT-SPI)."""
+    p = _last["parts"].get(part_id)
+    if p is None:
+        return {"why": "gone", "part": None}
+    fake = os.environ.get("TAKUMI_HANDS_FAKE_SEE")
+    if fake:
+        now = next((q for q in _fake_now(fake).get("parts") or [] if q.get("id") == part_id), None)
+        if now is None:
+            return {"why": "gone", "part": None}
+        states, role, name = list(now.get("states") or []), now.get("role", ""), now.get("name", "")
+        if now.get("hidden"):
+            states = []
+        box = {k: now.get(k, 0) for k in ("x", "y", "w", "h")}
+        shown = not now.get("hidden")
+    else:
+        node = _last["nodes"].get(part_id)
+        if node is None:
+            return {"why": "", "part": p}
+        if hasattr(node, "acc"):
+            node.fresh()
+        states = node.states()
+        if not states or "defunct" in states:
+            return {"why": "gone", "part": None}
+        role, name = node.role(), node.name()[:160]
+        x, y, w, h = node.extents()
+        ox, oy = _last["origin"]
+        box = {"x": round(ox + x), "y": round(oy + y), "w": round(w), "h": round(h)}
+        shown = _shown(states) and w > 0 and h > 0
+    if not shown:
+        return {"why": "hidden", "part": None}
+    fresh = dict(p, role=role, name=name, **box)
+    fresh["states"] = sorted(s for s in states if s in SHOWN_STATES) if not fake else states
+    if _enabled(p.get("states") or []) and not _enabled(states):
+        return {"why": "disabled", "part": fresh}
+    if role != p.get("role") or name != p.get("name"):
+        why = "changed"
+    else:
+        cx, cy = p["x"] + p["w"] / 2, p["y"] + p["h"] / 2
+        nx, ny = box["x"] + box["w"] / 2, box["y"] + box["h"] / 2
+        inside = box["x"] <= cx <= box["x"] + box["w"] and box["y"] <= cy <= box["y"] + box["h"]
+        why = "" if inside or ((nx - cx) ** 2 + (ny - cy) ** 2) ** 0.5 <= SLACK else "moved"
+    if why != "moved":
+        p.update(box)
+    return {"why": why, "part": fresh}
+
+
+def bring_into_view(part_id):
+    """A part whose middle is beyond the edge of the scrolled container round it is scrolled into view before it
+    is pressed: by its toolkit's Component.ScrollTo where it has one (GTK 4, Qt, Chromium, Firefox), else by focusing
+    it when it can take focus (GTK 3 scrolls to the focused child), then its extents read again. The last look's
+    copy takes its new place, with "scrolled": True. Where neither brings it into view, it is left as it was."""
+    p = _last["parts"].get(part_id)
+    node = _last["nodes"].get(part_id)
+    clip_node = getattr(node, "clip", None)
+    if p is None or node is None or clip_node is None:
+        return p
+    ox, oy = _last["origin"]
+    bw, bh = _last["bounds"]
+
+    def clip_now():
+        box = tuple(clip_node.extents())
+        return _meet(box, (0, 0, bw, bh)) if bw and bh else box
+
+    def box_now():
+        return tuple(node.extents())
+
+    if _sees(box_now(), clip_now()):
+        return p
+    ways = [getattr(node, "scroll_to", None)]
+    if "focusable" in (p.get("states") or []) or "focusable" in node.states():
+        ways.append(getattr(node, "focus", None))
+    for way in filter(None, ways):
+        try:
+            if not way():
+                continue
+        except Exception:
+            continue
+        for _ in range(10):                         # a toolkit may scroll on its next frame
+            box = box_now()
+            if box[2] > 0 and _sees(box, clip_now()):
+                p.update({"x": round(ox + box[0]), "y": round(oy + box[1]), "w": round(box[2]), "h": round(box[3]),
+                          "scrolled": True})
+                p.pop("clipped", None)
+                return p
+            time.sleep(0.02)
+    return p
 
 
 def last_node(part_id):

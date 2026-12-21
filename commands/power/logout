@@ -8,6 +8,9 @@ words: logout log off sign out exit
 glyph: logout
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands-own.sh" ]] && { . "$l/hands-own.sh"; break; }; done
+# A press Hands itself made (the Core's own button, a Palette row it typed) never ends your session (docs/hands.md).
+if declare -F hands_drove_this >/dev/null && hands_drove_this; then hands_refuse_session; fi
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; break; }; done
 # Every app is asked to close first, as its own close button does: one with unsaved work asks you, and the
 # computer waits for you (lib/power.sh, power_leave).

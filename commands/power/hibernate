@@ -9,6 +9,9 @@ sudo: yes
 converse: yes
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands-own.sh" ]] && { . "$l/hands-own.sh"; break; }; done
+# A press Hands itself made (the Core's own button, a Palette row it typed) never ends your session (docs/hands.md).
+if [[ "${1:-}" == now ]] && declare -F hands_drove_this >/dev/null && hands_drove_this; then hands_refuse_session; fi
 self=$(readlink -f "$0")
 for l in "$(dirname "$self")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/power.sh" ]] && { . "$l/power.sh"; . "$l/core.sh"; . "$l/rooms.sh"; break; }; done
 declare -F power_hibernate_ready >/dev/null && declare -F core_sudo >/dev/null && declare -F rooms_mount_top >/dev/null || { echo "takumi: the Takumi libraries are missing" >&2; exit 1; }

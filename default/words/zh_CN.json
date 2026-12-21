@@ -3681,5 +3681,6 @@
   "{who} has no model {model} for this key.": "{who} 没有此密钥可用的模型 {model}。",
   "{who} is busy. Try again in a minute.": "{who} 正忙。请一分钟后重试。",
   "{who} says too many requests for now, or the account is out of credit. Try again in a minute.": "{who} 表示目前请求过多，或账户余额不足。请一分钟后重试。",
-  "{why}. Hands carries on with the apps' named parts and keys.": "{why}。Hands 将通过应用中已命名的部件和按键继续。"
+  "{why}. Hands carries on with the apps' named parts and keys.": "{why}。Hands 将通过应用中已命名的部件和按键继续。",
+  "Hands does not end your session; do that yourself.": "Hands 不会结束你的会话，请自己操作。"
 }

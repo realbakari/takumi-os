@@ -11,12 +11,16 @@ travels to where it goes in eased steps at the speed chosen, or jumps with Reduc
 ~/.config/takumi/shell.toml). Keys and text go through wtype, text on its stdin, never on a command line. Parts
 are the last see.look()'s: pressed, focused, filled or chosen through AT-SPI, else by pressing their centre.
 
-on_act(kind, detail) is called just before each act is injected (every step of a travel too), so the engine can
-draw its pointer where the act lands; raising from it stops the act before anything is sent. Every injected act
-appends "<epoch_ms> <kind>" to $XDG_RUNTIME_DIR/takumi/hands/own, so the Core can tell Hands' input from yours.
+on_act(kind, detail) is called just before each act is injected (every step of a travel too, and every batch of
+keys or typed text: at most KEY_BATCH chords or TYPE_BATCH characters go to wtype at once), so the engine can draw
+its pointer where the act lands and check that the window in front is still the one the keys were meant for;
+raising from it stops the act before anything more is sent. Every injected act appends "<epoch_ms> <kind>" to
+$XDG_RUNTIME_DIR/takumi/hands/own, so the Core can tell Hands' input from yours. A part clipped inside a scrolled
+container is scrolled into view (see.bring_into_view()) before its pointer travels there and it is pressed.
 
-TAKUMI_HANDS_FAKE_ACT=<file> makes every act append a JSON line there instead of injecting (one line an act; a
-travel's steps are not each written), without waiting between steps. on_act and `own` behave as for real.
+TAKUMI_HANDS_FAKE_ACT=<file> makes every act append a JSON line there instead of injecting (one line an act, or a
+batch of keys or text; a travel's steps are not each written), without waiting between steps. on_act and `own`
+behave as for real.
 """
 from __future__ import annotations
 
@@ -40,6 +44,8 @@ MIN_TRAVEL = 0.08             # seconds: even a short way is seen to move
 MAX_TRAVEL = 1.2              # and a long one does not keep you waiting
 CLICK_GAP = 0.06              # between the clicks of a double click
 OWN_KEEP = 400                # lines `own` keeps
+KEY_BATCH = 8                 # chords sent to wtype at once; the window in front is checked before each batch
+TYPE_BATCH = 32               # characters typed at once, likewise
 
 MODIFIERS = {"ctrl": "ctrl", "control": "ctrl", "shift": "shift", "alt": "alt", "option": "alt",
              "altgr": "altgr", "super": "logo", "logo": "logo", "meta": "logo", "win": "logo", "cmd": "logo",
@@ -272,17 +278,22 @@ class Hands:
             vp.scroll(dx, dy)
 
     def keys(self, combo):
-        args = parse_combo(combo)
-        self._act("keys", {"combo": combo})
-        if not self.fake:
-            self._wtype(args)
+        """Several chords go in batches of KEY_BATCH, each its own act (on_act may stop the rest)."""
+        parse_combo(combo)                       # a combo that cannot be pressed is refused before any key is sent
+        chords = combo.split()
+        for i in range(0, len(chords), KEY_BATCH):
+            batch = " ".join(chords[i:i + KEY_BATCH])
+            self._act("keys", {"combo": batch})
+            if not self.fake:
+                self._wtype(parse_combo(batch))
 
     def type_text(self, text):
-        if not text:
-            return
-        self._act("type", {"text": text, "chars": len(text)})
-        if not self.fake:
-            self._wtype(["-"], text)
+        """Typed in pieces of TYPE_BATCH characters, each its own act (on_act may stop the rest)."""
+        for i in range(0, len(text or ""), TYPE_BATCH):
+            piece = text[i:i + TYPE_BATCH]
+            self._act("type", {"text": piece, "chars": len(piece)})
+            if not self.fake:
+                self._wtype(["-"], piece)
 
     def _wtype(self, args, stdin=None):
         env = dict(os.environ, LC_ALL="C.UTF-8")   # wtype reads text as UTF-8 only under a UTF-8 locale
@@ -301,6 +312,7 @@ class Hands:
         p = see.last_part(part_id)
         if p is None or action not in ("press", "focus", "fill", "choose"):
             return False
+        p = see.bring_into_view(part_id) or p
         cx, cy = p["x"] + p["w"] / 2, p["y"] + p["h"] / 2
         has_pointer = self.fake or self.pointer_ok()[0]
         if travel and has_pointer:

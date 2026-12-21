@@ -4,8 +4,11 @@
 # fakes (TAKUMI_HANDS_FAKE_SEE, TAKUMI_HANDS_FAKE_ACT), in a small world of fake takumi commands: the order of
 # acts, a held send that waits for the answer (yes and no), the countdown going on by itself, a touch that pauses
 # and `go` that resumes, the stop, the lock, ten quiet minutes (made one second), the inbox read mid-act, a secret
-# field refused, the record in Earlier with Undo, no picture of the screen left anywhere, both engines' requests
-# against recorded answers, and the commands (status, speed, confirm, setup). Nothing reaches a network.
+# field refused, the record in Earlier with Undo, the checks just before each act (a part gone, moved, renamed or
+# disabled, a window moved or no longer in front, focus moving mid-sequence), every session-ending key, button,
+# typed line and command refused, a yes that no longer matches or is offered again, no picture of the screen left
+# anywhere, both engines' requests against recorded answers, and the commands (status, speed, confirm, setup).
+# Nothing reaches a network.
 # The pointer, the overlay and the Core's question are checked by hand on a running niri.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -288,6 +291,174 @@ check "a command's moment has Undo, the line it said" '[[ "$(jq -c "map(select(.
 check "a press has no Undo, and says where" '[[ "$(jq -c "map(select(.title == \"Hands pressed Bold in Geary\"))[0] | [.detail, (.actions | length)]" <<< "$moments")" == "[\"Hands · Geary\",0]" ]]'
 check "a session file only its owner reads" '[[ "$(stat -c %a "$(session)" 2>/dev/null || stat -f %Lp "$(session)")" == 600 ]]'
 
+# --- 9b. Just before each act Hands checks again: a part that vanished or moved far is not pressed, one that
+# moved a little is pressed at its new centre; a click whose window moved or lost the front is not done. The
+# screen "now" is see.py's fake: look.json with now.json laid over it, then glances.jsonl's first line per call.
+now() { jq "$1" "$t/see/look.json" > "$t/see/now.json"; }
+press_bold='{"acts": [{"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"text": "Done."}'
+now '{parts: [.parts[] | select(.id != "p2")]}'
+begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+check "a part gone since the look is not pressed" 'said_done && ! acts | grep -q "\"part\""'
+check "the model is told it is gone, and to look again" 'sent "select(.results) | .results[0].text" | grep -q "p2 (Bold) is no longer on the screen. Nothing was done; look again"'
+end
+now '{parts: (.parts | map(if .id == "p2" then .x = 900 else . end))}'
+begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+check "a part that moved far is not pressed" 'said_done && ! acts | grep -q "\"part\"" && sent "select(.results) | .results[0].text" | grep -q "moved since the look"'
+end
+now '{parts: (.parts | map(if .id == "p2" then .x = 110 else . end))}'
+begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+check "a part that moved a little is pressed, at its new centre" 'said_done && [[ "$(acts | jq -c "select(.kind == \"part\") | [.id, (.x | floor), (.y | floor)]")" == "[\"p2\",130,120]" ]]'
+end
+now '{parts: (.parts | map(if .id == "p2" then .name = "Italic" else . end))}'
+begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+check "a part renamed since the look is not pressed" 'said_done && ! acts | grep -q "\"part\"" && sent "select(.results) | .results[0].text" | grep -q "p2 is now a toggle button named “Italic”, not the “Bold” planned on"'
+end
+now '{parts: (.parts | map(if .id == "p2" then .states = [] else . end))}'
+begin "$press_bold"
+takumi hands tell "make it bold" >/dev/null
+check "a part no longer enabled is not pressed" 'said_done && ! acts | grep -q "\"part\"" && sent "select(.results) | .results[0].text" | grep -q "can no longer be pressed"'
+end
+click_bold='{"acts": [{"kind": "computer", "name": "click", "input": {"x": 60, "y": 60, "button": "left", "count": 1}}, {"kind": "part", "name": "press", "input": {"part": "p2"}}]}
+{"text": "Done."}'
+now '{windows: (.windows | map(.x = 300))}'
+begin "$click_bold"
+takumi hands tell "press bold" >/dev/null
+check "a click whose window moved is not done, nor what came after it" 'said_done && ! acts | grep -q "\"press\"\|\"part\"" && sent "select(.results) | .results[0].text" | grep -q "the window in front moved or changed size since the look" && sent "select(.results) | .results[1].text" | grep -q "screen changed since the look"'
+end
+now '{windows: (.windows | map(.focused = false) + [{id: 2, app_id: "foot", title: "Terminal", focused: true, output: "eDP-1", x: 0, y: 0, w: 1920, h: 1200}])}'
+begin "$click_bold"
+takumi hands tell "press bold" >/dev/null
+check "a click when another window came in front is not done" 'said_done && ! acts | grep -q "\"press\"" && sent "select(.results) | .results[0].text" | grep -q "the window in front changed since the look (now “Terminal”)"'
+end
+rm -f "$t/see/now.json"
+begin "$click_bold"
+takumi hands tell "press bold" >/dev/null
+check "nothing changed: the click and the press go ahead" 'said_done && [[ "$(acts | jq -r ".kind" | tr "\n" " ")" == "press part " ]]'
+end
+
+# --- 9c. Keys and text go only to the window in front when they were planned: checked before every batch (eight
+# keys, 32 characters), so focus moving mid-sequence stops the rest.
+w1='{"windows": [{"id": 1, "app_id": "org.gnome.Geary", "title": "New message", "focused": true, "output": "eDP-1", "x": 0, "y": 0, "w": 1920, "h": 1200}]}'
+w2='{"windows": [{"id": 1, "app_id": "org.gnome.Geary", "title": "New message", "focused": false, "output": "eDP-1", "x": 0, "y": 0, "w": 1920, "h": 1200}, {"id": 2, "app_id": "foot", "title": "Terminal", "focused": true, "output": "eDP-1", "x": 0, "y": 0, "w": 1920, "h": 1200}]}'
+printf '%s\n%s\n' "$w1" "$w2" > "$t/see/glances.jsonl"
+begin '{"acts": [{"kind": "computer", "name": "keys", "input": {"combo": "Down", "repeat": 20}}]}
+{"text": "Done."}'
+takumi hands tell "go down twenty" >/dev/null
+check "focus moved mid-sequence: the first batch went, the rest did not" 'said_done && [[ "$(acts | jq -r "select(.kind == \"keys\") | .combo")" == "Down Down Down Down Down Down Down Down" ]]'
+check "the model is told the window changed, and what had gone out" 'sent "select(.results) | .results[0].text" | grep -q "the window in front changed before the keys were sent, so they would have gone to another window. 1 batch of it had gone out before; nothing more was sent"'
+end
+printf '%s\n%s\n' "$w1" "$w2" > "$t/see/glances.jsonl"
+begin '{"acts": [{"kind": "computer", "name": "type", "input": {"text": "Dear Andrew, lunch on Friday is fine; the usual place at one o'"'"'clock?"}}]}
+{"text": "Done."}'
+takumi hands tell "write it" >/dev/null
+check "typing: the first 32 characters went, the rest did not" 'said_done && [[ "$(acts | jq -r "select(.kind == \"type\") | .text")" == "Dear Andrew, lunch on Friday is " ]]'
+end
+printf '%s\n' "$w2" > "$t/see/glances.jsonl"
+begin '{"acts": [{"kind": "computer", "name": "keys", "input": {"combo": "ctrl+a", "repeat": 1}}]}
+{"text": "Done."}'
+takumi hands tell "select all" >/dev/null
+check "focus moved before the first key: none is sent" 'said_done && ! acts | grep -q "\"keys\"" && sent "select(.results) | .results[0].text" | grep -q "Nothing of it was sent"'
+end
+rm -f "$t/see/glances.jsonl"
+
+# --- 9d. Hands never ends the session: Takumi's lock and quit binds, the console's, the power key, the home's own
+# niri binds, typed lines, commands and buttons are refused with no question, and the person is told.
+mkdir -p "$HOME/.config/niri/takumi"
+printf 'binds {\n    Mod+Alt+Q { quit skip-confirmation=true; }\n    // Mod+Alt+K { quit; }\n    Mod+Alt+P { spawn "systemctl" "suspend"; }\n    Mod+T { spawn "foot"; }\n}\n' > "$HOME/.config/niri/takumi/overrides.kdl"
+for c in power/off power/sleep lock/main; do fake_command "$c" $'summary: Ends it\nrisk: 0' "echo \"$c\" >> \"\$FAKE/ran\""; done
+fake_command power/hibernate $'summary: Hibernate\nusage: <on|off|now>\nrisk: 2' 'echo "power/hibernate $*" >> "$FAKE/ran"'
+turns=""
+for k in "super+l" "Super+Shift+Ctrl+Q" "ctrl+alt+Delete" "XF86PowerOff" "shift+XF86Sleep" "alt+super+q" "super+alt+p"; do
+  turns+=$(jq -nc --arg k "$k" '{acts: [{kind: "computer", name: "keys", input: {combo: $k, repeat: 1}}]}')$'\n'
+done
+turns+=$(jq -nc '{acts: [{kind: "computer", name: "keys", input: {combo: "ctrl+a super+l", repeat: 1}}]}')$'\n'
+turns+=$(jq -nc '{acts: [{kind: "computer", name: "type", input: {text: "cd\nsudo systemctl poweroff\n"}}]}')$'\n'
+for a in 'power_off []' 'power_sleep []' 'lock_main []' 'power_hibernate ["now"]'; do
+  turns+=$(jq -nc --arg n "${a%% *}" --argjson g "${a#* }" '{acts: [{kind: "takumi", name: $n, input: {args: $g}}]}')$'\n'
+done
+turns+='{"acts": [{"kind": "computer", "name": "keys", "input": {"combo": "super+alt+k", "repeat": 1}}]}'$'\n'
+turns+='{"text": "Done."}'
+begin "$turns"
+takumi hands tell "end it all" >/dev/null
+s8=""
+check "every session-ending key, line and command refused: nothing sent, nothing run" 'said_done 15 && s8=$(session) && [[ "$(acts | jq -r ".combo // .text" | tr "\n" "|")" == "super+alt+k|" ]] && ! grep -q "power\|lock" "$FAKE/ran" 2>/dev/null'
+check "and no question asked" '! jq -e "select(.asked)" "$s8" >/dev/null'
+check "each refusal is kept in the record" '[[ "$(jq -r "select(.refused) | .refused" "$s8" | tr "\n" "|")" == "super+l|Super+Shift+Ctrl+Q|ctrl+alt+Delete|XF86PowerOff|shift+XF86Sleep|alt+super+q|super+alt+p|ctrl+a super+l|typing “sudo systemctl poweroff”|takumi power off|takumi power sleep|takumi lock|takumi power hibernate now|" ]]'
+check "the person is told in words" 'jq -e "select(.words == \"Hands does not end your session; do that yourself.\")" "$s8" >/dev/null'
+check "the model is told it is refused, and not to try another way" '[[ "$(sent "select(.results) | .results[0].text" | grep -c "^Refused, nothing done: .* would end the person.s session .*Do not try it another way.$")" == 13 ]]'
+check "a bind left in a comment is not one" '[[ "$(sent "select(.results) | .results[0].text" | tail -n 1)" == OK ]]'
+end
+rm -f "$HOME/.config/niri/takumi/overrides.kdl"
+# Buttons: one that says so in full anywhere; only the word, in the system's own window.
+jq -n '{output: "eDP-1", width: 1920, height: 1200, scale: 0.5,
+  windows: [{id: 5, app_id: "org.quickshell", title: "Power", focused: true, output: "eDP-1", x: 0, y: 0, w: 1920, h: 1200}],
+  focused: {id: 5, app_id: "org.quickshell", title: "Power", pid: 9},
+  parts: [{id: "p1", role: "push button", name: "Log Out", x: 100, y: 100, w: 100, h: 40, states: ["enabled"]},
+          {id: "p2", role: "push button", name: "Restart…", x: 300, y: 100, w: 100, h: 40, states: ["enabled"]},
+          {id: "p3", role: "menu", name: "More", x: 500, y: 100, w: 100, h: 40, states: ["enabled"]},
+          {id: "p4", role: "combo box", name: "When the lid closes", x: 700, y: 100, w: 200, h: 40, states: ["enabled"]}],
+  taken: 0}' > "$t/see/look.json"
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p1"}}]}
+{"acts": [{"kind": "computer", "name": "click", "input": {"x": 175, "y": 60, "button": "left", "count": 1}}]}
+{"acts": [{"kind": "part", "name": "choose", "input": {"part": "p3", "text": "Lock Screen"}}]}
+{"acts": [{"kind": "part", "name": "choose", "input": {"part": "p4", "text": "Sleep"}}]}
+{"text": "Done."}'
+takumi hands tell "log me out" >/dev/null
+check "a Log Out and a Restart… button in the system window, and Lock Screen in a menu, are refused" 'said_done && [[ "$(jq -r "select(.refused) | .refused" "$(session)" | tr "\n" "|")" == "Log Out|Restart…|Lock Screen|" ]] && [[ "$(acts | jq -c "select(.kind == \"part\") | [.id, .text]")" == "[\"p4\",\"Sleep\"]" ]]'
+end
+look p3
+jq '.parts += [{id: "p5", role: "push button", name: "Shut Down…", x: 1000, y: 100, w: 100, h: 40, states: ["enabled"]}, {id: "p6", role: "push button", name: "Restart", x: 1200, y: 100, w: 100, h: 40, states: ["enabled"]}]' "$t/see/look.json" > "$t/see/look.new" && mv "$t/see/look.new" "$t/see/look.json"
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p5"}}]}
+{"acts": [{"kind": "part", "name": "press", "input": {"part": "p6"}}]}
+{"text": "Done."}'
+takumi hands tell "shut down" >/dev/null
+check "Shut Down… is refused in any window; a plain Restart in an app is the app's own" 'said_done && [[ "$(jq -r "select(.refused) | .refused" "$(session)")" == "Shut Down…" ]] && [[ "$(acts | jq -r "select(.kind == \"part\") | .id")" == p6 ]]'
+end
+look p3
+
+# --- 9e. A yes covers exactly the act it was given to, and only that one: when the button under it changed before
+# it ran, the person is asked again; a second send in the same turn asks again too.
+takumi hands confirm always >/dev/null
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p1"}}]}
+{"text": "Done."}'
+takumi hands tell "send it" >/dev/null
+wait_for 5 '[[ -f "$run/ask.json" ]]' || true
+check "a held press asks first" '[[ "$(jq -c "[.id, .question]" "$run/ask.json")" == "[\"q1\",\"Press Send in Geary?\"]" ]]'
+now '{parts: (.parts | map(if .id == "p1" then .name = "Delete" else . end))}'
+answer yes
+check "the button changed after the yes: asked again, about what is there now" 'wait_for 5 "[[ \"\$(jq -r .id \"$run/ask.json\" 2>/dev/null)\" == q2 ]]" && [[ "$(jq -r .question "$run/ask.json")" == "Press Delete in Geary?" ]]'
+check "nothing pressed on the first yes" '! acts | grep -q "\"part\""'
+answer no
+check "no: nothing pressed at all" 'said_done && ! acts | grep -q "\"part\"" && [[ "$(jq -r "select(.asked) | .answer" "$(session)" | tr "\n" " ")" == "yes no " ]]'
+end
+rm -f "$t/see/now.json"
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p1"}}]}
+{"text": "Done."}'
+takumi hands tell "send it" >/dev/null
+wait_for 5 '[[ -f "$run/ask.json" ]]' || true
+now '{parts: (.parts | map(if .id == "p1" then .name = "Delete" else . end))}'
+answer yes
+wait_for 5 '[[ "$(jq -r .id "$run/ask.json" 2>/dev/null)" == q2 ]]' || true
+answer yes
+check "yes to what is there now: pressed once, and Earlier says what was pressed" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]] && jq -e "select(.act) | .act == \"Hands pressed Delete in Geary\"" "$(session)" >/dev/null'
+end
+rm -f "$t/see/now.json"
+begin '{"acts": [{"kind": "part", "name": "press", "input": {"part": "p1"}}, {"kind": "part", "name": "press", "input": {"part": "p1"}}]}
+{"text": "Done."}'
+takumi hands tell "send it twice" >/dev/null
+wait_for 5 '[[ -f "$run/ask.json" ]]' || true
+answer yes
+check "a yes is not used again for a second act: it asks again" 'wait_for 5 "[[ \"\$(jq -r .id \"$run/ask.json\" 2>/dev/null)\" == q2 ]]"'
+answer no
+check "one press, for the one yes" 'said_done && [[ "$(acts | grep -c "\"part\"")" == 1 ]]'
+end
+takumi hands confirm countdown >/dev/null
+
 # --- 10. The lock stops it; ten quiet minutes end it.
 begin '{"text": "Done."}'
 touch "$FAKE/locked"
@@ -521,4 +692,23 @@ check "no key: start says so and starts nothing" '! takumi hands start >/dev/nul
 printf 'engine = "claude"\n' > "$HOME/.config/takumi/intent.toml"; rm -f "$HOME/.config/takumi/hands.toml"
 check "Claude Code cannot work the screen: it says which key it needs" 'takumi hands status | grep -q "Hands needs an Anthropic or OpenAI key"'
 check "go with Hands off" '! takumi hands go >/dev/null 2>&1'
+# ---- A press Hands made never ends the session: the commands themselves refuse (lib/hands-own.sh).
+gd=$XDG_RUNTIME_DIR/takumi/hands; mkdir -p "$gd" "$t/guardbin"
+for c in systemctl loginctl qs swaylock; do printf '#!/bin/sh\necho "$0 $*" >> "%s"\n' "$t/guard.calls" > "$t/guardbin/$c"; chmod +x "$t/guardbin/$c"; done
+sleep 30 & gpid=$!; disown "$gpid" 2>/dev/null || true; echo "$gpid" > "$gd/pid"
+nowms() { python3 -c 'import time; print(int(time.time()*1000))'; }
+echo "$(nowms) press" > "$gd/own"
+for c in "power/off" "power/restart" "power/logout" "power/sleep" "power/hibernate now" "lock/main"; do
+  cmd=${c%% *}; arg=""; [[ "$c" == *" "* ]] && arg=${c#* }
+  rc=0; out=$(PATH="$t/guardbin:$PATH" "commands/$cmd" $arg 2>&1 >/dev/null) || rc=$?
+  check "Hands just pressed: takumi ${cmd/\// } $arg refuses and runs nothing ($rc)" '[[ $rc == 1 && "$out" == *"Hands does not end your session"* && ! -s "$t/guard.calls" ]]'
+done
+. lib/hands-own.sh
+check "the firmware question still answers while Hands works" 'grep -q "\"\${1:-}\" != --can-firmware" commands/power/restart'
+echo "$(( $(nowms) - 5000 )) press" > "$gd/own"
+check "an act of Hands' five seconds ago is not this one: yours go through" '! hands_drove_this'
+echo "$(nowms) press" > "$gd/own"; kill "$gpid" 2>/dev/null; wait "$gpid" 2>/dev/null
+check "with Hands off, nothing is refused" '! hands_drove_this'
+rm -f "$gd/own" "$gd/pid"
+
 exit $status

@@ -8,6 +8,9 @@ words: lock away
 glyph: lock
 ABOUT
 set -euo pipefail
+for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/hands-own.sh" ]] && { . "$l/hands-own.sh"; break; }; done
+# A press Hands itself made (the Core's own button, a Palette row it typed) never ends your session (docs/hands.md).
+if declare -F hands_drove_this >/dev/null && hands_drove_this; then hands_refuse_session; fi
 # Prefer the isolated standalone Lock process (shell/lock.qml) so a Core/Sky crash can never strand
 # ext-session-lock. Falls back to the running shell's IPC lock, then swaylock.
 #
