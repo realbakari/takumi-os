@@ -5789,5 +5789,6 @@
   "{n} waiting": {
     "one": "{n} inasubiri",
     "other": "{n} zinasubiri"
-  }
+  },
+  "The secret part is not shown here: only you see it, in the Core": "Sehemu ya siri haionyeshwi hapa: ni wewe tu unayeiona, kwenye Core"
 }

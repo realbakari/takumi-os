@@ -179,11 +179,12 @@ intent_limit() {  # <seconds> <command...>
 # --- The tools: every routed command a model may call ---
 
 # Not offered to a model: Intent's own commands, the MCP server, Ask's window and your routines (a routine is
-# yours: a model never runs, changes or makes one), and the two that print a secret (a Wi-Fi password, the
-# disk's recovery code), which only ever go to the person.
+# yours: a model never runs, changes or makes one), and the ones whose ABOUT block says `secret: yes` (a Wi-Fi
+# password, the disk's recovery code, the Vault's and the backups' keys, a new password), which only ever go to
+# the person. A program you downloaded becomes an app only after your yes: files open --with could then run it.
 intent_manifest() {
   takumi --manifest | jq -c '[.[] | select(.group != "intent" and .group != "mcp" and .group != "ask" and .group != "routine" and .group != "model"
-    and ([.group, .name] != ["wifi", "share"]) and ([.group, .name] != ["disk", "recovery"]))]'
+    and .secret != true) | if [.group, .name] == ["app", "add"] then .risk = 1 else . end]'
 }
 
 # jq helpers: a command's line, an argument quoted for show, its tool name, and what a model reads about it.
@@ -191,6 +192,17 @@ intent_jq='
 def line: "takumi " + .group + (if .name == "main" then "" else " " + .name end);
 def q: if test("^[A-Za-z0-9_@%+=:,./-]+$") then . else "\"" + gsub("(?<c>[\"\\\\$`])"; "\\\(.c)") + "\"" end;
 def tool: .group + "_" + .name;
+# A risk 0 command that is asked first all the same when a model gives it something to run (or, for a file, a hidden
+# folder to go in, where startup files are): what the model reads about it, and whether a call with these arguments
+# does. Where a file really goes, links followed, is intent_hidden below.
+def ask_when: {"terminal open": "a command to run", "app open": "a command for the terminal", "app terminal": "a command to make an app of",
+  "files copy": "a hidden file or folder", "files unpack": "a hidden file or folder", "calendar export": "a hidden file or folder",
+  "health report": "a hidden file or folder"}[.group + " " + .name];
+def runs($a): (.group + " " + .name) as $c
+  | if $c == "terminal open" then ($a | length > 0 and (length == 2 and .[0] == "--dir" or length == 1 and (.[0] | startswith("--dir=")) | not))
+    elif $c == "app open" then ($a | if .[0] == "--focus" then .[1:] else . end | .[0] == "terminal" and length > 1)
+    elif $c == "app terminal" then ($a | length > 0 and .[0] != "--remove")
+    else false end;
 def about($kind):
   (.summary | rtrimstr(".")) + "."
   + (if .usage == "" then " Takes no arguments." else " Arguments: " + .usage + "." end)
@@ -199,6 +211,7 @@ def about($kind):
      elif $kind == "mcp" and ($ENV.TAKUMI_MCP_ALLOW_RISK // "") == "1" then " Risk \(.risk): runs at once; risky commands are allowed on this server."
      elif $kind == "mcp" and ($ENV.TAKUMI_MCP_LOG // "") == "" then " Risk \(.risk): never runs here; it answers with the exact takumi line, which the person must approve."
      else " Risk \(.risk): never runs while you work; calling it queues it, and the person is asked once after you finish." end)
+  + (if .risk == 0 and ask_when then " Given " + ask_when + ", it is risk 1 and the person is asked first." else "" end)
   + (if (.examples | length) > 0 then " Example: " + (.examples | join("; ")) + "." else "" end);
 '
 
@@ -213,8 +226,30 @@ intent_tools() {  # <anthropic|openai|mcp> <manifest>: the commands as that kind
 }
 
 # intent_call <manifest> <tool name> <input JSON>: checks a model's call against the manifest. Prints the
-# command with {args, line} added, or {why} (and unknown: true for a tool that does not exist).
+# command with {args, line} added, or {why} (and unknown: true for a tool that does not exist). Every caller takes
+# the risk from here: a call that gives a risk 0 command something to run is risk 1, with once: true, as a yes to it
+# is a yes to that line alone and never lets the next one through (takumi agent ask --once).
 intent_call() {
+  local call hidden=false
+  call=$(intent_checked "$@") || return
+  if jq -e '.writes == true' >/dev/null <<< "$call" && intent_hidden "$call"; then hidden=true; fi
+  jq -c --argjson h "$hidden" 'if (.runs or $h) and .risk == 0 then .risk = 1 | .once = true else . end | del(.runs, .writes)' <<< "$call"
+}
+
+# intent_hidden <call>: whether one of its arguments is, or leads through links to, a hidden file or folder.
+intent_hidden() {
+  local a p home; home=$(readlink -f "$HOME" 2>/dev/null || printf '%s' "$HOME")
+  while IFS= read -r a; do
+    [[ "$a" != "~/"* ]] || a="$HOME/${a#"~/"}"
+    p=$(readlink -f -- "$a" 2>/dev/null || true)
+    [[ -n "$p" ]] || p=$(readlink -f -- "$(dirname -- "$a")" 2>/dev/null || true)
+    a=${a#"$HOME"/}; p=${p#"$home"/}
+    if [[ "$a" =~ (^|/)\.([^./]|\.[^/]) || "$p" =~ (^|/)\.([^./]|\.[^/]) ]]; then return 0; fi
+  done < <(jq -r '.args[]' <<< "$1")
+  return 1
+}
+
+intent_checked() {  # intent_call's checks, as {…, runs, writes}
   jq -c --arg t "$2" --argjson in "$3" "$intent_jq"'
     (map(select(tool == $t)) | first) as $c
     | (if ($in | type) == "object" then ($in.args // []) else null end) as $a
@@ -224,19 +259,22 @@ intent_call() {
       elif ($a | length) > 16 or ($a | any(length > 512)) then {why: "Too many arguments, or one too long."}
       elif ($a | any(test("[[:cntrl:]]"))) then {why: "An argument holds a control character."}
       elif $c.usage == "" and ($a | length) > 0 then {why: (($c | line) + " takes no arguments.")}
-      else $c + {args: $a, line: (($c | line) + ($a | map(" " + q) | join("")))} end' <<< "$1"
+      else $c + {runs: ($c | runs($a)), writes: ($c | (ask_when // "") | startswith("a hidden")), args: $a, line: (($c | line) + ($a | map(" " + q) | join("")))} end' <<< "$1"
 }
 
 intent_argv() {  # <call>: the router's words for it, one per line: group, name, then each argument
   jq -r '.group, .name, .args[]' <<< "$1"
 }
 
+# What a model or the transcript reads back runs with TAKUMI_READER=model: a card then leaves its secret out and
+# says so (core_card, lib/core.sh), and the person sees it in the Core.
+
 # intent_run_quiet <call>: runs a call where nobody can answer it: stdin empty, outside the Core, two minutes at
 # most. Prints what it said (colours removed, 4 KB at most) and returns its exit status.
 intent_run_quiet() {
   local a out rc=0 words=()
   while IFS= read -r a; do words+=("$a"); done < <(intent_argv "$1")
-  out=$(intent_limit 120 env TAKUMI_CORE=0 takumi "${words[@]}" </dev/null 2>&1) || rc=$?
+  out=$(intent_limit 120 env TAKUMI_CORE=0 TAKUMI_READER=model takumi "${words[@]}" </dev/null 2>&1) || rc=$?
   printf '%s' "$out" | intent_clean | head -c 4000
   return "$rc"
 }
@@ -271,9 +309,9 @@ intent_run_now() {
   while IFS= read -r a; do words+=("$a"); done < <(intent_argv "$1")
   : > "$intent_tmp/said"
   if core_in_core; then
-    intent_limit 600 takumi "${words[@]}" 2>&1 | intent_relay "$intent_tmp/said" || rc=$?
+    intent_limit 600 env TAKUMI_READER=model takumi "${words[@]}" 2>&1 | intent_relay "$intent_tmp/said" || rc=$?
   else
-    intent_limit 120 env TAKUMI_CORE=0 takumi "${words[@]}" </dev/null > "$intent_tmp/said" 2>&1 || rc=$?
+    intent_limit 120 env TAKUMI_CORE=0 TAKUMI_READER=model takumi "${words[@]}" </dev/null > "$intent_tmp/said" 2>&1 || rc=$?
   fi
   intent_clean < "$intent_tmp/said" | head -c 4000 > "$intent_tmp/out"
   return "$rc"
@@ -300,7 +338,7 @@ intent_run_for_person() {
     return "$rc"
   fi
   : > "$intent_tmp/said"
-  takumi "${words[@]}" 2>&1 | intent_relay "$intent_tmp/said" || rc=$?
+  env TAKUMI_READER=model takumi "${words[@]}" 2>&1 | intent_relay "$intent_tmp/said" || rc=$?
   intent_said=$(intent_clean < "$intent_tmp/said" | sed '/^[[:space:]]*$/d' | tail -n 1)
   return "$rc"
 }

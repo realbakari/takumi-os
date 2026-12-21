@@ -14,7 +14,7 @@ IFS=: read -r -a COMMAND_DIRS <<< "$dirs"
 SCAN_LIMIT=40
 
 KEYS=(); BINARY=(); SUMMARY=(); USAGE=(); RISK=(); SUDO=(); HIDDEN=(); EXAMPLES=()
-TITLE=(); WORDS=(); INTERACTIVE=(); GLYPH=(); CONVERSE=(); UNDO=()
+TITLE=(); WORDS=(); INTERACTIVE=(); GLYPH=(); CONVERSE=(); UNDO=(); SECRET=()
 ALIAS_FROM=(); ALIAS_TO=()
 LOADED="|"   # every key read so far, to ask without a process
 
@@ -51,7 +51,7 @@ idx_of() {
 load_command() {
   local file=$1 group=$2 name=$3 line n=0 inside=0 key value done=0
   local summary="" usage="" risk="" sudo="no" hidden="no" examples="" aliases="" title="" words=""
-  local interactive="no" glyph="" converse="no" undo=""
+  local interactive="no" glyph="" converse="no" undo="" secret="no"
   [[ "$LOADED" == *"|$group $name|"* ]] && return 0   # an earlier command dir has it
   while IFS= read -r line || [[ -n "$line" ]]; do
     n=$((n + 1)); (( n > SCAN_LIMIT )) && break
@@ -72,6 +72,7 @@ load_command() {
       glyph) glyph=$value ;;              # the Palette's stroke icon (shell/Look/Icons.js)
       converse) converse=$value ;;        # yes: talks in the Core (lib/core.sh), so the Palette runs it there
       undo) undo=$value ;;                # its inverse: "group name {1}", "said" (it says it, lib/undo.sh) or "never"
+      secret) secret=$value ;;            # yes: it prints a password, key or code meant for you alone (lib/intent.sh)
     esac
   done < "$file"
   (( done )) && [[ -n "$summary" && -n "$risk" ]] || return 1
@@ -79,7 +80,7 @@ load_command() {
   LOADED+="$key|"
   KEYS+=("$key"); BINARY+=("$file"); SUMMARY+=("$summary"); USAGE+=("$usage"); RISK+=("$risk")
   SUDO+=("$sudo"); HIDDEN+=("$hidden"); EXAMPLES+=("$examples")
-  TITLE+=("$title"); WORDS+=("$words"); INTERACTIVE+=("$interactive"); GLYPH+=("$glyph"); CONVERSE+=("$converse"); UNDO+=("$undo")
+  TITLE+=("$title"); WORDS+=("$words"); INTERACTIVE+=("$interactive"); GLYPH+=("$glyph"); CONVERSE+=("$converse"); UNDO+=("$undo"); SECRET+=("$secret")
   local a
   while IFS= read -r a; do [[ -n "$a" ]] && { ALIAS_FROM+=("$a"); ALIAS_TO+=("$key"); }; done <<< "$aliases"
   return 0
@@ -136,15 +137,16 @@ print_manifest() {
     [[ "${HIDDEN[$i]}" == "yes" ]] && continue
     (( first )) || printf ','
     first=0
-    local key=${KEYS[$i]} sudo_json=false inter_json=false conv_json=false s u t w g o e
+    local key=${KEYS[$i]} sudo_json=false inter_json=false conv_json=false secret_json=false s u t w g o e
     json_escape s "${SUMMARY[$i]}"; json_escape u "${USAGE[$i]}"; json_escape t "${TITLE[$i]}"
     json_escape w "${WORDS[$i]}"; json_escape g "${GLYPH[$i]}"; json_escape o "${UNDO[$i]}"
     [[ "${SUDO[$i]}" == yes ]] && sudo_json=true
     [[ "${INTERACTIVE[$i]}" == yes ]] && inter_json=true
     [[ "${CONVERSE[$i]}" == yes ]] && conv_json=true
-    printf '{"group":"%s","name":"%s","summary":"%s","usage":"%s","risk":%s,"sudo":%s,"interactive":%s,"converse":%s,"title":"%s","words":"%s","glyph":"%s","undo":"%s","examples":[' \
+    [[ "${SECRET[$i]}" == yes ]] && secret_json=true
+    printf '{"group":"%s","name":"%s","summary":"%s","usage":"%s","risk":%s,"sudo":%s,"interactive":%s,"converse":%s,"title":"%s","words":"%s","glyph":"%s","undo":"%s","secret":%s,"examples":[' \
       "${key%% *}" "${key#* }" "$s" "$u" \
-      "${RISK[$i]}" "$sudo_json" "$inter_json" "$conv_json" "$t" "$w" "$g" "$o"
+      "${RISK[$i]}" "$sudo_json" "$inter_json" "$conv_json" "$t" "$w" "$g" "$o" "$secret_json"
     local ex efirst=1
     while IFS= read -r ex; do
       [[ -n "$ex" ]] || continue

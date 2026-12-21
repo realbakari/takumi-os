@@ -229,8 +229,10 @@ and can work to the clock ("move the second hand each second"). What it hears
 that is plainly said to someone else in the room it leaves alone. Ten minutes with nothing said and nothing to do ends Hands.
 
 Takumi commands of risk 1 or 2 ask first, as the assistant's do; one that
-needs `sudo` or a terminal opens in one after your yes. When the screen
-locks, Hands stops.
+needs `sudo` or a terminal opens in one after your yes, with any password on
+its last card left out, since Hands sees that window too. A command handed to
+`takumi terminal open` asks as well ([intent.md](intent.md)). What Hands types
+into a terminal by itself does not ask. When the screen locks, Hands stops.
 
 **Just before each act** the engine reads the screen again, cheaply: the
 target part's states, role, name and extents through AT-SPI (0.3 to 0.4 ms in

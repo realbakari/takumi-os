@@ -161,7 +161,8 @@ tells the agent you said no; nothing in five minutes is a no. **For this
 task** (until the agent's turn ends) and **Until tonight** (until the Sky's
 night on the clock in `phase.toml`; once night has come, **Until morning**,
 the next dawn) are offered for risk 1 only: a command that can lose work or
-money is asked every time. Nothing is allowed for ever. With no shell to ask, the agent gets the line to
+money is asked every time, and so is a line that runs something the agent
+gives it (`takumi terminal open -- …`, [intent.md](intent.md)). Nothing is allowed for ever. With no shell to ask, the agent gets the line to
 give you, as before.
 
 **Undo.** Each Takumi command an agent runs goes into the ledger with the line

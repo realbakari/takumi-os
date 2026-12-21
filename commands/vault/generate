@@ -7,6 +7,7 @@ risk: 0
 title: Make a password
 words: password generate random new strong
 glyph: lock
+secret: yes
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done

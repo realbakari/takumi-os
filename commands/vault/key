@@ -3,6 +3,7 @@
 summary: The key that opens a copy of your Vault: make it, show it, or bring it from another computer
 usage: [show|use]
 risk: 1
+secret: yes
 ABOUT
 set -euo pipefail
 for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do [[ -f "$l/vault.sh" ]] && { . "$l/core.sh"; . "$l/vault.sh"; break; }; done

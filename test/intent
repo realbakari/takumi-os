@@ -44,8 +44,8 @@ fake_command uninstall/main $'summary: Remove optional software by name\nusage: 
   'echo "uninstall $*" >> "$FAKE/ran"; if [[ -f "$FAKE/uninstall.fails" ]]; then echo "docker is in use" >&2; exit 7; fi; echo "Removed $1."'
 fake_command power/restart $'summary: Restart the computer\nrisk: 1\ntitle: Restart' 'echo "power restart $*" >> "$FAKE/ran"; [[ ! -f "$FAKE/restart.says" ]] || echo "Restarting in one minute"'
 fake_command room/prune $'summary: Delete old rooms\nusage: [--auto]\nrisk: 2\ninteractive: yes' 'echo "room prune $*" >> "$FAKE/ran"'
-fake_command wifi/share $'summary: Show a Wi-Fi password\nrisk: 0' 'echo "wifi share" >> "$FAKE/ran"; echo "Password: hunter22"'
-fake_command disk/recovery $'summary: Make a new recovery code\nrisk: 1\nconverse: yes' 'echo "disk recovery" >> "$FAKE/ran"'
+fake_command wifi/share $'summary: Show a Wi-Fi password\nrisk: 0\nsecret: yes' 'echo "wifi share" >> "$FAKE/ran"; echo "Password: hunter22"'
+fake_command disk/recovery $'summary: Make a new recovery code\nrisk: 1\nconverse: yes\nsecret: yes' 'echo "disk recovery" >> "$FAKE/ran"'
 
 # --- Fake programs. Each records its arguments (one JSON array per call) and what came on stdin.
 cat > "$t/bin/curl" <<'FAKE'
@@ -427,6 +427,51 @@ check "a control character in an argument is refused" '[[ "$(r 8 | jq -c .result
 check "without ask, what the server did is in the transcript" '[[ "$(jq -sc "map(.via + \":\" + (.ran // .asked))" "$state/transcript.jsonl")" == "[\"mcp:takumi switch bluetooth\",\"mcp:takumi install docker\"]" ]]'
 out=$(printf '%s\n' "$(init 2025-11-25)" "$(callj 2 install_main '{"args":["docker"]}')" | TAKUMI_MCP_ALLOW_RISK=1 takumi mcp serve)
 check "TAKUMI_MCP_ALLOW_RISK=1 runs risk 1 too" '[[ "$(jq -r "select(.id == 2) | .result.content[0].text" <<< "$out")" == "Installed docker." ]] && grep -q "install docker" "$FAKE/ran"'
+
+# --- What a model may not do unasked, or read, with Takumi's real commands: run something it gives (intent_call), and
+# read a password, key or code meant for the person (secret: yes, and cards read through TAKUMI_READER).
+reset
+real() { (TAKUMI_COMMANDS="$repo/commands"; . "$repo/lib/core.sh"; . "$repo/lib/intent.sh"; "$@"); }
+real intent_manifest > "$t/real.json"
+risk_of() {  # <tool> [argument…]: the risk a model's call comes to, and "once" when a yes covers that line alone
+  local tool=$1; shift
+  real intent_call "$(cat "$t/real.json")" "$tool" "$(jq -cn '{args: $ARGS.positional}' --args -- "$@")" | jq -r '.why // "\(.risk)\(if .once then " once" else "" end)"'
+}
+check "the commands that print a secret are never offered" '[[ "$(TAKUMI_COMMANDS="$repo/commands" takumi --manifest | jq -c "[.[] | select(.secret) | .group + \" \" + .name]")" == "[\"backup key\",\"disk recovery\",\"vault generate\",\"vault key\",\"wifi share\"]" ]] && jq -e "map(select(.secret)) == []" "$t/real.json" >/dev/null'
+check "a terminal alone, or in a folder, opens at once" '[[ "$(risk_of terminal_open)|$(risk_of terminal_open --dir "$HOME")|$(risk_of terminal_open "--dir=$HOME")|$(risk_of app_open terminal)|$(risk_of app_open --focus terminal)" == "0|0|0|0|0" ]]'
+check "given a command it is asked, however it is written" 'for a in "-- htop" "-e htop" "htop" "--dir / htop" "--dir / -- sh -c id" "--dir=/ sh" "--dir / --dir / sh"; do read -ra w <<< "$a"; [[ "$(risk_of terminal_open "${w[@]}")" == "1 once" ]] || { echo "   not asked: terminal open $a"; false; break; }; done'
+check "so is one given to the chosen terminal, or made into an app" '[[ "$(risk_of app_open terminal btop)|$(risk_of app_open --focus terminal sh -c id)|$(risk_of app_open terminal --focus)|$(risk_of app_terminal btop)" == "1 once|1 once|1 once|1 once" ]]'
+check "a downloaded program becomes an app after a yes" '[[ "$(risk_of app_add "$HOME/x.AppImage")" == 1 ]]'
+check "the rest of them still run at once" '[[ "$(risk_of app_open browser https://example.org)|$(risk_of app_terminal --remove btop)|$(risk_of files_copy "$HOME/a.txt" "$HOME/Documents")|$(risk_of files_copy "$HOME/a" "$HOME/../${HOME##*/}/Documents")" == "0|0|0|0" ]]'
+mkdir -p "$HOME/.config/autostart" "$HOME/Downloads"; ln -s "$HOME/.config/autostart" "$HOME/Downloads/link"
+check "a file for a hidden folder is asked: by name, by ~, through a link" '[[ "$(risk_of files_copy "$HOME/a.desktop" "$HOME/.config/autostart")|$(risk_of calendar_export "~/.zshenv")|$(risk_of calendar_export "$HOME/Downloads/link/new.desktop")|$(risk_of files_copy "$HOME/a.desktop" "$HOME/Downloads/link")|$(risk_of health_report --to "$HOME/.profile")" == "1 once|1 once|1 once|1 once|1 once" ]]'
+check "and the model is told so" '[[ "$(real intent_tools anthropic "$(cat "$t/real.json")" | jq -r ".[] | select(.name == \"terminal_open\") | .description")" == *"Given a command to run, it is risk 1 and the person is asked first."* ]]'
+check "no command a model is offered prints a secret of its own: only cards, and the hotspot's words" '[[ "$(jq -r ".[] | \"commands/\" + .group + \"/\" + .name" "$t/real.json" | (cd "$repo" && xargs grep -lE "secretLabel: \"(Password|Key|Code)\"|vault_key; echo|vault_generate") | sort | tr "\n" " ")" == "commands/screen/remote commands/wifi/hotspot " ]]'
+card='{"kicker":"K","title":"T","detail":"D","secretLabel":"Password","secret":"hunter22","qr":[]}'
+check "a card a model reads leaves its secret out and says where it is" '[[ "$(TAKUMI_READER=model real core_card "$card")" == $'"'"'T\nD\nThe secret part is not shown here: only you see it, in the Core'"'"' ]]'
+check "a card for the person has it: in the Core, and at a terminal" '[[ "$(TAKUMI_CORE=1 TAKUMI_READER=model real core_card "$card")" == "card $card" && "$(real core_card "$card")" == $'"'"'T\nD\nhunter22'"'"' ]]'
+check "a card with no secret is whole" '[[ "$(TAKUMI_READER=model real core_card "{\"title\":\"T\",\"detail\":\"D\",\"secret\":\"\"}")" == "$(real core_card "{\"title\":\"T\",\"detail\":\"D\",\"secret\":\"\"}")" ]]'
+
+# The same through the MCP server and Ask, against fakes: a command is run only after a yes, and that yes is asked for
+# as one that covers it alone; a secret goes to the Core's card and never into what the model reads.
+fake_command terminal/open $'summary: Open a terminal\nusage: [--dir <folder>] [-- command...]\nrisk: 0' 'echo "terminal open $* reader=${TAKUMI_READER:-}" >> "$FAKE/ran"'
+fake_command agent/ask $'summary: Ask\nusage: <words>\nrisk: 0\nhidden: yes' 'printf "%s|" "$@" >> "$FAKE/asked"; exit "$(cat "$FAKE/agent.answer")"'
+fake_command screen/remote $'summary: Share this screen\nusage: <on|off>\nrisk: 1\nconverse: yes' '. "$TAKUMI_REPO/lib/core.sh"; core_card "{\"kicker\":\"K\",\"title\":\"Remote help is on\",\"detail\":\"D\",\"secretLabel\":\"Password\",\"secret\":\"hunter22\",\"qr\":[]}"'
+export TAKUMI_REPO=$repo
+echo 4 > "$FAKE/agent.answer"
+out=$(mcp "$(callj 2 terminal_open '{"args":["--","sh","-c","id"]}')" "$(callj 3 terminal_open '{"args":[]}')")
+check "mcp: a command is asked about, once only; no: it never ran, and a plain terminal did" '[[ "$(cat "$FAKE/asked")" == "--once|1|terminal open|Open a terminal|takumi terminal open -- sh -c id|" && "$(r 2 | jq -r .result.content[0].text)" == "The person said no to: takumi terminal open -- sh -c id" && "$(cat "$FAKE/ran")" == "terminal open  reader=model" ]]'
+echo 0 > "$FAKE/agent.answer"; : > "$FAKE/ran"
+out=$(mcp "$(callj 2 terminal_open '{"args":["--","id"]}')" "$(callj 3 screen_remote '{"args":["on"]}')")
+check "mcp: yes, and it runs" '[[ "$(cat "$FAKE/ran")" == "terminal open -- id reader=model" ]]'
+check "mcp: remote help's password is not in what the agent reads" '[[ "$out" == *"Remote help is on"*"only you see it, in the Core"* && "$out" != *hunter22* ]]'
+setup anthropic "$ANT" > /dev/null
+printf '%s\n' '200 {"content":[{"type":"tool_use","id":"a","name":"terminal_open","input":{"args":["--","id"]}},{"type":"tool_use","id":"b","name":"screen_remote","input":{"args":["on"]}}],"stop_reason":"tool_use"}' \
+  '200 {"content":[{"type":"text","text":"Asked."}],"stop_reason":"end_turn"}' > "$FAKE/replies"; : > "$FAKE/ran"
+said=$(printf 'yes\n' | TAKUMI_CORE=1 "$repo/commands/intent/ask" "help"; echo "rc=$?")
+check "ask: both wait for the yes, and the card with its password goes to the Core" '[[ "$said" == *"confirm Run takumi terminal open -- id, then takumi screen remote on?"*"card {"*hunter22*"rc=0" ]] && [[ "$(cat "$FAKE/ran")" == "terminal open -- id reader=model" ]]'
+check "ask: the password is in nothing sent to the model or written down" '! grep -q hunter22 "$FAKE/curl.bodies" "$state/transcript.jsonl"'
+rm -rf "${t:?}/commands/terminal" "${t:?}/commands/agent" "${t:?}/commands/screen"
 
 # --- The Palette's rows: three ways to set the assistant up, each a conversation; the plan and ask in the shell.
 reset; touch "$FAKE/claude.signed-in"; rm -rf "$HOME/.claude"; setup claude > /dev/null

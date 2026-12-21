@@ -5535,5 +5535,6 @@
   "yours is not touched until you restart": "重启之前，现在的系统不会改动",
   "{n} waiting": {
     "other": "{n} 个待更新"
-  }
+  },
+  "The secret part is not shown here: only you see it, in the Core": "机密部分不在此处显示：只有你能在 Core 中看到"
 }

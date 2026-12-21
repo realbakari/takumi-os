@@ -53,9 +53,10 @@ call_tool() {  # <request>
   local risk allowed=""; risk=$(jq -r .risk <<< "$call")
   if [[ "$risk" != 0 && "${TAKUMI_MCP_ALLOW_RISK:-}" != 1 ]]; then
     if [[ -z "${TAKUMI_MCP_LOG:-}" ]]; then
-      local title arc=0
+      local title arc=0 once=()
+      [[ "$(jq -r '.once // false' <<< "$call")" != true ]] || once=(--once)
       title=$(jq -r 'if (.title // "") != "" then .title else .summary end' <<< "$call")
-      takumi agent ask "$risk" "$(jq -r '.group + " " + .name' <<< "$call")" "$title" "$line" </dev/null >/dev/null 2>&1 || arc=$?
+      takumi agent ask ${once[@]+"${once[@]}"} "$risk" "$(jq -r '.group + " " + .name' <<< "$call")" "$title" "$line" </dev/null >/dev/null 2>&1 || arc=$?
       case "$arc" in
         0) allowed=yes; ledger "$line" "allowed by you" ;;
         4) ledger "$line" "refused by you"; answer "$id" "$(printf 'The person said no to: %s' "$line" | text true)"; return ;;

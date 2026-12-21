@@ -276,7 +276,8 @@ hands_bridge() {
       local a words_=() call
       call=$(cat)
       while IFS= read -r a; do words_+=("$a"); done < <(intent_argv "$call")
-      intent_terminal takumi "${words_[@]}" ;;
+      # Hands sees the screen, this window too, so what is secret stays out of it.
+      intent_terminal env TAKUMI_READER=model takumi "${words_[@]}" ;;
     words) words "$@" ;;
     engine)
       local e why=""; e=$(hands_engine)

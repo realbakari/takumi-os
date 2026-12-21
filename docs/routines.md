@@ -120,7 +120,8 @@ name already in use is said under the field in red.
 
 A risk 0 step runs by itself unless you tick it. A risk 1 or 2 step changes
 the system, may need your password or touches rooms and disks, so it asks
-every time and its box is locked: a routine never holds an approval for it.
+every time and its box is locked: a routine never holds an approval for it. So
+does a step that opens a terminal with a command in it ([intent.md](intent.md)).
 
 ## A routine
 

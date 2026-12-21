@@ -41,11 +41,11 @@ show() {
   ssid=$(get 802-11-wireless.ssid); pass=$(get 802-11-wireless-security.psk)
   text="WIFI:T:WPA;S:$(wifi_qr_escape "$ssid");P:$(wifi_qr_escape "$pass");;"
   detail=$(words "On: point a phone's camera at the code to join. takumi wifi hotspot off stops it")
-  if [[ $card == yes ]] || core_in_core; then
+  if [[ $card == yes ]] || core_in_core || core_overread; then
     command -v qrencode >/dev/null && qr=$(printf '%s' "$text" | qrencode -t ASCII -m 0 -o - 2>/dev/null | sed 's/##/1/g; s/  /0/g')
     json=$(T=$ssid D=$detail S=$pass Q=$qr jq -cn '{kicker: "Hotspot", title: env.T, detail: env.D, secretLabel: "Password",
       secret: env.S, qr: (env.Q | split("\n") | map(select(length > 0)))}')
-    if [[ $card == yes ]]; then printf '%s\n' "$json"; else core_card "$json"; fi
+    if [[ $card == yes ]] && ! core_overread; then printf '%s\n' "$json"; else core_card "$json"; fi
     return 0
   fi
   words "The hotspot {name} is on. Its password: {password}" name="$ssid" password="$pass"

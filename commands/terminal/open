@@ -19,6 +19,7 @@ for l in "$(dirname "$(readlink -f "$0")")/../../lib" /usr/share/takumi/lib; do 
 # cannot be drawn, and foot opens instead, saying why on stderr. xdg-terminal-exec opens it as
 # "takumi terminal open --dir=<folder> -- <command>" (default/applications/takumi-terminal.desktop).
 # Exit status: 0 open · 1 Quickshell, the window and foot are all missing · 2 usage. See docs/terminal.md.
+unset TAKUMI_READER   # a window Ask opened is yours: what you run in it is not the model's to read (lib/intent.sh)
 here=$(dirname "$(readlink -f "$0")")
 dir="" run=()
 while (( $# )); do

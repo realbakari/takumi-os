@@ -74,7 +74,7 @@ card() {
   [[ -n "$qr" ]] || detail="Sign in on the page that opened in your browser. This computer joins when you do."
   core_card "$(U=$url D=$detail Q=$qr jq -cn '{kicker: "Tailscale", title: "Sign in to Tailscale", detail: env.D,
     secretLabel: "Link", secret: env.U, qr: (env.Q | split("\n") | map(select(length > 0)))}')"
-  if ! core_in_core && command -v qrencode >/dev/null; then printf '%s' "$url" | qrencode -t ANSIUTF8 -m 2 || true; fi
+  if ! core_in_core && ! core_overread && command -v qrencode >/dev/null; then printf '%s' "$url" | qrencode -t ANSIUTF8 -m 2 || true; fi
 }
 
 # start_up [flags...]: `tailscale up` in the background, where it may wait for the sign-in as long as it takes (a

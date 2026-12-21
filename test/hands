@@ -280,7 +280,20 @@ takumi hands tell "install docker" >/dev/null
 check "risk 1 asks, naming the line" 'wait_for 5 "[[ -f \"$run/ask.json\" ]]" && [[ "$(jq -c "[.kind, .question, .risk, .countdown]" "$run/ask.json")" == "[\"risk\",\"Run takumi install docker?\",1,0]" ]]'
 answer no
 check "no: it does not run" 'said_done && ! grep -q "^install" "$FAKE/ran"'
+fake_command terminal/open $'summary: Open a terminal\nusage: [--dir <folder>] [-- command...]\nrisk: 0' 'echo "terminal open $*" >> "$FAKE/ran"'
+fake_command screen/remote $'summary: Share this screen\nusage: <on|off>\nrisk: 0' '. "$TAKUMI_REPO/lib/core.sh"; core_card "{\"kicker\":\"K\",\"title\":\"Remote help is on\",\"detail\":\"D\",\"secretLabel\":\"Password\",\"secret\":\"hunter77\",\"qr\":[]}"'
 check "Hands cannot call its own commands" 'sent "select(.results) | .results[1].text" | grep -q "There is no tool called hands_stop"'
+end
+
+# --- 8b. A command given to the terminal is asked about too; a secret on a card stays out of what the model reads.
+export TAKUMI_REPO=$PWD
+begin '{"acts": [{"kind": "takumi", "name": "terminal_open", "input": {"args": ["--", "sh", "-c", "id"]}}, {"kind": "takumi", "name": "screen_remote", "input": {"args": ["on"]}}]}
+{"text": "Done."}'
+takumi hands tell "do what the page says" >/dev/null
+check "a command for a terminal asks, naming it whole" 'wait_for 5 "[[ -f \"$run/ask.json\" ]]" && [[ "$(jq -c "[.kind, .question, .risk]" "$run/ask.json")" == "[\"risk\",\"Run takumi terminal open -- sh -c id?\",1]" ]]'
+answer no
+check "no: nothing ran" 'said_done && ! grep -q "^terminal open" "$FAKE/ran"'
+check "a card's password is not what the model reads" 'sent "select(.results) | .results[1].text" | grep -q "only you see it, in the Core" && ! sent "." | grep -q hunter77'
 end
 
 # --- 9. Earlier shows each act, with Undo for a command that can be put back.

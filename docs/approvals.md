@@ -193,7 +193,7 @@ again when an agent asks for a command it does not know yet). Under it, the
 command's `undo:` line ([commands.md](commands.md)) in words: **Undo from
 Earlier**, or **Cannot be undone** for `undo: never`; a command without the
 line says what it is for instead. Then the exact line in mono, then **No**, **For this task** and **Until tonight** (only when
-the last word is yes: risk 1 and a named agent; at night it reads **Until
+the last word is yes: risk 1, a named agent, and not a line that runs a command it was given; at night it reads **Until
 morning**) and **Allow once**. Enter allows once, Esc says no. Nothing is
 allowed for ever. The answer, `once`, `task`, `tonight` or `no`, goes back through the FIFO by
 the same writer as a password; askpass's `gone` takes the card away when the

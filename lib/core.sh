@@ -80,8 +80,15 @@ core_wrong() { local __t; words_as_is __t "$*"; if core_in_core; then printf 'wr
 # core_done <text>: the last word. The caller exits 0 after it.
 core_done()  { local __t; words_as_is __t "$*"; if core_in_core; then printf 'done %s\n' "$__t"; else printf '%s\n' "$__t"; fi; }
 # core_card <json>: the last word is a card, {kicker, title, detail, secretLabel, secret, qr}: the Core
-# shows it (the secret only when asked); at a terminal, its title, detail and secret.
-core_card()  { if core_in_core; then printf 'card %s\n' "$1"; else jq -r '.title, .detail, .secret' <<< "$1"; fi; }
+# shows it (the secret only when asked); at a terminal, its title, detail and secret. Where a model reads what is
+# printed (core_overread), the secret is left out, and the words say that you see it in the Core.
+core_card()  {
+  if core_in_core; then printf 'card %s\n' "$1"
+  elif core_overread && [[ -n "$(jq -r '.secret // ""' <<< "$1")" ]]; then
+    jq -r '.title, .detail' <<< "$1"; core_note "The secret part is not shown here: only you see it, in the Core"
+  else jq -r '.title, .detail, .secret' <<< "$1"; fi
+}
+core_overread() { [[ "${TAKUMI_READER:-}" == model ]]; }   # set by lib/intent.sh and lib/hands.sh
 # core_progress <n> <of> <words>: how far along something taken in several tries is. At a terminal, the words and
 # the try you are on: "Touch the sensor · 3 of 8".
 core_progress() {

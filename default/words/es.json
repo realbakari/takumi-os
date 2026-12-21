@@ -5699,5 +5699,6 @@
   "{n} waiting": {
     "one": "{n} en espera",
     "other": "{n} en espera"
-  }
+  },
+  "The secret part is not shown here: only you see it, in the Core": "La parte secreta no se muestra aquí: solo tú la ves, en el Core"
 }

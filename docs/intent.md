@@ -336,9 +336,18 @@ and examples. A call is checked before anything happens: the tool must exist,
 `args` must be a list of strings with no control characters, and a command
 with no usage takes none. Some commands are never tools: Intent's own, the
 MCP server, Ask's window and your routines (`ask`, `routine`: a routine is
-yours, and a model never runs, changes or makes one), and `takumi wifi share`
-and `takumi disk recovery`, which print a password or a recovery code that
-only ever goes to you.
+yours, and a model never runs, changes or makes one), and the ones whose
+ABOUT block says `secret: yes`, which print a password, a key or a code that
+only ever goes to you: `wifi share`, `disk recovery`, `vault key`,
+`vault generate` and `backup key`.
+
+**Secrets on a card.** `wifi hotspot` and `screen remote` stay tools, and end
+on a card with a password. The Core shows you the card. Where a model or the
+transcript reads what was printed, the command runs with
+`TAKUMI_READER=model`, and `core_card` (`lib/core.sh`) leaves the password out
+and says that you see it in the Core: run the command again from the Core to
+see it. This covers Takumi's tools; a coding agent with its own shell can run
+any command you can.
 
 **Risk.** Every command's ABOUT block declares its tier
 ([commands.md](commands.md)), and the Palette uses the same tier to decide
@@ -349,6 +358,15 @@ whether a row runs on Enter or asks.
 | 0 | reversible, local, no root | `theme set`, `switch bluetooth`, `audio volume` |
 | 1 | installs or changes a service, root | `install docker`, `keys harmony off` |
 | 2 | touches rooms, disks, boot | `update`, `rollback`, `room prune` |
+
+A few risk 0 commands count as risk 1 when a model gives them something to
+run, checked in `intent_call` for the assistant, Hands, agents and routines
+alike: `terminal open` and `app open terminal` with a command, `app terminal`
+making an app of one, and `app add`, since an added app can then be opened.
+So do `files copy`, `files unpack`, `calendar export` and `health report`
+given a hidden file or folder, links followed: startup files live there. An
+agent is asked for each such line: a yes never becomes a grant
+(`takumi agent ask --once`).
 
 Risk 0 runs at once. In the Core it can ask you what it needs and your answer
 goes to it, never to the model; anywhere else nothing answers it (stdin is

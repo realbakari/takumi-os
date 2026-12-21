@@ -5,6 +5,7 @@ usage: [name] [--card]
 example: takumi wifi share
 risk: 0
 words: share wifi wi-fi password qr code guest phone
+secret: yes
 ABOUT
 set -euo pipefail
 for l in /usr/share/takumi/lib/wifi.sh "$(dirname "$(readlink -f "$0")")/../../lib/wifi.sh"; do [[ -f "$l" ]] && { . "$l"; break; }; done

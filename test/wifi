@@ -290,6 +290,8 @@ check "hotspot: an access point that shares the connection, not started by itsel
 check "hotspot: its password never on a command line" '! grep -qF -- "$pass" "$h/state/calls"'
 card=$(hot commands/wifi/hotspot --card)
 check "hotspot --card: the network, its password and a code to scan" '[[ "$(jq -r "[.kicker, .title, .secret, (.qr | length > 0)] | join(\"|\")" <<< "$card")" == "Hotspot|Ada'"'"'s laptop|$pass|true" ]]'
+read_by_model=$(export TAKUMI_READER=model; hot commands/wifi/hotspot on 2>&1; hot commands/wifi/hotspot --card 2>&1; hot commands/wifi/hotspot 2>&1)
+check "hotspot, read by a model: its password is left out, --card or not" '[[ "$read_by_model" != *"$pass"* && "$read_by_model" != *WIFI:* && $(grep -c "only you see it, in the Core" <<< "$read_by_model") -eq 3 ]]'
 : > "$h/state/calls"; hot commands/wifi/hotspot on >/dev/null
 check "hotspot on again: nothing new made" '! grep -q "connection add\|connection up" "$h/state/calls"'
 res=$(hot commands/wifi/hotspot off)

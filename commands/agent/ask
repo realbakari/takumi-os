@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 : <<'ABOUT'
 summary: Ask you in the Core whether an agent may run one of Takumi's commands that changes something
-usage: <risk> <command> <title> <takumi line…>
+usage: [--once] <risk> <command> <title> <takumi line…>
 risk: 0
 hidden: yes
 ABOUT
@@ -13,16 +13,18 @@ declare -F agents_granted >/dev/null || { echo "takumi: the Takumi libraries are
 # takumi mcp serve calls this when an agent asks for a command of risk 1 or 2. The Core shows one card above
 # everything: who asks, what for in words, and the exact takumi line; Allow once, For this task (until the
 # agent's turn ends), Until tonight (until the Sky's night; once night has come, until morning), or No. The two
-# with an end are offered for risk 1 only: a command that can lose work or money is asked every time. Nothing
+# with an end are offered for risk 1 only: a command that can lose work or money is asked every time, and so is a
+# line that runs something it was given (--once: takumi terminal open -- …, from intent_call). Nothing
 # is allowed for ever. Enter allows once, Esc says no. A command allowed for now runs without a card. The answer comes back through a FIFO only you can
 # open, as takumi approve askpass's does. Exit status: 0 allowed · 4 no · 5 no answer within five minutes;
 # anything else (3: no shell answering) means nobody was asked, so the caller says what it would have run instead.
+once=no; [[ "${1:-}" != --once ]] || { once=yes; shift; }
 risk=${1:?risk}; cmd=${2:?command}; title=${3:?title}; shift 3; line="$*"
 agent=${TAKUMI_AGENT:-}; who=$(agents_label "${agent:-agent}"); [[ -n "$agent" ]] || who="An AI agent"
-if [[ "$risk" == 1 && -n "$agent" ]] && agents_granted "$agent" "$cmd"; then exit 0; fi
+if [[ "$risk" == 1 && $once == no && -n "$agent" ]] && agents_granted "$agent" "$cmd"; then exit 0; fi
 command -v qs >/dev/null || exit 3
 dir=${XDG_RUNTIME_DIR:-/tmp}; fifo="$dir/takumi-agent-ask.$$"
-grantable=no; [[ "$risk" == 1 && -n "$agent" ]] && grantable=yes
+grantable=no; [[ "$risk" == 1 && $once == no && -n "$agent" ]] && grantable=yes
 asked=""
 gone() { rm -f "$fifo"; [[ -z "$asked" ]] || shell_call -c takumi approvals gone "$fifo" >/dev/null 2>&1 || true; }
 rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP

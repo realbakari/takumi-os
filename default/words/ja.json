@@ -5543,5 +5543,6 @@
   "yours is not touched until you restart": "再起動するまで今のシステムはそのままです",
   "{n} waiting": {
     "other": "{n} 件待機中"
-  }
+  },
+  "The secret part is not shown here: only you see it, in the Core": "秘密の部分はここには表示されません。見られるのはあなただけで、Core に表示されます"
 }

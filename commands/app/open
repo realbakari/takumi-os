@@ -16,6 +16,7 @@ declare -F apps_default >/dev/null || { echo "takumi: the apps library is missin
 # 0 · 2 not a kind · 3 no app is there for it.
 # --focus (Super+B, Super+E): the app's window you were in last comes to the front, on whichever workspace or
 # screen it is; with no window of it, or while you are already in one, a new window opens as without it.
+unset TAKUMI_READER   # an app Ask opened is yours: what you run in it is not the model's to read (lib/intent.sh)
 focus=0; [[ "${1:-}" == --focus ]] && { focus=1; shift; }
 kind=${1:-}
 apps_kind_ok "$kind" || { echo "usage: takumi app open <$(echo "$apps_kinds" | tr ' ' '|')> [file, link or command...]" >&2; exit 2; }

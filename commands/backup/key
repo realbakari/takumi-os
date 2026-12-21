@@ -7,6 +7,7 @@ title: New backup key
 words: backup backups key password lost card new code encryption
 glyph: key
 undo: never
+secret: yes
 ABOUT
 set -euo pipefail
 # A conversation in the Core, for a key card that was lost while this computer still has the key. restic gives the
