@@ -65,6 +65,7 @@ res=$(run commands/switch/reader loud)
 check "a wrong word: 2" '[[ "$res" == 2\|* ]]'
 
 # The pointer.
+check "niri's defaults name Breeze and hide the pointer while typing" 'awk "/^cursor \\{/,/^\\}/" config/niri/takumi/defaults.kdl | grep -q "xcursor-theme \"breeze_cursors\"" && awk "/^cursor \\{/,/^\\}/" config/niri/takumi/defaults.kdl | grep -qx "    hide-when-typing"'
 reset
 res=$(run commands/switch/pointer)
 check "normal, the key makes it bigger ($res)" '[[ "$res" == "0|Bigger pointer" && "$(lines)" == "cursor { xcursor-theme \"breeze_cursors\"; xcursor-size 48; }" ]]'

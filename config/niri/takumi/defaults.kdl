@@ -24,10 +24,13 @@ input {
 // The pointer: Breeze (breeze-cursors) at 24, drawn by niri for itself and for every app that lets it draw
 // the pointer (the Core and Takumi's own windows do), and given to what niri starts as XCURSOR_THEME and
 // XCURSOR_SIZE. Without it niri falls back to X11's old hand. takumi switch pointer writes its own cursor line
-// in accessibility.kdl, below, theme and size together.
+// in accessibility.kdl, below, theme and size together (niri merges the two, so what is set here stays).
+// The pointer steps aside while you type and comes back as soon as the mouse or touchpad moves; keys that
+// Hands types (wtype) do not hide it.
 cursor {
     xcursor-theme "breeze_cursors"
     xcursor-size 24
+    hide-when-typing
 }
 
 // Theme colours are rendered by takumi theme render into this file.

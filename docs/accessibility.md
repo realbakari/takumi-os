@@ -47,6 +47,10 @@ The pointer is Breeze (`breeze-cursors`) everywhere: niri's `cursor` block in
 `defaults.kdl` names it, so niri draws it for itself and for the Core and
 Takumi's windows, and gives it to what it starts as `XCURSOR_THEME`; GTK apps
 get it from `takumi theme apply`. The bigger pointer's line names it too.
+While you type the pointer steps aside (niri's `hide-when-typing`) and comes
+back the moment the mouse or touchpad moves; `cursor { hide-when-typing
+false; }` in a file of your own, included after `defaults.kdl`, keeps it
+shown ([niri's cursor options](https://github.com/YaLTeR/niri/wiki/Configuration:-Miscellaneous)).
 
 ## Sticky keys
 
