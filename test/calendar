@@ -418,6 +418,21 @@ check "the year scrolls to the chosen month when the year or the day changes" 'g
 check "the year comes to rest at a row start, its names clear of the fade" 'grep -q "row \* pitch - Style.fadeEdge" shell/apps/Calendar/YearGrid.qml && grep -q "readonly property real room: Math.max(0, tall - height, rest)" shell/apps/Calendar/YearGrid.qml'
 check "in a short window the days are never squeezed: each grid says its least and the page scrolls" '[[ $(grep -c "readonly property real least:" shell/apps/Calendar/MonthGrid.qml shell/apps/Calendar/WeekGrid.qml shell/apps/Calendar/YearGrid.qml | grep -c ":1$") -eq 3 ]] && grep -q "id: dated" shell/apps/Calendar/CalendarPage.qml && grep -q "Math.max(dated.height, least)" shell/apps/Calendar/CalendarPage.qml'
 check "a line in the form is clipped outside its first letter, and shows its start while it has not the keys" 'grep -q "leftPadding: Style.stepTight" shell/apps/Calendar/Field.qml && grep -q "onTextChanged: if (!activeFocus) cursorPosition = 0" shell/apps/Calendar/Field.qml'
+# What the command says in English, said by the windows in the person's language (shell/Look/Events.js).
+if command -v node >/dev/null; then
+  spoken=$(node -e '
+    const src = require("fs").readFileSync("shell/Look/Events.js", "utf8").replace(/^\.pragma .*$/m, "");
+    const m = { exports: {} }; new Function("module", src)(m); const e = m.exports;
+    const fill = (t, a) => t.replace(/\{(\w+)\}/g, (x, k) => a && k in a ? a[k] : x);
+    const W = { code: "xx", tr: (t, a) => "~" + fill(t, a), n: (n, one, other, a) => fill(other, Object.assign({ n: n }, a)),
+                locale: { dayName: i => "d" + i }, date: d => d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() };
+    const E = Object.assign({}, W, { code: "", tr: fill, locale: null, date: (d, f) => "3 March" + (/y/.test(f) ? " " + d.getFullYear() : "") });
+    const b = e.thing({ source: "birthday", title: "Ana’s birthday", note: "Turns 40", time: "All day", repeat: "", alert: "" }, W);
+    const whole = ["Every weekday", "Every 2 weeks on Monday, Wednesday and Friday, 5 times, until 3 March 2027", "Every month", "Repeats in a way Calendar does not read: only its first time is shown"];
+    console.log([e.repeat(whole[1], W), e.time("All day, day 2 of 3", W), e.time("9:00 AM – 1:00 PM", W), e.when("Friday 15:00", W), b.title, b.note,
+        e.typed("22 December 2026", W), e.typed("22 December 2026", E), whole.every(w => e.repeat(w, E) === w)].join("|"));')
+  check "in another language: repeats, spans, birthdays; a typed day in figures; English as it came ($spoken)" '[[ "$spoken" == "~~~Every 2 weeks on d1, d3, d5, 5 times, until 2027/3/3|~All day, day 2 of 3|9:00 AM – 1:00 PM|~d5 15:00|~Ana’s birthday|~Turns 40|2026-12-22|22 December 2026|true" ]]'
+fi
 if command -v node >/dev/null; then
   cat > "$t/week.js" <<'JS'
 const fs = require("fs");

@@ -10,6 +10,7 @@ import Quickshell.Io
 import Quickshell.Widgets
 import "../Look"
 import "../Look/Arc.js" as Arc
+import "../Look/Events.js" as Events
 import "../Parts"
 
 FocusScope {
@@ -38,7 +39,7 @@ FocusScope {
             onStreamFinished: {
                 try {
                     const got = Object.assign({}, today.calendarDays);
-                    for (const w of JSON.parse(this.text).month.weeks) for (const d of w.days) got[d.date.split("-").map(Number).join("-")] = d.items;
+                    for (const w of JSON.parse(this.text).month.weeks) for (const d of w.days) got[d.date.split("-").map(Number).join("-")] = d.items.map(i => Events.thing(i, Words));
                     today.calendarDays = got;
                 } catch (e) {}   // stopped for a newer month, or no Calendar here: what was read stays
             }

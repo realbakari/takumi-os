@@ -72,15 +72,16 @@ if command -v qs >/dev/null; then
     [[ -z "$asked" ]] || shell_call -c takumi approvals gone "$fifo" >/dev/null 2>&1 || true
   }
   rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP
+  asked=yes                                      # from here on: stopped while the question is on its way, it is taken back too
   # askFrom names the agent; a shell from before it knows only ask.
   if { [[ -n "$who" ]] && shell_call -c takumi approvals askFrom "$fifo" "$why" "$who" "$what" >/dev/null 2>&1; } ||
      shell_call -c takumi approvals ask "$fifo" "$why" >/dev/null 2>&1; then
-    asked=yes
     IFS= read -r answer < "$fifo" || exit 1
     asked=""                                     # answered: the Core already stopped asking
     [[ -n "$answer" ]] || exit 1                 # Esc in the Core
     printf '%s\n' "$answer"; exit 0
   fi
+  asked=""
 fi
 exec 3</dev/tty 2>/dev/null || exit 1
 prompt=${1:-Password: }

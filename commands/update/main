@@ -202,7 +202,7 @@ if ! takumi room enabled; then
   quiet takumi migrate
   keep_changes "$(rooms_current 2>/dev/null || true)" "$changes_before"
   takumi update check --local >/dev/null 2>&1 || true   # the waiting count clears: they are installed
-  update_step "" done
+  update_step "" "done"
   core_done "Updated in place."
   exit 0
 fi

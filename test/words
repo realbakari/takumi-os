@@ -96,6 +96,8 @@ unq() { sed -e 's/\\"/"/g' -e 's/\\\$/$/g' -e 's/\\\\/\\/g'; }
 marked() (  # a block that finds none is no failure
   set +o pipefail
   { find shell -name '*.qml' -exec grep -ohE "Words\.tr\($str" {} + | sed -E 's/^Words\.tr\("//; s/"$//'
+    find shell -name '*.js' -exec grep -ohE "W\.tr\($str" {} + | sed -E 's/^W\.tr\("//; s/"$//'
+    find shell -name '*.js' -exec grep -ohE "W\.n\([^\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     find shell -name '*.qml' -exec grep -ohE "Words\.n\([^,\"]*, *$str, *$str" {} + | sed -E "s/^.*, *$str, *$str\$/\\3/"
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "(^|[^_a-z])words( -v [a-z_]+)? $str" | sed -E "s/^.*words( -v [a-z_]+)? $str\$/\\2/"
     cat commands/*/* lib/*.sh | grep -vE '^[[:space:]]*#' | grep -ohE "words_n( -v [a-z_]+)? [^ ]+ $str $str" | sed -E "s/^.* $str $str\$/\\3/"

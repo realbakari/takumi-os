@@ -98,7 +98,7 @@ check "the level reader watches the output, as written" 'grep -q "stream.capture
 
 # The window.
 w="shell/apps/deck.qml shell/apps/Deck"
-check "the window reads through takumi audio and runs nothing else" '[[ "$(grep -rhoE "command: \[[^]]*\]" $w | sort -u | tr "\n" " ")" == "command: [\"takumi\", \"audio\", \"deck\"] command: [\"takumi\", \"audio\", \"level\", \"--mic\"] command: [\"takumi\", \"audio\", \"level\"] " ]] && ! grep -rqE "FileView|\"sh\"|\"bash\"|wpctl|pactl|playerctl|pw-" $w'
+check "the window reads through takumi audio and runs nothing else" '[[ "$(grep -rhoE "command: \[[^]]*\]" $w | sort -u | tr "\n" " ")" == "command: [\"takumi\", \"audio\", \"deck\"] command: [\"takumi\", \"audio\", \"level\", \"--mic\"] command: [\"takumi\", \"audio\", \"level\"] command: [\"takumi\", \"audio\", \"test\"] " ]] && ! grep -rqE "FileView|\"sh\"|\"bash\"|wpctl|pactl|playerctl|pw-" $w'
 check "every change goes through a takumi audio command" '[[ $(grep -rh "execDetached" $w | wc -l) -eq 1 ]] && grep -rq "execDetached(\[\"takumi\", \"audio\"\].concat(" $w'
 check "a fader sets its level when let go, not on the way" 'grep -q "signal moved" shell/apps/Deck/Fader.qml && grep -q "onReleased" shell/apps/Deck/Fader.qml'
 check "no id named like a built-in property" '! grep -rhoE "^\s*id: [A-Za-z]+$" $w | grep -qwE "scale|opacity|text|state|x|y|width|height|visible|color|model|border|radius|font"'

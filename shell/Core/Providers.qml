@@ -261,14 +261,14 @@ QtObject {
         for (const w of niri.windows) {
             if (!fold((w.title ?? "") + " " + (w.app_id ?? "")).includes(l)) continue;
             const ws = niri.workspaces.find(x => x.id === w.workspace_id);
-            const col = w.layout?.pos_in_scrolling_layout ? ("col " + w.layout.pos_in_scrolling_layout[0]) : (w.is_floating ? "floating" : "");
-            const loc = [ws ? ("Workspace " + ws.idx) : "", col, w.app_id || ""].filter(s => s).join(" · ");
+            const col = w.layout?.pos_in_scrolling_layout ? Words.tr("column {n}", { n: w.layout.pos_in_scrolling_layout[0] }) : (w.is_floating ? Words.tr("floating") : "");
+            const loc = [ws ? Words.tr("Workspace {n}", { n: ws.idx }) : "", col, w.app_id || ""].filter(s => s).join(" · ");
             first.push({ id: "win:" + w.id, title: w.title || w.app_id, subtitle: loc, appIcon: w.app_id, icon: "globe", kind: "Window", score: 1.0,
                        run: ["niri", "msg", "action", "focus-window", "--id", String(w.id)] });
         }
         // Intent & Agent Cockpit quick jump when searching cockpit / agent / transcript.
         if (hasAny(l, ["cockpit", "agent", "transcript", "mcp"])) {
-            first.push({ id: "core:cockpit", title: "Intent Cockpit", subtitle: "Active engine, audited transcript and MCP", icon: "pulse", kind: "Setting", score: 0.95,
+            first.push({ id: "core:cockpit", title: "Intent Cockpit", subtitle: Words.tr("Active engine, audited transcript and MCP"), icon: "pulse", kind: "Setting", score: 0.95,
                        view: "cockpit", run: ["true"] });
         }
         // Instant synchronous results from the cached static catalogues (apps, commands, keys, themes).

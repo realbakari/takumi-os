@@ -30,11 +30,11 @@ def stage(folder):
     copyfile("test/ask-window.qml", folder / "AskTest.qml")
     copyfile("test/appwindow.qml", folder / "AppWindowTest.qml")
     copyfile("test/selection.qml", folder / "Selection.qml")
-    for part in ("Words.qml", "Words.js", "shadow-near.png", "shadow-far.png"):
+    for part in ("Words.qml", "Words.js", "Dates.js", "shadow-near.png", "shadow-far.png"):
         copyfile(Path("shell/Look") / part, folder / "Look" / part)
     mocks = {
         "Singleton": "Item {}",
-        "Quickshell": 'QtObject { function env(s) { return "" } }',
+        "Quickshell": 'QtObject { property string shellDir; property bool watchFiles; function env(s) { return "" } }',
         "Io/FileView": """QtObject {
             property string path
             property bool printErrors

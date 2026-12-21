@@ -8,6 +8,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../Look"
+import "../Look/Events.js" as Events
 
 Scope {
     id: store
@@ -85,13 +86,14 @@ Scope {
                 // Each thing by the day it falls on (a moved one on its new day); reminders, timers and birthdays have
                 // no "on" of their own, so "on" alone would drop them.
                 store.findAll = v && Array.isArray(v.items)
-                    ? v.items.map(i => Object.assign({}, i, { day: i.day || i.on || String(i.start || "").slice(0, 10) })).filter(i => i.day) : [];
+                    ? v.items.map(i => Object.assign({}, Events.thing(i, Words), { day: i.day || i.on || String(i.start || "").slice(0, 10) })).filter(i => i.day) : [];
                 store.findRead = true;
             }
         }
     }
 
-    // The command names days and months in English; the window says them in its own language, from the dates.
+    // The command says days, months and what a thing is in English; the window says them in its own language: days
+    // from their dates, the rest through Look/Events.js.
     function worded(v) {
         const at = day => new Date(day + "T12:00:00"), m = v.month;
         m.name = Words.locale.standaloneMonthName(at(m.key + "-01").getMonth(), Locale.LongFormat);
@@ -99,11 +101,20 @@ Scope {
             const i = at(d.date).getDay();
             return { initial: Words.locale.dayName(i, Locale.NarrowFormat), short: Words.locale.dayName(i, Locale.ShortFormat), name: Words.locale.dayName(i, Locale.LongFormat) };
         });
-        for (const week of m.weeks) for (const d of week.days) d.long = Words.date(at(d.date), "dddd d MMMM yyyy");
+        for (const week of m.weeks) for (const d of week.days) {
+            d.long = Words.date(at(d.date), "dddd d MMMM yyyy");
+            d.typed = Events.typed(d.typed, Words);
+            d.items = d.items.map(i => Events.thing(i, Words));
+        }
+        for (const r of v.reminders ?? []) r.when = Events.when(r.when, Words);
+        for (const c of v.calendars ?? []) c.fetched = Events.when(c.fetched, Words);
+        for (const list of [v.choices?.repeat, v.choices?.alert]) for (const o of list ?? []) o.label = Events.choice(o.label, Words);
         if (v.today) v.today_long = Words.date(at(v.today), "dddd d MMMM yyyy");
-        for (const a of v.agenda ?? [])
+        for (const a of v.agenda ?? []) {
+            a.items = (a.items ?? []).map(i => Events.thing(i, Words));
             a.heading = a.date === v.today ? Words.tr("Today") : a.date === shift(v.today, 1) ? Words.tr("Tomorrow")
                       : Words.date(at(a.date), a.date.slice(0, 4) === v.today.slice(0, 4) ? "dddd d MMMM" : "dddd d MMMM yyyy");
+        }
         return v;
     }
 
@@ -140,6 +151,8 @@ Scope {
         }
     }
     function read() { if (reader.running) again = true; else reader.running = true; }
+    // The catalogue came after the first month did, or another language was picked: said again in it.
+    Connections { target: Words; function onCodeChanged() { if (store.month) store.read(); } }
     // Another month, by the key the last one gave for it (prev, next), by a day in it, or the one today is in.
     function turn(to) { if (to) { asked = to; repick = true; read(); } }
     function previous() { if (month) turn(month.prev); }

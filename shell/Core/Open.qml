@@ -565,7 +565,7 @@ Item {
     }
     Process { id: copier; command: ["sh", "-c", 'printf "%s" "$TAKUMI_COPY" | wl-copy >/dev/null 2>&1'] }
     function openCard(row) {
-        card = { kicker: "", title: row.title, detail: "One moment…", secretLabel: "", secret: "", qr: [] };
+        card = { kicker: "", title: row.title, detail: Words.tr("One moment…"), secretLabel: "", secret: "", qr: [] };
         cardReveal = false;
         cardProc.running = false;          // a card still being read gives way to this one
         cardProc.command = row.run;

@@ -12,7 +12,7 @@ QtObject {
 
     property string clockFormat: "24"
     property string localZone: ""
-    property string localCity: "Local"
+    property string localCity: Words.tr("Local")
     property int localOffset: 0          // seconds east of UTC
     property var cities: []              // [{ city, zone, offset, diff, lat, lon }]
     property var homePlace: null         // { lat, lon } of the time zone's own city, from tzdata's zone.tab
@@ -250,7 +250,7 @@ QtObject {
                     var j = JSON.parse(raw);
                     model.clockFormat = String(j.format).indexOf("12") === 0 ? "12" : "24";
                     model.localZone = j.zone || "";
-                    model.localCity = j.city || "Local";
+                    model.localCity = j.city || model.said("Local");
                     model.localOffset = Number(j.offset) || 0;
                     model.todayCities = Array.isArray(j.clocks) ? j.clocks : [];
                     model.weatherLine = j.weather || "";

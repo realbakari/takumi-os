@@ -297,7 +297,7 @@ update_step() {
 # follows the step it reached: in place, packages may already be in; with a room, the system in use was never touched.
 update_step_close() {
   [[ -n "$update_started" && -z "$update_ended" ]] || return 0
-  if [[ "$1" == 0 ]]; then update_step "" done; return 0; fi
+  if [[ "$1" == 0 ]]; then update_step "" "done"; return 0; fi
   case "$update_room:$update_cur" in
     "in place:upgrade" | "in place:install" | "in place:migrate")
       update_step "" failed "The update stopped partway. Some packages may be updated already: run takumi update again to finish." ;;

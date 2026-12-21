@@ -41,12 +41,12 @@ ask() {   # <kind: password|confirm> <title> <detail> <hint or yes label> <faile
   answer=""
   rm -f "$fifo"; mkfifo -m 600 "$fifo"
   local ok=0
+  asked=yes                        # before the call: stopped while it is on its way, it is taken back too
   if [[ -n "$ASK" ]]; then "$ASK" "$1" "$fifo" "$2" "$3" "$4" "$5" "${6:-}" >/dev/null 2>&1 || ok=1
   elif [[ $1 == confirm ]]; then shell_call -c takumi approvals confirm "$fifo" "$2" "$3" "$4" >/dev/null 2>&1 || ok=1
   else shell_call -c takumi approvals askWith "$fifo" "$2" "$3" "$4" "$5" "${6:-}" >/dev/null 2>&1 || ok=1
   fi
-  (( ok == 0 )) || { rm -f "$fifo"; return 1; }
-  asked=yes
+  (( ok == 0 )) || { asked=""; rm -f "$fifo"; return 1; }
   IFS= read -r answer < "$fifo" || answer=""
   asked=""
   rm -f "$fifo"

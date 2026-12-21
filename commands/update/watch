@@ -78,7 +78,7 @@ draw() {
   total=$(jq -r '.total' <<< "$r"); dl=$(jq -r '.downloaded' <<< "$r"); inst=$(jq -r '.installed' <<< "$r")
   doing=$(jq -r '.doing' <<< "$r"); started=$(jq -r '.started // 0' <<< "$r"); now=$(date +%s)
   at=-1; for i in "${!steps[@]}"; do [[ "${steps[$i]}" == "$step" ]] && at=$i; done
-  [[ "$end" == ready || "$end" == done ]] && at=${#steps[@]}
+  [[ "$end" == ready || "$end" == "done" ]] && at=${#steps[@]}
   printf '\033[1m%s\033[0m  \033[2m%s\033[0m\033[K\n' "$(words "Preparing the update")" "$(update_clock $(( now - started )))"
   # One dot a step, then the step it is on: short enough for any terminal, so the redraw never wraps.
   line=""

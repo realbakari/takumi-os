@@ -26,8 +26,8 @@ grantable=no; [[ "$risk" == 1 && -n "$agent" ]] && grantable=yes
 asked=""
 gone() { rm -f "$fifo"; [[ -z "$asked" ]] || shell_call -c takumi approvals gone "$fifo" >/dev/null 2>&1 || true; }
 rm -f "$fifo"; mkfifo -m 600 "$fifo"; trap gone EXIT; trap 'exit 1' INT TERM HUP
-shell_call -c takumi approvals agentAsk "$fifo" "$who" "$title" "$line" "$grantable" >/dev/null 2>&1 || exit 3
-asked=yes
+asked=yes                                        # before the call: stopped while it is on its way, it is taken back too
+shell_call -c takumi approvals agentAsk "$fifo" "$who" "$title" "$line" "$grantable" >/dev/null 2>&1 || { asked=""; exit 3; }
 # Opened for reading and writing so the wait can time out even while nobody has opened it to write.
 exec 3<>"$fifo"
 IFS= read -r -t "${TAKUMI_AGENT_ASK_WAIT:-300}" -u 3 answer || exit 5

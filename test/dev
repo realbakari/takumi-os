@@ -169,7 +169,7 @@ check "not an agent: 2" '[[ "${res%%|*}" == 2 ]]'
 said=$(talk 'yes\n' commands/agent/open claude)
 check "Claude Code is asked for, then installed from Anthropic into your home ($said)" '[[ "$said" == "confirm Claude Code is not on this computer. Install it from Anthropic? It goes in your home folder; no password needed."*"done Claude Code is open in ~/Work"*"rc=0" ]] && grep -qx "curl https://claude.ai/install.sh" "$FAKE/calls"'
 waitfor "^foot" "$FAKE/calls" || true
-check "it opens in a terminal, in ~/Work, through takumi agent run" 'grep -qx "foot takumi agent run claude in $HOME/Work" "$FAKE/calls"'
+check "it opens in a terminal, in ~/Work, through takumi agent run" 'grep -qE "^foot (--working-directory=$HOME/Work )?takumi agent run claude in $HOME/Work$" "$FAKE/calls"'
 : > "$FAKE/calls"; said=$(talk 'no\n' commands/agent/codex)
 check "no: 3, nothing installed ($said)" '[[ "$said" == "confirm Codex is not on this computer. Install it from Arch'"'"'s packages? It needs your password."*"Nothing changed"*"rc=3" ]] && ! grep -q "^sudo" "$FAKE/calls"'
 said=$(talk 'yes\n' commands/agent/codex)

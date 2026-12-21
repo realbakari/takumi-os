@@ -35,6 +35,7 @@ done
 # window in front decides.
 [[ -n "$dir" || "$(pwd -P)" == "$(cd "$HOME" 2>/dev/null && pwd -P)" ]] || dir=$PWD
 if [[ -n "$dir" ]]; then
+  # shellcheck disable=SC2088  # a tilde written by a program, never expanded by a shell
   [[ "$dir" == "~" || "$dir" == "~/"* ]] && dir="$HOME${dir#\~}"
   [[ -d "$dir" ]] || { echo "takumi terminal open: $dir is not a folder" >&2; exit 2; }
   dir=$(cd "$dir" && pwd)
