@@ -4043,5 +4043,7 @@
   "a screenshot of the window in front": "ein Bildschirmfoto des vorderen Fensters",
   "a screenshot of the screen": "ein Bildschirmfoto des Bildschirms",
   "then draw the area to keep": "dann den Bereich ziehen, der bleiben soll",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "Ein Bildschirmfoto machen: ein Bereich, den du ziehst, ein Fenster oder der ganze Bildschirm; mit --markup öffnet es sich zum Markieren; --in zählt vorher"
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "Ein Bildschirmfoto machen: ein Bereich, den du ziehst, ein Fenster oder der ganze Bildschirm; mit --markup öffnet es sich zum Markieren; --in zählt vorher",
+  "The update stopped partway. Some packages may be updated already: run takumi update again to finish.": "Das Update hat mittendrin aufgehört. Einige Pakete sind vielleicht schon aktualisiert: Führe takumi update erneut aus, um es abzuschließen.",
+  "The update stopped before the new system was ready. The one you use is as it was.": "Das Update hat aufgehört, bevor das neue System bereit war. Das System, das du nutzt, ist wie zuvor."
 }

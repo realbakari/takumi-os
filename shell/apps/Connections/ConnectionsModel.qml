@@ -109,7 +109,8 @@ Item {
                 else { store.failed = true; store.loaded = true; store.failedWhy = readerErr.text.trim().split("\n").pop() || ""; }
             }
         }
-        stderr: StdioCollector { id: readerErr }
+        // stderr may finish after stdout: its last line is taken again then, so the reason is never cut short.
+        stderr: StdioCollector { id: readerErr; onStreamFinished: if (store.failed && !store.held) store.failedWhy = (this.text || "").trim().split("\n").pop() || store.failedWhy }
     }
     function read() { if (!held && !reader.running) reader.running = true; }
     Timer {

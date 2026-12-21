@@ -63,7 +63,12 @@ ShellRoot {
         minimumSize: Qt.size(Style.space(460), Style.space(420))
         color: Theme.background
         // Closing it while an update it started runs only hides it: the update goes on, and the window ends with it.
-        onVisibleChanged: if (!visible && !store.talk.live) Qt.quit()
+        // A question still open is answered no (Later), so the update is never left waiting on a window nobody sees.
+        onVisibleChanged: {
+            if (visible) return;
+            if (store.talk.question) store.talk.reply("no");
+            if (!store.talk.live) Qt.quit();
+        }
         Connections { target: store.talk; function onFinished(code) { if (!win.visible) Qt.quit(); } }
         sentenceFailed: store.mode === "failed"
         sentence: {
@@ -146,7 +151,8 @@ ShellRoot {
                     Label {
                         visible: store.mode === "waiting"
                         width: parent.width
-                        text: Words.tr("It is built beside the system you use, which is not touched until you restart. If the new one does not start, you are back on this one.")
+                        text: store.rooms ? Words.tr("It is built beside the system you use, which is not touched until you restart. If the new one does not start, you are back on this one.")
+                                          : Words.tr("This computer is not using rooms, so the update happens in place and cannot be undone.")
                         wrapMode: Text.WordWrap
                         font.pixelSize: Style.caption
                         color: Theme.withAlpha(Theme.foreground, Style.textDim)

@@ -20,7 +20,7 @@ Page {
         : Words.tr("Each app you used, and what does the same here. Apps come from Flathub just for you, with no password.")
     next: none ? Words.tr("Look again") : working ? Words.tr("Getting apps") : remaining === 0 ? Words.tr("Done") : Words.n(remaining, "Get {n} app", "Get {n} apps")
     canGo: move.appsRead && !working
-    onGoBack: { move.cancel(); move.page = "what"; }
+    onGoBack: { move.dropWaiting(); move.page = "what"; }
     onGo: {
         if (none) move.loadApps();
         else if (remaining === 0) move.page = "what";

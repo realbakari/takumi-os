@@ -4096,5 +4096,7 @@
   "a screenshot of the window in front": "picha ya skrini ya dirisha lililo mbele",
   "a screenshot of the screen": "picha ya skrini nzima",
   "then draw the area to keep": "kisha chora eneo la kuhifadhi",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "Piga picha ya skrini: eneo unalochora, dirisha, au skrini nzima; kwa --markup hufunguka kwa kuwekea alama; --in huhesabu kwanza"
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "Piga picha ya skrini: eneo unalochora, dirisha, au skrini nzima; kwa --markup hufunguka kwa kuwekea alama; --in huhesabu kwanza",
+  "The update stopped partway. Some packages may be updated already: run takumi update again to finish.": "Sasisho lilisimama katikati. Baadhi ya vifurushi huenda vimeshasasishwa: endesha takumi update tena kumaliza.",
+  "The update stopped before the new system was ready. The one you use is as it was.": "Sasisho lilisimama kabla mfumo mpya haujawa tayari. Unaoutumia uko kama ulivyokuwa."
 }

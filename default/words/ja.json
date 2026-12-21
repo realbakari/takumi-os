@@ -3936,5 +3936,7 @@
   "a screenshot of the window in front": "前面のウィンドウのスクリーンショット",
   "a screenshot of the screen": "画面のスクリーンショット",
   "then draw the area to keep": "次に残す範囲をドラッグ",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "スクリーンショットを撮ります。ドラッグした範囲、ウィンドウ、または画面全体。--markup で書き込み用に開き、--in で先に数えます"
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "スクリーンショットを撮ります。ドラッグした範囲、ウィンドウ、または画面全体。--markup で書き込み用に開き、--in で先に数えます",
+  "The update stopped partway. Some packages may be updated already: run takumi update again to finish.": "アップデートが途中で止まりました。一部のパッケージはすでに更新されているかもしれません。完了するには takumi update をもう一度実行してください。",
+  "The update stopped before the new system was ready. The one you use is as it was.": "新しいシステムの準備ができる前にアップデートが止まりました。使用中のシステムは元のままです。"
 }

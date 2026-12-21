@@ -55,8 +55,13 @@ Scope {
         const q = query.trim().toLocaleLowerCase();
         if (q === "") return [];
         const hit = findAll.filter(i => [i.title, i.place, i.note, i.calendar].some(w => (w || "").toLocaleLowerCase().includes(q)));
+        // Past the most it shows, what is coming wins: a daily thing shows from today on, and the past fills what
+        // room is left, nearest first.
+        const coming = hit.filter(i => i.day >= today), gone = hit.filter(i => i.day < today);
+        const room = Math.max(0, Sizes.findMost - coming.length);
+        const kept = (room > 0 ? gone.slice(Math.max(0, gone.length - room)) : []).concat(coming.slice(0, Sizes.findMost));
         const by = {}, days = [];
-        for (const i of hit.slice(0, Sizes.findMost)) { if (!by[i.on]) { by[i.on] = []; days.push(i.on); } by[i.on].push(i); }
+        for (const i of kept) { if (!by[i.day]) { by[i.day] = []; days.push(i.day); } by[i.day].push(i); }
         return days.map(d => ({ date: d, items: by[d], past: d < today, heading: Qt.locale().toString(new Date(d + "T12:00:00"), "dddd d MMMM yyyy") }));
     }
     readonly property int foundCount: { const q = query.trim().toLocaleLowerCase(); return q === "" ? 0 : findAll.filter(i => [i.title, i.place, i.note, i.calendar].some(w => (w || "").toLocaleLowerCase().includes(q))).length; }
@@ -77,7 +82,10 @@ Scope {
             onStreamFinished: {
                 let v = null;
                 try { v = JSON.parse(this.text); } catch (e) { v = null; }
-                store.findAll = v && Array.isArray(v.items) ? v.items.filter(i => i.on) : [];
+                // Each thing by the day it falls on (a moved one on its new day); reminders, timers and birthdays have
+                // no "on" of their own, so "on" alone would drop them.
+                store.findAll = v && Array.isArray(v.items)
+                    ? v.items.map(i => Object.assign({}, i, { day: i.day || i.on || String(i.start || "").slice(0, 10) })).filter(i => i.day) : [];
                 store.findRead = true;
             }
         }

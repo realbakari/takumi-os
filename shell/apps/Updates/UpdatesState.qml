@@ -22,8 +22,15 @@ Item {
     property bool readFailed: false
     readonly property alias talk: talk
 
-    readonly property bool preparing: watch.live === true || talk.live
+    // An update the window started is preparing from the press until takumi update says how it ended; its last
+    // question (restart now?) is then the Ready view's, not the step rail's. A look (Look now) is not an update.
+    property bool updating: false
+    property real pressedAt: 0
     readonly property string end: watch.end || ""
+    readonly property bool ended: end === "ready" || end === "done" || end === "failed" || end === "cancelled"
+    readonly property bool preparing: watch.live === true || (talk.live && updating && !ended)
+    // Rooms (takumi room enabled): without them an update happens in place and cannot be undone.
+    property bool rooms: true
     readonly property bool ready: !preparing && (status.ready === true || end === "ready")
     // waiting · preparing · ready · failed · current
     readonly property string mode: preparing ? "preparing" : ready ? "ready" : end === "failed" ? "failed"
@@ -38,7 +45,10 @@ Item {
         watchProc.running = true;
     }
     function prepare() {
-        if (preparing) return;
+        if (preparing || talk.live) return;
+        updating = true; pressedAt = Date.now() / 1000;
+        // Until takumi update writes its first step, the reading from the last one is not this one's.
+        watch = ({ live: true, step: "", end: "" });
         talk.start(["takumi", "update"], Words.tr("Preparing the update"));
         poller.restart();
     }
@@ -57,7 +67,7 @@ Item {
             const q = talk.question;
             if (q && q.kind === "confirm" && !q.careful && (q.prompt === Words.tr("Prepare it?") || q.prompt === "Prepare it?")) talk.reply("yes");
         }
-        function onFinished(code) { store.reload(); }
+        function onFinished(code) { store.updating = false; store.reload(); }
     }
     Conversation { id: talk }
 
@@ -92,6 +102,8 @@ Item {
                 let w = null;
                 try { w = JSON.parse(text); } catch (e) { return; }
                 const was = store.watch.live === true;
+                // A step file older than the press is the last update's: keep waiting for this one's.
+                if (store.updating && (w.started || 0) < store.pressedAt - 5) return;
                 store.watch = w;
                 if (was && w.live !== true && !talk.live) store.reload();
             }
@@ -106,5 +118,10 @@ Item {
         triggeredOnStart: true
         onTriggered: if (!watchProc.running) watchProc.running = true
     }
-    Component.onCompleted: reload()
+    Process {
+        id: roomsProc
+        command: ["takumi", "room", "enabled"]
+        onExited: code => store.rooms = code === 0
+    }
+    Component.onCompleted: { reload(); roomsProc.running = true; }
 }

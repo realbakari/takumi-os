@@ -82,6 +82,11 @@ Item {
         pending = ""; reaching = ""; looking = false; reachError = "";
         if (reachProc.running) reachProc.running = false;
         if (lookProc.running) lookProc.running = false;
+        dropWaiting();
+    }
+    // dropWaiting: Back from Apps, a page under What: only the apps not yet started; the folders What is still
+    // measuring go on being measured.
+    function dropWaiting() {
         const g = Object.assign({}, getting);
         for (const a of getQueue) if (g[a.here] === "waiting") delete g[a.here];
         getQueue = []; getting = g;

@@ -422,6 +422,15 @@ check "the hook's unit runs the command only with a kept limit, and the rule sta
   'grep -qx "ExecStart=/usr/bin/takumi power charge-limit --apply-once" default/systemd/system/takumi-charge-once.service && grep -qx "ConditionPathExists=/var/lib/takumi/charge-limit" default/systemd/system/takumi-charge-once.service && grep -q "^SUBSYSTEM==\"power_supply\", ACTION==\"add|change\", ATTR{type}==\"Mains|USB\", RUN+=\"/usr/bin/systemctl --no-block start takumi-charge-once.service\"$" default/udev/80-takumi-charge-once.rules'
 said=$(talk '' commands/power/charge-limit 60)
 check "any whole percent from 50: 60 held, start threshold five under it ($said)" '[[ "$said" == *"done The battery stops charging at 60%, so it lasts more years"* && "$(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold")" == "60 55" ]] && grep -qx "limit=60" "$root/var/lib/takumi/charge-limit"'
+# A level the laptop refuses (here: the end threshold will not take a write): the start threshold, written first when
+# lowering, is put back, and the kept choice is untouched.
+chmod a-w "$bat/charge_control_end_threshold"
+said=$(talk '' commands/power/charge-limit 50)
+chmod u+w "$bat/charge_control_end_threshold"
+check "a level refused: said, and nothing changed, the start threshold put back ($(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold"))" '[[ "$said" == *"would not hold its battery at 50%"* && "$(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold")" == "60 55" ]] && grep -qx "limit=60" "$root/var/lib/takumi/charge-limit"'
+said=$(talk '' commands/power/charge-limit 80)
+check "raised from 60 to 80: the end first, so start never passes it on the way ($said)" '[[ "$(cat "$bat/charge_control_end_threshold") $(cat "$bat/charge_control_start_threshold")" == "80 75" ]]'
+said=$(talk '' commands/power/charge-limit 60)
 check "a number outside 50 to 100, or not a number, is usage (2)" 'for w in 49 101 eighty 8.5 ""; do rc=0; commands/power/charge-limit "$w" >/dev/null 2>&1 || rc=$?; [[ $rc == 2 ]] || exit 1; done'
 check "the Palette offers the number asked for" '[[ "$(commands/palette/power "charge limit 70" | jq -r "select(.id == \"power:charge:70\") | .run | join(\" \")")" == "takumi power charge-limit 70" ]] && [[ -z "$(commands/palette/power "charge limit 60" | jq -r "select(.id == \"power:charge:60\") | .id")" ]]'
 said=$(talk '' commands/power/charge-limit 100)

@@ -3930,5 +3930,7 @@
   "a screenshot of the window in front": "前台窗口的截图",
   "a screenshot of the screen": "整个屏幕的截图",
   "then draw the area to keep": "然后框选要保留的区域",
-  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "截图：框选的区域、一个窗口或整个屏幕；用 --markup 打开以标注；--in 先倒数"
+  "Take a screenshot: an area you draw, a window, or the whole screen; with --markup it opens to mark up; --in counts first": "截图：框选的区域、一个窗口或整个屏幕；用 --markup 打开以标注；--in 先倒数",
+  "The update stopped partway. Some packages may be updated already: run takumi update again to finish.": "更新中途停止。部分软件包可能已更新：再次运行 takumi update 以完成。",
+  "The update stopped before the new system was ready. The one you use is as it was.": "更新在新系统就绪前停止。你正在使用的系统保持原样。"
 }

@@ -278,21 +278,31 @@ update_human() {
 # ended (ready, done, failed) and in a sentence why. The window reads pacman's own lines from update.log for
 # the packages themselves.
 update_progress_file() { printf '%s\n' "${XDG_RUNTIME_DIR:-/tmp}/takumi/update.json"; }
-update_started=""; update_room=""; update_ended=""
-# update_step <step> [end] [why]
+update_started=""; update_room=""; update_ended=""; update_cur=""
+# update_step <step> [end] [why]: an empty step with an end keeps the step it was on when it failed, so the window
+# marks that one red; ready, done and cancelled need none. end: ready · done · failed · cancelled (a No: calm).
 update_step() {
-  local f now; f=$(update_progress_file); now=$(date +%s)
+  local f now step=$1; f=$(update_progress_file); now=$(date +%s)
+  if [[ -n "$step" ]]; then update_cur=$step; elif [[ "${2:-}" == failed ]]; then step=$update_cur; fi
   command -v jq >/dev/null 2>&1 || return 0
   mkdir -p "$(dirname "$f")" 2>/dev/null || return 0
   [[ -n "$update_started" ]] || update_started=$now
   [[ -z "${2:-}" ]] || update_ended=$2
-  jq -cn --arg step "$1" --arg end "${2:-}" --arg why "${3:-}" --arg room "$update_room" --argjson pid "$$" \
+  jq -cn --arg step "$step" --arg end "${2:-}" --arg why "${3:-}" --arg room "$update_room" --argjson pid "$$" \
     --argjson started "$update_started" --argjson since "$now" \
     '{step: $step, since: $since, started: $started, pid: $pid, room: $room, end: $end, why: $why}' > "$f.tmp" 2>/dev/null &&
     mv "$f.tmp" "$f" 2>/dev/null || true
 }
-# update_step_close <exit status>: from an EXIT trap: an update that ended without saying how stopped.
+# update_step_close <exit status>: from an EXIT trap: an update that ended without saying how stopped. What it says
+# follows the step it reached: in place, packages may already be in; with a room, the system in use was never touched.
 update_step_close() {
   [[ -n "$update_started" && -z "$update_ended" ]] || return 0
-  if [[ "$1" == 0 ]]; then update_step "" done; else update_step "" failed "The update stopped. Nothing changed; your system is as it was."; fi
+  if [[ "$1" == 0 ]]; then update_step "" done; return 0; fi
+  case "$update_room:$update_cur" in
+    "in place:upgrade" | "in place:install" | "in place:migrate")
+      update_step "" failed "The update stopped partway. Some packages may be updated already: run takumi update again to finish." ;;
+    ?*:snapshot | ?*:upgrade | ?*:install | ?*:stage | ?*:migrate)
+      update_step "" failed "The update stopped before the new system was ready. The one you use is as it was." ;;
+    *) update_step "" failed "The update stopped. Nothing changed; your system is as it was." ;;
+  esac
 }

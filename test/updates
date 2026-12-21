@@ -234,7 +234,23 @@ p="$XDG_RUNTIME_DIR/takumi/update.json"
 check "a step is written with its room, its process and when it began" '[[ "$(jq -c "[.step, .room, .end, (.pid | type), (.started == .since)]" "$p")" == "[\"upgrade\",\"20261222-031500\",\"\",\"number\",true]" ]]'
 ( . lib/update.sh; update_started=5; update_step_close 1 )
 check "an update that stops without saying how has failed, in words" '[[ "$(jq -r .end "$p")" == failed && "$(jq -r .why "$p")" == "The update stopped. Nothing changed; your system is as it was." ]]'
+( . lib/update.sh; update_room=r; update_step snapshot; update_step "" failed "The new system could not be made." )
+check "a failure keeps the step it happened on, so that one is marked red" '[[ "$(jq -c "[.step, .end]" "$p")" == "[\"snapshot\",\"failed\"]" ]]'
+( . lib/update.sh; update_room=r; update_step upgrade; update_step_close 1 )
+check "stopped while a new system was made: the one in use is as it was" '[[ "$(jq -r "[.step, .why] | join(\"|\")" "$p")" == "upgrade|The update stopped before the new system was ready. The one you use is as it was." ]]'
+( . lib/update.sh; update_room="in place"; update_step migrate; update_step_close 1 )
+check "stopped partway in place: packages may be in already, and how to finish" '[[ "$(jq -r .why "$p")" == "The update stopped partway. Some packages may be updated already: run takumi update again to finish." ]]'
+( . lib/update.sh; update_step space; update_step "" cancelled "Nothing changed."; update_step_close 1 )
+check "a No is cancelled, not failed, and the close leaves it so" '[[ "$(jq -r .end "$p")" == cancelled ]] && grep -q "Prepare it?\" || declined" commands/update/main'
 mkdir -p "$state"
+jq -cn --argjson pid $$ '{step: "space", since: 1, started: 1, pid: $pid, room: "", end: "", why: ""}' > "$p"
+rm -f "$state/update.log"
+w=$(takumi update watch --json); rc=$?
+check "watch before any update has written its log: still one reading ($w)" '[[ $rc == 0 && "$(jq -c "[.live, .total, .lines]" <<< "$w")" == "[true,0,[]]" ]]'
+printf '%s\n' ":: Synchronizing package databases..." " core downloading..." " extra downloading..." ":: Starting full system upgrade..." "Packages (2) a-1 b-1" ":: Retrieving packages..." \
+  " a-1-x86_64 downloading..." "error: failed retrieving file" ":: Synchronizing package databases..." " core downloading..." " extra downloading..." \
+  "Packages (2) a-1 b-1" ":: Retrieving packages..." " a-1-x86_64 downloading..." " b-1-x86_64 downloading..." > "$state/update.log"
+check "watch: the lists are not packages, and a retry starts the count over" '[[ "$(takumi update watch --json | jq -c "[.total, .downloaded]")" == "[2,2]" ]]'
 printf '%s\n' ":: Starting full system upgrade..." "Packages (3) firefox-133.0-1  linux-6.11.6-1  zlib-1.3.1-2" ":: Retrieving packages..." \
   " firefox-133.0-1-x86_64 downloading..." " linux-6.11.6-1-x86_64 downloading..." "checking keyring..." ":: Processing package changes..." \
   "(1/3) upgrading firefox                    [####] 100%" "(2/3) upgrading linux" > "$state/update.log"

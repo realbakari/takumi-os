@@ -21,17 +21,47 @@ declare -F power_charge_batteries >/dev/null && declare -F core_sudo >/dev/null 
 # · 1 anything else.
 
 # hold <percent>: every battery stops charging there. Where a battery also has a start threshold, charging starts
-# again below 5 points under it rather than at every percent lost.
+# again below 5 points under it rather than at every percent lost. Drivers want start below end at every moment, so
+# a limit raised writes the end first and one lowered the start first. A write refused, or read back different, puts
+# every battery already touched back as it was, so a level the laptop refuses changes nothing.
 hold() {
-  local want=$1 b
+  local want=$1 b end start i
+  local -a done_b=() done_end=() done_start=()
   while IFS= read -r b; do
     [[ -n "$b" ]] || continue
-    if (( want < 100 )) && [[ -w "$b/charge_control_start_threshold" ]]; then
-      printf '%s\n' $(( want - 5 )) > "$b/charge_control_start_threshold" 2>/dev/null || return 1
+    end=$(cat "$b/charge_control_end_threshold" 2>/dev/null || true)
+    start=""; [[ -r "$b/charge_control_start_threshold" ]] && start=$(cat "$b/charge_control_start_threshold" 2>/dev/null || true)
+    done_b+=("$b"); done_end+=("$end"); done_start+=("$start")
+    if ! hold_one "$b" "$want" "$end"; then
+      for ((i = ${#done_b[@]} - 1; i >= 0; i--)); do
+        hold_back "${done_b[i]}" "${done_end[i]}" "${done_start[i]}"
+      done
+      return 1
     fi
-    printf '%s\n' "$want" > "$b/charge_control_end_threshold" 2>/dev/null || return 1
-    [[ "$(cat "$b/charge_control_end_threshold")" == "$want" ]] || return 1
   done <<< "$(power_charge_batteries)"
+}
+
+# hold_one <battery> <percent> <its end now>: the two thresholds written in the order its driver accepts.
+hold_one() {
+  local b=$1 want=$2 now=$3 start_ok=no
+  (( want < 100 )) && [[ -w "$b/charge_control_start_threshold" ]] && start_ok=yes
+  if [[ "$now" =~ ^[0-9]+$ ]] && (( want > now )); then
+    printf '%s\n' "$want" > "$b/charge_control_end_threshold" 2>/dev/null || return 1
+    [[ $start_ok == no ]] || printf '%s\n' $(( want - 5 )) > "$b/charge_control_start_threshold" 2>/dev/null || return 1
+  else
+    [[ $start_ok == no ]] || printf '%s\n' $(( want - 5 )) > "$b/charge_control_start_threshold" 2>/dev/null || return 1
+    printf '%s\n' "$want" > "$b/charge_control_end_threshold" 2>/dev/null || return 1
+  fi
+  [[ "$(cat "$b/charge_control_end_threshold")" == "$want" ]]
+}
+
+# hold_back <battery> <end> <start>: a battery put back as it was before hold, in whichever order its driver takes.
+hold_back() {
+  local b=$1 end=$2 start=$3
+  [[ "$end" =~ ^[0-9]+$ ]] || return 0
+  printf '%s\n' "$end" > "$b/charge_control_end_threshold" 2>/dev/null || true
+  [[ -z "$start" ]] || printf '%s\n' "$start" > "$b/charge_control_start_threshold" 2>/dev/null || true
+  printf '%s\n' "$end" > "$b/charge_control_end_threshold" 2>/dev/null || true
 }
 
 # unhold: each battery's start threshold as it was before the limit, from the kept file.

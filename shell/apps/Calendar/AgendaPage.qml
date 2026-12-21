@@ -44,7 +44,8 @@ Item {
             onTextChanged: if (page.store) page.store.query = text
             Connections { target: page.store; function onQueryChanged() { if (find.text !== page.store.query) find.text = page.store.query; } }
             Keys.onEscapePressed: { if (text !== "") text = ""; else page.leave(); }
-            Keys.onReturnPressed: { const f = page.store ? page.store.found : []; if (f.length) page.opened(f[0].date); }
+            // Enter opens the first day found from today on, else the last one before it.
+            Keys.onReturnPressed: { const f = page.store ? page.store.found : []; if (f.length) page.opened((f.find(d => !d.past) || f[f.length - 1]).date); }
             Label {
                 anchors.fill: parent
                 visible: !find.text && !find.preeditText

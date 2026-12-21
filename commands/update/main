@@ -38,6 +38,8 @@ flock -n 9 || core_fail 1 "An update is already being prepared."
 # Every step goes to $XDG_RUNTIME_DIR/takumi/update.json for the Updates window (update_step in lib/update.sh),
 # and so does how it ended: a failure says its sentence there too.
 core_fail() { local __c=$1 __t; shift; words_as_is __t "$*"; update_step "" failed "$__t"; printf '%s\n' "$__t"; exit "$__c"; }
+# declined: a No to a question; the same exit as before, but calm in the window (cancelled, not failed).
+declined() { local __t; words_as_is __t "Nothing changed."; update_step "" cancelled "$__t"; printf '%s\n' "$__t"; exit 1; }
 trap 'update_step_close $?' EXIT
 update_step space
 # At a terminal each step stands out from pacman's lines.
@@ -132,10 +134,11 @@ fi
 
 # At a terminal, what the update changes, before the question (takumi update changes).
 show_changes() { if ! core_in_core && (( ! unattended )) && [[ -t 0 ]]; then TAKUMI_UPDATE_TTY=1 takumi update changes 2>/dev/null || true; echo; fi; }
-# keep_changes [room]: what went in, for "What's new in this system" (takumi update changes --last).
+# keep_changes [room] [changes read before]: what went in, for "What's new in this system" (takumi update changes
+# --last). In place, the reading from before the upgrade is given, since Takumi's new version is in use by now.
 keep_changes() {
-  local out
-  out=$(takumi update changes --json 2>/dev/null) || return 0
+  local out=${2:-}
+  [[ -n "$out" ]] || out=$(takumi update changes --json 2>/dev/null) || return 0
   jq --arg room "${1:-}" --argjson when "$(date +%s)" '. + {room: $room, when: $when}' <<< "$out" > "$state/updates-last.json.tmp" 2>/dev/null &&
     mv "$state/updates-last.json.tmp" "$state/updates-last.json" || true
 }
@@ -145,9 +148,11 @@ if ! takumi room enabled; then
   core_note "This computer is not using rooms, so the update happens in place and cannot be undone."
   show_changes
   # In place changes the system you are using, with no room to go back to: no default in the Core.
-  if core_in_core; then core_decide "Update in place?" || core_fail 1 "Nothing changed."
-  else yes_or_no "Update in place?" || core_fail 1 "Nothing changed."; fi
+  if core_in_core; then core_decide "Update in place?" || declined
+  else yes_or_no "Update in place?" || declined; fi
   fetch_takumi
+  # What goes in, read now: once Takumi's new version is installed, it is the one in use and no longer a change.
+  changes_before=$(takumi update changes --json 2>/dev/null || true)
   # pacman as root on the running system: in English, so its words can be read back, in its own scope, and with
   # files no package owns moved aside once when they are in its way (update_pacman in lib/update.sh).
   # sudo: pacman changes /usr, /etc and /var/lib/pacman; files in its way, and a stray
@@ -195,7 +200,8 @@ if ! takumi room enabled; then
   fi
   update_step migrate
   quiet takumi migrate
-  keep_changes "$(rooms_current 2>/dev/null || true)"
+  keep_changes "$(rooms_current 2>/dev/null || true)" "$changes_before"
+  takumi update check --local >/dev/null 2>&1 || true   # the waiting count clears: they are installed
   update_step "" done
   core_done "Updated in place."
   exit 0
@@ -223,7 +229,7 @@ fi
 room=$(date -u +%Y%m%d-%H%M%S); update_room=$room
 core_note "Preparing a new system. The one you are using is not touched."
 show_changes
-yes_or_no "Prepare it?" || core_fail 1 "Nothing changed."
+yes_or_no "Prepare it?" || declined
 fetch_takumi
 update_step snapshot
 start=$(lines)

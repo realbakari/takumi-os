@@ -31,16 +31,22 @@ reading() {
   jq -e . >/dev/null 2>&1 <<< "$p" || p='{}'
   pid=$(jq -r '.pid // empty' <<< "$p")
   if [[ "$pid" =~ ^[0-9]+$ && -z "$(jq -r '.end // empty' <<< "$p")" ]] && kill -0 "$pid" 2>/dev/null; then live=true; fi
-  { [[ -f "$log" ]] && LC_ALL=C awk '
+  # The log may not be there yet (no update since this home began): read as empty, the reading still printed.
+  local src=/dev/null; [[ -f "$log" ]] && src=$log
+  { LC_ALL=C awk '
       function said(s) { gsub(/[[:cntrl:]]/, "", s); return s }
       length($0) > 0 { nl++; last[nl % 8] = said($0) }
+      # Each try starts over (a retry after a mirror or the keyring appends to the same log): the lists synced
+      # again clear the counts, and only downloads after ":: Retrieving packages" are packages, not the lists.
+      /^:: Synchronizing package databases/ { total = 0; dl = 0; installed = 0; plain = 0; hooks = 0; fetching = 0; next }
+      /^:: Retrieving packages/ { fetching = 1; next }
       /^Packages \([0-9]+\)/ { t = $2; gsub(/[()]/, "", t); total = t + 0 }
       /^\([0-9]+\/[0-9]+\) (installing|upgrading|reinstalling|downgrading|removing) / {
         split(substr($1, 2, length($1) - 2), n, "/"); if (!hooks) { installed = n[1] + 0; if (n[2] + 0 > total) total = n[2] + 0 }
         doing = $2 " " $3; next }
       /^(installing|upgrading|reinstalling|downgrading|removing) [^ ]+\.\.\.$/ { plain++; installed = plain; doing = substr($0, 1, length($0) - 3); next }
-      / downloading\.\.\.$/ { dl++; doing = "downloading " $1; next }
-      /^downloading [^ ]+\.\.\.$/ { dl++; doing = substr($0, 1, length($0) - 3); next }
+      / downloading\.\.\.$/ { if (fetching) dl++; doing = "downloading " $1; next }
+      /^downloading [^ ]+\.\.\.$/ { if (fetching) dl++; doing = substr($0, 1, length($0) - 3); next }
       /^:: Running post-transaction hooks/ { hooks = 1; doing = "finishing"; next }
       /^:: Processing package changes/ { doing = "installing"; next }
       /^(checking keyring|checking package integrity|loading package files|checking for file conflicts|checking available disk space)/ { doing = $0; sub(/\.\.\.$/, "", doing); next }
@@ -49,7 +55,7 @@ reading() {
         if (dl > total) total = dl
         printf "%d\t%d\t%d\t%s\n", total, dl, installed, doing
         for (i = (nl > 8 ? nl - 7 : 1); i <= nl; i++) print last[i % 8]
-      }' "$log"; } | jq -Rs --argjson p "$p" --argjson live "$live" '
+      }' "$src"; } | jq -Rs --argjson p "$p" --argjson live "$live" '
       split("\n") as $l | ($l[0] | split("\t")) as $h
       | $p + {live: $live, total: (($h[0] // "0") | tonumber), downloaded: (($h[1] // "0") | tonumber),
               installed: (($h[2] // "0") | tonumber), doing: ($h[3] // ""), lines: ($l[1:] | map(select(length > 0)))}'

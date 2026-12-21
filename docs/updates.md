@@ -36,14 +36,22 @@ Palette) opens one window that follows an update from start to end
 - **Ready.** Restart now, and what is in the new system.
 - **Did not finish.** Why, in its sentence (below, "When an update fails"),
   Try again, Free up space when that is the cause, and the log.
-- **Up to date.** When it last looked, Look now, and what the last update
-  brought.
+- **Up to date.** When it last looked, Look now (`takumi update check`, said
+  on its own line while it looks), and what the last update brought.
+
+Waiting, the line under Prepare says what happens: built beside the system
+you use, where rooms are in use (`takumi room enabled`); in place and not to
+be undone, where they are not.
 
 Pressing Prepare runs `takumi update` as a conversation in the window
 (`shell/apps/Shared/Conversation.qml`, which Computer Health uses too). Your
 password is asked by the Core. An update started elsewhere, from the Palette
 or a terminal, is watched the same way. Closing the window while its own
 update runs only hides it: the update goes on, and the window ends with it.
+A question still open then is answered No, so the update never waits on a
+window nobody sees. Its last question, "Restart now?", is the Ready view's
+Restart now and Later. A No to "Prepare it?" or "Update in place?" ends it
+as cancelled, which the window takes calmly: the updates are still waiting.
 
 ## What changes
 
@@ -66,16 +74,22 @@ version built again. In the window, `--fetch` brings Takumi's new commits into
 your copy first when they are not there yet (`git fetch`: nothing else
 changes). When the new system is ready, or an update in place is done,
 `takumi update` keeps what went in, with the room and the time, in
-`~/.local/state/takumi/updates-last.json`.
+`~/.local/state/takumi/updates-last.json`. In place it reads that before
+the upgrade, since Takumi's new version is the one in use afterwards, and it
+looks again at the end (`takumi update check --local`), so the count clears.
 
 ## Watching an update
 
 `takumi update` writes the step it is on to
 `$XDG_RUNTIME_DIR/takumi/update.json`: the step, when the step and the update
 began, its process, the room (or "in place"), and at the end how it ended
-(`ready`, `done`, `failed`) and why (`update_step` in `lib/update.sh`). A
-failure writes its sentence there too, and an update that ends without saying
-how is written down as stopped.
+(`ready`, `done`, `failed`, `cancelled`) and why (`update_step` in
+`lib/update.sh`). A failure writes its sentence there too, on the step it
+happened on, and an update that ends without saying how is written down as
+stopped, in words that follow how far it got: before anything was built,
+nothing changed; while a new system was made, the one in use is as it was;
+in place, after the upgrade began, some packages may already be in, and
+running `takumi update` again finishes.
 
 `takumi update watch` reads that file and pacman's own lines in
 `~/.local/state/takumi/update.log`: "Packages (42)" for the total, each
