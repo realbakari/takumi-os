@@ -240,6 +240,7 @@ intent_call() {
 intent_hidden() {
   local a p home; home=$(readlink -f "$HOME" 2>/dev/null || printf '%s' "$HOME")
   while IFS= read -r a; do
+    # shellcheck disable=SC2088  # a tilde a model wrote, never expanded by a shell
     [[ "$a" != "~/"* ]] || a="$HOME/${a#"~/"}"
     p=$(readlink -f -- "$a" 2>/dev/null || true)
     [[ -n "$p" ]] || p=$(readlink -f -- "$(dirname -- "$a")" 2>/dev/null || true)
